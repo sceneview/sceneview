@@ -8,8 +8,8 @@ SceneView in a browser.
 | Package | Last release | From now on |
 |---|---|---|
 | `SceneViewSwift` (Swift Package, iOS · macOS · visionOS) | 4.68.0 | No new releases |
-| `flutter_sceneview` (pub.dev) | 4.68.0 | No new releases; marked discontinued on pub.dev |
-| `@sceneview-sdk/react-native` (npm) | 4.68.0 | No new releases; marked deprecated on npm |
+| `flutter_sceneview` (pub.dev) | 4.68.0 | No new releases; to be marked discontinued on pub.dev in December 2026 |
+| `@sceneview-sdk/react-native` (npm) | 4.68.0 | No new releases; to be marked deprecated on npm in December 2026 |
 | SceneView Demo for iOS and macOS (App Store) | 4.69.7 | No new builds after 4.69.7 |
 
 Unchanged: `io.github.sceneview:sceneview`, `arsceneview`, `sceneview-core` and `sceneview-compose` on Maven
@@ -33,4 +33,4 @@ Central, `sceneview-web` on npm, and the `sceneview-mcp` server.
 - **SwiftUI**: pin `SceneViewSwift` to `4.68.0`, or copy `SceneViewSwift/` into your project as a local Swift
   package. RealityKit and ARKit cover the same ground natively.
 - **Flutter / React Native on Android**: host the Android SceneView in a platform view.
-- **Android**: nothing changes. Start with the [quickstart](https://sceneview.github.io/docs/quickstart/).
+- **Android**: nothing changes. Start with the [quickstart](https://sceneview.dev/docs/quickstart/).

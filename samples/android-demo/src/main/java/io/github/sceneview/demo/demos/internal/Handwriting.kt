@@ -243,7 +243,9 @@ internal object HandwritingLayout {
     }
 
     /** Words with their emphasis flags, the `*` markers taken out. */
-    internal data class Word(val text: String, val emphasised: BooleanArray)
+    internal data class Word(val text: String, val emphasised: BooleanArray) {
+        override fun toString(): String = "Word(textLength=${text.length})"
+    }
 
     fun parse(text: String): List<Word> {
         var emphasised = false

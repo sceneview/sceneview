@@ -12,15 +12,19 @@ from urllib.parse import quote, urljoin, urlsplit
 import xml.etree.ElementTree as ET
 
 
-ORIGIN = "https://sceneview.github.io/"
+ORIGIN = "https://sceneview.dev/"
 NAMESPACE = "http://www.sitemaps.org/schemas/sitemap/0.9"
 # docs.yml assembles these routes outside website-static. The web demo also
 # stages the shared viewer; /llms.txt is copied through its generated docs mirror.
 EXTERNAL_URLS = {
     "web-demo/": ("samples/web-demo/site", "website-static/js/sceneview.js"),
+    "docs/": ("docs/mkdocs.yml",),
     "llms.txt": ("llms.txt",),
     "llms-full.txt": ("docs/docs/llms-full.txt",),
 }
+# A new destination inherits its predecessor's history until its first commit.
+# This also lets a local-only redesign generate a sitemap without committing.
+PREDECESSORS = {"production.html": "website-static/companies.html"}
 JS_REDIRECT = re.compile(
     r"\b(?:(?:window|document|self|top)\s*\.\s*)?location"
     r"(?:\s*\.\s*href)?\s*=(?!=)|"
@@ -109,7 +113,7 @@ def generate(root):
     entries = {}
     for path in sorted(site.rglob("*.html")):
         relative = path.relative_to(site)
-        if (relative.parts[0] == "go" and len(relative.parts) > 2) or path.name == "404.html":
+        if (relative.parts[0] == "go") or path.name == "404.html":
             continue
         page = Page(path.read_text(encoding="utf-8"))
         if page.excluded:
@@ -120,13 +124,18 @@ def generate(root):
         url = urljoin(ORIGIN + quote(route), page.canonical or "")
         if urlsplit(url).netloc != urlsplit(ORIGIN).netloc:
             continue  # An external canonical belongs in that site's sitemap.
-        lastmod = last_modified(root, path.relative_to(root).as_posix())
+        sources = [path.relative_to(root).as_posix()]
+        if route in PREDECESSORS:
+            sources.append(PREDECESSORS[route])
+        lastmod = last_modified(root, *sources)
         entries[url] = max(entries.get(url, ""), lastmod)
     if not entries:
         raise ValueError("No indexable HTML pages found in website-static.")
     for route, sources in EXTERNAL_URLS.items():
         url = urljoin(ORIGIN, route)
-        entries[url] = max(entries.get(url, ""), last_modified(root, *sources))
+        # Sparse checkouts can omit the demo tree; the shared viewer still tracks it.
+        available = tuple(source for source in sources if route != "web-demo/" or (root / source).exists())
+        entries[url] = max(entries.get(url, ""), last_modified(root, *available))
     ET.register_namespace("", NAMESPACE)
     sitemap = ET.Element(f"{{{NAMESPACE}}}urlset")
     for url, lastmod in sorted(entries.items()):

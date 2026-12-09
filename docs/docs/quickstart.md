@@ -8,6 +8,23 @@ description: "Set up SceneView in your Android project in 10 minutes. Add a 3D m
 **Time:** ~10 minutes |
 **Goal:** Go from an empty Android Studio project to a 3D model you can orbit with touch gestures.
 
+The scene you will write is one composable:
+
+```kotlin
+SceneView(modifier = Modifier.fillMaxSize()) {
+    // engine and modelLoader come from the SceneView scope
+    rememberModelInstance(modelLoader, "models/toy_car.glb")
+        ?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }
+}
+```
+
+SceneView brings its own engine and model loader. Step 4 creates them itself, so one engine can serve the whole screen.
+Check the requirements below, then follow Steps 1 to 5.
+
+![The Khronos Toy Car rendered by SceneView](/assets/home/vp-car.webp){ width="480" height="384" }
+
+*The Toy Car from Step 3, rendered by Filament, the engine behind SceneView (captured from the browser preview).*
+
 ---
 
 ## Prerequisites
@@ -18,18 +35,18 @@ description: "Set up SceneView in your Android project in 10 minutes. Add a 3D m
 
 ## Requirements
 
-SceneView 4.63.0 sets these floors on the app that depends on it.
+SceneView {{ sceneview_version }} sets these floors on the app that depends on it.
 
 | Setting | Value | Why |
 |---|---|---|
 | `compileSdk` | **37** | The published AARs declare `minCompileSdk=37`; `checkDebugAarMetadata` fails below it. |
 | `minSdk` | **24** or higher | The SDK's own `minSdk`. |
-| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.0. |
+| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.2. |
 | Kotlin | **2.3** or newer | SceneView is compiled with Kotlin 2.4.21; a 2.3 compiler reads its metadata, 2.2 refuses it. |
 | JVM target (Java and Kotlin) | **21** | SceneView and its `kotlin-math` dependency ship Java 21 bytecode with public `inline` functions. Any `Position`/`Float3` arithmetic inlines them, and Kotlin refuses to inline JVM 21 bytecode into a lower target. |
 | JDK | **21** or newer | Needed to compile Java at target 21. JVM unit tests that load SceneView classes also need a JDK 21 runtime. |
 
-**Older toolchain?** If the app cannot move to compileSdk 37 / AGP 9 yet (AGP 8.x, compileSdk 36, Kotlin 2.2, JVM target 17), use SceneView **4.18.0**: the newest release that builds there (checked 2026-11-12 with a Compose viewer and an ARCore tap-to-place screen; the API above is the same). Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation. The floor comes from Filament 1.76+ and Compose 1.12, which themselves declare `minCompileSdk=37`.
+**Older toolchain?** If the app cannot move to compileSdk 37 / AGP 9 yet (AGP 8.x, compileSdk 36, Kotlin 2.2, JVM target 17), use SceneView **4.18.0**: the newest release that builds there, with the same API as above. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation. The floor comes from Filament 1.76+ and Compose 1.12, which themselves declare `minCompileSdk=37`.
 
 In the app module's `build.gradle.kts`:
 
@@ -56,55 +73,6 @@ kotlin {
 }
 ```
 
-### Permissions the SDK adds
-
-The `sceneview` library declares `INTERNET` (to load models from a URL) and `VIBRATE` (for
-haptic feedback); both merge into your app's manifest. They are normal permissions, granted at
-install time with no prompt. An app that does not want one removes it with
-`tools:node="remove"`:
-
-```xml
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
-    <uses-permission android:name="android.permission.VIBRATE" tools:node="remove" />
-</manifest>
-```
-
-`arsceneview` also declares `CAMERA`, so an AR app does not need to declare it again.
-
-### AR manifest
-
-`arsceneview` declares `com.google.ar.core` as `optional` in its own manifest. It leaves the
-camera features to the app.
-
-- **AR Optional** (the app also works without AR): declare the AR camera and the camera as
-  optional features. Without them, the `CAMERA` permission implies a required camera.
-
-```xml
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
-</manifest>
-```
-
-- **AR Required** (the app cannot run without ARCore): override the library's value with
-  `tools:replace`. Without it, the manifest merger fails.
-
-```xml
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
-    <uses-feature android:name="android.hardware.camera.ar" android:required="true" />
-    <application>
-        <meta-data
-            android:name="com.google.ar.core"
-            android:value="required"
-            tools:replace="android:value" />
-    </application>
-</manifest>
-```
-
----
-
 ## Step 1: Create a new project
 
 1. Open Android Studio and select **New Project**.
@@ -124,7 +92,7 @@ Open your **app-level** `build.gradle.kts` and add SceneView:
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.76.0")
+    implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
 }
 ```
 
@@ -162,7 +130,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
-import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelInstance
@@ -180,7 +147,7 @@ class MainActivity : ComponentActivity() {
                 modifier = Modifier.fillMaxSize(),
                 engine = engine,
                 modelLoader = modelLoader,
-                cameraManipulator = rememberCameraManipulator(),
+                environmentLoader = environmentLoader
             ) {
                 rememberModelInstance(modelLoader, "models/toy_car.glb")
                     ?.let { instance ->
@@ -203,7 +170,7 @@ That is the entire app. Here is what each piece does:
 | `rememberEngine()` | Creates the Filament rendering engine (one per screen) |
 | `rememberModelLoader(engine)` | Loads glTF/GLB models from assets |
 | `rememberEnvironmentLoader(engine)` | Loads HDR environment maps for lighting |
-| `rememberCameraManipulator()` | Adds built-in orbit, pan, and zoom touch gestures |
+| `cameraManipulator` | Optional: `SceneView` orbits, pans and zooms by default; pass `rememberCameraManipulator(…)` to tune it, `null` to turn gestures off |
 | `SceneView { }` | The 3D viewport composable — nodes go inside the trailing lambda |
 | `rememberModelInstance(...)` | Asynchronously loads a model; returns `null` until ready or after a failure |
 | `ModelNode(...)` | Places the loaded model in the scene |
@@ -264,15 +231,71 @@ fun ModelScreenWithLoading() {
 2. After a brief loading moment, you will see the Toy Car rendered in your viewport.
 3. **Drag** to orbit around the model, **pinch** to zoom, and **two-finger drag** to pan.
 
-That is a production-quality, physically-based 3D viewer in under 30 lines of code.
+That is a complete physically-based 3D viewer in one short file.
+
+---
+
+## Permissions and AR manifest
+
+What the SDK adds to your merged manifest, and what an AR app declares.
+
+### Permissions the SDK adds
+
+The `sceneview` library declares `INTERNET` (to load models from a URL) and `VIBRATE` (for
+haptic feedback); both merge into your app's manifest. They are normal permissions, granted at
+install time with no prompt. An app that does not want one removes it with
+`tools:node="remove"`:
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.VIBRATE" tools:node="remove" />
+</manifest>
+```
+
+`arsceneview` also declares `CAMERA`, so an AR app does not need to declare it again.
+
+### AR manifest
+
+`arsceneview` declares `com.google.ar.core` as `optional` in its own manifest. It leaves the
+camera features to the app.
+
+- **AR Optional** (the app also works without AR): declare the AR camera and the camera as
+  optional features. Without them, the `CAMERA` permission implies a required camera.
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+</manifest>
+```
+
+- **AR Required** (the app cannot run without ARCore): override the library's value with
+  `tools:replace`. Without it, the manifest merger fails.
+
+```xml
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-feature android:name="android.hardware.camera.ar" android:required="true" />
+    <application>
+        <meta-data
+            android:name="com.google.ar.core"
+            android:value="required"
+            tools:replace="android:value" />
+    </application>
+</manifest>
+```
 
 ---
 
 ## Next steps
+
+- **Explore a model in your browser** — Open the [Playground](/playground.html), choose a model and inspect the code for the displayed scene.
+- **Try it on a device** — Install the [SceneView Android demo on Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) to explore 3D and AR.
 
 - **Add HDR lighting** — Download a `.hdr` environment map and pass it via `rememberEnvironment(environmentLoader) { environmentLoader.createHDREnvironment("environments/sky_2k.hdr") ?: createEnvironment(environmentLoader) }` to the `environment` parameter of `SceneView`.
 - **Try AR** — Follow the [AR Compose codelab](codelabs/codelab-ar-compose.md) to place models in the real world using `ARSceneView`.
 - **Need a custom 3D model?** — See the [Blender pipeline](recipes/blender-pipeline.md) for authoring a model in Blender and exporting `.glb` for SceneView.
 - **Explore the samples** — The [samples page](samples.md) covers model animation, camera manipulation, cloud anchors, and more.
 - **Browse the API** — Read [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) — the AI-first machine-readable reference covering every composable, node type, and loader.
-- **Building for Apple platforms?** — See the [Apple Quickstart](quickstart-ios.md) for iOS, macOS, and visionOS setup with SwiftUI and RealityKit.
+- **Building for Apple platforms?** — The SwiftUI package is end of life. See [End of life](end-of-life.md) for RealityKit and Quick Look alternatives.

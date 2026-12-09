@@ -70,14 +70,10 @@ import io.github.sceneview.node.ViewNode
 )
 @Composable
 fun rememberNodes(creator: MutableList<Node>.() -> Unit = {}): SnapshotStateList<Node> {
-    val nodes = remember { buildList(creator).toMutableStateList() }
-    DisposableEffect(nodes) {
-        onDispose {
-            nodes.toList().forEach { it.destroy() }
-            nodes.clear()
-        }
+    return remember { buildList(creator).toMutableStateList() }.releaseOnExit { nodes ->
+        nodes.toList().forEach { it.destroy() }
+        nodes.clear()
     }
-    return nodes
 }
 
 /**

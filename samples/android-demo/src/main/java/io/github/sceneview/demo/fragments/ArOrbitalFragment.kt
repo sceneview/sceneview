@@ -19,6 +19,7 @@ object ArOrbitalFragment : DemoFragment {
         icon = Icons.Filled.Public,
         order = 20,
         addedIn = "4.1.0",
+        updatedIn = "4.77.0",
         tags = setOf("orbital ar", "ar", "orbit", "animation", "model", "anchor"),
     )
 

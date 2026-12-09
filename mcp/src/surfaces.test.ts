@@ -20,6 +20,11 @@ describe("isLocalOnlyTool", () => {
     expect(isLocalOnlyTool("generate_scene")).toBe(true);
   });
 
+  it("is true for analyze_project, which reads the disk of the machine it runs on", () => {
+    expect(isLocalOnlyTool("analyze_project")).toBe(true);
+    expect(getLocalOnlyToolNames()).toContain("analyze_project");
+  });
+
   it("is false for every other declared tool", () => {
     const localOnly = new Set(getLocalOnlyToolNames());
     for (const tool of TOOL_DEFINITIONS) {
@@ -33,6 +38,12 @@ describe("isLocalOnlyTool", () => {
     // never a refusal that implies the tool exists behind something.
     expect(isLocalOnlyTool("get_started")).toBe(false);
   });
+});
+
+it("gives HTTP users the local stdio command for analyze_project", () => {
+  const readme = readFileSync(path.join(here, "..", "README.md"), "utf8");
+  const httpSetup = readme.split("### Remote server (Streamable HTTP)")[1]?.split("\n---")[0];
+  expect(httpSetup).toMatch(/`analyze_project`[^`]*`npx sceneview-mcp`[^.]*stdio/);
 });
 
 describe("no paid tier survives in the shipped source", () => {

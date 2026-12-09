@@ -11,7 +11,7 @@
     },
     "fab": {
       "url": "https://www.fab.com",
-      "note": "No API \u2014 manual download via browser or Epic Games Launcher, then export to GLB/USDZ"
+      "note": "No API — manual download via browser or Epic Games Launcher, then export to GLB/USDZ"
     },
     "polyhaven": {
       "apiBase": "https://api.polyhaven.com",
@@ -19,6 +19,32 @@
     }
   },
   "models": [
+    {
+      "id": "cobalt_butterfly",
+      "shippedAs": [
+        "cobalt-butterfly-license.txt"
+      ],
+      "name": "Cobalt butterfly",
+      "source": "procedural",
+      "sourceUrl": "https://github.com/sceneview/sceneview/blob/main/tools/generate-cobalt-butterfly.py",
+      "author": "SceneView contributors",
+      "license": "CC0-1.0",
+      "formats": {
+        "glb": {
+          "file": "procedural/cobalt-butterfly.glb"
+        }
+      },
+      "usedIn": [
+        "android-demo"
+      ],
+      "tags": [
+        "butterfly",
+        "animated",
+        "procedural",
+        "cobalt"
+      ],
+      "_comment": "Original geometry, texture and animation; rebuilt with Python standard library only. Dedicated to CC0-1.0."
+    },
     {
       "id": "game_boy_classic",
       "name": "Game Boy Classic",
@@ -65,7 +91,7 @@
         "glb": {
           "file": null,
           "size": "41MB",
-          "note": "Too large for repo \u2014 download on demand"
+          "note": "Too large for repo — download on demand"
         },
         "usdz": {
           "file": "models/usdz/tree_scene.usdz",
@@ -345,7 +371,7 @@
       "source": "sketchfab",
       "sourceId": "53a61d58c09b4d2ab30e269aa3e22078",
       "sourceUrl": "https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078",
-      "author": "Lo\u00efc Norgeot",
+      "author": "Loïc Norgeot",
       "license": "CC-BY-4.0",
       "shippedAs": [
         "MosquitoInAmber.glb"
@@ -1671,7 +1697,7 @@
         "glb": {
           "file": null,
           "size": "145MB",
-          "note": "Too large for repo (>50MB) \u2014 download on demand"
+          "note": "Too large for repo (>50MB) — download on demand"
         },
         "usdz": {
           "file": "models/usdz/lowpoly_fruits.usdz",
@@ -1964,7 +1990,6 @@
         "sheen"
       ],
       "usedIn": [
-        "android-demo",
         "android-tv-demo",
         "ios-demo",
         "web-demo",
@@ -2535,7 +2560,7 @@
         "glb": {
           "file": "models/glb/cozy_living_room.glb",
           "size": "96MB",
-          "note": "Large file \u2014 not synced to all platforms"
+          "note": "Large file — not synced to all platforms"
         }
       },
       "tags": [
@@ -2851,7 +2876,6 @@
         "reference"
       ],
       "usedIn": [
-        "android-demo",
         "android-tv-demo"
       ],
       "defaultScale": 0.8,
@@ -3000,7 +3024,8 @@
       "author": "Darmstadt Graphics Group GmbH (Eric Chadwick)",
       "license": "CC-BY-4.0",
       "shippedAs": [
-        "CarConcept.glb"
+        "CarConcept.glb",
+        "CarConcept-graphite.glb"
       ],
       "formats": {},
       "tags": [
@@ -3084,8 +3109,7 @@
         "real-scale"
       ],
       "usedIn": [
-        "website",
-        "android-demo"
+        "website"
       ],
       "defaultScale": 1.0
     },
@@ -3183,8 +3207,7 @@
         "real-scale"
       ],
       "usedIn": [
-        "website",
-        "android-demo"
+        "website"
       ],
       "defaultScale": 1.0
     },
@@ -3207,8 +3230,7 @@
         "real-scale"
       ],
       "usedIn": [
-        "website",
-        "android-demo"
+        "website"
       ],
       "defaultScale": 1.0
     },
@@ -3233,7 +3255,6 @@
       ],
       "usedIn": [
         "website",
-        "android-demo",
         "web-demo"
       ],
       "defaultScale": 1.0
@@ -3257,8 +3278,7 @@
         "real-scale"
       ],
       "usedIn": [
-        "website",
-        "android-demo"
+        "website"
       ],
       "defaultScale": 1.0
     },
@@ -3281,8 +3301,7 @@
         "real-scale"
       ],
       "usedIn": [
-        "website",
-        "android-demo"
+        "website"
       ],
       "defaultScale": 1.0
     },
@@ -3365,12 +3384,13 @@
       "_comment": "Real-product catalogue (#4560): website gallery (view.html) and Android HD pack, real-world scale, base at the origin.",
       "source": "sketchfab",
       "sourceId": "93efd164d3374295a8ac04c36e329429",
-      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source body and roof sampled a baked rainbow stripe texture; the hosted copy drops that texture on the Bianca_White and 2020_Peugeot_e-2008_black materials and sets plain Vertigo Blue (#1E4C9A, metallic 0.6, roughness 0.32) and gloss black base-colour factors. Geometry and every other material are untouched.",
+      "note": "Modified derivative (CC-BY-4.0 indicate-changes): the source body and roof sampled a baked rainbow stripe texture; the hosted copy drops that texture on the Bianca_White and 2020_Peugeot_e-2008_black materials and sets plain Vertigo Blue (#1E4C9A, metallic 0.6, roughness 0.32) and gloss black base-colour factors. Geometry and every other material are untouched. The homepage copy (peugeot_2008_homepage_meshopt.glb) also replaces the licence-plate image (a slogan plate carrying a watermark) with a blank plate, simplifies the interior and underbody meshes (268 k to 135 k triangles; body, glass, chrome and trim untouched, original normals kept) and is meshopt-compressed.",
       "sourceUrl": "https://sketchfab.com/3d-models/2020-peugeot-2008-93efd164d3374295a8ac04c36e329429",
       "author": "David_Holiday",
       "license": "CC-BY-4.0",
       "shippedAs": [
-        "peugeot_2008.glb"
+        "peugeot_2008.glb",
+        "peugeot_2008_homepage_meshopt.glb"
       ],
       "formats": {},
       "tags": [
@@ -4496,6 +4516,124 @@
         "web-demo"
       ],
       "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_antique_ceramic_vase",
+      "name": "Antique ceramic vase",
+      "_comment": "Android demo, Contact shadows (both sides of the comparison): Poly Haven \"Antique Ceramic Vase 01\" at 2k, packed from its glTF into one GLB (geometry and textures untouched).",
+      "source": "polyhaven",
+      "sourceId": "antique_ceramic_vase_01",
+      "sourceUrl": "https://polyhaven.com/a/antique_ceramic_vase_01",
+      "author": "James Ray Cock",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_antique_ceramic_vase.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "vase",
+        "ceramic",
+        "decor",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_fancy_picture_frame",
+      "name": "Fancy picture frame",
+      "_comment": "Android demo, Contact shadows (the wall case): Poly Haven \"Fancy Picture Frame 01\" at 1k, packed from its glTF into one GLB (geometry and textures untouched).",
+      "source": "polyhaven",
+      "sourceId": "fancy_picture_frame_01",
+      "sourceUrl": "https://polyhaven.com/a/fancy_picture_frame_01",
+      "author": "Rob Tuytel (scan and painting), Rico Cilliers (modelling)",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_fancy_picture_frame.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "painting",
+        "frame",
+        "decor",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "polyhaven_wall_clock",
+      "name": "Wall clock (dial lettering painted out)",
+      "_comment": "Android demo, Contact shadows (the wall beat): Poly Haven \"Wall Clock\" at 2k, packed from its glTF into one GLB (geometry untouched, JPEG textures re-encoded at quality 82). The maker lettering on the dial is painted out (CC0 allows it): no mark on a demo screen (#5247).",
+      "source": "polyhaven",
+      "sourceId": "wall_clock",
+      "sourceUrl": "https://polyhaven.com/a/wall_clock",
+      "author": "PierreB3D",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_wall_clock.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "clock",
+        "decor",
+        "wall",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
+      "id": "android_car_concept",
+      "name": "Car Concept (Android demo)",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+      "author": "Khronos Group (CC0) and Darmstadt Graphics Group (CC BY 4.0)",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "khronos_car_concept.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/khronos_car_concept.glb"
+        }
+      },
+      "usedIn": [
+        "android-demo"
+      ],
+      "tags": [
+        "showcase"
+      ],
+      "note": "Base model: Unity Fan (CC0). Model and textures: Eric Chadwick, © 2024 Darmstadt Graphics Group GmbH, CC BY 4.0. Graphite is baked as the default; Carmine Candy has been removed."
+    },
+    {
+      "id": "khronos_diffuse_transmission_plant",
+      "name": "Diffuse Transmission Plant",
+      "source": "khronos",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DiffuseTransmissionPlant",
+      "author": "© 2024 Darmstadt Graphics Group GmbH, CC BY 4.0",
+      "license": "CC-BY-4.0",
+      "shippedAs": [
+        "khronos_diffuse_transmission_plant.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/khronos_diffuse_transmission_plant.glb"
+        }
+      },
+      "usedIn": [
+        "android-demo"
+      ],
+      "tags": [
+        "showcase"
+      ],
+      "note": "Eric Chadwick: materials and animation. Original asset: Rico Cilliers, © 2021, CC0 (Poly Haven potted_plant_02)."
     }
   ],
   "environments": [
@@ -4667,7 +4805,7 @@
       "source": "fab",
       "name": "New York Downtown",
       "status": "too-expensive",
-      "reason": "Free tier limited, paid up to \u20ac11.42"
+      "reason": "Free tier limited, paid up to €11.42"
     },
     {
       "sourceUrl": "https://www.fab.com/listings/11d20d01-b764-4936-8163-cb20d05c369e",
@@ -4681,7 +4819,7 @@
       "source": "fab",
       "name": "Survival Character James",
       "status": "paid",
-      "reason": "\u20ac93-187"
+      "reason": "€93-187"
     },
     {
       "sourceUrl": "https://www.fab.com/listings/9e04c752-1979-4723-b78f-6d24afc532bc",
@@ -4702,21 +4840,21 @@
       "source": "fab",
       "name": "Clothes",
       "status": "too-large",
-      "reason": "Free CC-BY but GLB=234MB, USDZ=87MB \u2014 too large for repo"
+      "reason": "Free CC-BY but GLB=234MB, USDZ=87MB — too large for repo"
     },
     {
       "sourceUrl": "https://www.fab.com/listings/11b48ab2-5ac6-4507-bb8a-ac0b898c90c5",
       "source": "fab",
       "name": "3D Hoodie",
       "status": "paid",
-      "reason": "\u20ac41-208"
+      "reason": "€41-208"
     },
     {
       "sourceUrl": "https://www.fab.com/listings/b98bbbbc-f231-41f8-a2fd-67164b01d8b6",
       "source": "fab",
       "name": "Tent Props Package",
       "status": "paid",
-      "reason": "\u20ac31-62, UE only"
+      "reason": "€31-62, UE only"
     },
     {
       "sourceUrl": "https://www.fab.com/listings/c7c90f53-50b8-4df2-8d29-9a45daf3be4e",
@@ -4730,7 +4868,7 @@
       "source": "fab",
       "name": "Generic Sedan Car",
       "status": "too-large",
-      "reason": "Free CC-BY but GLB=52MB, USDZ=22MB \u2014 too large for repo"
+      "reason": "Free CC-BY but GLB=52MB, USDZ=22MB — too large for repo"
     },
     {
       "sourceUrl": "https://www.fab.com/listings/c86be43c-3923-4c98-b752-40bedb121239",
@@ -4756,7 +4894,7 @@
       "source": "sketchfab",
       "status": "paid",
       "price": "$29.99",
-      "reason": "Sketchfab Store \u2014 requires purchase"
+      "reason": "Sketchfab Store — requires purchase"
     }
   ]
 }

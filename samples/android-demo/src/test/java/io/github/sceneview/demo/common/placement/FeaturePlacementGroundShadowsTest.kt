@@ -32,7 +32,7 @@ class FeaturePlacementGroundShadowsTest {
         assertTrue(source.contains("groundShadows = false"))
         assertFalse(source.contains("ShadowReceiverPlane("))
         assertFalse(
-            "The helmet keeps the soft contact shadow that grounds it",
+            "The car keeps the soft contact shadow that grounds it",
             source.contains("showsContactShadow = false"),
         )
     }
@@ -44,4 +44,20 @@ class FeaturePlacementGroundShadowsTest {
         ).readText()
         assertTrue(source.contains("if (catchesGroundShadows(groundShadows, state.phase))"))
     }
+    @Test
+    fun `AR Placement keeps only the model's contact shadow`() {
+        val source = File("src/main/java/io/github/sceneview/demo/common/placement/TapToPlaceArSession.kt").readText()
+        assertFalse(source.contains("ShadowReceiverPlane("))
+        assertFalse(source.contains("showsContactShadow = false"))
+    }
+
+    @Test
+    fun `Quick Place and Collaborative disable plane-wide cast shadows`() {
+        listOf("PlacementSceneDemo.kt", "ARCloudAnchorDemo.kt").forEach { file ->
+            val source = File("src/main/java/io/github/sceneview/demo/demos/$file").readText()
+            assertTrue(file, source.contains("groundShadows = false"))
+            assertFalse(file, source.contains("showsContactShadow = false"))
+        }
+    }
+
 }

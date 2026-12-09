@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Demo app: one showcase model set, no chairs.** The Car Concept in graphite leads Model Viewer, Lighting, Camera Path and the AR demos (placed at about 1 m), the Materials Variants Shoe leads Variants and the Phoenix leads Animation; the chronograph watch, sunglasses and Diffuse Transmission plant fill the pickers. Every chair, sofa and Rivet piece leaves the Android demo and its asset manifest, and a test now fails if one comes back. Bundled models without a static preview render their thumbnail through ModelSnapshot.

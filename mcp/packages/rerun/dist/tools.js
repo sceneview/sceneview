@@ -44,6 +44,7 @@ export const TOOL_DEFINITIONS = [
             },
             required: ["platform"],
         },
+        outputSchema: { type: "object", properties: { platform: { type: "string" }, files: { type: "array", items: { type: "object", properties: { path: { type: "string" }, contents: { type: "string" }, language: { type: "string" } }, required: ["path", "contents", "language"], additionalProperties: false } }, instructions: { type: "array", items: { type: "string" } } }, required: ["platform", "files", "instructions"], additionalProperties: false },
         annotations: {
             readOnlyHint: true,
             openWorldHint: false,
@@ -94,7 +95,9 @@ export const TOOL_DEFINITIONS = [
             type: "object",
             properties: {
                 port: {
-                    type: "number",
+                    type: "integer",
+                    minimum: 1,
+                    maximum: 65535,
                     description: "TCP port to listen on. Default: 9876.",
                 },
                 recordingName: {
@@ -104,6 +107,10 @@ export const TOOL_DEFINITIONS = [
                 spawnViewer: {
                     type: "boolean",
                     description: "Automatically spawn the Rerun viewer process. Default: true.",
+                },
+                shareBaseUrl: {
+                    type: "string",
+                    description: "Viewer page URL printed in the save instructions. Defaults to https://sceneview.dev/rerun/.",
                 },
             },
         },
@@ -143,6 +150,7 @@ export const TOOL_DEFINITIONS = [
             },
             required: ["rrdUrl"],
         },
+        outputSchema: { type: "object", properties: { html: { type: "string" }, script: { type: "string" }, fullDocument: { type: "string" } }, required: ["html", "script", "fullDocument"], additionalProperties: false },
         annotations: {
             readOnlyHint: true,
             openWorldHint: false,
@@ -217,6 +225,7 @@ export async function dispatchTool(toolName, rawArgs, _ctx = {}) {
             }
             return {
                 content: withDisclaimer([{ type: "text", text: body.join("\n") }]),
+                structuredContent: { ...result },
             };
         }
         // ── generate_ar_logger ────────────────────────────────────────────────
@@ -296,6 +305,7 @@ export async function dispatchTool(toolName, rawArgs, _ctx = {}) {
                     port: args.port,
                     recordingName: args.recordingName,
                     spawnViewer: args.spawnViewer,
+                    shareBaseUrl: args.shareBaseUrl,
                 });
             }
             catch (err) {
@@ -384,6 +394,7 @@ export async function dispatchTool(toolName, rawArgs, _ctx = {}) {
                         ].join("\n"),
                     },
                 ]),
+                structuredContent: { ...result },
             };
         }
         // ── explain_concept ───────────────────────────────────────────────────

@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    io.github.sceneview.ExperimentalSceneViewApi::class,
+)
 
 package io.github.sceneview.demo.common.placement
 
@@ -39,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -89,6 +91,7 @@ fun PlacementChooserScreen(
     wallMode: Boolean = false,
     onWallModeChange: (Boolean) -> Unit = {},
 ) {
+    val snapshot = rememberPlacementSnapshot(models)
     val armedModel = models.armed(picker)
     val ctaState = placementCtaState(arSupported = arSupported, hasArmedModel = armedModel != null)
 
@@ -184,7 +187,6 @@ fun PlacementChooserScreen(
             Text(
                 text = stringResource(R.string.ar_placement_chooser_headline),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(SceneViewTokens.Space.xs))
             Text(
@@ -234,6 +236,7 @@ fun PlacementChooserScreen(
                         Box(modifier = Modifier.weight(1f)) {
                             PlacementModelCard(
                                 model = model,
+                                snapshot = snapshot,
                                 selected = model.id == picker.selectedId,
                                 onClick = { picker.selectedId = model.id },
                             )
@@ -315,7 +318,7 @@ private fun PlacementChooserCta(
                         } else {
                             stringResource(R.string.ar_placement_cta)
                         },
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge,
                     )
                 }
                 // A disabled button with no sentence under it is the app refusing without

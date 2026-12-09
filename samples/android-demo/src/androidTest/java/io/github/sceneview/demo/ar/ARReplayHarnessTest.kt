@@ -7,7 +7,10 @@ import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import io.github.sceneview.ar.replay.ARReplayCheck
 import io.github.sceneview.ar.replay.ARReplayCheckResult
 import io.github.sceneview.ar.replay.ARReplayMetrics
@@ -18,6 +21,10 @@ import io.github.sceneview.ar.replay.evaluateReplay
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.demoPackage
+import io.github.sceneview.demo.demos.internal.RerunCapturePack
+import io.github.sceneview.demo.demos.internal.RerunReplayAssets
+import io.github.sceneview.demo.demos.internal.RerunSessionSource
+import io.github.sceneview.demo.demos.internal.RerunSessionStore
 import io.github.sceneview.demo.isArDemo
 import io.github.sceneview.demo.mainActivityComponent
 import org.json.JSONArray
@@ -28,10 +35,11 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.util.regex.Pattern
 
 /**
- * **AR replay harness**: every AR demo replays a recorded ARCore session on an emulator, and each
- * one is graded on what it shows, not only on surviving the launch (umbrella
+ * **AR replay harness**: every session-based AR demo replays a recorded ARCore session on an
+ * emulator and is graded on what it shows, not only on surviving the launch (umbrella
  * [#1560](https://github.com/sceneview/sceneview/issues/1560), first slice #1565).
  *
  * ## How every demo replays
@@ -41,10 +49,14 @@ import java.io.File
  * `LocalARSessionProbe`), and every `ARSceneView` below it replays the recording: one injection
  * point, no per-demo wiring. The same probe counts the frames each demo consumed and measures it.
  *
+ * Demos behind an entry button ([ENTRY_TAPS]) are tapped after the new probe arrives, retrying
+ * until the button disappears. The dollhouse gets a temporary kept showcase scan, removed after
+ * that demo, so it opens AR rather than its empty state.
+ *
  * ## What is checked, per demo ([checksFor])
  *
- * - [ARReplayCheck.REPLAYED]: the recording advanced at least a few frames (every demo);
- * - [ARReplayCheck.SCENE_BRIGHTNESS]: the middle of the screen is not dark (every demo) — the
+ * - [ARReplayCheck.REPLAYED]: the recording advanced at least five frames (session demos);
+ * - [ARReplayCheck.SCENE_BRIGHTNESS]: the middle of the screen is not dark (session demos) — the
  *   "dark render" defect;
  * - [ARReplayCheck.PLANE]: a plane tracked within N frames (plane and placement demos);
  * - [ARReplayCheck.ANCHOR]: an anchor is tracking (placement demos);
@@ -74,15 +86,20 @@ import java.io.File
  * ## Verdicts (`ar-qa-summary.json`, `Download/SceneView/`)
  *
  * - `replayed`: frames advanced and every check of the demo passed;
- * - `failed`: frames advanced but a check failed — a product regression, with the measured value;
- * - `skipped`: no frame advanced. ARCore dataset playback does not run on every emulator
+ * - `flaky-retried`: one tracking-only failure followed by a successful fresh replay; both attempts kept;
+ * - `failed`: at least five frames advanced, but a check or the entry transition failed;
+ * - `skipped`: fewer than five frames advanced. ARCore dataset playback does not run on every emulator
  *   (#1645, #2620), so this is reported as an environment limitation, never as a pass;
- * - `alive`: the demo opens no AR session on its first screen ([NO_SESSION_ON_ENTRY]), so there is
- *   nothing to replay; it survived the launch;
+ * - `alive`: the phone-only reference poses (`ar-xr`, [NO_SESSION_ON_ENTRY]) open no AR session;
+ *   the demo survived the launch;
  * - `crashed`: the process died.
  *
  * A downscaled screenshot of each demo, taken at grading time, is saved to
- * `Download/SceneView/ar-replay/<key>.png` so the verdict can be checked by eye.
+ * `Download/SceneView/ar-replay/<key>.png` so the verdict can be checked by eye. With
+ * `-e ar_final_hold_ms <ms>` (CI passes it), the demo keeps replaying that long after grading
+ * and its last image is saved as `<key>-final.png`: the counters can say "anchored, one model"
+ * while nothing is drawn (an anchor lost right after placement, a model off screen), and only
+ * the last image shows the model in the room.
  */
 @RunWith(AndroidJUnit4::class)
 class ARReplayHarnessTest {
@@ -95,6 +112,9 @@ class ARReplayHarnessTest {
     private var shardCount: Int = 1
     private var demoFilter: Set<String>? = null
     private var hideModels: Boolean = false
+
+    /** `-e ar_final_hold_ms`: how long a demo keeps replaying after grading before its last image. */
+    private var finalHoldMillis: Long = 0L
     private var corpusDir: String = DEFAULT_CORPUS_DIR
 
     @Before
@@ -106,6 +126,10 @@ class ARReplayHarnessTest {
         // test class, wiping any prior `pm grant`. Without CAMERA the AR demos
         // block at the permission prompt instead of mounting the ARSceneView.
         device.executeShellCommand("pm grant $demoPackage android.permission.CAMERA")
+        // ar-geospatial-anchors asks for location first: without these it sat behind the
+        // system dialog and replayed 0 frames (run 46887600248).
+        device.executeShellCommand("pm grant $demoPackage android.permission.ACCESS_FINE_LOCATION")
+        device.executeShellCommand("pm grant $demoPackage android.permission.ACCESS_COARSE_LOCATION")
         device.wakeUp()
         device.executeShellCommand("wm dismiss-keyguard")
     }
@@ -142,8 +166,27 @@ class ARReplayHarnessTest {
         try {
             for (item in items) {
                 writeSummary(results, inProgress = item.key, plannedDemos = planned, recordings)
-                results += replayDemo(item)
-                // Land on the launcher between demos so onNewIntent fires cleanly next time.
+                val first = replayDemo(item)
+                results += first
+                if (ReplayHarnessPolicy.canRetry(
+                        first.verdict, first.observation, first.checks, first.reason,
+                        first.runtimeFailure, hideModels,
+                    )
+                ) {
+                    // Persist the failed attempt BEFORE relaunching: a crash during retry must
+                    // leave a red verdict, never silently recover the previous summary.
+                    results[results.lastIndex] = first.copy(attempts = listOf(first))
+                    writeSummary(results, inProgress = item.key, plannedDemos = planned, recordings)
+                    device.pressHome()
+                    val second = replayDemo(item.copy(attempt = 2))
+                    results[results.lastIndex] = second.copy(
+                        verdict = if (second.verdict == VERDICT_REPLAYED) VERDICT_FLAKY_RETRIED
+                            else if (second.verdict == VERDICT_SKIPPED) VERDICT_FAILED else second.verdict,
+                        attempts = listOf(first, second),
+                    )
+                }
+                writeSummary(results, inProgress = null, plannedDemos = planned, recordings)
+                // Land on the launcher between demos; each launch creates a fresh activity.
                 device.pressHome()
             }
         } finally {
@@ -162,16 +205,16 @@ class ARReplayHarnessTest {
         assertTrue(
             "AR replay harness: ${failed.size}/${results.size} demo(s) failed a check — " +
                 failed.joinToString("; ") { r ->
-                    r.key + ": " + r.checks.filterNot { it.passed }
-                        .joinToString { "${it.check} ${it.measured} (want ${it.expected})" }
+                    r.key + ": " + (r.reason ?: r.checks.filterNot { it.passed }
+                        .joinToString { "${it.check} ${it.measured} (want ${it.expected})" })
                 } + ". Full verdict: $summaryPath",
             failed.isEmpty(),
         )
-        // Honesty gate (#1645): if not a single frame replayed anywhere, the AR leg cannot be
-        // graded a pass. Reported as skipped, with the reason in the summary.
+        // Honesty gate (#1645): every session demo must advance enough frames to be graded.
+        // Missing replay is reported as skipped, with the reason in the summary.
         val skipped = results.filter { it.verdict == VERDICT_SKIPPED }
         assumeTrue(
-            "AR replay harness SKIPPED: ${skipped.size}/${results.size} demo(s) replayed 0 " +
+            "AR replay harness SKIPPED: ${skipped.size}/${results.size} demo(s) replayed fewer than 5 " +
                 "frames — $REASON_NO_FRAMES. Full verdict: $summaryPath",
             skipped.isEmpty(),
         )
@@ -180,19 +223,47 @@ class ARReplayHarnessTest {
     // ── Per-demo replay ─────────────────────────────────────────────────────
 
     private fun replayDemo(item: ReplayItem): DemoResult {
+        if (item.demoId != "ar-splat-room") return replayLaunchedDemo(item)
+        val store = RerunSessionStore(File(context.filesDir, "rerun/sessions"))
+        val capture = RerunCapturePack(
+            context.assets.open(RerunReplayAssets.MANIFEST).use { it.readBytes() },
+            context.assets.open(RerunReplayAssets.LOG).use { it.readBytes() },
+            context.assets.open(RerunReplayAssets.MEDIA).use { it.readBytes() },
+        )
+        val session = store.save(capture, "AR replay harness showcase", RerunSessionSource.Recorded)
+        try {
+            return replayLaunchedDemo(item)
+        } finally {
+            // Delete only the new UUID directory returned by this save, never other kept scans.
+            store.directoryOf(session.id).deleteRecursively()
+        }
+    }
+
+    private fun replayLaunchedDemo(item: ReplayItem): DemoResult {
         val previousProbe = DemoSettings.arReplayProbe
         launchDemo(item.demoId, item.recording.file.absolutePath)
         val probe = awaitNewProbe(previousProbe)
+        // Taking the intent installs a probe before the Compose scene is mounted. Confirm
+        // that this package is actually in front before spending its observation budget.
+        val foreground = device.wait(Until.hasObject(By.pkg(demoPackage)), PROBE_WAIT_MILLIS)
+        val entryFailure = if (!foreground) "demo did not reach the foreground" else ENTRY_TAPS[item.demoId]?.let { pattern ->
+            if (probe == null) REASON_NO_PROBE else tapEntryUntilGone(pattern)
+        }
         val checks = checksFor(item.demoId)
 
         // Poll until the demo shows what it is graded on, or the window closes.
         val start = SystemClock.uptimeMillis()
         var observation = probe?.observe() ?: ARReplayObservation(frames = 0)
+        var observationEnd: String
         while (true) {
             val elapsed = SystemClock.uptimeMillis() - start
-            if (elapsed >= MAX_WINDOW_MILLIS) break
-            if (elapsed >= MIN_WINDOW_MILLIS && isSettled(observation, checks)) break
-            if (!isDemoProcessAlive()) break
+            val end = if (item.demoId in NO_SESSION_ON_ENTRY && elapsed >= NO_SESSION_WINDOW_MILLIS) {
+                "no-session"
+            } else ReplayHarnessPolicy.observationEnd(elapsed, observation, checks)
+            if (end != null || entryFailure != null || !isDemoProcessAlive()) {
+                observationEnd = end ?: "entry-or-process-failure"
+                break
+            }
             SystemClock.sleep(POLL_MILLIS)
             observation = probe?.observe() ?: observation
         }
@@ -213,25 +284,78 @@ class ARReplayHarnessTest {
         val results = evaluateReplay(observation, checks)
         val verdict = when {
             observation.frames >= MIN_REPLAYED_FRAMES ->
-                if (results.all { it.passed }) VERDICT_REPLAYED else VERDICT_FAILED
+                if (entryFailure == null && results.all { it.passed }) VERDICT_REPLAYED else VERDICT_FAILED
             item.demoId in NO_SESSION_ON_ENTRY -> VERDICT_ALIVE
             else -> VERDICT_SKIPPED
         }
-        val reason = when (verdict) {
+        val reason = if (entryFailure != null) entryFailure else when (verdict) {
             VERDICT_SKIPPED -> if (probe == null) REASON_NO_PROBE else REASON_NO_FRAMES
             VERDICT_ALIVE -> REASON_NO_SESSION
             else -> null
         }
-        return DemoResult(item, verdict, observation, results, reason)
+        val observationMillis = SystemClock.uptimeMillis() - start
+        val final = if (finalHoldMillis > 0 && verdict != VERDICT_SKIPPED) {
+            captureFinalImage(item.key, item.captureKey, probe)
+        } else {
+            null
+        }
+        // Never confuse guest boot kills with an app exception. Each CI shard has its own
+        // app process; using all logs from that PID is conservative across corpus entries.
+        val log = device.executeShellCommand("logcat -d --pid=${android.os.Process.myPid()} -v brief")
+        val runtimeFailure = ReplayHarnessPolicy.hasRuntimeFailure(log)
+        // A crash during the final hold is still a crash, never a tracking-only retry.
+        return DemoResult(
+            item, if (isDemoProcessAlive()) verdict else VERDICT_CRASHED,
+            observation, results, reason, final,
+            observationEnd = observationEnd,
+            observationMillis = observationMillis,
+            runtimeFailure = runtimeFailure,
+        )
     }
 
-    /** Every frame-count-independent signal a check waits for has arrived. */
-    private fun isSettled(o: ARReplayObservation, checks: Set<ARReplayCheck>): Boolean {
-        if (o.frames < MIN_REPLAYED_FRAMES) return false
-        if (ARReplayCheck.PLANE in checks && o.firstPlaneFrame == null) return false
-        if (ARReplayCheck.ANCHOR in checks && o.trackedAnchors == 0) return false
-        if (ARReplayCheck.MODEL_COVERAGE in checks && (o.coverage?.rect == null)) return false
-        return true
+    /** A disabled CTA still has text; only its disappearance confirms the transition to AR. */
+    private fun tapEntryUntilGone(pattern: Pattern): String? {
+        val selector = By.text(pattern)
+        val deadline = SystemClock.uptimeMillis() + ENTRY_TAP_WAIT_MILLIS
+        var found = false
+        while (SystemClock.uptimeMillis() < deadline && isDemoProcessAlive()) {
+            val remaining = deadline - SystemClock.uptimeMillis()
+            if (remaining <= 0) break
+            val button = device.wait(Until.findObject(selector), minOf(ENTRY_TAP_RETRY_MILLIS, remaining))
+            if (button == null) {
+                if (found) return null
+                continue
+            }
+            found = true
+            try {
+                button.click()
+                val wait = minOf(ENTRY_TAP_RETRY_MILLIS, deadline - SystemClock.uptimeMillis())
+                if (wait > 0 && device.wait(Until.gone(selector), wait)) return null
+            } catch (_: StaleObjectException) {
+                // The chooser recomposed: find the current button and try again.
+            }
+        }
+        return if (found) "entry button matching '$pattern' never went away within 30 s"
+        else "entry button matching '$pattern' never appeared within 30 s"
+    }
+
+    /** Lets the demo run [finalHoldMillis] more, then saves its last image as `<key>-final.png`. */
+    private fun captureFinalImage(key: String, captureKey: String, probe: ARReplayProbe?): ARReplayObservation? {
+        val end = SystemClock.uptimeMillis() + finalHoldMillis
+        while (SystemClock.uptimeMillis() < end && isDemoProcessAlive()) SystemClock.sleep(POLL_MILLIS)
+        if (!isDemoProcessAlive()) return null
+        // Observed with the image, so the board can say whether a missing model is a lost anchor
+        // (as ARMV#447) or a model that tracks but does not draw.
+        val final = probe?.observe()
+        val full = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            ?: return final
+        val w = FINAL_SHOT_WIDTH
+        val h = (full.height.toFloat() / full.width * w).toInt().coerceAtLeast(1)
+        val shot = Bitmap.createScaledBitmap(full, w, h, true)
+        full.recycle()
+        saveScreenshot("$captureKey-final", shot.copy(Bitmap.Config.ARGB_8888, false))
+        saveScreenshot("$key-final", shot)
+        return final
     }
 
     /**
@@ -275,7 +399,8 @@ class ARReplayHarnessTest {
 
     private data class Recording(val name: String, val file: File, val deployed: Boolean)
 
-    private data class ReplayItem(val demoId: String, val recording: Recording) {
+    private data class ReplayItem(val demoId: String, val recording: Recording, val attempt: Int = 1) {
+        val captureKey: String get() = "$key-attempt$attempt"
         /** The demo id for the bundled clip, `id@clip` for a corpus clip. */
         val key: String
             get() = if (recording.name == BUNDLED_RECORDING) demoId else "$demoId@${recording.name}"
@@ -311,7 +436,7 @@ class ARReplayHarnessTest {
     private fun launchDemo(demoSlug: String, playbackFile: String) {
         device.executeShellCommand(
             "am start -n $mainActivityComponent " +
-                "-f 0x14000000 " + // CLEAR_TOP | NEW_TASK so onNewIntent fires on re-launch
+                "-f 0x10008000 " + // NEW_TASK | CLEAR_TASK: fresh composition/session, even retrying the same demo
                 "--es demo $demoSlug " +
                 "--es ar_playback_file $playbackFile" +
                 if (hideModels) " --ez ar_qa_hide_models true" else "",
@@ -328,6 +453,7 @@ class ARReplayHarnessTest {
             ?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet()
             ?.takeIf { it.isNotEmpty() }
         hideModels = arguments.getString("ar_hide_models") == "true"
+        finalHoldMillis = arguments.getString("ar_final_hold_ms")?.toLongOrNull()?.coerceIn(0L, 60_000L) ?: 0L
         corpusDir = arguments.getString("ar_corpus_dir")?.takeIf { it.isNotBlank() } ?: DEFAULT_CORPUS_DIR
     }
 
@@ -339,6 +465,12 @@ class ARReplayHarnessTest {
         val observation: ARReplayObservation,
         val checks: List<ARReplayCheckResult>,
         val reason: String? = null,
+        /** The probe again when the last image is taken: did the anchor and the model last? */
+        val final: ARReplayObservation? = null,
+        val observationEnd: String? = null,
+        val observationMillis: Long = 0L,
+        val attempts: List<DemoResult> = emptyList(),
+        val runtimeFailure: Boolean = false,
     ) {
         val key: String get() = item.key
     }
@@ -357,8 +489,7 @@ class ARReplayHarnessTest {
         plannedDemos: List<String>,
         recordings: List<Recording>,
     ): String {
-        val demos = JSONArray()
-        for (r in results) {
+        fun resultJson(r: DemoResult): JSONObject {
             val o = r.observation
             val metrics = JSONObject()
                 .put("firstPlaneFrame", o.firstPlaneFrame ?: JSONObject.NULL)
@@ -381,21 +512,45 @@ class ARReplayHarnessTest {
                 .put("recording", r.item.recording.name)
                 .put("verdict", r.verdict)
                 .put("replayedFrames", o.frames)
+                .put("attempt", r.item.attempt)
+                .put("runtimeFailure", r.runtimeFailure)
+                .put("observationEnd", r.observationEnd ?: JSONObject.NULL)
+                .put("observationMillis", r.observationMillis)
+                .put("capture", "${r.item.captureKey}.png")
                 .put("metrics", metrics)
                 .put("checks", checks)
             if (r.reason != null) obj.put("reason", r.reason)
-            demos.put(obj)
+            r.final?.let { f ->
+                obj.put(
+                    "final",
+                    JSONObject()
+                        .put("frames", f.frames)
+                        .put("trackedAnchors", f.trackedAnchors)
+                        .put("visibleModels", f.visibleModels)
+                        .put("coverage", f.coverage?.fraction?.toDouble() ?: JSONObject.NULL),
+                )
+            }
+            if (r.attempts.isNotEmpty()) obj.put("attempts", JSONArray().also { attempts ->
+                r.attempts.forEach { attempts.put(resultJson(it)) }
+            })
+            return obj
         }
+        val demos = JSONArray().also { array -> results.forEach { array.put(resultJson(it)) } }
         // Save the screenshot of the demo just graded next to the summary.
-        results.lastOrNull()?.let { r -> lastShot?.let { saveScreenshot(r.key, it) } }
+        results.lastOrNull()?.let { r -> lastShot?.let {
+            // Keep the existing board filename as well as immutable per-attempt evidence.
+            saveScreenshot(r.item.captureKey, it.copy(Bitmap.Config.ARGB_8888, false))
+            saveScreenshot(r.key, it)
+        } }
         lastShot = null
 
         val root = JSONObject()
             .put("harness", "ar-replay")
             .put("recording", recordings.joinToString(",") { it.name })
             .put("hideModels", hideModels)
-            .put("passed", results.count { it.verdict == VERDICT_REPLAYED || it.verdict == VERDICT_ALIVE })
-            .put("replayed", results.count { it.verdict == VERDICT_REPLAYED })
+            .put("passed", results.count { it.verdict in setOf(VERDICT_REPLAYED, VERDICT_FLAKY_RETRIED, VERDICT_ALIVE) })
+            .put("replayed", results.count { it.verdict in setOf(VERDICT_REPLAYED, VERDICT_FLAKY_RETRIED) })
+            .put("flakyRetried", results.count { it.attempts.isNotEmpty() })
             .put("skipped", results.count { it.verdict == VERDICT_SKIPPED })
             .put("failed", results.count { it.verdict == VERDICT_CRASHED || it.verdict == VERDICT_FAILED })
             .put("total", results.size)
@@ -453,18 +608,17 @@ class ARReplayHarnessTest {
         const val BUNDLED_RECORDING = "bundled-pixel9-sample.mp4"
         const val DEFAULT_CORPUS_DIR = "/sdcard/Download/SceneView/ar-corpus"
 
-        /** Every demo gets at least this long before it is graded. */
-        const val MIN_WINDOW_MILLIS = 7_000L
-
-        /** A demo still waiting for a plane, an anchor or a model is graded at this point. */
-        const val MAX_WINDOW_MILLIS = 25_000L
         const val POLL_MILLIS = 250L
+        /** Preserve the original survival window for reference demos that open no session. */
+        const val NO_SESSION_WINDOW_MILLIS = 25_000L
         /** Cap on waiting for the app to take the launch intent (see [awaitNewProbe]). */
         const val PROBE_WAIT_MILLIS = 120_000L
         const val SHOT_WIDTH = 360
+        const val FINAL_SHOT_WIDTH = 540
         const val MIN_REPLAYED_FRAMES = 5
 
         const val VERDICT_REPLAYED = "replayed"
+        const val VERDICT_FLAKY_RETRIED = "flaky-retried"
         const val VERDICT_FAILED = "failed"
         const val VERDICT_ALIVE = "alive"
         const val VERDICT_SKIPPED = "skipped"
@@ -477,10 +631,22 @@ class ARReplayHarnessTest {
             mapOf("ar-rerun" to listOf("ar-rerun", REPLAY_DEMO_ID))
 
         /**
-         * Demos whose first screen opens no AR session (a chooser, a dollhouse, reference
-         * poses): nothing replays until the user acts, so they are graded on surviving.
+         * Phone reference poses never open a camera or an AR session, so only survival is graded.
          */
-        val NO_SESSION_ON_ENTRY = setOf("ar-placement", "ar-splat-room", "ar-xr")
+        val NO_SESSION_ON_ENTRY = setOf("ar-xr")
+
+        /**
+         * Demos that start AR from a chooser or preview: after the launch probe arrives, retry
+         * the CTA until it disappears, including while ARCore availability keeps it disabled.
+         */
+        val ENTRY_TAPS: Map<String, Pattern> = mapOf(
+            "spatial-answer" to Pattern.compile(Pattern.quote("View in your space")),
+            // The model name is required: a bare "Place in AR" is also Home's section chip, and
+            // the first tap could land there before the chooser is composed.
+            "ar-placement" to Pattern.compile("Place .+ in AR"),
+        )
+        private const val ENTRY_TAP_WAIT_MILLIS = 30_000L
+        private const val ENTRY_TAP_RETRY_MILLIS = 3_000L
 
         private val BASE = setOf(ARReplayCheck.REPLAYED, ARReplayCheck.SCENE_BRIGHTNESS)
         private val PLANES = BASE + ARReplayCheck.PLANE
@@ -496,20 +662,22 @@ class ARReplayHarnessTest {
          */
         val CHECKS: Map<String, Set<ARReplayCheck>> = buildMap {
             listOf(
-                "ar-cloud-anchor", "ar-depth-occlusion",
-                "ar-people-occlusion", "ar-image-stabilization",
+                "ar-placement", "ar-depth-occlusion", "ar-people-occlusion", "ar-image-stabilization",
             ).forEach { put(it, PLACEMENT) }
-            // The pool is procedural geometry anchored on the plane, not a ModelNode: model
-            // coverage cannot see it, so it is graded on the anchor it places.
-            put("ar-pool", PLANES + ARReplayCheck.ANCHOR)
+            // Hosting needs ARCORE_API_KEY, which CI builds do not carry: the demo shows "Cloud
+            // Anchors not configured" and places nothing (run 46887600248). Graded on the plane.
+            put("ar-cloud-anchor", PLANES)
+            // The pool and dollhouse use custom geometry, not a ModelNode: model coverage may
+            // not see them, so they are graded on the anchor they place.
+            listOf("ar-pool", "ar-splat-room").forEach { put(it, PLANES + ARReplayCheck.ANCHOR) }
             listOf("ar-plane-node", "ar-surfaces", "ar-measure").forEach { put(it, PLANES) }
         }
 
         fun checksFor(demoId: String): Set<ARReplayCheck> = CHECKS[demoId] ?: BASE
 
         const val REASON_NO_FRAMES =
-            "ARCore dataset playback advanced 0 frames — not supported on this emulator " +
-                "configuration (#1645, #2620); environment limitation, not graded a pass"
+            "ARCore dataset playback advanced fewer than 5 frames; replay was not proven " +
+                "(possibly unsupported emulator playback, #1645, #2620), not graded a pass"
         const val REASON_NO_PROBE =
             "no replay probe reached the app (release build, or the recording path was rejected)"
         const val REASON_NO_SESSION = "opens no AR session on its first screen; survived the launch"

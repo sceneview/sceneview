@@ -44,11 +44,11 @@ Inside the app, tap the "Save & Share" button to ask this sidecar to flush
 the current recording and print its path and viewing instructions. The sidecar prints:
 
     [rerun-bridge] saved 1234 events -> /home/you/.sceneview/recordings/2026-05-06_23-30-12.rrd
-    [rerun-bridge] view locally -> drop the .rrd file on https://sceneview.github.io/rerun/
-    [rerun-bridge] to share -> host the file at a public HTTPS address ending in .rrd with CORS enabled, then share https://sceneview.github.io/rerun/?url=<encoded-public-url>
+    [rerun-bridge] view locally -> drop the .rrd file on https://sceneview.dev/rerun/
+    [rerun-bridge] to share -> host the file at a public HTTPS address ending in .rrd with CORS enabled, then share https://sceneview.dev/rerun/?url=<encoded-public-url>
 
 To share, host the .rrd at a public https address that ends in .rrd and pass
-it to https://sceneview.github.io/rerun/?url=<encoded-url>. The host has to
+it to https://sceneview.dev/rerun/?url=<encoded-url>. The host has to
 allow cross-origin requests (CORS): a public GitHub repository's
 raw.githubusercontent.com link and GitHub Pages do, a GitHub release asset
 does not (checked 2026-10-13); an R2 or S3 bucket does with a CORS rule.
@@ -69,6 +69,7 @@ import sys
 from collections import deque
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote, urlsplit
 
 import numpy as np
 import rerun as rr
@@ -89,7 +90,7 @@ APPLICATION_ID = "sceneview-ar-debug"
 POINT_COLOR = (255, 150, 60)
 TRAIL_COLOR = (120, 220, 160)
 DEFAULT_SAVE_DIR = Path.home() / ".sceneview" / "recordings"
-SHARE_BASE_URL = "https://sceneview.github.io/rerun/"
+SHARE_BASE_URL = "https://sceneview.dev/rerun/"
 
 
 def _quat(xyzw: list[float]) -> rr.Quaternion:
@@ -313,10 +314,15 @@ def _timestamp_filename() -> str:
 
 def _print_save_instructions() -> None:
     """Explain local viewing and sharing without inventing a hosted address."""
-    print(f"[rerun-bridge] view locally -> drop the .rrd file on {SHARE_BASE_URL}", flush=True)
+    # Keep URI delimiters and existing percent escapes when encoding the viewer URL.
+    viewer_url = quote(SHARE_BASE_URL, safe=":/?#[]@!$&'()*+,;=%")
+    viewer = urlsplit(viewer_url)
+    query = f"{viewer.query}&" if viewer.query else ""
+    share_url = viewer._replace(query=query + "url=<encoded-public-url>").geturl()
+    print(f"[rerun-bridge] view locally -> drop the .rrd file on {viewer_url}", flush=True)
     print(
         f"[rerun-bridge] to share -> host the file at a public HTTPS address ending in .rrd "
-        f"with CORS enabled, then share {SHARE_BASE_URL}?url=<encoded-public-url>",
+        f"with CORS enabled, then share {share_url}",
         flush=True,
     )
 

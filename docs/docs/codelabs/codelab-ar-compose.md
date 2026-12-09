@@ -1,8 +1,15 @@
-# CodeLab: AR with Jetpack Compose — SceneView
+---
+title: "Codelab: AR with Jetpack Compose"
+description: "Build an ARCore app with SceneView and Jetpack Compose: plane detection, an anchored model, depth occlusion and a status overlay."
+---
+
+# Codelab: AR with Jetpack Compose
 
 **Time:** ~20 minutes
-**Prerequisites:** Complete the [3D CodeLab](codelab-3d-compose.md) first, or have basic SceneView knowledge
-**What you'll build:** An AR scene that detects horizontal planes and places a 3D model anchored to the physical world
+
+**Prerequisites:** Complete the [3D codelab](codelab-3d-compose.md) first, or have basic SceneView knowledge.
+
+**What you'll build:** An AR scene that detects horizontal planes and places a 3D model anchored to the physical world.
 
 ---
 
@@ -12,7 +19,7 @@
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:arsceneview:4.76.0")
+    implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 }
 ```
 
@@ -42,19 +49,45 @@ This codelab builds an AR Required app: it overrides the library's value with
 
 ### Runtime camera permission
 
-Request the camera permission before showing the AR scene. The simplest way:
+Request the camera permission before showing the AR scene. The platform API is enough, no
+extra library: `activity-compose` (already pulled in by Compose) provides the launcher.
 
 ```kotlin
-val cameraPermissionState = rememberPermissionState(Manifest.permission.CAMERA)
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 
-LaunchedEffect(Unit) {
-    cameraPermissionState.launchPermissionRequest()
-}
+@Composable
+fun CameraPermissionGate(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    var granted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted = it }
 
-if (cameraPermissionState.status.isGranted) {
-    ARViewerScreen()
+    LaunchedEffect(Unit) {
+        if (!granted) launcher.launch(Manifest.permission.CAMERA)
+    }
+
+    if (granted) content()
 }
 ```
+
+Call it as `CameraPermissionGate { ARViewerScreen() }`.
 
 ---
 
@@ -74,7 +107,7 @@ When `anchor` becomes non-null, `AnchorNode` enters the composition. When it's c
 
 ---
 
-## Step 3 — The empty ARScene
+## Step 3 — The empty ARSceneView
 
 ```kotlin
 @Composable
@@ -85,7 +118,7 @@ fun ARViewerScreen() {
 
 Run on a physical device. You'll see the camera feed — that's `ARCameraStream` rendering the device camera as the scene background, enabled by default.
 
-Walk around slowly so ARCore can initialise.
+Walk around slowly so ARCore can initialize.
 
 ---
 
@@ -98,7 +131,7 @@ var anchor by remember { mutableStateOf<Anchor?>(null) }
 
 ARSceneView(
     modifier = Modifier.fillMaxSize(),
-    planeRenderer = true,    // shows the AR grid on detected planes
+    planeRenderer = true,    // enabled by default; draws surface dots/marks on detected planes
     onSessionUpdated = { _, frame ->
         // Create an anchor on the first detected horizontal plane
         if (anchor == null) {
@@ -110,7 +143,7 @@ ARSceneView(
 )
 ```
 
-Run the app. Point the camera at a flat surface (floor, table). The AR grid appears when ARCore detects the plane.
+Run the app. Point the camera at a flat surface (floor, table). Plane markers appear when ARCore detects the plane (`planeRenderer` is `true` by default).
 
 `anchor` is still null — we haven't put anything in the scene yet.
 
@@ -157,23 +190,37 @@ ARSceneView(
 
 Run on device. When a horizontal plane is detected, the model appears on it — physically placed in your room.
 
+### Real-size product placement
+
+For products authored in meters, preserve their dimensions: omit `scaleToUnits`
+and set `centerOrigin = Position(0f, -1f, 0f)` on `ModelNode` to ground the bottom
+of the model at the anchor. Verify the source model's units before placing it.
+The 30 cm model above is an inspection example rather than a real-size product.
+
 ---
 
 ## Step 6 — Configure the AR session
 
-Enable depth and HDR light estimation for a more realistic result:
+Enable depth occlusion and configure the AR session (`ENVIRONMENTAL_HDR` light estimation is already the default in `ARSceneView`):
 
 ```kotlin
+val materialLoader = rememberMaterialLoader(engine)
+
 ARSceneView(
     // ...
+    materialLoader = materialLoader,
+    cameraStream = rememberARCameraStream(materialLoader).apply {
+        // Required for virtual objects to occlude behind real ones
+        isDepthOcclusionEnabled = true
+    },
     sessionConfiguration = { session, config ->
-        // Depth — makes virtual objects occlude behind real ones
+        // Depth — provides per-pixel depth for occlusion
         config.depthMode =
             if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
                 Config.DepthMode.AUTOMATIC
             else Config.DepthMode.DISABLED
 
-        // Light estimation — matches virtual lighting to the real room
+        // Light estimation — matches virtual lighting to the real room (default)
         config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
 
         // Instant placement — model appears immediately, then locks to plane
@@ -182,19 +229,19 @@ ARSceneView(
 )
 ```
 
-With `ENVIRONMENTAL_HDR`, `ARScene` automatically updates the scene's `IndirectLight` every frame using ARCore's light estimation. The model lights match the room.
+`sceneUnderstanding = SceneUnderstanding(occlusion = true)` turns on depth occlusion in the camera stream, but it does not enable ARCore's depth mode: keep the `config.depthMode` line above. With `ENVIRONMENTAL_HDR`, `ARSceneView` automatically updates the scene's `IndirectLight` every frame using ARCore's light estimation. The model lights match the room.
 
 ---
 
 ## Step 7 — Make it interactive
 
-Add `isEditable = true` to `ModelNode` for free pinch-to-scale and drag-to-rotate:
+Add `isEditable = true` to `ModelNode` for free pinch-to-scale and two-finger twist-to-rotate:
 
 ```kotlin
 ModelNode(
     modelInstance = instance,
     scaleToUnits = 0.3f,
-    isEditable = true   // pinch-to-scale + drag-to-rotate, zero extra code
+    isEditable = true   // pinch-to-scale + two-finger rotate, zero extra code
 )
 ```
 
@@ -205,7 +252,7 @@ ARSceneView(
     // ...
     onGestureListener = rememberOnGestureListener(
         onSingleTapConfirmed = { event, _ ->
-            // Tap anywhere to move the anchor
+            // Tap to clear the anchor; the next plane update re-anchors the model at the plane center
             anchor?.detach()
             anchor = null
         }
@@ -232,7 +279,7 @@ Box(modifier = Modifier.fillMaxSize()) {
             shape = MaterialTheme.shapes.medium
         ) {
             Text(
-                text = if (anchor == null) "Point at a flat surface" else "Tap to move",
+                text = "Point at a flat surface",
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium
             )
@@ -245,12 +292,41 @@ Box(modifier = Modifier.fillMaxSize()) {
 
 ## Step 9 — Complete code
 
+The whole screen as one file, imports included. It compiles as is against `arsceneview`
+{{ sceneview_version }}; put the model at `src/main/assets/models/toy_car.glb`.
+
 ```kotlin
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.google.ar.core.Anchor
+import com.google.ar.core.Config
+import com.google.ar.core.Plane
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.arcore.createAnchorOrNull
+import io.github.sceneview.ar.arcore.getUpdatedPlanes
+import io.github.sceneview.ar.rememberARCameraNode
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberOnGestureListener
+
 @Composable
 fun ARViewerScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
 
     val modelInstance = rememberModelInstance(modelLoader, "models/toy_car.glb")
 
@@ -321,6 +397,5 @@ fun ARViewerScreen() {
 - **Image tracking** → `AugmentedImageNode` — overlay content on printed images or magazine covers
 - **Cloud anchors** → `CloudAnchorNode` — share AR experiences between devices
 - **Face effects** → `AugmentedFaceNode` with front camera
-- **Hit result cursor** → `HitResultNode(xPx, yPx)` — a placement reticle that follows the center of the screen
-- **Explore samples** → See the [samples page](../samples.md) for AR model viewer, augmented image, cloud anchor, and more
-- **Building for iOS?** → See the [AR with SwiftUI codelab](codelab-ar-swiftui.md) for the equivalent experience using ARKit
+- **Hit result cursor** → `HitResultNode(xPx, yPx)` follows real-time hit tests at the given view coordinates (supply child content, or use `PlacementReticle(xPx, yPx)` for a built-in reticle)
+- **Explore samples** → See the [samples page](../samples.md) for the Android 3D/AR demo catalog and code recipes

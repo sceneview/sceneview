@@ -105,6 +105,7 @@ import io.github.sceneview.ar.node.PointCloudNode
 import io.github.sceneview.ar.node.PoseNode
 import io.github.sceneview.ar.node.TrackableNode
 import io.github.sceneview.ar.replay.LocalARSessionProbe
+import io.github.sceneview.ar.replay.beforeARSessionUpdate
 import io.github.sceneview.ar.scene.PlaneRenderer
 import io.github.sceneview.ar.scene.PlaneRendererBase
 import io.github.sceneview.ar.scene.SceneUnderstanding
@@ -139,13 +140,142 @@ import io.github.sceneview.rememberARView
 import io.github.sceneview.safeDestroyEnvironment
 import io.github.sceneview.sortTransformsIfUnsorted
 import io.github.sceneview.safeDestroyIndirectLight
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import java.io.File
 import java.util.EnumSet
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * Allowed URI schemes for [playbackDatasetUri] (#1845).
+ *
+ * ARCore's [com.google.ar.core.Session.setPlaybackDatasetUri] is documented for
+ * `content://` URIs from `MediaStore`, Storage Access Framework picker output, and
+ * `FileProvider`s. `file://` is also accepted for symmetry with the legacy
+ * [playbackDataset] [java.io.File] path. Anything else (`https://`, `data:`, custom schemes)
+ * is rejected at the SceneView boundary — passing those silently to ARCore either no-ops or
+ * fails with an opaque [com.google.ar.core.exceptions.PlaybackFailedException] from
+ * `session.resume()`.
+ *
+ * Exposed as `internal` (not `private`) so the unit-test suite can pin the scheme set
+ * without instantiating a full Composable host.
+ */
+internal val PLAYBACK_DATASET_URI_ALLOWED_SCHEMES: Set<String> = setOf("content", "file")
+
+/**
+ * Returns true if [uri] is acceptable as a `playbackDatasetUri` (#1845).
+ *
+ * Extracted as a top-level pure function from the `require` inside [ARSceneView] so it can
+ * be unit-tested without a Compose host. Mirrors the Composable's contract: `null` is OK
+ * (no playback requested); a non-null URI must carry a [PLAYBACK_DATASET_URI_ALLOWED_SCHEMES]
+ * scheme.
+ */
+internal fun isAllowedPlaybackDatasetUri(uri: android.net.Uri?): Boolean =
+    uri == null || uri.scheme in PLAYBACK_DATASET_URI_ALLOWED_SCHEMES
+
+/**
+ * Node ticks, model uploads and presentation require an open session; `null` means no session.
+ * A nonfatal resume failure can publish [ARCoreAvailability.SessionFailed] while keeping the
+ * session open, so availability alone must not freeze scene work. Paused sessions are safe here:
+ * [ARSession.updateOrNull] independently gates native frame updates on resume.
+ */
+internal fun canTickARScene(sessionIsClosed: Boolean?): Boolean = sessionIsClosed == false
+
+/**
+ * Whether this view's camera is live for [shouldPresentARFrame] (#5137): the host lifecycle is
+ * resumed and no other `ARSceneView` holds the camera ([CameraArbiter]).
+ *
+ * Deliberately not `session.isResumed`: a non-fatal resume failure or a `session.pause()` made by
+ * the app keeps the host resumed, and those states keep drawing their nodes as before.
+ */
+internal fun isARCameraLive(hostIsResumed: Boolean, cameraInUseByAnotherSession: Boolean): Boolean =
+    hostIsResumed && !cameraInUseByAnotherSession
+
+/**
+ * The lifecycle gate of `ARSceneView`'s render loop (#5330): suspends until [isResumed] reads
+ * `true`. Returns `false` at once, without suspending or allocating, when the host is already
+ * resumed (the per-frame hot path), and `true` after it had to wait.
+ *
+ * A paused host must **park** the loop, not poll it. The loop used to spin on
+ * `if (!resumed) { delay(16); continue }`, which renders nothing yet wakes the main thread about
+ * 60 times a second for as long as the app stays in the background: ~11 % CPU on a Pixel 3a,
+ * until Android killed the process for excessive CPU. Suspending on the [StateFlow] schedules
+ * nothing until the lifecycle observer writes `true`, and resumes on that write itself, so the
+ * first frame after `ON_RESUME` is not delayed by a poll tick.
+ */
+internal suspend fun awaitHostResumed(isResumed: StateFlow<Boolean>): Boolean {
+    if (isResumed.value) return false
+    isResumed.first { it }
+    return true
+}
+
+/**
+ * Whether this tick's frame is submitted to the surface (#3108, #5137).
+ *
+ * A view whose camera stopped keeps the picture it last presented. ARCore stops the camera when
+ * the host pauses the session, and a frame drawn after that samples an external texture ARCore no
+ * longer feeds, which is driver-defined (#3373) and would explain the black reported on Back.
+ * Inside a `NavHost` the default lifecycle pauses the session as the exit transition *starts*, and
+ * the next vsync could still present such a frame, since the virtual content settle window (#3108)
+ * is open during any live AR session. The same applies to a view whose camera another
+ * `ARSceneView` took ([CameraArbiter]).
+ *
+ * Before the first camera image there is no picture worth keeping, so a view that has not shown the
+ * camera yet still presents virtual content as before. A new swap chain is owed a frame whatever
+ * the camera state: it holds no pixels at all, so a resize while the camera is stopped presents one
+ * frame over the stale camera texture rather than leave the surface empty.
+ *
+ * @param sessionIsClosed `null` without a session, see [canTickARScene].
+ * @param cameraIsLive see [isARCameraLive].
+ * @param hasCameraImage whether the camera stream has bound a camera image since it was built.
+ * @param hasNewArFrame whether this tick's `session.update()` returned a new camera image.
+ * @param sceneChanged whether virtual content changed (the settle window is open).
+ * @param framesOwed frames owed to a surface that holds no pixels yet.
+ */
+@Suppress("LongParameterList")
+internal fun shouldPresentARFrame(
+    sessionIsClosed: Boolean?,
+    cameraIsLive: Boolean,
+    hasCameraImage: Boolean,
+    hasNewArFrame: Boolean,
+    sceneChanged: Boolean,
+    framesOwed: Int,
+): Boolean = when {
+    !canTickARScene(sessionIsClosed) -> false
+    framesOwed > 0 -> true
+    !cameraIsLive && hasCameraImage -> false
+    else -> hasNewArFrame || sceneChanged
+}
+
+/**
+ * Tracks whether a `remember`ed value has genuinely changed since the last call, so a reactive
+ * `LaunchedEffect(value) { ... }` can tell "the caller changed this parameter" apart from its own
+ * mount-time execution (#2573).
+ *
+ * `LaunchedEffect(key)` always runs once when the composable enters composition, using whatever
+ * value the key starts with — not only on subsequent, genuine key changes. The typed `flashMode` /
+ * `Config.*Mode` reactivity below used to compare the *live session config* against the parameter
+ * directly; on mount, the session may already differ from the parameter's default (because
+ * `sessionConfiguration` is applied afterward and can override it, by design — see the params'
+ * KDoc). That first, spurious comparison silently reverted the callback's choice.
+ *
+ * A [ChangeGate] is seeded with the parameter's mount-time value, so [shouldApply] correctly
+ * returns `false` for that first call (nothing has "changed" yet) and only `true` once the
+ * caller actually recomposes with a different value.
+ */
+internal class ChangeGate<T>(initial: T) {
+    private var last: T = initial
+
+    fun shouldApply(next: T): Boolean {
+        if (last == next) return false
+        last = next
+        return true
+    }
+}
 
 /**
  * An ARCore session declared as Compose UI.
@@ -178,10 +308,9 @@ import java.util.concurrent.atomic.AtomicReference
  * ) {
  *     anchor?.let { a ->
  *         AnchorNode(anchor = a) {
- *             ModelNode(
- *                 modelInstance = rememberModelInstance(modelLoader, "models/helmet.glb"),
- *                 scaleToUnits = 0.5f
- *             )
+ *             rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+ *                 ModelNode(modelInstance = instance, scaleToUnits = 0.5f)
+ *             }
  *         }
  *     }
  * }
@@ -255,13 +384,17 @@ import java.util.concurrent.atomic.AtomicReference
  *                                 renderer, [PlaneRenderer]; `V1` and `V2` both draw with it.
  *                                 Kept so that existing calls compile and existing binaries
  *                                 link. Delete the argument.
+ * @param sceneUnderstanding       Optional high-level [SceneUnderstanding] bundle (occlusion,
+ *                                 lighting, plane visualization; `physics` is reserved) applied on
+ *                                 top of session config. It does not enable ARCore's depth mode.
  * @param cameraStream             [ARCameraStream] for camera texture rendering and occlusion.
  * @param view                     Filament [View] for this scene. Use [rememberARView] (default),
  *                                 which is tuned so the live camera background round-trips back to
  *                                 the original camera pixels (see `createARView`).
+ * @param renderQuality            Optional [RenderQuality] preset applied to [view].
  * @param isOpaque                 Whether the render target is opaque. Default `true`.
  * @param renderer                 Filament [Renderer]. Use [rememberRenderer].
- * @param scene                    Filament [SceneView] graph. Use [rememberScene].
+ * @param scene                    Filament [Scene] graph. Use [rememberScene].
  * @param environment              IBL + skybox environment. Use [rememberAREnvironment].
  * @param mainLightNode            Primary directional light. Use [rememberMainLightNode].
  * @param fillLightNode            Secondary fill light (softer ambient — opposite-side directional
@@ -297,6 +430,8 @@ import java.util.concurrent.atomic.AtomicReference
  *                                 should wire [onSessionFailure] only.
  * @param onSessionFailure         Typed [ARSessionFailure] callback (#1759). Fires alongside
  *                                 [onSessionFailed]; pick the one that matches your codebase.
+ * @param onPlaybackFailed         Called if configuring [playbackDataset] / [playbackDatasetUri] fails.
+ * @param onConfigDowngraded       Called when an unsupported ARCore [Config] mode is downgraded.
  * @param onSessionUpdated         Called once per AR frame before the scene is updated. An
  *                                 exception it throws is logged under its name (tag `SceneView`)
  *                                 and stays in that frame: the session and the frame loop carry on.
@@ -323,117 +458,12 @@ import java.util.concurrent.atomic.AtomicReference
  *                                 last presented image stays on screen. While another
  *                                 `ARSceneView` holds the camera, nodes keep ticking but nothing
  *                                 is drawn until the camera is back.
+ * @param cameraPermissionOverlay  Optional overlay shown when camera permission is denied; pass `null` to suppress.
+ * @param arCoreAvailabilityOverlay Optional overlay shown when ARCore is missing or unsupported; pass `null` to suppress.
+ * @param onARCoreAvailability     Callback invoked when ARCore availability state changes.
+ * @param onCameraPermissionStateChanged Callback invoked when camera permission state changes.
  * @param content                  Declare AR scene content using the [ARSceneScope] composable DSL.
  */
-/**
- * Allowed URI schemes for [playbackDatasetUri] (#1845).
- *
- * ARCore's [com.google.ar.core.Session.setPlaybackDatasetUri] is documented for
- * `content://` URIs from `MediaStore`, Storage Access Framework picker output, and
- * `FileProvider`s. `file://` is also accepted for symmetry with the legacy
- * [playbackDataset] [java.io.File] path. Anything else (`https://`, `data:`, custom schemes)
- * is rejected at the SceneView boundary — passing those silently to ARCore either no-ops or
- * fails with an opaque [com.google.ar.core.exceptions.PlaybackFailedException] from
- * `session.resume()`.
- *
- * Exposed as `internal` (not `private`) so the unit-test suite can pin the scheme set
- * without instantiating a full Composable host.
- */
-internal val PLAYBACK_DATASET_URI_ALLOWED_SCHEMES: Set<String> = setOf("content", "file")
-
-/**
- * Returns true if [uri] is acceptable as a `playbackDatasetUri` (#1845).
- *
- * Extracted as a top-level pure function from the `require` inside [ARSceneView] so it can
- * be unit-tested without a Compose host. Mirrors the Composable's contract: `null` is OK
- * (no playback requested); a non-null URI must carry a [PLAYBACK_DATASET_URI_ALLOWED_SCHEMES]
- * scheme.
- */
-internal fun isAllowedPlaybackDatasetUri(uri: android.net.Uri?): Boolean =
-    uri == null || uri.scheme in PLAYBACK_DATASET_URI_ALLOWED_SCHEMES
-
-/**
- * Node ticks, model uploads and presentation require an open session; `null` means no session.
- * A nonfatal resume failure can publish [ARCoreAvailability.SessionFailed] while keeping the
- * session open, so availability alone must not freeze scene work. Paused sessions are safe here:
- * [ARSession.updateOrNull] independently gates native frame updates on resume.
- */
-internal fun canTickARScene(sessionIsClosed: Boolean?): Boolean = sessionIsClosed == false
-
-/**
- * Whether this view's camera is live for [shouldPresentARFrame] (#5137): the host lifecycle is
- * resumed and no other `ARSceneView` holds the camera ([CameraArbiter]).
- *
- * Deliberately not `session.isResumed`: a non-fatal resume failure or a `session.pause()` made by
- * the app keeps the host resumed, and those states keep drawing their nodes as before.
- */
-internal fun isARCameraLive(hostIsResumed: Boolean, cameraInUseByAnotherSession: Boolean): Boolean =
-    hostIsResumed && !cameraInUseByAnotherSession
-
-/**
- * Whether this tick's frame is submitted to the surface (#3108, #5137).
- *
- * A view whose camera stopped keeps the picture it last presented. ARCore stops the camera when
- * the host pauses the session, and a frame drawn after that samples an external texture ARCore no
- * longer feeds, which is driver-defined (#3373) and would explain the black reported on Back.
- * Inside a `NavHost` the default lifecycle pauses the session as the exit transition *starts*, and
- * the next vsync could still present such a frame, since the virtual content settle window (#3108)
- * is open during any live AR session. The same applies to a view whose camera another
- * `ARSceneView` took ([CameraArbiter]).
- *
- * Before the first camera image there is no picture worth keeping, so a view that has not shown the
- * camera yet still presents virtual content as before. A new swap chain is owed a frame whatever
- * the camera state: it holds no pixels at all, so a resize while the camera is stopped presents one
- * frame over the stale camera texture rather than leave the surface empty.
- *
- * @param sessionIsClosed `null` without a session, see [canTickARScene].
- * @param cameraIsLive see [isARCameraLive].
- * @param hasCameraImage whether the camera stream has bound a camera image since it was built.
- * @param hasNewArFrame whether this tick's `session.update()` returned a new camera image.
- * @param sceneChanged whether virtual content changed (the settle window is open).
- * @param framesOwed frames owed to a surface that holds no pixels yet.
- */
-@Suppress("LongParameterList")
-internal fun shouldPresentARFrame(
-    sessionIsClosed: Boolean?,
-    cameraIsLive: Boolean,
-    hasCameraImage: Boolean,
-    hasNewArFrame: Boolean,
-    sceneChanged: Boolean,
-    framesOwed: Int,
-): Boolean = when {
-    !canTickARScene(sessionIsClosed) -> false
-    framesOwed > 0 -> true
-    !cameraIsLive && hasCameraImage -> false
-    else -> hasNewArFrame || sceneChanged
-}
-
-/**
- * Tracks whether a `remember`ed value has genuinely changed since the last call, so a reactive
- * `LaunchedEffect(value) { ... }` can tell "the caller changed this parameter" apart from its own
- * mount-time execution (#2573).
- *
- * `LaunchedEffect(key)` always runs once when the composable enters composition, using whatever
- * value the key starts with — not only on subsequent, genuine key changes. The typed `flashMode` /
- * `Config.*Mode` reactivity below used to compare the *live session config* against the parameter
- * directly; on mount, the session may already differ from the parameter's default (because
- * `sessionConfiguration` is applied afterward and can override it, by design — see the params'
- * KDoc). That first, spurious comparison silently reverted the callback's choice.
- *
- * A [ChangeGate] is seeded with the parameter's mount-time value, so [shouldApply] correctly
- * returns `false` for that first call (nothing has "changed" yet) and only `true` once the
- * caller actually recomposes with a different value.
- */
-internal class ChangeGate<T>(initial: T) {
-    private var last: T = initial
-
-    fun shouldApply(next: T): Boolean {
-        if (last == next) return false
-        last = next
-        return true
-    }
-}
-
 // `planeRendererVersion` is deprecated and ignored; it only keeps old calls compiling.
 @Suppress("DEPRECATION", "UNUSED_PARAMETER", "UnusedParameter")
 @Composable
@@ -728,7 +758,7 @@ fun ARSceneView(
     /**
      * Defines the lighting environment and the skybox of the scene.
      *
-     * Defaults to [rememberAREnvironment] with an [EnvironmentLoader], which ships
+     * Defaults to [rememberAREnvironment] with [engine], which ships
      * the neutral IBL baseline so PBR materials reflect something sensible until
      * ARCore's `ENVIRONMENTAL_HDR` light estimate stabilises (#1063).
      */
@@ -1629,13 +1659,15 @@ fun ARSceneView(
 
     // ── Lifecycle-aware rendering ─────────────────────────────────────────────────────────────────
 
+    // A StateFlow, not an AtomicBoolean: the render loop suspends on it while paused rather than
+    // polling it (#5330), and reading `.value` never recomposes the call.
     val isResumed = remember {
-        AtomicBoolean(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+        MutableStateFlow(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
     DisposableEffect(lifecycle) {
         val observer = object : DefaultLifecycleObserver {
-            override fun onResume(owner: LifecycleOwner) { isResumed.set(true) }
-            override fun onPause(owner: LifecycleOwner) { isResumed.set(false) }
+            override fun onResume(owner: LifecycleOwner) { isResumed.value = true }
+            override fun onPause(owner: LifecycleOwner) { isResumed.value = false }
         }
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
@@ -1839,11 +1871,9 @@ fun ARSceneView(
         // Previous frame time for the node-edit coast's time step; 0 = none yet (or paused).
         var lastFrameTimeNanos = 0L
         while (true) {
-            if (!isResumed.get()) {
-                lastFrameTimeNanos = 0L
-                delay(16)
-                continue
-            }
+            // Paused: park until ON_RESUME, then render on the very next vsync. Never poll here —
+            // a 16 ms poll kept the main thread waking ~60x/s in the background (#5330).
+            if (awaitHostResumed(isResumed)) lastFrameTimeNanos = 0L
             withFrameNanos { frameTimeNanos ->
                 var hasNewArFrame = false
                 var sceneChanged = false
@@ -1857,7 +1887,7 @@ fun ARSceneView(
                         shouldPresentARFrame(
                             sessionIsClosed = session?.isClosed,
                             cameraIsLive = isARCameraLive(
-                                hostIsResumed = isResumed.get(),
+                                hostIsResumed = isResumed.value,
                                 cameraInUseByAnotherSession = arCore.isCameraInUseByAnotherSession,
                             ),
                             hasCameraImage = cameraStreamRef.get()?.hasCameraFrame == true,
@@ -1876,7 +1906,9 @@ fun ARSceneView(
                     // AR frame update — feed ARCore data into camera, lights, planes.
                     arCore.session?.let { session ->
                         try {
-                            arCore.updateSessionOrNull()?.let { frame ->
+                            arCore.updateSessionOrNull {
+                                beforeARSessionUpdate(sessionProbeRef.get())
+                            }?.let { frame ->
                                 hasNewArFrame =
                                     lastArFrameTimestamp.getAndSet(frame.timestamp) != frame.timestamp
                                 val trackingFailureReason = readTrackingFailureReason(
@@ -2571,7 +2603,7 @@ fun rememberARCameraStream(
  *
  * Loads `assets/environments/neutral/neutral_ibl.ktx` so PBR materials have something
  * sensible to reflect in the first frames before ARCore's `ENVIRONMENTAL_HDR` light
- * estimate stabilises (#1063). ARCore replaces the IBL each frame in [ARScene]'s update
+ * estimate stabilises (#1063). ARCore replaces the IBL each frame in [ARSceneView]'s update
  * loop once the estimate is available; without this baseline metals show up jet-black
  * until ARCore has had a few frames of camera motion to learn the environment.
  *

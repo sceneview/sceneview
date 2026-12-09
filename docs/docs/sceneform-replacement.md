@@ -1,11 +1,11 @@
 ---
 title: Sceneform replacement — move from Sceneform to SceneView
-description: "Google archived Sceneform in 2021. SceneView is its maintained, Compose-native successor on ARCore and Filament: the Gradle dependency, a minimal tap-to-place AR screen, and the Sceneform to SceneView class mapping."
+description: "Google archived Sceneform in 2020. SceneView is its maintained, Compose-native successor on ARCore and Filament: the Gradle dependency, a minimal tap-to-place AR screen, and the Sceneform to SceneView class mapping."
 ---
 
 # Sceneform replacement: SceneView
 
-**Google archived Sceneform in 2021 and ships no replacement renderer for ARCore.** SceneView is
+**Google archived Sceneform in 2020 and ships no replacement renderer for ARCore.** SceneView is
 the maintained successor: it started as the community continuation of Sceneform, was rewritten
 as a Compose-native library, and keeps the same job (ARCore for tracking, a real-time renderer
 for the model), with Google
@@ -13,16 +13,16 @@ for the model), with Google
 Models are standard glTF (`.glb` / `.gltf`) instead of `.sfb`.
 
 SceneView is open source (Apache 2.0) and ships in apps on Google Play such as the
-Volkswagen, Audi, Porsche and CUPRA apps, Philips Hue, Medal and IKEA. Lenskart ships
-[Sceneform Maintained](https://github.com/sceneview/sceneform-android), SceneView's predecessor.
+Volkswagen, Audi, Porsche and CUPRA apps, Philips Hue, Medal and IKEA.
+[Sceneform Maintained](https://github.com/sceneview/sceneform-android) is SceneView's predecessor.
 
 ## Dependency
 
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.sceneview:arsceneview:4.76.0")   // AR (includes the 3D module)
-    // implementation("io.github.sceneview:sceneview:4.76.0")  // 3D only, no camera
+    implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")   // AR (includes the 3D module)
+    // implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")  // 3D only, no camera
 }
 ```
 
@@ -57,9 +57,9 @@ fun ArScreen() {
 ```
 
 `models/chair.glb` lives in `src/main/assets/`. `PlacementScene` brings the plane renderer, a
-centre reticle, tap-to-place and an instant-placement fallback. For placement without a tap, use
+center reticle, tap-to-place and an instant-placement fallback. For placement without a tap, use
 `AutoPlacementScene`; for full control, `ARSceneView { }` — both are in
-[`llms.txt`](https://sceneview.github.io/llms.txt).
+[`llms.txt`](https://sceneview.dev/llms.txt).
 
 `arsceneview` already declares the `CAMERA` permission and ARCore as optional; the
 [AR manifest](quickstart.md#ar-manifest) section shows what an AR Required app adds.
@@ -73,8 +73,8 @@ centre reticle, tap-to-place and an instant-placement fallback. For placement wi
 | `ModelRenderable.builder().setSource(…).build()` | `rememberModelInstance(modelLoader, "models/x.glb")` — `null` while loading |
 | `.sfb` / `.sfa` assets | standard glTF: `.glb` or `.gltf` |
 | `AnchorNode(anchor).setParent(scene)` | `AnchorNode(anchor = anchor) { … }` inside the scene block |
-| `TransformableNode` | `ModelNode(…, isEditable = true)` — drag, pinch and twist |
-| `setOnTapArPlaneListener` | `PlacementScene(onPlaced = …)`, or `ARSceneView(onTouchEvent = { event, hitResult -> … })` |
+| `TransformableNode` | `ModelNode(…, isEditable = true)` — pinch and two-finger twist; for drag, add `apply = { isPositionEditable = true }` |
+| `setOnTapArPlaneListener` | `PlacementScene(onPlaced = …)`, or `ARSceneView(onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, _ -> … }))` with `frame.hitTest(event)` |
 | `node.setParent(null)` / `destroy()` | remove the node from composition (an `if`, a list) |
 | `onResume` / `onPause` / `onDestroy` forwarding | nothing to write — the Compose lifecycle handles it |
 
@@ -111,12 +111,11 @@ SceneView 2.x had a different Compose API. 2.x code may still compile, with depr
 
 [Upgrading from 2.3.x](upgrading-from-2-3.md) walks through every change.
 
-## Also on iOS and the web
+## Also on the web
 
-SceneView Web renders the same model in the browser with Filament.js and WebXR.
-The retained SceneViewSwift package renders on Apple platforms with SwiftUI, RealityKit
-and ARKit, but is end of life at 4.68.0; see [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md):
-[Apple quickstart](quickstart-ios.md), [Web quickstart](quickstart-web.md).
+SceneView Web renders the same model in the browser with Filament.js (no WebXR yet: the published package and the web demo have no AR or VR mode):
+[Web quickstart](quickstart-web.md). The SwiftUI package for Apple platforms is
+[end of life](end-of-life.md).
 
 ## See also
 

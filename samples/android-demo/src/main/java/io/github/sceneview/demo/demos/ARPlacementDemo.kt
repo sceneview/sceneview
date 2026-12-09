@@ -1,6 +1,8 @@
 package io.github.sceneview.demo.demos
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Category
@@ -21,6 +23,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.google.ar.core.ArCoreApk
 import io.github.sceneview.demo.AssetSourceState
+import io.github.sceneview.demo.DemoModePill
+import io.github.sceneview.demo.LocalDemoModeSwitch
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
@@ -36,6 +40,7 @@ import io.github.sceneview.demo.common.placement.PlacementModel
 import io.github.sceneview.demo.common.placement.PlacementModelSource
 import io.github.sceneview.demo.common.placement.PlacementBackAction
 import io.github.sceneview.demo.common.placement.TapToPlaceExperience
+import io.github.sceneview.demo.common.placement.armed
 import io.github.sceneview.demo.common.placement.placeModeArmedId
 import io.github.sceneview.demo.common.placement.placementBackAction
 import io.github.sceneview.demo.common.placement.rememberPlacementFlowState
@@ -101,7 +106,9 @@ import java.util.concurrent.ConcurrentHashMap
  * ## What this file still contributes over the AR View tab
  *
  *  - **A richer catalogue** — the four bundled models of [BUNDLED_PLACEMENT_MODELS] plus the
- *    six streamed CC-BY Sketchfab rows of `SampleAssets.byCategory["ar_placement"]` (#1152).
+ *    streamed CC-BY Sketchfab rows of `SampleAssets.byCategory["ar_placement"]` (#1152) whose
+ *    own thumbnail is known — a row with no picture yet stays out of the grid rather than
+ *    showing a placeholder tile.
  *  - **The asset-source chip**, reporting where the *armed* row's bytes came from (#2953).
  *  - **The QA tracking-failure shim** ([ForceTrackingFailureMenu], #1881).
  *
@@ -109,7 +116,13 @@ import java.util.concurrent.ConcurrentHashMap
  * session with a generation ticket — the #2476 invariant, with a single call site.
  */
 @Composable
-fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
+fun ARPlacementDemo(
+    onBack: () -> Unit,
+    placeMemory: PlaceModeMemory? = null,
+    hostWallMode: Boolean? = null,
+    onWallModeChange: ((Boolean) -> Unit)? = null,
+    modelHandoff: Boolean = false,
+) {
     val context = LocalContext.current
     val sampleId = io.github.sceneview.demo.telemetry.LocalSampleId.current
 
@@ -118,10 +131,13 @@ fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
     // Back from Free pose or One call, the Place mode reopens on its camera with the model and
     // the surface it had, rather than on the chooser as if the card had just been opened (#4531).
     val flow = rememberPlacementFlowState(placeMemory?.openingPhase() ?: PlacementFlowPhase.CHOOSING)
-    var wallMode by androidx.compose.runtime.saveable.rememberSaveable {
-        val launchedOnWall = DemoSettings.consumeInitialTab() == 1
+    // The surface is the card's Floor | Wall mode when a host passes it ([hostWallMode]); a
+    // standalone call keeps its own, read from the launch tab (`?tab=wall`).
+    var ownWallMode by androidx.compose.runtime.saveable.rememberSaveable {
+        val launchedOnWall = hostWallMode == null && DemoSettings.consumeInitialTab() == 1
         mutableStateOf(if (placeMemory?.visitedOtherMode == true) placeMemory.wallMode else launchedOnWall)
     }
+    val wallMode = hostWallMode ?: ownWallMode
 
     // The shared session owns the placement, its anchor and the camera/plane signals. The
     // demo reads it for Reset placement; the session writes it on every frame. Keyed on
@@ -141,6 +157,8 @@ fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
     val requestedDisplayName = remember(requestedModel) {
         DemoSettings.requestedModelDisplayName.also { DemoSettings.requestedModelDisplayName = null }
     }
+    val firstTry = modelHandoff || requestedModel != null
+
     // The handoff must win even when the model it names is not one of the curated six —
     // notably the Model Viewer's Damaged Helmet, deliberately left out of
     // [BUNDLED_PLACEMENT_MODELS] by #2023 ("a helmet hovering over a floor reads as a test
@@ -179,6 +197,7 @@ fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
     SideEffect {
         placeMemory?.modelId = picker.selectedId
         placeMemory?.wallMode = wallMode
+        placeMemory?.surfacePhase = flow.phase
     }
     LaunchedEffect(requestedRow) {
         if (requestedRow != null) flow.enterAr()
@@ -199,7 +218,7 @@ fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
     }
 
     // Streamed `ar_placement` slugs from SampleAssets (#1152 Stage 2).
-    val placementSlugs = remember { SampleAssets.byCategory["ar_placement"].orEmpty() }
+    val placementSlugs = remember { emptyList<SketchfabSlug>() }
 
     // Warm the `ar_placement` cache so taps land instantly once the user picks a row. The
     // resolver dedupes concurrent calls, so when the per-selection resolve fires below it
@@ -248,7 +267,13 @@ fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
         requestedExtraRow,
         streamedThumbnails,
     ) {
-        listOfNotNull(requestedExtraRow) + BUNDLED_PLACEMENT_MODELS + placementSlugs.map { slug ->
+        // A streamed row joins the grid once its own picture is known (or it is the armed
+        // one): a tile with a placeholder glyph and a "Streamed" caption read as a hole in the
+        // catalogue (2026 walkthrough), and offline or keyless the bundled rows suffice.
+        val shownSlugs = placementSlugs.filter { slug ->
+            streamedThumbnails[slug.uid] != null || slug.uid == armedSlug?.uid
+        }
+        listOfNotNull(requestedExtraRow) + BUNDLED_PLACEMENT_MODELS + shownSlugs.map { slug ->
             val isArmed = slug.uid == armedSlug?.uid
             PlacementModel(
                 id = streamedModelId(slug),
@@ -298,7 +323,7 @@ fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
     // One back ladder for both phases, so the camera can never be exited by accident and the
     // chooser can never trap the user in the demo. Pure rung, unit-tested.
     val onBackPressed: () -> Unit = {
-        when (placementBackAction(flow.phase)) {
+        when (placementBackAction(flow.phase, handoff = firstTry)) {
             PlacementBackAction.RETURN_TO_CHOOSER -> {
                 // Close this session generation AND recreate the holder: `state` lives
                 // outside the phase branches, so the next camera entry would otherwise
@@ -325,11 +350,16 @@ fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
             wallMode = wallMode,
             onWallModeChange = { next ->
                 if (next != wallMode) {
-                    io.github.sceneview.demo.telemetry.logSampleModeChange(
-                        sampleId,
-                        AR_PLACEMENT_SURFACE_MODES[if (next) 1 else 0],
-                    )
-                    wallMode = next
+                    if (onWallModeChange != null) {
+                        // The host's mode switch logs the change itself.
+                        onWallModeChange(next)
+                    } else {
+                        io.github.sceneview.demo.telemetry.logSampleModeChange(
+                            sampleId,
+                            AR_PLACEMENT_SURFACE_MODES[if (next) 1 else 0],
+                        )
+                        ownWallMode = next
+                    }
                 }
             },
         )
@@ -354,12 +384,14 @@ fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
         val modelLoader = rememberModelLoader(engine)
         val materialLoader = rememberMaterialLoader(engine)
 
-        DemoScaffold(
-            title = stringResource(R.string.demo_ar_placement_title),
-            // The scaffold's top-start arrow is the same rung as the system gesture: it leaves
-            // the camera for the chooser, not the demo.
+        ARPlacementScaffold(
+            modelHandoff = firstTry,
+            model = models.armed(picker),
+            hasPlacement = state.placedCount > 0,
             onBack = onBackPressed,
             assetSource = assetSource,
+            onModels = picker::openSheet,
+            onReset = { state.resetPlacement() },
             controls = {
                 Text(
                     text = stringResource(R.string.ar_placement_teaches),
@@ -374,30 +406,6 @@ fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
                 // stage while a session is running (#1881). It drives the tracking-lost state.
                 ForceTrackingFailureMenu()
             },
-            // The two in-session actions, in the dock — where every other demo in the app puts
-            // its actions. They used to be a `PlacementModelBar` floated in the scaffold's
-            // bottom band (and over the camera on the AR View tab): a `primaryContainer` FAB
-            // and a `secondaryContainer` disc, i.e. theme colours over a camera frame that has
-            // no theme. The dock's Controls item (Settings) is appended by the scaffold, so
-            // this screen's dock is Models · Reset · Settings. Models is `Category`, the same
-            // glyph as the Model Viewer's Models item: one action, one icon across the app.
-            dock = listOf(
-                DockItem(
-                    icon = Icons.Filled.Category,
-                    label = stringResource(R.string.ar_dock_models_label),
-                    caption = stringResource(R.string.ar_dock_models_caption),
-                    onClick = picker::openSheet,
-                ),
-                // §2.2 *Restarting placement*: removes the anchor, keeps the chosen asset,
-                // scans again.
-                DockItem(
-                    icon = Icons.Filled.Refresh,
-                    label = stringResource(R.string.ar_dock_reset_label),
-                    caption = stringResource(R.string.ar_dock_reset_caption),
-                    onClick = { state.resetPlacement() },
-                    enabled = state.placedCount > 0,
-                ),
-            ),
         ) {
             key(sessionKey) {
                 TapToPlaceExperience(
@@ -407,9 +415,10 @@ fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
                     engine = engine,
                     modelLoader = modelLoader,
                     materialLoader = materialLoader,
-                    // "View in 3D" on the no-surface card: back to the chooser, where the model
-                    // is shown on a still, themed screen.
-                    onViewIn3D = onBackPressed,
+                    // A viewer handoff returns to that viewer with its model still selected;
+                    // the catalogue flow returns to its still, themed chooser.
+                    onViewIn3D = if (firstTry) onBack else onBackPressed,
+                    modelHandoff = firstTry,
                     // "Try again" on the camera-error card: a fresh ARCore session.
                     onRestartSession = {
                         state.clearAll()
@@ -419,6 +428,49 @@ fun ARPlacementDemo(onBack: () -> Unit, placeMemory: PlaceModeMemory? = null) {
             }
         }
     }
+}
+
+/** The camera chrome is also renderable in JVM tests without starting ARCore or Filament. */
+@Composable
+internal fun ARPlacementScaffold(
+    modelHandoff: Boolean,
+    model: PlacementModel?,
+    hasPlacement: Boolean,
+    onBack: () -> Unit,
+    assetSource: AssetSourceState?,
+    onModels: () -> Unit,
+    onReset: () -> Unit,
+    controls: @Composable ColumnScope.() -> Unit,
+    scene: @Composable BoxScope.() -> Unit,
+) {
+    val modeSwitch = LocalDemoModeSwitch.current
+    DemoScaffold(
+        title = if (modelHandoff && model != null) model.displayName
+            else stringResource(R.string.demo_ar_placement_title),
+        onBack = onBack,
+        assetSource = assetSource.takeUnless { modelHandoff },
+        modeSwitch = modeSwitch.takeUnless { modelHandoff },
+        controls = {
+            if (modelHandoff && modeSwitch != null) DemoModePill(modeSwitch)
+            controls()
+        },
+        dock = listOfNotNull(
+            DockItem(
+                icon = Icons.Filled.Category,
+                label = stringResource(R.string.ar_dock_models_label),
+                caption = stringResource(R.string.ar_dock_models_caption),
+                onClick = onModels,
+            ),
+            if (!modelHandoff || hasPlacement) DockItem(
+                icon = Icons.Filled.Refresh,
+                label = stringResource(R.string.ar_dock_reset_label),
+                caption = stringResource(R.string.ar_dock_reset_caption),
+                onClick = onReset,
+                enabled = hasPlacement,
+            ) else null,
+        ),
+        scene = scene,
+    )
 }
 
 /**

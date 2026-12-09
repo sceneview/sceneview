@@ -63,6 +63,10 @@ style:
     active: false
   ForbiddenComment:
     active: false
+  # detekt 2.0.0-alpha.7 turned this on by default: 93 hits, all escaped
+  # strings (JSON, regex) that read fine as they are.
+  StringShouldBeRawString:
+    active: false
 
 potential-bugs:
   HasPlatformType:

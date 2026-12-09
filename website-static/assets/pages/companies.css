@@ -1,0 +1,46 @@
+/* Existing page rules, isolated in the shared stylesheet. */
+@scope (:root:has(body[data-sheet-companies])) {
+html{scroll-padding-top:calc(var(--header-h) + var(--space-16));}
+.companies-page{padding-top:0;}
+.companies-hero{padding:calc(var(--space-4) * 20) 0 calc(var(--space-4) * 10);text-align:left;position:relative;overflow:hidden;}
+.companies-hero__container{max-width:820px;margin:0 auto;padding:0 var(--gutter);position:relative;}
+.companies-hero__title{margin-bottom:var(--space-16);}
+.companies-hero__lead{font:var(--web-body);color:var(--text-dim);}
+.companies-hero__updated{margin-top:var(--space-12);font:var(--web-body);color:var(--text-dim);}
+.companies-glance{max-width:960px;margin:0 auto;padding:0 var(--gutter);display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:var(--space-16);}
+.companies-glance__icon{font:var(--web-body);color:var(--primary);}
+.companies-glance__value{font:var(--web-body);letter-spacing:-0.01em;color:var(--text);}
+.companies-glance__label{font:var(--web-small);color:var(--text-dim);}
+.companies-content{max-width:var(--grid);margin:0 auto;padding:calc(var(--space-4) * 14) var(--gutter) calc(var(--space-4) * 20);}
+.companies-content section + section{margin-top:var(--space-48);}
+.companies-content h2{margin-bottom:var(--space-16);padding-bottom:var(--space-8);border-bottom:1px solid var(--hairline);display:flex;align-items:center;gap:var(--space-8);}
+.companies-content p{font:var(--web-body);color:var(--text-dim);}.companies-content li{font:var(--web-body);color:var(--text-dim);}
+.companies-content p{margin-bottom:var(--space-12);}
+.companies-content strong{color:var(--text);font:var(--web-body);}
+.companies-content ul{padding-left:var(--space-24);margin-bottom:var(--space-16);list-style:disc;}
+.companies-content li{margin-bottom:var(--space-8);}
+.companies-content a:not(.companies-button){color:var(--primary);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;}
+.companies-content a:not(.companies-button):hover{opacity:0.85;}
+.companies-content code{font:var(--web-code);font-variant-ligatures:none;padding:0 var(--space-8);border-radius:var(--radius-card);background:var(--surface);color:var(--text);overflow-wrap:anywhere;}
+[data-theme="dark"] .companies-content code{background:var(--surface);}
+.companies-source{font:var(--web-body);}
+.companies-table-wrap{overflow-x:auto;margin:var(--space-16) 0;border-radius:var(--radius-card);border:1px solid var(--hairline);}
+.companies-table{border-collapse:collapse;width:100%;font:var(--web-body);}
+.companies-table th{padding:var(--space-12) var(--space-16);text-align:left;vertical-align:top;color:var(--text-dim);border-bottom:1px solid var(--hairline);}.companies-table td{padding:var(--space-12) var(--space-16);text-align:left;vertical-align:top;color:var(--text-dim);border-bottom:1px solid var(--hairline);}
+.companies-table th{background:var(--surface);font:var(--web-body);color:var(--text);}
+.companies-table tr:last-child td{border-bottom:none;}
+.companies-table td:first-child{color:var(--text);font:var(--web-body);}
+.companies-content section.companies-fund + section{margin-top:var(--space-48);}
+.companies-fund__eyebrow{margin:0 0 var(--space-8);font:var(--web-small);letter-spacing:0;text-transform:none;color:var(--primary);}
+.companies-content .companies-fund h3{margin:var(--space-24) 0 var(--space-8);}
+.companies-sponsor{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-12) calc(var(--space-4) * 5);margin-top:var(--space-8);}
+@media (max-width: 900px) {.companies-glance{grid-template-columns:repeat(2, minmax(0, 1fr));}}
+@media (max-width: 768px) {.companies-hero{padding:var(--space-48) 0 calc(var(--space-4) * 7);}
+.companies-content{padding:calc(var(--space-4) * 10) var(--gutter) calc(var(--space-4) * 16);}}
+@media (max-width: 480px) {.companies-hero{padding:var(--space-32) 0 var(--space-24);}
+.companies-hero__lead{font:var(--web-body);}
+.companies-glance{gap:var(--space-8);}
+.companies-content{padding:var(--space-32) var(--gutter) var(--space-48);}
+.companies-table{font:var(--web-body);}
+.companies-table th{padding:var(--space-8) var(--space-8);}.companies-table td{padding:var(--space-8) var(--space-8);}}
+}

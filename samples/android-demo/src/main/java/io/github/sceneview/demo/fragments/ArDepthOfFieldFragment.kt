@@ -19,6 +19,7 @@ object ArDepthOfFieldFragment : DemoFragment {
         icon = Icons.Filled.CenterFocusStrong,
         order = 34,
         addedIn = "4.11.2",
+        updatedIn = "4.77.0",
         tags = setOf("ar", "depth", "bokeh", "focus", "portrait", "blur", "post-fx"),
     )
 

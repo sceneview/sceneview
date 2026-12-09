@@ -38,18 +38,14 @@ object LightingStage {
 
     // ── Geometry ─────────────────────────────────────────────────────────────────────────────
 
-    /** The hero. Already bundled and already the model both demos' card art was generated from. */
-    const val HERO_MODEL: String = "models/moto_helmet_v2.glb"
+    /** The casting registry supplies the subject for every light rig. */
+    val HERO_MODEL: String = DemoSubjects.lighting.assetPath
+    // GLB Glass Face / Watch Face lie on +Z; share Variants' dial-facing presentation.
+    val HERO_YAW_DEGREES: Float = DemoSubjects.lighting.presentationYawDegrees
+    const val HERO_UNITS: Float = 1f
 
-    /** Hero size, world units on its longest axis — so the helmet spans 0.5 m. */
-    const val HERO_UNITS: Float = 0.5f
-
-    /**
-     * Top surface of the floor. The hero is centred on the origin and normalised to
-     * [HERO_UNITS], so its underside sits at `-HERO_UNITS / 2`; the floor is 1 cm below that,
-     * close enough to read as contact under ambient occlusion without the mesh intersecting it.
-     */
-    const val FLOOR_TOP: Float = -(HERO_UNITS / 2f) - 0.01f
+    /** Fixed rig floor. The loaded hero's bounds determine its centre, 1 mm above this face. */
+    const val FLOOR_TOP: Float = -0.501f
 
     /** Floor slab thickness. Thin, but a solid so it casts and receives like anything else. */
     const val FLOOR_THICKNESS: Float = 0.04f
@@ -142,8 +138,6 @@ object LightingStage {
      * a 4 m ground would push the camera so far back the helmet became a speck.
      */
     const val SUBJECT_EXTENT_X: Float = (PROBE_OFFSET_X + PROBE_RADIUS) * 2f
-    const val SUBJECT_EXTENT_Y: Float = HERO_UNITS
-    const val SUBJECT_EXTENT_Z: Float = HERO_UNITS
 
     /**
      * Camera elevation above the stage centre.
@@ -184,7 +178,7 @@ object LightingStage {
      * [io.github.sceneview.demo.rememberHeroOrbitCameraManipulator]'s user-drag clamp (#3794).
      *
      * The clamp's own default (`179°`) only keeps the eye off the orbit pole, which does nothing
-     * here: [FLOOR_TOP] sits only `[HERO_UNITS] / 2` below the orbit target, so an upward drag
+     * here: [FLOOR_TOP] sits close below the bounds-derived orbit target, so an upward drag
      * reached it at a polar angle barely past 90° — nowhere near the pole. Below that angle the
      * camera looked at the floor slab from underneath: an unbroken grey-blue fill with the
      * helmet, the floor and the sky all gone (#3794's captures).
@@ -194,14 +188,14 @@ object LightingStage {
      * because the idle orbit also lifts the eye by [orbitHeight], and a drag starting from that
      * pose keeps its distance to the pivot, not its height.
      */
-    fun maxOrbitPolarDegrees(radius: Float): Float {
+    fun maxOrbitPolarDegrees(radius: Float, targetY: Float = 0f): Float {
         val sphereDistance = radius / cos(ORBIT_ELEVATION_DEGREES.toRadians())
         // A non-positive or non-finite radius has no orbit sphere to clamp against; fall back to
         // the clamp's own default rather than dividing by it.
         if (!sphereDistance.isFinite() || sphereDistance <= 0f) {
             return io.github.sceneview.demo.DEFAULT_MAX_ORBIT_POLAR_DEGREES
         }
-        val minEyeY = FLOOR_TOP + ORBIT_FLOOR_CLEARANCE
+        val minEyeY = FLOOR_TOP + ORBIT_FLOOR_CLEARANCE - targetY
         val cosPolar = (minEyeY / sphereDistance).coerceIn(-1f, 1f)
         return Math.toDegrees(acos(cosPolar).toDouble()).toFloat()
     }
@@ -210,7 +204,8 @@ object LightingStage {
     const val ORBIT_DURATION_MILLIS: Int = 26_000
 
     /** Yaw the idle orbit freezes at in QA mode, so captures are comparable run to run. */
-    const val STATIC_YAW: Float = 32f
+    // With the subject at -30 degrees, +Z gives the QA shot a 30-degree view of the dial.
+    const val STATIC_YAW: Float = 0f
 
     // ── Three-point rig ──────────────────────────────────────────────────────────────────────
 
@@ -304,14 +299,14 @@ object LightingStage {
         EnvironmentOption(
             id = "studio",
             label = "Studio",
-            file = "environments/studio_2k.hdr",
+            file = DemoSubjects.lighting.environmentPath(),
             swatchTop = Color(0xFFF2EFE8),
             swatchBottom = Color(0xFF6E6A63),
         ),
         EnvironmentOption(
             id = "studio-warm",
             label = "Warm studio",
-            file = "environments/studio_warm_2k.hdr",
+            file = requireNotNull(DemoSubjects.lighting.environment?.alternate),
             swatchTop = Color(0xFFFFE7C2),
             swatchBottom = Color(0xFF4A3B2C),
         ),
@@ -353,8 +348,9 @@ object LightingStage {
         ),
     )
 
-    /** The environment both demos open on — neutral, bright, and flattering to a metal helmet. */
-    val defaultEnvironment: EnvironmentOption get() = environments.first()
+    /** The casting registry supplies the opening light; all swatches remain selectable. */
+    val defaultEnvironment: EnvironmentOption
+        get() = environments.first { it.file == DemoSubjects.lighting.environmentPath() }
 
     /**
      * The tone the far floor fades into under the photograph [file], when that photograph is

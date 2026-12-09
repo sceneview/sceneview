@@ -103,7 +103,7 @@ internal object WebPTextureTranscoder {
                 "only WebP images embedded in the file (GLB buffer view or data: URI) can be " +
                 "converted at load time. Re-encode the textures to PNG or JPEG, e.g. " +
                 "`npx @gltf-transform/cli optimize model.glb out.glb --texture-compress png`. " +
-                "See https://sceneview.github.io/docs/troubleshooting/",
+                "See https://sceneview.dev/docs/troubleshooting/",
         )
     }
 

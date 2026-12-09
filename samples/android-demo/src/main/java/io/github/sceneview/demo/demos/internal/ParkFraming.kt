@@ -31,18 +31,11 @@ import kotlin.math.tan
  * normalised into.
  *
  * [uid] is the `SampleAssets` entry that occupies the slot. It rides on the slot rather than in a
- * parallel list so the layout, the loader and the chip label are all indexed by one thing — a slot
- * can never end up labelled with another slot's model (#2933). The framing below reads only
- * [x] / [z] / [scale]: which model stands in a slot has no bearing on where the camera goes.
+ * parallel list so the layout, the loader and the chip label are all indexed by one thing.
+ * The camera derivation reads only [x], [z] and [scale].
  *
- * [yaw] turns the model on its own vertical axis, in degrees, so a piece authored side-on (the
- * bench) faces the camera. It does not enter the bounds: the cube a model is normalised into is
- * the same whichever way the model faces inside it.
- *
- * [fallbackYaw] is added to [yaw] only while the slot shows its bundled offline stand-in, which is
- * a different model authored facing a different way. No slot needs it today: the Quaternius
- * Ranger that stands in for the oaks faces +Z, toward the camera (the three.js soldier it
- * replaced in #4586 faced away and needed 180°).
+ * [yaw] turns the subject on its vertical axis, in degrees. [fallbackYaw] is an additional yaw
+ * for a bundled replacement authored facing a different way. Neither changes the slot's cube.
  */
 internal data class ParkSlot(
     val uid: String,
@@ -54,23 +47,18 @@ internal data class ParkSlot(
 )
 
 /**
- * The four `park` slots, back row first. Order matches the visibility chips.
+ * The three remaining `park` slots, back row first. Order matches the visibility chips.
  *
- * One corner of a park, at one consistent scale (#4103): the oaks at the back, a bench in front of
- * them, a street lamp beside the bench and a fern at the edge of the path. The sizes are each
- * model's LARGEST axis, so the oaks and the lamp are given by their height and the bench and the
- * fern by their width. They are in proportion to each other, as a model railway is, rather than
- * to the real world, where the oaks would be ten times the bench and the bench a speck in frame.
- * Until #4103 the four slots held four trees at 1.8 m, 0.65 m, 0.40 m and 0.15 m: a forest scan
- * the size of a pebble next to one the size of a house.
+ * The bench slot was retired with the seating models. The oak sits 0.30 m behind the centre;
+ * the street lamp and fern retain their positions and sizes. Each uses its registered bundled
+ * fallback when streaming is unavailable.
+ * Sizes are each model's largest axis, in metres at the display's maquette scale.
  *
- * The uids are looked up in `SampleAssets` by identity, so re-ordering the registry moves nothing
- * here. What the registry DOES decide is which model — and therefore which chip label — each slot
- * gets; the slots themselves only say where a model stands and how big it is drawn.
+ * Registry reordering does not move these places. Every retained uid must still resolve to a
+ * park entry, which supplies the model and its visibility chip label.
  */
 internal val PARK_SLOTS = listOf(
-    ParkSlot(uid = "d841c3bcc5324daebee50f45619e05fc", x = 0.0f, z = -0.45f, scale = 2.00f),
-    ParkSlot(uid = "378cd6e6f505493aa8e22f68db1cabec", x = -0.05f, z = 0.35f, scale = 0.70f, yaw = 90f),
+    ParkSlot(uid = "d841c3bcc5324daebee50f45619e05fc", x = 0.0f, z = -0.30f, scale = 2.00f),
     ParkSlot(uid = "6881aa1e84b047d79860fa9297e05e22", x = 0.55f, z = 0.25f, scale = 1.10f),
     ParkSlot(uid = "42cb7fad10ba44ecbc9ae9cf5fdd63b6", x = -0.62f, z = 0.42f, scale = 0.45f),
 )
@@ -81,21 +69,18 @@ internal val PARK_SLOTS = listOf(
  * Wide enough that every slot's footprint is on grass and the formation can spin without a model
  * stepping off the edge. It is a round plinth on purpose: a disc turns into itself under "Spin
  * scene", so the ground never shows a corner sweeping round. At 1.6 m it outweighed the park it
- * carried, so it stops just past the farthest footprint (the fern, 0.75 m out) and lets the
- * canopies overhang. iOS uses the same radius.
+ * carried; 1.35 m stays below that size while canopies may overhang. At scale 2.0, the streamed
+ * oak's feet reach 0.63 m from its pivot below 8 % of its height, but secondary trunks reach
+ * 0.99 m at 20 %. With its slot 0.30 m out, the trunks sweep 1.29 m, leaving 0.06 m of grass.
+ * Beyond that, the canopy reaches 1.12 m and may overhang. iOS shares this radius but must be
+ * updated separately.
  */
-internal const val PARK_LAWN_RADIUS = 1.1f
+internal const val PARK_LAWN_RADIUS = 1.35f
 
 /**
- * Height of the formation. Every slot is bottom-aligned onto a shared ground plane, so the union is
- * exactly as tall as the tallest model.
- *
- * **Precondition this bound assumes:** `scaleToUnits` normalises a model's LARGEST bounding-box
- * axis into a cube of side `scale`, so `scale` is the model's height only when it is taller than it
- * is wide or deep. That holds for the hero slot's assets (a streamed oak, or the bundled lantern
- * that stands in without a Sketchfab key). A hero that is wider than tall would render shorter than
- * this value and stand lower in the frame. The bench and the fern are wider than tall, which is
- * why neither of them is the tallest slot.
+ * Conservative height envelope of the formation. Every model is bottom-aligned on the shared
+ * ground plane and normalised into a cube of side [ParkSlot.scale]. A subject wider than tall
+ * occupies less height than its cube, so this envelope also bounds each registered fallback.
  */
 internal val PARK_HEIGHT: Float = PARK_SLOTS.maxOf { it.scale }
 
@@ -119,29 +104,28 @@ internal data class ParkBounds(
 }
 
 /**
- * The box the formation occupies at rest, known before any model loads (#3923).
+ * The box the formation and lawn occupy at rest, known before any model loads (#3923).
  *
  * Each slot's model is normalised into a cube of side `scale` (`scaleToUnits`), centred on the
  * slot's x / z and standing on the ground plane at `y = -PARK_HEIGHT / 2` (`centerOrigin`). The
- * union of those cubes bounds whatever the registry puts in the slots: the streamed park of a
- * keyed build, or the bundled Ranger, sheen chair, lantern and shiba that stand in without a
- * Sketchfab key. So the camera is placed from it on the first frame and never has to move when the
- * models land. A model narrower than its cube (the lantern) leaves margin, never overflow.
+ * union of those cubes bounds the three park entries or their registered bundled fallbacks.
+ * The camera is placed from it on the first frame and never has to move when the models land.
+ * A model narrower than its cube leaves margin, never overflow.
  *
- * The lawn ([PARK_LAWN_RADIUS]) is left out on purpose: it is ground, and ground running past the
- * frame edges reads as ground, where fitting the whole disc would push the park to the back.
+ * The lawn expands the horizontal bounds to ±[PARK_LAWN_RADIUS], keeping the whole disc
+ * inside the opening camera frame as its radius changes.
  *
- * "Spin scene" turns the formation around the world origin. The oaks sit 0.45 m off it, so
- * during a spin the corners of their cube can brush the frame edges. That is accepted for a spin the
+ * "Spin scene" turns the formation around the world origin. The oak sits 0.30 m off it, so
+ * during a spin the corners of its cube can brush the frame edges. That is accepted for a spin the
  * user starts; framing the whole sweep would push the camera back for the resting view too.
  */
 internal val PARK_BOUNDS: ParkBounds = ParkBounds(
-    minX = PARK_SLOTS.minOf { it.x - it.scale / 2f },
-    maxX = PARK_SLOTS.maxOf { it.x + it.scale / 2f },
+    minX = minOf(-PARK_LAWN_RADIUS, PARK_SLOTS.minOf { it.x - it.scale / 2f }),
+    maxX = maxOf(PARK_LAWN_RADIUS, PARK_SLOTS.maxOf { it.x + it.scale / 2f }),
     minY = -PARK_HEIGHT / 2f,
     maxY = PARK_SLOTS.maxOf { -PARK_HEIGHT / 2f + it.scale },
-    minZ = PARK_SLOTS.minOf { it.z - it.scale / 2f },
-    maxZ = PARK_SLOTS.maxOf { it.z + it.scale / 2f },
+    minZ = minOf(-PARK_LAWN_RADIUS, PARK_SLOTS.minOf { it.z - it.scale / 2f }),
+    maxZ = maxOf(PARK_LAWN_RADIUS, PARK_SLOTS.maxOf { it.z + it.scale / 2f }),
 )
 
 /** SceneView's default lens. `CameraNode._focalLength` = 28 mm ⇒ ≈46.4° vertical FOV. */

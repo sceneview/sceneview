@@ -576,13 +576,14 @@ demos:
       - samples/ios-demo/SceneViewDemo/Views/Demos/ARPoseDemo.swift
       - samples/ios-demo/SceneViewDemo/Views/Demos/ARLightingDemo.swift
     contract: >-
-      Place | Free pose | One call. Place: pick a model on a still pre-AR
-      chooser (Floor|Wall, 6 bundled + 6 streamed rows); the camera then
-      auto-places it on the first surface (TV on the first wall),
-      bottom-aligned with a contact shadow; drag/twist/pinch; dock has Models
-      and Reset. Free pose (the former `ar-pose` card, samples step 0): a 0.3 m
+      Floor | Wall | Quick place. Floor and Wall: pick a model on a still
+      pre-AR chooser (4 bundled rows, plus the streamed rows whose thumbnail is
+      known); the camera then auto-places it on the first surface (TV on the
+      first wall), bottom-aligned with a contact shadow; drag/twist/pinch; dock
+      has Models and Reset. Quick place: the same floor flow as a single
+      `AutoPlacementScene` call. Free pose (the former `ar-pose` card): a 0.3 m
       lantern 1 m ahead, RGB axes gizmo, X/Y/Z offset sliders, live coordinate
-      pill. One call: the same floor flow as a single `AutoPlacementScene` call.
+      pill — deep link only (`?tab=free-pose`), no longer in the pill.
     parity: diverges
     evidence: >-
       Core matches (AutoPlacementScene.swift:29-33,
@@ -999,10 +1000,11 @@ demos:
     iosFiles:
       - samples/ios-demo/SceneViewDemo/Views/Demos/CameraPathDemo.swift
     contract: >-
-      The fox plays its Survey clip on a floor while the camera turns once
-      around it on a 16 s keyframed orbit framed from its bounds; a glass
-      timeline bar plays, pauses and scrubs the move with an m:ss clock. No
-      camera gestures: the path owns the camera.
+      The Khronos Glam Velvet Sofa stands on a floor under a key and rim
+      light with a contact shadow, while the camera plays a 20 s looping
+      cinematic move framed from its bounds (low three-quarter, push in, crane
+      up, high pass behind); a glass timeline bar plays, pauses and scrubs the
+      move with an m:ss clock. No camera gestures: the path owns the camera.
     parity: diverges
     evidence: >-
       Same 16 s orbit (18 deg elevation, 30 deg start, framed from the

@@ -1,7 +1,20 @@
 package io.github.sceneview.compose
 
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URI
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Downloads a remote model with the guards a raw `URL.openStream()` does not have.
@@ -11,9 +24,15 @@ import java.net.URI
  * server cannot hang the IO coroutine forever, and a size cap so a hostile or simply
  * huge response cannot exhaust the heap.
  *
+ * Cancellable: a blocking socket read does not see coroutine cancellation by itself, so
+ * replacing the model or leaving the viewer used to let the old download run to its end,
+ * holding network and up to [MAX_MODEL_BYTES] of heap for a result nobody would read.
+ * Cancellation interrupts the reader and disconnects the HTTP connection. The loop
+ * also checks for cancellation before every chunk.
+ *
  * Shared by the Android and desktop actuals — one implementation, one cap.
  */
-internal fun fetchModelBytes(url: String): ByteArray {
+internal suspend fun fetchModelBytes(url: String): ByteArray {
     val uri = URI(url)
     require(uri.scheme?.lowercase() in setOf("http", "https")) {
         "ModelSource.Url only accepts http and https, got '${uri.scheme}'"
@@ -26,32 +45,75 @@ internal fun fetchModelBytes(url: String): ByteArray {
     }
 
     return try {
-        // Refuse an oversized body before reading a single byte, when the server
-        // announces one. The streaming check below is the real guard (Content-Length
-        // is a hint a hostile server can omit or lie about), but honouring it costs
-        // nothing and turns the common case into an instant, allocation-free refusal.
-        val announced = connection.contentLengthLong
-        require(announced <= MAX_MODEL_BYTES) {
-            "Model at $url declares $announced bytes, over the ${MAX_MODEL_BYTES shr 20} MB limit"
-        }
-
-        connection.inputStream.use { stream ->
-            val buffer = ByteArray(DOWNLOAD_CHUNK_BYTES)
-            val out = java.io.ByteArrayOutputStream()
-            while (true) {
-                val read = stream.read(buffer)
-                if (read < 0) break
-                require(out.size() + read <= MAX_MODEL_BYTES) {
-                    "Model at $url exceeds the ${MAX_MODEL_BYTES shr 20} MB limit"
+        closingOnCancellation(close = connection::disconnect) {
+            runInterruptible(modelDownloadDispatcher) {
+                val status = connection.responseCode
+                if (status !in 200..299) throw IOException("HTTP $status downloading $url")
+                val announced = connection.contentLengthLong
+                require(announced <= MAX_MODEL_BYTES) {
+                    "Model at $url declares $announced bytes, over the ${MAX_MODEL_BYTES shr 20} MB limit"
                 }
-                out.write(buffer, 0, read)
+                connection.inputStream.use { readModelBytes(it, url) }
             }
-            out.toByteArray()
         }
     } finally {
         connection.disconnect()
     }
 }
+
+internal expect val modelDownloadDispatcher: CoroutineDispatcher
+
+/**
+ * Reads [stream] to its end under the [MAX_MODEL_BYTES] cap, checking for cancellation
+ * before every chunk: a server that keeps sending cannot keep a cancelled download alive
+ * for longer than one read.
+ */
+internal fun CoroutineScope.readModelBytes(stream: InputStream, url: String): ByteArray {
+    val buffer = ByteArray(DOWNLOAD_CHUNK_BYTES)
+    val out = ByteArrayOutputStream()
+    while (true) {
+        ensureActive()
+        val read = stream.read(buffer)
+        if (read < 0) break
+        require(out.size() + read <= MAX_MODEL_BYTES) {
+            "Model at $url exceeds the ${MAX_MODEL_BYTES shr 20} MB limit"
+        }
+        out.write(buffer, 0, read)
+    }
+    return out.toByteArray()
+}
+
+/**
+ * Runs the blocking [block] and calls [close] as soon as the calling coroutine is
+ * cancelled, from another thread, so that a read blocked inside [block] fails at once
+ * instead of waiting for the next byte or the read timeout.
+ *
+ * The `IOException` that closing provokes is reported as the cancellation it is, never
+ * as a network error. [close] is not called when [block] ends by itself.
+ */
+internal suspend fun <T> closingOnCancellation(close: () -> Unit, block: suspend CoroutineScope.() -> T): T =
+    coroutineScope {
+        val finished = AtomicBoolean(false)
+        // Dispatchers.IO, explicitly: the caller's thread is the one blocked in the read,
+        // so the watcher must resume on another one. UNDISPATCHED so that it is already
+        // waiting for the cancellation when the block starts.
+        val watcher = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+            try {
+                awaitCancellation()
+            } finally {
+                if (!finished.get()) close()
+            }
+        }
+        try {
+            block()
+        } catch (e: IOException) {
+            ensureActive()
+            throw e
+        } finally {
+            finished.set(true)
+            watcher.cancel()
+        }
+    }
 
 internal const val CONNECT_TIMEOUT_MS = 15_000
 internal const val READ_TIMEOUT_MS = 30_000

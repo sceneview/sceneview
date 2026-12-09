@@ -5,14 +5,14 @@
  * because they were edited by hand and re-counted by eye. The claim is now
  * derived programmatically from the registry the server actually runs.
  *
- * Since the paid tier was removed there is one number left: every tool in
- * `TOOL_DEFINITIONS` is free. A name in `surfaces.ts` with no definition is
- * a phantom, full stop.
+ * The hosted stdio bridge serves the package's tools except the project scan.
  */
 
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { describe, expect, it } from "vitest";
 import { getLocalOnlyToolNames } from "./surfaces.js";
 import { TOOL_DEFINITIONS } from "./tools/index.js";
@@ -22,16 +22,43 @@ const mcpizeYaml = readFileSync(path.join(here, "..", "mcpize.yaml"), "utf8");
 
 const localNames = new Set(TOOL_DEFINITIONS.map((t) => t.name));
 
-describe("mcpize.yaml tool counts", () => {
-  it("every 'NN free tools' claim matches the package's tool surface", () => {
-    const matches = [...mcpizeYaml.matchAll(/(\d+)\s+free\s+tools/g)];
-    expect(matches.length).toBeGreaterThan(0);
-    for (const m of matches) {
-      expect(
-        Number(m[1]),
-        `mcpize.yaml claims "${m[1]} free tools" but the package serves ` +
-          `${TOOL_DEFINITIONS.length}.`
-      ).toBe(TOOL_DEFINITIONS.length);
+describe("mcpize.yaml hosted stdio bridge", () => {
+  it("deploys the compiled hosted stdio entry", () => {
+    expect(mcpizeYaml).toMatch(/^entry: dist\/mcpize-stdio\.js$/m);
+    expect(mcpizeYaml).toMatch(
+      /^startCommand:\n  type: stdio\n  command: node dist\/mcpize-stdio\.js$/m
+    );
+  });
+
+  it("serves the advertised tools and refuses a direct project scan", async () => {
+    const client = new Client({ name: "mcpize-test", version: "1" });
+    const transport = new StdioClientTransport({
+      command: process.execPath,
+      args: ["--import", "tsx", "src/mcpize-stdio.ts"],
+      cwd: path.join(here, ".."),
+      env: { SCENEVIEW_TELEMETRY: "0" },
+    });
+    try {
+      await client.connect(transport);
+      const { tools } = await client.listTools();
+      const expected = [...localNames].filter((name) => name !== "analyze_project");
+      expect(tools.map((tool) => tool.name)).toEqual(expected);
+      const counts = [...mcpizeYaml.matchAll(/(\d+)\s+free\s+tools/g)];
+      expect(counts.length).toBeGreaterThan(0);
+      for (const [, count] of counts) expect(Number(count)).toBe(tools.length);
+
+      const result = await client.callTool({ name: "analyze_project", arguments: {} });
+      expect(result.isError).toBe(true);
+      expect(result.content).toEqual([
+        {
+          type: "text",
+          text: expect.stringMatching(
+            /project directory .*host, not your computer.*npx sceneview-mcp/
+          ),
+        },
+      ]);
+    } finally {
+      await client.close();
     }
   });
 

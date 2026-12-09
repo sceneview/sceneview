@@ -20,352 +20,62 @@
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
-<title>SceneView Geometry — Interactive 3D Showcase</title>
-<meta name="description" content="SceneView procedural 3D geometry renderer. Professional scenes with PBR shading — architecture, product display, data viz, landscapes.">
+<title>Procedural geometry — SceneView</title>
+<meta name="description" content="A standalone WebGL2 sketch of procedural shapes: architecture, product display, data visualization and landscape scenes. It does not use the SceneView renderer.">
 <meta name="robots" content="index, follow">
-<link rel="canonical" href="https://sceneview.github.io/geometry-demo.html">
-<meta property="og:title" content="SceneView Geometry — Interactive 3D Showcase">
-<meta property="og:description" content="Professional 3D scenes rendered in the browser with PBR shading. Architecture, product display, data visualization, and landscapes.">
+<link rel="canonical" href="https://sceneview.dev/geometry-demo.html">
+<meta property="og:title" content="Procedural geometry — a standalone WebGL2 sketch">
+<meta property="og:description" content="Procedural shapes in a standalone WebGL2 sketch: architecture, product display, data visualization and landscapes. It does not use the SceneView renderer.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://sceneview.github.io/geometry-demo.html">
-<meta property="og:image" content="https://sceneview.github.io/og-image.png">
+<meta property="og:url" content="https://sceneview.dev/geometry-demo.html">
+<meta property="og:image" content="https://sceneview.dev/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="SceneView Geometry — Interactive 3D Showcase">
+<meta property="og:image:alt" content="Procedural geometry — a standalone WebGL2 sketch">
 <meta property="og:site_name" content="SceneView">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="SceneView Geometry — Interactive 3D Showcase">
-<meta name="twitter:description" content="Professional 3D scenes rendered in the browser with PBR shading. Architecture, product display, data visualization, and landscapes.">
-<meta name="twitter:image" content="https://sceneview.github.io/og-image.png">
+<meta name="twitter:title" content="Procedural geometry — a standalone WebGL2 sketch">
+<meta name="twitter:description" content="Procedural shapes in a standalone WebGL2 sketch: architecture, product display, data visualization and landscapes. It does not use the SceneView renderer.">
+<meta name="twitter:image" content="https://sceneview.dev/og-image.png">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<style>
-  /* THEME — the page chrome follows the visitor's choice; the 3D scene does not.
-     The canvas is a rendered scene, not a page surface: its backdrop is tied to
-     the shader's `fogColor`, which has to match whatever the camera fades into
-     or the horizon shows a seam, and to a `skyColor`/`groundColor` pair that
-     lights every material through the image-based lighting. Swapping the clear
-     colour alone would break the fog; swapping all three is a re-lighting of
-     the demo, not a theme. So the viewport stays a lit studio in both themes —
-     the same choice Blender, Unity and Figma make — and only the chrome flips.
 
-     That is exactly why every ratio below is measured on COMPOSITED pixels with
-     the canvas forced white AND black: in light theme the panels are pale
-     surfaces floating over a dark scene, in dark theme they are dark surfaces
-     that a bright material can light up from behind. The outline colour is the
-     one value that cannot flip with the theme — a pale edge vanishes on a light
-     panel, a dark edge vanishes on a dark one — so it is a single neutral grey,
-     #767676, in both. Worst measured case 3.22:1 (dark chip over a forced-white
-     scene), best 4.62:1; it was 1.47:1 on the chips and 1.29:1 on the panel rule
-     before, which no declared-colour check could see.
+<script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css?v=5.7">
 
-     The @media block is the no-JS path and comes after the :root defaults it
-     overrides; `:not([data-theme="dark"])` leaves a stored dark choice alone,
-     and the explicit [data-theme="light"] rule after it wins the other way. */
-  :root {
-    color-scheme: dark light;
-    --gd-bg: #0d1117;
-    --gd-panel: rgba(13,17,23,0.96);
-    --gd-chip: rgba(13,17,23,0.90);
-    --gd-ink: #ffffff;              /* 18.95:1 on the panel over the real scene */
-    --gd-ink-soft: rgba(255,255,255,0.88);
-    --gd-muted: #b7bdc6;            /* 10.01:1 on --gd-bg */
-    --gd-edge: #767676;             /* 3.22–4.22:1, white and black scene */
-    --gd-edge-hover: #9aa0a6;
-    --gd-rule: rgba(255,255,255,0.28);
-    /* 0.10 white lifted the control's fill to #2d3136 over a white scene, and
-       the neutral edge measured 2.88:1 against it — the panel was fine, the
-       fill on top of it was not. 0.06 puts it back at 3.25:1 worst case. */
-    --gd-ctl-fill: rgba(255,255,255,0.06);
-    --gd-ctl-fill-hover: rgba(255,255,255,0.16);
-    --gd-accent: #1663c9;           /* white label 5.73:1 */
-    --gd-accent-hover: #1a73e8;
-    --gd-accent-edge: #a8c7fa;      /* 3.34:1 on the fill */
-    --gd-danger: #8c2f2f;           /* white label 8.19:1 */
-    --gd-danger-hover: #a63a3a;
-    --gd-danger-edge: #f2b8b5;      /* 4.80:1 on the fill */
-    --gd-link: #8ab4f8;             /* 9.00:1 on the badge chip */
-    --gd-focus: #8ab4f8;            /* 8.27:1 on the panel */
-    --gd-spin-track: rgba(26,115,232,0.25);
-    --gd-spin-head: #4a9af5;        /* 6.52:1 on --gd-bg */
-    --gd-track: rgba(255,255,255,0.25);
-  }
-  @media (prefers-color-scheme: light) {
-    :root:not([data-theme="dark"]) {
-      --gd-bg: #f5f8fc;
-      --gd-panel: rgba(255,255,255,0.96);
-      --gd-chip: rgba(255,255,255,0.92);
-      --gd-ink: #0d2137;            /* 13.73:1 on the chip over the real scene */
-      --gd-ink-soft: #1d3047;
-      --gd-muted: #45586c;          /* 6.88:1 on --gd-bg */
-      --gd-edge: #767676;           /* 3.80–4.54:1, white and black scene */
-      --gd-edge-hover: #4a4a4a;
-      --gd-rule: rgba(13,33,55,0.24);
-      --gd-ctl-fill: rgba(13,33,55,0.06);
-      --gd-ctl-fill-hover: rgba(13,33,55,0.12);
-      --gd-accent: #0b57d0;         /* white label 6.39:1 */
-      --gd-accent-hover: #0847ad;
-      --gd-accent-edge: #cfe0ff;    /* 4.79:1 on the fill */
-      --gd-danger: #a32a26;         /* white label 7.20:1 */
-      --gd-danger-hover: #8a221e;
-      --gd-danger-edge: #ffd6d3;    /* 5.42:1 on the fill */
-      --gd-link: #005bc1;           /* 5.42:1 on the badge chip */
-      --gd-focus: #0b57d0;          /* 5.86:1 on the panel */
-      --gd-spin-track: rgba(11,87,208,0.25);
-      --gd-spin-head: #0b57d0;      /* 6.00:1 on --gd-bg */
-      --gd-track: rgba(13,33,55,0.28);
-    }
-  }
-  :root[data-theme="light"] {
-    --gd-bg: #f5f8fc;
-    --gd-panel: rgba(255,255,255,0.96);
-    --gd-chip: rgba(255,255,255,0.92);
-    --gd-ink: #0d2137;
-    --gd-ink-soft: #1d3047;
-    --gd-muted: #45586c;
-    --gd-edge: #767676;
-    --gd-edge-hover: #4a4a4a;
-    --gd-rule: rgba(13,33,55,0.24);
-    --gd-ctl-fill: rgba(13,33,55,0.06);
-    --gd-ctl-fill-hover: rgba(13,33,55,0.12);
-    --gd-accent: #0b57d0;
-    --gd-accent-hover: #0847ad;
-    --gd-accent-edge: #cfe0ff;
-    --gd-danger: #a32a26;
-    --gd-danger-hover: #8a221e;
-    --gd-danger-edge: #ffd6d3;
-    --gd-link: #005bc1;
-    --gd-focus: #0b57d0;
-    --gd-spin-track: rgba(11,87,208,0.25);
-    --gd-spin-head: #0b57d0;
-    --gd-track: rgba(13,33,55,0.28);
-  }
-
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  html, body { width: 100%; height: 100%; overflow: hidden; background: var(--gd-bg); font-family: 'Inter', system-ui, sans-serif; }
-  canvas { width: 100%; height: 100%; display: block; cursor: grab; }
-  canvas:active { cursor: grabbing; }
-
-  /* Everything below floats on a live WebGL canvas whose colours are whatever
-     the scene renders — a white product-display backdrop one moment, a black
-     sky the next. Contrast computed against a *declared* background is
-     therefore meaningless here: each floating element carries its own opaque
-     chip, so its ratios hold against its own fill whatever passes underneath.
-     The chip alpha (0.90 and up) is what keeps the worst case — a fully white
-     scene under a dark chip, a fully black one under a light chip — from
-     pulling the fill out of range. */
-  .chip {
-    background: var(--gd-chip);
-    border: 2px solid var(--gd-edge);
-    border-radius: 10px;
-    padding: 4px 9px;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-  }
-  /* `#shapeCount` is empty until the first scene finishes loading; without this
-     the chip shows as a small empty box over the spinner. */
-  .chip:empty { display: none; }
-
-  .badge {
-    position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
-    padding: 5px 15px; border-radius: 20px;
-    background: var(--gd-chip); border: 2px solid var(--gd-edge);
-    color: var(--gd-ink); font-size: 12px; font-weight: 500;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    pointer-events: none; z-index: 10;
-  }
-  .badge a { color: var(--gd-link); text-decoration: none; pointer-events: auto; }
-
-  .info {
-    position: fixed; top: 16px; left: 16px; z-index: 10;
-    color: var(--gd-ink-soft); font-size: 11px; line-height: 1.6;
-    pointer-events: none;
-  }
-  .title {
-    position: fixed; top: 16px; right: 16px; z-index: 10;
-    font-size: 18px; font-weight: 700; color: var(--gd-ink);
-  }
-
-  /* Loading overlay */
-  #loading {
-    position: fixed; inset: 0; z-index: 100;
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    background: var(--gd-bg);
-    transition: opacity 0.6s ease;
-  }
-  #loading.hidden { opacity: 0; pointer-events: none; }
-  .spinner {
-    width: 40px; height: 40px; border: 3px solid var(--gd-spin-track);
-    border-top-color: var(--gd-spin-head); border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .loading-text { color: var(--gd-muted); font-size: 13px; margin-top: 14px; }
-
-  /* Controls panel */
-  .controls {
-    position: fixed; bottom: 50px; left: 50%; transform: translateX(-50%);
-    display: flex; gap: 8px; align-items: center; z-index: 20;
-    padding: 8px 14px; border-radius: 14px;
-    background: var(--gd-panel); border: 2px solid var(--gd-edge);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    flex-wrap: wrap; justify-content: center;
-  }
-  /* The outline is 2px, not 1px, for a reason that only shows on composited
-     pixels: the panel is centred and wraps, so at 375px the buttons land on
-     fractional x and a 1px border is antialiased across two pixels, neither
-     at full strength (measured #6b6d71 and #45484d where #8c8e91 was meant) —
-     2.55:1 instead of 4:1. At 2px one whole pixel is always the real colour.
-     The padding is 1px short of the visual value to keep the buttons the size
-     they were before the border grew.
-     The colour no longer flips with the theme: a translucent white edge, which
-     is what this was, reads as nothing at all on a light panel. See the note at
-     the top for the measurements behind the single neutral grey. */
-  .controls select, .controls button {
-    font-family: inherit; font-size: 12px; font-weight: 500;
-    border: 2px solid var(--gd-edge); border-radius: 8px;
-    background: var(--gd-ctl-fill); color: var(--gd-ink);
-    padding: 5px 11px; cursor: pointer; outline: none;
-    transition: all 0.2s;
-  }
-  .controls select:hover, .controls button:hover {
-    background: var(--gd-ctl-fill-hover); border-color: var(--gd-edge-hover);
-  }
-  /* The swatch's fill is whatever colour the user picked, so the ring cannot
-     be measured against it — it is measured against the panel it sits on. */
-  .controls input[type="color"] {
-    width: 30px; height: 30px; border: 2px solid var(--gd-edge);
-    border-radius: 8px; cursor: pointer; background: transparent; padding: 1px;
-  }
-  .controls .add-btn {
-    background: var(--gd-accent); border-color: var(--gd-accent-edge);
-    color: #fff; font-weight: 600;
-  }
-  .controls .add-btn:hover { background: var(--gd-accent-hover); }
-  /* No vendor colour on any of them, and the same rule as the playground for
-     who gets a button: "the assistant has a link that accepts a prefilled
-     prompt" — a protocol fact, not a recommendation. Three qualify today.
-     Alphabetical, no featured slot. "Copy prompt" comes first because it is the
-     path that works for every assistant, including the ones with no link. */
-  .controls .ai-btn {
-    display: inline-flex; align-items: center; gap: 5px;
-    font-family: inherit; font-size: 12px; font-weight: 600;
-    border: 2px solid var(--gd-edge); border-radius: 8px;
-    background: var(--gd-ctl-fill); color: var(--gd-ink);
-    padding: 5px 11px; cursor: pointer; outline: none;
-    text-decoration: none; transition: all 0.2s;
-  }
-  .controls .ai-btn:hover {
-    background: var(--gd-ctl-fill-hover); border-color: var(--gd-edge-hover);
-  }
-  .controls .ai-btn:focus-visible {
-    outline: 2px solid var(--gd-focus); outline-offset: 2px;
-  }
-  /* Its own row, full width of the panel: on a phone the scene controls
-     already wrap, and without this the label lands beside "Reset" and reads
-     as a caption for it. */
-  .controls .ai-row {
-    flex-basis: 100%;
-    display: flex; flex-wrap: wrap; align-items: center;
-    justify-content: center; gap: 8px;
-    margin-top: 4px; padding-top: 8px;
-    border-top: 1px solid var(--gd-rule);
-  }
-  .controls .ai-label {
-    color: var(--gd-ink-soft); font-size: 11px; font-weight: 600;
-    letter-spacing: 0.04em; text-transform: uppercase;
-  }
-  /* `/go/codex` says this in visible text and refuses to auto-redirect,
-     because `codex://` is an application scheme and a browser with no handler
-     does nothing at all. The same caveat lived here in a `title` attribute,
-     which a touch device never shows. */
-  .controls .ai-note {
-    flex-basis: 100%; text-align: center;
-    color: var(--gd-ink-soft); font-size: 10px; line-height: 1.5;
-  }
-  .controls .reset-btn {
-    background: var(--gd-danger); border-color: var(--gd-danger-edge);
-    color: #fff; font-size: 11px;
-  }
-  .controls .reset-btn:hover { background: var(--gd-danger-hover); }
-  .controls label {
-    color: var(--gd-ink-soft); font-size: 11px; display: flex; align-items: center; gap: 4px;
-  }
-  .controls .slider {
-    -webkit-appearance: none; width: 60px; height: 4px;
-    border-radius: 2px; background: var(--gd-track);
-    outline: none;
-  }
-  .controls .slider::-webkit-slider-thumb {
-    -webkit-appearance: none; width: 12px; height: 12px;
-    border-radius: 50%; background: var(--gd-spin-head); cursor: pointer;
-  }
-
-  .shape-count {
-    position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
-    color: var(--gd-ink-soft); font-size: 11px; z-index: 10;
-    pointer-events: none;
-  }
-
-  /* Scene preset buttons */
-  .presets {
-    position: fixed; top: 50px; right: 16px; z-index: 10;
-    display: flex; flex-direction: column; gap: 6px;
-  }
-  /* These sit on the bare canvas with no panel under them, so the chip has to
-     be part of the button itself. */
-  .presets button {
-    font-family: inherit; font-size: 11px; font-weight: 500;
-    border: 2px solid var(--gd-edge); border-radius: 8px;
-    background: var(--gd-chip); color: var(--gd-ink);
-    padding: 4px 9px; cursor: pointer; outline: none;
-    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
-    transition: all 0.2s; text-align: right;
-  }
-  .presets button:hover { border-color: var(--gd-edge-hover); }
-  .presets button.active { background: var(--gd-accent); border-color: var(--gd-accent-edge); color: #fff; }
-
-  /* On a phone the panel wraps to several rows and the "Powered by SceneView"
-     badge wraps to two lines; 50px of clearance is no longer enough and the
-     panel lands on top of it.
-     The top row is laid out again here for the same reason: `.info` is a fixed
-     single line 272px wide that does not wrap, so at 375px it ran straight
-     under `.title` and `#shapeCount`, and a screen reader — or a photograph of
-     the page — read the three of them as one run-on string. They are stacked
-     instead: title left, count right, hint centred underneath, presets below
-     that. */
-  @media (max-width: 600px) {
-    .controls { bottom: 72px; }
-    .title { top: 12px; left: 12px; right: auto; font-size: 15px; }
-    .shape-count { top: 14px; left: auto; right: 12px; transform: none; }
-    .info {
-      top: 44px; left: 50%; right: auto; transform: translateX(-50%);
-      max-width: calc(100% - 24px); text-align: center;
-    }
-    /* `.info` wraps to two lines at this width; measured bottom 91.2px. */
-    .presets { top: 100px; right: 12px; }
-  }
-</style>
-</head>
-<body>
+<script src="/assets/theme.js"></script>
+<script src="/assets/v2.js?v=5.7" defer></script>
+<script src="/assets/site-data.js?v=5.7" defer></script></head>
+<body data-sheet-geometry-demo><header class="masthead">
+<div class="nav-shell">
+<a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
+<nav aria-label="Main navigation">
+<a href="/">Home</a>
+<a href="/demos/" aria-current="page">Demos</a>
+<a href="/docs/">Docs</a>
+<a href="/production.html">Production</a>
+<a href="/sponsors.html">Sponsors</a></nav>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header><main class="demo-frame">
 
 <div id="loading">
   <div class="spinner"></div>
   <div class="loading-text">Loading scene...</div>
 </div>
 
-<canvas id="c"></canvas>
-<div class="info chip">Drag to orbit | Scroll to zoom | Add shapes below</div>
-<div class="title chip">Geometry Demo</div>
-<div class="shape-count chip" id="shapeCount"></div>
+<p class="crumbs"><a href="/demos/">All demos</a></p>
+<div class="geometry-toolbar" aria-label="Geometry tools">
+<h1 class="title">Geometry demo</h1>
+<div class="shape-count" id="shapeCount"></div>
 
 <div class="presets">
-  <button class="active" data-scene="architecture" onclick="loadScene('architecture')">Architecture</button>
-  <button data-scene="product" onclick="loadScene('product')">Product Display</button>
-  <button data-scene="dataviz" onclick="loadScene('dataviz')">Data Viz</button>
-  <button data-scene="landscape" onclick="loadScene('landscape')">Landscape</button>
+  <button class="active" data-scene="architecture">Architecture</button>
+  <button data-scene="product">Product Display</button>
+  <button data-scene="dataviz">Data Viz</button>
+  <button data-scene="landscape">Landscape</button>
 </div>
 
-<div class="controls">
-  <select id="shapeType">
+<div class="controls card">
+  <span class="select-control"><select id="shapeType" class="field">
     <option value="cube">Cube</option>
     <option value="sphere">Sphere</option>
     <option value="cylinder">Cylinder</option>
@@ -373,35 +83,47 @@
     <option value="torus">Torus</option>
     <option value="capsule">Capsule</option>
     <option value="plane">Plane</option>
-  </select>
-  <input type="color" id="shapeColor" value="#4a9af5" title="Shape color">
+  </select></span>
+  <input type="color" id="shapeColor" title="Shape color">
   <label>Metal <input type="range" class="slider" id="metalSlider" min="0" max="100" value="20"></label>
   <label>Rough <input type="range" class="slider" id="roughSlider" min="0" max="100" value="40"></label>
-  <button class="add-btn" onclick="addUserShape()">+ Add Shape</button>
-  <button class="reset-btn" onclick="loadScene(currentPreset)">Reset</button>
+  <button class="add-btn button btn btn--secondary">Add shape</button>
+  <button class="reset-btn button btn btn--secondary">Reset</button>
   <div class="ai-row">
     <span class="ai-label">Build this in</span>
-    <button class="ai-btn" id="aiCopy" type="button" title="Copy the prompt to your clipboard — works with any assistant">
+    <button class="ai-btn button btn btn--secondary" id="aiCopy" type="button" title="Copy the prompt to your clipboard — works with any assistant">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="2"/><path d="M5 15V5a2 2 0 012-2h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       <span id="aiCopyText">Copy prompt</span>
     </button>
-    <a class="ai-btn" id="aiChatGPT" href="https://chatgpt.com/" target="_blank" rel="noopener" title="Open ChatGPT with this prompt">ChatGPT</a>
-    <a class="ai-btn" id="aiClaude" href="https://claude.ai/new" target="_blank" rel="noopener" title="Open Claude with this prompt">Claude</a>
-    <a class="ai-btn" id="aiCodex" href="codex://new" rel="noopener">Codex</a>
+    <a class="ai-btn button btn btn--secondary" id="aiChatGPT" href="https://chatgpt.com/" target="_blank" rel="noopener" title="Open ChatGPT with this prompt">ChatGPT</a>
+    <a class="ai-btn button btn btn--secondary" id="aiClaude" href="https://claude.ai/new" target="_blank" rel="noopener" title="Open Claude with this prompt">Claude</a>
+    <a class="ai-btn button btn btn--secondary" id="aiCodex" href="codex://new" rel="noopener">Codex</a>
     <p class="ai-note">Copy works anywhere. ChatGPT and Claude open in a new tab;
       Codex opens the desktop app, which has to be installed.</p>
   </div>
 </div>
 
-<div class="badge">Powered by <a href="https://sceneview.github.io" target="_blank">SceneView</a> — Procedural 3D Geometry</div>
+</div>
+<div class="geometry-stage media">
+<div class="geometry-poster-frame"><img class="geometry-poster" src="/assets/demos/geometry.webp" alt="Illustration of a dodecahedron, a glass sphere and a torus" width="750" height="270"></div>
+<canvas id="c"></canvas>
+</div>
+<div class="info"><span class="hint-fine">Drag to orbit · scroll to zoom</span><span class="hint-coarse">Drag to orbit · pinch to zoom</span> · Use the controls above to add shapes</div>
+
+<div class="badge">Standalone WebGL2 sketch — not rendered by SceneView</div>
 
 <script>
+// Initialize the swatch even while mobile visitors keep the poster.
+document.getElementById('shapeColor').value = getComputedStyle(document.documentElement).getPropertyValue('--primary').trim();
+SVSceneGate.run('c', () => {
+  document.querySelector('.geometry-stage').classList.add('geometry-live');
+
 // SceneView Geometry Renderer — procedural 3D shapes with PBR shading
 // Zero dependencies, pure WebGL2, embeddable anywhere a single HTML file runs
 
 const canvas = document.getElementById('c');
-const gl = canvas.getContext('webgl2', { antialias: true, alpha: false });
-if (!gl) { document.body.innerHTML = '<p style="color:#fff;padding:40px">WebGL2 not supported</p>'; throw new Error('no webgl2'); }
+const gl = canvas.getContext('webgl2', { antialias: true, alpha: true });
+if (!gl) { document.getElementById('loading').textContent = 'This browser does not support WebGL2. You can still view the poster and explore the documentation.'; return; }
 
 // ── Shaders ──────────────────────────────────────────────────────────────────
 // PBR with 3-point lighting, shadow approximation, and fog
@@ -1167,7 +889,7 @@ const AI_PROMPT =
   "Use SceneView { } composable with CubeNode, SphereNode, CylinderNode to build a miniature city " +
   "with buildings of different heights, a park with trees (cylinder trunks + sphere canopies), " +
   "and a reflective water feature. Apply PBR materials with varying metallic and roughness values. " +
-  "Include the dependency: io.github.sceneview:sceneview:4.76.0";
+  "Include the dependency: io.github.sceneview:sceneview:4.79.0";
 
 (function wireAiButtons() {
   const encoded = encodeURIComponent(AI_PROMPT);
@@ -1193,6 +915,11 @@ const AI_PROMPT =
 })();
 
 // Initialize with architecture scene
+document.querySelectorAll('[data-scene]').forEach(button => {
+  button.addEventListener('click', () => loadScene(button.dataset.scene));
+});
+document.querySelector('.add-btn').addEventListener('click', addUserShape);
+document.querySelector('.reset-btn').addEventListener('click', () => loadScene(currentPreset));
 loadScene('architecture');
 
 // ── Camera orbit controls ────────────────────────────────────────────────────
@@ -1235,7 +962,7 @@ canvas.addEventListener('touchmove', e => {
 // ── Render loop ──────────────────────────────────────────────────────────────
 
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
   canvas.width = canvas.clientWidth * dpr;
   canvas.height = canvas.clientHeight * dpr;
   gl.viewport(0, 0, canvas.width, canvas.height);
@@ -1245,8 +972,22 @@ window.addEventListener('resize', resize);
 
 let loadingHidden = false;
 
+let frameHandle = 0, onScreen = true;
+function resume() {
+  if (!frameHandle && onScreen && !document.hidden) frameHandle = requestAnimationFrame(render);
+}
+function suspend() {cancelAnimationFrame(frameHandle); frameHandle = 0;}
+document.addEventListener('visibilitychange', () => document.hidden ? suspend() : resume());
+const visibility = new IntersectionObserver(entries => {
+  onScreen = entries[0].isIntersecting; onScreen ? resume() : suspend();
+});
+visibility.observe(canvas);
+window.addEventListener('pagehide', suspend);
+window.addEventListener('pageshow', resume);
 function render(time) {
-  requestAnimationFrame(render);
+  frameHandle = 0;
+  if (document.hidden || !onScreen) return;
+  frameHandle = requestAnimationFrame(render);
   const t = time * 0.001;
 
   const smoothing = 0.08;
@@ -1265,7 +1006,7 @@ function render(time) {
   const view = mat4LookAt(camPos, [0, 1.0, 0], [0, 1, 0]);
   const vp = mat4Multiply(proj, view);
 
-  gl.clearColor(0.04, 0.05, 0.08, 1.0);
+  gl.clearColor(0, 0, 0, 0);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST);
   gl.enable(gl.BLEND);
@@ -1319,11 +1060,24 @@ function render(time) {
   if (!loadingHidden) {
     loadingHidden = true;
     document.getElementById('loading').classList.add('hidden');
-    setTimeout(() => { document.getElementById('loading').style.display = 'none'; }, 600);
+    setTimeout(() => { document.getElementById('loading').hidden = true; }, 600);
   }
 }
 
-requestAnimationFrame(render);
+resume();
+});
 </script>
-</body>
+</main><footer class="site-footer">
+<div class="footer-top">
+<a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<div class="footer-links">
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Demos</p><a href="/demos/">Overview</a><a href="/playground.html">Playground</a><a href="/web-demo/">Web demo</a><a href="/view.html">Open a model</a><a href="/geometry-demo.html">Geometry</a><a href="/showcase.html">Showcase</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+<div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
+</div></div>
+<div class="footer-bottom"><span>Open source · Apache 2.0</span>
+<div>
+<a href="/privacy.html">Privacy</a>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer></body>
 </html>

@@ -7,10 +7,10 @@
 	<key>com.apple.security.network.client</key>
 	<true/>
 	<!--
-		Associated Domains — wires `https://sceneview.github.io/open?demo=<id>`
+		Associated Domains — wires `https://sceneview.dev/open?demo=<id>`
 		to this app as a verified Universal Link. Pairs with the
 		`apple-app-site-association` file at
-		https://sceneview.github.io/.well-known/apple-app-site-association
+		https://sceneview.dev/.well-known/apple-app-site-association
 		(see website-static/.well-known/README.md).
 
 		The custom scheme `sceneview://demo/<id>` (declared in Info.plist >
@@ -20,7 +20,7 @@
 	-->
 	<key>com.apple.developer.associated-domains</key>
 	<array>
-		<string>applinks:sceneview.github.io</string>
+		<string>applinks:sceneview.dev</string>
 	</array>
 </dict>
 </plist>

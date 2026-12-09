@@ -9,23 +9,15 @@ Thanks for your interest in contributing! This guide covers everything you need 
 ### Prerequisites
 
 - **JDK 21** for the root Gradle build. `sceneview`, `arsceneview` and the Android demos
-  it includes (`samples/android-demo`, `android-tv-demo`, `android-auto-demo`) compile to
+  it includes (`samples/android-demo`, `android-tv-demo`) compile to
   Java 21 (`JavaVersion.VERSION_21`, `JvmTarget.JVM_21`, e.g. `sceneview/build.gradle`) and
   declare no JVM toolchain, so the JDK that runs Gradle compiles them.
   `sceneview-compose` and `samples/desktop-demo` declare `jvmToolchain(21)`: Gradle uses an
   installed JDK 21, or downloads one through the foojay resolver in `settings.gradle`.
-  The Flutter plugin and demo and the React Native module are separate Gradle builds that
-  target Java 17 (`flutter/sceneview_flutter/android/build.gradle`,
-  `react-native/react-native-sceneview/android/build.gradle.kts`); CI builds the Flutter
-  job with JDK 17.
-- **Android Studio** with an Android Gradle Plugin 9.5 release (the build uses AGP 9.5.0,
+- **Android Studio** with an Android Gradle Plugin 9.5 release (the exact version is `agp` in
   `gradle/libs.versions.toml`)
-- **Xcode 16+** (for SceneViewSwift / iOS work only — Swift 6 and the iOS 18 floor).
-  CI builds with Xcode 26, falling back to the runner's default `Xcode.app`
-  (`.github/workflows/ios.yml:145-149`), plus a non-blocking Xcode 27 canary job; no job
-  tests Xcode 16.
 - **bash, python3 and curl** on the `PATH` for `tools/fetch-assets.sh`, which the Android,
-  TV and Auto demo builds and the iOS demo build run (see [Assets](#assets)). On macOS
+  TV demo builds run (see [Assets](#assets)). On macOS
   they come with the Command Line Tools (`xcode-select --install`); on Windows, build
   from WSL.
 - Optional but recommended: Google's [`android` CLI](https://developer.android.com/tools/agents/android-cli)
@@ -40,12 +32,30 @@ Only install what the part you work on needs.
 | Any Android module | Android SDK platform `platforms;android-37.0` (`compileSdk 37`) | `sceneview/build.gradle`, `arsceneview/build.gradle`, `samples/android-demo/build.gradle` |
 | Android demo **release** build | NDK `28.2.13676358` (strips native symbols) | `samples/android-demo/build.gradle` (`ndkVersion`) |
 | `:sceneview-core:allTests`, `sceneview-web` tests | Chrome or Chromium (Karma runs `useChromeHeadless()`) | `sceneview-core/build.gradle.kts:33`, `sceneview-web/build.gradle.kts:33` |
-| Flutter plugin and demo | Flutter 3.10.0 or newer; CI tests 3.41.6 | `flutter/sceneview_flutter/pubspec.yaml` (`environment`), `.github/workflows/ci.yml` (`flutter-demo` job) |
-| MCP server, web demo (`npx http-server`), React Native | Node.js 18 or newer; CI runs Node 20 | `mcp/package.json` (`engines`), `.github/workflows/ci.yml` (`web-desktop` job) |
+| MCP server, web demo (`npx http-server`) | Node.js 18 or newer; CI runs Node 20 | `mcp/package.json` (`engines`), `.github/workflows/ci.yml` (`web-desktop` job) |
 
 The demo app's Firebase setup is optional: the Google Services plugin is only applied
 when a `google-services.json` is present, so a fork builds without one
 (`samples/android-demo/build.gradle`).
+
+### Historical platforms (end of life)
+
+Apple, Flutter and React Native are end of life since 4.68.0. See [End of life](https://sceneview.dev/docs/end-of-life/).
+The following requirements describe work on their retained source only.
+React Native tooling uses Node.js 18 or newer.
+
+- **Xcode 16+** (for SceneViewSwift / iOS work only — Swift 6 and the iOS 18 floor).
+  The historical CI built with Xcode 26, falling back to the runner's default `Xcode.app`
+  (`.github/workflows/ios.yml:145-149`), plus a non-blocking Xcode 27 canary job; this is not an active prerequisite.
+
+The Flutter plugin and demo and the React Native module are separate Gradle builds that
+  target Java 17 (`flutter/sceneview_flutter/android/build.gradle`,
+  `react-native/react-native-sceneview/android/build.gradle.kts`); the historical Flutter CI
+  used JDK 17.
+
+| Historical task | Toolchain | Source |
+|---|---|---|
+| Flutter plugin and demo | Flutter 3.10.0 or newer; historical CI tested 3.41.6 | `flutter/sceneview_flutter/pubspec.yaml` (`environment`), `.github/workflows/ci.yml` (`flutter-demo` job) |
 
 ### Clone and open
 
@@ -73,7 +83,7 @@ bash tools/fetch-assets.sh --scope android
 
 `--scope android` fetches what the Android demo uses, about 55 MiB. `--scope ios` and
 `--scope tv` also pull the `android` scope (`needs` in the manifest): about 285 MiB and
-85 MiB. The Auto demo adds the `web` scope, about 465 MiB, so a root
+85 MiB. The Auto demo (`samples/android-auto-demo`, a parked-app prototype) uses the `web` scope, about 465 MiB, so a root
 `./gradlew assembleDebug`, which builds every demo, downloads about 550 MiB. Without
 `--scope`, the script fetches every platform's assets, about 780 MiB (iOS and web models
 included).
@@ -84,12 +94,12 @@ Some builds run the script themselves, so a plain build of them also works:
   `samples/android-demo` (`--scope android`), `samples/android-tv-demo`
   (`--scope tv --scope android`) and `samples/android-auto-demo`
   (`--scope android --scope web`).
-- **Xcode**: the iOS demo's *Fetch assets* build phase runs `--scope ios` before Copy
+- **Historical Xcode build (end of life)**: the iOS demo's *Fetch assets* build phase runs `--scope ios` before Copy
   Bundle Resources (`samples/ios-demo/SceneViewDemo.xcodeproj`).
 - **CI**: workflows call it through `.github/actions/fetch-assets`, the website deploy
   (`docs.yml`) included, with `--scope web`.
 
-The Auto demo's build is the only local run that fetches `--scope web`
+The Auto demo build fetches `--scope web`
 (`website-static/models/platforms`, where its Car Concept lives). Nothing runs it locally
 for the website itself or for the web demo's splat test page (`--scope web-test`): run it
 by hand before serving them. The Flutter and React Native demos use no file from the manifest.
@@ -116,7 +126,7 @@ your machine has would be missing from every other build.
 ./gradlew :samples:android-demo:assembleDebug
 ```
 
-For iOS (SceneViewSwift), open `SceneViewSwift/Package.swift` in Xcode and build from there.
+For the end-of-life iOS source (SceneViewSwift), open `SceneViewSwift/Package.swift` in Xcode and build from there.
 
 ### Store secrets and the release-build guard
 
@@ -249,7 +259,7 @@ The SceneView MCP server gives any MCP client the full API context:
 ```
 
 Where that JSON lives, and what its keys are called, differs per client — per-tool setup
-is in [docs/docs/ai-development.md](docs/docs/ai-development.md).
+is in [AI coding agent setup](https://sceneview.dev/docs/ai-agents/).
 
 ### Slash commands
 
@@ -257,12 +267,20 @@ Slash commands are a Claude Code feature, so this section is specific to it. Wor
 the repo with another assistant? `AGENTS.md` describes the same workflows in prose — ask
 for them by name.
 
+The contributor commands ship in the `sceneview-contrib` Claude Code plugin, not in this
+repository:
+
+```
+/plugin marketplace add sceneview/claude-marketplace
+/plugin install sceneview-contrib@sceneview
+```
+
 | Command | What it does |
 |---|---|
-| `/contribute` | Full guided workflow from understanding to PR |
-| `/review` | Checks threading rules, Compose API, Kotlin style, module boundaries |
-| `/document` | Generates/updates KDoc and `llms.txt` for changed APIs |
-| `/review --coverage` | Audits coverage and generates missing tests |
+| `/sceneview-contrib:contribute` | Guided workflow from understanding to PR |
+| `/sceneview-contrib:review` | Threading, Compose API, style and module-boundary review |
+| `/sceneview-contrib:document` | Updates KDoc for changed public APIs and `llms.txt` |
+| `/sceneview-contrib:test` | Runs and extends the relevant test suites |
 
 ### Codex plugin and skills
 
@@ -277,11 +295,8 @@ codex plugin marketplace add .
 ```
 
 [AGENTS.md](AGENTS.md) carries the rules a delegated Codex session must respect — it
-implements, investigates and critiques, but does not own version control. Maintainers
-delegate through `.claude/scripts/codex-delegate.sh` (`ask` · `review` ·
-`implement --new-worktree`) rather than a raw `codex` invocation, so a delegation always
-lands in its own worktree with the repository conventions attached. Commits, merges and
-releases stay with the lead session.
+implements, investigates and critiques, but does not own version control: commits,
+merges and releases stay with the maintainers.
 
 ---
 
@@ -293,18 +308,7 @@ releases stay with the lead session.
 4. **Describe the why.** PR descriptions should explain the motivation, not just list changed files.
 5. **Keep commits clean.** Squash fixups before requesting review.
 
-Contributions to any part of the project are welcome — Android (`sceneview/`, `arsceneview/`), iOS (`SceneViewSwift/`), shared KMP core (`sceneview-core/`), samples, documentation, or the MCP server.
-
-### Changing the Apple platform floor
-
-`SceneViewSwift/Package.swift` is the only *enforced* statement of the iOS / macOS /
-visionOS minimum; the three podspecs, the root `Package.swift`, the README badges, the
-docs site, `llms.txt`, the MCP guides and the demo's About screen all repeat it as prose.
-When you move the floor, run
-[`.claude/scripts/check-ios-floor.sh`](.claude/scripts/check-ios-floor.sh) — it reads
-the manifest and lists every podspec and doc line that still names the old version
-(exit 1 on drift). It runs offline in under a second; nothing in CI runs it for you
-(#3046).
+Contributions are welcome on Android (`sceneview/`, `arsceneview/`), the shared KMP core (`sceneview-core/`), the web (`sceneview-web/`), samples, documentation and the MCP server. The SwiftUI, Flutter and React Native sources are end of life: their issues and pull requests are no longer triaged ([DEPRECATION.md](DEPRECATION.md)).
 
 ### Adding a demo to `samples/android-demo`
 
@@ -345,7 +349,7 @@ demo is invisible to the release-checkpoint gate:
   (`3d-basics.yaml`, `lighting.yaml`, `content.yaml`, `interaction.yaml`,
   `advanced.yaml`, or `ar.yaml`) and to the master `catalog.yaml`. Each entry
   reuses `flows/demo.yaml` with the demo's `DEMO_ID` / `DEMO_NAME`.
-- **iOS** — add the matching entry under `.maestro/ios/` (same category files
+- **iOS** (end of life, kept for forks) — add the matching entry under `.maestro/ios/` (same category files
   + `catalog.yaml`). A deep-linkable demo must also be registered in
   `DemoDeepLinkRegistry.allowedIds` so the `sceneview://demo/<id>` ingress can
   reach it; otherwise add a `placeholders.yaml` entry.
@@ -368,7 +372,7 @@ bullet(s), prefixed with a category tag:
 - **Short headline ([#1234](https://github.com/sceneview/sceneview/issues/1234)).** What changed and why.
 ```
 
-Recognised categories: `Added`, `Changed`, `Fixed`, `Security`, `Performance`, `Removed`, `Tests`, `Docs`.
+Recognized categories: `Added`, `Changed`, `Fixed`, `Security`, `Performance`, `Removed`, `Tests`, `Docs`.
 Distinct filenames mean parallel PRs never conflict on the changelog. At release
 time `.claude/scripts/collate-changelog.sh` collates all fragments into a new
 `## vX.Y.Z` section. See [`changelog.d/README.md`](changelog.d/README.md) for
@@ -381,7 +385,7 @@ paragraph. `ci.yml`'s `changelog-lint` job runs
 `.claude/scripts/check-changelog-fragments.sh` on the fragments a PR adds or
 modifies (diffed against the merge base) and fails on a malformed one; a paragraph fragment that
 slips past this check would collate cleanly but produce zero highlights in the
-demo's "What's new" card, since it only recognises lines starting with `- `.
+demo's "What's new" card, since it only recognizes lines starting with `- `.
 
 Two rules worth knowing before you write one:
 
@@ -438,7 +442,7 @@ as a breaking change: it needs a deprecation cycle and a matching update to
 > and not buildable on the ubuntu CI runner. `sceneview-web` (a JS-only KMP
 > module published to npm, not Maven) has no JVM surface and is excluded; its
 > public API is documented via the hand-written `sceneview-web.d.ts` — there is
-> no automated JS ABI gate yet (a `.d.ts` drift gate is shortlist #2642 item 12).
+> no automated JS ABI gate yet.
 
 ### Dependency resolution failures on CI
 
@@ -460,7 +464,7 @@ dependency resolution or caching.
 **Docs-only PRs** — changes confined to `*.md`, `docs/**`, `website-static/**`,
 `marketing/**`, `branding/**`, `llms*.txt`, or `LICENSE` — skip the Android +
 MCP build and verification jobs by design. The diff cannot affect runtime
-behaviour, so spending 10-20 min of emulator time to re-build and re-render
+behavior, so spending 10-20 min of emulator time to re-build and re-render
 is pure noise. You will see fewer green checks than on a code PR; this is
 correct. Specifically:
 
@@ -515,11 +519,11 @@ in the nightly every leg of both workflows still runs.
 
 ### Other workflow triggers worth knowing
 
-- **Superseded PR runs are cancelled.** `ci.yml`, `snippets-check.yml`,
+- **Superseded PR runs are canceled.** `ci.yml`, `snippets-check.yml`,
   `mcp-ts-check.yml` and `rn-ts-check.yml` key their PR concurrency group on
   the PR number, so pushing a new commit cancels the previous run of the same
-  PR. Pushes to `main` in `ci.yml` are never cancelled.
-- **`ios.yml`** runs for `SceneViewSwift/**`, `samples/ios-demo/**` and its
+  PR. Pushes to `main` in `ci.yml` are never canceled.
+- **Historical Apple CI (end of life):** `ios.yml` ran for `SceneViewSwift/**`, `samples/ios-demo/**` and its
   own file — not for `sceneview-core/**`, which no Swift target links. The
   core's iOS Kotlin/Native compile is `ci.yml`'s `compile-kmp`.
 - **`build-apks.yml`** runs on a release tag or by hand only; `ci.yml`'s
@@ -567,10 +571,10 @@ golden. Artifacts are kept 7 days.
 ### Code style
 
 - **Kotlin**: follow the official [Kotlin style guide](https://developer.android.com/kotlin/style-guide) and existing Compose API conventions (composable functions, `remember*` helpers, named parameters). The code style is stored in the repository and auto-configured by Android Studio.
-- **Swift**: follow the existing SceneViewSwift patterns (builder-style modifiers, RealityKit conventions).
+- **Swift** (end of life, kept for forks): follow the existing SceneViewSwift patterns (builder-style modifiers, RealityKit conventions).
 - No wildcard imports. No unused imports.
 - Keep changes minimal — you can fix obvious mistakes in formatting or documentation along the way.
-- **Swift `#if os(...)` guards**: do not nest a platform `#if` whose condition is
+- **Swift `#if os(...)` guards** (end of life, kept for forks): do not nest a platform `#if` whose condition is
   a permutation of the file's outer guard — it is always true and only adds
   noise (issue #2044). Every `SceneViewSwift` file is wrapped in
   `#if os(iOS) || os(macOS) || os(visionOS)`; an inner
@@ -650,13 +654,13 @@ When adding a new material, pick a profile by deployment target and add an entry
 
 A material change can compile, pass unit tests, and still render wrong (the v4.16.x plane-renderer "white blob", #2224, is the canonical example — three "fixes" shipped before the real cause was found). Compile + unit tests are **not** a visual gate. This is the validated flow, refined while fixing #2224.
 
-**1 — Diagnose & iterate on the shader on a plain Mac, with no ARCore.** ARCore cannot run in an Android emulator on Apple Silicon (x86 needs TCG → ARCore watchdog-timeouts; arm64 has no ARCore camera bridge — see `feedback_arcore_emulator_mac_dead_end` / issue #1645, definitively closed). **But pure Filament rendering works perfectly on the standard arm64 emulator.** So isolate the shader: render the exact committed `.filamat` on a static, hand-built mesh in a **non-AR** `SceneView`, with no ARCore session — the pattern in [`PlaneGridPreviewDemo`](samples/android-demo/src/debug/java/io/github/sceneview/demo/demos/PlaneGridPreviewDemo.kt) (debug-only, `adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.DemoHostActivity --es demo_id plane-grid-preview`). Mirror the AR render pipeline: pass `renderQuality = RenderQuality.Performance` (bloom/SSAO **off**, like `ARSceneView`) — the default `SceneView` keeps bloom on, which washes a translucent material into a uniform blob and hides the real output.
+**1 — Diagnose & iterate on the shader on a plain Mac, with no ARCore.** ARCore cannot run in an Android emulator on Apple Silicon (x86 needs TCG → ARCore watchdog-timeouts; arm64 has no ARCore camera bridge — see issue #1645). **But pure Filament rendering works perfectly on the standard arm64 emulator.** So isolate the shader: render the exact committed `.filamat` on a static, hand-built mesh in a **non-AR** `SceneView`, with no ARCore session — the pattern in [`PlaneGridPreviewDemo`](samples/android-demo/src/debug/java/io/github/sceneview/demo/demos/PlaneGridPreviewDemo.kt) (debug-only, `adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.DemoHostActivity --es demo_id plane-grid-preview`). Mirror the AR render pipeline: pass `renderQuality = RenderQuality.Performance` (bloom/SSAO **off**, like `ARSceneView`) — the default `SceneView` keeps bloom on, which washes a translucent material into a uniform blob and hides the real output.
 
-**2 — Pixel-measure, don't eyeball.** Capture `adb exec-out screencap -p`, convert to BMP (`sips -s format bmp`), parse pixels (no ImageMagick on most Macs). Over a known background you can read the actual composite. #2224's root cause was found this way: an unlit `blending: transparent` material that writes a straight (non-premultiplied) `baseColor.rgb` composites as `color + (1-α)·bg` (colour at full strength) instead of `lerp(bg, color, α)`, so capping `α` never reduces the colour. Fix: premultiply in the fragment — `material.baseColor.rgb = <color> * material.baseColor.a;`. A distinguishing test (render with two different `color` values and check the slope) tells premultiplied from straight-add unambiguously.
+**2 — Pixel-measure, don't eyeball.** Capture `adb exec-out screencap -p`, convert to BMP (`sips -s format bmp`), parse pixels (no ImageMagick on most Macs). Over a known background you can read the actual composite. #2224's root cause was found this way: an unlit `blending: transparent` material that writes a straight (non-premultiplied) `baseColor.rgb` composites as `color + (1-α)·bg` (color at full strength) instead of `lerp(bg, color, α)`, so capping `α` never reduces the color. Fix: premultiply in the fragment — `material.baseColor.rgb = <color> * material.baseColor.a;`. A distinguishing test (render with two different `color` values and check the slope) tells premultiplied from straight-add unambiguously.
 
 **3 — Confirm on a real device (the only true AR gate).** USB, not wireless — `adb`-over-Wi-Fi drops mid-transfer on a 200+ MB demo APK. The debug APK installs as its own app, `io.github.sceneview.demo.qa`, next to the Play Store one — no need to uninstall the store build. Launch an AR demo via `io.github.sceneview.demo.qa/io.github.sceneview.demo.DemoHostActivity` (`--es demo_id ar-placement`), grant `android.permission.CAMERA`, and screen-record while sweeping over varied surfaces — **especially a bright/outdoor one**, the condition that made the #2224 blob worst.
 
-**4 — Analyse the screen recording.** Pull it, then: contact-sheet the frames with ffmpeg's `tile` filter (`-vf "fps=1/3,scale=200:-1,tile=5x4"` — no ImageMagick needed) for a fast overview, then extract full-res frames at the interesting timestamps for the actual judgement. If the recording has narration, transcribe with Whisper **large-v3** (smaller models are not reliable for this). ⚠️ A transcript that is only `Sous-titrage ST'…` / `Merci` / `Amara.org` repeated is Whisper's **silence hallucination** — it means there was no speech, not a real transcript.
+**4 — Analyze the screen recording.** Pull it, then: contact-sheet the frames with ffmpeg's `tile` filter (`-vf "fps=1/3,scale=200:-1,tile=5x4"` — no ImageMagick needed) for a fast overview, then extract full-res frames at the interesting timestamps for the actual judgment.
 
 **Two hard rules (born from the #2224 saga):** (a) **look at an actual rendered frame — and pixel-measure it — before claiming a visual fix works**; never infer "it looks better" from code. (b) **Verify any flag an LLM suggests against the real binary before trusting it** — e.g. the proposed ARCore replay property `debug.com.google.ar.core.camera_playback_autostart` was a confident hallucination (0 hits in 1 M strings extracted from the ARCore APK).
 

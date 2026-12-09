@@ -1,23 +1,29 @@
+---
+description: "Why SceneView for 3D and AR on Android: composable nodes, Filament rendering, ARCore integration and AI tooling, with the code for a model viewer and AR placement."
+---
+
 # Why SceneView
 
-SceneView is the only actively maintained, Compose-native 3D and AR library for Kotlin.
+SceneView is an open-source Compose-native 3D and AR library for Kotlin.
 It delivers Filament's physically-based rendering and ARCore's full AR capabilities through
-a declarative API that developers already understand. Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.
-
-**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
+a declarative API that developers already understand. Android (Jetpack Compose), Android TV, web, and Compose Multiplatform desktop are maintained. Android is Stable; Android TV, web and desktop are Alpha.
 
 ---
 
 ## The pitch in 10 seconds
 
 ```kotlin
-SceneView(modifier = Modifier.fillMaxSize()) {
-    ModelNode(modelInstance = helmet, scaleToUnits = 1.0f, autoAnimate = true)
-    LightNode(type = LightManager.Type.SUN, apply = { intensity(100_000.0f) })
+val engine = rememberEngine()
+val modelLoader = rememberModelLoader(engine)
+val helmet = rememberModelInstance(modelLoader, "models/helmet.glb")
+
+SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
+    helmet?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f, autoAnimate = true) }
 }
 ```
 
-That's a production-quality 3D viewer. Five lines. Same Kotlin you write every day.
+That's a complete 3D viewer: the model loads, is lit by a default light, and orbits, zooms
+and pans under your fingers. Same Kotlin you write every day.
 
 ---
 
@@ -50,28 +56,25 @@ IO-to-main-thread transition automatically. You never think about it.
 
 ### Gesture handling built in
 
-`ModelNode` supports pinch-to-scale, drag-to-rotate, and two-finger-rotate out of the box.
-Orbit camera in one line:
-
-```kotlin
-SceneView(cameraManipulator = rememberCameraManipulator()) { ... }
-```
+`ModelNode` supports pinch-to-scale and two-finger-rotate when `isEditable = true` (plus drag-to-move with `apply = { isPositionEditable = true }`).
+The camera orbits on drag, zooms on pinch and pans with two fingers by default, with no code.
+Pass `cameraManipulator = rememberCameraManipulator(…)` only to change its settings, or `null` to turn it off.
 
 ### Multi-platform trajectory
 
-Android, web and the Compose Multiplatform desktop viewer (`sceneview-compose`) are
-maintained; Android XR headsets are still on the roadmap. SceneViewSwift (iOS, macOS,
+Android, Android TV, web and the Compose Multiplatform desktop viewer (`sceneview-compose`)
+are maintained; Android XR is an opt-in preview (hand and face tracking), outside the supported platforms. SceneViewSwift (iOS, macOS,
 visionOS), Flutter and React Native are end of life at 4.68.0, with no new releases.
 
 ### AI-assisted development
 
 SceneView ships with an MCP server (`sceneview-mcp`) and a machine-readable `llms.txt` API
-reference. Whichever assistant you use, it has the current API — no hallucinated
-methods, no outdated patterns.
+reference. Assistants that use them work from the current API, and the server's
+`validate_code` tool flags outdated patterns before you run the code.
 
 ---
 
-## 46+ composable node types
+## Composable node types
 
 | Category | Nodes |
 |---|---|
@@ -84,28 +87,33 @@ methods, no outdated patterns.
 | **Drawing** | `LineNode`, `PathNode` — 3D polylines, measurements, animated paths |
 | **Physics** | `PhysicsNode` — rigid body simulation, collision, gravity |
 | **AR** | `AnchorNode`, `HitResultNode`, `AugmentedImageNode`, `AugmentedFaceNode`, `CloudAnchorNode`, `StreetscapeGeometryNode` |
-| **XR** | `XRScene` — spatial computing with the same composable API |
-| **Structure** | `Node` (grouping/pivots), `CameraNode`, `MeshNode` |
+| **Structure** | `Node` (grouping/pivots), `SecondaryCamera`, `MeshNode` |
 
 ---
 
 ## Production rendering — Google Filament
 
-Built on [Filament](https://github.com/google/filament), the same physically-based
-rendering engine used inside Google Search and Google Play Store.
+Built on [Filament](https://github.com/google/filament), Google's open-source
+physically-based rendering engine.
 
 - Physically-based rendering (PBR) with metallic/roughness workflow
 - HDR environment lighting (IBL) from `.hdr` and `.ktx` files
 - Dynamic shadows, reflections, ambient occlusion
 - Post-processing: bloom, depth-of-field, SSAO, fog
-- 60fps on mid-range devices
 
 ---
 
 ## Full ARCore integration
 
 ```kotlin
+val engine = rememberEngine()
+val modelLoader = rememberModelLoader(engine)
+val sofa = rememberModelInstance(modelLoader, "models/sofa.glb")
+var anchor by remember { mutableStateOf<Anchor?>(null) }
+
 ARSceneView(
+    engine = engine,
+    modelLoader = modelLoader,
     planeRenderer = true,
     onSessionUpdated = { _, frame ->
         if (anchor == null) { // place once on the first floor plane, then keep that anchor
@@ -117,7 +125,7 @@ ARSceneView(
 ) {
     anchor?.let { a ->
         AnchorNode(anchor = a) {
-            ModelNode(modelInstance = sofa, scaleToUnits = 0.5f)
+            sofa?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f) }
         }
     }
 }
@@ -135,14 +143,18 @@ ARSceneView(
 
 ## Real-world use cases
 
-### E-commerce: product viewer in 10 lines
+### E-commerce: a product viewer
 
 Replace a static `Image()` with a `SceneView {}` on your product detail page:
 
 ```kotlin
+val engine = rememberEngine()
+val modelLoader = rememberModelLoader(engine)
+
 SceneView(
     modifier = Modifier.fillMaxWidth().height(300.dp),
-    cameraManipulator = rememberCameraManipulator()
+    engine = engine,
+    modelLoader = modelLoader
 ) {
     rememberModelInstance(modelLoader, "models/shoe.glb")?.let {
         ModelNode(modelInstance = it, scaleToUnits = 1.0f)
@@ -163,7 +175,7 @@ by standard Compose sliders, buttons, and state.
 ### Data visualization
 
 3D bar charts, globes, network graphs. The data is Compose `State` — update it and
-the visualization reacts instantly.
+the visualization updates with it.
 
 ### Social & communication
 
@@ -172,16 +184,14 @@ attach 3D objects to landmarks. Front-camera AR.
 
 ---
 
-## The numbers
+## At a glance
 
 | Metric | Value |
 |---|---|
-| **Node types** | 46+ composable nodes |
-| **Rendering** | Google Filament — PBR, 60fps mobile |
-| **AR backend** | ARCore — latest features |
-| **Platforms** | Android (stable), web and desktop (alpha); iOS/macOS/visionOS, Flutter and React Native end of life at 4.68.0 |
+| **Rendering** | Google Filament — PBR |
+| **AR backend** | ARCore |
+| **Platforms** | Android (stable); Android TV, web and desktop (alpha) |
 | **Setup** | 1 Gradle line, 0 XML |
-| **Model viewer** | ~5 lines of Kotlin |
-| **AR placement** | ~15 lines of Kotlin |
-| **APK size impact** | ~5 MB |
+| **Model viewer** | 6 lines of Kotlin (above) |
+| **AR placement** | About 20 lines of Kotlin (above) |
 | **License** | Apache 2.0 |

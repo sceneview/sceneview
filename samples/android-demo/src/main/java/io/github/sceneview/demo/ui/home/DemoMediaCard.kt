@@ -1,20 +1,12 @@
 package io.github.sceneview.demo.ui.home
 
-import android.os.Build
 import android.util.LruCache
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.layout
@@ -23,6 +15,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
@@ -31,7 +24,6 @@ import kotlin.math.roundToInt
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -46,7 +38,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -54,56 +45,46 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.DemoPreviews
 import io.github.sceneview.demo.DemoEntry
-import io.github.sceneview.demo.DemoFreshness
 import io.github.sceneview.demo.DemoStatus
 import io.github.sceneview.demo.IN_REVIEW_BADGE_VISIBLE
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.previewPainter
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.sample.ui.DemoCategoryAccent
 
 /**
  * One demo on the home grid (design spec §2, "Card").
  *
  * Anatomy, top to bottom: a square picture ([SceneViewTokens.Home.cardMediaAspect])
  * showing a neutral placeholder that fades into the captured preview when available
- * ([DemoEntry.previewPainter]) and the category-tinted [DemoEntry.icon] tile
- * otherwise; then title (`type-card`) and subtitle (`type-caption`, weight 400), never
- * truncated. There is no white box under the picture any more: the caption sits on
- * `card-glass` — a blurred copy of the card's own picture under `surface-container` at
- * 80 % / 90 % — and the sharp picture dissolves into it over `card-glass-melt`, so each
- * card is tinted by what it shows. 20 dp radius; light lifts it with `shadow-sm`, dark
- * keeps the 1 dp `outline-subtle`.
+ * ([DemoEntry.previewPainter]) and the card background otherwise; then title (`type-card`)
+ * and subtitle (`type-caption`, weight 400), unabridged by default. Compact launchers
+ * can override the media aspect and subtitle line limit. Every demo card uses
+ * `surfaceContainer`; the sharp picture dissolves into that opaque theme surface.
  *
  * A status chip sits on the media only for [DemoStatus.ComingSoon] /
  * [DemoStatus.KnownIssue], and [DemoStatus.InReview] behind
  * [IN_REVIEW_BADGE_VISIBLE]. Press scales the card to 0.98 on the one app spring.
- *
- * A **freshness** chip ("New" / "Updated", #3566) sits opposite it, top-left, so
- * the two can coexist on one card. Unlike the status chip it is drawn in release
- * builds — it is addressed to users, not to whoever runs the sign-off pass — and
- * it expires on its own as the version moves. See [DemoFreshness].
  */
 @Composable
 fun DemoMediaCard(
     demo: DemoEntry,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    freshness: DemoFreshness = DemoFreshness.None,
     /** Where the picture is anchored when it is cropped — see [FEATURED_MEDIA_ALIGNMENT]. */
     mediaAlignment: Alignment = Alignment.Center,
     /**
@@ -112,6 +93,10 @@ fun DemoMediaCard(
      * layout time.
      */
     rowPeers: () -> List<DemoEntry> = { emptyList() },
+    /** Landscape media for compact launchers; catalogue cards keep their square picture. */
+    mediaAspect: Float = SceneViewTokens.Home.cardMediaAspect,
+    /** Compact launchers can cap subtitles; catalogue captions remain unabridged. */
+    subtitleMaxLines: Int = Int.MAX_VALUE,
 ) {
     val dark = isSystemInDarkTheme()
     val resources = LocalContext.current.resources
@@ -119,13 +104,14 @@ fun DemoMediaCard(
         title = stringResource(demo.titleRes),
         subtitle = stringResource(demo.subtitleRes),
         preview = demo.previewPainter(),
-        icon = demo.icon,
-        accent = DemoCategoryAccent[demo.category, dark],
+        cutout = DemoPreviews.isCutout(demo.id),
+        rowHasMedia = { rowPeers().any { DemoPreviews.resourceFor(it.id, dark) != null } },
         status = demo.status,
         onClick = onClick,
         modifier = modifier,
-        freshness = freshness,
         mediaAlignment = mediaAlignment,
+        mediaAspect = mediaAspect,
+        subtitleMaxLines = subtitleMaxLines,
         captionPeers = {
             rowPeers().map { resources.getString(it.titleRes) to resources.getString(it.subtitleRes) }
         },
@@ -137,16 +123,17 @@ private fun MediaCard(
     title: String,
     subtitle: String,
     preview: Painter?,
-    icon: ImageVector,
-    accent: Color,
+    cutout: Boolean,
+    rowHasMedia: () -> Boolean,
     status: DemoStatus,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    freshness: DemoFreshness = DemoFreshness.None,
     /** Where the picture is anchored when it is cropped to the card. */
     mediaAlignment: Alignment = Alignment.Center,
     /** Title and subtitle of the cards beside this one; see [DemoMediaCard]'s `rowPeers`. */
     captionPeers: () -> List<Pair<String, String>> = { emptyList() },
+    mediaAspect: Float = SceneViewTokens.Home.cardMediaAspect,
+    subtitleMaxLines: Int = Int.MAX_VALUE,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -180,43 +167,69 @@ private fun MediaCard(
         shadowElevation = if (dark) 0.dp else SceneViewTokens.Elevation.sm,
         border = if (dark) BorderStroke(home.cardOutlineWidth, outlineSubtle()) else null,
     ) {
-        // Where the caption starts, read at draw time only: the glass is drawn from there
-        // down, so a caption that grows (a long subtitle, a 1.5 font scale) takes its glass
-        // with it and nothing re-lays out.
+        // The image fades into the opaque card surface at the caption's measured position.
         var captionTop by remember { mutableFloatStateOf(Float.NaN) }
-        val aspect = home.cardMediaAspect
+        val aspect = mediaAspect
         val melt = with(LocalDensity.current) { home.cardGlassMelt.toPx() }
-        val glass = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = cardGlassAlpha())
+        val surface = MaterialTheme.colorScheme.surfaceContainer
         val captionInset = home.cardTextPaddingHorizontal
         val titleStyle = SceneViewTokens.Type.card
-        val subtitleStyle = SceneViewTokens.Type.caption.copy(fontWeight = FontWeight.Normal)
+        val subtitleStyle = SceneViewTokens.Type.caption
         val measurer = rememberTextMeasurer()
         val textGap = SceneViewTokens.Space.xs
-        Box(modifier = Modifier.fillMaxWidth()) {
+        if (preview == null) {
+            // Text starts at the top. Only an illustrated peer can impose a taller
+            // grid cell; there is no media child, media spacer or overlay badge.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(captionInset)
+                    .layout { measurable, constraints ->
+                        val placeable = measurable.measure(constraints)
+                        val floor = captionPeers().maxOfOrNull { (peerTitle, peerSubtitle) ->
+                            captionHeight(
+                                CaptionKey(peerTitle, peerSubtitle, titleStyle, subtitleStyle,
+                                    constraints.maxWidth, textGap.roundToPx(), density, fontScale, subtitleMaxLines),
+                                measurer,
+                            )
+                        } ?: 0
+                        val mediaHeight = if (rowHasMedia()) {
+                            ((constraints.maxWidth + 2 * captionInset.roundToPx()) / aspect).roundToInt()
+                        } else 0
+                        val height = maxOf(placeable.height, floor + mediaHeight +
+                            if (rowHasMedia()) home.cardTextPaddingBottom.roundToPx() - 2 * captionInset.roundToPx() else 0)
+                            .coerceIn(constraints.minHeight, constraints.maxHeight)
+                        layout(placeable.width, height) { placeable.place(0, 0) }
+                    },
+                verticalArrangement = Arrangement.spacedBy(textGap),
+            ) {
+                // Badges flow with the text, including at large font sizes.
+                if (status != DemoStatus.Working) StatusChip(status)
+                Text(title, style = titleStyle, color = MaterialTheme.colorScheme.onSurface)
+                Text(
+                    text = subtitle,
+                    style = subtitleStyle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = subtitleMaxLines,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else Box(modifier = Modifier.fillMaxWidth()) {
             // 1. The picture, sharp, at the top of the card.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightFromWidth(aspect)
+                    .testTag("demo-media")
                     .clipToBounds(),
             ) {
-                if (preview != null) {
-                    MediaImage(preview, mediaAlignment)
-                } else {
-                    IconTile(icon = icon, accent = accent)
-                }
+                MediaImage(preview, mediaAlignment)
             }
-            // 2. The same picture, blurred, under the caption: frosted glass tinted by the
-            //    image it describes, faded in over `card-glass-melt` so the sharp picture
-            //    dissolves into the glass instead of stopping at an edge.
-            if (preview != null && FROSTED_BLUR_SUPPORTED) {
-                GridFrostedCopy(preview, aspect, melt, mediaAlignment)
-            }
-            // 3. The glass tint — what the caption's contrast is measured against.
-            Box(
+            // Fade the picture into the same opaque theme surface on every card.
+            if (!cutout) Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .drawBehind { drawRect(meltBrush(captionTop, melt, glass)) },
+                    .drawBehind { drawRect(meltBrush(captionTop, melt, surface)) },
             )
             // Sizing column: the picture's height, then the caption, pulled up over the
             // picture's melt band.
@@ -247,6 +260,7 @@ private fun MediaCard(
                                         gap = textGap.roundToPx(),
                                         density = density,
                                         fontScale = fontScale,
+                                        subtitleMaxLines = subtitleMaxLines,
                                     ),
                                     measurer,
                                 )
@@ -258,7 +272,13 @@ private fun MediaCard(
                     verticalArrangement = Arrangement.spacedBy(textGap),
                 ) {
                     Text(text = title, style = titleStyle, color = MaterialTheme.colorScheme.onSurface)
-                    Text(text = subtitle, style = subtitleStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = subtitle,
+                        style = subtitleStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = subtitleMaxLines,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
             if (status != DemoStatus.Working) {
@@ -266,15 +286,6 @@ private fun MediaCard(
                     status = status,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(SceneViewTokens.Space.sm),
-                )
-            }
-            if (freshness != DemoFreshness.None) {
-                FreshnessChip(
-                    freshness = freshness,
-                    accent = accent,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
                         .padding(SceneViewTokens.Space.sm),
                 )
             }
@@ -292,6 +303,7 @@ private data class CaptionKey(
     val gap: Int,
     val density: Float,
     val fontScale: Float,
+    val subtitleMaxLines: Int,
 )
 
 /**
@@ -309,64 +321,12 @@ private fun captionHeight(key: CaptionKey, measurer: TextMeasurer): Int =
     captionHeights[key] ?: run {
         val width = Constraints(maxWidth = key.width)
         val title = measurer.measure(key.title, key.titleStyle, constraints = width)
-        val subtitle = measurer.measure(key.subtitle, key.subtitleStyle, constraints = width)
+        val subtitle = measurer.measure(
+            key.subtitle, key.subtitleStyle, constraints = width,
+            maxLines = key.subtitleMaxLines, overflow = TextOverflow.Ellipsis,
+        )
         (title.size.height + key.gap + subtitle.size.height).also { captionHeights.put(key, it) }
     }
-
-/**
- * A grid card's blurred copy. It covers only the caption band — from one melt above the
- * caption's top to the card's bottom — so the blur is computed over that band, not the
- * whole card. Inside it the picture has exactly the sharp picture's size and crop, so the
- * two coincide through the fade; below the picture it carries on as its own mirror image,
- * which under a 28 dp blur reads as the picture's colours running on under the caption.
- */
-@Composable
-private fun BoxScope.GridFrostedCopy(preview: Painter, aspect: Float, melt: Float, alignment: Alignment) {
-    Box(
-        modifier = Modifier
-            .matchParentSize()
-            .layout { measurable, constraints ->
-                val top = bandTop(constraints.maxWidth, aspect, melt).coerceAtMost(constraints.maxHeight)
-                val placeable = measurable.measure(
-                    Constraints.fixed(constraints.maxWidth, constraints.maxHeight - top),
-                )
-                layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(0, top) }
-            }
-            .clipToBounds()
-            // The caption's top sits one melt into this band (see [bandTop]).
-            .frosted { meltBrush(melt, melt, Color.Black) },
-    ) {
-        Column(
-            modifier = Modifier.layout { measurable, constraints ->
-                val media = (constraints.maxWidth / aspect).roundToInt()
-                val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth, media * 2))
-                layout(constraints.maxWidth, constraints.maxHeight) {
-                    placeable.place(0, -bandTop(constraints.maxWidth, aspect, melt))
-                }
-            },
-        ) {
-            Box(Modifier.fillMaxWidth().weight(1f)) {
-                MediaImage(preview, alignment)
-            }
-            Box(Modifier.fillMaxWidth().weight(1f).graphicsLayer { scaleY = -1f }) {
-                MediaImage(preview, alignment)
-            }
-        }
-    }
-}
-
-/** Top of a grid card's frosted band: two melts above the picture's bottom edge. */
-private fun bandTop(width: Int, aspect: Float, melt: Float): Int =
-    (width / aspect - 2 * melt).roundToInt().coerceAtLeast(0)
-
-/** An offscreen layer holding a blurred picture, masked by [mask] (`DstIn`). */
-private fun Modifier.frosted(mask: DrawScope.() -> Brush): Modifier = this
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        drawRect(mask(), blendMode = BlendMode.DstIn)
-    }
-    .blur(SceneViewTokens.Home.cardGlassBlur, BlurredEdgeTreatment.Rectangle)
 
 /** Exact height from the incoming width: `width / aspect`, less [minus]. */
 private fun Modifier.heightFromWidth(aspect: Float, minus: Dp = 0.dp): Modifier =
@@ -390,27 +350,8 @@ private fun MediaImage(painter: Painter, alignment: Alignment) {
 }
 
 /**
- * `RenderEffect` blur exists from API 31. Below it `Modifier.blur` is a no-op and a sharp
- * copy of the picture would sit under the text, so older devices draw no copy at all and
- * the caption takes the more opaque `glass-sheet` fill instead (see [cardGlassAlpha]).
- */
-private val FROSTED_BLUR_SUPPORTED = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-/** `card-glass` for the current scheme, or the `glass-sheet` value where there is no blur. */
-@Composable
-private fun cardGlassAlpha(): Float {
-    val dark = isSystemInDarkTheme()
-    return when {
-        !FROSTED_BLUR_SUPPORTED && dark -> SceneViewTokens.Glass.sheetAlphaDark
-        !FROSTED_BLUR_SUPPORTED -> SceneViewTokens.Glass.sheetAlphaLight
-        dark -> SceneViewTokens.HomeColor.cardGlassAlphaDark
-        else -> SceneViewTokens.HomeColor.cardGlassAlphaLight
-    }
-}
-
-/**
  * [color] from the caption's top edge down, fading in over the [melt] band above it — the
- * mask of the blurred copy and the glass tint share it, so they melt in together. Draws
+ * image dissolves into the card's theme surface. Draws
  * nothing before the caption has been placed.
  */
 private fun DrawScope.meltBrush(top: Float, melt: Float, color: Color): Brush {
@@ -423,73 +364,6 @@ private fun DrawScope.meltBrush(top: Float, melt: Float, color: Color): Brush {
         end / size.height to color,
         1f to color,
     )
-}
-
-/** Fallback media while no preview capture exists: the demo icon on `surface-dim`. */
-@Composable
-private fun IconTile(icon: ImageVector, accent: Color) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(chipBackground()),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = accent,
-            modifier = Modifier.size(SceneViewTokens.Home.iconTileGlyph),
-        )
-    }
-}
-
-/**
- * "New" / "Updated" on the media, top-left.
- *
- * Same pill geometry as [StatusChip] so the two read as one family, but tinted
- * with the demo's category accent rather than `onSurfaceVariant`: freshness is
- * an invitation, status is a caveat, and they must not look alike at a glance.
- */
-@Composable
-internal fun FreshnessChip(
-    freshness: DemoFreshness,
-    accent: Color,
-    modifier: Modifier = Modifier,
-) {
-    val label = when (freshness) {
-        DemoFreshness.New -> stringResource(R.string.samples_chip_new)
-        DemoFreshness.Updated -> stringResource(R.string.samples_chip_updated)
-        DemoFreshness.None -> return
-    }
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(SceneViewTokens.Radius.full),
-        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
-        border = BorderStroke(SceneViewTokens.Home.cardOutlineWidth, outlineSubtle()),
-    ) {
-        Row(
-            modifier = Modifier.padding(
-                horizontal = SceneViewTokens.Space.sm,
-                vertical = SceneViewTokens.Home.badgePaddingVertical,
-            ),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
-        ) {
-            Icon(
-                imageVector = Icons.Filled.AutoAwesome,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(SceneViewTokens.Home.badgeIcon),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = accent,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = Int.MAX_VALUE,
-            )
-        }
-    }
 }
 
 @Composable
@@ -526,7 +400,6 @@ internal fun StatusChip(status: DemoStatus, modifier: Modifier = Modifier) {
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Medium,
                 maxLines = Int.MAX_VALUE,
             )
         }

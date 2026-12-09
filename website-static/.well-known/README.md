@@ -1,13 +1,13 @@
 # `.well-known/` — verified deep-link manifests
 
-These two files turn `https://sceneview.github.io/open?demo=<id>` into a
+These two files turn `https://sceneview.dev/open?demo=<id>` into a
 **verified** App-Link / Universal-Link, so a single QR code or HTTPS URL
 opens the demo app **without** the Android "Open with" picker / iOS
 disambiguation popup.
 
 ## `assetlinks.json` — Android App-Links
 
-Lists the Android packages allowed to handle `https://sceneview.github.io/`
+Lists the Android packages allowed to handle `https://sceneview.dev/`
 URLs. Two `sha256_cert_fingerprints` are listed:
 
 1. **`96:AC:55:C2:1B:74:87:4E:…:9C:2A`** — the **Play App Signing key**
@@ -39,7 +39,7 @@ upload key, and on Google's signing service for the App Signing key).
 
 The HTTPS intent-filter in `samples/android-demo/src/main/AndroidManifest.xml`
 already has `android:autoVerify="true"` so the OS fetches this file at
-install time. That filter is scoped to host `sceneview.github.io` **and**
+install time. That filter is scoped to host `sceneview.dev` **and**
 path prefix `/open` — it must never be widened to a bare
 `<data android:scheme="https" />`, which would make the demo a candidate
 for every https link on the device (#3366).
@@ -55,8 +55,8 @@ Expected output depends on how the APK was signed:
 
 | Build | `get-app-links` |
 |---|---|
-| Play Store install, or release APK signed with the upload keystore | `sceneview.github.io: verified` |
-| `assembleDebug` / `installDebug` (default debug keystore) | unverified — `Domain verification state: sceneview.github.io: 1024` |
+| Play Store install, or release APK signed with the upload keystore | `sceneview.dev: verified` |
+| `assembleDebug` / `installDebug` (default debug keystore) | unverified — `Domain verification state: sceneview.dev: 1024` |
 
 The debug row is **expected**, not a regression: the debug keystore is not
 listed above and cannot be, since it differs per machine. Use the custom
@@ -65,16 +65,16 @@ in by hand for one device:
 
 ```bash
 adb shell pm set-app-links-user-selection --user 0 \
-  --package io.github.sceneview.demo true sceneview.github.io
+  --package io.github.sceneview.demo true sceneview.dev
 ```
 
 ## `apple-app-site-association` — iOS Universal Links
 
-Wires `https://sceneview.github.io/open?demo=<id>` to the iOS
+Wires `https://sceneview.dev/open?demo=<id>` to the iOS
 **SceneView** app (App Store id `6761329763`, bundle
 `io.github.sceneview.demo`, TEAM_ID `5G3DZ3TH45`).
 
-The Associated Domains entitlement (`applinks:sceneview.github.io`) is
+The Associated Domains entitlement (`applinks:sceneview.dev`) is
 already wired in
 [`samples/ios-demo/SceneViewDemo/SceneViewDemo.entitlements`](../../samples/ios-demo/SceneViewDemo/SceneViewDemo.entitlements).
 iOS fetches the AASA on first install or after an OS upgrade — so any
@@ -95,9 +95,10 @@ the file has no extension, which is why we ship it that way.
 If you ever migrate off GitHub Pages, double-check both:
 
 ```bash
-curl -I https://sceneview.github.io/.well-known/assetlinks.json
+curl -I https://sceneview.dev/.well-known/assetlinks.json
 # → Content-Type: application/json
 
-curl -I https://sceneview.github.io/.well-known/apple-app-site-association
-# → Content-Type: application/json   (NOT text/plain)
+curl -I https://sceneview.dev/.well-known/apple-app-site-association
+# → Content-Type: application/octet-stream (served by GitHub Pages for an
+#   extension-less file). Apple accepts it; text/plain would not be.
 ```

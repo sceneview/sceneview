@@ -37,13 +37,12 @@ class PushPromptPolicy(
      * The only way in — the sheet never shows at launch, over the Home hero, even when an
      * earlier session left enough returns behind and the snooze has run out.
      *
-     * @param consentSettled false while the usage-statistics consent is owed or was answered in
-     *   this session ([TelemetryConsent.pushPromptAllowed]): the returns still count, the sheet
-     *   waits for a later session.
+     * @param sessionAvailable false when another ask already appeared in this session
+     *   ([SessionAsks.pushPromptAllowed]): the returns still count, the sheet waits for a later session.
      */
-    fun onReturnedHome(eligible: Boolean, consentSettled: Boolean = true): Boolean {
+    fun onReturnedHome(eligible: Boolean, sessionAvailable: Boolean = true): Boolean {
         store.homeReturns = store.homeReturns + 1
-        return consentSettled && shouldShow(eligible)
+        return sessionAvailable && shouldShow(eligible)
     }
 
     private fun shouldShow(eligible: Boolean): Boolean = eligible &&

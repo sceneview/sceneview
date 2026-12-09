@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -63,11 +65,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.annotation.StringRes
 import com.google.ar.core.ArCoreApk
 import io.github.sceneview.ar.ARCameraPermissionRecovery
 import io.github.sceneview.demo.common.placement.BUNDLED_PLACEMENT_MODELS
@@ -76,16 +75,17 @@ import io.github.sceneview.demo.common.placement.TapToPlaceExperience
 import io.github.sceneview.demo.common.placement.rememberPlacementPickerState
 import io.github.sceneview.demo.common.placement.rememberTapToPlaceState
 import io.github.sceneview.demo.ALL_DEMOS
+import io.github.sceneview.demo.DemoPreviews
 import io.github.sceneview.demo.rememberListedDemos
-import io.github.sceneview.demo.BuildConfig
 import io.github.sceneview.demo.DemoEntry
-import io.github.sceneview.demo.freshness
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.home.DemoMediaCard
 import io.github.sceneview.demo.ui.home.FEATURED_MEDIA_ALIGNMENT
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.isArDemo
+import io.github.sceneview.demo.DEMO_CATEGORIES
+import io.github.sceneview.demo.categoryDisplayNameRes
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.ui.LIST_BOTTOM_GUTTER
 import io.github.sceneview.rememberEngine
@@ -194,8 +194,10 @@ fun ArViewTabContent(
         mutableStateOf(ArCoreAvailabilityMemory.lastVerdict)
     }
     val activity = remember(context) { context as? Activity }
+    // Bumped by "Check again" when the lookup failed or timed out: runs the check once more.
+    var availabilityCheck by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(activity) {
+    LaunchedEffect(activity, availabilityCheck) {
         if (activity == null) {
             arCoreAvailability = ArCoreApk.Availability.UNKNOWN_ERROR
             return@LaunchedEffect
@@ -244,6 +246,10 @@ fun ArViewTabContent(
             onOpenSettings = camera.openSettings,
             onStartArSession = { sessionStarted = true },
             onArDemoClick = onDemoClick,
+            onCheckAgain = {
+                arCoreAvailability = ArCoreApk.Availability.UNKNOWN_CHECKING
+                availabilityCheck++
+            },
         )
         return
     }
@@ -382,6 +388,7 @@ internal fun ArLauncherScreen(
     onOpenSettings: () -> Unit,
     onStartArSession: () -> Unit,
     onArDemoClick: (String) -> Unit,
+    onCheckAgain: () -> Unit = {},
 ) {
     val isChecking = availability == null ||
         availability == ArCoreApk.Availability.UNKNOWN_CHECKING
@@ -417,15 +424,18 @@ internal fun ArLauncherScreen(
     // the first place ("try anyway" sounded helpful but landed users back
     // in the SIGABRT). UNSUPPORTED also hides the button entirely below.
     val ctaEnabled = !isChecking && arSupported
-    val showCta = availability != ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE
+    // A failed or timed-out lookup is not an answer: instead of a greyed camera button that
+    // leads nowhere (QA video, 01/12/2026), the launcher offers to check again.
+    val checkFailed = availability == ArCoreApk.Availability.UNKNOWN_ERROR ||
+        availability == ArCoreApk.Availability.UNKNOWN_TIMED_OUT
+    val showCta = availability != ArCoreApk.Availability.UNSUPPORTED_DEVICE_NOT_CAPABLE && !checkFailed
 
-    // Featured grid — the curator's pick (FEATURED_AR_DEMOS). Each card is the Home's own
+    // Featured grid — the curator's pick (FEATURED_AR_IDS). Each card is the Home's own
     // `DemoMediaCard`: the demo's preview picture with its caption on frosted glass, not a
     // category icon on a gradient band, so the AR tab reads as the same app as the Showcase
     // and Explore (#3993). The featured tiles keep their curated title and subtitle over the
     // registry entry's picture and status.
-    val featured = remember { FEATURED_AR_DEMOS.toDemoEntries() }
-    val featuredRows = remember(featured) { featured.chunked(AR_GRID_COLUMNS) }
+    val featured = remember { FEATURED_AR_IDS.mapNotNull { id -> ALL_DEMOS.firstOrNull { it.id == id } } }
     // All AR demos — every AR entry in ALL_DEMOS, minus the ones already shown in Featured.
     // Pre-#2231 these were reachable only via the Samples tab → half the AR feature surface
     // was hidden on this screen. Since #2239 split AR across four catalogue sections the test
@@ -437,17 +447,24 @@ internal fun ArLauncherScreen(
             .filter { it.isArDemo }
             .filterNot { it.id in featuredIds }
     }
-    val remainingRows = remember(remainingArDemos) { remainingArDemos.chunked(AR_GRID_COLUMNS) }
+    // The rest, filed under the catalogue's own sections (Place in AR, Understand the World,
+    // Developer Tools) rather than one "All AR demos" heap: the same headers as the 3D tab.
+    val remainingSections = remember(remainingArDemos) {
+        DEMO_CATEGORIES.mapNotNull { category ->
+            remainingArDemos.filter { it.category == category }
+                .takeIf { it.isNotEmpty() }
+                ?.let { category to it.chunked(AR_GRID_COLUMNS) }
+        }
+    }
 
-    // A lazy list, one item per grid row (#4461): the tab lists every AR demo, and coming back
+    // A lazy list, one item per catalogue row (#4461): the tab lists every AR demo, and coming back
     // from one rebuilds this screen from nothing on the very frame that starts the exit
     // transition. Composing, measuring and drawing two dozen picture cards in that frame — each
     // one decoding its preview and laying out its row's captions — held the main thread for
     // most of a second, so the transition was never drawn. Only the rows on screen exist now;
     // the scroll position is saved with the list state, as it was with the scroll state.
     //
-    // The gaps the old `Column(spacedBy)` put between its children are each item's own top
-    // padding, so the screen measures exactly as it did.
+    // Featured and the catalogue share one vertical scroll and the same two-column grid.
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         state = rememberLazyListState(),
@@ -460,176 +477,189 @@ internal fun ArLauncherScreen(
     ) {
         // Compact hero — icon + title on one line, tagline below. Cards
         // get the screen real estate, not chrome.
-        item(key = "hero", contentType = "hero") {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .background(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                                MaterialTheme.colorScheme.tertiary.copy(alpha = 0.70f),
-                            ),
-                        ),
-                        shape = RoundedCornerShape(16.dp),
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Filled.ViewInAr,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(28.dp),
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = stringResource(R.string.ar_experiences_title),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(R.string.ar_experiences_tagline),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    lineHeight = 16.sp,
-                )
-            }
-        }
-        }
-
-        // Status line + CTA
-        item(key = "status", contentType = "status") {
-        Surface(
-            modifier = Modifier
-                .padding(top = AR_LAUNCHER_SECTION_GAP)
-                .fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            color = if (arSupported || isChecking) {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            } else {
-                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
-            },
-        ) {
-            Column(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
+        item(key = "featured-page", contentType = "featured-page") {
+            Column(Modifier.fillMaxWidth()) {
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    if (isChecking) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                        )
-                    } else {
-                        Icon(
-                            imageVector = if (arSupported) {
-                                Icons.Filled.CheckCircle
-                            } else {
-                                Icons.Filled.Close
-                            },
-                            contentDescription = null,
-                            tint = if (arSupported) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            },
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                    Text(
-                        text = statusMessage,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-
-                if (showCta) {
-                    if (!cameraGranted && cameraRecovery != ARCameraPermissionRecovery.Request && !isChecking) {
-                        Text(
-                            text = stringResource(
-                                if (cameraRecovery == ARCameraPermissionRecovery.Settings) R.string.ar_permission_required_subtitle
-                                else R.string.ar_permission_fallback_subtitle,
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            when {
-                                cameraGranted -> onStartArSession()
-                                cameraRecovery != ARCameraPermissionRecovery.Request -> onOpenSettings()
-                                else -> onRequestCamera()
-                            }
-                        },
-                        enabled = ctaEnabled,
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp),
-                        shape = RoundedCornerShape(percent = 50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
+                            .size(56.dp)
+                            .background(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+                                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.70f),
+                                    ),
+                                ),
+                                shape = RoundedCornerShape(16.dp),
+                            ),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             Icons.Filled.ViewInAr,
                             contentDescription = null,
-                            modifier = Modifier.size(20.dp),
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp),
                         )
-                        Spacer(Modifier.width(10.dp))
-                        Text(ctaLabel, style = MaterialTheme.typography.titleMedium)
                     }
-                    if (!cameraGranted && cameraRecovery == ARCameraPermissionRecovery.SettingsWithRequest && !isChecking) {
-                        TextButton(onClick = onRequestCamera, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.ar_permission_allow))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.ar_experiences_title),
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.ar_experiences_tagline),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                // Status line + CTA
+                Surface(
+                    modifier = Modifier
+                        .padding(top = AR_LAUNCHER_SECTION_GAP)
+                        .fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    color = if (arSupported || isChecking) {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    } else {
+                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
+                    },
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            if (isChecking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = if (arSupported) {
+                                        Icons.Filled.CheckCircle
+                                    } else {
+                                        Icons.Filled.Close
+                                    },
+                                    contentDescription = null,
+                                    tint = if (arSupported) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.error
+                                    },
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                            Text(
+                                text = statusMessage,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+
+                        if (checkFailed) {
+                            OutlinedButton(
+                                onClick = onCheckAgain,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp),
+                                shape = RoundedCornerShape(percent = 50),
+                            ) {
+                                Text(stringResource(R.string.ar_check_again), style = MaterialTheme.typography.titleMedium)
+                            }
+                        }
+                        if (showCta) {
+                            if (!cameraGranted && cameraRecovery != ARCameraPermissionRecovery.Request && !isChecking) {
+                                Text(
+                                    text = stringResource(
+                                        if (cameraRecovery == ARCameraPermissionRecovery.Settings) R.string.ar_permission_required_subtitle
+                                        else R.string.ar_permission_fallback_subtitle,
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    when {
+                                        cameraGranted -> onStartArSession()
+                                        cameraRecovery != ARCameraPermissionRecovery.Request -> onOpenSettings()
+                                        else -> onRequestCamera()
+                                    }
+                                },
+                                enabled = ctaEnabled,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 52.dp),
+                                shape = RoundedCornerShape(percent = 50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                            ) {
+                                Icon(
+                                    Icons.Filled.ViewInAr,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(ctaLabel)
+                            }
+                            if (!cameraGranted && cameraRecovery == ARCameraPermissionRecovery.SettingsWithRequest && !isChecking) {
+                                TextButton(onClick = onRequestCamera, modifier = Modifier.fillMaxWidth()) {
+                                    Text(stringResource(R.string.ar_permission_allow))
+                                }
+                            }
                         }
                     }
+                }
+
+                // Featured section title — kept under the existing `ar_try_an_ar_demo`
+                // string (translated as "Featured" in en, "Mises en avant" in fr, …)
+                // because the legacy callers / a11y bots key off it.
+                ArSectionTitle(
+                    text = stringResource(R.string.ar_featured_section),
+                    gapAbove = AR_LAUNCHER_SECTION_GAP,
+                )
+                featured.chunked(AR_GRID_COLUMNS).forEachIndexed { index, row ->
+                    ArDemoRow(
+                        row = row,
+                        onArDemoClick = onArDemoClick,
+                        modifier = Modifier.fillMaxWidth().padding(
+                            top = if (index == 0) AR_LAUNCHER_SECTION_GAP else SceneViewTokens.Home.gridGutter,
+                        ),
+                        compact = true,
+                    )
                 }
             }
         }
 
-        }
-
-        // Featured section title — kept under the existing `ar_try_an_ar_demo`
-        // string (translated as "Featured" in en, "Mises en avant" in fr, …)
-        // because the legacy callers / a11y bots key off it.
-        item(key = "featured-title", contentType = "section-title") {
-            ArSectionTitle(
-                text = stringResource(R.string.ar_featured_section),
-                gapAbove = AR_LAUNCHER_SECTION_GAP,
-            )
-        }
-        arDemoRows(section = "featured", rows = featuredRows, onArDemoClick = onArDemoClick)
-
-        if (remainingRows.isNotEmpty()) {
-            item(key = "all-title", contentType = "section-title") {
+        // Continue directly into the unchanged catalogue cards.
+        remainingSections.forEachIndexed { index, (category, rows) ->
+            item(key = "section-$category", contentType = "section-title") {
                 ArSectionTitle(
-                    text = stringResource(
-                        R.string.ar_all_demos_section,
-                        remainingArDemos.size + featured.size,
-                    ),
-                    // The gap after the featured grid, the 8 dp break between the two
-                    // sections, and the gap before the title.
-                    gapAbove = AR_LAUNCHER_SECTION_GAP + 8.dp + AR_LAUNCHER_SECTION_GAP,
+                    text = stringResource(categoryDisplayNameRes(category)),
+                    // The first section keeps the 8 dp break after the featured grid.
+                    gapAbove = AR_LAUNCHER_SECTION_GAP +
+                        (if (index == 0) 8.dp else 0.dp) + AR_LAUNCHER_SECTION_GAP,
                 )
             }
-            arDemoRows(section = "all", rows = remainingRows, onArDemoClick = onArDemoClick)
+            arDemoRows(section = category, rows = rows, onArDemoClick = onArDemoClick)
         }
 
         item(key = "end", contentType = "end") {
@@ -650,7 +680,6 @@ private fun ArSectionTitle(text: String, gapAbove: Dp) {
     Text(
         text = text,
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(start = 4.dp, top = gapAbove + 4.dp),
     )
@@ -683,16 +712,16 @@ private fun LazyListScope.arDemoRows(
 
 /**
  * One row of the launcher's grid: [AR_GRID_COLUMNS] `DemoMediaCard`s — the Home's catalogue
- * card, preview picture on top and caption on the picture's own frosted glass — with the
+ * card, preview picture fading into the shared theme surface — with the
  * [SceneViewTokens.Home.gridGutter] gutter between them. The row's captions share one floor
- * (`rowPeers`), so its cards end level whatever their subtitles' length. A card carries the
- * same "New" / "Updated" marker as on the Home, from the same [freshness] rule.
+ * (`rowPeers`), so its cards end level whatever their subtitles' length.
  */
 @Composable
 private fun ArDemoRow(
     row: List<DemoEntry>,
     onArDemoClick: (String) -> Unit,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     Row(
         modifier = modifier,
@@ -703,66 +732,31 @@ private fun ArDemoRow(
                 demo = demo,
                 onClick = { onArDemoClick(demo.id) },
                 modifier = Modifier.weight(1f),
-                freshness = demo.freshness(BuildConfig.VERSION_NAME),
                 mediaAlignment = FEATURED_MEDIA_ALIGNMENT[demo.id] ?: Alignment.Center,
                 rowPeers = { row },
+                // 16:9 keeps the 2×2 grid above the navigation bar on a Pixel 4a with
+                // three-line subtitles, which every Featured AR caption fits unabridged.
+                mediaAspect = if (compact) 16f / 9f else SceneViewTokens.Home.cardMediaAspect,
+                subtitleMaxLines = if (compact) 3 else Int.MAX_VALUE,
             )
         }
         repeat(AR_GRID_COLUMNS - row.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
-private data class FeaturedArDemo(
-    val id: String,
-    @StringRes val titleRes: Int,
-    @StringRes val subtitleRes: Int,
-)
-
 /**
- * The registry entries behind the featured tiles, each under its curated title and subtitle.
- * A featured id with no registry entry is dropped rather than drawn as a card with no demo
- * behind it.
+ * The curator's pick for the top of the AR tab, under the registry's own titles: the AR demos a
+ * first visit should try. Place a model is not among them, it is the big button above. Featured
+ * tiles require a registry entry and a real preview image. Missing captures regain their
+ * curated position automatically when available; illustrated alternatives fill the four slots.
  */
-private fun List<FeaturedArDemo>.toDemoEntries(): List<DemoEntry> = mapNotNull { featured ->
-    ALL_DEMOS.firstOrNull { it.id == featured.id }
-        ?.copy(titleRes = featured.titleRes, subtitleRes = featured.subtitleRes)
-}
-
-// The curator's pick for the top of the AR tab. Each tile shows its demo's preview
-// picture (`DemoPreviews`); pre-#2195 every tile was the same `ViewInAr` glyph, then one
-// Material icon per demo until the tab took the Home's picture cards.
-private val FEATURED_AR_DEMOS = listOf(
-    FeaturedArDemo(
-        id = "ar-placement",
-        titleRes = R.string.featured_ar_placement_title,
-        subtitleRes = R.string.featured_ar_placement_subtitle,
-    ),
-    FeaturedArDemo(
-        id = "ar-face",
-        titleRes = R.string.featured_ar_face_title,
-        subtitleRes = R.string.featured_ar_face_subtitle,
-    ),
-    FeaturedArDemo(
-        id = "ar-cloud-anchor",
-        titleRes = R.string.featured_ar_cloud_anchor_title,
-        subtitleRes = R.string.featured_ar_cloud_anchor_subtitle,
-    ),
-    // Featured tiles name live ids, never retired ones: the "All AR demos" grid below
-    // filters on the listed demos minus the featured ids, so a retired id here would show
-    // the same demo twice under two different names.
-    FeaturedArDemo(
-        id = "ar-geospatial-anchors",
-        titleRes = R.string.featured_ar_geospatial_title,
-        subtitleRes = R.string.featured_ar_geospatial_subtitle,
-    ),
-    FeaturedArDemo(
-        id = "ar-depth-occlusion",
-        titleRes = R.string.featured_ar_depth_occlusion_title,
-        subtitleRes = R.string.featured_ar_depth_occlusion_subtitle,
-    ),
-)
-// Samples step 0 dropped the `ar-pose` tile: Free pose is a mode of `ar-placement`, which
-// the grid below already lists.
+internal val FEATURED_AR_IDS = listOf(
+    "ar-measure", "ar-orbital", "ask-ar", "ar-rerun",
+    "ar-surfaces", "ar-splat-room", "ar-pool",
+).filter { id ->
+    ALL_DEMOS.any { it.id == id } &&
+        DemoPreviews.previews[id] is DemoPreviews.Preview.Image
+}.take(4)
 
 /**
  * The ARCore availability verdict, kept for the life of the process (#4461) so the AR launcher

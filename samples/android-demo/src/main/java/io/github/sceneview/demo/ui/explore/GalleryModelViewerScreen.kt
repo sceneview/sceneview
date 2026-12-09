@@ -45,9 +45,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -71,6 +71,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,16 +92,21 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.createEnvironment
 import io.github.sceneview.fitDistanceForBounds
 import io.github.sceneview.toAabb
 import io.github.sceneview.verticalFovDegreesForFocalLength
-import io.github.sceneview.demo.rememberHeroOrbitCameraManipulator
+import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.HeroOrbitCameraManipulator
+import io.github.sceneview.demo.OrbitSpin
+import io.github.sceneview.demo.driving
+import io.github.sceneview.demo.rememberContinuousCameraManipulator
 import io.github.sceneview.demo.sources.GalleryModel
 import io.github.sceneview.demo.sources.ModelSource
 import io.github.sceneview.demo.sources.attributionLine
@@ -114,6 +120,7 @@ import com.google.android.filament.LightManager
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.loaders.UnsupportedGltfExtensionException
 import io.github.sceneview.math.Direction
 import io.github.sceneview.demo.ui.viewer.ViewerGroundGrid
 import io.github.sceneview.demo.ui.viewer.rememberViewerOpeningMove
@@ -124,8 +131,10 @@ import io.github.sceneview.model.model
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -141,11 +150,6 @@ fun GalleryModelViewerScreen(
     source: ModelSource,
     onDismiss: () -> Unit,
 ) {
-    val unavailableMessage = stringResource(R.string.gallery_not_downloadable)
-    var stage by remember(model.cardKey) {
-        mutableStateOf<Stage>(if (model.downloadable) Stage.Downloading else Stage.Error(unavailableMessage))
-    }
-
     // Present loading feedback before native engine initialization on the main thread.
     var engineNeeded by remember(model.cardKey) { mutableStateOf(false) }
     LaunchedEffect(model.cardKey) {
@@ -158,6 +162,67 @@ fun GalleryModelViewerScreen(
     val engine: Engine? = if (engineNeeded) rememberEngine() else null
     val modelLoader: ModelLoader? = engine?.let { rememberModelLoader(it) }
     val environmentLoader: EnvironmentLoader? = engine?.let { rememberEnvironmentLoader(it) }
+
+    GalleryModelViewerStages(model, source, onDismiss) { file, heroModifier, heroBack, onCamera, onLoadFailed ->
+        if (engine == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ContainedLoadingIndicator() }
+        } else RenderContent(
+            file = file,
+            model = model,
+            // The loaders exist whenever the engine does (see `engineNeeded` above).
+            engine = engine!!,
+            modelLoader = modelLoader!!,
+            environmentLoader = environmentLoader!!,
+            heroModifier = heroModifier,
+            heroBack = heroBack,
+            onCamera = onCamera,
+            onLoadFailed = onLoadFailed,
+        )
+    }
+}
+
+/**
+ * The viewer's stages around the live scene: download, [viewer], and the error card with its
+ * retry. [viewer] is a slot so a JVM test can stand in for the Filament scene, which needs a
+ * device; it reports a model that could not be decoded through its `onLoadFailed`.
+ */
+@Composable
+internal fun GalleryModelViewerStages(
+    model: GalleryModel,
+    source: ModelSource,
+    onDismiss: () -> Unit,
+    viewer: @Composable (
+        file: File,
+        heroModifier: Modifier,
+        heroBack: HeroPredictiveBack,
+        onCamera: (() -> Unit) -> Unit,
+        onLoadFailed: (Throwable) -> Unit,
+    ) -> Unit,
+) {
+    val unavailableMessage = stringResource(R.string.gallery_not_downloadable)
+    val context = LocalContext.current
+    var stage by remember(model.cardKey) {
+        mutableStateOf<Stage>(if (model.downloadable) Stage.Downloading(attempt = 0) else Stage.Error(unavailableMessage))
+    }
+    fun onModelLoadFailed(rendering: Stage.Rendering, error: Throwable) {
+        if (stage != rendering) return
+        android.util.Log.w("GalleryViewer", "Model load failed: ${error.javaClass.name}")
+        stage = if (error is UnsupportedGltfExtensionException) {
+            Stage.Error(
+                context.resources.getQuantityString(
+                    R.plurals.gallery_unsupported_extensions, error.extensions.size, error.extensions.joinToString(),
+                ),
+            )
+        } else {
+            Stage.Error(
+                message = "",
+                retry = Stage.Downloading(
+                    attempt = rendering.attempt + 1,
+                    invalidateDownload = !error.hasOutOfMemoryCause(),
+                ),
+            )
+        }
+    }
 
     // Fullscreen Dialog instead of ModalBottomSheet (#2227). The bottom-sheet
     // drag gesture conflicted with the SceneView orbit / pinch gestures inside
@@ -190,6 +255,8 @@ fun GalleryModelViewerScreen(
         // Registered after the plain BackHandler so it wins while the live scene is up:
         // the back gesture then shrinks the hero toward its thumbnail under the finger.
         val heroBack = rememberHeroPredictiveBack(enabled = stage is Stage.Rendering, onBack = onDismiss)
+        // The toolbar calls the live controller directly, before any recomposition.
+        val viewerCamera = remember { arrayOfNulls<() -> Unit>(1) }
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.surface,
@@ -226,7 +293,7 @@ fun GalleryModelViewerScreen(
                 label = "sketchfab-stage",
             ) { s ->
                 val heroModifier: Modifier = when (s) {
-                    Stage.Downloading, is Stage.Rendering ->
+                    is Stage.Downloading, is Stage.Rendering ->
                         Modifier
                             .sharedBounds(
                                 sharedContentState = rememberSharedContentState(key = heroKey),
@@ -236,30 +303,29 @@ fun GalleryModelViewerScreen(
                     is Stage.Error -> Modifier
                 }
                 when (s) {
-                    Stage.Downloading -> DownloadingContent(
+                    is Stage.Downloading -> DownloadingContent(
                         model = model,
                         source = source,
-                        onReady = { file -> stage = Stage.Rendering(file) },
-                        onError = { stage = Stage.Error(it) },
+                        download = s,
+                        onResult = { if (stage == s) stage = it },
                         heroModifier = heroModifier,
                     )
-                    is Stage.Rendering -> if (engine == null) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ContainedLoadingIndicator() }
-                    } else RenderContent(
-                        file = s.file,
-                        model = model,
-                        // Engine + loaders are guaranteed non-null whenever
-                        // `stage` is past Preview (see `engineNeeded` above).
-                        engine = engine!!,
-                        modelLoader = modelLoader!!,
-                        environmentLoader = environmentLoader!!,
-                        heroModifier = heroModifier.heroBackLayer(heroBack, SceneViewTokens.Radius.lg),
-                        heroBack = heroBack,
+                    is Stage.Rendering -> viewer(
+                        s.file,
+                        heroModifier.heroBackLayer(heroBack, SceneViewTokens.Radius.lg),
+                        heroBack,
+                        { viewerCamera[0] = it },
+                        { error -> onModelLoadFailed(s, error) },
                     )
                     is Stage.Error -> ErrorContent(
                         message = s.message,
-                        onRetry = { if (model.downloadable) stage = Stage.Downloading else onDismiss() },
-                        retryLabel = if (model.downloadable) "Retry" else "Back to gallery",
+                        onAction = {
+                            if (s.retry == null) onDismiss()
+                            else if (stage == s) stage = s.retry
+                        },
+                        actionLabel = stringResource(
+                            if (s.retry == null) R.string.gallery_back else R.string.demo_loading_retry,
+                        ),
                     )
                 }
             }
@@ -268,28 +334,52 @@ fun GalleryModelViewerScreen(
         // Top-end close button — the only exit affordance now that the
         // bottom-sheet drag handle is gone (#2227). System back gesture also
         // dismisses (see BackHandler / DialogProperties.dismissOnBackPress).
-        IconButton(
-            onClick = onDismiss,
+        //
+        // Recenter sits beside it while the model is live: the orbit keeps the user's framing
+        // after a drag (the hero orbit's `KeepUserFraming`), so a model dragged out of frame had no
+        // way back but closing the viewer (29/11 QA).
+        Row(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .statusBarsPadding()
                 .padding(SceneViewTokens.Space.sm),
         ) {
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = stringResource(R.string.feedback_cd_close),
-                modifier = Modifier.size(28.dp),
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
+            if (stage is Stage.Rendering) {
+                IconButton(onClick = { viewerCamera[0]?.invoke() }) {
+                    Icon(
+                        imageVector = Icons.Outlined.RestartAlt,
+                        contentDescription = stringResource(R.string.demo_recenter),
+                        modifier = Modifier.size(28.dp),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            IconButton(onClick = onDismiss) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.feedback_cd_close),
+                    modifier = Modifier.size(28.dp),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
         }
         } } // close Box, Surface
     } // close Dialog
 }
 
+private fun Throwable.hasOutOfMemoryCause(): Boolean {
+    if (this is OutOfMemoryError) return true
+    val seen = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
+    return generateSequence(cause) { it.cause }.takeWhile(seen::add).any { it is OutOfMemoryError }
+}
+
 private sealed interface Stage {
-    data object Downloading : Stage
-    data class Rendering(val file: File) : Stage
-    data class Error(val message: String) : Stage
+    // AnimatedContent can still hold the previous load at this path during its error fade.
+    data class Downloading(val attempt: Int, val invalidateDownload: Boolean = false) : Stage
+    data class Rendering(val file: File, val attempt: Int) : Stage
+
+    /** [message] is the line under the card's title; blank when the title says it all. */
+    data class Error(val message: String, val retry: Downloading? = null) : Stage
 }
 
 // ── Downloading ───────────────────────────────────────────────────────────
@@ -310,8 +400,8 @@ private sealed interface Stage {
 private fun DownloadingContent(
     model: GalleryModel,
     source: ModelSource,
-    onReady: (File) -> Unit,
-    onError: (String) -> Unit,
+    download: Stage.Downloading,
+    onResult: (Stage) -> Unit,
     heroModifier: Modifier = Modifier,
 ) {
     // Capture outside the coroutine so stringResource() is called on the composition thread.
@@ -320,30 +410,33 @@ private fun DownloadingContent(
     // (bytesRead, totalBytes) — totalBytes == -1L when server omits Content-Length.
     var downloadProgress by remember { mutableStateOf<Pair<Long, Long>?>(null) }
 
-    LaunchedEffect(model.cardKey) {
+    LaunchedEffect(model.cardKey, download) {
         // Conflated channel: only the latest progress event matters for the UI.
         val progressChannel = Channel<Pair<Long, Long>>(Channel.CONFLATED)
         // Collect on the main coroutine so Compose state is written on the UI thread.
         val collector = launch {
             for (p in progressChannel) { downloadProgress = p }
         }
-        val result = withContext(Dispatchers.IO) {
+        val nextStage = withContext(Dispatchers.IO) {
+            var needsInvalidation = download.invalidateDownload
             runCatching {
-                source.download(model) { read, total ->
+                if (needsInvalidation) {
+                    source.invalidateDownload(model)
+                    needsInvalidation = false
+                }
+                val file = source.download(model) { read, total ->
                     progressChannel.trySend(Pair(read, total))
                 }
+                Stage.Rendering(file, download.attempt)
+            }.getOrElse {
+                // The class only: a message may carry a signed CDN URL.
+                android.util.Log.w("GalleryViewer", "Model download failed: ${it.javaClass.name}")
+                Stage.Error(downloadFailedMsg, retry = Stage.Downloading(download.attempt + 1, needsInvalidation))
             }
         }
         progressChannel.close()
         collector.join()
-        result.fold(
-            onSuccess = onReady,
-            onFailure = {
-                // The class only: a message may carry a signed CDN URL.
-                android.util.Log.w("GalleryViewer", "Model download failed: ${it.javaClass.name}")
-                onError(downloadFailedMsg)
-            },
-        )
+        onResult(nextStage)
     }
 
     val infinite = rememberInfiniteTransition(label = "thumb-zoom")
@@ -465,7 +558,7 @@ private fun DownloadingContent(
  *  - **Premium studio HDR by default** — `studio_2k.hdr` instead of the SDK's
  *    neutral_ibl, with `createSkybox = false` so the background stays the
  *    sheet's clean surface and the IBL just flatters the PBR materials.
- *  - **Hero auto-rotate** — `rememberHeroOrbitCameraManipulator` cycles the
+ *  - **Hero auto-rotate** — `HeroOrbitCameraManipulator` cycles the
  *    camera around the model on a 20 s loop, so the model presents itself
  *    from every angle without the user touching the screen.
  *  - **Cinematic vignette** — radial dark gradient on the corners (multiply
@@ -480,6 +573,8 @@ private fun RenderContent(
     environmentLoader: EnvironmentLoader,
     heroModifier: Modifier = Modifier,
     heroBack: HeroPredictiveBack? = null,
+    onCamera: (() -> Unit) -> Unit = {},
+    onLoadFailed: (Throwable) -> Unit = {},
 ) {
     // Engine + loaders are now hoisted to the sheet root and pre-warmed on
     // Preview → Downloading transition (see KDoc on `engineNeeded` in
@@ -488,13 +583,20 @@ private fun RenderContent(
     // wires the (already-async) glTF parse into the live SceneView surface.
     // #2193 root-cause + follow-up review.
 
-    // `rememberModelInstance` accepts asset paths or URIs; we pass a `file://`
+    // `rememberModelLoadState` accepts asset paths or URIs; we pass a `file://`
     // URI so Filament reads from the local on-disk cache without re-decoding
-    // through the asset pipeline.
-    val instance = rememberModelInstance(
+    // through the asset pipeline. Unlike `rememberModelInstance` it tells a failed
+    // load from one in progress: `Failed` goes up to the stage, which shows the
+    // error card, instead of leaving the spinner below up for good.
+    val loadState = rememberModelLoadState(
         modelLoader = modelLoader,
         fileLocation = "file://${file.absolutePath}",
     )
+    val instance = (loadState as? ModelLoadState.Ready)?.instance
+    val currentOnLoadFailed by rememberUpdatedState(onLoadFailed)
+    LaunchedEffect(loadState) {
+        (loadState as? ModelLoadState.Failed)?.let { currentOnLoadFailed(it.error) }
+    }
 
     // Material loader for the ground-shadow plane (#2235).
     val materialLoader = rememberMaterialLoader(engine)
@@ -551,28 +653,29 @@ private fun RenderContent(
     val autoFitRadius = framing?.radius ?: 2.2f
 
     // 20 s automatic orbit around the (recentred) model. `trigger = instance != null`
-    // makes the orbit start the moment the GLB finishes loading. The default
-    // `resumeAfterMillis = 3_000L` means the auto-orbit resumes 3 s after the user
-    // releases a drag / pinch (#2225).
-    val cameraManipulator = rememberHeroOrbitCameraManipulator(
-        trigger = instance != null,
-        radius = autoFitRadius,
-        // Eye sits above the look target for a hero down-tilt (#2348), raised further for
-        // flat models (see ModelFraming.eyeHeightOffset) so a grass/terrain slab is not
-        // viewed edge-on. Falls back to the calibrated 0.06 tilt while bounds are unmeasured.
-        yHeight = (framing?.lookAtY ?: 0f) + (framing?.eyeHeightOffset ?: (autoFitRadius * 0.06f)),
-        // Aim the orbit pivot a little ABOVE the model's centre, not at the world origin
-        // (#2348). The model is recentred so its bbox centre is at origin, but the 440 dp
-        // render surface is the TOP portion of a taller camera viewport, so aiming dead at
-        // origin left the model floating in the upper half. Raising the look-point to
-        // `lookAtY` (a fraction of the model's half-height) drops the model to the visual
-        // centre of the surface. Measured on Scifi Girl + Porsche.
-        target = Position(0f, framing?.lookAtY ?: 0f, 0f),
-        durationMillis = 20_000,
-        // The measured fit arrives with the model, in front of an empty stage: taken at once.
-        // A rotation re-fits with the model in frame: that one is a camera move.
-        contentShown = instance != null,
-    )
+    // makes the orbit start the moment the GLB finishes loading. A touch stops it
+    // for the rest of this viewer's lifetime.
+    // Wakes the on-demand loop for Recenter's ease home, which `SceneView` cannot see happen.
+    val renderInvalidator = rememberRenderInvalidator()
+    var cameraTouched by remember(instance) { mutableStateOf(false) }
+    val startingYawDegrees = 45f
+    val spin = remember(instance) { OrbitSpin().apply { reset(startingYawDegrees) } }
+    val orbitTarget = Position(0f, framing?.lookAtY ?: 0f, 0f)
+    val orbitRadius = DemoSettings.cameraDistance ?: autoFitRadius
+    val orbit = remember(instance, orbitRadius, framing) {
+        HeroOrbitCameraManipulator(
+            yawProvider = { if (DemoSettings.qaMode) startingYawDegrees else spin.yawDegrees },
+            radius = orbitRadius,
+            yHeight = orbitTarget.y + (framing?.eyeHeightOffset ?: autoFitRadius * 0.06f),
+            target = orbitTarget,
+            spin = spin,
+            spinDegreesPerSecond = {
+                if (instance != null && !cameraTouched && !DemoSettings.qaMode) 18f else 0f
+            },
+        )
+    }
+    val cameraManipulator = rememberContinuousCameraManipulator(pivot = orbitTarget)
+        .driving(orbit, contentShown = instance != null)
     // The opening move every viewer shares (#4651): the camera flies onto the orbit's framing as
     // the model appears, and the first touch takes it over without a cut.
     val openingCamera = rememberViewerOpeningMove(
@@ -580,7 +683,28 @@ private fun RenderContent(
         target = Position(0f, framing?.lookAtY ?: 0f, 0f),
         subject = instance,
         ready = instance != null && framing != null,
+        requestRender = { renderInvalidator.requestRender() },
     )
+    val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
+        screen = "explore",
+        source = openingCamera,
+        homeEye = {
+            val yaw = Math.toRadians(startingYawDegrees.toDouble())
+            orbitTarget + Position(
+                kotlin.math.sin(yaw).toFloat() * autoFitRadius,
+                orbitTarget.y + (framing?.eyeHeightOffset ?: autoFitRadius * 0.06f),
+                kotlin.math.cos(yaw).toFloat() * autoFitRadius,
+            )
+        },
+        homeTarget = { Position(0f, framing?.lookAtY ?: 0f, 0f) },
+        key = instance,
+        contentReady = instance != null && framing != null,
+        presentsStartingView = true,
+        modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.KeepAngle,
+        modelCenter = Position(0f),
+        onInteraction = { cameraTouched = true; spin.reset(spin.yawDegrees) },
+    )
+    SideEffect { onCamera { roundTripCamera.recenter(); renderInvalidator.requestRender() } }
     // The grid is drawn over the sheet, so it takes the sheet's theme.
     val gridDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
 
@@ -641,7 +765,11 @@ private fun RenderContent(
                     modelLoader = modelLoader,
                     environmentLoader = environmentLoader,
                     environment = environment,
-                    cameraManipulator = openingCamera,
+                    cameraManipulator = roundTripCamera,
+                    onTouchEvent = { event, hit ->
+                        roundTripCamera.touch(event, hit)
+                    },
+                    renderInvalidator = renderInvalidator,
                 ) {
                     // The model renders at its TRUE glTF size and is recentred so its
                     // bounding-box centre lands on the world origin the hero orbit pivots
@@ -708,6 +836,7 @@ private fun RenderContent(
                         materialInstance = shadowMaterialInstance,
                         position = Position(x = 0f, y = groundY, z = 0f),
                         apply = {
+                            isHittable = false
                             isShadowCaster = false
                             isShadowReceiver = true
                             setCulling(false)
@@ -774,7 +903,6 @@ private fun RenderContent(
         Text(
             text = model.name,
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
         )
@@ -843,7 +971,7 @@ object GalleryViewerTestTags {
 // ── Error ─────────────────────────────────────────────────────────────────
 
 @Composable
-private fun ErrorContent(message: String, onRetry: () -> Unit, retryLabel: String = "Retry") {
+private fun ErrorContent(message: String, onAction: () -> Unit, actionLabel: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -857,14 +985,16 @@ private fun ErrorContent(message: String, onRetry: () -> Unit, retryLabel: Strin
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.error,
         )
-        Spacer(Modifier.height(SceneViewTokens.Space.sm))
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (message.isNotBlank()) {
+            Spacer(Modifier.height(SceneViewTokens.Space.sm))
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Spacer(Modifier.height(SceneViewTokens.Space.md))
-        Button(onClick = onRetry) { Text(retryLabel) }
+        Button(onClick = onAction) { Text(actionLabel) }
     }
 }
 

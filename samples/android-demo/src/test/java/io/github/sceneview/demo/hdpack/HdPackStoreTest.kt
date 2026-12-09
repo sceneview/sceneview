@@ -90,7 +90,13 @@ class HdPackStoreTest {
         )
         // The real-product catalogue (#4560) follows, Android only for now, every file in metres.
         val catalogue = parsed.assets.drop(5)
-        assertTrue("the catalogue is missing", catalogue.size >= 60)
+        // Six retired rows (five seats and the old floor lamp) are filtered at parse time.
+        assertEquals("the seat-free catalogue is incomplete", 54, catalogue.size)
+        assertTrue(catalogue.any { it.id == "tesla-model-3" })
+        assertTrue(catalogue.any { it.id == "dyson-hot-cool-fan" })
+        val retired = setOf("ikea-nockeby-sofa", "rivet-sloane-sofa", "stone-beam-dalton-sofa",
+            "rivet-aiden-armchair", "wishbone-chair", "rivet-arc-floor-lamp")
+        assertTrue("retired models must not return", parsed.assets.none { it.id in retired })
         catalogue.forEach { assertEquals("${it.id} is not in metres", 1f, it.scale) }
         // The Smithsonian Apollo scans are authored in centimetres.
         assertEquals(0.01f, parsed.asset("apollo11-exterior")!!.scale)

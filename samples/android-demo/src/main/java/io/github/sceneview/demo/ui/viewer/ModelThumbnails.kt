@@ -15,10 +15,8 @@ object ModelThumbnails {
         "moto_helmet_v2" to R.drawable.model_thumb_hd_moto_helmet_v2,
         "khronos_flight_helmet" to R.drawable.model_thumb_khronos_flight_helmet,
         "khronos_fox" to R.drawable.model_thumb_khronos_fox,
-        "khronos_glam_velvet_sofa" to R.drawable.model_thumb_khronos_glam_velvet_sofa,
         "khronos_iridescent_dish" to R.drawable.model_thumb_khronos_iridescent_dish,
         "khronos_lantern" to R.drawable.model_thumb_khronos_lantern,
-        "khronos_sheen_chair" to R.drawable.model_thumb_khronos_sheen_chair,
         "khronos_toy_car" to R.drawable.model_thumb_khronos_toy_car,
         // Fox and Shiba no longer appear in the viewer's own list (#3324) but stay mapped:
         // both GLBs still ship, and any surface that names them by stem still gets a
@@ -30,14 +28,14 @@ object ModelThumbnails {
         // looks a card up by its file name.
         "peugeot_2008" to R.drawable.model_thumb_hd_peugeot_2008,
         "vespa_et3" to R.drawable.model_thumb_hd_vespa_et3,
-        "rivet_aiden_armchair" to R.drawable.model_thumb_hd_rivet_aiden_armchair,
-        "rivet_sloane_sofa" to R.drawable.model_thumb_hd_rivet_sloane_sofa,
-        "rivet_arc_floor_lamp" to R.drawable.model_thumb_hd_rivet_arc_floor_lamp,
-        "wishbone_chair" to R.drawable.model_thumb_hd_wishbone_chair,
         "smeg_toaster" to R.drawable.model_thumb_hd_smeg_toaster,
         "kitchenaid_stand_mixer" to R.drawable.model_thumb_hd_kitchenaid_stand_mixer,
         "air_jordan_1" to R.drawable.model_thumb_hd_air_jordan_1,
         "canon_at1" to R.drawable.model_thumb_hd_canon_at1,
+        // Poly Haven furniture (CC0) bundled for the demos' own scenes (2026-11-29 asset bar):
+        // rendered from the bundled GLB in Blender Cycles (studio_warm IBL, transparent background),
+        // not yet through tools/demo-previews.
+        "polyhaven_wall_clock" to R.drawable.model_thumb_polyhaven_wall_clock,
         // HD pack scans with no bundled stand-in: keyed by the entry's `thumbnailStem`, rendered
         // from the downloaded GLB itself. The viewer also shows them on the stage until it loads.
         "hd_apollo11_exterior" to R.drawable.model_thumb_hd_apollo11_exterior,
@@ -45,15 +43,9 @@ object ModelThumbnails {
         "hd_woolly_mammoth" to R.drawable.model_thumb_hd_woolly_mammoth,
         "hd_perseverance" to R.drawable.model_thumb_hd_perseverance,
         // Real-product catalogue (#4560): HD pack files, rendered by the same harness as the site tiles.
-        "hd_ikea_nockeby_sofa" to R.drawable.model_thumb_hd_ikea_nockeby_sofa,
         "hd_ikea_kallax_shelf" to R.drawable.model_thumb_hd_ikea_kallax_shelf,
         "hd_ikea_linnmon_alex_desk" to R.drawable.model_thumb_hd_ikea_linnmon_alex_desk,
         "hd_ikea_trensum_mirror" to R.drawable.model_thumb_hd_ikea_trensum_mirror,
-        "hd_rivet_sloane_sofa" to R.drawable.model_thumb_hd_rivet_sloane_sofa,
-        "hd_stone_beam_dalton_sofa" to R.drawable.model_thumb_hd_stone_beam_dalton_sofa,
-        "hd_rivet_aiden_armchair" to R.drawable.model_thumb_hd_rivet_aiden_armchair,
-        "hd_wishbone_chair" to R.drawable.model_thumb_hd_wishbone_chair,
-        "hd_rivet_arc_floor_lamp" to R.drawable.model_thumb_hd_rivet_arc_floor_lamp,
         "hd_rivet_anne_desk" to R.drawable.model_thumb_hd_rivet_anne_desk,
         "hd_rivet_media_console" to R.drawable.model_thumb_hd_rivet_media_console,
         "hd_tesla_model_3" to R.drawable.model_thumb_hd_tesla_model_3,

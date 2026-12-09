@@ -47,6 +47,16 @@
   function gtag() { window.dataLayer.push(arguments); }
   window.gtag = gtag;
 
+  // Website counts remain cookieless: never grant analytics or advertising storage.
+  // Queue this before the library loads or any config/event can send measurement.
+  // https://developers.google.com/tag-platform/security/guides/consent
+  gtag('consent', 'default', {
+    analytics_storage: 'denied',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied'
+  });
+
   // Fetch the tag library. `async` keeps it off the critical path; queued dataLayer
   // calls are replayed once it lands.
   var tag = document.createElement('script');
@@ -78,13 +88,9 @@
     allow_google_signals: false,
     allow_ad_personalization_signals: false
   };
-  // The AR session page takes the recording's link in its own address
-  // (`/rerun/?url=<link>`), and that link can be a signed one. On that page only, report
-  // the address without its query string and its fragment, so the link stays in the
-  // browser. Every other page reports its address as before.
-  if (window.location.pathname.indexOf('/rerun/') === 0) {
-    config.page_location = window.location.origin + window.location.pathname;
-  }
+  // Strip query strings and fragments across every page so viewer `?url=` model links
+  // (which may carry temporary signatures) or API tokens never leak into analytics hits.
+  config.page_location = window.location.origin + window.location.pathname;
 
   gtag('js', new Date());
   gtag('config', MEASUREMENT_ID, config);
@@ -114,7 +120,7 @@
     // "try it in the browser" destination since the playground was retired; an internal
     // link, so GA4's outbound-click measurement never sees it).
     each('a[href*="github.com/sceneview"], a[href*="cursor://"], a[href*="vscode:mcp"], a[href*="discord"], a[href*="npmjs"], ' +
-         'a[href^="/web-demo/"], a[href^="https://sceneview.github.io/web-demo/"]',
+         'a[href^="/web-demo/"], a[href^="https://sceneview.dev/web-demo/"]',
       function (link) {
         link.addEventListener('click', function () {
           gtag('event', 'cta_click', {
@@ -137,6 +143,20 @@
           link_url: this.href,
           link_text: (this.textContent || '').trim(),
           link_domain: this.hostname,
+          transport_type: 'beacon'
+        });
+      });
+    });
+
+    // Named calls to action (data-track): the home's quickstart, playground, the apps built
+    // on SceneView and SceneView for teams. Disjoint from the selectors above: none of
+    // those links carries data-track.
+    each('a[data-track]', function (link) {
+      link.addEventListener('click', function () {
+        gtag('event', 'cta_click', {
+          cta_name: this.dataset.track,
+          link_url: this.href,
+          link_text: (this.textContent || '').trim(),
           transport_type: 'beacon'
         });
       });

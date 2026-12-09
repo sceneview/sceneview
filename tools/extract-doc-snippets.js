@@ -78,9 +78,12 @@ const SOURCES = [
   { slug: "llms", path: "llms.txt" },
   { slug: "readme", path: "README.md" },
   { slug: "quickstart", path: "docs/docs/quickstart.md" },
+  { slug: "skill", path: "agents/sceneview/SKILL.md" },
   { slug: "cheatsheet", path: "agents/sceneview/references/cheatsheet.md" },
   { slug: "migration", path: "agents/sceneview/references/migration.md" },
   { slug: "recipes", path: "agents/sceneview/references/recipes.md" },
+  { slug: "cursorrule", path: "agents/cursor/sceneview.mdc" },
+  { slug: "agentssnippet", path: "agents/AGENTS-snippet.md" },
 ];
 
 // ─── Preamble imports ───────────────────────────────────────────────────────
@@ -245,7 +248,14 @@ function parseKotlinBlocks(text) {
   let buf = [];
   let sectionPlatform = "android"; // platform of the enclosing ## section
   let platform = "android"; // effective platform (a ### sub-heading can override)
-  for (let i = 0; i < lines.length; i++) {
+  let i = 0;
+  // Skip YAML frontmatter (used by SKILL.md and Cursor .mdc rules) while keeping
+  // 1-indexed line numbers accurate for provenance.
+  if (lines[0] !== undefined && lines[0].trim() === "---") {
+    const closeIdx = lines.findIndex((l, idx) => idx > 0 && l.trim() === "---");
+    if (closeIdx !== -1) i = closeIdx + 1;
+  }
+  for (; i < lines.length; i++) {
     const line = lines[i];
     if (!inBlock && line.startsWith("## ") && !line.startsWith("### ")) {
       const hit = NON_ANDROID_SECTIONS.find((s) => line.startsWith(s.prefix));

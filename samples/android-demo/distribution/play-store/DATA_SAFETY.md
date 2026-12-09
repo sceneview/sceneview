@@ -10,7 +10,7 @@ Developer API:
 POST https://androidpublisher.googleapis.com/androidpublisher/v3/applications/io.github.sceneview.demo/dataSafety
 ```
 
-The privacy policy these answers must match is <https://sceneview.github.io/privacy.html>
+The privacy policy these answers must match is <https://sceneview.dev/privacy.html>
 (source: [`website-static/privacy.html`](../../../../website-static/privacy.html)).
 
 > **Why the answers changed.** Until 4.51 the form said "no data collected". The Firebase
@@ -37,7 +37,7 @@ The privacy policy these answers must match is <https://sceneview.github.io/priv
 | Does your app collect or share any of the required user data types? | **Yes** |
 | Is all of the user data collected by your app encrypted in transit? | **Yes** (Firebase and ARCore use HTTPS/TLS) |
 | Which account creation methods does your app support? | **None** — the app has no accounts |
-| Do you provide a way for users to request that their data is deleted? | **Yes** — by email, see [privacy.html#your-choices](https://sceneview.github.io/privacy.html#your-choices) |
+| Do you provide a way for users to request that their data is deleted? | **Yes** — by email, see [privacy.html#your-choices](https://sceneview.dev/privacy.html#your-choices) |
 
 ## Section 2 — Data types
 

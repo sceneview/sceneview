@@ -33,7 +33,7 @@ import io.github.sceneview.node.FloorProvider
  *         padding = 0.3f,
  *     )
  *
- *     PhysicsNode(
+ *     io.github.sceneview.node.PhysicsNode(
  *         node = sphereNode,
  *         restitution = 0.7f,
  *         floorProvider = collider,

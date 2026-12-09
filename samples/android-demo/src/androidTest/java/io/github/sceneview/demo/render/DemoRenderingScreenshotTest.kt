@@ -358,7 +358,7 @@ class DemoRenderingScreenshotTest {
             "am start -n $mainActivityComponent " +
                 "-f 0x14000000 " + // CLEAR_TOP | NEW_TASK
                 "--es demo $demoSlug --ez qa_mode true " +
-                // Debug-only: no consent sheet and no telemetry during a capture.
+                // Debug-only: no telemetry during a capture; launch never shows a consent prompt.
                 "--es telemetry_consent denied"
         )
         // Wait for the demo screen itself to be composed before anything else. Without this

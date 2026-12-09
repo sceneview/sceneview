@@ -8,8 +8,8 @@ import androidx.core.content.edit
  * The consent behind About -> Privacy & notifications -> "Share usage statistics", the
  * Notifications switch and the pre-prompt's memory.
  *
- * Usage statistics and crash reports follow the consent ([TelemetryConsent]): asked first in the
- * EEA, the UK and Switzerland, on by default elsewhere, and the switch gives or withdraws it.
+ * Usage statistics and crash reports follow the consent ([TelemetryConsent]): off until explicitly
+ * enabled in the EEA, the UK and Switzerland, on by default elsewhere. The switch gives or withdraws it.
  * Notifications default to **off**: push is opt-in, turned on by the pre-prompt (the system
  * permission on Android 13+, "Notify me" below) or by the switch. No FCM token exists before that.
  */

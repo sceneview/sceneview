@@ -213,7 +213,7 @@ jobs:
     # could exhaust its 3 attempts.
     timeout-minutes: 45
     # Also behind the guard: this job pushes a versioned API-doc tree to the
-    # public `sceneview.github.io` site, so a refused release must not leave
+    # public `sceneview.dev` site, so a refused release must not leave
     # documentation for it standing.
     needs: [breaking-change-guard]
     if: github.event_name != 'workflow_dispatch' || !inputs.mcp_only
@@ -281,8 +281,8 @@ jobs:
       #   latest/arsceneview/index.html
       # Combined with `destination_dir: api/sceneview` + `keep_files: true`
       # in the deploy step, this produces:
-      #   sceneview.github.io/api/sceneview/<version>/sceneview/
-      #   sceneview.github.io/api/sceneview/latest/sceneview/
+      #   sceneview.dev/api/sceneview/<version>/sceneview/
+      #   sceneview.dev/api/sceneview/latest/sceneview/
       # See #1252.
       - name: Arrange Dokka HTML for gh-pages
         id: arrange-dokka
@@ -310,7 +310,7 @@ jobs:
           find aggregated-dokka -maxdepth 2 -type d | sort
 
       # Publish the versioned Dokka tree to the marketing-site repo
-      # `sceneview/sceneview.github.io` so `sceneview.github.io/api/sceneview/*`
+      # `sceneview/sceneview.github.io` so `sceneview.dev/api/sceneview/*`
       # finally serves a browseable API reference (was 404 since v4.3.3).
       #
       # Auth: SSH `deploy_key` (secrets.PAGES_DEPLOY_KEY) — the SAME deploy key
@@ -327,7 +327,7 @@ jobs:
       # Only runs on real tag pushes — on workflow_dispatch the working tree
       # may not match a published tag, so we skip to avoid mislabelling
       # `latest/`.
-      - name: Deploy Dokka to sceneview.github.io
+      - name: Deploy Dokka to sceneview.dev
         if: startsWith(github.ref, 'refs/tags/v')
         uses: peaceiris/actions-gh-pages@v4
         with:
@@ -341,48 +341,32 @@ jobs:
           user_name: github-actions[bot]
           user_email: github-actions[bot]@users.noreply.github.com
 
-      # The SSH deploy-key push above does NOT trigger GitHub Pages' legacy
-      # auto-build (bot/deploy-key pushes are deliberately skipped to avoid
-      # recursive automation). Without this step a release lands fresh
-      # `/api/` docs on `sceneview.github.io` that the live site never
-      # rebuilds — the same drift class as #1826. Force a build via the
-      # Pages REST API. Mirrors the step in `docs.yml`.
-      # NOTE: the `secrets` context is NOT allowed in a step `if:` expression
-      # (only `github`, `env`, `steps`, `inputs`, etc. are). Referencing
-      # `secrets.*` here makes the WHOLE workflow file invalid
-      # ("Unrecognized named-value: 'secrets'") and every release run fails
-      # at startup with 0 jobs. The token check is therefore done inside the
-      # `run:` script via `$PAGES_TOKEN` instead.
-      - name: Trigger GitHub Pages build (legacy auto-build skips bot pushes)
-        if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+  # The Dokka push above starts a legacy Pages build by itself; the blind
+  # `POST /pages/builds` that used to follow it superseded that build (GitHub
+  # then shows it as "Page build failed") and never retried a genuine failure.
+  # Same check as docs.yml's `pages-build` job: wait for the build of the
+  # deployed commit, request one only when none starts or it errored or hung,
+  # 3 requests at most, red if the API docs still did not reach the site.
+  # Its own job so the wait never holds `sceneview-github-io-deploy`. It does
+  # keep the workflow-level `release` group 3-9 min longer (up to 50 min if
+  # GitHub's build hangs), so a release pushed meanwhile queues behind it;
+  # accepted: releases are hours apart, and the publishers already finished.
+  api-docs-pages-build:
+    name: Pages built the API docs
+    needs: publish-api-docs
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Wait for the Pages build, retry it at most 3 times
         env:
           PAGES_TOKEN: ${{ secrets.PAGES_REBUILD_TOKEN || secrets.PERSONAL_TOKEN }}
-        run: |
-          if [ -z "$PAGES_TOKEN" ]; then
-            echo "::warning::No Pages rebuild token configured — skipping."
-            exit 0
-          fi
-          echo "Requesting a GitHub Pages build for sceneview/sceneview.github.io..."
-          HTTP=$(curl -sS -o /tmp/pages-build.json -w '%{http_code}' -X POST \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer $PAGES_TOKEN" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            https://api.github.com/repos/sceneview/sceneview.github.io/pages/builds)
-          echo "Pages build request HTTP $HTTP"
-          head -c 400 /tmp/pages-build.json || true
-          echo
-          if [ "$HTTP" != "201" ]; then
-            # NON-fatal (#2014): the Dokka deploy above already pushed the new
-            # docs to sceneview.github.io — a failed Pages-REBUILD trigger
-            # must never red-light a release whose artifacts all published.
-            # A dead/expired PAGES_REBUILD_TOKEN PAT surfaces as a loud
-            # warning; renew the secret per #2014 to restore auto-rebuild.
-            echo "::warning::Pages build request failed (HTTP $HTTP) — see #1826/#2014."
-            echo "::warning::Release is unaffected; sceneview.github.io /api docs may"
-            echo "::warning::show a stale version until PAGES_REBUILD_TOKEN is renewed."
-            exit 0
-          fi
-          echo "Pages build queued — sceneview.github.io will rebuild shortly."
+        run: bash .github/scripts/pages-build-ensure.sh
 
   # ── npm authentication (#3302) ─────────────────────────────────────────────
   # Every npm publish from 4.32.0 to 4.39.0 failed: first E404 (a granular
@@ -636,36 +620,16 @@ jobs:
           NODE_AUTH_TOKEN: ""
         run: |
           VERSION="${{ steps.check-web.outputs.version }}"
-          BUILD_DIR="sceneview-web/build/kotlin-webpack/js/productionExecutable"
-          # Hand-written TypeScript declarations — Kotlin/JS 2.x doesn't emit
-          # a `.d.ts` from `@JsExport` by default and the API surface is small
-          # enough that a hand-maintained file is cheaper than wiring
-          # dtsGenerator. See #946.
-          cp sceneview-web/sceneview-web.d.ts "$BUILD_DIR/sceneview-web.d.ts"
-          # Apache-2.0 §4(a)/(d): the tarball must carry the license and the NOTICE.
-          cp LICENSE NOTICE "$BUILD_DIR/"
-          cat > "$BUILD_DIR/package.json" << EOF
-          {
-            "name": "sceneview-web",
-            "version": "$VERSION",
-            "description": "SceneView for Web — 3D rendering with Filament.js (WebGL2/WASM)",
-            "main": "sceneview-web.js",
-            "types": "sceneview-web.d.ts",
-            "keywords": ["3d", "webgl", "filament", "sceneview", "gltf", "wasm"],
-            "homepage": "https://github.com/sceneview/sceneview",
-            "repository": {
-              "type": "git",
-              "url": "https://github.com/sceneview/sceneview.git",
-              "directory": "sceneview-web"
-            },
-            "funding": [
-              { "type": "opencollective", "url": "https://opencollective.com/sceneview" },
-              { "type": "github", "url": "https://github.com/sponsors/sceneview" }
-            ],
-            "license": "Apache-2.0"
-          }
-          EOF
-          cd "$BUILD_DIR"
+          # Check named imports and create a viewer from the packed package in
+          # Chrome with both Vite and webpack before publishing.
+          (cd sceneview-web && npm ci --ignore-scripts --no-audit --no-fund && npm test)
+          # npm/assemble-package.sh is the single source of truth for the
+          # package contents (bundle, index.js entry, hand-written .d.ts — see
+          # #946 —, README, LICENSE + NOTICE, generated package.json). The
+          # same script feeds the test above and the web leg of ci.yml.
+          PACKAGE_DIR="$RUNNER_TEMP/sceneview-web-package"
+          bash sceneview-web/npm/assemble-package.sh "$VERSION" "$PACKAGE_DIR"
+          cd "$PACKAGE_DIR"
           npm publish --access public
 
       # Post-publish registry verification (#3021).

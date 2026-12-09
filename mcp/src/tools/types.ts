@@ -36,8 +36,9 @@ export interface ToolResult {
  *   bundled docs/templates). True ONLY for the few that talk to a third
  *   party — e.g. `search_models` queries Sketchfab.
  * - `destructiveHint`: the tool can have destructive side effects (delete,
- *   overwrite, etc.). Always false for SceneView — every tool is additive
- *   (returns text the AI can then choose to write). Meaningful only when
+ *   overwrite, etc.). False for every SceneView tool except
+ *   `generate_3d_model`, whose `save_to_path` + `overwrite: true` can replace
+ *   a local file; every other tool is additive. Meaningful only when
  *   `readOnlyHint == false`, but we set it explicitly so OpenAI / Smithery
  *   reviewers don't have to write a justification per tool.
  *

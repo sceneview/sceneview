@@ -2,7 +2,8 @@ name: Build sample APKs
 
 on:
   # Release tags and manual dispatch only. Its one unique output is the pair of
-  # debug APKs attached to a GitHub Release.
+  # APKs attached to a GitHub Release: the Android demo as a release build, the
+  # TV demo as a debug build.
   #
   # No `push: branches: [main]` any more (2026-09): ci.yml's `build` job already
   # runs the same `:samples:android-demo:assembleDebug` +
@@ -48,7 +49,7 @@ jobs:
   build:
     name: Build sample APKs
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: write
 
@@ -113,11 +114,11 @@ jobs:
           SKETCHFAB_API_KEY: ${{ secrets.SKETCHFAB_API_KEY }}
           # Empty unless dispatched for a side-by-side proof APK (see `on:`).
           DEMO_ID_SUFFIX: ${{ inputs.demo_id_suffix }}
-        # `-PdemoPlainDebug=true`: this debug APK is the public one (GitHub
-        # Release asset, tools/try-demo.sh --download, docs/docs/try.md), so it
-        # keeps the plain `io.github.sceneview.demo` id, "SceneView" label and
-        # store icon. Without it the android-demo debug build is the side-by-side
-        # QA app (`io.github.sceneview.demo.qa`, "SV QA") — see #4138.
+        # The public demo APK (GitHub Release asset, tools/try-demo.sh
+        # --download, docs/docs/try.md) is a RELEASE build, like the one on Play:
+        # `-PdemoGithubApk=true` keeps it to arm64-v8a + x86_64 and signs it with
+        # the registered GitHub key. Its versionCode is epoch-minutes, the scheme
+        # of play-store.yml, so each release updates the previous one.
         run: |
           if [ -n "$DEMO_ID_SUFFIX" ]; then
             if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
@@ -138,19 +139,26 @@ jobs:
               "-PdemoApplicationIdSuffix=$DEMO_ID_SUFFIX" --console=plain
             exit 0
           fi
+          # A manual run without the store secrets (forks) still builds, with
+          # those features off; a tag keeps the release secret guard (#1915).
+          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+            export SV_ALLOW_MISSING_SECRETS=1
+          fi
           ./gradlew \
-            :samples:android-demo:assembleDebug \
+            :samples:android-demo:assembleRelease \
             :samples:android-tv-demo:assembleDebug \
-            -PdemoPlainDebug=true \
+            -PdemoGithubApk=true \
+            "-PversionCode=$(( $(date +%s) / 60 ))" \
             --console=plain
-
       - name: Collect APKs
         env:
           DEMO_ID_SUFFIX: ${{ inputs.demo_id_suffix }}
         run: |
           mkdir -p dist
           for sample in android-demo android-tv-demo; do
-            out="samples/$sample/build/outputs/apk/debug"
+            variant=debug
+            [ "$sample" = android-demo ] && [ -z "$DEMO_ID_SUFFIX" ] && variant=release
+            out="samples/$sample/build/outputs/apk/$variant"
             [ -d "$out" ] || continue # A suffixed proof build skips the TV demo.
             apk=$(find "$out" -name "*.apk" | head -1)
             if [ -n "$apk" ]; then
@@ -158,7 +166,25 @@ jobs:
               cp "$apk" "dist/sceneview-${sample}${DEMO_ID_SUFFIX}.apk"
             fi
           done
-
+      # What gets attached is what people install: refuse a debug build or the
+      # frozen default versionCode (both shipped up to v4.79.0).
+      - name: Check the public demo APK
+        if: ${{ !inputs.demo_id_suffix }}
+        run: |
+          set -euo pipefail
+          aapt2="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)"
+          badging="$("$aapt2" dump badging dist/sceneview-android-demo.apk)"
+          grep -E "^package:|^application-label:|^native-code:" <<<"$badging"
+          ls -l dist
+          if ! grep -q "^package: name='io.github.sceneview.demo' " <<<"$badging"; then
+            echo "::error::unexpected application id"; exit 1
+          fi
+          if grep -q '^application-debuggable' <<<"$badging"; then
+            echo "::error::the public demo APK is debuggable"; exit 1
+          fi
+          if grep -qE "^package: .* versionCode='350' " <<<"$badging"; then
+            echo "::error::versionCode is the frozen default"; exit 1
+          fi
       - name: Upload APKs
         uses: actions/upload-artifact@v7
         with:

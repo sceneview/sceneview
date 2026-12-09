@@ -6,6 +6,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonSearch
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -18,6 +19,7 @@ import com.google.ar.core.exceptions.FatalException
 import com.google.ar.core.exceptions.NotYetAvailableException
 import io.github.sceneview.ar.*
 import io.github.sceneview.ar.arcore.configure
+import io.github.sceneview.demo.ar.onCameraStartupTimeout
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
 import io.github.sceneview.demo.*
 import io.github.sceneview.demo.R
@@ -82,7 +84,7 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
     LaunchedEffect(retry) {
         val ticket = state.selectModel()
         loadFailed = false
-        val loaded = try { modelLoader.loadModelInstance(DemoMath.HELMET_ASSET) }
+        val loaded = try { modelLoader.loadModelInstance(DemoMath.PLACEMENT_SUBJECT_ASSET) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { null }
         if (!state.acceptsAsset(ticket)) {
@@ -104,13 +106,14 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
         if (state.phase == PlacementPhase.ADJUSTING) showHint = false
         if (state.phase != PlacementPhase.PLACED && state.phase != PlacementPhase.ADJUSTING) invalidMove = false
     }
-    LaunchedEffect(cameraReady, cameraFailed, availability, control.supported) {
+    LaunchedEffect(cameraReady, cameraFailed, availability, control.supported, playback) {
         val awaitingFirstFrame = !cameraReady && !cameraFailed
         if (awaitingFirstFrame && control.supported != false && availability == null) {
             delay(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS)
-            startupTimedOut = true
-            cameraFailed = true
-            state.cameraFailed()
+            if (state.onCameraStartupTimeout(replaying = playback != null)) {
+                startupTimedOut = true
+                cameraFailed = true
+            }
         }
     }
     // Depth/semantics acquisition remains configured. These setters safely swap the
@@ -178,8 +181,12 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
         },
         topOverlay = {
             if (supported && feature == PlacementFeature.DEPTH) {
-                DemoStatusCard(DepthOcclusionCopy.stateTitle(control.enabled) + ". " +
-                    DepthOcclusionCopy.stateConsequence(control.enabled))
+                DemoStatusCard(
+                    text = DepthOcclusionCopy.stateTitle(control.enabled) + ". " +
+                        DepthOcclusionCopy.stateConsequence(control.enabled),
+                    tone = DemoStatusTone.Guidance,
+                    icon = if (control.enabled) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
+                )
             }
             val peopleLive = feature == PlacementFeature.PEOPLE && cameraReady && !cameraFailed
             if (supported && peopleLive) {
@@ -293,14 +300,14 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
                 // No plane-wide catchers (#4957): the estimated light is often low indoors, and
                 // its hard cast shadow spread over each plane's whole rectangle as a jagged dark
                 // patch, cut further by the floor's depth noise once occlusion is on. The
-                // helmet's soft contact shadow grounds it; the occlusion's ground contact keeps
+                // armchair's soft contact shadow grounds it; the occlusion's ground contact keeps
                 // that one whole.
                 groundShadows = false,
             ) { placement ->
                 placement?.let { result -> model?.let { instance ->
                     AutoPlacementModel(result, state, instance,
-                        scaleToUnits = HELMET_PREVIEW_SIZE_METRES,
-                        assetRotation = DemoMath.placementRotationFor(DemoMath.HELMET_ASSET),
+                        scaleToUnits = DemoMath.PLACEMENT_SUBJECT_SIZE_METRES,
+                        assetRotation = DemoMath.placementRotationFor(DemoMath.PLACEMENT_SUBJECT_ASSET),
                         onInvalidMove = { invalidMove = it })
                 } }
             }
@@ -316,7 +323,7 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
         }
     }
     if (show3D) {
-        HelmetPreviewSheet(engine, modelLoader, materialLoader, onDismiss = { show3D = false })
+        PlacementSubjectPreviewSheet(engine, modelLoader, materialLoader, onDismiss = { show3D = false })
     }
 }
 
@@ -334,7 +341,7 @@ private fun Frame.personFraction(): Float? = try {
     null
 }
 
-/** The live People Occlusion status over the camera (#4649): never a silent helmet over a person. */
+/** The live People Occlusion status over the camera (#4649): never a silent armchair over a person. */
 @Composable
 private fun PeopleOcclusionStatusCard(status: PeopleOcclusionStatus) {
     val (text, tone, icon) = when (status) {
@@ -350,22 +357,19 @@ private fun PeopleOcclusionStatusCard(status: PeopleOcclusionStatus) {
     DemoStatusCard(stringResource(text), tone = tone, icon = icon)
 }
 
-/** Side of the cube the preview helmet is fitted into, in metres: the "Preview size" it states. */
-private const val HELMET_PREVIEW_SIZE_METRES = 0.3f
-
-/** "View in 3D" for the feature comparisons: the helmet in the shared studio preview (#3884). */
+/** "View in 3D" for the feature comparisons: the armchair in the shared studio preview (#3884). */
 @Composable
-internal fun HelmetPreviewSheet(
+internal fun PlacementSubjectPreviewSheet(
     engine: Engine,
     modelLoader: ModelLoader,
     materialLoader: MaterialLoader,
     onDismiss: () -> Unit,
 ) {
     // Separate instance: one Filament entity must never belong to two scenes.
-    val preview = rememberModelInstance(modelLoader, DemoMath.HELMET_ASSET)
+    val preview = rememberModelInstance(modelLoader, DemoMath.PLACEMENT_SUBJECT_ASSET)
     PlacementPreviewSheet(
-        title = stringResource(R.string.ar_place_preview_size),
-        subjectExtent = remember(preview) { preview?.extentScaledTo(HELMET_PREVIEW_SIZE_METRES) },
+        title = stringResource(R.string.ar_place_real_size),
+        subjectExtent = remember(preview) { preview?.extentScaledTo(DemoMath.PLACEMENT_SUBJECT_SIZE_METRES) },
         engine = engine,
         modelLoader = modelLoader,
         materialLoader = materialLoader,
@@ -374,8 +378,8 @@ internal fun HelmetPreviewSheet(
         preview?.let {
             ModelNode(
                 it,
-                scaleToUnits = HELMET_PREVIEW_SIZE_METRES,
-                rotation = DemoMath.placementRotationFor(DemoMath.HELMET_ASSET),
+                scaleToUnits = DemoMath.PLACEMENT_SUBJECT_SIZE_METRES,
+                rotation = DemoMath.placementRotationFor(DemoMath.PLACEMENT_SUBJECT_ASSET),
             )
         }
     }

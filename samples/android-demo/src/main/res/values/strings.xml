@@ -17,7 +17,7 @@
 
     <!-- Navigation -->
     <string name="tab_about">About</string>
-    <string name="tab_ar_view">AR View</string>
+    <string name="tab_ar_view">AR</string>
 
     <!-- Explore screen -->
     <string name="explore_search_placeholder">Search 3D models on %1$s</string>
@@ -63,6 +63,11 @@
     <!-- Shown under a disabled CTA when the origin catalog exposes a model but
          not a downloadable format the demo can render (#2645). -->
     <string name="gallery_not_downloadable">This model isn\'t available to download from its source.</string>
+    <plurals name="gallery_unsupported_extensions">
+        <item quantity="one">This model requires an unsupported glTF extension (%1$s).</item>
+        <item quantity="other">This model requires unsupported glTF extensions (%1$s).</item>
+    </plurals>
+    <string name="gallery_back">Back to gallery</string>
     <string name="sketchfab_loading_model">Loading %s…</string>
     <!-- Multi-source generalization of sketchfab_streaming_from (#2645): %s is
          the origin catalog display name (Sketchfab / Icosa Gallery / Poly Haven). -->
@@ -80,22 +85,20 @@
     <!-- AR screen -->
 
     <!-- AR launcher screen -->
-    <string name="ar_experiences_title">AR Experiences</string>
-    <string name="ar_experiences_tagline">Place models, scan faces, anchor to terrain.</string>
+    <string name="ar_experiences_title">Augmented reality</string>
+    <string name="ar_experiences_tagline">Put 3D in your room: place it, measure it, ask about it.</string>
     <string name="ar_status_ready">AR supported on this device.</string>
     <string name="ar_status_not_installed">AR works on this device — ARCore will install on first launch.</string>
     <string name="ar_status_apk_old">AR works on this device — an ARCore update is available.</string>
     <string name="ar_status_unsupported">Live AR is not supported on this device, but you can still explore the AR demos below to see how the SDK is used.</string>
     <string name="ar_status_unknown_error">Couldn\'t check AR availability. Try one of the demos below to see how the SDK is used.</string>
     <string name="ar_status_checking">Checking AR availability…</string>
+    <string name="ar_check_again">Check again</string>
     <string name="ar_cta_checking">Checking…</string>
     <string name="ar_cta_grant_camera">Grant Camera Access</string>
-    <string name="ar_cta_start_camera">Start AR Camera</string>
+    <string name="ar_cta_start_camera">Place a model in your room</string>
     <!-- Section header above the curated AR demo grid (#2231). -->
     <string name="ar_featured_section">Featured</string>
-    <!-- Section header above the full AR demo list. %d is the total AR demo count
-         (featured + remaining) so users see how much there is at a glance (#2231). -->
-    <string name="ar_all_demos_section">All AR demos (%d)</string>
     <string name="ar_pick_a_model">Pick a model</string>
     <!-- Canonical placement picker (PlacementModelPicker.kt) — shared by the AR View
          tab and the `ar-placement` demo (#2482). -->
@@ -121,16 +124,6 @@
     <string name="ar_permission_open_settings">Open settings</string>
 
     <!-- Featured AR demos on the AR launcher -->
-    <string name="featured_ar_placement_title">Place in AR</string>
-    <string name="featured_ar_placement_subtitle">Point at the floor and the model appears</string>
-    <string name="featured_ar_face_title">Augmented Faces</string>
-    <string name="featured_ar_face_subtitle">Face mesh tracking and overlays</string>
-    <string name="featured_ar_cloud_anchor_title">Cloud Anchors</string>
-    <string name="featured_ar_cloud_anchor_subtitle">Persistent multi-user anchors</string>
-    <string name="featured_ar_geospatial_title">Geospatial</string>
-    <string name="featured_ar_geospatial_subtitle">Anchors on the map, buildings and terrain as meshes</string>
-    <string name="featured_ar_depth_occlusion_title">Depth Occlusion</string>
-    <string name="featured_ar_depth_occlusion_subtitle">Real-world depth masks virtual objects</string>
 
     <!-- Samples screen -->
     <string name="samples_back">Back</string>
@@ -154,10 +147,11 @@
     <!-- TalkBack state of the Show more / Show less button. -->
     <string name="show_more_state_expanded">Expanded</string>
     <string name="show_more_state_collapsed">Collapsed</string>
+    <string name="about_whats_new_version">What\'s new in %1$s</string>
     <string name="whats_new_title">What\'s new</string>
     <string name="whats_new_card_subtitle_fallback">Recently shipped and fixed in SceneView</string>
-    <string name="whats_new_sheet_subtitle">Recently shipped and fixed, straight from the release notes</string>
-    <string name="whats_new_in_review_header">New in this build — try them</string>
+    <string name="whats_new_sheet_subtitle">Open any card to try it right away.</string>
+    <string name="whats_new_in_review_header">Just arrived</string>
     <string name="whats_new_release_version">v%s</string>
     <string name="whats_new_category_added">Added</string>
     <string name="whats_new_category_fixed">Fixed</string>
@@ -202,33 +196,35 @@
 
     <!-- About screen -->
     <string name="about_identity_version">Version %1$s</string>
-    <string name="about_identity_tagline">Open-source 3D and AR for Compose, SwiftUI and the Web.</string>
+    <string name="about_identity_tagline">Open-source 3D and AR for Android and the web.</string>
     <string name="about_support_title">Support SceneView</string>
-    <string name="about_support_description">An independent open-source project. Your support pays for the time that keeps it maintained.</string>
+    <string name="about_support_description">Donations help maintain SceneView. Every feature in the app stays free.</string>
     <string name="about_support_open_collective">Donate on Open Collective</string>
-    <string name="about_support_in_app">Give via Google Play</string>
+    <string name="about_support_github_sponsors">Donate on GitHub Sponsors</string>
     <!-- Support SceneView sheet (About entry + moderated interstitial, support/SupportSheet.kt) -->
     <string name="support_entry_title">Support SceneView</string>
     <string name="support_entry_body">Help maintain the SDK, docs and samples.</string>
     <string name="home_more_options">More options</string>
-    <string name="support_sheet_title">Keep SceneView shipping.</string>
+    <string name="support_sheet_title">Donate to SceneView</string>
     <string name="support_sheet_title_ar">You just placed that in AR with SceneView.</string>
     <string name="support_sheet_title_sample">Everything you just tried is open source.</string>
-    <string name="support_sheet_body">Your tip pays for the test phones and build machines behind every release: Filament upgrades, AR fixes, documentation and new samples like this one.</string>
-    <string name="support_sheet_note">One-time payment through Google Play. Nothing to unlock: everything stays free.</string>
-    <string name="support_tip">Tip %1$s</string>
-    <string name="support_tier_tiny">Small thanks</string>
-    <string name="support_tier_small">Thanks</string>
-    <string name="support_tier_medium">Big thanks</string>
-    <string name="support_tier_large">Huge thanks</string>
+    <string name="support_sheet_body">Your donation helps pay for test phones and build machines. Every feature stays free.</string>
+    <string name="support_sheet_note">One-time donation through Google Play</string>
+    <string name="support_donate">Donate %1$s via Google Play</string>
+    <string name="support_play_loading">Loading Google Play donation amounts…</string>
+    <string name="support_play_unavailable">Donations through Google Play are unavailable right now.</string>
+    <string name="support_tier_tiny">Tiny donation</string>
+    <string name="support_tier_small">Small donation</string>
+    <string name="support_tier_medium">Medium donation</string>
+    <string name="support_tier_large">Large donation</string>
     <string name="support_prompt_not_now">Not now</string>
     <string name="support_prompt_never">Don\'t ask again</string>
-    <string name="support_failed">Google Play couldn\'t complete the payment. Please try again.</string>
-    <string name="support_thanks_title">Thank you! You\'re part of the next release.</string>
-    <string name="support_thanks_toast">Thank you for supporting SceneView!</string>
-    <string name="support_thanks_body">Your contribution keeps SceneView free and open source for everyone who builds with it.</string>
-    <string name="support_pending_title">Almost there</string>
-    <string name="support_pending_body">Google Play is still confirming your payment. Thank you for supporting SceneView.</string>
+    <string name="support_failed">We couldn\'t confirm your donation. Check your Google Play purchase history before trying again.</string>
+    <string name="support_thanks_title">Thank you for your donation!</string>
+    <string name="support_thanks_toast">@string/support_thanks_title</string>
+    <string name="support_thanks_body">Your donation helps maintain the SDK, documentation and samples.</string>
+    <string name="support_pending_title">Donation pending</string>
+    <string name="support_pending_body">Google Play is still confirming your donation. Check your Google Play purchase history for its status.</string>
     <string name="support_done">Done</string>
     <string name="about_group_more_apps">More apps built with SceneView</string>
     <string name="about_app_ar_model_viewer_name">3D AR Model Viewer</string>
@@ -242,13 +238,9 @@
     <!-- Usage statistics + push (telemetry/). -->
     <string name="about_group_privacy">Privacy &amp; notifications</string>
     <string name="settings_usage_statistics_title">Share usage statistics</string>
-    <string name="settings_usage_statistics_supporting">Which samples are opened, and crash reports. No ads, no advertising ID. Turning it off resets the ID and deletes unsent crash reports.</string>
-    <!-- Consent sheet, shown before any collection in the EEA, the UK and Switzerland. -->
-    <string name="consent_title">Help improve SceneView Demo</string>
-    <string name="consent_body">Share usage statistics and crash reports? They show which samples get opened and what breaks, so we can fix it. No ads, no advertising ID, never sold. You can change this anytime in About › Privacy &amp; notifications.</string>
+    <string name="settings_usage_statistics_supporting">Sample usage statistics and crash reports. Off until you turn sharing on.</string>
+    <string name="settings_usage_statistics_supporting_on">Sharing sample usage statistics and crash reports. Turning it off resets the analytics ID and deletes unsent crash reports.</string>
     <string name="consent_privacy_policy">Privacy policy</string>
-    <string name="consent_share">Share</string>
-    <string name="consent_dont_share">Don\'t share</string>
     <string name="settings_notifications_title">Notifications</string>
     <string name="settings_notifications_supporting">New samples and releases, a few times a month at most.</string>
     <!-- "Your team ships SceneView?" (teamcard/TeamCard.kt): an in-app card, never a push.
@@ -298,6 +290,8 @@
     <string name="demo_source_bundled">Built-in model</string>
     <!-- Settings-sheet actions + stalled-load card (DemoScaffold). -->
     <string name="demo_menu_qa_mode">QA mode</string>
+    <!-- The dock item that eases a 3D camera back to its home framing (CameraRecenter.kt). -->
+    <string name="demo_recenter">Recenter</string>
     <string name="demo_loading_scene_cd">Scene loading</string>
     <string name="demo_scene_ready_cd">Scene ready</string>
     <string name="demo_loading_stalled_title">Still loading…</string>
@@ -400,7 +394,7 @@
     <!-- A deep link to a demo removed with no replacement (DeepLinkRouter.REMOVED_DEMO_IDS). %1$s is its old title. -->
     <string name="deep_link_removed_demo">%1$s was removed from the SceneView demo app</string>
     <string name="open_model_failed">Couldn\'t open that file — SceneView reads .3mf, .glb, .gltf, .stl, .obj and .ply</string>
-    <string name="ar_placement_floor">Surface</string>
+    <string name="ar_placement_floor">Floor</string>
     <string name="ar_placement_wall">Wall</string>
     <string name="ar_placement_wall_model">TV</string>
     <string name="ar_placement_wall_help">Place a TV automatically on a wall. Preview scale — not a real TV\'s size.</string>
@@ -421,8 +415,7 @@
     <string name="spatial_back_to_card">Back to 3D answer</string>
     <string name="spatial_place_floor">Move your phone to find the floor, then tap to place.</string>
     <string name="spatial_place_table">Move your phone to find a tabletop, then tap to place.</string>
-    <string name="spatial_ar_note">Real scale · 1 metre in the payload = 1 metre in AR. Compare visually; placement depends on surface tracking.</string>
-    <string name="spatial_footnote">SceneView demonstrates the component that turns an assistant’s spatial answer into 3D and AR. This is not an integration with any vendor’s app. Parsing runs on device, without an LLM or network. No automatic fit detection or accuracy claim.</string>
+    <string name="spatial_ar_note">Real scale · 1 metre here is 1 metre in your room. Compare visually; placement depends on surface tracking.</string>
     <string name="spatial_asset_loading">Loading bundled model. If it cannot load, return to the answer.</string>
     <string name="spatial_error_sentence">Use explicit dimensions, for example: Show an 80 × 40 cm desk, 75 cm high, here. Supported objects: desk, box, table, shelf. Use cm, m or mm.</string>
     <string name="spatial_error_size">Each dimension must be greater than 1 cm and at most 10 m.</string>
@@ -431,4 +424,15 @@
     <string name="spatial_error_version">Unsupported payload version. Expected version 1.</string>
     <string name="spatial_error_payload">Invalid spatial payload. Check the version, fields and object kind.</string>
     <string name="spatial_share_link">Share link</string>
+    <string name="demo_model_car_concept">Car Concept</string>
+    <string name="demo_model_phoenix">Phoenix</string>
+    <string name="demo_model_plant">Diffuse Transmission Plant</string>
+    <string name="demo_materials_mode_variants">Variants</string>
+    <string name="demo_model_desc_car_concept">Graphite clearcoat and pearlescent paint on a concept car.</string>
+    <string name="demo_model_desc_sunglasses">Iridescent lenses and a metal frame.</string>
+    <string name="demo_model_desc_shoe">Three material variants on one sneaker.</string>
+    <string name="demo_model_desc_plant">Animated leaves with diffuse transmission.</string>
+    <string name="demo_model_desc_bundled">Explore the surfaces and details of this bundled model.</string>
+    <string name="demo_model_desc_watch">A chronograph with metal, glass and an animated second hand.</string>
+    <string name="demo_model_desc_phoenix">A skeletal animation on a phoenix in flight.</string>
 </resources>

@@ -57,7 +57,7 @@ Since the Firebase release (Analytics, Crashlytics, Cloud Messaging), the answer
 
 The app's `PrivacyInfo.xcprivacy` must declare the same list. No IDFA (Firebase Analytics
 is linked without `GoogleAppMeasurementIdentitySupport`), hence no ATT prompt. Privacy
-policy: <https://sceneview.github.io/privacy.html>.
+policy: <https://sceneview.dev/privacy.html>.
 
 ### Pricing & Availability
 

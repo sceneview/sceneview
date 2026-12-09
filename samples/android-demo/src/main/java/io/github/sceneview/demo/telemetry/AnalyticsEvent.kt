@@ -4,7 +4,7 @@ package io.github.sceneview.demo.telemetry
  * The demo app's analytics taxonomy — every event the app may log, with its exact name and
  * parameters. The shared events match the iOS demo; coordinate changes to those names there.
  * Android only: `team_card`, support `entry_source`, `home`/`menu` shown sources, and the
- * `open_collective` support result. No event says what was bought, for how much, or whether a
+ * external donation link results. No event says what was bought, for how much, or whether a
  * payment went through: the support sheet's `store` result only says Google Play's sheet opened.
  *
  * Event and parameter names are snake_case and at most [MAX_NAME] characters, user-property
@@ -163,6 +163,7 @@ sealed class AnalyticsEvent(val name: String) {
 /** How a sample was reached, for `sample_open.source`. */
 enum class OpenSource(val value: String) {
     Home("home"),
+    HomeScene("home_scene"),
     Search("search"),
     DeepLink("deeplink"),
     Push("push"),
@@ -185,7 +186,7 @@ enum class LinkTarget(val value: String) {
                 lower.startsWith("market:") -> Store
                 host == "github.com" || host.endsWith(".github.com") -> GitHub
                 host == "play.google.com" || host == "apps.apple.com" -> Store
-                host == "sceneview.github.io" -> Docs
+                host == "sceneview.dev" || host == "sceneview.github.io" -> Docs
                 else -> Other
             }
         }
@@ -240,6 +241,7 @@ enum class SupportResult(val value: String) {
     /** Google Play's sheet opened. Nothing about the amount or the payment is logged. */
     Store("store"),
     OpenCollective("open_collective"),
+    GitHubSponsors("github_sponsors"),
     NotNow("not_now"),
     Never("never"),
     Dismissed("dismissed"),

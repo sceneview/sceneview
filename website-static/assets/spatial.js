@@ -1,0 +1,295 @@
+/* One scene implementation shared by Home and the unified Playground. */
+(async () => {
+  const stage = document.querySelector('[data-viewer]');
+  if (!stage) return;
+  const canvas = stage.querySelector('canvas');
+  const status = stage.querySelector('.stage-status');
+  const error = stage.querySelector('.scene-error');
+  const motion = stage.querySelector('[data-action="motion"]');
+  const clipChoice = document.getElementById('clip-choice');
+  const modelChoice = document.getElementById('model-choice');
+  const heroModelBtns = [...stage.querySelectorAll('[data-hero-src]')].filter(el => el.dataset && el.dataset.heroSrc);
+  const stageTitle = stage.querySelector('.stage-title');
+  const presets = [...stage.querySelectorAll('[data-environment][data-ibl]')];
+  const relightStatus = stage.querySelector('.relight-status');
+  const credit = stage.querySelector('[data-model-credit]');
+  const dragonCredit = { text: credit.textContent, href: credit.href };
+  const dragonURL = '/web-demo/models/animated_dragon.glb';
+  // The playground dragon read too dark on the neutral studio (01/12 QA): a brighter IBL there only.
+  const IBL_INTENSITY = stage.dataset.viewer === 'playground' ? 46000 : 32000;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  let viewer, bounds, dragonBounds, roverBounds, currentURL = dragonURL, clip = 0, paused = reduced.matches, objectURL, disposed = false, generation = 0;
+  let resizeObserver, preparedURL, environmentGeneration = 0, pendingURL, sceneLoaded = false, fittedOrbit, fittedLimits, hasFittedOnce = false, userHasInteracted = false, lastBaseRadius = 0;
+  const sceneCode = document.getElementById('playground-code');
+  function updateSceneCode() {
+    if (!sceneCode || !sceneLoaded) return;
+    const source = currentURL.startsWith('blob:') ? 'URL.createObjectURL(file)' : JSON.stringify(currentURL);
+    const converted = /\.(?:3mf|gltf)(?:[?#]|$)/i.test(currentURL) || currentURL.startsWith('blob:');
+    const kotlinCode = document.getElementById('playground-kotlin');
+    if (kotlinCode) kotlinCode.textContent = `import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
+${converted ? '// Export your local model as GLB and add it to app/src/main/assets/models/.\n' : ''}SceneView {
+    rememberModelInstance(modelLoader, ${converted ? '"models/model.glb"' : source})?.let {
+        ModelNode(modelInstance = it, scaleToUnits = 1f, autoAnimate = ${!paused})
+    }
+}`;
+    const round = value => Number(value.toFixed(3));
+    const orbit = fittedOrbit;
+    const radius = orbit?.radius || 3;
+    const height = orbit ? orbit.height - orbit.target[1] : 1;
+    const distance = Math.hypot(radius, height);
+    sceneCode.textContent = `// Load the sceneview-web browser bundle first.
+${converted ? '// Export this file as GLB, then replace converted-model.glb with its URL.\n' : ''}const viewer = await sceneview.createViewer("canvas");
+await viewer.loadModel(${converted ? '"converted-model.glb"' : source});
+viewer.setAutoRotate(${!paused});${orbit ? `\nviewer.setCameraTarget(${orbit.target.map(round).join(', ')});
+viewer.setCameraOrbit(${round(orbit.angle ?? 0.55)}, ${round(Math.acos(height / distance))}, ${round(distance)});` : ''}
+window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
+
+  }
+  const poster = stage.querySelector('.scene-poster');
+  const modelOptions = modelChoice ? [...modelChoice.options] : [];
+  const posters = {dragon:'/assets/posters/dragon-web.webp', rover:'/models/platforms/thumbnails/perseverance_rover.webp', dji:'/models/platforms/thumbnails/dji_mavic_3_v2.webp', vespa:'/assets/home/vp-scooter.webp', canon:'/models/platforms/thumbnails/canon_eos_rp_v2.webp', triceratops:'/models/platforms/thumbnails/triceratops_skeleton.webp', phoenix:'/assets/posters/phoenix-web.webp'};
+  // A poster with a white studio has a dark twin, so the dark site never shows a white block.
+  const darkPosters = {dragon:'/assets/posters/dragon-web-dark.webp'};
+  const root = document.documentElement;
+  const posterFor = value => (root?.dataset?.theme === 'dark' && darkPosters[value]) || posters[value];
+  const syncPoster = () => { const src = modelChoice && posterFor(modelChoice.value); if (poster && src && !String(poster.src || '').endsWith(src)) poster.src = src; };
+  syncPoster();
+  if (root && typeof MutationObserver === 'function') new MutationObserver(syncPoster).observe(root, {attributes: true, attributeFilter: ['data-theme']});
+  document.getElementById('model-search')?.addEventListener('input', event => {
+    const term = event.target.value.trim().toLowerCase();
+    const selected = modelChoice.value, selectedOption = modelChoice.selectedOptions[0];
+    const matches = modelOptions.filter(option => option.textContent.toLowerCase().includes(term));
+    const visible = modelOptions.filter(option => option.value === selected || matches.includes(option));
+    if (selectedOption && !visible.includes(selectedOption)) visible.unshift(selectedOption);
+    modelChoice.replaceChildren(...visible);
+    modelChoice.value = selected;
+    const result = document.getElementById('model-search-status');
+    if (result) result.textContent = `${matches.length} matching samples. The current model stays selected.`;
+  });
+  modelChoice?.addEventListener('change', () => {
+    const option = modelChoice.selectedOptions[0];
+    pendingURL = option?.dataset.src;
+    if (poster && posters[option?.value]) {poster.src = posterFor(option.value); poster.alt = `${option.textContent}, selected sample model`;}
+    if (viewer && pendingURL) load(pendingURL);
+  });
+  const params = new URLSearchParams(location.search);
+  const sharedURL = params.get('url') || params.get('model') || params.get('src');
+  paused ||= params.get('rotate') === 'false' || params.get('autorotate') === 'false';
+  stage.querySelector('[data-action="retry"]').addEventListener('click', () => location.reload());
+  function message(text) { status.textContent = text; }
+  function fail(reason) {
+    sceneLoaded = false; stage.classList.remove('is-ready'); delete stage.dataset.loaded; message(''); error.hidden = false;
+    if (sceneCode) sceneCode.textContent = 'The scene did not load. Choose a sample or retry to show its code.';
+    if (clipChoice) { clipChoice.replaceChildren(new Option('No model loaded')); clipChoice.disabled = true; }
+    error.querySelector('.error-detail').textContent = reason?.message || 'The scene could not load. Check WebGL2 support and the model URL.';
+  }
+  function fit(reset = false, options = {}) {
+    if (!viewer || !bounds || !(canvas.clientWidth > 0) || !(canvas.clientHeight > 0)) return;
+    const resetAngle = options === true || Boolean(options?.resetAngle);
+    const isHero = stage.dataset.viewer === 'hero';
+    const isDragon = new URL(currentURL, location.origin).pathname === dragonURL && new URL(currentURL, location.origin).origin === location.origin;
+    const orbit = SVHeroFit.fit(bounds, canvas.clientWidth / canvas.clientHeight);
+    const baseRadius = isHero ? Math.max(0.5, orbit.radius * (isDragon ? 0.58 : 0.80)) : orbit.radius * (isDragon ? 0.74 : 1);
+    const currentOrbit = typeof viewer.getCameraOrbit === 'function' ? viewer.getCameraOrbit() : null;
+    const preserveUser = !resetAngle && (userHasInteracted || (hasFittedOnce && !reset));
+    const keepAngle = preserveUser && currentOrbit && Number.isFinite(currentOrbit.angle);
+    const zoomRatio = (!reset && !resetAngle && hasFittedOnce && lastBaseRadius > 0 && currentOrbit && Number.isFinite(currentOrbit.radius))
+      ? (currentOrbit.radius / lastBaseRadius) : 1;
+    fittedLimits = { minHeight: orbit.height, maxHeight: orbit.height, minRadius: isHero ? baseRadius * 0.5 : baseRadius * 0.45, maxRadius: isHero ? baseRadius * 1.45 : baseRadius * 2.5 };
+    const nextRadius = Math.max(fittedLimits.minRadius, Math.min(fittedLimits.maxRadius, baseRadius * zoomRatio));
+    const angle = keepAngle ? currentOrbit.angle : (reset || resetAngle ? 0.55 : (currentOrbit?.angle ?? 0.55));
+    fittedOrbit = { ...orbit, radius: nextRadius, angle };
+    lastBaseRadius = baseRadius;
+    hasFittedOnce = true;
+    viewer.setCameraOrbit(fittedOrbit);
+    viewer._homeOrbit = { target: orbit.target.slice(), radius: baseRadius, height: orbit.height, angle };
+    viewer.setOrbitLimits(fittedLimits);
+    updateSceneCode();
+  }
+  function motionState(explicitToggle = false) {
+    if (!viewer) return;
+    if (explicitToggle) userHasInteracted = false;
+    if (!userHasInteracted || explicitToggle) viewer.setAutoRotate(!paused);
+    if (paused) viewer.stopAnimation(); else viewer.playAnimation(clip, true);
+    updateSceneCode();
+    motion.setAttribute('aria-pressed', String(paused));
+    motion.textContent = paused ? 'Resume motion' : 'Pause motion';
+  }
+  function safeURL(value) {
+    const url = new URL(value, location.origin);
+    if (url.username || url.password) throw new Error('Use a model URL without embedded credentials.');
+    if (!['http:', 'https:', 'blob:'].includes(url.protocol)) throw new Error('Use an HTTP or HTTPS model URL.');
+    return url.href;
+  }
+  async function load(url) {
+    const request = ++generation;
+    sceneLoaded = false;
+    try {
+      currentURL = safeURL(url);
+      if (sceneCode) sceneCode.textContent = 'Loading the selected scene…';
+      error.hidden = true; stage.classList.remove('is-ready'); delete stage.dataset.loaded; message('Loading the scene…');
+      if (clipChoice) { clipChoice.replaceChildren(new Option('Loading clips…')); clipChoice.disabled = true; }
+      const isDragon = new URL(currentURL).pathname === dragonURL && new URL(currentURL).origin === location.origin;
+      if (!isDragon) viewer.setOrbitLimits({ minHeight: null, maxHeight: null, minRadius: 0.001, maxRadius: 10000 });
+      const renderURL = isDragon ? currentURL : await SVModelInput.prepare(currentURL);
+      if (disposed || request !== generation) { if (renderURL.startsWith('blob:')) URL.revokeObjectURL(renderURL); return; }
+      const previous = preparedURL;
+      preparedURL = isDragon ? undefined : renderURL;
+      try { await viewer.loadModel(renderURL); } finally { if (previous) URL.revokeObjectURL(previous); }
+      if (disposed || request !== generation) return;
+      const isRover = new URL(currentURL).pathname === '/web-demo/models/perseverance_rover.glb' && new URL(currentURL).origin === location.origin;
+      if (isRover && !roverBounds) {
+        const response = await fetch('/assets/rover-bounds.json');
+        if (!response.ok) throw new Error('The rover animation envelope could not load.');
+        roverBounds = await response.json();
+      }
+      if (disposed || request !== generation) return;
+      bounds = isDragon ? dragonBounds : isRover ? roverBounds : viewer._assetBox(viewer._asset);
+      fit(true);
+      const animator = viewer._animator;
+      const count = animator?.getAnimationCount() || 0;
+      if (clipChoice) {
+        clipChoice.replaceChildren();
+        for (let i = 0; i < count; i++) clipChoice.add(new Option(`Animation ${i + 1}`, String(i)));
+        if (!count) clipChoice.add(new Option('No animation clips', '0'));
+        clipChoice.disabled = count === 0;
+      }
+      clip = 0; motionState();
+      const sample = modelChoice && modelOptions.find(option => option.dataset.src && new URL(option.dataset.src, location.origin).href === currentURL);
+      const heroSample = heroModelBtns.find(btn => new URL(btn.dataset.heroSrc, location.origin).href === currentURL);
+      credit.hidden = !isDragon && !sample?.dataset.author && !heroSample?.dataset.author;
+      if (sample?.dataset.author) {
+        credit.textContent = `${sample.textContent} · ${sample.dataset.author} · ${sample.dataset.license.replaceAll('-', ' ')}`;
+        credit.href = sample.dataset.source;
+      } else if (heroSample?.dataset.author) {
+        credit.textContent = `${heroSample.dataset.label || heroSample.textContent} · ${heroSample.dataset.author} · ${heroSample.dataset.license}`;
+        credit.href = heroSample.dataset.source;
+      } else if (isDragon) { credit.textContent = dragonCredit.text; credit.href = dragonCredit.href; }
+      if (stageTitle) stageTitle.textContent = heroSample?.dataset.title || 'ANIMATED DRAGON';
+      heroModelBtns.forEach(btn => btn.setAttribute('aria-pressed', String(btn === heroSample || (isDragon && btn.dataset.heroSrc === dragonURL))));
+      canvas.setAttribute('aria-label', `${sample?.textContent || heroSample?.dataset.label || (isDragon ? 'Animated dragon' : 'Your model')} rendered in 3D. Drag horizontally to orbit.`);
+      await viewer.whenReady();
+      if (disposed || request !== generation) return;
+      sceneLoaded = true; stage.classList.add('is-ready'); stage.dataset.loaded = 'true';
+      message('Scene ready'); updateSceneCode(); viewer.requestRender();
+      if (modelChoice) {
+        modelChoice.querySelector('[value="custom"]')?.remove();
+        if (sample && ![...modelChoice.options].includes(sample)) modelChoice.add(sample);
+        if (!sample) modelChoice.add(new Option('Your model', 'custom'));
+        modelChoice.value = sample?.value || 'custom';
+      }
+    } catch (reason) { if (request === generation && !disposed) { fail(reason); console.error('SceneView scene failed', reason); } }
+  }
+  try {
+    if (window.SVSceneGate) { await SVSceneGate.wait(canvas); await SVSceneGate.load(); }
+    const response = await fetch('/assets/dragon-bounds.json');
+    if (!response.ok) throw new Error('The animation envelope could not load.');
+    dragonBounds = await response.json();
+    viewer = await SceneView.create(canvas, {
+      transparent: true, fov: 32, autoRotate: !paused,
+      iblUrl: '/environments/neutral_ibl.ktx', iblIntensity: IBL_INTENSITY,
+      lightIntensity: 90000, renderMode: 'onDemand', initTimeoutMs: 20000
+    });
+    const markUserInteracted = () => { userHasInteracted = true; };
+    canvas.addEventListener('mousedown', markUserInteracted, { passive: true });
+    canvas.addEventListener('touchstart', markUserInteracted, { passive: true });
+    canvas.addEventListener('wheel', markUserInteracted, { passive: true });
+    motion?.addEventListener('click', () => { userHasInteracted = false; });
+    viewer.setPixelRatio(1.5);
+    await load(sharedURL || pendingURL || dragonURL);
+    stage.dataset.relightLoaded = 'neutral';
+    presets.forEach(button => {
+      button.disabled = false;
+      button.addEventListener('click', async () => {
+        const request = ++environmentGeneration;
+        delete stage.dataset.relightLoaded;
+        relightStatus.textContent = `Loading ${button.textContent} lighting…`;
+        try {
+          await viewer.loadEnvironment(button.dataset.ibl, IBL_INTENSITY);
+          if (disposed || request !== environmentGeneration) return;
+          stage.dataset.environment = button.dataset.environment;
+          stage.dataset.relightLoaded = button.dataset.environment;
+          presets.forEach(preset => preset.setAttribute('aria-pressed', String(preset === button)));
+          relightStatus.textContent = `${button.textContent} lighting ready.`; updateSceneCode();
+        } catch (reason) {
+          if (!disposed && request === environmentGeneration) {
+            stage.dataset.relightLoaded = stage.dataset.environment;
+            relightStatus.textContent = `Lighting could not load. ${reason.message}`;
+          }
+        }
+      });
+    });
+    resizeObserver = new ResizeObserver(() => fit()); resizeObserver.observe(canvas);
+    // The page owns scrolling; prevent the SDK's wheel zoom from trapping it.
+    stage.addEventListener('wheel', event => event.stopPropagation(), { capture: true, passive: true });
+    canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); fail(new Error('The graphics context was lost. Try loading the scene again.')); });
+    motion.addEventListener('click', () => { paused = !paused; motionState(); });
+    reduced.addEventListener('change', event => { paused = event.matches; motionState(); });
+    stage.querySelector('[data-action="reset"]').addEventListener('click', () => { userHasInteracted = false; fit(true, { resetAngle: true }); });
+    clipChoice?.addEventListener('change', () => { clip = Number(clipChoice.value); viewer.playAnimation(clip, true); if (paused) { paused = false; motionState(); } updateSceneCode(); });
+
+    heroModelBtns.forEach(button => {
+      button.disabled = false;
+      button.addEventListener('click', () => load(button.dataset.heroSrc));
+    });
+    document.getElementById('model-form')?.addEventListener('submit', event => {
+      event.preventDefault(); const value = document.getElementById('model-url').value;
+      try { safeURL(value); load(value); } catch (reason) { fail(reason); }
+    });
+    const openFile = file => {
+      if (!file) return;
+      if (!/\.(glb|3mf)$/i.test(file.name)) { fail(new Error('Choose a local GLB or 3MF file. Use a URL for glTF with external resources.')); return; }
+      if (objectURL) URL.revokeObjectURL(objectURL);
+      objectURL = URL.createObjectURL(file); load(objectURL);
+    };
+    document.getElementById('model-file')?.addEventListener('change', event => openFile(event.target.files[0]));
+    if (stage.dataset.viewer === 'playground') {
+      stage.addEventListener('dragover', event => event.preventDefault());
+      stage.addEventListener('drop', event => { event.preventDefault(); openFile(event.dataTransfer.files[0]); });
+    }
+    document.getElementById('share-scene')?.addEventListener('click', async () => {
+      const output = document.getElementById('share-status');
+      if (currentURL.startsWith('blob:')) { output.textContent = 'Local files cannot be shared by link. Host the file and load its URL first.'; return; }
+      const url = new URL('/playground.html', location.origin); url.searchParams.set('url', currentURL);
+      try { await navigator.clipboard.writeText(url.href); output.textContent = 'Scene link copied.'; } catch { output.textContent = url.href; }
+    });
+    for (const id of ['model-url','model-file','load-model','share-scene']) {
+      const control = document.getElementById(id); if (control) control.disabled = false;
+    }
+    motion.disabled = false;
+    stage.querySelector('[data-action="reset"]').disabled = false;
+    const activationNote = document.getElementById('model-activation-note');
+    if (activationNote) activationNote.hidden = true;
+    // Gesture words only once the scene answers, in the device's own vocabulary.
+    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    const hint = stage.querySelector('[data-gesture-hint]');
+    if (hint) hint.textContent = coarse ? 'Drag to orbit · pinch to zoom' : 'Drag to orbit · scroll to zoom';
+    const dropNote = document.getElementById('drop-note');
+    if (dropNote) dropNote.hidden = coarse;
+    // Read-only seam for reproducible browser QA; no runtime dependency on it.
+    window.__spatial = { viewer, get bounds() { return bounds; }, fit, load };
+    const onPageHide = event => {
+      if (disposed) return;
+      if (event?.persisted) {
+        if (!paused) { viewer.setAutoRotate(false); viewer.stopAnimation(); }
+        return;
+      }
+      window.removeEventListener?.('pagehide', onPageHide);
+      window.removeEventListener?.('pageshow', onPageShow);
+      disposed = true; resizeObserver?.disconnect();
+      if (preparedURL) URL.revokeObjectURL(preparedURL);
+      if (objectURL) URL.revokeObjectURL(objectURL);
+      viewer.dispose();
+    };
+    const onPageShow = event => {
+      if (!event?.persisted || disposed) return;
+      fit();
+      motionState();
+      viewer.requestRender();
+    };
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
+  } catch (reason) { fail(reason); console.error('SceneView initialization failed', reason); }
+})();

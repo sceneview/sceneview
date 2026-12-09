@@ -92,7 +92,7 @@ class _ModelViewerPageState extends State<ModelViewerPage> {
   void _loadHelmet() {
     // Motorcycle Helmet by sayedgamal655, CC-BY 4.0.
     _controller.loadModel(const ModelNode(
-      modelPath: 'https://sceneview.github.io/models/platforms/moto_helmet_v2.glb',
+      modelPath: 'https://sceneview.dev/models/platforms/moto_helmet_v2.glb',
     ));
   }
 

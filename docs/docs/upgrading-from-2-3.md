@@ -1,13 +1,14 @@
 ---
 title: Upgrading from 2.3.x
-description: "Move an Android app from SceneView 2.3.0 or 2.3.1 to 2.3.4, then to 4.x: API changes with before/after code, the Filament and ARCore updates, and the Engine.nDestroyEngine ANR."
+description: "Move an Android app from SceneView 2.x to current 4.x: API changes with before/after code, the Filament and ARCore updates, and the Engine.nDestroyEngine ANR."
 ---
 
 # Upgrading from SceneView 2.3.x
 
-If your Android app still ships SceneView 2.3.x, this page takes it forward in two steps:
+If your Android app still ships SceneView 2.3.x, target the current **{{ sceneview_version }}** release.
+The two sections below separate historical patch fixes from the current API migration:
 
-1. **2.3.0 / 2.3.1 → 2.3.4.** Same API family: a dependency bump, newer build floors and a few
+1. **Historical patch path: 2.3.0 / 2.3.1 → 2.3.4.** Same API family: a dependency bump, newer build floors and a few
    small edits. It brings the newer Filament and ARCore, fixes a crash on a failed ARCore update,
    and stops the main thread from waiting on Filament's teardown, the cause of the
    `Engine.nDestroyEngine` ANR, in views that create their own engine. Coming from 2.3.2 or 2.3.3,
@@ -29,7 +30,7 @@ older than the 1.68.2 of 2.3.2 to 2.3.4.
 | SceneView 2.x | SceneView 4.x |
 |---|---|
 | `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at the latest 4.x: the version is in the [Quickstart](quickstart.md) |
-| `github.com/SceneView/sceneview-android` | `github.com/sceneview/sceneview` — the same repository, renamed; old links redirect. Docs: `https://sceneview.github.io/` |
+| `github.com/SceneView/sceneview-android` | `github.com/sceneview/sceneview` — the same repository, renamed; old links redirect. Docs: `https://sceneview.dev/` |
 | `Scene(…)` (`io.github.sceneview.Scene`) | `SceneView(…) { … }` (`io.github.sceneview.SceneView`); `Scene` is deprecated |
 | `ARScene(…)` (`io.github.sceneview.ar.ARScene`) | `ARSceneView(…) { … }` (`io.github.sceneview.ar.ARSceneView`); `ARScene` is deprecated |
 | `childNodes = rememberNodes { add(node) }`, `childNodes = listOf(rememberNode { … })`, `val childNodes = rememberNodes()` then `childNodes += node` | declare each node as a composable in the trailing block: `SceneView { ModelNode(…) }` |
@@ -69,7 +70,7 @@ Read from each release's published POM on Maven Central.
 | **2.3.4** | 1.68.2 | 1.52.0 | 2.2.21 | ANR and ARCore-update fixes |
 | 3.0.0 | 1.56.0 | 1.53.0 | 2.1.21 | Compose rewrite |
 | 4.0.0 | 1.71.0 | 1.53.0 | 2.3.20 | |
-| 4.67.0 | 1.77.3 | 1.57.0 | 2.4.21 | Latest at the time of writing |
+| {{ sceneview_version }} | 1.77.3 | 1.57.0 | 2.4.21 | Current release |
 
 `sceneview` exposes Filament and `arsceneview` exposes ARCore as `api` dependencies: your app gets
 these versions transitively. If your build also declares `com.google.ar:core` or
@@ -130,8 +131,7 @@ kotlin {
 ### 1.3 Filament 1.56.0 → 1.68.2
 
 SceneView 2.3.1 moved to Filament 1.66.0 and regenerated every bundled `.filamat` with the
-matching `matc` ([#640](https://github.com/sceneview/sceneview/pull/640)); 2.3.2 moved to 1.68.2
-([#651](https://github.com/sceneview/sceneview/pull/651)).
+matching `matc`; 2.3.2 moved to 1.68.2.
 
 **Your own materials.** A `.filamat` is compiled for one Filament material version. If your app
 ships materials of its own, recompile them with `matc` from the
@@ -173,8 +173,7 @@ it. If your build declares `com.google.ar:core` itself, use 1.52.0 or above.
 
 ### 1.5 `FileLoader.fuelManager` → `FileLoader.httpLoader` (2.3.1)
 
-2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04
-([#641](https://github.com/sceneview/sceneview/pull/641)). The property that lets you configure
+2.3.1 moved the HTTP client from Fuel 2.3.1 to Fuel 3.0.0-alpha04, and the property that lets you configure
 it changed name and type. Fuel is an `implementation` dependency of SceneView: to configure it,
 declare the same Fuel version in your app.
 
@@ -200,7 +199,7 @@ FileLoader.httpLoader = FuelBuilder()
     .build()
 ```
 
-Behaviour change: when an `http`/`https` load fails, `FileLoader.loadFileBuffer` now logs the
+Behavior change: when an `http`/`https` load fails, `FileLoader.loadFileBuffer` now logs the
 error and returns `null` instead of throwing. Code that caught the exception to show an error
 should check for `null` instead.
 
@@ -210,9 +209,8 @@ If you are going on to 4.x, skip this section: 4.x is back on Fuel 2 and `fuelMa
 ### 1.6 Keep-screen-on (2.3.2)
 
 In 2.3.0 and 2.3.1, `SceneView` set `FLAG_KEEP_SCREEN_ON` on the whole Activity window when it
-resumed. From 2.3.2, it sets `keepScreenOn = true` on the view itself when it is created
-([#645](https://github.com/sceneview/sceneview/pull/645)): the screen stays on only while the
-view is shown, and you can turn it off.
+resumed. From 2.3.2, it sets `keepScreenOn = true` on the view itself when it is created: the
+screen stays on only while the view is shown, and you can turn it off.
 
 ```kotlin
 // View API
@@ -233,8 +231,7 @@ Scene(
 `ARSceneView.onFrame` called `Session.update()` without a guard, so an exception from ARCore (for
 example a `FatalException` from its native side, or the camera being taken away) ended the
 process. Since 2.3.4 that frame's AR update is skipped and logged once, the scene keeps
-rendering, and the next frame tries again
-([#4403](https://github.com/sceneview/sceneview/pull/4403)). It is not reported through
+rendering, and the next frame tries again. It is not reported through
 `onSessionFailed`, which keeps meaning that the session could not be created.
 
 If you wrapped `onFrame` in a `try` in a subclass to work around this, you can remove it.
@@ -280,9 +277,9 @@ Upgrading to 2.3.4 is enough for this path; no code change is needed.
 **What 2.3.4 does not fix.** Compose `Scene {}` and `ARScene {}`, and any view that you give a
 shared engine, wait exactly as in 2.3.3: `rememberEngine()` and the other `remember*` helpers still
 destroy their objects synchronously when the composition leaves. If your ANR reports come from
-Compose screens, the fix is in **4.40.0 and later**
-([#3799](https://github.com/sceneview/sceneview/issues/3799)): `rememberEngine` destroys the
-engine once the queued work is done, without blocking the UI thread, surface detach waits at
+Compose screens, the fix is in **4.40.0 and later**: engines destroy once queued work finishes
+without blocking the UI thread, and since 4.77.0 the default `rememberEngine()` keeps a shared
+process-wide engine alive across screens (avoiding destruction on close altogether), surface detach waits at
 most 1 s and resize at most 250 ms. That is a reason to take Step 2.
 
 ---
@@ -291,14 +288,14 @@ most 1 s and resize at most 250 ms. That is a reason to take Step 2.
 
 ### 2.1 Build requirements
 
-4.x raises the floor of the app that depends on it. For 4.67.0:
+4.x raises the floor of the app that depends on it. For {{ sceneview_version }}:
 
 | Setting | Value |
 |---|---|
 | `compileSdk` | 37 (the AARs declare `minCompileSdk=37`) |
 | `minSdk` | 24, unchanged |
 | Android Gradle Plugin | 9.4.0 or newer |
-| Kotlin | 2.4 |
+| Kotlin | 2.3 or newer (compiled with 2.4.21) |
 | JVM target (Java and Kotlin) and JDK | 21 |
 
 The [Quickstart](quickstart.md#requirements) explains each line and gives the
@@ -310,8 +307,8 @@ implementation("io.github.sceneview:sceneview:2.3.4")
 implementation("io.github.sceneview:arsceneview:2.3.4")
 
 // After
-implementation("io.github.sceneview:sceneview:4.67.0")
-implementation("io.github.sceneview:arsceneview:4.67.0")
+implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
+implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 ```
 
 ### 2.2 Filament 1.68.2 → 1.77.3, ARCore 1.52.0 → 1.57.0
@@ -361,7 +358,8 @@ the node appears once it is loaded.
 
 The 2.3.x composables were `Scene` and `ARScene`, fed with a node list. In 4.x they are
 `SceneView` and `ARSceneView`, and nodes are composables declared in a trailing block. `Scene`
-and `ARScene` still exist as deprecated aliases, but without `childNodes`.
+and `ARScene` still exist as deprecated aliases, including deprecated compatibility overloads that
+still accept `childNodes`.
 
 ```kotlin
 // Before (2.3.x)
@@ -407,8 +405,10 @@ A 2.3.x scene drew a frame on every display refresh for as long as it was shown.
 default is `FrameRatePolicy.OnDemand()`: the library draws while something changes (touch, camera,
 animation, loading, a node moved) and stops otherwise. Most apps need no change.
 
-If you drive an animation yourself from `onFrame`, by changing a Filament object directly, ask for
-a frame on every refresh:
+If you drive an animation yourself from `onFrame`, by changing a Filament object directly, move it
+to `onAnimationFrame`. In 4.x, `onFrame` only observes presented frames and does not keep the
+scene drawing; a non-null `onAnimationFrame` does, under the default `OnDemand()` policy. Pass
+`null` instead while the animation is paused so the scene can stop drawing.
 
 ```kotlin
 // Before (2.3.x) — every frame was drawn anyway
@@ -416,12 +416,12 @@ Scene(onFrame = { frameTimeNanos -> spin(frameTimeNanos) })
 
 // After (4.x)
 SceneView(
-    frameRatePolicy = FrameRatePolicy.Continuous(),
-    onFrame = { frameTimeNanos -> spin(frameTimeNanos) }
+    onAnimationFrame = { frameTimeNanos -> spin(frameTimeNanos) }
 )
 ```
 
-See [SceneView 4.37.x to 4.38.0](migration.md#sceneview-437x-to-4380-android-isrendering-replaced-by-frameratepolicy)
+Use `FrameRatePolicy.Continuous()` only for work driven outside that callback. See
+[SceneView 4.37.x to 4.38.0](migration.md#sceneview-437x-to-4380-android-isrendering-replaced-by-frameratepolicy)
 for what the library tracks and when `Continuous()` is the right choice.
 
 ### 2.6 `FileLoader.httpLoader` → `FileLoader.fuelManager`
@@ -450,8 +450,9 @@ restores it on dispose.
 
 ### 2.8 The `nDestroyEngine` ANR in 4.x
 
-Since 4.40.0 the Compose path no longer waits on the main thread for the engine to be destroyed,
-including engines you create with `rememberEngine()`, and the surface waits are bounded (see
+Since 4.40.0 the Compose path no longer waits on the main thread for the engine to be destroyed
+(engines destroy asynchronously; since 4.77.0 the default `rememberEngine()` keeps a shared
+process-wide engine alive across screens), and the surface waits are bounded (see
 section 1.8). Nothing to change in your code.
 
 ---
@@ -470,5 +471,9 @@ section 1.8). Nothing to change in your code.
 | 2.3.4 | Recompile your own `.filamat` for Filament 1.77.3 | 2.2 |
 | 2.3.4 | Views → composables, hosted in `ComposeView` if needed | 2.3 |
 | 2.3.4 | `Scene` / `childNodes` → `SceneView { }` | 2.4 |
-| 2.3.4 | Animation driven from `onFrame` → `FrameRatePolicy.Continuous()` | 2.5 |
+| 2.3.4 | Animation driven from `onFrame` → `onAnimationFrame` | 2.5 |
 | 2.3.4 | `FileLoader.httpLoader` → `FileLoader.fuelManager`; failed URL loads throw again | 2.6 |
+
+## Help with the upgrade
+
+Stuck on a step, or want the upgrade done with your team? Questions go to [GitHub Discussions](https://github.com/sceneview/sceneview/discussions). For paid help on your own app (an upgrade from 2.x, a blocking crash, a custom feature), see [SceneView for teams](https://sceneview.dev/teams.html).

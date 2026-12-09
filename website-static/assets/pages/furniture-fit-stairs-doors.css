@@ -1,0 +1,27 @@
+/* Existing page rules, isolated in the shared stylesheet. */
+@scope (:root:has(body[data-sheet-furniture-fit-stairs-doors])) {
+.app-page{padding-top:var(--header-h);color:var(--text);}
+.app-wrap{max-width:920px;margin:0 auto;padding:0 var(--gutter);}
+.app-hero{padding:calc(var(--space-4) * 18) 0 var(--space-48);}
+.app-eyebrow{font:var(--web-small);letter-spacing:0;text-transform:none;color:var(--primary);margin-bottom:var(--space-12);}
+.app-hero h1{margin-bottom:calc(var(--space-4) * 5);max-width:22ch;}
+.app-lead{font:var(--web-body);color:var(--text-dim);max-width:66ch;}
+.app-actions{display:flex;flex-wrap:wrap;gap:var(--space-12);margin-top:calc(var(--space-4) * 7);}
+.app-section{padding:calc(var(--space-4) * 10) 0;border-top:1px solid var(--hairline);}
+.app-section h2{margin-bottom:var(--space-16);}
+.app-steps{list-style:none;padding:0;margin:0;display:grid;gap:var(--space-16);counter-reset:step;}
+.app-steps li{counter-increment:step;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-16);align-items:start;}
+.app-steps h3{margin-bottom:var(--space-4);}
+.app-steps p{color:var(--text-dim);font:var(--web-body);}.app-list li{color:var(--text-dim);font:var(--web-body);}.app-faq p{color:var(--text-dim);font:var(--web-body);}.app-sdk p{color:var(--text-dim);font:var(--web-body);}
+.app-list{margin:0;padding-left:calc(var(--space-4) * 5);display:grid;gap:var(--space-12);}
+.app-list strong{color:var(--text);}
+.app-faq{display:grid;gap:var(--space-12);}
+.app-faq details{}
+.app-faq summary{font:var(--web-body);cursor:pointer;}
+.app-faq details p{margin-top:var(--space-8);}
+.app-sdk h2{margin-bottom:var(--space-8);}
+.app-sdk a{color:var(--primary);font:var(--web-body);}
+.app-cta{padding:var(--space-48) 0 calc(var(--space-4) * 18);border-top:1px solid var(--hairline);}
+.app-cta p{color:var(--text-dim);max-width:60ch;font:var(--web-body);}
+@media (max-width: 600px) {.app-hero{padding:var(--space-48) 0 var(--space-32);}}
+}

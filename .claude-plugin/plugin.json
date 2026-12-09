@@ -1,0 +1,34 @@
+{
+  "name": "sceneview",
+  "version": "4.79.0",
+  "description": "Build 3D and AR with SceneView for Android (Jetpack Compose, Filament, ARCore, experimental Jetpack XR bridge), web and Compose Multiplatform desktop.",
+  "author": {
+    "name": "SceneView",
+    "url": "https://github.com/sceneview"
+  },
+  "homepage": "https://sceneview.dev",
+  "repository": "https://github.com/sceneview/sceneview",
+  "license": "Apache-2.0",
+  "keywords": [
+    "3d",
+    "ar",
+    "augmented-reality",
+    "android",
+    "android-xr",
+    "jetpack-xr",
+    "web",
+    "jetpack-compose",
+    "filament",
+    "arcore",
+    "webxr",
+    "gltf",
+    "glb",
+    "3mf",
+    "3d-printing"
+  ],
+  "skills": [
+    "./agents/sceneview",
+    "./agents/sceneview-web"
+  ],
+  "mcpServers": "./.codex-plugin/mcp.json"
+}

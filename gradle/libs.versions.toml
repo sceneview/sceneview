@@ -97,7 +97,7 @@ filamentWebsite = "1.72.1"
 # built-in materials (0.10.0 ships Filament 1.80.1, MATERIAL_VERSION 80; 0.9.0 was 1.79.0 / 79).
 # Used only by sceneview-compose desktopMain, which loads no SceneView .filamat: a bump
 # that changes MATERIAL_VERSION needs no blob here, only a desktop-demo run.
-filamentKmp = "0.10.0"
+filamentKmp = "0.11.0"
 arCore = "1.57.0"
 
 # Networking
@@ -150,7 +150,7 @@ mediapipeTasksVision = "0.10.26"
 # OpenCL/OpenGL accelerator that 2.1.5 bundled). 2.2.x gave `litert` and `litert-api` the same
 # namespace, which failed AGP 9's app manifest merge; `:samples:android-demo:processDebugMainManifest`
 # is the proof for any bump. `litert-gpu` must stay declared or `Backend.Gpu` loses its accelerator.
-litert = "2.3.2"
+litert = "2.4.1"
 # ONNX Runtime (MIT) — JVM tests only: the desktop artifact runs YOLOX-Tiny's ONNX export, which the
 # demo's LiteRT model was converted from, in the tests that judge the detector on photos and on real
 # scans. Not in any app: the Android artifact started a telemetry provider at every launch.
@@ -177,7 +177,7 @@ androidxTestRunner = "1.7.0"
 androidxTestRules = "1.7.0"
 androidxTestExtJunit = "1.3.0"
 androidxTestUiAutomator = "2.4.1"
-robolectric = "4.17"
+robolectric = "4.18.1"
 
 # Code Quality
 # detekt 2.0.0-alpha.0 (Sep 2025) is the first release built against Kotlin 2.x
@@ -188,7 +188,7 @@ robolectric = "4.17"
 # IMPORTANT: detekt 2.x uses NEW plugin id "dev.detekt" + NEW artifact
 # coordinates "dev.detekt:detekt-gradle-plugin" (renamed from
 # io.gitlab.arturbosch.detekt).
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 
 [libraries]
 # AndroidX Core
@@ -201,6 +201,7 @@ androidx-startup-runtime = { group = "androidx.startup", name = "startup-runtime
 # Compose BOM (manages all Compose versions)
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-ui-text-google-fonts = { group = "androidx.compose.ui", name = "ui-text-google-fonts" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 # JVM Compose layout assertions (Robolectric). Version comes from the BOM.
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }

@@ -1,14 +1,14 @@
 // ─── 3D Preview Link Generator ───────────────────────────────────────────────
 //
-// Generates embeddable preview URLs for sceneview.github.io/preview.
+// Generates embeddable preview URLs for sceneview.dev/preview.
 // Two modes:
 //   1. Model URL → direct model-viewer embed link
 //   2. Code snippet → embed link with default model + code panel
 
-const PREVIEW_BASE = "https://sceneview.github.io/preview";
+const PREVIEW_BASE = "https://sceneview.dev/preview";
 
 // Motorcycle Helmet by sayedgamal655, CC-BY 4.0, served from the SceneView website.
-const DEFAULT_MODEL_URL = "https://sceneview.github.io/models/platforms/moto_helmet_v2.glb";
+const DEFAULT_MODEL_URL = "https://sceneview.dev/models/platforms/moto_helmet_v2.glb";
 
 export interface PreviewOptions {
   /** Public HTTPS URL to a .glb or .gltf model */
@@ -31,7 +31,7 @@ export interface PreviewResult {
 }
 
 /**
- * Build a sceneview.github.io/preview URL from the given options.
+ * Build a sceneview.dev/preview URL from the given options.
  *
  * - If `modelUrl` is supplied it is embedded directly.
  * - If only `codeSnippet` is supplied a default model is used and the code is

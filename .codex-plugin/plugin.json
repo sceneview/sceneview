@@ -1,12 +1,12 @@
 {
   "name": "sceneview",
-  "version": "4.76.0",
-  "description": "Build 3D and AR with SceneView for Android (Jetpack Compose, Filament, ARCore), web and Compose Multiplatform desktop. Includes retained references for end-of-life SwiftUI, Flutter and React Native 4.68.0.",
+  "version": "4.79.0",
+  "description": "Build 3D and AR with SceneView for Android (Jetpack Compose, Filament, ARCore, experimental Jetpack XR bridge), web and Compose Multiplatform desktop.",
   "author": {
     "name": "SceneView",
     "url": "https://github.com/sceneview"
   },
-  "homepage": "https://sceneview.github.io",
+  "homepage": "https://sceneview.dev",
   "repository": "https://github.com/sceneview/sceneview",
   "license": "Apache-2.0",
   "keywords": [
@@ -14,18 +14,15 @@
     "ar",
     "augmented-reality",
     "android",
-    "ios",
-    "visionos",
+    "android-xr",
+    "jetpack-xr",
     "web",
     "jetpack-compose",
-    "swiftui",
     "filament",
-    "realitykit",
     "arcore",
     "webxr",
     "gltf",
     "glb",
-    "usdz",
     "3mf",
     "3d-printing"
   ],
@@ -40,9 +37,9 @@
     "capabilities": [
       "Read"
     ],
-    "websiteURL": "https://sceneview.github.io",
+    "websiteURL": "https://sceneview.dev",
     "supportURL": "https://github.com/sceneview/sceneview/issues",
-    "privacyPolicyURL": "https://sceneview.github.io/privacy",
+    "privacyPolicyURL": "https://sceneview.dev/privacy",
     "termsOfServiceURL": "https://github.com/sceneview/sceneview/blob/main/mcp/TERMS.md",
     "defaultPrompt": [
       "Build a Jetpack Compose screen that loads a .glb model with SceneView, orbit camera and a light.",

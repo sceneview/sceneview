@@ -1,7 +1,13 @@
+---
+description: "Override image-based lighting per zone with ReflectionProbeNode for metallic and glossy materials in SceneView."
+---
+
 # Advanced guide: Reflection probes
 
 **Time:** ~15 minutes
+
 **Level:** Intermediate
+
 **What you'll build:** A scene with zone-based environment reflections on metallic objects
 
 ---
@@ -22,6 +28,7 @@ The simplest use: replace the scene's default IBL with a specific environment.
 @Composable
 fun ReflectionScreen() {
     val engine = rememberEngine()
+    val scene = rememberScene(engine)
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
 
@@ -30,23 +37,22 @@ fun ReflectionScreen() {
             ?: createEnvironment(environmentLoader)
     }
 
-    var cameraPosition by remember { mutableStateOf(Position()) }
     val cameraNode = rememberCameraNode(engine) {
         position = Position(z = 3f)
     }
 
     SceneView(
         engine = engine,
+        scene = scene,
         modelLoader = modelLoader,
         cameraNode = cameraNode,
-        environment = environment,
-        onFrame = { cameraPosition = cameraNode.worldPosition }
+        environment = environment
     ) {
         // Global probe — always active (radius = 0)
         ReflectionProbeNode(
             filamentScene = scene,
             environment = environment,
-            cameraPosition = cameraPosition
+            cameraPosition = cameraNode.worldPosition
         )
 
         rememberModelInstance(modelLoader, "models/metallic_sphere.glb")?.let {
@@ -60,7 +66,7 @@ fun ReflectionScreen() {
 
 ## Step 2 — Local zone probes
 
-Use `radius` to create zones with different reflections — e.g., indoor vs outdoor:
+Use `radius` to create zones with different reflections — e.g., indoor vs outdoor. Reuse the engine, loaders and camera from Step 1. Sample the camera at 10 Hz on the main dispatcher; do not write Compose state from `onFrame`. Import `kotlinx.coroutines.delay` and `kotlinx.coroutines.isActive`:
 
 ```kotlin
 val outdoorEnv = rememberEnvironment(environmentLoader) {
@@ -72,11 +78,20 @@ val indoorEnv = rememberEnvironment(environmentLoader) {
         ?: createEnvironment(environmentLoader)
 }
 
+var cameraPosition by remember { mutableStateOf(cameraNode.worldPosition) }
+LaunchedEffect(cameraNode) {
+    while (isActive) {
+        cameraPosition = cameraNode.worldPosition
+        delay(100)
+    }
+}
+
 SceneView(
     engine = engine,
+    scene = scene,
     modelLoader = modelLoader,
-    environment = outdoorEnv,
-    onFrame = { cameraPosition = cameraNode.worldPosition }
+    cameraNode = cameraNode,
+    environment = outdoorEnv
 ) {
     // Outdoor — global fallback
     ReflectionProbeNode(
@@ -111,11 +126,11 @@ Since probes are composables, toggling is just an `if` statement:
 ```kotlin
 var probeEnabled by remember { mutableStateOf(true) }
 
-SceneView(...) {
+SceneView(engine = engine, scene = scene, ...) {
     if (probeEnabled) {
         ReflectionProbeNode(
             filamentScene = scene,
-            environment = studioEnv,
+            environment = environment,
             cameraPosition = cameraPosition
         )
     }
@@ -130,14 +145,14 @@ SceneView(...) {
 |---|---|
 | `filamentScene` | The Filament Scene whose indirect light is overridden |
 | `environment` | Environment containing the IndirectLight to apply |
-| `position` | Centre of the reflection zone in world space |
-| `radius` | Zone radius in metres. `0` = always active (global) |
+| `position` | Center of the reflection zone in world space |
+| `radius` | Zone radius in meters. `0f` (or `<= 0f`) = always active (global) |
 | `priority` | Higher value wins when zones overlap |
-| `cameraPosition` | Updated each frame from `onFrame` callback |
+| `cameraPosition` | Camera world position; sample at a bounded interval for moving local zones |
 
 ---
 
 ## What's next
 
-- See the `reflection-probe` sample for material switching (Chrome, Gold, Copper, Rough)
+- See the `lighting` demo ([`LightingDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt), Reflections toggle) in `samples/android-demo` for reflection probes in action
 - Combine with `FogNode` and `DynamicSkyNode` for complete atmospheric scenes

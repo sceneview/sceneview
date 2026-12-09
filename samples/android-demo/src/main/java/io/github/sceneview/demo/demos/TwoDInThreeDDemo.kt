@@ -9,6 +9,8 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.graphics.toArgb
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.demos.internal.StreamPhase
 import io.github.sceneview.demo.demos.internal.fitInside
 import io.github.sceneview.demo.demos.internal.videoTransport
@@ -173,6 +175,7 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
     val collisions = rememberCollisionSystem(view)
     val manager = rememberViewNodeManager()
     val invalidator = rememberRenderInvalidator()
+    val recenter = rememberCameraRecenter()
     val firstFrame = rememberFirstFrameState(engine)
     val sky = themedStageSky()
     val chrome = themedStageChrome()
@@ -307,6 +310,7 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
                 { spinning = !spinning }, selected = spinning, enabled = !qa),
             DockItem(Icons.Filled.Refresh, stringResource(R.string.demo_two_d_in_three_d_reset),
                 { choices = originals }, enabled = choices != originals),
+            recenterDockItem(recenter),
         ),
         controls = {
             Text(stringResource(R.string.demo_two_d_in_three_d_explainer),
@@ -358,7 +362,8 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
             val cardScale = metersPerDp * layout.VIEW_PIXELS_PER_UNIT / density.density
             // Keyed on the home: the eye-position `rememberCameraManipulator` builds once and keeps
             // the frame of the first composition, made before the sheet has reported its height.
-            val manipulator = remember(home) {
+            // And on Recenter, which `SceneView` glides back from the user's orbit.
+            val manipulator = remember(home, recenter.generation) {
                 createDefaultCameraManipulator(eyePosition = home, targetPosition = target)
             }
             SceneView(
@@ -416,7 +421,7 @@ fun TwoDInThreeDDemo(onBack: () -> Unit) {
                         CubeNode(size = layout.frameSize(exhibit.size), materialInstance = frame,
                             apply = { isHittable = false })
                         if (index == 0) {
-                            ImageNode(imageResId = R.drawable.preview_geometry_light,
+                            ImageNode(imageResId = requireNotNull(io.github.sceneview.demo.DemoPreviews.resourceFor("geometry")),
                                 size = exhibit.size, position = layout.CONTENT_OFFSET,
                                 apply = { isHittable = false })
                         } else if (player != null && video.phase == StreamPhase.Ready) {

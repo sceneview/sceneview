@@ -72,7 +72,7 @@ deliberate milestone rather than an automatic bump.
 
 - **GitHub:** https://github.com/sceneview/sceneview
 - **Releases:** https://github.com/sceneview/sceneview/releases
-- **Website:** https://sceneview.github.io
+- **Website:** https://sceneview.dev
 `;
 
 // ─── Best Practices ───────────────────────────────────────────────────────────

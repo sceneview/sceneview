@@ -31,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
@@ -70,11 +69,9 @@ fun PushPromptHost(returnedHomeFromSample: Int, onHome: Boolean) {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ||
                     Telemetry.systemAllowsNotifications(context)
                 )
-        // Never while the usage-statistics consent is owed, nor in the session that answered it,
-        // nor in the one the team card showed in (SessionAsks): the return still counts, and the
-        // sheet waits for a later session.
-        val consentAndCardSettled = Telemetry.consentAllowsPushPrompt() && !SessionAsks.teamCardShown
-        if (!showing && policy.onReturnedHome(eligible, consentAndCardSettled)) {
+        // One ask per session: the return still counts when another ask already appeared.
+        // An unanswered telemetry setting never blocks notifications.
+        if (!showing && policy.onReturnedHome(eligible, SessionAsks.pushPromptAllowed())) {
             policy.onShown()
             SessionAsks.onPushPromptShown()
             Telemetry.analytics.log(AnalyticsEvent.PushPromptShown)
@@ -125,7 +122,6 @@ fun PushPromptSheet(onNotifyMe: () -> Unit, onNotNow: () -> Unit) {
             Text(
                 text = stringResource(R.string.push_prompt_title),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
@@ -139,7 +135,7 @@ fun PushPromptSheet(onNotifyMe: () -> Unit, onNotNow: () -> Unit) {
                     .fillMaxWidth()
                     .padding(top = SceneViewTokens.Space.md),
             ) {
-                Text(stringResource(R.string.push_prompt_notify_me), fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.push_prompt_notify_me))
             }
             TextButton(onClick = onNotNow, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.push_prompt_not_now), textAlign = TextAlign.Center)

@@ -23,7 +23,7 @@ describe("spatial answer links", () => {
     const spec = buildSpatialAnswerSpec(desk);
     expect(spec).toEqual(expected);
     const url = new URL(spatialAnswerUrl(spec));
-    expect(url.origin + url.pathname).toBe("https://sceneview.github.io/open");
+    expect(url.origin + url.pathname).toBe("https://sceneview.dev/open");
     expect(url.searchParams.get("demo")).toBe("spatial-answer");
     expect(decode(url.searchParams.get("answer")!)).toEqual(expected);
   });
@@ -109,7 +109,14 @@ describe("show_in_space tool", () => {
           text: `Desk: 80 × 75 × 40 cm — ${url}\nOpens at real scale in the SceneView app on Android; without the app, the page shows the size.`,
         },
       ],
-      structuredContent: { url, label: "Desk", sizeCm: [80, 75, 40], placement: "floor" },
+      structuredContent: {
+        url,
+        label: "Desk",
+        sizeCm: [80, 75, 40],
+        placement: "floor",
+        dimensionSource: "user",
+      },
+      _meta: { ui: { resourceUri: "ui://widget/show-in-space.html" } },
     });
   });
 

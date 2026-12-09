@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.RestartAlt
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.google.android.filament.LightManager
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.R
@@ -145,6 +147,7 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val renderInvalidator = rememberRenderInvalidator()
+    val recenter = rememberCameraRecenter()
 
     // Warm studio HDR for IBL. The backdrop is the themed stage sky (#4083): a floor that
     // dissolves into a horizon glow, like the Camera & Gestures stage. The flat grey backdrop
@@ -204,10 +207,14 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         // Release is the one thing to do here, so it lives on the scene; the
         // sheet keeps the parameters, which apply live as they are dragged.
-        bottomOverlayReservesScene = true,
+        // No `bottomOverlayReservesScene`: the inset scene left a solid black band behind the
+        // title and the Release pill, a letterbox over a light stage (as on Animation and
+        // Contact shadows, #5378). `contentPadding` below keeps the swing in the free area.
+        dock = listOf(recenterDockItem(recenter)),
         bottomOverlay = {
+            // `Refresh`, a swing started again: `RestartAlt` is the dock's Recenter.
             GlassActionPill(
-                icon = Icons.Outlined.RestartAlt,
+                icon = Icons.Filled.Refresh,
                 label = stringResource(R.string.demo_double_pendulum_release),
                 onClick = { generation++ },
                 modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -283,7 +290,8 @@ fun DoublePendulumDemo(onBack: () -> Unit) {
             val shot = remember(length1, length2, frame.restingAspect, frame.compactHeight) {
                 pendulumHomeShot(length1, length2, frame.restingAspect, strip = frame.compactHeight)
             }
-            val cameraManipulator = remember(shot) {
+            // And on Recenter, which `SceneView` glides back from the user's orbit.
+            val cameraManipulator = remember(shot, recenter.generation) {
                 CameraGestureDetector.DefaultCameraManipulator(
                     eyePosition = shot.eye,
                     targetPosition = shot.target,

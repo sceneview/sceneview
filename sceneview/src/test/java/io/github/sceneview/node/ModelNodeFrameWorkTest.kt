@@ -1,6 +1,7 @@
 package io.github.sceneview.node
 
 import com.google.android.filament.Engine
+import com.google.android.filament.gltfio.Animator
 import com.google.android.filament.gltfio.FilamentInstance
 import io.github.sceneview.SceneFrameDispatch
 import io.github.sceneview.model.ModelInstance
@@ -100,6 +101,7 @@ class ModelNodeFrameWorkTest {
     }
 
     @Test
+    @Config(shadows = [SingleAnimation::class])
     fun `a model is a step while an animation plays, and stops being one when it ends`() {
         val model = model()
         val roots = listOf<Node>(model)
@@ -301,6 +303,14 @@ class ModelNodeFrameWorkTest {
         // Its bone matrices are recomputed on every frame: a skeleton can be posed by writes
         // that nothing reports.
         assertEquals(1, dispatch.stepCount)
+    }
+
+    /** A real animation index for the test that stops playback through the public API. */
+    @Implements(Animator::class)
+    class SingleAnimation {
+        @Suppress("FunctionOnlyReturningConstant") // Robolectric shadows mirror the native signature
+        @Implementation
+        fun getAnimationCount(): Int = 1
     }
 
     /** A [FilamentInstance] that reports [skinCount] skins. */

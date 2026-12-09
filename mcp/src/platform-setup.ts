@@ -446,7 +446,7 @@ fun main() {
                 directional()
                 intensity(100_000.0)
             }
-            model("https://sceneview.github.io/models/platforms/moto_helmet_v2.glb") // Motorcycle Helmet by sayedgamal655, CC-BY 4.0
+            model("https://sceneview.dev/models/platforms/moto_helmet_v2.glb") // Motorcycle Helmet by sayedgamal655, CC-BY 4.0
             autoRotate()
         },
         onReady = { sceneView ->
@@ -769,7 +769,7 @@ export default function MyARScreen() {
 
 const DESKTOP_3D = `## SceneView Desktop — Setup
 
-SceneView Desktop uses **Compose Desktop** with a software 3D renderer (wireframe). A Filament JNI backend is planned for full PBR rendering.
+SceneView on desktop is the Compose Multiplatform viewer \`io.github.sceneview:sceneview-compose\`: one \`SceneViewer\` composable, rendered by Filament on desktop as on Android. It needs JDK 21+.
 
 ### 1. Gradle Dependencies
 
@@ -777,54 +777,44 @@ SceneView Desktop uses **Compose Desktop** with a software 3D renderer (wirefram
 // build.gradle.kts
 plugins {
     kotlin("jvm")
+    kotlin("plugin.compose")
     id("org.jetbrains.compose")
 }
 
 dependencies {
     implementation(compose.desktop.currentOs)
-    // NOTE: there is no published \`io.github.sceneview:sceneview-desktop\`
-    // artifact. Desktop is a Compose Canvas placeholder living in
-    // \`samples/desktop-demo\`, not a library you can depend on yet.
+    implementation("io.github.sceneview:sceneview-compose:${LATEST_SCENEVIEW_RELEASE}")
 }
 \`\`\`
 
 ### 2. Basic Desktop Scene
 
-There is no \`SceneView\` composable on desktop. The sample draws its wireframe
-with a plain Compose \`Canvas\`, so the starting point is ordinary Compose
-Desktop — copy \`samples/desktop-demo/src/desktopMain/kotlin/io/github/sceneview/desktop/Main.kt\`
-rather than importing a SceneView type that does not exist.
-
 \`\`\`kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import io.github.sceneview.compose.ModelSource
+import io.github.sceneview.compose.SceneViewer
 
 fun main() = application {
     Window(
         onCloseRequest = ::exitApplication,
         title = "SceneView Desktop"
     ) {
-        // From samples/desktop-demo — a Compose Canvas animating a wireframe,
-        // NOT a Filament scene. The only public entry point that exists today.
-        WireframeCubeViewer()
+        SceneViewer(
+            // A classpath resource, e.g. src/main/resources/models/moto_helmet.glb
+            model = ModelSource.Asset("models/moto_helmet.glb"),
+            modifier = Modifier.fillMaxSize(),
+        )
     }
 }
 \`\`\`
 
-### 3. Current Status
+### 3. Limitations
 
-| Feature | Status |
-|---------|--------|
-| Software wireframe renderer | Alpha |
-| Filament JNI (full PBR) | Planned (18-29 day effort) |
-| GLB/glTF loading | Planned (needs Filament JNI) |
-| Windows / macOS / Linux | Alpha |
-
-### 4. Limitations
-
-- Currently wireframe only (no PBR, no textures)
-- No AR support (desktop has no camera/sensor API)
-- Model loading requires Filament JNI (not yet available)`;
+- The viewer subset only, as on every \`sceneview-compose\` platform: one model, an orbit camera, a light and an environment, tap hit-testing
+- No AR support (desktop has no camera/sensor API)`;
 
 const TV_3D = `## SceneView Android TV — Setup
 
@@ -934,7 +924,7 @@ const SETUPS: Record<Platform, PlatformSetup> = {
   },
   desktop: {
     name: "Desktop (Compose Desktop)",
-    renderer: "Software wireframe (Filament JNI planned)",
+    renderer: "Filament (sceneview-compose)",
     status: "Alpha",
     guide3d: DESKTOP_3D,
     guideAr: null,

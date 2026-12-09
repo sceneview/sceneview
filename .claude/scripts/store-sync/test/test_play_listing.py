@@ -307,6 +307,12 @@ class LocalesToPruneTest(unittest.TestCase):
     def test_kept_locale_absent_from_store_is_still_never_deleted(self):
         self.assertNotIn("en-US", pl.locales_to_prune(["de-DE"], "en-US"))
 
+    def test_locales_present_in_the_repository_are_never_deleted(self):
+        self.assertEqual(
+            pl.locales_to_prune(["en-US", "fr-FR", "ja-JP", "ru-RU"], "en-US",
+                                ["en-US", "fr-FR", "ja-JP"]),
+            ["ru-RU"])
+
 
 class ApplySyncFlagsTest(unittest.TestCase):
     """The flags are opt-in, and their order inside the edit is asserted."""

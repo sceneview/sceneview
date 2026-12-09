@@ -191,4 +191,24 @@ class PlacementModelPickerTest {
         )
         assertNull(placementThumbnailResFor(unmapped))
     }
+    @Test
+    fun `every bundled showcase has its own drawable or snapshot source`() {
+        BUNDLED_PLACEMENT_MODELS.forEach { model ->
+            if (placementThumbnailResFor(model) == null) {
+                assertEquals(model.assetLocation, placementThumbnailAssetFor(model))
+            } else assertNull(placementThumbnailAssetFor(model))
+        }
+    }
+
+    @Test
+    fun `a streamed fallback without a drawable is never snapshotted as the streamed model`() {
+        val streamed = BUNDLED_PLACEMENT_MODELS.first().copy(
+            source = PlacementModelSource.Streamed, pending = true,
+        )
+        assertNull(placementThumbnailAssetFor(streamed))
+        assertNull(placementThumbnailAssetFor(streamed.copy(
+            assetLocation = "file:///tmp/download.glb", pending = false,
+        )))
+    }
+
 }

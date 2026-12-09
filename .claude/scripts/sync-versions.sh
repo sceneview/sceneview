@@ -41,6 +41,14 @@ if ! command -v python3 >/dev/null 2>&1; then
     exit 2
 fi
 
+# The README summary follows dependency versions, independently of VERSION_NAME.
+# Older temporary fixtures do not carry the README generator.
+if [ -f "$REPO_ROOT/tools/sync-readme-dependencies.py" ]; then
+    if ! python3 "$REPO_ROOT/tools/sync-readme-dependencies.py" ${FIX_MODE:+"$FIX_MODE"}; then
+        ERRORS=$((ERRORS + 1))
+    fi
+fi
+
 # ─── Source of truth ───────────────────────────────────────────────────────
 # SceneViewSwift, Flutter and React Native ended at this release (DEPRECATION.md).
 # Their install snippets must never follow the Android release version.
@@ -408,6 +416,8 @@ AGENT_RULE_FILES=(
     .github/copilot-instructions.md
     pro/gpt-store/gpt-instructions.md
     agents/OPENAI-PLUGIN.md
+    agents/cursor/sceneview.mdc
+    agents/AGENTS-snippet.md
     context7.json
 )
 AGENT_MAVEN_RE='(io\.github\.sceneview:[[:alnum:]_.-]+:)[0-9]+\.[0-9]+\.[0-9]+(-[[:alnum:].-]+)?(\+[[:alnum:].-]+)?'
@@ -603,15 +613,24 @@ if [ -f "$MCP_VERSION_TS" ]; then
     add_check "mcp/src/generated/version.ts (LATEST_SCENEVIEW_RELEASE)" "$V"
 fi
 
-# ─── 7b. Claude Code plugin ─────────────────────────────────────────────
-# Plugins live in github.com/sceneview/claude-marketplace (separate repo).
-# Run `bash scripts/sync-plugin-versions.sh` THERE, not here. Plugin versions
-# track npm MCP versions, not gradle.properties.
-# The Codex/ChatGPT plugin manifest lives in this repo and tracks VERSION_NAME.
+# ─── 7b. Claude Code & Codex plugins ─────────────────────────────────────
+# Marketplace packages live in github.com/sceneview/claude-marketplace (separate
+# repo); sync those there. The plugin manifests shipped in this repo track
+# VERSION_NAME (gemini-extension.json stays on the independent MCP track).
+CLAUDE_PLUGIN_JSON="$REPO_ROOT/.claude-plugin/plugin.json"
+if [ -f "$CLAUDE_PLUGIN_JSON" ]; then
+    V=$(python3 -c "import json; print(json.load(open('$CLAUDE_PLUGIN_JSON'))['version'])" 2>/dev/null || echo "MISSING")
+    add_check ".claude-plugin/plugin.json" "$V"
+fi
 CODEX_PLUGIN_JSON="$REPO_ROOT/.codex-plugin/plugin.json"
 if [ -f "$CODEX_PLUGIN_JSON" ]; then
     V=$(python3 -c "import json; print(json.load(open('$CODEX_PLUGIN_JSON'))['version'])" 2>/dev/null || echo "MISSING")
     add_check ".codex-plugin/plugin.json" "$V"
+fi
+CURSOR_PLUGIN_JSON="$REPO_ROOT/.cursor-plugin/plugin.json"
+if [ -f "$CURSOR_PLUGIN_JSON" ]; then
+    V=$(python3 -c "import json; print(json.load(open('$CURSOR_PLUGIN_JSON'))['version'])" 2>/dev/null || echo "MISSING")
+    add_check ".cursor-plugin/plugin.json" "$V"
 fi
 
 # ─── 8. iOS demo ────────────────────────────────────────────────────────
@@ -650,6 +669,13 @@ WEBSITE_INDEX="$REPO_ROOT/website-static/index.html"
 if [ -f "$WEBSITE_INDEX" ]; then
     V=$(grep 'softwareVersion' "$WEBSITE_INDEX" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "NOT FOUND")
     add_check "website-static/index.html (softwareVersion)" "$V"
+    # SoftwareSourceCode JSON-LD `"version"` and the hero eyebrow
+    # `SceneView X.Y` — both sat at 4.76 through the 4.77 and 4.78 releases
+    # because nothing checked them.
+    V=$(grep -E '^  "version": "[0-9]+\.[0-9]+\.[0-9]+"' "$WEBSITE_INDEX" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "NOT FOUND")
+    add_check "website-static/index.html (JSON-LD SoftwareSourceCode version)" "$V"
+    V=$(grep -oE '<p class="eyebrow">SceneView [0-9]+\.[0-9]+\.[0-9]+ ' "$WEBSITE_INDEX" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "NOT FOUND")
+    add_check "website-static/index.html (hero eyebrow SceneView X.Y.Z)" "$V"
 fi
 
 # Guard (#2562): a version string must NEVER appear inside SVG path data.
@@ -765,7 +791,7 @@ if [ -d "$WEBSITE_DIR" ]; then
             # still not free to rot: anything older than the last tag means the
             # clone was never pulled, or the deploy is broken. Both are real.
             LAST_TAG_V=$(git -C "$REPO_ROOT" describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null | sed 's/^v//' || echo "")
-            LOCATIONS+=("sceneview.github.io/index.html (deployed after tag)")
+            LOCATIONS+=("sceneview.dev/index.html (deployed after tag)")
             VERSIONS+=("$V")
             if [ "$V" = "$SOURCE_VERSION" ] || { [ -n "$LAST_TAG_V" ] && [ "$V" = "$LAST_TAG_V" ]; }; then
                 STATUSES+=("OK")
@@ -818,7 +844,6 @@ SPM_FILES=(
     # that the release sweep kept missing (drift fixed by hand in #1217
     # and again in #1262). Listed explicitly so `--fix` keeps them in sync.
     pro/gpt-store/gpt-instructions.md
-    marketing/stackoverflow/qa-drafts.md
     # Agent skills under agents/* — installed into `~/.android/cli/skills/xr/`
     # by `bash .claude/scripts/install-sceneview-*-skill.sh`. The Android skill
     # SPM tag prose is checked explicitly in section 14; the iOS skill ships a
@@ -1035,26 +1060,21 @@ if [ -f "$WEB_DEMO_TESTS_PKG" ]; then
     add_check "samples/web-demo/package.json" "$V"
 fi
 
-# samples/web-demo/package-lock.json — the lockfile sibling of the package.json
-# above. `npm install` rewrites the lock's two version slots (root `.version`
-# and `.packages[""].version`) to match package.json, so a stale lock (it
-# shipped 4.12.0 while package.json was 4.17.0) makes a plain `npm install`
-# dirty the working tree in CI / device-QA. Track both slots so a partial drift
-# between them is still caught, the same way MARKETING_VERSION is swept per
-# occurrence above.
-WEB_DEMO_TESTS_LOCK="$REPO_ROOT/samples/web-demo/package-lock.json"
-if [ -f "$WEB_DEMO_TESTS_LOCK" ]; then
+# npm stores the package's own version twice in each web test lockfile.
+WEB_TEST_LOCKS=(samples/web-demo/package-lock.json sceneview-web/package-lock.json)
+for lock in "${WEB_TEST_LOCKS[@]}"; do
+    [ -f "$REPO_ROOT/$lock" ] || continue
     while IFS= read -r V; do
-        [ -n "$V" ] && add_check "samples/web-demo/package-lock.json" "$V"
+        [ -n "$V" ] && add_check "$lock" "$V"
     done < <(python3 -c "
 import json
-d = json.load(open('$WEB_DEMO_TESTS_LOCK'))
+d = json.load(open('$REPO_ROOT/$lock'))
 vs = [d['version']] if 'version' in d else []
 pkg = d.get('packages', {}).get('', {})
 if isinstance(pkg, dict) and 'version' in pkg: vs.append(pkg['version'])
 print('\n'.join(sorted(set(vs))))
 " 2>/dev/null)
-fi
+done
 
 # ROADMAP.md — "## Current: vX.Y.Z stable" header + the "GitHub Release"
 # table row both encode the latest release version. Was 5 minors stale at
@@ -1293,22 +1313,25 @@ with open('$PKG_JSON', 'w') as f:
         fi
     done
 
-    # Fix the Codex/ChatGPT plugin manifest (tracks the SDK version).
-    if [ -f "$CODEX_PLUGIN_JSON" ]; then
-        CURRENT=$(python3 -c "import json; print(json.load(open('$CODEX_PLUGIN_JSON'))['version'])" 2>/dev/null)
-        if [ "$CURRENT" != "$SOURCE_VERSION" ]; then
-            python3 -c "
+    # Fix the Claude Code, Codex/ChatGPT and Cursor plugin manifests (track VERSION_NAME).
+    for PLUGIN_JSON_REL in .claude-plugin/plugin.json .codex-plugin/plugin.json .cursor-plugin/plugin.json; do
+        PLUGIN_JSON="$REPO_ROOT/$PLUGIN_JSON_REL"
+        if [ -f "$PLUGIN_JSON" ]; then
+            CURRENT=$(python3 -c "import json; print(json.load(open('$PLUGIN_JSON'))['version'])" 2>/dev/null)
+            if [ "$CURRENT" != "$SOURCE_VERSION" ]; then
+                python3 -c "
 import json
-with open('$CODEX_PLUGIN_JSON', 'r') as f:
+with open('$PLUGIN_JSON', 'r') as f:
     data = json.load(f)
 data['version'] = '$SOURCE_VERSION'
-with open('$CODEX_PLUGIN_JSON', 'w') as f:
+with open('$PLUGIN_JSON', 'w') as f:
     json.dump(data, f, indent=2)
     f.write('\n')
 "
-            echo -e "  Fixed: .codex-plugin/plugin.json ($CURRENT -> $SOURCE_VERSION)"
+                echo -e "  Fixed: $PLUGIN_JSON_REL ($CURRENT -> $SOURCE_VERSION)"
+            fi
         fi
-    fi
+    done
 
     # Fix react-native/react-native-sceneview/package-lock.json — keep the RN
     # library lockfile's two version slots in lockstep with its package.json.
@@ -1548,13 +1571,19 @@ if changed:
         done
     fi
 
+    # JSON-LD SoftwareSourceCode `"version"` and the hero eyebrow, each by
+    # its own anchored line shape (never a blanket sweep, see above).
+    if [ -f "$WEBSITE_INDEX" ]; then
+        _sed_inplace "s|^  \"version\": \"[0-9]*\.[0-9]*\.[0-9]*\",|  \"version\": \"$SOURCE_VERSION\",|; s|<p class=\"eyebrow\">SceneView [0-9]*\.[0-9]*\.[0-9]* |<p class=\"eyebrow\">SceneView $SOURCE_VERSION |" "$WEBSITE_INDEX"
+    fi
+
     # The Apple install panel is retained for existing users at its last release.
     if [ -f "$WEBSITE_INDEX" ]; then
         _sed_inplace "s|// Version: [0-9]*\.[0-9]*\.[0-9]*|// Version: $EOL_VERSION|g" "$WEBSITE_INDEX"
     fi
 
     # Fix website-static/version.json — the file served at
-    # sceneview.github.io/version.json that all auto-update clients poll.
+    # sceneview.dev/version.json that all auto-update clients poll.
     # Re-write via python so the JSON stays valid; also stamp a fresh
     # `build` timestamp so the deploy commit isn't a content no-op.
     if [ -f "$VERSION_JSON" ]; then
@@ -1720,16 +1749,17 @@ with open('$WEB_DEMO_TESTS_PKG', 'w') as f:
         fi
     fi
 
-    # samples/web-demo/package-lock.json — keep the lockfile's two version slots
+    # Web test lockfiles — keep each lockfile's two version slots
     # (root + packages[""]) in lockstep with package.json. Mutated + re-dumped via
     # python with `ensure_ascii=False` so the output is byte-for-byte what `npm
     # install` writes (verified), leaving the QA tree clean. Only the version
     # strings change; every other field is round-tripped untouched. The guard
     # fires when EITHER slot drifts so a partial drift still converges.
-    if [ -f "$WEB_DEMO_TESTS_LOCK" ]; then
+    for lock in "${WEB_TEST_LOCKS[@]}"; do
+        [ -f "$REPO_ROOT/$lock" ] || continue
         CHANGED=$(python3 -c "
 import json
-p = '$WEB_DEMO_TESTS_LOCK'
+p = '$REPO_ROOT/$lock'
 src = '$SOURCE_VERSION'
 with open(p) as f:
     data = json.load(f)
@@ -1747,8 +1777,8 @@ if changed:
         f.write('\n')
     print(old)
 " 2>/dev/null || echo "")
-        [ -n "$CHANGED" ] && echo -e "  Fixed: samples/web-demo/package-lock.json ($CHANGED -> $SOURCE_VERSION)"
-    fi
+        [ -n "$CHANGED" ] && echo -e "  Fixed: $lock ($CHANGED -> $SOURCE_VERSION)"
+    done
 
     # ROADMAP.md — Current version header + GitHub Release row.
     if [ -f "$ROADMAP_MD" ]; then

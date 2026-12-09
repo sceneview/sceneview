@@ -60,11 +60,11 @@ If you see NDK-related errors:
    file is present under `assets/`.
 3. **Handle the null case.** The model is not available on the first frame:
 
-```kotlin
-rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
-    ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
-}
-```
+    ```kotlin
+    rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+        ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
+    }
+    ```
 
 4. **Check Logcat.** Filter by `Filament` or `SceneView` — load failures are logged there.
 
@@ -74,10 +74,9 @@ Filament's Android prebuilt ships `gltfio` with WebP support compiled out, and F
 registers no `image/webp` texture provider either, so on their own neither can decode glTF
 textures encoded as `EXT_texture_webp` (`image/webp`): they log
 `Missing texture provider for image/webp` while the model renders untextured
-([#2305](https://github.com/sceneview/sceneview/issues/2305) on Android,
-[#3085](https://github.com/sceneview/sceneview/issues/3085) on the web).
+on Android and the web.
 
-**SceneView handles this for you on both platforms.** Since 4.28.0 on Android, `ModelLoader`
+**SceneView handles this for you on both platforms.** Since 4.64.0 on Android, `ModelLoader`
 re-encodes WebP textures to PNG with Android's own decoder before handing the asset to Filament;
 `sceneview-web` does the same in the browser (`createImageBitmap` → canvas → PNG) before
 `createAsset`. Either way a WebP-textured glTF loads with its textures. This costs one decode +
@@ -90,12 +89,12 @@ untextured; the rest of the model loads. On the web, separate `.webp` files are 
 converted (logged too): only images embedded in a GLB buffer view or in a `data:` URI are. A
 resource you feed yourself later with `resourceLoader.addResourceData` is not converted either.
 
-On the web there is one more caveat: a canvas 2D context stores premultiplied colour, so a texture
+On the web there is one more caveat: a canvas 2D context stores premultiplied color, so a texture
 with *partial* transparency comes back with rounding error in its low-alpha texels. Fully opaque
 textures round-trip exactly.
 
 **Fix for both:** re-encode the model's textures to PNG, JPEG, or KTX2, e.g.
-`npx @gltf-transform/cli optimize model.glb out.glb --texture-compress png`, or re-export from
+`npx @gltf-transform/cli png model.glb out.glb --formats webp` (re-encodes the WebP textures to PNG), or re-export from
 Blender with PNG/JPEG textures. PNG, JPEG, and KTX2 decode natively everywhere.
 
 ### `UnsupportedGltfExtensionException` (AVIF textures, KHR meshopt)
@@ -109,12 +108,13 @@ loads **untextured or broken**. `ModelLoader` now checks it before any Filament 
 unsupported extensions under the `ModelLoader` tag and loads the model as before.
 
 The usual culprits are `EXT_texture_avif` and `KHR_meshopt_compression` in exports from
-generation or optimisation pipelines. `ModelLoader.SUPPORTED_GLTF_EXTENSIONS` lists what works.
+generation or optimization pipelines. `ModelLoader.SUPPORTED_GLTF_EXTENSIONS` lists what works.
 gltfpack `-mi` output requires `EXT_mesh_gpu_instancing`, which gltfio does not read:
 `awaitModelInstance` and `rememberModelLoadState` refuse it, so re-export without `-mi`.
-**Fix:** re-export with PNG, JPEG or KTX2 textures and `EXT_meshopt_compression`, e.g.
-`npx @gltf-transform/cli optimize model.glb out.glb --texture-compress webp` (SceneView converts
-WebP for you) or `--texture-compress ktx2`.
+**Fix:** re-export without AVIF and without `KHR_meshopt_compression`: KTX2, PNG or JPEG textures
+(or WebP, which SceneView converts for you) and `EXT_meshopt_compression`, e.g.
+`npx @gltf-transform/cli optimize model.glb out.glb --texture-compress ktx2` or `--texture-compress webp`
+(`optimize` writes `EXT_meshopt_compression` by default).
 
 ### Black screen / no rendering
 
@@ -123,8 +123,10 @@ the camera.
 
 **Checklist:**
 
-- **Environment:** If no HDR environment is set, the scene has no ambient light and everything
-  appears black. Load an environment:
+- **Environment and lighting:** `SceneView` provides a default neutral IBL environment and
+  main/fill directional lights out of the box. If you explicitly override them with `null` lights
+  and an empty environment (or an HDR asset fails to load without a fallback), PBR materials render
+  black. Provide a fallback when loading a custom HDR:
 
 ```kotlin
 environment = rememberEnvironment(environmentLoader) {
@@ -133,11 +135,11 @@ environment = rememberEnvironment(environmentLoader) {
 }
 ```
 
-- **Engine:** Make sure `rememberEngine()` is called and passed to `Scene`. Without a valid engine,
-  nothing renders.
+- **Engine:** `SceneView` calls `rememberEngine()` by default; if you pass your own `Engine`,
+  confirm it has not already been destroyed.
 - **SurfaceType:** If you are embedding the scene in a `TextureView` or composing it with other
-  Compose layers, confirm you are using the correct `SurfaceType`. The default (`SurfaceType.SURFACE`)
-  works for most cases; switch to `SurfaceType.TEXTURE_SURFACE` only when overlay compositing is
+  Compose layers, confirm you are using the correct `SurfaceType`. The default (`SurfaceType.Surface`)
+  works for most cases; switch to `SurfaceType.TextureSurface` only when overlay compositing is
   required.
 
 ### Crash on background thread
@@ -168,10 +170,12 @@ modelLoader.loadModelInstanceAsync("models/helmet.glb") { instance ->
 
 ### AR session fails to start
 
-If the AR session never initialises or immediately throws an exception:
+If the AR session never initializes or immediately throws an exception:
 
-1. **Camera permission.** `ARSceneView` requires `android.permission.CAMERA`. Request it before
-   displaying the AR composable.
+1. **Camera permission.** `ARSceneView` requires `android.permission.CAMERA`. Inside a
+   `ComponentActivity`, `ARSceneView`'s default `permissionHandler` requests it automatically;
+   request it yourself only if you pass `permissionHandler = null` or host outside a
+   `ComponentActivity`.
 2. **ARCore installed.** The device needs *Google Play Services for AR*. On devices that do not
    ship with it pre-installed, the user must install it from the Play Store.
 3. **Physical device required.** ARCore has very limited emulator support. Always test AR features
@@ -210,24 +214,25 @@ If the AR session never initialises or immediately throws an exception:
 ### Low FPS / jank
 
 - **Reduce polygon count.** Use decimated or LOD versions of your models. Tools like Blender or
-  `gltfpack` can optimise meshes.
+  `gltfpack` can optimize meshes.
 - **Compress textures.** Convert textures to KTX2 with Basis Universal compression. This reduces
   GPU memory bandwidth and upload time.
 - **Limit lights.** Each additional dynamic light adds rendering cost. One directional main light
   plus an HDR environment is sufficient for most scenes.
-- **Avoid unnecessary recomposition.** If Compose state changes trigger recomposition of the
-  `Scene` block, `rememberModelInstance` may re-execute. Keep scene-unrelated state outside the
-  `Scene` content lambda.
+- **Avoid unnecessary recomposition.** `rememberModelInstance` caches its load by
+  `(modelLoader, fileLocation, unit)`, so recomposition alone does not reload the model, but
+  keeping scene-unrelated UI state outside the `SceneView` content lambda avoids unnecessary
+  recomposition work inside the scene tree.
 
 ### High memory usage
 
-- **Share the engine.** If your app has multiple screens with 3D content, pass the same `Engine`
-  instance to each `Scene` rather than creating a new one per screen.
-- **Use `scaleToUnits`.** Models exported at real-world scale (e.g. a building at 50 m) allocate
-  large bounding volumes. Set `scaleToUnits` on `ModelNode` to normalise them.
+- **Share the engine.** With default factories, `rememberEngine()` already shares a single
+  process-wide `Engine` across screens. Avoid passing custom per-screen `engineCreator` /
+  `eglContextCreator` factories unless you intentionally want separate engines.
 - **Dispose unused instances.** When a model is no longer displayed, make sure its `ModelInstance`
   is not held in a long-lived reference. Let the composable lifecycle handle disposal, or call
-  `destroy()` manually in imperative code.
+  `modelLoader.destroyModel(instance.model)` (and `modelNode.destroy()` for a `ModelNode`) in
+  imperative code.
 
 ---
 
@@ -235,16 +240,17 @@ If the AR session never initialises or immediately throws an exception:
 
 ### LightNode: `apply` is a named parameter
 
-`LightNode`'s `apply` block is a **named parameter**, not a trailing lambda. The compiler may
-accept the trailing-lambda form without error, but the block will not execute.
+`LightNode`'s `apply` block is a **named parameter**, not a trailing lambda. The trailing lambda
+is `content` (`NodeScope`, for child nodes), so `LightManager.Builder` calls fail to compile
+unless passed via `apply = { ... }` (or set directly via named parameters like `intensity`):
 
 ```kotlin
-// WRONG — compiles but the apply block is ignored
+// WRONG — does not compile (trailing lambda is NodeScope, not LightManager.Builder)
 LightNode(type = LightManager.Type.SUN) {
     intensity(100_000f)
 }
 
-// RIGHT — use the named parameter
+// RIGHT — use the named parameter (or pass intensity = 100_000f directly)
 LightNode(type = LightManager.Type.SUN, apply = {
     intensity(100_000f)
 })
@@ -271,26 +277,31 @@ On some devices, ARCore's auto-exposure setting does not match what Camera2 actu
 producing a camera feed that looks overexposed (white / blown-out) or underexposed compared to the
 device's native camera app.
 
-**Fix — use `cameraExposure` to override the AR camera's EV:**
+**Fix — use `cameraExposure` to set Filament's linear exposure scale:**
 
 ```kotlin
-// Washed-out preview → lower the exposure
+// Brighten a too-dark preview (> 1.0f) or darken a washed-out preview (< 1.0f)
 ARSceneView(
-    cameraExposure = 1.0f   // positive = brighter; try -1.0f if preview is too dark
+    cameraExposure = 0.5f   // positive linear scale (~0.05f–16f); NEVER <= 0f (renders black)
 ) { }
 ```
 
-`null` (the default) keeps ARCore's built-in exposure tuning. Adjust in 0.5 EV steps until the
-preview matches the device's native camera app. A value of `0f` is the standard middle-grey
-reference exposure.
+`cameraExposure` is Filament's absolute positive exposure scale (forwarded to
+`Camera.setExposure(exposure)`, where `1.0f ≈ ISO 100 ≈ EV 0`), **not** a signed EV-stop bias —
+passing `0f` or a negative value clamps the framebuffer to solid black. `null` (the default) uses
+`ARDefaultCameraNode`'s physical exposure (`f/12, 1/200 s, ISO 200`). For stop-based tuning, pass
+a custom camera node:
+`cameraNode = rememberARCameraNode(engine) { createARCameraNode(engine).apply { setExposure(aperture, shutterSpeed, iso) } }`.
 
 ---
 
-### Forgetting the HDR environment
+### Disabling all lighting on PBR models
 
-A scene with no environment and no explicit light is completely dark. Always set at least one of:
+`SceneView` provides a default neutral IBL environment and main/fill directional lights, so a
+scene is only completely dark if you explicitly override them with `null` lights and an empty
+environment. Keep at least one of:
 
-- An HDR environment via `rememberEnvironment`
+- An HDR (or default neutral) environment via `rememberEnvironment`
 - A main light via `rememberMainLightNode`
 
 ---

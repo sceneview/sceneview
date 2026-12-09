@@ -30,16 +30,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
+import io.github.sceneview.demo.common.bundledModelCredits
 import io.github.sceneview.demo.sketchfab.SampleAssets
 import io.github.sceneview.demo.hdpack.rememberHdPackStore
 
@@ -88,6 +89,9 @@ fun CreditsSheet(onDismiss: () -> Unit) {
         }
     }
 
+    val bundledCredits = remember(context) {
+        bundledModelCredits(context.assets.open("CREDITS.md").bufferedReader().use { it.readText() })
+    }
     val hdPackAssets = rememberHdPackStore()?.manifest?.assets.orEmpty()
 
     DemoModalBottomSheet(
@@ -131,7 +135,6 @@ fun CreditsSheet(onDismiss: () -> Unit) {
                     Text(
                         text = stringResource(R.string.credits_sheet_title),
                         style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
@@ -142,6 +145,10 @@ fun CreditsSheet(onDismiss: () -> Unit) {
                 }
             }
 
+            items(bundledCredits, key = { "bundled-${it.path}" }) { credit ->
+                CreditsRow(title = credit.title, subtitle = "${credit.author} · ${credit.license}",
+                    onOpen = { openUrl(credit.source) })
+            }
             for (category in knownCategoryOrder) {
                 val slugs = byCategory[category].orEmpty()
                 if (slugs.isEmpty()) continue
@@ -149,7 +156,6 @@ fun CreditsSheet(onDismiss: () -> Unit) {
                     Text(
                         text = categoryLabel(category),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 8.dp),
                     )
@@ -172,7 +178,6 @@ fun CreditsSheet(onDismiss: () -> Unit) {
                     Text(
                         text = stringResource(R.string.credits_hd_section),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 8.dp),
                     )
@@ -240,7 +245,6 @@ private fun CreditsRow(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(

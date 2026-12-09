@@ -1,18 +1,28 @@
 ---
 title: Recipes — SceneView Cookbook
-description: "Copy-paste code patterns for SceneView: model loading, animations, camera control, gestures, lighting, AR placement, physics, and Compose UI integration."
+description: "Copy-paste code patterns for SceneView: model loading, animations, camera control, gestures, lighting, AR placement, Compose UI integration and materials."
 ---
 
 # Recipes / Cookbook
 
-Copy-paste patterns for the most common SceneView tasks.
-Every snippet targets **SceneView 4.63.0** and uses Jetpack Compose.
+Copy-paste patterns for common SceneView tasks, using **SceneView {{ sceneview_version }}** and Jetpack Compose.
+
+![SceneView Android demo home screen with the demo catalog](/assets/demos/android-demo-2.jpg)
+{ .guide-portrait }
+
+## Standalone recipes
+
+- [Share scene content between Android mobile and Jetpack XR](recipes/android-mobile-jetpack-xr-bridge.md)
+- [Blender asset pipeline](recipes/blender-pipeline.md)
+- [Measure your AR funnel](recipes/measure-ar-funnel.md)
 
 ---
 
 ## Loading & Display
 
 ### Load a model from a URL
+
+Use the HTTPS link to a downloadable model file from your asset provider.
 
 `rememberModelInstance` accepts both **asset paths** and **https URLs**.
 It returns `null` while the file downloads, so always handle the null case.
@@ -155,7 +165,7 @@ loads the new model when the path changes.
 ```kotlin
 private val models = listOf(
     "models/toy_car.glb" to 1.0f,
-    "models/Fox.glb" to 0.012f,
+    "models/Fox.glb" to 1.0f,
 )
 
 @Composable
@@ -164,7 +174,7 @@ fun ModelSwitcherScreen() {
     val modelLoader = rememberModelLoader(engine)
 
     var selectedIndex by remember { mutableIntStateOf(0) }
-    val (path, scale) = models[selectedIndex]
+    val (path, fitSize) = models[selectedIndex]
     val instance = rememberModelInstance(modelLoader, path)
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -174,7 +184,7 @@ fun ModelSwitcherScreen() {
             modelLoader = modelLoader
         ) {
             instance?.let {
-                ModelNode(modelInstance = it, scaleToUnits = scale)
+                ModelNode(modelInstance = it, scaleToUnits = fitSize)
             }
         }
 
@@ -242,7 +252,7 @@ SceneView(...) {
 
 ### Loop an animation
 
-Set `animationLoop = true`. Works with both `autoAnimate` and named animations.
+Set `animationLoop = true` (and `animationSpeed`) with a named animation (`animationName`). Note that `autoAnimate = true` ignores `animationLoop` and `animationSpeed` and always loops all clips at `1f` speed.
 
 ```kotlin
 SceneView(...) {
@@ -259,14 +269,17 @@ SceneView(...) {
 }
 ```
 
-### Rotate a model continuously
+### Orbit the camera around a model (turntable)
 
 Use Compose's `rememberInfiniteTransition` with SceneView's `animateRotation`
-extension, then apply the rotation via an `onFrame` callback or a parent node.
+extension (`import io.github.sceneview.animation.Transition.animateRotation`) to spin a
+pivot node that carries the camera, then apply the rotation via `onAnimationFrame` with
+`cameraManipulator = null` so the default manipulator does not overwrite the scripted camera.
+The model stays still and the camera circles it, so the lighting on the model does not turn.
 
 ```kotlin
 @Composable
-fun SpinningModelScreen() {
+fun TurntableScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
 
@@ -292,7 +305,8 @@ fun SpinningModelScreen() {
         engine = engine,
         modelLoader = modelLoader,
         cameraNode = cameraNode,
-        onFrame = {
+        cameraManipulator = null,
+        onAnimationFrame = {
             centerNode.rotation = rotation
             cameraNode.lookAt(centerNode)
         }
@@ -347,7 +361,7 @@ fun BouncingModelScreen() {
 
 ### Orbit camera at a chosen distance
 
-Use `rememberCameraManipulator` with `orbitRadius` — the camera starts that many metres from
+Use `rememberCameraManipulator` with `orbitRadius` — the camera starts that many meters from
 the target, along the default 3/4 viewing angle (`orbitRadius = 2.78f` is the stock
 framing). The user can orbit, pan, and zoom.
 
@@ -362,10 +376,8 @@ SceneView(
 }
 ```
 
-To place the eye yourself, pass `orbitHomePosition` and `targetPosition` instead
-(same behaviour as before 4.32; the name is kept as-is rather than renamed to `eyePosition`,
-since major version 4 forbids the binary break a rename of this Composable parameter would
-cause — there was never a "home" gesture):
+To place the eye yourself, pass `orbitHomePosition` (the initial eye position) and
+`targetPosition` instead:
 
 ```kotlin
 cameraManipulator = rememberCameraManipulator(
@@ -383,7 +395,7 @@ cameraManipulator = rememberCameraManipulator(
     `targetPosition`, which only sets the orbit pivot and the initial look direction.
 
     On top of that, `SceneView`'s default `autoCenterContent = true` translates the DSL
-    content so its bounding-box centre lands on the **world origin**. The distance your
+    content so its bounding-box center lands on the **world origin**. The distance your
     subject is framed from is therefore `|orbitHomePosition|` — the coordinates you gave
     your nodes do not survive, and `targetPosition` does not enter into it:
 
@@ -399,9 +411,9 @@ cameraManipulator = rememberCameraManipulator(
     Prefer `rememberCameraManipulator(orbitRadius = …)`, which takes the distance directly;
     otherwise pass a vector of that **length**, or set
     `autoCenterContent = false` so authored world positions survive (the framing distance
-    then becomes `|orbitHomePosition − contentCentre|`). Both readings coincide when the
+    then becomes `|orbitHomePosition − contentCenter|`). Both readings coincide when the
     target is the origin — which is why every example on this page looks fine and why the
-    discrepancy went unnoticed until [#2873](https://github.com/sceneview/sceneview/issues/2873).
+    discrepancy is hidden in origin-centered examples.
 
     There is no built-in gesture that returns the camera to `orbitHomePosition`:
     `onDoubleTap` is a plain callback `SceneView` forwards to your code, never wired to
@@ -431,7 +443,8 @@ SceneView(
 ### Smooth camera transition
 
 Use `node.transform()` with `smooth = true` to animate the camera to a new
-position.
+position. Disable the default manipulator (`cameraManipulator = null`) and tick
+`cameraNode.onFrame(it)` in `onAnimationFrame` so the smooth interpolation runs:
 
 ```kotlin
 val cameraNode = rememberCameraNode(engine) {
@@ -447,23 +460,43 @@ fun flyToPosition(target: Position) {
         smoothSpeed = 3f
     )
 }
+
+SceneView(
+    modifier = Modifier.fillMaxSize(),
+    engine = engine,
+    modelLoader = modelLoader,
+    cameraNode = cameraNode,
+    cameraManipulator = null,
+    onAnimationFrame = { frameTimeNanos -> cameraNode.onFrame(frameTimeNanos) }
+) {
+    // ...
+}
 ```
 
 ### Limit zoom range
 
-Create the manipulator with a custom builder to control zoom speed.
-Combine with `editableScaleRange` on interactive nodes to limit pinch-to-zoom
-on individual objects.
+Pass a custom `creator` to `rememberCameraManipulator`. On the default orbit manipulator,
+`minZoomDistanceFactor` and `maxZoomDistanceFactor` clamp the camera distance as multiples of
+its starting distance, and `pinchZoomSpeed` tunes the zoom speed. Combine with
+`editableScaleRange` on interactive nodes to limit pinch-to-scale on individual objects.
 
 ```kotlin
-// On the scene level — control orbit camera zoom speed
+// On the scene level — clamp the orbit camera distance and tune the zoom speed
 SceneView(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
     modelLoader = modelLoader,
     cameraManipulator = rememberCameraManipulator(
-        orbitHomePosition = Position(0f, 1f, 3f),
-        targetPosition = Position(0f, 0f, 0f)
+        creator = {
+            CameraGestureDetector.DefaultCameraManipulator(
+                eyePosition = Position(0f, 1f, 3f),
+                targetPosition = Position(0f, 0f, 0f),
+                pinchZoomSpeed = 1f / 30f     // default 1/60; higher zooms faster
+            ).apply {
+                minZoomDistanceFactor = 0.5f  // no closer than half the starting distance
+                maxZoomDistanceFactor = 2f    // no farther than twice the starting distance
+            }
+        }
     )
 ) {
     // On a per-node level — clamp pinch-to-scale range
@@ -504,7 +537,6 @@ SceneView(
         ModelNode(
             modelInstance = it,
             scaleToUnits = 1.0f,
-            isTouchable = true,
             apply = { name = "toy_car" }
         )
     }
@@ -513,17 +545,22 @@ SceneView(
 
 ### Drag to move a node
 
-Set `isEditable = true` on the node. Single-finger drag moves the node in the
-scene.
+`isEditable = true` enables pinch-to-scale and two-finger rotate; `isPositionEditable`
+defaults to `false` on `ModelNode`. To drag a node across a surface, enable
+`isPositionEditable = true` inside `apply` and place it under a collidable parent
+(such as a `PlaneNode`, or an `AnchorNode` in AR — which defaults `isPositionEditable = true`):
 
 ```kotlin
 SceneView(...) {
-    rememberModelInstance(modelLoader, "models/toy_car.glb")?.let {
-        ModelNode(
-            modelInstance = it,
-            scaleToUnits = 1.0f,
-            isEditable = true  // enables drag, pinch-scale, and two-finger rotate
-        )
+    PlaneNode(size = Size(x = 5f, z = 5f)) {
+        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let {
+            ModelNode(
+                modelInstance = it,
+                scaleToUnits = 1.0f,
+                isEditable = true,
+                apply = { isPositionEditable = true } // enables drag across parent surface
+            )
+        }
     }
 }
 ```
@@ -571,8 +608,7 @@ SceneView(
         ModelNode(
             modelInstance = it,
             scaleToUnits = 1.0f,
-            isEditable = true,
-            isTouchable = true
+            isEditable = true
         )
     }
 }
@@ -604,7 +640,6 @@ Box(modifier = Modifier.fillMaxSize()) {
             ModelNode(
                 modelInstance = it,
                 scaleToUnits = 1.0f,
-                isTouchable = true,
                 apply = { name = "toy_car" }
             )
         }
@@ -655,7 +690,10 @@ var timeOfDay by remember { mutableFloatStateOf(14f) } // 0-24
 SceneView(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
-    modelLoader = modelLoader
+    modelLoader = modelLoader,
+    // DynamicSkyNode provides the sun; drop the default lights
+    mainLightNode = null,
+    fillLightNode = null
 ) {
     DynamicSkyNode(
         timeOfDay = timeOfDay,   // 0=midnight, 6=sunrise, 12=noon, 18=sunset
@@ -817,9 +855,7 @@ fun MultiPlaceScreen() {
     val modelLoader = rememberModelLoader(engine)
 
     var anchors by remember { mutableStateOf(listOf<Anchor>()) }
-    var frame by remember { mutableStateOf<Frame?>(null) }
-
-    val instance = rememberModelInstance(modelLoader, "models/toy_car.glb")
+    val latestFrame = remember { arrayOfNulls<Frame>(1) }
 
     ARSceneView(
         modifier = Modifier.fillMaxSize(),
@@ -830,11 +866,11 @@ fun MultiPlaceScreen() {
             config.instantPlacementMode = Config.InstantPlacementMode.LOCAL_Y_UP
             config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
         },
-        onSessionUpdated = { _, updatedFrame -> frame = updatedFrame },
+        onSessionUpdated = { _, updatedFrame -> latestFrame[0] = updatedFrame },
         onGestureListener = rememberOnGestureListener(
             onSingleTapConfirmed = { event, node ->
                 if (node == null) {
-                    frame?.hitTest(event.x, event.y)
+                    latestFrame[0]?.hitTest(event.x, event.y)
                         ?.firstOrNull { it.isValid(depthPoint = false, point = false) }
                         ?.createAnchorOrNull()
                         ?.let { anchors = anchors + it }
@@ -843,13 +879,16 @@ fun MultiPlaceScreen() {
         )
     ) {
         anchors.forEach { a ->
-            AnchorNode(anchor = a) {
-                instance?.let {
-                    ModelNode(
-                        modelInstance = it,
-                        scaleToUnits = 0.3f,
-                        isEditable = true
-                    )
+            key(a) {
+                AnchorNode(anchor = a) {
+                    // Each ModelNode must own its own ModelInstance
+                    rememberModelInstance(modelLoader, "models/toy_car.glb")?.let {
+                        ModelNode(
+                            modelInstance = it,
+                            scaleToUnits = 0.3f,
+                            isEditable = true
+                        )
+                    }
                 }
             }
         }
@@ -905,8 +944,6 @@ fun ImageTrackingScreen() {
         mutableStateOf<Map<String, AugmentedImage>>(emptyMap())
     }
 
-    val instance = rememberModelInstance(modelLoader, "models/rabbit.glb")
-
     ARSceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
@@ -928,12 +965,14 @@ fun ImageTrackingScreen() {
         }
     ) {
         augmentedImages.values.forEach { image ->
-            AugmentedImageNode(augmentedImage = image) {
-                instance?.let {
-                    ModelNode(
-                        modelInstance = it,
-                        scaleToUnits = image.extentX
-                    )
+            key(image.name) {
+                AugmentedImageNode(augmentedImage = image) {
+                    rememberModelInstance(modelLoader, "models/rabbit.glb")?.let {
+                        ModelNode(
+                            modelInstance = it,
+                            scaleToUnits = image.extentX
+                        )
+                    }
                 }
             }
         }
@@ -968,6 +1007,7 @@ fun FaceFilterScreen() {
         modelLoader = modelLoader,
         materialLoader = materialLoader,
         sessionFeatures = setOf(Session.Feature.FRONT_CAMERA),
+        sessionCameraConfig = ::frontCameraConfig,
         sessionConfiguration = { _, config ->
             config.augmentedFaceMode = Config.AugmentedFaceMode.MESH3D
         },
@@ -992,7 +1032,7 @@ fun FaceFilterScreen() {
 
 ### 3D viewer in a scrollable list
 
-Wrap the `Scene` in a fixed-height container inside a `LazyColumn`.
+Wrap the `SceneView` in a fixed-height container inside a `LazyColumn` (use `surfaceType = SurfaceType.TextureSurface` so it scrolls inline inside `Card`s).
 
 ```kotlin
 @Composable
@@ -1013,6 +1053,7 @@ fun ProductListScreen(products: List<Product>) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(250.dp),
+                        surfaceType = SurfaceType.TextureSurface,
                         engine = engine,
                         modelLoader = modelLoader,
                         cameraManipulator = rememberCameraManipulator(
@@ -1084,7 +1125,7 @@ fun SplitScreen() {
 
 ### Overlay Compose UI on 3D scene
 
-Use a `Box` to layer Compose widgets on top of the `Scene`.
+Use a `Box` to layer Compose widgets on top of the `SceneView`.
 
 ```kotlin
 @Composable
@@ -1180,8 +1221,8 @@ fun ViewNodeScreen() {
 
 ### Create a solid color material
 
-Use `materialLoader.createColorInstance()` to create a material with a flat
-color. Use `colorOf()` to convert from Compose `Color`.
+Use `materialLoader.createColorInstance()` to create a solid PBR color material
+(or `createUnlitColorInstance()` for a flat, unlit color). Use `colorOf()` to convert from Compose `Color`.
 
 ```kotlin
 val engine = rememberEngine()
@@ -1242,7 +1283,7 @@ fun MaterialDemoScreen() {
             position = Position(x = 1f, z = -2f)
         )
         PlaneNode(
-            size = Size(5f, 5f),
+            size = Size(x = 5f, z = 5f),
             materialInstance = remember(materialLoader) {
                 materialLoader.createColorInstance(colorOf(rgb = 0.3f))
             },

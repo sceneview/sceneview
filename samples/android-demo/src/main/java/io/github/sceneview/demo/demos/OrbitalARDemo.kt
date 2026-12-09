@@ -1,8 +1,25 @@
 package io.github.sceneview.demo.demos
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.sceneview.demo.ui.GlassPill
+import io.github.sceneview.demo.ui.GlassSurface
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
+import io.github.sceneview.demo.demos.internal.FLYER_COUNT
+import io.github.sceneview.demo.demos.internal.flyerPoint
+import io.github.sceneview.demo.demos.internal.flyerScore
 import android.Manifest
 import android.content.pm.PackageManager
-import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -12,13 +29,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,8 +69,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
-import com.google.ar.core.Pose
-import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import dev.romainguy.kotlin.math.Float4
 import io.github.sceneview.ar.ARCoreAvailability
@@ -65,22 +80,15 @@ import io.github.sceneview.ar.arcore.viewTransform
 import io.github.sceneview.ar.rememberARCameraStream
 import io.github.sceneview.ar.rememberHostLifecycle
 import io.github.sceneview.demo.ARCameraInitScrim
-import io.github.sceneview.demo.AssetSourceState
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.QaCameraBackdrop
 import io.github.sceneview.demo.common.qaCameraBackdropEnabled
 import io.github.sceneview.demo.common.qaCameraBackdropSurfaceType
-import io.github.sceneview.demo.common.rememberFileModelInstance
 import io.github.sceneview.demo.common.rememberQaCameraBackdropActive
 import io.github.sceneview.demo.demos.internal.CameraStartAction
 import io.github.sceneview.demo.demos.internal.cameraStartAction
 import io.github.sceneview.demo.rememberArPlaybackDataset
-import io.github.sceneview.demo.sketchfab.AssetSourceProbe
-import io.github.sceneview.demo.sketchfab.SampleAssets
-import io.github.sceneview.demo.sketchfab.SketchfabAssetResolver
-import io.github.sceneview.demo.sketchfab.SketchfabConfig
-import io.github.sceneview.demo.sketchfab.SketchfabSlug
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
@@ -89,7 +97,6 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
-import java.io.File
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
@@ -98,165 +105,11 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
-/**
- * Catch-the-flyers AR demo — four winged models circle the user, and the user taps
- * them out of the air.
- *
- * On the first tracked AR frame, an [Anchor] is created at world origin (the camera's
- * pose at session-start in ARCore — i.e. wherever the user is standing). Four model
- * instances are placed as children of an [AnchorNode] in a circle of radius 1.5 m,
- * one per quadrant (360° / 4 = 90° apart). Each flyer has:
- *
- * - its own **orbital speed** (0.10–0.18 rad/s) so the ring does not look rigid,
- *   inside a band slow enough that a tap can actually land on a moving target;
- * - a **baked animation** (streamed animated creatures), oriented along the orbit
- *   tangent so it flies the orbit;
- * - a **distinct height** between -0.35 m and +0.35 m relative to eye level.
- *
- * The user stays fixed in AR and turns around to find and catch each flyer.
- *
- * Animation is driven by `withFrameNanos` so the orbit advances at the display's
- * refresh rate. Per-recompose state (`orbitSeconds`) is hoisted via `mutableLongStateOf`
- * so the `ModelNode` positions/rotations recompute every frame.
- *
- * ### The catch mechanic (issue #3341)
- *
- * A transparent tap layer sits on top of the AR viewport. Every frame the demo projects
- * each flyer to screen space ([projectTarget]); a tap picks the nearest flyer within
- * [CATCH_RADIUS_DP] ([nearestCatchTarget]). A caught flyer freezes at its capture angle,
- * loses its off-screen arrow and gets a scale bump, the device buzzes, and a ripple ring
- * confirms the hit — a missed tap draws a dim ring, so the input is always acknowledged.
- * Once all four are caught, a tap anywhere releases them and they resume from exactly
- * where they were frozen. All of the arithmetic lives in pure internal functions with
- * JVM tests, because the emulator can never run an AR session (#2754).
- *
- * The demo used to orbit **eight** models — four streamed creatures interleaved with four
- * static bundled props — with an arrow per off-screen model and no way to interact with
- * any of them. #3341 is the QA report for exactly that: too many models to follow, and a
- * "catch" that could never succeed because nothing was catchable.
- *
- * ### Streaming pipeline (Stage 2, issue #1152)
- *
- * All four flyers are streamed via [SketchfabAssetResolver] from the curated `solar`
- * category in [SampleAssets]. The resolver never fails a slot: a missing
- * [SketchfabConfig.apiKey] (App Store / first-launch) short-circuits to the bundled
- * fallback declared in the registry, and so does every *runtime* failure with a key
- * present — no network, aeroplane mode, a stale key, a 4xx, exhausted retries. So the demo
- * always renders four flyers, and a configured key is never evidence that any of them
- * streamed (which is why the asset-source pill asks the resolved files instead — #2953).
- * The four registry fallbacks are pairwise distinct (#3341 — they all pointed at the same
- * soldier before), so keyless mode still shows four different companions.
- */
-private data class Planet(
-    /**
-     * Streamed Sketchfab slug (`solar` category) when non-null. The resolver
-     * gives us either the downloaded GLB or the registered bundled fallback —
-     * the demo just hands the resulting [File] to `rememberModelInstance`.
-     */
-    val streamedSlug: SketchfabSlug? = null,
-    /**
-     * Bundled asset path under `assets/`. Used when [streamedSlug] is null. No slot
-     * uses it since #3341 cut the formation down to four streamed flyers, but the
-     * branch stays: it is how a slot is pinned to an APK asset with no registry entry,
-     * and the demo's loading code still honours it.
-     */
-    val bundledAssetPath: String? = null,
-    val scaleToUnits: Float,
-    val initialAngleRad: Float,
-    val orbitSpeed: Float,   // rad/s around the user
-    val spinSpeed: Float,    // rad/s local Y axis — ignored when hasBakedAnimation = true
-    val height: Float,       // y offset, m
-    // True when the model has its own baked animation (wing flap, walk cycle, etc.).
-    // For these, we skip the local Y spin and instead orient the model along the
-    // orbit tangent so it "flies/walks the orbit" naturally — the baked animation
-    // does the rest of the movement.
-    val hasBakedAnimation: Boolean,
-) {
-    init {
-        require((streamedSlug == null) != (bundledAssetPath == null)) {
-            "Planet must define exactly one of streamedSlug or bundledAssetPath."
-        }
-    }
-}
-
-// Four flying companions, one per quadrant of a 1.5 m ring — the whole formation
-// (#3341). It used to be eight: four streamed creatures interleaved with four bundled
-// props (helmet, lantern, toy car, walking soldier). Eight objects on eight heights at
-// eight speeds is not a solar system, it is a crowd: with one edge arrow per off-screen
-// object, five to seven arrows pointed in five to seven directions at once and there
-// was no way to tell which one was worth turning toward. Four is the number that stays
-// legible — at most three arrows on screen, each one a real invitation.
-//
-// Every slot now *flies*. The bundled props were the other half of the complaint: the
-// designated "catch me" target was a toy car spinning in mid-air, and a walking soldier
-// stepping through empty space reads as a bug, not as a companion. All four entries are
-// streamed animated creatures from the `solar` category of SampleAssets, looked up by
-// uid so a registry re-ordering cannot silently re-tune a slot. Offline they fall back
-// to four *distinct* bundled GLBs (#3341 fixed the registry, which pointed all four at
-// the same soldier): still four separate companions, just not flying ones.
-//
-// Speeds are 0.10–0.18 rad/s (they were 0.05–0.30). The fast end was the second half of
-// "you never manage to catch one": at 0.30 rad/s on a 1.5 m ring an object crosses a
-// phone-width of view in about a second, which is not a target, it is a glimpse. The
-// spread is kept — a ring where everything moves at the same rate looks rigid — just
-// inside a band where a tap can land.
-private val ORBITAL_PLANETS: List<Planet> = run {
-    val fantasyButterfly = SampleAssets.byUid["0f24b085e8654e4db09c2fe681a79e3f"]
-    val flutteringButterfly = SampleAssets.byUid["80f8d9a6dadc411e89ca366cb0cfb0d9"]
-    val animatedButterfly = SampleAssets.byUid["d4fbcbaab845402999f30c5aa75851e6"]
-    val butterflySwarm = SampleAssets.byUid["8ca3b9aa82694e6b8bc53a69b4529539"]
-
-    // Quadrant spacing (90° apart), heights spread over ±0.35 m around eye level so no
-    // two flyers overlap from a standing viewpoint, and one distinct speed each.
-    listOf(
-        // Slot 0 — the swarm, biggest and slowest: the easy first catch, straight ahead
-        // of wherever the user was looking when the anchor dropped.
-        Planet(
-            streamedSlug = butterflySwarm,
-            scaleToUnits = 0.35f,
-            initialAngleRad = 0f,
-            orbitSpeed = 0.10f,
-            spinSpeed = 0f,
-            height = 0.05f,
-            hasBakedAnimation = true,
-        ),
-        // Slot 1 — fantasy butterfly, high and to the side.
-        Planet(
-            streamedSlug = fantasyButterfly,
-            scaleToUnits = 0.30f,
-            initialAngleRad = 2f * PI.toFloat() / 4f * 1,
-            orbitSpeed = 0.13f,
-            spinSpeed = 0f,
-            height = 0.35f,
-            hasBakedAnimation = true,
-        ),
-        // Slot 2 — fluttering butterfly, below eye level.
-        Planet(
-            streamedSlug = flutteringButterfly,
-            scaleToUnits = 0.22f,
-            initialAngleRad = 2f * PI.toFloat() / 4f * 2,
-            orbitSpeed = 0.16f,
-            spinSpeed = 0f,
-            height = -0.20f,
-            hasBakedAnimation = true,
-        ),
-        // Slot 3 — smallest and fastest, the one worth chasing last.
-        Planet(
-            streamedSlug = animatedButterfly,
-            scaleToUnits = 0.18f,
-            initialAngleRad = 2f * PI.toFloat() / 4f * 3,
-            orbitSpeed = 0.18f,
-            spinSpeed = 0f,
-            height = -0.35f,
-            hasBakedAnimation = true,
-        ),
-    )
-}
-
-private const val ORBIT_RADIUS = 1.5f
+/** Four original, offline PBR butterflies in a reachable garden in front of the launch pose. */
+private val FlyerCobalt = Color(0xFF245CFF)
+private val FlyerCobaltLight = Color(0xFF8FB0FF)
 
 /**
  * Radius, in dp, of the tap-to-catch hit disc around a flyer's projected screen
@@ -271,15 +124,6 @@ private const val ORBIT_RADIUS = 1.5f
  * is the floor for a *stationary* control.
  */
 private const val CATCH_RADIUS_DP = 72f
-
-/**
- * How much a caught flyer grows, as a multiplier on its `scaleToUnits`.
- *
- * The freeze alone is ambiguous on a hand-held phone — the whole scene is drifting, so
- * "it stopped" is not something the eye can assert. A size change is unmistakable, and
- * 1.25× is enough to read without turning a butterfly into scenery.
- */
-private const val CATCH_SCALE_BUMP = 1.25f
 
 /** Lifetime of the tap-feedback ring, in seconds. */
 private const val CATCH_FEEDBACK_SECONDS = 0.45f
@@ -531,555 +375,296 @@ fun OrbitalARDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    // Replay a recorded ARCore dataset when the device-QA harness deep-links this demo
-    // with `--es ar_playback_file <path>` (#1576). `null` for every normal launch - see
-    // `rememberArPlaybackDataset` - so live AR is completely unchanged for real users.
-    val arPlaybackDataset = rememberArPlaybackDataset()
     val context = LocalContext.current
-
-    // Resolve every streamed slug exactly once per composition. The resolver
-    // returns the streamed GLB or the bundled fallback (we never block on the
-    // network — see `SketchfabAssetResolver.resolve` Kdoc). The value flips from
-    // `null` (download / fallback-copy still running on IO) to a real [File]
-    // once the resolver returns. Since #3341 every slot is streamed, so no slot
-    // contributes `null` here for the bundled-only reason; the branch stays because
-    // [Planet.bundledAssetPath] is still a supported way to define a slot.
-    //
-    // ORBITAL_PLANETS is a `val` constant, so the call order of `produceState`
-    // is stable across recompositions — Compose's positional memoisation stays
-    // valid.
-    val streamedFiles: List<File?> = ORBITAL_PLANETS.mapIndexed { index, planet ->
-        val slug = planet.streamedSlug
-        if (slug == null) {
-            null
-        } else {
-            produceState<File?>(initialValue = null, key1 = slug.uid, key2 = index) {
-                value = runCatching {
-                    SketchfabAssetResolver.getInstance(context).resolve(slug)
-                }.getOrNull()
-            }.value
-        }
-    }
-
-    // The user's initial-pose anchor. Created lazily on the first tracked frame, since
-    // ARCore world origin is undefined until tracking begins. After that, all four flyers
-    // ride this anchor — turning the phone shows them passing by in world space.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val arPlaybackDataset = rememberArPlaybackDataset()
     val sessionState = remember { OrbitalSessionState<Anchor>() }
     var userAnchor by sessionState::userAnchor
     var isTracking by remember { mutableStateOf(false) }
-    // ARCore verdict (#3374): non-null once we know AR cannot start on this device. The
-    // SDK draws the explanation over the scene; the demo's own status pill must then stop
-    // claiming AR is initializing, because it never will.
-    var arCoreAvailability by remember { mutableStateOf<ARCoreAvailability?>(null) }
-    // Cover the jet-black ARSceneView surface until ARCore delivers its first camera
-    // frame, so the ~1–3 s warm-up on entry doesn't read as a frozen screen (#2484).
     var cameraReady by remember { mutableStateOf(false) }
-    // QA camera backdrop (#3308) — see TapToPlaceArSession.
-    val qaBackdrop = rememberQaCameraBackdropActive(cameraReady)
-    // The session could not be created or configured (camera held elsewhere, permission
-    // refused…), or the camera-start watchdog below gave up. DemoScaffold then swaps the
-    // viewport for its failure card instead of a spinner that never ends (#4069).
+    var arCoreAvailability by remember { mutableStateOf<ARCoreAvailability?>(null) }
     var arSessionFailed by remember { mutableStateOf(false) }
-    // Whether ARCameraInitScrim's spinner card is on screen. While it narrates the camera
-    // start, the status pill stays silent: one loader per screen (#3825, #4069).
-    var cameraScrimNarrating by remember { mutableStateOf(true) }
-
-    // Camera-start watchdog (#4069). Orbital AR was seen stuck on "Starting camera" on a
-    // Pixel 9 while the other AR demos of the same run started fine: the session never
-    // delivered a frame, and nothing reported it (`ARSceneView` logs and drops a failing
-    // `session.update()`). Each tick counts only while the screen is resumed with the camera
-    // permission granted, so a permission dialog or an ARCore install prompt is never
-    // mistaken for a stuck camera. A stuck start rebuilds the session through
-    // `key(sessionGeneration)` a bounded number of times, then shows the failure card.
-    // Skipped in QA backdrop mode, which covers a camera-less emulator on purpose (#3308).
     var sessionGeneration by remember { mutableIntStateOf(0) }
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var recallRequested by remember { mutableStateOf(false) }
+    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
+    var projectedTargets by remember { mutableStateOf<Map<Int, ProjectedTarget>>(emptyMap()) }
+    var caughtAt by remember { mutableStateOf<Map<Int, Float>>(emptyMap()) }
+    var catchFeedback by remember { mutableStateOf<CatchFeedback?>(null) }
+    var misses by remember { mutableIntStateOf(0) }
+    var elapsedNanos by remember { mutableLongStateOf(0L) }
+    var effectNanos by remember { mutableLongStateOf(0L) }
+    var finishSeconds by remember { mutableStateOf<Float?>(null) }
+    var bestScore by rememberSaveable { mutableIntStateOf(0) }
+    var loadedFlyers by remember { mutableStateOf(emptySet<Int>()) }
+    var modelGeneration by remember { mutableIntStateOf(0) }
+    var loadTimedOut by remember { mutableStateOf(false) }
+    val allCaught = caughtAt.size == FLYER_COUNT
+    val seconds = elapsedNanos / 1_000_000_000f
+    val effectSeconds = effectNanos / 1_000_000_000f
+    val score = flyerScore(caughtAt.size, misses, finishSeconds ?: seconds)
+    val qaBackdrop = rememberQaCameraBackdropActive(cameraReady)
+    val haptics = LocalHapticFeedback.current
+    val radius = with(LocalDensity.current) { CATCH_RADIUS_DP.dp.toPx() }
+
+    LaunchedEffect(cameraReady, loadedFlyers.size, modelGeneration) {
+        loadTimedOut = false
+        if (cameraReady && loadedFlyers.size < FLYER_COUNT) {
+            delay(8_000L)
+            loadTimedOut = true
+        }
+    }
+
+    LaunchedEffect(isTracking, allCaught, userAnchor, loadedFlyers.size) {
+        var previous = 0L
+        while (true) withFrameNanos { now ->
+            if (previous != 0L) {
+                val delta = (now - previous).coerceAtMost(100_000_000L)
+                effectNanos += delta
+                if (isTracking && userAnchor != null && loadedFlyers.size == FLYER_COUNT && !allCaught) elapsedNanos += delta
+            }
+            previous = now
+        }
+    }
     LaunchedEffect(sessionGeneration, cameraReady, arCoreAvailability, arSessionFailed) {
         if (qaCameraBackdropEnabled()) return@LaunchedEffect
-        var waitedMs = 0L
+        var waited = 0L
         while (true) {
-            val action = cameraStartAction(
-                waitedMs = waitedMs,
-                frameReceived = cameraReady,
-                restartsDone = sessionGeneration,
-                arBlocked = arCoreAvailability != null || arSessionFailed,
-            )
-            when (action) {
+            when (cameraStartAction(waited, cameraReady, sessionGeneration, arCoreAvailability != null || arSessionFailed)) {
                 CameraStartAction.IDLE -> return@LaunchedEffect
                 CameraStartAction.WAIT -> {
                     delay(CAMERA_WATCHDOG_TICK_MS)
-                    val counting = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                        PackageManager.PERMISSION_GRANTED
-                    if (counting) waitedMs += CAMERA_WATCHDOG_TICK_MS
+                    if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                    ) waited += CAMERA_WATCHDOG_TICK_MS
                 }
-                CameraStartAction.RESTART_SESSION -> {
-                    Log.w(TAG, "No camera frame after $waitedMs ms; rebuilding the AR session")
-                    sessionGeneration++
-                    return@LaunchedEffect
-                }
-                CameraStartAction.GIVE_UP -> {
-                    Log.w(TAG, "No camera frame after $sessionGeneration session rebuilds")
-                    arSessionFailed = true
-                    return@LaunchedEffect
-                }
+                CameraStartAction.RESTART_SESSION -> { sessionGeneration++; return@LaunchedEffect }
+                CameraStartAction.GIVE_UP -> { arSessionFailed = true; return@LaunchedEffect }
             }
         }
     }
 
-    // Elapsed seconds since the anchor was created, advanced by withFrameNanos. Drives
-    // orbit + spin animation. Stored as nanos to avoid float-precision drift over long
-    // sessions (a 10 min orbital run would lose ms-resolution stored as plain Float).
-    var orbitNanos by remember { mutableLongStateOf(0L) }
-
-    LaunchedEffect(userAnchor) {
-        if (userAnchor == null) return@LaunchedEffect
-        var lastNanos = 0L
-        while (true) {
-            withFrameNanos { nanos ->
-                if (lastNanos != 0L) orbitNanos += (nanos - lastNanos)
-                lastNanos = nanos
-            }
-        }
+    fun restart() {
+        caughtAt = emptyMap()
+        projectedTargets = emptyMap()
+        catchFeedback = null
+        misses = 0
+        elapsedNanos = 0L
+        finishSeconds = null
+        recallRequested = true
     }
-    val orbitSeconds = orbitNanos / 1_000_000_000f
-
-    // Directional indicator state (#1482, #3269). Keyed by planet index — holds an
-    // entry for **every** planet currently outside the camera frustum, not just the
-    // chase target, so the overlay draws one edge arrow (with distance) per off-screen
-    // object and it stays up continuously until that specific object enters the
-    // viewport. Recomputed once per AR frame in onSessionUpdated.
-    var offscreenTargets by remember { mutableStateOf<Map<Int, OffscreenTarget>>(emptyMap()) }
-    // Viewport size in pixels, captured from the Compose layout so the indicator can
-    // be clamped to the real edge of the AR surface.
-    var viewportSize by remember { mutableStateOf(IntSize.Zero) }
-
-    // ---- Catch mechanic (#3341) -------------------------------------------------------
-    //
-    // Where each flyer landed on screen this frame, keyed by slot. `offscreenTargets`
-    // below is derived from it, and a tap is resolved against it by [nearestCatchTarget].
-    // Recomputed once per AR frame in onSessionUpdated — a tap can only ever be as fresh
-    // as the last frame, which at 30–60 fps is well inside the tolerance a 72 dp disc buys.
-    var projectedTargets by remember { mutableStateOf<Map<Int, ProjectedTarget>>(emptyMap()) }
-    // Caught flyers, slot -> the orbit angle they were caught at. Presence in this map IS
-    // the caught state, and the angle is what freezes them: the render and the projection
-    // both read it instead of the clock, so a caught flyer holds still exactly where the
-    // user grabbed it.
-    var caughtAngles by remember { mutableStateOf<Map<Int, Float>>(emptyMap()) }
-    // Per-slot angular offset applied after a release. Releasing must not teleport the
-    // flyer back to where the free-running clock says it would be — that snap is the same
-    // discontinuity the catch was supposed to remove — so each release records the offset
-    // that makes the orbit resume from the frozen angle. See [releaseAngleOffset].
-    var angleOffsets by remember { mutableStateOf<Map<Int, Float>>(emptyMap()) }
-    // The last tap, so the overlay can draw a ring at it. See [CatchFeedback].
-    var catchFeedback by remember { mutableStateOf<CatchFeedback?>(null) }
-
-    val allCaught = caughtAngles.size == ORBITAL_PLANETS.size
-
-    // Single source of truth for "where is slot `index` on its orbit right now", shared by
-    // the projection (which decides what a tap hits) and the ModelNode (which decides what
-    // the user sees). They must not drift apart: a hitbox that sits anywhere other than the
-    // model on screen is precisely the "I tapped it and nothing happened" complaint.
-    fun angleOf(index: Int): Float {
-        caughtAngles[index]?.let { return it }
-        val planet = ORBITAL_PLANETS[index]
-        return orbitAngleRad(
-            initialAngleRad = planet.initialAngleRad,
-            orbitSpeed = planet.orbitSpeed,
-            angleOffsetRad = angleOffsets[index] ?: 0f,
-            seconds = orbitSeconds,
-        )
-    }
-
-    val density = LocalDensity.current
-    val haptics = LocalHapticFeedback.current
-    val catchRadiusPx = with(density) { CATCH_RADIUS_DP.dp.toPx() }
-
-    // `rememberUpdatedState` because the pointerInput below is keyed on Unit — it is
-    // installed once and must never be torn down mid-gesture, so it has to read the
-    // *current* state through this holder rather than close over the first frame's values.
-    val onViewportTap by rememberUpdatedState<(Offset) -> Unit> { offset ->
-        if (allCaught) {
-            // Everything is caught: the next tap releases the whole formation, so the
-            // demo is replayable without leaving and re-entering it (and without a
-            // "Reset" button competing with the AR view for space).
-            angleOffsets = caughtAngles.mapValues { (index, frozenAngle) ->
-                val planet = ORBITAL_PLANETS[index]
-                releaseAngleOffset(
-                    initialAngleRad = planet.initialAngleRad,
-                    orbitSpeed = planet.orbitSpeed,
-                    seconds = orbitSeconds,
-                    frozenAngleRad = frozenAngle,
-                )
-            }
-            caughtAngles = emptyMap()
+    fun catch(index: Int?, at: Offset) {
+        if (!isTracking || userAnchor == null || loadedFlyers.size != FLYER_COUNT || allCaught) return
+        if (index != null) {
+            caughtAt = caughtAt + (index to seconds)
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            catchFeedback = CatchFeedback(offset.x, offset.y, orbitSeconds, hit = true)
-        } else {
-            val hit = nearestCatchTarget(
-                projected = projectedTargets,
-                tapX = offset.x,
-                tapY = offset.y,
-                radiusPx = catchRadiusPx,
-                caught = caughtAngles.keys,
-            )
-            if (hit != null) {
-                caughtAngles = caughtAngles + (hit to angleOf(hit))
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            if (caughtAt.size == FLYER_COUNT) {
+                finishSeconds = seconds
+                bestScore = max(bestScore, flyerScore(FLYER_COUNT, misses, seconds))
             }
-            catchFeedback = CatchFeedback(offset.x, offset.y, orbitSeconds, hit = hit != null)
-        }
+        } else misses++
+        catchFeedback = CatchFeedback(at.x, at.y, effectSeconds, index != null)
+    }
+    val onTap by rememberUpdatedState<(Offset) -> Unit> { at ->
+        catch(nearestCatchTarget(projectedTargets, at.x, at.y, radius, caughtAt.keys), at)
     }
 
-    // Onboarding-dismiss state (#2481). The "Turn around and tap to catch" **banner
-    // text only** is a first-launch nudge: it teaches the user to turn and watch the
-    // formation pass by, then gets out of the way once the user has clearly engaged
-    // (the QA tester: "là, il met encore la flèche alors qu'on est dessus"). `
-    // onboardingDismissed` flips true once the nudge has served its purpose and stays
-    // true (it's a rememberSaveable so a device rotation mid-session doesn't re-show
-    // it). It is set true when EITHER:
-    //  - the orbit is live and at least one flyer has come on-screen (the user
-    //    successfully turned toward the formation — see onSessionUpdated), or
-    //  - the onboarding window below elapses (timeout fallback, so the nudge always
-    //    eventually clears even in the rare frame where nothing has streamed in yet).
-    //
-    // IMPORTANT (#3269): this flag must NEVER gate the off-screen directional arrows
-    // themselves. The arrows are not onboarding — they are the only way to find an
-    // orbiting object that has drifted outside the frustum, and issue #3269 was exactly
-    // that: the arrow (and its distance) went quiet after this timeout even though
-    // objects were still off-screen. Arrow visibility is derived purely from
-    // `offscreenTargets`, one entry per off-screen object, independent of onboarding.
-    var onboardingDismissed by rememberSaveable { mutableStateOf(false) }
-
-    // Timeout fallback for the onboarding nudge: once the world anchor is locked, give
-    // the user a short window to turn around, then dismiss regardless. Keyed on
-    // `userAnchor == null` so the countdown only starts once the formation exists, and
-    // skipped entirely if the user already engaged (target came on-screen) first.
-    LaunchedEffect(userAnchor == null, onboardingDismissed) {
-        if (userAnchor != null && !onboardingDismissed) {
-            delay(12.seconds)
-            onboardingDismissed = true
-        }
-    }
-
-    // Per-demo offline indicator (#1152 Stage 3), MEASURED from the resolved files rather
-    // than inferred from `SketchfabConfig.apiKey` (#2953). The old rule read "no key ⇒
-    // Offline, key ⇒ Streamed once every slot holds a File", and the second half of that
-    // is the guess: a key says nothing about whether the download succeeded. Every failure
-    // path in `resolve` — no network, aeroplane mode, a stale key, a 4xx, the WAF, a
-    // bounds-drifted asset, exhausted retries — hands back a *bundled fallback* File, which
-    // is still a non-null File, so a keyed build with four stand-ins in orbit reported
-    // "Streamed (cached)". Asking the file cannot be wrong that way.
-    //
-    // Whole-scene and pessimistic, like Multi-Model: one fallen-back planet reads "Offline
-    // model" for the formation, and the pill never says which one swapped. See
-    // [AssetSourceProbe] for the full rule.
-    //
-    // Only streamed slots are probed. Since #3341 that is all four of them, so the filter
-    // is a no-op today; it stays because a bundled slot reads straight from `assets/` and
-    // would have no origin question to answer.
-    val streamedSlots = streamedFiles.filterIndexed { i, _ ->
-        ORBITAL_PLANETS[i].streamedSlug != null
-    }
-    val assetSource: AssetSourceState? = if (streamedSlots.isEmpty()) {
-        null
-    } else {
-        AssetSourceProbe.ofAll(
-            resolvedFiles = streamedSlots,
-            hasApiKey = SketchfabConfig.apiKey != null,
-            loaded = streamedSlots.all { it != null },
-        )
-    }
-
-    // Status pill text, mirroring the ARPlacement / ARInstantPlacement style. It carries
-    // the two transient setup states (tracking, anchor lock), the "Turn around"
-    // onboarding nudge, and — since #3341 — the catch score.
-    //
-    // The score is the one line that does NOT disappear with onboarding, and that is the
-    // fix for "you feel you never manage to catch one": a mechanic with no running total
-    // gives the user nothing to read their own progress from. It is also the only place
-    // the release gesture is taught, at the exact moment it becomes available. Between a
-    // dismissed nudge and the first catch the pill is still gone entirely — the orbit is
-    // self-explanatory at that point and a permanent banner only clutters the AR view.
-    val statusText = when {
-        // ARCore will never start here — the SDK overlay explains why, so drop the pill
-        // rather than stack a second, and now false, message on top of it (#3374).
-        arCoreAvailability != null -> null
-        // The camera-start scrim is narrating: its card is the one loader (#4069).
-        !cameraReady && cameraScrimNarrating -> null
-        !isTracking -> "Initializing AR — look around to start tracking"
-        userAnchor == null -> "Locking world anchor…"
-        allCaught -> "All ${ORBITAL_PLANETS.size} caught — tap anywhere to release"
-        caughtAngles.isNotEmpty() ->
-            "Caught ${caughtAngles.size} / ${ORBITAL_PLANETS.size} — tap the others"
-        !onboardingDismissed ->
-            "Turn around and tap to catch — ${ORBITAL_PLANETS.size} models flying"
-        else -> null
-    }
-
-    // No Settings FAB: this demo has nothing to configure. The orbit runs
-    // automatically and the status pill already tells the user what to do
-    // ("Turn around and tap to catch"), so a settings sheet carrying a
-    // lone paragraph of help text added only chrome (#1620 thread 1).
     DemoScaffold(
         monitorArMotionSensors = true,
         title = stringResource(R.string.demo_ar_orbital_title),
         onBack = onBack,
-        assetSource = assetSource,
         arSessionFailed = arSessionFailed,
+        // Reset, photo and video sit behind the top-right menu: the bottom belongs to the thumb.
+        actionsMenu = true,
         topOverlay = {
-            if (statusText != null) {
-                Surface(
-                    // This demo is the one in its batch that shows an asset-source
-                    // chip, and the pill's longest string ("Turn around — N models
-                    // orbiting") is wide enough to reach the top-end corner the chip
-                    // occupies. Reserving the chip's measured width keeps the two
-                    // apart; the pill re-centres in what is left, which reads as
-                    // centred and, unlike a hardcoded gutter, cannot go stale when
-                    // the chip's label changes.
-                    modifier = Modifier.padding(end = assetSourceChipReservedSpace),
-                    color = Color.Black.copy(alpha = 0.7f),
-                    contentColor = Color.White,
-                    tonalElevation = 4.dp,
-                    shape = MaterialTheme.shapes.small
-                ) {
+            // One capsule, read at a glance: a silhouette per butterfly, lit once caught, and the score.
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                GlassPill(modifier = Modifier.semantics(mergeDescendants = true) {}) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        repeat(FLYER_COUNT) { index -> FlyerGlyph(caught = index in caughtAt) }
+                    }
+                    Box(Modifier.padding(horizontal = 12.dp).size(width = 1.dp, height = 18.dp).background(Color(0x40FFFFFF)))
+                    val collected = stringResource(R.string.flyer_collection, caughtAt.size, FLYER_COUNT)
                     Text(
-                        text = statusText,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        style = MaterialTheme.typography.labelLarge
+                        stringResource(R.string.flyer_score, score),
+                        color = Color.White, style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.semantics { contentDescription = collected },
                     )
                 }
             }
         },
+        bottomOverlay = {
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (allCaught) {
+                    // The finish: the one moment that earns a card.
+                    GlassSurface(shape = RoundedCornerShape(SceneViewTokens.Radius.lg)) {
+                        Column(
+                            Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(stringResource(R.string.flyer_complete), color = Color.White,
+                                style = MaterialTheme.typography.headlineSmall)
+                            Text(stringResource(R.string.flyer_result, finishSeconds ?: seconds, bestScore),
+                                color = Color(0xD9FFFFFF), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                            Surface(onClick = { restart() }, color = FlyerCobalt, contentColor = Color.White,
+                                shape = RoundedCornerShape(SceneViewTokens.Radius.full)) {
+                                Text(stringResource(R.string.flyer_again), Modifier.padding(horizontal = 28.dp, vertical = 14.dp),
+                                    style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                } else {
+                    // A hint only while there is something to learn: gone after the first catch.
+                    val hint = when {
+                        !isTracking -> stringResource(R.string.flyer_tracking)
+                        loadTimedOut -> stringResource(R.string.flyer_load_failed)
+                        loadedFlyers.size < FLYER_COUNT -> stringResource(R.string.flyer_loading)
+                        caughtAt.isEmpty() -> stringResource(R.string.flyer_instruction)
+                        else -> null
+                    }
+                    hint?.let {
+                        GlassPill {
+                            Text(it, color = Color.White, style = MaterialTheme.typography.labelLarge,
+                                textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 6.dp))
+                        }
+                    }
+                    // One thumb button that says what it will do: catch the nearest butterfly on screen,
+                    // or, when none is in view, call them back in front of the phone.
+                    val visible = projectedTargets.filter { it.value.onScreen && it.key !in caughtAt }
+                    when {
+                        loadTimedOut -> FlyerAction(stringResource(R.string.flyer_retry)) {
+                            loadedFlyers = emptySet()
+                            modelGeneration++
+                            loadTimedOut = false
+                        }
+                        visible.isEmpty() -> FlyerAction(stringResource(R.string.flyer_recall), enabled = isTracking) {
+                            recallRequested = true
+                        }
+                        else -> FlyerAction(stringResource(R.string.flyer_catch), enabled = isTracking) {
+                            val target = visible.minByOrNull {
+                                val dx = it.value.screenX - viewportSize.width / 2f
+                                val dy = it.value.screenY - viewportSize.height / 2f
+                                dx * dx + dy * dy
+                            }
+                            if (target != null) catch(target.key, Offset(target.value.screenX, target.value.screenY))
+                        }
+                    }
+                }
+            }
+        },
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .onSizeChanged { viewportSize = it }
-        ) {
+        Box(Modifier.fillMaxSize().onSizeChanged { viewportSize = it }) {
             if (qaBackdrop) QaCameraBackdrop(seed = "ar-orbital")
-            // A fresh session per generation: the watchdog above bumps it when a start is
-            // stuck. The camera stream lives inside the key so it is rebuilt with the session.
             key(sessionGeneration) {
                 val cameraStream = rememberARCameraStream(materialLoader)
                 ARSceneView(
-                    lifecycle = rememberHostLifecycle(),
-                    modifier = Modifier.fillMaxSize(),
-                    engine = engine,
-                    modelLoader = modelLoader,
-                    materialLoader = materialLoader,
-                    isOpaque = !qaCameraBackdropEnabled(),
-                    surfaceType = qaCameraBackdropSurfaceType(),
-                    cameraStream = if (qaBackdrop) null else cameraStream,
-                    playbackDataset = arPlaybackDataset,
+                    lifecycle = rememberHostLifecycle(), modifier = Modifier.fillMaxSize(),
+                    engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
+                    isOpaque = !qaCameraBackdropEnabled(), surfaceType = qaCameraBackdropSurfaceType(),
+                    cameraStream = if (qaBackdrop) null else cameraStream, playbackDataset = arPlaybackDataset,
                     planeRenderer = false,
                     onARCoreAvailability = { arCoreAvailability = it },
-                    onSessionFailure = { failure ->
-                        Log.e(TAG, "AR session failed to start: $failure")
+                    onSessionFailure = {
                         arSessionFailed = true
-                        // The scaffold removes the scene and closes the session on every failure.
                         if (sessionState.onFailure(fatal = true)) {
-                            cameraReady = false
-                            isTracking = false
-                            projectedTargets = emptyMap()
-                            offscreenTargets = emptyMap()
+                            cameraReady = false; isTracking = false; projectedTargets = emptyMap()
                         }
                     },
-                    sessionConfiguration = { _: Session, config: Config ->
-                        // Plane detection off — the formation lives in world space around the
-                        // user, not on a plane. Disabling planes is cheaper and gives a cleaner
-                        // visual (no overlay polygons in front of the orbiting models).
+                    sessionConfiguration = { _, config ->
                         config.planeFindingMode = Config.PlaneFindingMode.DISABLED
                         config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
                     },
-                    onSessionUpdated = { session: Session, frame: Frame ->
+                    onSessionUpdated = { session, frame ->
                         cameraReady = true
                         isTracking = frame.camera.trackingState == TrackingState.TRACKING
-                        // Drop the world-origin anchor on the first tracked frame. ARCore's
-                        // world origin = the camera's pose at session-start, which is exactly
-                        // what we want: the formation sits where the user is standing.
-                        if (isTracking && userAnchor == null) {
-                            userAnchor = runCatching {
-                                session.createAnchor(Pose.IDENTITY)
-                            }.getOrNull()
+                        if (isTracking && (userAnchor == null || recallRequested)) {
+                            // AR origin is unrelated to where the player is looking. Launch from THIS camera pose.
+                            runCatching { session.createAnchor(frame.camera.pose) }.getOrNull()?.let {
+                                userAnchor = it
+                                recallRequested = false
+                            }
                         }
-                        // Project **every** flyer's current world position into the camera,
-                        // once per frame. One pass now feeds two consumers (#1482, #3269,
-                        // #3341): the edge arrows, which need the off-screen subset, and the
-                        // tap-to-catch hit test, which needs the on-screen screen positions.
-                        // Projecting twice would let the hitbox and the arrow disagree about
-                        // where a flyer is.
                         val anchor = userAnchor
-                        val viewport = viewportSize
-                        projectedTargets = if (anchor != null && isTracking &&
-                            viewport != IntSize.Zero
-                        ) {
-                            ORBITAL_PLANETS.indices.mapNotNull { index ->
-                                runCatching {
-                                    val planet = ORBITAL_PLANETS[index]
-                                    val targetAngle = angleOf(index)
-                                    // Target position in the AnchorNode's local frame —
-                                    // identical to the ModelNode `position` computed in the
-                                    // content block, because both call `angleOf`.
-                                    val local = Position(
-                                        x = cos(targetAngle) * ORBIT_RADIUS,
-                                        y = planet.height,
-                                        z = sin(targetAngle) * ORBIT_RADIUS,
-                                    )
-                                    // Lift the local point into ARCore world space through
-                                    // the anchor pose, then project + frustum-test it.
-                                    val worldPoint = anchor.pose.transform *
-                                        Float4(local, w = 1.0f)
-                                    computeProjectedTarget(
-                                        frame,
-                                        Position(worldPoint.x, worldPoint.y, worldPoint.z),
-                                        viewport.width.toFloat(),
-                                        viewport.height.toFloat(),
-                                    )?.let { index to it }
-                                }.getOrNull()
-                            }.toMap()
-                        } else {
-                            emptyMap()
-                        }
-                        // Caught flyers are frozen in front of the user, so they never need an
-                        // arrow — and once the formation is caught the screen goes quiet, which
-                        // is the reward. Arrows for the ones still loose stay up continuously,
-                        // per object, until that object re-enters the viewport.
-                        offscreenTargets = projectedTargets
-                            .filterKeys { it !in caughtAngles }
-                            .mapNotNull { (index, projected) ->
-                                projected.asOffscreenTarget()?.let { index to it }
-                            }
-                            .toMap()
-                        // Onboarding nudge dismisses the "Turn around" **banner text** for
-                        // good the first time the user brings any flyer on-screen (#2481).
-                        // This must not affect arrow visibility (#3269) — see the
-                        // `onboardingDismissed` Kdoc above.
-                        if (anchor != null && isTracking &&
-                            projectedTargets.isNotEmpty() &&
-                            projectedTargets.size != offscreenTargets.size
-                        ) {
-                            onboardingDismissed = true
-                        }
-                    }
+                        projectedTargets = if (isTracking && anchor != null && viewportSize != IntSize.Zero) {
+                            loadedFlyers.associateWith { index ->
+                                val point = flyerPoint(index, caughtAt[index] ?: seconds)
+                                val world = anchor.pose.transform * Float4(Position(point.x, point.y, point.z), 1f)
+                                computeProjectedTarget(frame, Position(world.x, world.y, world.z),
+                                    viewportSize.width.toFloat(), viewportSize.height.toFloat())
+                            }.mapNotNull { (index, target) -> target?.let { index to it } }.toMap()
+                        } else emptyMap()
+                    },
                 ) {
-                    val anchor = userAnchor
-                    if (anchor != null) {
+                    userAnchor?.let { anchor ->
                         AnchorNode(anchor = anchor) {
-                            ORBITAL_PLANETS.forEachIndexed { index, planet ->
-                                // Bundled planets read straight from `assets/` via the
-                                // asset-path overload of `rememberModelInstance`. Streamed
-                                // planets resolve to an on-disk `File` and must be loaded
-                                // through `ModelLoader.loadModelInstance` — the two-arg
-                                // `rememberModelInstance(modelLoader, String)` would bind to
-                                // the asset-path overload and feed the `file://` URI to
-                                // `AssetManager.open`, throwing `FileNotFoundException` (#1422).
-                                // The bundled / streamed split is a stable `val` per slot, so
-                                // the conditional keeps Compose's positional memoisation valid.
-                                // While the streamed File is still null (download in flight)
-                                // we render nothing for that slot — the orbit formation
-                                // rebuilds the moment the resolver returns.
-                                val instance = if (planet.bundledAssetPath != null) {
-                                    rememberModelInstance(modelLoader, planet.bundledAssetPath)
-                                } else {
-                                    rememberFileModelInstance(
-                                        modelLoader, streamedFiles.getOrNull(index)
-                                    )
-                                }
-                                if (instance != null) {
-                                    // Same `angleOf` the hit test uses, so the model and its
-                                    // hitbox can never disagree — and it is what holds a
-                                    // caught flyer still (#3341). Modulo lives inside
-                                    // `orbitAngleRad`, before sin/cos, so a long-running
-                                    // session (~290 h+) doesn't lose Float precision (#978).
-                                    val orbitAngle = angleOf(index)
-                                    val caught = index in caughtAngles
-                                    // Models with a baked animation (dragon, soldier) face the
-                                    // tangent of the orbit (= direction of motion) instead of
-                                    // spinning on Y — a flying dragon spinning on itself breaks
-                                    // the illusion. For position (R·cos θ, h, R·sin θ) on a CCW
-                                    // orbit, the tangent is (-sin θ, 0, cos θ); for a glTF model
-                                    // whose forward is -Z, that maps to a Y-rotation of θ + π.
-                                    val rotationY = if (planet.hasBakedAnimation) {
-                                        Math.toDegrees(orbitAngle.toDouble()).toFloat() + 180f
-                                    } else {
-                                        Math.toDegrees(
-                                            (planet.spinSpeed * orbitSeconds).toDouble()
-                                        ).toFloat() % 360f
+                            repeat(FLYER_COUNT) { index ->
+                                if (index !in caughtAt) key(modelGeneration, index) {
+                                    val instance = rememberModelInstance(modelLoader, "procedural/cobalt-butterfly.glb")
+                                    SideEffect { if (instance != null && index !in loadedFlyers) loadedFlyers = loadedFlyers + index }
+                                    val point = flyerPoint(index, caughtAt[index] ?: seconds)
+                                    instance?.let {
+                                        ModelNode(
+                                            modelInstance = it, scaleToUnits = 0.20f,
+                                            position = Position(point.x, point.y, point.z),
+                                            rotation = Rotation(z = sin(seconds * 1.2f + index) * 8f), autoAnimate = true,
+                                        )
                                     }
-                                    ModelNode(
-                                        modelInstance = instance,
-                                        scaleToUnits = if (caught) {
-                                            planet.scaleToUnits * CATCH_SCALE_BUMP
-                                        } else {
-                                            planet.scaleToUnits
-                                        },
-                                        position = Position(
-                                            x = cos(orbitAngle) * ORBIT_RADIUS,
-                                            y = planet.height,
-                                            z = sin(orbitAngle) * ORBIT_RADIUS,
-                                        ),
-                                        rotation = Rotation(y = rotationY),
-                                        autoAnimate = true,
-                                    )
                                 }
                             }
                         }
                     }
                 }
             }
-
-            // Cover the still-black AR viewport until the first camera frame (#2484).
-            ARCameraInitScrim(
-                initializing = !cameraReady,
-                arCoreAvailability = arCoreAvailability,
-                onNarratingChange = { cameraScrimNarrating = it },
-            )
-
-            // Off-screen target indicator (#1482, #3269) — one edge arrow per
-            // off-screen planet, each labelled with the live distance to it, so the
-            // user knows which way to turn and how far. A full-screen Canvas, so it
-            // belongs to the viewport and stays here, under the scaffold's top slot and
-            // its status pill.
-            //
-            // NOT gated on `onboardingDismissed` (#3269): that flag only controls the
-            // "Turn around" banner text above. The arrows are the only way to locate an
-            // off-screen orbiting object at any point in the session, so every entry in
-            // `offscreenTargets` must keep drawing continuously — for as long as, and
-            // only for as long as, that specific object stays outside the frustum.
-            if (offscreenTargets.isNotEmpty() && viewportSize != IntSize.Zero) {
-                OffscreenTargetArrows(targets = offscreenTargets.values.toList())
-            }
-
-            // Tap-to-catch layer (#3341). Last child of the viewport Box so it sits above
-            // the AR surface and the arrows, and transparent so it changes nothing
-            // visually. It is a plain full-screen gesture layer rather than per-node
-            // touch handling on purpose: the hit test is a 72 dp disc around a projected
-            // point, which is deliberately much larger than the mesh, and a mesh-exact
-            // ray cast is what made this unplayable in the first place.
-            //
-            // Keyed on Unit — the handler must survive every recomposition (one per AR
-            // frame) or a gesture in flight would be cancelled mid-tap. It reads current
-            // state through `onViewportTap`'s rememberUpdatedState holder.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        detectTapGestures { offset -> onViewportTap(offset) }
-                    }
-            )
-
-            // Tap-feedback ring, drawn on top of everything (#3341). Expands and fades
-            // over CATCH_FEEDBACK_SECONDS, driven by the same orbit clock as the rest of
-            // the demo.
-            val feedback = catchFeedback
-            if (feedback != null && viewportSize != IntSize.Zero) {
-                val progress = (orbitSeconds - feedback.startSeconds) / CATCH_FEEDBACK_SECONDS
-                if (progress in 0f..1f) {
-                    CatchFeedbackRing(feedback = feedback, progress = progress)
-                }
+            ARCameraInitScrim(initializing = !cameraReady, arCoreAvailability = arCoreAvailability)
+            val offscreen = projectedTargets.filterKeys { it !in caughtAt }.values.mapNotNull { it.asOffscreenTarget() }
+            if (offscreen.isNotEmpty()) OffscreenTargetArrows(offscreen.take(1))
+            Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onTap(it) } })
+            catchFeedback?.let { feedback ->
+                val progress = (effectSeconds - feedback.startSeconds) / CATCH_FEEDBACK_SECONDS
+                if (progress in 0f..1f) CatchFeedbackRing(feedback, progress)
             }
         }
+    }
+}
+
+/** A butterfly seen from above, cobalt once caught, a hollow outline while it is still free. */
+@Composable
+private fun FlyerGlyph(caught: Boolean) {
+    Canvas(Modifier.size(width = 22.dp, height = 18.dp)) {
+        val w = size.width
+        val h = size.height
+        val wings = listOf(
+            Offset(w * 0.27f, h * 0.34f) to Size(w * 0.46f, h * 0.52f),
+            Offset(w * 0.73f, h * 0.34f) to Size(w * 0.46f, h * 0.52f),
+            Offset(w * 0.32f, h * 0.74f) to Size(w * 0.32f, h * 0.38f),
+            Offset(w * 0.68f, h * 0.74f) to Size(w * 0.32f, h * 0.38f),
+        )
+        wings.forEach { (centre, wing) ->
+            val topLeft = Offset(centre.x - wing.width / 2f, centre.y - wing.height / 2f)
+            if (caught) drawOval(FlyerCobaltLight, topLeft, wing)
+            else drawOval(Color(0x99FFFFFF), topLeft, wing, style = Stroke(1.5.dp.toPx()))
+        }
+        drawLine(if (caught) Color.White else Color(0x99FFFFFF), Offset(w / 2f, h * 0.18f), Offset(w / 2f, h * 0.92f),
+            strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+    }
+}
+
+/** A dock action: cobalt for the one that plays, glass for the helper beside it. */
+@Composable
+private fun FlyerAction(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, enabled = enabled,
+        color = FlyerCobalt.copy(alpha = if (enabled) 1f else 0.45f),
+        contentColor = Color.White.copy(alpha = if (enabled) 1f else 0.55f),
+        shape = RoundedCornerShape(SceneViewTokens.Radius.full),
+        shadowElevation = 6.dp,
+    ) {
+        Text(label, Modifier.padding(horizontal = 32.dp, vertical = 16.dp),
+            style = MaterialTheme.typography.titleSmall)
     }
 }
 
@@ -1106,7 +691,7 @@ private fun CatchFeedbackRing(feedback: CatchFeedback, progress: Float) {
     val radius = maxRadius * (0.35f + 0.65f * eased)
     val alpha = (1f - progress) * (if (feedback.hit) 0.9f else 0.45f)
     val color = if (feedback.hit) {
-        SceneViewTokens.ArOverlay.accentGuidance
+        FlyerCobalt
     } else {
         SceneViewTokens.ArOverlay.onScrim
     }
@@ -1117,6 +702,19 @@ private fun CatchFeedbackRing(feedback: CatchFeedback, progress: Float) {
             center = Offset(feedback.x, feedback.y),
             style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
         )
+        if (feedback.hit) {
+            repeat(12) { index ->
+                val angle = index * PI.toFloat() / 6f
+                val centre = Offset(feedback.x, feedback.y)
+                val direction = Offset(cos(angle), sin(angle))
+                drawLine(
+                    color = (if (index % 3 == 0) Color(0xFFFFCD76) else Color(0xFF9BB7FF)).copy(alpha = 1f - progress),
+                    start = centre + direction * radius * 0.72f,
+                    end = centre + direction * radius * (0.85f + 0.25f * progress),
+                    strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round,
+                )
+            }
+        }
     }
 }
 
@@ -1405,7 +1003,6 @@ private const val ARROW_SHAFT_HALF_WIDTH_DP = 6f
 private const val ARROW_HALO_WIDTH_DP = 10f
 private const val ARROW_KEYLINE_WIDTH_DP = 4f
 
-private const val TAG = "OrbitalARDemo"
 
 /** How often the camera-start watchdog checks for a first frame (#4069). */
 private const val CAMERA_WATCHDOG_TICK_MS = 250L

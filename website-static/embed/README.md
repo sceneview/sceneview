@@ -6,7 +6,7 @@ Embed interactive 3D models on any website — like a YouTube embed, but for 3D.
 
 ```html
 <iframe
-  src="https://sceneview.github.io/embed?model=https://modelviewer.dev/shared-assets/models/Astronaut.glb"
+  src="https://sceneview.dev/embed?model=https://modelviewer.dev/shared-assets/models/Astronaut.glb"
   width="600"
   height="400"
   frameborder="0"
@@ -18,7 +18,7 @@ Embed interactive 3D models on any website — like a YouTube embed, but for 3D.
 ## URL Format
 
 ```
-https://sceneview.github.io/embed?model=URL_TO_GLB
+https://sceneview.dev/embed?model=URL_TO_GLB
 ```
 
 The `model` parameter is **required** and must be a publicly accessible URL to a `.glb` or `.gltf` file.
@@ -29,9 +29,7 @@ The `model` parameter is **required** and must be a publicly accessible URL to a
 |--------------|----------|--------------------------------------------------|
 | `model`      | required | URL to a `.glb` or `.gltf` 3D model              |
 | `autorotate` | `true`   | Auto-rotate the model (`true` / `false`)          |
-| `ar`         | `false`  | Enable AR button on supported devices             |
-| `bg`         | `1a1a2e` | Background color as hex (with or without `#`)     |
-| `poster`     | —        | URL to a poster image shown while loading         |
+| `bg`         | page     | Background color as hex (with or without `#`); defaults to the site page background |
 | `nofooter`   | —        | Hide the "Powered by SceneView" footer if present |
 
 ## Examples
@@ -40,7 +38,7 @@ The `model` parameter is **required** and must be a publicly accessible URL to a
 
 ```html
 <iframe
-  src="https://sceneview.github.io/embed?model=https://modelviewer.dev/shared-assets/models/Astronaut.glb"
+  src="https://sceneview.dev/embed?model=https://modelviewer.dev/shared-assets/models/Astronaut.glb"
   width="100%" height="400" frameborder="0"
 ></iframe>
 ```
@@ -49,26 +47,16 @@ The `model` parameter is **required** and must be a publicly accessible URL to a
 
 ```html
 <iframe
-  src="https://sceneview.github.io/embed?model=https://example.com/shoe.glb&autorotate=false&bg=ffffff"
+  src="https://sceneview.dev/embed?model=https://example.com/shoe.glb&autorotate=false&bg=ffffff"
   width="100%" height="500" frameborder="0"
 ></iframe>
 ```
 
-### With AR enabled
+### Black background
 
 ```html
 <iframe
-  src="https://sceneview.github.io/embed?model=https://example.com/chair.glb&ar=true"
-  width="100%" height="500" frameborder="0"
-  allow="xr-spatial-tracking"
-></iframe>
-```
-
-### Dark transparent background
-
-```html
-<iframe
-  src="https://sceneview.github.io/embed?model=https://example.com/robot.glb&bg=000000"
+  src="https://sceneview.dev/embed?model=https://example.com/robot.glb&bg=000000"
   width="400" height="400" frameborder="0"
 ></iframe>
 ```

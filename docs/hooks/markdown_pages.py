@@ -1,12 +1,47 @@
 """Publish each docs page's Markdown source next to its HTML, for AI agents.
 
 `/docs/nodes/` is also served as `/docs/nodes.md`, and every page's <head> points at it with
-`<link rel="alternate" type="text/markdown">`. An agent can then fetch the one section it
+`<link rel="describedby" type="text/markdown">`. An agent can then fetch the one section it
 needs instead of the whole `llms.txt`. The Markdown is the page's source as written (front
 matter removed): the docs use no include syntax, so nothing is left unresolved.
 """
 
 from pathlib import Path
+import itertools
+import re
+
+
+def on_page_read_source(page, config, **kwargs):
+    properties = (Path(__file__).resolve().parents[2] / "gradle.properties").read_text(encoding="utf-8")
+    version = re.search(r"^VERSION_NAME\s*=\s*(\S+)", properties, re.MULTILINE)
+    if not version:
+        raise ValueError("VERSION_NAME missing from gradle.properties")
+    content = page.file.content_string.replace("{{ sceneview_version }}", version.group(1))
+    # The sceneview-web browser bundle needs the Filament.js runtime it was built against.
+    toml = (Path(__file__).resolve().parents[2] / "gradle" / "libs.versions.toml").read_text(encoding="utf-8")
+    filament_web = re.search(r'^filamentWeb\s*=\s*"([^"]+)"', toml, re.MULTILINE)
+    if not filament_web:
+        raise ValueError("filamentWeb missing from gradle/libs.versions.toml")
+    content = content.replace("{{ filament_web_version }}", filament_web.group(1))
+    if page.file.src_uri == "contributing.md":
+        content = re.sub(r"\]\(([^ )]+)\)", lambda m: m[0] if re.match(r"(?:[a-z][\w+.-]*:|/|#)", m[1]) else f"](https://github.com/sceneview/sceneview/blob/main/{m[1]})", content)
+    return content
+
+
+def on_page_markdown(markdown, page, config, **kwargs):
+    # A redirect stub (`redirect:` front matter) is noindex and only forwards the reader:
+    # keep it out of the search index too, or a search lands on "This guide has moved".
+    if page.meta.get("redirect"):
+        page.meta["search"] = {"exclude": True}
+    return markdown
+
+
+def on_page_context(context, page, config, **kwargs):
+    # contributing.md is copied from the root CONTRIBUTING.md at deploy time (docs.yml), so the
+    # theme's "Edit this page" link would open docs/docs/contributing.md, which is not in the repo.
+    if page.file.src_uri == "contributing.md":
+        page.edit_url = "https://github.com/sceneview/sceneview/edit/main/CONTRIBUTING.md"
+    return context
 
 
 def _markdown_path(url: str) -> str:
@@ -25,5 +60,452 @@ def on_post_page(output, page, config, **kwargs):
     if title and not body.lstrip().startswith("# "):
         body = f"# {title}\n\n{body}"
     target.write_text(body, encoding="utf-8")
-    link = f'<link rel="alternate" type="text/markdown" href="{config["site_url"].rstrip("/")}/{relative}">'
+    link = f'<link rel="describedby" type="text/markdown" href="{config["site_url"].rstrip("/")}/{relative}">'
+    # tools/prepare-site.py resolves the star count into website-static/ before this build.
+    home_file = Path(__file__).resolve().parents[2] / "website-static/index.html"
+    home = home_file.read_text(encoding="utf-8") if home_file.exists() else ""
+    stars = re.search(r'<span data-github-stars>([0-9.]+k?)</span>', home)
+    if stars:
+        output = output.replace('<span data-github-stars></span>', '<span data-github-stars>' + stars[1] + '</span>')
     return output.replace("</head>", f"  {link}\n</head>", 1)
+
+
+GITHUB_RELEASES = "https://github.com/sceneview/sceneview/releases"
+SOURCE_NOTES = "https://github.com/sceneview/sceneview/blob/main/CHANGELOG.md"
+# release.yml publishes each version's CHANGELOG.md section as its GitHub release notes, so a version
+# number links to its release. These releases have an empty body or only a compare link, and
+# UNPUBLISHED versions have no release (CHANGELOG_CHECK_RELEASES=1 tools/test-docs-changelog.py
+# checks the list against GitHub).
+NO_RELEASE_NOTES = frozenset({"4.50.0", "4.46.0", "4.41.0", "4.33.0", "4.0.7", "4.0.6", "4.0.5", "4.0.3",
+                              "4.0.1", "3.5.0"})
+# Entries about the project's own machinery, not the SDK or its apps.
+MAINTAINER_LABEL = re.compile(r"^(?:CI|Repository|Tooling|Test(?:s|ed)?|Build|Internal|Release(?: process| workflow)?|QA|Agents?|Docs tooling|Website tooling|Developer tooling|Maintainers?|Infrastructure|Follow-ups?|What's still in flight|Closed without code|Verified fixed|Sample-app review|(?:Render|Unit|Screenshot|Instrumented|Snapshot) tests?)\b", re.I)
+# Words that make a published sentence maintainer detail. Applied to the label and the published
+# sentence only: deeper in a note they say how a public change was made or checked (most library
+# notes name a source path; judging whole notes would drop about a third of the highlights).
+MAINTAINER_DETAIL = re.compile(r"\b[\w.-]+\.(?:sh|py|yml|yaml|mjs|cjs)\b|(?:\b(?:samples|mcp|tools|gpt|scripts)|(?<![\w.])\.(?:github|codex-plugin|claude))/|memory-backup-|\bgit (?:checkout|revert|reset)\b|\(\s*P[123]\s*\)|\bCI\b|\bworkflows?\b|GitHub-hosted runners?|\bRobolectric\b|Maven Central rate|\bfunding(?:\.json| manifest)\b|\bchangelog fragments?\b|\bfragment changelog\b|\btowncrier\b|\brelease tags?\b|\btagged as a patch\b|(?i:\bstore listings?\b)|(?<!Google )\bPlay listing\b|\b(?:two|both) listings\b|\b(?:App|Play) Store (?:listing|production|release|deploy|submission)|\b(?:App|Play) Store\b[^.]*\bscreenshots?\b|\b[Ss]tore[- ]screenshots?\b|\bdeploy(?:s|ed|ment)?\b|\bAAB\b|\bscreenshot diff\b|\.filamat\b|\bmatc\b|^Verified on\b|\baudit\b|(?i:\b\w+-QA\b(?!-))|\bQA (?:pass|runs?)\b|\bstale\b.{0,40}?\breferences\b"
+                               r"|\bApp Review\b|(?i:\brelease pipeline\b|\bnpm token\b|\bdetekt\b|\brender (?:tests?|goldens?)\b|\bCloudflare workers?\b)|\b(?:[Rr]epo|freshness) guards?\b"
+                               r"|\bchangelog lint\b|\bBiome\b|\bthis PR\b|\bpool AVD\b|\bemulator (?:leg|pool|script)\b|\bverified end-to-end\b"
+                               r"|\bscreenshot regression\b|\bscreenshots (?:are|were) (?:re-)?captured\b|\bcopilot-instructions\b|\bDependabot\b")
+# A code span naming a repository path or script; spans pair from the left, so "`A` / `B`" is no path.
+# A site route ("`/view`"), a URI ("`sceneview://api`") and a media type ("`text/markdown`") are public,
+# not paths in the repository.
+CODE_PATH = re.compile(r"^`(?!/)[^`]*(?:/|\.(?:sh|py|ts|yml|yaml|mjs|cjs|kts))")
+URI = re.compile(r"[a-z][\w+.-]*://[^\s`\"')]*|\b(?:text|image|model|application|audio|video|font)/[\w.+-]+")
+# The maintainers' agent set-up, automation, release secrets and repository chores. A note that names
+# one anywhere is about the repository, even when its first sentence does not say so.
+INTERNAL_DETAIL = re.compile(r"\b(?:CLAUDE|AGENTS)\.md\b|\bCodex (?:CLI|delegat\w*|prompt)|\bworktrees?\b|\bPostToolUse\b|\bpre-push\b|\bClaim Gate\b|\bmulti-agent\b|\bship-blocker\b|\brebase[- ]rescue\b|\bvisual revert\b|\brejected visuals\b|\bplaceholder items\b|\bMarketplace clone\b|\bGitHub secrets?\b|_API_KEY\b[^.\n]*\bsecret|\bDistribution certificate\b|\bprovisioning profile\b|\$\{\{|\bworking method\b|\bscan replay bench(?:mark)?\b|\bversion bumper\b|\bGA4\b|\bsubmission packet\b|\bmerge grader\b|\bagent jobs?\b|\bcontent gate\b|\bpr-review\b|\bself-hosted\b[^.\n]*\brunners?\b|/issue-batch\b|\bmutants?\b|\bfork (?:PRs?|pull requests?)\b|\.(?:cursor|windsurf)rules\b|\bautomation-map\b|\bagent harness\b"
+                             r"|\bauto-fil(?:ed|ers?)\b|\bmissing[- ]verdict\b|\bREVIEW_INCOMPLETE\b|\bself-modification guard\b|\brelease bod(?:y|ies)\b"
+                             r"|\bsimctl\b|\bandroid-tooling\b|\bandroid_cli_\w+|\bmutation-tested\b|\bissue-form\b|\bstale-bot\b", re.I)
+# A note without a bold label is judged as a whole: naming a script, a workflow or GitHub Actions
+# anywhere makes it a note about the repository ("Claude now starts some work without being asked.").
+TOOLING = re.compile(r"\b[\w-]+\.(?:sh|py|yml|mjs|cjs)\b|\.github/|\bactions/[\w-]+|\[skip ci\]|\bCI Gate\b|\bgh pr\b")
+# Prices, plans and payments are not release highlights: the paid MCP gateway of 4.0 is gone,
+# and support goes through Open Collective and GitHub Sponsors.
+COMMERCIAL = re.compile(r"\bStripe\b|\bcheckout\b|\bbilling\b|\bpricing\b|\bpaid[- ]tiers?\b|\bPro tier\b|\bFREE_TOOLS\b|\bmcp-gateway\b|\bMCP Gateway\b|\b(?:the|hosted) gateway\b|\bpurchases?\b|\bpayments?\b|\btips? fund\b|[$€£]\s?\d|\d\s?[€£]", re.I)
+# Companies are named only with public evidence that their app ships SceneView (a checked store
+# build, a public build file or a Maven Central POM). Lenskart ships Sceneform Maintained, Safie's
+# evidence is a public talk, and Arte, Lascade (SmartRuler) and Forty rest on their teams' word:
+# bullets naming them stay in CHANGELOG.md.
+UNPROVEN_BRANDS = re.compile(r"\b(?:Arte|Lascade|SmartRuler|Forty|Lenskart|Safie)\b")
+# Wording fixed for the public page; CHANGELOG.md keeps the history as written.
+PUBLIC_WORDING = (
+    (re.compile(r"\brefonte from\b"), "redesigned from"),
+    (re.compile(r"\brefonte\b"), "redesign"),
+    # Spatial answer is a demo app screen (samples/android-demo), not a library API.
+    (re.compile(r"^Android: add Spatial answer, an offline dimension parser and strict versioned payload shown as\b"),
+     "Demo app (Android): Spatial answer, an offline dimension parser and strict versioned payload, is shown as"),
+    (re.compile(r"\bsceneview\.github\.io/(view|open)\b"), r"sceneview.dev/\1"),
+    # The demo app rework is the highlight, not the maintainers' QA pass that prompted it.
+    (re.compile(r" after a full QA pass:"), ":"),
+    # Other viewers did open .3mf (three.js has a 3MF loader), so the claim stays out of the highlights.
+    (re.compile(r", that nothing on Android or the web could view"), ""),
+)
+# Release dates missing from old headings, as published on GitHub Releases.
+RELEASE_DATES = {
+    "4.0.1": "2026-04-13", "4.0.0": "2026-04-12", "4.0.0-rc.1": "2026-04-11", "3.6.2": "2026-04-07",
+    "3.3.0": "2026-03-24", "3.1.2": "2026-03-20", "3.1.1": "2026-03-19", "3.0.0": "2026-03-15",
+    "2.3.0": "2025-04-19",
+}
+# Versions with notes in CHANGELOG.md that were never tagged or published.
+UNPUBLISHED = {"4.36.0": "4.37.0", "3.1.0": "3.1.1"}
+# Published releases whose notes are on GitHub Releases only.
+EXTERNAL_RELEASES = {
+    "3.2": ("2026-03-20", "https://github.com/sceneview/sceneview/releases/tag/v3.2.0",
+            "New node types: PhysicsNode, DynamicSkyNode, FogNode, ReflectionProbeNode, LineNode, PathNode, "
+            "BillboardNode and TextNode."),
+}
+# Patch releases on GitHub Releases whose notes are not in CHANGELOG.md: the latest one's date, and a note.
+EXTERNAL_PATCHES = {
+    "2.3": ("2026-10-10", "2.3.1 to 2.3.4 are maintenance releases of the View-based 2.x line; their notes are on "
+            "[GitHub Releases](https://github.com/sceneview/sceneview/releases/tag/v2.3.4)."),
+}
+# Summaries on the index prefer a library change over demo app, website, docs or MCP news.
+NOT_LIBRARY = re.compile(r"\b(?:demos?|demo's|android-demo|ios-demo|samples?|sample apps?|3D Scan|scan's|website|sceneview\.dev|playground|README|docs?|documentation|branding|Play listing|MCP|sceneview-mcp|GPT|Thanks|Bug report|launcher|Sketchfab|Rolling Balls)\b", re.I)
+# Index summary of a release whose highlights are all demo app, sample or website changes.
+DEMO_ONLY = "Demo app and sample updates; no library change among the highlights."
+# A minor version whose latest patch does not say what the minor was about.
+MINOR_SUMMARIES = {
+    "3.0": "Compose-native rewrite: the entire public API is redesigned around Jetpack Compose.",
+}
+# Read in CHANGELOG.md, on the category headings and the notes a page publishes.
+BREAKING = re.compile(r"(?im)^### [^\n]*(?<!non-)\bbreaking\b(?! fix)|^- (?:\*\*)?(?:Breaking\b|[^\n]*\(breaking\b)|\bno deprecated overload\b")
+REF = "\x00"
+# Punctuation inside a code span is code: reference clean-up leaves "() ->" and "= ..." alone.
+PROTECTED = str.maketrans("().,;:", "\ue000\ue001\ue002\ue003\ue004\ue005")
+RESTORED = {target: source for source, target in PROTECTED.items()}
+# A reference that a sentence leans on ("#2855 moved …", "a post-#2897 build", "pointed at [#3072]",
+# "Known consequence — #2897 becomes live")
+# leaves no sentence behind once it is removed.
+LEANS_ON_REFERENCE = re.compile("^" + REF + r"\s+[a-z]|\b(?:pre|post)-" + REF + r"|\bat " + REF + r"|[—–:]\s*" + REF + r"\s+[a-z]")
+CLAUSE_END = r"(?<!e\.g)[:;]\s|\s[—–]\s"
+# A note that opens on the one before it ("Its …", "The same gate …") says nothing on its own.
+FOLLOWS_PREVIOUS = re.compile(r"^(?:Its|Relatedly|The same|The helper|The suite|Hardened the same)\b")
+
+
+def balanced(text):
+    """Code spans, double quotes, parentheses and brackets all close."""
+    if text.count("`") % 2:
+        return False
+    prose = re.sub(r"`[^`]*`", "", text)
+    return (prose.count('"') % 2 == 0 and prose.count("“") == prose.count("”")
+            and prose.count("(") == prose.count(")") and prose.count("[") == prose.count("]"))
+
+
+def cut(text, boundary):
+    """The text before the first boundary that leaves no code span, quote or parenthesis open."""
+    for match in re.finditer(boundary, text):
+        if balanced(text[:match.start()]):
+            return text[:match.start()]
+    return text
+
+
+def first_sentence(text):
+    """The first whole sentence. Abbreviations such as "e.g." do not end it, nor does a full stop
+    inside a code span, a quote or a parenthesis."""
+    guarded = re.sub(r"\b(e\.g|i\.e|vs|etc|approx|Inc|cf)\.", lambda m: m[0].replace(".", "\u2024"), text.strip())
+    sentence = cut(guarded, r'(?<=[.!?])\s+(?=[A-Z("`#\[])').replace("\u2024", ".").strip()
+    return sentence if sentence.endswith((".", "!", "?")) else sentence.rstrip(" ,:;") + "."
+
+
+def mark_references(text):
+    """Issue, pull request and commit references become one marker each."""
+    commit = r"`?\b(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40}\b`?"
+    # A link whose text is a reference ("[#12](…)", "[PR #12](…)", "[`abc1234`](…)") becomes a marker.
+    text = re.sub(r"\[[^\]]*?(?:#\d+|" + commit + r")[^\]]*\]\([^)]*\)", REF, text)
+    # A bare "#1" or "#11" is a rank or an item ("the #1 open-source SDK", "card #11"), not an issue.
+    text = re.sub(r"(?:\b(?:issue|PR|pull request|audit|umbrella)\s+#\d+|(?<![\w&])#\d{3,})(?:\s+[A-Z]+-\d+(?:\.\.\.\d+)?)?", REF, text)
+    text = re.sub(r"\(\s*(?:commit\s+)?" + commit + r"\s*\)", "(" + REF + ")", text)
+    # "since `2556c467`": a commit in a code span is a reference too, and so is a bare "[#3072]".
+    text = re.sub(r"`(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40}`|\[" + REF + r"\]", REF, text)
+    text = re.sub(r"\bP[123]\s*[—–:-]\s*", "", text)
+    # "#1, #2, and #3" is one marker.
+    return re.sub(REF + r"(?:\s*(?:,\s*(?:and\s+)?|and\s+|[&+/–-]\s*)" + REF + ")+", REF, text)
+
+
+def without_references(text):
+    """Issue, pull request and commit references go; the words that only pointed at them go too."""
+    text = mark_references(text)
+
+    def parenthesis(match):
+        # Keep the parts of "(…)" that say something once the reference and its connector are gone.
+        parts = [part.strip() for part in re.split(r"[,;]", match[1])]
+        kept = [part for part in parts if part and REF not in part
+                and not re.fullmatch(r"(?:part of|follow-up|via|umbrella|closes|reopens|PR \d+/\d+|Sprint-\d+|workstream \d+|P\d\w?|[A-Z]{2,}-[A-Z0-9]+)", part)]
+        return " (" + ", ".join(kept) + ")" if kept else ""
+
+    # "ported from @radcli14's #1)" credits the work; "`ModelViewerDemo`'s #2114 IBL fix" only loses the number.
+    text = re.sub(r"'s " + REF + r"(?=\s*(?:[.,;:!?)\]]|$))", "'s work", text)
+    text = re.sub(r"`[^`]*`", lambda span: span[0].translate(PROTECTED), text)
+    nested = r"(?:[^()]|\([^()]*\))*"  # a link target inside the parenthesis
+    text = re.sub(r"\s*\((" + nested + REF + nested + r")\)", parenthesis, text)
+    text = re.sub(r"^(Thanks to .+?) for " + REF + r"\.?$", r"\1 for their contributions.", text)
+    # "added in #5159 now applies" / "the wording from #4521" / "Fixed #1: text"; a reference that names
+    # the thing after it keeps its preposition: "companion to #1151 fillLightNode port".
+    prepositions = r"(\s+(?:in|of|from|via|see|by|per|to|for|with|after|since)\s+)"
+    text = re.sub(prepositions + REF + r"\s+(?=[a-z]+[A-Z]\w*\b|`)", r"\1the ", text)
+    text = re.sub(prepositions + REF, "", text)
+    text = re.sub(r"^\s*" + REF + r"\s*:?\s*", "", text)
+    text = text.replace(REF, "")
+    text = re.sub(r"\s*\(\s*(?:[–,;&]|and|\s)*\)", "", text)
+    text = re.sub(r",(?:\s*,)+", ",", text)
+    text = re.sub(r"\s{2,}", " ", text)
+    # Space before a closing mark goes; a leading dot (".glb", ".firstPerson") or an ellipsis keeps its space.
+    text = re.sub(r"\s+([.,;:])(?![\w.])", r"\1", text)
+    return re.sub(r"\(\s+", "(", text).replace(" )", ")").strip().translate(RESTORED)
+
+
+def code_path(text):
+    return any(CODE_PATH.search(URI.sub("", span)) for span in re.findall(r"`[^`]*`", text))
+
+
+def maintainer_detail(text):
+    return bool(MAINTAINER_DETAIL.search(text) or code_path(text))
+
+
+def public_wording(sentence):
+    for pattern, replacement in PUBLIC_WORDING:
+        sentence = pattern.sub(replacement, sentence)
+    return sentence
+
+
+def highlight(bullet):
+    """One complete sentence for a top-level release-note bullet, or None for maintainer detail."""
+    text = " ".join(re.split(r"\n[ \t]+[-*] ", bullet)[0].split())[2:]
+    titled = re.match(r"\*\*(.+?)\*\*\s*(.*)", text)
+    label = titled[1].replace("*", "").strip() if titled else ""
+    if code_path(label):
+        # A label keeps its code spans ("`ViewNode<Content>`"), except a path, which reads as plain words.
+        label = label.replace("`", "")
+    alone = []  # the label alone, when the detail joined to it is maintainer detail
+    if titled and titled[2].lstrip().startswith(":") and ":" not in label:
+        # "**Demo app**: detail" reads as the scope prefix "Demo app:".
+        label, titled = label.rstrip(". ") + ":", re.match(r"(.*?)\s*:\s*(.*)", label + ": " + titled[2].lstrip()[1:].strip())
+    elif titled and re.fullmatch(r"\[[^\]]+\]", label):
+        label = label[1:-1] + ":"  # "**[Android AR]** Fix …" is a scope too
+    if MAINTAINER_LABEL.match(label or text) or maintainer_detail(label or ""):
+        return None
+    # The whole note, not only the sentence kept from it, says whether it is about the repository.
+    if INTERNAL_DETAIL.search(text) or (not titled and TOOLING.search(text)) or FOLLOWS_PREVIOUS.match(text.lstrip("*")):
+        return None
+    rest = titled[2].strip() if titled else ""
+    rest = rest[1:].strip() if rest.startswith(".") else rest  # "**Label**. Detail"
+    source = re.match(r"\((?:[^()]|\([^()]*\))*\)\s*", rest)
+    if source and code_path(source[0]):
+        rest = rest[source.end():]  # "**Flutter** ([`flutter/sceneview_flutter`](…)) — detail" names where, not what
+    if titled and label.endswith(":") and rest:
+        sentence = label + " " + first_sentence(rest)
+    elif titled and len(label.replace("`", "")) < 45 and rest:
+        # "**Label** — detail" and "**Label**, and detail" continue the label; a capital starts a sentence.
+        joiner = "" if rest[:1] in ",;:" else " " if rest[:1].islower() or rest[:1] in "—–+&(/" else ". "
+        sentence = label.rstrip(". ") + joiner + first_sentence(rest)
+        alone = [label.rstrip(" .,:;") + "."]
+    elif titled:
+        sentence = label.rstrip(" .,:;") + "."
+    else:
+        sentence = first_sentence(text)
+    if titled and len(sentence) > 240:
+        if label.endswith(":") and rest:
+            # A scope prefix keeps its first clause, not the bare scope.
+            sentence = label + " " + cut(first_sentence(rest), CLAUSE_END).rstrip(" .,:;") + "."
+        else:
+            # A short label keeps the clause that continues it: "**People Occlusion** — X occludes …".
+            lead = re.sub(r"^(?:\((?:[^()]|\([^()]*\))*\)\s*)+", "", rest)
+            joiner = " — " if lead[:1] in "—–" else " " if lead[:1].islower() else ""
+            clause = cut(re.sub(r"\s+\((?:[^()]|\([^()]*\))*\)", "", first_sentence(lead.lstrip("—– "))),
+                         CLAUSE_END).rstrip(" .,:;") if joiner else ""
+            if len(label + joiner + clause) >= 240:
+                clause = cut(clause, r", ")
+            alone = [label.rstrip(" .,:;") + "."]
+            sentence = label.rstrip(" .,:;") + (joiner + clause if len(clause.split()) > 3 and len(label + joiner + clause) < 240 else "") + "."
+    if LEANS_ON_REFERENCE.search(mark_references(sentence)):
+        return None
+    for candidate in [sentence] + alone:
+        candidate = public_wording(without_references(candidate).replace("**", ""))
+        if maintainer_detail(candidate) or not balanced(candidate):
+            continue
+        if INTERNAL_DETAIL.search(candidate) or COMMERCIAL.search(candidate) or UNPROVEN_BRANDS.search(candidate) or len(candidate) < 12:
+            return None
+        return candidate
+    return None
+
+
+def release_heading(heading):
+    """A release heading keeps its version and date; the batch name after them stays in CHANGELOG.md."""
+    version = re.match(r"## (v?\d+\.\d+\.\d+(?:-[\w.]+)?)", heading)
+    if not version:
+        return without_references(heading)
+    date = re.search(r"\d{4}-\d{2}-\d{2}", heading)
+    date = date[0] if date else RELEASE_DATES.get(version[1].lstrip("v"))
+    return f"## {version[1]}" + (f" — {date}" if date else "")
+
+
+def published(section):
+    """Each note a release section publishes: its category, the category heading as written, the note
+    as written and its highlight sentence."""
+    category, heading, skipping = None, None, False
+    for block in re.finditer(r"(?m)^(### [^\n]+)$|^- [^\n]*(?:\n(?:[ \t]+[^\n]*|(?=\n)))*", section):
+        if block[1]:
+            # "### Added — detail of one batch" keeps only its category.
+            title = without_references(block[1])[4:].strip()
+            name, detail = (re.split(r"\s+[—–]\s+", title, maxsplit=1) + [""])[:2]
+            category, heading = "### " + name, block[1]
+            # Tests, CI, tooling or sales sections are maintainer notes, not release highlights.
+            skipping = bool(MAINTAINER_LABEL.match(name) or MAINTAINER_LABEL.match(detail) or COMMERCIAL.search(title))
+            continue
+        sentence = None if skipping else highlight(block[0])
+        if sentence:
+            yield category, heading, block[0], sentence
+
+
+def breaking(section):
+    """A release breaks something when a category it publishes, or a note it publishes, says so."""
+    return any(BREAKING.search(heading or "") or BREAKING.search(note) for _, heading, note, _ in published(section))
+
+
+def public_section(section):
+    """Release headings keep version and date; each top-level bullet becomes one highlight sentence,
+    and a category named twice in one release (### Fixed … ### Fixed — iOS) is listed once."""
+    heading = release_heading(section.splitlines()[0])
+    version = re.match(r"## (v?(\d+\.\d+\.\d+(?:-[\w.]+)?))\b", heading)
+    if version and version[2] not in UNPUBLISHED and version[2] not in NO_RELEASE_NOTES:
+        # The version number links to its GitHub release, which has notes for it.
+        heading = f"## [{version[1]}]({GITHUB_RELEASES}/tag/v{version[2]})" + heading[len(version[0]):]
+    lines, categories = [heading], {}
+    if version and version[2] in UNPUBLISHED:
+        lines.append(f"\n!!! note\n    {version[2]} was never published; its changes first shipped in {UNPUBLISHED[version[2]]}.")
+    for category, _, _, sentence in published(section):
+        categories.setdefault(category, []).append("- " + sentence)
+    for name, bullets in categories.items():
+        if name:
+            lines.append("\n" + name + "\n")
+        lines.extend(bullets)
+    if not categories:
+        prose = [p for p in re.split(r"\n\s*\n", "\n".join(section.splitlines()[1:]).strip())
+                 if p.strip() and not p.lstrip().startswith(("#", "-", "|", "```", "!!!"))]
+        sentence = without_references(first_sentence(" ".join(prose[0].split()))) if prose else ""
+        lines.append("\n" + (sentence if sentence and not maintainer_detail(sentence)
+                              and not COMMERCIAL.search(sentence) else "Maintenance and stability updates."))
+    return repository_links("\n".join(lines) + "\n")
+
+
+def repository_links(text):
+    """Relative links in CHANGELOG.md point into the repository on GitHub."""
+    import posixpath
+
+    def link(match):
+        target = match[1]
+        if target.startswith("#"):
+            return f"]({SOURCE_NOTES}{target})"
+        if re.match(r"(?:[a-z][\w+.-]*:|/)", target):
+            return match[0]
+        return f"](https://github.com/sceneview/sceneview/blob/main/{posixpath.normpath(target)})"
+
+    return re.sub(r"\]\(([^ )]+)\)", link, text)
+
+
+# A minor version whose release closed a platform says so first, with a link.
+MINOR_NOTICES = {
+    "4.68": "Last release for SwiftUI (iOS, macOS, visionOS), Flutter and React Native: "
+            "they are [end of life](../end-of-life.md) at 4.68.0.",
+}
+
+
+def front_matter(title, description):
+    # The theme writes the description into content="…" unescaped, and into JSON-LD.
+    if re.search(r'["<>&]', description):
+        raise ValueError(f"description needs HTML escaping: {description}")
+    quoted = lambda value: '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    return f"---\ntitle: {quoted(title)}\ndescription: {quoted(description)}\n---\n\n"
+
+
+def plain(markdown):
+    return re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", markdown).replace("**", "").replace("`", "")
+
+
+def brief(summary, limit=200):
+    """A long index summary keeps its scope and first clause; it is never cut mid-sentence."""
+    if len(summary) <= limit:
+        return summary
+    scope = re.match(r"(?:[^:]{1,40}: )?", summary)[0]
+    clause = cut(summary[len(scope):], CLAUSE_END).rstrip(" .,")
+    shorter = scope + clause + "."
+    return shorter if len(shorter) < len(summary) and len(clause.split()) >= 3 else summary
+
+
+def changelog_pages(source):
+    """Group the release history by minor version as public highlights; the full notes stay in CHANGELOG.md."""
+    groups, written = {}, {}
+    for match in re.finditer(r"^## (?:v)?(\d+)\.(\d+)(?:\.\d+)?[^\n]*\n([\s\S]*?)(?=^## |\Z)", source, re.M):
+        minor = f"{match[1]}.{match[2]}"
+        groups.setdefault(minor, []).append(public_section(match[0]))
+        written.setdefault(minor, []).append(match[0])
+    intro = (f"[All versions](../changelog.md) · [GitHub Releases]({GITHUB_RELEASES})\n\n"
+             "Highlights of each release. Where a release has notes on GitHub, its version number links to them.\n\n")
+    entries, pages = [], {}
+    for minor, sections in groups.items():
+        latest = sections[0]
+        date = re.search(r"\d{4}-\d{2}-\d{2}", latest.splitlines()[0])
+        date = EXTERNAL_PATCHES[minor][0] if minor in EXTERNAL_PATCHES else date[0] if date else None
+        bullets = re.findall(r"^(?:### (.+)|- (.+))$", latest, re.M)
+        # The scope of a bullet is its category and what comes before its first colon, dash or parenthesis.
+        library = [b for c, b in zip(itertools.accumulate((c for c, _ in bullets), lambda prev, c: c or prev), (b for _, b in bullets))
+                   if b and not NOT_LIBRARY.search(c) and not NOT_LIBRARY.search(re.split(r":\s|\s[—–]\s|\s\(", b, maxsplit=1)[0][:80])]
+        if library:
+            summary = brief(plain(library[0]))
+        elif any(b for _, b in bullets):
+            # Only demo, sample or website highlights: say so instead of leading with one of them.
+            summary = DEMO_ONLY
+        else:
+            summary = "Maintenance and stability updates."
+        summary = MINOR_SUMMARIES.get(minor) or summary
+        version = re.match(r"## \[?v?([\d.]+[^\]\s]*)", latest)
+        if version and version[1] in UNPUBLISHED:
+            summary = f"Never published; its changes first shipped in {UNPUBLISHED[version[1]]}."
+        if minor in MINOR_NOTICES:
+            summary = MINOR_NOTICES[minor].replace("](../", "](")
+        if any(breaking(section) for section in written[minor]):
+            summary += " Includes breaking changes."
+        if minor in EXTERNAL_PATCHES:
+            # The group is dated by a later patch whose notes are elsewhere: the summary names its own release.
+            summary = (f"{version[1]}: " if version else "") + f"{summary} {EXTERNAL_PATCHES[minor][1]}"
+        described = f"SceneView {minor}.x release highlights" + (f" ({date})" if date else "") + ": " + plain(summary)
+        if len(described) > 160 or re.search(r'["<>&]', described):
+            described = f"SceneView {minor}.x release highlights" + (f" ({date})" if date else "") + "."
+        pages[f"changelog/{minor}.md"] = (front_matter(f"SceneView {minor}.x release notes", described)
+                                          + f"# SceneView {minor}.x\n\n" + intro
+                                          + (f"!!! note\n    {MINOR_NOTICES[minor]}\n\n" if minor in MINOR_NOTICES else "")
+                                          + (f"!!! note\n    {EXTERNAL_PATCHES[minor][1]}\n\n" if minor in EXTERNAL_PATCHES else "")
+                                          + "\n".join(sections))
+        entries.append((minor, f"- [SceneView {minor}.x](changelog/{minor}.md)" + (f" — {date}" if date else "") + f"\n\n    {summary}"))
+    known = sorted(tuple(int(n) for n in minor.split(".")) for minor in groups)
+    for minor, (date, url, summary) in EXTERNAL_RELEASES.items():
+        if minor not in groups and known and known[0] < tuple(int(n) for n in minor.split(".")) < known[-1]:
+            entries.append((minor, f"- [SceneView {minor}.x]({url}) — {date}\n\n    {summary} Release notes on GitHub."))
+    entries.sort(key=lambda entry: tuple(int(n) for n in entry[0].split(".")), reverse=True)
+    newest, oldest = entries[0][0], entries[-1][0]
+    pages["changelog.md"] = (front_matter("Changelog", f"SceneView release highlights by minor version, from {oldest} to {newest}.")
+                             + "# Changelog\n\nRelease highlights, grouped by minor version. Dates and summaries describe the latest "
+                             "patch in each group. On each page, a version number links to its notes on "
+                             f"[GitHub Releases]({GITHUB_RELEASES}) where the release has them.\n\n"
+                             + "\n\n".join(text for _, text in entries) + "\n")
+    return pages
+
+
+def on_files(files, config, **kwargs):
+    from mkdocs.structure.files import File
+    root = Path(__file__).resolve().parents[2]
+    source = (root / "CHANGELOG.md").read_text(encoding="utf-8")
+    for name, content in changelog_pages(source).items():
+        existing = files.get_file_from_path(name)
+        if existing:
+            files.remove(existing)
+        files.append(File.generated(config, name, content=content))
+    return files
+
+
+def label_table(content):
+    """Attach each column heading; every table of two or more columns stacks on narrow screens."""
+    from html import escape, unescape
+    heads = re.findall(r"<th\b[^>]*>(.*?)</th>", content, re.S)
+    # Long identifiers may break after API punctuation, never inside a word.
+    content = re.sub(r"(<code>)(.*?)(</code>)",
+                     lambda code: code[1] + "".join(
+                         part if part.startswith("<") else re.sub(r"([.(:=,/])", r"\1<wbr>", part)
+                         for part in re.split(r"(<[^>]+>)", code[2])) + code[3],
+                     content, flags=re.S)
+    if len(heads) < 2:
+        return content
+    labels = [escape(unescape(re.sub(r"<[^>]+>", "", h)).strip(), quote=True) for h in heads]
+    if re.search(r'<table[^>]* class="', content):
+        content = re.sub(r'(<table[^>]* class=")', r'\1stacked-table ', content, count=1)
+    else:
+        content = content.replace("<table", '<table class="stacked-table"', 1)
+    def row(match):
+        column = iter(labels)
+        return re.sub(r"<(td|th)(\s[^>]*)?>", lambda cell: '<' + cell[1] + (cell[2] or '') + ' data-label="' + next(column, '') + '">', match[0])
+    return re.sub(r"<tr\b[^>]*>.*?</tr>", row, content, flags=re.S)
+
+
+def on_page_content(html, page, config, **kwargs):
+    return re.sub(r"<table\b[^>]*>.*?</table>", lambda m: label_table(m[0]), html, flags=re.S)

@@ -86,45 +86,27 @@ class PushPromptPolicyTest {
     }
 
     @Test
-    fun `never while the usage-statistics consent is unknown in the zone`() {
-        val settled = TelemetryConsent.pushPromptAllowed(
-            state = ConsentState.Unknown,
-            inZone = true,
-            answeredThisSession = false,
-        )
-        repeat(5) { assertFalse(policy.onReturnedHome(eligible = true, consentSettled = settled)) }
+    fun `unanswered telemetry no longer blocks the normal return threshold`() {
+        assertFalse(TelemetryConsent.collectionAllowed(ConsentState.Unknown, inZone = true))
+        assertFalse(policy.onReturnedHome(eligible = true))
+        assertTrue(policy.onReturnedHome(eligible = true))
     }
 
     @Test
-    fun `returns counted while the consent was owed show it in the next session`() {
-        repeat(2) { assertFalse(policy.onReturnedHome(eligible = true, consentSettled = false)) }
-        // Next launch, consent answered in an earlier session: the first return is enough.
-        val settled = TelemetryConsent.pushPromptAllowed(
-            state = ConsentState.Denied,
-            inZone = true,
-            answeredThisSession = false,
-        )
-        assertTrue(policy.onReturnedHome(eligible = true, consentSettled = settled))
+    fun `returns during another ask count toward the next quiet session`() {
+        repeat(2) { assertFalse(policy.onReturnedHome(eligible = true, sessionAvailable = false)) }
+        assertTrue(policy.onReturnedHome(eligible = true, sessionAvailable = true))
     }
 
     @Test
-    fun `never in the session that answered the consent`() {
-        val settled = TelemetryConsent.pushPromptAllowed(
-            state = ConsentState.Granted,
-            inZone = true,
-            answeredThisSession = true,
-        )
-        repeat(5) { assertFalse(policy.onReturnedHome(eligible = true, consentSettled = settled)) }
+    fun `another ask blocks the prompt for the whole session`() {
+        repeat(5) { assertFalse(policy.onReturnedHome(eligible = true, sessionAvailable = false)) }
     }
 
     @Test
-    fun `outside the zone an unanswered consent does not hold it back`() {
-        val settled = TelemetryConsent.pushPromptAllowed(
-            state = ConsentState.Unknown,
-            inZone = false,
-            answeredThisSession = false,
-        )
-        assertFalse(policy.onReturnedHome(eligible = true, consentSettled = settled))
-        assertTrue(policy.onReturnedHome(eligible = true, consentSettled = settled))
+    fun `outside the zone the return threshold is unchanged`() {
+        assertTrue(TelemetryConsent.collectionAllowed(ConsentState.Unknown, inZone = false))
+        assertFalse(policy.onReturnedHome(eligible = true))
+        assertTrue(policy.onReturnedHome(eligible = true))
     }
 }

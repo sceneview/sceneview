@@ -38,7 +38,7 @@ Full API reference: [`llms.txt`](./llms.txt).
   Central / npm / SPM are irreversible once published.
 - **Devices.** AVD `Pixel_7a` on `emulator-5554`: `bash .claude/scripts/setup-ar-emulator.sh`
   boots or recreates it (`--seed-snapshot` re-seeds `qa-clean`); `.claude/scripts/device-qa.sh`
-  drives the harness. Real AR runs on the Pixel 4a (`09291JEC223501`, lock `/tmp/pixel4a.lock`).
+  drives the harness. Real AR runs on a USB-connected test phone (serial in `ANDROID_SERIAL`, lock `/tmp/pixel4a.lock`).
 - **Demo and website 3D assets are not in git.** `assets/manifest.json` lists them;
   `tools/fetch-assets.sh` fetches them from the `assets-v1` release (Gradle and Xcode run
   it on every build). A new model needs `--register` and its upload to `assets-v1` before
@@ -49,7 +49,7 @@ Full API reference: [`llms.txt`](./llms.txt).
 
 ## Conventions
 
-- **UI**: [`DESIGN.md`](./DESIGN.md) describes the theme and its tokens.
+- **UI**: read [`DESIGN.md`](./DESIGN.md) before any UI, page or style change: the one design reference (creative direction, engineering fundamentals, review gates). Aesthetic effects are never a blocker; only real defects are (crash, clipped text, unreadable contrast, broken link, console error, performance regression).
 - **Changelog**: one fragment per PR, `changelog.d/<issue-or-pr>-<slug>.md` with a
   `<!-- category: Fixed -->` tag. `CHANGELOG.md` is generated — never hand-edit it, same
   for `gpt/knowledge-*.md` and every `CREDITS.md` (licence compliance).

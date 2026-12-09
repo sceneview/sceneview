@@ -36,9 +36,19 @@ on:
     paths:
       - 'docs/**'
       - 'website-static/**'
+      - 'gradle.properties'
+      - 'tools/prepare-site.py'
+      - 'tools/test-prepare-site.py'
+      - 'tools/test-home-journey.cjs'
+      - 'tools/test-site-consistency.cjs'
+      - 'tools/test-docs-changelog.py'
+      - 'DEPRECATION.md'
       - 'assets/manifest.json'
       - 'tools/fetch-assets.sh'
       - 'tools/test-website.cjs'
+      - 'tools/test-hero-fit.cjs'
+      - 'tools/test-model-input.cjs'
+      - 'tools/test-site-viewer-api.cjs'
       - 'tools/generate-sitemap.py'
       - '.github/actions/fetch-assets/**'
       - 'llms.txt'
@@ -46,6 +56,8 @@ on:
       - 'CONTRIBUTING.md'
       - 'marketing/codelabs/**'
       - 'samples/web-demo/site/**'
+      - 'sceneview-web/**'
+      - 'gradle/libs.versions.toml'
       - '.github/workflows/requirements/docs*.txt'
       - '.github/workflows/docs.yml'
   release:
@@ -81,7 +93,7 @@ jobs:
       (startsWith(github.event.release.tag_name, 'v') &&
        !startsWith(github.event.release.tag_name, 'v2.'))
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -102,6 +114,22 @@ jobs:
 
       - name: Generate static website sitemap
         run: python3 tools/generate-sitemap.py
+
+      - name: Test build-time website data
+        run: python3 tools/test-prepare-site.py
+
+      - name: Resolve static website version
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/prepare-site.py
+
+      # Rebuild `website-static/js/sceneview-web.js` from source on every site
+      # deploy so the hosted /open/ & /view.html 3MF converter and CDN/MCP
+      # consumers never silently serve a stale checked-in bundle.
+      - uses: ./.github/actions/setup-gradle
+
+      - name: Build sceneview-web browser bundle
+        run: ./gradlew :sceneview-web:copyToWebsite --no-daemon --stacktrace
 
       # ── 1. Copy static website (marketing site — root) ─────────────────
       - name: Assemble site root from static HTML
@@ -174,7 +202,9 @@ jobs:
       - name: Test static website regressions
         env:
           SITE_ROOT: site
-        run: node --test tools/test-website.cjs
+        run: |
+          node --test tools/test-website.cjs tools/test-hero-fit.cjs tools/test-model-input.cjs tools/test-site-viewer-api.cjs tools/test-home-journey.cjs tools/test-site-consistency.cjs
+          python3 tools/test-docs-changelog.py
 
       # ── 2. Build MkDocs (technical docs — /docs/) ───────────────────────
       - uses: actions/setup-python@v7
@@ -205,7 +235,7 @@ jobs:
           # `sceneview.github.io/migration/`, which is a 404. Compare
           # `docs/docs/llms.txt`, a genuine generated mirror: it is
           # `.gitignore`d (line 193), which is how a mirror is marked here.
-          cp CHANGELOG.md docs/docs/changelog.md 2>/dev/null || true
+          # markdown_pages.py generates a changelog index and one page per minor release.
           cp CONTRIBUTING.md docs/docs/contributing.md 2>/dev/null || true
 
       # Mirror root `llms.txt` into `docs/docs/llms.txt` so mkdocs serves the
@@ -235,7 +265,7 @@ jobs:
       - name: Copy SEO and meta files
         run: |
           # Copy SEO files from docs if not in website-static
-          for f in CNAME llms.txt llms-full.txt; do
+          for f in llms.txt llms-full.txt; do
             [ ! -f "site/$f" ] && [ -f "docs/docs/$f" ] && cp "docs/docs/$f" "site/$f" || true
           done
           # Root llms.txt
@@ -255,6 +285,12 @@ jobs:
           # loads no viewer at all.
           mkdir -p site/web-demo
           cp -r samples/web-demo/site/. site/web-demo/
+          # kotlin-bundle/ is the Playwright fixture for the compiled Kotlin/JS
+          # bundle: its sceneview-web.js + filament.js/.wasm are staged only by
+          # .claude/scripts/web-bundle-smoke.sh in CI, never here, so published
+          # it is a blank page whose two scripts 404. It is a test harness, not
+          # a demo: keep it off the site.
+          rm -rf site/web-demo/kotlin-bundle
           cp website-static/js/sceneview.js site/web-demo/js/sceneview.js
           [ -f site/web-demo/index.html ] || {
             echo "::error::site/web-demo/index.html missing — deploy would 404"; exit 1; }
@@ -308,6 +344,12 @@ jobs:
           echo "Root files: $(ls site/)"
           if [ "$FILE_COUNT" -lt 10 ]; then
             echo "::error::Site build produced fewer than 10 files. Aborting."
+            exit 1
+          fi
+          # sceneview.github.io must keep answering 200 itself (no custom
+          # domain): a CNAME file here would bring back the CORS-less 301.
+          if [ -f site/CNAME ]; then
+            echo "::error::site/CNAME would set a custom domain on sceneview.github.io. Aborting."
             exit 1
           fi
           # The landing page must own the root. The MkDocs docs site and
@@ -417,6 +459,14 @@ jobs:
           publish_branch: main
           publish_dir: ./site
           keep_files: false
+          # No custom domain on purpose (no `cname:` → no CNAME file; with
+          # `keep_files: false` the deploy also removes any CNAME left there).
+          # sceneview.github.io must answer 200 itself: published SDKs
+          # (sceneview-web's default IBL, sample model URLs) fetch it
+          # cross-origin, and the 301 GitHub serves for a custom domain carries
+          # no CORS header. https://sceneview.dev is served by a Cloudflare
+          # Worker that relays sceneview.github.io; the Worker rewrites canonical URLs to
+          # sceneview.dev until the sources say so (#5427). See #5429 for the redirect setup this replaces.
           commit_message: "deploy: ${{ github.event.head_commit.message || github.sha }}"
           user_name: github-actions[bot]
           user_email: github-actions[bot]@users.noreply.github.com
@@ -479,51 +529,31 @@ jobs:
           # Clean up key.
           rm -f ~/.ssh/deploy_key
 
-      # GitHub Pages' legacy auto-build on `sceneview/sceneview.github.io`
-      # does NOT fire for the push above. The deploy uses an SSH deploy key
-      # (`github-actions[bot]`), and GitHub deliberately skips the legacy
-      # Pages build for bot / deploy-key pushes to avoid recursive
-      # automation. The result: every `docs.yml` deploy lands new commits on
-      # `sceneview.github.io` but the live site is never rebuilt, so it
-      # silently drifts (#1826 — 13 days stuck on softwareVersion 4.0.9).
-      #
-      # Fix: force a build via the Pages REST API after every deploy.
-      #
-      # Auth: a PAT with `repo` scope. `PERSONAL_TOKEN` already exists as a
-      # repo secret (used for cross-repo automation) and is the default;
-      # `PAGES_REBUILD_TOKEN` is honoured first if a dedicated token is
-      # ever provisioned. NOTE: the `secrets` context is NOT allowed in a
-      # step `if:` expression — referencing it there makes the whole
-      # workflow file invalid ("Unrecognized named-value: 'secrets'"). The
-      # token presence check is done inside the `run:` script via
-      # `$PAGES_TOKEN` instead.
-      - name: Trigger GitHub Pages build (legacy auto-build skips bot pushes)
+  # The deploy push starts a legacy Pages build by itself (#1826 once saw it
+  # skipped, hence the old blind `POST /pages/builds` here). That POST,
+  # 30-60 s after the push, superseded the build in progress, and GitHub shows
+  # a superseded build as "Page build failed": about half of all Pages builds
+  # looked failed (19 of 39, 2026-11-26 → 2026-12-02), while the genuine
+  # failures were never retried. `pages-build-ensure.sh` waits for the build of
+  # the deployed commit, requests one only when none starts or it errored or
+  # hung (3 requests at most), and goes red when the commit is still not built.
+  #
+  # Own job, own concurrency group: it can wait up to ~45 min without holding
+  # `sceneview-github-io-deploy` (release.yml's API-docs deploy queues on it),
+  # and a newer deploy's check replaces an older one's.
+  pages-build:
+    name: Pages built the deployed commit
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    concurrency:
+      group: sceneview-github-io-pages-build
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Wait for the Pages build, retry it at most 3 times
         env:
           PAGES_TOKEN: ${{ secrets.PAGES_REBUILD_TOKEN || secrets.PERSONAL_TOKEN }}
-        run: |
-          if [ -z "$PAGES_TOKEN" ]; then
-            echo "::warning::No Pages rebuild token configured — skipping."
-            exit 0
-          fi
-          echo "Requesting a GitHub Pages build for sceneview/sceneview.github.io..."
-          HTTP=$(curl -sS -o /tmp/pages-build.json -w '%{http_code}' -X POST \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer $PAGES_TOKEN" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            https://api.github.com/repos/sceneview/sceneview.github.io/pages/builds)
-          echo "Pages build request HTTP $HTTP"
-          head -c 400 /tmp/pages-build.json || true
-          echo
-          # 201 Created is the success status for a queued build request.
-          if [ "$HTTP" != "201" ]; then
-            # NON-fatal (#2014): the deploy above already pushed the new site
-            # content — a failed Pages-REBUILD trigger must not red-light the
-            # docs workflow. A dead/expired PAGES_REBUILD_TOKEN PAT surfaces
-            # as a loud warning; renew the secret per #2014 to restore the
-            # auto-rebuild (HTTP 401 = bad credentials).
-            echo "::warning::Pages build request failed (HTTP $HTTP) — see #1826/#2014."
-            echo "::warning::Deploy is unaffected; sceneview.github.io may show stale"
-            echo "::warning::content until PAGES_REBUILD_TOKEN is renewed ('pages:write')."
-            exit 0
-          fi
-          echo "Pages build queued — sceneview.github.io will rebuild shortly."
+        run: bash .github/scripts/pages-build-ensure.sh

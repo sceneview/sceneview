@@ -1,6 +1,6 @@
 {
   "name": "sceneview-mcp",
-  "version": "4.3.4",
+  "version": "4.6.1",
   "mcpName": "io.github.sceneview/mcp",
   "description": "MCP server for SceneView, the 3D & AR SDK for Android and the web. Gives your AI coding assistant the full SceneView SDK so it writes correct, compilable code.",
   "keywords": [
@@ -8,15 +8,11 @@
     "model-context-protocol",
     "sceneview",
     "android",
-    "ios",
     "ar",
     "arcore",
-    "arkit",
     "3d",
     "filament",
-    "realitykit",
     "jetpack-compose",
-    "swiftui",
     "kotlin-multiplatform",
     "ai",
     "ai-coding-assistant",
@@ -61,12 +57,13 @@
     "node": ">=18"
   },
   "scripts": {
-    "prebuild": "node scripts/generate-llms-txt.js && node scripts/generate-version.js && node scripts/generate-symbols.js",
+    "sync-vertical-versions": "node packages/shared/generate-sceneview-version.mjs",
+    "prebuild": "npm run sync-vertical-versions && node scripts/generate-llms-txt.js && node scripts/generate-version.js && node scripts/generate-symbols.js",
     "build": "tsc",
-    "prepare": "node scripts/generate-llms-txt.js && node scripts/generate-version.js && node scripts/generate-symbols.js && tsc",
+    "prepare": "npm run sync-vertical-versions && node scripts/generate-llms-txt.js && node scripts/generate-version.js && node scripts/generate-symbols.js && tsc",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
-    "test": "node scripts/generate-llms-txt.js && node scripts/generate-version.js && node scripts/generate-symbols.js && vitest run",
+    "test": "npm run sync-vertical-versions && node scripts/generate-llms-txt.js && node scripts/generate-version.js && node scripts/generate-symbols.js && vitest run",
     "lint": "cd .. && mcp/node_modules/.bin/biome check mcp/src mcp/scripts",
     "lint:fix": "cd .. && mcp/node_modules/.bin/biome check --write mcp/src mcp/scripts",
     "deploy": "npm run build && wrangler deploy"
@@ -75,7 +72,7 @@
     "@modelcontextprotocol/sdk": "^1.29.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.7",
+    "@biomejs/biome": "2.6.10",
     "@types/node": "^26.6.2",
     "tsx": "^4.0.0",
     "typescript": "^7.0.2",

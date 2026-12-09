@@ -1,9 +1,13 @@
+---
+description: "Free glTF / GLB models to try SceneView with, grouped by use case: architecture, products, automotive, medical, NASA, Smithsonian and animated models. Check each license before you ship."
+---
+
 # Free 3D Models for SceneView
 
 Curated list of free glTF/GLB 3D models for SceneView demos and development.
 Organized by **business use case** to help developers build compelling, real-world applications.
 
-All models listed here are freely downloadable and have verified-compatible licenses.
+Models listed here were free to download when this page was written. Check each model's license on its source page before you ship it.
 
 ---
 
@@ -127,7 +131,7 @@ Models for health tech, e-learning, and scientific visualization.
 |---|---|---|---|---|
 | [Earth 3D Globe](https://sketchfab.com/3d-models/earth-3d-globe-23223f2e898945dbbb6e10b838a70c04) | Jeremy Faivre | CC-BY | Clean Earth globe with continents and oceans. Education and data visualization. | 3D Viewer |
 | [Planet Earth (animated)](https://sketchfab.com/3d-models/planet-earth-27db6f519be14199b22688fad09a4b43) | BlackProject | CC-BY | Animated Earth with Moon and Hubble. 2048x2048 textures. Space education. | 3D Viewer |
-| [Realistic Earth 8K](https://sketchfab.com/3d-models/realistic-earth-8k-899b7a8202ed48f0a0903c33cb5501b6) | Shady Tex | CC-BY | 8K textures with clouds. Stunning visual for landing pages. | 3D Viewer |
+| [Realistic Earth 8K](https://sketchfab.com/3d-models/realistic-earth-8k-899b7a8202ed48f0a0903c33cb5501b6) | Shady Tex | CC-BY | 8K textures with clouds. Globe model for landing pages. | 3D Viewer |
 | [Realistic Earth Planet](https://sketchfab.com/3d-models/realistic-earth-planet-072ccdc6820c4cb698349d9b71089269) | PixelMotion4096 | CC-BY | Detailed continents, oceans, cloud formations. Scientific visualization. | 3D Viewer |
 
 ### Khronos glTF Sample Assets
@@ -148,7 +152,7 @@ All NASA models are **public domain** — free for any use, no attribution requi
 | Model | Format | Why it's good | Demo page |
 |---|---|---|---|
 | [International Space Station](https://solarsystem.nasa.gov/gltf_embed/2378/) | GLB, USDZ | Iconic ISS model. Space education, STEM apps. | 3D Viewer |
-| Gateway Lunar Space Station | GLB | Next-gen space station. Forward-looking STEM content. | 3D Viewer |
+| Gateway Lunar Space Station | GLB | Lunar space station. STEM content. | 3D Viewer |
 | Perseverance Rover | GLB | Mars rover. Space exploration education. | AR, 3D Viewer |
 | Apollo Command Module | GLB | Historic spacecraft. Museum/education apps. | 3D Viewer |
 | James Webb Space Telescope | GLB | Impressive engineering model. Science communication. | 3D Viewer |
@@ -203,40 +207,12 @@ These models are currently bundled or referenced in the sample apps:
 
 | Model | Used in | Source |
 |---|---|---|
-| [Motorcycle Helmet](https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac) | android-demo, flutter-demo, react-native-demo, website, MCP | sayedgamal655, CC-BY-4.0. Replaced the Khronos DamagedHelmet, whose sculpt is CC-BY-NC. |
-| [Phoenix Bird](https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042) | android-demo, ios-demo, web-demo, website | NORBERTO-3D, CC-BY-4.0. Animated. |
-| Fox | android-tv-demo | Khronos glTF Sample Assets |
-| space_helmet.glb | android-demo (effects) | Custom |
-| toy_car.glb | android-demo (showcase), web-demo, website | Khronos (ToyCar), CC0-1.0 |
-| FlightHelmet | web-demo | Khronos glTF Sample Assets |
-| Avocado | web-demo | Khronos glTF Sample Assets |
-| Lantern | web-demo | Khronos glTF Sample Assets |
-| Suzanne | web-demo | Khronos glTF Sample Assets |
-
----
-
-## Recommended Additions for Business Demos
-
-Priority models to add to SceneView sample apps for maximum business impact:
-
-### High Priority (add first)
-
-| Model | Category | Why | Target demo |
-|---|---|---|---|
-| Modern Apartment (Sketchfab) | Real Estate | Shows property tech use case. Huge market. | AR tap-to-place, 3D viewer |
-| MaterialsVariantsShoe (Khronos) | E-Commerce | Product configurator with color variants. Already in GLB. | Product viewer with variants |
-| CarConcept (Khronos) | Automotive | Car configurator with material variants. Premium industry. | Car configurator demo |
-| Luxury Wristwatch (Sketchfab) | E-Commerce | Luxury product visualization. High perceived value. | Product viewer |
-| ISS (NASA) | Education | Iconic, public domain, impressive. Instant credibility. | 3D viewer |
-
-### Medium Priority
-
-| Model | Category | Why | Target demo |
-|---|---|---|---|
-| Human Anatomy (Sketchfab) | Medical/EdTech | Health tech is a billion-dollar market. | 3D viewer |
-| Earth 3D Globe (Sketchfab) | Education | Data visualization on globe. SaaS dashboards. | 3D viewer |
-| Tesla Cybertruck (Sketchfab) | Automotive | Lightweight (9.4K tri), recognizable. Mobile AR. | AR demo |
-| CommercialRefrigerator (Khronos) | Retail | Door animation shows interactivity. Equipment configurator. | 3D viewer |
+| [Motorcycle Helmet](https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac) | android-demo, web-demo, website, MCP | sayedgamal655, CC-BY-4.0. Replaced the Khronos DamagedHelmet, whose sculpt is CC-BY-NC. |
+| [Phoenix Bird](https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042) | android-demo, android-tv-demo, web-demo, website | NORBERTO-3D, CC-BY-4.0. Animated. |
+| Fox | android-demo, android-tv-demo, website | Khronos glTF Sample Assets |
+| khronos_toy_car.glb (ToyCar) | android-demo, android-tv-demo, website | Khronos (ToyCar), CC0-1.0 |
+| FlightHelmet | android-demo | Khronos glTF Sample Assets |
+| Lantern | android-demo, android-tv-demo, website | Khronos glTF Sample Assets |
 
 ---
 
@@ -273,9 +249,9 @@ https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Av
 
 # Hosted by SceneView, CC-BY-4.0: credit the author
 # Motorcycle Helmet by sayedgamal655
-https://sceneview.github.io/models/platforms/moto_helmet_v2.glb
+https://sceneview.dev/models/platforms/moto_helmet_v2.glb
 # Phoenix Bird by NORBERTO-3D (animated)
-https://sceneview.github.io/web-demo/models/phoenix_bird.glb
+https://sceneview.dev/web-demo/models/phoenix_bird.glb
 ```
 
 ---
@@ -298,20 +274,10 @@ val modelInstance = rememberModelInstance(
 )
 ```
 
-### iOS (SwiftUI)
-
-```swift
-SceneView {
-    ModelNode(
-        url: URL(string: "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/MaterialsVariantsShoe/glTF-Binary/MaterialsVariantsShoe.glb")!
-    )
-}
-```
-
 ### Web
 
 ```javascript
-SceneView.modelViewer("canvas",
+sceneview.modelViewer("canvas",
     "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/MaterialsVariantsShoe/glTF-Binary/MaterialsVariantsShoe.glb"
 );
 ```
@@ -337,7 +303,5 @@ SceneView.modelViewer("canvas",
 
 1. **For mobile AR:** Keep models under 5 MB. Fox (159 KB), Duck (118 KB), and Cybertruck (9.4K triangles) are ideal.
 2. **For product demos:** Use MaterialsVariantsShoe or ChronographWatch — they show configurator features (color/material switching).
-3. **For investor pitches:** Modern Apartment + car configurator + medical anatomy = three massive markets in one demo.
-4. **For enterprise demos:** Architecture (real estate), automotive (dealerships), and medical (health tech) models carry the most weight.
-5. **For technical showcases:** Khronos models demonstrate advanced PBR features (transmission, sheen, clearcoat, iridescence).
-6. **Always check licenses** on Sketchfab models — they can change. Khronos, NASA, and Smithsonian are permanently free.
+3. **For technical showcases:** Khronos models demonstrate advanced PBR features (transmission, sheen, clearcoat, iridescence).
+4. **Always check licenses** on Sketchfab models — they can change. Khronos, NASA, and Smithsonian are permanently free.

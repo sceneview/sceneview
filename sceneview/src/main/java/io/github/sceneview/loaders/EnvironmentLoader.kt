@@ -620,9 +620,8 @@ class EnvironmentLoader(
      * Destroys this loader and cancels its coroutine scope.
      *
      * Cancelling the scope stops any in-flight `loadHDREnvironment`/`loadKTX1Environment`
-     * job so it cannot touch a destroyed [Engine] after disposal (#933). Wired to
-     * `rememberEnvironmentLoader`'s `DisposableEffect.onDispose`, so the scope never
-     * outlives the owning composition.
+     * job so it cannot touch a destroyed [Engine] after disposal (#933).
+     * [destroyWhenBackendIdle] also cancels this scope when `rememberEnvironmentLoader` releases it.
      */
     fun destroy() {
         if (isDestroyed) return

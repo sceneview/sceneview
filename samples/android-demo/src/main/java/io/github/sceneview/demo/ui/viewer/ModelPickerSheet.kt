@@ -1,4 +1,7 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    io.github.sceneview.ExperimentalSceneViewApi::class,
+)
 
 package io.github.sceneview.demo.ui.viewer
 
@@ -34,15 +37,21 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.sketchfab.SketchfabConfig
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.home.outlineSubtle
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.snapshot.ModelSnapshot
+import io.github.sceneview.snapshot.ModelSnapshotOptions
+import io.github.sceneview.snapshot.ModelThumbnailState
+import io.github.sceneview.snapshot.rememberModelSnapshot
+import io.github.sceneview.snapshot.rememberModelThumbnail
 
 /**
  * A model the viewer ships in its APK.
@@ -100,10 +109,8 @@ data class CatalogueShelf(
 /**
  * The scenes the picker opens, besides a single model.
  *
- * A scene card is a capture of the scene it opens, and a scene streams different models with and
- * without a Sketchfab key: [streamedPreview] shows the streamed registry models, [preview] the
- * bundled stand-ins a keyless build loads instead. The sheet picks the one this build will show
- * (#4039 — the card showed a lantern and a shiba over a scene of four trees).
+ * Scenes require a Sketchfab key. Each card captures the streamed scene; bundled stand-ins
+ * remain available only as runtime fallbacks when a keyed build cannot stream its models.
  *
  * #4039 also removed the Scene Gallery: one streamed model at a time on a black stage, not a
  * scene. Streamed single models are what "Surprise me" is for.
@@ -112,14 +119,17 @@ enum class ViewerScene(
     @StringRes val title: Int,
     @StringRes val description: Int,
     @DrawableRes val preview: Int,
-    @DrawableRes val streamedPreview: Int,
 ) {
     Park(
         title = R.string.demo_multi_model_title,
         description = R.string.demo_model_picker_park_desc,
-        preview = R.drawable.model_picker_park,
-        streamedPreview = R.drawable.model_picker_park_streamed,
-    ),
+        preview = R.drawable.model_picker_park_streamed,
+    );
+
+    companion object {
+        fun available(apiKey: String? = SketchfabConfig.apiKey): List<ViewerScene> =
+            if (apiKey == null) emptyList() else entries
+    }
 }
 
 /**
@@ -152,7 +162,10 @@ fun ModelPickerSheet(
     onDismiss: () -> Unit,
     museumModels: List<BundledViewerModel> = emptyList(),
     catalogueShelves: List<CatalogueShelf> = emptyList(),
+    scenes: List<ViewerScene> = ViewerScene.available(),
+    snapshotEngine: com.google.android.filament.Engine? = null,
 ) {
+    val snapshot = rememberModelSnapshot(snapshotEngine ?: rememberEngine())
     // Fully expanded from the start (`skipPartiallyExpanded`). The grid is a plain Column of
     // Rows rather than a LazyVerticalGrid: a lazy grid inside a sheet needs a bounded height, and
     // the `heightIn(max = …)` cap it had cut the last row's captions (QA round 3). The whole sheet
@@ -174,28 +187,28 @@ fun ModelPickerSheet(
                 style = SceneViewTokens.Type.title,
                 color = MaterialTheme.colorScheme.onSurface,
             )
-            PickerSectionHeader(R.string.demo_model_picker_scenes, top = SceneViewTokens.Space.md)
-            CardRow(ViewerScene.entries) { scene ->
-                PickerCard(
-                    title = stringResource(scene.title),
-                    subtitle = stringResource(scene.description),
-                    selected = scene == currentScene,
-                    onClick = { onScene(scene) },
-                ) {
-                    // A capture of the scene itself — its own stage, and the models this build
-                    // loads into it.
-                    Image(
-                        painter = painterResource(
-                            if (SketchfabConfig.apiKey != null) scene.streamedPreview else scene.preview,
-                        ),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
+            if (scenes.isNotEmpty()) {
+                PickerSectionHeader(R.string.demo_model_picker_scenes, top = SceneViewTokens.Space.md)
+                CardRow(scenes) { scene ->
+                    PickerCard(
+                        title = stringResource(scene.title),
+                        subtitle = stringResource(scene.description),
+                        selected = scene == currentScene,
+                        onClick = { onScene(scene) },
+                    ) {
+                        // A capture of the scene itself — its own stage, and the models this build
+                        // loads into it.
+                        Image(
+                            painter = painterResource(scene.preview),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
             }
             PickerSectionHeader(R.string.demo_model_picker_models, top = SceneViewTokens.Space.lg)
-            ModelGrid(models, selectedKey, onSelect)
+            ModelGrid(models, selectedKey, onSelect, snapshot)
             // HD pack (2026-09-29): museum scans downloaded after install. Their own shelf, after
             // the bundled models, so a card that needs a download is never mistaken for one that
             // opens at once — each card's caption says so.
@@ -203,11 +216,11 @@ fun ModelPickerSheet(
             // reason as the museum shelf: every card here downloads before it opens.
             catalogueShelves.forEach { shelf ->
                 PickerSectionHeader(shelf.title, top = SceneViewTokens.Space.lg)
-                ModelGrid(shelf.models, selectedKey, onSelect)
+                ModelGrid(shelf.models, selectedKey, onSelect, snapshot)
             }
             if (museumModels.isNotEmpty()) {
                 PickerSectionHeader(R.string.demo_model_picker_museum, top = SceneViewTokens.Space.lg)
-                ModelGrid(museumModels, selectedKey, onSelect)
+                ModelGrid(museumModels, selectedKey, onSelect, snapshot)
             }
             Spacer(Modifier.navigationBarsPadding().height(SceneViewTokens.Space.md))
         }
@@ -220,6 +233,7 @@ private fun ModelGrid(
     models: List<BundledViewerModel>,
     selectedKey: String?,
     onSelect: (BundledViewerModel) -> Unit,
+    snapshot: ModelSnapshot,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
         models.chunked(2).forEach { row ->
@@ -232,14 +246,31 @@ private fun ModelGrid(
                 ) {
                     // A transparent render of the exact GLB this card opens, on the card's
                     // own fill — so it sits right in both themes.
-                    ModelThumbnails.resourceFor(model.thumbnailName)?.let {
+                    val resource = ModelThumbnails.resourceFor(model.thumbnailName)
+                    val path = model.assetPath?.takeIf { model.hdAssetId == null && resource == null }
+                    val thumbnail = path?.let {
+                        rememberModelThumbnail(
+                            snapshot, it, size = 160.dp,
+                            options = ModelSnapshotOptions(
+                                yawDegrees = ModelSnapshotOptions.DEFAULT_YAW_DEGREES + model.frontYaw,
+                            ),
+                        )
+                    }
+                    if (resource != null) {
                         Image(
-                            painter = painterResource(it),
+                            painter = painterResource(resource),
                             contentDescription = null,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxSize(),
                         )
-                    } ?: Icon(
+                    } else if (thumbnail is ModelThumbnailState.Ready) {
+                        Image(
+                            bitmap = thumbnail.bitmap,
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else Icon(
                         Icons.Outlined.ViewInAr,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -257,7 +288,6 @@ private fun PickerSectionHeader(@StringRes text: Int, top: Dp) {
     Text(
         stringResource(text),
         style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(top = top, bottom = SceneViewTokens.Space.sm),
     )
@@ -339,7 +369,6 @@ private fun PickerCard(
                     Text(
                         subtitle,
                         style = SceneViewTokens.Type.caption,
-                        fontWeight = FontWeight.Normal,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

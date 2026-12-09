@@ -92,6 +92,9 @@ object DemoSettings {
      */
     var qaMotion: Boolean by mutableStateOf(false)
 
+    /** Debug-only clean home capture; keeps the measured chrome bands and system bars. */
+    var qaCleanHomeFrame: Boolean by mutableStateOf(false)
+
     /**
      * QA-only synthetic camera backdrop for the AR demos (#3308). `null` (default) follows
      * [qaMode]; `--ez qa_backdrop true|false` forces it. See
@@ -185,6 +188,9 @@ object DemoSettings {
      * each new launch intent, so one demo's measures never leak into the next.
      */
     var arReplayProbe: io.github.sceneview.ar.replay.ARReplayProbe? by mutableStateOf(null)
+
+    /** Root AR probe for this launch: replay alone, or a debug-only QA wrapper around it. */
+    var arSessionProbe: io.github.sceneview.ar.replay.ARSessionProbe? by mutableStateOf(null)
 
     /**
      * Monotonic count of ARCore session frames the AR Record & Playback demo has

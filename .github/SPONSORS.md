@@ -20,7 +20,7 @@ every expense is visible to anyone, without an account. GitHub Sponsors is there
 for people who would rather stay inside GitHub.
 
 The tiers, and what each one includes, are listed on the sponsors page of the
-website: [sceneview.github.io/sponsors.html](https://sceneview.github.io/sponsors.html).
+website: [sceneview.dev/sponsors.html](https://sceneview.dev/sponsors.html).
 That page is the one place where they are written down. This file does not
 restate them, so that the two cannot drift apart. Company tiers are monthly; a
 yearly payment by invoice can be arranged on request with Open Source
@@ -28,10 +28,11 @@ Collective, the fiscal host that holds SceneView's funds.
 
 ## Who is sponsoring
 
-The [sponsors page](https://sceneview.github.io/sponsors.html#sponsors) and the
-[README](../README.md#sponsors) show the companies and people who sponsor
-SceneView on Open Collective. Both lists are served by Open Collective and update
-on their own as soon as a contribution clears, so nobody has to edit a file. The
+The [sponsors page](https://sceneview.dev/sponsors.html#sponsors) and the
+[README](../README.md#sponsors) show the people who back SceneView on Open
+Collective. The list is served by Open Collective and updates on its own as soon
+as a contribution clears, so nobody has to edit a file. Company logos are added
+there when a company sponsors. The
 [GitHub Sponsors page](https://github.com/sponsors/sceneview) shows the sponsors
 who give through GitHub.
 
@@ -42,8 +43,8 @@ who give through GitHub.
 SceneView's funds are held by Open Source Collective, the fiscal host. They pay for what the project consumes:
 
 - **Infrastructure** — release, build and device-test infrastructure
-- **Test devices** — for ARCore and ARKit
+- **Test devices** — for ARCore
 - **Maintenance tooling**
-- **Security work** — a security pass on the code that parses untrusted 3D files (glTF/GLB, USDZ, 3MF), and signed, provenance-attested releases on Maven Central, npm and Swift Package Manager
+- **Security work** — a security pass on the code that parses untrusted 3D files (glTF/GLB, OBJ, STL, 3MF), and signed, provenance-attested releases on Maven Central and npm
 
 Every contribution and every expense is on the [public ledger on Open Collective](https://opencollective.com/sceneview).

@@ -65,6 +65,13 @@ internal data class PoolSpec(
     /** z of the middle of the water, the pivot the coping's stone joints are laid from. */
     val zCenter: Float get() = zNear - length / 2f
 
+    /** Water surface area in square metres. */
+    val surfaceAreaM2: Float get() = length * width
+
+    /** Approximate water volume in cubic metres, accounting for waterline drop and symmetric slope. */
+    val waterVolumeM3: Float
+        get() = surfaceAreaM2 * (((shallowDepth + deepDepth) / 2f) - PoolGeometry.WATER_DROP).coerceAtLeast(0f)
+
     /**
      * Depth of the floor below the lawn at [z]: [deepDepth] along the near wall, [shallowDepth]
      * along the far one, with a smooth slope across the middle half of the pool — flat where

@@ -14,7 +14,7 @@
 # are as welcome as any other, and each one repeats the full rule set.
 # IMPORTANT: if a `Disallow:` is ever added to `*`, it must be added to every
 # named group too, or these crawlers silently keep the access everyone else
-# loses. The list is alphabetical and favours no assistant.
+# loses. The list is alphabetical and favors no assistant.
 
 User-agent: *
 Allow: /
@@ -93,5 +93,5 @@ Allow: /llms-full.txt
 
 # Two sitemaps: the marketing root, and the MkDocs tree under `/docs/`, which
 # otherwise depends entirely on being reached by links.
-Sitemap: https://sceneview.github.io/sitemap.xml
-Sitemap: https://sceneview.github.io/docs/sitemap.xml
+Sitemap: https://sceneview.dev/sitemap.xml
+Sitemap: https://sceneview.dev/docs/sitemap.xml

@@ -65,7 +65,7 @@
       "extensions": [
         ".glb"
       ],
-      "_why": "the web demo's curated catalog (sceneview.github.io/web-demo); the animated models and phoenix_bird.glb stay committed to git"
+      "_why": "the web demo's curated catalog (sceneview.dev/web-demo); the animated models and phoenix_bird.glb stay committed to git"
     },
     "web-test": {
       "dirs": [
@@ -196,6 +196,51 @@
       "author": "AleixoAlonso"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/dji_mavic_3_v2.glb",
+      "scope": "android",
+      "sha256": "bab7735cf0bc54f20e35314d6230a1be93da0f246e5cf9c199a18a54b00f3579",
+      "size": 6422152,
+      "source": "https://sketchfab.com/3d-models/mavic-3-cine-60d4a042a6eb4a1e944b1af2d4e9368b",
+      "license": "CC-BY-4.0",
+      "author": "aurumjuda747"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/dyson_hot_cool_fan.glb",
+      "scope": "android",
+      "sha256": "356a8b7d8d0f21883d9853388ca4fc18b08bbdf54b1dcedcc3ad3d7a2a59aadf",
+      "size": 277924,
+      "source": "https://sketchfab.com/3d-models/dyson-hotcool-fan-f31f9a62d4f64d2293d3e3969a30737e",
+      "license": "CC-BY-4.0",
+      "author": "Mr. Max"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/khronos_car_concept.glb",
+      "scope": "android",
+      "sha256": "dfc737d8c70c44da0d823a002f5281684235086f1c242b866ffb62afde4f74a5",
+      "size": 6360292,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+      "license": "CC-BY-4.0",
+      "author": "Khronos Group (CC0) and Darmstadt Graphics Group (CC BY 4.0)"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/khronos_chronograph_watch.glb",
+      "scope": "android",
+      "sha256": "8e875fcd83efb433afed9ef1c18b2c2b2e075e2bf48371cadfd2a3cf529f1aef",
+      "size": 7446368,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChronographWatch",
+      "license": "CC-BY-4.0",
+      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick)"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/khronos_diffuse_transmission_plant.glb",
+      "scope": "android",
+      "sha256": "5b2eb7c7fd7411bd3cf3aef14af7334d2cf57fcdb3104e8165c7c719d1e84aad",
+      "size": 3426048,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/DiffuseTransmissionPlant",
+      "license": "CC-BY-4.0",
+      "author": "© 2024 Darmstadt Graphics Group GmbH, CC BY 4.0"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/khronos_fox.glb",
       "scope": "android",
       "sha256": "d4dda1047f1ae22a8c6a69457396300d1c36d9aceb79432938880e7f734daee2",
@@ -203,15 +248,6 @@
       "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Fox",
       "license": "CC-BY-4.0",
       "author": "PixelMannen (model), tomkranis (rigging & animation)"
-    },
-    {
-      "path": "samples/android-demo/src/main/assets/models/khronos_glam_velvet_sofa.glb",
-      "scope": "android",
-      "sha256": "67202c74a1a33377771f162dc7fad612a6c9bd51ee15124c488e9851d9ac5266",
-      "size": 3149844,
-      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/GlamVelvetSofa",
-      "license": "CC-BY-4.0",
-      "author": "Wayfair, LLC (Eric Chadwick)"
     },
     {
       "path": "samples/android-demo/src/main/assets/models/khronos_iridescent_dish.glb",
@@ -232,13 +268,22 @@
       "author": "Microsoft"
     },
     {
-      "path": "samples/android-demo/src/main/assets/models/khronos_sheen_chair.glb",
+      "path": "samples/android-demo/src/main/assets/models/khronos_materials_variants_shoe.glb",
       "scope": "android",
-      "sha256": "f0af2a2b102d28d540236306ae19f8fb36842df76bd38cf76f063f9bd2853399",
-      "size": 4125648,
-      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SheenChair",
-      "license": "CC0-1.0",
-      "author": "Wayfair, LLC (Eric Chadwick)"
+      "sha256": "e1d7cb190382111e5a5b37b51e9a7f007f7eb2ab1b6185e0188e8d0a0d1265a7",
+      "size": 7833592,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe",
+      "license": "CC-BY-4.0",
+      "author": "Shopify"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/khronos_sunglasses.glb",
+      "scope": "android",
+      "sha256": "25d72dd0869c99f94a3c0d6dfe0707714eca056e531f6ff77e7545719c86ab8c",
+      "size": 371188,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/SunglassesKhronos",
+      "license": "CC-BY-4.0",
+      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick)"
     },
     {
       "path": "samples/android-demo/src/main/assets/models/khronos_toy_car.glb",
@@ -268,15 +313,6 @@
       "author": "sayedgamal655"
     },
     {
-      "path": "samples/android-demo/src/main/assets/models/night_circuit.glb",
-      "scope": "android",
-      "sha256": "e36f8a9a5ea6fd2957e49422fd104e739c192ac37b27e5057a7ffe6312982609",
-      "size": 4244656,
-      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
-      "license": "CC-BY-4.0",
-      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick); set by SceneView"
-    },
-    {
       "path": "samples/android-demo/src/main/assets/models/peugeot_2008.glb",
       "scope": "android",
       "sha256": "53d4e2e3455103746a07e2f366d5616fe26bab292ed74ef1fa41b8e92e935025",
@@ -295,6 +331,33 @@
       "author": "NORBERTO-3D"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_antique_ceramic_vase.glb",
+      "scope": "android",
+      "sha256": "78491964f91c50434c32ac20abd4ec2185537008b1e399bb62bb139a8c62bd26",
+      "size": 1163488,
+      "source": "https://polyhaven.com/a/antique_ceramic_vase_01",
+      "license": "CC0-1.0",
+      "author": "James Ray Cock"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_fancy_picture_frame.glb",
+      "scope": "android",
+      "sha256": "6105b2380247135956841abccdaefc13751a8fe162d0b910e07dd810c4e2c9ca",
+      "size": 739640,
+      "source": "https://polyhaven.com/a/fancy_picture_frame_01",
+      "license": "CC0-1.0",
+      "author": "Rob Tuytel (scan and painting), Rico Cilliers (modelling)"
+    },
+    {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_wall_clock.glb",
+      "scope": "android",
+      "sha256": "cc6c68c988956c88342ef971361a7acd664ad5a848fcaee5b2f03efa4b37c3f4",
+      "size": 1709040,
+      "source": "https://polyhaven.com/a/wall_clock",
+      "license": "CC0-1.0",
+      "author": "PierreB3D"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/quaternius_ranger.glb",
       "scope": "android",
       "sha256": "e936bd22068b5cc41727389b450c24de252fd8195aa92d7ada94f9ae19064c1c",
@@ -302,33 +365,6 @@
       "source": "https://quaternius.com/packs/modularcharacteroutfitsfantasy.html",
       "license": "CC0-1.0",
       "author": "Quaternius"
-    },
-    {
-      "path": "samples/android-demo/src/main/assets/models/rivet_aiden_armchair.glb",
-      "scope": "android",
-      "sha256": "d96687f7f13126d16d152ce711bbab67543c2b451e729d314165db831c5f82b3",
-      "size": 2621284,
-      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/7/B075X2WN27.glb",
-      "license": "CC-BY-4.0",
-      "author": "Amazon.com"
-    },
-    {
-      "path": "samples/android-demo/src/main/assets/models/rivet_arc_floor_lamp.glb",
-      "scope": "android",
-      "sha256": "b4454ea0337324fa21e90dc8bc8455b108de9d6d6c8d6d0a61b392e23f40f296",
-      "size": 3150512,
-      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/1/B073772DH1.glb",
-      "license": "CC-BY-4.0",
-      "author": "Amazon.com"
-    },
-    {
-      "path": "samples/android-demo/src/main/assets/models/rivet_sloane_sofa.glb",
-      "scope": "android",
-      "sha256": "1a16989c040a944a706ff1b76e565dd3929a7828f310403ac408fafadfb62d72",
-      "size": 2945016,
-      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/S/B072PZC1KS.glb",
-      "license": "CC-BY-4.0",
-      "author": "Amazon.com"
     },
     {
       "path": "samples/android-demo/src/main/assets/models/shiba.glb",
@@ -356,15 +392,6 @@
       "source": "https://sketchfab.com/3d-models/old-scooter-5e9b5072b2224ba982366490ad5f31d9",
       "license": "CC-BY-4.0",
       "author": "Nadia Ribitis"
-    },
-    {
-      "path": "samples/android-demo/src/main/assets/models/wishbone_chair.glb",
-      "scope": "android",
-      "sha256": "0cc48b68637280cc06c73c44643aabf79e1cc9c941033f9726f77432ce334b5e",
-      "size": 2257568,
-      "source": "https://amazon-berkeley-objects.s3.amazonaws.com/3dmodels/original/B/B07QJ1X2QB.glb",
-      "license": "CC-BY-4.0",
-      "author": "Amazon.com"
     },
     {
       "path": "samples/android-demo/src/main/assets/splats/raccoon_family.spz",
@@ -842,6 +869,15 @@
       "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/AntiqueCamera",
       "license": "CC0-1.0",
       "author": "UX3D (Maximillan Kamps)"
+    },
+    {
+      "path": "website-static/models/platforms/CarConcept-graphite.glb",
+      "scope": "web",
+      "sha256": "7731f1174faf6a50b70ef7dd5f050bd9ab242693d31a7a937ee219c571399d56",
+      "size": 5335620,
+      "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+      "license": "CC-BY-4.0",
+      "author": "Darmstadt Graphics Group GmbH (Eric Chadwick); Torched Graphite variant baked and meshopt-compressed by SceneView"
     },
     {
       "path": "website-static/models/platforms/CarConcept.glb",
@@ -1442,6 +1478,15 @@
       "scope": "web",
       "sha256": "53d4e2e3455103746a07e2f366d5616fe26bab292ed74ef1fa41b8e92e935025",
       "size": 10128808,
+      "source": "https://sketchfab.com/3d-models/2020-peugeot-2008-93efd164d3374295a8ac04c36e329429",
+      "license": "CC-BY-4.0",
+      "author": "David_Holiday"
+    },
+    {
+      "path": "website-static/models/platforms/peugeot_2008_homepage_meshopt.glb",
+      "scope": "web",
+      "sha256": "7ff71e139521f01f8b0bc3c6c8cae190b2bacc1cf665e2b58fac6c6954fafddd",
+      "size": 1513308,
       "source": "https://sketchfab.com/3d-models/2020-peugeot-2008-93efd164d3374295a8ac04c36e329429",
       "license": "CC-BY-4.0",
       "author": "David_Holiday"

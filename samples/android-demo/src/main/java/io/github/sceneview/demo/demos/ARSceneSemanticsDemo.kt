@@ -362,6 +362,7 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                         // query, no Image acquire/close lifecycle. Drives the HUD.
                         val snapshot = SemanticLabel.values()
                             .map { LabelFraction(it, frame.semanticLabelFraction(it)) }
+                            .filter { (it.fraction * 100).toInt() > 0 }
                             .sortedByDescending { it.fraction }
                             .take(3)
                         topLabels = snapshot
@@ -645,7 +646,7 @@ private fun LabelRow(label: SemanticLabel, fraction: Float) {
     ) {
         Text(
             text = label.name.padEnd(10),
-            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+            style = MaterialTheme.typography.labelMedium,
             color = Color.White
         )
         // Inline progress bar — width proportional to fraction. Drawn as a Box so we don't
@@ -656,13 +657,13 @@ private fun LabelRow(label: SemanticLabel, fraction: Float) {
                 .height(8.dp)
                 .width((80f * clampedFraction).dp)
                 .background(
-                    color = Color(0xFF4FC3F7),
+                    color = Color(SemanticsOverlay.PALETTE_ARGB[label.ordinal]),
                     shape = RoundedCornerShape(4.dp)
                 )
         )
         Text(
             text = "${(clampedFraction * 100).toInt()} %",
-            style = MaterialTheme.typography.labelMedium.copy(fontFamily = FontFamily.Monospace),
+            style = SceneViewTokens.Type.figure.copy(fontFamily = FontFamily.Monospace),
             color = Color.White
         )
     }

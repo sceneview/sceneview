@@ -159,7 +159,12 @@ jobs:
       app-store-scripts: ${{ steps.filter.outputs.app-store-scripts }}
       agent-rules-versions: ${{ steps.filter.outputs.agent-rules-versions }}
       play-store-scripts: ${{ steps.filter.outputs.play-store-scripts }}
+      # Dependency policy and retry scripts — gates `ci-retry-scripts`.
+      ci-retry-scripts: ${{ steps.filter.outputs.ci-retry-scripts }}
       website-sitemap: ${{ steps.filter.outputs.website-sitemap }}
+      website-coherence: ${{ steps.filter.outputs.website-coherence }}
+      # arsceneview, the AR demos and the replay bench — gates `ar-replay`.
+      ar: ${{ steps.filter.outputs.ar }}
     steps:
       # Checked out on non-PR events. `dorny/paths-filter` reads the diff from
       # the GitHub API on `pull_request` and never touches the working tree; a
@@ -276,6 +281,34 @@ jobs:
               - 'samples/web-demo/site/audio/CREDITS.md'
               - 'website-static/credits.html'
               - 'website-static/models/platforms/thumbnails/**'
+            # `ar` gates the AR replay on the CI emulator (ar-emulator.yml): every
+            # AR demo replays a recorded ARCore session and is graded on its own
+            # checks. arsceneview, the AR demos and their fragments, the debug
+            # replay wiring, the harness and its scripts, and the version
+            # catalog (ARCore and Filament pins).
+            ar:
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/ar-emulator.yml'
+              - 'gradle/libs.versions.toml'
+              - 'arsceneview/**'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/ar/**'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/common/placement/**'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/demos/*A[Rr]*.kt'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/demos/Rerun*.kt'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/demos/PointAndAsk*.kt'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/demos/SpatialAnswer*.kt'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/demos/*Placement*.kt'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/fragments/A[rs]*.kt'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/fragments/PointAndAsk*.kt'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/fragments/SpatialAnswer*.kt'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/DemoRegistry.kt'
+              - 'samples/android-demo/src/main/java/io/github/sceneview/demo/MainActivity.kt'
+              - 'samples/android-demo/src/debug/**'
+              - 'samples/android-demo/src/androidTest/java/io/github/sceneview/demo/ar/**'
+              - '.claude/scripts/ar-*.sh'
+              - '.claude/scripts/ar-*.py'
+              - '.claude/scripts/sideload-arcore.sh'
+              - 'tools/test_ar_replay_reporting.py'
             # `web` gates the Gradle Kotlin/JS build of the sceneview-web
             # library, website viewer colour regressions and the desktop-demo
             # compile (#2540) that live in the same job. samples/web-demo is a
@@ -289,6 +322,7 @@ jobs:
               - 'samples/desktop-demo/**'
               - 'website-static/js/sceneview.js'
               - 'tools/test-web-tone-mapping.cjs'
+              - 'tools/test-web-model-resource-load.cjs'
               - 'tools/measure-web-studio.cjs'
             flutter:
               - *shared
@@ -340,6 +374,16 @@ jobs:
               - 'pro/gpt-store/gpt-instructions.md'
               - 'agents/OPENAI-PLUGIN.md'
               - 'context7.json'
+            # The Pages-build check and the Maven 429 rerun, with their
+            # offline suite (stubbed curl/date/sleep, no network, no secrets).
+            ci-retry-scripts:
+              - '.github/workflows/ci.yml'
+              - '.github/actions/setup-gradle/**'
+              - 'settings.gradle'
+              - '.github/scripts/test_gradle_dependency_policy.py'
+              - '.github/scripts/pages-build-ensure.sh'
+              - '.github/scripts/retry-on-429.sh'
+              - '.github/scripts/test-pages-build-ensure.sh'
             play-store-scripts:
               - '.github/workflows/ci.yml'
               - '.github/workflows/play-store.yml'
@@ -348,6 +392,21 @@ jobs:
               - 'samples/android-demo/whatsnew/**'
               - 'CHANGELOG.md'
             # Exercise the deploy-time sitemap generator on fixtures and real HTML.
+            website-coherence:
+              - 'docs/**'
+              - 'gradle.properties'
+              - 'tools/test-docs-coherence.cjs'
+              - 'tools/check-docs-coherence.mjs'
+              - 'tools/docs-version-exceptions.json'
+              - '.github/workflows/ci.yml'
+              - 'website-static/**'
+              - 'tools/test-website-coherence.cjs'
+              - 'tools/test-scene-gate.cjs'
+              - 'tools/test-site-consistency.cjs'
+              - 'tools/test-docs-changelog.py'
+              - 'tools/prepare-site.py'
+              - 'DEPRECATION.md'
+              - 'CHANGELOG.md'
             website-sitemap:
               - '.github/workflows/ci.yml'
               - 'tools/generate-sitemap.py'
@@ -379,7 +438,10 @@ jobs:
             app-store-scripts=${{ steps.filter.outputs.app-store-scripts }}
             agent-rules-versions=${{ steps.filter.outputs.agent-rules-versions }}
             play-store-scripts=${{ steps.filter.outputs.play-store-scripts }}
+            ci-retry-scripts=${{ steps.filter.outputs.ci-retry-scripts }}
             website-sitemap=${{ steps.filter.outputs.website-sitemap }}
+            website-coherence=${{ steps.filter.outputs.website-coherence }}
+            ar=${{ steps.filter.outputs.ar }}
         run: |
           set -euo pipefail
           bad=0
@@ -430,6 +492,76 @@ jobs:
             exit 0
           fi
           echo "::error::'Detect changed paths' concluded '$RESULT', not 'success'. Every job that needs it was skipped WITHOUT being evaluated, so this run measured nothing — it is not evidence that the tree is green. Re-run the CI workflow for this commit."
+          exit 1
+
+  # ── AR replay on the CI emulator ─────────────────────────────────────────
+  # Every AR demo of the android-demo replays a recorded ARCore session on a
+  # GitHub-hosted x86_64 emulator (KVM, `virtualscene` back camera, `-gpu
+  # guest`) and is graded on its own checks: frames, plane, anchor, model
+  # coverage and brightness. Each shard uploads a board of the demos' last
+  # images (contact-sheet.png) — the counters alone can say "one model" over an
+  # empty room. No phone involved.
+  ar-replay:
+    name: AR replay
+    needs: changes
+    if: >-
+      (inputs.force-all || needs.changes.outputs.ar == 'true')
+      && !contains(github.event.pull_request.labels.*.name, 'skip-ar-bench')
+    uses: ./.github/workflows/ar-emulator.yml
+    with:
+      gpus: '["guest"]'
+
+  # The required check. It always runs, so a PR that touches no AR path gets a
+  # real "not concerned" instead of a check that never reports, and a PR that
+  # does gets the replay's own result. `!cancelled()` for the reason given at
+  # `changes-verdict`.
+  #
+  # Escape hatch for an emergency: the `skip-ar-bench` label. The labels are
+  # read live from the API, so adding the label and re-running this one job is
+  # enough. The skip is written in the job summary and as a warning.
+  # An infrastructure failure inside the replay is already a warning, not a
+  # red (ar-emulator.yml retries once, then reports "not measured").
+  ar-replay-verdict:
+    name: AR replay on the emulator
+    needs: [changes, ar-replay]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Require the AR replay when an AR path changed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          AR: ${{ needs.changes.outputs.ar }}
+          FORCE: ${{ inputs.force-all }}
+          REPLAY: ${{ needs.ar-replay.result }}
+          PR: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$CHANGES" != "success" ]; then
+            echo "::error::'Detect changed paths' concluded '$CHANGES': nothing was evaluated."
+            exit 1
+          fi
+          if [ "$AR" != "true" ] && [ "$FORCE" != "true" ]; then
+            echo "No AR path changed: the AR replay is not concerned."
+            echo "### AR replay: not concerned (no AR path changed), passed without replaying" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ -n "$PR" ] && gh pr view "$PR" --json labels --jq '.labels[].name' | grep -qx skip-ar-bench; then
+            msg="AR bench skipped by the skip-ar-bench label on PR #$PR. Nothing was replayed for this change."
+            echo "::warning::$msg"
+            echo "### ⚠️ $msg" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$REPLAY" = "success" ]; then
+            echo "AR replay: every demo shard is green."
+            exit 0
+          fi
+          echo "::error::AR replay concluded '$REPLAY'. Open the failing shard's summary and its contact-sheet.png artifact."
           exit 1
 
   # ── Changelog fragment format (#3614 postmortem) ─────────────────────────
@@ -501,6 +633,28 @@ jobs:
       - name: Run the offline App Store script tests
         run: python3 -m unittest discover -s .github/scripts -p 'test_app_store_*.py' -v
 
+  # Offline tests for repository routing, CI network settings, the Pages-build
+  # check and the Maven Central 429 rerun. No Gradle invocation.
+  ci-retry-scripts:
+    name: CI retry scripts tests
+    needs: changes
+    if: inputs.force-all || needs.changes.outputs.ci-retry-scripts == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Cone mode also checks out root files, including settings.gradle.
+          sparse-checkout: |
+            .github/scripts
+            .github/actions/setup-gradle
+
+      - name: Run the offline retry-script tests
+        run: bash .github/scripts/test-pages-build-ensure.sh
+
+      - name: Check repository routing and CI network settings without Gradle
+        run: python3 .github/scripts/test_gradle_dependency_policy.py
+
   # ── Agent-rule Maven versions ──────────────────────────────────────────
   agent-rules-versions:
     name: Agent rules Maven version tests
@@ -557,6 +711,25 @@ jobs:
       - name: Generate the sitemap from the real website
         run: python3 tools/generate-sitemap.py --output "$RUNNER_TEMP/sitemap.xml"
 
+  # Same path-filter / skipped behaviour as website-sitemap.
+  website-coherence:
+    name: Website style coherence
+    needs: changes
+    if: inputs.force-all || needs.changes.outputs.website-coherence == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: Check public website style coherence
+        run: |
+          node website-static/tools/check-coherence.mjs
+          node tools/check-docs-coherence.mjs
+          node --test tools/test-website-coherence.cjs tools/test-scene-gate.cjs tools/test-docs-coherence.cjs tools/test-home-journey.cjs tools/test-site-consistency.cjs
+          python3 tools/test-docs-changelog.py
+
   # ── Demo-catalogue parity (#3650) — ADVISORY, never a gate ───────────────
   # `parity-manifest.yml` is the Android↔iOS demo ledger. From #2801 until
   # this job existed, its header named a blocking check in `ci.yml` ->
@@ -607,6 +780,21 @@ jobs:
   # is `cache-read-only` on non-push, so the cache is consistent across them).
   # Trades a few extra runner-minutes for ~3 min wall-clock. All three are
   # required checks on `main` by job name.
+  #
+  # Memory budget for these three 16 GB Linux jobs (Kotlin 2.4.21): compilation
+  # uses a separate Kotlin daemon, inheriting Gradle's 3g heap unless overridden
+  # (https://kotlinlang.org/docs/gradle-compilation-and-caches.html). Gradle 9.9.3
+  # defaults to one worker per CPU (four here); configuration cache also allows
+  # tasks from the same project to overlap, including debug/release. Unit-test
+  # jobs 147945777420 / 147921911521 exhausted that shared heap compiling the
+  # demo's debug/release variants concurrently (ASM analysis of RenderContent
+  # in GalleryModelViewerScreen.kt in the first job). Give Kotlin 4g and cap
+  # Gradle at two workers: 3g Gradle + 4g Kotlin + at most 2 x 2g demo test JVMs
+  # = 11g of heap ceilings, leaving ~5 GB for metaspace, code caches, native
+  # allocations, other workers and the OS. This is a budget, not measured RSS.
+  # Apply the same flags to every invocation below, including bundle/lint/detekt
+  # prerequisites, so later steps reuse the same daemon settings. Keep local
+  # defaults and both demo test variants unchanged.
   build:
     name: Build libraries & samples
     needs: changes
@@ -633,8 +821,10 @@ jobs:
         # separately by snippets-check.yml (llms.txt is `paths-ignore`d here).
         # If this step is ever narrowed to explicit tasks, add
         # `:snippets-check:compileDebugKotlin` so that coverage is kept.
+        # `retry-on-429.sh`: reruns only on a Maven 429 or a plugin that could
+        # not be resolved before any task ran (#5584).
         run: |
-          ./gradlew \
+          bash .github/scripts/retry-on-429.sh ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g \
             assembleDebug \
             :samples:android-demo:assembleDebug \
             :samples:android-tv-demo:assembleDebug \
@@ -671,7 +861,7 @@ jobs:
         if: inputs.force-all || needs.changes.outputs.build-system == 'true'
         env:
           SV_ALLOW_MISSING_SECRETS: "1"
-        run: ./gradlew :samples:android-demo:bundleRelease --stacktrace
+        run: ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g :samples:android-demo:bundleRelease --stacktrace
 
   lint:
     name: Lint
@@ -695,7 +885,8 @@ jobs:
       # the Android source graph without separate library analyses.
       - name: Lint
         if: inputs.force-all || needs.changes.outputs.android == 'true'
-        run: ./gradlew :samples:android-demo:lintDebug --stacktrace
+        # Rerun only on a Maven Central HTTP 429 (job 144324229215, 03/12).
+        run: bash .github/scripts/retry-on-429.sh ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g :samples:android-demo:lintDebug --stacktrace
 
       # detekt is applied to every Kotlin Android/KMP subproject in
       # build.gradle with a hand-tuned config (buildSrc/config/detekt/detekt.yml).
@@ -716,7 +907,10 @@ jobs:
       # What still blocks is the bug-finding rules (potential-bugs,
       # coroutines, exceptions, empty-blocks, dead code).
       - name: Detekt
-        run: ./gradlew :sceneview:detekt :arsceneview:detekt :sceneview-core:detekt :sceneview-compose:detekt :sceneview-web:detekt :samples:android-demo:detekt --stacktrace
+        run: |
+          ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g \
+            :sceneview:detekt :arsceneview:detekt :sceneview-core:detekt \
+            :sceneview-compose:detekt :sceneview-web:detekt :samples:android-demo:detekt --stacktrace
 
       - name: Upload detekt reports
         if: always()
@@ -770,6 +964,18 @@ jobs:
 
       - uses: ./.github/actions/setup-gradle
 
+      # Robolectric resolves its 100+ MB instrumented Android jars at test
+      # runtime, outside Gradle's dependency cache. Hosted runs otherwise hit
+      # Maven Central for them every time and intermittently fail with HTTP 429
+      # (PRs #5384 / #5387). PRs restore the main-written cache but never save.
+      - name: Restore Robolectric runtime jars
+        id: robolectric-cache
+        if: runner.environment != 'self-hosted'
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-unit-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+
       - name: Unit tests
         # Plain `testDebugUnitTest` — the PR pass/fail signal, no coverage
         # instrumentation.
@@ -805,8 +1011,13 @@ jobs:
         # (`androidx.compose.ui:ui-test-manifest`). Fixed by declaring that
         # manifest entry directly in `samples/android-demo/src/main/AndroidManifest.xml`;
         # this task makes a regression of that fix fail a PR.
+        #
+        # `retry-on-429.sh`: Maven Central rate-limits hosted runners (HTTP
+        # 429 on a Robolectric jar cost 2 of 4 PR runs on 2026-12-03). It
+        # reruns this command, at most 3 runs, only when the output shows a
+        # 429; a test failure is returned on the first run.
         run: |
-          ./gradlew \
+          bash .github/scripts/retry-on-429.sh ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g \
             :sceneview:testDebugUnitTest \
             :arsceneview:testDebugUnitTest \
             :sceneview-core:androidTest \
@@ -815,6 +1026,13 @@ jobs:
             :samples:android-demo:testDebugUnitTest \
             :samples:android-demo:testReleaseUnitTest \
             --stacktrace
+
+      - name: Save Robolectric runtime jars
+        if: ${{ github.ref == 'refs/heads/main' && runner.environment != 'self-hosted' && steps.robolectric-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-unit-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
 
       - name: Upload unit test reports
         if: failure()
@@ -889,6 +1107,9 @@ jobs:
       - name: Website studio lighting and colour regressions
         run: node --test tools/test-web-tone-mapping.cjs
 
+      - name: Model resource loading lifecycle regressions
+        run: node --test tools/test-web-model-resource-load.cjs
+
       - name: Build web targets
         run: |
           ./gradlew \
@@ -912,6 +1133,14 @@ jobs:
       # step fires when the sample or the façade it consumes changes.
       - name: Compile desktop demo
         run: ./gradlew :samples:desktop-demo:compileKotlinDesktop --stacktrace
+
+      # sceneview-compose's JVM tests (commonTest + desktopTest): the orbit
+      # maths, the classpath loading of a multi-file glTF and the cancellation
+      # of a model download. Plain JVM tests — no Filament native is loaded.
+      # Until this step no workflow ran them: `desktopTest` was not even
+      # compiled, and commonTest only ran on the iOS simulator leg.
+      - name: sceneview-compose desktop tests
+        run: ./gradlew :sceneview-compose:desktopTest --stacktrace
 
       # BLOCKING since #3085. sceneview-web jsTest covers the pure-JS
       # node/tracker/splat maths (e.g. SplatWebBuffersTest, #2646) that the
@@ -964,6 +1193,14 @@ jobs:
           path: samples/web-demo/test-results/
           if-no-files-found: ignore
 
+      # Reuse the production bundle, webpack from the Kotlin/JS build, and the
+      # runner's Chrome to exercise the tarball in two browser bundlers.
+      - name: Test the packed npm viewer with Vite and webpack
+        working-directory: sceneview-web
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm test
+
   # ── Flutter plugin + demo build ─────────────────────────────────────────
   # Protects the Kotlin 2.0 Compose Compiler plugin wiring in
   # flutter/sceneview_flutter/android/build.gradle. Without this job, a
@@ -995,6 +1232,17 @@ jobs:
           # 9.4.0 — AGP 9.4.0 ships Java 17 bytecode (class major 61), so
           # JDK 17 runs it.
           java-version: "17"
+
+      # This job also runs Robolectric (SDK 28/34) for the plugin's Android
+      # Kotlin tests. Keep a separate key from `unit-test` so parallel main
+      # jobs cannot race to populate one immutable Actions cache entry.
+      - name: Restore Flutter Robolectric runtime jars
+        id: flutter-robolectric-cache
+        if: runner.environment != 'self-hosted'
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-flutter-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
 
       - uses: subosito/flutter-action@v2
         with:
@@ -1073,10 +1321,14 @@ jobs:
       #   * results land under the demo's shared build dir (asserted below),
       #     not under `flutter/sceneview_flutter/android/build`.
       - name: Unit-test the Flutter plugin's Android Kotlin
+        # Rerun only on a Maven Central HTTP 429 (see the Unit tests step);
+        # RETRY_429_LOG keeps the last run's output for the assertion below.
+        env:
+          RETRY_429_LOG: ${{ runner.temp }}/flutter-android-test.log
         run: |
-          set -o pipefail
-          ./gradlew -p samples/flutter-demo/android :flutter_sceneview:testDebugUnitTest \
-            --console=plain --stacktrace 2>&1 | tee "$RUNNER_TEMP/flutter-android-test.log"
+          bash .github/scripts/retry-on-429.sh \
+            ./gradlew -p samples/flutter-demo/android :flutter_sceneview:testDebugUnitTest \
+            --console=plain --stacktrace
 
       # A green Gradle exit is not proof a test ran: an emptied or moved test
       # source set makes the task NO-SOURCE and the build succeeds. Count the
@@ -1116,6 +1368,13 @@ jobs:
             echo "::error::testDebugUnitTest reported success with $RAN tests executed — the suite is empty or its results moved."
             exit 1
           fi
+
+      - name: Save Flutter Robolectric runtime jars
+        if: ${{ github.ref == 'refs/heads/main' && runner.environment != 'self-hosted' && steps.flutter-robolectric-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-flutter-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
 
   # ── KMP core (iOS-only native targets) ──────────────────────────────────
   # `web-desktop` already compiles the JS KMP targets and `build` consumes
@@ -1222,7 +1481,7 @@ jobs:
 
       - uses: ./.github/actions/setup-gradle
 
-      # -Xmx8g, overriding the -Xmx4g in gradle.properties. NOT a precaution:
+      # -Xmx8g, overriding the -Xmx3g in gradle.properties. NOT a precaution:
       # `linkDebugTestIosSimulatorArm64` OOM-killed the Gradle daemon twice at
       # 4g while this test was being written ("Gradle build daemon disappeared
       # unexpectedly"), and it completes at 8g. The Kotlin/Native linker runs

@@ -116,7 +116,7 @@ seems to require a secret, stop and say so instead of improvising.
 | `samples/` | One demo app per platform |
 | `mcp/` | `sceneview-mcp` server + packages |
 
-`DESIGN.md` describes the theme and its tokens.
+**Design: read `DESIGN.md` before any UI, page or style change.** It is the one design reference (creative direction, engineering fundamentals, review gates); values come from generated `website-static/assets/design-tokens.css`.
 
 ## Verification
 

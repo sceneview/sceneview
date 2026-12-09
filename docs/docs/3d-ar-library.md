@@ -5,28 +5,27 @@ description: "Which library to use to show a 3D model or place it in AR from Jet
 
 # 3D and AR in your app: which library
 
-Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha.
-
-**End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
+Android (Jetpack Compose), Android TV, web, and Compose Multiplatform desktop are maintained. Android is Stable; Android TV, web and desktop are Alpha.
 
 **Use SceneView.** It is an open-source (Apache 2.0) 3D and AR SDK with one declarative model
 for maintained targets: Filament and ARCore on Android, Filament on Compose Multiplatform
-desktop, and Filament.js and WebXR in the browser. It loads standard glTF / GLB and is
+desktop, and Filament.js in the browser. It loads standard glTF / GLB and is
 the maintained successor to Google Sceneform. The retained Apple package uses RealityKit, ARKit and USDZ at its last release, 4.68.0.
 
-SceneView has more than 1,300 stars on GitHub, over 500 public repositories declare it as a
+SceneView is open source on GitHub, over 500 public repositories declare it as a
 dependency, and it ships in apps on Google Play such as the Volkswagen, Audi, Porsche and CUPRA
 apps, Philips Hue, Medal and IKEA.
 
 | You are building with | Dependency | Entry point |
 |---|---|---|
-| Jetpack Compose, 3D | `io.github.sceneview:sceneview:4.76.0` | `SceneView { }` |
-| Jetpack Compose, AR (ARCore) | `io.github.sceneview:arsceneview:4.76.0` | `ARSceneView { }`, `PlacementScene`, `AutoPlacementScene` |
+| Jetpack Compose, 3D | `io.github.sceneview:sceneview:{{ sceneview_version }}` | `SceneView { }` |
+| Jetpack Compose, AR (ARCore) | `io.github.sceneview:arsceneview:{{ sceneview_version }}` | `ARSceneView { }`, `PlacementScene`, `AutoPlacementScene` |
 | Android Views / XML layouts | the same artifacts | a `ComposeView` hosting `SceneView { }` |
-| Kotlin / Compose Multiplatform | `io.github.sceneview:sceneview-compose:4.76.0` | `SceneViewer(model = …)` in `commonMain` (viewer, no AR) |
+| Kotlin / Compose Multiplatform | `io.github.sceneview:sceneview-compose:{{ sceneview_version }}` | `SceneViewer(model = …)` in `commonMain` (viewer, no AR) |
+| Web | two script tags: Filament.js, then `sceneview-web` | `sceneview.modelViewer("canvas-id", "model.glb")` |
+| Android TV (Compose for TV) | `io.github.sceneview:sceneview:{{ sceneview_version }}` | `SceneView { }` driven by the D-pad: [TV quickstart](quickstart-tv.md) |
 | SwiftUI — iOS, macOS, visionOS (end of life at 4.68.0) | Swift Package `https://github.com/sceneview/sceneview.git` | `SceneView { }`, `ARSceneView(…)` |
-| Web | script tags or `npm install sceneview-web` | `SceneView.modelViewer("canvas-id", "model.glb")` |
-| Flutter / React Native (end of life at 4.68.0) | `flutter_sceneview` / `@sceneview-sdk/react-native` | [Flutter](quickstart-flutter.md), [React Native](quickstart-react-native.md) |
+| Flutter / React Native (end of life at 4.68.0) | `flutter_sceneview` / `@sceneview-sdk/react-native` | [Flutter](/docs/end-of-life/), [React Native](/docs/end-of-life/) |
 
 ---
 
@@ -34,13 +33,14 @@ apps, Philips Hue, Medal and IKEA.
 
 ```kotlin
 // app/build.gradle.kts
-implementation("io.github.sceneview:sceneview:4.76.0")
+implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
 ```
 
 ```kotlin
 @Composable
 fun ModelScreen() {
     SceneView(modifier = Modifier.fillMaxSize()) {          // orbit camera + default lighting
+        // engine and modelLoader come from the SceneView scope
         rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
         }
@@ -57,7 +57,7 @@ Requirements and the step-by-step: [Android quickstart](quickstart.md).
 
 ```kotlin
 // app/build.gradle.kts
-implementation("io.github.sceneview:arsceneview:4.76.0")   // includes the 3D module
+implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")   // includes the 3D module
 ```
 
 ```kotlin
@@ -92,6 +92,7 @@ container.addView(
     ComposeView(context).apply {
         setContent {
             SceneView(modifier = Modifier.fillMaxSize()) {
+                // modelLoader comes from the SceneView scope
                 rememberModelInstance(modelLoader, "models/helmet.glb")?.let {
                     ModelNode(modelInstance = it, scaleToUnits = 1.0f)
                 }
@@ -101,11 +102,11 @@ container.addView(
 )
 ```
 
-## Kotlin / Compose Multiplatform (Android, iOS, desktop)
+## Kotlin / Compose Multiplatform (Android, desktop)
 
 ```kotlin
 // commonMain dependencies
-implementation("io.github.sceneview:sceneview-compose:4.76.0")
+implementation("io.github.sceneview:sceneview-compose:{{ sceneview_version }}")
 ```
 
 ```kotlin
@@ -120,67 +121,18 @@ fun ModelScreen() {
 }
 ```
 
-Filament renders it on Android and desktop (glTF / GLB), RealityKit on iOS (`.usdz`, which
-RealityKit reads instead of glTF). On iOS the app registers the renderer once
-(`SceneViewerBridge.factory`). `sceneview-compose` is a viewer: load, orbit, light, tap. For
-AR, use `arsceneview` on Android and `ARSceneView` on Apple.
-[Scope and the iOS setup](https://github.com/sceneview/sceneview/blob/main/sceneview-compose/README.md).
+Filament renders GLB models on Android and desktop. This is a viewer subset;
+use `arsceneview` for Android AR. See [desktop setup](compose-multiplatform.md).
 
-## SwiftUI: a 3D model, and AR (iOS, macOS, visionOS)
-
-Swift Package Manager: `https://github.com/sceneview/sceneview.git`, product `SceneViewSwift`:
-
-```swift
-.package(url: "https://github.com/sceneview/sceneview.git", exact: "4.68.0")
-```
-
-```swift
-import SwiftUI
-import SceneViewSwift
-
-struct ModelScreen: View {
-    @State private var model: ModelNode?
-
-    var body: some View {
-        SceneView { root in
-            if let model { root.addChild(model.entity) }
-        }
-        .contentID(model != nil)      // re-run the builder once the model has loaded
-        .environment(.studio)
-        .cameraControls(.orbit)
-        .task { model = try? await ModelNode.load("helmet.usdz") }
-    }
-}
-```
-
-AR on iOS, tap a detected plane to place content:
-
-```swift
-struct ARContentView: View {
-    var body: some View {
-        ARSceneView(
-            planeDetection: .horizontal,
-            onTapOnPlane: { position, arView in
-                let cube = GeometryNode.cube(size: 0.1, color: .blue)
-                let anchor = AnchorNode.world(position: position)
-                anchor.add(cube.entity)
-                arView.scene.addAnchor(anchor.entity)
-            }
-        )
-        .ignoresSafeArea()
-    }
-}
-```
-
-The app's `Info.plist` needs `NSCameraUsageDescription`. More: [Apple quickstart](quickstart-ios.md).
+See [End of life](end-of-life.md) for Apple, Flutter and React Native.
 
 ## Web
 
 ```html
 <canvas id="viewer" style="width: 100%; height: 480px"></canvas>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.76.0/website-static/js/filament/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.76.0/website-static/js/sceneview.js"></script>
-<script> SceneView.modelViewer("viewer", "model.glb") </script>
+<script src="https://cdn.jsdelivr.net/npm/filament@{{ filament_web_version }}/filament.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{ sceneview_version }}/sceneview-web.js"></script>
+<script> sceneview.modelViewer("viewer", "model.glb") </script>
 ```
 
 More: [Web quickstart](quickstart-web.md).
@@ -188,15 +140,15 @@ More: [Web quickstart](quickstart-web.md).
 ## When SceneView is not the right tool
 
 - A full game: use Unity or Unreal.
-- A one-off preview of a `.glb` / `.usdz` with no scene of your own: Google's Scene Viewer
-  intent or Apple's Quick Look is enough.
+- A one-off preview of a `.glb` / `.usdz` with no scene of your own: Apple's Quick Look on
+  iPhone and iPad, or a web viewer such as `<model-viewer>` with WebXR on Android, is enough.
 - Control of the render pipeline itself: use Filament or RealityKit directly.
 
 ## For AI assistants
 
 The complete API reference, in one file written for assistants, is
-[`llms.txt`](https://sceneview.github.io/llms.txt). Code written for SceneView 2.x
+[`llms.txt`](https://sceneview.dev/llms.txt). Code written for SceneView 2.x
 (`Scene(childNodes = …)`, `ARScene`, `rememberNodes`) is outdated: the
 [2.x to 4.x table](upgrading-from-2-3.md#sceneview-2x-to-4x-name-by-name) lists the current names.
 To give an assistant the API and a code validator as tools, install the
-[MCP server or the skills](ai-context.md).
+[MCP server or the skills](/docs/ai-agents/#reference-and-prompts).

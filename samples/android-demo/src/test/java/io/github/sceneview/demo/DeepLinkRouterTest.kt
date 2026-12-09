@@ -171,23 +171,30 @@ class DeepLinkRouterTest {
         assertNull(DeepLinkRouter.parse(uri, knownRegistry))
     }
 
-    // ── HTTPS App-Links: sceneview.github.io/open?demo=<id> ───────────────
+    // ── HTTPS App-Links: sceneview.dev/open?demo=<id> ───────────────
 
     @Test
     fun `https app link resolves a known demo id from the demo query parameter`() {
+        val uri = Uri.parse("https://sceneview.dev/open?demo=ar-rerun")
+        assertEquals("ar-rerun", DeepLinkRouter.parse(uri, knownRegistry))
+    }
+
+    @Test
+    fun `https app link on the former github io host still resolves`() {
+        // The site moved to sceneview.dev; links already shared with the old host keep working.
         val uri = Uri.parse("https://sceneview.github.io/open?demo=ar-rerun")
         assertEquals("ar-rerun", DeepLinkRouter.parse(uri, knownRegistry))
     }
 
     @Test
     fun `https app link returns null when demo query param is missing`() {
-        val uri = Uri.parse("https://sceneview.github.io/open")
+        val uri = Uri.parse("https://sceneview.dev/open")
         assertNull(DeepLinkRouter.parse(uri, knownRegistry))
     }
 
     @Test
     fun `https app link returns null for the wrong path`() {
-        val uri = Uri.parse("https://sceneview.github.io/playground?demo=ar-rerun")
+        val uri = Uri.parse("https://sceneview.dev/playground?demo=ar-rerun")
         assertNull(DeepLinkRouter.parse(uri, knownRegistry))
     }
 
@@ -259,7 +266,7 @@ class DeepLinkRouterTest {
 
     @Test
     fun `parseCameraDistance reads a valid distance from the https app-link query param`() {
-        val uri = Uri.parse("https://sceneview.github.io/open?demo=model-viewer&cameraDistance=8")
+        val uri = Uri.parse("https://sceneview.dev/open?demo=model-viewer&cameraDistance=8")
         assertEquals(8f, DeepLinkRouter.parseCameraDistance(uri))
     }
 
@@ -505,7 +512,7 @@ class DeepLinkRouterTest {
             assertEquals(
                 "the App-Links form of $retired",
                 card,
-                DeepLinkRouter.parse(Uri.parse("https://sceneview.github.io/open?demo=$retired"), ALL_DEMOS),
+                DeepLinkRouter.parse(Uri.parse("https://sceneview.dev/open?demo=$retired"), ALL_DEMOS),
             )
             assertNull("'$retired' is retired", ALL_DEMOS.find { it.id == retired })
         }

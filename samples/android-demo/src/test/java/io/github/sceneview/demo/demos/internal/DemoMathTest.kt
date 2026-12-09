@@ -327,11 +327,11 @@ class DemoMathTest {
 
     @Test
     fun `rotateAroundCentre matches MultiModelDemo display layout`() {
-        // Pin the actual demo's 4 slot offsets at yaw=0 (the default) to lock in the
+        // Pin the actual demo's 3 slot offsets at yaw=0 (the default) to lock in the
         // visible layout. Since #2913 the formation is centred on the world origin
         // (`autoCenterContent = false`), so the offsets ARE the world coordinates:
-        // the oaks at z=-0.45, the front row between z=+0.25 and z=+0.42. The literals live in `parkSlotLayout` below, which is
-        // the single place the layout is pinned.
+        // the oak at z=-0.30, the front row between z=+0.25 and z=+0.42. The layout literals
+        // are pinned in the formation layout test below.
         for ((index, slot) in PARK_SLOTS.withIndex()) {
             val (rx, rz) = DemoMath.rotateAroundCentre(slot.x, slot.z, sceneYaw = 0f)
             // At yaw=0 the rotation is identity.
@@ -345,22 +345,11 @@ class DemoMathTest {
         // One test owns the layout literals, so changing PARK_SLOTS fails HERE — loudly and in one
         // place — instead of leaving the framing assertions describing a formation that no longer
         // exists. Before #2913 the bounds were restated next to the layout and could drift.
-        // MultiModelSection unrolls one `rememberSlugFile` / `rememberFileModelInstance` pair
-        // per slot (fixed composition slots, #1464) while everything else is sized from
-        // PARK_SLOTS. Resizing the layout without matching that unrolling compiles and then
-        // throws IndexOutOfBounds on the first composition — a crash on screen. Pin the count
-        // so it fails in the unit tests, with an instruction, instead.
-        assertEquals(
-            "PARK_SLOTS size changed — add or remove a matching rememberSlugFile / " +
-                "rememberFileModelInstance pair in MultiModelSection before changing this",
-            4,
-            PARK_SLOTS.size,
-        )
+        assertEquals("the retired bench slot must stay removed", 3, PARK_SLOTS.size)
 
         assertEquals(
             listOf(
-                ParkSlot(uid = "d841c3bcc5324daebee50f45619e05fc", x = 0.0f, z = -0.45f, scale = 2.00f),
-                ParkSlot(uid = "378cd6e6f505493aa8e22f68db1cabec", x = -0.05f, z = 0.35f, scale = 0.70f, yaw = 90f),
+                ParkSlot(uid = "d841c3bcc5324daebee50f45619e05fc", x = 0.0f, z = -0.30f, scale = 2.00f),
                 ParkSlot(uid = "6881aa1e84b047d79860fa9297e05e22", x = 0.55f, z = 0.25f, scale = 1.10f),
                 ParkSlot(uid = "42cb7fad10ba44ecbc9ae9cf5fdd63b6", x = -0.62f, z = 0.42f, scale = 0.45f),
             ),
@@ -372,14 +361,47 @@ class DemoMathTest {
         assertEquals(PARK_SLOTS.maxOf { it.scale }, PARK_HEIGHT, eps)
         assertEquals(2.00f, PARK_HEIGHT, eps)
 
-        // The framing box is the union of the slots' `scale` cubes, each centred on its x / z and
-        // standing on the ground plane — recomputed here from the literals above.
-        assertEquals(-1.00f, PARK_BOUNDS.minX, eps)
-        assertEquals(1.10f, PARK_BOUNDS.maxX, eps)
+        // The framing box includes the slots' `scale` cubes, each centred on its x / z and
+        // standing on the ground plane, expanded to include the lawn.
+        assertEquals(1.35f, PARK_LAWN_RADIUS, eps)
+        assertEquals(-1.35f, PARK_BOUNDS.minX, eps)
+        assertEquals(1.35f, PARK_BOUNDS.maxX, eps)
         assertEquals(-1.00f, PARK_BOUNDS.minY, eps)
         assertEquals(1.00f, PARK_BOUNDS.maxY, eps)
-        assertEquals(-1.45f, PARK_BOUNDS.minZ, eps)
-        assertEquals(0.80f, PARK_BOUNDS.maxZ, eps)
+        assertEquals(-1.35f, PARK_BOUNDS.minZ, eps)
+        assertEquals(1.35f, PARK_BOUNDS.maxZ, eps)
+    }
+
+    @Test
+    fun `spinning oak feet keep at least fifteen centimetres of lawn margin`() {
+        // Measured on the streamed oak GLB at scaleToUnits=2.0 and centerOrigin=(0,-1,0):
+        // vertices in the lowest 8 % of its height reach 0.63 m from the model pivot.
+        val oak = PARK_SLOTS.first()
+        val sweptFeetRadius = hypot(oak.x, oak.z) + 0.63f
+        assertTrue("oak feet reach $sweptFeetRadius m", PARK_LAWN_RADIUS - sweptFeetRadius >= 0.15f)
+    }
+
+    @Test
+    fun `spinning oak secondary trunks keep six centimetres of lawn margin`() {
+        // Measured on the real GLB at 20 % of its height; the canopy may overhang above it.
+        val oak = PARK_SLOTS.first()
+        val sweptTrunkRadius = hypot(oak.x, oak.z) + 0.99f
+        assertEquals(0.06f, PARK_LAWN_RADIUS - sweptTrunkRadius, eps)
+    }
+
+    @Test
+    fun `park feet stay separate throughout independent model rotation`() {
+        // Oak and lamp foot radii come from the streamed assets. Bound the fern conservatively
+        // by its entire scaleToUnits cube's horizontal half-diagonal, including every yaw.
+        val footRadii = listOf(0.63f, 0.10f, hypot(PARK_SLOTS[2].scale / 2f, PARK_SLOTS[2].scale / 2f))
+        for (i in PARK_SLOTS.indices) {
+            for (j in i + 1 until PARK_SLOTS.size) {
+                val a = PARK_SLOTS[i]
+                val b = PARK_SLOTS[j]
+                val gap = hypot(a.x - b.x, a.z - b.z) - footRadii[i] - footRadii[j]
+                assertTrue("slots $i and $j foot envelopes overlap: gap=$gap m", gap > 0f)
+            }
+        }
     }
 
     @Test
@@ -417,7 +439,7 @@ class DemoMathTest {
     }
 
     @Test
-    fun `parkCamera keeps every corner of the formation inside the visible band`() {
+    fun `parkCamera keeps the formation and entire lawn inside the visible band`() {
         // The defect in #3923: the old cover distance (~2.1 m) put the lens inside the streamed
         // trees and cropped the bundled fallbacks to two lanterns. Every corner of PARK_BOUNDS
         // (an upper bound of whatever stands in the slots) must project inside the band between
@@ -439,7 +461,12 @@ class DemoMathTest {
             val camera = parkCamera(w, h, top, bottom)
             val bandTop = 1f - 2f * top / h
             val bandBottom = -1f + 2f * bottom / h
-            for (corner in parkCorners()) {
+            val lawnRim = (0 until 360).map { degrees ->
+                val angle = Math.toRadians(degrees.toDouble())
+                Position(PARK_LAWN_RADIUS * cos(angle).toFloat(), PARK_BOUNDS.minY,
+                    PARK_LAWN_RADIUS * sin(angle).toFloat())
+            }
+            for (corner in parkCorners() + lawnRim) {
                 val (x, y, depth) = project(camera, corner, aspect = w / h)
                 val where = "viewport ${w}x$h corner $corner"
                 assertTrue("$where is behind the near plane (depth $depth)", depth > DemoMath.DEFAULT_NEAR_PLANE)
@@ -538,7 +565,7 @@ class DemoMathTest {
         // streamed file:// URI. glTF is +Y up: a placement may turn a model, never tip it.
         val bundled = bundledModel("models").listFiles { file -> file.extension == "glb" }!!
             .map { "models/${it.name}" }
-        assertTrue("the helmet must be among $bundled", DemoMath.HELMET_ASSET in bundled)
+        assertTrue("the Vespa must be among $bundled", DemoMath.PLACEMENT_SUBJECT_ASSET in bundled)
         for (path in bundled + "file:///data/user/0/app/cache/streamed.glb") {
             val rotation = Quaternion.fromEuler(DemoMath.placementRotationFor(path))
             assertEquals("$path tilt", 0f, PlacementRotation.tiltDegrees(rotation), 1e-4f)
@@ -546,14 +573,14 @@ class DemoMathTest {
     }
 
     @Test
-    fun `the helmet stands in AR the way the Model Viewer shows it`() {
+    fun `the Vespa stands in AR the way the Model Viewer shows it`() {
         // Whatever up-axis conversion the file carries in its node rotations, gltfio applies it
-        // on load, which is why the Model Viewer — no correction at all — shows the helmet
+        // on load, which is why the Model Viewer — no correction at all — shows the Vespa
         // upright. The AR placement must keep exactly those axes.
-        val root = glbRootRotation(bundledModel(DemoMath.HELMET_ASSET))
+        val root = glbRootRotation(bundledModel(DemoMath.PLACEMENT_SUBJECT_ASSET))
         val viewer = root
-        val ar = Quaternion.fromEuler(DemoMath.placementRotationFor(DemoMath.HELMET_ASSET)) * root
-        assertSameAxes("helmet AR vs viewer", viewer, ar)
+        val ar = Quaternion.fromEuler(DemoMath.placementRotationFor(DemoMath.PLACEMENT_SUBJECT_ASSET)) * root
+        assertSameAxes("Vespa AR vs viewer", viewer, ar)
 
         // The regression (#3735): the #1477 correction undid that conversion and tipped the
         // helmet's up axis a full 90° — on its back, visor to the ceiling, in AR only.
@@ -733,7 +760,7 @@ class DemoMathTest {
     @Test
     fun `floatHoverY never leaves the bob envelope`() {
         // Sample a whole period densely: the hover must stay within ±bob of the rest height,
-        // so the floating box can never drift into the floor or the wall TV.
+        // so the floating car can never drift into the floor or the wall clock.
         for (i in 0..200) {
             val t = floatPeriod * i / 200
             val y = DemoMath.floatHoverY(t)
@@ -751,61 +778,20 @@ class DemoMathTest {
     }
 
     @Test
-    fun `floatHoverY box faces clear the landed box and stay below the wall TV`() {
-        // Asserts on box FACES, never on centres: a centre comparison is satisfied by two boxes
-        // that visibly interpenetrate, so it cannot testify to any clearance (#2961 — the
-        // predecessor of this test compared centres while its comment claimed a face clearance).
-        // Box edge is 0.38 m (BOX_EDGE_METERS in the demo), so the half-edge is 0.19 m; the demo
-        // seats the grounded box at (half-edge + hop) and the floating box at floatHoverY().
-        val boxHalfEdge = 0.38f / 2f
-        val groundedLandedTop = boxHalfEdge + boxHalfEdge
-        val groundedPeakTop = boxHalfEdge + DemoMath.CONTACT_BOUNCE_MAX_HEIGHT_METERS + boxHalfEdge
-        val floatingLowestBottom = floatCenter - floatBob - boxHalfEdge
-        val floatingLowestTop = floatCenter - floatBob + boxHalfEdge
-        val floatingHighestTop = floatCenter + floatBob + boxHalfEdge
+    fun `floatHoverY lantern stays above the floor and its label stays below the wall clock`() {
+        val height = io.github.sceneview.demo.demos.SUBJECT_HEIGHT_METERS
+        val floorClearance = io.github.sceneview.demo.demos.SUBJECT_FLOAT_BASE_METERS
+        val center = height / 2f + floorClearance
+        val floatingLowestBottom = center - floatBob - height / 2f
+        val floatingHighestTop = center + floatBob + height / 2f
+        assertTrue("the floating subject never touches the floor", floatingLowestBottom > eps)
 
-        // 1. Floor of the design: the floating box's bottom face never sinks below the grounded
-        // box's top face at its LANDING pose. Measured clearance is 0.000 m — the two faces are
-        // exactly flush (0.38 m), so this bound is knife-edge and any downward drift breaks it.
-        val landedClearance = floatingLowestBottom - groundedLandedTop
-        assertTrue(
-            "floating bottom ($floatingLowestBottom m) must not sink below the landed box's top " +
-                "($groundedLandedTop m) — clearance ${landedClearance} m, must be >= 0.000 m",
-            landedClearance >= -eps,
-        )
-
-        // 2. And the honest converse: over the PEAK of the hop there is NO clearance at all. The
-        // grounded box's top face rises 0.340 m ABOVE the floating box's lowest bottom face; the
-        // silhouettes overlap in screen-Y and are told apart only by their 0.38 m X separation.
-        // Pinned so the KDoc's stated overlap can never quietly stop matching the constants.
-        assertEquals(
-            "grounded peak top ($groundedPeakTop m) vs floating lowest bottom " +
-                "($floatingLowestBottom m): overlap must be 0.340 m, not a clearance",
-            0.340f,
-            groundedPeakTop - floatingLowestBottom,
-            eps,
-        )
-
-        // 3. What actually carries the "aloft" reading at every phase is the TOP-face ordering:
-        // the floating box's top face at its lowest still clears the grounded box's top face at
-        // its highest by 0.040 m, so the hopping twin never overtakes it.
-        val topMargin = floatingLowestTop - groundedPeakTop
-        assertTrue(
-            "floating top at the bottom of the bob ($floatingLowestTop m) must stay above the " +
-                "grounded top at the peak of the hop ($groundedPeakTop m) — margin ${topMargin} m, " +
-                "expected 0.040 m",
-            topMargin > eps,
-        )
-        assertEquals("top-face margin, metres", 0.040f, topMargin, eps)
-
-        // 4. Headroom: the floating box's top face stays 0.070 m below the wall TV's bottom edge
-        // (TV centre y = 1.3 m, height 0.74 m → bottom 0.93 m) so they never visually overlap.
-        val tvMargin = 0.93f - floatingHighestTop
-        assertTrue(
-            "floating box top ($floatingHighestTop m) must stay below the TV bottom (0.93 m) — " +
-                "margin ${tvMargin} m, expected 0.070 m",
-            tvMargin > eps,
-        )
-        assertEquals("wall-TV headroom, metres", 0.070f, tvMargin, eps)
+        val labelGap = io.github.sceneview.demo.demos.CONTACT_LABEL_GAP_METERS
+        val labelHalfHeight = io.github.sceneview.demo.demos.CONTACT_LABEL_HEIGHT_METERS / 2f
+        assertTrue("the label's bottom clears the subject", labelGap > labelHalfHeight)
+        val clockBottom = io.github.sceneview.demo.demos.FRAME_CENTER_Y_METERS -
+            io.github.sceneview.demo.demos.FRAME_HEIGHT_METERS / 2f
+        assertTrue("the label stays below the clock", floatingHighestTop + labelGap + labelHalfHeight < clockBottom - eps)
     }
+
 }

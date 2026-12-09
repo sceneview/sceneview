@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal.spatial
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -46,9 +47,9 @@ enum class SpatialPlacement {
     @SerialName("table") TABLE,
 }
 
-/** Bundled glTF models from assets/manifest.json. Asset geometry retains its authored metre scale. */
+/** Bundled glTF models from assets/manifest.json. Physical preview size comes from DemoSubjects. */
 object SpatialAssets {
-    val paths = mapOf("wishbone-chair" to "models/wishbone_chair.glb")
+    val paths = mapOf("antique-ceramic-vase" to DemoSubjects.spatialAnswer.assetPath)
 }
 
 enum class SpatialError {

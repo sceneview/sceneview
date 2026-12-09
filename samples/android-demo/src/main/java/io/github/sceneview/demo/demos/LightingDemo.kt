@@ -2,6 +2,8 @@
 
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.placement.extentScaledTo
+import io.github.sceneview.math.Size
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,7 +22,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.BlurOn
 import androidx.compose.material.icons.filled.Lens
 import androidx.compose.material.icons.filled.Pause
@@ -56,6 +57,8 @@ import com.google.android.filament.LightManager
 import com.google.android.filament.View.AntiAliasing
 import com.google.android.filament.View.Dithering
 import dev.romainguy.kotlin.math.length
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SceneView
 import io.github.sceneview.createEnvironment
@@ -66,6 +69,7 @@ import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.LoadingScrim
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.LightingStage
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.demos.internal.LightingStageFloor
 import io.github.sceneview.demo.demos.internal.StageFade
 import io.github.sceneview.demo.demos.internal.rememberResidentEnvironment
@@ -78,12 +82,14 @@ import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.colorOf
 import io.github.sceneview.node.DynamicSkyNode
 import io.github.sceneview.node.FogNode
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
@@ -179,7 +185,6 @@ fun LightingDemo(onBack: () -> Unit) {
     var keyColor by remember { mutableStateOf(LightingStage.keyColors.first()) }
     var fillEnabled by remember { mutableStateOf(true) }
     var rimEnabled by remember { mutableStateOf(true) }
-    var showMarkers by remember { mutableStateOf(true) }
 
     var hour by remember { mutableFloatStateOf(DEFAULT_HOUR) }
     var haze by remember { mutableFloatStateOf(DEFAULT_HAZE) }
@@ -224,36 +229,22 @@ fun LightingDemo(onBack: () -> Unit) {
     // Held here because `ReflectionProbeNode` writes the probe's IBL into the Filament scene.
     val scene: FilamentScene = rememberScene(engine)
     val heroInstance = rememberModelInstance(modelLoader, LightingStage.HERO_MODEL)
+    val heroExtent = remember(heroInstance) {
+        heroInstance?.extentScaledTo(LightingStage.HERO_UNITS) ?: Size(LightingStage.HERO_UNITS)
+    }
+    val heroFootprint = maxOf(heroExtent.x, heroExtent.z)
+    val heroBaseY = LightingStage.FLOOR_TOP + 0.001f
+    val heroCenterY = heroBaseY + heroExtent.y / 2f
+    val stageHeight = maxOf(heroExtent.y, LightingStage.PROBE_RADIUS * 2f)
+    val orbitTarget = Position(y = heroBaseY + stageHeight / 2f)
     val orbitRadius = rememberFitOrbitRadius(
-        extentX = LightingStage.SUBJECT_EXTENT_X,
-        extentY = LightingStage.SUBJECT_EXTENT_Y,
-        extentZ = LightingStage.SUBJECT_EXTENT_Z,
+        extentX = maxOf(LightingStage.SUBJECT_EXTENT_X, heroFootprint),
+        extentY = stageHeight,
+        extentZ = maxOf(heroFootprint, (LightingStage.PROBE_OFFSET_Z + LightingStage.PROBE_RADIUS) * 2f),
         elevationDegrees = LightingStage.ORBIT_ELEVATION_DEGREES,
+        fill = 0.82f,
     )
 
-    // The chrome probe: a mirror. Metallic 1 / roughness ~0 is the ball that shows what the
-    // environment *is*, which is what makes an IBL rotation legible.
-    val chromeMaterial = rememberMaterialInstance(
-        materialLoader,
-        color = Color.White,
-        metallic = 1f,
-        roughness = 0.05f,
-        reflectance = 1f,
-    )
-    // The matte probe: a diffuse grey. Its terminator is the key direction and the softness of
-    // that terminator is the source size — the ball a gaffer reads the light off.
-    val matteMaterial = rememberMaterialInstance(
-        materialLoader,
-        color = Color(0xFFB9BEC6),
-        metallic = 0f,
-        roughness = 0.85f,
-        reflectance = 0.35f,
-    )
-    // Markers are unlit so a light's own marker never goes dark when the light turns away from
-    // the camera — the marker's job is "the source is here", not "the source is lit".
-    val keyMarkerMaterial = rememberUnlitMaterialInstance(materialLoader, keyColor.swatch)
-    val fillMarkerMaterial = rememberUnlitMaterialInstance(materialLoader, FILL_MARKER_COLOR)
-    val rimMarkerMaterial = rememberUnlitMaterialInstance(materialLoader, RIM_MARKER_COLOR)
 
     // ── Sun clock ────────────────────────────────────────────────────────────────────────────
     // *Animate* animates the rig, not only the camera: on the Sun rig the clock runs, so the sun
@@ -443,6 +434,10 @@ fun LightingDemo(onBack: () -> Unit) {
         LightingStage.RIM_ELEVATION_DEGREES,
     )
 
+    // Wakes the on-demand loop for Recenter's ease home, which `SceneView` cannot see happen.
+    val renderInvalidator = rememberRenderInvalidator()
+    val recenter = rememberCameraRecenter()
+
     DemoScaffold(
         title = stringResource(R.string.demo_lighting_title),
         onBack = onBack,
@@ -477,7 +472,6 @@ fun LightingDemo(onBack: () -> Unit) {
             keyColor = LightingStage.keyColors.first()
             fillEnabled = true
             rimEnabled = true
-            showMarkers = true
             hour = DEFAULT_HOUR
             haze = DEFAULT_HAZE
             exposure = LightingStage.EXPOSURE_DEFAULT
@@ -494,16 +488,6 @@ fun LightingDemo(onBack: () -> Unit) {
             fogColor = LightingStage.fogColors.first()
         },
         dock = listOf(
-            DockItem(
-                icon = Icons.Filled.Cloud,
-                label = "Sky",
-                // Only the image rig owns this choice: the studio has no sky by definition and
-                // the sun rig's sky *is* the demonstration. A dock item that silently does
-                // nothing is worse than one that says it cannot.
-                enabled = rig == LightingRig.Image,
-                selected = skyVisible,
-                onClick = { showSky = !showSky },
-            ),
             DockItem(
                 icon = if (orbiting) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 label = "Animate",
@@ -524,6 +508,10 @@ fun LightingDemo(onBack: () -> Unit) {
                 selected = probeEnabled,
                 onClick = { setProbeEnabled(!probeEnabled) },
             ),
+            // Recenter took Sky's place: the dock holds four, the camera keeps the user's framing
+            // after a drag for good, and Sky — enabled on one rig of three — is the Image rig's
+            // own switch in Settings already. Last, next to Settings, as on every screen.
+            recenterDockItem(recenter),
         ),
         controls = {
             RigSelector(rig) { next ->
@@ -617,11 +605,7 @@ fun LightingDemo(onBack: () -> Unit) {
                         checked = rimEnabled,
                         onCheckedChange = { rimEnabled = it },
                     )
-                    SwitchRow(
-                        label = stringResource(R.string.demo_lighting_markers),
-                        checked = showMarkers,
-                        onCheckedChange = { showMarkers = it },
-                    )
+
                 }
 
                 LightingRig.Sun -> {
@@ -741,7 +725,7 @@ fun LightingDemo(onBack: () -> Unit) {
                     // Re-solve the fade when a pinch or drag has moved the eye, so zooming out
                     // never brings the floor's edge back into view. With fog on, `FogNode` owns
                     // the view's fog and the fade stays out of its way.
-                    val distance = length(cameraNode.worldPosition)
+                    val distance = length(cameraNode.worldPosition - orbitTarget)
                     if (!fogEnabled && !(abs(distance - eyeDistance[0]) < EYE_DISTANCE_EPSILON)) {
                         eyeDistance[0] = distance
                         StageFade.apply(
@@ -757,6 +741,7 @@ fun LightingDemo(onBack: () -> Unit) {
                 engine = engine,
                 view = view,
                 scene = scene,
+                renderInvalidator = renderInvalidator,
                 modelLoader = modelLoader,
                 materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
@@ -776,13 +761,16 @@ fun LightingDemo(onBack: () -> Unit) {
                 // the orbit pivot.
                 autoCenterContent = false,
                 cameraManipulator = rememberHeroOrbitCameraManipulator(
+                    recenterGeneration = recenter.generation,
+                    requestRender = renderInvalidator::requestRender,
                     trigger = orbiting && heroInstance != null,
                     radius = orbitRadius,
                     yHeight = LightingStage.orbitHeight(orbitRadius),
                     durationMillis = LightingStage.ORBIT_DURATION_MILLIS,
                     staticYaw = LightingStage.STATIC_YAW,
+                    target = orbitTarget,
                     // Keeps an upward drag from carrying the camera under the floor (#3794).
-                    maxPolarDegrees = LightingStage.maxOrbitPolarDegrees(orbitRadius),
+                    maxPolarDegrees = LightingStage.maxOrbitPolarDegrees(orbitRadius, orbitTarget.y),
                 ),
             ) {
                 // ── Reflections and fog, on whichever rig is up ──────────────────────────────
@@ -809,22 +797,19 @@ fun LightingDemo(onBack: () -> Unit) {
                 // ── The stage ────────────────────────────────────────────────────────────────
                 LightingStageFloor()
                 heroInstance?.let { instance ->
-                    ModelNode(
-                        modelInstance = instance,
-                        scaleToUnits = LightingStage.HERO_UNITS,
-                    )
+                    // Centre before rotating: an off-origin GLB must turn about its own bounds,
+                    // not swing out of frame around its authored pivot.
+                    Node(
+                        position = Position(y = heroCenterY),
+                        rotation = Rotation(y = LightingStage.HERO_YAW_DEGREES),
+                    ) {
+                        ModelNode(
+                            modelInstance = instance,
+                            scaleToUnits = LightingStage.HERO_UNITS,
+                            centerOrigin = Position(),
+                        )
+                    }
                 }
-                SphereNode(
-                    radius = LightingStage.PROBE_RADIUS,
-                    materialInstance = chromeMaterial,
-                    position = LightingStage.chromeProbePosition,
-                )
-                SphereNode(
-                    radius = LightingStage.PROBE_RADIUS,
-                    materialInstance = matteMaterial,
-                    position = LightingStage.matteProbePosition,
-                )
-
                 // ── The rig ──────────────────────────────────────────────────────────────────
                 when (rig) {
                     // Image-based: the environment *is* the rig. Nothing analytic is added, which
@@ -872,27 +857,7 @@ fun LightingDemo(onBack: () -> Unit) {
                                 },
                             )
                         }
-                        if (showMarkers) {
-                            SphereNode(
-                                radius = LightingStage.MARKER_RADIUS,
-                                materialInstance = keyMarkerMaterial,
-                                position = keyPosition,
-                            )
-                            if (fillEnabled) {
-                                SphereNode(
-                                    radius = LightingStage.MARKER_RADIUS,
-                                    materialInstance = fillMarkerMaterial,
-                                    position = fillPosition,
-                                )
-                            }
-                            if (rimEnabled) {
-                                SphereNode(
-                                    radius = LightingStage.MARKER_RADIUS,
-                                    materialInstance = rimMarkerMaterial,
-                                    position = rimPosition,
-                                )
-                            }
-                        }
+
                     }
 
                     LightingRig.Sun -> DynamicSkyNode(
@@ -1091,7 +1056,7 @@ private const val DEFAULT_FOG_DENSITY = 0.12f
 private const val FOG_DENSITY_MAX = 0.6f
 
 /** The photo-studio HDR: a dark surround with a few big softboxes, so it fills without modelling. */
-private const val STUDIO_ENVIRONMENT_FILE = "environments/studio_warm_2k.hdr"
+private val STUDIO_ENVIRONMENT_FILE = requireNotNull(DemoSubjects.lighting.environment?.alternate)
 
 /** Ambient floor under the studio rig, lux. Enough that a shadow is dark, not empty. */
 private const val STUDIO_IBL_INTENSITY = 1_800f

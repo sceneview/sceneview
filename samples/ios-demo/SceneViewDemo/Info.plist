@@ -79,17 +79,13 @@
 	<key>UISupportsDocumentBrowser</key>
 	<false/>
 	<!--
-		Open a 3D file from Files, Mail, Messages or any share sheet.
-
-		`LSSupportsOpeningDocumentsInPlace` means the system hands over a
-		security-scoped URL to the original file instead of copying it into the
-		app's Inbox — so opening a 500 MB scan does not duplicate it, and the
-		document browser shows the app as a handler. `OpenedFileViewer` still
-		copies to a temp file before parsing (see its doc comment): the scoped
-		URL is only valid for the duration of the access, and a parse can outlive
-		it.
+		Open a model in place from Files, Mail or Messages. OpenedDocument reads
+		the security-scoped original once to make its temporary 3D and AR copy.
 	-->
 	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<!-- Files shares all of Documents. The demo stores its saved photos and videos in captures/. -->
+	<key>UIFileSharingEnabled</key>
 	<true/>
 	<key>CFBundleDocumentTypes</key>
 	<array>
@@ -370,12 +366,12 @@
 	<key>SketchfabAPIKey</key>
 	<string>$(SKETCHFAB_API_KEY)</string>
 	<!--
-		Deep-link entry: scan a QR code on sceneview.github.io / README /
+		Deep-link entry: scan a QR code on sceneview.dev / README /
 		docs and land directly on the matching demo screen. Custom scheme
 		mirrors the Android intent-filter (`AndroidManifest.xml`).
 		See .claude/plans/rerun-deeplinks-and-qr.md for the full plan and
 		the verified-Universal-Links follow-up that needs a TEAM_ID +
-		`apple-app-site-association` published on github.io.
+		`apple-app-site-association` published on sceneview.dev.
 	-->
 	<key>CFBundleURLTypes</key>
 	<array>

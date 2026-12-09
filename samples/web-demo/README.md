@@ -39,18 +39,16 @@ navigation rail on desktop, a chip row above a bottom sheet on phones.
 
 Also:
 
-- **WebXR AR/VR** — enter immersive AR or VR sessions (when the browser
-  supports WebXR).
 - **Deep linking** — a `#double-pendulum` (or `#physics`) URL fragment opens
   the Physics tab directly, mirroring the `sceneview://demo/double-pendulum`
   deep link the Android and iOS demos honour.
 - **Material 3, light and dark** — system font, M3 colour roles from one
   source colour, following `prefers-color-scheme`; mobile-first at 412 px.
 - **Analytics** — loads the site's `/assets/analytics.js` and sends
-  `model_select`, `tab_click`, `ar_enter` and `cta_click` ("Use it in your
-  app") events; a no-op where `gtag` is absent (local runs, tests).
+  `model_select`, `tab_click` and `cta_click` ("Use it in your app")
+  events; a no-op where `gtag` is absent (local runs, tests).
 - **Update snackbar** — surfaces a "Reload to update" prompt when
-  `sceneview.github.io/version.json` reports a newer build.
+  `sceneview.dev/version.json` reports a newer build.
 
 ## Run
 
@@ -160,4 +158,3 @@ result consumed by the autonomous device-QA orchestrator runner (issue #1566).
 ## Requirements
 
 - WebGL2-compatible browser (~95% coverage)
-- WebXR for AR/VR where available (Chrome Android, Quest Browser, etc.)

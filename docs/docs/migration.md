@@ -1,22 +1,29 @@
 ---
 title: Migration Guide
-description: "Migration guides for SceneView: 3.6.x to 4.0.0 Rerun integration, 3.5.x to 3.6.0 API simplification, and 2.x to 3.x full rewrite."
+description: "Upgrade SceneView: what to read from 2.x, 3.x, an older 4.x release, Sceneform or an end-of-life platform, then the release-to-release notes, newest first."
 ---
 
 # Migration Guide
 
-Sections run from the newest release down to the oldest. **Coming from SceneView 2.x?** Start at
-[SceneView 2.x to 3.x](#sceneview-2x-to-3x), then read the newer sections above it for anything
-your app uses.
-For a shorter path from 2.3.0–2.3.4, with the Filament and ARCore updates and the
-`Engine.nDestroyEngine` ANR, see [Upgrading from 2.3.x](upgrading-from-2-3.md).
+Upgrade straight to the current **{{ sceneview_version }}** release. Find where you come from:
+
+| You come from | Read |
+|---|---|
+| SceneView 2.x or 3.x | [Upgrading from 2.3.x](upgrading-from-2-3.md): API replacements and build requirements. Do not install an intermediate 3.x release. |
+| An older 4.x release | The sections below between your version and the current one, newest first. |
+| Sceneform | [Sceneform replacement](sceneform-replacement.md) |
+| SceneViewSwift, `flutter_sceneview` or `@sceneview-sdk/react-native` | [End of life](end-of-life.md): these packages stopped at 4.68.0. |
+
+The sections below are historical release-to-release notes, newest first. The
+2.x-to-3.x section explains the original Compose transition; apply those API changes
+while targeting the current 4.x dependency.
 
 SceneView is open source and maintained by its community. If your app ships with it, you can
 support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
-## Android camera permission recovery — `SettingsWithRequest`
+## SceneView 4.69.x to 4.70.0 (Android) — camera permission recovery `SettingsWithRequest`
 
 Replace `ARCameraPermissionRecovery.RequestWithSettings` (4.69.6 and 4.69.7) with
 `ARCameraPermissionRecovery.SettingsWithRequest`. Settings remains the primary action and
@@ -26,7 +33,7 @@ and existing source still compiles. The enum still has three entries, in the sam
 
 ## SceneView 4.53.x to 4.54.0 (Android) — `rememberMediaPlayer` returns a `MediaPlayerState`
 
-### The video player is prepared off the main thread, and says when it fails ([#4388](https://github.com/sceneview/sceneview/issues/4388))
+### The video player is prepared off the main thread, and says when it fails
 
 `rememberMediaPlayer` used to call the blocking `MediaPlayer.prepare()` during composition — a
 frozen frame for a long clip, an ANR for a slow one — and turned every failure into `null`, which
@@ -101,7 +108,7 @@ SceneView {
   `prepareAsync()` and hand it over from `setOnPreparedListener`; `MediaPlayer.create(…)` and
   `prepare()` inside `remember { }` block the main thread exactly as the old helper did.
 
-### `Node.worldRotation` reads the same Euler angles as `Node.rotation` ([#3745](https://github.com/sceneview/sceneview/issues/3745))
+### `Node.worldRotation` reads the same Euler angles as `Node.rotation`
 
 Through 4.53.0 the two getters used two conventions. `rotation` is ZYX and reads back what was
 written; the `worldRotation` getter returned kotlin-math's `Mat4.rotation`, which is YXZ with the
@@ -130,7 +137,7 @@ both setters and what is drawn on screen are untouched.
 
 ## SceneView 4.37.x to 4.38.0 (Android) — `isRendering` replaced by `frameRatePolicy`
 
-### `SceneView(isRendering:)` is removed; render-on-demand is the default ([#3108](https://github.com/sceneview/sceneview/issues/3108))
+### `SceneView(isRendering:)` is removed; render-on-demand is the default
 
 A `SceneView` no longer renders every vsync for as long as it is composed. The new
 `frameRatePolicy` parameter defaults to `FrameRatePolicy.OnDemand()`: the library tracks what makes
@@ -188,7 +195,7 @@ on each render-loop tick, even when the GPU declines to present; `maxFps` still 
   parks with the rest of the scene. A `VideoNode` answers the same way, plus a direct read of
   `player.isPlaying`.
 - Pre-compiled consumers must recompile. A caller passing nine or more **positional** arguments
-  gets a type error at slot 9 rather than a silent behaviour change — the slot went from `Boolean`
+  gets a type error at slot 9 rather than a silent behavior change — the slot went from `Boolean`
   to `FrameRatePolicy`.
 - `maxFps` is new, and it is an argument of both modes rather than a policy of its own:
   `OnDemand(maxFps = 30)` renders on demand and, when it does render, never faster than 30 fps;
@@ -333,7 +340,7 @@ The callback you drive from keeps the loop awake; the callback you watch from do
 | `SceneView(onFrame = …)` | after its frame was presented | **none** — it is an observer |
 | `node.onFrame = { … }` | before the frame is drawn | **pins** — a non-null slot asks for a frame every tick |
 
-`Node.onFrame` is a *driver*: `PhysicsNode` steps its simulation there, and a driver that only runs
+`Node.onFrame` is a *driver*: custom per-frame simulations and procedural motion step there, and a driver that only runs
 when a frame happens could never produce the first one. So setting it is read as "keep rendering",
 and `node.onFrame = null` is how you stop asking. A transform written there is on screen in the same
 frame — it runs ahead of the GPU submit, not after it.
@@ -351,14 +358,14 @@ Two consequences worth knowing before you go looking for a leak:
 
 ---
 
-## SceneView 4.14.x to 4.15.1 (iOS) — native Apple camera modes added to `CameraControlMode`
+## SceneView 4.14.x to 4.15.1 (iOS, end of life) — native Apple camera modes added to `CameraControlMode`
 
-### Three new `CameraControlMode` cases — `.none`, `.tilt`, `.dolly` ([#1049](https://github.com/sceneview/sceneview/issues/1049))
+### Three new `CameraControlMode` cases — `.none`, `.tilt`, `.dolly`
 
 `CameraControlMode` now exposes three **native Apple** cases that delegate to
 `realityViewCameraControls(_:)` introduced in iOS 18 / macOS 15:
 
-| New case | Behaviour | SDK requirement |
+| New case | Behavior | SDK requirement |
 |---|---|---|
 | `.none` | Disables all gesture interaction | iOS 18+, macOS 15+ |
 | `.tilt` | Tilt camera up/down about horizontal axis | iOS 18+, macOS 15+ |
@@ -390,13 +397,12 @@ a "no gestures" mode by disabling the modifier entirely, you can now use
 
 ## SceneView 4.10.x to 4.11.0 (Android) — `CloudAnchorNode.host()` returns `HostCloudAnchorFuture`
 
-### `CloudAnchorNode.host()` now returns the underlying ARCore `HostCloudAnchorFuture` ([#1768](https://github.com/sceneview/sceneview/pull/1768))
+### `CloudAnchorNode.host()` now returns the underlying ARCore `HostCloudAnchorFuture`
 
 Pre-v4.11.0, `CloudAnchorNode.host(session, ttlDays, onCompleted)` returned `Unit`
 and stored the in-flight future privately — apps had no way to cancel a pending
 host request when the UI scope was leaving. The network round-trip ran to
-completion regardless, accruing a Google Cloud billing event whether or not the
-caller was still listening.
+completion regardless, whether or not the caller was still listening.
 
 v4.11.0 surfaces the underlying ARCore [`HostCloudAnchorFuture`](https://developers.google.com/ar/reference/java/com/google/ar/core/HostCloudAnchorFuture)
 as the return value so callers can cancel via `future.cancel()` — typically from
@@ -404,14 +410,12 @@ as the return value so callers can cancel via `future.cancel()` — typically fr
 `CloudAnchorNode.resolve(...)`, `TerrainAnchorNode.resolve(...)`, and
 `RooftopAnchorNode.resolve(...)`.
 
-**Billing rationale.** Each pending host/resolve future is **one Google Cloud
-ARCore API request**. Without explicit cancellation, the request runs to
-completion (a few seconds, sometimes longer for cross-continent resolves) and
-the billing event lands on your Google Cloud project even after the user has
-navigated away from the screen that started it. For apps that surface a "Place
-anchor" CTA inside a navigable hierarchy (Compose / Fragment / Activity stack)
-this is a measurable cost on cancelled user flows — see
-[Google's ARCore Cloud Anchors documentation](https://developers.google.com/ar/develop/cloud-anchors).
+**Why cancel.** Each pending host/resolve future is **one ARCore API request**.
+Without explicit cancellation, the request runs to completion (a few seconds,
+sometimes longer for cross-continent resolves) even after the user has
+navigated away from the screen that started it. Host and resolve requests are
+subject to the ARCore API quotas — see
+[Google's Cloud Anchors developer guide](https://developers.google.com/ar/develop/java/cloud-anchors/developer-guide#api_quotas_for_host_and_resolve_requests).
 Cancellation does **not** invoke the `onCompleted` callback (matches ARCore
 semantics), so observers stay clean.
 
@@ -427,7 +431,7 @@ DisposableEffect(anchorNode) {
     onDispose { /* nothing to cancel — the future was internal */ }
 }
 
-// v4.11.0 — capture the future, cancel on dispose to free the billing event
+// v4.11.0 — capture the future, cancel on dispose to stop the pending request
 DisposableEffect(anchorNode) {
     val future = anchorNode.host(session, ttlDays = 7) { id, state -> /* ... */ }
     onDispose { future.cancel() }
@@ -442,9 +446,9 @@ pays the round-trip until destroy fires.
 
 ---
 
-## SceneView 4.3.x to 4.4.0 (iOS) — true camera motion + skybox renders + mirror retired
+## SceneView 4.3.x to 4.4.0 (iOS, end of life) — true camera motion + skybox renders + mirror retired
 
-### `Environment.showSkybox = true` now actually paints the HDR as background ([PR #1215](https://github.com/sceneview/sceneview/pull/1215))
+### `Environment.showSkybox = true` now actually paints the HDR as background
 
 Pre-v4.4.0 the flag set up IBL lighting from the HDR but never rendered the HDR
 as the scene background — the void stayed neutral. v4.4.0 wires the HDR resource
@@ -464,14 +468,14 @@ through `RealityViewContent.environment = .skybox(...)`.
 .environment(.custom(name: "city", hdrFile: "city.hdr", showSkybox: true))
 //                                                       ^^^^ silently ignored
 
-// v4.4.0 (intended behaviour)
+// v4.4.0 (intended behavior)
 .environment(.custom(name: "city", hdrFile: "city.hdr", showSkybox: true))
 //                                                       ^^^^ now renders HDR as background
 .environment(.custom(name: "city", hdrFile: "city.hdr", showSkybox: false))
 //                                                       ^^^^ neutral background, IBL still applies
 ```
 
-### Orbit + pan modes now physically move the perspective camera ([PR #1215](https://github.com/sceneview/sceneview/pull/1215))
+### Orbit + pan modes now physically move the perspective camera
 
 Pre-v4.4.0 `applyCamera()` rotated + scaled the scene root while the perspective
 camera stayed pinned at `[0, 0.3, 2]`. v4.4.0 positions the camera in world-space
@@ -521,23 +525,11 @@ zoom-in). v4.4.0 writes the baseline `60°` FOV in orbit/pan regardless, and
 mirrors `camera.fov` only in `.firstPerson`. On `.firstPerson` exit, `camera.fov`
 itself is reset to `60` so the next entry starts fresh.
 
-**Action**: no code change required — the previous behaviour was a bug.
+**Action**: no code change required — the previous behavior was a bug.
 
-### Swift Package Manager URL changed
+### Apple package support
 
-The `sceneview/sceneview-swift` mirror has been archived read-only. SPM consumers
-should re-add the package in Xcode pointing at the monorepo directly:
-
-```diff
-- .package(url: "https://github.com/sceneview/sceneview-swift.git", from: "4.0.0")
-+ .package(url: "https://github.com/sceneview/sceneview.git", exact: "4.68.0")
-```
-
-The frozen `v4.0.0` tag on the mirror still resolves for any consumer that hasn't
-migrated, but no further releases will be cut there. The root `Package.swift` in
-the monorepo (added in [#920](https://github.com/sceneview/sceneview/pull/920))
-declares the `SceneViewSwift` product, so the import statement
-(`import SceneViewSwift`) is unchanged.
+The Apple package is frozen; see [End of life](end-of-life.md).
 
 ### Attribution
 
@@ -547,21 +539,21 @@ credit from [@radcli14](https://github.com/radcli14)'s
 
 ---
 
-## SceneView 4.2.x to 4.3.0 (iOS) — silent-stub modes now active
+## SceneView 4.2.x to 4.3.0 (iOS, end of life) — silent-stub modes now active
 
-### `.cameraControls(.pan)` and `.cameraControls(.firstPerson)` no longer silently orbit ([#1034](https://github.com/sceneview/sceneview/issues/1034))
+### `.cameraControls(.pan)` and `.cameraControls(.firstPerson)` no longer silently orbit
 
 In v4.2.0 these two modes existed in the enum but `applyCamera()` ignored
-them — they produced orbit behaviour at runtime. v4.3.0 wires them to
+them — they produced orbit behavior at runtime. v4.3.0 wires them to
 real per-mode handlers.
 
 **Action**:
 
-- Apps that called `.cameraControls(.pan)` *expecting* orbit behaviour
+- Apps that called `.cameraControls(.pan)` *expecting* orbit behavior
   should switch to `.cameraControls(.orbit)` (or drop the modifier
   entirely — orbit is the default).
 - Apps that called `.cameraControls(.firstPerson)` get FOV-zoom pinch
-  instead of dolly. To keep the v4.2.0 orbit-with-dolly behaviour,
+  instead of dolly. To keep the v4.2.0 orbit-with-dolly behavior,
   switch to `.orbit`.
 
 ```swift
@@ -574,15 +566,15 @@ SceneView { /* ... */ }
   .cameraControls(.pan)   // now translates target; drop modifier for orbit
 ```
 
-### Library-level auto-center is on by default ([#1026](https://github.com/sceneview/sceneview/issues/1026))
+### Library-level auto-center is on by default
 
 iOS v4.3.0 introduces an intermediate `contentRoot` Entity and translates
 it on the first frame the scene's `visualBounds` is non-empty so the
 centroid lands on the world origin. Most demos benefit; scenes that rely
-on intentional off-centre placement (carousels, dioramas, story-mode)
-will see content re-centre.
+on intentional off-center placement (carousels, dioramas, story-mode)
+will see content re-center.
 
-**Action**: append `.autoCenterContent(false)` for off-centre-by-design
+**Action**: append `.autoCenterContent(false)` for off-center-by-design
 scenes.
 
 ```swift
@@ -604,9 +596,7 @@ SceneView { root in
 
 ---
 
-## SceneView 3.6.x to 4.0.0 (Release Candidate)
-
-**Status:** `v4.0.0` is live as a release candidate. Maven Central and Swift Package Manager artifacts are **not** built from the RC tag — pin to the tag manually to test, or wait for the `v4.0.0` stable tag.
+## SceneView 3.6.x to 4.0.0
 
 4.0.0 is a **strictly additive** release for the SDK side. Existing 3.6.x code compiles and runs unchanged. The version bump reflects two new capabilities, not breaking changes.
 
@@ -631,7 +621,7 @@ fun MyARScreen() {
 }
 ```
 
-And on iOS:
+And on iOS (end of life):
 
 ```swift
 import SceneViewSwift
@@ -650,7 +640,7 @@ struct MyARView: View {
 
 No breaking changes — this is a new `io.github.sceneview.ar.rerun` package on Android and a new `SceneViewSwift.RerunBridge` type on iOS. Nothing existing was touched.
 
-### 2. New: `ARSceneView.onFrame` hook on iOS
+### 2. New: `ARSceneView.onFrame` hook (iOS, end of life)
 
 `SceneViewSwift.ARSceneView` gained a new `onFrame(_ handler:)` modifier mirroring Android's `onSessionUpdated` callback. Fires from the existing `ARSessionDelegate.session(_:didUpdate:)` without adding a second delegate. Used by the Rerun bridge, but useful for any per-frame custom logic (pose streaming, custom tracking analytics, etc.).
 
@@ -663,16 +653,17 @@ ARSceneView()
 
 ### 3. Version bump — just the number
 
-Update your Gradle / SPM / pubspec / package.json references:
+Update your Gradle references. SceneViewSwift, `flutter_sceneview` and `@sceneview-sdk/react-native`
+are end of life: see [End of life](end-of-life.md).
 
 ```kotlin
 // Before
-implementation("io.github.sceneview:sceneview:4.76.0")
-implementation("io.github.sceneview:arsceneview:4.76.0")
+implementation("io.github.sceneview:sceneview:3.6.2")
+implementation("io.github.sceneview:arsceneview:3.6.2")
 
-// After (4.0.0)
-implementation("io.github.sceneview:sceneview:4.76.0")
-implementation("io.github.sceneview:arsceneview:4.76.0")
+// After (4.0.0+)
+implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
+implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 ```
 
 `4.0.0` and every later 4.x release are on Maven Central — use the current version shown above.
@@ -811,15 +802,15 @@ Both are now available directly in the `SceneView { }` DSL:
 SceneView {
     ShapeNode(
         polygonPath = listOf(Position2(0f, 0f), Position2(1f, 0f), Position2(0.5f, 1f)),
-        color = Color(0xFF2196F3.toInt())
+        color = colorOf(0xFF2196F3.toInt())
     )
-    PhysicsNode(gravity = -9.81f, floorY = 0f) {
-        SphereNode(radius = 0.1f, materialInstance = mat)
-    }
+    var sphere by remember { mutableStateOf<io.github.sceneview.node.SphereNode?>(null) }
+    SphereNode(radius = 0.1f, materialInstance = mat, apply = { sphere = this })
+    sphere?.let { PhysicsNode(node = it, restitution = 0.6f, floorY = 0f, radius = 0.1f) }
 }
 ```
 
-### 7. Swift: Declarative `SceneView` with `@NodeBuilder`
+### 7. Swift: Declarative `SceneView` with `@NodeBuilder` (iOS, end of life)
 
 SwiftUI `SceneView` now supports a declarative builder matching Android's `SceneView { }`:
 
@@ -839,7 +830,7 @@ SceneView {
 }
 ```
 
-### 8. Swift: `NodeGesture` automatic cleanup
+### 8. Swift: `NodeGesture` automatic cleanup (iOS, end of life)
 
 `NodeGesture` now tracks entities with weak references and automatically purges stale handlers.
 Entity fluent extensions are available for cleaner syntax:
@@ -855,6 +846,91 @@ entity.onTap { print("Tapped!") }
 
 ---
 
+## SceneView 3.1.x to 3.2.x
+
+### New node types (non-breaking)
+
+v3.2.0 adds 8 new node composables in `SceneScope`. No migration required — these are additive.
+
+| Node | Purpose |
+|---|---|
+| `PhysicsNode` | Rigid body simulation (gravity, floor collision, sleep) |
+| `DynamicSkyNode` | Time-of-day sun positioning and coloring |
+| `FogNode` | Atmospheric fog (density, height, color) |
+| `ReflectionProbeNode` | Local/global IBL override zones |
+| `LineNode` | Single line segment between two points |
+| `PathNode` | Polyline through ordered points |
+| `BillboardNode` | Camera-facing image quad |
+| `TextNode` | Camera-facing text label |
+
+### Dependency management change
+
+Sample apps now use the Gradle version catalog (`libs.*`) instead of hardcoded versions.
+If you copied a sample `build.gradle` as a starting point, update your dependencies:
+
+```kotlin
+// Before (hardcoded)
+implementation "androidx.compose.ui:ui:1.10.5"
+implementation "androidx.compose.material3:material3:1.3.2"
+
+// After (version catalog)
+implementation libs.androidx.compose.ui
+implementation libs.androidx.compose.material3
+```
+
+Or if you're not using a version catalog, bump to the latest versions listed in
+`gradle/libs.versions.toml`.
+
+### Edge-to-edge
+
+All sample activities now call `enableEdgeToEdge()` before `setContent {}`. If you're
+building on a sample, add it to your `onCreate`:
+
+```kotlin
+override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    enableEdgeToEdge()
+    setContent { /* ... */ }
+}
+```
+
+### 16 KB page-size alignment (API 35+, required for Play Store)
+
+Google Play requires apps that target Android 15 (API 35) or higher to support 16 KB memory
+page sizes on 64-bit devices. **From February 1, 2027**, Play blocks the release of an app update
+that does not ([Android developer guide](https://developer.android.com/guide/practices/page-sizes)).
+
+SceneView's native dependencies are already built for it: Filament (1.77.3) and ARCore (1.57.0)
+ship 16 KB-aligned `.so` files. SceneView adds the AGP flag to its own library modules; your
+**app-level** `build.gradle` / `build.gradle.kts` should opt in too:
+
+```groovy
+// app/build.gradle (Groovy DSL)
+android {
+    experimentalProperties["android.nativeLibraryAlignmentPageSize"] = "16k"
+    // …
+}
+```
+
+```kotlin
+// app/build.gradle.kts (Kotlin DSL)
+android {
+    experimentalProperties["android.nativeLibraryAlignmentPageSize"] = "16k"
+    // …
+}
+```
+
+The flag handles packaging: it aligns the native libraries stored uncompressed in the APK/AAB.
+It cannot fix a library whose ELF `LOAD` segments were linked for 4 KB pages. Any other prebuilt
+`.so` your app ships must be rebuilt (NDK r28+, or `-Wl,-z,max-page-size=16384`) or replaced by a
+16 KB build from its vendor. Sceneform 1.23 and older are such libraries: they bundle Filament
+1.21 and an old ARCore.
+
+Check the result with Android Studio's APK Analyzer (its *Alignment* column), Google's
+`check_elf_alignment.sh`, or `zipalign -c -P 16 -v 4 app.apk`.
+
+---
+
 ## SceneView 2.x to 3.x
 
 SceneView 3.0 is a ground-up rewrite around Jetpack Compose. The core concepts are the same
@@ -863,7 +939,7 @@ walks through every breaking change with before/after examples.
 
 ---
 
-## 1. Dependency version
+### 1. Dependency version
 
 ```kotlin
 // Before
@@ -871,19 +947,19 @@ implementation("io.github.sceneview:sceneview:2.3.0")
 implementation("io.github.sceneview:arsceneview:2.3.0")
 
 // After
-implementation("io.github.sceneview:sceneview:4.76.0")
-implementation("io.github.sceneview:arsceneview:4.76.0")
+implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
+implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 ```
 
 ---
 
-## 2. `SceneView` — nodes move into the content block
+### 2. `SceneView` — nodes move into the content block
 
 The `childNodes` parameter is gone (`Scene(childNodes = …)` remains as a deprecated 2.x shim). Declare nodes directly inside the `SceneView { }` trailing lambda.
 
 ```kotlin
-// Before — nodes passed as a list
-SceneView(
+// Before (2.x) — Scene, nodes passed as a list
+Scene(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
     modelLoader = modelLoader,
@@ -903,8 +979,7 @@ SceneView(
 val modelInstance = rememberModelInstance(modelLoader, "models/helmet.glb")
 
 SceneView(
-    modifier = Modifier.fillMaxSize(),
-    cameraManipulator = rememberCameraManipulator()
+    modifier = Modifier.fillMaxSize()
 ) {
     modelInstance?.let { instance ->
         ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
@@ -914,6 +989,7 @@ SceneView(
 ```
 
 Key differences:
+
 - `engine` and `modelLoader` parameters have sensible defaults — you only need to provide them
   explicitly if you're sharing resources across multiple scenes.
 - `rememberModelInstance` is async and returns `null` while loading. Use `?.let { }` to show the
@@ -922,7 +998,7 @@ Key differences:
 
 ---
 
-## 3. Node hierarchy — `NodeScope` replaces `addChildNode`
+### 3. Node hierarchy — `NodeScope` replaces `addChildNode`
 
 ```kotlin
 // Before — imperative parent/child wiring
@@ -945,13 +1021,13 @@ declared inside that lambda are automatically parented to the enclosing node.
 
 ---
 
-## 4. `ARSceneView` — AR nodes move into the content block
+### 4. `ARSceneView` — AR nodes move into the content block
 
 ```kotlin
-// Before
+// Before (2.x) — ARScene, nodes passed as a list
 var anchor: Anchor? = null
 
-ARSceneView(
+ARScene(
     modifier = Modifier.fillMaxSize(),
     childNodes = rememberNodes { /* populated imperatively in onSessionUpdated */ },
     onSessionUpdated = { session, frame ->
@@ -994,7 +1070,7 @@ the composition. When it is cleared, the node is removed and destroyed automatic
 
 ---
 
-## 5. Model loading — `rememberModelInstance` replaces synchronous creation
+### 5. Model loading — `rememberModelInstance` replaces synchronous creation
 
 ```kotlin
 // Before — blocking, called inside rememberNodes or init
@@ -1010,7 +1086,7 @@ main thread, so it is both non-blocking and thread-safe.
 
 ---
 
-## 6. `SurfaceType` and `isOpaque` — a transparent background takes both
+### 6. `SurfaceType` and `isOpaque` — a transparent background takes both
 
 `surfaceType` picks the Android view that hosts the render; `isOpaque` still exists and decides
 whether the background is cleared to transparent. To see Compose content *behind* the scene, set
@@ -1030,7 +1106,7 @@ SceneView(surfaceType = SurfaceType.Surface)    // SurfaceView, opaque, best per
 
 ---
 
-## 7. `ViewNode` — Compose UI as a 3D surface
+### 7. `ViewNode` — Compose UI as a 3D surface
 
 `ViewNode` is now a first-class composable in `SceneScope`. It requires a `WindowManager`
 obtained with `rememberViewNodeManager()`.
@@ -1048,7 +1124,7 @@ SceneView {
 
 ---
 
-## 8. Activity / Fragment structure
+### 8. Activity / Fragment structure
 
 All samples (and the recommended app structure) have moved from Fragment + XML layout to a single
 `ComponentActivity` with `setContent { }`. There is no Fragment API in 3.0.
@@ -1078,22 +1154,20 @@ class MainActivity : ComponentActivity() {
 
 ---
 
-## 9. Sceneform / legacy Java classes
+### 9. Sceneform / legacy Java classes
 
-All classes that were still present under `com.google.ar.sceneform.*` and
-`io.github.sceneview.collision.*` as Java files have been converted to Kotlin. The class names
-and package paths are unchanged — only the file extension changes from `.java` to `.kt`.
-
-If you were importing these classes directly (e.g. `com.google.ar.sceneform.rendering.Color`),
-the imports continue to work. No action required.
+The legacy `com.google.ar.sceneform.*` packages are gone in 4.x — replace imports such as
+`com.google.ar.sceneform.rendering.Color` with `io.github.sceneview.math.Color` / `colorOf(...)`.
+The collision types under `io.github.sceneview.collision.*` remain in Kotlin (in `sceneview-core`)
+under the same package path.
 
 ---
 
-## Summary checklist
+### Summary checklist
 
 | Change | Action |
 |---|---|
-| Bump dependency to `4.0.0` | Update `build.gradle` |
+| Bump dependency to `{{ sceneview_version }}` | Update `build.gradle` |
 | Remove `childNodes = rememberNodes { }` | Move node declarations into `SceneView { }` |
 | Replace `add(ModelNode(...))` | Use `ModelNode(...)` composable directly |
 | Replace `addChildNode(...)` | Use nested `NodeScope` content lambda |
@@ -1101,88 +1175,3 @@ the imports continue to work. No action required.
 | Transparent background | `surfaceType = SurfaceType.TextureSurface` **and** `isOpaque = false` |
 | Replace Fragment + XML layout | Use `ComponentActivity` + `setContent { }` |
 | Replace imperative `anchor` node wiring | Drive with `mutableStateOf<Anchor?>` |
-
----
-
-# v3.1.x → v3.2.x
-
-## New node types (non-breaking)
-
-v3.2.0 adds 8 new node composables in `SceneScope`. No migration required — these are additive.
-
-| Node | Purpose |
-|---|---|
-| `PhysicsNode` | Rigid body simulation (gravity, floor collision, sleep) |
-| `DynamicSkyNode` | Time-of-day sun positioning and coloring |
-| `FogNode` | Atmospheric fog (density, height, color) |
-| `ReflectionProbeNode` | Local/global IBL override zones |
-| `LineNode` | Single line segment between two points |
-| `PathNode` | Polyline through ordered points |
-| `BillboardNode` | Camera-facing image quad |
-| `TextNode` | Camera-facing text label |
-
-## Dependency management change
-
-Sample apps now use the Gradle version catalog (`libs.*`) instead of hardcoded versions.
-If you copied a sample `build.gradle` as a starting point, update your dependencies:
-
-```kotlin
-// Before (hardcoded)
-implementation "androidx.compose.ui:ui:1.10.5"
-implementation "androidx.compose.material3:material3:1.3.2"
-
-// After (version catalog)
-implementation libs.androidx.compose.ui
-implementation libs.androidx.compose.material3
-```
-
-Or if you're not using a version catalog, bump to the latest versions listed in
-`gradle/libs.versions.toml`.
-
-## Edge-to-edge
-
-All sample activities now call `enableEdgeToEdge()` before `setContent {}`. If you're
-building on a sample, add it to your `onCreate`:
-
-```kotlin
-override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    enableEdgeToEdge()
-    setContent { /* ... */ }
-}
-```
-
-## 16 KB page-size alignment (API 35+, required for Play Store)
-
-Google Play requires apps that target Android 15 (API 35) or higher to support 16 KB memory
-page sizes on 64-bit devices. **From February 1, 2027**, Play blocks the release of an app update
-that does not ([Android developer guide](https://developer.android.com/guide/practices/page-sizes)).
-
-SceneView's native dependencies are already built for it: Filament (1.77.3) and ARCore (1.57.0)
-ship 16 KB-aligned `.so` files. SceneView adds the AGP flag to its own library modules; your
-**app-level** `build.gradle` / `build.gradle.kts` should opt in too:
-
-```groovy
-// app/build.gradle (Groovy DSL)
-android {
-    experimentalProperties["android.nativeLibraryAlignmentPageSize"] = "16k"
-    // …
-}
-```
-
-```kotlin
-// app/build.gradle.kts (Kotlin DSL)
-android {
-    experimentalProperties["android.nativeLibraryAlignmentPageSize"] = "16k"
-    // …
-}
-```
-
-The flag handles packaging: it aligns the native libraries stored uncompressed in the APK/AAB.
-It cannot fix a library whose ELF `LOAD` segments were linked for 4 KB pages. Any other prebuilt
-`.so` your app ships must be rebuilt (NDK r28+, or `-Wl,-z,max-page-size=16384`) or replaced by a
-16 KB build from its vendor. Sceneform 1.23 and older are such libraries: they bundle Filament
-1.21 and an old ARCore.
-
-Check the result with Android Studio's APK Analyzer (its *Alignment* column), Google's
-`check_elf_alignment.sh`, or `zipalign -c -P 16 -v 4 app.apk`.

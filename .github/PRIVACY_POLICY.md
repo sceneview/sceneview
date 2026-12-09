@@ -1,6 +1,6 @@
 # Privacy Policy — SceneView
 
-The canonical privacy policy is **<https://sceneview.github.io/privacy.html>** (source:
+The canonical privacy policy is **<https://sceneview.dev/privacy.html>** (source:
 [`website-static/privacy.html`](../website-static/privacy.html)). It is the page both app
 stores link to. Edit that file, not this one.
 

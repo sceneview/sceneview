@@ -2,7 +2,7 @@
   "_comment": "GENERATED FILE — DO NOT EDIT BY HAND. Generated from assets/catalog.json and the contents of samples/web-demo/site by .claude/scripts/generate-credits.py; `--check` fails on drift.",
   "scope": "web-demo",
   "title": "Bundled Asset Credits — SceneView web demo",
-  "artefact": "the sceneview.github.io/web-demo deploy",
+  "artefact": "the sceneview.dev/web-demo deploy",
   "source": "assets/catalog.json",
   "total": 20,
   "sections": [

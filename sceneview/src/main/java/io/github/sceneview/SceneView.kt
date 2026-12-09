@@ -83,7 +83,7 @@ import io.github.sceneview.node.Node
 import io.github.sceneview.node.ViewNode
 import io.github.sceneview.utils.SurfaceMirrorer
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
@@ -125,7 +125,7 @@ import io.github.sceneview.node.setEnvironmentLight
  * ```
  *
  * ### AR variant
- * For AR use [io.github.sceneview.ar.ARScene] from the `arsceneview` module.
+ * For AR use [io.github.sceneview.ar.ARSceneView] from the `arsceneview` module.
  *
  * @param modifier              Modifier for the underlying surface.
  * @param surfaceType           [SurfaceType.Surface] (SurfaceView, renders behind Compose layers,
@@ -772,15 +772,10 @@ fun SceneView(
     // lights on `entities.root` rather than `contentRoot`). When `autoCenterContent` is off the
     // content root is unused and nodes register directly, preserving pre-#1051 behaviour.
 
-    val contentRoot = remember(engine) { Node(engine) }
-    DisposableEffect(contentRoot) {
-        onDispose {
-            // Whatever is still parented here belongs to someone else (the 2.x `childNodes` list
-            // of Compat2xChildNodes, which never destroys them): detach it so destroying the root
-            // does not destroy a node the caller may show again. Content nodes destroy themselves.
-            contentRoot.clearChildNodes()
-            contentRoot.destroy()
-        }
+    val contentRoot = remember(engine) { Node(engine) }.releaseOnExit { root ->
+        // The 2.x childNodes list can leave caller-owned nodes parented here.
+        root.clearChildNodes()
+        root.destroy()
     }
     val autoCenterState = remember { SceneAutoCenterState() }
 
@@ -869,8 +864,10 @@ fun SceneView(
 
     // ── Lifecycle-aware rendering ─────────────────────────────────────────────────────────────────
 
+    // A StateFlow, not an AtomicBoolean: the render loop suspends on it while paused rather than
+    // polling it (#5330), and reading `.value` never recomposes the call.
     val isResumed = remember {
-        AtomicBoolean(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+        MutableStateFlow(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
     }
     // Reference to the owner View (SurfaceView/TextureView) that the scene is attached to.
     // Used by viewNodeWindowManager.resume() to locate the parent window for off-screen attachment.
@@ -878,10 +875,10 @@ fun SceneView(
     DisposableEffect(lifecycle, viewNodeWindowManager) {
         val observer = object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
-                isResumed.set(true)
+                isResumed.value = true
                 // Coming back to the foreground is a push invalidation, and it has to be written
-                // here: `isResumed` is an `AtomicBoolean`, deliberately — it is polled from the
-                // loop's inner wait and must not recompose the whole call sixty times a second.
+                // here: `isResumed` is a plain StateFlow, deliberately not Compose state — the
+                // loop parks on it, and it must not recompose the whole call on every flip.
                 // So nothing about the resume reaches the gate on its own. The blanket
                 // `SideEffect` used to cover this by accident (the activity usually recomposes on
                 // resume) and the surface usually gets re-created on top, which is why it never
@@ -897,7 +894,7 @@ fun SceneView(
                 }
             }
             override fun onPause(owner: LifecycleOwner) {
-                isResumed.set(false)
+                isResumed.value = false
                 viewNodeWindowManager?.pause()
             }
         }
@@ -1194,15 +1191,16 @@ fun SceneView(
     LaunchedEffect(engine, renderer, view, scene) {
         while (true) {
             when {
-                // Not resumed — poll the lifecycle flag the DisposableEffect below flips, and
-                // stop asking the panel for a cadence first. A paused view that is still attached
-                // never reaches `onDetachedFromSurface`, so without this its last vote — the
-                // display maximum, if it paused while something was moving — stays standing for as
-                // long as the app is in the background. `setFrameRateVote` deduplicates, so the
-                // repeat at 10 Hz costs nothing after the first pass.
-                !isResumed.get() -> {
+                // Not resumed — withdraw the cadence vote, then park until the lifecycle observer
+                // above flips the flag back. A paused view that is still attached never reaches
+                // `onDetachedFromSurface`, so without the withdrawal its last vote — the display
+                // maximum, if it paused while something was moving — would stay standing for as
+                // long as the app is in the background. Park, don't poll: this used to be a
+                // `delay(100)` loop, which woke the main thread 10x/s for the whole time the app
+                // sat in the background (#5330). The loop re-enters from the top on resume.
+                !isResumed.value -> {
                     sceneRenderer.setFrameRateVote(0f)
-                    delay(100)
+                    awaitLifecycleResumed(isResumed)
                 }
 
                 // Rendering paused and the surface is not owed a frame — park, don't poll. A
@@ -1440,7 +1438,7 @@ fun SceneView(
                     // Record the owner view so the ViewNode off-screen WindowManager can attach to
                     // its parent window once the lifecycle is RESUMED.
                     ownerViewRef.set(sv)
-                    if (isResumed.get()) viewNodeWindowManager?.resume(sv)
+                    if (isResumed.value) viewNodeWindowManager?.resume(sv)
                 }
             },
             update = {}
@@ -1452,7 +1450,7 @@ fun SceneView(
                 TextureView(ctx).also { tv ->
                     sceneRenderer.attachToTextureView(tv, isOpaque, ctx, display, touchDispatcher)
                     ownerViewRef.set(tv)
-                    if (isResumed.get()) viewNodeWindowManager?.resume(tv)
+                    if (isResumed.value) viewNodeWindowManager?.resume(tv)
                 }
             },
             update = {}
@@ -1719,13 +1717,7 @@ fun rememberEngine(
  */
 @Composable
 inline fun <reified T : Node> rememberNode(crossinline creator: () -> T) =
-    remember(creator).also { node ->
-        DisposableEffect(node) {
-            onDispose {
-                node.destroy()
-            }
-        }
-    }
+    remember(creator).releaseOnExit { it.destroy() }
 
 /**
  * Creates and remembers a base [Node] using the Filament [engine].
@@ -1752,13 +1744,7 @@ fun rememberNode(engine: Engine, creator: Node.() -> Unit = {}) =
  */
 @Composable
 fun rememberScene(engine: Engine, creator: () -> Scene = { createScene(engine) }) =
-    remember(engine, creator).also { scene ->
-        DisposableEffect(scene) {
-            onDispose {
-                engine.safeDestroyScene(scene)
-            }
-        }
-    }
+    remember(engine, creator).releaseOnExit { engine.safeDestroyScene(it) }
 
 /**
  * Creates and remembers a Filament [View].
@@ -1781,16 +1767,10 @@ fun rememberScene(engine: Engine, creator: () -> Scene = { createScene(engine) }
  */
 @Composable
 fun rememberView(engine: Engine, creator: () -> View = { createView(engine) }) =
-    remember(engine, creator).also { view ->
-        DisposableEffect(view) {
-            onDispose {
-                engine.destroyViewAndSdkGrading(view)
-            }
-        }
-    }
+    remember(engine, creator).releaseOnExit { engine.destroyViewAndSdkGrading(it) }
 
 /**
- * Creates and remembers a Filament [View] tuned for AR (used as the default in `ARScene`).
+ * Creates and remembers a Filament [View] tuned for AR (used as the default in `ARSceneView`).
  *
  * Uses [createARView] instead of [createView] — the AR view keeps bloom and ambient occlusion off
  * so the camera background is not tinted, while still applying the Filmic tone mapper that the
@@ -1807,13 +1787,7 @@ fun rememberView(engine: Engine, creator: () -> View = { createView(engine) }) =
  */
 @Composable
 fun rememberARView(engine: Engine, creator: () -> View = { createARView(engine) }) =
-    remember(engine, creator).also { view ->
-        DisposableEffect(view) {
-            onDispose {
-                engine.destroyViewAndSdkGrading(view)
-            }
-        }
-    }
+    remember(engine, creator).releaseOnExit { engine.destroyViewAndSdkGrading(it) }
 
 /**
  * Creates and remembers a Filament [Renderer].
@@ -1832,15 +1806,9 @@ fun rememberARView(engine: Engine, creator: () -> View = { createARView(engine) 
 fun rememberRenderer(
     engine: Engine,
     creator: () -> Renderer = { createRenderer(engine) }
-) = remember(engine, creator).also { renderer ->
-    DisposableEffect(renderer) {
-        onDispose {
-            // Not `safeDestroyRenderer()` inline: Filament's renderer teardown waits for every
-            // queued backend command, and an activity destroyed right after a scene appeared still
-            // has its shader programs linking — seconds on the main thread, an ANR (#3799).
-            engine.destroyRendererWhenBackendIdle(renderer)
-        }
-    }
+) = remember(engine, creator).releaseOnExit { renderer ->
+    // Renderer teardown waits for queued backend commands (#3799).
+    engine.destroyRendererWhenBackendIdle(renderer)
 }
 
 /**
@@ -1868,13 +1836,7 @@ fun rememberModelLoader(
     creator: () -> ModelLoader = {
         engine.createModelLoader(context)
     }
-) = remember(engine, context, creator).also { modelLoader ->
-    DisposableEffect(modelLoader) {
-        onDispose {
-            engine.safeDestroyModelLoader(modelLoader)
-        }
-    }
-}
+) = remember(engine, context, creator).releaseOnExit { engine.safeDestroyModelLoader(it) }
 
 /**
  * Creates and remembers a [MaterialLoader] for building Filament material instances.
@@ -1896,13 +1858,7 @@ fun rememberMaterialLoader(
     creator: () -> MaterialLoader = {
         engine.createMaterialLoader(context)
     }
-) = remember(engine, context, creator).also { materialLoader ->
-    DisposableEffect(materialLoader) {
-        onDispose {
-            engine.safeDestroyMaterialLoader(materialLoader)
-        }
-    }
-}
+) = remember(engine, context, creator).releaseOnExit { engine.safeDestroyMaterialLoader(it) }
 
 /**
  * Creates and remembers an [EnvironmentLoader] for decoding HDR and KTX1 environment assets.
@@ -1922,15 +1878,9 @@ fun rememberEnvironmentLoader(
     creator: () -> EnvironmentLoader = {
         engine.createEnvironmentLoader(context)
     }
-) = remember(engine, context, creator).also { environmentLoader ->
-    DisposableEffect(environmentLoader) {
-        onDispose {
-            // Not `destroy()` inline: the IBL prefilter's context destroys its own Renderer, whose
-            // teardown waits for every queued backend command — an ANR when the scene is left
-            // right after it appeared (#3885). The engine outlives the deferred release.
-            environmentLoader.destroyWhenBackendIdle()
-        }
-    }
+) = remember(engine, context, creator).releaseOnExit { loader ->
+    // The IBL prefilter owns a renderer whose teardown can block on queued work (#3885).
+    loader.destroyWhenBackendIdle()
 }
 
 /**
@@ -2102,12 +2052,8 @@ fun rememberEnvironment(
     environment: () -> Environment = {
         createEnvironment(environmentLoader, isOpaque)
     }
-) = remember(environmentLoader, isOpaque, key, environment).also {
-    DisposableEffect(it) {
-        onDispose {
-            environmentLoader.destroyEnvironment(it)
-        }
-    }
+) = remember(environmentLoader, isOpaque, key, environment).releaseOnExit {
+    environmentLoader.destroyEnvironment(it)
 }
 
 /**
@@ -2132,12 +2078,8 @@ fun rememberEnvironment(
     environment: () -> Environment = {
         createEnvironment(engine, isOpaque)
     }
-) = remember(engine, isOpaque, key, environment).also {
-    DisposableEffect(it) {
-        onDispose {
-            engine.safeDestroyEnvironment(it)
-        }
-    }
+) = remember(engine, isOpaque, key, environment).releaseOnExit {
+    engine.safeDestroyEnvironment(it)
 }
 
 /**
@@ -2158,13 +2100,7 @@ fun rememberCollisionSystem(
     creator: () -> CollisionSystem = {
         createCollisionSystem(view)
     }
-) = remember(view, creator).also { collisionSystem ->
-    DisposableEffect(collisionSystem) {
-        onDispose {
-            collisionSystem.destroy()
-        }
-    }
-}
+) = remember(view, creator).releaseOnExit { it.destroy() }
 
 /**
  * Creates and remembers a [GestureDetector.OnGestureListener] from individual lambda callbacks.

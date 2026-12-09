@@ -18,6 +18,10 @@ import simd
 ///
 /// The map is stored in the camera image's own orientation (landscape, the
 /// sensor's), row-major, top-left origin. A value of `0` means "no depth here".
+/// For a camera overlay, rotate for the presenting window's interface orientation:
+/// landscape right = no rotation, landscape left = 180°, portrait = 90° clockwise,
+/// upside-down portrait = 90° counterclockwise. Then apply one centred aspect-fill
+/// crop to the camera viewport. Rotation and cropping do not change these stored pixels.
 ///
 /// ```swift
 /// ARSceneView(configuration: ARSessionConfiguration(planeDetection: .both))

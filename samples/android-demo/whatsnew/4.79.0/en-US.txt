@@ -1,0 +1,5 @@
+- Matter: drop a weight on each material and read how deep it sinks, in millimetres.
+- Pool: switch between a 1:10 tabletop model and the real 1:1 size in your garden, with area and volume.
+- Co-design: real sofa, armchair, lamp and stool instead of boxes.
+- Cosmos: speed up time and recenter in one tap.
+- Rolling balls: brass, wood finishes and a five-ball burst.

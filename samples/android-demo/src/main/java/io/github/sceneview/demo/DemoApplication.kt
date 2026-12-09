@@ -1,6 +1,9 @@
 package io.github.sceneview.demo
 
 import android.app.Application
+import android.os.Build
+import io.github.sceneview.demo.support.DonationMode
+import io.github.sceneview.demo.support.donationMode
 import io.github.sceneview.demo.telemetry.Telemetry
 
 /**
@@ -17,6 +20,19 @@ import io.github.sceneview.demo.telemetry.Telemetry
  * start: automation passes `denied` and must never send anything, not even on a first launch.
  */
 class DemoApplication : Application() {
+    /** First read at activity startup. Every support entry uses the same installer for this process. */
+    internal val donationMode: DonationMode by lazy {
+        val installer = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                packageManager.getInstallSourceInfo(packageName).installingPackageName
+            } else {
+                @Suppress("DEPRECATION")
+                packageManager.getInstallerPackageName(packageName)
+            }
+        }.getOrNull()
+        donationMode(installer)
+    }
+
     override fun onCreate() {
         super.onCreate()
         // Support SceneView: the interstitial's counters (cold starts, last ask, opt-out).

@@ -3,7 +3,16 @@
 `ar-measure` in the demo app · [`ARMeasureDemo.kt`](src/main/java/io/github/sceneview/demo/demos/ARMeasureDemo.kt)
 · deep link `sceneview://demo/ar-measure`
 
-Three modes behind one mode pill, built against Apple Measure, Google Measure and magicplan:
+Four modes written as camera-app tabs over the image (Distance, Wall, Room, Object), built against
+Apple Mesure, Google Measure and magicplan. The screen copies their grammar (QA video 2026-11-29):
+a ring lies on the surface under the aim and tightens in Cobalt when it locks onto a point, a corner
+or an edge; a big white **+** under the thumb drops a point, a long press (or **Done**) ends the
+line, **Undo** sits on its left; lines, points and lengths are drawn flat over the camera at one
+size whatever the distance, the length being measured big and Cobalt on its own line, every settled
+one in a white pill on the visible part of its segment. Instead of the dot grid, the surfaces found
+show as a faint veil until the aim lands on one; then a soft light around the ring marks it. The
+ruler button lists every measurement with a m/ft switch, Share and Clear all; **Photo** shares the
+camera image with the measurements drawn on it and the total in a card at its foot.
 
 - **Distance** — aim the centre reticle and press **Add point**. The reticle snaps to points you
   already placed, to the corners and edges of a detected plane, and to vertical and level guides
@@ -28,11 +37,11 @@ Three modes behind one mode pill, built against Apple Measure, Google Measure an
   text shares; with openings marked, a card under the plan names each one by the plan's wall
   letter and reads the net wall area.
 
-**Add point** commits the displayed candidate without a second raycast; tapping the camera never
+**+** commits the displayed candidate without a second raycast; tapping the camera never
 adds a point. Undo steps back one action at a time (an opening's first corner, the last opening,
 a locked height, then the raised walls, then the closure, then a point). Share sends every figure
 as plain text. Units follow the language, as the room plan's do: feet and inches in US English,
-metres everywhere else. Settings switches them for the screen and its plan alike.
+metres everywhere else. The m/ft switch in the measurements list changes them for the screen and its plan alike.
 
 In Wall and Room every point after the first is the camera ray's hit on the **floor plane of the
 first point**, not the raw hit test: aimed at the foot of a wall, the hit test lands on the wall a
@@ -106,7 +115,7 @@ the whole point:
 1. Pick a reference object whose true dimension you can measure with a tape or caliper to
    ±1 mm. A door frame width, a table edge, a printed calibration bar. Record the true value.
 2. Move the phone around the object for ~10 s before the first point, so ARCore has parallax
-   to work with. Wait until the plane renderer shows a stable plane on the surface.
+   to work with. Wait until the ring lies flat and steady on the surface.
 3. Take **five** independent measurements of the same span: clear between each one, and
    re-approach from a slightly different angle. One reading tells you nothing about the
    spread, and the spread is the interesting number.

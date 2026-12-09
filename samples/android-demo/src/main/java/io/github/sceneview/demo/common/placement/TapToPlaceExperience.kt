@@ -66,6 +66,7 @@ fun TapToPlaceExperience(
     onModelPlaced: ((PlacementSpec) -> Unit)? = null,
     onViewIn3D: (() -> Unit)? = null,
     onRestartSession: (() -> Unit)? = null,
+    modelHandoff: Boolean = false,
 ) {
     val armed = models.armed(picker)
     val haptic = rememberHapticFeedback()
@@ -92,9 +93,12 @@ fun TapToPlaceExperience(
         val replacing = state.placedCount > 0
         val ticket = state.controller.selectModel()
         state.controller.withdrawRequest()
+        state.searchStartedAtMillis = null
         state.modelLoading = true
         state.modelError = false
-        val instance = try { modelLoader.loadModelInstance(model.assetLocation) }
+        val instance = try { modelLoader.loadModelInstance(model.assetLocation)?.also {
+            io.github.sceneview.demo.common.muteShowcasePlantLights(model.assetLocation, it)
+        } }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { null }
         if (!state.controller.acceptsAsset(ticket)) {
@@ -138,6 +142,14 @@ fun TapToPlaceExperience(
             onModelPlaced = onModelPlaced,
             onViewIn3D = onViewIn3D,
             onRestartSession = onRestartSession,
+            overlays = { s ->
+                TapToPlaceStatusOverlays(
+                    state = s,
+                    onViewIn3D = onViewIn3D,
+                    onRestartSession = onRestartSession,
+                    modelHandoff = modelHandoff,
+                )
+            },
         )
     }
 

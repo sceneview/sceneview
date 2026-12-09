@@ -9,10 +9,10 @@ is in the "SceneView Web" section of
 
 ```html
 <canvas id="viewer" style="width:100%;height:100vh;display:block"></canvas>
-<script src="https://sceneview.github.io/js/filament/filament.js"></script>
+<script src="https://sceneview.dev/js/filament/filament.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js"></script>
 <script>
-  sceneview.modelViewer('viewer', 'https://sceneview.github.io/models/platforms/ToyCar.glb')
+  sceneview.modelViewer('viewer', 'https://sceneview.dev/models/platforms/ToyCar.glb')
     .then(function (sv) {
       sv.setAutoRotate(true);
       sv.setBackgroundColor(0.05, 0.05, 0.12, 1.0);
@@ -75,7 +75,7 @@ SceneView.create(canvas, configure = {
         direction(0.6f, -1.0f, -0.8f)
     }
     environment("https://…/ibl.ktx", skyboxUrl = "https://…/sky.ktx")
-})
+}) { sceneView -> sceneView.startRendering() }
 ```
 
 ## 6. WebXR AR — render a glTF on a detected surface
@@ -128,7 +128,7 @@ Verified against `xr/ARSceneView.kt` (`VRSceneView`).
 
 ## CDN models
 
-`https://sceneview.github.io/models/platforms/` hosts a catalog of GLBs
+`https://sceneview.dev/models/platforms/` hosts a catalog of GLBs
 (ToyCar.glb, Fox.glb, Avocado.glb, SheenChair.glb, …) — see `llms.txt` for
 the full list. Use absolute URLs for models.
 

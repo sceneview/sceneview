@@ -1,7 +1,6 @@
 @file:OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalFoundationApi::class,
-    ExperimentalLayoutApi::class,
 )
 
 package io.github.sceneview.demo.whatsnew
@@ -14,15 +13,9 @@ import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.motionFade
 import io.github.sceneview.demo.theme.motionSpring
 import io.github.sceneview.demo.ui.ShowMoreToggle
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,16 +23,12 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,17 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import io.github.sceneview.demo.rememberListedDemos
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
@@ -93,7 +73,7 @@ fun WhatsNewSinceSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val entryCount = remember(sections) { sections.sumOf { it.entries.size } }
-    val demoTitles = rememberDemoTitles()
+    val demoTitles = rememberNewsDemos()
 
     DemoModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -108,7 +88,6 @@ fun WhatsNewSinceSheet(
                 Text(
                     text = stringResource(R.string.whats_new_since_title),
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
@@ -137,6 +116,7 @@ fun WhatsNewSinceSheet(
                 modifier = Modifier.weight(1f, fill = false),
                 contentPadding = PaddingValues(bottom = navigationBars.calculateBottomPadding() + 16.dp),
             ) {
+                if (sections.isEmpty()) item { WhatsNewEmptyState() }
                 sections.forEach { section ->
                     stickyHeader(key = "header-${section.version ?: "unreleased"}") {
                         SectionHeader(section)
@@ -198,13 +178,18 @@ fun WhatsNewSinceSheet(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Column(modifier = Modifier.padding(20.dp)) {
-                Button(
+                Surface(
                     onClick = onMarkSeen,
                     modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = androidx.compose.ui.graphics.Color(0xFF245CFF),
+                    contentColor = androidx.compose.ui.graphics.Color.White,
                 ) {
                     Text(
                         text = stringResource(R.string.whats_new_since_mark_seen),
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        modifier = Modifier.padding(18.dp),
                     )
                 }
                 Text(
@@ -238,7 +223,6 @@ private fun SectionHeader(section: WhatsNewSection) {
                     ?.let { stringResource(R.string.whats_new_release_version, it) }
                     ?: stringResource(R.string.whats_new_since_unreleased),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             section.date?.let {
@@ -258,7 +242,6 @@ private fun CategoryLabel(category: WhatsNewCategory) {
     Text(
         text = stringResource(categoryLabel(category)),
         style = MaterialTheme.typography.labelLarge,
-        fontWeight = FontWeight.SemiBold,
         color = categoryAccentColor(category),
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp),
     )
@@ -272,149 +255,19 @@ private fun EntryRow(
     demoTitles: List<Pair<DemoEntry, String>> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
-    val accent = categoryAccentColor(category)
-    val demos = remember(entry.id, demoTitles) { mentionedDemos(entry, demoTitles) }
-    Column(modifier = modifier.padding(horizontal = 20.dp, vertical = 5.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(
-                modifier = Modifier
-                    .padding(top = 7.dp)
-                    .size(6.dp)
-                    .background(color = accent, shape = CircleShape),
-            )
-            Text(
-                text = rememberMarkdownLite(entry.text),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                lineHeight = 20.sp,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        if (demos.isNotEmpty()) {
-            FlowRow(
-                modifier = Modifier.padding(start = 16.dp, top = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                demos.forEach { demo ->
-                    DemoChip(demo = demo, onClick = { onDemoClick(demo.id) })
-                }
-            }
-        }
-    }
-}
-
-/** Tap-through to a demo the entry names. See [rememberMentionedDemos]. */
-@Composable
-private fun DemoChip(demo: DemoEntry, onClick: () -> Unit) {
-    Surface(
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(
-                imageVector = demo.icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(14.dp),
-            )
-            Text(
-                text = stringResource(R.string.whats_new_since_open_demo, stringResource(demo.titleRes)),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-    }
-}
-
-/**
- * Demos this entry names, by exact title match against the registry.
- *
- * Deliberately literal: a changelog entry that writes out "Point Cloud" gets a
- * chip, anything vaguer gets none. Fuzzy matching here would produce chips that
- * open the wrong demo, which is worse than no chip at all — and titles shorter
- * than [MIN_TITLE_MATCH] characters are skipped for the same reason, since a
- * short generic title would match half the changelog.
- *
- * Pure, and fed a title list resolved once per sheet: resolving ~40 string
- * resources per row would otherwise run on every row of a scrolling list.
- */
-private fun mentionedDemos(
-    entry: WhatsNewEntry,
-    titles: List<Pair<DemoEntry, String>>,
-): List<DemoEntry> {
-    val haystack = entry.plainText
-    return titles
-        .filter { (_, title) -> title.length >= MIN_TITLE_MATCH && mentions(haystack, title) }
-        .map { it.first }
-        .take(MAX_CHIPS)
-}
-
-/**
- * Whole-word, case-insensitive containment.
- *
- * A plain `contains` matched word fragments: the "Measure" demo attached its
- * chip to a sentence about "three measur**ed** laws", offering to open a demo
- * the entry never mentions. A chip that opens the wrong demo is worse than no
- * chip, so the match is anchored on word boundaries.
- */
-private fun mentions(haystack: String, title: String): Boolean =
-    Regex("\\b${Regex.escape(title)}\\b", RegexOption.IGNORE_CASE).containsMatchIn(haystack)
-
-/** Titles of the demos this device lists, for [mentionedDemos]. */
-@Composable
-private fun rememberDemoTitles(): List<Pair<DemoEntry, String>> =
-    rememberListedDemos().map { it to stringResource(it.titleRes) }
-
-private const val MIN_TITLE_MATCH = 6
-private const val MAX_CHIPS = 2
-
-/**
- * Renders the only inline markdown a changelog headline actually varies on:
- * `` `code` `` spans. Bold is already resolved by the parser (the whole
- * headline is bold by convention), and nothing else appears often enough in a
- * headline to be worth a markdown engine in a demo app.
- */
-@Composable
-private fun rememberMarkdownLite(text: String): AnnotatedString {
-    val codeColor = MaterialTheme.colorScheme.primary
-    return remember(text, codeColor) {
-        buildAnnotatedString {
-            var index = 0
-            while (index < text.length) {
-                val open = text.indexOf('`', index)
-                if (open < 0) {
-                    append(text.substring(index))
-                    break
-                }
-                val close = text.indexOf('`', open + 1)
-                if (close < 0) {
-                    append(text.substring(index))
-                    break
-                }
-                append(text.substring(index, open))
-                withStyle(
-                    SpanStyle(fontFamily = FontFamily.Monospace, color = codeColor, fontSize = 13.sp)
-                ) {
-                    append(text.substring(open + 1, close))
-                }
-                index = close + 1
-            }
-        }
-    }
+    WhatsNewFeatureCard(
+        headline = entry.text, category = category, demoTitles = demoTitles,
+        onDemoClick = onDemoClick,
+        modifier = modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+    )
 }
 
 @Composable
 private fun categoryAccentColor(category: WhatsNewCategory) = when (category) {
     WhatsNewCategory.Added -> MaterialTheme.colorScheme.primary
-    WhatsNewCategory.Fixed -> MaterialTheme.colorScheme.tertiary
-    WhatsNewCategory.Changed -> MaterialTheme.colorScheme.secondary
-    WhatsNewCategory.Performance -> MaterialTheme.colorScheme.secondary
+    WhatsNewCategory.Fixed -> androidx.compose.ui.graphics.Color(0xFF638AFF)
+    WhatsNewCategory.Changed -> androidx.compose.ui.graphics.Color(0xFF638AFF)
+    WhatsNewCategory.Performance -> androidx.compose.ui.graphics.Color(0xFF638AFF)
     WhatsNewCategory.Removed -> MaterialTheme.colorScheme.error
 }
 

@@ -1,7 +1,7 @@
 name: flutter_sceneview
 description: Flutter plugin for SceneView — 3D and AR scenes using native renderers (Filament on Android, RealityKit on iOS).
 version: 4.68.0
-homepage: https://sceneview.github.io
+homepage: https://sceneview.dev
 repository: https://github.com/sceneview/sceneview
 issue_tracker: https://github.com/sceneview/sceneview/issues
 topics:

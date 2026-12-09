@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.telemetry.ModelLoadFailure
 import io.github.sceneview.demo.telemetry.logModelLoadFailed
 import android.os.Handler
@@ -266,7 +267,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     LaunchedEffect(modelRetry) {
         val ticket = placementState.selectModel()
         modelFailed = false
-        val loaded = try { modelLoader.loadModelInstance("models/khronos_lantern.glb") }
+        val loaded = try { modelLoader.loadModelInstance(DemoSubjects.arCloudAnchor.assetPath) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { null }
         if (placementState.acceptsAsset(ticket)) {
@@ -554,6 +555,8 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             FeaturePlacementScene(
+                // Contact shadow only: estimated low lights must not shade entire AR planes.
+                groundShadows = false,
                 assetReady = modelInstance != null && liveState.allows(CloudAnchorAction.PlaceAnchor),
                 state = placementState,
                 modifier = Modifier.fillMaxSize(),
@@ -628,22 +631,22 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
         }
     }
     if (show3D) {
-        LanternPreviewSheet(engine, modelLoader, materialLoader, onDismiss = { show3D = false })
+        CloudAnchorSubjectPreviewSheet(engine, modelLoader, materialLoader, onDismiss = { show3D = false })
     }
 }
 
-/** "View in 3D" for the cloud anchor demo: the lantern in the shared studio preview (#3884). */
+/** "View in 3D" for the cloud anchor demo: the anchor subject in the shared studio preview (#3884). */
 @Composable
-internal fun LanternPreviewSheet(
+internal fun CloudAnchorSubjectPreviewSheet(
     engine: Engine,
     modelLoader: ModelLoader,
     materialLoader: MaterialLoader,
     onDismiss: () -> Unit,
 ) {
     // Separate instance: one Filament entity must never belong to two scenes.
-    val preview = rememberModelInstance(modelLoader, "models/khronos_lantern.glb")
+    val preview = rememberModelInstance(modelLoader, DemoSubjects.arCloudAnchor.assetPath)
     PlacementPreviewSheet(
-        title = stringResource(R.string.ar_place_preview_size),
+        title = stringResource(R.string.ar_place_real_size),
         subjectExtent = remember(preview) { preview?.extentScaledTo(ANCHOR_MODEL_SIZE_METRES) },
         engine = engine,
         modelLoader = modelLoader,
@@ -660,8 +663,8 @@ private const val CODE_CLIP_LABEL = "SceneView cloud anchor code"
 /** How long the hosted-code card confirms a copy before going back to the expiry line. */
 private const val COPY_CONFIRMATION_MILLIS = 2_000L
 
-/** Size the lantern is scaled to at the anchor. */
-private const val ANCHOR_MODEL_SIZE_METRES = 0.3f
+/** Physical longest dimension the subject is scaled to at the anchor. */
+private val ANCHOR_MODEL_SIZE_METRES = DemoSubjects.arCloudAnchor.realSizeMetres
 
 /**
  * Maps ARCore's `FeatureMapQuality` to the flow's own enum.
