@@ -56,11 +56,12 @@ private fun JsonReader.readSponsors(): List<Sponsor>? {
         return null
     }
     beginArray()
+    val explicitlyEmpty = !hasNext()
     val sponsors = buildList {
         while (hasNext()) readSponsor()?.let { add(it) }
     }
     endArray()
-    return sponsors.sortedBy(Sponsor::tier)
+    return if (explicitlyEmpty || sponsors.isNotEmpty()) sponsors.sortedBy(Sponsor::tier) else null
 }
 
 private fun JsonReader.readSponsor(): Sponsor? {
@@ -76,9 +77,7 @@ private fun JsonReader.readSponsor(): Sponsor? {
                 "silver" -> SponsorTier.Silver
                 else -> null
             }
-            "logo" -> logo = httpsUri(readString())
-                ?.takeIf { it.path.substringAfterLast('.', "").lowercase() in logoExtensions }
-                ?.toString()
+            "logo" -> logo = httpsUri(readString())?.toString()
             "url" -> url = httpsUri(readString())?.takeUnless { it.isFundingPage() }?.toString()
             else -> skipValue()
         }
@@ -120,7 +119,6 @@ private fun URI.isFundingPage(): Boolean {
         (domain in sceneViewDomains && page in sceneViewFundingPaths)
 }
 
-private val logoExtensions = setOf("png", "webp", "jpg")
 private val fundingDomains = setOf("opencollective.com", "ko-fi.com", "buymeacoffee.com", "paypal.me")
 private val donationPaths = setOf("donate", "donation", "donations")
 private val sceneViewDomains = setOf("sceneview.dev", "www.sceneview.dev", "sceneview.github.io")

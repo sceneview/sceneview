@@ -81,7 +81,7 @@ internal class SponsorsRepository(
 
     private suspend fun fetch(): String? {
         val request = Request.Builder().url(feedUrl).build()
-        return client.newCall(request).executeAsync().use { response ->
+        return sponsorsHttpClient.newCall(request).executeAsync().use { response ->
             if (response.isSuccessful) response.readBoundedBody(MAX_FEED_BYTES) else null
         }
     }
@@ -93,6 +93,6 @@ internal class SponsorsRepository(
 }
 
 private const val MAX_FEED_BYTES = 256L * 1024
-private val client by lazy {
+internal val sponsorsHttpClient by lazy {
     OkHttpClient.Builder().callTimeout(5, TimeUnit.SECONDS).followSslRedirects(false).build()
 }

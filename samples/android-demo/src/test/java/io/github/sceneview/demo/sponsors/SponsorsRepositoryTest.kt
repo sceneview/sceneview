@@ -42,6 +42,23 @@ class SponsorsRepositoryTest {
         }
     }
 
+    @Test fun `a nonempty refresh with no valid rows preserves cached credits`() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val url = server.url("/sponsors.json").toString()
+            server.enqueue(MockResponse.Builder().body(published).build())
+            assertEquals(listOf(cached), load(url))
+            val file = folder.root.listFiles()!!.single()
+            assertTrue(file.setLastModified(1_000L))
+
+            server.enqueue(MockResponse.Builder().body("""{"version":1,"sponsors":[null,{}]}""").build())
+            assertEquals(listOf(cached), load(url))
+            assertEquals(2, server.requestCount)
+            assertEquals(published, file.readText())
+            assertEquals(1_000L, file.lastModified())
+        }
+    }
+
     @Test fun `a stale cache survives a 404 malformed JSON and an offline request`() = runBlocking {
         val offlineUrl = MockWebServer().use { server ->
             server.start()

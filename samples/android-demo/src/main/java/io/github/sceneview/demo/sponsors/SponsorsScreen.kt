@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -31,7 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,7 +43,6 @@ import io.github.sceneview.demo.telemetry.SCREEN_CLASS_TAB
 import io.github.sceneview.demo.telemetry.Telemetry
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ScrollAwareTopBar
-import io.github.sceneview.demo.ui.explore.components.AsyncNetworkImage
 import io.github.sceneview.demo.ui.openAboutLink
 import kotlinx.coroutines.flow.StateFlow
 
@@ -132,14 +129,7 @@ private fun SponsorRow(sponsor: Sponsor, onOpenLink: (String) -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        sponsor.logo?.let { logo ->
-            AsyncNetworkImage(
-                url = logo,
-                contentDescription = null,
-                modifier = Modifier.size(SceneViewTokens.About.appIcon),
-                contentScale = ContentScale.Fit,
-            )
-        }
+        sponsor.logo?.let { SponsorLogo(it) }
         Text(sponsor.name, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
         if (url != null) Icon(Icons.AutoMirrored.Outlined.OpenInNew, contentDescription = null)
     }

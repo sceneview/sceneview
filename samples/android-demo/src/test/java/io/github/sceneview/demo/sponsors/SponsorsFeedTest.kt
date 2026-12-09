@@ -85,22 +85,16 @@ class SponsorsFeedTest {
         }
     }
 
-    @Test fun `only PNG WebP and JPG logo paths are kept`() {
+    @Test fun `HTTPS logos are accepted regardless of their path`() {
         listOf(
-            "mark.png" to true,
-            "mark.WEBP?version=1" to true,
-            "mark.jpg#logo" to true,
-            "mark.svg?fallback=.png" to false,
-            "mark.gif" to false,
-            "mark.jpeg" to false,
-            "logo?format=jpg" to false,
-        ).forEach { (path, accepted) ->
+            "mark.png", "mark.WEBP?version=1", "mark.jpg#logo", "mark.svg",
+            "mark.gif", "mark.jpeg", "logo?format=jpg", "",
+        ).forEach { path ->
             val url = "https://example.org/$path"
             val feed = requireNotNull(parseSponsorsFeed(
                 """{"version":1,"sponsors":[{"name":"North","tier":"gold","logo":"$url"}]}""",
             ))
-            val expected = Sponsor("North", SponsorTier.Gold, if (accepted) url else null, null)
-            assertEquals(path, expected, feed.sponsors.single())
+            assertEquals(path, url, feed.sponsors.single().logo)
         }
     }
 
