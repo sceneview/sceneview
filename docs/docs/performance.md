@@ -421,7 +421,7 @@ SceneView(/* ... */) {
 }
 ```
 
-- `rememberModelInstance` handles async loading and main-thread marshalling correctly
+- `rememberModelInstance` handles async loading and main-thread marshaling correctly
 - Show placeholder geometry (a simple cube or spinner) while the model loads
 - For imperative code outside Compose, use `modelLoader.loadModelInstanceAsync`
 

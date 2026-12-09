@@ -45,14 +45,14 @@ its pin (the vendored bytes are sha256-pinned in
 
 ## Why the web set diverges from Android
 
-- **Parameter name.** The colour parameter is named `baseColor` here, vs `color`
+- **Parameter name.** The color parameter is named `baseColor` here, vs `color`
   on the Android `opaque_colored.mat` / `transparent_colored.mat`. The web JS
   binding (`website-static/js/sceneview.js`) sets `baseColor` directly; Android
   goes through `MaterialInstance.setColor()` which writes `color`. Keep the two
   in sync **per platform** — do not rename one to match the other.
 - **No external/video/view materials.** The web viewer has no `samplerExternal`
   camera feed, no Android `View` overlay, and no `ImageNode`/`VideoNode`. Only
-  the colour materials are needed.
+  the color materials are needed.
 - **No `culling : none` / `doubleSided`.** The web demo geometry is closed, so
   the default single-sided culling is kept.
 
