@@ -102,6 +102,43 @@ test('only the Fox plays its clip, and only once View in 3D is clicked', async (
   calm.choice.value='Fox';calm.choice.listeners.change();await flush();await calm.consent();
   assert.equal(calm.handles.at(-1).options.animation,false);
 });
+// The real scene-gate.js and home-demo.js in one context: every request either script makes is logged.
+async function gatedHome({phone}) {
+  const requests=[],placeholders=[...read('index.html').matchAll(/<script type="text\/plain" data-scene-src="([^"]+)"/g)].map(m=>m[1]);
+  let enter;
+  const node=(tag,extra={})=>{const n=element({tag,children:[],parentElement:null,matches:()=>false,
+    append(child){child.parentElement=n;n.children.push(child);},
+    remove(){if(n.parentElement)n.parentElement.children=n.parentElement.children.filter(c=>c!==n);n.parentElement=null;},...extra});return n;};
+  const canvas=node('canvas',{clientWidth:600,clientHeight:480}),poster=node('img'),slot=node('div',{querySelector:sel=>sel==='canvas'?canvas:poster});
+  canvas.parentElement=slot;
+  const nodes={'home-demo':slot,'home-model':node('select',{value:'perseverance_rover'}),'home-scale':node('input',{value:'1'}),
+    'home-scene-code':node('code'),'home-scale-value':node('output'),'home-scene-status':node('p')};
+  const viewer={setPixelRatio(){},setCameraOrbit(){},dispose(){},
+    async addModel(url,options){requests.push(url+(options.animation?' (animated)':''));return {boundingBox:{min:[-1,0,-1],max:[1,1,1]},ready:Promise.resolve(),setTransform(){},remove(){}};}};
+  const context=vm.createContext({window:{addEventListener(){},removeEventListener(){}},navigator:{},URL,location:{href:'https://sceneview.dev/'},
+    document:{getElementById:id=>nodes[id],createElement:tag=>node(tag),
+      querySelectorAll:sel=>sel==='script[data-scene-src]'?placeholders.map(sceneSrc=>({dataset:{sceneSrc}})):[],
+      head:{append(script){requests.push(script.src);queueMicrotask(()=>script.onload());}}},
+    matchMedia:()=>({matches:phone}),fetch:url=>{requests.push(url);return Promise.reject(new Error('offline'));},
+    SceneView:{create:async(target,options)=>{requests.push(options.iblUrl);return viewer;}},
+    IntersectionObserver:class{constructor(cb){enter=cb;}observe(){}disconnect(){}},ResizeObserver:class{observe(){}disconnect(){}}});
+  vm.runInContext(read('assets/scene-gate.js'),context);context.SVSceneGate=context.window.SVSceneGate;
+  vm.runInContext(read('assets/home-demo.js'),context);await flush();
+  return {requests,slot,poster,choice:nodes['home-model'],enter:async()=>{enter?.([{isIntersecting:true}]);await flush();},
+    button:()=>slot.children.find(c=>c.tag==='button')};
+}
+test('with the real scene gate, the home requests nothing until View in 3D, then only what it shows', async () => {
+  for (const phone of [false,true]) {
+    const f=await gatedHome({phone});assert.deepEqual(f.requests,[],'page load');
+    await f.enter();assert.deepEqual(f.requests,[],'slot scrolled into view');
+    f.choice.value='Fox';f.choice.listeners.change();await flush();
+    assert.equal(f.poster.src,'/assets/posters/code-Fox.webp');assert.deepEqual(f.requests,[],'chip picked');
+    assert.equal(f.button()?.textContent,'View in 3D');
+    f.button().listeners.click();await flush();await flush();
+    // A phone here also asks for reduced motion, so its Fox stays still.
+    assert.deepEqual(f.requests,['/js/filament/filament.js','/js/sceneview.js','/environments/neutral_ibl.ktx',`/models/platforms/Fox.glb${phone?'':' (animated)'}`]);
+  }
+});
 test('home canvas wheel capture leaves native page scrolling available', async () => {
   const f = await homeFixture();
   await f.enter(); await f.consent();
@@ -321,6 +358,14 @@ test('home model chips, picker and preview offer the same models, without the As
   const models = [...demo.split('const models = {')[1].split('};')[0].matchAll(/^\s+(\w+): \{/gm)].map(m => m[1]);
   assert.ok(chips.length >= 4, chips.join());
   assert.deepEqual(options, chips); assert.deepEqual(models, chips);
+  // Every id is a hosted model with its catalogue thumbnail: a made-up id in all three lists fails here.
+  const hosted = new Set(JSON.parse(fs.readFileSync(path.resolve('assets/manifest.json'), 'utf8')).files
+    .filter(file => file.scope === 'web').map(file => file.path));
+  for (const id of chips) {
+    assert.ok(hosted.has(`website-static/models/platforms/${id}.glb`), `${id}.glb is not in assets/manifest.json`);
+    assert.ok(fs.existsSync(path.join(root, `models/platforms/thumbnails/${id}.webp`)), `${id} thumbnail`);
+    assert.match(home, new RegExp(`data-model-chip="${id}" aria-pressed="(true|false)"><img src="/models/platforms/thumbnails/${id}\\.webp"`));
+  }
   // The Astronaut (20 MB) showed its rig's T-pose; the Fox (0.16 MB) is the animated one.
   assert.ok(chips.includes('Fox'));
   assert.doesNotMatch(home + demo, /AnimatedAstronaut|Astronaut \(Rigged\)/);
