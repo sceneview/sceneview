@@ -66,7 +66,51 @@ class SpzV4Test {
         }
     }
 
+    @Test
+    fun zstdRejectsAnRleBlockLargerThanTheBlockMaximum() {
+        // Frame header: magic, descriptor 0 (no content size), window descriptor. Then one last
+        // RLE block: header = size << 3 | type 1 << 1 | last 1, and the byte to repeat.
+        fun rleFrame(size: Int): ByteArray {
+            val header = (size shl 3) or 0x3
+            return bytesOf(
+                0x28, 0xB5, 0x2F, 0xFD, 0x00, 0x00,
+                header and 0xFF, (header ushr 8) and 0xFF, (header ushr 16) and 0xFF, 0x2A,
+            )
+        }
+        val maxBlock = 128 * 1024
+        val out = Zstd.decompress(rleFrame(maxBlock))
+        assertEquals(maxBlock, out.size)
+        assertTrue(out.all { it == 0x2A.toByte() })
+
+        val e = assertFailsWith<SplatParseException> { Zstd.decompress(rleFrame(maxBlock + 1)) }
+        assertTrue("block larger than 128 KiB" in e.message.orEmpty(), e.message)
+        // The largest size a block header can carry: 2 MiB from four bytes.
+        assertFailsWith<SplatParseException> { Zstd.decompress(rleFrame((1 shl 21) - 1)) }
+    }
+
     // ── SPZ v4 ───────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun refusesAV4FileOverTheMemoryBudgetAndAcceptsItWithinIt() {
+        // Per point: 20 bytes of decompressed streams, 9 more while the largest one grows, and
+        // 14 floats decoded.
+        val needed = SPZ_V4_COUNT * (20 + 9 + 14 * 4L)
+        val e = assertFailsWith<SplatParseException> {
+            SplatParser.fromSpz(SPZ_V4_RACCOON, maxDecodedBytes = needed - 1)
+        }
+        assertTrue("memory budget" in e.message.orEmpty(), e.message)
+        assertFailsWith<SplatParseException> { SplatParser.parse(SPZ_V4_RACCOON, maxDecodedBytes = needed - 1) }
+        assertEquals(SPZ_V4_COUNT, SplatParser.fromSpz(SPZ_V4_RACCOON, maxDecodedBytes = needed).count)
+        assertEquals(SPZ_V4_COUNT, SplatParser.parse(SPZ_V4_RACCOON, maxDecodedBytes = needed).count)
+    }
+
+    @Test
+    fun refusesAForgedPointCountThatTheFileSizeRatioLetsThrough() {
+        // 5976 bytes * 32 768 allows up to 195 million points; 20 million would decode to 1.7 GB.
+        val forged = patched { writeLe32(it, 8, 20_000_000) }
+        val e = assertFailsWith<SplatParseException> { SplatParser.fromSpz(forged) }
+        assertTrue("memory budget" in e.message.orEmpty(), e.message)
+    }
 
     @Test
     fun parsesV4AgainstReferenceDecodes() {

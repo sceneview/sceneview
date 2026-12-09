@@ -934,12 +934,6 @@ class SceneView private constructor(
     }
 
     /**
-     * Add a light to the scene using the Filament LightManager Builder API.
-     *
-     * The Filament.js LightManager.Builder is accessed via:
-     *   Filament.LightManager.Builder(type).intensity(n).direction([x,y,z]).build(engine, entity)
-     */
-    /**
      * Adds a [node] to the retained node tree (#2024).
      *
      * @param node The node to add.

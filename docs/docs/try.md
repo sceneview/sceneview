@@ -86,7 +86,7 @@ Or use the script's download mode (no build required):
 
 ## What's in the demo
 
-The Android demo contains **45 demos**. A phone lists 43: the Android XR demo is listed only on a headset, and ML Kit object labels opens from Point & Ask. The demos sit in two tabs:
+The Android demo contains **46 demos**. A phone lists 44: the Android XR demo is listed only on a headset, and ML Kit object labels opens from Point & Ask. The demos sit in two tabs:
 
 | Tab | What it shows |
 |---|---|

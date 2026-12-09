@@ -126,7 +126,7 @@ var anchor by remember { mutableStateOf<Anchor?>(null) }
 
 ARSceneView(
     modifier = Modifier.fillMaxSize(),
-    planeRenderer = true,    // shows the AR grid on detected planes
+    planeRenderer = true,    // enabled by default; draws surface dots/marks on detected planes
     onSessionUpdated = { _, frame ->
         // Create an anchor on the first detected horizontal plane
         if (anchor == null) {
@@ -138,7 +138,7 @@ ARSceneView(
 )
 ```
 
-Run the app. Point the camera at a flat surface (floor, table). The AR grid appears when ARCore detects the plane.
+Run the app. Point the camera at a flat surface (floor, table). Plane markers appear when ARCore detects the plane (`planeRenderer` is `true` by default).
 
 `anchor` is still null — we haven't put anything in the scene yet.
 
@@ -199,19 +199,26 @@ positions in metres to calculate the distance between two placements.
 
 ## Step 6 — Configure the AR session
 
-Enable depth and HDR light estimation for a more realistic result:
+Enable depth occlusion and configure the AR session (`ENVIRONMENTAL_HDR` light estimation is already the default in `ARSceneView`):
 
 ```kotlin
+val materialLoader = rememberMaterialLoader(engine)
+
 ARSceneView(
     // ...
+    materialLoader = materialLoader,
+    cameraStream = rememberARCameraStream(materialLoader).apply {
+        // Required for virtual objects to occlude behind real ones
+        isDepthOcclusionEnabled = true
+    },
     sessionConfiguration = { session, config ->
-        // Depth — makes virtual objects occlude behind real ones
+        // Depth — provides per-pixel depth for occlusion
         config.depthMode =
             if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
                 Config.DepthMode.AUTOMATIC
             else Config.DepthMode.DISABLED
 
-        // Light estimation — matches virtual lighting to the real room
+        // Light estimation — matches virtual lighting to the real room (default)
         config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
 
         // Instant placement — model appears immediately, then locks to plane
@@ -220,19 +227,19 @@ ARSceneView(
 )
 ```
 
-With `ENVIRONMENTAL_HDR`, `ARSceneView` automatically updates the scene's `IndirectLight` every frame using ARCore's light estimation. The model lights match the room.
+`sceneUnderstanding = SceneUnderstanding(occlusion = true)` turns on depth occlusion in the camera stream, but it does not enable ARCore's depth mode: keep the `config.depthMode` line above. With `ENVIRONMENTAL_HDR`, `ARSceneView` automatically updates the scene's `IndirectLight` every frame using ARCore's light estimation. The model lights match the room.
 
 ---
 
 ## Step 7 — Make it interactive
 
-Add `isEditable = true` to `ModelNode` for free pinch-to-scale and drag-to-rotate:
+Add `isEditable = true` to `ModelNode` for free pinch-to-scale and two-finger twist-to-rotate:
 
 ```kotlin
 ModelNode(
     modelInstance = instance,
     scaleToUnits = 0.3f,
-    isEditable = true   // pinch-to-scale + drag-to-rotate, zero extra code
+    isEditable = true   // pinch-to-scale + two-finger rotate, zero extra code
 )
 ```
 
@@ -270,7 +277,7 @@ Box(modifier = Modifier.fillMaxSize()) {
             shape = MaterialTheme.shapes.medium
         ) {
             Text(
-                text = if (anchor == null) "Point at a flat surface" else "Tap to move",
+                text = "Point at a flat surface",
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 style = MaterialTheme.typography.bodyMedium
             )
@@ -388,5 +395,5 @@ fun ARViewerScreen() {
 - **Image tracking** → `AugmentedImageNode` — overlay content on printed images or magazine covers
 - **Cloud anchors** → `CloudAnchorNode` — share AR experiences between devices
 - **Face effects** → `AugmentedFaceNode` with front camera
-- **Hit result cursor** → `HitResultNode(xPx, yPx)` — a placement reticle that follows the center of the screen
-- **Explore samples** → See the [samples page](../samples.md) for AR model viewer, augmented image, cloud anchor, and more
+- **Hit result cursor** → `HitResultNode(xPx, yPx)` follows real-time hit tests at the given view coordinates (supply child content, or use `PlacementReticle(xPx, yPx)` for a built-in reticle)
+- **Explore samples** → See the [samples page](../samples.md) for the Android 3D/AR demo catalogue and code recipes

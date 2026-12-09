@@ -32,7 +32,7 @@ WASM alongside its JavaScript. For a buildless page, load the published browser 
     await viewer.loadModel("https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb");
     viewer.setAutoRotate(false);
     document.getElementById("viewer-status").textContent = "Drag to orbit; pinch to zoom.";
-    window.addEventListener("pagehide", () => viewer.destroy(), { once: true });
+    window.addEventListener("pagehide", () => viewer.dispose(), { once: true });
   }).catch((error) => {
     document.getElementById("viewer-status").textContent = "Unable to open the 3D viewer.";
     console.error(error);
@@ -62,7 +62,7 @@ different API; its methods cannot be mixed with this package.
 | `viewer.setAutoRotate(enabled)` | Toggle camera auto-rotation |
 | `viewer.setCameraOrbit(theta, phi, distance)` | Set orbit angles in radians and distance in metres |
 | `viewer.fitToModels(margin)` | Frame loaded content |
-| `viewer.destroy()` | Release the viewer when the page/component leaves |
+| `viewer.dispose()` | Release the viewer when the page/component leaves |
 
 ## Add and transform nodes
 

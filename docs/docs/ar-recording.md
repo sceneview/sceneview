@@ -18,7 +18,7 @@ The replayed session re-runs deterministically: hit-tests return the same result
 
 | API | Purpose |
 |---|---|
-| `ARRecorder` | Lifecycle-aware wrapper around `Session.startRecording`. State: `IDLE`, `RECORDING` or `ERROR`. |
+| `ARRecorder` | Lifecycle-aware wrapper around `Session.startRecording`. State: `IDLE`, `RECORDING`, `ERROR`, or `IO_ERROR`. |
 | `rememberARRecorder()` | Composable factory that auto-stops on dispose. |
 | `ARSceneView(playbackDataset = file)` | Replay an MP4 captured by `ARRecorder`. Snapshotted at session creation. |
 
@@ -50,17 +50,18 @@ fun ARRecord() {
 
     ARSceneView(
         modifier = Modifier.fillMaxSize(),
-        // Wire attach() only through onSessionUpdated. The recorder publishes the
-        // latest Session via an AtomicReference (cheap). The same Session instance
-        // survives Activity pause/resume; swap only happens on full composable
-        // disposal (key() remount, navigation away and back), and onSessionUpdated
-        // re-fires naturally on the new Session — no need to also wire onSessionCreated.
-        onSessionUpdated = { session, _ -> recorder.attach(session) }
+        // Wire recordFrame() through onSessionUpdated. The recorder publishes the
+        // latest Session via an AtomicReference and polls Session.recordingStatus
+        // for IO_ERROR while recording. The same Session instance survives Activity
+        // pause/resume; swap only happens on full composable disposal (key() remount,
+        // navigation away and back), and onSessionUpdated re-fires naturally on the
+        // new Session — no need to also wire onSessionCreated.
+        onSessionUpdated = { session, _ -> recorder.recordFrame(session) }
     )
 }
 ```
 
-(Compose imports — `androidx.compose.runtime.*`, `androidx.compose.material3.*`, `androidx.compose.ui.platform.LocalContext`, `kotlinx.coroutines.delay` — are elided for brevity.)
+(Compose imports — `androidx.compose.runtime.*`, `androidx.compose.foundation.layout.*`, `androidx.compose.material3.*`, `androidx.compose.ui.Modifier`, `androidx.compose.ui.platform.LocalContext` — are elided for brevity.)
 
 `ARRecorder.state`, `recorder.errorMessage`, and `recorder.recordingFile` are `MutableState`-backed; reading them in a `@Composable` triggers recomposition and `LaunchedEffect` re-keying when they change. The composable auto-stops on dispose, so leaving the screen mid-recording flushes the MP4 cleanly. After `stop()`, `recorder.recordingFile` keeps pointing at the last MP4 so the caller can list / share / replay it.
 
@@ -107,7 +108,7 @@ ARCore replays at the original capture rate. The session looks identical to live
 
 ## Pair with Rerun
 
-The same MP4 can be replayed with the Rerun debug bridge attached, giving you a frame-accurate 3D scrub-and-replay view of the session. Mount `ARSceneView` in playback mode and wire `rememberRerunBridge` against `onSessionUpdated`. See [Integrations](integrations.md) for the bridge architecture and the [hosted Rerun viewer](https://sceneview.dev/rerun/) for inspecting sessions in the browser.
+The same MP4 can be replayed with the Rerun debug bridge attached, giving you a frame-accurate 3D scrub-and-replay view of the session. Mount `ARSceneView` in playback mode and wire `rememberRerunBridge` against `onSessionUpdated`. See [API Cheatsheet](cheatsheet.md#ar-debug-rerunio) for the bridge setup and the [hosted Rerun viewer](https://sceneview.dev/rerun/) for inspecting sessions in the browser.
 
 ---
 
@@ -122,4 +123,4 @@ The same MP4 can be replayed with the Rerun debug bridge attached, giving you a 
 - **Recording while in playback mode is rejected.** `ARRecorder.start()` returns `false` and surfaces an error message if the session is currently bound to a playback dataset.
 
 !!! warning "Mid-record session swap leaks the in-flight MP4"
-    `attach(newSession)` while `state == RECORDING` is a pure pointer swap — the previous session never receives `stopRecording()`, so its MP4 is left dangling. The session swap happens on full ARSceneView disposal (e.g. `key()` remount, navigating away and back) — NOT on plain Activity pause/resume, where ARCore keeps the same `Session` instance. Mitigations: call `stop()` before any UI action that might dispose the view; or hook `onSessionCreated` to detect the new-session event and decide whether to stop + restart deliberately. Tested in `ARRecorderTest.kt`.
+    Passing a new `Session` to `recordFrame(newSession)` (or the deprecated `attach(newSession)`) while `state == RECORDING` is a pure pointer swap — the previous session never receives `stopRecording()`, so its MP4 is left dangling. The session swap happens on full ARSceneView disposal (e.g. `key()` remount, navigating away and back) — NOT on plain Activity pause/resume, where ARCore keeps the same `Session` instance. Mitigations: call `stop()` before any UI action that might dispose the view; or hook `onSessionCreated` to detect the new-session event and decide whether to stop + restart deliberately. Tested in `ARRecorderTest.kt`.

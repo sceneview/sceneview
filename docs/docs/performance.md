@@ -26,16 +26,17 @@ render-rate loop they melt your frame budget.
 Three distinct failure modes, all from the same root cause:
 
 - **Float drift.** Decomposing a matrix into components and recomposing it every
-  frame is lossy. A practical example
-  was `node.quaternion = q` round-tripping through the world matrix → measurable
-  rotational drift over time. Writing one TRS component at a time forces a
-  decompose-edit-recompose cycle; set the whole `transform` once instead.
+  frame is lossy. Individual `Node` TRS setters (`position`, `quaternion`, `scale`)
+  update cached components directly without decomposing; by contrast, repeatedly
+  writing a raw `node.transform` decomposes the matrix back into cached TRS
+  components on each write, which can introduce polar-decomposition drift over
+  many frames.
 - **GC sawtooth.** Per-frame allocation produces the classic memory-profiler
   sawtooth: allocate → GC pause → jank. It is worst on **iOS Safari / mobile web**,
   where the JS heap is small and a collection mid-`rAF` drops a frame outright.
-- **JNI / bridge thunks.** On Android each Filament world-matrix read is a JNI
-  round-trip; doing it three times per frame per node (position + rotation +
-  scale) is three thunks where one cached read would do.
+- **JNI / bridge thunks.** Each `Node` component setter pushes to Filament's
+  `TransformManager` once; changing `position`, `quaternion`, and `scale`
+  separately in the same tick issues three JNI calls instead of one.
 
 ### Cheat sheet — avoid in the hot path → use instead
 
@@ -43,7 +44,7 @@ Three distinct failure modes, all from the same root cause:
 
     | Avoid per frame | Use instead | Why |
     |---|---|---|
-    | Setting `node.position` / `node.quaternion` / `node.rotation` / `node.scale` individually in a loop | Build a `Transform` (`Mat4`) and assign `node.transform = …` **once** | Each component setter recomposes the matrix; one-at-a-time writes also round-trip and drift |
+    | Setting `node.position`, `node.quaternion`, and `node.scale` all separately in the same frame | Build a `Transform` (`Mat4`) and assign `node.transform = …` **once** when updating all three together (or stick to component setters when animating only one) | Each component setter pushes a separate JNI transform update; note that `node.transform = …` decomposes once to keep cached TRS in sync |
     | `Mat4.toColumnsFloatArray()` for a per-frame uniform / `TransformManager.setTransform` upload | `Mat4.copyColumnsInto(scratch)` into a reused `FloatArray(16)` (also `Mat3.copyColumnsInto`) | `toColumnsFloatArray()` allocates a fresh array every call |
     | `slerp(startTransform, endTransform, …)` when you already hold the TRS components | the TRS-tuple overload `slerp(startPosition, startQuaternion, startScale, …)` | The `Transform` overload runs **6 matrix decompositions** per call |
     | Re-loading a model / re-creating a node per recomposition | `rememberModelInstance(modelLoader, "models/x.glb")`, `rememberNode { … }` | They cache and marshal Filament JNI onto the main thread for you |
@@ -56,7 +57,7 @@ Three distinct failure modes, all from the same root cause:
 
     | Avoid per frame | Use instead | Why |
     |---|---|---|
-    | `pose.transform` inside `onSessionUpdated` | `pose.toTransform(scratch)` with a reused `FloatArray(16)`, or just feed the pose to a node/anchor setter | The `Pose.transform` getter allocates a `FloatArray(16)` every read |
+    | `pose.transform` inside `onSessionUpdated` | `pose.toTransform(scratch)` with a reused `FloatArray(16)`, or `pose.position` / `pose.quaternion` / `PoseNode` setters | `Pose.transform` uses a `ThreadLocal` scratch buffer but still builds a new `Transform` (`Mat4`); `toTransform(scratch)` avoids the `ThreadLocal` lookup, and `PoseNode` setters avoid extra matrix work |
     | Allocating collections — `frame.getUpdatedPlanes().map { … }`, `listOf(...)`, `filter` — every frame | Hoist the references out of the callback; iterate without building new lists | `onSessionUpdated` runs every frame; per-frame collections are pure GC pressure |
 
     Anchor / `PoseNode` setters already do the matrix work internally — let them,
@@ -125,12 +126,15 @@ Enable Filament's built-in frame statistics to see draw calls, triangle counts, 
 GPU timing without leaving your app:
 
 ```kotlin
+val view = rememberView(engine)
+
 SceneView(
     engine = engine,
+    view = view,
     modelLoader = modelLoader,
     // ...
 ) {
-    // Access the Filament view for debug options
+    // Configure Filament view options on `view` outside the scope
 }
 ```
 
@@ -250,7 +254,7 @@ val mainLight = rememberMainLightNode(engine) {
 
 ```kotlin
 val environment = rememberEnvironment(environmentLoader) {
-    createHDREnvironment("environments/studio.hdr")
+    environmentLoader.createHDREnvironment("environments/studio.hdr")
         ?: createEnvironment(environmentLoader)
 }
 ```
@@ -285,7 +289,7 @@ SceneView is a Jetpack Compose library, so Compose performance rules apply direc
 Recomposition during rendering can cause frame drops. Follow these rules:
 
 ```kotlin
-// BAD — creates new Position every recomposition, triggering node updates
+// BAD — allocates a fresh Position on every recomposition and prevents Compose skipping
 SceneView(/* ... */) {
     ModelNode(
         modelInstance = model,
@@ -293,7 +297,7 @@ SceneView(/* ... */) {
     )
 }
 
-// GOOD — stable reference, no unnecessary updates
+// GOOD — stable reference across recompositions
 val position = remember { Position(0f, 1f, 0f) }
 
 SceneView(/* ... */) {
@@ -305,9 +309,9 @@ SceneView(/* ... */) {
 ```
 
 !!! danger "No allocations in the composition body"
-    Never create new `Position`, `Rotation`, `Scale`, or `Quaternion` objects
-    directly inside `SceneView { }` without `remember`. Each recomposition creates
-    a new instance, causing the node to update every frame.
+    Avoid allocating new `Position`, `Rotation`, or `Scale` objects directly inside
+    `SceneView { }` without `remember`. Each recomposition allocates a fresh `Float3`
+    instance and prevents Compose from skipping unchanged subtrees.
 
 **Key rules:**
 
@@ -315,9 +319,12 @@ SceneView(/* ... */) {
 - Use `key` on model instances to avoid unnecessary reload when list order changes
 - Use `derivedStateOf` when computing values from other state
 
-### Share the Engine
+### Share the Engine and loaders
 
-The Filament `Engine` is expensive to create. Never create more than one.
+With default factories, `rememberEngine()` already shares a single process-wide Filament
+`Engine` across screens. Avoid passing custom per-screen `engineCreator` factories, and
+hoist `ModelLoader`, `MaterialLoader`, and `EnvironmentLoader` when sharing cached assets
+across destinations:
 
 ```kotlin
 // At the app/activity level
@@ -331,8 +338,9 @@ SceneView(engine = engine, modelLoader = modelLoader, /* ... */) { }
 ```
 
 !!! failure "One Engine per app — not per screen"
-    Creating multiple `Engine` instances wastes GPU memory and can cause crashes
-    on devices with limited resources. Create one at the top level and pass it down.
+    Creating multiple `Engine` instances via custom factories wastes GPU memory and can cause
+    crashes on devices with limited resources. Rely on `rememberEngine()`'s shared default or
+    create one engine at the top level and pass it down.
 
 ### The first 3D frame
 
@@ -539,16 +547,9 @@ This causes **GPU overdraw** — especially problematic when multiple planes ove
 
 ```kotlin
 ARSceneView(
-    planeRenderer = planeRenderer,
+    planeRenderer = !objectPlaced,  // disable after placement to reduce overdraw
     // ...
 )
-
-// Disable after the user has placed their object
-LaunchedEffect(objectPlaced) {
-    if (objectPlaced) {
-        planeRenderer.isVisible = false  // reduces overdraw
-    }
-}
 ```
 
 !!! tip "Disable planes after placement"
