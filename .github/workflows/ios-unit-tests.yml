@@ -32,7 +32,9 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      ios: ${{ steps.filter.outputs.ios }}
+      # The PR file-list API stops at 3,000 files: past that, run the suite
+      # rather than trust a possibly truncated "no iOS change".
+      ios: ${{ steps.filter.outputs.ios == 'true' || github.event.pull_request.changed_files > 3000 }}
     steps:
       - uses: actions/checkout@v7
         if: github.event_name != 'pull_request'
@@ -54,7 +56,8 @@ jobs:
   ios-unit:
     name: iOS unit tests (demo + SceneViewSwift)
     needs: changes
-    if: needs.changes.outputs.ios == 'true' || github.event_name == 'workflow_dispatch'
+    # A manual run always tests, even if path detection failed.
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (needs.changes.result == 'success' && needs.changes.outputs.ios == 'true')) }}
     runs-on: macos-15
     timeout-minutes: 35
 
@@ -163,7 +166,7 @@ jobs:
           IOS: ${{ needs.changes.outputs.ios }}
           TESTS: ${{ needs.ios-unit.result }}
         run: |
-          if [[ "$CHANGES" != success ]]; then
+          if [[ "$CHANGES" != success && "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
             echo "::error::Detect changed paths concluded '$CHANGES'."
             exit 1
           fi
