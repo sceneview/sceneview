@@ -18,6 +18,17 @@ class ModelViewerAvailabilityTest {
     }
 
     @Test
+    fun `the selected viewer model survives a save and restore by its key`() {
+        BUNDLED_VIEWER_MODELS.forEach { model ->
+            val saved = with(BundledViewerModelSaver) {
+                androidx.compose.runtime.saveable.SaverScope { true }.save(model)
+            }
+            assertEquals(model, saved?.let { BundledViewerModelSaver.restore(it) })
+        }
+        assertNull(BundledViewerModelSaver.restore("not-a-bundled-model"))
+    }
+
+    @Test
     fun `a keyless picker offers no scenes`() {
         assertTrue(ViewerScene.available(apiKey = null).isEmpty())
         assertEquals(listOf(ModelViewerMode.Single), ModelViewerMode.available(apiKey = null))
