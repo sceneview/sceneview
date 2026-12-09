@@ -270,11 +270,26 @@ window.addEventListener("pagehide", () => viewer.destroy(), { once: true });`;
     if (dropNote) dropNote.hidden = coarse;
     // Read-only seam for reproducible browser QA; no runtime dependency on it.
     window.__spatial = { viewer, get bounds() { return bounds; }, fit, load };
-    window.addEventListener('pagehide', () => {
+    const onPageHide = event => {
+      if (disposed) return;
+      if (event?.persisted) {
+        if (!paused) { viewer.setAutoRotate(false); viewer.stopAnimation(); }
+        return;
+      }
+      window.removeEventListener?.('pagehide', onPageHide);
+      window.removeEventListener?.('pageshow', onPageShow);
       disposed = true; resizeObserver?.disconnect();
       if (preparedURL) URL.revokeObjectURL(preparedURL);
       if (objectURL) URL.revokeObjectURL(objectURL);
       viewer.dispose();
-    }, { once: true });
+    };
+    const onPageShow = event => {
+      if (!event?.persisted || disposed) return;
+      fit();
+      motionState();
+      viewer.requestRender();
+    };
+    window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('pageshow', onPageShow);
   } catch (reason) { fail(reason); console.error('SceneView initialization failed', reason); }
 })();
