@@ -176,15 +176,20 @@ test('Geometry scene controls use the callback scope, including the current pres
   context.currentPreset = 'landscape'; events['.reset-btn']();
   assert.deepEqual(calls, ['architecture','product','add','product','landscape']);
 });
-test('Scene Lab completion distinguishes failure, partial failure, abort and success', () => {
+test('Scene Lab completion distinguishes failure, partial failure, skips, abort and success', () => {
   const html = readFileSync('website-static/scene-lab.html', 'utf8');
-  const expression = html.match(/\$\('status'\)\.textContent = (stats\.aborted[^;]+);/)[1];
+  assert.match(html, /\$\('status'\)\.textContent = summary\(stats\);/);
+  const summary = html.match(/function summary\(stats\) \{[\s\S]*?\n    \}/)[0];
+  const two = [{id:'a'}, {id:'b'}];
   for (const [stats, expected] of [
-    [{aborted:false,failed:[1,2,3,4,5,6]},'Scene incomplete — 6 models failed'],
-    [{aborted:false,failed:[1]},'Scene incomplete — 1 models failed'],
-    [{aborted:true,failed:[]},'Aborted'],
-    [{aborted:false,failed:[]},'Scene complete']
-  ]) assert.equal(runInNewContext(expression, {stats}), expected);
+    [{aborted:false,failed:[1,2,3,4,5,6],models:[],skipped:[]},'Scene incomplete — 6 models failed'],
+    [{aborted:false,failed:[1],models:two,skipped:[]},'Scene incomplete — 1 model failed'],
+    [{aborted:true,failed:[],models:[],skipped:[]},'Aborted'],
+    // A tier that leaves entries out says so: "Scene complete" alone read as the whole scene.
+    [{aborted:false,failed:[],models:two,skipped:[{id:'c',reason:'optional'}]},'Scene complete — 2 of 3 models, 1 skipped on this tier'],
+    [{aborted:false,failed:[],models:[],skipped:[{id:'a'},{id:'b'}]},'No model loaded — all 2 skipped on this tier'],
+    [{aborted:false,failed:[],models:two,skipped:[]},'Scene complete']
+  ]) assert.equal(runInNewContext(summary + '\nsummary(stats)', {stats}), expected);
 });
 
 test('AI previews retain their real poster on desktop until explicitly activated', async () => {

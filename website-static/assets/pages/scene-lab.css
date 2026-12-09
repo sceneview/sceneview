@@ -14,6 +14,8 @@ main{display:grid;gap:var(--space-16);padding:0 var(--space-16) var(--space-24);
 @media (min-width: 900px) {main{grid-template-columns:minmax(0, 1fr) 380px;align-items:start;}}
 .stage{position:relative;aspect-ratio:4 / 3;border-radius:var(--radius-card);overflow:hidden;background:var(--page);}
 @media (max-width: 899px) {.stage{aspect-ratio:5 / 4;}}
+/* Two columns: the scene stays in view beside the measurements, instead of ending above an empty column. */
+@media (min-width: 821px) {.stage{position:sticky;top:calc(var(--header-h) + var(--space-24));}}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
 .poster{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center top;transition:opacity var(--d-base) linear;pointer-events:none;}
 .poster.gone{opacity:0;}

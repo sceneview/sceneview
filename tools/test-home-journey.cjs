@@ -299,7 +299,9 @@ test('showcase pages exclude retired seating models', () => {
   for (const file of ['scene-lab.html', 'web.html', 'ai-3d.html', 'platforms-showcase.html']) {
     assert.doesNotMatch(read(file), /SheenChair|VelvetSofa|rivet_|Fox\.glb|Car ?Concept/i, file);
   }
-  assert.match(read('scene-lab.html'), /ChronographWatch\.glb/);
+  // The lab's products fit the lowest tier's budget: the 7 MB watch and shoe made it a 19.5 MB page.
+  assert.match(read('scene-lab.html'), /reebok_fueltrain\.glb/);
+  assert.doesNotMatch(read('scene-lab.html'), /ChronographWatch|MaterialsVariantsShoe/);
 });
 
 
