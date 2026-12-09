@@ -38,6 +38,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.net.URI
 import java.util.Base64
 import kotlin.math.sqrt
 import io.github.erkko68.filament.compose.scene.CameraState as FilamentCameraState
@@ -296,9 +297,13 @@ internal fun prepareDesktopModel(bytes: ByteArray, readSibling: (String) -> Byte
             val value = fields["uri"] ?: continue
             val path = value.relativePath() ?: continue
             val data = readSibling(path)
-            val type = if (name == "buffers") BINARY_MIME else fields["mimeType"]?.string() ?: imageType(path, data)
+            val type = if (name == "buffers") {
+                BINARY_MIME
+            } else {
+                fields["mimeType"]?.string()?.baseMimeType() ?: imageType(path, data)
+            }
             output.write(bytes, copied, value.start + 1 - copied)
-            output.write("data:$type;base64,".encodeToByteArray())
+            output.write(URI("data", "$type;base64,", null).toASCIIString().encodeToByteArray())
             Base64.getEncoder().wrap(output).use { it.write(data) }
             copied = value.end - 1
         }
@@ -307,6 +312,9 @@ internal fun prepareDesktopModel(bytes: ByteArray, readSibling: (String) -> Byte
     output.write(bytes, copied, bytes.size - copied)
     return output.toByteArray()
 }
+
+private fun String.baseMimeType(): String? =
+    substringBefore(';').trim(' ', '\t').takeIf(BASE_MIME_TYPE::matches)?.lowercase()
 
 private fun imageType(path: String, data: ByteArray): String =
     when {
@@ -503,6 +511,9 @@ private fun report(what: String, cause: Throwable?, onError: ((SceneViewerError)
 }
 
 private const val BINARY_MIME = "application/octet-stream"
+// RFC 6838 section 4.2, restricted-name syntax for both halves of a media type.
+private const val MIME_NAME = "[a-zA-Z0-9][a-zA-Z0-9!#$&^_.+-]{0,126}"
+private val BASE_MIME_TYPE = Regex("$MIME_NAME/$MIME_NAME")
 private const val HEX_RADIX = 16
 private const val UNICODE_ESCAPE_DIGITS = 4
 private const val PERCENT_ESCAPE_LENGTH = 3

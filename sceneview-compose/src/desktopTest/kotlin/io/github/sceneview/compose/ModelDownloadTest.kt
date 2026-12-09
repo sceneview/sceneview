@@ -3,16 +3,15 @@ package io.github.sceneview.compose
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ThreadContextElement
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayInputStream
@@ -24,10 +23,13 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.URI
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -39,8 +41,15 @@ import kotlin.test.assertTrue
 class ModelDownloadTest {
 
     @Test
+    fun downloadPermitsRespectTheIoLimitAndTheDesktopCeiling() {
+        assertEquals(4, downloadPermits("4").availablePermits)
+        assertEquals(64, downloadPermits("128").availablePermits)
+        assertEquals(64, downloadPermits(null).availablePermits)
+    }
+
+    @Test
     fun aThirdDownloadWaitsForAnActiveBodyToFinish() = runBlocking {
-        val permits = Semaphore(2)
+        val permits = downloadPermits("2")
         val requests = Channel<HttpExchange>(Channel.UNLIMITED)
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext("/model.glb") { exchange ->
@@ -76,9 +85,8 @@ class ModelDownloadTest {
     fun cancellingAStalledHttpBodyClosesTheConnection() = runBlocking {
         ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { server ->
             server.soTimeout = 5_000
-            val reader = CompletableDeferred<Thread>()
-            val download = async(modelDownloadDispatcher) {
-                reader.complete(Thread.currentThread())
+            val threads = DownloadThreads()
+            val download = async(Dispatchers.IO + threads) {
                 fetchDesktopModelBytes("http://127.0.0.1:${server.localPort}/stalled.glb")
             }
             server.accept().use { socket ->
@@ -90,14 +98,31 @@ class ModelDownloadTest {
                 )
                 // Wait for the body read. Cancelling during connect or header parsing would
                 // also close the old JDK connection and give this regression a false pass.
-                val worker = reader.await()
                 withTimeout(5_000) {
-                    while (worker.stackTrace.none { it.methodName == "readModelBytes" }) delay(10)
+                    while (!threads.isReadingBody()) delay(10)
                     download.cancelAndJoin()
                 }
                 assertTrue(download.isCancelled)
                 assertEquals(-1, request.read(), "the server should see the client close the socket")
             }
+        }
+    }
+
+    /** Track the threads running this download across dispatcher switches, including virtual threads. */
+    private class DownloadThreads : AbstractCoroutineContextElement(Key), ThreadContextElement<Boolean> {
+        companion object Key : CoroutineContext.Key<DownloadThreads>
+
+        private val threads = CopyOnWriteArraySet<Thread>()
+
+        override fun updateThreadContext(context: CoroutineContext): Boolean = threads.add(Thread.currentThread())
+
+        override fun restoreThreadContext(context: CoroutineContext, oldState: Boolean) {
+            if (oldState) threads.remove(Thread.currentThread())
+        }
+
+        fun isReadingBody(): Boolean = threads.any { thread ->
+            val stack = thread.stackTrace
+            stack.any { it.methodName == "readModelBytes" } && stack.any { it.methodName == "read" }
         }
     }
 

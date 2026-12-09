@@ -47,8 +47,9 @@ class DesktopAssetTest {
     fun anEmbeddedImageKeepsItsMimeType() {
         val png = resource("models/multifile/textures/checker.png")
         val gltf = """
-            {"images":[{"uri":"checker%2Epng"},{"uri":"declared","mimeType":"image/jpeg"},
-                       {"uri":"signature"},{"uri":"misnamed.webp"},{"uri":"unknown.JPG"}]}
+            {"images":[{"uri":"checker%2Epng"},{"uri":"declared","mimeType":"IMAGE/JPEG"},
+                       {"uri":"signature"},{"uri":"misnamed.webp","mimeType":"image/bad\"name"},
+                       {"uri":"unknown.JPG","mimeType":"image/"}]}
         """.trimIndent().encodeToByteArray()
         val names = mutableListOf<String>()
         val images = embedded(prepareDesktopModel(gltf) {
@@ -58,6 +59,20 @@ class DesktopAssetTest {
         assertEquals(listOf("checker.png", "declared", "signature", "misnamed.webp", "unknown.JPG"), names)
         assertEquals(listOf("image/png", "image/jpeg", "image/png", "image/png", "image/jpeg"), images.map { it.first })
         assertContentEquals(png, images[3].second)
+    }
+
+    @Test
+    fun aQuotedMimeParameterStaysOutOfTheDataUri() {
+        val gltf = """{"images":[{"uri":"pixel.jpg","mimeType":"image/png; profile=\"sRGB\""}]}"""
+        val prepared = prepareDesktopModel(gltf.encodeToByteArray()) { byteArrayOf(0) }
+        assertEquals(gltf.replace("pixel.jpg", "data:image/png;base64,AA=="), prepared.decodeToString())
+    }
+
+    @Test
+    fun aHashInAMediaTypeIsEscapedInTheDataUri() {
+        val gltf = """{"images":[{"uri":"pixel","mimeType":"image/x#test"}]}"""
+        val prepared = prepareDesktopModel(gltf.encodeToByteArray()) { byteArrayOf(0) }
+        assertEquals(gltf.replace("\"pixel\"", "\"data:image/x%23test;base64,AA==\""), prepared.decodeToString())
     }
 
     @Test

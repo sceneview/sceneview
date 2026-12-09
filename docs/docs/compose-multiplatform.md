@@ -43,13 +43,17 @@ environments and model tap detection are part of the viewer subset.
 
 On desktop, package a multi-file `.gltf` with its buffers and images alongside it
 in the JAR. The viewer resolves relative URIs in `buffers` and `images` and
-preserves metadata URIs. For an external image, it uses the declared `mimeType`,
-then the file signature, then the filename extension. A PNG named `.webp`
-therefore loads as PNG when the model omits `mimeType`.
+preserves metadata URIs. For an external image, the data URI uses the lowercase
+base type from `mimeType` and drops any parameters. If the base type is missing
+or invalid, the viewer checks the file signature, then the filename extension.
+A PNG named `.webp` therefore loads as PNG when the model omits `mimeType`.
 
 Use self-contained models for GLB, `ModelSource.Bytes` and `ModelSource.Url`.
 A texture available only as WebP does not render on desktop. Include a PNG or
 JPEG source for that texture.
+
+Desktop allows up to 64 concurrent model downloads. Set the JVM property
+`kotlinx.coroutines.io.parallelism` to a lower value to reduce that limit.
 
 ## Run the sample
 
