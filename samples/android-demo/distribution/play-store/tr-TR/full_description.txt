@@ -1,0 +1,39 @@
+Kod yazmadan önce SceneView SDK ile neler yapılabildiğini kendi telefonunda gör.
+
+SceneView, Jetpack Compose ve web için açık kaynaklı bir 3D ve artırılmış gerçeklik SDK’sıdır; Android’de ARCore üzerine kuruludur. Bu uygulama onun demosudur: her biri kendi uygulamana ekleyebileceğin bir özelliği örnekleyen 40’tan fazla ekran. Her ekranın kaynak kodu GitHub’da; temel SDK çağrısı çoğu zaman birkaç satırdır.
+
+BURADAN BAŞLA
+
+- Ask in AR (beta) — tabloyu nereye asacağını, 2 m’lik koltuğun sığıp sığmadığını veya radyatörün havasının nasıl alınacağını sesli sor; yanıt odanın gerçek duvarlarına ve zeminine çizilsin. Yanıtlar hazırdır ve soruna göre telefonda seçilir; ölçümler yaklaşık, sorular şimdilik İngilizcedir.
+- Ana sayfa — canlı 3D sahnede öne çıkan bir model. Açıp ekranda döndür veya odana gerçek boyutuyla yerleştir.
+- Matter — hafızalı köpük, jel, kadife, deri, mermer veya fırçalanmış çelik levhaya bas. Köpük parmağının altında çöker ve yavaşça geri döner; çelik hareket etmez. Telefon titreşimi her malzemede değişir.
+- Cosmos — içlerinden geçen bir kamera turuyla bağlanan galaksi, parçacık çarpışması, akış alanı ve halkalı yıldız sistemi. Kamerayı yeniden kontrol etmek için ekrana dokun.
+- 3D Scan — odada yürü, taranan alan artarken duvarların 3D belirmesini izle. ARCore derinliği olan telefonlarda ardından odanın gerçek şeklinin kapı, pencere, boyut ve alan içeren yaklaşık planı çizilir; PDF veya DXF çizimi olarak paylaşabilirsin. Bir köşeyi atladın mı? O kısmı yeniden tara, odaya eklensin. Elinin altında oda yok mu? "See an example" düğmesine dokunarak kayıtlı taramayı 3D, harita veya kamera üzerinden oynat.
+
+ÖRNEKLER NELER GÖSTERİR
+
+- 3D modeller — GLB ve glTF dosyalarını yükle, animasyonlarını oynat, kamerayı yörüngede döndür, iki parmakla sıkıştır ve yakınlaştırıp uzaklaştır. Sonraki model için "Surprise me" düğmesine dokun.
+- Artırılmış gerçeklik — zemine veya masaya oyuncak araba, koltuk veya kahve kupası koy, duvara düz bir şey as, görüntü ve yüzleri takip et; mesafe, duvar, kapı ve pencere ölç.
+- Gerçek dünyayla bütünleşme — gerçek mobilyalar ve insanlar sanal nesnelerin önünde kalır, odanın ışığı modeli aydınlatır.
+- Işık ve malzemeler — HDR ortamlarını değiştir, yansıma ve gölgeleri gerçek zamanlı izle.
+- Çapalar, derinlik, fizik, geometri, uzamsal ses ve dahası.
+- Kendi dosyaların — GLB, glTF, OBJ, STL veya PLY açıp SDK’nın nasıl render ettiğini gör.
+
+Her ekran telefonun açık veya koyu temasını izler. Uygulama İngilizcedir.
+
+GELİŞTİRİCİLER İÇİN
+
+Ekrandaki 3D model bir composable, AR yerleştirme tek çağrıdır. Yapmak istediğine benzeyen ekranı bul, kodunu GitHub’da bulup projene kopyala. SDK, örnekler ve bu uygulama açık kaynaklıdır: SceneView, GitHub’da 1.300’den fazla yıldıza sahiptir ve 500’den fazla herkese açık depo onu bağımlılık olarak bildirir.
+
+github.com/sceneview/sceneview
+
+GİZLİLİK
+
+Hesap, reklam, uygulamalar arası takip yok. Modeller cihazında render edilir. Kaydettiğin tarama silene kadar cihazında kalır; paylaşımda seçtiğin kopya gönderilir.
+
+Uygulama, sonraki iyileştirmeleri belirlemek için uygulama kurulum kimliği kullanan Firebase üzerinden kullanım istatistikleri ve çökme raporları gönderir. İkisini de "About › Privacy & notifications" bölümünden kapat.
+
+Bazı özellikler ağ kullanır: çevrimiçi model tarama ve indirme, HD model paketi (Wi-Fi ile indirilir), cihazda çalışan AI modellerinin indirilmesi, akışla oynatılan demo videosu, isteğe bağlı bildirimler ve uygulama güncellemeleri. Bulut AR örnekleri (Cloud Anchors, Geospatial, Streetscape) görsel verileri, Geospatial için de konumunu Google’ın ARCore hizmetine gönderir. Ask in AR telefonun konuşma tanımasıyla dinler; bu hizmet sesini kendi sağlayıcısına gönderebilir. Nesne etiketleme örneği Google’ın ML Kit’ini kullanır; ML Kit kendi tanılama verilerini Google’a gönderebilir.
+
+Apache License 2.0 kapsamında açık kaynaklıdır.
+https://github.com/sceneview/sceneview

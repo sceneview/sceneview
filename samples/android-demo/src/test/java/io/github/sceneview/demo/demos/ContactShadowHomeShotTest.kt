@@ -27,13 +27,13 @@ class ContactShadowHomeShotTest {
         BandLens(shot.eye, shot.target, shot.focalLengthMm, bandAspect)
 
     // Bounding the stool by a cube of its height over-covers its 0.22 m footprint: conservative.
-    private val stoolFront = STOOLS_Z + STOOL_HEIGHT_METERS / 2f
-    private val stoolOuter = STOOL_HALF_SPACING + STOOL_HEIGHT_METERS / 2f
+    private val stoolFront = SUBJECTS_Z + SUBJECT_HEIGHT_METERS / 2f
+    private val stoolOuter = SUBJECT_HALF_SPACING + SUBJECT_HEIGHT_METERS / 2f
 
     /** Top of the higher of the two labels, at the top of the hop and of the hover. */
     private val labelTop = maxOf(
-        STOOL_HEIGHT_METERS + DemoMath.CONTACT_BOUNCE_MAX_HEIGHT_METERS,
-        DemoMath.CONTACT_FLOAT_CENTER_Y_METERS + DemoMath.CONTACT_FLOAT_BOB_METERS + STOOL_HEIGHT_METERS / 2f,
+        SUBJECT_HEIGHT_METERS + DemoMath.CONTACT_BOUNCE_MAX_HEIGHT_METERS,
+        SUBJECT_FLOAT_BASE_METERS + DemoMath.CONTACT_FLOAT_BOB_METERS + SUBJECT_HEIGHT_METERS,
     ) + CONTACT_LABEL_GAP_METERS + CONTACT_LABEL_HEIGHT_METERS / 2f
 
     private val frameTop = FRAME_CENTER_Y_METERS + FRAME_HEIGHT_METERS / 2f
@@ -60,12 +60,12 @@ class ContactShadowHomeShotTest {
     fun `sideways the stools, their pool, the labels and the clock are drawn inside the band`() {
         val lens = lens(strip)
         // The grounded stool's pool at contact: the fully dark ellipse of the Floor preset.
-        val poolFront = STOOLS_Z + ContactShadowContext.Floor.radiusV * SHADOW_QUAD_METERS
+        val poolFront = SUBJECTS_Z + ContactShadowContext.Floor.radiusV * SHADOW_QUAD_METERS
         val subject = listOf(-1f, 1f).flatMap { side ->
             listOf(
                 Position(side * stoolOuter, 0f, stoolFront),
-                Position(side * STOOL_HALF_SPACING, 0f, poolFront),
-                Position(side * stoolOuter, labelTop, STOOLS_Z),
+                Position(side * SUBJECT_HALF_SPACING, 0f, poolFront),
+                Position(side * stoolOuter, labelTop, SUBJECTS_Z),
                 Position(side * FRAME_WIDTH_METERS / 2f, frameTop, WALL_Z),
                 Position(side * FRAME_WIDTH_METERS / 2f, frameBottom, WALL_Z),
             )
@@ -93,7 +93,7 @@ class ContactShadowHomeShotTest {
         val shadowBottom = FRAME_CENTER_Y_METERS + (wall.centerV - wall.radiusV) * FRAME_SHADOW_HEIGHT_METERS
         assertTrue("the shadow shows under the clock", shadowBottom < frameBottom)
         val shadowOnScreen = lens.project(Position(0f, shadowBottom, WALL_Z)).second
-        val labelOnScreen = lens.project(Position(0f, labelTop, STOOLS_Z)).second
+        val labelOnScreen = lens.project(Position(0f, labelTop, SUBJECTS_Z)).second
         assertTrue("label top at $labelOnScreen, shadow down to $shadowOnScreen", labelOnScreen < shadowOnScreen)
     }
 

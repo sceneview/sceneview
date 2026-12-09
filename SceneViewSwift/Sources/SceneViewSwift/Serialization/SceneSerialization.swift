@@ -112,12 +112,16 @@ public struct SceneState: Codable, Sendable {
 
     /// Applies the saved transforms to matching entities in the hierarchy.
     ///
-    /// Matches entities by name. Entities without matching snapshots are unchanged.
+    /// Matches entities by name. Entities that share a name are matched in traversal
+    /// order: the first one met takes the first snapshot saved under that name, the
+    /// second takes the second, and so on. Entities without matching snapshots are
+    /// unchanged.
     ///
     /// - Parameter root: The root entity to apply transforms to.
     public func apply(to root: Entity) {
         let snapshotMap = Dictionary(grouping: nodes, by: { $0.name })
-        SceneState.applyTraverse(root, snapshotMap: snapshotMap)
+        var cursors: [String: Int] = [:]
+        SceneState.applyTraverse(root, snapshotMap: snapshotMap, cursors: &cursors)
     }
 
     // MARK: - Private
@@ -131,15 +135,23 @@ public struct SceneState: Codable, Sendable {
         }
     }
 
+    /// - Parameter cursors: For each name, how many of its snapshots are already used.
+    ///   Capture and restore walk the hierarchy in the same order, so the n-th entity
+    ///   named `x` gets the n-th snapshot named `x` rather than all of them the first.
     private static func applyTraverse(
         _ entity: Entity,
-        snapshotMap: [String: [NodeSnapshot]]
+        snapshotMap: [String: [NodeSnapshot]],
+        cursors: inout [String: Int]
     ) {
-        if !entity.name.isEmpty, let matching = snapshotMap[entity.name]?.first {
-            matching.apply(to: entity)
+        if !entity.name.isEmpty, let matching = snapshotMap[entity.name] {
+            let index = cursors[entity.name, default: 0]
+            if index < matching.count {
+                matching[index].apply(to: entity)
+                cursors[entity.name] = index + 1
+            }
         }
         for child in entity.children {
-            applyTraverse(child, snapshotMap: snapshotMap)
+            applyTraverse(child, snapshotMap: snapshotMap, cursors: &cursors)
         }
     }
 }

@@ -87,6 +87,13 @@ interface ModelSource {
         model: GalleryModel,
         onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null,
     ): File
+
+    /** Remove the model's cached files when retrying a download the viewer could not decode. */
+    fun invalidateDownload(model: GalleryModel)
+}
+
+internal fun File.deleteGalleryCacheEntry() {
+    if (exists() && !deleteRecursively()) throw IOException("Could not clear the gallery cache entry")
 }
 
 /**

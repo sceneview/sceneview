@@ -52,7 +52,7 @@ no honest common shape.
 | Platform | Renderer | Status |
 |---|---|---|
 | Android | Filament, via `io.github.sceneview.SceneView` | ✅ implemented |
-| iOS | RealityKit, via `SceneViewSwift` | ✅ implemented — needs a one-time app registration, below |
+| iOS | RealityKit, via `SceneViewSwift` | End of life: `SceneViewSwift` stopped at 4.68.0 ([DEPRECATION.md](../DEPRECATION.md)). Implemented; needs a one-time app registration, below |
 | Desktop (JVM) | Filament, via filament-kmp (Maven). Offscreen readback → Skia. **JDK 21+** | ✅ implemented |
 
 Unimplemented platforms render a visible placeholder naming the platform and the reason,
@@ -147,8 +147,8 @@ the latest Compose state, so re-assigning them on every update buys nothing. Cal
 `applyConfiguration(_:)` on every update, and never rebuild the view: rebuilding reloads
 the model and discards wherever the user had orbited to.
 
-The same host serves the Flutter and React Native bridges: `SceneViewPlugin.swift` and
-`SceneViewModule.swift` render their 3D path through it too. Each keeps a platform-view
+The same host served the Flutter and React Native bridges, both end of life at 4.68.0:
+`SceneViewPlugin.swift` and `SceneViewModule.swift` render their 3D path through it too. Each keeps a platform-view
 class of its own for what is genuinely its own — the method channel, the prop bag, and
 the AR path, which is anchor-driven and shares nothing with the 3D viewer.
 

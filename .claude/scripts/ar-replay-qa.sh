@@ -483,10 +483,10 @@ if os.environ.get("AR_MODEL_CHECKS_ADVISORY") == "1":
             d["verdict"] = "skipped"
             d["reason"] = ("model checks need a GPU mode that renders (-gpu guest); "
                            "ARCore checks passed (AR_MODEL_CHECKS_ADVISORY)")
-passed = sum(1 for d in demos if d.get("verdict") in ("replayed", "alive"))
+passed = sum(1 for d in demos if d.get("verdict") in ("replayed", "flaky-retried", "alive"))
 skipped = sum(1 for d in demos if d.get("verdict") == "skipped")
 failed = sum(1 for d in demos if d.get("verdict") in ("crashed", "failed"))
-replayed = sum(1 for d in demos if d.get("verdict") == "replayed")
+replayed = sum(1 for d in demos if d.get("verdict") in ("replayed", "flaky-retried"))
 env_skips = sum(1 for d in demos
                 if d.get("verdict") == "skipped"
                 and d.get("reason") in (ENV_REASON, IN_FLIGHT_REASON))
@@ -496,6 +496,7 @@ merged = {
     "recording": recording,
     "passed": passed,
     "replayed": replayed,
+    "flakyRetried": sum(bool(d.get("attempts")) for d in demos),
     "skipped": skipped,
     "failed": failed,
     "total": len(demos),

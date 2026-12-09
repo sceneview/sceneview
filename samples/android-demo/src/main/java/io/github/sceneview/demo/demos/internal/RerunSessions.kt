@@ -71,8 +71,7 @@ class OpenedCapture(val trace: ArDebugTrace, val manifest: ReplayManifest, val m
     /** Photo [path]'s bytes as the archive holds them; `null` when the manifest does not index it. */
     fun bytesOf(path: String): ByteArray? {
         val span = manifest.media[path] ?: return null
-        if (span.offset < 0 || span.length <= 0 || span.offset + span.length > media.size) return null
-        return media.copyOfRange(span.offset, span.offset + span.length)
+        return span.bytesIn(media)
     }
 
     /** The first photo, as recorded: the session's thumbnail. `null` for a capture without one. */

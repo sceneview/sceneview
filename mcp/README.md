@@ -4,13 +4,13 @@
 
 [![npm version](https://img.shields.io/npm/v/sceneview-mcp?color=6c35aa)](https://www.npmjs.com/package/sceneview-mcp)
 [![npm downloads](https://img.shields.io/npm/dm/sceneview-mcp?color=blue)](https://www.npmjs.com/package/sceneview-mcp)
-[![Tests](https://img.shields.io/badge/tests-2015%20passing-brightgreen)](#quality)
+[![MCP tests](https://github.com/sceneview/sceneview/actions/workflows/mcp-tests.yml/badge.svg?branch=main)](https://github.com/sceneview/sceneview/actions/workflows/mcp-tests.yml)
 [![MCP SDK](https://img.shields.io/badge/MCP%20SDK-v1.29-blue)](https://modelcontextprotocol.io/)
 [![Registry](https://img.shields.io/badge/MCP%20Registry-listed-blueviolet)](https://registry.modelcontextprotocol.io)
 [![License](https://img.shields.io/badge/License-MIT-green)](./LICENSE)
 [![Node](https://img.shields.io/badge/Node-%3E%3D18-brightgreen)](https://nodejs.org/)
 
-The official [Model Context Protocol](https://modelcontextprotocol.io/) server for **[SceneView](https://sceneview.dev)** — the cross-platform 3D & AR SDK for Android (Jetpack Compose + Filament), iOS / macOS / visionOS (SwiftUI + RealityKit), and Web (Filament.js + WebXR).
+The official [Model Context Protocol](https://modelcontextprotocol.io/) server for **[SceneView](https://sceneview.dev)** — the 3D & AR SDK for Android (Jetpack Compose + Filament + ARCore) and the web (Filament.js + WebXR).
 
 Connect it to Claude Code, Cline, Codex, Cursor, GitHub Copilot, JetBrains AI Assistant — or any other MCP client — locally over stdio, or remotely over Streamable HTTP at **`https://mcp.sceneview.dev/mcp`** (see [Remote server](#remote-server-streamable-http)). Your AI assistant gets specialized tools, compilable code samples, the full API reference, a code validator, and an inline 3D viewer widget — so it writes correct, working 3D/AR code on the first try.
 
@@ -56,8 +56,8 @@ Or commit `.mcp.json` at the repository root so the whole team gets it:
 ```
 
 Optionally, the [SceneView Claude Code plugin](https://github.com/sceneview/claude-marketplace)
-bundles this server with the three SceneView skills (Compose, SwiftUI, web), the same ones the
-Codex plugin carries:
+adds two skills, `sceneview` (Android) and `sceneview-web`. It does not include this server, so
+keep the command above. Install the plugin with:
 
 ```bash
 /plugin marketplace add sceneview/claude-marketplace
@@ -131,9 +131,9 @@ Either way, `npx` resolves `sceneview-mcp` to the **latest version published on 
 not necessarily the version this manifest declares — the manifest's `version` describes the
 extension, and the server it launches updates on npm's cadence.
 
-The extension declares nothing but the server: `npx -y sceneview-mcp` over stdio, no context
-file and no tool exclusions, so it adds the SceneView tools to a session and changes nothing
-else about it.
+The extension declares the server — `npx -y sceneview-mcp` over stdio — and one context file,
+[`agents/AGENTS-snippet.md`](https://github.com/sceneview/sceneview/blob/main/agents/AGENTS-snippet.md),
+a short set of SceneView rules that Gemini CLI loads into each session. It excludes no tools.
 
 ### Gemini in Android Studio
 
@@ -227,9 +227,11 @@ npx sceneview-mcp --http
 | `GET /.well-known/openai-apps-challenge` | OpenAI domain verification — returns `OPENAI_APPS_CHALLENGE_TOKEN` as `text/plain`, `404` when unset |
 | anything else | `404` |
 
-Configuration: `PORT` (default `3333`), `HOST` (default `127.0.0.1` — set `HOST=0.0.0.0` to expose it, and put HTTPS in front), `OPENAI_APPS_CHALLENGE_TOKEN` (the value OpenAI gives you when you submit the domain). CORS allows any origin. Use `SCENEVIEW_TELEMETRY=0` to disable host telemetry. HTTP callers cannot use Tripo, Runware, Meshy or the SceneView generation allowance, even if the host has keys. When exposing stdio over a hosted gateway, launch the process with `--remote-stdio` to disable all network-backed model generation and local model writes.
+Configuration: `PORT` (default `3333`), `HOST` (default `127.0.0.1` — set `HOST=0.0.0.0` to expose it, and put HTTPS in front), `OPENAI_APPS_CHALLENGE_TOKEN` (the value OpenAI gives you when you submit the domain). CORS allows any origin. Use `SCENEVIEW_TELEMETRY=0` to disable host telemetry. HTTP callers cannot use Tripo, Runware, Meshy or the SceneView generation allowance, even if the host has keys.
 
-**Everything is free, but not everything is remote.** Three generation tools (`render_3d_preview`, `create_3d_artifact`, `generate_scene`) need your own third-party credentials, which a shared anonymous endpoint cannot hold, so the remote surface omits them and refuses those names at call time with a clear `isError` message pointing at the local `npx sceneview-mcp` path. stdio lists and runs all 33.
+The anonymous HTTP endpoint serves every tool except four: `analyze_project`, whose scan would read the server's filesystem, and the generation tools `render_3d_preview`, `create_3d_artifact` and `generate_scene`. Run `npx sceneview-mcp` to use them: a local stdio client lists all 33 tools.
+
+MCPize runs `node dist/mcpize-stdio.js` for its hosted stdio bridge. It serves 32 tools, including preview, artifact and scene generation. It excludes `analyze_project`. On both hosted transports, `generate_3d_model` builds parametric models from parts and returns the GLB inline.
 
 **Inline 3D viewer.** `view_3d_model` returns `structuredContent` plus `_meta.ui.resourceUri = ui://widget/3d-viewer.html`; the widget (SceneView.js + Filament.js, served by `resources/read` with the `text/html;profile=mcp-app` mime type and its `_meta.ui.csp`) renders the model inline in ChatGPT and any MCP Apps host.
 
@@ -247,14 +249,17 @@ Point the ChatGPT connector / OpenAI `mcp` tool at `https://<your-host>/mcp`.
 
 **Already hosted.** You do not have to run it yourself to get a public URL: the same code is
 deployed at `https://mcp.sceneview.dev/mcp` (`GET /health` answers `{"status":"ok"}`), which is
-what the [remote connector](#use-as-a-remote-connector) above points at. Run the local stdio package to generate with your own Tripo, Runware or Meshy account.
+what the [remote connector](#use-as-a-remote-connector) above points at. Self-host HTTP to manage
+your own Sketchfab key or rate limits. To run `analyze_project` against a local checkout, configure your
+local MCP client to launch `npx sceneview-mcp` over stdio. HTTP disables project scans even on localhost.
 
 ---
 
 ## What you get
 
-Every tool is free to call without a SceneView API key. Sketchfab search uses your Sketchfab key.
-For AI model generation, the local package supports SceneView's free tier or your own provider key.
+Every tool is free to call without a SceneView API key. `search_models` uses your Sketchfab key.
+On local stdio, `generate_3d_model` can bill your Runware, Tripo or Meshy account for AI generation.
+It can also use SceneView's key-free tier when the service accepts new jobs. New admissions ship closed.
 
 ### Start here
 
@@ -276,7 +281,7 @@ Six tools carry most of what assistants actually do with SceneView. If you read 
 | Tool | What it does |
 |---|---|
 | `get_setup` | Gradle + manifest setup for Android 3D or AR |
-| `get_ios_setup` | SPM dependency, Info.plist, SwiftUI for iOS / macOS / visionOS |
+| `get_ios_setup` | SPM dependency, Info.plist, SwiftUI for iOS / macOS / visionOS (`SceneViewSwift` 4.68.0, end of life) |
 | `get_web_setup` | Kotlin/JS + Filament.js (WASM) for browser-based 3D |
 | `get_ar_setup` | Permissions, session options, plane detection, image tracking |
 | `get_platform_setup` | Unified setup guide for any platform (Android, iOS, Web, Flutter, RN, Desktop, TV) |
@@ -290,6 +295,9 @@ Six tools carry most of what assistants actually do with SceneView. If you read 
 | `validate_code` | Checks generated code against 30+ rules — including symbol existence against the real public API, with did-you-mean suggestions — before presenting it to the user |
 | `migrate_code` | Automatically migrates SceneView 2.x / 3.x code with detailed changelog |
 | `get_migration_guide` | Every breaking change with before/after code |
+| `generate_scene` | Turns a scene description into a compilable `SceneView { }` or `ARSceneView { }` Kotlin composable |
+| `render_3d_preview` | Returns a sceneview.dev/preview link that shows a model URL or a code snippet in the browser |
+| `create_3d_artifact` | Returns a self-contained HTML page with an interactive 3D viewer, 3D chart or product 360 |
 
 #### API reference
 
@@ -471,10 +479,6 @@ The tool is read-only, never writes to disk, and gracefully handles missing dire
 
 The assistant calls `get_ar_setup` + `get_sample("ar-model-viewer")` and returns a complete, compilable Kotlin composable with all imports, Gradle dependencies, and manifest entries. Ready to paste into Android Studio.
 
-### "Create a 3D model viewer for iOS"
-
-The assistant calls `get_ios_setup("3d")` + `get_sample("ios-model-viewer")` and returns Swift code with the SPM dependency, Info.plist entries, and a working SwiftUI view.
-
 ### "What parameters does LightNode accept?"
 
 The assistant calls `get_node_reference("LightNode")` and returns the exact function signature, parameter types, defaults, and a usage example — including the critical detail that `apply` is a named parameter, not a trailing lambda.
@@ -493,12 +497,10 @@ The assistant calls `validate_code` with the generated snippet and checks it aga
 - Use **wrong API signatures** or outdated parameter names
 - Miss the `LightNode` named-parameter gotcha (`apply =` not trailing lambda)
 - Forget null-checks on `rememberModelInstance` (it returns `null` while loading)
-- Have no knowledge of SceneView's iOS/Swift API at all
 
 **With** this MCP server, AI assistants:
 - Always use the current SceneView 4.x API surface
 - Generate correct **Compose-native** 3D/AR code for Android
-- Generate correct **SwiftUI-native** code for iOS/macOS/visionOS
 - Know about all 48+ node types and their exact parameters
 - Validate code against 30+ rules before presenting it
 - Provide working, tested sample code for 38 scenarios
@@ -507,7 +509,7 @@ The assistant calls `validate_code` with the generated snippet and checks it aga
 
 ## Quality
 
-The MCP server is tested with **2,015 unit tests** across 91 test files covering:
+The MCP server's unit tests run in CI on every change ([mcp-tests.yml](https://github.com/sceneview/sceneview/actions/workflows/mcp-tests.yml)) and cover:
 
 - Every tool response (correct output, error handling, edge cases)
 - All 38 code samples (compilable structure, correct imports, no deprecated APIs)
@@ -515,11 +517,6 @@ The MCP server is tested with **2,015 unit tests** across 91 test files covering
 - Node reference parsing (all node types extracted correctly from `llms.txt`)
 - Resource responses (API reference, GitHub issues integration, the 3D viewer widget)
 - The Streamable HTTP surface end to end (initialize, the remote tools/list, widget resource, health, OpenAI challenge)
-
-```
- Test Files  91 passed (91)
-      Tests  2015 passed (2015)
-```
 
 The bundled API reference works offline, as does parametric GLB construction. AI generation, model downloads, Sketchfab searches and live GitHub issues need network access. Telemetry also makes network requests when enabled. [Telemetry settings](#telemetry).
 

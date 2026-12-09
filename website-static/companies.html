@@ -43,9 +43,9 @@
 
 
 
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><link rel="stylesheet" href="/assets/v2.css">
+<script src="/assets/theme.js"></script><script src="/assets/v2.js?v=5.7" defer></script><link rel="stylesheet" href="/assets/v2.css?v=5.7">
 
-<script src="/assets/site-data.js" defer></script></head>
+<script src="/assets/site-data.js?v=5.7" defer></script></head>
 <body data-sheet-companies>
 
   <!-- ===== NAVIGATION ===== -->
@@ -82,7 +82,7 @@
       <div class="companies-glance__item card" role="listitem">
 
         <span class="companies-glance__value">Zero SDK telemetry</span>
-        <span class="companies-glance__label">The Android and iOS libraries send nothing. This website uses cookie-free, ad-free Google Analytics 4 page counts unless DNT/GPC is set — <a class="text-link" href="/privacy.html">privacy policy</a>.</span>
+        <span class="companies-glance__label">The SDK libraries collect nothing; the web package fetches its default lighting from the SceneView website (its GitHub Pages address or sceneview.dev, depending on the release) unless you host it (<a class="text-link" href="#data">details</a>). This website uses cookie-free, ad-free Google Analytics 4 page counts unless DNT/GPC is set — <a class="text-link" href="/privacy.html">privacy policy</a>.</span>
       </div>
       <div class="companies-glance__item card" role="listitem">
 
@@ -99,9 +99,6 @@
     <!-- ===== CONTENT ===== -->
     <div class="companies-content">
 
-      <!-- The funding call. Generic on purpose: no company is named here. Open Collective
-           first, GitHub Sponsors second, nothing else. Same message as the home page (#fund)
-           and the README's Sponsors section: edit the three together. -->
       <section id="sponsor" class="companies-fund card" aria-labelledby="sponsor-title">
 
         <h2 id="sponsor-title">Support the library your product uses</h2>
@@ -129,7 +126,7 @@
       <section id="data" aria-labelledby="data-title">
         <h2 id="data-title">What the SDK sends over the network</h2>
         <p><strong>No analytics, no telemetry, no advertising identifiers and no accounts.</strong> The SDK opens network connections only for the URLs your app gives it, such as a model to load.</p>
-        <p><strong>One exception, on the web.</strong> <code>sceneview-web</code> fetches its default lighting environment from <code>sceneview.dev</code> when a viewer starts. To avoid that request, host the environment yourself: with the Kotlin/JS builder, <code>environment(iblUrl, skyboxUrl)</code> or <code>noEnvironment()</code> skip the default; with the JavaScript API, <code>viewer.setEnvironment(url)</code> replaces it once the viewer is running.</p>
+        <p><strong>One exception, on the web.</strong> <code>sceneview-web</code> fetches its default lighting environment from the SceneView website when a viewer starts: from its GitHub Pages address or from <code>sceneview.dev</code>, depending on the release. To avoid that request, host the environment yourself: with the Kotlin/JS builder, <code>environment(iblUrl, skyboxUrl)</code> or <code>noEnvironment()</code> skip the default; with the JavaScript API, <code>viewer.setEnvironment(url)</code> replaces it once the viewer is running.</p>
         <p><strong>Android permissions</strong> declared by the libraries and merged into your manifest:</p>
         <ul>
           <li><code>INTERNET</code> (<code>sceneview</code>), to load models from a URL.</li>
@@ -142,7 +139,7 @@
 
       <section id="platforms" aria-labelledby="platforms-title">
         <h2 id="platforms-title">Platforms and maturity</h2>
-        <p>Android (Compose), Android TV, web, and Compose Multiplatform desktop are maintained. Android is Stable; Android TV, web and desktop are Alpha. The table gives each platform's status; retired platforms follow the <a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">platform retirement policy</a>.</p>
+        <p>Android (Compose), Android TV, web, and Compose Multiplatform desktop are maintained. Android is Stable; Android TV, web and desktop are Alpha. Android XR support is an opt-in preview, outside the supported platforms. The table gives each platform's status; retired platforms follow the <a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">platform retirement policy</a>.</p>
         <div class="companies-table-wrap">
           <table class="stacked-table companies-table comparison-table">
             <thead>
@@ -151,21 +148,21 @@
             <tbody>
               <tr><td data-label="Platform">Android</td><td data-label="Status"><span class="companies-status companies-status--stable badge">Stable</span></td><td data-label="Built on">Jetpack Compose, Filament, ARCore. API 24+, OpenGL ES 3.0.</td></tr>
               <tr><td data-label="Platform">Android TV</td><td data-label="Status"><span class="companies-status companies-status--alpha badge">Alpha</span></td><td data-label="Built on">Compose TV, Filament.</td></tr>
-              <tr><td data-label="Platform">iOS, macOS, visionOS</td><td data-label="Status"><span class="companies-status companies-status--eol badge">end of life</span></td><td data-label="Built on">SwiftUI, RealityKit. iOS 18, macOS 15, visionOS 2.</td></tr>
+              <tr><td data-label="Platform">Android XR</td><td data-label="Status"><span class="companies-status companies-status--alpha badge">Preview, opt-in</span></td><td data-label="Built on">Hand and face tracking in <code>arsceneview</code>, on ARCore for Jetpack XR.</td></tr>
+              <tr><td data-label="Platform">iOS, macOS, visionOS</td><td data-label="Status"><span class="companies-status companies-status--eol badge">End of life</span></td><td data-label="Built on">SwiftUI, RealityKit. iOS 18, macOS 15, visionOS 2.</td></tr>
               <tr><td data-label="Platform">Web</td><td data-label="Status"><span class="companies-status companies-status--alpha badge">Alpha</span></td><td data-label="Built on">Filament.js on WebGL2 / WASM.</td></tr>
-              <tr><td data-label="Platform">Compose Multiplatform</td><td data-label="Status"><span class="companies-status companies-status--alpha badge">Alpha</span></td><td data-label="Built on">Viewer subset, no AR.</td></tr>
-              <tr><td data-label="Platform">Desktop (JVM)</td><td data-label="Status"><span class="companies-status companies-status--alpha badge">Alpha</span></td><td data-label="Built on">Compose Desktop, Filament.</td></tr>
-              <tr><td data-label="Platform">Flutter, React Native</td><td data-label="Status"><span class="companies-status companies-status--eol badge">end of life</span></td><td data-label="Built on">Native bridges to the Android and Apple SDKs.</td></tr>
+              <tr><td data-label="Platform">Compose Multiplatform / desktop (JVM)</td><td data-label="Status"><span class="companies-status companies-status--alpha badge">Alpha</span></td><td data-label="Built on">Compose Desktop, Filament. Viewer subset, no AR.</td></tr>
+              <tr><td data-label="Platform">Flutter, React Native</td><td data-label="Status"><span class="companies-status companies-status--eol badge">End of life</span></td><td data-label="Built on">Native bridges to the Android and Apple SDKs.</td></tr>
             </tbody>
           </table>
         </div>
-        <p class="companies-source">Source: the platform table in the <a href="https://github.com/sceneview/sceneview#platforms" target="_blank" rel="noopener">README</a>.</p>
+        <p class="companies-source">Source: the platform table in the <a href="https://github.com/sceneview/sceneview#runs-on" target="_blank" rel="noopener">README</a>.</p>
       </section>
 
       <section id="releases" aria-labelledby="releases-title">
         <h2 id="releases-title">Release cadence</h2>
         <p><strong>Releases are published without a fixed schedule.</strong> Android and Compose Multiplatform artifacts are published on Maven Central, and the web package on npm. SwiftUI, Flutter and React Native have no new releases.</p>
-        <p class="companies-source">Full history: <a href="https://github.com/sceneview/sceneview/releases" target="_blank" rel="noopener">GitHub releases</a> and the <a href="https://github.com/sceneview/sceneview/blob/main/CHANGELOG.md" target="_blank" rel="noopener">changelog</a>.</p>
+        <p class="companies-source">Full history: <a href="https://github.com/sceneview/sceneview/releases" target="_blank" rel="noopener">GitHub releases</a> and the <a href="/docs/changelog/">changelog</a>.</p>
       </section>
 
       <section id="support" aria-labelledby="support-title">
@@ -181,11 +178,7 @@
       <section id="security" aria-labelledby="security-title">
         <h2 id="security-title">Reporting a vulnerability</h2>
         <p>Report security issues <strong>privately</strong>, never in a public issue, following the <a href="https://github.com/sceneview/sceneview/blob/main/.github/SECURITY.md" target="_blank" rel="noopener">security policy</a>. It lists the supported versions, what to include in a report and the coordinated disclosure process.</p>
-        <!-- PRIVATE VULNERABILITY REPORTING SLOT — uncomment once "Private vulnerability
-             reporting" is enabled in the repository's security settings
-             (gh api repos/sceneview/sceneview/private-vulnerability-reporting → "enabled": true).
         <p><a href="https://github.com/sceneview/sceneview/security/advisories/new" target="_blank" rel="noopener">Report a vulnerability privately on GitHub</a></p>
-        -->
       </section>
 
       <section id="notices" aria-labelledby="notices-title">
@@ -198,6 +191,7 @@
         <p>Apps and projects whose builds include SceneView. These dependency observations are not endorsements.</p>
         <p><a href="/production.html">See apps using SceneView and their dependency evidence</a>.</p>
         <p>Google Play builds were checked in November 2026; public projects declare the dependency in their build files. <a href="https://github.com/sceneview/sceneview#used-in">Project adoption record</a>.</p>
+        <p>Over 500 public repositories declare SceneView as a dependency: a <a href="https://github.com/search?q=%22io.github.sceneview%22+path%3A*.gradle*&amp;type=code">GitHub code search</a> for <code>io.github.sceneview</code> in <code>build.gradle</code>, <code>build.gradle.kts</code> and <code>libs.versions.toml</code> files reaches the 500-repository limit of the search.</p>
       </section>
 
       <section id="contact" aria-labelledby="contact-title">
@@ -220,7 +214,7 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
 <div><p>Demos</p><a href="/demos/">Overview</a><a href="/playground.html">Playground</a><a href="/web-demo/">Web demo</a><a href="/view.html">Open a model</a><a href="/geometry-demo.html">Geometry</a><a href="/showcase.html">Showcase</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>

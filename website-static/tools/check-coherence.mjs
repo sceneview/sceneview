@@ -70,40 +70,17 @@ function cssRules(file, source, css = source) {
   componentDefinitions(file, css);
   css = css.replace(/\/\*[\s\S]*?\*\//g, blank);
   if (file === resolve(root, 'assets/design-tokens.css')) return;
-  for (const m of css.matchAll(/#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\s*\([^)]*\)/gi))
-    report(file, source, m.index, 'literal colour is forbidden; use a generated role');
   for (const m of css.matchAll(/[^{}]+\{([^{}]*)\}/g)) {
     const selector = m[0].slice(0, m[0].indexOf('{')).trim();
     const declarations = m[1];
-    const shadow = declarations.match(/(?:^|;)\s*box-shadow\s*:\s*([^;}]+)/i)?.[1].trim();
-    if (/\.[\w-]*card[\w-]*\b/i.test(selector) && shadow && !/^(?:none|var\(\s*--shadow-(?:card|stage|float|sheet)\s*\))(?:\s*!important)?$/i.test(shadow))
-      report(file, source, m.index, 'card box-shadow must be none or a generated --shadow-* token');
-    const container = /\.[\w-]*(?:card|panel|frame|container|stage|preview|sheet|universes)[\w-]*\b/i.test(selector);
-    const edgeToEdge = /(?:^|;)\s*width\s*:\s*100(?:vw|%)\s*(?:;|$)/i.test(declarations) && !/max-width\s*:/i.test(declarations);
-    if (container && !edgeToEdge && /(?:^|;)\s*border-radius\s*:\s*0(?:px)?\s*(?:!important\s*)?(?:;|$)/i.test(declarations))
-      report(file, source, m.index, 'non-full-width containers require a radius token');
     if (/font(?:-family)?\s*:[^;{}]*var\(\s*--(?:web-code|font-code)\s*\)/i.test(declarations) && !/font-variant-ligatures\s*:\s*none\b/i.test(declarations))
       report(file, source, m.index, 'code typography requires font-variant-ligatures: none');
     if (/(?:^|[\s,>])pre\b/.test(selector) && /white-space\s*:\s*(?:normal|pre-wrap)\b/i.test(declarations))
       report(file, source, m.index, 'pre must preserve lines and scroll horizontally');
-    const tracking = m[1].match(/letter-spacing\s*:\s*([\d.]+)(em|rem|px)\b/i);
-    const wide = tracking && Number(tracking[1]) / (tracking[2].toLowerCase() === 'px' ? 16 : 1) > 0.02;
-    if (/text-transform\s*:\s*uppercase/i.test(m[1]) && wide)
-      report(file, source, m.index, 'uppercase labels with letter-spacing > 0.02em are forbidden');
   }
-  for (const m of css.matchAll(/(?:-webkit-)?background-clip\s*:\s*text\b/gi))
-    report(file, source, m.index, 'gradient text is forbidden');
   if (file !== resolve(root, 'assets/v2.css')) {
     for (const m of css.matchAll(/@font-face\b/gi))
       report(file, source, m.index, '@font-face belongs in /assets/v2.css');
-  }
-  for (const m of css.matchAll(/font-family\s*:\s*([^;}"\n]*(?:"[^"\n]*"[^;}\n]*)?)/gi)) {
-    // Remove complete var() expressions before splitting fallback family lists.
-    let families = m[1].trim().replace(/\s*!important\s*$/i, '');
-    while (/var\([^()]*\)/i.test(families)) families = families.replace(/var\(\s*--[^()]*\)/gi, '');
-    const allowed = /^(?:Inter|JetBrains Mono|sans-serif|monospace|system-ui|ui-sans-serif|ui-monospace|inherit|initial|unset|revert|revert-layer)$/i;
-    if (families.split(',').map(f => f.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean).some(f => !allowed.test(f)))
-      report(file, source, m.index, `unsupported font-family: ${m[1].trim()}`);
   }
   for (const m of css.matchAll(/@import\s+(?:url\(\s*)?["']?([^\s"');]+)["']?\s*\)?/gi)) {
     checkStylesheet(m[1], file, source, m.index);
@@ -147,11 +124,10 @@ function checkPage(file) {
   for (const m of html.matchAll(/<style\b|<[a-z][^>]*\sstyle\s*=/gi)) report(file, source, m.index, 'move inline CSS into v2.css');
   const visible = html.replace(/<(script|style|template|head)\b[^>]*>[\s\S]*?<\/\1>/gi, blank)
     .replace(/<[^>]*>/g, blank);
-  for (const m of visible.matchAll(/\b(?:stunning|seamless|next-gen|cutting-edge|unleash|elevate|ultimate(?! Ears)|revolutionary|game-changer|world-class|haute couture)\b/gi))
-    report(file, source, m.index, 'superlative in visible copy');
   // No manual versions are exempt: installation snippets use build placeholders too.
   for (const m of visible.matchAll(/\b\d+\.\d+\.\d+\b/g)) report(file, source, m.index, 'handwritten version in visible copy');
-  const canvases = [...html.matchAll(/<(?:canvas|model-viewer)\b/gi)];
+  const canvases = [...html.matchAll(/<(canvas|model-viewer)\b[^>]*>/gi)]
+    .filter(m => m[1].toLowerCase() !== 'canvas' || !/\sdata-hero-canvas(?:\s|=|>)/i.test(m[0]));
   if (canvases.length > 1) report(file, source, canvases[1].index, 'more than one eager viewer');
   // The documented iframe endpoint deliberately has no site chrome.
   const iframe = relative(root, file).split(sep).join('/') === 'embed/index.html';

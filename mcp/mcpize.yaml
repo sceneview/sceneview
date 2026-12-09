@@ -1,21 +1,22 @@
 # MCPize manifest — https://mcpize.com
 #
 # This deploys sceneview-mcp on MCPize cloud, exposing the same stdio package
-# already on npm (`npx sceneview-mcp`) over MCPize's hosted MCP endpoint with
-# their built-in per-call billing, marketplace exposure, and 85% revenue share.
+# already on npm (`npx sceneview-mcp`) over MCPize's hosted MCP endpoint.
 #
-# MCPize runs a hosted stdio bridge. Use the remote surface so callers can
-# build parametric models but cannot charge the host's generation accounts.
+# The bridge runs the hosted stdio entry compiled in this deployment.
+# Project scans, AI model generation (free tier or provider key), job recovery
+# and saving models to disk require local stdio.
 
 version: 1
 name: sceneview-mcp
 description: >-
-  Cross-platform 3D & AR MCP for Android, Apple and Web. The local package
-  includes 33 free tools. This hosted connector serves SDK guidance, the
-  validator, the viewer widget and parametric 3D generation.
+  3D & AR MCP for Android (Compose + Filament + ARCore) and the Web
+  (Filament.js + WebXR). Its 32 free tools include samples, guides, code
+  validation and migration, the 3D viewer widget, preview, artifact and scene
+  generation, and parametric GLB generation.
 
 runtime: typescript
-entry: dist/index.js
+entry: dist/mcpize-stdio.js
 
 build:
   install: npm ci
@@ -25,7 +26,7 @@ build:
 # becomes addressable over their HTTP/SSE gateway.
 startCommand:
   type: stdio
-  command: node dist/index.js --remote-stdio
+  command: node dist/mcpize-stdio.js
 
 # Optional per-user Sketchfab token for model search.
 credentials:

@@ -32,13 +32,13 @@
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
   <title>SceneView + Codex — AI-Powered 3D Development</title>
-  <meta name="description" content="Open Codex with SceneView context — build 3D &amp; AR apps with AI assistance.">
+  <meta name="description" content="Open Codex with a SceneView starter prompt — build 3D &amp; AR apps with AI assistance.">
   <meta property="og:title" content="SceneView + Codex — AI-Powered 3D Development">
-  <meta property="og:description" content="Open Codex with SceneView context — build 3D &amp; AR apps with AI assistance.">
+  <meta property="og:description" content="Open Codex with a SceneView starter prompt — build 3D &amp; AR apps with AI assistance.">
   <meta property="og:url" content="https://sceneview.dev/go/codex/">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 
-<link rel="stylesheet" href="/assets/v2.css">
+<link rel="stylesheet" href="/assets/v2.css?v=5.12">
 
 <script src="/assets/theme.js"></script>
 <script src="/assets/site-data.js" defer></script>
@@ -59,19 +59,19 @@
 <a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
   <div class="page page-intro compact">
-    <div class="icon">&#9889;</div>
+    <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg></div>
     <h1>SceneView + Codex</h1>
-    <p class="desc">Open Codex with SceneView context to build 3D &amp; AR apps with AI assistance</p>
+    <p class="desc">Open Codex with a SceneView starter prompt to build 3D &amp; AR apps with AI assistance</p>
     <a class="cta button btn btn--secondary" id="cta" href="codex://new?prompt=I%20want%20to%20build%20a%203D%20app%20with%20SceneView.%20Help%20me%20get%20started%20with%20Jetpack%20Compose.">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
       Open Codex
     </a>
     <div class="tip card">
-      <strong>Pro tip:</strong> install the SceneView MCP server so your assistant has full API access:<br>
-      <code>npx -y sceneview-mcp</code>
+      <strong>Pro tip:</strong> connect the SceneView MCP server so Codex has full API access:<br>
+      <code>codex mcp add sceneview -- npx -y sceneview-mcp</code>
     </div>
     <p class="note">Requires the Codex desktop app &mdash; <code class="inline-25">codex://</code> is an app scheme, so this page waits for your click instead of redirecting on its own.</p>
-    <p class="fallback">No Codex app? <a href="/go/">Pick another assistant</a> or read the <a href="/docs/ai-agents/">setup guide</a>.</p>
+    <p class="fallback">No Codex app? Open <a href="/go/claude/">Claude</a> or <a href="/go/chatgpt/">ChatGPT</a>, or read the <a href="/docs/ai-agents/">setup guide</a>.</p>
   </div>
   <script>
     // No auto-redirect here, unlike the sibling interstitials: `codex://` is an
@@ -94,7 +94,7 @@
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
 <div><p>Demos</p><a href="/demos/">Overview</a><a href="/playground.html">Playground</a><a href="/web-demo/">Web demo</a><a href="/view.html">Open a model</a><a href="/geometry-demo.html">Geometry</a><a href="/showcase.html">Showcase</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>

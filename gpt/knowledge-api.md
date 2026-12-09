@@ -13,59 +13,58 @@
 
 ## Docs
 
-Every page below is also served as Markdown: replace the trailing `/` with `.md` (`https://sceneview.github.io/docs/nodes.md`). Fetch the one page you need instead of this whole file.
+Every page below is also served as Markdown: replace the trailing `/` with `.md` (`https://sceneview.dev/docs/nodes.md`). Fetch the one page you need instead of this whole file.
 
-- [Quickstart (Android)](https://sceneview.github.io/docs/quickstart/): add the dependency and render a first model with Jetpack Compose
-- [Quickstart (Apple)](https://sceneview.github.io/docs/quickstart-ios/): retained documentation for end-of-life SceneViewSwift 4.68.0
-- [Quickstart (Web)](https://sceneview.github.io/docs/quickstart-web/): Kotlin/JS and Filament.js — Alpha
-- [Nodes reference](https://sceneview.github.io/docs/nodes/): every node composable, its signature, and the mistakes it invites
-- [API cheatsheet](https://sceneview.github.io/docs/cheatsheet/): the declarative API on one page
-- [Model formats](https://sceneview.github.io/docs/formats/): glTF, GLB, USDZ, and what converts into what
-- [Platforms](https://sceneview.github.io/docs/platforms/): what each target supports and how mature it is
-- [Recipes](https://sceneview.github.io/docs/recipes/): task-shaped answers to "I want to…"
-- [Which 3D & AR library](https://sceneview.github.io/docs/3d-ar-library/): the dependency and a minimal working example per platform — Compose, Views, Compose Multiplatform, SwiftUI, web
-- [Sceneform replacement](https://sceneview.github.io/docs/sceneform-replacement/): moving from Sceneform, class by class, and from SceneView 2.x code
-- [Migration guide](https://sceneview.github.io/docs/migration/): every breaking change between SceneView versions
-- [Troubleshooting](https://sceneview.github.io/docs/troubleshooting/): symptom, cause, fix
-- [FAQ](https://sceneview.github.io/docs/faq/): the questions that come back
+- [Quickstart (Android)](https://sceneview.dev/docs/quickstart/): add the dependency and render a first model with Jetpack Compose
+- [Quickstart (Apple)](https://sceneview.dev/docs/quickstart-ios/): retained documentation for end-of-life SceneViewSwift 4.68.0
+- [Quickstart (Web)](https://sceneview.dev/docs/quickstart-web/): Kotlin/JS and Filament.js — Alpha
+- [Nodes reference](https://sceneview.dev/docs/nodes/): every node composable, its signature, and the mistakes it invites
+- [API cheatsheet](https://sceneview.dev/docs/cheatsheet/): the declarative API on one page
+- [Model formats](https://sceneview.dev/docs/formats/): glTF, GLB, USDZ, and what converts into what
+- [Platforms](https://sceneview.dev/docs/platforms/): what each target supports and how mature it is
+- [Recipes](https://sceneview.dev/docs/recipes/): task-shaped answers to "I want to…"
+- [Which 3D & AR library](https://sceneview.dev/docs/3d-ar-library/): the dependency and a minimal working example per platform — Compose, Views, Compose Multiplatform, SwiftUI, web
+- [Sceneform replacement](https://sceneview.dev/docs/sceneform-replacement/): moving from Sceneform, class by class, and from SceneView 2.x code
+- [Migration guide](https://sceneview.dev/docs/migration/): every breaking change between SceneView versions
+- [Troubleshooting](https://sceneview.dev/docs/troubleshooting/): symptom, cause, fix
+- [FAQ](https://sceneview.dev/docs/faq/): the questions that come back
 
 ## Reference
 
-- [Full API reference](https://sceneview.github.io/llms.txt): this file — setup, composables, every node type, threading rules, recipes
-- [Compact overview](https://sceneview.github.io/llms-full.txt): the same ground in ~15 kB, when the full file will not fit
-- [Generated API docs — 3D](https://sceneview.github.io/api/sceneview/latest/sceneview/): Dokka output for `sceneview`
-- [Generated API docs — AR](https://sceneview.github.io/api/sceneview/latest/arsceneview/): Dokka output for `arsceneview`
+- [Full API reference](https://sceneview.dev/llms.txt): this file — setup, composables, every node type, threading rules, recipes
+- [Compact overview](https://sceneview.dev/llms-full.txt): the same ground in ~15 kB, when the full file will not fit
+- [Generated API docs — 3D](https://sceneview.dev/api/sceneview/latest/sceneview/): Dokka output for `sceneview`
+- [Generated API docs — AR](https://sceneview.dev/api/sceneview/latest/arsceneview/): Dokka output for `arsceneview`
 
 ## Working with an AI assistant
 
-- [Use SceneView with your AI coding agent](https://sceneview.github.io/docs/ai-agents/): one-step install for Claude Code, Codex, Cursor, Gemini CLI, and any AGENTS.md tool
-- [Use SceneView with AI assistants](https://sceneview.github.io/docs/ai-context/): how to hand this file to any assistant, and how to install the MCP server
-- [AI-assisted development](https://sceneview.github.io/docs/ai-development/): the prompts and workflows that produce code which compiles
-- [Open a 3D model by link](https://sceneview.github.io/view): to show a user a model without writing code, link to `https://sceneview.github.io/view?url=<URL-encoded https link to a .glb, .gltf or .3mf>`, optionally `&usdz=<URL-encoded .usdz>` for AR on iPhone; the file loads straight from its host, which must send CORS headers (GitHub raw links do)
+- [Use SceneView with your AI coding agent](https://sceneview.dev/docs/ai-agents/): one-step install for Claude Code, Codex, Cursor, Gemini CLI, and any AGENTS.md tool
+- [Use SceneView with AI assistants](https://sceneview.dev/docs/ai-context/): how to hand this file to any assistant, and how to install the MCP server
+- [AI-assisted development](https://sceneview.dev/docs/ai-development/): the prompts and workflows that produce code which compiles
+- [Open a 3D model by link](https://sceneview.dev/view): to show a user a model without writing code, link to `https://sceneview.dev/view?url=<URL-encoded https link to a .glb, .gltf or .3mf>`, optionally `&usdz=<URL-encoded .usdz>` for AR on iPhone; the file loads straight from its host, which must send CORS headers (GitHub raw links do)
 
 ## Optional
 
-- [Architecture](https://sceneview.github.io/docs/architecture/): how the renderer, the node graph and Compose fit together
-- [Performance](https://sceneview.github.io/docs/performance/): frame budget, quality levels, what costs what
-- [Testing](https://sceneview.github.io/docs/testing/): testing a scene without a device
-- [Integrations](https://sceneview.github.io/docs/integrations/): Sketchfab, Rerun.io and other outside pieces
-- [Comparison with alternatives](https://sceneview.github.io/docs/comparison/): Sceneform, Unity, Filament, model-viewer
-- [Samples](https://sceneview.github.io/docs/samples/): the demo apps and what each one shows
-- [Community](https://sceneview.github.io/docs/community/): where to ask
-- [SceneView for teams](https://sceneview.github.io/teams.html): for a company whose app ships SceneView — upgrades from 2.x, blocking crash fixes and custom 3D/AR features done with the maintainers, scoped and quoted per request, invoiced by Open Source Collective; contact hello@sceneview.dev
-- [Changelog](https://sceneview.github.io/docs/changelog/): what changed, release by release
+- [Architecture](https://sceneview.dev/docs/architecture/): how the renderer, the node graph and Compose fit together
+- [Performance](https://sceneview.dev/docs/performance/): frame budget, quality levels, what costs what
+- [Testing](https://sceneview.dev/docs/testing/): testing a scene without a device
+- [Integrations](https://sceneview.dev/docs/integrations/): Sketchfab, Rerun.io and other outside pieces
+- [Comparison with alternatives](https://sceneview.dev/docs/comparison/): Sceneform, Unity, Filament, model-viewer
+- [Samples](https://sceneview.dev/docs/samples/): the demo apps and what each one shows
+- [Community](https://sceneview.dev/docs/community/): where to ask
+- [SceneView for teams](https://sceneview.dev/teams.html): for a company whose app ships SceneView — upgrades from 2.x, blocking crash fixes and custom 3D/AR features done with the maintainers, scoped and quoted per request, invoiced by Open Source Collective; contact hello@sceneview.dev
+- [Changelog](https://sceneview.dev/docs/changelog/): what changed, release by release
 
 ## Website
 
-The home page carries live 3D, but every word on it is static HTML: an agent reading `https://sceneview.github.io/` without JavaScript or WebGL gets the whole page.
+The home page carries live 3D, but every word on it is static HTML: an agent reading `https://sceneview.dev/` without JavaScript or WebGL gets the whole page.
 
-- [Home](https://sceneview.github.io/): a scroll journey through one live SceneView scene (online furniture, a Peugeot 2008 relit by four real HDRIs, a retail product studio, a kitchen, a Vespa on a seafront, real AR room scans), then a plain reading part: a copyable Compose and web code sample, platforms and their status, the MCP config and this file, apps in production, SceneView for Teams and Sponsors
-- [Playground](https://sceneview.github.io/playground.html): inspect a sample or open your own GLB, glTF or 3MF model in the browser, rendered by the web SDK
-- [Production](https://sceneview.github.io/production.html): apps whose public builds include SceneView, with the evidence for each; not endorsements
-- [Sponsors](https://sceneview.github.io/sponsors.html): how SceneView is funded (Open Collective, GitHub Sponsors); every transaction is public
-- [Asset credits](https://sceneview.github.io/credits.html): author and licence of every 3D model the demos and the site use
-- Apps by the maintainers, built on SceneView and shown in the home page's hero: [3D AR Viewer](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera) (open GLB, STL and OBJ files and place them in AR at real size), [Will It Fit](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit) (check furniture dimensions in a 3D room, then in AR), [Shopify 3D](https://sceneview.github.io/shopify/) (turns product photos into 3D and AR views for a Shopify store)
-- One factual page per app, for the question a buyer asks (what it does, how it works, what it needs, FAQ): [Create AI 3D models and view them in AR on Android](https://sceneview.github.io/ai-3d-ar-app-android.html), [Check if furniture fits through your doors, stairs and hallway](https://sceneview.github.io/furniture-fit-stairs-doors.html)
+- [Home](https://sceneview.dev/): what SceneView is (an open source Android SDK for 3D and AR in Jetpack Compose), the copyable Gradle dependency, one interactive model next to the Compose code that produces it, browser demos, apps built with SceneView, apps in production, SceneView for Teams and Sponsors
+- [Playground](https://sceneview.dev/playground.html): inspect a sample or open your own GLB, glTF or 3MF model in the browser, rendered by the web SDK
+- [Production](https://sceneview.dev/production.html): apps whose public builds include SceneView, with the evidence for each; not endorsements
+- [Sponsors](https://sceneview.dev/sponsors.html): how SceneView is funded (Open Collective, GitHub Sponsors); every transaction is public
+- [Asset credits](https://sceneview.dev/credits.html): author and licence of every 3D model the demos and the site use
+- Apps built with SceneView by its maintainers: [3D AR Viewer](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera) (open GLB, STL and OBJ files and place them in AR at real size; [page](https://thomasgorisse.github.io/arcamera/)), [Will It Fit](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit) (check furniture dimensions in a 3D room, then in AR; [page](https://thomasgorisse.github.io/willitfit/)), [SceneView for Shopify](https://sceneview.dev/shopify/) (turns product photos into 3D and AR views for a Shopify store)
 
 ---
 
@@ -4622,18 +4621,30 @@ costs a 4-byte comparison.
 **On the web it is the same story — no new call:**
 ```js
 // `sceneview-web` sniffs the payload it fetched, so a .3mf URL goes where a .glb URL goes.
-sceneview.modelViewer("canvas", "print.3mf");
+sceneview.modelViewer("canvas", "print.3mf").catch(error => {
+  console.error("Could not load print", error);
+  error.viewer?.dispose();
+});
+```
 
-// When you hold the BYTES instead — a dropped file, a fetch you made yourself:
+When you already have the bytes of a dropped file, you can convert it to GLB directly.
+
+```js
 const buffer = await file.arrayBuffer();
 if (sceneview.isThreeMf(buffer)) {
-  const glb = sceneview.threeMfToGlb(buffer);           // Uint8Array, self-contained GLB
-  const url = URL.createObjectURL(new Blob([glb], { type: "model/gltf-binary" }));
-  sceneview.modelViewer("canvas", url);
+  try {
+    const glb = sceneview.threeMfToGlb(buffer); // Uint8Array, self-contained GLB
+    const url = URL.createObjectURL(new Blob([glb], { type: "model/gltf-binary" }));
+    await sceneview.modelViewer("canvas", url).finally(() => URL.revokeObjectURL(url));
+  } catch (error) {
+    console.error("Could not open 3MF", error);
+    error.viewer?.dispose();
+  }
 }
 ```
-`isThreeMf` never throws; `threeMfToGlb` throws when the payload is not a readable 3MF. Both take an
-`ArrayBuffer` or any `ArrayBufferView`.
+`isThreeMf` detects the model part without decompressing it and never throws. Even after detection
+succeeds, `threeMfToGlb` throws if the 3MF is unreadable or its uncompressed model part exceeds
+the web limit of 128 MiB. Both functions take an `ArrayBuffer` or any `ArrayBufferView`.
 
 **Direct access (all platforms — Android, iOS, web; `sceneview-core`, no platform dependency):**
 ```kotlin
@@ -6124,7 +6135,7 @@ npm install sceneview-web filament
 
 Script-tag usage (no bundler):
 ```html
-<script src="https://sceneview.github.io/js/filament/filament.js"></script>
+<script src="https://sceneview.dev/js/filament/filament.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js"></script>
 ```
 
@@ -6258,6 +6269,7 @@ sceneView.enableCameraControls(
 sceneView.fitToModels(margin: Double = 1.0)  // auto-fit camera to bounding box; margin = iOS-style multiplier, 0.2…10
 sceneView.resize(width: Int, height: Int)
 sceneView.startRendering()
+sceneView.requestRender()                    // repaint on the next tick of the running render loop
 sceneView.stopRendering()
 sceneView.destroy()                          // release all GPU resources
 
@@ -6277,6 +6289,13 @@ sceneView.cameraController: OrbitCameraController?
 // `.gltf` (reported with a console error). Partial-alpha texels round-trip with rounding error,
 // because a canvas 2D context stores premultiplied colour.
 sceneView.autoResize: Boolean = true
+```
+
+After changing a raw Filament handle, request a repaint so a settled scene shows the change.
+
+```kotlin
+sceneView.camera.setExposure(8.0, 1.0 / 125.0, 100.0)
+sceneView.requestRender()
 ```
 
 ---
@@ -6362,18 +6381,28 @@ controller.dispose()
 
 ### JavaScript API (window.sceneview — from script-tag usage)
 
-```js
-// Simple model viewer (creates viewer + loads model)
-sceneview.modelViewer(canvasId, modelUrl)
-  .then(sv => { /* SceneViewer instance */ })
+Both model helpers resolve after the initial model and its resources load. If the model fails to
+load, they reject with the same error as `viewer.loadModel(url)`. The caller owns `error.viewer` and can call
+`loadModel(url)` on it to retry, or `dispose()` when finished. Initialization errors have no viewer.
 
-// Model viewer with autoRotate toggle
-sceneview.modelViewerAutoRotate(canvasId, modelUrl, autoRotate)
-  .then(sv => { /* SceneViewer instance */ })
+```js
+const viewer = await sceneview.modelViewer(canvasId, modelUrl).catch(async error => {
+  if (!error.viewer) throw error;
+  try {
+    await error.viewer.loadModel(fallbackUrl);
+    return error.viewer;
+  } catch (retryError) {
+    error.viewer.dispose();
+    throw retryError;
+  }
+});
+
+// Use the same error handling with the explicit auto-rotate option.
+// await sceneview.modelViewerAutoRotate(canvasId, modelUrl, autoRotate)
 
 // 3MF (#3482) — a `.3mf` URL needs nothing extra; these are for raw bytes.
 sceneview.isThreeMf(bytes)      // ArrayBuffer | ArrayBufferView -> boolean, never throws
-sceneview.threeMfToGlb(bytes)   // -> Uint8Array (GLB); throws if not a readable 3MF
+sceneview.threeMfToGlb(bytes)   // -> Uint8Array (GLB), throws for unreadable 3MF or a model part over 128 MiB uncompressed
 
 // Full viewer (camera + light customization)
 sceneview.createViewer(canvasId)          // autoRotate=true, cameraControls=true
@@ -6406,6 +6435,7 @@ sv.fitToModels()                   // frame every loaded model
 sv.fitToModels(0.9)                // optional margin — multiplier on the fit distance (1 = default, <1 tighter, >1 more air; clamped 0.2…10)
                                    // centred, margin kept through auto-centring, any size from 2 cm to a building (#3880)
 sv.startRendering()
+sv.requestRender()                 // → void, repaint on the next tick of the running render loop
 sv.stopRendering()
 sv.resize(width, height)
 sv.dispose()

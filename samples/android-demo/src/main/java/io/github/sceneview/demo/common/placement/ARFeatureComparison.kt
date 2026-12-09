@@ -19,6 +19,7 @@ import com.google.ar.core.exceptions.FatalException
 import com.google.ar.core.exceptions.NotYetAvailableException
 import io.github.sceneview.ar.*
 import io.github.sceneview.ar.arcore.configure
+import io.github.sceneview.demo.ar.onCameraStartupTimeout
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
 import io.github.sceneview.demo.*
 import io.github.sceneview.demo.R
@@ -83,7 +84,7 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
     LaunchedEffect(retry) {
         val ticket = state.selectModel()
         loadFailed = false
-        val loaded = try { modelLoader.loadModelInstance(DemoMath.CAR_ASSET) }
+        val loaded = try { modelLoader.loadModelInstance(DemoMath.PLACEMENT_SUBJECT_ASSET) }
         catch (cancelled: CancellationException) { throw cancelled }
         catch (_: Exception) { null }
         if (!state.acceptsAsset(ticket)) {
@@ -105,13 +106,14 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
         if (state.phase == PlacementPhase.ADJUSTING) showHint = false
         if (state.phase != PlacementPhase.PLACED && state.phase != PlacementPhase.ADJUSTING) invalidMove = false
     }
-    LaunchedEffect(cameraReady, cameraFailed, availability, control.supported) {
+    LaunchedEffect(cameraReady, cameraFailed, availability, control.supported, playback) {
         val awaitingFirstFrame = !cameraReady && !cameraFailed
         if (awaitingFirstFrame && control.supported != false && availability == null) {
             delay(AR_CAMERA_INIT_SCRIM_TIMEOUT_MS)
-            startupTimedOut = true
-            cameraFailed = true
-            state.cameraFailed()
+            if (state.onCameraStartupTimeout(replaying = playback != null)) {
+                startupTimedOut = true
+                cameraFailed = true
+            }
         }
     }
     // Depth/semantics acquisition remains configured. These setters safely swap the
@@ -304,8 +306,8 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
             ) { placement ->
                 placement?.let { result -> model?.let { instance ->
                     AutoPlacementModel(result, state, instance,
-                        scaleToUnits = DemoMath.CAR_SIZE_METRES,
-                        assetRotation = DemoMath.placementRotationFor(DemoMath.CAR_ASSET),
+                        scaleToUnits = DemoMath.PLACEMENT_SUBJECT_SIZE_METRES,
+                        assetRotation = DemoMath.placementRotationFor(DemoMath.PLACEMENT_SUBJECT_ASSET),
                         onInvalidMove = { invalidMove = it })
                 } }
             }
@@ -321,7 +323,7 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
         }
     }
     if (show3D) {
-        ArmchairPreviewSheet(engine, modelLoader, materialLoader, onDismiss = { show3D = false })
+        PlacementSubjectPreviewSheet(engine, modelLoader, materialLoader, onDismiss = { show3D = false })
     }
 }
 
@@ -357,17 +359,17 @@ private fun PeopleOcclusionStatusCard(status: PeopleOcclusionStatus) {
 
 /** "View in 3D" for the feature comparisons: the armchair in the shared studio preview (#3884). */
 @Composable
-internal fun ArmchairPreviewSheet(
+internal fun PlacementSubjectPreviewSheet(
     engine: Engine,
     modelLoader: ModelLoader,
     materialLoader: MaterialLoader,
     onDismiss: () -> Unit,
 ) {
     // Separate instance: one Filament entity must never belong to two scenes.
-    val preview = rememberModelInstance(modelLoader, DemoMath.CAR_ASSET)
+    val preview = rememberModelInstance(modelLoader, DemoMath.PLACEMENT_SUBJECT_ASSET)
     PlacementPreviewSheet(
         title = stringResource(R.string.ar_place_real_size),
-        subjectExtent = remember(preview) { preview?.extentScaledTo(DemoMath.CAR_SIZE_METRES) },
+        subjectExtent = remember(preview) { preview?.extentScaledTo(DemoMath.PLACEMENT_SUBJECT_SIZE_METRES) },
         engine = engine,
         modelLoader = modelLoader,
         materialLoader = materialLoader,
@@ -376,8 +378,8 @@ internal fun ArmchairPreviewSheet(
         preview?.let {
             ModelNode(
                 it,
-                scaleToUnits = DemoMath.CAR_SIZE_METRES,
-                rotation = DemoMath.placementRotationFor(DemoMath.CAR_ASSET),
+                scaleToUnits = DemoMath.PLACEMENT_SUBJECT_SIZE_METRES,
+                rotation = DemoMath.placementRotationFor(DemoMath.PLACEMENT_SUBJECT_ASSET),
             )
         }
     }

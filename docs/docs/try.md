@@ -1,13 +1,17 @@
+---
+description: "Try SceneView: open the web demo in your browser, or install the Android demo app with one command, from the APK or from Android Studio."
+---
+
 # Try SceneView
 
-Open the web demo in your browser, or get the demo app running on your device in under a minute.
+Open the web demo in your browser, or install the Android demo app on your device.
 
 ---
 
 ## In the browser — nothing to install
 
 The web demo runs SceneView Web (Filament.js, WebGL2) in any recent browser: a 3D model
-viewer, bundled models, Icosa Gallery and Poly Haven catalogs, procedural geometry, a physics scene and HDR environments. Experimental Enter AR / Enter VR controls appear when supported by the browser and device.
+viewer, bundled models, Icosa Gallery and Poly Haven catalogs, procedural geometry, a physics scene and HDR environments. It has no AR or VR mode.
 
 <a href="https://sceneview.dev/web-demo/" class="md-button md-button--primary">Open the web demo</a>
 
@@ -86,14 +90,14 @@ Or use the script's download mode (no build required):
 
 ## What's in the demo
 
-The Android demo contains **45 demos**. A phone lists 43: the Android XR demo is listed only on a headset, and ML Kit object labels opens from Point & Ask. The demos sit in two tabs:
+The Android demo contains **46 demos**. A phone lists 44: the Android XR demo is listed only on a headset, and ML Kit object labels opens from Point & Ask. The demos sit in two tabs:
 
 | Tab | What it shows |
 |---|---|
 | **3D** | Model viewers, materials, lighting, animation and physics scenes. |
 | **AR** | Place models in your room, measure, track images and explore camera-based demos. |
 
-Search finds demos across the catalogue.
+Search finds demos across the catalog.
 
 [![Get it on Google Play](/assets/brand/stores/google-play-badge-trimmed.png){ width="180" }](https://play.google.com/store/apps/details?id=io.github.sceneview.demo)
 

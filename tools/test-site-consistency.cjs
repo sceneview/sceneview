@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const read = file => fs.readFileSync(file, 'utf8');
+// CI runs this file; the docs sidebar sponsors slot has its own (sponsors.json, partial, script).
+require('./test-sponsors-slot.cjs');
 
 test('documentation cannot instantiate the GitHub stats widget or copy stale chrome', () => {
   const source = read('docs/overrides/partials/source.html');
@@ -16,7 +18,7 @@ test('documentation cannot instantiate the GitHub stats widget or copy stale chr
 
 test('public footer exposes developer resources and the demo list', () => {
   const html = read('website-static/index.html').match(/<footer[\s\S]*?<\/footer>/)[0];
-  for (const href of ['/docs/samples/','/api/sceneview/latest/sceneview/','/docs/migration/','/docs/contributing/','/docs/changelog/','/credits.html','/privacy.html','/production.html','/playground.html','/view.html','/geometry-demo.html','/web.html']) assert.ok(html.includes(`href="${href}"`),href);
+  for (const href of ['/docs/samples/','/api/sceneview/latest/sceneview/','/api/sceneview/latest/arsceneview/','/docs/migration/','/docs/contributing/','/docs/changelog/','/credits.html','/privacy.html','/production.html','/playground.html','/view.html','/geometry-demo.html','/web.html']) assert.ok(html.includes(`href="${href}"`),href);
   assert.doesNotMatch(html, /scene-lab|rerun\/|Made with SceneView|All demos/);
 });
 
@@ -32,6 +34,54 @@ test('mobile navigation toggles its accessible expanded state', () => {
   assert.equal(expanded,'false');assert.equal(open,false);assert.equal(label,'Open main navigation');
 });
 
+test('docs pages agree with each other, with the code and with the site', () => {
+  const {join} = require('node:path');
+  const pages = [];
+  const walk = dir => fs.readdirSync(dir, {withFileTypes: true}).forEach(entry => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) { if (entry.name !== 'internal') walk(path); }
+    else if (entry.name.endsWith('.md') && !['changelog.md', 'contributing.md'].includes(entry.name)) pages.push(path);
+  });
+  walk('docs/docs');
+  // Without front matter a page inherits mkdocs.yml's site_description, the same text on every page.
+  const generic = pages.filter(file => !/^---\n[\s\S]*?^(?:description|redirect):/m.test(read(file).split(/\n---\n/)[0] + '\n'));
+  assert.deepEqual(generic, [], 'docs pages need their own description');
+  const stale = [
+    /CodeLab/,                                    // "Codelab", as in the nav and the index
+    /native renderers? per platform|uses its native renderer/i, // every maintained target renders with Filament
+    /SIGABRT|SIGSEGV/,                            // no source names a signal; say "native crash (often in libfilament-jni.so)"
+    /At least one light is required/i,            // SceneView adds a main light, a fill light and an IBL by default
+    /Swift's `ARPlacementPhase`|all three platforms/, // the iOS package is end of life
+    /thomas\.gorisse@gmail\.com/,                 // privacy.html's contact is hello@sceneview.dev
+  ];
+  const hits = [];
+  for (const file of pages) for (const pattern of stale) if (pattern.test(read(file))) hits.push(`${file}: ${pattern}`);
+  assert.deepEqual(hits, []);
+  const mkdocs = read('docs/mkdocs.yml');
+  assert.match(mkdocs, /API \(3D — sceneview\): https:\/\/sceneview\.dev\/api\/sceneview\/latest\/sceneview\//);
+  assert.match(mkdocs, /API \(AR — arsceneview\): https:\/\/sceneview\.dev\/api\/sceneview\/latest\/arsceneview\//);
+  // The docs home links both generated references, not the 3D module alone.
+  assert.match(read('docs/docs/index.md'), /api\/sceneview\/latest\/arsceneview\//);
+  // CONTRIBUTING.md (published as /docs/contributing/) points at the version catalog instead of
+  // pinning an AGP patch release that Dependabot bumps every few weeks.
+  assert.doesNotMatch(read('CONTRIBUTING.md'), /\b(?:AGP|Android Gradle Plugin) \d+\.\d+\.\d+/);
+  assert.match(read('CONTRIBUTING.md'), /`agp` in\s+`gradle\/libs\.versions\.toml`/);
+  // The quickstart's "entire app" passes every loader it creates.
+  const quickstartApp = read('docs/docs/quickstart.md').match(/class MainActivity[\s\S]*?```/)[0];
+  if (/val environmentLoader =/.test(quickstartApp)) assert.match(quickstartApp, /environmentLoader = environmentLoader/);
+  // Google's Sceneform renders with Filament; only the open-source 1.16 reads glTF, 1.17.1 is identical to 1.15
+  // (google-ar/sceneform-android-sdk README).
+  assert.doesNotMatch(read('docs/docs/comparison.md'), /custom renderer|\.sfb \(deprecated\)|`\.sfb` format (?:is )?deprecated|glTF since 1\.16|after 1\.16 replaced/);
+  // One name per advanced guide: the sidebar and the codelabs index use the same label.
+  const index = read('docs/docs/codelabs/index.md');
+  for (const [, label, file] of mkdocs.matchAll(/^\s*- ([^:\n]+): codelabs\/(guide-[\w-]+\.md)$/gm)) {
+    assert.ok(index.includes(`[${label}](${file})`), `codelabs/index.md should link ${file} as "${label}"`);
+  }
+  // sceneview-compose is one target (Compose Multiplatform / desktop), not two rows.
+  assert.equal(read('docs/docs/platforms.md').split('\n').filter(line => line.startsWith('|') && line.includes('`sceneview-compose`')).length, 1);
+  assert.equal((read('website-static/companies.html').match(/<td data-label="Platform">[^<]*(?:Compose Multiplatform|Desktop)/g) || []).length, 1);
+});
+
 test('entry pages offer model input and platform choices', () => {
   assert.match(read('website-static/open/index.html'), /Choose a model or demo/);
   assert.match(read('website-static/open/index.html'), /Try sample models/);
@@ -43,6 +93,73 @@ test('entry pages offer model input and platform choices', () => {
   assert.doesNotMatch(ai, /correct on the first try|ai3d-msg__avatar|example-card__prompt-icon/);
   assert.match(ai,/data-scene-manual/);
   assert.doesNotMatch(go+ai, /assets\/support.js/);
+});
+
+test('pages agree on platform maturity, product names and what each link leads to', () => {
+  // One maturity line (README "Runs on", docs/platforms.md): Android Stable; Android TV,
+  // web and desktop Alpha; Android XR an opt-in preview; Apple, Flutter, React Native EOL.
+  const home = read('website-static/index.html');
+  assert.doesNotMatch(home, /Web &amp; Desktop|Web \+ Desktop|plat-status--planned">Planned|Roadmap notes|detailed engine comparison/);
+  assert.match(home, /<h3>Android XR<\/h3><span class="plat-status[^"]*">Preview, opt-in<\/span>[\s\S]*?href="\/docs\/android-xr\/"/);
+  const companies = read('website-static/companies.html');
+  assert.match(companies, /data-label="Platform">Android XR<\/td>/);
+  assert.doesNotMatch(companies, /badge">end of life<|Android and iOS libraries/);
+  assert.match(read('docs/docs/platforms.md'), /\| \*\*Android XR\*\* \|[^\n]*Preview, opt-in/);
+  for (const file of ['website-static/go/ios/index.html', 'website-static/showcase.html', 'website-static/open/index.html', 'website-static/embed/index.html', 'website-static/preview/index.html']) {
+    assert.doesNotMatch(read(file), /Android is Stable; web and desktop|Android TV, Web and Desktop|every maintained platform|for every platform|content="SceneView for iOS"|app on Android or iOS/, file);
+  }
+  // Hero Web tab: the published npm bundle after Filament.js, and the visible line is what Copy copies.
+  const webTab = home.match(/id="hp-web"[\s\S]*?<\/div>/)[0];
+  assert.doesNotMatch(webTab, /cdn\.jsdelivr\.net\/gh\//);
+  assert.match(webTab, /<code[^>]*>[^<]*filament@(?:\{\{FILAMENT_WEB_VERSION\}\}|\d+\.\d+\.\d+)\/filament\.js[^<]*sceneview-web@(?:\{\{SCENEVIEW_VERSION\}\}|\d+\.\d+\.\d+)\/sceneview-web\.js/);
+  // Names a reader finds in the app, on Google Play and in the setup guide.
+  assert.doesNotMatch(read('website-static/view.html'), /3D AR Model Viewer/);
+  const privacy = read('website-static/privacy.html');
+  assert.doesNotMatch(privacy, /Report a bug|bug-report sheet|SceneView demo app/);
+  assert.match(privacy, /&ldquo;Send feedback&rdquo; sheet/);
+  for (const file of ['website-static/open/index.html', 'website-static/rerun/index.html']) assert.doesNotMatch(read(file), /APP_STORE_URL/, file);
+  const options = [...home.matchAll(/<option value="[^"]+"[^>]*>([^<]+)/g)].map(m => m[1].replace(/&amp;/g, '&'));
+  const named = read('website-static/ai-3d.html').match(/href="\/#ai-setup">([^<]+)<\/a>/)[1].replace(/&nbsp;/g, ' ').split(', ');
+  for (const client of named) assert.ok(options.some(option => option.includes(client)), `${client} has no setup on the home page`);
+  // Promises match the page they lead to.
+  const production = read('website-static/production.html');
+  assert.doesNotMatch(production, /custom features|Work with the maintainers/);
+  assert.match(production, /href="\/teams.html"><b>Paid support<\/b>/);
+  const funding = JSON.parse(read('website-static/funding.json'));
+  assert.equal(funding.entity.email, 'hello@sceneview.dev');
+  assert.doesNotMatch(JSON.stringify(funding.funding.plans), /listed nowhere/);
+  const go = read('website-static/go/index.html');
+  assert.doesNotMatch(go, /Download for your platform/);
+  for (const short of ['chatgpt', 'claude', 'codex']) assert.match(go, new RegExp(`href="/go/${short}/"`), short);
+  for (const file of ['website-static/404.html', 'website-static/ai-3d.html']) assert.doesNotMatch(read(file), /Back to Home/, file);
+  assert.doesNotMatch(read('website-static/credits.html').split('BEGIN GENERATED CREDITS')[0], /licence|catalogue/);
+  assert.doesNotMatch(read('website-static/use-cases.html'), /samples\/ios-demo|The iPhone demo/);
+});
+
+test('/open/ names each demo as the Android app titles the card it opens', () => {
+  const app = 'samples/android-demo/src/main';
+  const strings = {};
+  for (const file of fs.readdirSync(`${app}/res/values`).filter(name => name.endsWith('.xml'))) {
+    for (const [, key, value] of read(`${app}/res/values/${file}`).matchAll(/<string\s+name="([^"]+)"[^>]*>([\s\S]*?)<\/string>/g)) {
+      strings[key] = value.trim().replace(/\\'/g, "'").replace(/&amp;/g, '&');
+    }
+  }
+  const live = {};
+  const walk = dir => fs.readdirSync(dir, {withFileTypes: true}).forEach(entry => {
+    const path = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) return walk(path);
+    if (!entry.name.endsWith('.kt')) return;
+    for (const [, body] of read(path).matchAll(/DemoEntry\(([\s\S]*?)\)/g)) {
+      const id = body.match(/\bid\s*=\s*"([^"]+)"/), res = body.match(/titleRes\s*=\s*R\.string\.(\w+)/);
+      if (id && res) live[id[1]] = strings[res[1]];
+    }
+  });
+  walk(`${app}/java`);
+  const router = read(`${app}/java/io/github/sceneview/demo/DeepLinkRouter.kt`);
+  const aliases = Object.fromEntries([...router.split('val DEMO_ID_ALIASES')[1].split(')\n')[0].matchAll(/"([^"]+)"\s+to\s+"([^"]+)"/g)].map(m => [m[1], m[2]]));
+  const titles = Object.fromEntries([...read('website-static/open/index.html').split('const DEMO_TITLES = {')[1].split('};')[0].matchAll(/'([^']+)':\s*'([^']*)'/g)].map(m => [m[1], m[2]]));
+  assert.ok(Object.keys(live).length > 20 && Object.keys(titles).length > 20);
+  for (const [id, title] of Object.entries(titles)) assert.equal(title, live[aliases[id] || id], id);
 });
 
 
@@ -59,3 +176,261 @@ test('documentation buttons toggle the Material drawer and focus search', () => 
   }
   assert.equal(focused,true);
 });
+
+test('in-site and README anchors point at a real target', () => {
+  const {readdirSync, existsSync, readFileSync} = fs;
+  const root = 'website-static';
+  const {join, dirname, extname} = require('node:path');
+  const pages = [];
+  const walk = (dir) => readdirSync(dir, {withFileTypes: true}).forEach((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) walk(path); else if (entry.name.endsWith('.html')) pages.push(path);
+  });
+  walk(root);
+  const idCache = new Map();
+  const idsOf = (file) => {
+    if (!idCache.has(file)) idCache.set(file, new Set([...readFileSync(file, 'utf8').matchAll(/\b(?:id|name)="([^"]+)"/g)].map((m) => m[1])));
+    return idCache.get(file);
+  };
+  const readme = 'README.md';
+  const slug = (title) => title.trim().toLowerCase().replace(/[^\w\- ]/g, '').replace(/ /g, '-');
+  const readmeIds = existsSync(readme) ? new Set([...readFileSync(readme, 'utf8').matchAll(/^#+ (.+)$/gm)].map((m) => slug(m[1]))) : null;
+  const broken = [];
+  for (const page of pages) {
+    for (const [, href] of readFileSync(page, 'utf8').matchAll(/href="([^"]*#[^"]+)"/g)) {
+      const [url, fragment] = href.replace(/&amp;/g, '&').split('#');
+      if (!fragment || fragment.startsWith('/')) continue;
+      if (/^https:\/\/github\.com\/sceneview\/sceneview\/?$/.test(url)) {
+        if (readmeIds && !readmeIds.has(fragment)) broken.push(`${page}: ${href}`);
+        continue;
+      }
+      if (/^[a-z]+:/i.test(url)) continue;
+      let target = url === '' ? page : url.startsWith('/') ? join(root, url) : join(dirname(page), url);
+      if (url.endsWith('/') || (existsSync(target) && !extname(target))) target = join(target, 'index.html');
+      else if (!extname(target) && existsSync(`${target}.html`)) target = `${target}.html`;
+      if (existsSync(target) && !idsOf(target).has(fragment)) broken.push(`${page}: ${href}`);
+    }
+  }
+  assert.deepEqual(broken, []);
+});
+
+test('copyable code on the site and in the docs only uses APIs and commands that exist', () => {
+  const decode = text => text.replace(/<[^>]*>/g, '').replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+  const kotlin = ['sceneview/src/main/java/io/github/sceneview/SceneView.kt', 'sceneview/src/main/java/io/github/sceneview/SceneScope.kt',
+    'arsceneview/src/main/java/io/github/sceneview/ar/ARSceneView.kt', 'arsceneview/src/main/java/io/github/sceneview/ar/PlacementScene.kt',
+    'arsceneview/src/main/java/io/github/sceneview/ar/ARSceneScope.kt', 'sceneview/src/main/java/io/github/sceneview/loaders/EnvironmentLoader.kt',
+    'sceneview/src/main/java/io/github/sceneview/SceneFactories.kt', 'sceneview/src/main/java/io/github/sceneview/node/Node.kt'].map(read).join('\n');
+  const functions = new Set([...kotlin.matchAll(/\bfun (?:[\w.]+\.)?(\w+)\(/g)].map(m => m[1]));
+  const parameters = new Set([...kotlin.matchAll(/^\s+(\w+): /gm)].map(m => m[1]));
+  // ai-3d.html presents its snippets as what an assistant generates: each one must compile.
+  for (const [, html] of read('website-static/ai-3d.html').matchAll(/<pre class="code"><code>([\s\S]*?)<\/code><\/pre>/g)) {
+    const code = decode(html), declared = new Set([...code.matchAll(/\bval (\w+) =/g)].map(m => m[1]));
+    for (const [, name] of code.matchAll(/\b([a-z]\w*)\(/g)) assert.ok(['let', 'fillMaxSize'].includes(name) || functions.has(name), `ai-3d.html: ${name}() does not exist`);
+    for (const [, name] of code.matchAll(/^\s+(\w+) = /gm)) assert.ok(parameters.has(name) || name === 'position', `ai-3d.html: no parameter ${name}`);
+    for (const name of ['engine', 'modelLoader', 'environmentLoader']) if (new RegExp(`= ${name}\\b|\\(${name}[,)]`).test(code)) assert.ok(declared.has(name), `ai-3d.html: ${name} is never declared`);
+    assert.doesNotMatch(code, /modelInstance = rememberModelInstance|\b(?:position|scale)\(\d|centerOrigin\(\)|lookAt\(\d/);
+  }
+  // sceneview-web exposes dispose() on the viewer (destroy() belongs to NodeHandle); copyable paths are complete.
+  const pages = fs.readdirSync('website-static', {recursive: true}).filter(file => /\.(?:html|js)$/.test(file) && !/^(?:api|docs|js)\//.test(file));
+  for (const file of pages) {
+    const source = read(`website-static/${file}`);
+    assert.doesNotMatch(source, /viewer\.destroy\(/, file);
+    for (const [, html] of source.matchAll(/<code\b[^>]*>([\s\S]*?)<\/code>/g)) assert.doesNotMatch(decode(html), /src="…/, file);
+  }
+  // The browser bundle needs the Filament.js global: every script tag loads it first.
+  const docs = ['quickstart-web.md', '3d-ar-library.md'].map(file => read(`docs/docs/${file}`));
+  for (const source of [...docs, read('website-static/web.html'), read('website-static/index.html')]) {
+    for (const [line] of source.matchAll(/^.*sceneview-web@.*$/gm)) {
+      const before = source.slice(0, source.indexOf(line));
+      assert.match(before.split('\n').slice(-2).join('\n') + line.slice(0, line.indexOf('sceneview-web@')), /filament@(?:\{\{ filament_web_version \}\}|\{\{FILAMENT_WEB_VERSION\}\}|\d+\.\d+\.\d+)\/filament\.js/, line);
+    }
+  }
+  assert.match(read('docs/hooks/markdown_pages.py'), /\{\{ filament_web_version \}\}/);
+  // Up to 4.79.0 the npm entry is the UMD bundle, which requires an npm module named "Filament": bundlers cannot import it.
+  const [major, minor] = read('gradle.properties').match(/^VERSION_NAME=(\d+)\.(\d+)/m).slice(1).map(Number);
+  if (major === 4 && minor <= 79) for (const source of [read('website-static/web.html'), ...docs]) assert.doesNotMatch(source, /from (?:"|&quot;)sceneview-web/);
+  // An MCP command alone connects nothing: the interstitials show the client command.
+  assert.match(read('website-static/go/codex/index.html'), /codex mcp add sceneview -- npx -y sceneview-mcp/);
+  assert.match(read('website-static/go/claude/index.html'), /claude mcp add (?:--transport stdio )?sceneview -- npx -y sceneview-mcp/);
+  assert.doesNotMatch(read('website-static/go/chatgpt/index.html'), /<code>npx/);
+  assert.doesNotMatch(read('website-static/go/mcp/index.html'), /npx<\/span> <span class="str">sceneview-mcp/);
+  // Documentation: public types, valid parameters and working commands.
+  assert.doesNotMatch(read('docs/docs/nodes.md'), /\w+NodeImpl\.\(\)|Direct access to \w+Impl/);
+  const integrations = read('docs/docs/integrations.md');
+  assert.doesNotMatch(integrations, /modelInstance = model!!/);
+  if (integrations.includes('getProduct(productId)')) assert.match(integrations, /val productId: String = checkNotNull\(savedStateHandle\["productId"\]\)/);
+  assert.doesNotMatch(read('docs/docs/sceneform-replacement.md') + read('docs/docs/showcase.md'), /plus `isPositionEditable = true`|when `isPositionEditable = true`/);
+  assert.doesNotMatch(read('docs/docs/troubleshooting.md'), /--texture-compress png/);
+  assert.doesNotMatch(read('docs/docs/performance.md'), /Enable \*\*Draco|Draco compressed,/);
+  assert.doesNotMatch(read('website-static/embed/README.md'), /^\| `(?:ar|poster)`|ar=true|1a1a2e/m);
+  const docPages = fs.readdirSync('docs/docs', {recursive: true}).filter(file => file.endsWith('.md') && !['changelog.md', 'contributing.md'].includes(file));
+  for (const file of docPages) {
+    const source = read(`docs/docs/${file}`);
+    // 4.x SceneView / ARSceneView have no childNodes parameter: 2.x "Before" code calls Scene / ARScene.
+    // The call may be indented (inside a function): its arguments end at the ")" aligned with it.
+    for (const [, , args] of source.matchAll(/^([ \t]*)(?:AR)?SceneView\(\n((?:\1[ \t]+.*\n|\n)*?)\1\)/gm)) assert.doesNotMatch(args, /^[ \t]+childNodes\s*=/m, file);
+    // DynamicSkyNode adds its own sun: the default main and fill lights would keep the scene lit at night.
+    for (const [block] of source.matchAll(/^```[^\n]*\n[\s\S]*?^```/gm)) {
+      if (/DynamicSkyNode\(/.test(block) && /SceneView\(/.test(block)) assert.match(block, /mainLightNode = null[\s\S]*fillLightNode = null/, file);
+    }
+    // onFrame observes presented frames; motion goes to onAnimationFrame, not onFrame + Continuous().
+    assert.doesNotMatch(source, /Continuous\(\),\s*\n\s*onFrame =|`onFrame` → `FrameRatePolicy\.Continuous\(\)`/, file);
+  }
+  const recipes = read('docs/docs/recipes.md');
+  const scrollable = recipes.slice(recipes.indexOf('### 3D viewer in a scrollable list'), recipes.indexOf('### Split screen'));
+  assert.match(scrollable, /^\s+surfaceType = SurfaceType\.TextureSurface,$/m);
+  // scaleToUnits is the size of the fitting cube in meters, not a scale factor: the model switcher's 0.012f made a
+  // 1.2 cm model. Small sizes stay valid elsewhere (a 5 cm AR object), so the guard covers this recipe only.
+  const switcherStart = recipes.indexOf('### Switch between models dynamically');
+  assert.notEqual(switcherStart, -1);
+  assert.doesNotMatch(recipes.slice(switcherStart, recipes.indexOf('\n## ', switcherStart)), /\.glb" to 0\.0\d|scaleToUnits\s*=\s*0\.0\d/);
+});
+
+test('documentation claims match their evidence', () => {
+  const {join} = require('node:path');
+  const files = [];
+  const walk = (dir) => fs.readdirSync(dir, {withFileTypes: true}).forEach((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) { if (entry.name !== 'internal') walk(path); }
+    else if (/\.(md|txt|json)$/.test(entry.name) && entry.name !== 'changelog.md') files.push(path);
+  });
+  walk('docs/docs');
+  const unproven = [
+    /archived (?:it )?(?:in )?2021|deprecated in 2021/i,        // Google's Sceneform README says "Archived" since May 2020
+    /APK size impact|APK footprint|~5\s?MB footprint|adds (?:only )?~5\s?MB|Approximately \*\*5 MB|40–350 MB/i, // no published APK measurement
+    /99%\+ of active devices|60fps on mid-range|60fps mobile/i,
+    /Google Search and Google Play/i,
+    /no hallucinated methods/i,
+    /community fork has unresolved/i,                            // Sceneform Maintained 1.24.0 ships 16 KB support
+    /pre-v3\.6 name/,                                            // the Scene → SceneView rename is v4.0.0
+    /FaceID/,
+    /Apple Quickstart|retained Apple API cheatsheet|retained \[Apple API Cheatsheet\]/i,
+    /Jetpack XR itself is not stable yet|Project Moohan|SpatialPanel \(recommended\)/,
+    /\/assets\/demos\/geometry\.webp/,                           // a Blender render, not a SceneView capture
+    // Google's ARCore guide: playback "may produce different results", even between replays.
+    /replay it deterministically|re-runs deterministically|deterministic replay (?:from|through)|for deterministic (?:emulator|\*\*replay)|looks identical to live|replay it 1:1/i, // not "No deterministic replay." (ARKit)
+    /androidx\.xr\.(?:scenecore:scenecore|runtime:runtime|compose:compose):1\.0\.0-beta/, // 1.0.0 stable, Compose for XR 1.0.0-rc01
+    /allocate\s+large bounding volumes/,                         // scaleToUnits only sets the node scale
+    /FAST: read a cached value/,                                 // getUpdatedPlanes() queries ARCore on every call
+    /30[–-]60 times per second|thousands of garbage objects per second/, // the frame loop runs at the display rate
+    /For overdraw, use \*\*Developer options > Debug GPU overdraw|Quick debug overlay/, // HWUI tools do not see the Filament surface
+    /billing event|measurable cost on cancel/i,                  // Google's Cloud Anchors guide lists request quotas, not a per-request charge
+  ];
+  const hits = [];
+  for (const file of files) {
+    const source = read(file);
+    for (const pattern of unproven) if (pattern.test(source)) hits.push(`${file}: ${pattern}`);
+  }
+  assert.deepEqual(hits, []);
+  // The root llms.txt (served as /llms.txt): no promise without a date, no unmeasured figure, no Apple pitch after end of life.
+  assert.doesNotMatch(read('llms.txt'), /coming soon|Cold start\*\*: ~|\+3\.2MB|~25MB empty|Bloom ~1ms|adds ~0\.5ms|iOS via SwiftUI|archived Sceneform in 2021|Platform matrix: \*\*iOS\*\* —/i);
+  assert.doesNotMatch(read('docs/docs/llms-full.txt'), /\*\*45 demos\*\*|six catalogue sections/);
+  // nodes.md covers the most-used composables, not all of them: its title and intro must say so.
+  assert.doesNotMatch(read('docs/docs/nodes.md').split('\n').slice(0, 10).join('\n'), /complete reference|every node (?:composable|type)/i);
+  assert.doesNotMatch(read('docs/docs/cheatsheet.md'), /Complete API reference/);
+  // The orphan web manifest and JSON-LD file (no page linked them; JSON-LD comes from docs/overrides/main.html) stay deleted.
+  for (const file of ['docs/docs/manifest.json', 'docs/docs/structured-data.json', 'docs/docs/assets/javascripts/structured-data-loader.js']) assert.ok(!fs.existsSync(file), file);
+  assert.doesNotMatch(read('website-static/showcase.html'), /space probe/);
+  for (const file of ['docs/docs/privacy.md', 'docs/docs/ai-agents.md']) assert.match(read(file), /SCENEVIEW_TELEMETRY=0/, file);
+});
+
+test('sponsors.json lists only real Gold and Silver sponsors, read by the docs and the demo app', () => {
+  // Served at https://sceneview.dev/assets/data/sponsors.json. The Android demo's Sponsors screen
+  // and the docs sidebar read it at runtime; an empty list shows "Become a sponsor".
+  const data = JSON.parse(read('website-static/assets/data/sponsors.json'));
+  assert.equal(data.version, 1);
+  assert.match(data.updated, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(data.source, 'https://opencollective.com/sceneview');
+  assert.match(data.becomeSponsorUrl, /^https:\/\/opencollective\.com\/sceneview(\/|$)/);
+  assert.ok(Array.isArray(data.sponsors));
+  for (const sponsor of data.sponsors) {
+    assert.equal(typeof sponsor.name, 'string');
+    assert.ok(sponsor.name.trim().length > 0);
+    assert.ok(['gold', 'silver'].includes(sponsor.tier), `${sponsor.name}: tier must be gold or silver`);
+    assert.match(sponsor.url, /^https:\/\//, `${sponsor.name}: url must be https`);
+    if (sponsor.logo !== undefined) assert.match(sponsor.logo, /^https:\/\//, `${sponsor.name}: logo must be https`);
+  }
+});
+
+test('docs pages carry no maintainer notes, stray punctuation or redirect stubs in the sitemap', () => {
+  const pages = fs.readdirSync('docs/docs', {recursive: true}).filter(file => file.endsWith('.md') && !['changelog.md', 'contributing.md'].includes(file));
+  for (const file of pages) {
+    const source = read(`docs/docs/${file}`);
+    // Notes about moved guides, regression warnings, test files, audit dates and internal planning stay in the repository.
+    assert.doesNotMatch(source, /The former [\w ]+ guide|This replaces the|there is no separate|Reverting this|Tested in `|\(checked \d{4}-\d{2}-\d{2}|blob\/main\/DESIGN\.md|Filament's built-in frame statistics|investor pitch|billion-dollar/i, file);
+    // A period or semicolon left behind by a removed reference: "the switch ." or a line that starts with ".".
+    assert.doesNotMatch(source, /[A-Za-z`)] [.;](?: |$)|^\s*\.(?: [A-Z]|$)/m, file);
+    // A line that starts with ": " is a definition list for MkDocs (def_list): the paragraph renders as <dt>/<dd>.
+    assert.doesNotMatch(source, /^ {0,3}: /m, file);
+  }
+  // "The retained Apple API cheatsheet" is the frozen copy at the last Apple release, linked from End of life.
+  const frozen = 'https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md';
+  if (read('docs/docs/cheatsheet.md').includes('[Apple API Cheatsheet](')) assert.ok(read('docs/docs/cheatsheet.md').includes(`[Apple API Cheatsheet](${frozen})`));
+  assert.ok(read('docs/docs/end-of-life.md').includes(`](${frozen})`));
+  // A redirect stub is noindex: it stays out of the sitemap and the search index, and its canonical has no fragment.
+  assert.match(read('docs/overrides/sitemap.xml'), /not \(file\.page\.meta and file\.page\.meta\.redirect\)/);
+  assert.match(read('docs/hooks/markdown_pages.py'), /if page\.meta\.get\("redirect"\):\s+page\.meta\["search"\] = \{"exclude": True\}/);
+  assert.match(read('docs/overrides/main.html'), /rel="canonical" href="https:\/\/sceneview\.dev\{\{ page\.meta\.redirect\.split\('#'\)\[0\] \}\}"/);
+});
+
+test('public prose is written in American English', () => {
+  // sceneview.dev and the docs read in US English. Only what a reader sees is
+  // checked: code (<code>, <pre>, fenced blocks, `spans`), scripts, comments and URLs keep their identifiers
+  // (pixelsPerMetre, two-colour-cube.3mf), and the generated model credits keep their authors' titles.
+  const british = new RegExp('\\b(?:' + [
+    'colour(?:s|ed|ing|ful|less)?', 'behaviour(?:s|al)?', 'favour(?:s|ed|ite|ites|able)?', 'honour(?:s|ed|ing)?',
+    'neighbour(?:s|ing|hood)?', '(?:centi|milli|micro|kilo)?metres?', 'centre[sd]?', 'litres?', 'theatres?', 'grey',
+    'catalogues?', 'licences?', 'travell(?:ed|ing|er)', 'cancell(?:ed|ing)', 'modell(?:ed|ing)', 'labell(?:ed|ing)',
+    'levell(?:ed|ing)', 'marshall(?:ed|ing)', 'judgement', 'analogue', 'maths',
+    '(?:organ|optim|normal|visual|recogn|custom|initial|serial|synchron|neutral|real|final|standard|minim|maxim|priorit|summar|util|local|memo|raster)is(?:e|es|ed|ing|ations?)',
+    'analys(?:e|ed|ing)', '(?<!real[\\s-]+)estate agents?', 'car boots?', 'fortnights?',
+  ].join('|') + ')\\b', 'gi');
+  const html = source => {
+    const shown = [];
+    for (const [tag] of source.matchAll(/<meta\b[^>]*>/gi)) {
+      if (/(?:name|property)="(?:description|(?:og|twitter):(?:title|description|image:alt))"/.test(tag)) shown.push(tag.match(/content="([^"]*)"/)?.[1] || '');
+    }
+    const body = source.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|code|pre)\b[\s\S]*?<\/\1>/gi, ' ');
+    for (const [, text] of body.matchAll(/\s(?:alt|title|aria-label|placeholder)="([^"]*)"/g)) shown.push(text);
+    return [body.replace(/<[^>]*>/g, ' '), ...shown].join('\n');
+  };
+  const markdown = source => {
+    let fence = null;
+    return source.split('\n').filter(line => {
+      const open = line.match(/^\s*(`{3,}|~{3,})/);
+      if (fence) { if (open && open[1][0] === fence[0] && open[1].length >= fence.length) fence = null; return false; }
+      if (open) { fence = open[1]; return false; }
+      return true;
+    }).join('\n').replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(code|pre)\b[\s\S]*?<\/\1>/gi, ' ')
+      // Code spans pair across line breaks; link targets, reference definitions and raw HTML tags are not prose.
+      .replace(/``[^`]+``|`[^`]*`/g, ' ').replace(/\]\([^)]*\)/g, ']').replace(/^ {0,3}\[[^\]]+\]:\s*\S+.*$/gm, ' ')
+      .replace(/<[^>]*>/g, tag => ' ' + [...tag.matchAll(/\s(?:alt|title)="([^"]*)"/g)].map(m => m[1]).join(' ') + ' ');
+  };
+  const words = text => [...text.replace(/https?:\/\/\S+/g, ' ').matchAll(british)].map(m => m[0]);
+  assert.deepEqual(words(html('<p title="Its colour">Its behaviour</p><code>centreOrigin</code><a href="/a/catalogue/">x</a>')), ['behaviour', 'colour']);
+  assert.deepEqual(words(markdown('A `pixelsPerMetre` grey\n```kotlin\nval colour = 1\n```\n[metre](https://e.org/metre)')), ['grey', 'metre']);
+  assert.deepEqual(words(markdown('A real-estate agent, a real\nestate agent, an estate agent. `a\ncentre` <img src="/web-catalogue.webp" alt="A grey sofa">\n[x]: https://e.org/catalogue')), ['estate agent', 'grey']);
+  const {join} = require('node:path');
+  const hits = [];
+  const walk = (dir, ext, fn) => fs.readdirSync(dir, {withFileTypes: true}).forEach(entry => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) walk(path, ext, fn);
+    else if (entry.name.endsWith(ext)) fn(path);
+  });
+  walk('website-static', '.html', file => {
+    // credits.html: the hand-written part only; the generated list repeats each model's own title.
+    const source = file.endsWith('credits.html') ? read(file).split('BEGIN GENERATED CREDITS')[0] : read(file);
+    for (const word of words(html(source))) hits.push(`${file}: ${word}`);
+  });
+  walk('docs/docs', '.md', file => {
+    if (['changelog.md', 'contributing.md'].includes(file.split('/').pop()) || /credits/i.test(file)) return;
+    for (const word of words(markdown(read(file)))) hits.push(`${file}: ${word}`);
+  });
+  // CONTRIBUTING.md and llms.txt are US English too, but they join this check only once ci.yml's
+  // website-coherence filter lists them: docs.yml already runs this test on them before each deploy,
+  // so a pull request that ci.yml never checked would otherwise block the deploy after merge.
+  assert.deepEqual(hits, [], 'US spelling: color, behavior, center, meter, gray, catalog, license (noun), canceled, -ize, apartment, elevator, car trunk');
+});
+
+// Older API reference versions: the 404 page sends their links to the current reference.
+require('./test-api-archive.cjs');

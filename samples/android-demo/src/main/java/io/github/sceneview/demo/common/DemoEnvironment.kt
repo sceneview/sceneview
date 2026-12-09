@@ -3,9 +3,12 @@
 package io.github.sceneview.demo.common
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import io.github.sceneview.demo.FirstFrameState
+import io.github.sceneview.demo.ui.viewer.ShowroomMath
 import io.github.sceneview.environment.Environment
 import io.github.sceneview.environment.rememberHDREnvironment
+import io.github.sceneview.environment.rememberKTXEnvironment
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.rememberEnvironment
 
@@ -22,9 +25,9 @@ import io.github.sceneview.rememberEnvironment
  * That is the exact symptom reported in #2110 for the Damaged Helmet across
  * several demos.
  *
- * This helper returns a proper studio HDR environment instead: the same
- * `studio_2k.hdr` IBL the multi-model "park" scene uses, which lights metallic
- * PBR materials correctly. `createSkybox = false` keeps the model floating on
+ * This helper returns the screen's HDR or prefiltered KTX IBL instead, defaulting to
+ * `studio_2k.hdr` for callers without a casting choice. It lights metallic PBR materials
+ * correctly. `createSkybox = false` keeps the model floating on
  * the demo's own surface background (no sky drawn) — the demos look exactly as
  * before, just **correctly lit** rather than black.
  *
@@ -55,22 +58,29 @@ import io.github.sceneview.rememberEnvironment
 fun rememberModelDemoEnvironment(
     environmentLoader: EnvironmentLoader,
     firstFrame: FirstFrameState? = null,
+    assetPath: String = MODEL_DEMO_HDR,
+    requestRender: () -> Unit = {},
 ): Environment {
-    // Studio HDR — bundled in `assets/environments/`, already used by the
-    // multi-model demo where the metallic lantern renders correctly. IBL only
-    // (no skybox) so the model keeps floating on the demo's surface background.
-    val hdrEnvironment = rememberHDREnvironment(
-        environmentLoader,
-        MODEL_DEMO_HDR,
-        createSkybox = false,
-    )
+    val hdrEnvironment = if (assetPath.endsWith(".ktx")) {
+        rememberKTXEnvironment(environmentLoader, iblAssetFile = assetPath)
+    } else {
+        rememberHDREnvironment(environmentLoader, assetPath, createSkybox = false)
+    }
+    // A theme swap retains the previous environment while loading. Keep its calibrated
+    // intensity until the new resource arrives, rather than relighting the old map.
+    LaunchedEffect(hdrEnvironment) {
+        if (ShowroomMath.isShowroom(assetPath)) {
+            hdrEnvironment?.indirectLight?.intensity = ShowroomMath.baseIntensity(assetPath)
+            requestRender()
+        }
+    }
     // Neutral fallback while the HDR is still decoding — avoids a black flash.
     val fallbackEnvironment = rememberEnvironment(environmentLoader)
     firstFrame?.holdUntil(landed = hdrEnvironment != null)
     return hdrEnvironment ?: fallbackEnvironment
 }
 
-/** The single HDRI [rememberModelDemoEnvironment] lights every model demo with. */
+/** Fallback HDRI for model demos without a screen-specific environment. */
 const val MODEL_DEMO_HDR: String = "environments/studio_2k.hdr"
 
 /**

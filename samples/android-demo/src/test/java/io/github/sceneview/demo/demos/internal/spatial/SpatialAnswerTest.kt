@@ -50,7 +50,7 @@ class SpatialAnswerTest {
         for (id in listOf("unknown", "https://example.com/desk.glb", "../models/chair.glb")) {
             assertEquals(SpatialError.UnknownAsset, parsed(desk).copy(subject = SpatialObject.Asset(id)).validate())
         }
-        assertNull(parsed(desk).copy(subject = SpatialObject.Asset("wishbone-chair")).validate())
+        assertNull(parsed(desk).copy(subject = SpatialObject.Asset("antique-ceramic-vase")).validate())
     }
     @Test fun strictPayloadAndRoundTrip() {
         val spec = parsed(desk)
@@ -62,7 +62,7 @@ class SpatialAnswerTest {
         listOf("{}", "null", payload.replace("\"v\":1", "\"v\":1,\"extra\":true"), payload.replace("\"user\"", "\"unknown\""), payload.replace("\"box\"", "\"sphere\""), payload.replace("[0.8,0.75,0.4]", "[0.8]")).forEach {
             assertTrue(it, SpatialPayload.decode(it) is SpatialResult.Error)
         }
-        val asset = spec.copy(subject = SpatialObject.Asset("wishbone-chair"))
+        val asset = spec.copy(subject = SpatialObject.Asset("antique-ceramic-vase"))
         assertEquals(SpatialResult.Success(asset), SpatialPayload.decode(SpatialPayload.encode(asset)))
         assertEquals(SpatialResult.Error(SpatialError.UnknownAsset), SpatialPayload.decode(SpatialPayload.encode(asset.copy(subject = SpatialObject.Asset("unknown")))))
     }

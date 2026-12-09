@@ -20,14 +20,14 @@
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
-  <title>SceneView Web — One Line 3D for the Web</title>
+  <title>SceneView Web (Alpha) — glTF and GLB in the browser with Filament.js</title>
   <meta name="description" content="SceneView Web (Alpha): glTF and GLB rendering with Filament.js and WebAssembly.">
   <meta name="keywords" content="SceneView Web, 3D web, JavaScript 3D, Filament.js, WASM 3D, glTF viewer, GLB viewer, lightweight 3D, model viewer, web 3D library">
   <meta name="author" content="SceneView">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://sceneview.dev/web.html">
 
-  <meta property="og:title" content="SceneView Web — One Line 3D for the Web">
+  <meta property="og:title" content="SceneView Web (Alpha) — glTF and GLB in the browser with Filament.js">
   <meta property="og:description" content="SceneView Web (Alpha): glTF and GLB rendering with Filament.js and WebAssembly.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://sceneview.dev/web.html">
@@ -35,7 +35,7 @@
   <meta property="og:locale" content="en_US">
 
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="SceneView Web — One Line 3D for the Web">
+  <meta name="twitter:title" content="SceneView Web (Alpha) — glTF and GLB in the browser with Filament.js">
   <meta name="twitter:description" content="SceneView Web (Alpha): glTF and GLB rendering with Filament.js and WebAssembly.">
   <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
 
@@ -81,9 +81,9 @@
   }
   </script>
 
-<script src="/assets/theme.js"></script><script src="/assets/v2.js" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+<script src="/assets/theme.js"></script><script src="/assets/v2.js?v=5.7" defer></script><script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css?v=5.13">
 
-<script src="/assets/site-data.js" defer></script></head>
+<script src="/assets/site-data.js?v=5.7" defer></script></head>
 <body data-sheet-web>
 
   <!-- ===== NAVIGATION ===== -->
@@ -104,7 +104,7 @@
   <!-- ===== HERO ===== -->
   <section class="web-hero page-intro">
     <div class="web-hero__container">
-
+      <div class="hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span>Filament.js + WebGL2 · Alpha SDK</span></div>
       <h1 class="web-hero__title">3D for the web · Alpha</h1>
       <p class="web-hero__subtitle lead">
         Add interactive 3D models to your website.
@@ -112,7 +112,7 @@
       </p>
 
       <div class="web-hero__actions actions">
-        <a href="#install" class="web-hero__btn web-hero__btn--primary button btn btn--primary">
+        <a href="#install" class="web-hero__btn web-hero__btn--primary button primary btn btn--primary">
 
           Get started
         </a>
@@ -127,11 +127,12 @@
       </div>
 
       <div class="code-block web-hero__code"><div class="code-bar"><span>Browser bundle</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;canvas id="scene-canvas"&gt;&lt;/canvas&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt;
 &lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   sceneview.createViewer("scene-canvas").then(async (viewer) =&gt; {
     await viewer.loadModel("model.glb");
-    window.addEventListener("pagehide", () =&gt; viewer.destroy(), { once: true });
+    window.addEventListener("pagehide", () =&gt; viewer.dispose(), { once: true });
   });
 &lt;/script&gt;</code></pre></div>
     </div>
@@ -143,15 +144,15 @@
       <div class="web-demo__header">
         <h2 class="web-demo__title">Live demo</h2>
         <p class="web-demo__subtitle lead">
-          The Khronos Car Concept rendered in real time with Filament.js WASM. Drag to orbit. Scroll to zoom.
+          The Mars Perseverance Rover rendered in real time with Filament.js WASM. Drag to orbit. Scroll to zoom.
         </p>
       </div>
 
       <div class="web-demo__canvas-wrap media">
         <div class="web-demo__loading" id="demoLoading">
-          <p role="status">Loading the Car Concept model…</p>
+          <p role="status">Loading the Mars Perseverance Rover model…</p>
         </div>
-        <img class="scene-poster" src="/assets/posters/car-concept.webp" alt="Car Concept rendered from the model">
+        <img class="scene-poster" src="/assets/demos-v4/thumb-web-demo.webp" alt="Mars Perseverance Rover rendered from the model">
         <canvas id="demoCanvas"></canvas>
         <div class="web-demo__badge badge">
 
@@ -169,7 +170,6 @@
         <h2 class="web-compare__title">Why SceneView Web?</h2>
         <p class="web-compare__subtitle lead">
           Web is Alpha. Compare the rendering engine and integration requirements.
-          The same Filament engine that powers Android SceneView.
         </p>
       </div>
 
@@ -185,12 +185,6 @@
         </thead>
         <tbody>
           <tr>
-            <td data-label="Feature">Library size</td>
-            <td class="web-compare__highlight" data-label="SceneView Web">~210 KB (Browser bundle)</td>
-            <td class="web-compare__dim" data-label="Three.js">~600 KB</td>
-            <td class="web-compare__dim" data-label="model-viewer">~200 KB</td>
-          </tr>
-          <tr>
             <td data-label="Feature">Rendering engine</td>
             <td class="web-compare__highlight" data-label="SceneView Web">Filament (WASM)</td>
             <td class="web-compare__dim" data-label="Three.js">Custom WebGL</td>
@@ -204,9 +198,9 @@
           </tr>
           <tr>
             <td data-label="Feature">Setup complexity</td>
-            <td class="web-compare__highlight" data-label="SceneView Web">1 function call</td>
-            <td class="web-compare__dim" data-label="Three.js">~50 lines boilerplate</td>
-            <td class="web-compare__dim" data-label="model-viewer">1 HTML tag</td>
+            <td class="web-compare__highlight" data-label="SceneView Web">2 script tags + 1 function call</td>
+            <td class="web-compare__dim" data-label="Three.js">Scene, camera, renderer and loader setup</td>
+            <td class="web-compare__dim" data-label="model-viewer">1 script tag + 1 HTML tag</td>
           </tr>
           <tr>
             <td data-label="Feature">glTF / GLB</td>
@@ -224,11 +218,11 @@
             <td data-label="Feature">Programmatic API</td>
             <td class="web-compare__highlight" data-label="SceneView Web">Full JS API</td>
             <td class="web-compare__dim" data-label="Three.js">Full JS API</td>
-            <td class="web-compare__dim" data-label="model-viewer">Limited (attributes)</td>
+            <td class="web-compare__dim" data-label="model-viewer">Attributes and JS API</td>
           </tr>
           <tr>
             <td data-label="Feature">WebXR AR/VR</td>
-            <td class="web-compare__dim" data-label="SceneView Web">Kotlin/JS package only</td>
+            <td class="web-compare__dim" data-label="SceneView Web">Not yet</td>
             <td class="web-compare__dim" data-label="Three.js">Yes</td>
             <td class="web-compare__dim" data-label="model-viewer">AR only</td>
           </tr>
@@ -260,8 +254,8 @@
 
           <h3 class="web-feature-card__title">Kotlin/JS</h3>
           <p class="web-feature-card__text">
-            Written in Kotlin, compiled to JavaScript. Share types, models, and logic
-            with your Android codebase. Full npm distribution.
+            Written in Kotlin and compiled to JavaScript. The browser bundle is published
+            on npm and jsDelivr, with TypeScript declarations.
           </p>
         </div>
 
@@ -276,10 +270,9 @@
 
         <div class="web-feature-card reveal app-card card">
 
-          <h3 class="web-feature-card__title">WebXR in the Kotlin/JS package</h3>
+          <h3 class="web-feature-card__title">WebXR: not yet</h3>
           <p class="web-feature-card__text">
-            The Kotlin/JS package includes WebXR session APIs. The full web demo offers experimental Enter AR / Enter VR controls when supported by the browser and device; this embedded viewer provides orbit and zoom.
-            Immersive 3D experiences directly in the browser with compatible devices.
+            The sceneview-web npm package does not expose WebXR yet, and the web demo has no AR or VR mode. For AR, use SceneView on Android; this embedded viewer provides orbit and zoom.
           </p>
         </div>
 
@@ -287,8 +280,8 @@
 
           <h3 class="web-feature-card__title">Browser bundle</h3>
           <p class="web-feature-card__text">
-            The sceneview-web.js bundle is ~210 KB minified, Browser bundle.
-            Filament WASM loads on demand.
+            sceneview-web.js is about 280 KB minified (92 KB gzip, measured in December 2026). It runs on the Filament.js runtime,
+            which fetches its 3.3 MB WebAssembly binary when the first viewer starts.
           </p>
         </div>
 
@@ -309,18 +302,19 @@
     <div class="web-install__container">
       <div class="web-install__header">
         <h2 class="web-install__title">Install</h2>
-        <p class="web-install__subtitle lead">Pick whatever fits your stack.</p>
+        <p class="web-install__subtitle lead">Load Filament.js, then the SceneView Web bundle.</p>
       </div>
 
-<div class="web-install__grid"><div class="web-install-card card code-block"><div class="code-bar"><span>Browser bundle</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>npm</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>npm install sceneview-web</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>Bundler import</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>import "sceneview-web";
-const sceneview = window.sceneview;</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>Script tag + init</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;canvas id="scene-canvas"&gt;&lt;/canvas&gt;
+<div class="web-install__grid"><div class="web-install-card card code-block"><div class="code-bar"><span>Browser bundle</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;</code></pre></div><div class="web-install-card card code-block"><div class="code-bar"><span>Script tag + init</span><button type="button" data-copy>Copy code</button></div><pre tabindex="0"><code>&lt;canvas id="scene-canvas"&gt;&lt;/canvas&gt;
+&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt;
 &lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   sceneview.createViewer("scene-canvas").then(async (viewer) =&gt; {
     await viewer.loadModel("model.glb");
-    window.addEventListener("pagehide", () =&gt; viewer.destroy(), { once: true });
+    window.addEventListener("pagehide", () =&gt; viewer.dispose(), { once: true });
   });
-&lt;/script&gt;</code></pre></div></div><p class="note">Long code lines scroll horizontally. Focus a code block to scroll with the keyboard.</p>
+&lt;/script&gt;</code></pre></div></div>
     </div>
   </section>
 
@@ -329,10 +323,10 @@ const sceneview = window.sceneview;</code></pre></div><div class="web-install-ca
     <div class="web-api__container">
       <div class="web-api__header">
         <h2 class="web-api__title">API reference</h2>
-        <p class="web-api__subtitle lead">The public sceneview-web package exports window.sceneview. Factory calls return promises. The live preview on this site uses a separate internal helper.</p>
+        <p class="web-api__subtitle lead">The public sceneview-web package exports window.sceneview. Factory calls return promises.</p>
       </div>
 
-<div class="web-api__grid"><div class="web-api-card card"><h3 class="web-api-card__name">sceneview.createViewer</h3><code class="web-api-card__sig">createViewer(canvasId) → Promise</code><p>Create an empty viewer with orbit controls.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">sceneview.modelViewer</h3><code class="web-api-card__sig">modelViewer(canvasId, modelUrl) → Promise</code><p>Create a viewer and initiate a model load.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.loadModel</h3><code class="web-api-card__sig">loadModel(url) → Promise</code><p>Load a glTF or GLB model; await completion.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setEnvironment</h3><code class="web-api-card__sig">setEnvironment(iblUrl)</code><p>Apply a Filament KTX environment.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setAutoRotate</h3><code class="web-api-card__sig">setAutoRotate(enabled)</code><p>Toggle camera auto-rotation.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setCameraOrbit</h3><code class="web-api-card__sig">setCameraOrbit(theta, phi, distance)</code><p>Set horizontal and vertical angles in radians and distance in metres.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setCameraTarget</h3><code class="web-api-card__sig">setCameraTarget(x, y, z)</code><p>Set the look-at point in world space.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.fitToModels</h3><code class="web-api-card__sig">fitToModels(margin)</code><p>Frame loaded content.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.addModelNode</h3><code class="web-api-card__sig">addModelNode(url) → Promise</code><p>Create a model node with transform controls.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.destroy</h3><code class="web-api-card__sig">destroy()</code><p>Release resources when the page or component leaves.</p></div></div><p><a href="/docs/quickstart-web/">Web quickstart and exported API</a></p>
+<div class="web-api__grid"><div class="web-api-card card"><h3 class="web-api-card__name">sceneview.createViewer</h3><code class="web-api-card__sig">createViewer(canvasId) → Promise</code><p>Create an empty viewer with orbit controls.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">sceneview.modelViewer</h3><code class="web-api-card__sig">modelViewer(canvasId, modelUrl) → Promise</code><p>Create a viewer and initiate a model load.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.loadModel</h3><code class="web-api-card__sig">loadModel(url) → Promise</code><p>Load a glTF or GLB model; await completion.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setEnvironment</h3><code class="web-api-card__sig">setEnvironment(iblUrl)</code><p>Apply a Filament KTX environment.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setAutoRotate</h3><code class="web-api-card__sig">setAutoRotate(enabled)</code><p>Toggle camera auto-rotation.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setCameraOrbit</h3><code class="web-api-card__sig">setCameraOrbit(theta, phi, distance)</code><p>Set horizontal and vertical angles in radians and distance in meters.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.setCameraTarget</h3><code class="web-api-card__sig">setCameraTarget(x, y, z)</code><p>Set the look-at point in world space.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.fitToModels</h3><code class="web-api-card__sig">fitToModels(margin)</code><p>Frame loaded content.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.addModelNode</h3><code class="web-api-card__sig">addModelNode(url) → Promise</code><p>Create a model node with transform controls.</p></div><div class="web-api-card card"><h3 class="web-api-card__name">viewer.dispose</h3><code class="web-api-card__sig">dispose()</code><p>Release resources when the page or component leaves.</p></div></div><p><a href="/docs/quickstart-web/">Web quickstart and exported API</a></p>
     </div>
   </section>
 
@@ -342,7 +336,7 @@ const sceneview = window.sceneview;</code></pre></div><div class="web-install-ca
       <div class="web-compat__header">
         <h2 class="web-compat__title">Browser compatibility</h2>
         <p class="web-compat__subtitle lead">
-          SceneView Web requires WebGL2 and WebAssembly support.
+          SceneView Web requires WebGL2 and WebAssembly support. CI runs the web tests in headless Chrome only.
         </p>
       </div>
 
@@ -350,25 +344,25 @@ const sceneview = window.sceneview;</code></pre></div><div class="web-install-ca
         <div class="web-compat-card reveal card">
 
           <div class="web-compat-card__name">Chrome</div>
-          <div class="web-compat-card__status web-compat-card__status--supported badge">Fully supported</div>
+          <div class="web-compat-card__status web-compat-card__status--supported badge">Tested in CI</div>
         </div>
 
         <div class="web-compat-card reveal card">
 
           <div class="web-compat-card__name">Firefox</div>
-          <div class="web-compat-card__status web-compat-card__status--supported badge">Fully supported</div>
+          <div class="web-compat-card__status web-compat-card__status--neutral badge">Not tested in CI</div>
         </div>
 
         <div class="web-compat-card reveal card">
 
           <div class="web-compat-card__name">Edge</div>
-          <div class="web-compat-card__status web-compat-card__status--supported badge">Fully supported</div>
+          <div class="web-compat-card__status web-compat-card__status--neutral badge">Not tested in CI</div>
         </div>
 
         <div class="web-compat-card reveal card">
 
           <div class="web-compat-card__name">Safari</div>
-          <div class="web-compat-card__status web-compat-card__status--partial badge">WebGL2 (15.2+)</div>
+          <div class="web-compat-card__status web-compat-card__status--neutral badge">WebGL2 (15.2+), not tested in CI</div>
         </div>
       </div>
     </div>
@@ -395,7 +389,7 @@ const sceneview = window.sceneview;</code></pre></div><div class="web-install-ca
 <div class="footer-top">
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
-<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
 <div><p>Demos</p><a href="/demos/">Overview</a><a href="/playground.html">Playground</a><a href="/web-demo/">Web demo</a><a href="/view.html">Open a model</a><a href="/geometry-demo.html">Geometry</a><a href="/showcase.html">Showcase</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
@@ -413,7 +407,7 @@ const sceneview = window.sceneview;</code></pre></div><div class="web-install-ca
       var loading = document.getElementById('demoLoading');
       try {
         SVSceneGate.modelViewer('demoCanvas',
-          'models/platforms/CarConcept-graphite.glb',
+          'models/platforms/perseverance_rover.glb',
           { autoRotate: true }
         ).then(function() {
           if (loading) loading.classList.add('hidden');

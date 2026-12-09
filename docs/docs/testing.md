@@ -1,3 +1,7 @@
+---
+description: "Test SceneView apps: JUnit tests for scene logic, Compose UI tests, screenshot tests, instrumented tests, a CI pipeline and AR replay from a recorded session."
+---
+
 # Testing SceneView Apps
 
 Strategies for testing 3D and AR features in your Android app.
@@ -72,7 +76,7 @@ fun modelPickerUpdatesSelection() {
 
 ## Screenshot testing
 
-For visual regression testing, use [Paparazzi](https://github.com/cashapp/paparazzi) or [Roborazzi](https://github.com/takahirom/roborazzi). These render Compose UI without a device but **cannot render Filament 3D content** (they use layoutlib, not a real GPU).
+For visual regression testing, use [Paparazzi](https://github.com/cashapp/paparazzi) or [Roborazzi](https://github.com/takahirom/roborazzi). These render Compose UI without a device but **cannot render Filament 3D content** (Paparazzi renders through layoutlib and Roborazzi through Robolectric; neither has a GPU).
 
 **What you can screenshot-test:**
 
@@ -126,8 +130,18 @@ fun sceneShowsAndPickerSwitchesModel() {
 }
 ```
 
-!!! warning "AR tests require a physical device"
-    AR features need a real camera and ARCore. Run AR instrumented tests on physical devices only — not emulators.
+!!! note "Filament thread adoption under `createComposeRule()`"
+    Filament checks that JNI calls run on a thread adopted by the engine. In instrumented tests,
+    driving `SceneView` directly inside `createComposeRule().setContent { }` can trip Filament's
+    thread-adoption check depending on the test dispatcher; if you hit `This thread has not been adopted`,
+    launch a real host `Activity` with `ActivityScenario` / `UiAutomator` instead.
+
+!!! warning "Live-camera AR tests require a physical device"
+    Live-camera AR features need a real camera and ARCore. Run live AR instrumented tests on physical
+    devices. For repeatable emulator/CI tests, replay a recorded MP4 with
+    `ARSceneView(playbackDataset = ...)` or `ARReplayProbe` (see [AR Recording & Playback](ar-recording.md))
+    and assert with tolerances: ARCore runs tracking again on playback, so plane counts and poses can
+    vary slightly between runs.
 
 ---
 
@@ -143,7 +157,7 @@ fun sceneShowsAndPickerSwitchesModel() {
 | Build verification | Yes | `./gradlew assembleDebug` |
 | Screenshot tests (UI only) | Yes | Paparazzi/Roborazzi |
 | Scene tests (instrumented) | No (needs a GPU) | Device or GPU emulator |
-| AR tests | No (needs camera) | Physical device only |
+| Live AR tests | No (needs camera) | Physical device (or emulator with `playbackDataset` / `ARReplayProbe`) |
 
 ### Sample CI config
 
@@ -153,10 +167,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
       - run: ./gradlew test              # Unit tests
       - run: ./gradlew lintDebug         # Lint
