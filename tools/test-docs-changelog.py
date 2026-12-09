@@ -51,19 +51,19 @@ class ChangelogTests(unittest.TestCase):
         self.assertIn(hook.DEMO_ONLY, pages['changelog.md'])
 
     def test_undated_headings_take_the_github_release_date(self):
-        pages = hook.changelog_pages('## 2.3.0\n- Updated rendering.\n')
+        pages = hook.changelog_pages('## 2.3.0\n- Updated the rendering pipeline.\n')
         # 2.3.1 to 2.3.4 are on GitHub Releases only: the index dates the group by 2.3.4 and says where they are.
         # The summary names the release it describes, since the date is the later patch's.
-        self.assertIn('- [SceneView 2.3.x](changelog/2.3.md) — 2026-10-10\n\n    2.3.0: Updated rendering. 2.3.1 to 2.3.4 are maintenance', pages['changelog.md'])
+        self.assertIn('- [SceneView 2.3.x](changelog/2.3.md) — 2026-10-10\n\n    2.3.0: Updated the rendering pipeline. 2.3.1 to 2.3.4 are maintenance', pages['changelog.md'])
         self.assertIn('!!! note\n    2.3.1 to 2.3.4 are maintenance releases', pages['changelog/2.3.md'])
         self.assertIn('## [2.3.0](https://github.com/sceneview/sceneview/releases/tag/v2.3.0) — 2025-04-19', pages['changelog/2.3.md'])
         # A version with no known date shows none, rather than a placeholder sentence.
-        index = hook.changelog_pages('## 1.9.0\n- Updated rendering.\n')['changelog.md']
+        index = hook.changelog_pages('## 1.9.0\n- Updated the rendering pipeline.\n')['changelog.md']
         self.assertIn('- [SceneView 1.9.x](changelog/1.9.md)\n', index)
         self.assertNotIn('not recorded', index)
 
     def test_repository_links_and_external_links(self):
-        pages = hook.changelog_pages('## v4.1.0\n[policy](DEPRECATION.md) [source](sceneview/src/main/Test.kt#L2) [web](https://example.com)\n')
+        pages = hook.changelog_pages('## v4.1.0\nSee the [policy](DEPRECATION.md), the [source](sceneview/src/main/Test.kt#L2) and the [web](https://example.com) page.\n')
         text = pages['changelog/4.1.md']
         self.assertIn('https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md', text)
         self.assertIn('https://github.com/sceneview/sceneview/blob/main/sceneview/src/main/Test.kt#L2', text)
@@ -105,11 +105,11 @@ class PublicMarkdownTests(unittest.TestCase):
         self.assertEqual(hook.label_table(table), table)
 
     def test_public_release_summaries_do_not_truncate_or_expose_agent_paths(self):
-        source = '## v4.69.0 — 2026-12-02\n### Fixed\n- **Fixed loading** ' + 'extra detail ' * 60 + '.\n\n- Internal command: `.claude/scripts/private.py`.\n\n- #2612 P1 — Fixed camera framing.\n'
+        source = '## v4.69.0 — 2026-12-02\n### Fixed\n- **Fixed loading on slow networks** ' + 'extra detail ' * 60 + '.\n\n- Internal command: `.claude/scripts/private.py`.\n\n- #2612 P1 — Fixed camera framing.\n'
         pages = hook.changelog_pages(source)
         self.assertNotIn('.claude/', pages['changelog/4.69.md'])
         self.assertNotIn('#2612 P1', pages['changelog/4.69.md'])
-        self.assertIn('Fixed loading.', pages['changelog.md'])
+        self.assertIn('Fixed loading on slow networks.', pages['changelog.md'])
         self.assertNotIn('…', pages['changelog.md'])
 
 
@@ -201,9 +201,11 @@ class PublicContentTests(unittest.TestCase):
         self.assertEqual(h('- **The build moved to Android Gradle Plugin 9.4.0.** Two bumps failed no matter how often Dependabot rebased.'),
                          'The build moved to Android Gradle Plugin 9.4.0.')
         self.assertIn('The build moved to Android Gradle Plugin 9.4.0 on Gradle 9.7.1.', self.pages['changelog/4.35.md'])
-        self.assertIn('`sceneview-swift` SPM mirror retired in favour of monorepo-direct package resolution.', self.pages['changelog/4.4.md'])
-        # A new public API stays, though its label is about QA.
-        self.assertIn('AR replay QA grades every demo on real checks.', self.pages['changelog/4.66.md'])
+        self.assertIn('`sceneview-swift` SPM mirror retired in favor of monorepo-direct package resolution.', self.pages['changelog/4.4.md'])
+        # A new public API stays, though its label is about QA: the page names the API, not the QA run.
+        self.assertIn('`LocalARSessionProbe` hands a recorded ARCore session to every `ARSceneView` below it',
+                      self.pages['changelog/4.66.md'])
+        self.assertNotIn('AR replay QA grades every demo on real checks.', self.pages['changelog/4.66.md'])
         self.assertEqual(h('- **HitResultNode defaults to plane-only.** Caught by the device-QA pass; `ARScene.kt` updated.'),
                          'HitResultNode defaults to plane-only.')
         self.assertEqual(h('- `ViewNode.WindowManager.resume()` now arms the retry listener. It reddened the Render Tests workflow.'),
@@ -216,6 +218,169 @@ class PublicContentTests(unittest.TestCase):
         for word in ('dragon', 'Secrets', 'Pixel 9', 'PostToolUse', '### Infrastructure', '### Tested'):
             self.assertNotIn(word, page)
         self.assertIn('Load models faster on every device.', page)
+
+    def test_test_bench_and_other_apps_are_not_published(self):
+        # Sentences a fresh read of sceneview.dev found on 2026-12-09: the maintainers' test bench, review
+        # rounds, internal tools, AI sessions and the author's other apps.
+        for sentence in ('Restored internal asset tooling', 'PhysicsDemo layout refined for Pixel 9 QA.', 'iOS demo `MARKETING_VERSION` blind spot.',
+                         '186 MB on-disk repo cleanup', 'Removed a stale verification TODO', 'Tier-2 Wave 4 security review',
+                         'feedback-worker: closed security + correctness blockers from review', 'iOS QA mode deep-link arg.',
+                         'feedback-worker: minor cleanups deferred from the hardening review.', 'lower-priority review follow-ups.',
+                         'Post-merge Tier-2 review follow-up', 'Sprint-1 placement UX kit', '(Pixel 9 device review)',
+                         '`qa_mode` now actually freezes auto-rotation.', '`multi-model` is deliberately NOT in the iOS set.',
+                         'future AI sessions do not know exists', 'derives `autoAnimate` from QA mode',
+                         'A release whose PR auto-merges is now always tagged.', 'One QA state-pin extra instead of two.',
+                         'A QA launch (`--ez qa_mode true`)', 'with `DESIGN.md`.', 'Stale counts on the marketing surfaces.',
+                         '"Scene ready" in QA mode.', 'as in ARMV.', 'AR replay QA grades every demo on real checks.',
+                         'Demo app (SV QA build)', '(a 246 cm sofa in Will It Fit)', 'submitted for App Store review'):
+            self.assertNotIn(sentence, self.text)
+        self.assertNotRegex(self.text, r'\bQA\b|qa_mode|qaMode|\bSprint-\d|\bTier-\d|(?i:follow-ups?\b|review[- ]nits?|hardening review)'
+                                       r'|feedback-worker|DESIGN\.md|MARKETING_VERSION|\bTODO\b|(?i:auto-merg)|marketing surfaces?'
+                                       r'|AI sessions?|\bARMV\b|Will It Fit|internal asset tooling')
+        # The change a bench aside qualifies still publishes.
+        self.assertIn('- `DimensionMarks`: the width tag stands in front of its line by half a tag, like the depth tag beside its own, '
+                      'so a tag turned to a camera off to the side no longer swings into the box and gets cut.\n', self.pages['changelog/4.79.md'])
+        self.assertIn('- iOS: the estimated AR placement stands at least 0.6 of its reach ahead.\n', self.pages['changelog/4.64.md'])
+        self.assertIn('no longer flips the model fully upside-down when an orbit drag is carried past the top or bottom pole.\n',
+                      self.pages['changelog/4.19.md'])
+        self.assertIn('now document the placement UX kit — `PlaneDiscoveryGuide`', self.pages['changelog/4.19.md'])
+        self.assertIn('against five privacy / misuse / threading regressions: `ARSceneView(playbackDatasetUri = …)`', self.pages['changelog/4.11.md'])
+        self.assertIn('and the per-platform status.\n', self.pages['changelog/4.27.md'])
+        self.assertIn('whose AR coaching kept running after the session had already failed.\n', self.pages['changelog/4.35.md'])
+        self.assertIn('was raised (0.28 → 0.45) — the grounded-vs-floating contrast', self.pages['changelog/4.26.md'])
+        self.assertIn('`SceneView(onFrame = …)` now fires only for frames that actually reached the surface', self.pages['changelog/4.35.md'])
+        h = hook.highlight
+        # The bench and review rounds in the published sentence: an aside goes, a subject drops the note.
+        self.assertEqual(h('- Fixed the orbit drag past the pole (Pixel 9 device review).'), 'Fixed the orbit drag past the pole.')
+        self.assertEqual(h('- **iOS: placement stands 0.6 of its reach ahead, as in ARMV ([#1](u)).** Details.'),
+                         'iOS: placement stands 0.6 of its reach ahead.')
+        self.assertEqual(h('- `DimensionMarks`: the width tag no longer gets cut (a 246 cm sofa in Will It Fit).'),
+                         '`DimensionMarks`: the width tag no longer gets cut.')
+        self.assertEqual(h('- Fixed the demo screens whose text sat under the system bars; aligned the palette with `DESIGN.md`.'),
+                         'Fixed the demo screens whose text sat under the system bars.')
+        self.assertEqual(h('- `sceneview-compose` is now documented in the agent skill — a module future AI sessions do not know exists.'),
+                         '`sceneview-compose` is now documented in the agent skill.')
+        self.assertEqual(h('- `arsceneview`: harden `ARRecorder` against five regressions surfaced by Tier-2 Wave 4 security review: '
+                           '`playbackDatasetUri` allowlists `content://`.'),
+                         '`arsceneview`: harden `ARRecorder` against five regressions: `playbackDatasetUri` allowlists `content://`.')
+        self.assertEqual(h('- The shadow floor was raised (0.28 → 0.45) after on-device QA measured the pool near-invisible — it now reads.'),
+                         'The shadow floor was raised (0.28 → 0.45) — it now reads.')
+        self.assertEqual(h('- llms.txt now documents the Sprint-1 placement UX kit.'), 'llms.txt now documents the placement UX kit.')
+        for note in ('- **`qa_mode` now actually freezes auto-rotation.** Details.', '- **iOS QA mode deep-link arg.** Details.',
+                     '- **One QA state-pin extra instead of two ([#3455](u)).**', '- PhysicsDemo layout refined for Pixel 9 QA',
+                     '- Review-nit follow-ups from the perf PRs.', '- **Demo — Museum & Space follow-ups.** Details.',
+                     '- Post-merge Tier-2 review follow-up for the new `renderQuality`: fixed a line.',
+                     '- **`DESIGN.md` now prescribes Material 3 and Apple HIG instead of a house look.** Details.',
+                     # Internal tools, anywhere in the note.
+                     '- feedback-worker: minor cleanups deferred from the hardening review.',
+                     '- **Upload cap enforced.** The feedback-worker now checks `Content-Length`.',
+                     '- **iOS demo `MARKETING_VERSION` blind spot** ([`04e75ad5`](u)) — `sync-versions.sh` covers it.',
+                     '- **A release whose PR auto-merges is now always tagged ([#3361](u)).** GitHub skips the event.',
+                     '- **Disabled asset-pack module dropped** ([`c2fe9010`](u)) — 186 MB on-disk repo cleanup. Still tracked in git.',
+                     '- Restored internal asset tooling (glTF geometry checker, KTX2/meshopt asset pass) removed in #5381.',
+                     '- **Demo app (SV QA build): an "AR Recording" launcher shortcut ([#5049](u)).** The store app is unchanged.',
+                     '- **`multi-model` is deliberately NOT in the iOS set**, a divergence. An App Store capture build has no key.',
+                     '- Removed a stale verification TODO in the Android demo.', '- **Stale counts on the marketing surfaces.** Details.',
+                     '- The macOS demo is submitted for App Store review on every release.'):
+            self.assertIsNone(h(note), note)
+        # Cutting a bench aside never clears the maintainer detail the rest of the sentence carries.
+        self.assertIsNone(h('- `feedback_stitch_mandatory.md` memory rule rewritten to drop Google Stitch as the\n  mandated UI source — '
+                            'reference-driven + `DESIGN.md` tokens is the new SceneView demo workflow.'))
+        self.assertNotIn('feedback_stitch_mandatory', self.text)
+        # A TODO deep in a note's detail is not the note's subject.
+        self.assertEqual(h('- **The docs no longer promise a camera mode the SDK cannot honor.** A `TODO(#1049)` went with it.'),
+                         'The docs no longer promise a camera mode the SDK cannot honor.')
+
+    def test_bare_labels_are_not_published(self):
+        # A label of three words or fewer, with no API name in it, says nothing to a visitor.
+        for line in ('Status: stable.', 'React Native.', 'Web demo showcase.', 'TV-only assets split.', 'First-paint black screen.',
+                     'Exposure neutralized.', 'Discovery surfaces wired.', 'No-key build.', '1204 tests passing.', 'Sketchfab viewer.',
+                     'Documentation improvements.', 'Samples cleanup.', 'Website: hygiene.'):
+            self.assertNotRegex(self.text, r'(?m)^(?:- |\*\*)?' + re.escape(line).replace(r'Status:', r'Status:?\*?\*?:?') + '$', line)
+        self.assertNotIn('Migration guide: the right 16 KB page-size date.', self.text)
+        self.assertIn('Migration guide: Google Play requires 16 KB page-size support for updates of apps targeting API 35+ from '
+                      'February 1, 2027.', self.pages['changelog/4.72.md'])
+        self.assertNotIn('this broken pair', self.text)
+        self.assertNotIn('Note for anyone reading this as a parity fix', self.text)
+        for path, page in self.pages.items():
+            for line in page.splitlines():
+                if line.startswith('- ') and path != 'changelog.md':
+                    self.assertFalse(hook.fragment(line[2:]), f'{path}: {line}')
+        # Library notes whose label was bare keep their highlight with the first clause of their detail.
+        for minor, start in (('4.5', 'visionOS immersive-space skybox. A `SceneView` pulled into a fully immersive `ImmersiveSpace`'),
+                             ('4.69', 'AR camera stabilization. Render the camera background with ARCore\'s per-frame EIS compensation'),
+                             ('4.70', 'SplatNode upload backpressure. Keep one draw-order texture upload in flight'),
+                             ('4.70', 'Stable instant placement. `AnchorNode` content placed by `PlacementScene` retains'),
+                             ('4.11', 'ARCore extension one-liners. Thin Kotlin wrappers around frequently-needed ARCore APIs.'),
+                             ('4.19', 'Collaborative AR hardening: inbound messages are now bound'),
+                             ('4.12', 'API consistency polish: `onSessionFailed` is soft-deprecated in favor of the typed `onSessionFailure`')):
+            self.assertIn('\n- ' + start, self.pages[f'changelog/{minor}.md'], start)
+        # A release whose prose opens on "**Status:** stable." publishes the sentence after it.
+        self.assertIn('Critical bug fix release. All v4.1.0 consumers should upgrade.', self.pages['changelog/4.1.md'])
+        h = hook.highlight
+        self.assertIsNone(h('- **Exposure neutralised** ([`ad81c52a`](u)) — `setExposure(16, 1/125, 100) → (12, 1/200, 200)`.'))
+        self.assertIsNone(h('- **No-key build.** The FAB is hidden when `apiKey == null` (App Store / no-secret CI builds).'))
+        self.assertIsNone(h('- 1204 tests passing'))
+        # A label too short to publish before is not brought back by its detail.
+        self.assertIsNone(h('- **Sponsorship.** ' + 'GitHub Sponsors is now the single channel, ' * 8 + 'and more.'))
+        self.assertEqual(h('- **AR camera stabilization ([#2728](u)).** Render the camera background with EIS compensation. ' + 'More. ' * 50),
+                         'AR camera stabilization. Render the camera background with EIS compensation.')
+        self.assertEqual(h('- **Collaborative AR hardening** (`CollaborativeSession`, #2569): inbound messages are now bound to the peer id; '
+                           + 'a further clause follows, ' * 12 + 'and ends.'),
+                         'Collaborative AR hardening: inbound messages are now bound to the peer id.')
+        # An API name is news on its own.
+        self.assertFalse(hook.fragment('`LightNode.fill(color:intensity:castsShadow:)` factory.'))
+        self.assertIn('\n- `LightNode.fill(color:intensity:castsShadow:)` factory.\n', self.pages['changelog/4.2.md'])
+        self.assertTrue(hook.fragment('Exposure neutralized.') and hook.fragment('Web demo showcase.'))
+        self.assertFalse(hook.fragment('Cache survives across demos.'))
+        self.assertIsNone(h('- v4.0.8 and v4.1.0 all shipped this broken pair, but only v4.1.0 was caught.'))
+        page = hook.changelog_pages('## v4.0.6 — 2026-05-06\n\n**Status:** stable. Activates the Geospatial demos on store builds.\n')['changelog/4.0.md']
+        self.assertIn('\nActivates the Geospatial demos on store builds.\n', page)
+        self.assertNotIn('Status', page)
+
+    def test_highlights_and_index_summaries_are_not_repeated(self):
+        # A page lists a highlight once, under the release that shipped it first.
+        for path, page in self.pages.items():
+            bullets = [line for line in page.splitlines() if line.startswith('- ')]
+            self.assertEqual(len(bullets), len(set(bullets)), path)
+        self.assertEqual(self.pages['changelog/4.16.md'].count('Sketchfab viewer'), 1)
+        page = hook.changelog_pages('## v4.9.1 — 2026-12-03\n### Fixed\n- Load models faster on every device.\n- Fix a crash on resume.\n'
+                                    '## v4.9.0 — 2026-12-02\n### Added\n- Load models faster on every device.\n')['changelog/4.9.md']
+        self.assertEqual(page.count('Load models faster on every device.'), 1)
+        self.assertRegex(page, r'## \[v4\.9\.0\][^\n]*\n\n### Added\n\n- Load models faster on every device\.')
+        # Each index line says something of its own; a summary an older line gives stays with the older release.
+        summaries = re.findall(r'(?m)^- \[SceneView [^\n]+\n\n    (.+)$', self.pages['changelog.md'])
+        for newer, older in zip(summaries, summaries[1:]):
+            self.assertNotEqual(newer, older)
+        self.assertRegex(self.pages['changelog.md'], r'4\.10\.x\]\([^)]+\) — [\d-]+\n\n    Auto-fit camera framing')
+        self.assertNotRegex(self.pages['changelog.md'], r'4\.12\.x\]\([^)]+\) — [\d-]+\n\n    Auto-fit camera framing')
+        index = hook.changelog_pages('## v4.12.0 — 2026-05-21\n### Added\n- **Auto-fit camera framing**: a new helper fits the model.\n'
+                                     '- **AR fog** follows the environment depth.\n## v4.10.0 — 2026-05-17\n### Added\n'
+                                     '- **Auto-fit camera framing**: a new helper fits the model.\n')['changelog.md']
+        self.assertRegex(index, r'4\.12\.x\]\([^)]+\) — [\d-]+\n\n    AR fog follows the environment depth\.')
+        self.assertRegex(index, r'4\.10\.x\]\([^)]+\) — [\d-]+\n\n    Auto-fit camera framing')
+        # Two releases of demo updates only name one demo change each.
+        index = hook.changelog_pages('## v4.48.0 — 2026-09-28\n- Demo app: Rolling Balls is its own demo.\n'
+                                     '## v4.47.0 — 2026-09-28\n- Demo (Android): the home reads like the iOS one.\n')['changelog.md']
+        self.assertIn(hook.DEMO_ONLY + ' Rolling Balls is its own demo.', index)
+        self.assertIn(hook.DEMO_ONLY + ' The home reads like the iOS one.', index)
+
+    def test_published_text_is_american_english(self):
+        spell = hook.us_spelling
+        self.assertEqual(spell('Colour, centre and grey are neutralised; behaviour in the catalogue, in millimetres, is recognised.'),
+                         'Color, center and gray are neutralized; behavior in the catalog, in millimeters, is recognized.')
+        self.assertEqual(spell('Centred, labelled and cancelled colours; a greyed parameterisation honours its synchronisation.'),
+                         'Centered, labeled and canceled colors; a grayed parameterization honors its synchronization.')
+        # Code spans, link targets, file names, identifiers and words that are the same in both are left alone.
+        self.assertEqual(spell('`colour_space` and `HomeCatalogue` in [the guide](docs/colour.md) and colour.xml'),
+                         '`colour_space` and `HomeCatalogue` in [the guide](docs/colour.md) and colour.xml')
+        self.assertEqual(spell('Surprise me, otherwise exercise a precise promise; COLOUR stays; four tours of your hour.'),
+                         'Surprise me, otherwise exercise a precise promise; COLOUR stays; four tours of your hour.')
+        prose = re.sub(r'`[^`\n]*`|\]\([^)\n]*\)|https?://\S+', ' ', self.text)
+        self.assertNotRegex(prose, r'(?i)\b(?:colou?rs?\w*(?<=our)|colour\w*|centre[sd]?|\w*metres?|grey\w*|catalogue[sd]?|analogue'
+                                   r'|\w*(?:neutral|normal|organ|recogn|stabil|standard|summar|synchron|linear|parameter|optim|initial'
+                                   r'|serial|visual|custom|ellips)is(?:e[sd]?|ing|ation)|behaviour\w*|favour\w*|honour\w*|labell\w*'
+                                   r'|cancell(?:ed|ing)|artefacts?|analys(?:e|ed|ing))\b')
 
     def test_removed_references_leave_no_punctuation(self):
         h = hook.highlight
@@ -287,10 +452,9 @@ class PublicContentTests(unittest.TestCase):
                            '`GroundingShadowComponent(castsShadow: true)` automatically.' + long_tail),
                          'iOS ARSceneView(groundingShadows:) — entities placed in `onTapOnPlane` now get RealityKit\'s '
                          '`GroundingShadowComponent(castsShadow: true)` automatically.')
-        # A clause that only quotes the maintainers' QA notes, in French, leaves the label alone.
-        self.assertEqual(h('- **First-paint black screen** ([`5cae550a`](u)) — QA pass on 2026-05-11 flagged "Demos noires sur first '
-                           'paint (Camera Controls) — ~5-10s pendant lesquels l\'écran est noir". `LightingDemo` already had a scrim.' + long_tail),
-                         'First-paint black screen.')
+        # A clause that only quotes the maintainers' QA notes, in French, leaves a bare label: nothing is published.
+        self.assertIsNone(h('- **First-paint black screen** ([`5cae550a`](u)) — QA pass on 2026-05-11 flagged "Demos noires sur first '
+                            'paint (Camera Controls) — ~5-10s pendant lesquels l\'écran est noir". `LightingDemo` already had a scrim.' + long_tail))
         self.assertEqual(h('- Reworked the Android demo app after a full QA pass: Floor and Wall placement are one entry.'),
                          'Reworked the Android demo app: Floor and Wall placement are one entry.')
         # A full stop inside a parenthesis does not end the sentence.
