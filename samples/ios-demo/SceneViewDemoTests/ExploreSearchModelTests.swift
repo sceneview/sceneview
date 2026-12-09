@@ -258,6 +258,191 @@ final class ExploreSearchModelTests: XCTestCase {
     }
 }
 
+// MARK: - Overlapping feed loads
+
+/// Hands each `feed` call to the test, which answers them in the order it
+/// chooses — the only way to make an old request finish after a newer one.
+@MainActor
+private final class FeedGate {
+    /// The Animated flag of every request received so far, in arrival order.
+    private(set) var requests: [Bool] = []
+    private var pending: [CheckedContinuation<[GalleryModel], Never>] = []
+
+    func next(animatedOnly: Bool) async -> [GalleryModel] {
+        await withCheckedContinuation { continuation in
+            requests.append(animatedOnly)
+            pending.append(continuation)
+        }
+    }
+
+    /// Waits until `count` requests are parked at the gate.
+    func waitForRequests(_ count: Int) async {
+        var attempts = 0
+        while requests.count < count, attempts < 5_000 {
+            try? await Task.sleep(for: .milliseconds(1))
+            attempts += 1
+        }
+        XCTAssertEqual(requests.count, count, "the feed request never reached the source")
+    }
+
+    func answer(_ index: Int, with models: [GalleryModel]) {
+        guard pending.indices.contains(index) else {
+            XCTFail("no request \(index) to answer")
+            return
+        }
+        pending[index].resume(returning: models)
+    }
+}
+
+private struct GatedSource: ModelSource {
+    let gate: FeedGate
+    var id: ModelSourceId { .sketchfab }
+    var isAvailable: Bool { true }
+    var feedKinds: [FeedKind] { [.trending] }
+    var supportsAnimatedFilter: Bool { true }
+    var rendersInApp: Bool { true }
+
+    func feed(kind: FeedKind, animatedOnly: Bool, limit: Int) async throws -> [GalleryModel] {
+        await gate.next(animatedOnly: animatedOnly)
+    }
+
+    func search(query: String, limit: Int) async throws -> [GalleryModel] { [] }
+
+    func download(model: GalleryModel, progress: (@Sendable (Double) -> Void)?) async throws -> URL {
+        throw GallerySourceError.noRenderableFormat
+    }
+}
+
+/// What the tab has selected, as the view reads it when a load comes back.
+@MainActor
+private final class FeedSelection {
+    var key = ExploreFeedRequestKey(source: .sketchfab, animatedOnly: false)
+}
+
+/// An old Explore load must not change what the next one shows: neither its
+/// loading indicator nor its models.
+@MainActor
+final class ExploreFeedsModelTests: XCTestCase {
+
+    private func load(
+        _ feeds: ExploreFeedsModel, _ source: GatedSource, _ selection: FeedSelection,
+        animatedOnly: Bool, force: Bool = false
+    ) -> Task<Void, Never> {
+        Task {
+            await feeds.load(source: source, animatedOnly: animatedOnly, force: force) {
+                selection.key
+            }
+        }
+    }
+
+    private func ids(_ feeds: ExploreFeedsModel) -> [String] {
+        (feeds.feedsByKind[.trending] ?? []).map(\.id)
+    }
+
+    func testOnlyTheNewestGenerationOnTheCurrentKeyMayWrite() {
+        let plain = ExploreFeedRequestKey(source: .sketchfab, animatedOnly: false)
+        let animated = ExploreFeedRequestKey(source: .sketchfab, animatedOnly: true)
+        let otherSource = ExploreFeedRequestKey(source: .polyHaven, animatedOnly: false)
+        XCTAssertTrue(ExploreFeedsModel.isCurrent(
+            generation: 2, latest: 2, key: plain, selection: plain))
+        XCTAssertFalse(ExploreFeedsModel.isCurrent(
+            generation: 1, latest: 2, key: plain, selection: plain))
+        XCTAssertFalse(ExploreFeedsModel.isCurrent(
+            generation: 2, latest: 2, key: plain, selection: animated))
+        XCTAssertFalse(ExploreFeedsModel.isCurrent(
+            generation: 2, latest: 2, key: plain, selection: otherSource))
+    }
+
+    func testALoneLoadPublishesItsFeedAndStopsTheIndicator() async {
+        let gate = FeedGate()
+        let feeds = ExploreFeedsModel()
+        let pending = load(feeds, GatedSource(gate: gate), FeedSelection(), animatedOnly: false)
+        await gate.waitForRequests(1)
+        XCTAssertTrue(feeds.isLoading)
+
+        gate.answer(0, with: [model("helmet")])
+        await pending.value
+        XCTAssertFalse(feeds.isLoading)
+        XCTAssertEqual(ids(feeds), ["helmet"])
+    }
+
+    /// The Animated toggle restarts the feeds task. The cancelled run ends
+    /// while the new one is still waiting: its `defer` must leave the
+    /// indicator on.
+    func testAnOldLoadEndingFirstLeavesTheIndicatorOn() async {
+        let gate = FeedGate()
+        let source = GatedSource(gate: gate)
+        let selection = FeedSelection()
+        let feeds = ExploreFeedsModel()
+
+        let old = load(feeds, source, selection, animatedOnly: false)
+        await gate.waitForRequests(1)
+
+        // What the chip does, then what `.task(id:)` does.
+        feeds.clearFeeds()
+        selection.key = ExploreFeedRequestKey(source: .sketchfab, animatedOnly: true)
+        old.cancel()
+        let new = load(feeds, source, selection, animatedOnly: true)
+        await gate.waitForRequests(2)
+        XCTAssertEqual(gate.requests, [false, true])
+
+        gate.answer(0, with: [model("old")])
+        await old.value
+        XCTAssertTrue(feeds.isLoading, "the old load switched the new one's indicator off")
+        XCTAssertTrue(feeds.feedsByKind.isEmpty)
+
+        gate.answer(1, with: [model("animated")])
+        await new.value
+        XCTAssertFalse(feeds.isLoading)
+        XCTAssertEqual(ids(feeds), ["animated"])
+    }
+
+    /// Retry runs in a `Task` nothing cancels. Started before the toggle, it
+    /// can answer after the filtered load, on the right source with the old
+    /// filter: the filtered models must stay.
+    func testAnOldRetryEndingLastKeepsTheFilteredModels() async {
+        let gate = FeedGate()
+        let source = GatedSource(gate: gate)
+        let selection = FeedSelection()
+        let feeds = ExploreFeedsModel()
+
+        let retry = load(feeds, source, selection, animatedOnly: false, force: true)
+        await gate.waitForRequests(1)
+
+        feeds.clearFeeds()
+        selection.key = ExploreFeedRequestKey(source: .sketchfab, animatedOnly: true)
+        let filtered = load(feeds, source, selection, animatedOnly: true)
+        await gate.waitForRequests(2)
+
+        gate.answer(1, with: [model("animated")])
+        await filtered.value
+        XCTAssertFalse(feeds.isLoading)
+        XCTAssertEqual(ids(feeds), ["animated"])
+
+        gate.answer(0, with: [model("unfiltered")])
+        await retry.value
+        XCTAssertFalse(feeds.isLoading)
+        XCTAssertEqual(ids(feeds), ["animated"])
+    }
+
+    /// The same Retry with no newer load to outrank it: the filter moved on
+    /// while it was in flight, so its unfiltered models are not for this key.
+    func testALoadWhoseFilterMovedOnPublishesNothing() async {
+        let gate = FeedGate()
+        let selection = FeedSelection()
+        let feeds = ExploreFeedsModel()
+
+        let retry = load(feeds, GatedSource(gate: gate), selection, animatedOnly: false, force: true)
+        await gate.waitForRequests(1)
+        feeds.clearFeeds()
+        selection.key = ExploreFeedRequestKey(source: .sketchfab, animatedOnly: true)
+
+        gate.answer(0, with: [model("unfiltered")])
+        await retry.value
+        XCTAssertTrue(feeds.feedsByKind.isEmpty)
+    }
+}
+
 /// The browse feeds' bounded wait and "couldn't reach" rule (#3766 P2 §2).
 final class ExploreFeedLoadTests: XCTestCase {
     func testAnOperationThatAnswersInTimeReturnsItsValue() async throws {
