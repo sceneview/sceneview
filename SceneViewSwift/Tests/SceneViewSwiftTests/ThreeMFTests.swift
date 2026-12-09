@@ -415,9 +415,14 @@ final class ThreeMFTests: XCTestCase {
         let object = try XCTUnwrap(part.objects[1])
 
         XCTAssertEqual(part.objects.count, 1)
-        XCTAssertEqual(object.vertices.count, count)
-        XCTAssertEqual(object.triangles.count, count)
-        XCTAssertEqual(object.components.count, count)
+        guard object.vertices.count == count,
+              object.triangles.count == count,
+              object.components.count == count else {
+            return XCTFail(
+                "Expected \(count) of each, got \(object.vertices.count) vertices, " +
+                "\(object.triangles.count) triangles and \(object.components.count) components"
+            )
+        }
 
         // First, middle and last of each list: nothing dropped, reordered or duplicated.
         for index in [0, count / 2, count - 1] {
