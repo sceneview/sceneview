@@ -59,3 +59,40 @@ test('documentation buttons toggle the Material drawer and focus search', () => 
   }
   assert.equal(focused,true);
 });
+
+test('in-site and README anchors point at a real target', () => {
+  const {readdirSync, existsSync, readFileSync} = fs;
+  const root = 'website-static';
+  const {join, dirname, extname} = require('node:path');
+  const pages = [];
+  const walk = (dir) => readdirSync(dir, {withFileTypes: true}).forEach((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) walk(path); else if (entry.name.endsWith('.html')) pages.push(path);
+  });
+  walk(root);
+  const idCache = new Map();
+  const idsOf = (file) => {
+    if (!idCache.has(file)) idCache.set(file, new Set([...readFileSync(file, 'utf8').matchAll(/\b(?:id|name)="([^"]+)"/g)].map((m) => m[1])));
+    return idCache.get(file);
+  };
+  const readme = 'README.md';
+  const slug = (title) => title.trim().toLowerCase().replace(/[^\w\- ]/g, '').replace(/ /g, '-');
+  const readmeIds = existsSync(readme) ? new Set([...readFileSync(readme, 'utf8').matchAll(/^#+ (.+)$/gm)].map((m) => slug(m[1]))) : null;
+  const broken = [];
+  for (const page of pages) {
+    for (const [, href] of readFileSync(page, 'utf8').matchAll(/href="([^"]*#[^"]+)"/g)) {
+      const [url, fragment] = href.replace(/&amp;/g, '&').split('#');
+      if (!fragment || fragment.startsWith('/')) continue;
+      if (/^https:\/\/github\.com\/sceneview\/sceneview\/?$/.test(url)) {
+        if (readmeIds && !readmeIds.has(fragment)) broken.push(`${page}: ${href}`);
+        continue;
+      }
+      if (/^[a-z]+:/i.test(url)) continue;
+      let target = url === '' ? page : url.startsWith('/') ? join(root, url) : join(dirname(page), url);
+      if (url.endsWith('/') || (existsSync(target) && !extname(target))) target = join(target, 'index.html');
+      else if (!extname(target) && existsSync(`${target}.html`)) target = `${target}.html`;
+      if (existsSync(target) && !idsOf(target).has(fragment)) broken.push(`${page}: ${href}`);
+    }
+  }
+  assert.deepEqual(broken, []);
+});

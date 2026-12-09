@@ -9,7 +9,7 @@
   try {
     const response = await fetch('https://api.opencollective.com/graphql/v2', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({query: '{ collective(slug: "sceneview") { tiers { nodes { name description slug amount { value currency } interval } } } }'}),
+      body: JSON.stringify({query: '{ collective(slug: "sceneview") { tiers { nodes { name description slug legacyId amount { value currency } interval } } } }'}),
       signal: AbortSignal.timeout(10000)
     });
     if (!response.ok) throw new Error('Tiers unavailable');
@@ -21,7 +21,7 @@
       const amount = new Intl.NumberFormat('en-US', {style: 'currency', currency: tier.amount.currency, maximumFractionDigits: 2}).format(tier.amount.value);
       card.append(text('h3', tier.name), text('p', amount + (tier.interval ? ' / ' + tier.interval : ' once')), text('p', tier.description || 'Support SceneView on Open Collective.'));
       const link = text('a', 'Choose on Open Collective'); link.className = 'btn btn--secondary';
-      link.href = origin + '/contribute/' + encodeURIComponent(tier.slug); card.append(link); return card;
+      link.href = origin + '/contribute/' + encodeURIComponent(tier.slug + (tier.legacyId ? '-' + tier.legacyId : '')); card.append(link); return card;
     });
     if (cards.length) {
       document.querySelector('[data-oc-tiers]').replaceChildren(...cards);

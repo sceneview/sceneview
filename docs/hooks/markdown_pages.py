@@ -21,6 +21,14 @@ def on_page_read_source(page, config, **kwargs):
     return content
 
 
+def on_page_context(context, page, config, **kwargs):
+    # contributing.md is copied from the root CONTRIBUTING.md at deploy time (docs.yml), so the
+    # theme's "Edit this page" link would open docs/docs/contributing.md, which is not in the repo.
+    if page.file.src_uri == "contributing.md":
+        page.edit_url = "https://github.com/sceneview/sceneview/edit/main/CONTRIBUTING.md"
+    return context
+
+
 def _markdown_path(url: str) -> str:
     # "" -> "index.md", "nodes/" -> "nodes.md", "codelabs/codelab-ar-compose/" -> "codelabs/codelab-ar-compose.md"
     return (url.rstrip("/") or "index") + ".md"
