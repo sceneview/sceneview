@@ -42,7 +42,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 
 
-<script src="/assets/theme.js"></script><script src="/assets/v2.js?v=5.7" defer></script><script src="/assets/scene-gate.js?v=5.7"></script><link rel="stylesheet" href="/assets/v2.css?v=5.7">
+<script src="/assets/theme.js"></script><script src="/assets/v2.js?v=5.7" defer></script><script src="/assets/scene-gate.js?v=5.7"></script><link rel="stylesheet" href="/assets/v2.css?v=5.13">
 
 <script src="/assets/site-data.js?v=5.7" defer></script>
 <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
@@ -66,27 +66,29 @@
     <div class="vp-container">
 
       <!-- ── Empty state: no ?url= ─────────────────────────────────── -->
-      <section id="vp-empty" class="vp-empty page-intro" aria-labelledby="vp-empty-title" hidden>
-        <p class="crumbs"><a href="/demos/">All demos</a></p>
-        <h1 id="vp-empty-title" class="vp-title">Open a 3D model from a link</h1>
-        <p class="vp-lead lead">Paste the https link of a <strong>.glb</strong>, <strong>.gltf</strong> or <strong>.3mf</strong> file. It opens here in 3D. A .glb or .gltf file also opens in AR on Android phones; iPhone and iPad need a USDZ copy.</p>
+      <section id="vp-empty" class="vp-empty" aria-labelledby="vp-empty-title" hidden>
+        <div class="page-intro">
+          <p class="crumbs"><a href="/demos/">All demos</a></p>
+          <h1 id="vp-empty-title" class="vp-title">Open a 3D model from a link</h1>
+          <p class="vp-lead lead">Paste the https link of a <strong>.glb</strong>, <strong>.gltf</strong> or <strong>.3mf</strong> file. It opens here in 3D. A .glb or .gltf file also opens in AR on Android phones; iPhone and iPad need a USDZ copy.</p>
 
-        <form id="vp-form" class="vp-form" novalidate>
-          <label for="vp-input" class="vp-sr">Link to a 3D model</label>
-          <input id="vp-input" class="vp-input field" type="url" inputmode="url" name="url"
-                 placeholder="https://example.com/model.glb"
-                 autocomplete="off" autocapitalize="off" spellcheck="false"
-                 aria-describedby="vp-form-error">
-          <button type="submit" class="vp-btn vp-btn--primary button btn btn--primary">Open in 3D</button>
-        </form>
-        <p id="vp-form-error" class="vp-form-error" role="alert" hidden>
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-2h2v2Zm0-4h-2V7h2v6Z"/></svg>
-          <span id="vp-form-error-text"></span>
-        </p>
-        <p class="vp-privacy">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-          <span>Your browser loads the file straight from where it is hosted. Nothing is uploaded to SceneView.</span>
-        </p>
+          <form id="vp-form" class="vp-form" novalidate>
+            <label for="vp-input" class="vp-sr">Link to a 3D model</label>
+            <input id="vp-input" class="vp-input field" type="url" inputmode="url" name="url"
+                   placeholder="https://example.com/model.glb"
+                   autocomplete="off" autocapitalize="off" spellcheck="false"
+                   aria-describedby="vp-form-error">
+            <button type="submit" class="vp-btn vp-btn--primary button btn btn--primary">Open in 3D</button>
+          </form>
+          <p id="vp-form-error" class="vp-form-error" role="alert" hidden>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-2h2v2Zm0-4h-2V7h2v6Z"/></svg>
+            <span id="vp-form-error-text"></span>
+          </p>
+          <p class="vp-privacy">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            <span>Your browser loads the file straight from where it is hosted. Nothing is uploaded to SceneView.</span>
+          </p>
+        </div>
 
         <h2 class="vp-section-title">Or open a sample model</h2>
         <p class="vp-catalogue-lead lead">63 models, most of them real products at their real-world size — open one in 3D, then place it in your room in AR on an Android phone.</p>
@@ -400,11 +402,23 @@
       return dot > slash ? path.substring(dot + 1) : '';
     }
 
+    function humanizeModelName(raw) {
+      var clean = String(raw || '')
+        .replace(/\.(?:glb|gltf|3mf|usdz)$/i, '')
+        .replace(/(?:_homepage)?_(?:meshopt|draco|compressed)$/i, '')
+        .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+        .replace(/[_-]+/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (!clean) return '';
+      return clean.replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+    }
+
     function fileNameOf(url) {
       var path = url.pathname;
       var name = path.substring(path.lastIndexOf('/') + 1);
       try { name = decodeURIComponent(name); } catch (e) { /* keep raw */ }
-      return name || url.hostname;
+      return humanizeModelName(name) || name || url.hostname;
     }
 
     function shareUrlFor(modelUrl, usdzUrl) {

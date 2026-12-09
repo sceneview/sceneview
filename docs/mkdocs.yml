@@ -154,7 +154,10 @@ exclude_docs: |
 
 plugins:
   - search
-  - social
+  - social:
+      cards_layout_options:
+        background_color: "#03050C"
+        color: "#F4F5F8"
 
 markdown_extensions:
   - admonition
