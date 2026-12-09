@@ -407,6 +407,10 @@ jobs:
               - 'tools/prepare-site.py'
               - 'DEPRECATION.md'
               - 'CHANGELOG.md'
+              # Published as /docs/contributing/ and /llms.txt, and checked by
+              # test-site-consistency.cjs (US spelling) before each deploy.
+              - 'CONTRIBUTING.md'
+              - 'llms.txt'
             website-sitemap:
               - '.github/workflows/ci.yml'
               - 'tools/generate-sitemap.py'
