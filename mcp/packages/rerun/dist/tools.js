@@ -95,7 +95,9 @@ export const TOOL_DEFINITIONS = [
             type: "object",
             properties: {
                 port: {
-                    type: "number",
+                    type: "integer",
+                    minimum: 1,
+                    maximum: 65535,
                     description: "TCP port to listen on. Default: 9876.",
                 },
                 recordingName: {

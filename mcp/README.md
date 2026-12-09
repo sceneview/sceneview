@@ -238,7 +238,7 @@ npx sceneview-mcp --http
 
 Configuration: `PORT` (default `3333`), `HOST` (default `127.0.0.1` — set `HOST=0.0.0.0` to expose it, and put HTTPS in front), `OPENAI_APPS_CHALLENGE_TOKEN` (the value OpenAI gives you when you submit the domain). CORS allows any origin. The usual `SKETCHFAB_API_KEY` / `TRIPO_API_KEY` / `RUNWARE_API_KEY` / `MESHY_API_KEY` / `SCENEVIEW_TELEMETRY=0` knobs apply.
 
-**Everything is free, but not everything is remote.** Three generation tools (`render_3d_preview`, `create_3d_artifact`, `generate_scene`) need your own third-party credentials, which a shared anonymous endpoint cannot hold, so the remote surface omits them and refuses those names at call time with a clear `isError` message pointing at the local `npx sceneview-mcp` path. stdio lists and runs all 33.
+The anonymous HTTP endpoint omits three generation tools (`render_3d_preview`, `create_3d_artifact`, `generate_scene`) that need per-user credentials. It also omits `analyze_project` because the scan reads the server's filesystem. A local stdio client lists all 33 tools.
 
 **Inline 3D viewer.** `view_3d_model` returns `structuredContent` plus `_meta.ui.resourceUri = ui://widget/3d-viewer.html`; the widget (SceneView.js + Filament.js, served by `resources/read` with the `text/html;profile=mcp-app` mime type and its `_meta.ui.csp`) renders the model inline in ChatGPT and any MCP Apps host.
 
@@ -256,8 +256,9 @@ Point the ChatGPT connector / OpenAI `mcp` tool at `https://<your-host>/mcp`.
 
 **Already hosted.** You do not have to run it yourself to get a public URL: the same code is
 deployed at `https://mcp.sceneview.dev/mcp` (`GET /health` answers `{"status":"ok"}`), which is
-what the [remote connector](#use-as-a-remote-connector) above points at. Self-host when you want
-your own keys, your own rate limits, or `analyze_project` against a local checkout.
+what the [remote connector](#use-as-a-remote-connector) above points at. Self-host HTTP to manage
+your own keys or rate limits. To run `analyze_project` against a local checkout, configure your
+local MCP client to launch `npx sceneview-mcp` over stdio. HTTP disables project scans even on localhost.
 
 ---
 

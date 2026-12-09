@@ -46,18 +46,13 @@ export function generatePythonSidecar(options = {}) {
     // `port` is written into the script as a bare number: anything that is not
     // an integer (a string from an untyped client, NaN) would be code.
     if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535) {
-        throw new Error(`Invalid port "${port}". Must be between 1 and 65535.`);
+        throw new Error(`Invalid port "${port}". Must be an integer between 1 and 65535.`);
     }
     if (!recordingName.trim()) {
         throw new Error("recordingName cannot be empty");
     }
     if (!shareBaseUrl.trim()) {
         throw new Error("shareBaseUrl cannot be empty");
-    }
-    // `shareBaseUrl` is also quoted in the module docstring, where no escaping
-    // applies: a URL has no business holding these characters anyway.
-    if (/[\s"'\\]|[^\x21-\x7e]/.test(shareBaseUrl)) {
-        throw new Error("shareBaseUrl cannot contain whitespace, quotes, backslashes or non-ASCII characters");
     }
     // Default-mode flag the CLI parser flips when --save / --spawn aren't passed.
     // Tests (and downstream tooling) read the constant `DEFAULT_SPAWN`.
@@ -83,8 +78,8 @@ Then on your device:
     Android: adb reverse tcp:${port} tcp:${port}
     iOS:     point the bridge at this machine's LAN IP
 
-Host the resulting .rrd at a public https address that ends in .rrd and share via:
-    ${shareBaseUrl}?url=<encoded-public-url>
+Host the resulting .rrd at a public HTTPS address ending in .rrd. The sidecar
+prints sharing instructions with the configured viewer URL after saving.
 The host has to allow cross-origin requests (CORS): a public GitHub
 repository's raw.githubusercontent.com link and GitHub Pages do, a GitHub
 release asset does not (checked 2026-10-13); an R2 or S3 bucket does with a

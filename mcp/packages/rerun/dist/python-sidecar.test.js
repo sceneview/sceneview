@@ -66,9 +66,16 @@ describe("generatePythonSidecar", () => {
             expect(() => generatePythonSidecar({ port: port })).toThrow(/Invalid port/);
         }
     });
-    it("rejects a shareBaseUrl that could leave the docstring or its literal", () => {
-        for (const shareBaseUrl of ['https://a.dev/"""', "https://a.dev/\\", "https://a.dev/\nx"]) {
-            expect(() => generatePythonSidecar({ shareBaseUrl })).toThrow(/shareBaseUrl cannot contain/);
+    it("round-trips custom viewer URLs as data outside the module docstring", () => {
+        for (const shareBaseUrl of [
+            "https://example.org/O'Brien/été/",
+            'https://a.dev/"""',
+            "https://a.dev/\\",
+            "https://a.dev/\nx",
+        ]) {
+            const source = generatePythonSidecar({ shareBaseUrl });
+            expect(parseWithPython(source).SHARE_BASE_URL).toBe(shareBaseUrl);
+            expect(source.slice(0, source.indexOf("from __future__"))).not.toContain(shareBaseUrl);
         }
     });
     it("dispatches all 5 event types", () => {

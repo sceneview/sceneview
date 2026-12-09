@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   analyzeProject,
   formatAnalysisReport,
@@ -304,6 +304,16 @@ describe("analyzeProject — scan limits", () => {
 
 type TextResult = { isError?: boolean; content: Array<{ type: string; text: string }> };
 
+// Both transports record calls through the same process-level telemetry hook.
+beforeAll(() => {
+  vi.stubEnv("SCENEVIEW_TELEMETRY", "0");
+});
+afterAll(() => vi.unstubAllEnvs());
+
+it("opts both transport suites out of telemetry at the process level", () => {
+  expect(process.env.SCENEVIEW_TELEMETRY).toBe("0");
+});
+
 describe("analyze_project — HTTP transport never reads the host's disk", () => {
   let server: NodeHttpServer;
   let base: string;
@@ -313,7 +323,6 @@ describe("analyze_project — HTTP transport never reads the host's disk", () =>
     server = await startHttpServer({
       port: 0,
       host: "127.0.0.1",
-      env: { ...process.env, SCENEVIEW_TELEMETRY: "0" },
       log: null,
     });
     const address = server.address();

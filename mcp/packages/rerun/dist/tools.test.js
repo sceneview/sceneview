@@ -84,9 +84,23 @@ describe("dispatchTool — generate_python_sidecar", () => {
         const result = await dispatchTool("generate_python_sidecar", { port: 1234 });
         expect(result.content[0].text).toContain("PORT = 1234");
     });
-    it("reports a validation error on bad port", async () => {
-        const result = await dispatchTool("generate_python_sidecar", { port: 99999 });
-        expect(result.isError).toBe(true);
+    it("advertises and enforces integer ports from 1 through 65535", async () => {
+        const tool = TOOL_DEFINITIONS.find((t) => t.name === "generate_python_sidecar");
+        expect(tool?.inputSchema.properties?.port).toMatchObject({
+            type: "integer",
+            minimum: 1,
+            maximum: 65535,
+        });
+        for (const port of [0, 9876.5, 65536]) {
+            const result = await dispatchTool("generate_python_sidecar", { port });
+            expect(result.isError).toBe(true);
+            expect(result.content[0]?.text).toContain("integer between 1 and 65535");
+        }
+        for (const port of [1, 65535]) {
+            const result = await dispatchTool("generate_python_sidecar", { port });
+            expect(result.isError).toBeFalsy();
+            expect(result.content[0]?.text).toContain(`PORT = ${port}`);
+        }
     });
     it("writes a recordingName with quotes as an escaped Python string", async () => {
         const result = await dispatchTool("generate_python_sidecar", {
