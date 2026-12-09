@@ -666,6 +666,54 @@ test('/open/ initializes route without TDZ, shares one viewer across drops and g
   assert.ok(revoked.includes('blob:1'));
 });
 
+test('/open/ downloads a linked model once, and a phone opts in before the download', async () => {
+  const script = read('open/index.html').match(/<script type="module">([\s\S]*?)<\/script>/)[1]
+    .replace("await import('../js/qrcode-min.js')", "Promise.resolve({renderQrSvg:()=>''})");
+  // A minimal GLB: 12-byte header, then the JSON chunk.
+  const glb = gltf => {
+    let json = new TextEncoder().encode(JSON.stringify(gltf));
+    const pad = (4 - json.length % 4) % 4, out = new Uint8Array(20 + json.length + pad), view = new DataView(out.buffer);
+    view.setUint32(0, 0x46546C67, true); view.setUint32(4, 2, true); view.setUint32(8, out.length, true);
+    view.setUint32(12, json.length + pad, true); view.setUint32(16, 0x4E4F534A, true);
+    out.set(json, 20); out.fill(0x20, 20 + json.length);
+    return out.buffer;
+  };
+  async function open(buffer, {still = false} = {}) {
+    const makeEl = () => ({hidden:false, textContent:'', innerHTML:'', className:'', classList:{add(){}, remove(){}}, setAttribute(){}, querySelector:()=>({hidden:false})});
+    const elements = new Map(), getEl = id => { if (!elements.has(id)) elements.set(id, makeEl()); return elements.get(id); };
+    const order = [], loaded = [];
+    let blobN = 0;
+    const scope = {
+      location:{search:'?url=https%3A%2F%2Fexample.com%2Fcar.glb', href:'https://sceneview.dev/open/?url=https%3A%2F%2Fexample.com%2Fcar.glb', hash:'', replace(){}},
+      navigator:{userAgent:'Desktop', platform:'MacIntel', maxTouchPoints:0},
+      URL:Object.assign(function(u, b){return new URL(u, b);}, {createObjectURL:()=>`blob:${++blobN}`, revokeObjectURL(){}}),
+      Blob:class{}, URLSearchParams, Set, Map, Uint8Array, TextDecoder, Promise, Error, console:{error(){}, warn(){}},
+      setTimeout, clearTimeout, atob, btoa,
+      window:{addEventListener(){}},
+      document:{hidden:false, getElementById:getEl, querySelectorAll:()=>[], head:{appendChild(){}}, createElement:() => { const el = {}; queueMicrotask(() => el.onload?.()); return el; }},
+      SVSceneGate:{still:() => still, async wait(){ order.push('gate'); }},
+      SceneView:{async create(){ return {async loadModel(u){ loaded.push(u); }}; }},
+      fetch:async u => { order.push('fetch ' + u); return {ok:true, arrayBuffer:async () => buffer}; }
+    };
+    scope.window.SVSceneGate = scope.SVSceneGate; scope.window.SceneView = scope.SceneView;
+    runInNewContext(`(async () => {\n${script}\n})()`, scope);
+    for (let i = 0; i < 6; i++) await new Promise(setImmediate);
+    return {order, loaded, status: getEl('viewer-status-text').textContent};
+  }
+  // Self-contained GLB: one download, and the viewer gets those bytes.
+  let run = await open(glb({asset:{version:'2.0'}, buffers:[{byteLength:0}]}));
+  assert.deepEqual(run.order.filter(o => o.startsWith('fetch')), ['fetch https://example.com/car.glb']);
+  assert.deepEqual(run.loaded, ['blob:1']);
+  // A GLB that points at an external texture keeps its URL, so the texture still resolves.
+  run = await open(glb({asset:{version:'2.0'}, images:[{uri:'paint.png'}]}));
+  assert.deepEqual(run.loaded, ['https://example.com/car.glb']);
+  // A phone: the opt-in comes before the download.
+  run = await open(glb({asset:{version:'2.0'}}), {still: true});
+  assert.equal(run.order[0], 'gate');
+  assert.equal(run.order[1], 'fetch https://example.com/car.glb');
+  assert.match(read('assets/v2.css'), /#viewer-stage\.scene-pending>\.scene-activate\{position:absolute;top:50%/);
+});
+
 test('home-demo re-observes on persisted pageshow if user left before scrolling', async () => {
   const el = () => ({value:'perseverance_rover', textContent:'', hidden:false, classList:{add(){}, remove(){}}, addEventListener(){}, setAttribute(){}, querySelector:()=>el()});
   const canvas = Object.assign(el(), {clientWidth:400, clientHeight:300});
