@@ -22,13 +22,41 @@ export interface PythonSidecarOptions {
   shareBaseUrl?: string;
 }
 
+/**
+ * Renders a JS string as a Python string literal, quotes included.
+ *
+ * The values below come from the MCP client, so they are data: a quote, a
+ * backslash or a newline must never end the literal and turn into Python
+ * code. Everything outside printable ASCII is written as a `\uXXXX` or
+ * `\UXXXXXXXX` escape, so the literal does not depend on the file's encoding
+ * and reads back in Python as exactly the string that came in.
+ */
+export function pythonStringLiteral(value: string): string {
+  let out = '"';
+  for (const ch of value) {
+    const cp = ch.codePointAt(0) as number;
+    if (ch === '"' || ch === "\\") {
+      out += "\\" + ch;
+    } else if (cp >= 0x20 && cp < 0x7f) {
+      out += ch;
+    } else if (cp <= 0xffff) {
+      out += "\\u" + cp.toString(16).padStart(4, "0");
+    } else {
+      out += "\\U" + cp.toString(16).padStart(8, "0");
+    }
+  }
+  return out + '"';
+}
+
 export function generatePythonSidecar(options: PythonSidecarOptions = {}): string {
   const port = options.port ?? 9876;
   const recordingName = options.recordingName ?? "sceneview-bridge";
   const spawnViewer = options.spawnViewer ?? true;
   const shareBaseUrl = options.shareBaseUrl ?? "https://sceneview.dev/rerun/";
 
-  if (port < 1 || port > 65535) {
+  // `port` is written into the script as a bare number: anything that is not
+  // an integer (a string from an untyped client, NaN) would be code.
+  if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error(`Invalid port "${port}". Must be between 1 and 65535.`);
   }
   if (!recordingName.trim()) {
@@ -36,6 +64,13 @@ export function generatePythonSidecar(options: PythonSidecarOptions = {}): strin
   }
   if (!shareBaseUrl.trim()) {
     throw new Error("shareBaseUrl cannot be empty");
+  }
+  // `shareBaseUrl` is also quoted in the module docstring, where no escaping
+  // applies: a URL has no business holding these characters anyway.
+  if (/[\s"'\\]|[^\x21-\x7e]/.test(shareBaseUrl)) {
+    throw new Error(
+      "shareBaseUrl cannot contain whitespace, quotes, backslashes or non-ASCII characters",
+    );
   }
 
   // Default-mode flag the CLI parser flips when --save / --spawn aren't passed.
@@ -85,10 +120,10 @@ import rerun as rr
 
 HOST = "0.0.0.0"
 PORT = ${port}
-APPLICATION_ID = "${recordingName}"
+APPLICATION_ID = ${pythonStringLiteral(recordingName)}
 DEFAULT_SPAWN = ${defaultSpawn}
 DEFAULT_SAVE_DIR = Path.home() / ".sceneview" / "recordings"
-SHARE_BASE_URL = "${shareBaseUrl}"
+SHARE_BASE_URL = ${pythonStringLiteral(shareBaseUrl)}
 
 
 def _quat(xyzw: list[float]) -> rr.Quaternion:

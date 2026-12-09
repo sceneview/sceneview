@@ -20,6 +20,11 @@ describe("isLocalOnlyTool", () => {
     expect(isLocalOnlyTool("generate_scene")).toBe(true);
   });
 
+  it("is true for analyze_project, which reads the disk of the machine it runs on", () => {
+    expect(isLocalOnlyTool("analyze_project")).toBe(true);
+    expect(getLocalOnlyToolNames()).toContain("analyze_project");
+  });
+
   it("is false for every other declared tool", () => {
     const localOnly = new Set(getLocalOnlyToolNames());
     for (const tool of TOOL_DEFINITIONS) {

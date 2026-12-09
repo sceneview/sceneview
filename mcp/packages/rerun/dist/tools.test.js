@@ -88,6 +88,21 @@ describe("dispatchTool — generate_python_sidecar", () => {
         const result = await dispatchTool("generate_python_sidecar", { port: 99999 });
         expect(result.isError).toBe(true);
     });
+    it("writes a recordingName with quotes as an escaped Python string", async () => {
+        const result = await dispatchTool("generate_python_sidecar", {
+            recordingName: 'Salon "Nord"',
+        });
+        expect(result.isError).toBeFalsy();
+        expect(result.content[0].text).toContain('APPLICATION_ID = "Salon \\"Nord\\""');
+        expect(result.content[0].text).not.toContain('APPLICATION_ID = "Salon "Nord""');
+    });
+    it("refuses a port that is not a number instead of writing it into the script", async () => {
+        const result = await dispatchTool("generate_python_sidecar", {
+            port: "9876\nimport os",
+        });
+        expect(result.isError).toBe(true);
+        expect(result.content[0].text).not.toContain("import rerun");
+    });
 });
 describe("dispatchTool — embed_web_viewer", () => {
     it("returns html + script + fullDocument sections", async () => {
