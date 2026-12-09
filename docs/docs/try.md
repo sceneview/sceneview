@@ -11,7 +11,7 @@ Open the web demo in your browser, or install the Android demo app on your devic
 ## In the browser — nothing to install
 
 The web demo runs SceneView Web (Filament.js, WebGL2) in any recent browser: a 3D model
-viewer, bundled models, Icosa Gallery and Poly Haven catalogs, procedural geometry, a physics scene and HDR environments. Experimental Enter AR / Enter VR controls appear when supported by the browser and device.
+viewer, bundled models, Icosa Gallery and Poly Haven catalogs, procedural geometry, a physics scene and HDR environments. It has no AR or VR mode.
 
 <a href="https://sceneview.dev/web-demo/" class="md-button md-button--primary">Open the web demo</a>
 
