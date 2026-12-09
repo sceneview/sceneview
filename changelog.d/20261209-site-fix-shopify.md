@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **`/shopify/` promises only what its links and samples deliver.** The stage QR opens the sample in the 3D viewer, so it no longer claims 1:1 AR (true-size AR now points to the `/shopify/try/` sample, which runs WebXR and Quick Look); sample sizes are the served models' measured bounding boxes; the app has one name, SceneView 3D; the review status, unmeasured durations, a private source path and a person in the app's structured data are gone.

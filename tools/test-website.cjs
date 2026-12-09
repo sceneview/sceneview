@@ -636,6 +636,36 @@ test('/shopify/ keeps review pricing & noindex while exposing live 3D/QR, concie
   }
 });
 
+test('/shopify/ only promises what its targets do', () => {
+  const shopify = read('shopify/index.html');
+  const demo = read('shopify/shopify-demo.js');
+  // The stage QR opens /open/?url=, a 3D viewer with no AR: no AR wording on it.
+  const stage = shopify.match(/<aside class="shopify-stage[\s\S]*?<\/aside>/)[0];
+  assert.doesNotMatch(stage, /1:1|in your room|Open AR link|AR placement/i);
+  assert.match(stage, /href="\/shopify\/try\/"/, 'true-size AR points at the /shopify/try/ sample, which runs WebXR and Quick Look');
+  assert.doesNotMatch(demo, /1:1 AR|AR link ready/);
+  // Sample sizes are the served GLBs' bounding boxes; the static label matches the script.
+  const dims = [...demo.matchAll(/dims: '([^']+)'/g)].map(m => m[1]);
+  assert.deepEqual(dims, ['93 × 77 × 80 cm (W × H × D)', '219 × 79 × 102 cm (W × H × D)', '83 × 69 × 57 cm (W × H × D)']);
+  assert.ok(shopify.includes(`id="shopify-demo-dims">${dims[0]}</span>`));
+  // One product name, no paid app under a person's name, no private paths, no unmeasured durations or review forecasts.
+  assert.doesNotMatch(shopify, /SceneView Shopify 3D|SceneView for Shopify/);
+  assert.doesNotMatch(shopify.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1], /"Person"/);
+  assert.doesNotMatch(shopify, /<!--[\s\S]*?-->/);
+  assert.doesNotMatch(shopify, /in 10 s\b|in 2 minutes|in seconds|wrapping up|review completes/i);
+  assert.match(shopify, /<a href="https:\/\/github\.com\/google\/model-viewer\/issues\/5210">model-viewer #5210<\/a>/);
+  assert.match(shopify, /href="https:\/\/3d\.sceneview\.dev\/support" aria-label="SceneView plan details/);
+});
+
+test('published notes carry no local machine paths', () => {
+  const { readdirSync } = require('node:fs');
+  const walk = dir => readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+    const path = resolve(dir, entry.name);
+    return entry.isDirectory() ? walk(path) : /\.(html|md|css)$/.test(entry.name) ? [path] : [];
+  });
+  for (const file of walk(root)) assert.doesNotMatch(readFileSync(file, 'utf8'), /\/Users\/[a-z]/, file);
+});
+
 test('shopify-demo initializes QR, switches products, handles bfcache, and builds concierge mailto', async () => {
   const mkEl = (init = {}) => {
     const events = {};
@@ -685,10 +715,10 @@ test('shopify-demo initializes QR, switches products, handles bfcache, and build
     encodeURIComponent, Promise, Boolean, String, Math, Array,
   });
   assert.equal(observed, 1);
-  assert.equal(dims.textContent, '78 × 84 × 82 cm');
+  assert.equal(dims.textContent, '93 × 77 × 80 cm (W × H × D)');
   assert.match(arLink.getAttribute('href'), /rivet_aiden_armchair_homepage_meshopt\.glb/);
   pills[1].events.click();
-  assert.equal(dims.textContent, '218 × 92 × 84 cm');
+  assert.equal(dims.textContent, '219 × 79 × 102 cm (W × H × D)');
   assert.equal(pills[1].getAttribute('aria-pressed'), 'true');
   assert.equal(pills[0].getAttribute('aria-pressed'), 'false');
   assert.match(arLink.getAttribute('href'), /VelvetSofa\.glb/);
