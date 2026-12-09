@@ -233,12 +233,7 @@ class SceneViewJS {
      */
     @JsName("setAutoCenterContent")
     fun setAutoCenterContent(enabled: Boolean) {
-        _sceneView?.let {
-            it.autoCenterContent = enabled
-            // Toggling the framing policy may change what the next frame shows —
-            // repaint so an idle scene reflects it (#2332).
-            it.requestRender()
-        }
+        _sceneView?.autoCenterContent = enabled
     }
 
     // --- Node scene-graph (#2024 slice 3 / P4) -----------------------------

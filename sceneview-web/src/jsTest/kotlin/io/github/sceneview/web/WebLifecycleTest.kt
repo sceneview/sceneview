@@ -78,6 +78,32 @@ class WebLifecycleTest {
     }
 
     @Test
+    fun movingAVisibleCubeAfterGraphRemovalWakesTheRenderer(): Promise<Unit> {
+        val f = fixture()
+        f.native.progress = 1
+        val cube = f.sceneView.addCubeNode()
+        return cleanup(f, lifecycleTick().then {
+            f.sceneView.removeNode(cube)
+            try {
+                assertTrue(f.sceneView.sceneGraph.rootNodes.isEmpty())
+                assertEquals(1, f.visibleCount())
+                f.withRenderLoop { tick ->
+                    repeat(RenderGate.SETTLE_FRAMES) { tick() }
+                    val settled = f.submittedFrames
+                    tick()
+                    assertEquals(settled, f.submittedFrames)
+                    cube.position = io.github.sceneview.math.Position(2f, 0f, 0f)
+                    tick()
+                    assertEquals(2.0, f.native.assets[0].getRoot().parent.translationX.unsafeCast<Double>())
+                    assertEquals(settled + 1, f.submittedFrames)
+                }
+            } finally {
+                cube.destroy()
+            }
+        })
+    }
+
+    @Test
     fun destroyingASplatDirectlyRepaintsTheRemainingCube(): Promise<Unit> {
         val f = fixture()
         f.native.progress = 1
@@ -173,6 +199,32 @@ class WebLifecycleTest {
                 f.viewer.setAutoCenterContent(true)
                 tick()
                 assertTrue(second.parent === f.native.assets[0].getRoot().parent)
+            }
+        })
+    }
+
+    @Test
+    fun reEnablingAutoCenterAdoptsAStreamingFlatRootBeforeReadingItsBounds(): Promise<Unit> {
+        val f = fixture()
+        f.respond()
+        f.native.progress = 1
+        return cleanup(f, f.viewer.loadModel("https://example.test/first.glb").then {
+            f.native.assets[0].bounds = js("({min: [4,-1,-1], max: [6,1,1]})")
+            f.withRenderLoop { tick -> tick() } // The stable second frame latches auto-centering.
+            f.viewer.setAutoCenterContent(false)
+            f.native.progress = 0
+            f.sceneView.loadModel("https://example.test/second.glb")
+            lifecycleTick()
+        }.then {
+            val pivot = f.native.assets[0].getRoot().parent
+            val second = f.native.assets[1]
+            assertEquals(-5.0, pivot.translationX.unsafeCast<Double>())
+            assertNull(second.getRoot().parent)
+            f.withRenderLoop { tick ->
+                f.viewer.setAutoCenterContent(true)
+                assertTrue(second.getRoot().parent === pivot)
+                tick()
+                assertEquals(0, second.boundsReads.unsafeCast<Int>())
             }
         })
     }

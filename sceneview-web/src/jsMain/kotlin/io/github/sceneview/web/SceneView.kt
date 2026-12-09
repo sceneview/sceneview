@@ -208,6 +208,11 @@ class SceneView internal constructor(
      * Android sibling #1051. Closes #1052.
      */
     var autoCenterContent: Boolean = true
+        set(value) {
+            if (value && !field) contentRoot?.let(::adoptFlatRoots)
+            field = value
+            requestRender()
+        }
 
     /**
      * Union-diagonal-stability gate for [refreshContentCentering]: re-frames
@@ -320,6 +325,11 @@ class SceneView internal constructor(
     private fun registerModel(model: LoadedModel) {
         models.add(model)
         if (autoCenterContent) contentRoot?.let(model::adoptFlatRoot)
+    }
+
+    private fun adoptFlatRoots(pivot: Node) {
+        // Streaming roots can inherit the pivot before their bounds are readable.
+        for (model in models) model.adoptFlatRoot(pivot)
     }
 
     private fun markModelLoaded(model: LoadedModel) {
@@ -986,23 +996,18 @@ class SceneView internal constructor(
         // Wire the repaint hook on the whole subtree so per-frame animation
         // (Node.smoothTransform, SplatNode re-sorts) keeps the on-demand
         // render gate alive (#2024 P5b).
-        node.propagateInvalidate { requestRender() }
+        node.propagateInvalidate(renderGate::requestRender)
         requestRender()
     }
 
     /**
      * Removes a [node] (and its whole subtree) from the node tree.
      *
-     * Removal only detaches — it does **not** free the nodes' Filament
-     * entities, so a removed node can be re-added. Call [Node.destroy] to
-     * release a node's engine resources for good (the Android
-     * `removeNode` vs `destroy` split).
+     * Filament content stays in the scene and transform changes still repaint it.
+     * Re-add the node to resume graph updates, or call [Node.destroy] to free it.
      */
     fun removeNode(node: Node) {
         sceneGraph.removeNode(node)
-        // Release the repaint hook on the whole subtree — a detached node must
-        // not fire spurious renders nor pin this view through the closure.
-        node.propagateInvalidate(null)
         requestRender()
     }
 
@@ -1471,10 +1476,7 @@ class SceneView internal constructor(
             contentRoot = it
             addNode(it)
         }
-        // Include roots that entered the scene before this pivot existed and are still streaming.
-        for (model in models) {
-            model.adoptFlatRoot(root)
-        }
+        adoptFlatRoots(root)
         // The offset is the translation that centres the union on the origin;
         // set it directly as the pivot's position (the pivot starts at origin,
         // so this is absolute, and re-runs on a grown union simply overwrite it —
