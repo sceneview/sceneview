@@ -439,7 +439,7 @@ body[data-sheet-geometry-demo] .demo-frame .badge{pointer-events:auto;}
 @scope (:root:has(body[data-sheet-credits])) {
 .credits-note{max-width:none;margin:0 0 var(--space-32);}
 
-.credits-card{display:flex;align-items:flex-start;}
+.credits-card,.credits-card.app-card{display:flex;flex-direction:row;align-items:flex-start;gap:var(--space-16);padding:var(--space-16);}
 }/* Layout from assets/pages/geometry-demo.css; appearance is shared below. */
 
 @scope (:root:has(body[data-sheet-geometry-demo])) {
@@ -975,10 +975,15 @@ body .vp-sample img { background:var(--surface-raised); }
 .sdk-home #explore .app-shot{aspect-ratio:16/9;object-fit:cover;padding:0;max-height:none;border-bottom:1px solid var(--hairline);}
 [data-built-apps] .card{display:flex;flex-direction:column;}
 [data-built-apps] .app-shot{background:var(--surface-raised);}
-[data-apps] .app-logo{height:auto;min-height:calc(var(--space-32) * 2);flex-wrap:nowrap;gap:var(--space-16);}
-[data-apps] .app-logo img{flex:0 1 calc(var(--space-16) * 5);min-width:0;width:calc(var(--space-16) * 5);height:var(--space-48);object-fit:contain;object-position:center;}
+[data-apps] .app-logo{height:auto;min-height:56px;display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;margin-bottom:var(--space-24);}
+[data-apps] .app-logo img{flex:0 0 auto;width:auto;height:auto;max-height:34px;max-width:148px;object-fit:contain;object-position:left center;}
+[data-apps] .app-logo img[src*="porsche-logo"]{max-width:176px;max-height:20px;}
+[data-apps] .app-logo img[src*="cupra-logo"]{max-width:164px;max-height:24px;}
+[data-apps] .app-logo img[src*="volkswagen-logo"]{width:32px;height:32px;}
+[data-apps] .app-logo img[src*="audi-logo"]{max-height:34px;}
+[data-apps] .app-logo img[src*="ikea-wordmark"]{width:96px;max-height:20px;}
 [data-apps] .app-logo img[src$="vocable-logo.png"]{filter:none;opacity:1;}
-[data-apps] .app-logo-text{font-weight:800;font-size:1.35rem;letter-spacing:-.01em;color:var(--text);}
+[data-apps] .app-logo-text{font-weight:750;font-size:1.3rem;letter-spacing:-.02em;color:var(--text);opacity:.9;line-height:1;}
 [data-brand="shopify"] .plan-free{border:2px solid var(--primary);padding:var(--space-24);background:var(--page);}
 }
 
@@ -1160,13 +1165,17 @@ body .vp-sample img { background:var(--surface-raised); }
 .mcp-cmd code{flex:1 1 0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-ligatures:none;font-size:.8rem;color:var(--text);overflow-x:auto;white-space:nowrap;min-width:0;}
 
 /* In production wall (14 verified logos + 3 team cards) */
-.verified-logos-wall{list-style:none;margin:20px 0 28px;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;}
-.verified-logos-wall a{display:flex;align-items:center;justify-content:center;height:68px;padding:12px 16px;border-radius:14px;border:1px solid var(--hairline);background:var(--surface);transition:border-color .16s,transform .16s;}
+.verified-logos-wall{list-style:none;margin:20px 0 28px;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:12px;}
+.verified-logos-wall li{flex:0 1 calc((100% - 48px)/5);min-width:168px;}
+.verified-logos-wall a{display:flex;align-items:center;justify-content:center;height:72px;padding:14px 20px;border-radius:14px;border:1px solid var(--hairline);background:var(--surface);transition:border-color .16s,transform .16s;}
 .verified-logos-wall a:hover{border-color:rgba(96,165,250,.65);transform:translateY(-2px);}
 .sdk-home .production-logos img,.verified-logos-wall img{max-width:100%;max-height:30px;width:auto;height:auto;object-fit:contain;filter:brightness(0) invert(1);opacity:.84;transition:opacity .16s;}
+.verified-logos-wall img[src*="porsche-logo"],.verified-logos-wall img[src*="cupra-logo"]{width:100%;max-height:22px;}
 .sdk-home .production-logos a:hover img,.verified-logos-wall a:hover img{opacity:1;}
 :root[data-theme="light"] .sdk-home .production-logos img,:root[data-theme="light"] .verified-logos-wall img{filter:brightness(0);opacity:.78;}
 :root[data-theme="light"] .sdk-home .production-logos a:hover img,:root[data-theme="light"] .verified-logos-wall a:hover img{opacity:1;}
+@media(max-width:959px){.verified-logos-wall li{flex:0 1 calc((100% - 24px)/3);min-width:0;}}
+@media(max-width:560px){.verified-logos-wall li{flex:0 1 calc((100% - 12px)/2);min-width:0;}}
 .prod-teams-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:16px;}
 .prod-teams-title{margin:var(--space-32) 0 var(--space-16);font-size:1.1rem;}
 .prod-team-card{padding:20px;display:flex;flex-direction:column;gap:8px;}
@@ -1240,6 +1249,14 @@ body[data-sheet-geometry-demo] .demo-frame{max-width:var(--grid);margin-inline:a
 }
 @media(max-width:520px){
 }
+/* Credits horizontal compact cards over .app-card base. */
+body[data-sheet-credits] .credits-grid{grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:var(--space-16);align-items:stretch;}
+body[data-sheet-credits] .credits-card.app-card{display:flex;flex-direction:row;align-items:flex-start;gap:var(--space-16);padding:var(--space-16);}
+body[data-sheet-credits] .credits-card__thumb{flex:none;width:88px;height:88px;padding:6px;border-radius:12px;border:1px solid var(--hairline);background:var(--stage);object-fit:contain;}
+body[data-sheet-credits] .credits-card__thumb--empty{display:none;}
+body[data-sheet-credits] .credits-card__body{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:4px;}
+body[data-sheet-credits] .credits-card__license.badge{align-self:flex-start;margin:4px 0;}
+body[data-sheet-credits] .credits-card__files{font:var(--web-small);color:var(--text-dim);margin:4px 0 0;overflow-wrap:anywhere;}
 }
 /* Components — END. */
 
@@ -1293,10 +1310,32 @@ html,body{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto;backgrou
 .site-footer{background:var(--page);}
 }
 }
-/* Sponsor tiers and supporters: rows that fill, so no grid ends on an empty cell. */
-body [data-oc-tiers], body [data-oc-members] { display:flex; flex-wrap:wrap; gap:var(--space-16); }
-body [data-oc-tiers]>* { flex:1 1 calc(var(--space-48) * 5); }
-body [data-oc-members]>* { flex:1 1 calc(var(--space-48) * 4); }
+/* Sponsor tiers (3+2 balanced grid so tier 5 never stretches across row 2) and supporters wall. */
+body [data-oc-tiers]{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--space-16);align-items:stretch;}
+body [data-oc-tiers]>*{grid-column:span 2;display:flex;flex-direction:column;}
+body [data-oc-tiers]>p{grid-column:1/-1;}
+body [data-oc-tiers]>*:nth-child(4):nth-last-child(2),
+body [data-oc-tiers]>*:nth-child(5):last-child{grid-column:span 3;}
+@media(max-width:1024px){
+ body [data-oc-tiers]{grid-template-columns:repeat(2,minmax(0,1fr));}
+ body [data-oc-tiers]>*{grid-column:auto;}
+ body [data-oc-tiers]>*:nth-child(4):nth-last-child(2),
+ body [data-oc-tiers]>*:nth-child(5):last-child{grid-column:auto;}
+}
+@media(max-width:640px){body [data-oc-tiers]{grid-template-columns:minmax(0,1fr);}}
+body [data-oc-members]{display:flex;flex-wrap:wrap;gap:var(--space-16);}
+body [data-oc-members]>*{flex:1 1 calc(var(--space-48) * 4);}
+/* Showcase card visuals: crisp full-bleed landscape vs studio-framed Android portrait. */
+body[data-sheet-showcase] .sc-app-card__visual--bleed{padding:0;background:#070D1D;}
+body[data-sheet-showcase] .sc-app-card__visual--bleed>img{width:100%;height:100%;object-fit:cover;border-radius:0;}
+body[data-sheet-showcase] .sc-app-card__visual--device{padding:var(--space-16) var(--space-24) 0;align-items:flex-end;background:radial-gradient(75% 90% at 50% 45%,color-mix(in srgb,var(--primary) 20%,#0B1224),#070D1D 80%);}
+body[data-sheet-showcase] .sc-app-card__visual--device>img{width:auto;height:100%;max-width:100%;object-fit:contain;object-position:bottom center;border-radius:16px 16px 0 0;border:1px solid rgba(148,163,184,.32);border-bottom:0;box-shadow:0 18px 42px rgba(2,6,23,.55);}
+/* /go/* destination badge icons replacing raw emojis. */
+body[data-sheet-go] .page-intro .icon,.page-intro .icon{width:52px;height:52px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;margin-bottom:var(--space-16);background:color-mix(in srgb,var(--primary) 12%,var(--surface));border:1px solid color-mix(in srgb,var(--primary) 34%,var(--hairline));color:var(--primary-ink);}
+.page-intro .icon svg{width:24px;height:24px;display:block;}
+/* Privacy reading width consistency. */
+body[data-sheet-privacy] .privacy-hero.page-intro,body[data-sheet-privacy] .privacy-content{max-width:840px;margin-inline:auto;}
+body[data-sheet-privacy] .privacy-hero :is(h1,p),body[data-sheet-privacy] .privacy-content :is(p,li){max-width:none;}
 /* Demos index and the way back to it (passe 16). */
 .crumbs{margin:0 0 var(--space-8);font:var(--web-small);}
 .crumbs a{color:var(--text-dim);text-decoration:none;}
@@ -1321,7 +1360,7 @@ body [data-oc-members]>* { flex:1 1 calc(var(--space-48) * 4); }
 .sdk-home .comparison-table td{padding:var(--space-12) 0;}
 .sdk-home .comparison-table :is(th,td){text-align:left;vertical-align:top;border-bottom:1px solid var(--hairline);}
 :root[data-brand="shopify"]{--primary:var(--brand-shopify);--primary-ink:var(--brand-shopify-text);--accent:var(--brand-shopify);}
-[data-brand="shopify"] .app-capture{display:block;width:100%;height:auto;padding:var(--space-12);border:1px solid var(--hairline);border-radius:var(--radius-media);background:var(--on-ar);}
+[data-brand="shopify"] .app-capture{display:block;width:auto;max-width:min(100%,640px);height:auto;padding:var(--space-12);border:1px solid var(--hairline);border-radius:var(--radius-media);background:var(--on-ar);object-position:center;}
 .masthead--app .app-return{font:var(--web-small);color:var(--text-dim);text-decoration:underline;text-underline-offset:.2em;}
 @media(max-width:820px){
  .sdk-home .comparison-table th{padding-right:var(--space-16);}
