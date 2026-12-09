@@ -115,7 +115,7 @@
 <script src="/assets/scene-gate.js?v=5.7"></script>
 <script type="text/plain" data-scene-src="/js/filament/filament.js"></script>
 <script type="text/plain" data-scene-src="/js/sceneview.js"></script>
-<script src="/assets/home-demo.js?v=5.9" defer></script>
+<script src="/assets/home-demo.js?v=5.10" defer></script>
 <script src="/assets/home-interactive.js?v=5.12" defer></script>
 <script src="/assets/site-data.js?v=5.7" defer></script></head>
 <body class="sdk-home">
@@ -258,6 +258,7 @@
 <label for="home-model">Model</label>
 <span class="select-control"><select class="field" id="home-model">
 <option value="perseverance_rover" selected>Mars Perseverance Rover</option>
+<option value="Fox">Fox (animated)</option>
 <option value="triceratops_skeleton">Triceratops Skeleton</option>
 <option value="mech_drone">Mech Drone</option>
 <option value="dji_mavic_3_v2">DJI Mavic 3 Drone</option>
@@ -269,11 +270,12 @@
 </div>
 <div class="code-stage-col">
 <div class="scene-slot sdk-demo-stage" id="home-demo">
-<img class="scene-poster" src="/models/platforms/thumbnails/perseverance_rover.webp" width="1200" height="670" alt="Mars Perseverance Rover, the selected sample model">
+<img class="scene-poster" src="/assets/posters/code-perseverance_rover.webp" width="1276" height="796" alt="Mars Perseverance Rover, the selected sample model">
 <canvas id="home-canvas" aria-label="Mars Perseverance Rover in 3D. Drag to orbit." tabindex="0"></canvas>
 </div>
 <div class="model-chips-row" role="group" aria-label="Quick model switcher">
 <button type="button" class="model-chip" data-model-chip="perseverance_rover" aria-pressed="true"><img src="/models/platforms/thumbnails/perseverance_rover.webp" width="24" height="24" alt="" loading="lazy">Mars Rover</button>
+<button type="button" class="model-chip" data-model-chip="Fox" aria-pressed="false"><img src="/models/platforms/thumbnails/Fox.webp" width="24" height="24" alt="" loading="lazy">Fox</button>
 <button type="button" class="model-chip" data-model-chip="triceratops_skeleton" aria-pressed="false"><img src="/models/platforms/thumbnails/triceratops_skeleton.webp" width="24" height="24" alt="" loading="lazy">Triceratops</button>
 <button type="button" class="model-chip" data-model-chip="mech_drone" aria-pressed="false"><img src="/models/platforms/thumbnails/mech_drone.webp" width="24" height="24" alt="" loading="lazy">Mech Drone</button>
 <button type="button" class="model-chip" data-model-chip="dji_mavic_3_v2" aria-pressed="false"><img src="/models/platforms/thumbnails/dji_mavic_3_v2.webp" width="24" height="24" alt="" loading="lazy">Drone</button>

@@ -52,7 +52,7 @@ test('an unresolved install placeholder uses version.json before enabling Copy',
   const f=await dataFixture({install:true}); assert.match(f.dependency.textContent,/sceneview:9.8.7/); assert.equal(f.copy.disabled,false);
   const failure=await dataFixture({install:true,fail:true}); assert.equal(failure.copy.disabled,true); assert.doesNotMatch(failure.dependency.textContent,/\{\{/);
 });
-async function homeFixture({constrained=false}={}) {
+async function homeFixture({constrained=false,reducedMotion=false}={}) {
   const canvas=element({clientWidth:600,clientHeight:480}),poster=element();
   const slot=element({querySelector:selector=>selector==='canvas'?canvas:poster});
   const choice=element({value:'perseverance_rover'}),slider=element({value:'1'}),code=element(),output=element(),status=element();
@@ -60,10 +60,11 @@ async function homeFixture({constrained=false}={}) {
   let enter, consent, loads=0, engine=0;
   const transforms=[], removed=[], handles=[],events={};
   const viewer={setPixelRatio(){},setCameraOrbit(){},dispose(){this.disposed=true;},
-    async addModel(url){const handle={url,boundingBox:{min:[-2,0,-1],max:[2,2,1]},ready:Promise.resolve(),setTransform:t=>transforms.push(t),remove(){removed.push(url);}};handles.push(handle);return handle;}
+    async addModel(url,options){const handle={url,options,boundingBox:{min:[-2,0,-1],max:[2,2,1]},ready:Promise.resolve(),setTransform:t=>transforms.push(t),remove(){removed.push(url);}};handles.push(handle);return handle;}
   };
   vm.runInNewContext(read('assets/home-demo.js'),{
     document:{getElementById:id=>nodes[id]},window:{addEventListener:(name,cb)=>events[name]=cb},
+    matchMedia:query=>({matches:query.includes('reduced-motion')&&reducedMotion}),
     SVSceneGate:{still:()=>constrained,wait:(target,force)=>constrained||force?new Promise(r=>consent=r):Promise.resolve(),load:async()=>loads++},
     SceneView:{create:async()=>{engine++;return viewer;}},
     IntersectionObserver:class{constructor(cb){enter=cb;}observe(){}disconnect(){}}, ResizeObserver:class{observe(){}disconnect(){}}
@@ -81,9 +82,25 @@ test('the home scene loads nothing before View in 3D, on desktop as on a phone',
 test('a chip picked before View in 3D swaps the poster and downloads nothing', async () => {
   const f=await homeFixture();await f.enter();
   f.choice.value='triceratops_skeleton';f.choice.listeners.change();await flush();
-  assert.match(f.poster.src,/thumbnails\/triceratops_skeleton\.webp$/);assert.match(f.code.textContent,/models\/triceratops_skeleton.glb/);
+  assert.match(f.poster.src,/posters\/code-triceratops_skeleton\.webp$/);assert.match(f.code.textContent,/models\/triceratops_skeleton.glb/);
   assert.equal(f.loads,0);assert.equal(f.engine,0);assert.equal(f.handles.length,0);
   await f.consent();assert.deepEqual(f.handles.map(h=>h.url),['/models/platforms/triceratops_skeleton.glb']);
+});
+test('only the Fox plays its clip, and only once View in 3D is clicked', async () => {
+  const f=await homeFixture();await f.enter();
+  f.choice.value='Fox';f.choice.listeners.change();await flush();
+  assert.match(f.poster.src,/posters\/code-Fox\.webp$/);assert.equal(f.handles.length,0);assert.equal(f.engine,0);
+  await f.consent();assert.deepEqual(f.handles.map(h=>[h.url,h.options.animation]),[['/models/platforms/Fox.glb',true]]);
+  for (const name of ['perseverance_rover','triceratops_skeleton','mech_drone','dji_mavic_3_v2','moto_helmet_v2']) {
+    f.choice.value=name;f.choice.listeners.change();await flush();
+    assert.deepEqual([f.handles.at(-1).url,f.handles.at(-1).options.animation],[`/models/platforms/${name}.glb`,false]);
+  }
+  // The default Mars Rover has 23 clips: it stays still after the click too.
+  const rover=await homeFixture();await rover.enter();await rover.consent();
+  assert.deepEqual(rover.handles.map(h=>[h.url,h.options.animation]),[['/models/platforms/perseverance_rover.glb',false]]);
+  const calm=await homeFixture({reducedMotion:true});await calm.enter();
+  calm.choice.value='Fox';calm.choice.listeners.change();await flush();await calm.consent();
+  assert.equal(calm.handles.at(-1).options.animation,false);
 });
 test('home canvas wheel capture leaves native page scrolling available', async () => {
   const f = await homeFixture();
@@ -304,10 +321,34 @@ test('home model chips, picker and preview offer the same models, without the As
   const models = [...demo.split('const models = {')[1].split('};')[0].matchAll(/^\s+(\w+): \{/gm)].map(m => m[1]);
   assert.ok(chips.length >= 4, chips.join());
   assert.deepEqual(options, chips); assert.deepEqual(models, chips);
-  // The preview loads with animation off: the Astronaut (20 MB) showed its rig's T-pose.
-  assert.match(demo, /addModel\([^)]*\{animation: false\}\)/);
-  assert.ok(!chips.includes('AnimatedAstronaut'));
+  // The Astronaut (20 MB) showed its rig's T-pose; the Fox (0.16 MB) is the animated one.
+  assert.ok(chips.includes('Fox'));
   assert.doesNotMatch(home + demo, /AnimatedAstronaut|Astronaut \(Rigged\)/);
+});
+
+function webpSize(file) {
+  const b = fs.readFileSync(file);
+  assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP', file);
+  const chunk = b.toString('latin1', 12, 16);
+  if (chunk === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+  if (chunk === 'VP8L') { const bits = b.readUInt32LE(21); return [1 + (bits & 0x3fff), 1 + ((bits >> 14) & 0x3fff)]; }
+  return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+}
+test('each home model poster is a sharp preview render, not an upscaled thumbnail', () => {
+  const home = read('index.html'), demo = read('assets/home-demo.js');
+  const models = [...demo.split('const models = {')[1].split('};')[0].matchAll(/^\s+(\w+): \{/gm)].map(m => m[1]);
+  assert.match(demo, /posterFor = name => `\/assets\/posters\/code-\$\{name\}\.webp`/);
+  assert.doesNotMatch(demo, /thumbnails/);
+  const stage = home.split('id="home-demo"')[1].split('</div>')[0];
+  assert.match(stage, /class="scene-poster" src="\/assets\/posters\/code-perseverance_rover\.webp" width="(\d+)" height="(\d+)"/);
+  for (const name of models) {
+    const file = path.join(root, `assets/posters/code-${name}.webp`);
+    const [width, height] = webpSize(file);
+    // At least 800 px across, in the 16:10 frame the poster fills before View in 3D.
+    assert.ok(width >= 800, `${name} ${width}px`);
+    assert.ok(Math.abs(width / height - 1.6) < 0.02, `${name} ${width}x${height}`);
+    assert.ok(fs.statSync(file).size < 80 * 1024, `${name} ${fs.statSync(file).size} B`);
+  }
 });
 
 test('showcase pages exclude retired seating models', () => {
