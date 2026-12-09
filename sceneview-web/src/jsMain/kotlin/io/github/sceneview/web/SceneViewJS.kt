@@ -72,7 +72,8 @@ class SceneViewJS {
 
     /**
      * Load a glTF/GLB model from a URL.
-     * Returns a Promise that resolves with the URL when loaded.
+     * Returns a Promise that resolves with the URL when loaded, or rejects on
+     * fetch/parse/resource failure, replacement or viewer disposal.
      */
     @JsName("loadModel")
     fun loadModel(url: String): Promise<String> {
@@ -82,7 +83,7 @@ class SceneViewJS {
                 // `onLoaded` is named: `loadModel` now has trailing `autoAnimate`
                 // / `scale` params (#2432), so a trailing-lambda would bind to the
                 // wrong parameter.
-                sv.loadModel(url, onLoaded = { resolve(url) })
+                sv.loadModelInternal(url, onLoaded = { resolve(url) }, onError = { reject(it) })
             } catch (e: Throwable) {
                 reject(e)
             }
@@ -258,7 +259,8 @@ class SceneViewJS {
     /**
      * Loads a glTF/GLB model and returns a Promise that resolves with a
      * [NodeHandle] once the model has finished loading — the JS mirror of
-     * `SceneView.addModelNode(url)`. Rejects if the viewer is uninitialised.
+     * `SceneView.addModelNode(url)`. Rejects on load failure, node destruction,
+     * viewer disposal, or if the viewer is uninitialised.
      *
      * Resolving on load (rather than immediately) keeps the JS contract simple:
      * the handle is usable the moment the caller gets it, with its content
@@ -280,7 +282,11 @@ class SceneViewJS {
                 // pivot; it is assigned synchronously (before any async load can
                 // complete), so `pivot` is always non-null when `onLoaded` runs.
                 var pivot: io.github.sceneview.web.nodes.ModelNode? = null
-                pivot = sv.addModelNode(url, onLoaded = { resolve(handleFor(pivot!!)) })
+                pivot = sv.addModelNodeInternal(
+                    url,
+                    onLoaded = { resolve(handleFor(pivot!!)) },
+                    onError = { reject(it) },
+                )
             } catch (e: Throwable) {
                 reject(e)
             }

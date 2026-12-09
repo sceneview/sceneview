@@ -48,6 +48,15 @@ fun SceneView.addModelNode(
     autoAnimate: Boolean = true,
     scale: Float = 1f,
     onLoaded: ((FilamentAsset) -> Unit)? = null,
+): ModelNode = addModelNodeInternal(url, parent, autoAnimate, scale, onLoaded)
+
+internal fun SceneView.addModelNodeInternal(
+    url: String,
+    parent: Node? = null,
+    autoAnimate: Boolean = true,
+    scale: Float = 1f,
+    onLoaded: ((FilamentAsset) -> Unit)? = null,
+    onError: ((Throwable) -> Unit)? = null,
 ): ModelNode {
     val node = ModelNode(engine, newEntity())
     node.onReleaseAsset = { releaseModelAsset(node) }
@@ -70,6 +79,7 @@ fun SceneView.addModelNode(
         // Node-owned: this content is framed via its ModelNode pivot, so the
         // flat-content auto-centre pass (P4) must not also re-parent/centre it.
         modelNode = node,
+        onError = onError,
         onAssetCreated = { asset ->
             node.adoptChildEntity(asset.getRoot())
         },
@@ -143,13 +153,14 @@ fun SceneView.addPlaneNode(
  * with `asset == null` — same contract as a failed model load.
  */
 private fun SceneView.attachGeometry(node: GeometryNode, config: GeometryConfig, parent: Node?) {
+    node.onReleaseAsset = { releaseModelAsset(node) }
     addNode(node, parent)
     // Real per-node picking bounds (#2024 P5c) — analytic from the config,
     // so hit-testing works immediately (no post-load AABB gate).
     node.collisionShape = config.localCollisionShape()
     // Node-owned geometry: framed via this GeometryNode pivot, so it is excluded
     // from the flat-content auto-centre pass (#2024 P4).
-    addGeometry(config, nodeOwned = true)?.let { asset ->
+    addGeometryInternal(config, nodeOwned = true, assetKey = node)?.let { asset ->
         node.adoptChildEntity(asset.getRoot())
         node.asset = asset
     }
