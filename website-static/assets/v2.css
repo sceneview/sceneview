@@ -1068,15 +1068,12 @@ body .vp-sample img { background:var(--surface-raised); }
 .hero-proof-line a{color:#93C5FD;text-underline-offset:3px;}
 
 .hero-stage-shell{min-width:0;max-width:100%;background:radial-gradient(120% 70% at 50% 0%,rgba(59,130,246,.16),transparent 65%),#080D1C;border:1px solid rgba(59,130,246,.38);border-top-color:rgba(96,165,250,.72);border-radius:22px;overflow:hidden;box-shadow:0 28px 80px rgba(2,4,12,.85),0 0 56px rgba(37,99,235,.22);}
-.hero-inspect-btn{text-decoration:none;display:inline-flex;align-items:center;}
 .hero-mode-dot{width:8px;height:8px;border-radius:50%;background:#38BDF8;box-shadow:0 0 10px #38BDF8;flex:none;}
 .hero-stage-viewport{position:relative;aspect-ratio:16/10;background:#040711;overflow:hidden;}
 .hero-stage-viewport[hidden]{display:none;}
 .hero-stage-video,.hero-stage-cube-img{display:block;width:100%;height:100%;object-fit:cover;transition:filter .28s ease;}
 .hero-stage-grade{position:absolute;inset:0;pointer-events:none;transition:background .28s ease,box-shadow .28s ease;background:transparent;}
 .hero-stage-hud{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:rgba(5,9,20,.82);border:1px solid rgba(96,165,250,.38);color:#F1F5FC;font-size:.76rem;font-weight:600;pointer-events:none;}
-.hero-sound-btn{position:absolute;right:12px;bottom:12px;appearance:none;border:1px solid rgba(96,165,250,.55);background:rgba(5,9,20,.88);color:#F1F5FC;border-radius:999px;padding:7px 14px;font-size:.78rem;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s;}
-.hero-sound-btn[aria-pressed="true"],.hero-sound-btn:hover{background:#2563EB;border-color:#93C5FD;color:#fff;}
 .hero-relight-code{border-bottom:1px solid #1E293B;background:#050812;overflow:hidden;min-width:0;max-width:100%;}
 .hero-relight-code-bar{display:flex;align-items:center;justify-content:space-between;padding:6px 14px;background:#0B1120;border-bottom:1px solid #1E293B;font-size:.74rem;font-weight:600;color:#93C5FD;}
 .hero-relight-code pre{margin:0;padding:9px 14px;font-size:.74rem;line-height:1.42;color:#E2E8F0;overflow-x:auto;white-space:pre;}

@@ -1,5 +1,7 @@
-/* Sample models (Mars Rover, Triceratops, Mech Drone, Mavic 3 Drone, Moto Helmet) with one gated canvas.
-   The preview loads them with their animations off, so every model here reads right at rest. */
+/* Sample models (Mars Rover, Fox, Triceratops, Mech Drone, Mavic 3 Drone, Moto Helmet) with one gated canvas.
+   Nothing loads before View in 3D. The preview loads every model still except the Fox, which
+   plays its first clip once it is in (not under prefers-reduced-motion). Each poster is the
+   preview's own render of its model, at the default scaleToUnits. */
 (() => {
   const slot = document.getElementById('home-demo');
   if (!slot) return;
@@ -13,12 +15,15 @@
   const webTemplate = webCode?.textContent;
   const status = document.getElementById('home-scene-status');
   const models = {
-    perseverance_rover: {poster: 'perseverance_rover', label: 'Mars Perseverance Rover'},
-    triceratops_skeleton: {poster: 'triceratops_skeleton', label: 'Triceratops Skeleton'},
-    mech_drone: {poster: 'mech_drone', label: 'Mech Drone'},
-    dji_mavic_3_v2: {poster: 'dji_mavic_3_v2', label: 'DJI Mavic 3 Drone'},
-    moto_helmet_v2: {poster: 'moto_helmet_v2', label: 'PBR Moto Helmet'}
+    perseverance_rover: {label: 'Mars Perseverance Rover'},
+    Fox: {label: 'Fox (animated)', animation: true},
+    triceratops_skeleton: {label: 'Triceratops Skeleton'},
+    mech_drone: {label: 'Mech Drone'},
+    dji_mavic_3_v2: {label: 'DJI Mavic 3 Drone'},
+    moto_helmet_v2: {label: 'PBR Moto Helmet'}
   };
+  const posterFor = name => `/assets/posters/code-${name}.webp`;
+  const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let viewer, model, baseBox, generation = 0, disposed = false, started = false, resize;
   function updateCode() {
     const value = Number(slider.value).toFixed(1);
@@ -52,7 +57,7 @@
     slot.classList.remove('scene-live');
     status.textContent = 'Loading the selected model…';
     try {
-      const next = await viewer.addModel(`/models/platforms/${models[selected]?.file || selected}.glb`, {animation: false});
+      const next = await viewer.addModel(`/models/platforms/${selected}.glb`, {animation: !reducedMotion && models[selected]?.animation === true});
       if (disposed || request !== generation) { next.remove(); return; }
       model = next; baseBox = model.boundingBox; transform();
       await model.ready;
@@ -62,7 +67,7 @@
   }
   choice.addEventListener('change', () => {
     const selected = models[choice.value];
-    poster.src = selected.posterSrc || `/models/platforms/thumbnails/${selected.poster}.webp`; poster.alt = `${selected.label}, the selected sample model`;
+    poster.src = posterFor(choice.value); poster.alt = `${selected.label}, the selected sample model`;
     canvas.setAttribute('aria-label', `${selected.label} in 3D. Drag to orbit.`);
     updateCode(); if (viewer) load();
   });
