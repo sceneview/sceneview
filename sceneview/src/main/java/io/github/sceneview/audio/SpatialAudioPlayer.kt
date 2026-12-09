@@ -4,8 +4,6 @@ import android.content.res.AssetFileDescriptor
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.util.Log
 import androidx.annotation.MainThread
 import androidx.compose.runtime.MutableState
@@ -68,8 +66,6 @@ internal class SpatialAudioPlayer
     val isPlayingState: MutableState<Boolean> = mutableStateOf(false)
 
     private var destroyed = false
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private var playGeneration = 0L
 
     /**
      * Deferred-play state machine (#3427) — see [PreparePlayGate]. Every call that reaches
@@ -93,6 +89,12 @@ internal class SpatialAudioPlayer
             )
             afd.use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
             setOnPreparedListener { onPrepared(it) }
+            setOnCompletionListener { mp ->
+                // A previous run's completion can arrive after start() has replayed the clip.
+                // Refresh the displayed state. Native pause() remains valid in Started and
+                // PlaybackCompleted, even when isPlaying lags behind the most recent start().
+                if (prepareGate.playRequested) isPlayingState.value = mp.isPlaying
+            }
             setOnErrorListener { _, what, extra ->
                 clearPlayRequest()
                 Log.w(TAG, "MediaPlayer error for ${source.assetPath}: what=$what extra=$extra")
@@ -123,28 +125,19 @@ internal class SpatialAudioPlayer
         // source then stayed silent until something else refreshed it, i.e. for good when
         // no new listener pose was published.
         refreshFromLastListener()
-        if (prepareGate.markPrepared()) startPlayback(mp, applyDeferredPitch = true)
+        if (prepareGate.markPrepared()) startPlayback(mp)
     }
 
     @MainThread
     fun play() {
         if (destroyed) return
         val mp = mediaPlayer ?: return
-        val newRequest = !prepareGate.playRequested
-        if (prepareGate.requestPlay()) startPlayback(mp, applyDeferredPitch = newRequest)
+        if (prepareGate.requestPlay()) startPlayback(mp)
     }
 
-    private fun startPlayback(mp: MediaPlayer, applyDeferredPitch: Boolean) {
-        val generation = ++playGeneration
-        // Android looks up the listener at delivery. Install this generation's listener after
-        // completions already on the main queue and before start() can post a new one.
-        mainHandler.post {
-            mp.setOnCompletionListener {
-                if (generation == playGeneration) clearPlayRequest()
-            }
-        }
+    private fun startPlayback(mp: MediaPlayer) {
         runCatching {
-            if (applyDeferredPitch) applyPitch()
+            if (!isPlayingState.value) applyPitch()
             // start() is idempotent while playing and replays a natively completed clip.
             mp.start()
             isPlayingState.value = true
@@ -196,7 +189,12 @@ internal class SpatialAudioPlayer
     fun setPitch(value: Float) {
         if (pitch == value) return
         pitch = value
-        if (!destroyed && prepareGate.isPrepared && prepareGate.playRequested) applyPitch()
+        if (!prepareGate.isPrepared || !prepareGate.playRequested) return
+        // A late completion may have sampled isPlaying before the replay became audible.
+        if (isPlayingState.value || mediaPlayer?.isPlaying == true) {
+            isPlayingState.value = true
+            applyPitch()
+        }
     }
 
     @MainThread
@@ -257,7 +255,6 @@ internal class SpatialAudioPlayer
         if (destroyed) return
         destroyed = true
         SpatialAudioEngine.unregister(this)
-        mainHandler.removeCallbacksAndMessages(null)
         clearPlayRequest()
         runCatching { mediaPlayer?.release() }
     }
@@ -273,8 +270,8 @@ internal class SpatialAudioPlayer
  * `MediaPlayer.prepareAsync()` returns immediately and reports readiness later via
  * `onPrepared`; a `play()` requested before that (as `autoPlay` always does — it fires from
  * the same `DisposableEffect` that constructs the player) must wait rather than call
- * `start()` on a player that is not ready yet. The request stays active during playback so
- * pitch updates can take effect even while `MediaPlayer.isPlaying` still reports false.
+ * `start()` on a player that is not ready yet. Once prepared, the request also records that
+ * a native pause is valid, including after natural completion.
  */
 internal class PreparePlayGate {
     var isPrepared: Boolean = false
@@ -292,7 +289,7 @@ internal class PreparePlayGate {
         return isPrepared
     }
 
-    /** Clear the request on pause, stop, completion or failure. */
+    /** Clear the request on pause, stop, failure or release. */
     fun cancelPlay() {
         playRequested = false
     }

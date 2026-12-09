@@ -133,6 +133,8 @@ import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -214,7 +216,10 @@ internal fun GalleryModelViewerStages(
         } else {
             Stage.Error(
                 message = "",
-                retry = Stage.Downloading(rendering.attempt + 1, invalidateDownload = true),
+                retry = Stage.Downloading(
+                    attempt = rendering.attempt + 1,
+                    invalidateDownload = !error.hasOutOfMemoryCause(),
+                ),
             )
         }
     }
@@ -360,6 +365,12 @@ internal fun GalleryModelViewerStages(
         }
         } } // close Box, Surface
     } // close Dialog
+}
+
+private fun Throwable.hasOutOfMemoryCause(): Boolean {
+    if (this is OutOfMemoryError) return true
+    val seen = Collections.newSetFromMap(IdentityHashMap<Throwable, Boolean>())
+    return generateSequence(cause) { it.cause }.takeWhile(seen::add).any { it is OutOfMemoryError }
 }
 
 private sealed interface Stage {

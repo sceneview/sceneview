@@ -41,7 +41,7 @@ import org.robolectric.annotation.Config
 
 /**
  * A downloaded file the model loader refuses ends on the error card instead of the viewer's
- * spinner. Retry clears the cache entry before downloading the model again.
+ * spinner. Retry keeps the cached model after a memory failure and replaces unreadable files.
  *
  * The Filament scene needs a device, so a stand-in fills the viewer slot of
  * [GalleryModelViewerStages]: it "decodes" the file by reading its text and reports a failure
@@ -148,6 +148,38 @@ class GalleryViewerDecodeFailureTest {
         rule.onNodeWithTag(SPINNER).assertDoesNotExist()
         assertEquals(1, source.downloads.get())
         assertTrue("the neighbouring model stays cached", neighbour.exists())
+    }
+
+    @Test
+    fun `Retry reopens the cached model after an out of memory error`() {
+        assertRetryUsesCachedModel(OutOfMemoryError("external buffer"))
+    }
+
+    @Test
+    fun `Retry reopens the cached model when a nested cause is an out of memory error`() {
+        assertRetryUsesCachedModel(IllegalArgumentException("decode", IllegalStateException(OutOfMemoryError())))
+    }
+
+    private fun assertRetryUsesCachedModel(failure: Throwable) {
+        val source = CachingSource(cache.newFile("cached.glb").apply { writeText("original bytes") })
+        rule.setContent {
+            SceneViewDemoTheme {
+                GalleryModelViewerStages(MODEL, source, onDismiss = {}) { file, _, _, _, onLoadFailed ->
+                    if (source.requests.get() == 1) {
+                        LaunchedEffect(file) { onLoadFailed(failure) }
+                    } else {
+                        Text(remember(file) { file.readText() }, Modifier.testTag(SCENE))
+                    }
+                }
+            }
+        }
+
+        rule.waitUntil(TIMEOUT_MS) { rule.onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("Retry").performClick()
+        rule.waitUntil(TIMEOUT_MS) { rule.onAllNodesWithTag(SCENE).fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithText("original bytes").assertIsDisplayed()
+        assertEquals(2, source.requests.get())
+        assertEquals(0, source.downloads.get())
     }
 
     @Test

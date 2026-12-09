@@ -8,6 +8,7 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import io.github.sceneview.math.Position
 import java.io.File
+import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,6 +43,7 @@ class SpatialAudioPlayerTest {
         val speedChanges = mutableListOf<Float>()
         val speedsAtStart = mutableListOf<Float?>()
         var reportedPlaying: Boolean? = null
+        var beforeNextStart: (() -> Unit)? = null
         var gainAtSpeedChange = 0f to 0f
             private set
 
@@ -51,6 +53,8 @@ class SpatialAudioPlayerTest {
         @Implementation
         protected override fun start() {
             speedsAtStart += speedChanges.lastOrNull()
+            beforeNextStart?.invoke()
+            beforeNextStart = null
             super.start()
         }
 
@@ -185,9 +189,7 @@ class SpatialAudioPlayerTest {
 
         // Finish on the native side. Android looks up the listener when it delivers the
         // event on the main looper, even if another play() ran in the meantime.
-        native.doStop()
-        native.state = State.PLAYBACK_COMPLETED
-        Handler(main).post { native.onCompletionListener.onCompletion(mp) }
+        queueNativeCompletion(mp)
         player.play()
         assertTrue(native.isReallyPlaying)
         shadowOf(main).idle()
@@ -198,6 +200,75 @@ class SpatialAudioPlayerTest {
         assertFalse(native.isReallyPlaying)
         assertFalse(player.isPlayingState.value)
         player.destroy()
+    }
+
+    @Test
+    fun `a completion queued inside the next start leaves the replay playing and pausable`() {
+        val player = player(AudioFalloff.Inverse(), volume = 1f)
+        val native = replayAsPreviousClipEnds(player)
+        assertTrue(native.isReallyPlaying)
+        assertTrue(player.isPlayingState.value)
+        player.setPitch(1.25f)
+        assertEquals(1.25f, native.speedChanges.last(), 0f)
+
+        player.pause()
+        assertEquals(State.PAUSED, native.state)
+        assertFalse(native.isReallyPlaying)
+        player.destroy()
+    }
+
+    @Test
+    fun `stop still pauses the replay if isPlaying lags during the old completion`() {
+        val player = player(AudioFalloff.Inverse(), volume = 1f)
+        val native = replayAsPreviousClipEnds(player, reportedPlayingOnDelivery = false)
+        val main = shadowOf(Looper.getMainLooper())
+        main.idleFor(Duration.ofMillis(100))
+        assertTrue(native.isReallyPlaying)
+        assertTrue(native.currentPositionRaw > 0)
+
+        player.stop()
+        main.idle()
+        assertEquals(State.PAUSED, native.state)
+        assertFalse(native.isReallyPlaying)
+        assertEquals(0, native.currentPositionRaw)
+        player.destroy()
+    }
+
+    @Test
+    fun `a live pitch change reaches a replay that was still starting at completion delivery`() {
+        val player = player(AudioFalloff.Inverse(), volume = 1f)
+        val native = replayAsPreviousClipEnds(player, reportedPlayingOnDelivery = false)
+
+        native.reportedPlaying = null
+        player.setPitch(1.25f)
+        assertTrue(player.isPlayingState.value)
+        assertEquals(1.25f, native.speedChanges.last(), 0f)
+        player.destroy()
+    }
+
+    private fun replayAsPreviousClipEnds(
+        player: SpatialAudioPlayer,
+        reportedPlayingOnDelivery: Boolean? = null,
+    ): SpeedStartingPlayer {
+        val mp = nativePlayer(player)
+        val native = shadowOf(mp) as SpeedStartingPlayer
+        val main = shadowOf(Looper.getMainLooper())
+        player.play()
+        main.idle()
+        // The old clip ends inside the second play(), just before the native restart.
+        // Deliver only the notification after start() has returned.
+        native.beforeNextStart = { queueNativeCompletion(mp) }
+        player.play()
+        native.reportedPlaying = reportedPlayingOnDelivery
+        main.idle()
+        return native
+    }
+
+    private fun queueNativeCompletion(mp: MediaPlayer) {
+        val native = shadowOf(mp)
+        native.doStop()
+        native.state = State.PLAYBACK_COMPLETED
+        Handler(Looper.getMainLooper()).post { native.onCompletionListener.onCompletion(mp) }
     }
 
     @Test
