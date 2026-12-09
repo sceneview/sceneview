@@ -15,7 +15,7 @@
 - AR Pool switches between a 1:10 tabletop and 1:1 garden view with m²/m³ measurements.
 - Collaborative co-design now uses real PBR furniture, while Cosmos adds time warp and recenter controls.
 - Rolling Balls adds brushed brass, studio colours, wood finishes, and a five-ball burst.
-- Restored the glTF geometry contract checker/normalizer, Blender studio preview renderer, Neon Sketchfab ingestion helper, and a generic KTX2/meshopt asset pass that were removed with visual revert #5381; the rejected visuals remain reverted.
+- Restored internal asset tooling (glTF geometry checker and normalizer, Blender preview renderer, Sketchfab ingestion helper, KTX2/meshopt asset pass) removed in #5381.
 - Demo: new "Atelier" look — ink primary actions on paper, a warm ink dark mode, cobalt kept for indicators, Newsreader display titles and Inter for UI text (downloadable fonts with system fallbacks).
 - Demo app: the launcher icon keeps its cube on a SceneView cobalt (`#1346D1`) background, in light and dark, so it no longer fades into a light home screen. Adaptive, monochrome, legacy and Play Store icons updated together.
 - sceneview.dev playground: a shorter header puts the 3D stage on the first screen at 1440×900 (it started at 570 px, now 360 px), and the dragon is framed closer and lit brighter.
