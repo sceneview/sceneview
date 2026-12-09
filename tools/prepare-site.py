@@ -32,7 +32,7 @@ def github_stars():
         return ''
 
 
-def prepare(source, properties, deprecation=Path(__file__).resolve().parents[1] / "DEPRECATION.md"):
+def prepare(source, properties, deprecation=Path(__file__).resolve().parents[1] / "DEPRECATION.md", versions_toml=Path(__file__).resolve().parents[1] / "gradle/libs.versions.toml"):
     matches = re.findall(r'^VERSION_NAME\s*=\s*(\S+)\s*$', properties.read_text(), re.M)
     if len(matches) != 1 or not re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][\w.-]+)?', matches[0]):
         raise ValueError('Expected one valid VERSION_NAME in gradle.properties')
@@ -42,10 +42,14 @@ def prepare(source, properties, deprecation=Path(__file__).resolve().parents[1] 
     demo_eol = re.search(r'^\| SceneView Demo for iOS[^\n]*?\| (\d+\.\d+\.\d+) \|', policy, re.M)
     if not sdk_eol or not demo_eol:
         raise ValueError('Missing canonical package/demo retirement versions in DEPRECATION.md')
+    filament_web = re.search(r'^filamentWeb\s*=\s*"(\d+\.\d+\.\d+(?:[-+][\w.-]+)?)"\s*$', versions_toml.read_text(), re.M)
+    if not filament_web:
+        raise ValueError('Missing canonical filamentWeb version in gradle/libs.versions.toml')
     replacements = {'{{GITHUB_STARS}}': github_stars(),
                     '{{SCENEVIEW_VERSION}}': version,
                     '{{SCENEVIEW_EOL_VERSION}}': sdk_eol[1],
-                    '{{SCENEVIEW_APPLE_DEMO_VERSION}}': demo_eol[1]}
+                    '{{SCENEVIEW_APPLE_DEMO_VERSION}}': demo_eol[1],
+                    '{{FILAMENT_WEB_VERSION}}': filament_web[1]}
     for path in source.rglob('*.html'):
         text = path.read_text()
         for token, value in replacements.items():
@@ -61,5 +65,6 @@ if __name__ == '__main__':
     parser.add_argument('--source', type=Path, default=Path('website-static'))
     parser.add_argument('--properties', type=Path, default=Path('gradle.properties'))
     parser.add_argument("--deprecation", type=Path, default=Path(__file__).resolve().parents[1] / "DEPRECATION.md")
+    parser.add_argument("--versions-toml", type=Path, default=Path(__file__).resolve().parents[1] / "gradle/libs.versions.toml")
     args = parser.parse_args()
-    prepare(args.source, args.properties, args.deprecation)
+    prepare(args.source, args.properties, args.deprecation, args.versions_toml)
