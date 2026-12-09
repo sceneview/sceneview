@@ -1,4 +1,6 @@
 """Tests for xcresult_failures.py (#5510)."""
+import contextlib
+import io
 import os
 import sys
 import unittest
@@ -35,12 +37,18 @@ class XcresultFailuresTest(unittest.TestCase):
         self.assertEqual(xcresult_failures.failed_tests({}), [])
 
     def test_report_counts_and_names_each_failure(self):
-        lines = xcresult_failures.report(xcresult_failures.failed_tests(TREE), "iOS demo unit tests")
+        # Swallow the `::warning` lines: printed in CI they would become real
+        # annotations on the run.
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            lines = xcresult_failures.report(xcresult_failures.failed_tests(TREE), "iOS demo unit tests")
+        self.assertIn("::warning title=iOS demo unit tests failed::testD(): no failure message",
+                      printed.getvalue())
         self.assertEqual(lines[0], "Failing iOS demo unit tests: 2")
         self.assertIn("- `testD()`: no failure message", lines)
 
     def test_missing_bundle_never_fails_the_step(self):
-        self.assertEqual(xcresult_failures.main(["x", "/nonexistent.xcresult"]), 0)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(xcresult_failures.main(["x", "/nonexistent.xcresult"]), 0)
 
 
 if __name__ == "__main__":

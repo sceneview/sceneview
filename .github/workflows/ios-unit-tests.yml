@@ -66,8 +66,14 @@ jobs:
       # run on the macOS host: no simulator needed.
       - name: SceneViewSwift tests (swift test)
         working-directory: SceneViewSwift
-        run: swift test 2>&1 | tail -80; exit "${PIPESTATUS[0]}"
         shell: bash
+        # Full output to a file; the log keeps the suite verdicts, the
+        # failures and the end, so a suite that never ran is visible.
+        run: |
+          swift test > swift-test.log 2>&1 && status=0 || status=$?
+          grep -E "^Test Suite '.*' (passed|failed)|error:|Executed [0-9]+ tests" swift-test.log || true
+          tail -20 swift-test.log
+          exit "$status"
 
       # The demo's test target is hosted by the app, so it needs a simulator.
       # Resolved by UDID after CoreSimulator is ready (#3174); the assignment
@@ -101,7 +107,6 @@ jobs:
         working-directory: samples/ios-demo
         shell: bash
         run: |
-          set -o pipefail
           xcodebuild test \
             -project SceneViewDemo.xcodeproj \
             -scheme SceneViewDemo \
@@ -111,7 +116,10 @@ jobs:
             -skipPackagePluginValidation \
             -resultBundlePath DemoTests.xcresult \
             CODE_SIGNING_ALLOWED=NO \
-            2>&1 | tail -200
+            > demo-tests.log 2>&1 && status=0 || status=$?
+          grep -E "^Test Suite '.*' (passed|failed)|error:|Executed [0-9]+ tests|\*\* TEST" demo-tests.log || true
+          tail -20 demo-tests.log
+          exit "$status"
 
       - name: List failing demo unit tests
         if: always()
