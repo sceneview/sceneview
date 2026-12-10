@@ -609,13 +609,25 @@ class PublicContentTests(unittest.TestCase):
             self.assertIsNone(h(note), note)
         self.assertEqual(h('- New "Atelier" look on Android and iOS — ink primary actions on paper.'),
                          'New look on Android and iOS.')
+        # A ": " or " — " scope that names a demo is the demo's whatever else it names, and the named look decides
+        # before it loses its name.
+        for note in ('- `model-viewer` demo: titles use Newsreader at 32 px.', '- Compose demo: titles use Geist at 14 px.',
+                     '- SDK samples: cards use Geist at 14 px.', '- iOS demo (SketchfabService): cards use Geist at 14 px.',
+                     '- New "Atelier" look for the iOS app, with ink primary actions on paper.',
+                     '- iOS: new "Atelier" look with ink primary actions on paper.',
+                     '- The "Night" theme on Android uses color roles and state layers.'):
+            self.assertIsNone(h(note), note)
+        self.assertEqual(h('- `model-viewer` demo: Recenter flies from the current pose (it started at 570 px, now 360 px).'),
+                         '`model-viewer` demo: Recenter flies from the current pose.')
         # An asset with a longer extension, or an asset folder, is the library's; a UI label with a placeholder or
         # markup, and a file name in capitals, are not API names; a call and type arguments still are.
         for note in ('- Pose detection loads `https://sceneview.dev/models/pose.tflite`.',
                      '- Quick Look opens `https://sceneview.dev/models/chair.reality`.',
                      '- Environments now load from `https://sceneview.dev/environments/`.',
                      '- Pose detection loads `https://sceneview.dev/ml/pose.tflite`.',
-                     '- `Box(1f)` matches the website.', '- `Node<T>` matches the website.'):
+                     '- `Box(1f)` matches the website.', '- `Node<T>` matches the website.',
+                     '- `Position(0f, 1f, 0f)` matches the website.', '- `Text("Hello world")` matches the website.',
+                     '- `Scene { ModelNode() }` matches the website.', '- `Node<out T>` matches the website.'):
             self.assertEqual(h(note), note[2:], note)
         for note in ('- The `Open {model}` button moved on the website.', '- The `Home<br>` link moved on the website.',
                      '- `Three.JS` was removed from the website.'):
@@ -634,7 +646,9 @@ class PublicContentTests(unittest.TestCase):
                      '- Website: the consent dialog remembers your answer for a year.',
                      '- Website: the privacy page names every third party the SDK calls.',
                      '- Website: the cookie banner sets no cookies until you accept.',
-                     '- Website: the privacy page lists the IP address it keeps.'):
+                     '- Website: the privacy page lists the IP address it keeps.',
+                     '- Website: the cookie banner is gone: analytics data is no longer sent.',
+                     '- Website: the cookie banner is gone: the site does not track you.'):
             self.assertNotEqual(site(note), [], note)
         for note in ('- Website: the privacy link sets its id for anchors.', '- Website: the privacy page sets what the header shows.',
                      '- Website: the privacy page lists its section ids in the sidebar.'):

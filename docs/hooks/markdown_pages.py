@@ -163,9 +163,9 @@ PRIVACY_DATA = (r"(?:cookies?|data|analytics|events?|identifiers?|(?-i:IDs?|IP)|
 PRIVACY_FACT = re.compile(r"\b(?:collect\w*|stor(?:e|es|ed|ing|age)|asks?|asked|sends?|sent|shar(?:e|es|ed|ing)|tracks?|tracked"
                           r"|remember\w*|refus\w*|accept\w*|declin\w*|delet\w*|retain\w*|anonymi\w*|records?|recorded|lists?"
                           r"|listed|names|says|explains?|describes?)(?:\s+(?!(?:and|or|but)\b)[\w'-]+){0,3}?\s+" + PRIVACY_DATA
-                          + r"|\b" + PRIVACY_DATA + r"\s+(?:is|are|was|were|gets?|stays?)\s+(?:not\s+|never\s+|only\s+)?"
+                          + r"|\b" + PRIVACY_DATA + r"\s+(?:is|are|was|were|gets?|stays?)\s+(?:not\s+|never\s+|only\s+|no longer\s+)?"
                           r"(?:collected|stored|sent|shared|tracked|remembered|recorded|logged|kept|retained|deleted|anonymi\w+)"
-                          r"|\bsets? (?:no )?cookies?\b|\btrack(?:s|ed)\b|\bopt(?:s|ed)?[- ](?:in|out)\b|\bnothing is\b", re.I)
+                          r"|\bsets? (?:no )?cookies?\b|\btrack(?:s|ed)\b|\b(?:not|never|no longer)\s+tracks?\b|\bopt(?:s|ed)?[- ](?:in|out)\b|\bnothing is\b", re.I)
 # An API name in a code span makes a note one about the SDK, whatever address it names: "`DEFAULT_IBL_URL` now points
 # at sceneview.dev". A type with a case change in its name ("`ARSceneView`", "`HDRLoader`", "`SceneView { }`"), a
 # member of a type ("`Node.worldScale`"), a nested type ("`View.BloomOptions`", "`Texture.Builder()`"), a constant, a
@@ -176,7 +176,7 @@ PRIVACY_FACT = re.compile(r"\b(?:collect\w*|stor(?:e|es|ed|ing|age)|asks?|asked|
 FILE_TYPES = r"(?:js|mjs|cjs|ts|kt|kts|swift|glb|gltf|usdz|ktx|hdr|png|jpe?g|webp|svg|html?|css|json|md|txt|py|sh|ya?ml|xml)"
 API_NAME = re.compile(r"`(?:[A-Z][A-Za-z0-9]*?(?:[a-z0-9][A-Z]|[A-Z][a-z])\w*|[A-Z][A-Z0-9]*_[A-Z0-9_]+|[a-z][a-z0-9]*[A-Z]\w*"
                       r"|[A-Z]\w*\.(?!" + FILE_TYPES + r"\b)[a-z]\w*|[A-Z]\w*\.(?!(?i:" + FILE_TYPES + r")\b)[A-Z]\w*"
-                      r"|[A-Z][a-z0-9]*(?=\s?\{\s?\}|\([^`\s)]*\)|<[A-Z])"
+                      r"|[A-Z][a-z0-9]*(?=\s?\{(?:\s[^`]*)?\}|\([^`)]*\)|<(?:(?:in|out)\s)?[A-Z])"
                       r"|[a-z]\w*(?:\.\w+)+\(\)|[a-z]\w*(?:\.[a-z]\w*)*\.[A-Z]\w*)"
                       r"(?:\(\))?(?:\s?\{[^`]*|\([^`]*|<[^`]*|\.(?!" + FILE_TYPES + r"\b)[A-Za-z_][^`]*)?`")
 # The start of a note whose subject is the website: "Website: …", "The website's home hero film …", "Old website
@@ -553,13 +553,16 @@ def showcase(sentence):
     in the text after it, or beside a named look ('New "Atelier" look on Android and iOS'), does not make it the
     library's."""
     code = re.search(r"`|\b[A-Z][a-z0-9]+[A-Z]\w*", sentence)  # a code span or a type name: the note is the library's
-    scope = re.match(r"(.{1,40}?)(?::\s|\s[—–]\s)", sentence) or (
-        None if code else re.match(r"(.{1,40}?)(?<!\bvs)(?<!\be\.g)(?<!\bi\.e)(?<!\bincl)(?<!\betc)\.\s", sentence))
-    label = scope[1] if scope else sentence
+    scope = re.match(r"(.{1,40}?)(?::\s|\s[—–]\s)", sentence)
+    if scope and SHOWCASE.search(scope[1]):
+        return True  # "`model-viewer` demo: …", "iOS demo (SketchfabService): …"
+    title = None if scope or code else re.match(
+        r"(.{1,40}?)(?<!\bvs)(?<!\be\.g)(?<!\bi\.e)(?<!\bincl)(?<!\betc)\.\s", sentence)
+    label = (scope or title)[1] if scope or title else sentence
     named = LIBRARY.search(PLATFORM.sub("", label))
-    platform = PLATFORM.search(label) and not SHOWCASE.search(label) and not NAMED_LOOK.search(sentence)
-    if scope and SHOWCASE.search(label) and not named:
+    if title and SHOWCASE.search(label) and not named:
         return True
+    platform = PLATFORM.search(label) and not SHOWCASE.search(label) and not NAMED_LOOK.search(sentence)
     return not (code or named or platform) and bool(DESIGN_VOICE.search(sentence))
 
 
@@ -691,8 +694,11 @@ def highlight(bullet, version=None, warn=None):
         if BENCH.search(candidate) or LEANS_ON_PREVIOUS.search(candidate) or website(candidate):
             marked = True
             continue
+        # Whether the note is a demo's or the website's is read before its design detail goes: a named look is a
+        # design word, and once it is "a new look" a platform beside it would make the note look like the library's.
+        shown = showcase(candidate)
         candidate = without_design(candidate)
-        if showcase(candidate) and design(candidate):
+        if shown and design(candidate):
             marked = True
             continue
         if fragment(candidate):
