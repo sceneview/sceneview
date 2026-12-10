@@ -980,6 +980,8 @@ body .vp-sample img { background:var(--surface-raised); }
 :is(.code-block,.code-card) pre::-webkit-scrollbar{height:6px;}
 :is(.code-block,.code-card) pre::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--text-dim) 40%,transparent);border-radius:999px;}
 /* Where a line runs on, its letters fade out at that edge (v2.js sets the marks); without scripts the edge shadows above remain. */
+/* Once marked, the fade replaces the edge shadows: they would show through it as a grey band. */
+:is(.code-block,.code-card,.hero-relight-code) pre:is([data-scroll-more],[data-scroll-prev]){background-image:none;}
 :is(.code-block,.code-card,.hero-relight-code) pre[data-scroll-more]{-webkit-mask-image:linear-gradient(to left,transparent,#000 36px);mask-image:linear-gradient(to left,transparent,#000 36px);}
 :is(.code-block,.code-card,.hero-relight-code) pre[data-scroll-prev]:not([data-scroll-more]){-webkit-mask-image:linear-gradient(to right,transparent,#000 24px);mask-image:linear-gradient(to right,transparent,#000 24px);}
 :is(.code-block,.code-card,.hero-relight-code) pre[data-scroll-prev][data-scroll-more]{-webkit-mask-image:linear-gradient(to right,transparent,#000 24px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,transparent,#000 24px,#000 calc(100% - 36px),transparent);}
