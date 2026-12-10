@@ -90,7 +90,7 @@ body .relight-pills{gap:var(--space-12);}
 body .relight-pills button[aria-pressed=true]{background:var(--inverse);color:var(--on-inverse);}body .model-pills button[aria-pressed=true]{background:var(--inverse);color:var(--on-inverse);}
 body .model-pills{gap:var(--space-12);border:0;}
 body .model-pills button{border:1px solid var(--outline);}
-body .playground-poster{object-fit:cover;border-radius:var(--radius-media);}
+body .playground-poster{object-fit:cover;border-radius:var(--radius-media);}body .playground-poster.is-scene-frame{object-fit:contain;}
 body[data-sheet-scene-lab] :is(.bar,main){max-width:var(--grid);margin-inline:auto;padding-inline:var(--gutter);gap:var(--space-12);}
 body[data-sheet-scene-lab] .bar{padding-block:var(--space-24);}
 body[data-sheet-view] .vp-container{max-width:var(--grid);}

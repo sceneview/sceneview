@@ -230,14 +230,16 @@ test('syntax tokens have AA contrast in both themes and code remains copyable', 
 // This catches a wrong entry point/options, missing ready state and UI wiring
 // without claiming to validate Filament's GPU rendering.
 function element(dataset={}) {
+  const classes=new Set();
   return {dataset,hidden:false,disabled:false,textContent:'',href:'',listeners:{},attributes:{},
+    classList:{add:name=>classes.add(name),remove:name=>classes.delete(name),contains:name=>classes.has(name),toggle:(name,force)=>{const on=force===undefined?!classes.has(name):Boolean(force);if(on)classes.add(name);else classes.delete(name);return on;}},
     addEventListener(type,callback){this.listeners[type]=callback;},
     setAttribute(name,value){this.attributes[name]=value;},
     async emit(type,event={}){await this.listeners[type]?.(event);},
   };
 }
 const relightButtons = [...read('playground.html').matchAll(/<button([^>]*data-ibl[^>]*)>([^<]*)</g)].map(m=>({...attrs(m[1]), label:m[2]}));
-async function fixture({intersection, theme} = {}) {
+async function fixture({intersection, theme, initialChoice} = {}) {
   const canvas=Object.assign(element(),{clientWidth:800,clientHeight:600});
   const credit=Object.assign(element(),{textContent:'Animated Phoenix · NORBERTO-3D · CC BY 4.0',href:'https://sketchfab.com/phoenix'});
   const search=element(), searchStatus=element(), poster=element(), sceneCode=element(), status=element(), error=element(), detail=element();error.querySelector=()=>detail;
@@ -245,7 +247,8 @@ async function fixture({intersection, theme} = {}) {
   const presets=relightButtons.map(b=>Object.assign(element(Object.fromEntries(Object.entries(b).filter(([k])=>k.startsWith('data-')).map(([k,v])=>[k.slice(5).replace(/-(\w)/g,(_,c)=>c.toUpperCase()),v]))),{textContent:b.label}));
   const pills=options.map(o=>element({model:o.value}));
   const domOptions=options.map(o=>({value:o.value,textContent:o.label,dataset:{src:o['data-src'],author:o['data-author'],license:o['data-license'],source:o['data-source']}}));
-  const choice=Object.assign(element(),{options:domOptions,value:'phoenix',replaceChildren(...options){this.options=options;},add(option){this.options.push(option);},querySelector(){return null;}});
+  if (initialChoice) { poster.src='/assets/posters/playground-phoenix.webp'; poster.classList.add('is-scene-frame'); }
+  const choice=Object.assign(element(),{options:domOptions,value:initialChoice||'phoenix',replaceChildren(...options){this.options=options;},add(option){this.options.push(option);},querySelector(){return null;}});
   Object.defineProperty(choice,'selectedOptions',{get(){return this.options.filter(o=>o.value===this.value);}});
   const clip=Object.assign(element(),{options:[],replaceChildren(){this.options=[];},add(option){this.options.push(option);}});
   const classes=new Set();
@@ -414,15 +417,24 @@ test('preset clicks call real environment API; latest wins and failures retain t
 });
 
 test('the poster studio follows the site theme before the scene answers', async () => {
-  // The phoenix poster has a dark studio baked in; the light site shows its light twin.
-  assert.equal((await fixture({theme:'light'})).poster.src,'/assets/posters/phoenix-web-light.webp');
+  // The phoenix poster is transparent: one file for both themes.
+  assert.equal((await fixture({theme:'light'})).poster.src,'/assets/posters/playground-phoenix.webp');
   const dark=await fixture({theme:'dark'});
-  assert.equal(dark.poster.src,'/assets/posters/phoenix-web.webp');
+  assert.equal(dark.poster.src,'/assets/posters/playground-phoenix.webp');
   dark.choice.value='dragon';await dark.choice.emit('change');
   assert.equal(dark.poster.src,'/assets/posters/dragon-web-dark.webp');
+  // Only the scene-framed phoenix poster is shown whole; a studio poster keeps filling the stage.
+  assert.equal(dark.poster.classList.contains('is-scene-frame'),false);
+  dark.choice.value='phoenix';await dark.choice.emit('change');
+  assert.equal(dark.poster.src,'/assets/posters/playground-phoenix.webp');
+  assert.equal(dark.poster.classList.contains('is-scene-frame'),true);
   const light=await fixture({theme:'light'});
   light.choice.value='dragon';await light.choice.emit('change');
   assert.equal(light.poster.src,'/assets/posters/dragon-web.webp');
+  // A sample the browser restored before the script ran gets its own poster, filling the stage.
+  const restored=await fixture({theme:'light',initialChoice:'dragon'});
+  assert.equal(restored.poster.src,'/assets/posters/dragon-web.webp');
+  assert.equal(restored.poster.classList.contains('is-scene-frame'),false);
 });
 
 test('a failed animation envelope is not cached and the next load fetches it again', async () => {

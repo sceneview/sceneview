@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Website: the playground poster is the scene's first frame.** The phoenix poster was a larger, cropped studio picture, so the bird shrank and the background changed at the tap. It is now rendered from the scene itself (same framing, transparent, one file for both themes) and shown whole where the canvas draws, with the "View in 3D" button at the foot of the frame on a phone.
