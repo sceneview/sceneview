@@ -12,6 +12,9 @@ Add `io.github.sceneview:sceneview-compose:{{ sceneview_version }}` to `commonMa
 Both targets render with Filament. The desktop JVM viewer is **Alpha**, uses filament-kmp and requires **JDK 21+**. Test it on each desktop OS you ship.
 On iOS, the same composable displays a placeholder unless the host app supplies a RealityKit bridge.
 
+!!! warning "Platform maturity: Alpha (JDK 21+ desktop, placeholder on iOS)"
+    Desktop JVM rendering is **Alpha** and requires **JDK 21+** (test on each desktop OS you ship). On iOS, `SceneViewer` renders a visible placeholder unless the host registers a `SceneViewerBridge`.
+
 ## Add the viewer
 
 With Maven Central configured, add the viewer to your shared module's `commonMain` dependencies. It resolves for Android, desktop JVM, `iosArm64` and `iosSimulatorArm64`. A module that also targets `wasmJs`, `js` or `iosX64` needs the dependency in an intermediate source set that excludes those targets.
@@ -56,13 +59,10 @@ base type from `mimeType` and drops any parameters. If the base type is missing
 or invalid, the viewer checks the file signature, then the filename extension.
 A PNG named `.webp` therefore loads as PNG when the model omits `mimeType`.
 
-Use self-contained models for GLB, `ModelSource.Bytes` and `ModelSource.Url`.
-A texture available only as WebP does not render on desktop. Include a PNG or
-JPEG source for that texture.
-
-Android and desktop limit each model downloaded by `ModelSource.Url` to 64 MiB.
-Desktop allows up to 64 concurrent model downloads. Set the JVM property
-`kotlinx.coroutines.io.parallelism` to a lower value to reduce that limit.
+!!! tip "Desktop asset and download limits"
+    - Use self-contained models for GLB, `ModelSource.Bytes`, and `ModelSource.Url`.
+    - **No WebP-only textures on desktop**: a texture available only as WebP does not render on desktop — include a PNG or JPEG source for that texture.
+    - **Download caps**: Android and desktop limit each model downloaded by `ModelSource.Url` to **64 MiB**, and desktop allows up to **64 concurrent downloads** (lower via the `kotlinx.coroutines.io.parallelism` JVM property).
 
 ## Run the sample
 
@@ -78,7 +78,8 @@ The sample builds against the SDK source. In your own app, use the published Mav
 
 ## What iOS gets
 
-The iOS implementation draws a visible notice until the host registers `SceneViewerBridge.factory`. Register it before the first composition. Compose then calls the factory to create and update the native `UIView` that renders the scene. The retained RealityKit host uses SceneViewSwift, whose final release was `v4.68.0`. Adding the Maven dependency alone gives an iOS app no renderer. With the bridge, the retained SceneViewSwift host opens a GLB through its own glTF importer, since RealityKit itself does not read glTF; morph targets show the base shape. [iOS implementation](https://github.com/sceneview/sceneview/blob/main/sceneview-compose/src/iosMain/kotlin/io/github/sceneview/compose/SceneViewer.ios.kt) · [Bridge contract](https://github.com/sceneview/sceneview/blob/main/sceneview-compose/src/iosMain/kotlin/io/github/sceneview/compose/SceneViewerBridge.kt) · [Apple SDK end of life](end-of-life.md)
+!!! note "iOS RealityKit bridge (SceneViewerBridge)"
+    Adding the Maven dependency alone gives an iOS app no renderer: the iOS implementation draws a visible notice until the host registers `SceneViewerBridge.factory` before first composition. Compose then calls the factory to create and update the native `UIView` that renders the scene. The retained RealityKit host uses SceneViewSwift, whose final release was `v4.68.0`, and opens a GLB through its own glTF importer since RealityKit itself does not read glTF (morph targets show the base shape). [iOS implementation](https://github.com/sceneview/sceneview/blob/main/sceneview-compose/src/iosMain/kotlin/io/github/sceneview/compose/SceneViewer.ios.kt) · [Bridge contract](https://github.com/sceneview/sceneview/blob/main/sceneview-compose/src/iosMain/kotlin/io/github/sceneview/compose/SceneViewerBridge.kt) · [Apple SDK end of life](end-of-life.md)
 
 ## What else can I share?
 
