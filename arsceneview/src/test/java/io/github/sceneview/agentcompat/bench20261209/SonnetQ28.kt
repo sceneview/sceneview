@@ -11,7 +11,7 @@
 //   createAnchorOrNull, AnchorNode, CubeNode, rememberEngine, rememberMaterialLoader,
 //   rememberModelLoader, rememberNodes, rememberOnGestureListener.
 // Omitted from the answer: its `planeRenderer = childNodes.isEmpty()` toggle snippet (the
-//   same form is compiled in other fixtures).
+//   close form `planeRenderer = planeRenderer` is compiled in SonnetQ05).
 // Compile-only: nothing here runs.
 package io.github.sceneview.agentcompat.bench20261209.sonnet.q28
 

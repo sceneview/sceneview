@@ -1,10 +1,10 @@
 // Calls that AI assistants commonly generate for SceneView (#5216), though they were never part
 // of a published API.
 //
-// Each shim keeps one such call compiling and points to the 4.x form through `ReplaceWith`.
+// Each shim makes one such call compile and points to the 4.x form through `ReplaceWith`.
 // They are extension functions, so they are reachable through the import the IDE offers:
 // `import io.github.sceneview.stopAnimation` or `import io.github.sceneview.createKTX1Environment`.
-// Additions only: no 4.x signature changes. The code they keep compiling is under
+// Additions only: no 4.x signature changes. The code they make compile is under
 // `src/test/java/io/github/sceneview/agentcompat/bench20261209/` (the 2026-12-09 agent bench).
 package io.github.sceneview
 
