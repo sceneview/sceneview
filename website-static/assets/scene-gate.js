@@ -97,7 +97,10 @@
       await load();
       const canvas = node.matches('canvas') ? node : document.createElement('canvas');
       if (canvas !== node) { canvas.setAttribute('aria-label', `${name} in 3D. Drag to orbit.`); slot.append(canvas); }
-      const viewer = await SceneView.create(canvas, options);
+      const createOptions = (options && ('backgroundColor' in options || 'transparent' in options))
+        ? options
+        : Object.assign({transparent: true}, options);
+      const viewer = await SceneView.create(canvas, createOptions);
       active = {viewer, canvas, slot, node, url, options};
       viewer.setPixelRatio(1.5);
       await viewer.loadModel(url);
