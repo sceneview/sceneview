@@ -16,8 +16,11 @@ import io.github.sceneview.math.Position2
  * The mesh has no thickness: [ShapeNode] does not extrude the outline into a solid.
  *
  * The shape can be defined by a polygon path (list of 2D points or an Android [android.graphics.Path]),
- * with optional holes and Delaunay triangulation points. The resulting flat mesh faces the given
- * [normal] direction and supports UV scaling via [uvScale].
+ * with optional holes and Delaunay triangulation points. The mesh lies in the node's local XY plane
+ * (z = 0) and its front face points towards +Z. [normal] only sets the shading normal of every
+ * vertex; it does not rotate the mesh (use the node rotation). With the default single-sided
+ * material the back face is culled: call `MaterialInstance.setDoubleSided(true)` to see both sides.
+ * UVs are scaled by [uvScale].
  *
  * Use this for custom 2D outlines, floor plans, or any arbitrary planar shape.
  *
