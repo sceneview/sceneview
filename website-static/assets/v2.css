@@ -684,8 +684,8 @@ p .text-link{font:inherit;}
 :is(.teams-form,.inspector) .select-control{width:100%;}
 .scene-activate{position:relative;z-index:20;inset:auto;transform:none;margin:var(--space-12) auto;display:block;max-width:calc(100% - var(--space-24));padding:var(--space-12) var(--space-24);border:1px solid var(--outline);border-radius:var(--radius-full);background:var(--primary);color:var(--on-primary);font:var(--web-small);white-space:nowrap;cursor:pointer;}
 .scene-activate:focus-visible{outline:2px solid var(--text);outline-offset:3px;}
-/* /open/: the opt-in button sits on the frame, over the status panel, not below the canvas. */
-body #viewer-stage.scene-pending>.scene-activate{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;z-index:2;}
+/* /open/ and /view: the canvas fills a stage that clips its overflow, so the opt-in sits on top of it. */
+body :is(#viewer-stage,#vp-stage).scene-pending>.scene-activate{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;z-index:2;}
 .sdk-demo-stage.scene-slot.scene-pending>.scene-activate{position:absolute;bottom:var(--space-16);left:50%;transform:translateX(-50%);margin:0;z-index:2;}
 body #viewer-stage.scene-pending #viewer-status{justify-content:flex-end;padding-bottom:var(--space-12);}
 /* /embed/ and /preview/: the same, centered on the 3D frame (here, not in their page sheets, which sit in an earlier layer). */
