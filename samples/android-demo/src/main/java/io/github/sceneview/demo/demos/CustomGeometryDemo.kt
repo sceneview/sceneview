@@ -92,7 +92,7 @@ import java.util.Locale
  *
  * Rebuilt from scratch for [#3423](https://github.com/sceneview/sceneview/issues/3423). The
  * demo it replaces composed built-in `SphereNode`s and `CylinderNode`s into a molecule and
- * extruded 2D polygons through `ShapeNode` — two built-in node types, no custom vertex
+ * drew flat 2D polygons through `ShapeNode` — two built-in node types, no custom vertex
  * anywhere, which is the one thing its name promised. The retired `custom-mesh` and `shape`
  * deep links still resolve here through
  * [io.github.sceneview.demo.DeepLinkRouter.DEMO_ID_ALIASES].
