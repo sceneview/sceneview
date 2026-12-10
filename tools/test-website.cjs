@@ -754,8 +754,21 @@ test('/open/ downloads a linked model once, and a phone opts in before the downl
   for (let i = 0; i < 6; i++) await new Promise(setImmediate);
   assert.equal(run.order.filter(o => o.startsWith('fetch')).length, 0, 'the superseded link never downloads');
   assert.deepEqual(run.loaded, ['blob:1']);
-  assert.match(read('assets/v2.css'), /#viewer-stage\.scene-pending>\.scene-activate\{position:absolute;top:50%/);
+  assert.match(read('assets/v2.css'), /:is\(#viewer-stage,#vp-stage\)\.scene-pending>\.scene-activate\{position:absolute;top:50%/);
   assert.match(read('assets/v2.css'), /#viewer-stage\.scene-pending #viewer-status\{justify-content:flex-end;/);
+});
+
+test('/view: the View in 3D button sits on the stage, not under the canvas it clips', () => {
+  // Shared /view links on a phone wait for the tap: the button is appended to the canvas's parent.
+  const page = read('view.html'), css = read('assets/v2.css'), sheet = read('assets/pages/view.css');
+  assert.match(page, /<div class="vp-stage" id="vp-stage">\s*<canvas id="vp-canvas"/);
+  assert.match(page, /SVSceneGate\.wait\(["']vp-canvas["']\)/);
+  // The stage clips its overflow and the canvas fills it: a button left in the flow is invisible.
+  assert.match(sheet, /\.vp-stage\{[^}]*overflow:hidden/);
+  const rule = css.match(/:is\(([^)]*)\)\.scene-pending>\.scene-activate\{([^}]*)\}/);
+  assert.ok(rule && rule[1].split(',').includes('#vp-stage'), 'the stage of /view positions the opt-in');
+  assert.match(rule[2], /position:absolute;top:50%;left:50%;transform:translate\(-50%,-50%\)/);
+  assert.match(rule[2], /z-index:2/);
 });
 
 test('/embed/ and /preview/: the poster and the View in 3D button sit on the 3D frame, the canvas keeps the frame', () => {
