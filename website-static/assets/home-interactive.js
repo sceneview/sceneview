@@ -74,7 +74,11 @@
         if (res.ok) {
           const {version} = await res.json();
           if (/^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(version)) {
-            tokens.forEach(el => { el.textContent = el.textContent.replaceAll('{{SCENEVIEW_VERSION}}', version); });
+            const fill = node => { node.nodeValue = node.nodeValue.replaceAll('{{SCENEVIEW_VERSION}}', version); };
+            tokens.forEach(el => {
+              const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+              while (walker.nextNode()) fill(walker.currentNode);
+            });
             document.querySelectorAll('[data-copy-text]').forEach(btn => {
               if (btn.dataset.copyText?.includes('{{SCENEVIEW_VERSION}}')) {
                 btn.dataset.copyText = btn.dataset.copyText.replaceAll('{{SCENEVIEW_VERSION}}', version);

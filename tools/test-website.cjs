@@ -1643,7 +1643,8 @@ test('a scene behind "View in 3D" keeps the frame it will draw in, with a poster
   const reserve = geometry.indexOf('.demo-frame .shape-count:empty::before{content:"0 shapes";visibility:hidden;}');
   assert.ok(reserve > 0 && reserve < geometry.indexOf('@media(max-width:820px)'), 'shape-count reserve outside the phone query');
   // The posters of the transparent scenes are transparent captures of them, so the frame does not flash dark in light mode.
-  for (const [page, poster] of [['ai-3d.html', 'perseverance-ai3d.webp'], ['ai-3d.html', 'phoenix-ai3d.webp'], ['web.html', 'perseverance-web.webp']]) {
+  for (const [page, poster] of [['ai-3d.html', 'perseverance-ai3d.webp'], ['ai-3d.html', 'phoenix-ai3d.webp'], ['ai-3d.html', 'waterbottle-ai3d.webp'],
+    ['ai-3d.html', 'shoe-ai3d.webp'], ['ai-3d.html', 'canon-ai3d.webp'], ['web.html', 'perseverance-web.webp']]) {
     assert.ok(read(page).includes(`class="scene-poster" src="/assets/posters/${poster}"`), `${page}: ${poster}`);
     const file = readFileSync(resolve(root, 'assets/posters', poster));
     assert.equal(file.toString('latin1', 12, 16), 'VP8X', poster);
@@ -1652,4 +1653,20 @@ test('a scene behind "View in 3D" keeps the frame it will draw in, with a poster
   assert.doesNotMatch(read('ai-3d.html') + read('web.html'), /thumb-web-demo\.webp|posters\/phoenix-web\.webp/);
   // The posters these pages used before stay served while a visitor's cached HTML (4 h at the edge) may still ask for them.
   for (const old of ['assets/demos-v4/thumb-web-demo.webp', 'assets/posters/phoenix-web.webp']) assert.ok(existsSync(resolve(root, old)), old);
+});
+
+test('the hero install lines break only at their hints and copy the exact Gradle line', () => {
+  const html = read('index.html');
+  for (const artifact of ['sceneview', 'sceneview-compose']) {
+    // The source carries the placeholder; the deploy runs these tests again once prepare-site.py has put the version in.
+    const version = String.raw`(?:\{\{SCENEVIEW_VERSION\}\}|\d+\.\d+\.\d+(?:-[\w.]+)?)`;
+    const shown = new RegExp(`<code data-version-text>implementation\\(<wbr>"io\\.github\\.<wbr>sceneview:<wbr>${artifact === 'sceneview' ? 'sceneview:' : '<span>sceneview-compose:</span>'}<wbr><span>${version}"\\)</span></code>`);
+    assert.match(html, shown, `${artifact}: hints and unbreakable segments`);
+    assert.match(html, new RegExp(`data-copy-text='implementation\\("io\\.github\\.sceneview:${artifact}:${version}"\\)'`), `${artifact}: copy text`);
+  }
+  const css = read('assets/v2.css');
+  assert.ok(css.includes('.hero-install-panel code:has(wbr){white-space:normal;overflow-wrap:normal;}'));
+  assert.ok(css.includes('.hero-install-panel code>span{white-space:nowrap;}'));
+  // The local-dev fill rewrites text nodes, so the hints survive it.
+  assert.match(read('assets/home-interactive.js'), /createTreeWalker\([^)]*SHOW_TEXT/);
 });
