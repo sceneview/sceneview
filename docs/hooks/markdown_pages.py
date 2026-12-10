@@ -261,7 +261,7 @@ PUBLIC_WORDING = (
     (re.compile(r"\ban honest, user-facing line\b"), "a clear, user-facing line"),
     (re.compile(r"\b([Hh])onest ((?:capability|demo-status) badges)\b"), lambda m: ("A" if m[1] == "H" else "a") + "ccurate " + m[2]),
     (re.compile(r"\bdocumentation is now honest\b"), "documentation is now accurate"),
-    (re.compile(r"\bSave to Photos is honest\b"), "Save to Photos reports whether the save worked"),
+    (re.compile(r"\band Save to Photos is honest\b"), "and after Save to Photos the controls no longer offer the moved file"),
     (re.compile(r"^Honest unavailable state, no fake success\."), "A clear unavailable state instead of a fake success."),
     (re.compile(r"^Honest gap, stated\b"), "Known gap, stated"),
     (re.compile(r"\bStrip lying\b"), "Remove inaccurate"),

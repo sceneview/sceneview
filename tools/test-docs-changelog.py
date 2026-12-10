@@ -986,6 +986,7 @@ class PublicContentTests(unittest.TestCase):
         # The maintainers' verdicts on the old state and their internal pass names stay in CHANGELOG.md.
         self.assertNotRegex(self.text, r'(?i)\b(?:honest(?:ly)?|truthful(?:ly)?|lying|Tier-S|god class|film-mode pass)\b')
         self.assertIn('Remove inaccurate "implemented" badges from the Flutter demo.', self.text)
+        self.assertIn('Screen recording stops when you leave the demo, and after Save to Photos the controls no longer offer the moved file.', self.text)
         self.assertIn('Documented that the Web renderer cannot recycle Filament entity ids', self.text)
 
     def test_headings_keep_version_and_date_and_categories_merge(self):
