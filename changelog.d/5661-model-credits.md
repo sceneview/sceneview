@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Model credits match the files we ship ([#5661](https://github.com/sceneview/sceneview/pull/5661)).** The Game Boy Classic is credited to Georg Klein (kleingeo), as its own file says, with a note that its Sketchfab page is offline. The Mosquito in Amber is credited as Khronos does, "Loïc Norgeot and Geoffrey Marchal for Sketchfab", and links the Sketchfab version that ships.
