@@ -552,12 +552,16 @@ test('the playground code tabs reuse the site pill tabs and its poster shows the
   }
   const spatial = read('assets/spatial.js');
   assert.match(spatial, /const posters = Object\.fromEntries\(\['phoenix', 'dragon', 'rover', 'dji', 'vespa', 'canon', 'triceratops'\]\n\s+\.map\(name => \[name, `\/assets\/posters\/playground-\$\{name\}\.webp`\]\)\);/);
-  assert.match(spatial, /const darkPosters = \{\};\n\s+const lightPosters = \{\};\n\s+const scenePosters = new Set\(Object\.keys\(posters\)\);/);
+  assert.match(spatial, /const narrowPosters = \{dji: '\/assets\/posters\/playground-dji-square\.webp'\};\n\s+const scenePosters = new Set\(Object\.keys\(posters\)\);/);
+  // The drone's square render, for a stage no wider than tall: alpha, 960 px, square.
+  const square = readFileSync(resolve(root, 'assets/posters/playground-dji-square.webp'));
+  assert.equal(square.toString('ascii', 12, 16), 'VP8X');
+  assert.ok(square[20] & 0x10, 'the square drone poster keeps its alpha');
+  assert.deepEqual([square.readUIntLE(24, 3) + 1, square.readUIntLE(27, 3) + 1], [960, 960]);
   // Every <option> of the sample list has its poster.
   for (const value of [...playground.matchAll(/<option value="([a-z]+)"[^>]*data-src=/g)].map(match => match[1])) {
     assert.ok(existsSync(resolve(root, `assets/posters/playground-${value}.webp`)), `the ${value} sample has a scene-frame poster`);
   }
-  assert.equal(existsSync(resolve(root, 'assets/posters/dragon-web.webp')), false);
   assert.equal(existsSync(resolve(root, 'assets/posters/phoenix-web-light.webp')), false);
   assert.match(read('assets/chrome.css'), /body \.playground-poster\.is-scene-frame\{object-fit:contain;\}/);
   const v2 = read('assets/v2.css');

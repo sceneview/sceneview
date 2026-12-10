@@ -707,8 +707,8 @@ body #viewer-stage.scene-pending #viewer-status{justify-content:flex-end;padding
 }
 /* /playground: Neutral and Circuit leave the canvas transparent, so the frame behind it is their backdrop (art
    direction, 10/12): a soft studio halo that follows the theme, and a night circuit glow on its own night base in both
-   themes. Dark and Light paint their studio wall in the canvas (data-backdrop). A sample's poster (transparent, but for
-   the dragon's) covers the frame while its model loads: it carries the preset's backdrop, so a reload never flashes
+   themes. Dark and Light paint their studio wall in the canvas (data-backdrop). A sample's poster (its first frame, on a
+   transparent background) covers the frame while its model loads: it carries the preset's backdrop, so a reload never flashes
    the page color. While the frame waits for "View in 3D" the canvas is hidden and the poster lets the frame show
    through, in flow or not. */
 .lab-stage[data-environment="neutral"] .scene-viewport,.lab-stage[data-environment="neutral"] .scene-viewport>.playground-poster{background:radial-gradient(ellipse 72% 65% at 50% 48%,#283044 0%,#151A26 68%,#0E121C 100%);}

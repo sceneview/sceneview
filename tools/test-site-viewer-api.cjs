@@ -105,7 +105,7 @@ const pages = ['index.html','playground.html','docs.html','production.html','spo
 const decode = text => text.replaceAll('&quot;', '"').replaceAll('&amp;', '&').replaceAll('&lt;', '<').replaceAll('&gt;', '>');
 const plain = text => decode(text.replace(/<[^>]*>/g, ''));
 const attrs = text => Object.fromEntries([...text.matchAll(/([\w-]+)="([^"]*)"/g)].map(m => [m[1], decode(m[2])]));
-const options = [...read('playground.html').match(/<select id="model-choice"[^>]*>([\s\S]*?)<\/select>/)[1].matchAll(/<option([^>]*)>(.*?)<\/option>/g)].map(m => ({...attrs(m[1]), label:plain(m[2])}));
+const options = [...read('playground.html').match(/<select id="model-choice"[^>]*>([\s\S]*?)<\/select>/)[1].matchAll(/<option([^>]*)>(.*?)<\/option>/g)].map(m => ({...attrs(m[1]), selected:/(?:^|\s)selected(?=\s|$)/.test(m[1]), label:plain(m[2])}));
 function* scripts(dir) {
   for (const entry of fs.readdirSync(dir, {withFileTypes:true})) {
     if (entry.isDirectory()) yield* scripts(path.join(dir, entry.name));
@@ -239,14 +239,14 @@ function element(dataset={}) {
   };
 }
 const relightButtons = [...read('playground.html').matchAll(/<button([^>]*data-ibl[^>]*)>([^<]*)</g)].map(m=>({...attrs(m[1]), label:m[2]}));
-async function fixture({intersection, theme, initialChoice} = {}) {
+async function fixture({intersection, theme, initialChoice, stageBox = {width:800, height:400}} = {}) {
   const canvas=Object.assign(element(),{clientWidth:800,clientHeight:600});
   const credit=Object.assign(element(),{textContent:'Animated Phoenix · NORBERTO-3D · CC BY 4.0',href:'https://sketchfab.com/phoenix'});
   const search=element(), searchStatus=element(), poster=element(), sceneCode=element(), status=element(), error=element(), detail=element();error.querySelector=()=>detail;
   const motion=element(),reset=element(),retry=element(),relightStatus=element();
   const presets=relightButtons.map(b=>Object.assign(element(Object.fromEntries(Object.entries(b).filter(([k])=>k.startsWith('data-')).map(([k,v])=>[k.slice(5).replace(/-(\w)/g,(_,c)=>c.toUpperCase()),v]))),{textContent:b.label}));
   const pills=options.map(o=>element({model:o.value}));
-  const domOptions=options.map(o=>({value:o.value,textContent:o.label,dataset:{src:o['data-src'],author:o['data-author'],license:o['data-license'],source:o['data-source']}}));
+  const domOptions=options.map(o=>({value:o.value,textContent:o.label,defaultSelected:o.selected,dataset:{src:o['data-src'],author:o['data-author'],license:o['data-license'],source:o['data-source']}}));
   if (initialChoice) { poster.src='/assets/posters/playground-phoenix.webp'; poster.classList.add('is-scene-frame'); }
   const choice=Object.assign(element(),{options:domOptions,value:initialChoice||'phoenix',replaceChildren(...options){this.options=options;},add(option){this.options.push(option);},querySelector(){return null;}});
   Object.defineProperty(choice,'selectedOptions',{get(){return this.options.filter(o=>o.value===this.value);}});
@@ -254,7 +254,7 @@ async function fixture({intersection, theme, initialChoice} = {}) {
   const classes=new Set();
   const stage=Object.assign(element({viewer:'playground',environment:'neutral'}),{
     classList:{add:name=>classes.add(name),remove:name=>classes.delete(name)},
-    querySelector(selector){return {'canvas':canvas,'.scene-poster':poster,'.stage-status':status,'.scene-error':error,'[data-action="motion"]':motion,'[data-action="reset"]':reset,'[data-action="retry"]':retry,'[data-model-credit]':credit,'.relight-status':relightStatus}[selector];},
+    querySelector(selector){return {'canvas':canvas,'.scene-poster':poster,'.stage-status':status,'.scene-error':error,'[data-action="motion"]':motion,'[data-action="reset"]':reset,'[data-action="retry"]':retry,'[data-model-credit]':credit,'.relight-status':relightStatus,'.scene-viewport':{getBoundingClientRect:()=>stageBox}}[selector];},
     querySelectorAll(){return presets;},
   });
   const calls=[],envRequests=[],pageEvents={},fetches=[],revoked=[],failing=new Set();
@@ -429,10 +429,23 @@ test('each sample shows its own scene-frame poster, the same in both themes', as
   const light=await fixture({theme:'light'});
   light.choice.value='dragon';await light.choice.emit('change');
   assert.equal(light.poster.src,'/assets/posters/playground-dragon.webp');
-  // A sample the browser restored before the script ran gets its own poster, shown whole.
+  // A sample the browser restored before the script ran gets its own poster, its own credit, and is the one loaded.
   const restored=await fixture({theme:'light',initialChoice:'dragon'});
   assert.equal(restored.poster.src,'/assets/posters/playground-dragon.webp');
   assert.equal(restored.poster.classList.contains('is-scene-frame'),true);
+  assert.match(restored.credit.textContent,/^Animated Dragon · /);
+  assert.match(restored.calls.find(c=>c[0]==='loadModel')[1],/animated_dragon\.glb$/);
+  // Before the scene starts (off screen, or before the tap on a phone), the credit already names it.
+  assert.match((await fixture({initialChoice:'dragon',intersection:{}})).credit.textContent,/^Animated Dragon · /);
+  // The default sample needs nothing restored.
+  assert.match((await fixture()).calls.find(c=>c[0]==='loadModel')[1],/phoenix_bird\.glb$/);
+  // The drone's fit turns far wider than a phone's stage: a stage no wider than tall shows its square render.
+  for (const [box,src] of [[{width:356,height:429},'/assets/posters/playground-dji-square.webp'],[{width:908,height:436},'/assets/posters/playground-dji.webp']]) {
+    const f=await fixture({stageBox:box}); f.choice.value='dji'; await f.choice.emit('change');
+    assert.equal(f.poster.src,src);
+    f.choice.value='rover'; await f.choice.emit('change');
+    assert.equal(f.poster.src,'/assets/posters/playground-rover.webp');
+  }
 });
 
 test('the waiting stage names the picked sample, and the scene starts again from the poster frame', async () => {
@@ -451,6 +464,14 @@ test('the waiting stage names the picked sample, and the scene starts again from
   assert.deepEqual(f.calls.find(c=>c[0]==='setCameraOrbit')?.[1],fitted);
   assert.ok(f.calls.findIndex(c=>c[0]==='setCameraOrbit')<motion && motion>=0);
   assert.equal(f.stage.dataset.loaded,'true');
+  // A resize while the textures load refits at the angle the scene had turned to: the handover still starts from the
+  // poster's angle.
+  f.choice.value='canon'; const resized=f.choice.emit('change'); await settle();
+  const orbitOf=f.viewer.getCameraOrbit; f.viewer.getCameraOrbit=()=>({...fitted,angle:0.85});
+  f.canvas.clientWidth=780; f.resize(); f.viewer.getCameraOrbit=orbitOf;
+  assert.equal(f.calls.filter(c=>c[0]==='setCameraOrbit').at(-1)[1].angle,0.85);
+  f.calls.length=0; release(); await resized; await settle();
+  assert.equal(f.calls.filter(c=>c[0]==='setCameraOrbit').at(-1)?.[1].angle,0.55);
   // A visitor who already turned the model keeps their own angle.
   await f.canvas.emit('mousedown');
   f.choice.value='dji'; const turned=f.choice.emit('change'); await settle();

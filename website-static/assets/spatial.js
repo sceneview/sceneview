@@ -63,14 +63,14 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
   // the scene without a jump or a crop, in either theme.
   const posters = Object.fromEntries(['phoenix', 'dragon', 'rover', 'dji', 'vespa', 'canon', 'triceratops']
     .map(name => [name, `/assets/posters/playground-${name}.webp`]));
-  const darkPosters = {};
-  const lightPosters = {};
+  // The drone's fit turns at 2.9, far wider than a phone's stage, where the camera stands further back than in that
+  // frame: a stage no wider than tall gets a square render of its own, shown whole and scaled by width as the fit is.
+  const narrowPosters = {dji: '/assets/posters/playground-dji-square.webp'};
   const scenePosters = new Set(Object.keys(posters));
-  const root = document.documentElement;
-  const posterFor = value => ({dark: darkPosters, light: lightPosters}[root?.dataset?.theme]?.[value]) || posters[value];
+  const stageAspect = () => { const box = stage.querySelector('.scene-viewport')?.getBoundingClientRect?.(); return box?.height ? box.width / box.height : 2; };
+  const posterFor = value => (narrowPosters[value] && stageAspect() <= 1 ? narrowPosters[value] : posters[value]);
   const syncPoster = () => { const src = modelChoice && posterFor(modelChoice.value); if (poster && src && !String(poster.src || '').endsWith(src)) { poster.src = src; poster.classList.toggle('is-scene-frame', scenePosters.has(modelChoice.value)); } };
   syncPoster();
-  if (root && typeof MutationObserver === 'function') new MutationObserver(syncPoster).observe(root, {attributes: true, attributeFilter: ['data-theme']});
   document.getElementById('model-search')?.addEventListener('input', event => {
     const term = event.target.value.trim().toLowerCase();
     const selected = modelChoice.value, selectedOption = modelChoice.selectedOptions[0];
@@ -89,6 +89,13 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
     credit.textContent = `${sample.textContent} · ${sample.dataset.author} · ${sample.dataset.license.replaceAll('-', ' ')}`;
     credit.href = sample.dataset.source;
   };
+  // A sample the browser restored before the script ran is the one to load, under its own credit: the poster already
+  // shows it.
+  const restored = modelChoice?.selectedOptions[0];
+  if (restored && !restored.defaultSelected && restored.dataset?.src) {
+    pendingURL = restored.dataset.src;
+    if (restored.dataset.author) creditSample(restored);
+  }
   modelChoice?.addEventListener('change', () => {
     const option = modelChoice.selectedOptions[0];
     pendingURL = option?.dataset.src;
@@ -238,7 +245,7 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
       if (disposed || request !== generation) return;
       // The scene turned and played behind the poster while its textures loaded: start it again from the poster's
       // frame (the fitted angle, the clip's first pose), so the handover shows no jump.
-      if (!userHasInteracted && fittedOrbit) viewer.setCameraOrbit(fittedOrbit);
+      if (!userHasInteracted) fit(true);
       motionState();
       sceneLoaded = true; stage.classList.add('is-ready'); stage.dataset.loaded = 'true';
       message('Scene ready'); updateSceneCode(); viewer.requestRender();
