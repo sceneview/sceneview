@@ -51,7 +51,7 @@ fun ProductViewerScreen() {
 }
 ```
 
-`PlacementSize.RealWorld` starts the chair at its authored dimensions. The shopper can drag, rotate and pinch it. For custom hit tests or several independently anchored products, use the underlying 4.x composable, `ARSceneView` (called `ARScene` in 2.x). [Tap-to-place recipe](tap-to-place-ar-compose.md) · [AR furniture placement](ar-furniture-placement-compose.md)
+`PlacementSize.RealWorld` starts the chair at its authored dimensions. The shopper can drag, rotate and pinch it. For a product that must stay at its real size, use `remember { AutoPlacementState().apply { allowsScaling = false } }` instead of `rememberAutoPlacementState()`, as Scene Viewer's `resizable=false` does. For custom hit tests or several independently anchored products, use the underlying 4.x composable, `ARSceneView` (called `ARScene` in 2.x). [Tap-to-place recipe](tap-to-place-ar-compose.md) · [AR furniture placement](ar-furniture-placement-compose.md)
 
 ## Open Google's Scene Viewer from a product page
 
