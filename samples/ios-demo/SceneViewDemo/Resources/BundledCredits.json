@@ -142,12 +142,12 @@
         {
           "file": "Models/mosquito_amber.usdz",
           "name": "Mosquito in Amber",
-          "author": "Loïc Norgeot (model) and Geoffrey Marchal (mosquito scan) for Sketchfab",
+          "author": "Loïc Norgeot",
           "license": "CC-BY-4.0",
           "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-          "sourceUrl": "https://sketchfab.com/3d-models/real-time-refraction-demo-mosquito-in-amber-37233d6ed84844fea1ebe88069ea58d1",
+          "sourceUrl": "https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078",
           "size": 3683955,
-          "note": "Model by Loïc Norgeot and mosquito scan by Geoffrey Marchal for Sketchfab, CC BY 4.0. The file is the Khronos glTF Sample Assets copy (https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MosquitoInAmber) of Sketchfab's \"Real-time Refraction Demo: Mosquito in Amber\", which Khronos hand-edited to add PBR extensions (transmission, IOR, volume). Sketchfab adapted it from Loïc Norgeot's \"Mosquito in amber\" (https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078)."
+          "note": ""
         },
         {
           "file": "Models/nike_air_jordan.usdz",
