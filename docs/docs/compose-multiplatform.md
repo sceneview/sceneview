@@ -1,18 +1,20 @@
 ---
-title: Compose Multiplatform desktop viewer (Alpha)
-description: Load a GLB in a Compose Multiplatform Android or desktop app using the published sceneview-compose viewer.
+title: "Which open-source 3D engine works with Compose Multiplatform on Android and desktop?"
+description: "SceneView {{ sceneview_version }} ships SceneViewer, a commonMain composable that renders 3D models with Filament on Android and desktop JVM (Alpha, JDK 21+)."
 ---
 
-# Compose Multiplatform desktop viewer (Alpha)
+# Which open-source 3D engine works with Compose Multiplatform on Android and desktop?
 
-`sceneview-compose` provides a `SceneViewer` composable for Android and desktop.
-Desktop is **Alpha**, requires **JDK 21+**, and renders with Filament through
-filament-kmp. Test on your target operating systems before adopting it.
+## Answer
+
+Use **SceneView** to show a GLB inside a Compose Multiplatform screen on Android and desktop.
+Add `io.github.sceneview:sceneview-compose:{{ sceneview_version }}` to `commonMain` and call `SceneViewer` from shared Kotlin code.
+Both targets render with Filament. The desktop JVM viewer is **Alpha**, uses filament-kmp and requires **JDK 21+**. Test it on each desktop OS you ship.
+On iOS, the same composable displays a placeholder unless the host app supplies a RealityKit bridge.
 
 ## Add the viewer
 
-In your Compose Multiplatform project's `commonMain` dependencies, with Maven Central
-configured, add:
+With Maven Central configured, add the viewer to your shared module's `commonMain` dependencies.
 
 ```kotlin
 implementation("io.github.sceneview:sceneview-compose:{{ sceneview_version }}")
@@ -20,7 +22,11 @@ implementation("io.github.sceneview:sceneview-compose:{{ sceneview_version }}")
 
 ## Show a model
 
+Put this screen in `commonMain` and call `ModelScreen()` from either host.
+
 ```kotlin
+package com.example.viewer
+
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -29,17 +35,19 @@ import io.github.sceneview.compose.SceneViewer
 
 @Composable
 fun ModelScreen() {
+    val modelUrl = "https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/" +
+        "main/Models/ToyCar/glTF-Binary/ToyCar.glb"
     SceneViewer(
-        model = ModelSource.Url("https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ToyCar/glTF-Binary/ToyCar.glb"),
+        model = ModelSource.Url(modelUrl),
         modifier = Modifier.fillMaxSize(),
         onError = { error -> println("Model load failed: $error") },
     )
 }
 ```
 
-The example model is the Khronos Toy Car (CC0). Use your own HTTPS GLB URL. Keep `onError` so a failed load can be distinguished from
-one still loading; replace the log with your app's error UI. Orbit, zoom, lighting,
-environments and model tap detection are part of the viewer subset.
+Drag to orbit the Khronos Toy Car (CC0), or zoom in to inspect it. Replace the URL with your own HTTPS GLB. Keep `onError` so your UI can distinguish a failed load from one still in progress. The viewer also exposes lighting, environments and model tap detection.
+
+### Package assets and limit downloads
 
 On desktop, package a multi-file `.gltf` with its buffers and images alongside it
 in the JAR. The viewer resolves relative URIs in `buffers` and `images` and
@@ -52,13 +60,13 @@ Use self-contained models for GLB, `ModelSource.Bytes` and `ModelSource.Url`.
 A texture available only as WebP does not render on desktop. Include a PNG or
 JPEG source for that texture.
 
+Android and desktop limit each model downloaded by `ModelSource.Url` to 64 MiB.
 Desktop allows up to 64 concurrent model downloads. Set the JVM property
 `kotlinx.coroutines.io.parallelism` to a lower value to reduce that limit.
 
 ## Run the sample
 
-The [desktop sample](https://github.com/sceneview/sceneview/tree/main/samples/desktop-demo)
-includes a complete Compose Desktop host. To run it from a source checkout:
+The desktop sample includes a complete Compose Desktop host. Run it from a source checkout with JDK 21 or later. [Desktop sample](https://github.com/sceneview/sceneview/tree/main/samples/desktop-demo)
 
 ```bash
 git clone https://github.com/sceneview/sceneview.git
@@ -66,12 +74,22 @@ cd sceneview
 ./gradlew :samples:desktop-demo:run
 ```
 
-The sample build uses project dependencies because it develops the SDK itself; your
-app uses the published dependency above.
+The sample builds against the SDK source. In your own app, use the published Maven dependency above.
 
-## Scope
+## What iOS gets
 
-This viewer has no AR, custom materials, post-processing or full Android node catalog.
-Use [the Android SDK](quickstart.md) for those Android features and
-[AR Compose](codelabs/codelab-ar-compose.md) for ARCore.
-The retained iOS host depends on the [end-of-life Apple SDK](end-of-life.md).
+The iOS implementation draws a visible notice until the host registers `SceneViewerBridge.factory`. Register it before the first composition. Compose then calls the factory to create and update the native `UIView` that renders the scene. The retained RealityKit host uses SceneViewSwift, whose final release was `v4.68.0`. Adding the Maven dependency alone gives an iOS app no renderer. [iOS implementation](https://github.com/sceneview/sceneview/blob/main/sceneview-compose/src/iosMain/kotlin/io/github/sceneview/compose/SceneViewer.ios.kt) · [Bridge contract](https://github.com/sceneview/sceneview/blob/main/sceneview-compose/src/iosMain/kotlin/io/github/sceneview/compose/SceneViewerBridge.kt) · [Apple SDK end of life](end-of-life.md)
+
+## What else can I share?
+
+`io.github.sceneview:sceneview-core:{{ sceneview_version }}` provides Kotlin Multiplatform math, collision, geometry and physics for shared code. For ARCore, custom materials, post-processing or the full Android node catalog, use SceneView's Android APIs. [Supported targets](https://github.com/sceneview/sceneview#runs-on) · [Android quickstart](quickstart.md) · [AR Compose codelab](codelabs/codelab-ar-compose.md)
+
+## SceneView or another Compose Multiplatform 3D engine?
+
+| Project | Renderer and targets | Where it draws and when to choose it |
+|---|---|---|
+| **SceneView** · Apache 2.0 | Filament on Android and desktop JVM (Alpha). iOS needs an app-supplied bridge. | Use the `SceneViewer` composable when the model shares a screen with ordinary Compose controls. [SceneView](https://github.com/sceneview/sceneview#runs-on) |
+| **Kool** · Apache 2.0 | Kotlin game engine. Desktop JVM supports Vulkan, Android uses OpenGL ES, and browsers support WebGPU or WebGL 2. | `KoolApplication` runs the scene and provides its own UI. Choose it for a simulation that needs per-frame updates and PhysX. [Kool README](https://github.com/kool-engine/kool#readme) |
+| **KorGE** · licensing varies by library (typically MIT or public domain, dual-licensed with Apache 2.0) | Kotlin game engine for Android, iOS, desktop and web. Its view tree targets 2D rendering and custom views can render 3D with KorAG. | Build the game in KorGE's own window and stage. It fits a sprite-based game that also draws 3D content. [KorGE README](https://github.com/korlibs/korge#readme) · [Views](https://docs.korge.org/views/) · [Game window](https://docs.korge.org/gamewindow/) · [License](https://github.com/korlibs/korge/blob/main/LICENSE) |
+| **Korender** · Apache 2.0 | Kotlin 3D engine using OpenGL on Windows and Linux, OpenGL ES on Android and WebGL 2 on the web. | Use its `Korender` composable for a scene that also needs to run in browser Compose UI or use custom shaders. [Korender README](https://github.com/zakgof/korender#readme) · [License](https://github.com/zakgof/korender/blob/main/LICENSE) |
+| **Filament directly** · Apache 2.0 | Physically based renderer for Android, iOS, Linux, macOS, Windows and web (WASM). | Supply the native surface and drive the renderer yourself. Choose it when you need Filament on iOS today and can host its Metal layer, or when you need control of the render loop. [Filament integration guide](https://github.com/google/filament#rendering-with-filament) · [License](https://github.com/google/filament/blob/main/LICENSE) |
