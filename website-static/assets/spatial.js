@@ -320,8 +320,10 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
       });
     });
     resizeObserver = new ResizeObserver(() => fit()); resizeObserver.observe(canvas);
-    // The page owns scrolling; prevent the SDK's wheel zoom from trapping it.
-    stage.addEventListener('wheel', event => event.stopPropagation(), { capture: true, passive: true });
+    // The page owns scrolling: a plain wheel turn scrolls the page and never reaches the SDK's wheel zoom. Ctrl or ⌘
+    // with the wheel over the scene zooms it, and the browser's page zoom sits that turn out; over the stage's buttons
+    // and captions the browser keeps it.
+    stage.addEventListener('wheel', event => { if ((event.ctrlKey || event.metaKey) && event.target === canvas) event.preventDefault(); else event.stopPropagation(); }, { capture: true, passive: false });
     canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); fail(new Error('The graphics context was lost. Try loading the scene again.')); });
     motion.addEventListener('click', () => { paused = !paused; motionState(); });
     reduced.addEventListener('change', event => { paused = event.matches; motionState(); });
@@ -363,7 +365,7 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
     // Gesture words only once the scene answers, in the device's own vocabulary.
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     const hint = stage.querySelector('[data-gesture-hint]');
-    if (hint) hint.textContent = coarse ? 'Drag to orbit · pinch to zoom' : 'Drag to orbit · scroll to zoom';
+    if (hint) hint.textContent = coarse ? 'Drag to orbit · pinch to zoom' : 'Drag to orbit · Ctrl + scroll to zoom';
     const dropNote = document.getElementById('drop-note');
     if (dropNote) dropNote.hidden = coarse;
     // Read-only seam for reproducible browser QA; no runtime dependency on it.

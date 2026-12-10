@@ -605,3 +605,26 @@ test('copyable Web examples use the actual package exports, with numeric orbit a
   assert.ok(orbit.slice(1).every(Number.isFinite));
   assert.doesNotMatch(f.sceneCode.textContent,/\d+\.\d{4,}/);
 });
+
+test('a plain wheel turn scrolls the page; Ctrl or Cmd with it zooms the scene, as the hint says', async () => {
+  const f = await fixture();
+  const turn = mods => {
+    const event = {ctrlKey: false, metaKey: false, target: f.canvas, ...mods, stopped: false, prevented: false,
+      stopPropagation() { this.stopped = true; }, preventDefault() { this.prevented = true; }};
+    f.stage.listeners.wheel(event);
+    return {reachesTheSdk: !event.stopped, pageZoomHeld: event.prevented};
+  };
+  // Plain: the SDK's wheel zoom (which calls preventDefault) never sees it, so the page scrolls under the pointer.
+  assert.deepEqual(turn({}), {reachesTheSdk: false, pageZoomHeld: false});
+  // Ctrl or Cmd over the scene: the SDK zooms, the browser does not zoom the page.
+  assert.deepEqual(turn({ctrlKey: true}), {reachesTheSdk: true, pageZoomHeld: true});
+  assert.deepEqual(turn({metaKey: true}), {reachesTheSdk: true, pageZoomHeld: true});
+  // Over a button or caption on the stage the scene cannot zoom, so the browser keeps its page zoom.
+  assert.deepEqual(turn({ctrlKey: true, target: f.credit}), {reachesTheSdk: false, pageZoomHeld: false});
+  // Captured before the canvas, and not passive: a passive listener's preventDefault is ignored.
+  const spatial = read('assets/spatial.js');
+  assert.match(spatial, /\n    stage\.addEventListener\('wheel', event => \{ if \(\(event\.ctrlKey \|\| event\.metaKey\) && event\.target === canvas\) event\.preventDefault\(\); else event\.stopPropagation\(\); \}, \{ capture: true, passive: false \}\);\n/);
+  // The words on screen name that gesture, and no other "scroll to zoom" is left on the page.
+  assert.match(spatial, /hint\.textContent = coarse \? 'Drag to orbit · pinch to zoom' : 'Drag to orbit · Ctrl \+ scroll to zoom';/);
+  assert.doesNotMatch(read('playground.html'), /scroll to zoom/i);
+});
