@@ -48,11 +48,12 @@ body { background:var(--page); color:var(--text); }
 }
 /* Material styles its open search only under ".md-header"; the search lives in .docs-tools here,
    so the same open-state rules are repeated for it, or the dialog opens with no visible results. */
-/* Open search sits above the site masthead (z-index 30), or the masthead covers the phone's search field. */
+/* Open search sits above the site masthead (z-index 30), or the masthead covers the phone's search field, and above
+   the phone's open drawer (32), or "/" opened the search half under it. */
 .docs-tools { z-index:0; transition:z-index 0s .3s; }
-[data-md-toggle=search]:checked ~ .docs-tools { z-index:31; transition:none; }
+[data-md-toggle=search]:checked ~ .docs-tools { z-index:33; transition:none; }
 /* The share toast stays above the open search. */
-.md-dialog { z-index:32; }
+.md-dialog { z-index:34; }
 [data-md-toggle=search]:checked ~ .docs-tools .md-search__form { color:var(--md-default-fg-color); background-color:var(--md-default-bg-color); border-radius:.1rem .1rem 0 0; box-shadow:0 0 .6rem #00000012; }
 [data-md-toggle=search]:checked ~ .docs-tools .md-search__input:valid ~ .md-search__options > .md-icon { pointer-events:auto; opacity:1; transform:scale(1); }
 [data-md-toggle=search]:checked ~ .docs-tools .md-search__input:valid ~ .md-search__options > .md-icon:hover { opacity:.7; }

@@ -472,7 +472,7 @@ test('docs search mounts: a [for=__search] label inside <header>, and its open s
   const css = read('docs/docs/stylesheets/extra.css');
   assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \.md-search__output/);
   assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \.md-search__scrollwrap \{ max-height:75vh; \}/);
-  assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \{ z-index:31;/);
+  assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \{ z-index:33;/);
   // The / and s shortcuts focus the field first: it must stay focusable (no visibility:hidden).
   assert.doesNotMatch(css, /\.docs-tools \.md-search:not\(:focus-within\) \{[^}]*visibility:hidden/);
 });
@@ -552,6 +552,10 @@ test('on a phone the open docs drawer sits above the site header, so its back ar
   assert.ok(rule, 'drawer and overlay z-index rule');
   const header = Number(read('website-static/assets/chrome.css').match(/\.masthead\{[^}]*z-index:(\d+)/)?.[1] ?? 30);
   assert.ok(Number(rule[2]) > header && Number(rule[1]) > Number(rule[2]), `drawer ${rule[1]} > overlay ${rule[2]} > header ${header}`);
+  // The open search (opened with "/" while the drawer is open) and the share toast stay above the drawer.
+  const search = Number(css.match(/\[data-md-toggle=search\]:checked ~ \.docs-tools \{ z-index:(\d+);/)[1]);
+  const dialog = Number(css.match(/\.md-dialog \{ z-index:(\d+); \}/)[1]);
+  assert.ok(dialog > search && search > Number(rule[1]), `toast ${dialog} > search ${search} > drawer ${rule[1]}`);
 });
 
 test('docs images that show a light capture have their dark twin', () => {
