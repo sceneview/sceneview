@@ -49,23 +49,23 @@ jobs:
             bom: 2026.09.00
             activity: 1.13.0
             expect: pass
-          - name: "4.34.0 · AGP 8.9.1 · compileSdk 36 · Kotlin 2.3.20 · JVM 17"
+          - name: "4.34.0 · AGP 8.9.1 · compileSdk 36 · Kotlin 2.3.20 · JVM 21"
             sv: 4.34.0
             agp: 8.9.1
             gradle: 8.14.3
             kotlin: 2.3.20
             sdk: 36
-            jvm: 17
+            jvm: 21
             bom: 2026.06.01
             activity: 1.10.1
             expect: pass
-          - name: "4.18.0 · AGP 8.9.1 · compileSdk 36 · Kotlin 2.2.20 · JVM 17"
+          - name: "4.18.0 · AGP 8.9.1 · compileSdk 36 · Kotlin 2.2.20 · JVM 21"
             sv: 4.18.0
             agp: 8.9.1
             gradle: 8.14.3
             kotlin: 2.2.20
             sdk: 36
-            jvm: 17
+            jvm: 21
             bom: 2026.05.01
             activity: 1.10.1
             expect: pass

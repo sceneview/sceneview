@@ -7,7 +7,7 @@ Every toolchain number is a Gradle property, so `.github/workflows/consumer-floo
 once per row of the compatibility matrix in `README.md` and `llms.txt`:
 
 ```bash
-gradle :app:assembleDebug -Psv=4.34.0 -Pagp=8.9.1 -Pkotlin=2.3.20 -Psdk=36 -Pjvm=17 \
+gradle :app:assembleDebug -Psv=4.34.0 -Pagp=8.9.1 -Pkotlin=2.3.20 -Psdk=36 -Pjvm=21 \
   -Pbom=2026.06.01 -Pactivity=1.10.1
 ```
 
