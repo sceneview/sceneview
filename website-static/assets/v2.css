@@ -716,7 +716,7 @@ body #viewer-stage.scene-pending #viewer-status{justify-content:flex-end;padding
 .lab-stage[data-environment="circuit"] .scene-viewport,.lab-stage[data-environment="circuit"] .scene-viewport>.playground-poster{background:radial-gradient(ellipse 75% 60% at 50% 62%,rgba(37,99,235,.34) 0%,rgba(14,165,233,.12) 42%,#060A16 80%) #060A16;}
 .lab-stage[data-environment="dark-studio"] .scene-viewport>.playground-poster{background:#222833;}
 .lab-stage[data-environment="light-studio"] .scene-viewport>.playground-poster{background:#E7EAEF;}
-.lab-stage .scene-viewport.scene-pending>.playground-poster{background:none;}
+.lab-stage[data-environment] .scene-viewport.scene-pending>.playground-poster{background:none;}
 .scene-pending>.status{display:none;}
 .ai3d-preview__badge.badge{position:static;align-self:flex-end;margin:var(--space-8);}
 .example-card__viewer{height:auto;min-height:0;aspect-ratio:auto;}

@@ -572,9 +572,9 @@ test('the playground code tabs reuse the site pill tabs and its poster shows the
     const wall = playground.match(new RegExp(`data-environment="${env}" data-ibl="[^"]+" data-backdrop="(#[0-9A-F]{6})"`, 'i'))[1];
     backdrops.push(`\n.lab-stage[data-environment="${env}"] ${poster}{background:${wall};}`);
   }
-  const waiting = '\n.lab-stage .scene-viewport.scene-pending>.playground-poster{background:none;}';
+  const waiting = '\n.lab-stage[data-environment] .scene-viewport.scene-pending>.playground-poster{background:none;}';
   for (const text of [...backdrops, waiting]) assert.ok(v2.includes(text), text.trim().slice(0, 90));
-  // The waiting rule has the same specificity as the backdrops: it must come after them.
+  // The waiting rule ties with the most specific backdrop ([data-theme=light] … neutral, 0-5-0): it must come after them.
   assert.ok(backdrops.every(text => v2.indexOf(text) < v2.indexOf(waiting)), 'the waiting frame shows through its poster');
   // All of them sit at the top of @layer components, above scene-gate.css (version_tree may add ?v= to its URL).
   assert.match(v2, /@import url\('\/assets\/scene-gate\.css(?:\?v=[\w.]+)?'\) layer\(pages\);/);
