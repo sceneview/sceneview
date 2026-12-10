@@ -557,20 +557,28 @@ test('the playground code tabs reuse the site pill tabs and its poster shows the
   for (const env of ['neutral', 'circuit']) {
     assert.match(playground, new RegExp(`<button type="button" data-environment="${env}" data-ibl="[^"]+" aria-pressed`), `${env} sets no canvas backdrop`);
   }
-  // The frame and the transparent phoenix poster (over the whole frame until the scene is ready, and during a reload)
-  // carry the same backdrop. scene-gate.css paints every poster with --page in the lower "pages" layer.
-  const poster = '.scene-viewport>.playground-poster.is-scene-frame';
+  // The frame and a sample's poster (over the whole frame while its model loads) carry the same backdrop; while the
+  // frame waits for "View in 3D", the poster lets the frame show through. scene-gate.css paints every poster with
+  // --page in the lower "pages" layer.
+  const poster = '.scene-viewport>.playground-poster';
   const rule = (prefix, env, body) => `\n${prefix}.lab-stage[data-environment="${env}"] .scene-viewport,${prefix}.lab-stage[data-environment="${env}"] ${poster}{background:${body};}`;
-  assert.ok(v2.includes(rule('', 'neutral', 'radial-gradient(ellipse 72% 65% at 50% 48%,#283044 0%,#151A26 68%,#0E121C 100%)')), 'Neutral backdrop, dark');
-  assert.ok(v2.includes(rule('[data-theme=light] ', 'neutral', 'radial-gradient(ellipse 72% 65% at 50% 48%,#F3F6FB 0%,#E1E7F0 75%,#D3DCE8 100%)')), 'Neutral backdrop, light');
-  assert.ok(v2.includes(rule('', 'circuit', 'radial-gradient(ellipse 75% 60% at 50% 62%,rgba(37,99,235,.34) 0%,rgba(14,165,233,.12) 42%,#060A16 80%) #060A16')), 'Circuit backdrop on its night base');
+  const backdrops = [
+    rule('', 'neutral', 'radial-gradient(ellipse 72% 65% at 50% 48%,#283044 0%,#151A26 68%,#0E121C 100%)'),
+    rule('[data-theme=light] ', 'neutral', 'radial-gradient(ellipse 72% 65% at 50% 48%,#F3F6FB 0%,#E1E7F0 75%,#D3DCE8 100%)'),
+    rule('', 'circuit', 'radial-gradient(ellipse 75% 60% at 50% 62%,rgba(37,99,235,.34) 0%,rgba(14,165,233,.12) 42%,#060A16 80%) #060A16'),
+  ];
   // Dark and Light: the poster waits on the wall the canvas paints.
   for (const env of ['dark-studio', 'light-studio']) {
     const wall = playground.match(new RegExp(`data-environment="${env}" data-ibl="[^"]+" data-backdrop="(#[0-9A-F]{6})"`, 'i'))[1];
-    assert.ok(v2.includes(`\n.lab-stage[data-environment="${env}"] ${poster}{background:${wall};}`), `${env} poster on its ${wall} wall`);
+    backdrops.push(`\n.lab-stage[data-environment="${env}"] ${poster}{background:${wall};}`);
   }
-  // Both are in @layer components, above scene-gate.css (layer pages), where .scene-poster gets background:var(--page).
-  assert.match(v2, /@import url\('\/assets\/scene-gate\.css'\) layer\(pages\);/);
+  const waiting = '\n.lab-stage .scene-viewport.scene-pending>.playground-poster{background:none;}';
+  for (const text of [...backdrops, waiting]) assert.ok(v2.includes(text), text.trim().slice(0, 90));
+  // The waiting rule has the same specificity as the backdrops: it must come after them.
+  assert.ok(backdrops.every(text => v2.indexOf(text) < v2.indexOf(waiting)), 'the waiting frame shows through its poster');
+  // All of them sit at the top of @layer components, above scene-gate.css (version_tree may add ?v= to its URL).
+  assert.match(v2, /@import url\('\/assets\/scene-gate\.css(?:\?v=[\w.]+)?'\) layer\(pages\);/);
+  const blank = source => source.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, match => ' '.repeat(match.length));
   const blocksAround = (source, at) => {
     const stack = [];
     for (let i = 0, head = 0; i < at; i++) {
@@ -580,7 +588,10 @@ test('the playground code tabs reuse the site pill tabs and its poster shows the
     }
     return stack;
   };
-  assert.deepEqual(blocksAround(v2, v2.indexOf(rule('', 'neutral', '').slice(1, 40))).map(head => head.replace(/^[^@]*\*\/\s*/, '')), ['@layer components'], 'the backdrops sit at the top of @layer components');
+  const bare = blank(v2);
+  for (const text of [...backdrops, waiting]) {
+    assert.deepEqual(blocksAround(bare, v2.indexOf(text) + 1), ['@layer components'], `${text.trim().slice(0, 60)} sits in @layer components`);
+  }
   assert.match(read('assets/scene-gate.css'), /\.scene-poster\{[^}]*background:var\(--page\)/);
 });
 
