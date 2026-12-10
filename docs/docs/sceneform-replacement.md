@@ -12,7 +12,7 @@ for the model), with Google
 [Filament](https://github.com/google/filament) as the renderer and Jetpack Compose as the API.
 Models are standard glTF (`.glb` / `.gltf`) instead of `.sfb`.
 
-SceneView is open source (Apache 2.0) and ships in apps on Google Play such as the
+SceneView is open source (Apache 2.0) and [ships in apps on Google Play](/production.html) such as the
 Volkswagen, Audi, Porsche and CUPRA apps, Philips Hue, Medal and IKEA.
 [Sceneform Maintained](https://github.com/sceneview/sceneform-android) is SceneView's predecessor.
 
