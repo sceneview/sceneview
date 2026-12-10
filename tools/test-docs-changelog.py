@@ -574,6 +574,86 @@ class PublicContentTests(unittest.TestCase):
             self.assertIn(line, page)
         self.assertNotIn('Three.js', page)
 
+    def test_website_rule_review_of_480(self):
+        # Review of the 4.80 rules: a privacy page element is presentation until a fact verb governs data, a nested
+        # type or a one-word call is an API name, an asset address anywhere in a code span is the library's, a page
+        # address is the website's, and a platform or library word keeps a note's facts in its scope.
+        h = hook.highlight
+        for note in ('- Website: the cookie banner lists its buttons in one row.',
+                     '- Website: the privacy link shares the footer row with the sponsors link.',
+                     '- Website: the privacy page stores its scroll position.',
+                     '- The `Playground` link moved on the website.', '- New hero on `https://sceneview.dev/shopify/`.',
+                     '- A calmer header on `sceneview.dev/teams`.'):
+            self.assertIsNone(h(note), note)
+        for note in ('- Website: the privacy page lists every cookie.',
+                     '- Website: the consent dialog asks once and remembers a refusal.',
+                     '- Website: the cookie banner is gone: nothing is stored.',
+                     '- Website: the privacy page says what the SDK collects.',
+                     '- `Texture.Builder()` reads images hosted on sceneview.dev.',
+                     '- `View.BloomOptions` match the sceneview.dev playground.', '- `Scene { }` matches the website.',
+                     '- `curl -I https://sceneview.dev/models/robot.glb` returns CORS headers.',
+                     '- `engine.view.setBloomOptions()` matches the website.',
+                     '- `scene.environment.IndirectLight` matches the website.',
+                     '- ARCore augmented images: a marker printed on paper is tracked from 2 m.',
+                     '- Android: AR drawing keeps its ink on a tracking loss.'):
+            self.assertEqual(h(note), note[2:], note)
+        self.assertEqual(h('- **Filament MSAA samples.** The default is 4, and text renders at 64 px.'),
+                         'Filament MSAA samples. The default is 4, and text renders at 64 px.')
+        self.assertEqual(h('- **No demo code in the library.** Image nodes clamp to 4096 px.'),
+                         'No demo code in the library. Image nodes clamp to 4096 px.')
+        # Second review: a platform beside a demo, or after the label, leaves the note the demo's, and a named look
+        # stays the design's on any platform.
+        for note in ('- **iOS demo.** Titles use Newsreader at 32 px.', '- **Demo (Android).** Cards use Geist at 14 px.',
+                     '- **Demo app.** Android titles use Newsreader at 32 px.',
+                     '- **Demo app polish.** Titles use Newsreader at 32 px.'):
+            self.assertIsNone(h(note), note)
+        self.assertEqual(h('- New "Atelier" look on Android and iOS — ink primary actions on paper.'),
+                         'New look on Android and iOS.')
+        # A ": " or " — " scope that names a demo is the demo's whatever else it names, and the named look decides
+        # before it loses its name.
+        for note in ('- `model-viewer` demo: titles use Newsreader at 32 px.', '- Compose demo: titles use Geist at 14 px.',
+                     '- SDK samples: cards use Geist at 14 px.', '- iOS demo (SketchfabService): cards use Geist at 14 px.',
+                     '- New "Atelier" look for the iOS app, with ink primary actions on paper.',
+                     '- iOS: new "Atelier" look with ink primary actions on paper.',
+                     '- The "Night" theme on Android uses color roles and state layers.'):
+            self.assertIsNone(h(note), note)
+        self.assertEqual(h('- `model-viewer` demo: Recenter flies from the current pose (it started at 570 px, now 360 px).'),
+                         '`model-viewer` demo: Recenter flies from the current pose.')
+        # An asset with a longer extension, or an asset folder, is the library's; a UI label with a placeholder or
+        # markup, and a file name in capitals, are not API names; a call and type arguments still are.
+        for note in ('- Pose detection loads `https://sceneview.dev/models/pose.tflite`.',
+                     '- Quick Look opens `https://sceneview.dev/models/chair.reality`.',
+                     '- Environments now load from `https://sceneview.dev/environments/`.',
+                     '- Pose detection loads `https://sceneview.dev/ml/pose.tflite`.',
+                     '- `Box(1f)` matches the website.', '- `Node<T>` matches the website.',
+                     '- `Position(0f, 1f, 0f)` matches the website.', '- `Text("Hello world")` matches the website.',
+                     '- `Scene { ModelNode() }` matches the website.', '- `Node<out T>` matches the website.'):
+            self.assertEqual(h(note), note[2:], note)
+        for note in ('- The `Open {model}` button moved on the website.', '- The `Home<br>` link moved on the website.',
+                     '- `Three.JS` was removed from the website.'):
+            self.assertIsNone(h(note), note)
+        # In a "### Website" section the same split holds: privacy facts publish, page elements do not.
+        site = lambda note: list(hook.published('## v4.80.0 — 2026-12-16\n### Website\n' + note + '\n'))
+        for note in ('- Website: the cookie banner lists its buttons in one row.',
+                     '- Website: the privacy page stores its scroll position.'):
+            self.assertEqual(site(note), [], note)
+        for note in ('- Website: the privacy page lists every cookie.', '- Website: the privacy page says what the SDK collects.',
+                     # Data that is collected, sent or remembered, a page that tracks, answers and third parties.
+                     '- Website: the cookie banner is gone because no data is collected.',
+                     '- Website: the consent banner says your choice is remembered for a year.',
+                     '- Website: the telemetry toggle: no event is sent until it is on.',
+                     '- Website: the consent dialog no longer tracks before you accept.',
+                     '- Website: the consent dialog remembers your answer for a year.',
+                     '- Website: the privacy page names every third party the SDK calls.',
+                     '- Website: the cookie banner sets no cookies until you accept.',
+                     '- Website: the privacy page lists the IP address it keeps.',
+                     '- Website: the cookie banner is gone: analytics data is no longer sent.',
+                     '- Website: the cookie banner is gone: the site does not track you.'):
+            self.assertNotEqual(site(note), [], note)
+        for note in ('- Website: the privacy link sets its id for anchors.', '- Website: the privacy page sets what the header shows.',
+                     '- Website: the privacy page lists its section ids in the sidebar.'):
+            self.assertEqual(site(note), [], note)
+
     def test_follow_ups_and_found_by_phrases(self):
         h = hook.highlight
         # "follow-up" is a review round only as "review follow-ups", a count of them, or a follow-up to a review or PR.
