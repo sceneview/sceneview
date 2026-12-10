@@ -310,7 +310,7 @@ footer{max-width:var(--grid);margin:auto;padding:clamp(var(--space-48),6vw,calc(
 nav[aria-label="Main navigation"] a{padding:var(--space-8) var(--space-8);}
 nav[aria-label="Main navigation"] a[aria-current]:before{left:8px;right:8px;}
 .playground-layout{grid-template-columns:minmax(0,1fr) 260px;}
-/* Up to 1000 px the stage is narrow (beside the code at 761 px, alone below): a credit that does not fit beside the
+/* Up to 1000 px the stage is narrow (beside the inspector from 761 px, alone below): a credit that does not fit beside the
    gesture words takes its own row under them, as wide as the stage, instead of a column. */
 .stage-bottom{flex-wrap:wrap;}
 .stage-bottom a{max-width:none;margin-left:auto;}}

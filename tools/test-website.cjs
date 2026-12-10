@@ -522,8 +522,8 @@ test('the playground code tabs reuse the site pill tabs and its poster shows the
   // the same way and a narrow stage does not grow when the scene appears.
   assert.match(playground, /<div class="stage-bottom"><span data-gesture-hint><\/span>/);
   // The place kept is the very text the device will show, fine or coarse pointer, as spatial.js picks it.
-  const fine = css.match(/\n\.stage-bottom>\[data-gesture-hint\]:empty::before\{content:"([^"]+)";visibility:hidden;\}\n/);
-  const coarse = css.match(/\n@media\(pointer:coarse\)\{\.stage-bottom>\[data-gesture-hint\]:empty::before\{content:"([^"]+)";\}\}\n/);
+  const reserve = css.match(/\n\.stage-bottom>\[data-gesture-hint\]:empty::before\{content:"([^"]+)";visibility:hidden;\}\n@media\(pointer:coarse\)\{\.stage-bottom>\[data-gesture-hint\]:empty::before\{content:"([^"]+)";\}\}\n\.stage-bottom a\{text-align:right;/);
+  const fine = reserve && [, reserve[1]], coarse = reserve && [, reserve[2]];
   assert.ok(fine && coarse, 'the hint keeps its place before the scene answers');
   const hint = read('assets/spatial.js').match(/matchMedia\('\(pointer: coarse\)'\)[\s\S]*?hint\.textContent = coarse \? '([^']+)' : '([^']+)';/);
   assert.deepEqual([coarse[1], fine[1]], [hint[1], hint[2]]);
