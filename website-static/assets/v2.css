@@ -725,7 +725,7 @@ body #viewer-stage.scene-pending #viewer-status{justify-content:flex-end;padding
 .lab-stage[data-environment="light-studio"] .scene-viewport>.playground-poster{background:#E7EAEF;}
 .lab-stage[data-environment] .scene-viewport.scene-pending>.playground-poster{background:none;}
 .scene-pending>.status{display:none;}
-.ai3d-preview__badge.badge{position:static;align-self:flex-end;margin:var(--space-8);max-width:calc(100% - var(--space-16));white-space:normal;height:auto;text-align:center;}
+.ai3d-preview__badge.badge{position:relative;z-index:2;align-self:flex-end;margin:var(--space-8);max-width:calc(100% - var(--space-16));white-space:normal;height:auto;text-align:center;}
 .example-card__viewer{height:auto;min-height:0;aspect-ratio:auto;}
 .web-demo__canvas-wrap{width:100%;max-width:none;flex:1 1 100%;border-radius:var(--radius-media);}
 .web-demo__canvas-wrap>canvas{width:100%;height:100%;}
@@ -820,6 +820,7 @@ body .web-demo__badge{position:static;inset:auto;margin:var(--space-12);align-se
 /* Scene lab: the 240 px floor of a waiting scene made the 320 px frame 300x240, then 288x230 live. */
 body[data-sheet-scene-lab] .stage.scene-pending{min-height:0;}
 :is(.scene-slot,.web-demo__canvas-wrap).scene-pending>.scene-poster{position:absolute;inset:0;width:100%;height:100%;min-height:0;aspect-ratio:auto;}
+.web-demo__canvas-wrap.scene-pending>.scene-poster{background:transparent;}
 /* The geometry canvas is 420 px tall at the top of a taller stage: the still takes the same box, so the scene keeps its scale. */
 .geometry-stage.scene-pending>.geometry-poster-frame{position:absolute;inset:0 0 auto;width:100%;height:420px;min-height:0;aspect-ratio:auto;}
 .scene-slot.scene-pending>.ai3d-preview__badge{position:relative;inset:auto;z-index:1;}
@@ -828,11 +829,13 @@ body[data-sheet-scene-lab] .stage.scene-pending{min-height:0;}
    takes the foot's width, so the button waits at the top (a tall desktop frame would slide its top under the header). */
 .web-demo__canvas-wrap.scene-pending>.scene-activate{position:absolute;bottom:var(--space-16);left:50%;transform:translateX(-50%);margin:0;z-index:6;}
 @media(max-width:480px){.web-demo__canvas-wrap.scene-pending>.scene-activate{top:var(--space-16);bottom:auto;}}
-/* AI 3D frames on a phone (226x170 at 390 px): a compact pill, and the waiting still keeps 24 px clear above it,
+/* AI 3D and /shopify/ frames on a phone: a compact pill, and the waiting still keeps 24 px clear above it,
    so the button never covers the model (art direction, 10/12). Larger frames keep the standard button. */
 @media(max-width:560px){
 :is(.ai3d-preview,.ai3d-examples) .scene-slot.scene-pending>.scene-activate{bottom:8px;padding:6px 14px;font-size:0.78rem;min-height:32px;}
 :is(.ai3d-preview,.ai3d-examples) .scene-slot.scene-pending>.scene-poster{padding-bottom:24px;box-sizing:border-box;}
+.shopify-stage .scene-slot.scene-pending>.scene-activate{bottom:8px;padding:6px 14px;font-size:0.78rem;min-height:32px;}
+.shopify-stage .scene-slot.scene-pending>.scene-poster{padding-bottom:24px;box-sizing:border-box;}
 .ai3d-preview__badge.badge{margin:4px;padding:2px 7px;font-size:0.625rem;line-height:1.2;max-width:calc(100% - 8px);}
 }
 .web-install-card{min-width:0;}
