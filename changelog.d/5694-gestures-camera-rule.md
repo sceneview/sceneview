@@ -1,5 +1,5 @@
 <!-- category: Changed -->
-- Double tap now toggles between a close-up and the initial framing instead of zooming x2 each time; two-finger tap no longer zooms out. Set `doubleTapPolicy = DoubleTapPolicy.ZoomByFactor` to keep the previous behaviour.
+- Double tap now toggles between a close-up and the initial framing instead of zooming x2 each time; two-finger tap no longer zooms out. Set `doubleTapPolicy = DoubleTapPolicy.ZoomByFactor` to keep the previous behavior.
 - Zoom bounds now default to 0.20–6.0 times the initial camera distance, including double-tap targets.
 - Orbit pitch now defaults to 5–85 degrees above the horizon. Set `orbitPitchLimit = OrbitPitchLimit.FreeOrbit` for -85–85 degrees.
 - Default pinch inertia now has a 0.25 s time constant; orbit and pan retain 0.35 s.
