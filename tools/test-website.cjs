@@ -687,21 +687,38 @@ test('SDK telemetry and public website analytics are disclosed separately', () =
   assert.match(read('privacy.html'), /id="website"[\s\S]*?Public pages on this website use Google Analytics 4/);
 });
 
-test('website GA4 denies cookie storage before measurement and respects browser opt-outs', () => {
+test('website GA4 counts each page view without storing anything and respects browser opt-outs', () => {
   function analyticsFixture(signals = {}) {
-    const appended = [], events = {}, window = {location:{pathname:'/',origin:'https://sceneview.dev'}}, document = {
+    // A document whose cookie jar lives on the prototype, like a browser's.
+    class Document {}
+    let stored = 'theme=dark';
+    Object.defineProperty(Document.prototype, 'cookie', {configurable:true,
+      get() { return stored; }, set(value) { stored += '; ' + String(value).split(';')[0]; }});
+    const appended = [], events = {}, window = {location:{pathname:'/',origin:'https://sceneview.dev'}}, document = Object.assign(new Document(), {
       head:{appendChild:node => appended.push(node)}, createElement:() => ({}),
       addEventListener:(type, cb) => {events[type] = cb;}, querySelectorAll:() => []
-    };
-    runInNewContext(read('assets/analytics.js'), {window, document, navigator:signals, location:window.location, URL, Date, setTimeout, clearTimeout});
-    return {window, appended};
+    });
+    runInNewContext(read('assets/analytics.js'), {window, document, navigator:signals, location:window.location, URL, Date, Document, setTimeout, clearTimeout});
+    return {window, appended, document, stored:() => stored};
   }
   const active = analyticsFixture();
   assert.equal(active.appended.length, 1);
   const calls = active.window.dataLayer.map(args => Array.from(args));
   assert.deepEqual(calls[0].slice(0, 2), ['consent', 'default']);
-  assert.deepEqual({...calls[0][2]}, {analytics_storage:'denied', ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied'});
-  assert.ok(calls.findIndex(args => args[0] === 'config') > 0);
+  assert.deepEqual({...calls[0][2]}, {analytics_storage:'granted', ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied'});
+  const config = calls.find(args => args[0] === 'config');
+  assert.ok(calls.indexOf(config) > 0);
+  assert.match(config[2].client_id, /^\d+\.\d+$/);
+  assert.equal(config[2].cookie_expires, 1);
+  assert.equal(config[2].allow_google_signals, false);
+  // The tag's cookie writes go nowhere and its reads get a fresh random `_ga`; other cookies pass.
+  active.document.cookie = '_ga=GA1.1.1.2; max-age=63072000';
+  active.document.cookie = '_ga_HX1JWGSMTH=GS2.1.s1; max-age=63072000';
+  active.document.cookie = 'lang=en';
+  assert.equal(active.stored(), 'theme=dark; lang=en');
+  assert.match(active.document.cookie, /^theme=dark; lang=en; _ga=GA1\.1\.\d+\.\d+$/);
+  assert.notEqual(active.document.cookie, active.document.cookie);
+  assert.notEqual(analyticsFixture().window.dataLayer.find(args => args[0] === 'config')[2].client_id, config[2].client_id);
   for (const signals of [{doNotTrack:'1'}, {globalPrivacyControl:true}, {msDoNotTrack:'1'}]) {
     const optedOut = analyticsFixture(signals);
     assert.equal(optedOut.appended.length, 0);

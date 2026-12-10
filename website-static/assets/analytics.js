@@ -47,11 +47,35 @@
   function gtag() { window.dataLayer.push(arguments); }
   window.gtag = gtag;
 
-  // Website counts remain cookieless: never grant analytics or advertising storage.
+  // Cookie-free counting. With analytics storage denied (as from #5456), GA4 receives
+  // cookieless pings but leaves them out of every report unless the property qualifies for
+  // consent modeling, which a site this size never does: from 6 December the site's pages
+  // reported no session at all. So analytics storage is granted, and nothing is stored:
+  // each page draws a random client id that is never written anywhere and is passed to the
+  // tag, the tag's `_ga` cookie writes are dropped, and each of its `_ga` reads gets a fresh
+  // random value (a fixed one makes the tag send nothing, checked in Chrome). Every page view is
+  // counted on its own; GA4's users and sessions then mean page views. Advertising storage
+  // and signals stay denied. The approach is mySociety's (github.com/mysociety/cookieless_ga4).
+  // `client_storage: 'none'` would be simpler, but GA4 ignores it and still sets `_ga`.
+  var clientId = Math.floor(1e9 * Math.random()) + '.' + Math.floor(1e9 * Math.random());
+  var jar = typeof Document !== 'undefined' && Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+  if (jar && jar.get && jar.set) {
+    Object.defineProperty(document, 'cookie', {
+      configurable: true,
+      get: function () {
+        var cookies = jar.get.call(document);
+        return (cookies.trim() ? cookies + '; ' : '') + '_ga=GA1.1.' + Math.floor(1e9 * Math.random()) + '.' + Math.floor(1e9 * Math.random());
+      },
+      set: function (value) {
+        if (!/^\s*_ga/.test(String(value))) jar.set.call(document, value);
+      }
+    });
+  }
+
   // Queue this before the library loads or any config/event can send measurement.
   // https://developers.google.com/tag-platform/security/guides/consent
   gtag('consent', 'default', {
-    analytics_storage: 'denied',
+    analytics_storage: 'granted',
     ad_storage: 'denied',
     ad_user_data: 'denied',
     ad_personalization: 'denied'
@@ -86,7 +110,10 @@
     // First-party measurement only — no Google Signals, no ad personalisation. This is
     // what lets privacy.html say "no advertising features are enabled".
     allow_google_signals: false,
-    allow_ad_personalization_signals: false
+    allow_ad_personalization_signals: false,
+    // The page's own id (see above); a `_ga` cookie that got through anyway lasts a second.
+    client_id: clientId,
+    cookie_expires: 1
   };
   // Strip query strings and fragments across every page so viewer `?url=` model links
   // (which may carry temporary signatures) or API tokens never leak into analytics hits.
