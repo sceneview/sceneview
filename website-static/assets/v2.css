@@ -705,6 +705,12 @@ body #viewer-stage.scene-pending #viewer-status{justify-content:flex-end;padding
 .lab-stage .scene-viewport.scene-pending:has(>.playground-poster.is-scene-frame)>.scene-activate{position:absolute;bottom:var(--space-16);left:50%;transform:translateX(-50%);margin:0;z-index:2;}
 @media(max-width:760px){.lab-stage .scene-viewport.scene-pending:has(>.playground-poster.is-scene-frame){height:min(110vw,460px)!important;}}
 }
+/* /playground: Neutral and Circuit leave the canvas transparent, so the frame behind it is their backdrop (art
+   direction, 10/12): a soft studio halo that follows the theme, and a night circuit glow on its own night base in both themes. Dark and Light paint their
+   studio wall in the canvas. The poster waits on the same backdrop. */
+.lab-stage[data-environment="neutral"] .scene-viewport{background:radial-gradient(ellipse 72% 65% at 50% 48%,#283044 0%,#151A26 68%,#0E121C 100%);}
+[data-theme=light] .lab-stage[data-environment="neutral"] .scene-viewport{background:radial-gradient(ellipse 72% 65% at 50% 48%,#F3F6FB 0%,#E1E7F0 75%,#D3DCE8 100%);}
+.lab-stage[data-environment="circuit"] .scene-viewport{background:radial-gradient(ellipse 75% 60% at 50% 62%,rgba(37,99,235,.34) 0%,rgba(14,165,233,.12) 42%,#060A16 80%) #060A16;}
 .scene-pending>.status{display:none;}
 .ai3d-preview__badge.badge{position:static;align-self:flex-end;margin:var(--space-8);}
 .example-card__viewer{height:auto;min-height:0;aspect-ratio:auto;}

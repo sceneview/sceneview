@@ -552,6 +552,16 @@ test('the playground code tabs reuse the site pill tabs and its poster shows the
   assert.match(v2, /\.lab-stage \.scene-viewport\.scene-pending>\.playground-poster\.is-scene-frame\{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;\}/);
   assert.match(v2, /\.lab-stage \.scene-viewport\.scene-pending:has\(>\.playground-poster\.is-scene-frame\)>\.scene-activate\{position:absolute;bottom:/);
   assert.match(v2, /@media\(max-width:760px\)\{\.lab-stage \.scene-viewport\.scene-pending:has\(>\.playground-poster\.is-scene-frame\)\{height:min\(110vw,460px\)!important;\}\}/);
+  // Neutral and Circuit leave the canvas transparent: the frame behind it is their backdrop, Neutral's following the
+  // theme, Circuit's on its own night base. Dark and Light paint their wall in the canvas (data-backdrop).
+  for (const env of ['neutral', 'circuit']) {
+    assert.match(playground, new RegExp(`<button type="button" data-environment="${env}" data-ibl="[^"]+" aria-pressed`), `${env} sets no canvas backdrop`);
+  }
+  assert.match(v2, /\n\.lab-stage\[data-environment="neutral"\] \.scene-viewport\{background:radial-gradient\(ellipse 72% 65% at 50% 48%,#283044 0%,#151A26 68%,#0E121C 100%\);\}/);
+  assert.match(v2, /\n\[data-theme=light\] \.lab-stage\[data-environment="neutral"\] \.scene-viewport\{background:radial-gradient\(ellipse 72% 65% at 50% 48%,#F3F6FB 0%,#E1E7F0 75%,#D3DCE8 100%\);\}/);
+  assert.match(v2, /\n\.lab-stage\[data-environment="circuit"\] \.scene-viewport\{background:radial-gradient\([^;]*#060A16 80%\) #060A16;\}/);
+  // They sit after the waiting frame's rules, in the same layer, so the poster waits on the same backdrop.
+  assert.ok(v2.indexOf('.lab-stage[data-environment="neutral"] .scene-viewport{') > v2.indexOf(':is(.geometry-stage,.stage,.scene-viewport,.web-demo__canvas-wrap).scene-pending{'));
 });
 
 test('product catalogue copy matches its unique sample cards', () => {
