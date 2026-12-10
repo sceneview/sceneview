@@ -547,6 +547,8 @@ test('the playground code tabs reuse the site pill tabs and its poster shows the
   assert.equal(existsSync(resolve(root, 'assets/posters/phoenix-web-light.webp')), false);
   assert.match(read('assets/chrome.css'), /body \.playground-poster\.is-scene-frame\{object-fit:contain;\}/);
   const v2 = read('assets/v2.css');
+  // Without :has() the frame cannot keep its height: the poster then stays in the flow.
+  assert.match(v2, /@supports selector\(:has\(\*\)\)\{\n\.lab-stage \.scene-viewport\.scene-pending>\.playground-poster\.is-scene-frame\{/);
   assert.match(v2, /\.lab-stage \.scene-viewport\.scene-pending>\.playground-poster\.is-scene-frame\{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;\}/);
   assert.match(v2, /\.lab-stage \.scene-viewport\.scene-pending:has\(>\.playground-poster\.is-scene-frame\)>\.scene-activate\{position:absolute;bottom:/);
   assert.match(v2, /@media\(max-width:760px\)\{\.lab-stage \.scene-viewport\.scene-pending:has\(>\.playground-poster\.is-scene-frame\)\{height:min\(110vw,460px\)!important;\}\}/);
