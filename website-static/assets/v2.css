@@ -1115,6 +1115,10 @@ main>.page-intro{max-width:min(var(--grid),calc(100% - var(--gutter) * 2));}
 .hero-install-panel{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;min-width:0;max-width:100%;overflow:hidden;}
 .hero-install-panel[hidden]{display:none;}
 .hero-install-panel code{flex:1 1 0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-ligatures:none;font-size:.82rem;color:#E2E8F0;overflow-x:auto;white-space:nowrap;min-width:0;}
+/* A Gradle line breaks only at its <wbr> hints, after the group and artifact, never hiding its end behind a scroll
+   and never leaving ") alone: the version and its closing quote stay together. */
+.hero-install-panel code:has(wbr){white-space:normal;overflow-wrap:normal;}
+.hero-install-panel code>span{white-space:nowrap;}
 .hero-copy-btn{appearance:none;flex:none;border:1px solid rgba(96,165,250,.45);background:rgba(19,29,56,.9);color:#F1F5FC;border-radius:999px;padding:6px 14px;min-height:34px;font-size:.78rem;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s;}
 .hero-copy-btn:hover{background:#2563EB;border-color:#93C5FD;color:#fff;}
 :root[data-theme="light"] .section .hero-copy-btn{background:var(--surface-raised);color:var(--text);border-color:var(--outline);}
