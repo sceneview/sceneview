@@ -788,7 +788,7 @@ test('/preview/embed: the View in 3D button sits on the canvas frame, not after 
 test('/embed/ and /preview/: the poster and the View in 3D button sit on the 3D frame, the canvas keeps the frame', () => {
   // scene-gate.js prepends a static <img class="scene-poster"> to the canvas's parent. In the flow it
   // took the whole frame and pushed the canvas a frame's height down, out of sight.
-  for (const [sheet, frame] of [['assets/pages/embed.css', '#viewer-container'], ['assets/pages/preview.css', '.viewer-frame']]) {
+  for (const [sheet, frame] of [['assets/pages/embed.css', '#viewer-container'], ['assets/pages/preview.css', '.viewer-frame'], ['assets/pages/preview-embed.css', '#viewer-frame']]) {
     const poster = rule(read(sheet), `${frame}>.scene-poster`);
     assert.equal(poster.position, 'absolute', sheet);
     assert.equal(poster.inset, '0', sheet);
