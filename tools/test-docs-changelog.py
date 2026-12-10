@@ -511,28 +511,54 @@ class PublicContentTests(unittest.TestCase):
                                ('- Demo app: the icon is Cobalt blue.', 'Demo app: the icon is blue.'),
                                ('- Demo: new "Atelier" look — ink primary actions on paper.', 'Demo: a new look.'),
                                ('- Demo app: the icon is cobalt-blue.', 'Demo app: the icon is blue.'),
-                               ('- Demo app: Cobalt tints the cards.', 'Demo app: Blue tints the cards.')):
+                               ('- Demo app: Cobalt tints the cards.', 'Demo app: blue tints the cards.'),
+                               ('- **Demo app.** Cobalt tints the cards.', 'Demo app. Blue tints the cards.'),
+                               ('- Demo app: the cards — cobalt accents mark the selected one.', 'Demo app: the cards — blue accents mark the selected one.')):
             self.assertEqual(h(note), expected, note)
         # Third review: an address is read only when it is a path, every API name keeps the note, a privacy page or
         # banner is presentation, a bold label is a scope, and the design's own words make a note the demo's.
         for note in ('- `ARSceneView` loads its default environment from sceneview.dev.',
-                     '- `HDRLoader` reads the sceneview.dev environments.', '- `Scene` reads sceneview.dev models.',
+                     '- `HDRLoader` reads the sceneview.dev environments.',
                      '- `Node.worldScale` matches the sceneview.dev playground.', '- `SceneView { }` matches the website.',
                      '- `engine.destroy()` frees what the website loaded.', '- `io.github.sceneview.Scene` matches the website.',
-                     '- `GA_MEASUREMENT_ID` is read once on the home page.', '- `rememberModel()` loads sceneview.dev models.',
+                     '- `DEFAULT_ENVIRONMENT_URL` points at the website.', '- `rememberModel()` loads sceneview.dev models.',
                      '- `ModelLoader.load(url)` loads sceneview.dev models.', '- `NodeList<ModelNode>` lists the website models.',
                      '- Models load from `https://sceneview.dev/models/robot.glb` with CORS.',
                      '- Website: consent is asked before analytics load.', '- Website: telemetry stays off in the docs.',
                      '- Website: cookies are set only after you accept.', '- Website: no personal data leaves the page.',
-                     '- Website: GDPR requests go to one address.',
+                     '- Website: GDPR requests go to one address.', '- Website: the privacy page says what the SDK collects.',
+                     '- Website: the consent dialog asks once and remembers a refusal.',
+                     '- Website: the cookie banner is gone: nothing is stored.',
+                     # A code span or a type name makes a note the library's, whatever words it uses.
+                     '- `StrokeNode` keeps its ink on a tracking loss.', '- `AugmentedImageNode` tracks a marker printed on paper.',
+                     '- `SceneView` reads the Compose color roles for its background.',
+                     '- The `theme` attribute accepts the "Dark" theme.',
                      '- Text nodes accept custom typefaces.'):
             self.assertEqual(h(note), note[2:], note)
         for note in ('- Use the new logo across `sceneview.dev`.', '- The `playground` tab bar is calmer.',
                      '- Website: the cookie banner has rounded corners and a new font.',
                      '- Website: the privacy page has a new hero.', '- The home page\'s consent banner uses Geist and a 12 px radius.',
                      '- **Demo app.** Titles use Geist (downloadable fonts with system fallbacks).',
-                     '- New "Atelier" look — ink primary actions on paper, hairline cards.'):
+                     '- New "Atelier" look — ink primary actions on paper, hairline cards.',
+                     '- Website: the cookie consent banner has rounded corners.', '- Website: the privacy policy page has a new hero.',
+                     '- Website: the consent prompt has a new font.', '- Website: the privacy link moved to the footer.',
+                     '- Website: the consent buttons are larger.', '- Website: the cookie dialogs are calmer.',
+                     '- Website: the telemetry toggles are aligned.', '- Website: the privacy policy uses Geist.',
+                     '- A calmer `Get started` button on the home page.', '- Move the `View in 3D` button above the fold on the landing page.',
+                     '- Remove `Three.js` from the landing page.', '- Old `Playground` links open the home page.',
+                     '- A calmer hero and footer on `https://sceneview.dev`.', '- The `/playground.html` tab bar is calmer.',
+                     '- A calmer footer on `https://sceneview.dev/`.', '- The privacy policy on the website uses Geist.',
+                     '- Fixes vs. the demo: text renders at 64 px.', '- Ink on paper for every card.', '- New design tokens for the cards.',
+                     '- Calmer color roles for the cards.', '- Softer state layers for the cards.'):
             self.assertIsNone(h(note), note)
+        # A named look in a note without a scope is the demo's: it loses its name.
+        self.assertEqual(h('- A "Night" theme for the cards.'), 'A theme for the cards.')
+        # A bold label is a scope only in a note without code: these are the library's.
+        self.assertEqual(h('- **Shadow samples.** `shadowOptions` blurs over 4 px.'), 'Shadow samples. `shadowOptions` blurs over 4 px.')
+        self.assertEqual(h('- **No demo code in the library.** `ImageNode` clamps to 4096 px.'),
+                         'No demo code in the library. `ImageNode` clamps to 4096 px.')
+        # A named look keeps the words before it, a code span included.
+        self.assertEqual(h('- Demo app: the `AppTheme` "Night" theme is darker.'), 'Demo app: the `AppTheme` theme is darker.')
         site = hook.changelog_pages('## v3.6.0 — 2026-03-26\n### Website\n- New hero with a parallax cube. The docs link moved '
                                     'to the footer.\n- Website: the privacy policy names every cookie.\n')['changelog/3.6.md']
         self.assertNotIn('parallax', site)

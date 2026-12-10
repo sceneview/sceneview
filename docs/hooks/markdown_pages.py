@@ -149,16 +149,24 @@ COMMERCIAL = re.compile(r"\bStripe\b|\bpaid support\b|\bcheckout\b|\bbilling\b|\
 WEBSITE = (r"(?:\b(?:web ?site|site's|site-wide|home ?page|landing[- ]page|playground|docs site|website-static|dragon canvas)\b"
            r"|(?<![\w.])`?(?:https?://)?sceneview\.(?:dev|github\.io)\b)")
 # A note on what the website says about privacy (its policy, consent, cookies, telemetry) is for every
-# visitor and every app that ships the SDK: it is never a note on the website's presentation (see website()). A
-# privacy page, banner or button is an element of the page: "the cookie banner has rounded corners" is presentation.
-PRIVACY = re.compile(r"\b(?:privacy|consent|telemetry|cookies?|personal data|GDPR)\b"
-                     r"(?!\s+(?:banners?|pages?|links?|buttons?|dialogs?|pop-?ups?|modals?|bars?|icons?|toggles?)\b)", re.I)
+# visitor and every app that ships the SDK: it is never a note on the website's presentation (see privacy()).
+PRIVACY = re.compile(r"\b(?:privacy|consent|telemetry|cookies?|personal data|GDPR)\b", re.I)
+# A privacy page, banner or button is an element of the page ("the cookie consent banner has rounded corners"),
+# unless the note says what happens to the data ("the consent dialog asks once and remembers a refusal").
+PRIVACY_UI = re.compile(r"\b(?:privacy|consent|telemetry|cookies?)\s+(?:\w+\s+)?(?:banners?|pages?|links?|buttons?|dialogs?"
+                        r"|prompts?|pop-?ups?|modals?|bars?|icons?|toggles?)\b", re.I)
+PRIVACY_FACT = re.compile(r"\b(?:collect\w*|stor(?:e|es|ed|ing|age)|asks?|asked|sends?|sent|shar(?:e|es|ed|ing)|tracks?|tracked"
+                          r"|tracking|remember\w*|refus\w*|opt(?:s|ed)?[- ](?:in|out)|accept\w*|declin\w*|delet\w*|retain\w*"
+                          r"|anonymi\w*|records?|recorded|lists?|listed|names|says|explains?|describes?|sets? (?:no )?cookies?|nothing is)\b", re.I)
 # An API name in a code span makes a note one about the SDK, whatever address it names: "`DEFAULT_IBL_URL` now points
-# at sceneview.dev". A type ("`Scene`", "`ARSceneView`", "`HDRLoader`", "`Node.worldScale`", "`SceneView { }`"), a
-# constant, a camelCase member ("`loadModel()`"), a call ("`engine.destroy()`") or a qualified name
-# ("`io.github.sceneview.Scene`").
-API_NAME = re.compile(r"`(?:[A-Z][A-Za-z0-9]*[a-z][A-Za-z0-9]*|[A-Z][A-Z0-9]*_[A-Z0-9_]+|[a-z][a-z0-9]*[A-Z]\w*"
-                      r"|[a-z]\w*(?:\.\w+)+\(\)|[a-z]\w*(?:\.[a-z]\w*)*\.[A-Z]\w*)(?:\(\))?(?:[.<( ][^`]*)?`")
+# at sceneview.dev". A type with a case change in its name ("`ARSceneView`", "`HDRLoader`", "`SceneView { }`"), a
+# member of a type ("`Node.worldScale`"), a constant, a camelCase member ("`loadModel()`"), a call
+# ("`engine.destroy()`") or a qualified name ("`io.github.sceneview.Scene`"). A UI label ("`Get started`",
+# "`Playground`") or a file ("`Three.js`") is not one.
+FILE_TYPES = r"(?:js|mjs|cjs|ts|kt|kts|swift|glb|gltf|usdz|ktx|hdr|png|jpe?g|webp|svg|html?|css|json|md|txt|py|sh|ya?ml|xml)"
+API_NAME = re.compile(r"`(?:[A-Z][A-Za-z0-9]*?(?:[a-z0-9][A-Z]|[A-Z][a-z])\w*|[A-Z][A-Z0-9]*_[A-Z0-9_]+|[a-z][a-z0-9]*[A-Z]\w*"
+                      r"|[A-Z]\w*\.(?!" + FILE_TYPES + r"\b)[a-z]\w*|[a-z]\w*(?:\.\w+)+\(\)|[a-z]\w*(?:\.[a-z]\w*)*\.[A-Z]\w*)"
+                      r"(?:\(\))?(?:\s?\{[^`]*|\([^`]*|<[^`]*|\.(?!" + FILE_TYPES + r"\b)[A-Za-z_][^`]*)?`")
 # The start of a note whose subject is the website: "Website: …", "The website's home hero film …", "Old website
 # addresses …", "A website page …", "Rebuild the static website …", "Bring back the website's … pages",
 # "Refreshed sceneview.dev with …".
@@ -191,6 +199,7 @@ TOKEN = re.compile(r"`[a-z]+(?:-[a-z]+)+` tokens?\b")
 NAMED_LOOK = re.compile(r"(?:\bnew )?\"[A-Z]\w*\" (look|theme)\b")
 # Words only a design note uses: a named look and the palette's own names ("ink primary actions on paper"). A note
 # without a scope that uses them is the demo's or the website's (see showcase()), not the library's.
+# Read only in a note without a code span or a type name: "`StrokeNode` keeps its ink on a tracking loss" is API.
 DESIGN_VOICE = re.compile(r"\"[A-Z]\w*\" (?:look|theme)\b|\bink (?:primary|on)\b|\bon paper\b|\bdesign tokens?\b|\bcolou?r roles\b"
                           r"|\bstate layers\b")
 # A length or a time in a parenthesis ("(it started at 570 px, now 360 px)", "(up to 2 ms)"), how long a glitch
@@ -466,7 +475,7 @@ def website(sentence):
     every model on `/view` …", "Website: the privacy policy says what the SDK collects". An address in a code span is
     not the website, and an API name makes the note one about the SDK."""
     text = re.sub(r"\]\([^)]*\)", "]", sentence)  # a link target says where, not what changed
-    if TOOL.search(text) or (PRIVACY.search(text) and not design(text)):
+    if TOOL.search(text) or (privacy(text) and not design(text)):
         return False
     subject = WEBSITE_SUBJECT.match(text)
     if subject:
@@ -478,17 +487,37 @@ def website(sentence):
             and not PRODUCT.search(text) and not DOCS.search(text))
 
 
+def privacy(text):
+    """What the note says about privacy: a privacy term, not as a page element unless the note says what happens to
+    the data."""
+    return bool(PRIVACY.search(text)) and (not PRIVACY_UI.search(text) or bool(PRIVACY_FACT.search(text)))
+
+
 def masked(text, paths_only=False):
     """The prose of a sentence: each code span keeps its place and length, without its content. With `paths_only`,
-    only a span that holds a path or an address goes ("`https://sceneview.dev/…`"): "`sceneview.dev`" alone and
-    "`playground`" still name the website."""
-    span = r"`[^`/]*/[^`]*`" if paths_only else r"`[^`]*`"
+    only a span that holds an address with a path goes ("`https://sceneview.dev/assets/…`"): "`sceneview.dev`",
+    "`https://sceneview.dev`", "`/playground.html`" and "`playground`" still name the website."""
+    span = r"`(?:https?://)?[\w-]+(?:\.[\w-]+)+/[^`\s/][^`]*`" if paths_only else r"`[^`]*`"
     return re.sub(span, lambda span: "`" + "_" * (len(span[0]) - 2) + "`", text)
 
 
 def clause_start(before):
     """Whether a word that follows `before` opens a sentence or a clause ("Demo: ", "… — ")."""
     return not before.strip() or bool(re.search(r"(?:[:.;!?]|\s[—–])\s*$", before))
+
+
+def sentence_start(before):
+    """Whether a word that follows `before` opens a sentence."""
+    return not before.strip() or bool(re.search(r"[.!?]\s+$", before))
+
+
+def sub_prose(pattern, replace, text):
+    """`pattern` replaced in the prose of `text` only; `replace(match, before)` sees all that precedes the match."""
+    mask, out, last = masked(text), [], 0
+    for match in pattern.finditer(mask):
+        out += [text[last:match.start()], replace(match, mask[:match.start()])]
+        last = match.end()
+    return "".join(out + [text[last:]])
 
 
 def outside_code(text, change):
@@ -501,8 +530,10 @@ def showcase(sentence):
     "Demo app. Titles use …", "3D Scan (demo): …"), or it speaks the design's own words ('New "Atelier" look — ink
     primary actions on paper'). Any other note is the library's: "Camera gestures treat a move under 8 px as a tap"
     and "Text nodes accept custom typefaces" say what a developer gets."""
-    scope = re.match(r"(.{1,40}?)(?::\s|\.\s|\s[—–]\s)", sentence)
-    return bool(scope and SHOWCASE.search(scope[1])) or bool(DESIGN_VOICE.search(masked(sentence)))
+    code = re.search(r"`|\b[A-Z][a-z0-9]+[A-Z]\w*", sentence)  # a code span or a type name: the note is the library's
+    scope = re.match(r"(.{1,40}?)(?::\s|\s[—–]\s)", sentence) or (
+        None if code else re.match(r"(.{1,40}?)(?<!\bvs)(?<!\be\.g)(?<!\bi\.e)(?<!\bincl)(?<!\betc)\.\s", sentence))
+    return bool(scope and SHOWCASE.search(scope[1])) or (not code and bool(DESIGN_VOICE.search(sentence)))
 
 
 def design(part):
@@ -517,10 +548,9 @@ def without_design(sentence):
     look"; cobalt is blue. The change it qualifies stays, and so do code spans, defaults and bounds."""
     if not showcase(sentence):
         return sentence
-    text = outside_code(sentence, lambda prose: DURATION.sub("", re.sub(
-        r"\b(?:SceneView )?[Cc]obalt(?:[ -]blue)?\b",
-        lambda cobalt: "Blue" if clause_start(cobalt.string[:cobalt.start()]) else "blue",
-        NAMED_LOOK.sub(named_look, prose))))
+    text = sub_prose(COBALT, lambda cobalt, before: "Blue" if sentence_start(before) else "blue",
+                     sub_prose(NAMED_LOOK, named_look, sentence))
+    text = outside_code(text, lambda prose: DURATION.sub("", prose))
     mask = masked(text)
     for match in reversed(list(re.finditer(r"\s*\((?:[^()]|\([^()]*\))*\)(?!:)", mask))):
         if design(text[match.start():match.end()]) or (MEASURE.search(match[0]) and not BOUND.search(match[0])):
@@ -531,12 +561,15 @@ def without_design(sentence):
     return head.rstrip(" .,:;") + "." if head is not None else text
 
 
-def named_look(look):
+COBALT = re.compile(r"\b(?:SceneView )?[Cc]obalt(?:[ -]blue)?\b")
+
+
+def named_look(look, before):
     """'a new "Atelier" look' is "a new look", 'the "Dark" theme' is "the theme", 'Demo: new "Atelier" look' is
     "Demo: a new look": the name goes, the sentence keeps its own words, and only a clause that opens on the look
     takes "a"."""
     new = "new " if look[0].startswith("new ") else ""
-    return ("a " if clause_start(look.string[:look.start()]) else "") + new + look[1]
+    return ("a " if clause_start(before) else "") + new + look[1]
 
 
 def without_category(sentence, category):
@@ -680,7 +713,7 @@ def published(section, warn=None):
             site = website(name + ":")
             continue
         # Under "### Website", what publishes is the highlight: it must itself name the tool, the docs or privacy.
-        about = lambda text: TOOL.search(text) or DOCS.search(text) or PRIVACY.search(text)
+        about = lambda text: TOOL.search(text) or DOCS.search(text) or privacy(text)
         sentence = None if skipping or (site and not about(block[0])) else highlight(block[0], version, warn)
         sentence = None if site and sentence and not about(sentence) else sentence
         if sentence:
