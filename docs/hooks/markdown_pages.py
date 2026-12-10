@@ -142,12 +142,18 @@ FRAGMENT_WORDS = 3
 TOOLING = re.compile(r"\b[\w-]+\.(?:sh|py|yml|mjs|cjs)\b|\.github/|\bactions/[\w-]+|\[skip ci\]|\bCI Gate\b|\bgh pr\b")
 # Prices, plans and payments are not release highlights: the paid MCP gateway of 4.0 is gone,
 # and support goes through Open Collective and GitHub Sponsors.
-COMMERCIAL = re.compile(r"\bStripe\b|\bcheckout\b|\bbilling\b|\bpricing\b|\bpaid[- ]tiers?\b|\bPro tier\b|\bFREE_TOOLS\b|\bmcp-gateway\b|\bMCP Gateway\b|\b(?:the|hosted) gateway\b|\bpurchases?\b|\bpayments?\b|\btips? fund\b|[$€£]\s?\d|\d\s?[€£]", re.I)
+COMMERCIAL = re.compile(r"\bStripe\b|\bpaid support\b|\bcheckout\b|\bbilling\b|\bpricing\b|\bpaid[- ]tiers?\b|\bPro tier\b|\bFREE_TOOLS\b|\bmcp-gateway\b|\bMCP Gateway\b|\b(?:the|hosted) gateway\b|\bpurchases?\b|\bpayments?\b|\btips? fund\b|[$€£]\s?\d|\d\s?[€£]", re.I)
 # The website (sceneview.dev: its home page, playground, docs site and marketing pages) is not the SDK, and a note
 # about how it looks or reads is not a release highlight. The domain is the website only on its own: "mcp.sceneview.dev"
 # is the MCP server, and a link target is not read (see website()).
-WEBSITE = (r"(?:\b(?:web ?site|site's|site-wide|home ?page|landing[- ]page|playground|docs site|website-static)\b"
+WEBSITE = (r"(?:\b(?:web ?site|site's|site-wide|home ?page|landing[- ]page|playground|docs site|website-static|dragon canvas)\b"
            r"|(?<![\w.])`?(?:https?://)?sceneview\.(?:dev|github\.io)\b)")
+# A note on what the website says about privacy (its policy, consent, cookies, telemetry) is for every
+# visitor and every app that ships the SDK: it is never a note on the website's presentation (see website()).
+PRIVACY = re.compile(r"\b(?:privacy|consent|telemetry|cookies?|personal data|GDPR)\b", re.I)
+# An API name in a code span ("`ModelLoader`", "`DEFAULT_IBL_URL`", "`loadModel()`") makes a note one about the SDK,
+# whatever address it names: "`DEFAULT_IBL_URL` now points at sceneview.dev".
+API_NAME = re.compile(r"`(?:[A-Z][a-z0-9]+[A-Z]\w*|[A-Z][A-Z0-9]*_[A-Z0-9_]+|[a-z][a-z0-9]*[A-Z]\w*)(?:\(\))?(?:[.<(][^`]*)?`")
 # The start of a note whose subject is the website: "Website: …", "The website's home hero film …", "Old website
 # addresses …", "A website page …", "Rebuild the static website …", "Bring back the website's … pages",
 # "Refreshed sceneview.dev with …".
@@ -176,8 +182,8 @@ DESIGN = re.compile(r"\b(?:Newsreader|Inter|Roboto(?: Flex| Serif)?|Google Sans(
                     r"|\bdesign tokens?\b|\bcolou?r roles\b|\bstate layers\b|\d\s?px\b")
 # A design token is a kebab-case name ("new `motion-handover` token"), not an API value ("an `Authorization` token").
 TOKEN = re.compile(r"`[a-z]+(?:-[a-z]+)+` tokens?\b")
-# A named look ('new "Atelier" look') is a new look.
-NAMED_LOOK = re.compile(r"(?:\b(a )?new )?\"[A-Z]\w*\" (look|theme)\b")
+# A named look ('a new "Atelier" look', 'a "Night" theme') is a new look, a new theme.
+NAMED_LOOK = re.compile(r"(?:\bnew )?\"[A-Z]\w*\" (look|theme)\b")
 # A length or a time in a parenthesis ("(it started at 570 px, now 360 px)", "(up to 2 ms)"), how long a glitch
 # lasted ("for ~85 ms") and the viewport widths a layout fix was checked at ("between 601 and 720 px") are the
 # maintainers' measurements. A before/after figure ("in 150 ms instead of 350 ms") is the change itself, and a default
@@ -191,7 +197,7 @@ SHOWCASE = re.compile(r"\b(?:demo(?:s|'s)?|android-demo|ios-demo|samples?|3D Sca
 LIBRARY = re.compile(r"`|\b(?:SDK|API|librar(?:y|ies)|modules?|Android|iOS|macOS|visionOS|Kotlin|Swift\w*|Compose|ARCore|ARKit"
                      r"|Filament)\b|\b[A-Z][a-z]+[A-Z]\w*\b")
 # A first word that stays in lower case: a package, a tool or a module ("npm", "sceneview-web", "llms.txt").
-LOWERCASE_NAME = re.compile(r"(?:npm|gradle\w*|sceneview\S*|arsceneview\S*|mcp\S*|[\w-]+-demo)\b")
+LOWERCASE_NAME = re.compile(r"(?:npm|adb|arcore|react-native|model-viewer|gradle\w*|sceneview\S*|arsceneview\S*|mcp\S*|[\w-]+-demo)\b")
 # Companies are named only with public evidence that their app ships SceneView (a checked store
 # build, a public build file or a Maven Central POM). Lenskart ships Sceneform Maintained, Safie's
 # evidence is a public talk, and Arte, Lascade (SmartRuler) and Forty rest on their teams' word:
@@ -447,17 +453,20 @@ def website(sentence):
     website's home hero film …", "Rebuild the static website …"), unless its scope or subject also names the SDK, its
     apps or its docs ("Website and README: …", "Website and docs code examples …", "iOS website links …"); or it
     names the website and none of them ("Use the blue prism brand mark across the main website"). A note that names a
-    tool a developer uses on the web (TOOL) is never one: "Website: every model on `/view` …"."""
+    tool a developer uses on the web (TOOL) or says what the site does with privacy (PRIVACY) is never one: "Website:
+    every model on `/view` …", "Website: the privacy policy says what the SDK collects". An address in a code span is
+    not the website, and an API name makes the note one about the SDK."""
     text = re.sub(r"\]\([^)]*\)", "]", sentence)  # a link target says where, not what changed
-    if TOOL.search(text):
+    if TOOL.search(text) or PRIVACY.search(text):
         return False
     subject = WEBSITE_SUBJECT.match(text)
     if subject:
         scope = re.match(r"([^:]{1,40}):(?:\s|$)", text)
-        joined = re.match(r"(?:'s)?\s*(?:and|&|\+)\s+(?:the\s+)?(\S+)", text[subject.end():])
+        joined = re.match(r"(?:'s)?\s*(?:and|&|\+)\s+(?:the\s+)?(\S+(?:\s+\S+)?)", text[subject.end():])  # "and React Native …"
         named = " ".join([subject[0]] + [part[1] for part in (scope, joined) if part])
         return not (PRODUCT.search(named) or DOCS.search(named))
-    return bool(re.search(WEBSITE, text, re.I)) and not PRODUCT.search(text) and not DOCS.search(text)
+    return (bool(re.search(WEBSITE, masked(text), re.I)) and not API_NAME.search(text) and not PRODUCT.search(text)
+            and not DOCS.search(text))
 
 
 def masked(text):
@@ -472,10 +481,10 @@ def outside_code(text, change):
 
 def showcase(sentence):
     """A note about a demo app or the website, where design detail is noise: its scope names one ("Demo app: …",
-    "3D Scan (demo): …"), or it names nothing of the library, no code span, platform or type ("Keep the dragon canvas
-    and scene controls in separate rows, including a 440 px mobile canvas")."""
+    "3D Scan (demo): …"). A note without a scope is the library's: "Camera gestures treat a move under 8 px as a
+    tap" and "Text nodes accept custom typefaces" say what a developer gets."""
     scope = re.match(r"(.{1,40}?)(?::\s|\s[—–]\s)", sentence)
-    return bool(scope and SHOWCASE.search(scope[1])) or not LIBRARY.search(sentence)
+    return bool(scope and SHOWCASE.search(scope[1]))
 
 
 def design(part):
@@ -491,8 +500,9 @@ def without_design(sentence):
     if not showcase(sentence):
         return sentence
     text = outside_code(sentence, lambda prose: DURATION.sub("", re.sub(
-        r"\b(?:SceneView )?cobalt(?: blue)?\b", "blue",
-        NAMED_LOOK.sub(lambda look: ("a new " if look[0].startswith(("new", "a new")) else "") + look[2], prose))))
+        r"\b(?:SceneView )?([Cc])obalt(?:[ -]blue)?\b", lambda cobalt: "Blue" if cobalt[1] == "C" else "blue",
+        NAMED_LOOK.sub(lambda look: ("new " if re.search(r"\b(?:an?|the)\s+$", look.string[:look.start()], re.I) else "a new ")
+                       + look[1], prose))))
     mask = masked(text)
     for match in reversed(list(re.finditer(r"\s*\((?:[^()]|\([^()]*\))*\)(?!:)", mask))):
         if design(text[match.start():match.end()]) or (MEASURE.search(match[0]) and not BOUND.search(match[0])):
@@ -639,10 +649,12 @@ def published(section, warn=None):
             # a Dependabot alert's write-up ("Severity: moderate (CVSS 6.1).").
             skipping = bool(MAINTAINER_LABEL.match(name) or MAINTAINER_LABEL.match(detail) or COMMERCIAL.search(title)
                             or re.search(r"\bDependabot\b", block[1]))
-            # A "### Website" section is about the website: only its notes on a tool a developer uses publish.
+            # A "### Website" section is about the website: only its notes on a tool a developer uses, the docs or
+            # privacy publish.
             site = website(name + ":")
             continue
-        sentence = None if skipping or (site and not TOOL.search(block[0])) else highlight(block[0], version, warn)
+        kept = TOOL.search(block[0]) or DOCS.search(block[0]) or PRIVACY.search(block[0])
+        sentence = None if skipping or (site and not kept) else highlight(block[0], version, warn)
         if sentence:
             yield category, heading, block[0], without_category(sentence, category)
 

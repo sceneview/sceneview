@@ -421,7 +421,7 @@ class PublicContentTests(unittest.TestCase):
                      "- Bring back the website's hero film on Android phones.", '- Use the new logo across the docs site.',
                      '- Fixed two demo pages that crashed on the website.', '- Website: the model-viewer fallback is gone.',
                      '- Website: a new hero for demo galleries and Android badges.', '- Website: the playground/docs tab bar is calmer.',
-                     '- Keep the canvas and controls in separate rows, including a 440 px mobile canvas.'):
+                     '- Keep the dragon canvas and controls in separate rows, including a 440 px mobile canvas.'):
             self.assertIsNone(h(note), note)
         for note in ('- Website and README: a sponsors page lists the tiers.', '- A catalog of real products, on the website and in the Android demo.',
                      '- Orbit drag now stops at the [poles](https://sceneview.dev/camera/).', '- Website and docs: a calmer top bar on the home page.',
@@ -482,6 +482,43 @@ class PublicContentTests(unittest.TestCase):
                      '\n- glTF models load again.\n', '\n- npm installs resolve.\n', '\n- sceneview-web loads again.\n',
                      '\n- Fix: `dispose()` frees the engine.\n', '\n- A parity table maps the AR surfaces to iOS.\n'):
             self.assertIn(line, page)
+
+    def test_website_rule_reads_prose_and_keeps_library_privacy_and_docs(self):
+        # Second review of #5626: an address in a code span or next to an API name, a note without a scope, privacy
+        # and a docs note in a "### Website" section are not the website's presentation.
+        h = hook.highlight
+        for note in ('- `DEFAULT_IBL_URL` now points at `https://sceneview.dev/assets/environments/neutral_ibl.ktx`.',
+                     '- `ModelLoader` follows the redirect from sceneview.github.io.',
+                     '- Camera gestures treat a move under 8 px as a tap.', '- Text nodes accept custom typefaces.',
+                     '- Web: the canvas is 300 px tall by default.', '- Tracking pauses for 300 ms after a resume.',
+                     '- Website: the privacy policy says what the SDK collects.', '- Website: cookie consent is asked once.',
+                     '- The demo telemetry stays off until you turn it on on the website.'):
+            self.assertEqual(h(note), note[2:], note)
+        for note in ('- Old links to sceneview.github.io open the home page.', '- Paid support is listed on the teams page.',
+                     '- Demo app: titles use Geist.', '- Keep the dragon canvas and scene controls in separate rows.'):
+            self.assertIsNone(h(note), note)
+        for sentence in ('The codelabs on sceneview.dev compile.', 'KDoc on sceneview.dev lists every parameter.',
+                         'The website and React Native samples agree.', 'The website and Flutter plugin agree.',
+                         'The sceneview.dev/embed page keeps its frame.', 'The sceneview.dev/preview page keeps its frame.'):
+            self.assertFalse(hook.website(sentence), sentence)
+        # A named look or theme is a new one, with the article the sentence already has; cobalt in any spelling is blue.
+        for note, expected in (('- Demo app: the settings offer a new "Atelier" look.', 'Demo app: the settings offer a new look.'),
+                               ('- Demo app: A new "Atelier" look ships.', 'Demo app: A new look ships.'),
+                               ('- Demo app: a "Night" theme joins the settings.', 'Demo app: a new theme joins the settings.'),
+                               ('- Demo: new "Atelier" look — ink primary actions on paper.', 'Demo: a new look.'),
+                               ('- Demo app: the icon is cobalt-blue.', 'Demo app: the icon is blue.'),
+                               ('- Demo app: Cobalt tints the cards.', 'Demo app: Blue tints the cards.')):
+            self.assertEqual(h(note), expected, note)
+        page = hook.changelog_pages('## v3.6.0 — 2026-03-26\n### Website\n- Fix Docs 404 (redirect page).\n'
+                                    '- Website: the privacy page lists every cookie.\n- Removed Three.js from every page.\n'
+                                    '### Fixed\n- Fixed: adb reconnects to the phone.\n- Fixed: arcore sessions resume.\n'
+                                    '- Fixed: react-native builds again.\n- Fixed: model-viewer comparisons load.\n'
+                                    '- Fixed: android-demo opens again.\n')['changelog/3.6.md']
+        for line in ('\n- Fix Docs 404 (redirect page).\n', '\n- The privacy page lists every cookie.\n',
+                     '\n- adb reconnects to the phone.\n', '\n- arcore sessions resume.\n', '\n- react-native builds again.\n',
+                     '\n- model-viewer comparisons load.\n', '\n- android-demo opens again.\n'):
+            self.assertIn(line, page)
+        self.assertNotIn('Three.js', page)
 
     def test_follow_ups_and_found_by_phrases(self):
         h = hook.highlight

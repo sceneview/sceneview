@@ -1,0 +1,2 @@
+<!-- category: Docs -->
+- **Docs: the release notes pages keep library, privacy and docs notes that mention the website.** An address in a code span or next to an API name, a note without a scope, a privacy note and a docs note in a "Website" section now publish; a named look or theme reads "a new look", and lower-case tool names (`adb`, `arcore`, `react-native`, `model-viewer`) keep their case after a "Fixed:" prefix.
