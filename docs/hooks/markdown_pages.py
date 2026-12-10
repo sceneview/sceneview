@@ -968,10 +968,11 @@ def label_table(content):
     """Attach each column heading; every table of two or more columns stacks on narrow screens."""
     from html import escape, unescape
     heads = re.findall(r"<th\b[^>]*>(.*?)</th>", content, re.S)
-    # Long identifiers may break after API punctuation, never inside a word.
+    # Long identifiers may break after API punctuation, never inside a word, and never after the
+    # leading dot of a file extension (.reality, .usd).
     content = re.sub(r"(<code>)(.*?)(</code>)",
                      lambda code: code[1] + "".join(
-                         part if part.startswith("<") else re.sub(r"([.(:=,/])", r"\1<wbr>", part)
+                         part if part.startswith("<") else re.sub(r"(?<=[\w)\]\"'])([.(:=,/])", r"\1<wbr>", part)
                          for part in re.split(r"(<[^>]+>)", code[2])) + code[3],
                      content, flags=re.S)
     if len(heads) < 2:

@@ -55,12 +55,28 @@ test('mobile navigation toggles its accessible expanded state', () => {
   let click, expanded='false', label, open;
   const button = {getAttribute:()=>expanded,setAttribute:(key,value)=>key==='aria-expanded'?expanded=value:label=value,closest:()=>({classList:{toggle:(key,value)=>{open=value;}}})};
   vm.runInNewContext(read('website-static/assets/site-data.js'), {
-    document:{addEventListener:(event,fn)=>{click=fn;},querySelector:()=>null,querySelectorAll:()=>[]}
+    document:{addEventListener:(event,fn)=>{if (event === 'click') click=fn;},querySelector:()=>null,querySelectorAll:()=>[]}
   });
   click({target:{closest:selector=>selector === '.nav-toggle' ? button : null}});
   assert.equal(expanded,'true');assert.equal(open,true);assert.equal(label,'Close main navigation');
   click({target:{closest:selector=>selector === '.nav-toggle' ? button : null}});
   assert.equal(expanded,'false');assert.equal(open,false);assert.equal(label,'Open main navigation');
+});
+
+test('Escape closes the open phone menu or docs drawer and gives focus back to its button', () => {
+  let keydown, clicked = 0, focused = null, changed = false;
+  const menu = {click:()=>{clicked++;},focus:()=>{focused='menu';}};
+  const drawer = {checked:true,dispatchEvent:()=>{changed=true;}};
+  let menuOpen = true;
+  vm.runInNewContext(read('website-static/assets/site-data.js'), {
+    Event: function(type) { this.type = type; },
+    document:{addEventListener:(event,fn)=>{if (event === 'keydown') keydown=fn;},getElementById:id=>id === '__drawer' ? drawer : null,
+      querySelector:selector=>selector.startsWith('.nav-toggle') ? (menuOpen ? menu : null) : selector.startsWith('[data-docs-toggle') ? {focus:()=>{focused='drawer';}} : null,querySelectorAll:()=>[]}
+  });
+  keydown({key:'Enter'}); assert.equal(clicked,0);
+  keydown({key:'Escape'}); assert.equal(clicked,1); assert.equal(focused,'menu'); assert.equal(drawer.checked,true);
+  menuOpen = false;
+  keydown({key:'Escape'}); assert.equal(drawer.checked,false); assert.equal(changed,true); assert.equal(focused,'drawer');
 });
 
 test('docs pages agree with each other, with the code and with the site', () => {
@@ -197,7 +213,7 @@ test('documentation buttons toggle the Material drawer and focus search', () => 
   const toggles = {__drawer:{id:"__drawer",checked:false,dispatchEvent(){}},__search:{id:"__search",checked:false,dispatchEvent(){}}};
   vm.runInNewContext(read('website-static/assets/site-data.js'), {
     Event: function(type) { this.type = type; },
-    document:{addEventListener:(event,fn)=>{click=fn;},getElementById:id=>toggles[id],querySelector:selector=>selector.includes('search-query') ? {focus:()=>{focused=true;}} : null,querySelectorAll:()=>[]}
+    document:{addEventListener:(event,fn)=>{if (event === 'click') click=fn;},getElementById:id=>toggles[id],querySelector:selector=>selector.includes('search-query') ? {focus:()=>{focused=true;}} : null,querySelectorAll:()=>[]}
   });
   for (const id of ['__drawer','__search']) {
     click({target:{closest:selector=>selector === '[data-docs-toggle]' ? {dataset:{docsToggle:id}} : null}});

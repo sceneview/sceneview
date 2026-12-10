@@ -15,6 +15,22 @@
     button.setAttribute('aria-label', open ? 'Close main navigation' : 'Open main navigation');
     button.closest('.nav-shell').classList.toggle('menu-open', open);
   });
+  // Escape closes the phone menu and the docs navigation drawer, and gives focus back to their button.
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const menu = document.querySelector('.nav-toggle[aria-expanded="true"]');
+    if (menu) {
+      menu.click();
+      menu.focus();
+      return;
+    }
+    const drawer = document.getElementById('__drawer');
+    if (drawer?.checked) {
+      drawer.checked = false;
+      drawer.dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelector('[data-docs-toggle="__drawer"]')?.focus();
+    }
+  });
 })();
 
 (async () => {

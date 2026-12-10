@@ -43,6 +43,18 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
   assert.deepEqual(apps.filter(app => !app.homeOnly).map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Wikiloc','Forty','Safie Viewer','Bitkey','Vocable','Meshtastic','GeneXus Augmented Reality','TruVideo camera SDK']);
   assert.equal(apps[0].links.length, 4);
   assert.match(read('production.html'), /data-apps/);
+  // The cards are also written in the page, as site-data.js renders them: the grid no longer pushes the
+  // proofs down when the catalogue arrives (CLS 0.41 on desktop), and they read without JavaScript.
+  const adoption = read('production.html').match(/<section class="app-grid" id="adoption" data-apps>([\s\S]*?)<\/section>/)[1];
+  const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  assert.deepEqual([...adoption.matchAll(/<h3>([^<]*)<\/h3>/g)].map(m => m[1]), apps.filter(app => !app.homeOnly).map(app => escape(app.name)));
+  for (const app of apps.filter(app => !app.homeOnly)) {
+    assert.ok(adoption.includes(`<p class="note">${escape(app.evidence)}</p>`), app.name);
+    for (const link of app.links) {
+      assert.ok(adoption.includes(`href="${escape(link.url).replace(/"/g, '&quot;')}"`), link.name);
+      if (link.check) assert.ok(adoption.includes(`<small class="app-check">${escape(link.check)}</small>`), link.name);
+    }
+  }
   for (const file of ['index.html','companies.html']) {
     assert.doesNotMatch(read(file), /data-apps/);
     assert.match(read(file), /href="\/production.html"/);
@@ -92,9 +104,10 @@ test('public pages carry no working notes, dead fallbacks or links that hide the
     if (html.includes('href="/api/sceneview/latest/sceneview/">API reference</a>')) assert.match(html, /href="\/api\/sceneview\/latest\/arsceneview\/">AR API reference</, file);
     // The submit handlers build the mailto link; a mailto form action only triggers Chrome's insecure-form warning.
     assert.doesNotMatch(html, /<form\b[^>]*action="mailto:/i, file);
-    // A preload must name a file the page uses.
+    // A preload must name a file the page uses: in the page, or a font face of the shared stylesheet.
     for (const [, href] of html.matchAll(/<link\b[^>]*rel="preload"[^>]*href="([^"]+)"/g)) {
-      assert.ok(html.split(href).length > 2, file + ' preloads ' + href + ' without using it');
+      const font = /\.woff2$/.test(href) && read('assets/v2.css').includes('url(' + href + ')');
+      assert.ok(html.split(href).length > 2 || font, file + ' preloads ' + href + ' without using it');
     }
   }
   // "Dependency source" links open the build file that declares SceneView, not a repository root.
@@ -914,7 +927,10 @@ test('/preview/embed: the View in 3D button sits on the canvas frame, not after 
   assert.ok(rule && rule[1].split(',').includes('body[data-sheet-preview-embed] #viewer-frame'), 'the frame of /preview/embed positions the opt-in');
   assert.match(rule[2], /position:absolute;top:50%;left:50%;transform:translate\(-50%,-50%\)/);
   // The poster lies over the canvas, and the frame keeps its height if the canvas is removed on an error.
-  assert.match(sheet, /#viewer-frame\{position:relative;min-height:100vh;\}/);
+  // It keeps the page color once the scene runs, as before: a transparent frame showed the browser's dark gray.
+  assert.match(sheet, /#viewer-frame\{position:relative;min-height:100vh;background:var\(--page\);\}/);
+  // An iframe viewer: no site header or footer around the 100vh canvas.
+  assert.doesNotMatch(page, /class="masthead"|class="site-footer"/);
   assert.match(sheet, /#viewer-frame>\.scene-poster\{position:absolute;inset:0;/);
 });
 

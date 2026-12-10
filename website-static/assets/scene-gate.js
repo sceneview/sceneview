@@ -62,6 +62,16 @@
     return scripts;
   }
   async function run(target, start) {await wait(target); await load(); return start();}
+  // One true sentence per failure, as /view.html words it: reloading does not bring back a missing file.
+  async function failureText(url) {
+    try {
+      const response = await fetch(url, {method: 'HEAD', cache: 'no-store'});
+      if (response.status === 404 || response.status === 410) {
+        return `File not found. The host answered HTTP ${response.status}: there is no file at this link.`;
+      }
+    } catch {}
+    return 'The model could not load. Reload to try again.';
+  }
   async function modelViewer(target, url, options) {
     const node = targetFor(target);
     if (!node) return;
@@ -112,12 +122,12 @@
       try { await viewer.loadModel(packed || url); } finally { if (packed) URL.revokeObjectURL(packed); }
       slot.classList.add('scene-live');
       return viewer;
-    }).catch(error => {
+    }).catch(async error => {
       slot.classList.remove('scene-live');
       slot.querySelector('canvas')?.remove();
       slot.querySelector('.scene-error')?.remove();
       const status = document.createElement('p'); status.className = 'scene-error';
-      status.textContent = 'The model could not load. Reload to try again.'; slot.append(status);
+      status.textContent = await failureText(url); slot.append(status);
       console.warn('SceneView preview:', error);
     });
     return queue;
