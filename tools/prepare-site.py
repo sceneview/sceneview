@@ -180,7 +180,7 @@ def prepare(source, properties, deprecation=Path(__file__).resolve().parents[1] 
     asset_version = asset_version or asset_token()
     for root in (source, web_demo):
         if root is not None and root.is_dir():
-            print(f'CSS and JS URLs versioned ?v={asset_version}: {version_tree(root, asset_version, source)} files in {root}')
+            print(f'CSS and JS URLs versioned ?v={asset_version}, share images by content: {version_tree(root, asset_version, source)} files in {root}')
 
 
 if __name__ == '__main__':

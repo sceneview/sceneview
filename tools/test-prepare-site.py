@@ -260,15 +260,20 @@ class ShareImageTests(unittest.TestCase):
                 '<meta property="og:image" content="https://example.com/og-image.png">\n'
                 '<img src="/og-image.png">')
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            # The deploy layout: the site and the web demo are two trees; the web demo's card is a file of the site.
+            checkout = Path(directory)
+            root, demo = checkout / 'website-static', checkout / 'web-demo-site'
+            root.mkdir(); demo.mkdir()
             (root / 'og-image.png').write_bytes(card)
             (root / 'index.html').write_text(page)
-            (root / 'web-demo').mkdir()
-            (root / 'web-demo' / 'index.html').write_text(page)
-            site.version_tree(root, TOKEN)
-            site.version_tree(root / 'web-demo', TOKEN, root)
-            for html in (root / 'index.html', root / 'web-demo' / 'index.html'):
-                with self.subTest(page=str(html.relative_to(root))):
+            (demo / 'index.html').write_text(page)
+            (checkout / 'gradle.properties').write_text('VERSION_NAME=9.8.7\n')
+            (checkout / 'DEPRECATION.md').write_text('| `SceneViewSwift` | x | 4.68.0 |\n| SceneView Demo for iOS | x | 4.68.0 |\n')
+            (checkout / 'libs.versions.toml').write_text('filamentWeb = "1.72.1"\n')
+            with patch.dict(os.environ, {'GITHUB_STARS': ''}):
+                site.prepare(root, checkout / 'gradle.properties', checkout / 'DEPRECATION.md', checkout / 'libs.versions.toml', demo, TOKEN)
+            for html in (root / 'index.html', demo / 'index.html'):
+                with self.subTest(page=str(html.relative_to(checkout))):
                     self.assertEqual(html.read_text(), page
                                      .replace('og:image" content="https://sceneview.dev/og-image.png"', f'og:image" content="https://sceneview.dev/og-image.png?v={digest}"')
                                      .replace('og-image.png?v=old', f'og-image.png?v={digest}'))

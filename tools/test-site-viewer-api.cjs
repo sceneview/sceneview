@@ -146,8 +146,10 @@ test('all main pages retain discovery, analytics and correct production metadata
     for (const tag of ['<link rel="llms" href="/llms.txt"', '<link rel="llms-full" href="/llms-full.txt"', '<meta name="mcp-server" content="npx -y sceneview-mcp">', 'Content-Security-Policy', 'og:site_name', 'og:locale', 'og:url', 'twitter:title', 'twitter:description', 'apple-touch-icon']) assert.ok(head.includes(tag), `${file}: ${tag}`);
     const image = file==='index.html' ? 'assets/home/og-home-circuit.jpg' : 'og-image.png';
     assert.ok(fs.existsSync(path.join(root,image)));
-    assert.ok(head.includes(`property="og:image" content="https://sceneview.dev/${image}"`));
-    assert.ok(head.includes(`name="twitter:image" content="https://sceneview.dev/${image}"`));
+    // docs.yml runs this file after prepare-site.py, which stamps the card ?v=<12 hex of its SHA-256>.
+    const card = image.replace(/[.]/g, '\\.');
+    assert.match(head, new RegExp(`property="og:image" content="https://sceneview\\.dev/${card}(?:\\?v=[0-9a-f]{12})?"`), file);
+    assert.match(head, new RegExp(`name="twitter:image" content="https://sceneview\\.dev/${card}(?:\\?v=[0-9a-f]{12})?"`), file);
   }
   const schemas = [...read('index.html').matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m=>JSON.parse(m[1]));
   const app = schemas.find(schema=>schema['@type']==='SoftwareApplication');
