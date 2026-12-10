@@ -152,20 +152,27 @@ WEBSITE = (r"(?:\b(?:web ?site|site's|site-wide|home ?page|landing[- ]page|playg
 # visitor and every app that ships the SDK: it is never a note on the website's presentation (see privacy()).
 PRIVACY = re.compile(r"\b(?:privacy|consent|telemetry|cookies?|personal data|GDPR)\b", re.I)
 # A privacy page, banner or button is an element of the page ("the cookie consent banner has rounded corners"),
-# unless the note says what happens to the data ("the consent dialog asks once and remembers a refusal").
+# unless the note says what happens to the data ("the consent dialog asks once and remembers a refusal"): a fact word
+# that governs data, within three words ("lists every cookie", "says what the SDK collects"). "The cookie banner lists
+# its buttons in one row" and "the privacy page stores its scroll position" are about the page.
 PRIVACY_UI = re.compile(r"\b(?:privacy|consent|telemetry|cookies?)\s+(?:\w+\s+)?(?:banners?|pages?|links?|buttons?|dialogs?"
                         r"|prompts?|pop-?ups?|modals?|bars?|icons?|toggles?)\b", re.I)
+PRIVACY_DATA = (r"(?:cookies?|data|analytics|events?|identifiers?|IDs?|IP|visits?|visitors?|consent|choices?|refusals?"
+                r"|preferences?|telemetry|tracking|anything|nothing|what|which)\b")
 PRIVACY_FACT = re.compile(r"\b(?:collect\w*|stor(?:e|es|ed|ing|age)|asks?|asked|sends?|sent|shar(?:e|es|ed|ing)|tracks?|tracked"
-                          r"|tracking|remember\w*|refus\w*|opt(?:s|ed)?[- ](?:in|out)|accept\w*|declin\w*|delet\w*|retain\w*"
-                          r"|anonymi\w*|records?|recorded|lists?|listed|names|says|explains?|describes?|sets? (?:no )?cookies?|nothing is)\b", re.I)
+                          r"|remember\w*|refus\w*|accept\w*|declin\w*|delet\w*|retain\w*|anonymi\w*|records?|recorded|lists?"
+                          r"|listed|names|says|explains?|describes?|sets?)(?:\s+(?!(?:and|or|but)\b)[\w'-]+){0,3}?\s+" + PRIVACY_DATA
+                          + r"|\bopt(?:s|ed)?[- ](?:in|out)\b|\bnothing is\b", re.I)
 # An API name in a code span makes a note one about the SDK, whatever address it names: "`DEFAULT_IBL_URL` now points
 # at sceneview.dev". A type with a case change in its name ("`ARSceneView`", "`HDRLoader`", "`SceneView { }`"), a
-# member of a type ("`Node.worldScale`"), a constant, a camelCase member ("`loadModel()`"), a call
-# ("`engine.destroy()`") or a qualified name ("`io.github.sceneview.Scene`"). A UI label ("`Get started`",
-# "`Playground`") or a file ("`Three.js`") is not one.
+# member of a type ("`Node.worldScale`"), a nested type ("`View.BloomOptions`", "`Texture.Builder()`"), a constant, a
+# camelCase member ("`loadModel()`"), a call ("`engine.destroy()`"), a qualified name ("`io.github.sceneview.Scene`")
+# or one capitalized word with a call, a block or type arguments ("`Scene { }`", "`Box(1f)`", "`Node<T>`"). A UI
+# label ("`Get started`", "`Playground`") or a file ("`Three.js`") is not one.
 FILE_TYPES = r"(?:js|mjs|cjs|ts|kt|kts|swift|glb|gltf|usdz|ktx|hdr|png|jpe?g|webp|svg|html?|css|json|md|txt|py|sh|ya?ml|xml)"
 API_NAME = re.compile(r"`(?:[A-Z][A-Za-z0-9]*?(?:[a-z0-9][A-Z]|[A-Z][a-z])\w*|[A-Z][A-Z0-9]*_[A-Z0-9_]+|[a-z][a-z0-9]*[A-Z]\w*"
-                      r"|[A-Z]\w*\.(?!" + FILE_TYPES + r"\b)[a-z]\w*|[a-z]\w*(?:\.\w+)+\(\)|[a-z]\w*(?:\.[a-z]\w*)*\.[A-Z]\w*)"
+                      r"|[A-Z]\w*\.(?!" + FILE_TYPES + r"\b)[a-z]\w*|[A-Z]\w*\.[A-Z]\w*|[A-Z][a-z0-9]*(?=\s?\{|\(|<)"
+                      r"|[a-z]\w*(?:\.\w+)+\(\)|[a-z]\w*(?:\.[a-z]\w*)*\.[A-Z]\w*)"
                       r"(?:\(\))?(?:\s?\{[^`]*|\([^`]*|<[^`]*|\.(?!" + FILE_TYPES + r"\b)[A-Za-z_][^`]*)?`")
 # The start of a note whose subject is the website: "Website: …", "The website's home hero film …", "Old website
 # addresses …", "A website page …", "Rebuild the static website …", "Bring back the website's … pages",
@@ -495,9 +502,12 @@ def privacy(text):
 
 def masked(text, paths_only=False):
     """The prose of a sentence: each code span keeps its place and length, without its content. With `paths_only`,
-    only a span that holds an address with a path goes ("`https://sceneview.dev/assets/…`"): "`sceneview.dev`",
-    "`https://sceneview.dev`", "`/playground.html`" and "`playground`" still name the website."""
-    span = r"`(?:https?://)?[\w-]+(?:\.[\w-]+)+/[^`\s/][^`]*`" if paths_only else r"`[^`]*`"
+    only a span that holds the address of a file goes, wherever it sits in the span
+    ("`https://sceneview.dev/models/robot.glb`", "`curl -I https://sceneview.dev/models/robot.glb`"): a page
+    ("`https://sceneview.dev/shopify/`", "`sceneview.dev/teams`", "`/playground.html`"), "`sceneview.dev`" and
+    "`playground`" still name the website."""
+    span = (r"`[^`]*?(?:https?://)?[\w-]+(?:\.[\w-]+)+/[^`\s\"')]*\.(?!html?(?!\w))\w{1,5}(?![\w./-])[^`]*`" if paths_only
+            else r"`[^`]*`")
     return re.sub(span, lambda span: "`" + "_" * (len(span[0]) - 2) + "`", text)
 
 
@@ -529,11 +539,13 @@ def showcase(sentence):
     """A note about a demo app or the website, where design detail is noise: its scope names one ("Demo app: …",
     "Demo app. Titles use …", "3D Scan (demo): …"), or it speaks the design's own words ('New "Atelier" look — ink
     primary actions on paper'). Any other note is the library's: "Camera gestures treat a move under 8 px as a tap"
-    and "Text nodes accept custom typefaces" say what a developer gets."""
-    code = re.search(r"`|\b[A-Z][a-z0-9]+[A-Z]\w*", sentence)  # a code span or a type name: the note is the library's
+    and "Text nodes accept custom typefaces" say what a developer gets. So is a note that names the library, a code
+    span, a type name or a platform ("Android: AR drawing keeps its ink on a tracking loss"): its words are not the
+    design's, and a ". " label is its title ("Filament MSAA samples.", "No demo code in the library.")."""
+    library = re.search(r"\b[A-Z][a-z0-9]+[A-Z]\w*", sentence) or LIBRARY.search(sentence)
     scope = re.match(r"(.{1,40}?)(?::\s|\s[—–]\s)", sentence) or (
-        None if code else re.match(r"(.{1,40}?)(?<!\bvs)(?<!\be\.g)(?<!\bi\.e)(?<!\bincl)(?<!\betc)\.\s", sentence))
-    return bool(scope and SHOWCASE.search(scope[1])) or (not code and bool(DESIGN_VOICE.search(sentence)))
+        None if library else re.match(r"(.{0,40}?(?:" + SHOWCASE.pattern + r")(?:\s+apps?)?)\.\s", sentence, re.I))
+    return bool(scope and SHOWCASE.search(scope[1])) or (not library and bool(DESIGN_VOICE.search(sentence)))
 
 
 def design(part):
