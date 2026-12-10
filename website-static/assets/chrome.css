@@ -137,6 +137,12 @@ body .masthead .nav-toggle{display:none;margin-left:0;}
  body .masthead .menu-open nav[aria-label="Main navigation"]{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:var(--space-16);}
  body .masthead .docs-drawer{order:4;}
 }
+/* Below 360 px (a 320 px phone) one row cannot hold the brand, Menu, the star count and the theme button: the GitHub
+   button keeps its icon, and the open menu spreads its five links over the row instead of sending the last one to a row of its own. */
+@media(max-width:359px){
+ body .masthead .header-github [data-github-stars]{display:none;}
+ body .masthead .menu-open nav[aria-label="Main navigation"]{justify-content:space-between;gap:0;}
+}
 body[data-sheet-rerun]{background:var(--page);padding:0;}
 body[data-sheet-rerun] .session-bar{height:auto;min-height:0;flex-wrap:wrap;padding:var(--space-16) var(--gutter);}
 body[data-sheet-rerun] .toolbar{flex-wrap:wrap;}
