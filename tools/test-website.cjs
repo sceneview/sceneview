@@ -1616,5 +1616,6 @@ test('a scene behind "View in 3D" keeps the frame it will draw in, with a poster
     assert.ok(file[20] & 0x10, `${poster} has an alpha channel`);
   }
   assert.doesNotMatch(read('ai-3d.html') + read('web.html'), /thumb-web-demo\.webp|posters\/phoenix-web\.webp/);
-  for (const old of ['assets/demos-v4/thumb-web-demo.webp', 'assets/posters/phoenix-web.webp']) assert.equal(existsSync(resolve(root, old)), false, old);
+  // The posters these pages used before stay served while a visitor's cached HTML (4 h at the edge) may still ask for them.
+  for (const old of ['assets/demos-v4/thumb-web-demo.webp', 'assets/posters/phoenix-web.webp']) assert.ok(existsSync(resolve(root, old)), old);
 });
