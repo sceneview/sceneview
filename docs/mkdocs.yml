@@ -78,6 +78,7 @@ nav:
       - Measure your AR funnel: recipes/measure-ar-funnel.md
     - FAQ: faq.md
     - Troubleshooting: troubleshooting.md
+    - AR button on Android (Scene Viewer): web-ar-android.md
   - Guides:
     - Architecture: architecture.md
     - Android XR: android-xr.md

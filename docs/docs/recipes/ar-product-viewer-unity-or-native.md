@@ -1,6 +1,6 @@
 ---
 title: "Unity or a native Android library for a simple AR product viewer?"
-description: "Use SceneView {{ sceneview_version }} for an AR product viewer inside Android Compose, Google's Scene Viewer intent for a hosted model, or Unity with AR Foundation for a shared Android and iOS experience."
+description: "Use SceneView {{ sceneview_version }} for an AR product viewer inside Android Compose, or Unity with AR Foundation for a shared Android and iOS experience. Google's Scene Viewer intent closes on open since late October 2026."
 ---
 
 # Unity or a native Android library for a simple AR product viewer?
@@ -9,7 +9,7 @@ description: "Use SceneView {{ sceneview_version }} for an AR product viewer ins
 
 For a product viewer **inside your Android Compose app**, use **SceneView**. Add `io.github.sceneview:arsceneview:{{ sceneview_version }}` and place the model with `AutoPlacementScene`.
 Choose `PlacementScene` if the shopper should tap the spot where the product goes.
-If all you need is a **“View in your space” button**, Google's Scene Viewer intent opens a hosted GLB with no AR code to write.
+If all you need is a **“View in your space” button**, Google's Scene Viewer intent used to open a hosted GLB with no AR code to write, but since late October 2026 it closes as soon as it opens ([why, and what still works](../web-ar-android.md)); place the product with SceneView instead.
 Choose **Unity + AR Foundation** when the same AR project must ship on Android and iOS, or when the experience needs game mechanics.
 
 !!! note "Upgrading from SceneView 2.x?"
@@ -60,6 +60,9 @@ fun ProductViewerScreen() {
     For a product that must stay at its authored size (matching Scene Viewer's `resizable=false`), pass `remember { AutoPlacementState().apply { allowsScaling = false } }` instead of `rememberAutoPlacementState()` (imports `androidx.compose.runtime.remember` and `io.github.sceneview.ar.AutoPlacementState`).
 
 ## Open Google's Scene Viewer from a product page
+
+!!! warning "Scene Viewer closes on open since late October 2026"
+    This intent currently opens Scene Viewer, which closes within about two seconds and returns to your app ([model-viewer issue 5210](https://github.com/google/model-viewer/issues/5210), still open on December 10, 2026). Use the SceneView screen above until Google ships a fix. [What fails and what still works](../web-ar-android.md)
 
 If Google's placement controls are enough, put this button on the catalog screen and pass the public HTTPS URL of the product's GLB. This path needs no SceneView dependency. Google Play Services for AR opens its own activity and downloads the model. The `file` parameter must be a URL the viewer can fetch. [Google's Scene Viewer intent guide](https://developers.google.com/ar/develop/scene-viewer)
 
@@ -134,6 +137,7 @@ dependencies {
 
 | Decision | Google Scene Viewer intent | SceneView (Compose) | Unity + AR Foundation | Raw ARCore (Android) |
 |---|---|---|---|---|
+| State (December 10, 2026) | Closes on open ([issue 5210](https://github.com/google/model-viewer/issues/5210)) | Works | Works | Works |
 | What you write | A button that passes a model URL | A composable that loads the model and declares placement | A Unity scene, a product prefab and placement behavior | Session lifecycle, hit tests, anchors, model loading and rendering |
 | APK or download impact | Viewer runs in Google Play Services for AR. The model downloads on launch. | Adds the Filament renderer. The bundled GLB counts toward the app download. | Adds the Unity runtime and project assets. | Adds the ARCore client plus the renderer and assets you choose. |
 | iOS | Android intent only. Apple's Quick Look is a separate option. | The Android AR module is Android-only. | Same project with the ARKit XR provider. | Android placement code needs a separate iOS implementation. |
