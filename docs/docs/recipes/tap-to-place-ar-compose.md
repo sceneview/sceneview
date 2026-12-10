@@ -121,7 +121,7 @@ dependencies {
 ```
 
 - Place your 3D file at `app/src/main/assets/models/model.glb` (or pass a public `https://` GLB URL directly to `rememberModelInstance`).
-- Declare `android.permission.CAMERA`, `<uses-feature android:name="android.hardware.camera.ar" />`, and `<meta-data android:name="com.google.ar.core" android:value="required" />` (or `"optional"`), plus request runtime camera permission before mounting the AR composable.
+- Declare `android.permission.CAMERA`, `<uses-feature android:name="android.hardware.camera.ar" />`, and `<meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />` (`arsceneview` already declares `optional`: without `tools:replace` and `xmlns:tools` on `<manifest>`, the manifest merger fails; keep `"optional"` for AR-optional apps), plus request runtime camera permission before mounting the AR composable.
 - For an AR-optional app, also set `android:required="false"` on the camera AR feature and provide a fallback on unsupported devices.
 
 See the [Android quickstart](../quickstart.md), [AR Compose codelab](../codelabs/codelab-ar-compose.md), [plane detection](ar-plane-detection-compose.md) and [Geospatial anchors](arcore-geospatial-compose.md).
