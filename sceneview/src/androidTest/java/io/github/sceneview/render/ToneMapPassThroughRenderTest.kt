@@ -68,11 +68,15 @@ class ToneMapPassThroughRenderTest {
          * Rounded sRGB bytes from the same analytic chain as `ToneMapInverseContractTest`:
          * exact EOTF, shared EVILS inverse, non-negative buffer clamp, D·A, EVILS, B, exact OETF.
          * The red channels land at 1.36963, 1.09804 and 0.71419 steps. All other chart colours
-         * round to their source bytes. The simulated 32³ LUT puts pure cyan's red near 39,
-         * outside the readback tolerance. Check that channel on the device.
+         * round to their source bytes.
+         *
+         * Pure cyan is the exception: the 32³ grading LUT lifts its red, which the analytic
+         * inverse cannot see. The simulated LUT predicts about 39; a Pixel 4a measured 34
+         * (`#22FCFB`) through both `video_texture` and `view_texture_unlit` on 10/12/2026, so the
+         * device value is pinned here and [TOLERANCE] covers both.
          */
         private val VIVID_IN_AN_AR_VIEW = mapOf(
-            0x00FFFF to 0x01FFFF, 0x00E5FF to 0x01E5FF, 0x00BDD4 to 0x01BDD4,
+            0x00FFFF to 0x22FCFB, 0x00E5FF to 0x01E5FF, 0x00BDD4 to 0x01BDD4,
         )
 
         /** 8-bit steps per channel left to the grading LUT, the colour buffer and dithering. */
