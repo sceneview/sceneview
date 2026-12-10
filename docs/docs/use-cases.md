@@ -23,7 +23,8 @@ and [anchor reference](nodes.md#anchornode).
 
 ## Measurement: room size and clearance
 
-![Room measurement in the existing AR product demo](/assets/demos/use-case-room-size-light.jpg)
+![Room measurement in the existing AR product demo](/assets/demos/use-case-room-size-light.jpg#only-light)
+![Room measurement in the existing AR product demo](/assets/demos/use-case-room-size-dark.jpg#only-dark)
 
 Use surface hit tests and anchors to present measured distances or a known-size volume.
 AR tracking is approximate: show units and tracking state and let the user retry a
@@ -33,7 +34,8 @@ from the demo app and the code behind each one.
 
 ## Architecture: inspect a room capture
 
-![Room map shown in the existing room capture demo](/assets/demos/use-case-room-map-light.jpg)
+![Room map shown in the existing room capture demo](/assets/demos/use-case-room-map-light.jpg#only-light)
+![Room map shown in the existing room capture demo](/assets/demos/use-case-room-map-dark.jpg#only-dark)
 
 Let users inspect a captured room or building model before opening AR. SceneView
 provides rendering, camera controls and model picking; your app supplies the capture,

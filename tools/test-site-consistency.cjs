@@ -545,3 +545,20 @@ test('home cards that open an Android demo name it and say where it opens', () =
   assert.doesNotMatch(desktop, /retired|Apple/);
   assert.match(desktop, /SceneView demo app on Android/);
 });
+
+test('on a phone the open docs drawer sits above the site header, so its back arrows can be reached', () => {
+  const css = read('docs/docs/stylesheets/extra.css');
+  const rule = css.match(/@media \(max-width:76\.234375em\) \{ \.md-sidebar--primary \{ z-index:(\d+); \} \.md-overlay \{ z-index:(\d+); \} \}/);
+  assert.ok(rule, 'drawer and overlay z-index rule');
+  const header = Number(read('website-static/assets/chrome.css').match(/\.masthead\{[^}]*z-index:(\d+)/)?.[1] ?? 30);
+  assert.ok(Number(rule[2]) > header && Number(rule[1]) > Number(rule[2]), `drawer ${rule[1]} > overlay ${rule[2]} > header ${header}`);
+});
+
+test('docs images that show a light capture have their dark twin', () => {
+  const md = read('docs/docs/use-cases.md');
+  for (const image of md.matchAll(/\]\(\/assets\/demos\/([\w-]+)-light\.jpg#only-light\)/g)) {
+    assert.ok(md.includes(`/assets/demos/${image[1]}-dark.jpg#only-dark)`), image[1]);
+    assert.ok(fs.existsSync(`website-static/assets/demos/${image[1]}-dark.jpg`), image[1]);
+  }
+  assert.doesNotMatch(md, /-light\.jpg\)/);
+});
