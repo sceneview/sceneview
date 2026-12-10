@@ -1,0 +1,2 @@
+<!-- category: Added -->
+- **Two calls that AI assistants commonly generate for SceneView now compile ([#5633](https://github.com/sceneview/sceneview/pull/5633)).** `ModelNode.stopAnimation()` with no argument and `createKTX1Environment(iblFileLocation =, skyboxFileLocation =)` were never part of a published API; they are now deprecated shims that point to the 4.x form through `ReplaceWith`. As extension functions, they are reachable through the import the IDE offers. 40 answers from the 2026-12-09 agent bench are now compiled in CI.
