@@ -70,9 +70,6 @@
           if (item.logo) {
             const image = document.createElement('img'); image.src = item.logo; image.alt = item.name; image.loading = 'lazy';
             logos.append(image);
-          } else {
-            const name = document.createElement('span'); name.className = 'app-logo-text'; name.textContent = item.name;
-            logos.append(name);
           }
           const link = document.createElement('a'); link.href = item.url;
           link.textContent = /^https:\/\/play\.google\.com\//.test(item.url) ? `${item.name} on Google Play` : app.evidence.startsWith('Public conference') ? `${item.name} conference talk` : `${item.name} dependency source`;
@@ -85,7 +82,9 @@
         }
         const title = document.createElement('h3'); title.textContent = app.name;
         const evidence = document.createElement('p'); evidence.className = 'note'; evidence.textContent = app.evidence;
-        row.append(logos, title, evidence, destinations); return row;
+        if (logos.childElementCount) row.append(logos, title, evidence, destinations);
+        else row.append(title, evidence, destinations);
+        return row;
       });
       container.replaceChildren(...rows);
     }
