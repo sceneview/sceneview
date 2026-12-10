@@ -6,8 +6,8 @@
 
 **Current release: SceneView 4.x** — `implementation("io.github.sceneview:sceneview:4.79.0")`
 (`io.github.sceneview:arsceneview:4.79.0` for AR). This repository was `SceneView/sceneview-android`;
-old links redirect here. Code written for 2.x (`Scene { }`, `ARScene { }`) still compiles with
-deprecation warnings: [upgrade to the 4.x form](https://sceneview.dev/docs/upgrading-from-2-3/).
+old links redirect here. Most code written for 2.x (`Scene(childNodes = …)`, `ARScene(childNodes = …)`)
+still compiles, with deprecation warnings: [upgrade to the 4.x form](https://sceneview.dev/docs/upgrading-from-2-3/).
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
