@@ -1587,9 +1587,15 @@ test('a scene behind "View in 3D" keeps the frame it will draw in, with a poster
   assert.equal(web['min-height'], '0'); assert.equal(web['background-color'], 'var(--surface)');
   const fill = rule(block, ':is(.scene-slot,.web-demo__canvas-wrap).scene-pending>.scene-poster');
   assert.equal(fill.position, 'absolute'); assert.equal(fill.inset, '0'); assert.equal(fill.height, '100%');
-  // /geometry-demo: the still takes the live canvas's box (420 px at the top of a taller stage), not the stage's.
+  // /geometry-demo: the still takes the live canvas's box, and the stage and its loading panel are that tall
+  // at every width: a taller stage left the scene cut by a straight line above an empty band.
   const still = rule(block, '.geometry-stage.scene-pending>.geometry-poster-frame');
-  assert.equal(still.inset, '0 0 auto'); assert.equal(still.height, rule(css, '.geometry-stage canvas').height);
+  const canvasHeight = rule(css, '.geometry-stage canvas').height;
+  assert.equal(still.inset, '0 0 auto'); assert.equal(still.height, canvasHeight);
+  const chrome = read('assets/chrome.css');
+  assert.equal(rule(chrome, 'body[data-sheet-geometry-demo] .geometry-stage').height, canvasHeight);
+  assert.equal(rule(chrome, 'body[data-sheet-geometry-demo] .demo-frame #loading').height, canvasHeight);
+  assert.doesNotMatch(chrome, /body\[data-sheet-geometry-demo\] \.geometry-stage\{height:auto/);
   // Home: its 16:10 still stays in flow, centred as before; the badge is lifted, not moved.
   assert.equal(rule(css, '.sdk-demo-stage.scene-slot.scene-pending>.scene-poster').position, 'static');
   assert.equal(rule(block, '.scene-slot.scene-pending>.ai3d-preview__badge').inset, 'auto');
