@@ -33,7 +33,6 @@
 @import url('/assets/pages/use-cases.css') layer(pages);
 @import url('/assets/pages/view.css') layer(pages);
 @import url('/assets/pages/web.css') layer(pages);
-@import url('/shopify/shopify.css') layer(pages);
 @import url('/assets/scene-gate.css') layer(pages);
 
 @import url('/assets/chrome.css') layer(chrome);
@@ -523,20 +522,7 @@ body[data-sheet-geometry-demo] .demo-frame .badge{pointer-events:auto;}
 .web-demo__badge{position:absolute;bottom:12px;left:50%;pointer-events:none;z-index:5;}
 
 .web-install-card{min-width:0;}
-}/* Layout from shopify/shopify.css; appearance is shared below. */
-
-@scope (:root:has(body[data-sheet-shopify])) {
-[data-brand="shopify"] .plan .button{margin-top:auto;}
-
-[data-brand="shopify"] .shopify-finale .button{margin-left:auto;}
-
-@media (max-width: 1100px) {
-[data-brand="shopify"] .shopify-finale .button{margin-left:calc(var(--space-4) * 23);}
-}
-@media (max-width: 700px) {
-[data-brand="shopify"] .shopify-finale .button{margin-left:0;}
-}}
-/* Remaining semantic card and action layouts. */
+}/* Remaining semantic card and action layouts. */
 
 @scope (:root:has(body[data-sheet-go-npm])) {
 .pkg{display:block;}
@@ -584,9 +570,6 @@ body[data-sheet-geometry-demo] .demo-frame .badge{pointer-events:auto;}
 @media(max-width:820px){
 .home .stop .chapter-copy{margin:0;}
 }}
-@scope (:root:has(body[data-sheet-shopify])) {
-[data-brand="shopify"] .plan{min-width:0;display:flex;flex-direction:column;}
-}
 body[data-sheet-geometry-demo] .demo-frame .controls{width:100%;}
 
 /* Shared header theme control. */
@@ -992,6 +975,10 @@ body .vp-sample img { background:var(--surface-raised); }
 :is(.code-block,.code-card) pre{background:linear-gradient(to right,var(--surface) 30%,transparent) left center/var(--space-48) 100% no-repeat local,linear-gradient(to left,var(--surface) 30%,transparent) right center/var(--space-48) 100% no-repeat local,radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--text) 28%,transparent),transparent) left center/var(--space-24) 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--text) 28%,transparent),transparent) right center/var(--space-24) 100% no-repeat scroll,var(--surface);}
 /* On a dark block the scroll edge is a darker shade, never a light band. */
 [data-theme=dark] :is(.code-block,.code-card) pre{background:linear-gradient(to right,var(--surface) 30%,transparent) left center/var(--space-48) 100% no-repeat local,linear-gradient(to left,var(--surface) 30%,transparent) right center/var(--space-48) 100% no-repeat local,radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--primary) 26%,var(--scrim) 70%),transparent) left center/var(--space-24) 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--primary) 26%,var(--scrim) 70%),transparent) right center/var(--space-24) 100% no-repeat scroll,var(--surface);}
+/* A thin scrollbar says the line goes on, where the edge shadow alone fades into a dark block. */
+:is(.code-block,.code-card) pre{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--text-dim) 45%,transparent) transparent;}
+:is(.code-block,.code-card) pre::-webkit-scrollbar{height:6px;}
+:is(.code-block,.code-card) pre::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--text-dim) 40%,transparent);border-radius:999px;}
 .code-card__header{display:flex;justify-content:space-between;align-items:center;gap:var(--space-16);}
 .code-card__lang-wrap{display:flex;align-items:center;gap:var(--space-8);}
 .code-card__header [data-copy]{font:var(--web-small);padding:var(--space-4) var(--space-12);border:1px solid var(--outline);border-radius:var(--radius-full);background:var(--surface);color:var(--text);}
