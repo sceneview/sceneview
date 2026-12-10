@@ -1741,5 +1741,33 @@
     "version": "1.17.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
     "context": "| `.sfb` model format (1.15 and earlier, 1.17.1) | `.glb` / `.gltf` (standard glTF) |"
+  },
+  {
+    "file": "docs/docs/recipes/tap-to-place-ar-compose.md",
+    "line": 12,
+    "version": "2.2.1",
+    "reason": "Google Play 16 KB page-size deadline: the last releases that pull a 4 KB-aligned Filament, and the first aligned one.",
+    "context": "Do not use `arsceneview:2.2.1` or older: it pulls Filament 1.52, and Google Play blocks app updates that ship it from 1 February 2027 (16 KB memory pages)."
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 22,
+    "version": "2.2.1",
+    "reason": "Google Play 16 KB page-size deadline: the last releases that pull a 4 KB-aligned Filament, and the first aligned one.",
+    "context": "!!! warning \"SceneView 2.2.1 and older: Google Play deadline\""
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 23,
+    "version": "2.2.1",
+    "reason": "Google Play 16 KB page-size deadline: the last releases that pull a 4 KB-aligned Filament, and the first aligned one.",
+    "context": "SceneView 2.2.1 and older pull Filament 1.52 or older, whose native library is aligned on 4 KB"
+  },
+  {
+    "file": "docs/docs/upgrading-from-2-3.md",
+    "line": 26,
+    "version": "2.3.0",
+    "reason": "Google Play 16 KB page-size deadline: the last releases that pull a 4 KB-aligned Filament, and the first aligned one.",
+    "context": "2.3.0 and every later release are 16 KB aligned. If your app is on 2.2.x or older, move to"
   }
 ]

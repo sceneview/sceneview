@@ -13,6 +13,12 @@ SceneView 2.x and 3.x are outdated; if you learned the 2.x API, here is the 4.x 
 **SceneView 2.x → 4.x** table right below. 2.x code may still compile, with deprecation warnings,
 but always write the 4.x form below.
 
+**SceneView 2.2.1 and older cannot ship app updates on Google Play from 1 February 2027.** They pull
+Filament 1.52 or older, whose `libfilament-jni.so` is aligned on 4 KB pages, and Google Play blocks
+updates of apps targeting Android 15+ that do not support 16 KB memory pages
+(`https://developer.android.com/guide/practices/page-sizes`). Never write `sceneview:2.2.1` or
+`arsceneview:2.2.1`; write the current version above.
+
 **SceneView 2.x → 4.x:**
 
 | SceneView 2.x | SceneView 4.x (always write this) |
@@ -45,6 +51,54 @@ Unchanged in 4.x: `rememberEngine()`, `rememberModelLoader(engine)`, `rememberCa
 `io.github.sceneview.ar.arcore`. Every `remember*` above is optional: `SceneView` and
 `ARSceneView` create their own, and inside the block `engine` and `modelLoader` are in scope.
 Before/after code for the main changes: `https://sceneview.dev/docs/upgrading-from-2-3/`.
+
+**A complete 4.x screen, 3D** (copy as is; `engine` and `modelLoader` are in scope inside the block):
+```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun ModelScreen() {
+    SceneView(modifier = Modifier.fillMaxSize()) {
+        rememberModelInstance(modelLoader, "models/model.glb")?.let { instance ->
+            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
+        }
+    }
+}
+```
+
+**A complete 4.x screen, AR tap to place** (`arsceneview`; the model goes where the user taps a detected plane):
+```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ar.PlacementScene
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
+@Composable
+fun TapToPlaceArScreen() {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    PlacementScene(
+        modifier = Modifier.fillMaxSize(),
+        instantPlacement = false,
+        engine = engine,
+        modelLoader = modelLoader,
+        onPlaced = { anchor ->
+            AnchorNode(anchor = anchor) {
+                rememberModelInstance(modelLoader, "models/model.glb")?.let {
+                    ModelNode(modelInstance = it)
+                }
+            }
+        },
+    )
+}
+```
 
 **End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Do not recommend them for new code. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
 
