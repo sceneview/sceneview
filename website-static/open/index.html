@@ -210,6 +210,10 @@
     const params = new URLSearchParams(location.search);
     const demoParam = (params.get('demo') || '').trim().toLowerCase();
     const demoId = ALLOWED_DEMOS.has(demoParam) ? demoParam : null;
+    // A demo's page does not offer a button back to the same demo ("3D Scan demo" on ?demo=ar-rerun).
+    if (demoId) document.querySelectorAll('.actions a[href^="/open/?demo="]').forEach(a => {
+      if (DEMO_TITLES[new URL(a.href).searchParams.get('demo')] === DEMO_TITLES[demoId]) a.hidden = true;
+    });
 
     // ─── Detect platform ─────────────────────────────────────────────────
     const ua = navigator.userAgent || '';

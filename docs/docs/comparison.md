@@ -17,7 +17,7 @@ An honest comparison for developers evaluating 3D and AR options.
 | **Google Sceneform** | View-based, Filament renderer, ARCore | Abandoned (archived 2020) |
 | **Raw ARCore SDK** | Low-level session/frame API, bring your own renderer | Active but no UI layer |
 | **Unity** | Full game engine embedded via `UnityPlayerActivity` | Active, heavy |
-| **Rajawali** | OpenGL ES wrapper, imperative scene graph | Maintenance mode |
+| **Rajawali** | OpenGL ES wrapper, imperative scene graph | Inactive (last commit April 2023) |
 
 ---
 
