@@ -815,13 +815,21 @@ body[data-sheet-platforms-showcase]>main{max-width:var(--grid);width:100%;margin
 body .web-demo__badge{position:static;inset:auto;margin:var(--space-12);align-self:flex-start;}
 /* A scene behind "View in 3D" keeps the frame it will draw in: the poster fills it and the button sits on it, so the
    page does not move when the scene takes over (ai-3d, /shopify/, /web.html, /scene-lab.html, /geometry-demo.html). */
-.scene-slot.scene-pending{min-height:0;aspect-ratio:4/3;}
-.web-demo__canvas-wrap.scene-pending{min-height:0;}
-:is(.scene-slot,.web-demo__canvas-wrap).scene-pending>.scene-poster,.geometry-stage.scene-pending>.geometry-poster-frame{position:absolute;inset:0;width:100%;height:100%;min-height:0;aspect-ratio:auto;}
-.scene-slot.scene-pending>.ai3d-preview__badge{position:relative;z-index:1;}
+/* The web demo's frame is --surface once live: the transparent poster waits on the same colour. */
+.web-demo__canvas-wrap.scene-pending{min-height:0;background-color:var(--surface);}
+/* Scene lab: the 240 px floor of a waiting scene made the 320 px frame 300x240, then 288x230 live. */
+body[data-sheet-scene-lab] .stage.scene-pending{min-height:0;}
+:is(.scene-slot,.web-demo__canvas-wrap).scene-pending>.scene-poster{position:absolute;inset:0;width:100%;height:100%;min-height:0;aspect-ratio:auto;}
+/* The geometry canvas is 420 px tall at the top of a taller stage: the still takes the same box, so the scene keeps its scale. */
+.geometry-stage.scene-pending>.geometry-poster-frame{position:absolute;inset:0 0 auto;width:100%;height:420px;min-height:0;aspect-ratio:auto;}
+.scene-slot.scene-pending>.ai3d-preview__badge{position:relative;inset:auto;z-index:1;}
 :is(.scene-slot,.geometry-stage,body[data-sheet-scene-lab] .stage).scene-pending>.scene-activate{position:absolute;bottom:var(--space-16);left:50%;transform:translateX(-50%);margin:0;z-index:2;}
-/* /web.html: its badge holds the frame's foot, so the button sits in the middle. */
-.web-demo__canvas-wrap.scene-pending>.scene-activate{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;z-index:6;}
+/* The rover fills the middle: the button waits at the foot, beside the renderer badge; on a phone the badge
+   takes the foot's width, so the button waits at the top (a tall desktop frame would slide its top under the header). */
+.web-demo__canvas-wrap.scene-pending>.scene-activate{position:absolute;bottom:var(--space-16);left:50%;transform:translateX(-50%);margin:0;z-index:6;}
+@media(max-width:480px){.web-demo__canvas-wrap.scene-pending>.scene-activate{top:var(--space-16);bottom:auto;}}
+/* A phone's AI 3D preview tile is 150-230 px wide: a compact button leaves the model in view. */
+@media(max-width:400px){.ai3d-preview .scene-slot.scene-pending>.scene-activate{bottom:var(--space-8);padding:var(--space-4) var(--space-12);font-size:13px;}}
 .web-install-card{min-width:0;}
 .web-install-card pre{padding:var(--space-16);overflow:auto;}
 .web-api-card__sig{display:block;white-space:normal;overflow-wrap:anywhere;}
@@ -1342,7 +1350,7 @@ body[data-sheet-credits] .credits-card__files{font:var(--web-small);color:var(--
 @layer components {
 .sdk-demo-stage.scene-slot,.sdk-demo-stage.scene-slot.scene-live,.sdk-demo-stage.scene-slot.scene-pending{position:relative;aspect-ratio:5/4;justify-content:center;padding:0;}
 .sdk-demo-stage.scene-slot.scene-pending>canvas{display:none;}
-.sdk-demo-stage.scene-slot.scene-pending>.scene-poster{width:100%;height:auto;aspect-ratio:16/10;background:transparent;}
+.sdk-demo-stage.scene-slot.scene-pending>.scene-poster{position:static;inset:auto;width:100%;height:auto;aspect-ratio:16/10;background:transparent;}
 .lab-stage .scene-error{z-index:2;}
 }
 
