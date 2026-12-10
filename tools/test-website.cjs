@@ -1573,3 +1573,30 @@ test('narrow screens keep the page gutter, whole words in the comparison and one
   assert.equal(rule(tiny, 'body .masthead .header-github [data-github-stars]').display, 'none');
   assert.equal(rule(tiny, 'body .masthead .menu-open nav[aria-label="Main navigation"]')['justify-content'], 'space-between');
 });
+
+test('a scene behind "View in 3D" keeps the frame it will draw in, with a poster taken from that scene', () => {
+  const css = read('assets/v2.css');
+  // The rules sit in a components block, after the page rules they replace.
+  const at = css.indexOf('/* A scene behind "View in 3D" keeps the frame it will draw in');
+  assert.ok(at > 0 && css.lastIndexOf('\n@layer components {', at) > css.lastIndexOf('\n@layer base {', at));
+  const block = css.slice(at);
+  assert.equal(rule(block, '.scene-slot.scene-pending')['aspect-ratio'], '4/3');
+  assert.equal(rule(block, '.web-demo__canvas-wrap.scene-pending')['min-height'], '0');
+  const fill = rule(block, ':is(.scene-slot,.web-demo__canvas-wrap).scene-pending>.scene-poster,.geometry-stage.scene-pending>.geometry-poster-frame');
+  assert.equal(fill.position, 'absolute'); assert.equal(fill.inset, '0'); assert.equal(fill.height, '100%');
+  assert.equal(rule(block, ':is(.scene-slot,.geometry-stage,body[data-sheet-scene-lab] .stage).scene-pending>.scene-activate').position, 'absolute');
+  assert.equal(rule(block, '.web-demo__canvas-wrap.scene-pending>.scene-activate').position, 'absolute');
+  // What shrank the waiting frames to their poster is gone (the playground keeps its own frame rule).
+  assert.doesNotMatch(css, /padding-top:62\.5%|\.stage\.scene-pending>img\.poster|shopify-stage__viewport\.scene-pending \{ aspect-ratio:auto|\.scene-slot\.scene-pending\{min-height:0;aspect-ratio:auto;\}/);
+  assert.doesNotMatch(css, /:is\(\.geometry-stage,\.stage,/);
+  // /geometry-demo: the shape count keeps its line before the scene fills it in.
+  assert.match(read('assets/pages/geometry-demo.css'), /\.demo-frame \.shape-count:empty::before\{content:"0 shapes";visibility:hidden;\}/);
+  // The posters of the transparent scenes are transparent captures of them, so the frame does not flash dark in light mode.
+  for (const [page, poster] of [['ai-3d.html', 'perseverance-ai3d.webp'], ['ai-3d.html', 'phoenix-ai3d.webp'], ['web.html', 'perseverance-web.webp']]) {
+    assert.ok(read(page).includes(`class="scene-poster" src="/assets/posters/${poster}"`), `${page}: ${poster}`);
+    const file = readFileSync(resolve(root, 'assets/posters', poster));
+    assert.equal(file.toString('latin1', 12, 16), 'VP8X', poster);
+    assert.ok(file[20] & 0x10, `${poster} has an alpha channel`);
+  }
+  assert.doesNotMatch(read('ai-3d.html') + read('web.html'), /thumb-web-demo\.webp|posters\/phoenix-web\.webp/);
+});

@@ -699,12 +699,12 @@ body #viewer-stage.scene-pending #viewer-status{justify-content:flex-end;padding
 :is(body[data-sheet-embed] #viewer-container,body[data-sheet-preview] .viewer-frame,body[data-sheet-preview-embed] #viewer-frame).scene-pending>.scene-activate{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;}
 .scene-slot{height:auto;min-height:0;display:flex;flex-direction:column;}
 .scene-slot>.scene-poster{height:auto;min-height:0;aspect-ratio:4/3;object-fit:contain;}
-.scene-slot.scene-pending{min-height:0;aspect-ratio:auto;}
+.scene-slot.scene-pending{min-height:0;aspect-ratio:4/3;}
 .scene-slot.scene-live{aspect-ratio:4/3;}
 .scene-slot.scene-live>.scene-poster{display:none;}
 .scene-pending:has(>.scene-activate){padding-bottom:0;}
-:is(.geometry-stage,.stage,.scene-viewport,.web-demo__canvas-wrap).scene-pending{display:flex;flex-direction:column;height:auto!important;aspect-ratio:auto;min-height:0;background-image:none;}
-:is(.geometry-stage,.stage,.scene-viewport,.web-demo__canvas-wrap).scene-pending>img{position:relative;inset:auto;height:auto;width:100%;object-fit:contain;aspect-ratio:auto;min-height:0;}
+.scene-viewport.scene-pending{display:flex;flex-direction:column;height:auto!important;aspect-ratio:auto;min-height:0;background-image:none;}
+.scene-viewport.scene-pending>img{position:relative;inset:auto;height:auto;width:100%;object-fit:contain;aspect-ratio:auto;min-height:0;}
 /* /playground: a poster that is the scene's first frame stays where the canvas will draw it, in a frame of the scene's own height, with the button at its foot. */
 /* Without :has() the frame cannot keep that height: the poster then stays in the flow, as before. */
 @supports selector(:has(*)){
@@ -735,7 +735,6 @@ body #viewer-stage.scene-pending #viewer-status{justify-content:flex-end;padding
 .geometry-poster-frame{width:100%;aspect-ratio:3/1;overflow:hidden;}
 .geometry-poster-frame>.geometry-poster{width:100%;height:100%;object-fit:cover;}
 .geometry-live>.geometry-poster-frame{display:none;}
-.stage.scene-pending>img.poster{aspect-ratio:2/1;object-fit:cover;object-position:center bottom;}
 .platform-card__viewer:has(.scene-pending){aspect-ratio:auto;}
 .platform-card__viewer.scene-pending{aspect-ratio:auto;}
 .ai3d-examples .scene-activate{background:var(--page);color:var(--text);}
@@ -814,7 +813,15 @@ body .evidence>p{grid-column:2;grid-row:1;}
 body .evidence>a{grid-column:2;}
 body[data-sheet-platforms-showcase]>main{max-width:var(--grid);width:100%;margin-inline:auto;padding:var(--space-48) var(--gutter);}
 body .web-demo__badge{position:static;inset:auto;margin:var(--space-12);align-self:flex-start;}
-body .web-demo__canvas-wrap.scene-pending{overflow:visible;}
+/* A scene behind "View in 3D" keeps the frame it will draw in: the poster fills it and the button sits on it, so the
+   page does not move when the scene takes over (ai-3d, /shopify/, /web.html, /scene-lab.html, /geometry-demo.html). */
+.scene-slot.scene-pending{min-height:0;aspect-ratio:4/3;}
+.web-demo__canvas-wrap.scene-pending{min-height:0;}
+:is(.scene-slot,.web-demo__canvas-wrap).scene-pending>.scene-poster,.geometry-stage.scene-pending>.geometry-poster-frame{position:absolute;inset:0;width:100%;height:100%;min-height:0;aspect-ratio:auto;}
+.scene-slot.scene-pending>.ai3d-preview__badge{position:relative;z-index:1;}
+:is(.scene-slot,.geometry-stage,body[data-sheet-scene-lab] .stage).scene-pending>.scene-activate{position:absolute;bottom:var(--space-16);left:50%;transform:translateX(-50%);margin:0;z-index:2;}
+/* /web.html: its badge holds the frame's foot, so the button sits in the middle. */
+.web-demo__canvas-wrap.scene-pending>.scene-activate{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;z-index:6;}
 .web-install-card{min-width:0;}
 .web-install-card pre{padding:var(--space-16);overflow:auto;}
 .web-api-card__sig{display:block;white-space:normal;overflow-wrap:anywhere;}
@@ -867,10 +874,6 @@ body:has(> .masthead)>.page .actions{display:flex;flex-wrap:wrap;gap:var(--space
  body .vp-cats { flex-wrap:wrap; overflow:visible; }
  body[data-sheet-use-cases] .uc-code .code-card__body { padding:var(--space-8); }
  body[data-sheet-use-cases] .uc-code pre.code { padding:var(--space-12); }
- body .web-demo__canvas-wrap.scene-pending { display:flex; flex-direction:column; height:auto; aspect-ratio:auto; padding-top:62.5%; }
- body .web-demo__canvas-wrap.scene-pending .scene-poster { height:auto; aspect-ratio:16/10; }
- body .web-demo__canvas-wrap.scene-pending .web-demo__badge { position:static; inset:auto; align-self:flex-start; margin:var(--space-12); }
- body .web-demo__canvas-wrap.scene-pending .scene-activate { position:static; inset:auto; align-self:flex-start; margin:0 var(--space-12) var(--space-12); }
 }
 body[data-sheet-shopify] main { display:block; max-width:var(--grid); margin-inline:auto; padding-inline:var(--gutter); }
 body[data-sheet-shopify] main>section { width:100%; margin-inline:0; padding-inline:0; }
@@ -898,7 +901,6 @@ body[data-sheet-shopify] .shopify-stage { min-width:0; display:grid; gap:var(--s
 body[data-sheet-shopify] .shopify-stage__head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-8); }
 body[data-sheet-shopify] .shopify-stage__dims { font:var(--web-small); color:var(--text-dim); font-variant-numeric:tabular-nums; }
 body[data-sheet-shopify] .shopify-stage__viewport { position:relative; border-radius:var(--radius-media); overflow:hidden; border:1px solid var(--hairline); background:var(--page); }
-body[data-sheet-shopify] .shopify-stage__viewport.scene-pending { aspect-ratio:auto; }
 body[data-sheet-shopify] .shopify-stage__viewport canvas { touch-action:pan-y; width:100%; height:100%; display:block; }
 body[data-sheet-shopify] .shopify-stage__bar { display:flex; flex-wrap:wrap; gap:var(--space-8); }
 body[data-sheet-shopify] .shopify-pill { display:inline-flex; align-items:center; min-height:38px; padding:6px 14px; border-radius:var(--radius-full); border:1px solid var(--outline); background:var(--surface-raised); color:var(--text); font:var(--web-small); cursor:pointer; transition:border-color .15s,background .15s,color .15s; }
@@ -936,7 +938,6 @@ body[data-sheet-scene-lab] main { grid-template-columns:minmax(0,1fr) minmax(0,4
 body[data-sheet-scene-lab] .table table { table-layout:auto; width:100%; }
 body[data-sheet-scene-lab] .table :is(th,td) { white-space:normal; overflow-wrap:normal; word-break:normal; hyphens:none; text-align:left; }
 body[data-sheet-scene-lab] .table :is(th,td):not(:first-child) { white-space:nowrap; text-align:right; }
-body[data-sheet-scene-lab] .stage.scene-pending>img.poster { object-position:center; }
 body[data-sheet-preview]>.empty code { padding:var(--space-16); }
 body[data-sheet-preview]>.empty code+p { margin-top:var(--space-24); }
 body .credits-card__license.badge { white-space:normal; overflow-wrap:break-word; max-width:100%; height:auto; }
