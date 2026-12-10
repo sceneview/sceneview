@@ -575,6 +575,17 @@ open class ModelNode(
         animator.getAnimationIndex(animationName)?.let { setAnimationSpeed(it, speed) }
     }
 
+    /** Stops all animations by clearing [playingAnimations]. */
+    @Deprecated(
+        message = "Never part of a published SceneView API. In 4.x: playingAnimations.clear(), or " +
+            "stopAnimation(index) / stopAnimation(name) for a single animation.",
+        replaceWith = ReplaceWith("playingAnimations.clear()"),
+        level = DeprecationLevel.WARNING,
+    )
+    fun stopAnimation() {
+        playingAnimations.clear()
+    }
+
     /**
      * Stops the animation at [animationIndex], removing it from the set of playing animations.
      *
