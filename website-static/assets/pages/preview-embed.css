@@ -1,7 +1,7 @@
 /* Existing page rules, isolated in the shared stylesheet. */
 @scope (:root:has(body[data-sheet-preview-embed])) {
 *{margin:0;padding:0;}
-body{background:transparent;overflow:hidden;}
+body{background:var(--page);overflow:hidden;}
 canvas{width:100vw!important;height:100vh!important;display:block;}
 /* The canvas's frame holds the opt-in on a phone, and a catalogue poster over the canvas. */
 /* The same page color before and after the scene starts: a transparent frame showed the browser's own dark gray. */

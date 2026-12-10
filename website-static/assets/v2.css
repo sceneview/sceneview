@@ -852,6 +852,8 @@ body[data-sheet-scene-lab] .row dd{max-width:100%;overflow-wrap:anywhere;}
 body[data-sheet-geometry-demo] .demo-frame>.badge{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:var(--space-8);white-space:normal;padding:var(--space-12);}
 body[data-sheet-preview]{background:var(--page);}
 body[data-sheet-preview]>.page-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+/* Without the site chrome, the embed's missing-model card keeps the 16 px inset of the other page cards. */
+body[data-sheet-preview-embed]>#missing-model{margin:var(--space-16);}
 body[data-sheet-preview]>.empty,body[data-sheet-preview]>.viewer{max-width:var(--grid);margin:auto;padding:var(--space-32) var(--gutter);width:100%;height:auto;min-height:60svh;}
 body[data-sheet-preview]>.empty code{white-space:normal;overflow-wrap:anywhere;}
 html:has(body[data-sheet-embed]),body[data-sheet-embed]{height:100%;overflow:hidden;}
@@ -889,6 +891,11 @@ body:has(> .masthead)>.page .actions{display:flex;flex-wrap:wrap;gap:var(--space
  body table.stacked-table tr { display:block; border-bottom:1px solid var(--outline); padding-block:var(--space-12); }
  body table.stacked-table :is(td,th) { display:block; width:auto; min-width:0; max-width:none; padding:var(--space-8) var(--space-12); border:0; white-space:normal; overflow-wrap:break-word; }
  body table.stacked-table :is(td,th)::before { content:attr(data-label); display:block; font:var(--web-small); color:var(--text-dim); margin-bottom:var(--space-4); }
+ /* Scene Lab models: the entry on its own line, then MB, triangles and time side by side, left-aligned, so each
+    figure sits in the same column from one model to the next. A skipped or failed entry keeps one status line. */
+ body[data-sheet-scene-lab] .table .stacked-table tr { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding-block:var(--space-8); }
+ body[data-sheet-scene-lab] .table .stacked-table :is(td,th):first-child, body[data-sheet-scene-lab] .table .stacked-table td[colspan] { grid-column:1 / -1; }
+ body[data-sheet-scene-lab] .table .stacked-table :is(th,td):not(:first-child) { text-align:left; padding-block:var(--space-4); }
  body .vp-cats { flex-wrap:wrap; overflow:visible; }
  body[data-sheet-use-cases] .uc-code .code-card__body { padding:var(--space-8); }
  body[data-sheet-use-cases] .uc-code pre.code { padding:var(--space-12); }
@@ -1402,6 +1409,7 @@ body [data-oc-tiers]>*:nth-child(5):last-child{grid-column:span 3;}
 @media(max-width:640px){body [data-oc-tiers]{grid-template-columns:minmax(0,1fr);}}
 /* A grid that keeps its empty tracks: the last row's supporters stay as wide as the others. */
 body [data-oc-members]{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--space-48) * 4),1fr));gap:var(--space-16);}
+body [data-oc-members]>p{grid-column:1 / -1;}
 /* Showcase card visuals: crisp full-bleed landscape vs studio-framed Android portrait. */
 body[data-sheet-showcase] .sc-app-card__visual--bleed{padding:0;background:#070D1D;}
 body[data-sheet-showcase] .sc-app-card__visual--bleed>img{width:100%;height:100%;object-fit:cover;border-radius:0;}

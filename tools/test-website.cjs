@@ -107,6 +107,8 @@ test('public pages carry no working notes, dead fallbacks or links that hide the
     // A preload must name a file the page uses: in the page, or a font face of the shared stylesheet.
     for (const [, href] of html.matchAll(/<link\b[^>]*rel="preload"[^>]*href="([^"]+)"/g)) {
       const font = /\.woff2$/.test(href) && read('assets/v2.css').includes('url(' + href + ')');
+      // A font preload without crossorigin is fetched twice.
+      if (font) assert.match(html, new RegExp('<link\\b[^>]*href="' + href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"[^>]*\\scrossorigin\\b'), file + ' preloads a font without crossorigin');
       assert.ok(html.split(href).length > 2 || font, file + ' preloads ' + href + ' without using it');
     }
   }

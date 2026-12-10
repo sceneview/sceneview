@@ -63,14 +63,20 @@
   }
   async function run(target, start) {await wait(target); await load(); return start();}
   // One true sentence per failure, as /view.html words it: reloading does not bring back a missing file.
-  async function failureText(url) {
-    try {
-      const response = await fetch(url, {method: 'HEAD', cache: 'no-store'});
-      if (response.status === 404 || response.status === 410) {
-        return `File not found. The host answered HTTP ${response.status}: there is no file at this link.`;
+  // The generic sentence shows at once. A GET, never awaited by the queue, then asks the host whether
+  // the file exists (a link signed for GET can refuse a HEAD); only a 404 or 410 changes the sentence.
+  const failed = 'The model could not load. Reload to try again.';
+  function explainFailure(url, status) {
+    let address;
+    try { address = new URL(url, location.href); } catch { return; }
+    if (!/^https?:$/.test(address.protocol) || typeof fetch !== 'function') return;
+    const signal = typeof AbortSignal === 'function' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined;
+    fetch(address.href, {cache: 'no-store', signal}).then(response => {
+      response.body?.cancel().catch(() => {});
+      if ((response.status === 404 || response.status === 410) && status.parentElement && status.textContent === failed) {
+        status.textContent = `File not found. The host answered HTTP ${response.status}: there is no file at this link.`;
       }
-    } catch {}
-    return 'The model could not load. Reload to try again.';
+    }).catch(() => {});
   }
   async function modelViewer(target, url, options) {
     const node = targetFor(target);
@@ -122,12 +128,13 @@
       try { await viewer.loadModel(packed || url); } finally { if (packed) URL.revokeObjectURL(packed); }
       slot.classList.add('scene-live');
       return viewer;
-    }).catch(async error => {
+    }).catch(error => {
       slot.classList.remove('scene-live');
       slot.querySelector('canvas')?.remove();
       slot.querySelector('.scene-error')?.remove();
       const status = document.createElement('p'); status.className = 'scene-error';
-      status.textContent = await failureText(url); slot.append(status);
+      status.textContent = failed; slot.append(status);
+      explainFailure(url, status);
       console.warn('SceneView preview:', error);
     });
     return queue;

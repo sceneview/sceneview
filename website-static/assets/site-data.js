@@ -104,5 +104,5 @@
       });
       container.replaceChildren(...rows);
     }
-  } catch {} // The source-record link is the static fallback.
+  } catch {} // The cards written in the page stay as they are.
 })();

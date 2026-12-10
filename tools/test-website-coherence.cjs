@@ -32,6 +32,8 @@ for (const [label, fixture, diagnostic] of [
   ['legacy link', {head:'<link rel="stylesheet" href="styles.css">'}, 'legacy tokens.css/styles.css'],
   ['second stylesheet', {head:'<link rel="stylesheet" href="/assets/v2.css">'}, 'load only'],
   ['manual version', {copy:'<code>sceneview:4.62.0</code>'}, 'handwritten version'],
+  ['version beside an app check', {copy:'<small class="app-check">Hue 6.5.0</small><p>Since 4.62.0</p>'}, 'handwritten version'],
+  ['version in another small', {copy:'<small class="note">sceneview 4.62.0</small>'}, 'handwritten version'],
   ['material symbols', {body:'<span class="material-symbols-outlined">gavel</span>'}, 'icon-font classes'],
   ['material icons', {body:"<span class='small material-icons'>devices</span>"}, 'icon-font classes'],
   ['two canvases', {body:'<canvas></canvas><canvas></canvas>'}, 'more than one eager viewer'],
@@ -42,6 +44,9 @@ for (const [label, fixture, diagnostic] of [
   const result = check(fixture);
   assert.equal(result.code, 1, result.output);
   assert.ok(result.output.includes(diagnostic), result.output);
+});
+test('coherence accepts the app build checked on an adoption card, written from apps.json', () => {
+  assert.equal(check({copy:'<small class="app-check">Philips Hue 6.5.0, checked on 17 Nov 2026</small>'}).code, 0);
 });
 test('coherence ignores scripts, metadata and HTML comments when checking visible copy', () => {
   assert.equal(check({head:'<meta name="description" content="stunning 1.2.3">',body:'<!-- stunning 1.2.3 --><script>const text="stunning 1.2.3";</script>'}).code, 0);
