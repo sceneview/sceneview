@@ -405,7 +405,7 @@ test('docs pages carry no maintainer notes, stray punctuation or redirect stubs 
 test('public prose is written in American English', () => {
   // sceneview.dev and the docs read in US English. Only what a reader sees is
   // checked: code (<code>, <pre>, fenced blocks, `spans`), scripts, comments and URLs keep their identifiers
-  // (pixelsPerMetre, two-colour-cube.3mf), and the generated model credits keep their authors' titles.
+  // (depthMetersAt, two-colour-cube.3mf), and the generated model credits keep their authors' titles.
   const british = new RegExp('\\b(?:' + [
     'colour(?:s|ed|ing|ful|less)?', 'behaviour(?:s|al)?', 'favour(?:s|ed|ite|ites|able)?', 'honour(?:s|ed|ing)?',
     'neighbour(?:s|ing|hood)?', '(?:centi|milli|micro|kilo)?metres?', 'centre[sd]?', 'litres?', 'theatres?', 'grey',

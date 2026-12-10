@@ -7522,7 +7522,7 @@ fun Plane.area(): Float {
 
 @Composable
 fun FloorArea() {
-    var squareMetres by remember { mutableFloatStateOf(0f) }
+    var squareMeters by remember { mutableFloatStateOf(0f) }
 
     Box(Modifier.fillMaxSize()) {
         ARSceneView(
@@ -7534,11 +7534,11 @@ fun FloorArea() {
                 }
                 // The floor is the lowest level surface; a table or a bed sits higher.
                 val floorY = level.minOfOrNull { it.centerPose.ty() } ?: 0f
-                squareMetres = level.filter { it.centerPose.ty() < floorY + 0.2f }
+                squareMeters = level.filter { it.centerPose.ty() < floorY + 0.2f }
                     .sumOf { it.area().toDouble() }.toFloat()
             }
         )
-        Text("%.1f m² of floor seen".format(squareMetres), Modifier.align(Alignment.BottomCenter))
+        Text("%.1f m² of floor seen".format(squareMeters), Modifier.align(Alignment.BottomCenter))
     }
 }
 ```
@@ -7565,7 +7565,7 @@ import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.polygon
 
-/** The corners of one floor patch on the ground, in metres: x across, y deep. */
+/** The corners of one floor patch on the ground, in meters: x across, y deep. */
 fun Plane.outline(): List<Offset> {
     val local = polygon
     return List(local.limit() / 2) { i ->
@@ -7597,14 +7597,14 @@ fun RoomOutline() {
             if (outline.size < 3) return@Canvas
             val left = outline.minOf { it.x }
             val top = outline.minOf { it.y }
-            val pixelsPerMetre = minOf(
+            val pixelsPerMeter = minOf(
                 size.width / (outline.maxOf { it.x } - left),
                 size.height / (outline.maxOf { it.y } - top)
             )
             val path = Path()
             outline.forEachIndexed { i, corner ->
-                val x = (corner.x - left) * pixelsPerMetre
-                val y = (corner.y - top) * pixelsPerMetre
+                val x = (corner.x - left) * pixelsPerMeter
+                val y = (corner.y - top) * pixelsPerMeter
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             path.close()
