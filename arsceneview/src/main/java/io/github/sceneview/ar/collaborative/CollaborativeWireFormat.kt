@@ -1,5 +1,10 @@
 package io.github.sceneview.ar.collaborative
 
+import io.github.sceneview.ar.internal.JsonLineFields.appendEscaped
+import io.github.sceneview.ar.internal.JsonLineFields.appendFloat
+import io.github.sceneview.ar.internal.JsonLineFields.integerToken
+import io.github.sceneview.ar.internal.JsonLineFields.stringField
+
 /**
  * JSON-lines wire format for the collaborative (multiplayer) AR layer.
  *
@@ -371,94 +376,12 @@ public object CollaborativeWireFormat {
         append(']')
     }
 
-    /**
-     * Writes a float as a plain JSON number. Non-finite values (NaN / Infinity)
-     * would break the JSON line; we emit `0` instead so the line stays
-     * parseable rather than silently corrupting the whole stream.
-     */
-    private fun StringBuilder.appendFloat(f: Float) {
-        if (!f.isFinite()) append('0') else append(f)
-    }
-
-    /** Minimal JSON string escaper — matches `RerunWireFormat`. */
-    private fun StringBuilder.appendEscaped(s: String) {
-        for (c in s) {
-            when {
-                c == '"' -> append("\\\"")
-                c == '\\' -> append("\\\\")
-                c == '\n' -> append("\\n")
-                c == '\r' -> append("\\r")
-                c == '\t' -> append("\\t")
-                c.code < 0x20 -> append("\\u").append(c.code.toString(16).padStart(4, '0'))
-                else -> append(c)
-            }
-        }
-    }
-
-    /** Extracts a quoted string field by name, or `null` if absent. */
-    private fun stringField(line: String, name: String): String? {
-        val key = "\"$name\":\""
-        val start = line.indexOf(key).takeIf { it >= 0 } ?: return null
-        val from = start + key.length
-        val sb = StringBuilder()
-        var i = from
-        while (i < line.length) {
-            val c = line[i]
-            if (c == '\\' && i + 1 < line.length) {
-                when (val next = line[i + 1]) {
-                    '"', '\\', '/' -> sb.append(next)
-                    'n' -> sb.append('\n')
-                    'r' -> sb.append('\r')
-                    't' -> sb.append('\t')
-                    'u' -> {
-                        // Four hex digits or nothing: the line comes from
-                        // an untrusted peer, so a short or non-hex escape
-                        // drops the message instead of throwing.
-                        sb.append(unicodeEscape(line, i + 2) ?: return null)
-                        i += 4
-                    }
-                    else -> sb.append(next)
-                }
-                i += 2
-                continue
-            }
-            if (c == '"') return sb.toString()
-            sb.append(c)
-            i++
-        }
-        return null
-    }
-
-    /**
-     * Decodes the four hex digits of a `\uXXXX` escape starting at [from], or
-     * `null` if the line ends first or any of the four is not a hex digit.
-     */
-    private fun unicodeEscape(line: String, from: Int): Char? {
-        if (from < 0 || from + 4 > line.length) return null
-        var code = 0
-        for (k in from until from + 4) {
-            val digit = Character.digit(line[k], 16)
-            if (digit < 0) return null
-            code = code * 16 + digit
-        }
-        return code.toChar()
-    }
-
     /** `true` if the line carries a field called [name], whatever its value. */
     private fun hasField(line: String, name: String): Boolean = line.contains("\"$name\":")
 
     /** Extracts an integer (`long`) field by name, or `null` if absent. */
-    private fun longField(line: String, name: String): Long? {
-        val key = "\"$name\":"
-        val start = line.indexOf(key).takeIf { it >= 0 } ?: return null
-        var i = start + key.length
-        while (i < line.length && line[i].isWhitespace()) i++
-        val numStart = i
-        if (i < line.length && (line[i] == '-' || line[i] == '+')) i++
-        while (i < line.length && line[i].isDigit()) i++
-        if (numStart == i) return null
-        return line.substring(numStart, i).toLongOrNull()
-    }
+    private fun longField(line: String, name: String): Long? =
+        integerToken(line, name)?.toLongOrNull()
 
     /**
      * Longest legitimate vector in the protocol — a quaternion has 4
