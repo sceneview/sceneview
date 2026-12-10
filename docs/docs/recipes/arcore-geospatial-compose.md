@@ -13,7 +13,8 @@ SceneView 2.x used `ARScene`. In 4.x the composable is `ARSceneView`.
 
 ## Place a model at a WGS84 altitude
 
-Pass the target latitude and longitude in degrees and the altitude in **meters above the WGS84 ellipsoid**. A height from a map may be measured above mean sea level instead. The identity quaternion aligns the model's axes with east, up and south. This example accepts a horizontal accuracy estimate of five meters. Choose a threshold that fits the size of your target.
+!!! tip "WGS84 altitude vs. mean sea level"
+    Pass latitude and longitude in degrees and altitude in **meters above the WGS84 ellipsoid**—a height taken from a map may be measured above mean sea level instead. The identity quaternion (`0f, 0f, 0f, 1f`) aligns the model's axes with east, up, and south. This example waits for a horizontal accuracy estimate of `<= 5.0` meters; tighten or loosen that threshold to fit your target object.
 
 ```kotlin
 package com.example.geospatial
@@ -64,9 +65,10 @@ fun Wgs84Landmark(latitude: Double, longitude: Double, altitude: Double) {
 
 ## Place the same model on the ground or a rooftop
 
-Use a Terrain anchor when you know the coordinates of a location but only know its height relative to the ground. Use a Rooftop anchor for a building. Both accept a vertical offset in meters. Zero means on the surface, and ARCore falls back to terrain if it finds no building at a Rooftop location.
+Use a Terrain anchor when you know a location's coordinates but only its height relative to the ground, or a Rooftop anchor for a building (`0.0` places the anchor on the surface; ARCore falls back to terrain if no building exists at a Rooftop location).
 
-SceneView documents each `TerrainAnchorNode.resolve` or `RooftopAnchorNode.resolve` call as a billed Google Cloud request. Start **one request per placement**, keep its future, and cancel it when the placement leaves the screen. A failed request should lead to an explicit retry. Launching another on every frame can exhaust the project's quota. [Geospatial usage quotas](https://developers.google.com/ar/develop/java/geospatial/api-usage-quota)
+!!! warning "Billed Google Cloud requests"
+    Each `TerrainAnchorNode.resolve` or `RooftopAnchorNode.resolve` call triggers a billed Google Cloud request. Start **one request per placement**, keep its `Future`, cancel it when the placement leaves composition, and treat failures as explicit retries—retrying every frame can quickly exhaust your project quota. See [Geospatial usage quotas](https://developers.google.com/ar/develop/java/geospatial/api-usage-quota).
 
 ```kotlin
 package com.example.geospatial
@@ -158,7 +160,8 @@ private class SurfaceRequest {
 }
 ```
 
-The resolve callback supplies a result state and a nullable node. Use that state to report authorization, coverage or service failures. Google documents the future's callback as invoked on the main thread, which is why this code updates Compose state directly. The two SceneView node composables attach successful results to the scene and detach the anchors on removal. ARCore allows up to 100 Terrain and Rooftop anchors combined per session. [ARCore futures](https://developers.google.com/ar/reference/java/com/google/ar/core/Future) · [Geospatial anchor types](https://developers.google.com/ar/develop/java/geospatial/anchors)
+!!! info "Callback thread and session anchor limit"
+    The resolve callback supplies a result state and a nullable node so you can report authorization, coverage, or service errors. Google documents the future's callback as invoked on the main thread, which is why this code updates Compose state directly. The `TerrainAnchorNode` and `RooftopAnchorNode` composables attach successful results to the scene and detach them on removal. ARCore allows up to **100 Terrain and Rooftop anchors combined per session**. See [ARCore futures](https://developers.google.com/ar/reference/java/com/google/ar/core/Future) and [Geospatial anchor types](https://developers.google.com/ar/develop/java/geospatial/anchors).
 
 ## Android checklist
 
@@ -172,6 +175,11 @@ See the [Android quickstart](../quickstart.md), [AR Compose codelab](../codelabs
 
 ## SceneView or raw ARCore?
 
-Google's service resolves the same coordinates and enforces the same permissions and quotas in either stack. SceneView adds Filament to the APK and connects the camera background, lifecycle, frame updates, anchor poses and glTF/PBR rendering to Compose.
+Google's Geospatial service resolves the same coordinates and enforces the same permissions and quotas in either stack.
 
-Use raw ARCore if you only need geospatial poses, or already have an OpenGL or Vulkan renderer. To display the model yourself, supply the rendering surface, draw the camera background, update the session each frame, turn the anchor pose into a model matrix, load and shade the glTF, and handle pause and resume. [Google's Geospatial sample](https://github.com/google-ar/arcore-android-sdk/tree/main/samples/geospatial_java)
+| What the app needs | Which API to use |
+|---|---|
+| Compose Geospatial AR with 3D model rendering | `ARSceneView` adds Filament to the APK and connects the camera background, lifecycle, frame updates, anchor poses, `TerrainAnchorNode` / `RooftopAnchorNode`, and glTF/PBR rendering directly to Compose. |
+| Geospatial poses only, or existing OpenGL/Vulkan renderer | Raw ARCore avoids adding Filament. Rendering a model yourself requires supplying the rendering surface, drawing the camera background, updating the session each frame, converting anchor poses to model matrices, shading the glTF, and handling pause/resume. |
+
+Reference implementation: [Google's Geospatial sample](https://github.com/google-ar/arcore-android-sdk/tree/main/samples/geospatial_java).

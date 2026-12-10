@@ -11,6 +11,9 @@ Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` 
 Set `instantPlacement = false` to wait for a detected plane. In `onPlaced`, put your model inside an `AnchorNode` at the tap.
 SceneView 2.x called the underlying composable `ARScene`. In 4.x it is `ARSceneView`, and you declare nodes in its content block.
 
+!!! note "Upgrading from SceneView 2.x?"
+    SceneView 4.x renames `ARScene` to `ARSceneView` (and `Scene` to `SceneView`) and declares child nodes inside the composable content block. See the [Migration guide](../migration.md).
+
 ## Minimal tap-to-place with `PlacementScene`
 
 Move the phone until the reticle finds a surface, then tap it. Each successful tap gets its own anchor and model instance. Leaving `instantPlacement` at its default of `true` also allows approximate placement before ARCore finds a plane.
@@ -125,6 +128,9 @@ See the [Android quickstart](../quickstart.md), [AR Compose codelab](../codelabs
 
 ## SceneView or raw ARCore?
 
-`PlacementScene` owns the camera background, frame loop, hit tests and session lifecycle. Its anchor node applies the pose to the model, and Filament loads and renders the glTF materials.
+| What the app needs | Which API to use |
+|---|---|
+| Compose AR screen with glTF/PBR rendering | `PlacementScene` and `ARSceneView` own the camera background, frame loop, hit tests, session lifecycle, anchor node poses, and Filament glTF PBR rendering. SceneView adds Filament to the APK. |
+| Existing OpenGL or Vulkan renderer | Raw ARCore lets you reuse your own rendering surface, glTF loader, and PBR renderer. Starting from scratch means hosting a `GLSurfaceView` or `SurfaceView`, drawing the camera background, updating the session each frame, converting the anchor pose to a model matrix, and handling pause and resume. |
 
-Choose raw ARCore if you already render with OpenGL or Vulkan. You can reuse your surface, glTF loader and PBR renderer. Starting from scratch means hosting a `GLSurfaceView` or `SurfaceView`, drawing the camera background, updating the session each frame, converting the anchor pose to a model matrix, and handling pause and resume. SceneView adds the Filament renderer to the APK. [Google's Hello AR Kotlin sample](https://github.com/google-ar/arcore-android-sdk/tree/main/samples/hello_ar_kotlin)
+Reference implementation: [Google's Hello AR Kotlin sample](https://github.com/google-ar/arcore-android-sdk/tree/main/samples/hello_ar_kotlin).

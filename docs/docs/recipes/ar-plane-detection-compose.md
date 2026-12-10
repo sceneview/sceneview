@@ -29,11 +29,17 @@ fun PlaneDetectionScreen(
 }
 ```
 
-Use `HORIZONTAL` for floors, tables and ceilings, `VERTICAL` for walls, or `HORIZONTAL_AND_VERTICAL` for both. The built-in renderer draws dots on upward-facing surfaces, blue dashes on walls and hollow rings on ceilings. `planeRenderer = false` fades the marks while plane detection and hit testing continue. Set the finding mode to `DISABLED` to stop finding planes.
+!!! tip "Choosing a plane mode"
+    - `HORIZONTAL`: floors, tables, and ceilings (dots on upward-facing surfaces, hollow rings on ceilings).
+    - `VERTICAL`: walls (blue dashes).
+    - `HORIZONTAL_AND_VERTICAL`: both horizontal and vertical surfaces.
+    - `planeRenderer = false`: hides the built-in surface marks while plane detection and hit testing continue.
+    - `Config.PlaneFindingMode.DISABLED`: stops finding planes.
 
 ## Read plane updates and draw a custom marker per plane
 
-`frame.getUpdatedTrackables(Plane::class.java)` returns the planes that changed **this frame**. Keep previously tracked planes until ARCore pauses or stops them, or merges them into another plane (`subsumedBy`). For a snapshot of all known planes, use `session.getAllTrackables(Plane::class.java)`. SceneView also offers `rememberDetectedPlanes(session, onAdded, onUpdated, onRemoved)`, a Compose `State<List<Plane>>` that tracks the add, update and remove diff for you; pass the session from `onSessionCreated`.
+!!! note "Updated planes per frame"
+    `frame.getUpdatedTrackables(Plane::class.java)` returns only the planes that changed **this frame**. Keep previously tracked planes until ARCore pauses or stops them, or merges them into another plane (`subsumedBy`). For a snapshot of all known planes, use `session.getAllTrackables(Plane::class.java)`. SceneView also offers `rememberDetectedPlanes(session, onAdded, onUpdated, onRemoved)`, a Compose `State<List<Plane>>` that tracks the add, update, and remove diff for you; pass the session from `onSessionCreated`.
 
 `ARSceneView` exposes a visibility switch for its built-in style. To choose your own shape or material, hide that overlay and attach a child to each `PlaneNode`. This example draws a cyan sphere at each plane's center, with larger markers on walls. The node follows the center pose as ARCore refines it.
 
@@ -90,6 +96,11 @@ See the [Android quickstart](../quickstart.md), [AR Compose codelab](../codelabs
 
 ## SceneView or raw ARCore?
 
-ARCore produces the plane types, poses and polygons in both approaches. SceneView adds Filament to the APK and handles the camera background, frame loop, lifecycle and plane meshes. It also provides a glTF loader and PBR renderer for models attached to the planes.
+ARCore produces the plane types, poses, and polygons in both stacks.
 
-Raw ARCore fits an existing OpenGL or Vulkan renderer, or an app that only consumes plane geometry. To draw the planes yourself, host a rendering surface, update the session each frame, convert each center pose to a model matrix, and draw the polygons over the camera feed. Google's sample includes the background and plane renderers and shows how to pause and resume the surface and session. [Hello AR Kotlin](https://github.com/google-ar/arcore-android-sdk/tree/main/samples/hello_ar_kotlin)
+| What the app needs | Which API to use |
+|---|---|
+| Compose AR overlay or 3D markers on planes | `ARSceneView` and `PlaneNode` add Filament to the APK and handle the camera background, frame loop, lifecycle, plane meshes, and glTF/PBR rendering for attached models. |
+| Existing OpenGL/Vulkan renderer or geometry-only consumption | Raw ARCore avoids Filament overhead. Drawing planes yourself requires hosting a rendering surface, updating the session each frame, converting each center pose to a model matrix, drawing the polygons over the camera feed, and pausing/resuming the surface and session. |
+
+Reference implementation: [Hello AR Kotlin](https://github.com/google-ar/arcore-android-sdk/tree/main/samples/hello_ar_kotlin).

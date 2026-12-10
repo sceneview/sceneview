@@ -12,12 +12,14 @@ Copy-paste patterns for common SceneView tasks, using **SceneView {{ sceneview_v
 
 ## Standalone recipes
 
-- [Tap to place a 3D model with ARCore in Jetpack Compose](recipes/tap-to-place-ar-compose.md)
-- [Detect and visualize ARCore planes in Jetpack Compose](recipes/ar-plane-detection-compose.md)
-- [Use the ARCore Geospatial API in Jetpack Compose (anchors by latitude and longitude)](recipes/arcore-geospatial-compose.md)
-- [Share scene content between Android mobile and Jetpack XR](recipes/android-mobile-jetpack-xr-bridge.md)
-- [Blender asset pipeline](recipes/blender-pipeline.md)
-- [Measure your AR funnel](recipes/measure-ar-funnel.md)
+| Recipe | What it covers |
+|---|---|
+| [Tap to place a 3D model with ARCore in Jetpack Compose](recipes/tap-to-place-ar-compose.md) | Anchor a GLB on a detected plane with `PlacementScene` or multi-anchor `ARSceneView`. |
+| [Detect and visualize ARCore planes in Jetpack Compose](recipes/ar-plane-detection-compose.md) | Track horizontal/vertical surfaces and attach custom `PlaneNode` markers. |
+| [Use the ARCore Geospatial API in Jetpack Compose (anchors by latitude and longitude)](recipes/arcore-geospatial-compose.md) | Wait for `Earth` tracking and place WGS84, Terrain, or Rooftop anchors. |
+| [Share scene content between Android mobile and Jetpack XR](recipes/android-mobile-jetpack-xr-bridge.md) | Reuse `SceneScope` models across mobile `SceneView`, `PlacementScene`, and XR. |
+| [Blender asset pipeline](recipes/blender-pipeline.md) | Export scale-accurate, lightweight PBR GLB assets from Blender. |
+| [Measure your AR funnel](recipes/measure-ar-funnel.md) | Instrument plane detection, model placement, and AR conversion events. |
 
 ---
 
