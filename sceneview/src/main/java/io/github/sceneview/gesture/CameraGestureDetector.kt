@@ -189,7 +189,9 @@ open class CameraGestureDetector(
          * The `zoomSpeed` the wrapped [manipulator] was built with — Filament does not expose a
          * getter, so it has to be repeated here. Retained for subclass compatibility; the default
          * orbit pose now applies relative zoom directly in Kotlin.
+         * @deprecated Unused by Kotlin dolly; configure [pinchZoomSpeed] instead.
          */
+        @Deprecated("Relative Kotlin dolly no longer uses this value; configure pinchZoomSpeed instead.")
         protected val manipulatorZoomSpeed: Float = DEFAULT_ORBIT_ZOOM_SPEED,
     ): CameraManipulator {
 
@@ -235,7 +237,9 @@ open class CameraGestureDetector(
         var orbitPitchLimit: OrbitPitchLimit = OrbitPitchLimit.AboveHorizon
             set(value) {
                 field = value
-                orbitPose = orbitPose?.let { it.copy(pitch = clampOrbitPitch(it.pitch, value)) }
+                homePose = inputHomePose
+                orbitPose = orbitPose?.let { it.copy(pitch = clampOrbitPitch(it.pitch, value,
+                    inputHomePose?.pitch ?: it.pitch)) }
             }
 
         /** Whether double taps affect this camera. Disabling cancels an animation in flight. */
@@ -255,7 +259,7 @@ open class CameraGestureDetector(
          */
         var doubleTapZoomDurationSeconds: Float
             get() = durationOverride ?: if (doubleTapPolicy == DoubleTapPolicy.CloseUpAndHome)
-                DEFAULT_DOUBLE_TAP_ZOOM_DURATION_SECONDS else 0.3f
+                DEFAULT_CLOSE_UP_HOME_DURATION_SECONDS else DEFAULT_DOUBLE_TAP_ZOOM_DURATION_SECONDS
             set(value) { durationOverride = value }
 
         private var durationOverride: Float? = null
@@ -367,6 +371,7 @@ open class CameraGestureDetector(
          */
         private fun currentOrbitDistance(): Float {
             if (!isOrbitMode()) return -1f
+            syncNativePose()
             if (orbitDistance > 0f) return orbitDistance
             val eye = FloatArray(3)
             val target = FloatArray(3)
@@ -385,9 +390,59 @@ open class CameraGestureDetector(
             )
             inputHome = manipulator.currentBookmark
             inputHomePose = initial
-            orbitPose = initial.copy(pitch = clampOrbitPitch(initial.pitch, orbitPitchLimit))
-            homePose = orbitPose
+            orbitPose = initial
+            homePose = initial
+            cacheNativeLookAt()
+            nativePose = initial
             return measured
+        }
+
+        private var cachedNativeLookAt: List<Float>? = null
+        private var nativePose: CameraOrbitPose? = null
+
+        private fun cacheNativeLookAt() {
+            manipulator.getLookAt(inputEye, inputTarget, inputUp)
+            cachedNativeLookAt = inputEye.toList() + inputTarget.toList() + inputUp.toList()
+        }
+
+        private fun readNativePose(distance: Float): CameraOrbitPose {
+            manipulator.getLookAt(inputEye, inputTarget, inputUp)
+            return orbitPoseFromLookAt(Position(inputEye[0], inputEye[1], inputEye[2]),
+                Position(inputTarget[0], inputTarget[1], inputTarget[2]), distance)
+        }
+
+        private fun syncNativePose() {
+            val cached = cachedNativeLookAt ?: return
+            cacheNativeLookAt()
+            if (cached == cachedNativeLookAt) return
+            cancelDoubleTapZoom()
+            stopInertia()
+            // Native grabs report a unit target; recover scroll radius from the cached native pivot.
+            val eye = Position(inputEye[0], inputEye[1], inputEye[2])
+            val target = Position(inputTarget[0], inputTarget[1], inputTarget[2])
+            val measured = dev.romainguy.kotlin.math.length(eye - target)
+            val radius = if (kotlin.math.abs(measured - 1f) < 1e-5f)
+                nativePose?.let { dev.romainguy.kotlin.math.length(eye - it.pivot) } ?: measured
+                else measured
+            if (radius.isFinite() && radius > 0f) {
+                orbitPose = orbitPoseFromLookAt(eye, target, radius)
+                nativePose = orbitPose
+                orbitDistance = radius
+            }
+        }
+
+        /** Adopt the current native look-at as the pose and new home, verbatim. */
+        fun resetHome() {
+            cancelDoubleTapZoom()
+            stopInertia()
+            currentOrbitDistance()
+            val pose = nativePose ?: return
+            orbitPose = pose
+            homePose = pose
+            inputHomePose = pose
+            inputHome = manipulator.currentBookmark
+            orbitDistance = pose.distance
+            homeDistance = pose.distance
         }
 
         /**
@@ -454,7 +509,7 @@ open class CameraGestureDetector(
         }
 
         override fun getTransform(): Transform {
-            if (orbitPose == null) currentOrbitDistance()
+            currentOrbitDistance()
             val pose = orbitPose ?: return manipulator.transform
             if (pose == renderedPose) renderedTransform?.let { return it }
             return dev.romainguy.kotlin.math.lookAt(
@@ -492,10 +547,11 @@ open class CameraGestureDetector(
         }
 
         private fun applyGrab(x: Int, y: Int) {
+            currentOrbitDistance()
             val pose = orbitPose
-            val reference = inputHomePose
+            val referenceHome = inputHomePose
             val bookmark = inputHome
-            if (pose == null || reference == null || bookmark == null) {
+            if (pose == null || referenceHome == null || bookmark == null) {
                 manipulator.grabUpdate(x, y)
                 return
             }
@@ -505,6 +561,7 @@ open class CameraGestureDetector(
             // apply it in our current camera basis. Rebase each sample so native pole limits
             // never prevent an orbit after a home animation or a Kotlin pitch clamp.
             manipulator.jumpToBookmark(bookmark)
+            val reference = readNativePose(referenceHome.distance)
             manipulator.grabBegin(grabX, grabY, grabStrafe)
             manipulator.grabUpdate(x, y)
             manipulator.grabEnd()
@@ -514,7 +571,9 @@ open class CameraGestureDetector(
                 Position(inputTarget[0], inputTarget[1], inputTarget[2]),
                 reference.distance,
             )
-            orbitPose = applyOrbitInput(pose, reference, moved, grabStrafe, orbitPitchLimit)
+            orbitPose = applyOrbitInput(pose, reference, moved, grabStrafe, orbitPitchLimit, homePose?.pitch ?: pose.pitch)
+            cacheNativeLookAt()
+            nativePose = moved
             grabX = x
             grabY = y
         }
@@ -687,7 +746,7 @@ open class CameraGestureDetector(
         }
 
         private fun applyPose(pose: CameraOrbitPose) {
-            orbitPose = pose.copy(pitch = clampOrbitPitch(pose.pitch, orbitPitchLimit))
+            orbitPose = pose
             orbitDistance = pose.distance
         }
 
@@ -733,10 +792,12 @@ open class CameraGestureDetector(
             const val DEFAULT_DOUBLE_TAP_ZOOM_FACTOR: Float = 2f
 
             /**
-             * Default close-up/home animation duration in seconds. The legacy factor policy
-             * keeps its 0.3 second default.
+             * Legacy factor-policy animation duration in seconds.
              */
-            const val DEFAULT_DOUBLE_TAP_ZOOM_DURATION_SECONDS: Float = 0.45f
+            const val DEFAULT_DOUBLE_TAP_ZOOM_DURATION_SECONDS: Float = 0.3f
+
+            /** Default close-up/home animation duration in seconds. */
+            const val DEFAULT_CLOSE_UP_HOME_DURATION_SECONDS: Float = 0.45f
 
             /**
              * Default damping exponent for pinch deltas. Sub-1 values create a sqrt-like response

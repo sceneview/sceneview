@@ -5177,7 +5177,7 @@ and ignores `x`/`y`.
 Every gesture that moves something coasts after the finger lifts, like a list fling: camera
 orbit, pan and pinch-zoom, and the drag / twist / pinch of an editable node (AR objects
 included). The release velocity is measured over the last 100 ms of the gesture (zero if the
-finger rested 40 ms before lifting), then decays exponentially with a 0.35 s time constant,
+finger rested 40 ms before lifting), then decays exponentially with a 0.25 s time constant for camera pinch (0.35 s for orbit, pan and node edits),
 integrated exactly so the coast is the same at any frame rate. A slow, deliberate drag stops
 where it is left; a new touch stops any coast on the spot; a pinch coast stops at the zoom or
 scale limit.
@@ -5210,7 +5210,7 @@ Getting this wrong is a factor-of-2 framing bug, and every example above hides i
 they all target the origin (#2873).
 
 - `orbitHomePosition` is the eye's **absolute world position**. Filament's `OrbitManipulator`
-  assigns it verbatim (`mEye = mProps.orbitHomePosition`) — it is never re-based on
+  assigns it verbatim (`mEye = mProps.orbitHomePosition`), as does the default camera manipulator — it is never re-based on
   `targetPosition`.
 - `targetPosition` is the orbit pivot and the initial look-at point (default: the origin). It
   does **not** set the distance.

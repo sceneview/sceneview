@@ -163,13 +163,13 @@ class CameraOrbitRuleTest {
         assertEquals(0.25f, pinchInertia(Inertia.Default).timeConstantSeconds, 0f)
         assertEquals(0.35f, Inertia.Default.timeConstantSeconds, 0f)
         assertSame(Inertia.None, pinchInertia(Inertia.None))
-        val custom = Inertia(timeConstantSeconds = 0.6f)
+        val custom = Inertia(timeConstantSeconds = 0.35f)
         assertSame(custom, pinchInertia(custom))
     }
     @Test fun secondTapDownKeepsItsOwnAnimationButNextDownStopsIt() {
         val state = CameraTapDownState()
         assertTrue(state.onDown(100L))
-        state.onDoubleTap(100L) // Android reports the first tap's DOWN to onDoubleTap.
+        state.onDoubleTap(200L) // The camera hook receives the triggering second DOWN.
         assertFalse(state.onDown(200L))
         assertTrue(state.onDown(300L))
     }
@@ -178,8 +178,41 @@ class CameraOrbitRuleTest {
         val state = CameraTapDownState()
         assertTrue(state.onDown(100L))
         assertTrue(state.onDown(200L))
-        state.onDoubleTap(100L)
+        state.onDoubleTap(200L)
         assertTrue(state.onDown(300L))
     }
 
+    @Test fun levelHomeIsVerbatimAndOnlyUpwardDragCanChangePitch() {
+        val level = orbitPoseFromLookAt(Position(0f, 0f, 4f), Position(0f), 4f)
+        assertEquals(0f, level.pitch, 0f)
+        val up = applyOrbitInput(level, level, level.copy(pitch = 0.2f), false,
+            OrbitPitchLimit.AboveHorizon, level.pitch)
+        assertEquals(0.2f, up.pitch, 1e-6f)
+        val down = applyOrbitInput(level, level, level.copy(pitch = -0.2f), false,
+            OrbitPitchLimit.AboveHorizon, level.pitch)
+        assertEquals(0f, down.pitch, 0f)
+    }
+
+    @Test fun belowHorizonHomeAndAboveCeilingHomeRemainReachable() {
+        val pitch = (-PI / 6).toFloat()
+        val below = home.copy(pitch = pitch)
+        val seeded = orbitPoseFromLookAt(orbitPoseEye(below), below.pivot, below.distance)
+        assertEquals(pitch, seeded.pitch, 1e-6f)
+        assertEquals(pitch, clampOrbitPitch(pitch - 0.1f, OrbitPitchLimit.AboveHorizon, pitch), 0f)
+        assertEquals(1.55f, clampOrbitPitch(1.6f, OrbitPitchLimit.AboveHorizon, 1.55f), 0f)
+        assertEquals(below, interpolateCameraPose(home, below, 1f))
+    }
+
+    @Test fun missingFirstDownDoesNotCancelSecondTapAnimation() {
+        val state = CameraTapDownState()
+        state.onDoubleTap(200L)
+        assertFalse(state.onDown(200L))
+        assertTrue(state.onDown(300L))
+    }
+
+    @Test fun identicalNativeSamplesHaveNoOrbitOrPanDrift() {
+        val native = orbitPoseFromLookAt(orbitPoseEye(home), home.pivot, home.distance)
+        assertEquals(home, applyOrbitInput(home, native, native, false, OrbitPitchLimit.AboveHorizon))
+        assertEquals(home, applyOrbitInput(home, native, native, true, OrbitPitchLimit.AboveHorizon))
+    }
 }

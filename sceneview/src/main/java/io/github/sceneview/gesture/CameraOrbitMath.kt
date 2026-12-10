@@ -19,11 +19,11 @@ internal data class CameraOrbitPose(
     val pitch: Float,
 )
 
-internal fun clampOrbitPitch(pitch: Float, limit: OrbitPitchLimit): Float {
+internal fun clampOrbitPitch(pitch: Float, limit: OrbitPitchLimit, homePitch: Float? = null): Float {
     val degrees = (Math.PI / 180.0).toFloat()
     return pitch.coerceIn(
-        (if (limit == OrbitPitchLimit.AboveHorizon) 5f else -85f) * degrees,
-        85f * degrees,
+        minOf((if (limit == OrbitPitchLimit.AboveHorizon) 5f else -85f) * degrees, homePitch ?: Float.POSITIVE_INFINITY),
+        maxOf(85f * degrees, homePitch ?: Float.NEGATIVE_INFINITY),
     )
 }
 
@@ -52,10 +52,11 @@ internal fun applyOrbitInput(
     moved: CameraOrbitPose,
     strafe: Boolean,
     limit: OrbitPitchLimit,
+    homePitch: Float? = null,
 ): CameraOrbitPose {
     if (!strafe) return pose.copy(
         yaw = pose.yaw + shortestOrbitAngle(moved.yaw - reference.yaw),
-        pitch = clampOrbitPitch(pose.pitch + moved.pitch - reference.pitch, limit),
+        pitch = clampOrbitPitch(pose.pitch + (moved.pitch - reference.pitch), limit, homePitch),
     )
     fun right(p: CameraOrbitPose) = Position(cos(p.yaw), 0f, -sin(p.yaw))
     fun up(p: CameraOrbitPose) = Position(
@@ -147,23 +148,21 @@ internal fun interpolateCameraPose(
 
 /** Only the default pinch coast changes; custom inertia and the opt-out stay intact. */
 internal fun pinchInertia(inertia: Inertia): Inertia =
-    if (inertia == Inertia.Default) Inertia(timeConstantSeconds = 0.25f,
+    if (inertia === Inertia.Default) Inertia(timeConstantSeconds = 0.25f,
         velocityWindowSeconds = inertia.velocityWindowSeconds) else inertia
 
 /** Coordinate the two detector dispatch orders without suppressing a later touch-down. */
 internal class CameraTapDownState {
-    private var previousDownTime = Long.MIN_VALUE
-    private var doubleTapBeforeDown = false
+    private var doubleTapDownTime: Long? = null
 
-    fun onDoubleTap(firstDownTime: Long) {
-        doubleTapBeforeDown = firstDownTime == previousDownTime
+    fun onDoubleTap(secondDownTime: Long) {
+        doubleTapDownTime = secondDownTime
     }
 
     /** Whether this DOWN still needs to stop a previous animation. */
     fun onDown(downTime: Long): Boolean {
-        val stop = !doubleTapBeforeDown
-        doubleTapBeforeDown = false
-        previousDownTime = downTime
+        val stop = doubleTapDownTime != downTime
+        doubleTapDownTime = null
         return stop
     }
 }

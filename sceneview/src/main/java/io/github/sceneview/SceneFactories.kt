@@ -331,8 +331,9 @@ fun createFillLightNode(engine: Engine): LightNode = DefaultFillLightNode(engine
  * non-Compose twin of `rememberCameraManipulator`, for `SceneView` used as a plain View.
  *
  * @param eyePosition    Camera's initial eye position in **world space** (optional). It is
- *                       Filament's `orbitHomePosition` — there is no "home" gesture, only a
- *                       starting point. Under `SceneView`'s default `autoCenterContent = true`
+ *                       Filament's `orbitHomePosition`, taken verbatim; double-tap toggles
+ *                       close-up/home to restore the initial framing.
+ *                       Under `SceneView`'s default `autoCenterContent = true`
  *                       the subject is framed from `|eyePosition|`; see
  *                       `rememberCameraManipulator`. `null` keeps Filament's `(0, 0, 1)`.
  * @param targetPosition Point in world space the camera orbits around and initially looks at
@@ -366,11 +367,11 @@ fun createDefaultCameraManipulator(
 
 /**
  * Deprecated spelling of [createDefaultCameraManipulator] — `orbitHomePosition` promised a
- * "home" gesture that does not exist (#2932). Same behaviour, new name.
+ * "home" gesture; the default manipulator now toggles close-up/home. Same behavior, new name.
  */
 @Deprecated(
-    message = "orbitHomePosition is the camera's initial eye position — there is no home " +
-        "gesture. Use eyePosition, or the orbitRadius overload (#2932).",
+    message = "orbitHomePosition is the camera's initial eye position — double-tap toggles " +
+        "close-up/home. Use eyePosition, or the orbitRadius overload (#2932).",
     replaceWith = ReplaceWith(
         "createDefaultCameraManipulator(eyePosition = orbitHomePosition, targetPosition = targetPosition)"
     ),

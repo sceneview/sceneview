@@ -2292,6 +2292,7 @@ public final class io/github/sceneview/gesture/CameraGestureDetector$Companion {
 public class io/github/sceneview/gesture/CameraGestureDetector$DefaultCameraManipulator : io/github/sceneview/gesture/CameraGestureDetector$CameraManipulator {
 	public static final field $stable I
 	public static final field Companion Lio/github/sceneview/gesture/CameraGestureDetector$DefaultCameraManipulator$Companion;
+	public static final field DEFAULT_CLOSE_UP_HOME_DURATION_SECONDS F
 	public static final field DEFAULT_DOUBLE_TAP_ZOOM_DURATION_SECONDS F
 	public static final field DEFAULT_DOUBLE_TAP_ZOOM_FACTOR F
 	public static final field DEFAULT_MAX_ZOOM_DISTANCE_FACTOR F
@@ -2336,6 +2337,7 @@ public class io/github/sceneview/gesture/CameraGestureDetector$DefaultCameraMani
 	public final fun isCoasting ()Z
 	public final fun isDoubleTapZoomEnabled ()Z
 	public fun isFrameActive ()Z
+	public final fun resetHome ()V
 	public fun scrollBegin (IIF)V
 	public fun scrollEnd ()V
 	public fun scrollUpdate (IIFF)V
