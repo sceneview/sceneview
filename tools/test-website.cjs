@@ -2,7 +2,7 @@
 // The static site has no bundler or test dependencies. Exercise its real stage
 // lifecycle with a small DOM/viewer double, without starting Filament or a GPU.
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
+const { readFileSync, existsSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { test } = require('node:test');
 const { runInNewContext } = require('node:vm');
@@ -521,14 +521,26 @@ test('the playground code tabs reuse the site pill tabs and its poster shows the
   assert.match(css, /\.playground-code \.code-tabs-inline\{margin-bottom:var\(--space-12\);\}/);
   // The page opens on the phoenix; its poster, credit and canvas label say so.
   assert.match(playground, /<option value="phoenix" selected data-src="\/web-demo\/models\/phoenix_bird\.glb"/);
-  assert.match(playground, /class="scene-poster playground-poster" src="\/assets\/posters\/phoenix-web\.webp"/);
+  assert.match(playground, /class="scene-poster playground-poster is-scene-frame" src="\/assets\/posters\/playground-phoenix\.webp"/);
   assert.match(playground, /<a data-model-credit href="https:\/\/sketchfab\.com\/3d-models\/phoenix-bird-844ba0cf144a413ea92c779f18912042">Animated Phoenix · NORBERTO-3D · CC BY 4\.0<\/a>/);
   assert.match(playground, /aria-label="Animated Phoenix rendered in 3D\./);
   assert.doesNotMatch(playground, /animated_dragon\.glb"\);|"https:\/\/sceneview\.dev\/web-demo\/models\/animated_dragon\.glb"\)/);
-  // Its dark-studio poster has a light twin of the same size, rendered by the page in the light theme.
-  const size = file => { const b = readFileSync(resolve(root, file)); return b.toString('ascii', 12, 16) === 'VP8 ' ? [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff] : null; };
-  assert.match(read('assets/spatial.js'), /lightPosters = \{phoenix:'\/assets\/posters\/phoenix-web-light\.webp'\}/);
-  assert.deepEqual(size('assets/posters/phoenix-web-light.webp'), size('assets/posters/phoenix-web.webp'));
+  // Its poster is the scene's first frame: a square capture with alpha, one file for both themes,
+  // shown whole where the canvas draws (the old cover-cropped studio poster jumped to a smaller bird).
+  const webp = readFileSync(resolve(root, 'assets/posters/playground-phoenix.webp'));
+  assert.equal(webp.toString('ascii', 12, 16), 'VP8X');
+  assert.ok(webp[20] & 0x10, 'the phoenix poster keeps its alpha');
+  assert.equal(webp.readUIntLE(24, 3) + 1, webp.readUIntLE(27, 3) + 1, 'square: shown with contain, it matches the scene at any stage ratio');
+  const spatial = read('assets/spatial.js');
+  assert.match(spatial, /phoenix:'\/assets\/posters\/playground-phoenix\.webp'\}/);
+  assert.match(spatial, /const lightPosters = \{\};/);
+  assert.match(spatial, /const scenePosters = new Set\(\['phoenix'\]\);/);
+  assert.equal(existsSync(resolve(root, 'assets/posters/phoenix-web-light.webp')), false);
+  assert.match(read('assets/chrome.css'), /body \.playground-poster\.is-scene-frame\{object-fit:contain;\}/);
+  const v2 = read('assets/v2.css');
+  assert.match(v2, /\.lab-stage \.scene-viewport\.scene-pending>\.playground-poster\.is-scene-frame\{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;\}/);
+  assert.match(v2, /\.lab-stage \.scene-viewport\.scene-pending:has\(>\.playground-poster\.is-scene-frame\)>\.scene-activate\{position:absolute;bottom:/);
+  assert.match(v2, /@media\(max-width:760px\)\{\.lab-stage \.scene-viewport\.scene-pending:has\(>\.playground-poster\.is-scene-frame\)\{height:min\(110vw,460px\)!important;\}\}/);
 });
 
 test('product catalogue copy matches its unique sample cards', () => {

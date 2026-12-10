@@ -230,7 +230,9 @@ test('syntax tokens have AA contrast in both themes and code remains copyable', 
 // This catches a wrong entry point/options, missing ready state and UI wiring
 // without claiming to validate Filament's GPU rendering.
 function element(dataset={}) {
+  const classes=new Set();
   return {dataset,hidden:false,disabled:false,textContent:'',href:'',listeners:{},attributes:{},
+    classList:{add:name=>classes.add(name),remove:name=>classes.delete(name),contains:name=>classes.has(name),toggle:(name,force)=>{const on=force===undefined?!classes.has(name):Boolean(force);if(on)classes.add(name);else classes.delete(name);return on;}},
     addEventListener(type,callback){this.listeners[type]=callback;},
     setAttribute(name,value){this.attributes[name]=value;},
     async emit(type,event={}){await this.listeners[type]?.(event);},
@@ -414,12 +416,17 @@ test('preset clicks call real environment API; latest wins and failures retain t
 });
 
 test('the poster studio follows the site theme before the scene answers', async () => {
-  // The phoenix poster has a dark studio baked in; the light site shows its light twin.
-  assert.equal((await fixture({theme:'light'})).poster.src,'/assets/posters/phoenix-web-light.webp');
+  // The phoenix poster is transparent: one file for both themes.
+  assert.equal((await fixture({theme:'light'})).poster.src,'/assets/posters/playground-phoenix.webp');
   const dark=await fixture({theme:'dark'});
-  assert.equal(dark.poster.src,'/assets/posters/phoenix-web.webp');
+  assert.equal(dark.poster.src,'/assets/posters/playground-phoenix.webp');
   dark.choice.value='dragon';await dark.choice.emit('change');
   assert.equal(dark.poster.src,'/assets/posters/dragon-web-dark.webp');
+  // Only the scene-framed phoenix poster is shown whole; a studio poster keeps filling the stage.
+  assert.equal(dark.poster.classList.contains('is-scene-frame'),false);
+  dark.choice.value='phoenix';await dark.choice.emit('change');
+  assert.equal(dark.poster.src,'/assets/posters/playground-phoenix.webp');
+  assert.equal(dark.poster.classList.contains('is-scene-frame'),true);
   const light=await fixture({theme:'light'});
   light.choice.value='dragon';await light.choice.emit('change');
   assert.equal(light.poster.src,'/assets/posters/dragon-web.webp');

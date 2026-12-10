@@ -698,6 +698,11 @@ body #viewer-stage.scene-pending #viewer-status{justify-content:flex-end;padding
 .scene-pending:has(>.scene-activate){padding-bottom:0;}
 :is(.geometry-stage,.stage,.scene-viewport,.web-demo__canvas-wrap).scene-pending{display:flex;flex-direction:column;height:auto!important;aspect-ratio:auto;min-height:0;background-image:none;}
 :is(.geometry-stage,.stage,.scene-viewport,.web-demo__canvas-wrap).scene-pending>img{position:relative;inset:auto;height:auto;width:100%;object-fit:contain;aspect-ratio:auto;min-height:0;}
+/* /playground: a poster that is the scene's first frame stays where the canvas will draw it, in a frame of the scene's own height, with the button at its foot. */
+.lab-stage .scene-viewport.scene-pending:has(>.playground-poster.is-scene-frame){display:block;}
+.lab-stage .scene-viewport.scene-pending>.playground-poster.is-scene-frame{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;}
+.lab-stage .scene-viewport.scene-pending:has(>.playground-poster.is-scene-frame)>.scene-activate{position:absolute;bottom:var(--space-16);left:50%;transform:translateX(-50%);margin:0;z-index:2;}
+@media(max-width:760px){.lab-stage .scene-viewport.scene-pending:has(>.playground-poster.is-scene-frame){height:min(110vw,460px)!important;}}
 .scene-pending>.status{display:none;}
 .ai3d-preview__badge.badge{position:static;align-self:flex-end;margin:var(--space-8);}
 .example-card__viewer{height:auto;min-height:0;aspect-ratio:auto;}

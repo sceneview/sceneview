@@ -58,14 +58,17 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
   }
   const poster = stage.querySelector('.scene-poster');
   const modelOptions = modelChoice ? [...modelChoice.options] : [];
-  const posters = {dragon:'/assets/posters/dragon-web.webp', rover:'/models/platforms/thumbnails/perseverance_rover.webp', dji:'/models/platforms/thumbnails/dji_mavic_3_v2.webp', vespa:'/assets/home/vp-scooter.webp', canon:'/models/platforms/thumbnails/canon_eos_rp_v2.webp', triceratops:'/models/platforms/thumbnails/triceratops_skeleton.webp', phoenix:'/assets/posters/phoenix-web.webp'};
-  // A poster's studio follows the site theme: a white studio has a dark twin and a dark one a
-  // light twin, so neither theme shows a block of the other before the scene answers.
+  const posters = {dragon:'/assets/posters/dragon-web.webp', rover:'/models/platforms/thumbnails/perseverance_rover.webp', dji:'/models/platforms/thumbnails/dji_mavic_3_v2.webp', vespa:'/assets/home/vp-scooter.webp', canon:'/models/platforms/thumbnails/canon_eos_rp_v2.webp', triceratops:'/models/platforms/thumbnails/triceratops_skeleton.webp', phoenix:'/assets/posters/playground-phoenix.webp'};
+  // A poster's studio follows the site theme: a white studio has a dark twin, so the dark
+  // theme shows no white block before the scene answers.
   const darkPosters = {dragon:'/assets/posters/dragon-web-dark.webp'};
-  const lightPosters = {phoenix:'/assets/posters/phoenix-web-light.webp'};
+  const lightPosters = {};
+  // The phoenix poster is the scene's first frame on a transparent background, rendered with the
+  // page's own framing: shown whole where the canvas draws, it hands over to the scene without a jump.
+  const scenePosters = new Set(['phoenix']);
   const root = document.documentElement;
   const posterFor = value => ({dark: darkPosters, light: lightPosters}[root?.dataset?.theme]?.[value]) || posters[value];
-  const syncPoster = () => { const src = modelChoice && posterFor(modelChoice.value); if (poster && src && !String(poster.src || '').endsWith(src)) poster.src = src; };
+  const syncPoster = () => { const src = modelChoice && posterFor(modelChoice.value); if (poster && src && !String(poster.src || '').endsWith(src)) { poster.src = src; poster.classList.toggle('is-scene-frame', scenePosters.has(modelChoice.value)); } };
   syncPoster();
   if (root && typeof MutationObserver === 'function') new MutationObserver(syncPoster).observe(root, {attributes: true, attributeFilter: ['data-theme']});
   document.getElementById('model-search')?.addEventListener('input', event => {
@@ -82,7 +85,7 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
   modelChoice?.addEventListener('change', () => {
     const option = modelChoice.selectedOptions[0];
     pendingURL = option?.dataset.src;
-    if (poster && posters[option?.value]) {poster.src = posterFor(option.value); poster.alt = `${option.textContent}, selected sample model`;}
+    if (poster && posters[option?.value]) {poster.src = posterFor(option.value); poster.classList.toggle('is-scene-frame', scenePosters.has(option.value)); poster.alt = `${option.textContent}, selected sample model`;}
     if (viewer && pendingURL) load(pendingURL);
   });
   const params = new URLSearchParams(location.search);
