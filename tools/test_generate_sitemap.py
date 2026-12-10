@@ -61,6 +61,8 @@ class SitemapTest(unittest.TestCase):
             "docs/mkdocs.yml": "site_url: https://sceneview.dev/docs/\n",
             "llms.txt": "Full API reference\n",
             "docs/docs/llms-full.txt": "Compact overview\n",
+            "website-static/shopify/index.html":
+                '<meta name="robots" content="noindex, nofollow"><body>Shopify</body>',
         }
         for name, content in sources.items():
             path = self.root / name
@@ -100,6 +102,8 @@ class SitemapTest(unittest.TestCase):
             ("https://sceneview.dev/llms-full.txt", "2026-04-11"),
             ("https://sceneview.dev/llms.txt", "2026-11-18"),
             ("https://sceneview.dev/nested/", "2026-04-11"),
+            ("https://sceneview.dev/shopify/check/", "2026-04-11"),
+            ("https://sceneview.dev/shopify/flat/", "2026-04-11"),
             ("https://sceneview.dev/view", "2026-11-18"),
             ("https://sceneview.dev/viewer.html", "2026-04-11"),
             ("https://sceneview.dev/web-demo/", "2026-04-11"),
