@@ -45,7 +45,7 @@ body .scene-slot{background:var(--page)}body .scene-slot canvas{background:var(-
 body[data-sheet-embed]{background:var(--embed-background,var(--page))}
 /* Viewer frames leave room for the same site chrome as every other page. */
 html:has(body[data-sheet-geometry-demo]){height:auto;overflow:auto}body[data-sheet-geometry-demo]{height:auto;overflow:auto}html:has(body[data-sheet-embed]){height:auto;overflow:auto}body[data-sheet-embed]{height:auto;overflow:auto}body[data-sheet-preview-embed]{height:auto;overflow:auto}
-body[data-sheet-geometry-demo]>canvas{height:70svh!important;width:100%!important;position:relative}body[data-sheet-preview-embed] #viewer-frame>canvas{height:70svh!important;width:100%!important;position:relative}
+body[data-sheet-geometry-demo]>canvas{height:70svh!important;width:100%!important;position:relative}
 body[data-sheet-embed]>#viewer-container{height:70svh;flex:none}
 body[data-sheet-open]{display:block;padding:0;min-height:0}body[data-sheet-open]>#viewer-stage{max-width:var(--size-content-max);margin-inline:auto}
 body[data-sheet-rerun]{padding-top:0}

@@ -43,6 +43,18 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
   assert.deepEqual(apps.filter(app => !app.homeOnly).map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Wikiloc','Forty','Safie Viewer','Bitkey','Vocable','Meshtastic','GeneXus Augmented Reality','TruVideo camera SDK']);
   assert.equal(apps[0].links.length, 4);
   assert.match(read('production.html'), /data-apps/);
+  // The cards are also written in the page, as site-data.js renders them: the grid no longer pushes the
+  // proofs down when the catalogue arrives (CLS 0.41 on desktop), and they read without JavaScript.
+  const adoption = read('production.html').match(/<section class="app-grid" id="adoption" data-apps>([\s\S]*?)<\/section>/)[1];
+  const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  assert.deepEqual([...adoption.matchAll(/<h3>([^<]*)<\/h3>/g)].map(m => m[1]), apps.filter(app => !app.homeOnly).map(app => escape(app.name)));
+  for (const app of apps.filter(app => !app.homeOnly)) {
+    assert.ok(adoption.includes(`<p class="note">${escape(app.evidence)}</p>`), app.name);
+    for (const link of app.links) {
+      assert.ok(adoption.includes(`href="${escape(link.url).replace(/"/g, '&quot;')}"`), link.name);
+      if (link.check) assert.ok(adoption.includes(`<small class="app-check">${escape(link.check)}</small>`), link.name);
+    }
+  }
   for (const file of ['index.html','companies.html']) {
     assert.doesNotMatch(read(file), /data-apps/);
     assert.match(read(file), /href="\/production.html"/);
@@ -92,9 +104,12 @@ test('public pages carry no working notes, dead fallbacks or links that hide the
     if (html.includes('href="/api/sceneview/latest/sceneview/">API reference</a>')) assert.match(html, /href="\/api\/sceneview\/latest\/arsceneview\/">AR API reference</, file);
     // The submit handlers build the mailto link; a mailto form action only triggers Chrome's insecure-form warning.
     assert.doesNotMatch(html, /<form\b[^>]*action="mailto:/i, file);
-    // A preload must name a file the page uses.
+    // A preload must name a file the page uses: in the page, or a font face of the shared stylesheet.
     for (const [, href] of html.matchAll(/<link\b[^>]*rel="preload"[^>]*href="([^"]+)"/g)) {
-      assert.ok(html.split(href).length > 2, file + ' preloads ' + href + ' without using it');
+      const font = /\.woff2$/.test(href) && read('assets/v2.css').includes('url(' + href + ')');
+      // A font preload without crossorigin is fetched twice.
+      if (font) assert.match(html, new RegExp('<link\\b[^>]*href="' + href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"[^>]*\\scrossorigin\\b'), file + ' preloads a font without crossorigin');
+      assert.ok(html.split(href).length > 2 || font, file + ' preloads ' + href + ' without using it');
     }
   }
   // "Dependency source" links open the build file that declares SceneView, not a repository root.
@@ -914,7 +929,10 @@ test('/preview/embed: the View in 3D button sits on the canvas frame, not after 
   assert.ok(rule && rule[1].split(',').includes('body[data-sheet-preview-embed] #viewer-frame'), 'the frame of /preview/embed positions the opt-in');
   assert.match(rule[2], /position:absolute;top:50%;left:50%;transform:translate\(-50%,-50%\)/);
   // The poster lies over the canvas, and the frame keeps its height if the canvas is removed on an error.
-  assert.match(sheet, /#viewer-frame\{position:relative;min-height:100vh;\}/);
+  // It keeps the page color once the scene runs, as before: a transparent frame showed the browser's dark gray.
+  assert.match(sheet, /#viewer-frame\{position:relative;min-height:100vh;background:var\(--page\);\}/);
+  // An iframe viewer: no site header or footer around the 100vh canvas.
+  assert.doesNotMatch(page, /class="masthead"|class="site-footer"/);
   assert.match(sheet, /#viewer-frame>\.scene-poster\{position:absolute;inset:0;/);
 });
 
@@ -1625,7 +1643,8 @@ test('a scene behind "View in 3D" keeps the frame it will draw in, with a poster
   const reserve = geometry.indexOf('.demo-frame .shape-count:empty::before{content:"0 shapes";visibility:hidden;}');
   assert.ok(reserve > 0 && reserve < geometry.indexOf('@media(max-width:820px)'), 'shape-count reserve outside the phone query');
   // The posters of the transparent scenes are transparent captures of them, so the frame does not flash dark in light mode.
-  for (const [page, poster] of [['ai-3d.html', 'perseverance-ai3d.webp'], ['ai-3d.html', 'phoenix-ai3d.webp'], ['web.html', 'perseverance-web.webp']]) {
+  for (const [page, poster] of [['ai-3d.html', 'perseverance-ai3d.webp'], ['ai-3d.html', 'phoenix-ai3d.webp'], ['ai-3d.html', 'waterbottle-ai3d.webp'],
+    ['ai-3d.html', 'shoe-ai3d.webp'], ['ai-3d.html', 'canon-ai3d.webp'], ['web.html', 'perseverance-web.webp']]) {
     assert.ok(read(page).includes(`class="scene-poster" src="/assets/posters/${poster}"`), `${page}: ${poster}`);
     const file = readFileSync(resolve(root, 'assets/posters', poster));
     assert.equal(file.toString('latin1', 12, 16), 'VP8X', poster);
@@ -1634,4 +1653,18 @@ test('a scene behind "View in 3D" keeps the frame it will draw in, with a poster
   assert.doesNotMatch(read('ai-3d.html') + read('web.html'), /thumb-web-demo\.webp|posters\/phoenix-web\.webp/);
   // The posters these pages used before stay served while a visitor's cached HTML (4 h at the edge) may still ask for them.
   for (const old of ['assets/demos-v4/thumb-web-demo.webp', 'assets/posters/phoenix-web.webp']) assert.ok(existsSync(resolve(root, old)), old);
+});
+
+test('the hero install lines break only at their hints and copy the exact Gradle line', () => {
+  const html = read('index.html');
+  for (const artifact of ['sceneview', 'sceneview-compose']) {
+    const shown = new RegExp(`<code data-version-text>implementation\\(<wbr>"io\\.github\\.<wbr>sceneview:<wbr>${artifact === 'sceneview' ? 'sceneview:' : '<span>sceneview-compose:</span>'}<wbr><span>\\{\\{SCENEVIEW_VERSION\\}\\}"\\)</span></code>`);
+    assert.match(html, shown, `${artifact}: hints and unbreakable segments`);
+    assert.ok(html.includes(`data-copy-text='implementation("io.github.sceneview:${artifact}:{{SCENEVIEW_VERSION}}")'`), `${artifact}: copy text`);
+  }
+  const css = read('assets/v2.css');
+  assert.ok(css.includes('.hero-install-panel code:has(wbr){white-space:normal;overflow-wrap:normal;}'));
+  assert.ok(css.includes('.hero-install-panel code>span{white-space:nowrap;}'));
+  // The local-dev fill rewrites text nodes, so the hints survive it.
+  assert.match(read('assets/home-interactive.js'), /createTreeWalker\([^)]*SHOW_TEXT/);
 });

@@ -13,6 +13,12 @@
   --md-typeset-table-color:var(--hairline); --md-footer-bg-color:var(--page); --md-footer-fg-color:var(--text);
 }
 
+/* Material's light code colors read 4.43 to 4.45:1 on --surface (#F1F3F5): a shade darker passes 4.5:1. */
+[data-md-color-scheme=default] {
+  --md-code-hl-keyword-color:#3d6bc2; --md-code-hl-function-color:#a444b5;
+  --md-code-hl-number-color:#d61355; --md-code-hl-special-color:#d61355;
+}
+
 /* Material retains its search dialog, drawer and generated reference layout. */
 body { background:var(--page); color:var(--text); }
 .masthead { flex-shrink:0; }
