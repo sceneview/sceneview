@@ -11,7 +11,9 @@ import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position2
 
 /**
- * A node that renders a procedural 2D shape extruded/triangulated into 3D geometry.
+ * A node that renders a procedural 2D shape as a flat, triangulated mesh in 3D space.
+ *
+ * The mesh has no thickness: [ShapeNode] does not extrude the outline into a solid.
  *
  * The shape can be defined by a polygon path (list of 2D points or an Android [android.graphics.Path]),
  * with optional holes and Delaunay triangulation points. The resulting flat mesh faces the given

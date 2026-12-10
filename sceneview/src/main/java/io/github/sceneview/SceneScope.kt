@@ -2171,7 +2171,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     // ── ShapeNode ──────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * A node that renders a 2D polygon extruded into 3D space using triangulated geometry.
+     * A node that renders a 2D polygon as a flat, triangulated mesh placed in 3D space. The mesh
+     * has no thickness: the outline is not extruded into a solid.
      *
      * Useful for rendering custom shapes like floor plans, map overlays, or UI elements generated
      * from 2D polygon paths.
