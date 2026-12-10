@@ -7,6 +7,8 @@
 // - Fixture package.
 // - Imports: ModelLoader.
 // - Wrapper SonnetQ01Fixture(modelLoader: ModelLoader).
+// Omitted from the answer: its `Scene(environment = environmentLoader.createHDREnvironment(
+//   assetFileLocation = ...)!!)` snippet (the same form is compiled in other fixtures).
 // Compile-only: nothing here runs.
 package io.github.sceneview.agentcompat.bench20261209.sonnet.q01
 

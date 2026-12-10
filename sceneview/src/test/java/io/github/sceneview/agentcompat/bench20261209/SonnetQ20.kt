@@ -11,6 +11,8 @@
 //   rememberModelLoader, rememberNode, rememberNodes, URL, ByteBuffer, Dispatchers,
 //   withContext.
 // - Composable wrapper SonnetQ20Fixture(modelLoader: ModelLoader, url: String).
+// Omitted from the answer: its auto-rotate one-liner `onFrame = { centerNode.rotation = ... }`
+//   (the same form is compiled in other fixtures).
 // Compile-only: nothing here runs.
 package io.github.sceneview.agentcompat.bench20261209.sonnet.q20
 

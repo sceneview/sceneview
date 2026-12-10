@@ -5,9 +5,10 @@
 //
 // IDE additions (not in the answer):
 // - Fixture package.
-// - Imports: stopAnimation (2.x shim, IDE quick-fix "Import extension function"), Box, Row, fillMaxSize, padding, Button, Text, Composable, remember, Alignment,
-//   Modifier, dp, Scene, ModelNode, rememberCameraManipulator, rememberEngine,
-//   rememberModelLoader, rememberNodes.
+// - Imports: stopAnimation (deprecated shim, IDE quick-fix "Import extension function"),
+//   Box, Row, fillMaxSize, padding, Button, Text, Composable, remember, Alignment, Modifier,
+//   dp, Scene, ModelNode, rememberCameraManipulator, rememberEngine, rememberModelLoader,
+//   rememberNodes.
 // - Wrapper OpusQ08Fixture(modelNode: ModelNode).
 // Compile-only: nothing here runs.
 package io.github.sceneview.agentcompat.bench20261209.opus.q08

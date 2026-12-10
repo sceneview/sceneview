@@ -5,7 +5,8 @@
 //
 // IDE additions (not in the answer):
 // - Fixture package.
-// - Imports: createKTX1Environment (2.x shim, IDE quick-fix "Import extension function"), fillMaxSize, Composable, Modifier, Scene, EnvironmentLoader, ModelNode,
+// - Imports: createKTX1Environment (deprecated shim, IDE quick-fix "Import extension
+//   function"), fillMaxSize, Composable, Modifier, Scene, EnvironmentLoader, ModelNode,
 //   rememberCameraManipulator, rememberEngine, rememberEnvironment, rememberEnvironmentLoader,
 //   rememberModelLoader, rememberNodes.
 // - Wrapper OpusQ15Fixture(environmentLoader: EnvironmentLoader).
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.sceneview.Scene
+import io.github.sceneview.createKTX1Environment
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.rememberCameraManipulator
@@ -24,7 +26,6 @@ import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberNodes
-import io.github.sceneview.createKTX1Environment
 
 @Composable
 fun ModelViewer() {

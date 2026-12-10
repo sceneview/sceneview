@@ -10,6 +10,8 @@
 //   Color, dp, Config, Frame, Plane, TrackingFailureReason, TrackingState, Float3, ARScene,
 //   createAnchorOrNull, AnchorNode, CubeNode, rememberEngine, rememberMaterialLoader,
 //   rememberModelLoader, rememberNodes, rememberOnGestureListener.
+// Omitted from the answer: its `planeRenderer = childNodes.isEmpty()` toggle snippet (the
+//   same form is compiled in other fixtures).
 // Compile-only: nothing here runs.
 package io.github.sceneview.agentcompat.bench20261209.sonnet.q28
 
