@@ -765,16 +765,30 @@ test('/view: the View in 3D button sits on the stage, not under the canvas it cl
   assert.match(page, /SVSceneGate\.wait\(["']vp-canvas["']\)/);
   // The stage clips its overflow and the canvas fills it: a button left in the flow is invisible.
   assert.match(sheet, /\.vp-stage\{[^}]*overflow:hidden/);
-  const rule = css.match(/:is\(([^)]*)\)\.scene-pending>\.scene-activate\{([^}]*)\}/);
+  const rule = css.match(/:is\(([^)]*#vp-stage[^)]*)\)\.scene-pending>\.scene-activate\{([^}]*)\}/);
   assert.ok(rule && rule[1].split(',').includes('#vp-stage'), 'the stage of /view positions the opt-in');
   assert.match(rule[2], /position:absolute;top:50%;left:50%;transform:translate\(-50%,-50%\)/);
   assert.match(rule[2], /z-index:2/);
 });
 
+test('/preview/embed: the View in 3D button sits on the canvas frame, not after a full-screen hidden canvas', () => {
+  // The button and a catalogue poster go to the canvas's parent. With the canvas straight in
+  // <body>, the button landed below a 100vh hidden canvas, past the first screen of a phone.
+  const page = read('preview/embed.html'), css = read('assets/v2.css'), sheet = read('assets/pages/preview-embed.css');
+  assert.match(page, /<div id="viewer-frame" hidden><canvas id="viewer"><\/canvas><\/div>/);
+  assert.match(page, /getElementById\('viewer-frame'\)\.hidden = false;\s*SVSceneGate\.modelViewer\('viewer',/);
+  const rule = css.match(/:is\(([^)]*#viewer-frame[^)]*)\)\.scene-pending>\.scene-activate\{([^}]*)\}/);
+  assert.ok(rule && rule[1].split(',').includes('body[data-sheet-preview-embed] #viewer-frame'), 'the frame of /preview/embed positions the opt-in');
+  assert.match(rule[2], /position:absolute;top:50%;left:50%;transform:translate\(-50%,-50%\)/);
+  // The poster lies over the canvas, and the frame keeps its height if the canvas is removed on an error.
+  assert.match(sheet, /#viewer-frame\{position:relative;min-height:100vh;\}/);
+  assert.match(sheet, /#viewer-frame>\.scene-poster\{position:absolute;inset:0;/);
+});
+
 test('/embed/ and /preview/: the poster and the View in 3D button sit on the 3D frame, the canvas keeps the frame', () => {
   // scene-gate.js prepends a static <img class="scene-poster"> to the canvas's parent. In the flow it
   // took the whole frame and pushed the canvas a frame's height down, out of sight.
-  for (const [sheet, frame] of [['assets/pages/embed.css', '#viewer-container'], ['assets/pages/preview.css', '.viewer-frame']]) {
+  for (const [sheet, frame] of [['assets/pages/embed.css', '#viewer-container'], ['assets/pages/preview.css', '.viewer-frame'], ['assets/pages/preview-embed.css', '#viewer-frame']]) {
     const poster = rule(read(sheet), `${frame}>.scene-poster`);
     assert.equal(poster.position, 'absolute', sheet);
     assert.equal(poster.inset, '0', sheet);
@@ -782,7 +796,7 @@ test('/embed/ and /preview/: the poster and the View in 3D button sit on the 3D 
   }
   // The button rule sits next to `.scene-activate` in v2.css: in the page sheets an earlier layer loses to it.
   const v2 = read('assets/v2.css');
-  const button = ':is(body[data-sheet-embed] #viewer-container,body[data-sheet-preview] .viewer-frame).scene-pending>.scene-activate';
+  const button = ':is(body[data-sheet-embed] #viewer-container,body[data-sheet-preview] .viewer-frame,body[data-sheet-preview-embed] #viewer-frame).scene-pending>.scene-activate';
   assert.deepEqual(rule(v2, button), {position:'absolute', top:'50%', left:'50%', transform:'translate(-50%,-50%)', margin:'0'});
   assert.ok(v2.indexOf(button) > v2.indexOf('.scene-activate{position:relative;'), 'the frame rule follows the base button rule');
   // The preview canvas lives in a frame of its own size, the first screen under the header.
