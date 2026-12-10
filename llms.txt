@@ -72,7 +72,7 @@ Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained
 | Android Views / XML / Fragments | the same artifacts | a `ComposeView` whose `setContent { }` holds `SceneView { }` — no Compose rewrite |
 | Kotlin / Compose Multiplatform (Android, desktop) | `io.github.sceneview:sceneview-compose:4.79.0` | `SceneViewer(model = ModelSource.Asset(…))` in `commonMain` — viewer, no AR; the retained iOS host requires end-of-life SceneViewSwift 4.68.0 |
 | SwiftUI — iOS, macOS, visionOS (end of life at 4.68.0) | Swift Package `https://github.com/sceneview/sceneview.git`, product `SceneViewSwift` | `SceneView { root in … }`, `ARSceneView(planeDetection:onTapOnPlane:)` |
-| Web | `npm install sceneview-web`, or the jsDelivr script tags | `SceneView.modelViewer("canvas-id", "model.glb")` |
+| Web | `npm install sceneview-web`, or its jsDelivr `sceneview-web.js` script tag | `sceneview.modelViewer("canvas-id", "model.glb")` |
 | Flutter / React Native (end of life at 4.68.0) | `flutter_sceneview` / `@sceneview-sdk/react-native` | see their sections below |
 
 `sceneview-compose` is the Compose Multiplatform viewer façade with its own API; Android `io.github.sceneview.*` code needs `io.github.sceneview:sceneview` for 3D or `io.github.sceneview:arsceneview` for AR.
@@ -9256,11 +9256,10 @@ SceneView works inside Claude Artifacts (HTML type). Use this template:
 ```
 
 **Available CDN models** (all at `https://sceneview.dev/models/platforms/`):
-AnimatedAstronaut.glb, AnimatedTrex.glb, AntiqueCamera.glb, Avocado.glb,
-BarnLamp.glb, CarConcept.glb, ChronographWatch.glb,
-DamaskChair.glb, DishWithOlives.glb, Duck.glb, Fox.glb, GameBoyClassic.glb,
-IridescenceLamp.glb, Lantern.glb, MaterialsVariantsShoe.glb, MonsteraPlant.glb,
-MosquitoInAmber.glb, SheenChair.glb, Shiba.glb, Sneaker.glb,
+AnimatedAstronaut.glb, AnimatedTrex.glb, AntiqueCamera.glb, CarConcept.glb,
+ChronographWatch.glb, Duck.glb, Fox.glb, GameBoyClassic.glb,
+IridescenceLamp.glb, Lantern.glb, MaterialsVariantsShoe.glb,
+MosquitoInAmber.glb, SheenChair.glb, Sneaker.glb,
 SunglassesKhronos.glb, ToyCar.glb, VelvetSofa.glb, WaterBottle.glb,
 ferrari_f40.glb
 
