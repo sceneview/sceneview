@@ -30,17 +30,18 @@ public final class SceneViewerConfiguration: NSObject {
     /// load is still in flight.
     @objc public var modelAssetPath: String?
 
-    /// Absolute `http` / `https` URL of a self-contained model: USDZ, `.reality` or GLB.
+    /// Absolute `http` / `https` URL of a self-contained model: USDZ, `.reality`, GLB or a self-contained `.gltf`.
     @objc public var modelURLString: String?
 
-    /// Model bytes already in memory: a self-contained USDZ, `.reality` or GLB.
+    /// Model bytes already in memory: a self-contained USDZ, `.reality`, GLB or `.gltf`.
     @objc public var modelBytes: Data?
 
     /// Extension used for the temporary file ``modelBytes`` is written to.
     ///
-    /// The loader dispatches on the file extension, falling back to sniffing the bytes, so
-    /// bytes with the wrong one can fail to load however valid they are. Default `"usdz"`;
-    /// use `"glb"` for GLB bytes.
+    /// The loader sniffs the bytes first and falls back to this extension. RealityKit still
+    /// dispatches on it for USD and `.reality`, and a JSON glTF whose `asset` key sits past
+    /// the first 512 bytes needs `"gltf"`. Default `"usdz"`; GLB bytes are recognized
+    /// whatever the extension.
     @objc public var modelBytesFileExtension: String = "usdz"
 
     /// Several models at once, replacing the single-model fields above when non-empty.

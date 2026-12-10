@@ -24,8 +24,8 @@ platform it covers.
 
 ### What is here
 
-- Load glTF 2.0 on Android, desktop, and the retained iOS host: a GLB (or a self-contained
-  `.gltf`) from bytes or a URL, and any glTF from an asset. Use a bundled asset for glTF with
+- Load glTF 2.0 on Android, desktop, and the retained iOS host: a GLB from bytes or a URL (a self-contained
+  `.gltf` too, with `modelBytesFileExtension = "gltf"` for bytes on iOS), and any glTF from an asset. Use a bundled asset for glTF with
   separate buffers or textures.
 - Orbit camera with hoistable, saveable state
 - A directional key light and an environment (default, flat colour, or HDR)
