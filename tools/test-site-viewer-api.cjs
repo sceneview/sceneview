@@ -416,25 +416,47 @@ test('preset clicks call real environment API; latest wins and failures retain t
   assert.equal(f.stage.dataset.environment,'neutral');assert.match(f.relightStatus.textContent,/could not load/);
 });
 
-test('the poster studio follows the site theme before the scene answers', async () => {
-  // The phoenix poster is transparent: one file for both themes.
+test('each sample shows its own scene-frame poster, the same in both themes', async () => {
+  // The posters are transparent first frames: one file for both themes, always shown whole.
   assert.equal((await fixture({theme:'light'})).poster.src,'/assets/posters/playground-phoenix.webp');
   const dark=await fixture({theme:'dark'});
   assert.equal(dark.poster.src,'/assets/posters/playground-phoenix.webp');
-  dark.choice.value='dragon';await dark.choice.emit('change');
-  assert.equal(dark.poster.src,'/assets/posters/dragon-web-dark.webp');
-  // Only the scene-framed phoenix poster is shown whole; a studio poster keeps filling the stage.
-  assert.equal(dark.poster.classList.contains('is-scene-frame'),false);
-  dark.choice.value='phoenix';await dark.choice.emit('change');
-  assert.equal(dark.poster.src,'/assets/posters/playground-phoenix.webp');
-  assert.equal(dark.poster.classList.contains('is-scene-frame'),true);
+  for (const name of ['dragon','phoenix']) {
+    dark.choice.value=name;await dark.choice.emit('change');
+    assert.equal(dark.poster.src,`/assets/posters/playground-${name}.webp`);
+    assert.equal(dark.poster.classList.contains('is-scene-frame'),true);
+  }
   const light=await fixture({theme:'light'});
   light.choice.value='dragon';await light.choice.emit('change');
-  assert.equal(light.poster.src,'/assets/posters/dragon-web.webp');
-  // A sample the browser restored before the script ran gets its own poster, filling the stage.
+  assert.equal(light.poster.src,'/assets/posters/playground-dragon.webp');
+  // A sample the browser restored before the script ran gets its own poster, shown whole.
   const restored=await fixture({theme:'light',initialChoice:'dragon'});
-  assert.equal(restored.poster.src,'/assets/posters/dragon-web.webp');
-  assert.equal(restored.poster.classList.contains('is-scene-frame'),false);
+  assert.equal(restored.poster.src,'/assets/posters/playground-dragon.webp');
+  assert.equal(restored.poster.classList.contains('is-scene-frame'),true);
+});
+
+test('the waiting stage names the picked sample, and the scene starts again from the poster frame', async () => {
+  const f=await fixture();
+  // The scene has not answered yet: the credit already names the picked sample, not the previous model.
+  let release; f.viewer.whenReady=async()=>{f.calls.push(['whenReady']);await new Promise(resolve=>release=resolve);return f.viewer;};
+  f.choice.value='rover'; const picked=f.choice.emit('change');
+  assert.match(f.credit.textContent,/^NASA Perseverance Rover · NASA\/JPL-Caltech · /);
+  assert.equal(f.credit.hidden,false);
+  await settle();
+  // The scene turned and played behind the poster while its textures loaded: the handover puts back the
+  // fitted frame, then starts the motion again from the clip's first pose.
+  const fitted=f.calls.filter(c=>c[0]==='setCameraOrbit').at(-1)[1];
+  f.calls.length=0; release(); await picked; await settle();
+  const motion=f.calls.findIndex(c=>c[0]==='playAnimation'||c[0]==='stopAnimation');
+  assert.deepEqual(f.calls.find(c=>c[0]==='setCameraOrbit')?.[1],fitted);
+  assert.ok(f.calls.findIndex(c=>c[0]==='setCameraOrbit')<motion && motion>=0);
+  assert.equal(f.stage.dataset.loaded,'true');
+  // A visitor who already turned the model keeps their own angle.
+  await f.canvas.emit('mousedown');
+  f.choice.value='dji'; const turned=f.choice.emit('change'); await settle();
+  f.calls.length=0; release(); await turned; await settle();
+  assert.equal(f.calls.some(c=>c[0]==='setCameraOrbit'),false);
+  assert.match(f.credit.textContent,/^DJI Mavic 3 · /);
 });
 
 test('a failed animation envelope is not cached and the next load fetches it again', async () => {
