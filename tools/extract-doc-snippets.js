@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Extract the ```kotlin snippets embedded in the AI-first doc surfaces
- * (`llms.txt`, `README.md`, the Android quickstart and agent references) into
+ * (`llms.txt`, `README.md`, Android guides and agent references) into
  * per-snippet Kotlin source files that `:snippets-check` compiles in CI.
  *
  * WHY THIS EXISTS (issue #2759)
@@ -78,6 +78,10 @@ const SOURCES = [
   { slug: "llms", path: "llms.txt" },
   { slug: "readme", path: "README.md" },
   { slug: "quickstart", path: "docs/docs/quickstart.md" },
+  { slug: "taptoplace", path: "docs/docs/recipes/tap-to-place-ar-compose.md" },
+  { slug: "planes", path: "docs/docs/recipes/ar-plane-detection-compose.md" },
+  { slug: "geospatial", path: "docs/docs/recipes/arcore-geospatial-compose.md" },
+  { slug: "androidxr", path: "docs/docs/android-xr.md" },
   { slug: "skill", path: "agents/sceneview/SKILL.md" },
   { slug: "cheatsheet", path: "agents/sceneview/references/cheatsheet.md" },
   { slug: "migration", path: "agents/sceneview/references/migration.md" },
@@ -224,7 +228,7 @@ const TOP_LEVEL_RE =
 
 // Heuristic for Gradle DSL blocks mistagged ```kotlin.
 const GRADLE_RE =
-  /^\s*(dependencies\s*\{|plugins\s*\{|android\s*\{|kotlin\s*\{|import\s+org\.jetbrains\.kotlin\.gradle\b|implementation\s*\(|api\s*\(|classpath\s*\()/m;
+  /^\s*(dependencies\s*\{|plugins\s*\{|android\s*\{|kotlin\s*\{|import\s+org\.jetbrains\.kotlin\.gradle\b|implementation\s*\(|api\s*\(|classpath\s*\(|dependencyResolutionManagement\s*\{|pluginManagement\s*\{)/m;
 
 // ─── Fence parsing ──────────────────────────────────────────────────────────
 
