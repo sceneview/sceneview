@@ -12,6 +12,9 @@ Choose `PlacementScene` if the shopper should tap the spot where the product goe
 If all you need is a **“View in your space” button**, Google's Scene Viewer intent opens a hosted GLB with no AR code to write.
 Choose **Unity + AR Foundation** when the same AR project must ship on Android and iOS, or when the experience needs game mechanics.
 
+!!! note "Upgrading from SceneView 2.x?"
+    SceneView 4.x renames `ARScene` to `ARSceneView` (and `Scene` to `SceneView`) and declares nodes inside the composable content block. See the [Migration guide](../migration.md).
+
 ## Place a product inside your Compose app
 
 Put a chair exported in meters at `app/src/main/assets/models/chair.glb`. Call `ProductViewerScreen()` from your activity's Compose content. Move the phone to find a floor or tabletop. Once the model is loaded and a surface is ready, SceneView places the chair without a tap.
@@ -51,7 +54,10 @@ fun ProductViewerScreen() {
 }
 ```
 
-`PlacementSize.RealWorld` starts the chair at its authored dimensions. The shopper can drag, rotate and pinch it. For a product that must stay at its real size, use `remember { AutoPlacementState().apply { allowsScaling = false } }` (imports `androidx.compose.runtime.remember` and `io.github.sceneview.ar.AutoPlacementState`) instead of `rememberAutoPlacementState()`, as Scene Viewer's `resizable=false` does. For custom hit tests or several independently anchored products, use the underlying 4.x composable, `ARSceneView` (called `ARScene` in 2.x). [Tap-to-place recipe](tap-to-place-ar-compose.md) · [AR furniture placement](ar-furniture-placement-compose.md)
+`PlacementSize.RealWorld` starts the chair at its authored dimensions and lets the shopper drag, rotate, and pinch it. For custom hit tests or several independently anchored products, use the underlying 4.x composable, `ARSceneView` (called `ARScene` in 2.x). [Tap-to-place recipe](tap-to-place-ar-compose.md) · [AR furniture placement](ar-furniture-placement-compose.md)
+
+!!! tip "Locking scale like Scene Viewer"
+    For a product that must stay at its authored size (matching Scene Viewer's `resizable=false`), pass `remember { AutoPlacementState().apply { allowsScaling = false } }` instead of `rememberAutoPlacementState()` (imports `androidx.compose.runtime.remember` and `io.github.sceneview.ar.AutoPlacementState`).
 
 ## Open Google's Scene Viewer from a product page
 
@@ -106,7 +112,10 @@ dependencies {
 
 - **Camera.** The AR library contributes `android.permission.CAMERA` to the merged manifest. Host the in-app viewer in a `ComponentActivity` so SceneView can request the runtime grant. The intent-only path leaves camera permission to Google's viewer.
 - **Assets.** Check the GLB against a known product dimension. The in-app screen loads `models/chair.glb` from the APK. For the button, host the same self-contained file over HTTPS.
-- **Manifest.** If the whole app requires AR, use the entries below. The library declares `com.google.ar.core` as `optional`, so overriding it requires `tools:replace="android:value"`. If the catalog works without AR, keep AR optional and follow the optional camera-feature declarations in the [Android quickstart](../quickstart.md#ar-manifest).
+- **Manifest.** If the catalog works without AR, keep AR optional and follow the optional camera-feature declarations in the [Android quickstart](../quickstart.md#ar-manifest).
+
+!!! warning "Manifest merger for AR-required apps"
+    `arsceneview` already declares `com.google.ar.core` as `optional`. If your whole app requires AR, add `tools:replace="android:value"` (with `xmlns:tools` on `<manifest>`) as shown below or the manifest merger fails.
 
 ```xml
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
