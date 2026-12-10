@@ -97,7 +97,7 @@
           "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
           "sourceUrl": "https://sketchfab.com/3d-models/game-boy-classic-0ae80019e6f046168923286d7e628f6f",
           "size": 5431874,
-          "note": "The Sketchfab page is no longer online (checked December 10, 2026). The author and license are the ones Sketchfab wrote into the downloaded file."
+          "note": "The Sketchfab page is no longer online (404 since at least November 4, 2026; still 404 on December 10). The author and license are the ones Sketchfab wrote into the downloaded file."
         },
         {
           "file": "Models/khronos_fox.usdz",
@@ -142,12 +142,12 @@
         {
           "file": "Models/mosquito_amber.usdz",
           "name": "Mosquito in Amber",
-          "author": "Loïc Norgeot and Geoffrey Marchal for Sketchfab",
+          "author": "Loïc Norgeot (model) and Geoffrey Marchal (mosquito scan) for Sketchfab",
           "license": "CC-BY-4.0",
           "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
           "sourceUrl": "https://sketchfab.com/3d-models/real-time-refraction-demo-mosquito-in-amber-37233d6ed84844fea1ebe88069ea58d1",
           "size": 3683955,
-          "note": "Model by Loïc Norgeot and mosquito scan by Geoffrey Marchal for Sketchfab, CC BY 4.0. The file is Sketchfab's \"Real-time Refraction Demo: Mosquito in Amber\", adapted from Loïc Norgeot's \"Mosquito in amber\" (https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078)."
+          "note": "Model by Loïc Norgeot and mosquito scan by Geoffrey Marchal for Sketchfab, CC BY 4.0. The file is the Khronos glTF Sample Assets copy (https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MosquitoInAmber) of Sketchfab's \"Real-time Refraction Demo: Mosquito in Amber\", which Khronos hand-edited to add PBR extensions (transmission, IOR, volume). Sketchfab adapted it from Loïc Norgeot's \"Mosquito in amber\" (https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078)."
         },
         {
           "file": "Models/nike_air_jordan.usdz",
