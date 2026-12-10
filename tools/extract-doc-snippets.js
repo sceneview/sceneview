@@ -82,6 +82,8 @@ const SOURCES = [
   { slug: "planes", path: "docs/docs/recipes/ar-plane-detection-compose.md" },
   { slug: "geospatial", path: "docs/docs/recipes/arcore-geospatial-compose.md" },
   { slug: "furniture", path: "docs/docs/recipes/ar-furniture-placement-compose.md" },
+  { slug: "productviewer", path: "docs/docs/recipes/ar-product-viewer-unity-or-native.md" },
+  { slug: "cmp", path: "docs/docs/compose-multiplatform.md" },
   { slug: "androidxr", path: "docs/docs/android-xr.md" },
   { slug: "skill", path: "agents/sceneview/SKILL.md" },
   { slug: "cheatsheet", path: "agents/sceneview/references/cheatsheet.md" },

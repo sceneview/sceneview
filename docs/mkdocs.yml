@@ -72,6 +72,7 @@ nav:
       - ARCore plane detection: recipes/ar-plane-detection-compose.md
       - Geospatial anchors: recipes/arcore-geospatial-compose.md
       - AR furniture placement: recipes/ar-furniture-placement-compose.md
+      - AR product viewer (Unity or native): recipes/ar-product-viewer-unity-or-native.md
       - Android mobile and Jetpack XR bridge: recipes/android-mobile-jetpack-xr-bridge.md
       - Blender asset pipeline: recipes/blender-pipeline.md
       - Measure your AR funnel: recipes/measure-ar-funnel.md

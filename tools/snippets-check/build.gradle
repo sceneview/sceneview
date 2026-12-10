@@ -71,6 +71,8 @@ tasks.register('generateDocSnippets', Exec) {
         "$rootDir/docs/docs/recipes/ar-plane-detection-compose.md",
         "$rootDir/docs/docs/recipes/arcore-geospatial-compose.md",
         "$rootDir/docs/docs/recipes/ar-furniture-placement-compose.md",
+        "$rootDir/docs/docs/recipes/ar-product-viewer-unity-or-native.md",
+        "$rootDir/docs/docs/compose-multiplatform.md",
         "$rootDir/docs/docs/android-xr.md",
         "$rootDir/agents/sceneview/SKILL.md",
         "$rootDir/agents/sceneview/references/cheatsheet.md",
