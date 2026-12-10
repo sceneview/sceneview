@@ -220,6 +220,8 @@ fun XRAugmentedView() {
 
 ### Approach 3: Mixed — SceneView panels + SceneCore native entities
 
+Like Approach 1, the SceneView panel here has not been validated on the XR emulator or a headset; the SceneCore entity is the supported path.
+
 Use SceneView for complex 3D viewports alongside SceneCore's native `GltfModelEntity`
 for standalone objects in the XR scene graph. `GltfModel.create` is a `suspend` call, so load
 the model first, then wrap it in an entity:
@@ -377,7 +379,7 @@ dependencies {
 }
 ```
 
-```kotlin notest settings.gradle.kts uses the Gradle settings DSL, outside the Android Kotlin classpath
+```kotlin
 // settings.gradle.kts — ensure Google's Maven repo
 dependencyResolutionManagement {
     repositories {

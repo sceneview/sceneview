@@ -33,7 +33,7 @@ Use `HORIZONTAL` for floors, tables and ceilings, `VERTICAL` for walls, or `HORI
 
 ## Read plane updates and draw a custom marker per plane
 
-`frame.getUpdatedTrackables(Plane::class.java)` returns the planes that changed **this frame**. Keep previously tracked planes until ARCore pauses or stops them, or merges them into another plane (`subsumedBy`). For a snapshot of all known planes, use `session.getAllTrackables(Plane::class.java)`.
+`frame.getUpdatedTrackables(Plane::class.java)` returns the planes that changed **this frame**. Keep previously tracked planes until ARCore pauses or stops them, or merges them into another plane (`subsumedBy`). For a snapshot of all known planes, use `session.getAllTrackables(Plane::class.java)`. SceneView also offers `rememberDetectedPlanes(session, onAdded, onUpdated, onRemoved)`, a Compose `State<List<Plane>>` that tracks the add, update and remove diff for you; pass the session from `onSessionCreated`.
 
 `ARSceneView` exposes a visibility switch for its built-in style. To choose your own shape or material, hide that overlay and attach a child to each `PlaneNode`. This example draws a cyan sphere at each plane's center, with larger markers on walls. The node follows the center pose as ARCore refines it.
 

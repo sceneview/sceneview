@@ -228,7 +228,7 @@ const TOP_LEVEL_RE =
 
 // Heuristic for Gradle DSL blocks mistagged ```kotlin.
 const GRADLE_RE =
-  /^\s*(dependencies\s*\{|plugins\s*\{|android\s*\{|kotlin\s*\{|import\s+org\.jetbrains\.kotlin\.gradle\b|implementation\s*\(|api\s*\(|classpath\s*\()/m;
+  /^\s*(dependencies\s*\{|plugins\s*\{|android\s*\{|kotlin\s*\{|import\s+org\.jetbrains\.kotlin\.gradle\b|implementation\s*\(|api\s*\(|classpath\s*\(|dependencyResolutionManagement\s*\{|pluginManagement\s*\{)/m;
 
 // ─── Fence parsing ──────────────────────────────────────────────────────────
 

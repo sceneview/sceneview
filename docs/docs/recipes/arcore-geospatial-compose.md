@@ -83,9 +83,9 @@ import com.google.ar.core.Future
 import com.google.ar.core.TrackingState
 import dev.romainguy.kotlin.math.Quaternion
 import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.ar.node.AnchorNode as ResolvedAnchor
-import io.github.sceneview.ar.node.RooftopAnchorNode as Rooftop
-import io.github.sceneview.ar.node.TerrainAnchorNode as Terrain
+import io.github.sceneview.ar.node.AnchorNode
+import io.github.sceneview.ar.node.RooftopAnchorNode
+import io.github.sceneview.ar.node.TerrainAnchorNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 
@@ -110,12 +110,12 @@ fun SurfaceLandmark(latitude: Double, longitude: Double, rooftop: Boolean = fals
             ) return@ARSceneView
 
             request.future = if (rooftop) {
-                Rooftop.resolve(
+                RooftopAnchorNode.resolve(
                     engine, session, latitude, longitude,
                     altitudeAboveRooftop = 0.0, eusQuaternion = Quaternion(),
                 ) { _, node -> request.complete(node) }
             } else {
-                Terrain.resolve(
+                TerrainAnchorNode.resolve(
                     engine, session, latitude, longitude,
                     altitudeAboveTerrain = 0.0, eusQuaternion = Quaternion(),
                 ) { _, node -> request.complete(node) }
@@ -127,10 +127,10 @@ fun SurfaceLandmark(latitude: Double, longitude: Double, rooftop: Boolean = fals
             DisposableEffect(request) { onDispose { request.dispose() } }
             val marker = rememberModelInstance(modelLoader, "models/marker.glb")
             when (val node = request.node) {
-                is Terrain -> TerrainAnchorNode(node = node) {
+                is TerrainAnchorNode -> TerrainAnchorNode(node = node) {
                     marker?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f) }
                 }
-                is Rooftop -> RooftopAnchorNode(node = node) {
+                is RooftopAnchorNode -> RooftopAnchorNode(node = node) {
                     marker?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f) }
                 }
                 else -> Unit
@@ -141,11 +141,11 @@ fun SurfaceLandmark(latitude: Double, longitude: Double, rooftop: Boolean = fals
 
 private class SurfaceRequest {
     var future: Future? = null
-    var node by mutableStateOf<ResolvedAnchor?>(null)
+    var node by mutableStateOf<AnchorNode?>(null)
         private set
     private var active = true
 
-    fun complete(result: ResolvedAnchor?) {
+    fun complete(result: AnchorNode?) {
         if (active) node = result else result?.destroy()
     }
 
@@ -158,11 +158,11 @@ private class SurfaceRequest {
 }
 ```
 
-The resolve callback supplies a result state and a nullable node. Use that state to report authorization, coverage or service failures. ARCore delivers the callback on the main thread. The two SceneView node composables attach successful results to the scene and detach the anchors on removal. ARCore allows up to 100 Terrain and Rooftop anchors combined per session. [ARCore futures](https://developers.google.com/ar/reference/java/com/google/ar/core/Future) · [Geospatial anchor types](https://developers.google.com/ar/develop/java/geospatial/anchors)
+The resolve callback supplies a result state and a nullable node. Use that state to report authorization, coverage or service failures. The two SceneView node composables attach successful results to the scene and detach the anchors on removal. ARCore allows up to 100 Terrain and Rooftop anchors combined per session. [ARCore futures](https://developers.google.com/ar/reference/java/com/google/ar/core/Future) · [Geospatial anchor types](https://developers.google.com/ar/develop/java/geospatial/anchors)
 
 ## Android checklist
 
-- Enable the **ARCore API** in your Google Cloud project. For keyless authorization, register an Android OAuth client with your application ID and signing certificate's SHA-1. For API-key authorization, restrict the key to your Android app and the ARCore API, and set the application metadata `com.google.android.ar.API_KEY` to that key. [Geospatial setup](https://developers.google.com/ar/develop/java/geospatial/enable)
+- Enable the **ARCore API** in your Google Cloud project. For keyless authorization, register an Android OAuth client with your application ID and signing certificate's SHA-1, and add `com.google.android.gms:play-services-auth` to the app module ([ARCore authorization](https://developers.google.com/ar/develop/authorization)). For API-key authorization, restrict the key to your Android app and the ARCore API, and set the application metadata `com.google.android.ar.API_KEY` to that key. [Geospatial setup](https://developers.google.com/ar/develop/java/geospatial/enable)
 - Add `implementation("com.google.android.gms:play-services-location:{{ play_services_location_version }}")` to the app module. SceneView reports `ARSessionFailure.GooglePlayServicesLocationLibraryNotLinked` if it is missing.
 - Declare `CAMERA`, `INTERNET`, `ACCESS_COARSE_LOCATION` and `ACCESS_FINE_LOCATION` under the `android.permission` namespace. Request camera access and both location permissions at runtime. Show Google's Geospatial data-use prompt and mount the scene after the user grants precise location. [Permissions and data use](https://developers.google.com/ar/develop/java/geospatial/enable)
 - For an AR-required app, declare the `android.hardware.camera.ar` feature and `com.google.ar.core` application metadata with value `required`. Use a Geospatial-capable device with Google Play Services for AR, internet access and an outdoor location where ARCore can localize.
