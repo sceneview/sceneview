@@ -24,6 +24,11 @@ def on_page_read_source(page, config, **kwargs):
     if not filament_web:
         raise ValueError("filamentWeb missing from gradle/libs.versions.toml")
     content = content.replace("{{ filament_web_version }}", filament_web.group(1))
+    if "{{ play_services_location_version }}" in content:
+        location = re.search(r'^playServicesLocation\s*=\s*"([^"]+)"', toml, re.MULTILINE)
+        if not location:
+            raise ValueError("playServicesLocation missing from gradle/libs.versions.toml")
+        content = content.replace("{{ play_services_location_version }}", location.group(1))
     if page.file.src_uri == "contributing.md":
         content = re.sub(r"\]\(([^ )]+)\)", lambda m: m[0] if re.match(r"(?:[a-z][\w+.-]*:|/|#)", m[1]) else f"](https://github.com/sceneview/sceneview/blob/main/{m[1]})", content)
     return content

@@ -69,6 +69,8 @@ nav:
     - Recipes:
       - Overview: recipes.md
       - Tap to place a 3D model in AR: recipes/tap-to-place-ar-compose.md
+      - Detect and visualize ARCore planes: recipes/ar-plane-detection-compose.md
+      - Place Geospatial anchors by latitude and longitude: recipes/arcore-geospatial-compose.md
       - Android mobile and Jetpack XR bridge: recipes/android-mobile-jetpack-xr-bridge.md
       - Blender asset pipeline: recipes/blender-pipeline.md
       - Measure your AR funnel: recipes/measure-ar-funnel.md

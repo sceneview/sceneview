@@ -13,6 +13,8 @@ Copy-paste patterns for common SceneView tasks, using **SceneView {{ sceneview_v
 ## Standalone recipes
 
 - [Tap to place a 3D model with ARCore in Jetpack Compose](recipes/tap-to-place-ar-compose.md)
+- [Detect and visualize ARCore planes in Jetpack Compose](recipes/ar-plane-detection-compose.md)
+- [Use the ARCore Geospatial API in Jetpack Compose (anchors by latitude and longitude)](recipes/arcore-geospatial-compose.md)
 - [Share scene content between Android mobile and Jetpack XR](recipes/android-mobile-jetpack-xr-bridge.md)
 - [Blender asset pipeline](recipes/blender-pipeline.md)
 - [Measure your AR funnel](recipes/measure-ar-funnel.md)

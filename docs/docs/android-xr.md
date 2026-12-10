@@ -1,14 +1,60 @@
 ---
-description: "How to display a 3D model in an Android XR spatial app with Compose: when to use Jetpack XR SceneCore GltfModelEntity directly, and what SceneView {{ sceneview_version }} ships today."
+title: "How do I display a 3D model in an Android XR spatial app with Compose?"
+description: "Display a GLB on an Android XR headset with a Jetpack XR SceneCore GltfModelEntity in a Compose Subspace, and use SceneView {{ sceneview_version }} for the phone viewer."
 ---
 
-# Android XR Integration
+# How do I display a 3D model in an Android XR spatial app with Compose?
 
-## Quick answer: displaying a 3D model on Android XR with Compose
+## Answer
 
-- **Building a stereoscopic Android XR headset app today?** Use **Jetpack XR SceneCore (`GltfModelEntity` inside Compose for XR `Subspace` / `SceneCoreEntity`)** directly. SceneCore is Android XR's native spatial scene graph and renders stereoscopic headset views cleanly.
-- **What SceneView {{ sceneview_version }} ships for Android XR today**: opt-in hand and face tracking helpers in `io.github.sceneview.ar.xr` (compiled against `androidx.xr.arcore:arcore` as a `compileOnly` dependency — exact version below), plus a shared-content pattern to reuse the same `SceneScope` models across mobile `SceneView`, mobile `PlacementScene`, and an experimental desktop/XR viewport ([Android mobile and Jetpack XR bridge](recipes/android-mobile-jetpack-xr-bridge.md)).
-- **What is not shipped yet**: embedding Filament `SceneView {}` inside an Android XR `SpatialPanel` is an unvalidated experimental strategy — it does **not** render stereoscopic headset frames and has not been validated on the Android XR emulator or a headset yet.
+For a stereoscopic headset model, add Jetpack XR SceneCore and Compose for XR to the app module.
+Load the GLB with `GltfModel.create` and place its `GltfModelEntity` in a Compose `Subspace` using `SceneCoreEntity`.
+For a companion phone AR screen, add `io.github.sceneview:arsceneview:{{ sceneview_version }}` and use `ARSceneView` (called `ARScene` in 2.x).
+Embedding SceneView's Filament viewport in a headset `SpatialPanel` remains unvalidated.
+
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    implementation("androidx.xr.scenecore:scenecore:1.0.0")
+    implementation("androidx.xr.compose:compose:1.0.0-rc01")
+}
+```
+
+## Display a GLB in a Subspace
+
+Put a model authored at the desired size in meters at `app/src/main/assets/models/helmet.glb`. Call `HeadsetModel()` from your activity's Compose `setContent` in Full Space. The path passed to SceneCore is relative to the assets folder.
+
+```kotlin
+package com.example.xr
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.xr.compose.platform.LocalSession
+import androidx.xr.compose.spatial.Subspace
+import androidx.xr.compose.subspace.SceneCoreEntity
+import androidx.xr.scenecore.GltfModel
+import androidx.xr.scenecore.GltfModelEntity
+import java.nio.file.Paths
+
+@Composable
+fun HeadsetModel() {
+    Subspace {
+        val session = LocalSession.current ?: return@Subspace
+        key(session) {
+            val model by produceState<GltfModel?>(initialValue = null) {
+                val loaded = GltfModel.create(session, Paths.get("models/helmet.glb"))
+                value = loaded
+                awaitDispose { loaded.close() }
+            }
+            model?.let { loaded ->
+                SceneCoreEntity(factory = { GltfModelEntity.create(session, loaded) })
+            }
+        }
+    }
+}
+```
 
 !!! warning "Status: preview, opt-in"
     SceneView ships hand and face tracking for Android XR in `io.github.sceneview.ar.xr`, built against
@@ -66,19 +112,11 @@ Embed the existing `SceneView {}` composable inside a `SpatialPanel`. The aim is
 SceneView capabilities (Filament rendering, model loading, physics, animation) positioned
 in XR space; this has not been validated on the XR emulator or a headset.
 
-```kotlin
-// build.gradle.kts
-dependencies {
-    // SceneView
-    implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
-
-    // Jetpack XR, for your own XR app (SceneView does not depend on these)
-    implementation("androidx.xr.scenecore:scenecore:1.0.0")
-    implementation("androidx.xr.compose:compose:1.0.0-rc01")
-}
-```
+For this experiment, add `io.github.sceneview:sceneview:{{ sceneview_version }}` alongside the two XR dependencies above.
 
 ```kotlin
+package com.example.xr
+
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -131,22 +169,23 @@ fun XRSceneViewPanel() {
 
 ### Approach 2: SceneView AR with XR passthrough
 
-!!! warning "Compiles, but not verified on a headset"
-    `ARSceneView` runs **phone ARCore** (`com.google.ar.core`), a different runtime from
-    ARCore for Jetpack XR. The snippet below compiles against the pinned Jetpack XR artifacts,
-    but it has **not** been shown to run inside a `SpatialPanel` on an Android XR headset. For
-    headset tracking today, use SceneView's Jetpack XR nodes instead: `XrHandNode` (hand
+!!! warning "Experimental phone AR viewport"
+    `ARSceneView` uses **phone ARCore** (`com.google.ar.core`). Rendering its camera feed
+    in a `SpatialPanel` remains unvalidated on an Android XR headset. For headset hand
+    and face tracking, SceneView ships opt-in Jetpack XR nodes, `XrHandNode` (hand
     tracking) and `XrFaceNode` (face tracking), documented in
     [`llms.txt`](https://sceneview.dev/llms.txt) under *Jetpack XR Extensions*.
 
-This combines SceneView's `ARSceneView {}` with XR passthrough.
+This example requests XR passthrough and adds a panel containing the phone AR composable.
 Inside a Compose for XR hierarchy the Jetpack XR `Session` is provided by `LocalSession`
 (`null` when the app is not running on an XR device):
 
 ```kotlin
+package com.example.xr
+
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.xr.compose.platform.LocalSession
@@ -157,34 +196,23 @@ import androidx.xr.compose.subspace.layout.height
 import androidx.xr.compose.subspace.layout.width
 import androidx.xr.scenecore.scene
 import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.rememberOnGestureListener
 
 @Composable
 fun XRAugmentedView() {
-    val xrSession = LocalSession.current
-    LaunchedEffect(xrSession) {
-        // Show the real world: 1f = fully visible passthrough, 0f = fully virtual
-        xrSession?.scene?.spatialEnvironment?.preferredPassthroughOpacity = 1f
-    }
-
     Subspace {
+        val session = LocalSession.current ?: return@Subspace
+        DisposableEffect(session) {
+            val environment = session.scene.spatialEnvironment
+            val previous = environment.preferredPassthroughOpacity
+            environment.preferredPassthroughOpacity = 1f
+            onDispose { environment.preferredPassthroughOpacity = previous }
+        }
         SpatialPanel(
             modifier = SubspaceModifier
                 .width(1400.dp)
                 .height(900.dp)
         ) {
-            // SceneView AR handles camera, hit-testing, plane detection
-            ARSceneView(
-                modifier = Modifier.fillMaxSize(),
-                onSessionCreated = { arSession ->
-                    // ARCore session — planes, anchors, etc.
-                },
-                onGestureListener = rememberOnGestureListener(
-                    onSingleTapConfirmed = { event, node ->
-                        // Place models on detected surfaces
-                    }
-                )
-            )
+            ARSceneView(modifier = Modifier.fillMaxSize())
         }
     }
 }
@@ -197,10 +225,12 @@ for standalone objects in the XR scene graph. `GltfModel.create` is a `suspend` 
 the model first, then wrap it in an entity:
 
 ```kotlin
-import android.net.Uri
+package com.example.xr
+
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -216,33 +246,34 @@ import androidx.xr.compose.subspace.layout.width
 import androidx.xr.scenecore.GltfModel
 import androidx.xr.scenecore.GltfModelEntity
 import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+import java.nio.file.Paths
 
 @Composable
 fun MixedXRExperience() {
-    val xrSession = LocalSession.current ?: return // null when not on an XR device
-
-    // Load the glTF once (asset path relative to src/main/assets/)
-    val gltfModel by produceState<GltfModel?>(initialValue = null, xrSession) {
-        value = GltfModel.create(xrSession, Uri.parse("models/simple-object.glb"))
-        // Release the native model when this composable leaves the composition
-        awaitDispose { value?.close() }
-    }
-
     Subspace {
+        val session = LocalSession.current ?: return@Subspace
         SpatialRow {
-            // Panel 1: SceneView-powered 3D editor
             SpatialPanel(SubspaceModifier.width(800.dp).height(600.dp)) {
                 SceneView(modifier = Modifier.fillMaxSize()) {
-                    // Full SceneView scene with nodes, lights, physics
+                    rememberModelInstance(modelLoader, "models/helmet.glb")?.let {
+                        ModelNode(modelInstance = it)
+                    }
                 }
             }
 
-            // Panel 2: Native SceneCore 3D model (lighter weight)
-            gltfModel?.let { model ->
-                SceneCoreEntity(
-                    factory = { GltfModelEntity.create(xrSession, model) },
-                    modifier = SubspaceModifier.offset(x = 100.dp),
-                )
+            key(session) {
+                val model by produceState<GltfModel?>(initialValue = null) {
+                    val loaded = GltfModel.create(session, Paths.get("models/simple-object.glb"))
+                    value = loaded
+                    awaitDispose { loaded.close() }
+                }
+                model?.let { loaded ->
+                    SceneCoreEntity(
+                        factory = { GltfModelEntity.create(session, loaded) },
+                        modifier = SubspaceModifier.offset(x = 100.dp),
+                    )
+                }
             }
         }
     }
@@ -259,6 +290,8 @@ creates it for you (read it with `LocalSession.current`, or check
 `suspend` function that returns a `SessionCreateResult`:
 
 ```kotlin
+package com.example.xr
+
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
@@ -280,7 +313,7 @@ class XrActivity : ComponentActivity() {
                     val session = result.session
                     // Check spatial capabilities
                     if (SpatialCapability.SPATIAL_UI in session.scene.spatialCapabilities) {
-                        // Device supports spatial panels, 3D content
+                        // Spatial panels are available in the current mode.
                     }
                 }
                 is SessionCreateApkRequired -> {
@@ -326,20 +359,6 @@ class XrActivity : ComponentActivity() {
 | `ResizableComponent` | Let users resize entities |
 | `InteractableComponent` | Handle hand/controller input events |
 
-## What SceneView brings to Android XR
-
-What SceneView would add over SceneCore alone, once rendering inside a `SpatialPanel` is validated:
-
-| Feature | SceneCore alone | SceneView + XR |
-|---|---|---|
-| Model loading | `GltfModelEntity` (basic) | Full Filament material system, PBR |
-| Animation | Basic glTF animations | Spring physics, property animations, blend |
-| Lighting | Environment-based | Custom lights, shadows, IBL, dynamic sky |
-| Interaction | `InteractableComponent` | Per-node hit testing, gesture handling |
-| Geometry | glTF only | Procedural meshes, lines, text, shapes |
-| Physics | None | Collision detection, physics simulation |
-| Compose API | `SceneCoreEntity` factory | Declarative `SceneView {}` with node composables |
-
 ## Required dependencies
 
 ```kotlin
@@ -358,7 +377,7 @@ dependencies {
 }
 ```
 
-```kotlin
+```kotlin notest settings.gradle.kts uses the Gradle settings DSL, outside the Android Kotlin classpath
 // settings.gradle.kts — ensure Google's Maven repo
 dependencyResolutionManagement {
     repositories {
@@ -368,7 +387,11 @@ dependencyResolutionManagement {
 }
 ```
 
-### Android manifest
+### Android checklist
+
+- Add the SceneCore and Compose for XR artifacts from the answer and enable Compose in the app module. SceneView is optional for the native headset example.
+- Declare spatial API support and launch the activity in managed Full Space as shown below. Set the feature to required for a headset-only app. Displaying a packaged GLB uses no camera, location or hand-tracking permissions. [Android XR project setup](https://developer.android.com/develop/xr/jetpack-xr-sdk/build-immersive)
+- Package `models/helmet.glb` in the app's assets for the native example. The experimental panel example also loads `environments/studio.hdr`, and the mixed example uses `models/simple-object.glb`.
 
 ```xml
 <!-- Android XR Spatial APIs (Jetpack XR SDK). required="false" keeps the same APK installable on phones -->
@@ -378,7 +401,8 @@ dependencyResolutionManagement {
     <activity
         android:name=".MainActivity"
         android:enableOnBackInvokedCallback="true">
-        <!-- enableOnBackInvokedCallback required for SpatialPanel back navigation -->
+        <property android:name="android.window.PROPERTY_XR_ACTIVITY_START_MODE"
+            android:value="XR_ACTIVITY_START_MODE_FULL_SPACE_MANAGED" />
     </activity>
 </application>
 ```
@@ -399,3 +423,15 @@ dependencyResolutionManagement {
 - [SceneCore entities guide](https://developer.android.com/develop/xr/jetpack-xr-sdk/work-with-entities)
 - [XR SceneCore releases](https://developer.android.com/jetpack/androidx/releases/xr-scenecore)
 - [Android XR developer home](https://developer.android.com/develop/xr)
+
+For the phone UI, see the [Android quickstart](quickstart.md), [AR Compose codelab](codelabs/codelab-ar-compose.md), [tap-to-place recipe](recipes/tap-to-place-ar-compose.md), [plane detection](recipes/ar-plane-detection-compose.md) and [Geospatial anchors](recipes/arcore-geospatial-compose.md).
+
+## SceneView or Jetpack XR SceneCore?
+
+| What the app needs | Which API to use |
+|---|---|
+| A freestanding stereoscopic object on a headset | SceneCore loads the GLB and renders the entity for both eyes. Compose for XR positions it in the spatial layout. |
+| A phone viewer or camera-based AR placement | SceneView provides the Filament glTF/PBR renderer, frame loop and lifecycle. `ARSceneView` also draws the phone camera background and applies ARCore anchor poses to model nodes. It adds Filament to the APK. |
+| Existing SceneView content inside an XR panel | A `SpatialPanel` could host a flat Filament viewport. This strategy has yet to be validated on the XR emulator or hardware. |
+
+SceneView {{ sceneview_version }} also ships opt-in XR hand and face tracking helpers. You can share model assets across the phone and headset implementations. [Android mobile and Jetpack XR bridge](recipes/android-mobile-jetpack-xr-bridge.md)
