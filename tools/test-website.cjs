@@ -1658,9 +1658,11 @@ test('a scene behind "View in 3D" keeps the frame it will draw in, with a poster
 test('the hero install lines break only at their hints and copy the exact Gradle line', () => {
   const html = read('index.html');
   for (const artifact of ['sceneview', 'sceneview-compose']) {
-    const shown = new RegExp(`<code data-version-text>implementation\\(<wbr>"io\\.github\\.<wbr>sceneview:<wbr>${artifact === 'sceneview' ? 'sceneview:' : '<span>sceneview-compose:</span>'}<wbr><span>\\{\\{SCENEVIEW_VERSION\\}\\}"\\)</span></code>`);
+    // The source carries the placeholder; the deploy runs these tests again once prepare-site.py has put the version in.
+    const version = String.raw`(?:\{\{SCENEVIEW_VERSION\}\}|\d+\.\d+\.\d+(?:-[\w.]+)?)`;
+    const shown = new RegExp(`<code data-version-text>implementation\\(<wbr>"io\\.github\\.<wbr>sceneview:<wbr>${artifact === 'sceneview' ? 'sceneview:' : '<span>sceneview-compose:</span>'}<wbr><span>${version}"\\)</span></code>`);
     assert.match(html, shown, `${artifact}: hints and unbreakable segments`);
-    assert.ok(html.includes(`data-copy-text='implementation("io.github.sceneview:${artifact}:{{SCENEVIEW_VERSION}}")'`), `${artifact}: copy text`);
+    assert.match(html, new RegExp(`data-copy-text='implementation\\("io\\.github\\.sceneview:${artifact}:${version}"\\)'`), `${artifact}: copy text`);
   }
   const css = read('assets/v2.css');
   assert.ok(css.includes('.hero-install-panel code:has(wbr){white-space:normal;overflow-wrap:normal;}'));
