@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Resolve release placeholders and GitHub stars, and version CSS and JS URLs, before the static site deploys."""
+"""Resolve release placeholders and GitHub stars, and version CSS, JS and share-image URLs, before the static site deploys."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -110,8 +111,27 @@ def version_html(text, token):
     return TAG.sub(lambda m: TAG_URL.sub(attribute, m[0]), text)
 
 
-def version_tree(root, token):
-    """Version every local CSS/JS URL in root's pages, stylesheets and own scripts, in place."""
+# ── Share images ─────────────────────────────────────────────────────────────
+# A page's social card (og:image, twitter:image) is an absolute https://sceneview.dev/ URL. The CDN served the
+# replaced og-image.png under that URL for more than a day (10/12/2026), and LinkedIn, Slack and X keep their own
+# copy per URL. The deployed URL carries a hash of the image file: a new image is a new URL, and an unchanged image
+# keeps its URL, with every copy already cached, from one deploy to the next.
+SHARE_IMAGE = re.compile(r"""(<meta\s+(?:property|name)=["'](?:og|twitter):image["']\s+content=["'])https://sceneview\.dev/([^"'?#]+)(?:\?[^"'#]*)?(["'])""", re.I)
+
+
+def version_share_images(text, site):
+    """`text` with each og:image and twitter:image of a file in `site` stamped ?v=<12 hex of its SHA-256>."""
+    def stamp(m):
+        image = site / m[2]
+        if not image.is_file():
+            return m[0]
+        return f'{m[1]}https://sceneview.dev/{m[2]}?v={hashlib.sha256(image.read_bytes()).hexdigest()[:12]}{m[3]}'
+    return SHARE_IMAGE.sub(stamp, text)
+
+
+def version_tree(root, token, site=None):
+    """Version every local CSS/JS URL in root's pages, stylesheets and own scripts, in place, and the share
+    images of its pages against `site` (the deployed site root, default root)."""
     changed = 0
     for path in sorted(root.rglob('*')):
         relative = path.relative_to(root).as_posix()
@@ -123,6 +143,8 @@ def version_tree(root, token):
             continue
         text = path.read_text(encoding='utf-8')
         new = {'.html': version_html, '.css': version_css}.get(kind, version_js)(text, token)
+        if kind == '.html':
+            new = version_share_images(new, site or root)
         if new != text:
             path.write_text(new, encoding='utf-8')
             changed += 1
@@ -158,7 +180,7 @@ def prepare(source, properties, deprecation=Path(__file__).resolve().parents[1] 
     asset_version = asset_version or asset_token()
     for root in (source, web_demo):
         if root is not None and root.is_dir():
-            print(f'CSS and JS URLs versioned ?v={asset_version}: {version_tree(root, asset_version)} files in {root}')
+            print(f'CSS and JS URLs versioned ?v={asset_version}: {version_tree(root, asset_version, source)} files in {root}')
 
 
 if __name__ == '__main__':
