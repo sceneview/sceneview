@@ -125,7 +125,7 @@ dependencies {
 
 | Decision | Google Scene Viewer intent | SceneView (Compose) | Unity + AR Foundation | Raw ARCore (Android) |
 |---|---|---|---|---|
-| What you write | A button that passes a model URL | A composable that loads the model and declares placement | A Unity scene, a product prefab and placement behaviour | Session lifecycle, hit tests, anchors, model loading and rendering |
+| What you write | A button that passes a model URL | A composable that loads the model and declares placement | A Unity scene, a product prefab and placement behavior | Session lifecycle, hit tests, anchors, model loading and rendering |
 | APK or download impact | Viewer runs in Google Play Services for AR. The model downloads on launch. | Adds the Filament renderer. The bundled GLB counts toward the app download. | Adds the Unity runtime and project assets. | Adds the ARCore client plus the renderer and assets you choose. |
 | iOS | Android intent only. Apple's Quick Look is a separate option. | The Android AR module is Android-only. | Same project with the ARKit XR provider. | Android placement code needs a separate iOS implementation. |
 | Real-scale placement | Export in meters and set `resizable=false` to lock scale. | `PlacementSize.RealWorld` uses the GLB's dimensions. | Import the prefab at physical size and anchor it at the raycast hit. | ARCore poses use meters. Your renderer applies model scale at the anchor. |
@@ -136,4 +136,4 @@ Raw ARCore makes sense if you already own a renderer and want to feed it tracked
 
 ### When Unity is the better choice
 
-Choose Unity when the Android and iOS teams need to ship the same interactive scene. For example, a shopper might open the product's moving parts, trigger animations and interact with physics objects. A team that already authors those behaviours in Unity can reuse the scene and scripts with the ARCore XR provider on Android and the ARKit XR provider on iOS. Embedding it in an existing Android catalog also means shipping Unity's runtime and project data. [Unity AR Foundation](https://docs.unity3d.com/Packages/com.unity.xr.arfoundation@6.1/manual/index.html) · [Unity's Android project structure](https://docs.unity3d.com/6000.0/Documentation/Manual/android-gradle-project-structure.html)
+Choose Unity when the Android and iOS teams need to ship the same interactive scene. For example, a shopper might open the product's moving parts, trigger animations and interact with physics objects. A team that already authors those behaviors in Unity can reuse the scene and scripts with the ARCore XR provider on Android and the ARKit XR provider on iOS. Embedding it in an existing Android catalog also means shipping Unity's runtime and project data. [Unity AR Foundation](https://docs.unity3d.com/Packages/com.unity.xr.arfoundation@6.1/manual/index.html) · [Unity's Android project structure](https://docs.unity3d.com/6000.0/Documentation/Manual/android-gradle-project-structure.html)
