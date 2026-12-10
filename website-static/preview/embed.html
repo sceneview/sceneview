@@ -13,7 +13,7 @@
   <script type="text/plain" data-scene-src="../js/filament/filament.js"></script>
   <script type="text/plain" data-scene-src="../js/sceneview.js?v=4.79.0"></script>
 
-<script src="/assets/scene-gate.js"></script><link rel="stylesheet" href="/assets/v2.css">
+<script src="/assets/scene-gate.js"></script><script src="/assets/model-input.js"></script><link rel="stylesheet" href="/assets/v2.css">
 
 <script src="/assets/theme.js"></script>
 <script src="/assets/v2.js" defer></script>
@@ -40,10 +40,14 @@
   <script>
     var params = new URLSearchParams(window.location.search);
     var model = (params.get('model') || params.get('url'));
-    if (model && /^https:\/\/.+\.(glb|gltf)(\?.*)?$/i.test(model)) {
+    // An https link to a .glb or .gltf, like /view.html: an http model cannot load on the https page. The page's own
+    // origin is the exception, so its samples also open when the site is served over http on a dev machine.
+    var address = null;
+    try { address = model ? new URL(model) : null; } catch (e) { address = null; }
+    if (address && (address.protocol === 'https:' || address.origin === location.origin) && /\.(glb|gltf)$/i.test(address.pathname)) {
       document.getElementById('missing-model').hidden = true;
       document.getElementById('viewer-frame').hidden = false;
-      SVSceneGate.modelViewer('viewer', model);
+      SVSceneGate.modelViewer('viewer', address.href);
     }
   </script>
 <footer class="site-footer">

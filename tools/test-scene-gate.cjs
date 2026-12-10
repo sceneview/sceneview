@@ -33,7 +33,7 @@ function fixture(criterion = 'desktop', globals = {}) {
   runInNewContext(boot, {window,document,SceneView,URL,location:{href:'https://example.test/'},console,...globals,
     navigator:{connection:{saveData:criterion==='saveData'}},matchMedia:query=>({matches:criterion!=='desktop' && query.includes(criterion)})});
   const click = i => {const button=slots[i].children.find(n=>n.tag==='button');assert.ok(button); assert.equal(button.textContent,'View in 3D');button.events.click();};
-  return {gate:window.SVSceneGate,slots,requests,calls,click, live:()=>live, canvases:()=>elements.filter(e=>e.tag==='canvas'&&e.parentElement).length,
+  return {gate:window.SVSceneGate,window,slots,requests,calls,click, live:()=>live, canvases:()=>elements.filter(e=>e.tag==='canvas'&&e.parentElement).length,
     scroll:()=>(listeners.scroll || []).forEach(cb=>cb())};
 }
 for (const criterion of ['max-width: 820px','pointer: coarse','prefers-reduced-motion: reduce','saveData']) {
@@ -115,6 +115,27 @@ test('desktop: a scene opened by hand keeps the stage when the first one scrolls
   f.click(0); await first;
   assert.deepEqual(f.calls, ['create', '/SunglassesKhronos.glb', 'dispose', 'create', '/perseverance_rover.glb']);
   assert.equal(f.live(), 1); assert.equal(f.canvases(), 1);
+});
+test('a .gltf is packed into one GLB after the gesture, so its buffers and textures load from its own host', async () => {
+  const revoked = [];
+  class PageURL extends URL { static revokeObjectURL(url) { revoked.push(url); } }
+  const f = fixture('max-width: 820px', {URL: PageURL}), prepared = [];
+  f.window.SVModelInput = {async prepare(url) { prepared.push(url); return 'blob:packed-' + prepared.length; }};
+  const first = f.gate.modelViewer('a', 'https://models.example/duck/Duck.gltf?v=2');
+  await tick(); assert.deepEqual(prepared, [], 'nothing is downloaded before the tap');
+  f.click(0); await first;
+  assert.deepEqual(prepared, ['https://models.example/duck/Duck.gltf?v=2']);
+  assert.deepEqual(f.calls, ['create', 'blob:packed-1']);
+  // A .glb goes to the viewer as it is, and the packed file goes with the scene it fed.
+  const second = f.gate.modelViewer('b', '/SunglassesKhronos.glb');
+  await tick(); f.click(1); await second;
+  assert.deepEqual(f.calls.slice(-3), ['dispose', 'create', '/SunglassesKhronos.glb']);
+  assert.deepEqual(prepared.length, 1); assert.deepEqual(revoked, ['blob:packed-1']);
+  // A .gltf whose files cannot be fetched says so instead of leaving an empty frame.
+  f.window.SVModelInput.prepare = async () => { throw new Error('The model host returned HTTP 404.'); };
+  const broken = f.gate.modelViewer('a', 'https://models.example/missing.gltf');
+  await tick(); f.click(0); await broken;
+  assert.equal(f.slots[0].children.find(n => n.className === 'scene-error')?.textContent, 'The model could not load. Reload to try again.');
 });
 test('desktop: a slot without data-scene-in-view (embed, preview, AI 3D) starts at once', async () => {
   const view = viewport(), f = fixture('desktop', view.globals);

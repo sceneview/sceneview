@@ -87,6 +87,7 @@
     queue = queue.catch(() => {}).then(async () => {
       if (active) {
         active.viewer.dispose();
+        if (active.prepared) URL.revokeObjectURL(active.prepared);
         if (active.canvas !== active.node) active.canvas.remove();
         active.slot.classList.remove('scene-live');
         // A stopped gallery entry can be opened again by the same explicit action.
@@ -103,7 +104,12 @@
       const viewer = await SceneView.create(canvas, createOptions);
       active = {viewer, canvas, slot, node, url, options};
       viewer.setPixelRatio(1.5);
-      await viewer.loadModel(url);
+      // A .gltf names its buffers and textures relative to itself. Packed into one GLB first (assets/model-input.js,
+      // where the page loads it), a model hosted elsewhere does not look for them on this page.
+      const address = new URL(url, location.href);
+      const packed = /\.gltf$/i.test(address.pathname) && window.SVModelInput;
+      if (packed) active.prepared = await window.SVModelInput.prepare(address.href);
+      await viewer.loadModel(active.prepared || url);
       slot.classList.add('scene-live');
       return viewer;
     }).catch(error => {
@@ -116,6 +122,11 @@
     });
     return queue;
   }
-  window.addEventListener?.('pagehide', event => { if (!event.persisted) { active?.viewer.dispose(); active = null; } });
+  window.addEventListener?.('pagehide', event => {
+    if (event.persisted) return;
+    active?.viewer.dispose();
+    if (active?.prepared) URL.revokeObjectURL(active.prepared);
+    active = null;
+  });
   window.SVSceneGate = {still, wait, visible, load, run, modelViewer};
 })();

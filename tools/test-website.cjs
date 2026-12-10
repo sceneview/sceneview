@@ -837,17 +837,36 @@ test('/view: the View in 3D button sits on the stage, not under the canvas it cl
 
 test('pages that open a model from a visitor\'s URL let the browser fetch it from any https host', () => {
   // /preview/embed accepted any https model URL, but its connect-src listed only sceneview.dev, jsDelivr and Sketchfab:
-  // a model on another host was blocked and the page said it could not load.
-  for (const file of ['preview/embed.html', 'preview/index.html', 'embed/index.html', 'view.html']) {
-    const policy = read(file).match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/);
-    assert.ok(policy, `${file} declares its policy`);
-    const connect = policy[1].split(';').map(part => part.trim().split(/\s+/)).find(([name]) => name === 'connect-src');
-    assert.ok(connect && connect.includes('https:') && connect.includes('blob:'), `${file}: connect-src allows https: and blob:`);
+  // a model on another host was blocked and the page said it could not load. Every policy a page declares counts.
+  for (const file of ['preview/embed.html', 'preview/index.html', 'embed/index.html', 'view.html', 'open/index.html', 'playground.html']) {
+    const policies = [...read(file).matchAll(/<meta\b(?=[^>]*\bhttp-equiv="Content-Security-Policy")[^>]*\bcontent="([^"]+)"/gi)];
+    assert.ok(policies.length > 0, `${file} declares its policy`);
+    for (const [, policy] of policies) {
+      const connect = policy.split(';').map(part => part.trim().split(/\s+/)).find(([name]) => name === 'connect-src');
+      assert.ok(connect && connect.includes('https:') && connect.includes('blob:'), `${file}: connect-src allows https: and blob:`);
+    }
   }
-  // The embed asks for an https model URL; an http one could not load on an https page anyway.
+  // The embed opens an https link to a .glb or .gltf, or one on its own origin (a dev server over http).
   const embed = read('preview/embed.html');
-  assert.match(embed, /\/\^https:\\\/\\\/\.\+\\\.\(glb\|gltf\)/);
+  const script = embed.match(/<script>\s*(var params = new URLSearchParams[\s\S]*?)<\/script>/)[1];
+  const opens = (search, origin = 'https://sceneview.dev') => {
+    const shown = [], nodes = {'missing-model': {hidden: false}, 'viewer-frame': {hidden: true}};
+    const location = {search, origin};
+    require('node:vm').runInNewContext(script, {URL, URLSearchParams, location, window: {location},
+      document: {getElementById: id => nodes[id]}, SVSceneGate: {modelViewer: (id, url) => shown.push(url)}});
+    assert.equal(nodes['viewer-frame'].hidden, shown.length === 0);
+    return shown[0] || null;
+  };
+  const duck = 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Duck/glTF-Binary/Duck.glb';
+  assert.equal(opens(`?model=${encodeURIComponent(duck)}`), duck);
+  assert.equal(opens('?url=https://models.example/Duck.gltf?v=2'), 'https://models.example/Duck.gltf?v=2');
+  assert.equal(opens('?model=http://models.example/Duck.glb'), null);
+  assert.equal(opens('?model=https://models.example/Duck.usdz'), null);
+  assert.equal(opens('?model=/models/Duck.glb'), null);
+  assert.equal(opens('?model=http://localhost:8000/models/Duck.glb', 'http://localhost:8000'), 'http://localhost:8000/models/Duck.glb');
   assert.match(embed, /Supply a valid https model URL/);
+  // A .gltf from another host keeps its own buffers and textures: the scene gate packs it with model-input.js.
+  assert.match(embed, /<script src="\/assets\/scene-gate\.js(?:\?v=[\w.]+)?"><\/script><script src="\/assets\/model-input\.js(?:\?v=[\w.]+)?"><\/script>/);
 });
 
 test('/preview/embed: the View in 3D button sits on the canvas frame, not after a full-screen hidden canvas', () => {
