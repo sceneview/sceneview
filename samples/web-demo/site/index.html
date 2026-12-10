@@ -974,16 +974,16 @@
                 <div class="geo-card">
                     <div class="geo-controls">
                         <label class="field-row"><span class="field-label">Upper link</span>
-                            <input type="range" id="dp-length1" min="0.2" max="0.6" step="0.01" value="0.45">
-                            <span class="slider-value" id="dp-length1-value">0.45 m</span>
+                            <input type="range" id="dp-length1" min="0.3" max="0.65" step="0.01" value="0.52">
+                            <span class="slider-value" id="dp-length1-value">0.52 m</span>
                         </label>
                         <label class="field-row"><span class="field-label">Lower link</span>
-                            <input type="range" id="dp-length2" min="0.2" max="0.6" step="0.01" value="0.40">
-                            <span class="slider-value" id="dp-length2-value">0.40 m</span>
+                            <input type="range" id="dp-length2" min="0.2" max="0.5" step="0.01" value="0.34">
+                            <span class="slider-value" id="dp-length2-value">0.34 m</span>
                         </label>
                         <label class="field-row"><span class="field-label">Gravity</span>
-                            <input type="range" id="dp-gravity" min="1.6" max="20" step="0.1" value="9.8">
-                            <span class="slider-value" id="dp-gravity-value">9.8 m/s&sup2;</span>
+                            <input type="range" id="dp-gravity" min="1.6" max="20" step="0.1" value="11.2">
+                            <span class="slider-value" id="dp-gravity-value">11.2 m/s&sup2;</span>
                         </label>
                     </div>
                     <div class="btn-row"><button id="dp-reset" class="geo-add-btn state">Reset and drop</button></div>
@@ -1269,6 +1269,8 @@
         if (darkQuery.addEventListener) darkQuery.addEventListener('change', onThemeChange);
         else if (darkQuery.addListener) darkQuery.addListener(onThemeChange);
       }
+      // The pendulum's framing follows the stage's shape (a resize, a phone turned).
+      window.addEventListener('resize', function() { if (dpRunning) dpFrame(true); });
 
       // ---- Initialization ----
 
@@ -2315,6 +2317,8 @@
       var dpTipBob = null;       // the lower link's point mass, at the free tip
       var dpGridAssets = [];     // the measuring grid, recoloured with the theme
       var dpSavedBackground = null;
+      var dpWanted = false;      // the Physics tab is open
+      var dpRestoring = null;    // the default model's reload after the tab closed, until it lands
 
       // Build a fresh simulation from the current slider values. The pendulum
       // starts raised so the first frame already shows dramatic motion —
@@ -2326,9 +2330,11 @@
         return {
           // pivot fixed above the origin so the swinging mass stays framed.
           pivotX: 0, pivotY: 0.45, pivotZ: 0,
-          length1: l1, mass1: 1, angle1: DP_HALF_PI, omega1: 0,
-          length2: l2, mass2: 1, angle2: DP_HALF_PI * 0.6, omega2: 0,
-          gravity: g, damping: 0.04
+          // Release angles, masses and damping are the Android demo's (DoublePendulumDemo.kt):
+          // the heavier mass is the larger tip bob.
+          length1: l1, mass1: 1, angle1: DP_HALF_PI * 1.15, omega1: 0,
+          length2: l2, mass2: 1.6, angle2: DP_HALF_PI * 1.7, omega2: 0,
+          gravity: g, damping: 0.035
         };
       }
 
@@ -2518,8 +2524,9 @@
         sceneViewInstance.requestRender();
       }
       // Frame the hinge's longest reach (both sliders at their maximum) and the stand's
-      // foot, from 10 degrees above: the sliders never need the camera to move.
-      function dpFrame() {
+      // foot, from 10 degrees above: the sliders never need the camera to move. A resize
+      // frames again for the new shape and keeps the angle the visitor turned to.
+      function dpFrame(keepAngle) {
         var s = dpState, reach = DP_TIP_BOB + ['dp-length1', 'dp-length2'].reduce(function(sum, id) {
           return sum + parseFloat(document.getElementById(id).max);
         }, 0);
@@ -2530,7 +2537,7 @@
         var distance = Math.max((top - bottom) / 2 / t, reach / (t * aspect)) * 1.12;
         var centre = (top + bottom) / 2, elevation = 10 * Math.PI / 180;
         sceneViewInstance.setCameraOrbit({
-          target: [0, centre, 0], angle: 0.3, fov: fov,
+          target: [0, centre, 0], angle: keepAngle ? sceneViewInstance.getCameraOrbit().angle : 0.3, fov: fov,
           radius: distance * Math.cos(elevation), height: centre + distance * Math.sin(elevation)
         });
       }
@@ -2540,8 +2547,8 @@
         var hinge = dpLinear('#B8C0CC'), span = 3, step = 0.25;
         dpGridAssets = [];
         for (var i = -6; i <= 6; i++) {
-          dpGridAssets.push(sceneViewInstance.createBox([i * step, floor + 0.001, 0], [0.008, 0.002, span], grid));
-          dpGridAssets.push(sceneViewInstance.createBox([0, floor + 0.001, i * step], [span, 0.002, 0.008], grid));
+          dpGridAssets.push(dpFinish(sceneViewInstance.createBox([i * step, floor + 0.001, 0], [0.008, 0.002, span], grid), 0, 0.8));
+          dpGridAssets.push(dpFinish(sceneViewInstance.createBox([0, floor + 0.001, i * step], [span, 0.002, 0.008], grid), 0, 0.8));
         }
         dpFinish(sceneViewInstance.createBox([0, floor + 0.015, DP_STAND_Z], [0.42, 0.03, 0.3], hinge), 0.9, 0.3);
         dpFinish(sceneViewInstance.createBox([0, floor + DP_PIVOT_HEIGHT / 2, DP_STAND_Z], [0.05, DP_PIVOT_HEIGHT, 0.05], hinge), 0.9, 0.3);
@@ -2551,7 +2558,11 @@
 
       // Build the two metallic links + pivot marker and start the loop.
       function startDoublePendulum() {
+        dpWanted = true;
         if (!sceneViewInstance || dpRunning) return;
+        // The model reload that closing the tab started would sweep the pendulum away when it
+        // lands: build after it.
+        if (dpRestoring) { dpRestoring.then(function() { if (dpWanted) startDoublePendulum(); }); return; }
         // The pendulum hangs in the plain scene: the studio would frame it as a product.
         studioSuspended = true;
         applyStudio();
@@ -2562,7 +2573,8 @@
         // The camera is still framed on the last model (a tabletop product, through the
         // studio's long lens): frame the swing and the stand instead.
         if (typeof sceneViewInstance.setCameraOrbit === 'function') dpFrame();
-        dpSavedBackground = sceneViewInstance._pageBackground ? sceneViewInstance._pageBackground.slice() : null;
+        // The background to give back: one picked in Environment, or the viewer's default.
+        dpSavedBackground = (sceneViewInstance._pageBackground || [0x33 / 255, 0x3C / 255, 0x57 / 255, 1]).slice();
         dpBuildStage(dpState);
         // Thin unit-tall arms — the frame loop stretches and orients them. Lead arm and
         // bob in the brand blue, trailing ones in the brand violet; the bobs are glossier.
@@ -2586,6 +2598,7 @@
 
       // Stop the loop and clear the physics scene.
       function stopDoublePendulum() {
+        dpWanted = false;
         if (!dpRunning) return;
         dpRunning = false;
         if (dpRafId != null) { cancelAnimationFrame(dpRafId); dpRafId = null; }
@@ -2597,13 +2610,16 @@
         dpGridAssets = [];
         if (sceneViewInstance) {
           sceneViewInstance.clearScene();
-          // A background picked in Environment comes back; otherwise the stage colour stays.
-          if (dpSavedBackground) sceneViewInstance.setBackgroundColor.apply(sceneViewInstance, dpSavedBackground);
+          sceneViewInstance.setBackgroundColor.apply(sceneViewInstance, dpSavedBackground);
           geometryCount = 0;
           studioSuspended = false;
           applyStudio();
           // Restore the default model so leaving the tab isn't an empty stage.
-          loadModel(MODEL_BASE + DEFAULT_MODEL.file, DEFAULT_MODEL.name);
+          var reload = loadModel(MODEL_BASE + DEFAULT_MODEL.file, DEFAULT_MODEL.name);
+          if (reload && typeof reload.then === 'function') {
+            var landed = function() { if (dpRestoring === restoring) dpRestoring = null; };
+            var restoring = dpRestoring = reload.then(landed, landed);
+          }
         }
       }
 
