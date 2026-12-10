@@ -2229,9 +2229,8 @@ fun rememberOnGestureListener(
  *
  * Pass `null` to `SceneView(cameraManipulator = null)` to disable camera interaction entirely.
  *
- * `orbitHomePosition` is the camera's **eye position** — not a "home" it returns to on its own:
- * no built-in gesture does that, the built-in double-tap zooms in (see "Going back to the start"
- * below for the one-line way to reset). For the common case of framing a subject from a known distance,
+ * `orbitHomePosition` is the camera's initial **eye position**, taken verbatim; the built-in
+ * double-tap toggles close-up/home and restores that initial framing. For the common case of framing a subject from a known distance,
  * prefer [rememberCameraManipulator] with `orbitRadius` instead — it sidesteps the vector-length
  * reasoning below entirely.
  *

@@ -422,9 +422,8 @@ cameraManipulator = rememberCameraManipulator(
     target is the origin — which is why every example on this page looks fine and why the
     discrepancy is hidden in origin-centered examples.
 
-    There is no built-in gesture that returns the camera to `orbitHomePosition`:
-    `onDoubleTap` is a plain callback `SceneView` forwards to your code, never wired to
-    the camera.
+    The built-in double-tap toggles close-up/home, returning to the initial framing
+    on the second double-tap; `onDoubleTap` also reaches your callback.
 
 ### Fixed camera looking at a point
 

@@ -53,7 +53,7 @@ intercept drags. Changes apply to the next touch stream. This option is specific
 `SceneView` and works with both surface types.
 
 An `isEditable = true` node absorbs touches instead of moving the camera, including
-double-tap zoom. Keep a display-only subject non-editable if dragging it should orbit the camera.
+the close-up/home double-tap. Keep a display-only subject non-editable if dragging it should orbit the camera.
 
 ```kotlin
 SceneView(

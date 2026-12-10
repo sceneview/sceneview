@@ -1,10 +1,13 @@
 package io.github.sceneview.gesture
 
 import io.github.sceneview.ViewportCoordinates
+import android.animation.ValueAnimator
+import android.os.Build
 import android.content.res.Resources
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import com.google.android.filament.Camera
+import com.google.android.filament.utils.Bookmark
 import com.google.android.filament.utils.Float2
 import com.google.android.filament.utils.Manipulator
 import com.google.android.filament.utils.distance
@@ -14,6 +17,22 @@ import kotlin.math.roundToInt
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import io.github.sceneview.node.CameraNode
+
+/** The default manipulator's response to a double tap. */
+enum class DoubleTapPolicy {
+    /** Toggle between a close-up and the initial camera pose. */
+    CloseUpAndHome,
+    /** Divide or multiply the distance by the zoom factor, as in previous releases. */
+    ZoomByFactor,
+}
+
+/** Allowed camera elevation while orbiting the pivot. */
+enum class OrbitPitchLimit {
+    /** Keep the camera between 5 and 85 degrees above the horizon. */
+    AboveHorizon,
+    /** Allow elevations from -85 to 85 degrees. */
+    FreeOrbit,
+}
 
 /**
  * Pan fixed version of the mostly duplicated com.google.android.filament.utils.GestureDetector
@@ -79,7 +98,9 @@ open class CameraGestureDetector(
         fun update(deltaTime: Float)
 
         /**
-         * A double-tap (or two-finger tap) asked the camera to zoom, at screen point [x], [y].
+         * A double-tap (or two-finger tap) requested a camera move at screen point [x], [y].
+         * The default manipulator toggles close-up/home on double tap and ignores two-finger
+         * taps, unless [DoubleTapPolicy.ZoomByFactor] is selected.
          *
          * Called by [CameraGestureDetector] when [CameraGestureDetector.isDoubleTapZoomEnabled] is
          * on. Coordinates are in Filament's convention — origin bottom-left, i.e. already
@@ -93,8 +114,8 @@ open class CameraGestureDetector(
          *
          * @param x      Tap x, in pixels, origin bottom-left.
          * @param y      Tap y, in pixels, origin bottom-left.
-         * @param zoomIn `true` for a double-tap (move closer), `false` for a two-finger tap
-         *               (move away).
+         * @param zoomIn `true` for a double-tap, `false` for a two-finger tap. The manipulator's
+         *               policy determines whether to approach, return home, move away or ignore it.
          */
         fun doubleTapZoom(x: Int, y: Int, zoomIn: Boolean) {}
 
@@ -166,10 +187,11 @@ open class CameraGestureDetector(
         protected val pinchZoomDamping: Float = DEFAULT_PINCH_ZOOM_DAMPING,
         /**
          * The `zoomSpeed` the wrapped [manipulator] was built with — Filament does not expose a
-         * getter, so it has to be repeated here. Only used to invert Filament's absolute scroll
-         * step into the relative one [scrollUpdate] wants; the default matches the `zoomSpeed`
-         * the convenience constructors below configure.
+         * getter, so it has to be repeated here. Retained for subclass compatibility; the default
+         * orbit pose now applies relative zoom directly in Kotlin.
+         * @deprecated Unused by Kotlin dolly; configure [pinchZoomSpeed] instead.
          */
+        @Deprecated("Relative Kotlin dolly no longer uses this value; configure pinchZoomSpeed instead.")
         protected val manipulatorZoomSpeed: Float = DEFAULT_ORBIT_ZOOM_SPEED,
     ): CameraManipulator {
 
@@ -179,10 +201,11 @@ open class CameraGestureDetector(
          * `Manipulator.getLookAt` is only usable for this **before the first orbit drag**: the
          * moment `grabUpdate` runs, `OrbitManipulator::jumpToBookmark` re-plants `mTarget` exactly
          * one unit in front of the eye, so the reported eye→target distance is a constant `1` from
-         * then on and says nothing about the orbit radius. The radius itself only ever changes via
-         * `scroll` (orbit preserves it by construction, pan translates eye and pivot together), so
-         * seeding it once at construction and updating it by the step we ourselves request keeps
-         * it exact. `-1` means "not measured yet".
+         * then on and says nothing about the orbit radius. Orbit preserves that radius and pan
+         * translates eye and pivot together, so seeding it before gestures and updating it by
+         * our requested zoom steps keeps it exact.
+         * The visible orbit pose lives in Kotlin; Filament measures relative pointer input.
+         * `-1` means "not measured yet".
          */
         private var orbitDistance: Float = -1f
 
@@ -201,39 +224,49 @@ open class CameraGestureDetector(
         /** The distance the manipulator was homed at — the reference for the zoom clamps. */
         private var homeDistance: Float = -1f
 
-        /**
-         * Double-tap to zoom in, two-finger tap to zoom out — the convention every photo viewer
-         * and map trains users to expect, on by default (#3608).
-         *
-         * Set to `false` to opt out; the taps are then ignored by this manipulator and a consumer
-         * `onDoubleTap` callback is the only thing that runs. Toggling it mid-animation cancels
-         * the move in flight.
-         *
-         * ```kotlin
-         * val manipulator = rememberCameraManipulator(orbitRadius = 3f).apply {
-         *     (this as? CameraGestureDetector.DefaultCameraManipulator)
-         *         ?.isDoubleTapZoomEnabled = false
-         * }
-         * ```
-         */
-        var isDoubleTapZoomEnabled: Boolean = true
+        /** Double-tap behavior; two-finger taps are ignored under [DoubleTapPolicy.CloseUpAndHome]. */
+        var doubleTapPolicy: DoubleTapPolicy = DoubleTapPolicy.CloseUpAndHome
 
-        /**
-         * Distance ratio one double-tap covers. `2` (the default) halves the camera-to-target
-         * distance on a double-tap and doubles it back on a two-finger tap. Must be `> 1`;
-         * anything else falls back to the default.
-         */
+        /** Optional world-space hit test, using bottom-left viewport pixel coordinates. */
+        var doubleTapHitTest: ((x: Int, y: Int) -> Position?)? = null
+
+        /** Model bounding radius in world units, if known. Invalid values are treated as unknown. */
+        var modelBoundingRadius: Float? = null
+
+        /** Allowed orbit elevation; defaults to keeping the camera above the horizon. */
+        var orbitPitchLimit: OrbitPitchLimit = OrbitPitchLimit.AboveHorizon
+            set(value) {
+                field = value
+                homePose = inputHomePose
+                orbitPose = orbitPose?.let { it.copy(pitch = clampOrbitPitch(it.pitch, value,
+                    inputHomePose?.pitch ?: it.pitch)) }
+            }
+
+        /** Whether double taps affect this camera. Disabling cancels an animation in flight. */
+        var isDoubleTapZoomEnabled: Boolean = true
+            set(value) {
+                field = value
+                if (!value) cancelDoubleTapZoom()
+            }
+
+        /** Distance ratio per tap under [DoubleTapPolicy.ZoomByFactor]; must be greater than 1. */
         var doubleTapZoomFactor: Float = DEFAULT_DOUBLE_TAP_ZOOM_FACTOR
 
         /**
-         * How long the double-tap zoom takes, in seconds. `0.3` matches the platform's own
-         * double-tap zoom; `0` makes the step instantaneous.
+         * Animation duration in seconds; 0 jumps immediately. Defaults to 0.45 for
+         * [DoubleTapPolicy.CloseUpAndHome] and 0.3 for [DoubleTapPolicy.ZoomByFactor].
+         * Setting this property overrides either policy's default.
          */
-        var doubleTapZoomDurationSeconds: Float = DEFAULT_DOUBLE_TAP_ZOOM_DURATION_SECONDS
+        var doubleTapZoomDurationSeconds: Float
+            get() = durationOverride ?: if (doubleTapPolicy == DoubleTapPolicy.CloseUpAndHome)
+                DEFAULT_CLOSE_UP_HOME_DURATION_SECONDS else DEFAULT_DOUBLE_TAP_ZOOM_DURATION_SECONDS
+            set(value) { durationOverride = value }
+
+        private var durationOverride: Float? = null
 
         /**
-         * How orbit, pan and pinch-zoom coast once the finger lifts. [Inertia.Default] (the
-         * default): a flick keeps turning the camera at the finger's speed and slows down to a
+         * How orbit, pan and pinch-zoom coast once the finger lifts. [Inertia.Default] uses a
+         * 0.35 s time constant for orbit/pan and 0.25 s for pinch. With the default, a flick keeps turning the camera at the finger's speed and slows down to a
          * stop; [Inertia.None]: the camera stops dead on release. A new touch always stops a
          * coast. Changing it mid-coast applies from the next frame.
          *
@@ -245,7 +278,7 @@ open class CameraGestureDetector(
             set(value) {
                 field = value
                 grabInertia.inertia = value
-                zoomInertia.inertia = value
+                zoomInertia.inertia = pinchInertia(value)
             }
 
         /** Clock the release velocity is measured against, in nanoseconds. Injectable for tests. */
@@ -262,6 +295,7 @@ open class CameraGestureDetector(
         /** Pinch velocity, in [pinchZoomDelta] units (natural log of the distance ratio). */
         private val zoomInertia = InertiaTracker(
             dimensions = 1,
+            inertia = pinchInertia(Inertia.Default),
             minSpeed = ZOOM_INERTIA_STOP_PER_SECOND,
             maxSpeed = ZOOM_INERTIA_MAX_PER_SECOND,
             minReleaseSpeed = ZOOM_INERTIA_RELEASE_PER_SECOND,
@@ -288,6 +322,7 @@ open class CameraGestureDetector(
             get() = isCoasting || animationDuration > 0f
 
         override fun stopInertia() {
+            cancelDoubleTapZoom()
             if (grabCoasting) {
                 grabCoasting = false
                 manipulator.grabEnd()
@@ -302,12 +337,25 @@ open class CameraGestureDetector(
          * needs neither a coroutine nor a second frame callback for it. `animationDuration <= 0`
          * means "no animation running".
          */
+        private var orbitPose: CameraOrbitPose? = null
+        private var homePose: CameraOrbitPose? = null
+        private var inputHome: Bookmark? = null
+        private var inputHomePose: CameraOrbitPose? = null
+        private var grabX = 0
+        private var grabY = 0
+        private var grabStrafe = false
+        private var animationStartPose: CameraOrbitPose? = null
+        private var animationTargetPose: CameraOrbitPose? = null
+        private var animationPolicy = DoubleTapPolicy.CloseUpAndHome
         private var animationStartDistance: Float = 0f
         private var animationTargetDistance: Float = 0f
         private var animationElapsed: Float = 0f
         private var animationDuration: Float = 0f
-        private var animationX: Int = 0
-        private var animationY: Int = 0
+        private var renderedPose: CameraOrbitPose? = null
+        private var renderedTransform: Transform? = null
+        private val inputEye = FloatArray(3)
+        private val inputTarget = FloatArray(3)
+        private val inputUp = FloatArray(3)
 
         /**
          * `true` when the wrapped manipulator is an `ORBIT` one, i.e. when `scroll` means "dolly
@@ -323,6 +371,7 @@ open class CameraGestureDetector(
          */
         private fun currentOrbitDistance(): Float {
             if (!isOrbitMode()) return -1f
+            syncNativePose()
             if (orbitDistance > 0f) return orbitDistance
             val eye = FloatArray(3)
             val target = FloatArray(3)
@@ -335,15 +384,73 @@ open class CameraGestureDetector(
             if (!measured.isFinite() || measured <= 0f) return -1f
             orbitDistance = measured
             if (homeDistance <= 0f) homeDistance = measured
+            val initial = orbitPoseFromLookAt(
+                Position(eye[0], eye[1], eye[2]), Position(target[0], target[1], target[2]),
+                measured,
+            )
+            inputHome = manipulator.currentBookmark
+            inputHomePose = initial
+            orbitPose = initial
+            homePose = initial
+            cacheNativeLookAt()
+            nativePose = initial
             return measured
+        }
+
+        private var cachedNativeLookAt: List<Float>? = null
+        private var nativePose: CameraOrbitPose? = null
+
+        private fun cacheNativeLookAt() {
+            manipulator.getLookAt(inputEye, inputTarget, inputUp)
+            cachedNativeLookAt = inputEye.toList() + inputTarget.toList() + inputUp.toList()
+        }
+
+        private fun readNativePose(distance: Float): CameraOrbitPose {
+            manipulator.getLookAt(inputEye, inputTarget, inputUp)
+            return orbitPoseFromLookAt(Position(inputEye[0], inputEye[1], inputEye[2]),
+                Position(inputTarget[0], inputTarget[1], inputTarget[2]), distance)
+        }
+
+        private fun syncNativePose() {
+            val cached = cachedNativeLookAt ?: return
+            cacheNativeLookAt()
+            if (cached == cachedNativeLookAt) return
+            cancelDoubleTapZoom()
+            stopInertia()
+            // Native grabs report a unit target; recover scroll radius from the cached native pivot.
+            val eye = Position(inputEye[0], inputEye[1], inputEye[2])
+            val target = Position(inputTarget[0], inputTarget[1], inputTarget[2])
+            val measured = dev.romainguy.kotlin.math.length(eye - target)
+            val radius = if (kotlin.math.abs(measured - 1f) < 1e-5f)
+                nativePose?.let { dev.romainguy.kotlin.math.length(eye - it.pivot) } ?: measured
+                else measured
+            if (radius.isFinite() && radius > 0f) {
+                orbitPose = orbitPoseFromLookAt(eye, target, radius)
+                nativePose = orbitPose
+                orbitDistance = radius
+            }
+        }
+
+        /** Adopt the current native look-at as the pose and new home, verbatim. */
+        fun resetHome() {
+            cancelDoubleTapZoom()
+            stopInertia()
+            currentOrbitDistance()
+            val pose = nativePose ?: return
+            orbitPose = pose
+            homePose = pose
+            inputHomePose = pose
+            inputHome = manipulator.currentBookmark
+            orbitDistance = pose.distance
+            homeDistance = pose.distance
         }
 
         /**
          * Builds a sensible default ORBIT-mode manipulator.
          *
          * @param eyePosition    Camera's initial eye position in **world space** (optional).
-         *                       Filament's `orbitHomePosition` — there is no "home" gesture, it
-         *                       is only where the camera starts. `null` keeps Filament's
+         *                       Filament's `orbitHomePosition`; double tap returns to this initial pose
+         *                       under [DoubleTapPolicy.CloseUpAndHome]. `null` keeps Filament's
          *                       `(0, 0, 1)`. See `rememberCameraManipulator` for how this
          *                       interacts with `autoCenterContent`.
          * @param targetPosition Point in world space the camera orbits around and initially
@@ -402,7 +509,15 @@ open class CameraGestureDetector(
         }
 
         override fun getTransform(): Transform {
-            return manipulator.transform
+            currentOrbitDistance()
+            val pose = orbitPose ?: return manipulator.transform
+            if (pose == renderedPose) renderedTransform?.let { return it }
+            return dev.romainguy.kotlin.math.lookAt(
+                eye = orbitPoseEye(pose), target = pose.pivot, up = Position(0f, 1f, 0f),
+            ).also {
+                renderedPose = pose
+                renderedTransform = it
+            }
         }
 
         override fun grabBegin(x: Int, y: Int, strafe: Boolean) {
@@ -411,7 +526,10 @@ open class CameraGestureDetector(
             stopInertia()
             // Last moment the pose is still readable — `grabUpdate` is what re-plants the target.
             currentOrbitDistance()
-            manipulator.grabBegin(x, y, strafe)
+            grabX = x
+            grabY = y
+            grabStrafe = strafe
+            if (orbitPose == null) manipulator.grabBegin(x, y, strafe)
             grabbing = true
             coastX = x.toFloat()
             coastY = y.toFloat()
@@ -420,12 +538,44 @@ open class CameraGestureDetector(
         }
 
         override fun grabUpdate(x: Int, y: Int) {
-            manipulator.grabUpdate(x, y)
+            applyGrab(x, y)
             if (grabbing) {
                 coastX = x.toFloat()
                 coastY = y.toFloat()
                 grabInertia.addSample(nowSeconds(), coastX, coastY)
             }
+        }
+
+        private fun applyGrab(x: Int, y: Int) {
+            currentOrbitDistance()
+            val pose = orbitPose
+            val referenceHome = inputHomePose
+            val bookmark = inputHome
+            if (pose == null || referenceHome == null || bookmark == null) {
+                manipulator.grabUpdate(x, y)
+                return
+            }
+            if (x == grabX && y == grabY) return
+            // Filament's bookmarks are opaque: it cannot accept our animated pivot or pitch.
+            // Use a short native grab at its initial pose to measure this pointer delta, then
+            // apply it in our current camera basis. Rebase each sample so native pole limits
+            // never prevent an orbit after a home animation or a Kotlin pitch clamp.
+            manipulator.jumpToBookmark(bookmark)
+            val reference = readNativePose(referenceHome.distance)
+            manipulator.grabBegin(grabX, grabY, grabStrafe)
+            manipulator.grabUpdate(x, y)
+            manipulator.grabEnd()
+            manipulator.getLookAt(inputEye, inputTarget, inputUp)
+            val moved = orbitPoseFromLookAt(
+                Position(inputEye[0], inputEye[1], inputEye[2]),
+                Position(inputTarget[0], inputTarget[1], inputTarget[2]),
+                reference.distance,
+            )
+            orbitPose = applyOrbitInput(pose, reference, moved, grabStrafe, orbitPitchLimit, homePose?.pitch ?: pose.pitch)
+            cacheNativeLookAt()
+            nativePose = moved
+            grabX = x
+            grabY = y
         }
 
         override fun grabEnd() {
@@ -436,8 +586,8 @@ open class CameraGestureDetector(
                 return
             }
             grabbing = false
-            // Keep Filament's grab open and let `update` move a virtual pointer along the release
-            // velocity: orbit and pan coast through the very code path the finger used.
+            // Let `update` move a virtual pointer along the release velocity: orbit and pan
+            // coast through the same input path as the finger (non-orbit native grabs stay open).
             grabCoasting = grabInertia.release(nowSeconds())
             if (!grabCoasting) manipulator.grabEnd()
         }
@@ -447,7 +597,7 @@ open class CameraGestureDetector(
             val going = grabInertia.advance(deltaTime, coastStep)
             coastX += coastStep[0]
             coastY += coastStep[1]
-            manipulator.grabUpdate(coastX.roundToInt(), coastY.roundToInt())
+            applyGrab(coastX.roundToInt(), coastY.roundToInt())
             if (!going) {
                 grabCoasting = false
                 manipulator.grabEnd()
@@ -511,7 +661,7 @@ open class CameraGestureDetector(
                 maxDistance = home * maxZoomDistanceFactor,
             )
             if (next == distance) return false
-            manipulator.scroll(x, y, dollyScrollDelta(distance, next, manipulatorZoomSpeed))
+            orbitPose = orbitPose?.copy(distance = next)
             orbitDistance = next
             return true
         }
@@ -520,15 +670,7 @@ open class CameraGestureDetector(
             zoomInertia.release(nowSeconds())
         }
 
-        /**
-         * Starts the animated dolly towards (or away from) the orbit pivot.
-         *
-         * The tap point is remembered and forwarded to `Manipulator.scroll` for the modes that
-         * read it, but an ORBIT manipulator does not: Filament's `OrbitManipulator::scroll` moves
-         * the eye strictly along the gaze and ignores `x`/`y`, so the zoom is centred on the orbit
-         * pivot rather than anchored under the finger. See the `doubleTapZoom` KDoc on
-         * [CameraManipulator].
-         */
+        /** Animate the configured tap policy, optionally focusing the close-up on a hit point. */
         override fun doubleTapZoom(x: Int, y: Int, zoomIn: Boolean) {
             if (!isDoubleTapZoomEnabled) return
             val distance = if (isOrbitMode()) currentOrbitDistance() else -1f
@@ -536,28 +678,32 @@ open class CameraGestureDetector(
             // camera-to-target distance is not what their scroll means, so there is nothing
             // meaningful to animate. Leave them alone rather than invent a step.
             if (distance <= 0f) return
-            val home = if (homeDistance > 0f) homeDistance else distance
-            val target = doubleTapZoomedDistance(
-                distance = distance,
-                homeDistance = home,
-                zoomIn = zoomIn,
-                factor = doubleTapZoomFactor,
-                minDistanceFactor = minZoomDistanceFactor,
-                maxDistanceFactor = maxZoomDistanceFactor,
+            val pose = orbitPose ?: return
+            val homeTarget = homePose ?: return
+            if (!zoomIn && doubleTapPolicy == DoubleTapPolicy.CloseUpAndHome) return
+            val targetPose = cameraDoubleTapTarget(
+                pose, homeTarget, modelBoundingRadius, doubleTapPolicy, zoomIn,
+                doubleTapZoomFactor, minZoomDistanceFactor, maxZoomDistanceFactor,
+                // A hit test is only relevant for the close-up half of the toggle.
+                if (doubleTapPolicy == DoubleTapPolicy.CloseUpAndHome &&
+                    isNearCameraHome(pose, homeTarget, modelBoundingRadius) &&
+                    isCameraHomeOrientation(pose, homeTarget)) doubleTapHitTest?.invoke(x, y)
+                else null,
             )
-            if (target == distance) return
+            if (targetPose == pose) return
             stopInertia()
-            animationX = x
-            animationY = y
+            animationPolicy = doubleTapPolicy
+            animationStartPose = pose
+            animationTargetPose = targetPose
             animationStartDistance = distance
-            animationTargetDistance = target
+            animationTargetDistance = targetPose.distance
             animationElapsed = 0f
             animationDuration = doubleTapZoomDurationSeconds.takeIf { it.isFinite() && it > 0f }
                 ?: 0f
-            if (animationDuration <= 0f) {
-                // Duration 0 is a legal setting, not an error: land on the target immediately.
-                applyDistance(target)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ValueAnimator.areAnimatorsEnabled()) {
+                animationDuration = 0f
             }
+            if (animationDuration <= 0f) applyPose(targetPose)
         }
 
         /** Drops any double-tap zoom in flight, leaving the camera exactly where it is. */
@@ -574,36 +720,34 @@ open class CameraGestureDetector(
 
         /**
          * Advances an in-flight double-tap zoom by one frame. No-op — and no allocation, no JNI
-         * call — when nothing is animating, which is every frame but the ~18 of a 300 ms move.
+         * call — when nothing is animating, which is every frame outside a tap transition.
          */
         private fun advanceDoubleTapZoom(deltaTime: Float) {
             if (animationDuration <= 0f) return
             if (!deltaTime.isFinite() || deltaTime < 0f) return
             animationElapsed += deltaTime
             val progress = (animationElapsed / animationDuration).coerceIn(0f, 1f)
-            val next = if (progress >= 1f) {
-                animationTargetDistance
+            if (animationPolicy == DoubleTapPolicy.CloseUpAndHome) {
+                val start = animationStartPose ?: return
+                val target = animationTargetPose ?: return
+                applyPose(interpolateCameraPose(start, target, progress))
             } else {
-                animatedZoomDistance(
-                    animationStartDistance, animationTargetDistance, progress
-                )
+                applyDistance(if (progress >= 1f) animationTargetDistance else animatedZoomDistance(
+                    animationStartDistance, animationTargetDistance, progress,
+                ))
             }
-            applyDistance(next)
             if (progress >= 1f) cancelDoubleTapZoom()
         }
 
-        /**
-         * Dollies the wrapped manipulator to an absolute camera-to-target [distance], going
-         * through the same `scroll` inversion the pinch uses so the tracked [orbitDistance] and
-         * Filament's own eye stay in step.
-         */
+        /** Set the tracked orbit distance without changing pivot or orientation. */
         private fun applyDistance(distance: Float) {
-            val current = currentOrbitDistance()
-            if (current <= 0f || distance == current) return
-            manipulator.scroll(
-                animationX, animationY, dollyScrollDelta(current, distance, manipulatorZoomSpeed)
-            )
+            orbitPose = orbitPose?.copy(distance = distance)
             orbitDistance = distance
+        }
+
+        private fun applyPose(pose: CameraOrbitPose) {
+            orbitPose = pose
+            orbitDistance = pose.distance
         }
 
         companion object {
@@ -624,21 +768,21 @@ open class CameraGestureDetector(
 
             /**
              * The `zoomSpeed` the convenience constructors configure on the Filament
-             * [Manipulator]. Only the *relative* step matters to the user now, so this is purely
-             * the unit [dollyScrollDelta] inverts — it no longer sets the zoom feel.
+             * [Manipulator]. Relative orbit zoom is applied in Kotlin; this remains the native
+             * scroll unit for other modes and for subclasses using [manipulatorZoomSpeed].
              */
             const val DEFAULT_ORBIT_ZOOM_SPEED: Float = 0.05f
 
             /**
              * Closest the pinch may take the camera, as a fraction of the distance it was homed
-             * at. `0.15` lets the user get comfortably inside a subject's silhouette while keeping
+             * at. `0.20` lets the user get comfortably inside a subject's silhouette while keeping
              * the eye well clear of the orbit pivot — crossing it is what inverts the camera
              * (#3403).
              */
-            const val DEFAULT_MIN_ZOOM_DISTANCE_FACTOR: Float = 0.15f
+            const val DEFAULT_MIN_ZOOM_DISTANCE_FACTOR: Float = 0.20f
 
             /** Furthest the pinch may take the camera, as a multiple of the homed distance. */
-            const val DEFAULT_MAX_ZOOM_DISTANCE_FACTOR: Float = 8f
+            const val DEFAULT_MAX_ZOOM_DISTANCE_FACTOR: Float = 6f
 
             /**
              * Default distance ratio one double-tap covers — `2`, i.e. a double-tap halves the
@@ -648,11 +792,12 @@ open class CameraGestureDetector(
             const val DEFAULT_DOUBLE_TAP_ZOOM_FACTOR: Float = 2f
 
             /**
-             * Default duration of the double-tap zoom animation, in seconds. `0.3` is the
-             * platform's own double-tap zoom timing — long enough to read as a move rather than a
-             * jump cut, short enough not to feel like waiting.
+             * Legacy factor-policy animation duration in seconds.
              */
             const val DEFAULT_DOUBLE_TAP_ZOOM_DURATION_SECONDS: Float = 0.3f
+
+            /** Default close-up/home animation duration in seconds. */
+            const val DEFAULT_CLOSE_UP_HOME_DURATION_SECONDS: Float = 0.45f
 
             /**
              * Default damping exponent for pinch deltas. Sub-1 values create a sqrt-like response
@@ -764,7 +909,8 @@ open class CameraGestureDetector(
     var orbitTouchSlop: Float = defaultOrbitTouchSlop()
 
     /**
-     * Double-tap to zoom in, two-finger tap to zoom out — on by default (#3608).
+     * Forward camera taps, enabled by default. The default manipulator toggles close-up/home
+     * on double tap and ignores two-finger taps; its legacy policy zooms by a factor.
      *
      * When on, [onDoubleTap] and the two-finger tap recognised below are forwarded to
      * [CameraManipulator.doubleTapZoom]. Consumer `onDoubleTap` callbacks are untouched either
@@ -773,7 +919,7 @@ open class CameraGestureDetector(
     var isDoubleTapZoomEnabled: Boolean = true
 
     /**
-     * A confirmed double-tap landed on the scene: zoom in, animated.
+     * A confirmed double-tap landed on the scene: request the camera policy’s animated move.
      *
      * Called by `SceneView` from the [GestureDetector] that already owns double-tap recognition,
      * so the camera and the consumer's own `onDoubleTap` see the same event and neither steals it
@@ -783,6 +929,8 @@ open class CameraGestureDetector(
     fun onDoubleTap(event: MotionEvent) {
         if (!isDoubleTapZoomEnabled) return
         twoFingerTapCandidate = false
+        stopInertia()
+        tapDownState.onDoubleTap(event.downTime)
         val touch = touchPair(event)
         requestZoom(touch.x, touch.y, zoomIn = true)
     }
@@ -810,6 +958,7 @@ open class CameraGestureDetector(
     // started, both fingers lifting within the double-tap window, and the midpoint never
     // travelling past the pan slop. An aborted pinch fails all three — it either promotes itself
     // to ZOOM/PAN, or moves further than the slop — so it cannot be mistaken for a tap.
+    private val tapDownState = CameraTapDownState()
     private var twoFingerTapCandidate = false
     private var twoFingerTapDownTimeMs = 0L
     private var twoFingerTapDownMidpoint = Float2(0f)
@@ -820,10 +969,16 @@ open class CameraGestureDetector(
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 twoFingerTapCandidate = false
-                stopInertia()
+                // GestureDetector reports a double tap before this detector sees its second
+                // DOWN. Stop the previous move, without cancelling the move just requested by
+                // that same DOWN. The double-tap path already stopped the previous animation.
+                if (tapDownState.onDown(event.downTime)) stopInertia()
             }
 
-            MotionEvent.ACTION_POINTER_DOWN -> beginTwoFingerTap(event, touch)
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                stopInertia()
+                beginTwoFingerTap(event, touch)
+            }
 
             MotionEvent.ACTION_MOVE -> {
 
@@ -904,6 +1059,8 @@ open class CameraGestureDetector(
      */
     private fun beginTwoFingerTap(event: MotionEvent, touch: TouchPair) {
         twoFingerTapCandidate = isDoubleTapZoomEnabled &&
+                (cameraManipulator as? DefaultCameraManipulator)?.doubleTapPolicy !=
+                    DoubleTapPolicy.CloseUpAndHome &&
                 event.pointerCount == 2 &&
                 currentGesture == Gesture.NONE
         if (twoFingerTapCandidate) {
@@ -1064,6 +1221,7 @@ class FovZoomCameraManipulator @JvmOverloads constructor(
     private val coastStep = FloatArray(1)
     private val fovInertia = InertiaTracker(
         dimensions = 1,
+        inertia = pinchInertia(Inertia.Default),
         minSpeed = scaledZoomThreshold(
             CameraGestureDetector.DefaultCameraManipulator.ZOOM_INERTIA_STOP_PER_SECOND,
         ),
