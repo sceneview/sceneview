@@ -1,4 +1,13 @@
 // Shared by every site header and MkDocs. Apply the saved choice before CSS paints.
+
+// sceneview.dev is the site's address. The GitHub Pages address serves the same files and has
+// to keep serving them: the sceneview.dev worker reads them from there, and the iOS demo's
+// Universal Links (`applinks:sceneview.github.io`) and older links point at it, so it cannot
+// answer with a server redirect. A browser that lands there goes to the same page on
+// sceneview.dev instead, which search engines treat as a redirect; every page's canonical link
+// already names sceneview.dev. Files that are not pages (.well-known, llms.txt, models) are untouched.
+if (location.hostname === 'sceneview.github.io')
+  location.replace('https://sceneview.dev' + location.pathname + location.search + location.hash);
 (() => {
   const system = matchMedia('(prefers-color-scheme: dark)');
   const valid = value => value === 'light' || value === 'dark';
