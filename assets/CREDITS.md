@@ -55,7 +55,7 @@ Total models: **148** (plus 6 pending metadata, 9 pending license review).
 - **[Ferrari F40](https://sketchfab.com/3d-models/ferrari-f40-52a66c41cfcd4f999fb1b1c49bf24d70)** by Black Snow — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[Fiat 500 (classic)](https://sketchfab.com/3d-models/fiat-500-4606659ff31142e3b8080f995514452f)** by Francesco Coldesina — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[FREE 1975 Porsche 911 (930) Turbo](https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e)** by Karol Miklas — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
-- **[Game Boy Classic](https://sketchfab.com/3d-models/game-boy-classic-0ae80019e6f046168923286d7e628f6f)** by JonhyOliver — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
+- **[Game Boy Classic](https://sketchfab.com/3d-models/game-boy-classic-0ae80019e6f046168923286d7e628f6f)** by Georg Klein (kleingeo) — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[Glass kettle](https://sketchfab.com/3d-models/glass-kettle-3f646a36c0a142cfa451af70357f4235)** by Halil Kantarci — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[GoPro HERO8](https://sketchfab.com/3d-models/gopro-hero-8-3b38ac33b19d49d4b23b8125c6e1912b)** by Umezawa — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[IKEA KALLAX shelf](https://sketchfab.com/3d-models/kallax-shelf-e2d30124563947608a500df26f77b659)** by CN Entertainment — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)

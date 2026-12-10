@@ -51,8 +51,9 @@
       "source": "sketchfab",
       "sourceId": "0ae80019e6f046168923286d7e628f6f",
       "sourceUrl": "https://sketchfab.com/3d-models/game-boy-classic-0ae80019e6f046168923286d7e628f6f",
-      "author": "JonhyOliver",
+      "author": "Georg Klein (kleingeo)",
       "license": "CC-BY-4.0",
+      "note": "The Sketchfab page is no longer online (checked December 10, 2026). The author and license are the ones Sketchfab wrote into the downloaded file.",
       "shippedAs": [
         "GameBoyClassic.glb"
       ],
