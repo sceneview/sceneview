@@ -13,8 +13,8 @@ Viewer is affected. That covers Shopify's built-in “View in your space” butt
 pages that list `scene-viewer` first, `intent://arvr.google.com/scene-viewer/…` links, and the
 Scene Viewer intent sent from an Android app. Google tracks it in
 [model-viewer issue 5210](https://github.com/google/model-viewer/issues/5210). On November 12 a
-Google engineer wrote there that the service was turned off on purpose after a security review and
-that a fix was ready, without a date; there was still none on December 10, 2026.
+Google engineer wrote there that the service had been turned down temporarily after a security
+issue was found, and that the fix was not rolled out yet, with no date; there was still none on December 10, 2026.
 
 **WebXR still works.** In Chrome on a phone that supports ARCore, a page that opens AR through
 WebXR places the model in the room as before. The fix is to route Android to WebXR, and to keep
@@ -43,8 +43,9 @@ and launch Scene Viewer directly, which is what Shopify-XR does.
 The free [Android AR check](https://sceneview.dev/shopify/check/) reads a public Shopify product
 page and says whether its AR button goes through Scene Viewer. It then shows the store's own
 model in Chrome WebXR on Android and in Quick Look on iPhone, with a QR code to open the test on
-a phone. It needs no account and keeps neither the product address nor the result beyond a
-five-minute cache; its privacy note on the page gives the details.
+a phone. It needs no account. SceneView stores neither the product address nor the result;
+Cloudflare caches the result and the model files for up to five minutes, and its request logs,
+kept for a few days, may include the address.
 
 ## Fix it on a web page
 
@@ -63,7 +64,9 @@ Put WebXR first and leave Scene Viewer out while it is down:
 ```
 
 On an Android phone or browser without WebXR, `<model-viewer>` then hides its AR button instead
-of showing one that closes. `ar-scale="fixed"` keeps the product at its authored size. Load
+of showing one that closes. If the viewer sits in an iframe from another origin, add
+`allow="xr-spatial-tracking"` to that iframe, or WebXR is unavailable there and the button
+disappears. `ar-scale="fixed" keeps the product at its authored size. Load
 `<model-viewer>` itself as its [documentation](https://modelviewer.dev/) shows.
 
 On Shopify, the theme's built-in button always uses Shopify-XR. To give Android shoppers working
@@ -73,8 +76,8 @@ example in a Custom Liquid block), or use an app that opens WebXR on Android.
 ## Fix it in an Android app
 
 An app that sends the Scene Viewer intent gets the same closing screen. Place the product inside
-the app instead with SceneView: load the GLB with `rememberModelInstance`, then
-`AutoPlacementScene` with `AutoPlacementModel` places it at its authored size on the first floor
+the app instead with SceneView: load the GLB with `rememberModelInstance` and let
+`AutoPlacementScene` with `AutoPlacementModel` place it at its authored size on the first floor
 or tabletop it finds, with no hit-test code. See
 [AR product viewer: Unity or native?](recipes/ar-product-viewer-unity-or-native.md) for the
 complete composable, and [AR furniture placement](recipes/ar-furniture-placement-compose.md) for

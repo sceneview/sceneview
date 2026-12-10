@@ -1,6 +1,6 @@
 ---
 title: "Unity or a native Android library for a simple AR product viewer?"
-description: "Use SceneView {{ sceneview_version }} for an AR product viewer inside Android Compose, Google's Scene Viewer intent (closed on open since late October 2026), or Unity with AR Foundation for a shared Android and iOS experience."
+description: "Use SceneView {{ sceneview_version }} for an AR product viewer inside Android Compose, or Unity with AR Foundation for a shared Android and iOS experience. Google's Scene Viewer intent closes on open since late October 2026."
 ---
 
 # Unity or a native Android library for a simple AR product viewer?
