@@ -1573,3 +1573,53 @@ test('narrow screens keep the page gutter, whole words in the comparison and one
   assert.equal(rule(tiny, 'body .masthead .header-github [data-github-stars]').display, 'none');
   assert.equal(rule(tiny, 'body .masthead .menu-open nav[aria-label="Main navigation"]')['justify-content'], 'space-between');
 });
+
+test('a scene behind "View in 3D" keeps the frame it will draw in, with a poster taken from that scene', () => {
+  const css = read('assets/v2.css');
+  // The rules sit in a components block, after the page rules they replace.
+  const at = css.indexOf('/* A scene behind "View in 3D" keeps the frame it will draw in');
+  assert.ok(at > 0 && css.lastIndexOf('\n@layer components {', at) > css.lastIndexOf('\n@layer base {', at));
+  const block = css.slice(at);
+  // The waiting frame has the live frame's ratio, declared once (the live rule says 4/3 too).
+  assert.equal(rule(css, '.scene-slot.scene-pending')['aspect-ratio'], rule(css, '.scene-slot.scene-live')['aspect-ratio']);
+  assert.equal(css.split('\n.scene-slot.scene-pending{').length, 2, 'one waiting scene-slot rule');
+  const web = rule(block, '.web-demo__canvas-wrap.scene-pending');
+  assert.equal(web['min-height'], '0'); assert.equal(web['background-color'], 'var(--surface)');
+  const fill = rule(block, ':is(.scene-slot,.web-demo__canvas-wrap).scene-pending>.scene-poster');
+  assert.equal(fill.position, 'absolute'); assert.equal(fill.inset, '0'); assert.equal(fill.height, '100%');
+  // /geometry-demo: the still takes the live canvas's box (420 px at the top of a taller stage), not the stage's.
+  const still = rule(block, '.geometry-stage.scene-pending>.geometry-poster-frame');
+  assert.equal(still.inset, '0 0 auto'); assert.equal(still.height, rule(css, '.geometry-stage canvas').height);
+  // Home: its 16:10 still stays in flow, centred as before; the badge is lifted, not moved.
+  assert.equal(rule(css, '.sdk-demo-stage.scene-slot.scene-pending>.scene-poster').position, 'static');
+  assert.equal(rule(block, '.scene-slot.scene-pending>.ai3d-preview__badge').inset, 'auto');
+  // Scene lab: no 240 px floor at 320 px, and the desktop stage stays sticky while it waits.
+  assert.equal(rule(block, 'body[data-sheet-scene-lab] .stage.scene-pending')['min-height'], '0');
+  assert.match(read('assets/pages/scene-lab.css'), /@media \(min-width: 821px\) \{body\[data-sheet-scene-lab\] \.stage\.scene-pending\{position:sticky!important;\}\}/);
+  assert.equal(rule(block, ':is(.scene-slot,.geometry-stage,body[data-sheet-scene-lab] .stage).scene-pending>.scene-activate').position, 'absolute');
+  // AI 3D frames on a phone: a compact pill, with the waiting still kept clear above it.
+  const ai3dPhone = block.slice(block.indexOf('@media(max-width:560px){'));
+  assert.equal(rule(ai3dPhone, ':is(.ai3d-preview,.ai3d-examples) .scene-slot.scene-pending>.scene-activate')['min-height'], '32px');
+  assert.equal(rule(ai3dPhone, ':is(.ai3d-preview,.ai3d-examples) .scene-slot.scene-pending>.scene-poster')['padding-bottom'], '24px');
+  // /web.html: the button waits at the foot, and at the top on a phone, where the badge takes the foot.
+  const webButton = rule(block, '.web-demo__canvas-wrap.scene-pending>.scene-activate');
+  assert.equal(webButton.position, 'absolute'); assert.equal(webButton.bottom, 'var(--space-16)');
+  assert.match(block, /@media\(max-width:480px\)\{\.web-demo__canvas-wrap\.scene-pending>\.scene-activate\{top:var\(--space-16\);bottom:auto;\}\}/);
+  // What shrank the waiting frames to their poster is gone (the playground keeps its own frame rule).
+  assert.doesNotMatch(css, /padding-top:62\.5%|\.stage\.scene-pending>img\.poster|shopify-stage__viewport\.scene-pending \{ aspect-ratio:auto|\.scene-slot\.scene-pending\{min-height:0;aspect-ratio:auto;\}/);
+  assert.doesNotMatch(css, /:is\(\.geometry-stage,\.stage,/);
+  // /geometry-demo: the shape count keeps its line before the scene fills it in, at every width.
+  const geometry = read('assets/pages/geometry-demo.css');
+  const reserve = geometry.indexOf('.demo-frame .shape-count:empty::before{content:"0 shapes";visibility:hidden;}');
+  assert.ok(reserve > 0 && reserve < geometry.indexOf('@media(max-width:820px)'), 'shape-count reserve outside the phone query');
+  // The posters of the transparent scenes are transparent captures of them, so the frame does not flash dark in light mode.
+  for (const [page, poster] of [['ai-3d.html', 'perseverance-ai3d.webp'], ['ai-3d.html', 'phoenix-ai3d.webp'], ['web.html', 'perseverance-web.webp']]) {
+    assert.ok(read(page).includes(`class="scene-poster" src="/assets/posters/${poster}"`), `${page}: ${poster}`);
+    const file = readFileSync(resolve(root, 'assets/posters', poster));
+    assert.equal(file.toString('latin1', 12, 16), 'VP8X', poster);
+    assert.ok(file[20] & 0x10, `${poster} has an alpha channel`);
+  }
+  assert.doesNotMatch(read('ai-3d.html') + read('web.html'), /thumb-web-demo\.webp|posters\/phoenix-web\.webp/);
+  // The posters these pages used before stay served while a visitor's cached HTML (4 h at the edge) may still ask for them.
+  for (const old of ['assets/demos-v4/thumb-web-demo.webp', 'assets/posters/phoenix-web.webp']) assert.ok(existsSync(resolve(root, old)), old);
+});
