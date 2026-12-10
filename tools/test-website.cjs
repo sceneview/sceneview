@@ -518,6 +518,17 @@ test('the playground code tabs reuse the site pill tabs and its poster shows the
   assert.equal(tabs.length, 2);
   for (const tab of tabs) assert.match(tab, /type="button" class="code-tab-btn"[^>]*role="tab"/);
   assert.match(css, /\n\.code-tabs-inline\{display:flex;[^}]*\}\n\.code-tab-btn\{[^}]*\}\n\.code-tab-btn\[aria-selected="true"\]\{/);
+  // The gesture words appear once the scene answers: until then their place is kept, so the credit beside them wraps
+  // the same way and a narrow stage does not grow when the scene appears.
+  assert.match(playground, /<div class="stage-bottom"><span data-gesture-hint><\/span>/);
+  const reserved = css.match(/\n\.stage-bottom>\[data-gesture-hint\]:empty::before\{content:"([^"]+)";visibility:hidden;\}\n/);
+  assert.ok(reserved, 'the hint keeps its place before the scene answers');
+  const hints = [...read('assets/spatial.js').matchAll(/'(Drag to orbit · [a-z]+ to zoom)'/g)].map(m => m[1]);
+  assert.equal(hints.length, 2);
+  for (const hint of hints) assert.ok(hint.length <= reserved[1].length, `"${reserved[1]}" holds "${hint}"`);
+  // On a narrow stage the credit takes its own row under them, as wide as the stage, not a column beside them.
+  const narrow = css.slice(css.indexOf('@media(max-width:760px){.nav-shell'));
+  assert.match(narrow.slice(0, narrow.indexOf('\n}\n')), /\n\.stage-bottom\{flex-wrap:wrap;\}\n\.stage-bottom a\{max-width:none;margin-left:auto;\}\n/);
   assert.match(css, /\.playground-code \.code-tabs-inline\{margin-bottom:var\(--space-12\);\}/);
   // The page opens on the phoenix; its poster, credit and canvas label say so.
   assert.match(playground, /<option value="phoenix" selected data-src="\/web-demo\/models\/phoenix_bird\.glb"/);

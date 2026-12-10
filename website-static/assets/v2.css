@@ -271,6 +271,9 @@ code{font:var(--web-code);font-variant-ligatures:none;color:var(--text);}
 .relight-status{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
 .stage-bottom{flex-shrink:0;padding:var(--space-8) var(--space-16);display:flex;justify-content:space-between;align-items:flex-end;gap:calc(var(--space-4) * 5);color:var(--text-dim);font:var(--web-body);letter-spacing:.04em;border-top:1px solid var(--hairline);}
 .stage-bottom>span{flex-shrink:0;}
+/* The gesture words appear only once the scene answers (spatial.js). Until then their place is kept, invisible, so the
+   credit beside or under them wraps the same way before and after: the stage does not grow when the scene appears. */
+.stage-bottom>[data-gesture-hint]:empty::before{content:"Drag to orbit · scroll to zoom";visibility:hidden;}
 .stage-bottom a{text-align:right;min-width:0;overflow-wrap:anywhere;max-width:75%;font:var(--web-body);}
 .stage-bottom a:hover{color:var(--text);}
 .inspector{padding:var(--space-4) 0;}
@@ -332,7 +335,10 @@ pre{font:var(--web-code);font-variant-ligatures:none;padding:calc(var(--space-4)
 .lab-stage .scene-viewport{flex:none;height:min(110vw,460px);}
 .scene-dock{justify-content:flex-start;}
 .scene-dock button{padding:var(--space-12) var(--space-8);}
-.stage-bottom a{max-width:70%;}
+/* On a narrow stage the credit takes its own row under the gesture words, as wide as the stage, instead of a column
+   beside them. */
+.stage-bottom{flex-wrap:wrap;}
+.stage-bottom a{max-width:none;margin-left:auto;}
 .footer-top{flex-direction:column;gap:var(--space-32);}
 .footer-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(var(--space-4) * 7) var(--space-24);width:100%;}
 .footer-bottom{flex-direction:column;gap:var(--space-12);}}
