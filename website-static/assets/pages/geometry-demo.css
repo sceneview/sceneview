@@ -42,7 +42,7 @@ canvas:active{cursor:grabbing;}
 .geometry-poster{display:block;width:100%;height:100%;object-fit:contain;}
 .geometry-stage:not(.geometry-live)>canvas{visibility:hidden;}
 .geometry-live>.geometry-poster{display:none;}
-.demo-frame:has(.geometry-stage:not(.geometry-live))>#loading{display:none;}
+.geometry-stage:not(.geometry-live)>#loading{display:none;}
 /* The count fills in once the scene runs: until then its line is kept, so the stage below does not move. */
 .demo-frame .shape-count:empty::before{content:"0 shapes";visibility:hidden;}
 @media(max-width:820px){
@@ -51,6 +51,5 @@ canvas:active{cursor:grabbing;}
 .demo-frame .presets{flex-direction:row;flex-wrap:wrap;}
 .demo-frame .presets button{text-align:left;}
 .demo-frame .info{pointer-events:auto;}
-.demo-frame #loading{inset:0 0 auto;height:240px;}
 }
 }
