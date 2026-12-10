@@ -18,8 +18,8 @@
 // The analytic Filmic round trip is exact up to rounding before the buffer clamp. With D65,
 // cyan needs a negative scene red. Clipping it adds 1.37/255 red. Filament's default 32^3
 // RGB10_A2 grading LUT interpolates in LogC across the EVILS knee. Simulated camera round trips
-// give p95 error <= 0.85/255 for max channel <= 225, 2.9/255 at 240 and 19.6/255 at 255,
-// peaking at 103/255 for yellow (255,255,0 -> 250,252,104). For near-neutral highlights
+// give p95 error <= 0.85/255 for max channel <= 225, about 3/255 at 240 and 18/255 at 255,
+// peaking near 100/255 for yellow (255,255,0 -> 250,252,104). For near-neutral highlights
 // (max >= 235, max - min <= 30), p95 max-channel error rises from 0.36/255 with per-channel
 // Filmic to 6.1/255 with EVILS. Grey 248 -> 244,249,244. Warm (255,240,200) -> (248,240,204).
 // With .dimensions(64) the near-neutral p95 falls to 2.65/255 in simulation. Measure these
