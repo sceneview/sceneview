@@ -220,7 +220,7 @@ fun XRAugmentedView() {
 
 ### Approach 3: Mixed — SceneView panels + SceneCore native entities
 
-Like Approach 1, the SceneView panel here has not been validated on the XR emulator or a headset; the SceneCore entity uses the stable Jetpack XR API.
+Like Approach 1, the SceneView panel here has not been validated on the XR emulator or a headset; the SceneCore entity uses the stable Jetpack SceneCore API.
 
 Use SceneView for complex 3D viewports alongside SceneCore's native `GltfModelEntity`
 for standalone objects in the XR scene graph. `GltfModel.create` is a `suspend` call, so load
