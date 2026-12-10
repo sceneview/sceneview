@@ -1,0 +1,42 @@
+# SceneView Starter (Android)
+
+The smallest SceneView app: one Compose screen that shows a glTF model with an orbit camera.
+Start here if you are new to SceneView; the [demo app](../android-demo/) shows everything else.
+
+## Run it
+
+From the repository root, with a device or emulator connected:
+
+```bash
+./gradlew :samples:android-starter:installDebug
+```
+
+Or open the repository in Android Studio and run the `samples.android-starter` configuration.
+
+The whole app is [`MainActivity.kt`](src/main/java/io/github/sceneview/sample/starter/MainActivity.kt):
+
+```kotlin
+SceneView(modifier = Modifier.fillMaxSize()) {
+    rememberModelInstance(modelLoader, MODEL_URL)?.let { instance ->
+        ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
+    }
+}
+```
+
+## Use it in your own app
+
+1. Add the published artifact, at the version shown in the [repository README](../../README.md#quick-start),
+   instead of `project(":sceneview")`:
+
+   ```kotlin
+   implementation("io.github.sceneview:sceneview:<version>")
+   ```
+
+2. Copy `MainActivity.kt`. It needs Compose (`activity-compose`, `ui`, `foundation`), `compileSdk = 37`,
+   `minSdk = 24` and JVM target 21, like this module's [`build.gradle.kts`](build.gradle.kts).
+3. To use your own model, put a `.glb` in `src/main/assets/models/` and load `"models/your_model.glb"`.
+
+Next steps: [quickstart](https://sceneview.dev/docs/quickstart/), [AR with `ARSceneView`](https://sceneview.dev/docs/codelabs/codelab-ar-compose/),
+and [troubleshooting](https://sceneview.dev/docs/troubleshooting/).
+
+The Toy Car model is from the [Khronos glTF Sample Assets](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ToyCar), CC0 1.0.
