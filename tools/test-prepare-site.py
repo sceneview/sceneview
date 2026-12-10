@@ -1,5 +1,6 @@
 """Build-time GitHub data must never depend on a visitor's browser, and deployed CSS and JS URLs carry the deploy's version."""
 from html.parser import HTMLParser
+import hashlib
 import importlib.util
 import os
 from pathlib import Path
@@ -244,6 +245,59 @@ class AssetVersionTests(unittest.TestCase):
                 (checkout / tree / 'index.html').write_text(page)
             # A run on another --source, like tools/test-home-journey.cjs's, leaves the checkout's trees alone.
             self.assertEqual(run('--source', 'other'), [True, True, False])
+
+
+class ShareImageTests(unittest.TestCase):
+    """The CDN and the social networks keep a share image per URL: the URL carries a hash of the image."""
+
+    def test_share_images_carry_a_hash_of_the_file(self):
+        card = b'\x89PNG card'
+        digest = hashlib.sha256(card).hexdigest()[:12]
+        page = ('<meta property="og:image" content="https://sceneview.dev/og-image.png">\n'
+                '<meta property="og:image:alt" content="https://sceneview.dev/og-image.png">\n'
+                '<meta name="twitter:image" content="https://sceneview.dev/og-image.png?v=old">\n'
+                '<meta property="og:image" content="https://sceneview.dev/missing.png">\n'
+                '<meta property="og:image" content="https://example.com/og-image.png">\n'
+                '<img src="/og-image.png">')
+        with tempfile.TemporaryDirectory() as directory:
+            # The deploy layout: the site and the web demo are two trees; the web demo's card is a file of the site.
+            checkout = Path(directory)
+            root, demo = checkout / 'website-static', checkout / 'web-demo-site'
+            root.mkdir(); demo.mkdir()
+            (root / 'og-image.png').write_bytes(card)
+            (root / 'index.html').write_text(page)
+            (demo / 'index.html').write_text(page)
+            (checkout / 'gradle.properties').write_text('VERSION_NAME=9.8.7\n')
+            (checkout / 'DEPRECATION.md').write_text('| `SceneViewSwift` | x | 4.68.0 |\n| SceneView Demo for iOS | x | 4.68.0 |\n')
+            (checkout / 'libs.versions.toml').write_text('filamentWeb = "1.72.1"\n')
+            with patch.dict(os.environ, {'GITHUB_STARS': ''}):
+                site.prepare(root, checkout / 'gradle.properties', checkout / 'DEPRECATION.md', checkout / 'libs.versions.toml', demo, TOKEN)
+            for html in (root / 'index.html', demo / 'index.html'):
+                with self.subTest(page=str(html.relative_to(checkout))):
+                    self.assertEqual(html.read_text(), page
+                                     .replace('og:image" content="https://sceneview.dev/og-image.png"', f'og:image" content="https://sceneview.dev/og-image.png?v={digest}"')
+                                     .replace('og-image.png?v=old', f'og-image.png?v={digest}'))
+            # A second deploy of the same image keeps the URL; a new image is a new URL.
+            site.version_tree(root, 'fedcba987654')
+            self.assertIn(f'og-image.png?v={digest}"', (root / 'index.html').read_text())
+            (root / 'og-image.png').write_bytes(card + b'!')
+            site.version_tree(root, TOKEN)
+            self.assertNotIn(digest, (root / 'index.html').read_text())
+
+    def test_every_page_names_its_share_image_in_the_stamped_form(self):
+        pages = [p for p in (REPO / 'website-static').rglob('*.html') if 'og:image"' in p.read_text(encoding='utf-8')]
+        self.assertGreater(len(pages), 40)
+        for page in pages + [REPO / 'samples/web-demo/site/index.html']:
+            text = page.read_text(encoding='utf-8')
+            for tag in re.findall(r'<meta\b[^>]*\b(?:property|name)="(?:og|twitter):image"[^>]*>', text):
+                with self.subTest(page=str(page.relative_to(REPO)), tag=tag):
+                    self.assertRegex(tag, site.SHARE_IMAGE)
+                    self.assertTrue((REPO / 'website-static' / site.SHARE_IMAGE.search(tag)[2]).is_file())
+            # The card's alt text says what the image shows, the same on every page that shares it.
+            if 'content="https://sceneview.dev/og-image.png"' in text:
+                for alt in re.findall(r'<meta (?:property="og:image:alt"|name="twitter:image:alt") content="([^"]*)"', text):
+                    with self.subTest(page=str(page.relative_to(REPO)), alt=alt):
+                        self.assertEqual(alt, 'Night Circuit: a concept car on a wet start grid under floodlights, rendered by SceneView Web')
 
 
 if __name__ == '__main__':
