@@ -518,6 +518,18 @@ test('the playground code tabs reuse the site pill tabs and its poster shows the
   assert.equal(tabs.length, 2);
   for (const tab of tabs) assert.match(tab, /type="button" class="code-tab-btn"[^>]*role="tab"/);
   assert.match(css, /\n\.code-tabs-inline\{display:flex;[^}]*\}\n\.code-tab-btn\{[^}]*\}\n\.code-tab-btn\[aria-selected="true"\]\{/);
+  // The gesture words appear once the scene answers: until then their place is kept, so the credit beside them wraps
+  // the same way and a narrow stage does not grow when the scene appears.
+  assert.match(playground, /<div class="stage-bottom"><span data-gesture-hint><\/span>/);
+  // The place kept is the very text the device will show, fine or coarse pointer, as spatial.js picks it.
+  const reserve = css.match(/\n\.stage-bottom>\[data-gesture-hint\]:empty::before\{content:"([^"]+)";visibility:hidden;\}\n@media\(pointer:coarse\)\{\.stage-bottom>\[data-gesture-hint\]:empty::before\{content:"([^"]+)";\}\}\n\.stage-bottom a\{text-align:right;/);
+  const fine = reserve && [, reserve[1]], coarse = reserve && [, reserve[2]];
+  assert.ok(fine && coarse, 'the hint keeps its place before the scene answers');
+  const hint = read('assets/spatial.js').match(/matchMedia\('\(pointer: coarse\)'\)[\s\S]*?hint\.textContent = coarse \? '([^']+)' : '([^']+)';/);
+  assert.deepEqual([coarse[1], fine[1]], [hint[1], hint[2]]);
+  // Up to 1000 px the stage is narrow: the credit takes its own row under them, not a column beside them.
+  const narrow = css.slice(css.indexOf('\n@media(max-width:1000px){'), css.indexOf('\n@media(max-width:760px){'));
+  assert.match(narrow, /\n\.stage-bottom\{flex-wrap:wrap;\}\n\.stage-bottom a\{max-width:none;margin-left:auto;\}\}\n?$/);
   assert.match(css, /\.playground-code \.code-tabs-inline\{margin-bottom:var\(--space-12\);\}/);
   // The page opens on the phoenix; its poster, credit and canvas label say so.
   assert.match(playground, /<option value="phoenix" selected data-src="\/web-demo\/models\/phoenix_bird\.glb"/);
