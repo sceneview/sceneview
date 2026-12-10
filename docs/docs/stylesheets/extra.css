@@ -22,6 +22,10 @@ body { background:var(--page); color:var(--text); }
 .docs-tools .md-search { color:var(--text); }
 .site-footer { box-sizing:border-box; }
 .md-nav__source, .md-nav--primary .md-nav__title { background:var(--surface); color:var(--text); }
+/* The drawer's source row is a plain link (partials/source.html: no GitHub stats fetch), so it gets the
+   drawer rows' height and inset itself instead of Material's two-line component layout. */
+.md-nav__source { padding:0; }
+.md-nav__source .md-source { display:flex; align-items:center; min-height:var(--size-target); padding:0 var(--space-16); font:var(--web-small); color:var(--text); }
 @media (min-width:76.25em) {
   /* The sidebar title scrolls with its list: nothing sticks over the links, so no link is ever cut. */
   .md-nav--primary > .md-nav__title { position:static; background:var(--page); box-shadow:none; padding:var(--space-8) var(--space-12);
