@@ -1,4 +1,4 @@
 <!-- category: Fixed -->
 - **Website: home app journey.** Show an Android catalogue and an explicitly labelled AR montage with shared Graphite/Pearl selection, an aligned material reveal and a single desktop preview sequence. Refine light-theme frames, camera controls and GitHub spacing while preserving keyboard access and reduced motion.
-- **Website: its analytics store no cookies.** They are kept apart from the SDK telemetry.
+- **Website: analytics store no cookies and stay apart from the SDK's telemetry.**
 - **Website coherence.** Correct the product count; keep home previews, app captures and logos visible; preserve page scrolling over the home canvas; align comparison, select, support and copy controls; frame demo thumbnails and production logos; restore Shopify brand styling and a return link. Keep the web demo loading surface visible until the initial model, textures and lighting are ready.

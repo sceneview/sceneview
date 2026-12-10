@@ -504,11 +504,39 @@ class PublicContentTests(unittest.TestCase):
         # A named look or theme is a new one, with the article the sentence already has; cobalt in any spelling is blue.
         for note, expected in (('- Demo app: the settings offer a new "Atelier" look.', 'Demo app: the settings offer a new look.'),
                                ('- Demo app: A new "Atelier" look ships.', 'Demo app: A new look ships.'),
-                               ('- Demo app: a "Night" theme joins the settings.', 'Demo app: a new theme joins the settings.'),
+                               ('- Demo app: a "Night" theme joins the settings.', 'Demo app: a theme joins the settings.'),
+                               ('- Demo app: the "Dark" theme is the default.', 'Demo app: the theme is the default.'),
+                               ('- Demo app: a calmer "Atelier" look.', 'Demo app: a calmer look.'),
+                               ('- Demo app: its "Atelier" look is calmer.', 'Demo app: its look is calmer.'),
+                               ('- Demo app: the icon is Cobalt blue.', 'Demo app: the icon is blue.'),
                                ('- Demo: new "Atelier" look — ink primary actions on paper.', 'Demo: a new look.'),
                                ('- Demo app: the icon is cobalt-blue.', 'Demo app: the icon is blue.'),
                                ('- Demo app: Cobalt tints the cards.', 'Demo app: Blue tints the cards.')):
             self.assertEqual(h(note), expected, note)
+        # Third review: an address is read only when it is a path, every API name keeps the note, a privacy page or
+        # banner is presentation, a bold label is a scope, and the design's own words make a note the demo's.
+        for note in ('- `ARSceneView` loads its default environment from sceneview.dev.',
+                     '- `HDRLoader` reads the sceneview.dev environments.', '- `Scene` reads sceneview.dev models.',
+                     '- `Node.worldScale` matches the sceneview.dev playground.', '- `SceneView { }` matches the website.',
+                     '- `engine.destroy()` frees what the website loaded.', '- `io.github.sceneview.Scene` matches the website.',
+                     '- `GA_MEASUREMENT_ID` is read once on the home page.', '- `rememberModel()` loads sceneview.dev models.',
+                     '- `ModelLoader.load(url)` loads sceneview.dev models.', '- `NodeList<ModelNode>` lists the website models.',
+                     '- Models load from `https://sceneview.dev/models/robot.glb` with CORS.',
+                     '- Website: consent is asked before analytics load.', '- Website: telemetry stays off in the docs.',
+                     '- Website: cookies are set only after you accept.', '- Website: no personal data leaves the page.',
+                     '- Website: GDPR requests go to one address.',
+                     '- Text nodes accept custom typefaces.'):
+            self.assertEqual(h(note), note[2:], note)
+        for note in ('- Use the new logo across `sceneview.dev`.', '- The `playground` tab bar is calmer.',
+                     '- Website: the cookie banner has rounded corners and a new font.',
+                     '- Website: the privacy page has a new hero.', '- The home page\'s consent banner uses Geist and a 12 px radius.',
+                     '- **Demo app.** Titles use Geist (downloadable fonts with system fallbacks).',
+                     '- New "Atelier" look — ink primary actions on paper, hairline cards.'):
+            self.assertIsNone(h(note), note)
+        site = hook.changelog_pages('## v3.6.0 — 2026-03-26\n### Website\n- New hero with a parallax cube. The docs link moved '
+                                    'to the footer.\n- Website: the privacy policy names every cookie.\n')['changelog/3.6.md']
+        self.assertNotIn('parallax', site)
+        self.assertIn('\n- The privacy policy names every cookie.\n', site)
         page = hook.changelog_pages('## v3.6.0 — 2026-03-26\n### Website\n- Fix Docs 404 (redirect page).\n'
                                     '- Website: the privacy page lists every cookie.\n- Removed Three.js from every page.\n'
                                     '### Fixed\n- Fixed: adb reconnects to the phone.\n- Fixed: arcore sessions resume.\n'
