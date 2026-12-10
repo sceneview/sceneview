@@ -12,6 +12,9 @@ A GLB authored in meters appears at real size when you omit `scaleToUnits`.
 Use `ARSceneView` for a Compose catalog where users can choose, arrange and remove several pieces in the same room.
 The 2.x `ARScene` composable became `ARSceneView` in 4.x.
 
+!!! note "Upgrading from SceneView 2.x?"
+    SceneView 4.x renames `ARScene` to `ARSceneView` (and `Scene` to `SceneView`) and declares child nodes inside the composable content block. See the [Migration guide](../migration.md).
+
 ## Place a chair at real size
 
 Move the phone until the reticle locks onto the floor, then tap where the chair should stand. `instantPlacement = false` waits for a tracked plane. The anchor follows that spot as ARCore refines its estimate, and `centerOrigin` aligns the bottom of the chair with the surface.
@@ -49,7 +52,8 @@ fun PlaceChair() {
 
 ### Check the model against the catalog dimensions
 
-A 2.1 m sofa should span 2.1 scene units along its long axis. Setting `scaleToUnits = 1f` fits its longest dimension inside a one-meter cube. Leave that parameter out and keep the parent nodes at unit scale.
+!!! tip "Keep real-world scale"
+    A 2.1 m sofa should span 2.1 scene units along its long axis. Setting `scaleToUnits = 1f` fits its longest dimension inside a one-meter cube. Leave `scaleToUnits` out and keep parent nodes at unit scale.
 
 - **GLB or glTF.** Export in meters. If a 210 cm sofa measures 210 m after loading, convert centimeters to meters in the authoring tool and re-export. A correctly exported sofa already measures 2.1 m.
 - **Unitless meshes.** For an OBJ authored in centimeters, use `rememberModelInstance(modelLoader, "models/sofa.obj", unit = ModelUnit.Centimeters)` with `import io.github.sceneview.core.model.ModelUnit`. The override applies to STL, OBJ and mesh PLY. The loader assumes millimeters for these formats by default, honors a 3MF file's declared unit and always reads glTF in meters.
@@ -59,7 +63,8 @@ A 2.1 m sofa should span 2.1 scene units along its long axis. Setting `scaleToUn
 
 `groundShadows = true` is the default in `PlacementScene`. While the plane grid is visible, its receiver catches the chair's shadow. When the grid fades after placement, SceneView adds a `ShadowReceiverPlaneNode` to each detected plane. Its invisible quad follows the plane's pose and extents and darkens the camera image only where the virtual chair casts a shadow.
 
-In a custom `ARSceneView`, keep the grid's receiver, or set `planeRenderer = false` and declare `ShadowReceiverPlane(plane = plane)` for each tracked plane. Use one receiver per plane. Shadows need a shadow-casting directional light, which `ARSceneView` drives with ARCore's `ENVIRONMENTAL_HDR` light estimation by default. You can change `config.lightEstimationMode` in `sessionConfiguration`.
+!!! info "Custom ARSceneView shadows"
+    In a custom `ARSceneView`, keep the grid's receiver, or set `planeRenderer = false` and declare `ShadowReceiverPlane(plane = plane)` for each tracked plane. Use one receiver per plane. Shadows need a shadow-casting directional light, which `ARSceneView` drives with ARCore's `ENVIRONMENTAL_HDR` light estimation by default. You can change `config.lightEstimationMode` in `sessionConfiguration`.
 
 ## Choose, move and remove catalog pieces
 
@@ -205,13 +210,17 @@ dependencies {
 
 - Put `chair.glb` and `sofa.glb` in `app/src/main/assets/models/`. Check their dimensions against the product specifications before testing AR.
 - Declare `android.permission.CAMERA` in the manifest and grant it at runtime. Test on an ARCore-supported device with Google Play Services for AR.
-- For an AR-required app, declare the `android.hardware.camera.ar` feature and set application metadata `com.google.ar.core` to `required`. `arsceneview` already declares it `optional`, so add `tools:replace="android:value"` on that `<meta-data>` (with `xmlns:tools` on `<manifest>`), or the manifest merger fails ([AR required setup](../quickstart.md#ar-manifest)). For an optional AR preview, set the feature's `android:required="false"`, use metadata value `optional` and keep the catalog available on unsupported devices. [Android AR setup](https://developers.google.com/ar/develop/java/enable-arcore)
+- For an optional AR preview, set `android:required="false"` on `android.hardware.camera.ar`, use metadata value `optional`, and keep the catalog available on unsupported devices. [Android AR setup](https://developers.google.com/ar/develop/java/enable-arcore)
+
+!!! warning "Manifest merger for AR-required apps"
+    For an AR-required app, declare the `android.hardware.camera.ar` feature and set application metadata `com.google.ar.core` to `required`. Because `arsceneview` already declares it `optional`, add `tools:replace="android:value"` on that `<meta-data>` (with `xmlns:tools` on `<manifest>`), or the manifest merger fails ([AR required setup](../quickstart.md#ar-manifest)).
 
 For project setup, basic hit testing and plane visualization, see the [Android quickstart](../quickstart.md), [tap-to-place recipe](tap-to-place-ar-compose.md) and [plane detection recipe](ar-plane-detection-compose.md).
 
 ## Android apps built with SceneView
 
-Will It Fit shows a simple model of an object at the size you enter, to check whether it fits. 3D AR Viewer opens GLB, glTF and other 3D files and places them in AR. [Will It Fit on Google Play](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit) · [3D AR Viewer on Google Play](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera)
+- **[Will It Fit on Google Play](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit)** shows a simple model of an object at the size you enter, to check whether it fits.
+- **[3D AR Viewer on Google Play](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera)** opens GLB, glTF and other 3D files and places them in AR.
 
 ## Which approach is easiest?
 
