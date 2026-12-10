@@ -10,7 +10,7 @@ description: "SceneView {{ sceneview_version }} ships SceneViewer, a commonMain 
 Use **SceneView** to show a GLB inside a Compose Multiplatform screen on Android and desktop.
 Add `io.github.sceneview:sceneview-compose:{{ sceneview_version }}` to `commonMain` and call `SceneViewer` from shared Kotlin code.
 Both targets render with Filament. The desktop JVM viewer is **Alpha**, uses filament-kmp and requires **JDK 21+**. Test it on each desktop OS you ship.
-On iOS, the same composable displays a placeholder unless the host app supplies a RealityKit bridge, and RealityKit does not read GLB.
+On iOS, the same composable displays a placeholder unless the host app supplies a RealityKit bridge.
 
 ## Add the viewer
 
@@ -78,7 +78,7 @@ The sample builds against the SDK source. In your own app, use the published Mav
 
 ## What iOS gets
 
-The iOS implementation draws a visible notice until the host registers `SceneViewerBridge.factory`. Register it before the first composition. Compose then calls the factory to create and update the native `UIView` that renders the scene. The retained RealityKit host uses SceneViewSwift, whose final release was `v4.68.0`. Adding the Maven dependency alone gives an iOS app no renderer. RealityKit reads `.usdz` and `.reality` only, so the GLB above does not load on iOS even with the bridge registered. [iOS implementation](https://github.com/sceneview/sceneview/blob/main/sceneview-compose/src/iosMain/kotlin/io/github/sceneview/compose/SceneViewer.ios.kt) · [Bridge contract](https://github.com/sceneview/sceneview/blob/main/sceneview-compose/src/iosMain/kotlin/io/github/sceneview/compose/SceneViewerBridge.kt) · [Apple SDK end of life](end-of-life.md)
+The iOS implementation draws a visible notice until the host registers `SceneViewerBridge.factory`. Register it before the first composition. Compose then calls the factory to create and update the native `UIView` that renders the scene. The retained RealityKit host uses SceneViewSwift, whose final release was `v4.68.0`. Adding the Maven dependency alone gives an iOS app no renderer. With the bridge, the retained host (SceneViewSwift 4.65.0 to 4.68.0) opens a GLB through its own glTF importer, since RealityKit itself does not read glTF; morph targets show the base shape. [iOS implementation](https://github.com/sceneview/sceneview/blob/main/sceneview-compose/src/iosMain/kotlin/io/github/sceneview/compose/SceneViewer.ios.kt) · [Bridge contract](https://github.com/sceneview/sceneview/blob/main/sceneview-compose/src/iosMain/kotlin/io/github/sceneview/compose/SceneViewerBridge.kt) · [Apple SDK end of life](end-of-life.md)
 
 ## What else can I share?
 
