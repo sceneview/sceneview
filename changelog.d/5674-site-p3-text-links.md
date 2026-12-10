@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Website and docs: text and link fixes from the final audit.** The home page names Will It Fit by its Play title; the `/use-cases.html` samples use US spellings; `/playground.html` says "1 matching sample."; `/web.html` says "Pinch to zoom." on touch screens; `/view.html`'s category chips follow the sections; a demo's `/open/` page no longer links back to itself; in the docs, the nodes index no longer repeats "Table of contents", #4396 links to its pull request, and Rajawali is listed as inactive since April 2023.
