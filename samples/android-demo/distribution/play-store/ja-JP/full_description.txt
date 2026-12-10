@@ -23,7 +23,7 @@ SceneViewは、Jetpack Compose・ウェブ向けのオープンソースの3D・
 
 開発者向け
 
-画面上の3Dモデルは1つのcomposable、AR配置は1回の呼び出しです。作りたいものに近い画面を探し、GitHubにあるコードを自分のプロジェクトにコピーしてください。SDK、サンプル、このアプリはオープンソースです。SceneViewのGitHubスターは1,300を超え、500を超える公開リポジトリが依存関係として宣言しています。
+画面上の3Dモデルは1つのcomposable、AR配置は1回の呼び出しです。作りたいものに近い画面を探し、GitHubにあるコードを自分のプロジェクトにコピーしてください。SDK、サンプル、このアプリはオープンソースです。SceneViewのGitHubスターは1,400を超えています。
 
 github.com/sceneview/sceneview
 
