@@ -188,7 +188,9 @@ neither does Quick Look, even though it is the format 3D printing standardised
 on.
 
 SceneViewSwift added glTF 2.0 in 4.65.0. Bundle a GLB on its own or keep a
-`.gltf` file with any buffers and images it references.
+`.gltf` file with any buffers and images it references. Morph targets show their
+base shape, point and line primitives are skipped, and a file that requires Draco
+or meshopt throws `UnsupportedModelExtensionError`: re-export it uncompressed.
 
 **Always reason about the unit.** STL, OBJ and PLY store bare numbers with no
 unit: a slicer STL means millimetres, a photogrammetry OBJ means metres.

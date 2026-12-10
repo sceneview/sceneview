@@ -21,24 +21,26 @@ public final class SceneViewerConfiguration: NSObject {
 
     // MARK: Model — at most one of the three is set
 
-    /// Bundle resource path, e.g. `"models/helmet.usdz"`.
+    /// Bundle resource path, e.g. `"models/helmet.usdz"` or `"models/fox.glb"`.
     ///
-    /// **RealityKit loads `.usdz` and `.reality` only.** A glTF / GLB path — which is
-    /// what the same code loads on Android — throws, and the failure is logged rather
-    /// than rendered: the viewport keeps showing the environment, exactly as it looks
-    /// while a load is still in flight. Convert with `tools/convert-usdz.sh`.
+    /// USD and `.reality` go to RealityKit; `.glb` / `.gltf` go to SceneViewSwift's own
+    /// glTF importer (since 4.65.0), which shows morph targets in their base shape and
+    /// rejects files that require Draco or meshopt. A failed load is logged rather than
+    /// rendered: the viewport keeps showing the environment, exactly as it looks while a
+    /// load is still in flight.
     @objc public var modelAssetPath: String?
 
-    /// Absolute `http` / `https` URL of a `.usdz` / `.reality` file.
+    /// Absolute `http` / `https` URL of a self-contained model: USDZ, `.reality` or GLB.
     @objc public var modelURLString: String?
 
-    /// Model bytes already in memory. Must be a self-contained `.usdz` / `.reality`.
+    /// Model bytes already in memory: a self-contained USDZ, `.reality` or GLB.
     @objc public var modelBytes: Data?
 
     /// Extension used for the temporary file ``modelBytes`` is written to.
     ///
-    /// RealityKit dispatches on the file extension, so bytes with the wrong one fail to
-    /// load however valid they are. Default `"usdz"`.
+    /// The loader dispatches on the file extension, falling back to sniffing the bytes, so
+    /// bytes with the wrong one can fail to load however valid they are. Default `"usdz"`;
+    /// use `"glb"` for GLB bytes.
     @objc public var modelBytesFileExtension: String = "usdz"
 
     /// Several models at once, replacing the single-model fields above when non-empty.

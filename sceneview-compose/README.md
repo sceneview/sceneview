@@ -24,8 +24,9 @@ platform it covers.
 
 ### What is here
 
-- Load glTF 2.0 (`.gltf` or `.glb`) from an asset, bytes, or a URL on Android,
-  desktop, and the retained iOS host. Use a bundled asset for glTF with separate buffers or textures.
+- Load glTF 2.0 on Android, desktop, and the retained iOS host: a GLB (or a self-contained
+  `.gltf`) from bytes or a URL, and any glTF from an asset. Use a bundled asset for glTF with
+  separate buffers or textures.
 - Orbit camera with hoistable, saveable state
 - A directional key light and an environment (default, flat colour, or HDR)
 - Tap hit-testing against the model
@@ -52,7 +53,7 @@ no honest common shape.
 | Platform | Renderer | Status |
 |---|---|---|
 | Android | Filament, via `io.github.sceneview.SceneView` | ✅ implemented |
-| iOS | RealityKit, via `SceneViewSwift` | SceneViewSwift reached [end of life](../DEPRECATION.md) at 4.68.0. Register the host once per app. |
+| iOS | RealityKit, via `SceneViewSwift` | Implemented. SceneViewSwift reached [end of life](../DEPRECATION.md) at 4.68.0. Register the host once per app. |
 | Desktop (JVM) | Filament, via filament-kmp (Maven). Offscreen readback → Skia. **JDK 21+** | ✅ implemented |
 
 Unimplemented platforms render a visible placeholder naming the platform and the reason,
