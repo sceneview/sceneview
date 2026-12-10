@@ -187,7 +187,7 @@ fun FurnitureCatalog() {
 ```
 
 - **Drag with one finger.** The model leaves `isPositionEditable` at its default of `false`, so the drag reaches its editable `AnchorNode`. The anchor's `moveHitTest` accepts only hits inside a tracked upward-facing plane. When the drag ends, the node re-anchors on the last valid plane, or at its world pose if a plane anchor is unavailable.
-- **Twist with two fingers.** The model's built-in rotation gesture turns around its local Y axis. On an upward-facing plane, an upright model turns around the room's vertical axis. While you drag, the anchor takes the pose of each plane hit, so its heading can change; the model keeps its own twist relative to the anchor.
+- **Twist with two fingers.** The model's built-in rotation gesture turns around its local Y axis. On an upward-facing plane, an upright model turns around the room's vertical axis. While you drag, the anchor takes the pose of each plane hit, so its heading can change, and the piece keeps that heading after release because the node re-anchors at its current pose. The model keeps its own twist relative to the anchor.
 - **Keep the size fixed.** Both editable nodes set `isScaleEditable = false`. A pinch can otherwise reach an editable parent. `editableScaleRange` limits the range when resizing is enabled.
 - **Remove one piece.** Removing its entry takes that keyed `AnchorNode` out of composition and detaches the anchor it currently owns, including a replacement from a drag. The other pieces keep their anchors.
 
@@ -205,7 +205,7 @@ dependencies {
 
 - Put `chair.glb` and `sofa.glb` in `app/src/main/assets/models/`. Check their dimensions against the product specifications before testing AR.
 - Declare `android.permission.CAMERA` in the manifest and grant it at runtime. Test on an ARCore-supported device with Google Play Services for AR.
-- For an AR-required app, declare the `android.hardware.camera.ar` feature and set application metadata `com.google.ar.core` to `required`. `arsceneview` already declares it `optional`, so add `tools:replace="android:value"` on that `<meta-data>` (with `xmlns:tools` on `<manifest>`), or the manifest merger fails ([AR required setup](../quickstart.md)). For an optional AR preview, set the feature's `android:required="false"`, use metadata value `optional` and keep the catalog available on unsupported devices. [Android AR setup](https://developers.google.com/ar/develop/java/enable-arcore)
+- For an AR-required app, declare the `android.hardware.camera.ar` feature and set application metadata `com.google.ar.core` to `required`. `arsceneview` already declares it `optional`, so add `tools:replace="android:value"` on that `<meta-data>` (with `xmlns:tools` on `<manifest>`), or the manifest merger fails ([AR required setup](../quickstart.md#ar-manifest)). For an optional AR preview, set the feature's `android:required="false"`, use metadata value `optional` and keep the catalog available on unsupported devices. [Android AR setup](https://developers.google.com/ar/develop/java/enable-arcore)
 
 For project setup, basic hit testing and plane visualization, see the [Android quickstart](../quickstart.md), [tap-to-place recipe](tap-to-place-ar-compose.md) and [plane detection recipe](ar-plane-detection-compose.md).
 

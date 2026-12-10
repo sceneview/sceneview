@@ -89,7 +89,7 @@ For a filled footprint, read `plane.polygon` while processing the frame. Its ver
 ## Android checklist
 
 - On an ARCore-supported device, install Google Play Services for AR and grant `android.permission.CAMERA` at runtime.
-- For an AR-required app, declare the `android.hardware.camera.ar` feature and application metadata `com.google.ar.core` with value `required`. `arsceneview` already declares it `optional`, so add `tools:replace="android:value"` on that `<meta-data>` (with `xmlns:tools` on `<manifest>`), or the manifest merger fails ([AR required setup](../quickstart.md)). Use `android:required="false"` and metadata value `optional` when the app also works without AR.
+- For an AR-required app, declare the `android.hardware.camera.ar` feature and application metadata `com.google.ar.core` with value `required`. `arsceneview` already declares it `optional`, so add `tools:replace="android:value"` on that `<meta-data>` (with `xmlns:tools` on `<manifest>`), or the manifest merger fails ([AR required setup](../quickstart.md#ar-manifest)). Use `android:required="false"` and metadata value `optional` when the app also works without AR.
 - Both examples use built-in geometry and materials. You can run them with an empty app assets folder.
 
 See the [Android quickstart](../quickstart.md), [AR Compose codelab](../codelabs/codelab-ar-compose.md), [tap-to-place recipe](tap-to-place-ar-compose.md) and [Geospatial anchors](arcore-geospatial-compose.md).
