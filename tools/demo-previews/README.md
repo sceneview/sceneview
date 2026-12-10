@@ -207,6 +207,7 @@ b1dc1dc59:samples/android-demo/src/main/res/drawable-nodpi/<name>.webp`, decoded
 The iOS demo reads the same art from `samples/ios-demo/SceneViewDemo/Assets.xcassets/
 preview_<scene_id>.imageset/` — one universal JPEG per appearance (`preview_<id>.jpg` for
 light, `preview_<id>_dark.jpg` for dark; no 1x/2x/3x scales), 800×640 like the Android cards.
+When both appearances are the same pixels (`cosmos`, `splat_preview`, `materials`, `lighting`), the imageset holds the light JPEG only.
 `DemoItem.previewImageName` (in `Views/Home/DemoMediaCard.swift`) is the only lookup: `preview_` + the scene's `@sceneId` with
 hyphens turned into underscores, so an imageset whose name matches no `@sceneId` is never
 drawn. `--format jpg` writes the same crop of the same raw as a JPEG (q85) instead of a WebP,

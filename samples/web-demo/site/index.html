@@ -22,7 +22,7 @@
     <meta property="og:image" content="https://sceneview.dev/og-image.png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="SceneView web demo: 3D in the browser">
+    <meta property="og:image:alt" content="Night Circuit: a concept car on a wet start grid under floodlights, rendered by SceneView Web">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="SceneView web demo: 3D in your browser">
     <meta name="twitter:description" content="Realistic 3D models in a photo studio, geometry, lights, animation, physics and spatial audio, in the browser.">
@@ -33,10 +33,13 @@
     <link rel="preload" href="models/kitchenaid_stand_mixer.glb" as="fetch" crossorigin>
 
     <!-- Filament.js WASM engine — self-hosted (never an external CDN, see issue #1586).
-         filament.js resolves filament.wasm relative to its own directory (js/filament/). -->
-    <script src="js/filament/filament.js"></script>
-    <!-- SceneView.js — staged from website-static/js/sceneview.js (see README). -->
-    <script src="js/sceneview.js"></script>
+         filament.js resolves filament.wasm relative to its own directory. The engine and the
+         viewer load from the site root, the URLs the home page and the Web page use, so a
+         visitor coming from them does not download them a second time (the Playground shares
+         the engine; it still loads the viewer as /js/sceneview.js?v=4.79.0). -->
+    <script src="/js/filament/filament.js"></script>
+    <!-- SceneView.js — website-static/js/sceneview.js (see README). -->
+    <script src="/js/sceneview.js"></script>
     <!-- Source-agnostic model catalog layer (Sketchfab | Icosa | Poly Haven | bundled samples). -->
     <script src="js/model-sources.js"></script>
 
@@ -971,16 +974,16 @@
                 <div class="geo-card">
                     <div class="geo-controls">
                         <label class="field-row"><span class="field-label">Upper link</span>
-                            <input type="range" id="dp-length1" min="0.2" max="0.6" step="0.01" value="0.45">
-                            <span class="slider-value" id="dp-length1-value">0.45 m</span>
+                            <input type="range" id="dp-length1" min="0.3" max="0.65" step="0.01" value="0.52">
+                            <span class="slider-value" id="dp-length1-value">0.52 m</span>
                         </label>
                         <label class="field-row"><span class="field-label">Lower link</span>
-                            <input type="range" id="dp-length2" min="0.2" max="0.6" step="0.01" value="0.40">
-                            <span class="slider-value" id="dp-length2-value">0.40 m</span>
+                            <input type="range" id="dp-length2" min="0.2" max="0.5" step="0.01" value="0.34">
+                            <span class="slider-value" id="dp-length2-value">0.34 m</span>
                         </label>
                         <label class="field-row"><span class="field-label">Gravity</span>
-                            <input type="range" id="dp-gravity" min="1.6" max="20" step="0.1" value="9.8">
-                            <span class="slider-value" id="dp-gravity-value">9.8 m/s&sup2;</span>
+                            <input type="range" id="dp-gravity" min="1.6" max="20" step="0.1" value="11.2">
+                            <span class="slider-value" id="dp-gravity-value">11.2 m/s&sup2;</span>
                         </label>
                     </div>
                     <div class="btn-row"><button id="dp-reset" class="geo-add-btn state">Reset and drop</button></div>
@@ -1152,6 +1155,11 @@
       // (generated from assets/catalog.json) stays the source of truth.
       // A `frontYaw` (degrees from glTF's +Z, as on /view's tiles, #4575) opens the
       // camera on the model's front three-quarter.
+      // An `animationBounds` box ({ min, max }, metres) holds every pose of the model's
+      // clip: the Animation tab frames it while the clip plays, since the viewer frames
+      // a model on its rest pose. The dragon's flight climbs five times its rest height;
+      // its box is website-static/assets/dragon-bounds.json, baked from this same file
+      // by tools/generate-hero-bounds.mjs.
       // Each card shows `thumbs/<file>.webp`, a 320 px square rendered from this page's
       // photo studio (light theme), so the previews match what a pick shows.
       var DEFAULT_MODEL = { name: 'KitchenAid stand mixer', file: 'kitchenaid_stand_mixer.glb' };
@@ -1168,7 +1176,8 @@
         { name: 'Vespa Primavera ET3', file: 'vespa_et3.glb', category: 'Vehicles & science', author: 'Nadia Ribitis', license: 'CC BY 4.0' },
         { name: 'Perseverance Mars rover', file: 'perseverance_rover.glb', category: 'Vehicles & science', author: 'NASA/JPL-Caltech', license: 'NASA media guidelines' },
         { name: 'Triceratops skeleton', file: 'triceratops_skeleton.glb', category: 'Vehicles & science', author: 'Smithsonian NMNH', license: 'CC0' },
-        { name: 'Animated dragon', file: 'animated_dragon.glb', category: 'Animated', author: 'LasquetiSpice', license: 'CC BY 4.0' },
+        { name: 'Animated dragon', file: 'animated_dragon.glb', category: 'Animated', author: 'LasquetiSpice', license: 'CC BY 4.0',
+          animationBounds: { min: [-3.156, -0.123, -3.328], max: [3.156, 5.027, 2.655] } },
         { name: 'Animated butterfly', file: 'animated_butterfly.glb', category: 'Animated', author: 'LasquetiSpice', license: 'CC BY 4.0' },
         { name: 'Phoenix', file: 'phoenix_bird.glb', category: 'Animated', author: 'NORBERTO-3D', license: 'CC BY 4.0' }
       ]).map(function(m) {
@@ -1242,6 +1251,8 @@
       function applyStudio() {
         if (!sceneViewInstance) return;
         sceneViewInstance.setStudio(studioOn && !studioSuspended ? currentTheme() : false);
+        // Turning the studio on or off frames the rest pose: a clip in flight keeps its path.
+        if (framedOnClip) frameAnimationBounds(framedOnClip, 0.85);
       }
 
       function setStudioOn(on) {
@@ -1254,10 +1265,12 @@
       }
 
       if (darkQuery) {
-        var onThemeChange = function() { if (studioOn && !studioSuspended) applyStudio(); };
+        var onThemeChange = function() { if (dpRunning) dpApplyTheme(); else if (studioOn && !studioSuspended) applyStudio(); };
         if (darkQuery.addEventListener) darkQuery.addEventListener('change', onThemeChange);
         else if (darkQuery.addListener) darkQuery.addListener(onThemeChange);
       }
+      // The pendulum's framing follows the stage's shape (a resize, a phone turned).
+      window.addEventListener('resize', function() { if (dpRunning) dpFrame(true); });
 
       // ---- Initialization ----
 
@@ -1358,7 +1371,7 @@
         loadingModelName.textContent = modelName || modelFile;
         try {
           // Keep the opaque loading surface until geometry, textures and lighting are ready.
-          var instance = await SceneView.create('scene-canvas', { iblUrl: 'environments/neutral_ibl.ktx', studio: studioOn ? currentTheme() : false });
+          var instance = await SceneView.create('scene-canvas', { studio: studioOn ? currentTheme() : false });
           sceneViewInstance = instance;
           // Test hook for the live-engine Playwright suite.
           window.sceneViewInstance = instance;
@@ -1397,6 +1410,9 @@
 
       // The name of the model on screen, for the caption.
       var currentModelName = null;
+      // The bounds of the clip the Animation tab frames whole (see setupAnimation), or null;
+      // any other model load frames its own rest pose and clears it.
+      var framedOnClip = null;
 
       /** Name and credit on the 3D view. `credit` may be empty. */
       function setCaption(name, credit) {
@@ -1409,6 +1425,7 @@
 
       function loadModel(url, name, credit) {
         if (!sceneViewInstance) return;
+        framedOnClip = null;
         showChip('Loading ' + (name || 'model') + '...');
         var frontYaw = curatedFrontYaw(url);
         var entry = curatedEntry(url);
@@ -2092,6 +2109,22 @@
       // Web face of Android's Animation demos. Loads an animated glTF model
       // and drives its keyframe/skinning animation through sceneview.js.
 
+      // Point the camera at a box that holds every pose of a clip: eye level with its
+      // centre, at the distance where the cylinder it sweeps over a full orbit fills
+      // `fill` of the view in height and in width (website-static/assets/hero-fit.js), so the
+      // whole flight stays in frame at every angle of the turntable.
+      function frameAnimationBounds(box, fill) {
+        var orbit = sceneViewInstance.getCameraOrbit();
+        var t = Math.tan(orbit.fov * Math.PI / 360) * fill;
+        var aspect = canvas.clientHeight > 0 ? canvas.clientWidth / canvas.clientHeight : 1;
+        var size = [0, 1, 2].map(function(i) { return box.max[i] - box.min[i]; });
+        var target = [0, 1, 2].map(function(i) { return (box.min[i] + box.max[i]) / 2; });
+        var sweep = Math.hypot(size[0], size[2]) / 2;
+        var tw = t * Math.max(0.1, aspect);
+        var radius = Math.max(sweep + size[1] / (2 * t), sweep * Math.sqrt(1 + 1 / (tw * tw)));
+        sceneViewInstance.setCameraOrbit({ target: target, radius: radius, height: target[1] });
+      }
+
       function setupAnimation() {
         var modelSelect = document.getElementById('anim-model-select');
         var status = document.getElementById('anim-status');
@@ -2107,6 +2140,9 @@
               currentModelName = entry ? entry.name : file;
               setCaption(currentModelName, entry ? entry.author + ' · ' + entry.license : '');
               sceneViewInstance.playAnimation(0, loop);
+              // loadModel() framed the rest pose; a clip that travels gets its whole path.
+              framedOnClip = (entry && entry.animationBounds) || null;
+              if (framedOnClip) frameAnimationBounds(framedOnClip, 0.85);
               status.textContent = 'Playing — clip 0' + (loop ? ' (looping)' : '');
             })
             .catch(function(err) {
@@ -2119,6 +2155,8 @@
         document.getElementById('anim-stop').addEventListener('click', function() {
           if (!sceneViewInstance) return;
           sceneViewInstance.stopAnimation();
+          // Back on the rest pose: frame it again, as on load.
+          if (framedOnClip) { sceneViewInstance.frameModel(); framedOnClip = null; }
           status.textContent = 'Stopped — rest pose.';
         });
       }
@@ -2275,6 +2313,12 @@
       var dpLink1Asset = null;   // upper link box (CDN sceneview.js asset)
       var dpLink2Asset = null;   // lower link box
       var dpPivotAsset = null;   // fixed hinge marker
+      var dpJointBob = null;     // the upper link's point mass, at its tip
+      var dpTipBob = null;       // the lower link's point mass, at the free tip
+      var dpGridAssets = [];     // the measuring grid, recoloured with the theme
+      var dpSavedBackground = null;
+      var dpWanted = false;      // the Physics tab is open
+      var dpRestoring = null;    // the default model's reload after the tab closed, until it lands
 
       // Build a fresh simulation from the current slider values. The pendulum
       // starts raised so the first frame already shows dramatic motion —
@@ -2286,9 +2330,11 @@
         return {
           // pivot fixed above the origin so the swinging mass stays framed.
           pivotX: 0, pivotY: 0.45, pivotZ: 0,
-          length1: l1, mass1: 1, angle1: DP_HALF_PI, omega1: 0,
-          length2: l2, mass2: 1, angle2: DP_HALF_PI * 0.6, omega2: 0,
-          gravity: g, damping: 0.04
+          // Release angles, masses and damping are the Android demo's (DoublePendulumDemo.kt):
+          // the heavier mass is the larger tip bob.
+          length1: l1, mass1: 1, angle1: DP_HALF_PI * 1.15, omega1: 0,
+          length2: l2, mass2: 1.6, angle2: DP_HALF_PI * 1.7, omega2: 0,
+          gravity: g, damping: 0.035
         };
       }
 
@@ -2416,32 +2462,135 @@
         var tip = dpTip(dpState);
         dpApplyLinkTransform(dpLink1Asset, pivot, joint);
         dpApplyLinkTransform(dpLink2Asset, joint, tip);
+        dpSetTransform(dpJointBob, joint, 0, [1, 1, 1]);
+        dpSetTransform(dpTipBob, tip, 0, [1, 1, 1]);
         dpRafId = requestAnimationFrame(dpRenderFrame);
+      }
+
+      // ---- Staging: the Android demo's Orbital Pendulum (#4083) -----------
+      // Two slender brand arms tipped with glossy bobs where the model puts the
+      // masses, hanging from a brushed hinge on a stand over a measuring grid, on
+      // the stage colour of the page. Sizes, palette and finishes are the Android
+      // DoublePendulumDemo's; the web SDK's boxes and spheres draw them.
+      var DP_PIVOT_HEIGHT = 1.4;   // hinge above the floor: the longest hang (0.65 + 0.5 m and the tip bob) clears the base
+      var DP_JOINT_BOB = 0.062, DP_TIP_BOB = 0.085;
+      var DP_STAND_Z = -0.18;      // the stand stands behind the swing plane
+      // sRGB hex as on Android, to the linear colour createBox / createSphere take.
+      function dpLinear(hex) {
+        var n = parseInt(hex.slice(1), 16);
+        return [n >> 16 & 255, n >> 8 & 255, n & 255].map(function(v) {
+          v /= 255;
+          return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        }).concat([1]);
+      }
+      // The primitives come with one finish; set each part's metal and gloss.
+      function dpFinish(asset, metallic, roughness) {
+        try {
+          var rm = sceneViewInstance._engine.getRenderableManager();
+          var ents = asset.getRenderableEntities();
+          var n = ents.size ? ents.size() : ents.length;
+          for (var i = 0; i < n; i++) {
+            var e = ents.get ? ents.get(i) : ents[i];
+            if (!rm.hasComponent(e)) continue;
+            var inst = rm.getInstance(e);
+            for (var p = 0; p < rm.getPrimitiveCount(inst); p++) {
+              var mi = rm.getMaterialInstanceAt(inst, p);
+              mi.setFloatParameter('metallicFactor', metallic);
+              mi.setFloatParameter('roughnessFactor', roughness);
+            }
+          }
+        } catch (e) { /* an engine without the parameter keeps the default finish */ }
+        return asset;
+      }
+      // The stage follows the theme: the page's stage colour behind, and grid lines in
+      // `outline` on the light floor, `outline-variant` on the dark one (as on Android).
+      function dpThemeColors() {
+        var dark = currentTheme() === 'dark';
+        return { stage: dark ? '#222833' : '#E7EAEF', grid: dark ? '#424753' : '#727784' };
+      }
+      function dpApplyTheme() {
+        if (!sceneViewInstance || !dpRunning) return;
+        var colors = dpThemeColors(), n = parseInt(colors.stage.slice(1), 16);
+        sceneViewInstance.setBackgroundColor((n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, 1);
+        var grid = dpLinear(colors.grid);
+        dpGridAssets.forEach(function(asset) {
+          try {
+            var rm = sceneViewInstance._engine.getRenderableManager();
+            var ents = asset.getRenderableEntities();
+            var e = ents.get ? ents.get(0) : ents[0];
+            rm.getMaterialInstanceAt(rm.getInstance(e), 0).setFloat4Parameter('baseColorFactor', grid);
+          } catch (e) { /* keep the colour it was built with */ }
+        });
+        sceneViewInstance.requestRender();
+      }
+      // Frame the hinge's longest reach (both sliders at their maximum) and the stand's
+      // foot, from 10 degrees above: the sliders never need the camera to move. A resize
+      // frames again for the new shape and keeps the angle the visitor turned to.
+      function dpFrame(keepAngle) {
+        var s = dpState, reach = DP_TIP_BOB + ['dp-length1', 'dp-length2'].reduce(function(sum, id) {
+          return sum + parseFloat(document.getElementById(id).max);
+        }, 0);
+        var top = s.pivotY + reach, bottom = s.pivotY - DP_PIVOT_HEIGHT;
+        var fov = 45, t = Math.tan(fov * Math.PI / 360);
+        var canvas = sceneViewInstance._canvas || document.getElementById('scene-canvas');
+        var aspect = canvas && canvas.clientHeight ? canvas.clientWidth / canvas.clientHeight : 4 / 3;
+        var distance = Math.max((top - bottom) / 2 / t, reach / (t * aspect)) * 1.12;
+        var centre = (top + bottom) / 2, elevation = 10 * Math.PI / 180;
+        sceneViewInstance.setCameraOrbit({
+          target: [0, centre, 0], angle: keepAngle ? sceneViewInstance.getCameraOrbit().angle : 0.3, fov: fov,
+          radius: distance * Math.cos(elevation), height: centre + distance * Math.sin(elevation)
+        });
+      }
+      // Still parts: a 3 m measuring grid (a line every 25 cm), the stand and its hinge.
+      function dpBuildStage(s) {
+        var floor = s.pivotY - DP_PIVOT_HEIGHT, grid = dpLinear(dpThemeColors().grid);
+        var hinge = dpLinear('#B8C0CC'), span = 3, step = 0.25;
+        dpGridAssets = [];
+        for (var i = -6; i <= 6; i++) {
+          dpGridAssets.push(dpFinish(sceneViewInstance.createBox([i * step, floor + 0.001, 0], [0.008, 0.002, span], grid), 0, 0.8));
+          dpGridAssets.push(dpFinish(sceneViewInstance.createBox([0, floor + 0.001, i * step], [span, 0.002, 0.008], grid), 0, 0.8));
+        }
+        dpFinish(sceneViewInstance.createBox([0, floor + 0.015, DP_STAND_Z], [0.42, 0.03, 0.3], hinge), 0.9, 0.3);
+        dpFinish(sceneViewInstance.createBox([0, floor + DP_PIVOT_HEIGHT / 2, DP_STAND_Z], [0.05, DP_PIVOT_HEIGHT, 0.05], hinge), 0.9, 0.3);
+        dpFinish(sceneViewInstance.createBox([0, s.pivotY, DP_STAND_Z / 2], [0.03, 0.03, -DP_STAND_Z], hinge), 0.9, 0.3);
+        dpPivotAsset = dpFinish(sceneViewInstance.createSphere([s.pivotX, s.pivotY, s.pivotZ], 0.05, hinge), 0.9, 0.3);
       }
 
       // Build the two metallic links + pivot marker and start the loop.
       function startDoublePendulum() {
+        dpWanted = true;
         if (!sceneViewInstance || dpRunning) return;
+        // The model reload that closing the tab started would sweep the pendulum away when it
+        // lands: build after it.
+        if (dpRestoring) { dpRestoring.then(function() { if (dpWanted) startDoublePendulum(); }); return; }
         // The pendulum hangs in the plain scene: the studio would frame it as a product.
         studioSuspended = true;
         applyStudio();
         setCaption('');
         sceneViewInstance.clearScene();
         geometryCount = 0;
-        // The camera is still framed on the last model (a tabletop product, through the
-        // studio's long lens): pull back so the whole swing, about 1.7 m wide, fits.
-        if (typeof sceneViewInstance.setCameraOrbit === 'function') {
-          sceneViewInstance.setCameraOrbit({ target: [0, 0.05, 0], radius: 2.6, height: 0.35, fov: 45 });
-        }
         dpState = dpSeedState();
-        // Thin unit-tall boxes — the frame loop stretches/orients them.
-        // Metallic grey for the links, brass-toned marker for the pivot.
-        dpLink1Asset = sceneViewInstance.createBox([0, 0, 0], [0.045, 1, 0.045], [0.60, 0.65, 0.71, 1]);
-        dpLink2Asset = sceneViewInstance.createBox([0, 0, 0], [0.04, 1, 0.04], [0.60, 0.65, 0.71, 1]);
-        dpPivotAsset = sceneViewInstance.createBox(
-          [dpState.pivotX, dpState.pivotY, dpState.pivotZ], [0.07, 0.07, 0.07], [0.84, 0.64, 0.29, 1]
-        );
+        // The camera is still framed on the last model (a tabletop product, through the
+        // studio's long lens): frame the swing and the stand instead.
+        if (typeof sceneViewInstance.setCameraOrbit === 'function') dpFrame();
+        // The background to give back: one picked in Environment, or the viewer's default.
+        dpSavedBackground = (sceneViewInstance._pageBackground || [0x33 / 255, 0x3C / 255, 0x57 / 255, 1]).slice();
+        dpBuildStage(dpState);
+        // Thin unit-tall arms — the frame loop stretches and orients them. Lead arm and
+        // bob in the brand blue, trailing ones in the brand violet; the bobs are glossier.
+        dpLink1Asset = dpFinish(sceneViewInstance.createBox([0, 0, 0], [0.032, 1, 0.032], dpLinear('#005BC1')), 0.55, 0.35);
+        dpLink2Asset = dpFinish(sceneViewInstance.createBox([0, 0, 0], [0.046, 1, 0.046], dpLinear('#6446CD')), 0.55, 0.35);
+        var pivot = [dpState.pivotX, dpState.pivotY, dpState.pivotZ];
+        var joint = dpJoint(dpState), tip = dpTip(dpState);
+        dpJointBob = dpFinish(sceneViewInstance.createSphere([0, 0, 0], DP_JOINT_BOB, dpLinear('#3D7BD6')), 0.7, 0.18);
+        dpTipBob = dpFinish(sceneViewInstance.createSphere([0, 0, 0], DP_TIP_BOB, dpLinear('#8A6FE0')), 0.7, 0.18);
+        // The release pose from the first frame: nothing starts at the origin.
+        dpApplyLinkTransform(dpLink1Asset, pivot, joint);
+        dpApplyLinkTransform(dpLink2Asset, joint, tip);
+        dpSetTransform(dpJointBob, joint, 0, [1, 1, 1]);
+        dpSetTransform(dpTipBob, tip, 0, [1, 1, 1]);
         dpRunning = true;
+        dpApplyTheme();
         dpLastTimestamp = 0;
         dpRafId = requestAnimationFrame(dpRenderFrame);
         console.log('Double Pendulum started — physics mirrors sceneview-core DoublePendulum');
@@ -2449,19 +2598,28 @@
 
       // Stop the loop and clear the physics scene.
       function stopDoublePendulum() {
+        dpWanted = false;
         if (!dpRunning) return;
         dpRunning = false;
         if (dpRafId != null) { cancelAnimationFrame(dpRafId); dpRafId = null; }
         dpLink1Asset = null;
         dpLink2Asset = null;
         dpPivotAsset = null;
+        dpJointBob = null;
+        dpTipBob = null;
+        dpGridAssets = [];
         if (sceneViewInstance) {
           sceneViewInstance.clearScene();
+          sceneViewInstance.setBackgroundColor.apply(sceneViewInstance, dpSavedBackground);
           geometryCount = 0;
           studioSuspended = false;
           applyStudio();
           // Restore the default model so leaving the tab isn't an empty stage.
-          loadModel(MODEL_BASE + DEFAULT_MODEL.file, DEFAULT_MODEL.name);
+          var reload = loadModel(MODEL_BASE + DEFAULT_MODEL.file, DEFAULT_MODEL.name);
+          if (reload && typeof reload.then === 'function') {
+            var landed = function() { if (dpRestoring === restoring) dpRestoring = null; };
+            var restoring = dpRestoring = reload.then(landed, landed);
+          }
         }
       }
 

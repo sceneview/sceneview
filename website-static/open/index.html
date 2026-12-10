@@ -20,7 +20,7 @@
   <meta property="og:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="SceneView — Declarative 3D &amp; AR for Jetpack Compose, Web, and Compose Multiplatform">
+  <meta property="og:image:alt" content="Night Circuit: a concept car on a wet start grid under floodlights, rendered by SceneView Web">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Open in SceneView Demo">
   <meta name="twitter:description" content="Open this 3D model or demo in the SceneView Demo app on Android, or view it right here in your browser.">
@@ -75,7 +75,7 @@
 
     <div id="content-desktop" class="platform-detected">
       <h1 id="desktop-title">Scan with your phone</h1>
-      <p>This page opens a SceneView demo on your phone. Scan the QR code with an Android device. The Apple SDK and demo are retired; you can view models in the browser:</p>
+      <p>This demo runs in the SceneView demo app on Android. Scan the QR code with an Android phone to open it there.</p>
       <div class="qr-section section card">
         <h2 id="qr-demo-name">SceneView demo</h2>
         <div id="qr"></div>
@@ -155,6 +155,7 @@
       'dynamic-sky': 'Lighting',
       'fog': 'Lighting',
       'environment': 'Lighting',
+      'two-d-in-three-d': 'Panels & media',
       'text': 'Panels & media',
       'lines-paths': 'Lines & curves',
       'image': 'Panels & media',
@@ -403,13 +404,19 @@
     }
 
     /**
-     * A URL the viewer can load: the 3MF converted to a GLB blob, or
-     * `fallbackUrl` untouched for anything else — a glTF's external buffers and
-     * textures resolve against their own URL, so re-wrapping one as a blob
-     * would break it.
+     * A URL the viewer can load: the 3MF converted to a GLB blob, a self-contained GLB as a
+     * blob of the bytes already fetched, or `fallbackUrl` untouched for anything else (a glTF,
+     * or a GLB that names an external file), which the viewer then fetches itself.
      */
     async function toViewableUrl(buffer, fallbackUrl) {
-      if (!looksLikeZip(buffer)) return fallbackUrl;
+      if (!looksLikeZip(buffer)) {
+        // A self-contained GLB from a link: hand the viewer the bytes already here. Given the
+        // URL, it downloaded the model a second time (2 × 4 MB for the home page's circuit).
+        if (!fallbackUrl.startsWith('blob:') && selfContainedGlb(buffer)) {
+          return URL.createObjectURL(new Blob([buffer], { type: 'model/gltf-binary' }));
+        }
+        return fallbackUrl;
+      }
       // `filament.js` FIRST: the Kotlin bundle declares Filament as a webpack
       // external and reads the global as it initialises, so loading it on a
       // bare page throws. It never *renders* with it — `sceneview.js` owns the
@@ -424,6 +431,25 @@
       }
       const glb = window.sceneview.threeMfToGlb(buffer);
       return URL.createObjectURL(new Blob([glb], { type: 'model/gltf-binary' }));
+    }
+
+    /**
+     * A GLB (`glTF` magic, JSON chunk first) whose buffers and images are all inside it or
+     * data: URIs. One that names an external file keeps its URL, as before this check.
+     */
+    function selfContainedGlb(buffer) {
+      if (buffer.byteLength < 20) return false;
+      const view = new DataView(buffer);
+      if (view.getUint32(0, true) !== 0x46546C67 || view.getUint32(16, true) !== 0x4E4F534A) return false;
+      const jsonLength = view.getUint32(12, true);
+      if (20 + jsonLength > buffer.byteLength) return false;
+      try {
+        const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 20, jsonLength)));
+        return ![...(json.buffers || []), ...(json.images || [])]
+          .some(item => typeof item.uri === 'string' && !item.uri.startsWith('data:'));
+      } catch (e) {
+        return false;
+      }
     }
 
     /** An error carrying the reason, so the panel says something true (never a guess). */
@@ -464,13 +490,13 @@
       }
     }
 
-    function viewerStatus(text, isError) {
+    function viewerStatus(text, isError, quiet) {
       const box = document.getElementById('viewer-status');
       const spinner = box.querySelector('.spinner');
       const label = document.getElementById('viewer-status-text');
       if (text === null) { box.hidden = true; return; }
       box.hidden = false;
-      spinner.hidden = isError;
+      spinner.hidden = isError || !!quiet;
       label.textContent = text;
       label.className = isError ? 'err' : '';
     }
@@ -491,6 +517,15 @@
       viewerStatus('Loading the model…', false);
 
       try {
+        // A phone, a touch screen or Save-Data opts in before the model downloads (it used to
+        // download first, then wait on a button drawn below the frame, out of sight).
+        if (SVSceneGate.still?.()) {
+          viewerStatus(prefetched ? 'Select View in 3D to show the model.'
+            : 'Select View in 3D to download and show the model.', false, true);
+          await SVSceneGate.wait('viewer-canvas');
+          if (generation !== loadGeneration) return;
+          viewerStatus('Loading the model…', false);
+        }
         let buffer = prefetched;
         if (!buffer) {
           const response = await fetch(url);
@@ -501,6 +536,7 @@
           if (inputBlobUrl && inputBlobUrl !== activeBlobUrl) URL.revokeObjectURL(inputBlobUrl);
           return;
         }
+        const isThreeMf = looksLikeZip(buffer);
         viewableUrl = await toViewableUrl(buffer, url);
         const converted = viewableUrl !== url;
         if (inputBlobUrl && converted) URL.revokeObjectURL(inputBlobUrl);
@@ -567,7 +603,7 @@
 
         viewerStatus(null);
         document.getElementById('viewer-source').textContent =
-          converted ? (label || '3D model') + ' — 3MF converted in your browser' : (label || '3D model');
+          isThreeMf ? (label || '3D model') + ' — 3MF converted in your browser' : (label || '3D model');
       } catch (e) {
         if (viewableUrl && viewableUrl.startsWith('blob:') && viewableUrl !== activeBlobUrl) {
           URL.revokeObjectURL(viewableUrl);
@@ -651,7 +687,7 @@
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
 <div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
-<div><p>Demos</p><a href="/demos/">Overview</a><a href="/playground.html">Playground</a><a href="/web-demo/">Web demo</a><a href="/view.html">Open a model</a><a href="/geometry-demo.html">Geometry</a><a href="/showcase.html">Showcase</a></div>
+<div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/web-demo/">Web demo</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
 </div></div>

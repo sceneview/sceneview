@@ -1,0 +1,8 @@
+{
+  "title": "Garden scan",
+  "description": "A real scan of a garden, recorded on a Pixel 9 with the SceneView 3D Scan demo: camera path, photos, planes and the ARCore depth point cloud.",
+  "device": "Pixel 9",
+  "os": "Android",
+  "durationSeconds": 65.7,
+  "frameCount": 152
+}

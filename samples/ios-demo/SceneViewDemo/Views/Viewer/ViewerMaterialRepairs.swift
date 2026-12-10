@@ -36,8 +36,6 @@ enum ViewerMaterialRepairs {
     static let toyCarFabric = "Fabric"
     /// `baseColorFactor` 0.15 is linear; as an sRGB colour component, 0.4236.
     static let toyCarFabricTint: Float = 0.15
-    /// The GLB's `sheenColorFactor`, for the record.
-    static let toyCarGLBSheen: SIMD3<Float> = [1, 0, 0]
     /// The linear tint that renders as Android's copper (see above).
     static let toyCarSheen: SIMD3<Float> = [1, 0.3, 0.08]
     /// `sheenRoughnessFactor`, which RealityKit can only set on the material.

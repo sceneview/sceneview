@@ -16,10 +16,39 @@ test('documentation cannot instantiate the GitHub stats widget or copy stale chr
   assert.doesNotMatch(css, /--page:\s*#/);
 });
 
+test('deployed pages load every local stylesheet and script with the deploy version (prepare-site)', () => {
+  // The CDN keeps CSS and JS for 4 h: without ?v=, a returning visitor got the new page with the old CSS or JS.
+  const os = require('node:os'), path = require('node:path'), {spawnSync} = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sceneview-asset-versions-'));
+  try {
+    const code = file => fs.statSync(file).isDirectory() || /\.(?:html|css|m?js)$/.test(file);
+    fs.cpSync('website-static', path.join(dir, 'site'), {recursive: true, filter: code});
+    fs.cpSync('samples/web-demo/site', path.join(dir, 'web-demo'), {recursive: true, filter: code});
+    const run = spawnSync('python3', ['tools/prepare-site.py', '--source', path.join(dir, 'site'), '--web-demo', path.join(dir, 'web-demo')],
+      {encoding: 'utf8', env: {...process.env, GITHUB_STARS: '', GITHUB_SHA: 'feedc0ffee12feedc0ffee12'}});
+    assert.equal(run.status, 0, run.stderr);
+    const local = url => !/^(?:[a-z][\w+.-]*:|\/\/)/i.test(url) && /\.(?:css|m?js)$/.test(url.split(/[?#]/)[0]);
+    let count = 0;
+    for (const tree of ['site', 'web-demo']) {
+      for (const file of fs.readdirSync(path.join(dir, tree), {recursive: true}).map(String).filter(f => /\.(?:html|css)$/.test(f))) {
+        const text = fs.readFileSync(path.join(dir, tree, file), 'utf8');
+        const urls = file.endsWith('.css')
+          ? [...text.matchAll(/@import\s+(?:url\()?\s*['"]?([^'")\s;]+)/g)].map(m => m[1])
+          : [...text.matchAll(/<(?:script|link)\b[^>]*>/gi)].flatMap(tag => [...tag[0].matchAll(/\s(?:src|href|data-scene-src)=["']([^"']+)/g)].map(m => m[1]));
+        for (const url of urls.filter(local)) {
+          count++;
+          assert.equal(new URL(url, 'https://sceneview.dev/').searchParams.get('v'), 'feedc0ffee12', `${tree}/${file}: ${url}`);
+        }
+      }
+    }
+    assert.ok(count > 200, `only ${count} stylesheet and script URLs checked`);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
+
 test('public footer exposes developer resources and the demo list', () => {
   const html = read('website-static/index.html').match(/<footer[\s\S]*?<\/footer>/)[0];
-  for (const href of ['/docs/samples/','/api/sceneview/latest/sceneview/','/api/sceneview/latest/arsceneview/','/docs/migration/','/docs/contributing/','/docs/changelog/','/credits.html','/privacy.html','/production.html','/playground.html','/view.html','/geometry-demo.html','/web.html']) assert.ok(html.includes(`href="${href}"`),href);
-  assert.doesNotMatch(html, /scene-lab|rerun\/|Made with SceneView|All demos/);
+  for (const href of ['/docs/samples/','/api/sceneview/latest/sceneview/','/api/sceneview/latest/arsceneview/','/docs/migration/','/docs/contributing/','/docs/changelog/','/credits.html','/privacy.html','/production.html','/showcase.html','/view.html','/web-demo/','/web.html']) assert.ok(html.includes(`href="${href}"`),href);
+  assert.doesNotMatch(html, /playground\.html|geometry-demo\.html|scene-lab|rerun\/|Made with SceneView|All demos/);
 });
 
 test('mobile navigation toggles its accessible expanded state', () => {
@@ -434,3 +463,85 @@ test('public prose is written in American English', () => {
 
 // Older API reference versions: the 404 page sends their links to the current reference.
 require('./test-api-archive.cjs');
+
+test('docs search mounts: a [for=__search] label inside <header>, and its open state styled under .docs-tools', () => {
+  // Material's bundle looks up "header [for=__search]" when it mounts search; without one it
+  // sets .md-search hidden, and the Search buttons open nothing.
+  const header = read('docs/overrides/partials/header.html');
+  assert.match(header.slice(header.indexOf('<header'), header.indexOf('</header>')), /<label for="__search"/);
+  const css = read('docs/docs/stylesheets/extra.css');
+  assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \.md-search__output/);
+  assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \.md-search__scrollwrap \{ max-height:75vh; \}/);
+  assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \{ z-index:31;/);
+  // The / and s shortcuts focus the field first: it must stay focusable (no visibility:hidden).
+  assert.doesNotMatch(css, /\.docs-tools \.md-search:not\(:focus-within\) \{[^}]*visibility:hidden/);
+});
+
+// Pixel size of a WebP file (lossy, lossless or extended), or null for other formats.
+function webpSize(buf) {
+  if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP') return null;
+  const chunk = buf.toString('ascii', 12, 16);
+  if (chunk === 'VP8X') return [1 + buf.readUIntLE(24, 3), 1 + buf.readUIntLE(27, 3)];
+  if (chunk === 'VP8 ') return [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
+  if (chunk === 'VP8L') { const b = buf.readUInt32LE(21); return [1 + (b & 0x3fff), 1 + ((b >> 14) & 0x3fff)]; }
+  return null;
+}
+
+test('demo cards show captures of what they open, never generated illustrations', () => {
+  const pages = ['index.html', 'demos/index.html', 'showcase.html', 'geometry-demo.html'];
+  // Generated stills that posed as renders (sphere and prism, wireframe chair, jewel, phone
+  // projecting a prism, wireframe room, space probe); none of them may come back.
+  const generated = /thumb-(?:playground|open-model|geometry|showcase|scene-lab|ar-viewer)\.webp|demos\/geometry\.webp|web-catalogue(?:-dark)?\.webp/;
+  for (const page of pages) {
+    const html = read(`website-static/${page}`);
+    assert.doesNotMatch(html, generated, page);
+    assert.doesNotMatch(html, /alt="Illustration of/, page);
+    for (const [tag, src] of html.matchAll(/<img\b[^>]*\bsrc="(\/assets\/demos\/[^"]+)"[^>]*>/g)) {
+      assert.ok(fs.existsSync(`website-static${src}`), `${page}: ${src}`);
+      const size = webpSize(fs.readFileSync(`website-static${src}`));
+      const attrs = [+(tag.match(/\bwidth="(\d+)"/) || [])[1], +(tag.match(/\bheight="(\d+)"/) || [])[1]];
+      if (size) assert.deepEqual(attrs, size, `${page}: ${src} width/height match the file`);
+    }
+  }
+  const demos = read('website-static/demos/index.html');
+  const thumb = href => (demos.match(new RegExp(`<a href="${href}"><img[^>]*src="([^"]+)"`)) || [])[1];
+  assert.equal(thumb('/web-demo/'), '/assets/demos/capture-web-demo.webp');
+  assert.equal(thumb('/view.html'), '/assets/demos/capture-open-model.webp');
+  assert.equal(thumb('/showcase.html'), '/assets/demos/capture-showcase.webp');
+  assert.doesNotMatch(demos, /href="\/(?:playground|geometry-demo|scene-lab)\.html"/);
+  // The AR session viewer's sample recording has no honest still yet: text only.
+  assert.match(demos, /<a href="\/rerun\/"><h3>AR session viewer<\/h3><\/a>/);
+  const showcase = read('website-static/showcase.html');
+  assert.match(showcase, /src="\/assets\/demos\/web-demo-open-light\.webp"[^>]*alt="The SceneView web demo as it opens/);
+  assert.match(showcase, /src="\/assets\/demos\/web-demo-open-dark\.webp"/);
+  assert.doesNotMatch(showcase, /href="\/geometry-demo\.html"/);
+  assert.match(read('website-static/geometry-demo.html'), /class="geometry-poster" src="\/assets\/demos\/geometry-demo-poster\.webp"/);
+  // The live canvas is transparent on the stage colour; a transparent poster matches it in both themes.
+  const poster = fs.readFileSync('website-static/assets/demos/geometry-demo-poster.webp');
+  assert.equal(poster.toString('ascii', 12, 16), 'VP8X');
+  assert.ok(poster[20] & 0x10, 'geometry poster has an alpha channel');
+  assert.doesNotMatch(read('website-static/assets/v2.css'), /\.geometry-poster\{[^}]*transform:scale/);
+});
+
+test('home cards that open an Android demo name it and say where it opens', () => {
+  const home = read('website-static/index.html');
+  const titles = Object.fromEntries([...read('website-static/open/index.html').split('const DEMO_TITLES = {')[1].split('};')[0].matchAll(/'([^']+)':\s*'([^']*)'/g)].map(m => [m[1], m[2]]));
+  const build = home.split('id="build-title"')[1].split('</section>')[0];
+  const cards = [...build.matchAll(/<a class="bento-card__link" href="\/open\/\?demo=([\w-]+)">([\s\S]*?)<\/a>/g)];
+  // Every card whose picture comes from the Android demo app opens that demo, not a docs page.
+  assert.deepEqual(cards.map(m => m[1]), ['cosmos', 'ar-placement', 'geometry', 'two-d-in-three-d']);
+  assert.doesNotMatch(build, /href="\/docs\/[^"]*">\s*<img[^>]*android-/);
+  for (const [, id, card] of cards) {
+    const h3 = card.match(/<h3>([\s\S]*?)<\/h3>/)[1].replace(/&amp;/g, '&');
+    assert.ok(titles[id] && h3.startsWith(titles[id]), `${id}: "${h3}" vs "${titles[id]}"`);
+    assert.match(card, /opens in the SceneView demo app on an Android phone/, id);
+    assert.match(card, /src="\/assets\/demos\/android-[\w-]+\.webp"[^>]*alt="[^"]*on Android"/, id);
+  }
+  assert.match(home, /href="\/open\/\?demo=ar-rerun">Open 3D Scan on Android</);
+  // Every image in the section is a capture of its destination: no generated still.
+  assert.doesNotMatch(build, /demos-v4\/thumb-|Illustration of|cosmos-galaxy/);
+  assert.ok(!fs.existsSync('website-static/assets/home/cosmos-galaxy.webp'), 'the generated galaxy still is gone');
+  const desktop = read('website-static/open/index.html').match(/<div id="content-desktop"[\s\S]*?<\/div>/)[0];
+  assert.doesNotMatch(desktop, /retired|Apple/);
+  assert.match(desktop, /SceneView demo app on Android/);
+});

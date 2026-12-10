@@ -68,6 +68,10 @@ nav:
     - Model Formats: formats.md
     - Recipes:
       - Overview: recipes.md
+      - Tap to place in AR: recipes/tap-to-place-ar-compose.md
+      - ARCore plane detection: recipes/ar-plane-detection-compose.md
+      - Geospatial anchors: recipes/arcore-geospatial-compose.md
+      - AR furniture placement: recipes/ar-furniture-placement-compose.md
       - Android mobile and Jetpack XR bridge: recipes/android-mobile-jetpack-xr-bridge.md
       - Blender asset pipeline: recipes/blender-pipeline.md
       - Measure your AR funnel: recipes/measure-ar-funnel.md
@@ -148,6 +152,8 @@ extra:
 
 hooks:
   - hooks/markdown_pages.py
+  # ?v=<deployed commit> on extra.css and the site's CSS/JS, as tools/prepare-site.py does for the site.
+  - hooks/asset_versions.py
 
 exclude_docs: |
   internal/

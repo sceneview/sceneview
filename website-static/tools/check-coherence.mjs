@@ -99,7 +99,7 @@ function checkPage(file) {
   checkDomain(file, source);
   for (const pattern of [/rel=["']canonical["']/, /property=["']og:url["']/])
     if (!pattern.test(source)) report(file, source, 0, 'public page requires canonical and og:url');
-  if (source.includes('<header class="masthead"') && !source.includes('src="/assets/theme.js"'))
+  if (source.includes('<header class="masthead"') && !/src="\/assets\/theme\.js(?:\?v=[\w.]+)?"/.test(source))
     report(file, source, 0, 'shared header requires /assets/theme.js');
   const html = source.replace(/<!--[\s\S]*?-->/g, blank);
   if (Buffer.byteLength(source) < 2048 && [...html.matchAll(/<meta\b[^>]*>/gi)].some(m => attributes(m[0])['http-equiv']?.toLowerCase() === 'refresh')) return;

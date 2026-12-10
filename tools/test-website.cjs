@@ -2,7 +2,7 @@
 // The static site has no bundler or test dependencies. Exercise its real stage
 // lifecycle with a small DOM/viewer double, without starting Filament or a GPU.
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
+const { readFileSync, existsSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { test } = require('node:test');
 const { runInNewContext } = require('node:vm');
@@ -13,6 +13,13 @@ const source = read('assets/site.js');
 const home = read('index.html');
 const companies = read('companies.html');
 const staticHtml = (html) => html.replace(/<!--[\s\S]*?-->|<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+// The declarations of the one rule written exactly as `selector{…}` in a stylesheet.
+const rule = (css, selector) => {
+  const at = css.indexOf(selector + '{');
+  assert.ok(at >= 0, `missing rule ${selector}`);
+  const body = css.slice(at + selector.length + 1, css.indexOf('}', at));
+  return Object.fromEntries(body.split(';').filter(Boolean).map(d => d.split(/:(.*)/s).slice(0, 2).map(s => s.trim())));
+};
 
 test('the five primary pages share one navigation and accurate platform labels', () => {
   const expected = ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'];
@@ -144,12 +151,13 @@ test('the demo and reference pages are real pages again, reachable from the curr
     const nav = read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
     assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'], file);
   }
-  // Every main page's footer links the demos, so none of them is an orphan.
+  // Every main page's footer links the core demos and developer docs cleanly.
   for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html', 'teams.html']) {
     const footer = read(file).match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/)[1];
-    for (const href of ['/playground.html', '/view.html', '/geometry-demo.html', '/web.html', '/docs/samples/', '/docs/migration/', '/docs/contributing/', '/docs/changelog/', '/production.html']) {
+    for (const href of ['/showcase.html', '/view.html', '/web-demo/', '/web.html', '/docs/samples/', '/docs/migration/', '/docs/contributing/', '/docs/changelog/', '/production.html']) {
       assert.ok(footer.includes('href="' + href + '"'), file + ' ' + href);
     }
+    assert.doesNotMatch(footer, /href="\/(?:playground|geometry-demo)\.html"/, file);
   }
   // The viewers read the link they were opened with.
   assert.match(read('view.html'), /searchParams|URLSearchParams/);
@@ -384,7 +392,7 @@ for (const registered of [true, false]) {
 
 test('home defers rendering dependencies to its single gated scene', () => {
   assert.doesNotMatch(home, /<script\b[^>]*\ssrc="[^\"]*(?:filament|sceneview\.js|world\.js)/);
-  assert.match(home, /data-scene-src="\/js\/filament\/filament.js"/);
+  assert.match(home, /data-scene-src="\/js\/filament\/filament.js(?:\?v=[\w.]+)?"/);
   assert.doesNotMatch(read('assets/v2.js'), /world\.js|SceneView\.create/);
 });
 
@@ -426,8 +434,8 @@ test('both site generations share static chrome and every home poster fits the b
     assert.doesNotMatch(html, /mona-sans|instrument-serif|plus-jakarta|fonts\.googleapis/);
   }
   for (const name of readdirSync(resolve(root, 'assets/posters'))) assert.ok(statSync(resolve(root, 'assets/posters', name)).size <= 150000, name);
-  assert.match(read('assets/v2.css'), /@import url\('\/assets\/design-tokens.css'\)/);
-  assert.match(read('assets/v2.css'), /@import url\('\/assets\/chrome.css'\)/);
+  assert.match(read('assets/v2.css'), /@import url\('\/assets\/design-tokens.css(?:\?v=[\w.]+)?'\)/);
+  assert.match(read('assets/v2.css'), /@import url\('\/assets\/chrome.css(?:\?v=[\w.]+)?'\)/);
   assert.doesNotMatch(read('assets/v2.css'), /url\(['"]?[^)]*\/tokens\.css/);
 
 });
@@ -480,11 +488,12 @@ test('sponsor API failures retain the static fallback without stale terms or fac
   assert.doesNotMatch(fallback, /\$\d|images\.opencollective\.com/);
 });
 
-test('one Demos entry leads to a real index of every demo, and company pages are in every footer', () => {
+test('one Demos entry leads to a focused index of core demos, and company pages are in every footer', () => {
   const index = read('demos/index.html');
   assert.doesNotMatch(index, /http-equiv="refresh"/);
-  for (const href of ['/playground.html', '/web-demo/', '/view.html', '/geometry-demo.html', '/showcase.html', '/rerun/', '/scene-lab.html'])
+  for (const href of ['/showcase.html', '/view.html', '/web-demo/', '/rerun/'])
     assert.ok(index.includes('href="' + href + '"'), 'demos index ' + href);
+  assert.doesNotMatch(index, /href="\/(?:playground|geometry-demo|scene-lab)\.html"/);
   for (const file of ['playground.html', 'view.html', 'showcase.html', 'geometry-demo.html', 'scene-lab.html', 'rerun/index.html']) {
     assert.match(read(file), /<a href="\/demos\/">All demos<\/a>/, file);
     assert.match(read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1], /href="\/demos\/" aria-current="page"/, file);
@@ -499,6 +508,124 @@ test('one Demos entry leads to a real index of every demo, and company pages are
   assert.match(shopify, /An app by the SceneView maintainers/);
 });
 
+
+test('the playground code tabs reuse the site pill tabs and its poster shows the model it opens on', () => {
+  const playground = read('playground.html'), css = read('assets/v2.css');
+  const tablist = playground.match(/<div class="([^"]*)" role="tablist" aria-label="Code language">([\s\S]*?)<\/div>/);
+  // The bare .code-tablist fell through to chrome.css: 17 px text on a flat blue block.
+  assert.equal(tablist[1], 'code-tabs-inline');
+  const tabs = [...tablist[2].matchAll(/<button([^>]*)>/g)].map(m => m[1]);
+  assert.equal(tabs.length, 2);
+  for (const tab of tabs) assert.match(tab, /type="button" class="code-tab-btn"[^>]*role="tab"/);
+  assert.match(css, /\n\.code-tabs-inline\{display:flex;[^}]*\}\n\.code-tab-btn\{[^}]*\}\n\.code-tab-btn\[aria-selected="true"\]\{/);
+  // The gesture words appear once the scene answers: until then their place is kept, so the credit beside them wraps
+  // the same way and a narrow stage does not grow when the scene appears.
+  assert.match(playground, /<div class="stage-bottom"><span data-gesture-hint><\/span>/);
+  // The place kept is the very text the device will show, fine or coarse pointer, as spatial.js picks it.
+  const reserve = css.match(/\n\.stage-bottom>\[data-gesture-hint\]:empty::before\{content:"([^"]+)";visibility:hidden;\}\n@media\(pointer:coarse\)\{\.stage-bottom>\[data-gesture-hint\]:empty::before\{content:"([^"]+)";\}\}\n\.stage-bottom a\{text-align:right;/);
+  const fine = reserve && [, reserve[1]], coarse = reserve && [, reserve[2]];
+  assert.ok(fine && coarse, 'the hint keeps its place before the scene answers');
+  const hint = read('assets/spatial.js').match(/matchMedia\('\(pointer: coarse\)'\)[\s\S]*?hint\.textContent = coarse \? '([^']+)' : '([^']+)';/);
+  assert.deepEqual([coarse[1], fine[1]], [hint[1], hint[2]]);
+  // Up to 1000 px the stage is narrow: the credit takes its own row under them, not a column beside them.
+  const narrow = css.slice(css.indexOf('\n@media(max-width:1000px){'), css.indexOf('\n@media(max-width:760px){'));
+  assert.match(narrow, /\n\.stage-bottom\{flex-wrap:wrap;\}\n\.stage-bottom a\{max-width:none;margin-left:auto;\}\}\n?$/);
+  assert.match(css, /\.playground-code \.code-tabs-inline\{margin-bottom:var\(--space-12\);\}/);
+  // The page opens on the phoenix; its poster, credit and canvas label say so.
+  assert.match(playground, /<option value="phoenix" selected data-src="\/web-demo\/models\/phoenix_bird\.glb"/);
+  assert.match(playground, /class="scene-poster playground-poster is-scene-frame" src="\/assets\/posters\/playground-phoenix\.webp"/);
+  assert.match(playground, /<a data-model-credit href="https:\/\/sketchfab\.com\/3d-models\/phoenix-bird-844ba0cf144a413ea92c779f18912042">Animated Phoenix · NORBERTO-3D · CC BY 4\.0<\/a>/);
+  assert.match(playground, /aria-label="Animated Phoenix rendered in 3D\./);
+  assert.doesNotMatch(playground, /animated_dragon\.glb"\);|"https:\/\/sceneview\.dev\/web-demo\/models\/animated_dragon\.glb"\)/);
+  // Every sample's poster is the scene's first frame with alpha, one file for both themes, shown whole where the
+  // canvas draws (the old cover-cropped thumbnails and studio posters were cut and jumped to another size). Each is
+  // rendered at the ratio where the fit turns from width-bound to height-bound: shown with contain, a wider stage
+  // scales it by height as the fit does, a narrower one by width.
+  const fitBox = {};
+  require('node:vm').runInNewContext(read('assets/hero-fit.js'), fitBox);
+  const turn = bounds => {
+    const fitRadius = aspect => fitBox.SVHeroFit.fit(bounds, aspect).radius;
+    let lo = 0.2, hi = 40;
+    for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (fitRadius(mid) > fitRadius(100) * (1 + 1e-9)) lo = mid; else hi = mid; }
+    return hi;
+  };
+  // The animated samples' envelopes are baked; the others are framed on the loaded model's box.
+  const envelopes = {phoenix: 'phoenix-bounds.json', dragon: 'dragon-bounds.json', rover: 'rover-bounds.json'};
+  for (const name of ['phoenix', 'dragon', 'rover', 'dji', 'vespa', 'canon', 'triceratops']) {
+    const webp = readFileSync(resolve(root, `assets/posters/playground-${name}.webp`));
+    assert.equal(webp.toString('ascii', 12, 16), 'VP8X', name);
+    assert.ok(webp[20] & 0x10, `the ${name} poster keeps its alpha`);
+    const width = webp.readUIntLE(24, 3) + 1, height = webp.readUIntLE(27, 3) + 1;
+    assert.equal(height, 960, `the ${name} poster is 960 px tall, like the others`);
+    if (envelopes[name]) {
+      const ratio = turn(JSON.parse(read(`assets/${envelopes[name]}`)));
+      assert.ok(Math.abs(width / height / ratio - 1) < 0.01, `the ${name} poster ratio ${(width / height).toFixed(4)} is the fit's turn ${ratio.toFixed(4)}: re-render it if the bounds change`);
+    }
+  }
+  const spatial = read('assets/spatial.js');
+  assert.match(spatial, /const posters = Object\.fromEntries\(\['phoenix', 'dragon', 'rover', 'dji', 'vespa', 'canon', 'triceratops'\]\n\s+\.map\(name => \[name, `\/assets\/posters\/playground-\$\{name\}\.webp`\]\)\);/);
+  assert.match(spatial, /const narrowPosters = \{dji: \[\[1, '\/assets\/posters\/playground-dji-square\.webp'\], \[1\.7, '\/assets\/posters\/playground-dji-mid\.webp'\]\]\};/);
+  // The drone's renders for narrower stages, at 1 and 1.4: alpha, 960 px tall.
+  for (const [file, width] of [['playground-dji-square.webp', 960], ['playground-dji-mid.webp', 1344]]) {
+    const webp = readFileSync(resolve(root, 'assets/posters', file));
+    assert.equal(webp.toString('ascii', 12, 16), 'VP8X', file);
+    assert.ok(webp[20] & 0x10, `${file} keeps its alpha`);
+    assert.deepEqual([webp.readUIntLE(24, 3) + 1, webp.readUIntLE(27, 3) + 1], [width, 960], file);
+  }
+  // Every <option> of the sample list has its poster.
+  for (const value of [...playground.matchAll(/<option value="([a-z]+)"[^>]*data-src=/g)].map(match => match[1])) {
+    assert.ok(existsSync(resolve(root, `assets/posters/playground-${value}.webp`)), `the ${value} sample has a scene-frame poster`);
+  }
+  assert.equal(existsSync(resolve(root, 'assets/posters/phoenix-web-light.webp')), false);
+  assert.match(read('assets/chrome.css'), /body \.playground-poster\.is-scene-frame\{object-fit:contain;\}/);
+  const v2 = read('assets/v2.css');
+  // Without :has() the frame cannot keep its height: the poster then stays in the flow.
+  assert.match(v2, /@supports selector\(:has\(\*\)\)\{\n\.lab-stage \.scene-viewport\.scene-pending>\.playground-poster\.is-scene-frame\{/);
+  assert.match(v2, /\.lab-stage \.scene-viewport\.scene-pending>\.playground-poster\.is-scene-frame\{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;\}/);
+  assert.match(v2, /\.lab-stage \.scene-viewport\.scene-pending:has\(>\.playground-poster\.is-scene-frame\)>\.scene-activate\{position:absolute;bottom:/);
+  assert.match(v2, /@media\(max-width:760px\)\{\.lab-stage \.scene-viewport\.scene-pending:has\(>\.playground-poster\.is-scene-frame\)\{height:min\(110vw,460px\)!important;\}\}/);
+  // Neutral and Circuit leave the canvas transparent: the frame behind it is their backdrop, Neutral's following the
+  // theme, Circuit's on its own night base. Dark and Light paint their wall in the canvas (data-backdrop).
+  for (const env of ['neutral', 'circuit']) {
+    assert.match(playground, new RegExp(`<button type="button" data-environment="${env}" data-ibl="[^"]+" aria-pressed`), `${env} sets no canvas backdrop`);
+  }
+  // The frame and a sample's poster (over the whole frame while its model loads) carry the same backdrop; while the
+  // frame waits for "View in 3D", the poster lets the frame show through. scene-gate.css paints every poster with
+  // --page in the lower "pages" layer.
+  const poster = '.scene-viewport>.playground-poster';
+  const rule = (prefix, env, body) => `\n${prefix}.lab-stage[data-environment="${env}"] .scene-viewport,${prefix}.lab-stage[data-environment="${env}"] ${poster}{background:${body};}`;
+  const backdrops = [
+    rule('', 'neutral', 'radial-gradient(ellipse 72% 65% at 50% 48%,#283044 0%,#151A26 68%,#0E121C 100%)'),
+    rule('[data-theme=light] ', 'neutral', 'radial-gradient(ellipse 72% 65% at 50% 48%,#F3F6FB 0%,#E1E7F0 75%,#D3DCE8 100%)'),
+    rule('', 'circuit', 'radial-gradient(ellipse 75% 60% at 50% 62%,rgba(37,99,235,.34) 0%,rgba(14,165,233,.12) 42%,#060A16 80%) #060A16'),
+  ];
+  // Dark and Light: the poster waits on the wall the canvas paints.
+  for (const env of ['dark-studio', 'light-studio']) {
+    const wall = playground.match(new RegExp(`data-environment="${env}" data-ibl="[^"]+" data-backdrop="(#[0-9A-F]{6})"`, 'i'))[1];
+    backdrops.push(`\n.lab-stage[data-environment="${env}"] ${poster}{background:${wall};}`);
+  }
+  const waiting = '\n.lab-stage[data-environment] .scene-viewport.scene-pending>.playground-poster{background:none;}';
+  for (const text of [...backdrops, waiting]) assert.ok(v2.includes(text), text.trim().slice(0, 90));
+  // The waiting rule ties with the most specific backdrop ([data-theme=light] … neutral, 0-5-0): it must come after them.
+  assert.ok(backdrops.every(text => v2.indexOf(text) < v2.indexOf(waiting)), 'the waiting frame shows through its poster');
+  // All of them sit at the top of @layer components, above scene-gate.css (version_tree may add ?v= to its URL).
+  assert.match(v2, /@import url\('\/assets\/scene-gate\.css(?:\?v=[\w.]+)?'\) layer\(pages\);/);
+  const blank = source => source.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, match => ' '.repeat(match.length));
+  const blocksAround = (source, at) => {
+    const stack = [];
+    for (let i = 0, head = 0; i < at; i++) {
+      if (source[i] === '{') { stack.push(source.slice(head, i).trim()); head = i + 1; }
+      else if (source[i] === '}') { stack.pop(); head = i + 1; }
+      else if (source[i] === ';') head = i + 1;
+    }
+    return stack;
+  };
+  const bare = blank(v2);
+  for (const text of [...backdrops, waiting]) {
+    assert.deepEqual(blocksAround(bare, v2.indexOf(text) + 1), ['@layer components'], `${text.trim().slice(0, 60)} sits in @layer components`);
+  }
+  assert.match(read('assets/scene-gate.css'), /\.scene-poster\{[^}]*background:var\(--page\)/);
+});
 
 test('product catalogue copy matches its unique sample cards', () => {
   const viewer = read('view.html');
@@ -528,7 +655,6 @@ test('public claims stay within what ships and what is measured', () => {
   // Geometry is a hand-written WebGL2 sketch: it must not claim SceneView.
   assert.doesNotMatch(geometry, /Powered by <a href="https:\/\/sceneview\.dev"|SceneView procedural 3D geometry renderer/);
   assert.match(geometry, /Standalone WebGL2 sketch/);
-  assert.match(read('demos/index.html'), /except Geometry, a standalone WebGL2 sketch/);
   assert.doesNotMatch(read('showcase.html'), /KMP geometry API/);
   // Home: no AR physics, the allowed star wording, and only two donation buttons.
   assert.doesNotMatch(home, /ARCore physics|hallucinating/);
@@ -666,6 +792,235 @@ test('/open/ initializes route without TDZ, shares one viewer across drops and g
   assert.ok(revoked.includes('blob:1'));
 });
 
+test('/open/ downloads a linked model once, and a phone opts in before the download', async () => {
+  const script = read('open/index.html').match(/<script type="module">([\s\S]*?)<\/script>/)[1]
+    .replace("await import('../js/qrcode-min.js')", "Promise.resolve({renderQrSvg:()=>''})");
+  // A minimal GLB: 12-byte header, then the JSON chunk.
+  const glb = gltf => {
+    let json = new TextEncoder().encode(JSON.stringify(gltf));
+    const pad = (4 - json.length % 4) % 4, out = new Uint8Array(20 + json.length + pad), view = new DataView(out.buffer);
+    view.setUint32(0, 0x46546C67, true); view.setUint32(4, 2, true); view.setUint32(8, out.length, true);
+    view.setUint32(12, json.length + pad, true); view.setUint32(16, 0x4E4F534A, true);
+    out.set(json, 20); out.fill(0x20, 20 + json.length);
+    return out.buffer;
+  };
+  async function open(buffer, {still = false, gate = async () => {}} = {}) {
+    const makeEl = () => ({hidden:false, textContent:'', innerHTML:'', className:'', classList:{add(){}, remove(){}}, setAttribute(){}, querySelector:()=>({hidden:false})});
+    const elements = new Map(), getEl = id => { if (!elements.has(id)) elements.set(id, makeEl()); return elements.get(id); };
+    const order = [], loaded = [], winEvents = {};
+    let blobN = 0;
+    const scope = {
+      location:{search:'?url=https%3A%2F%2Fexample.com%2Fcar.glb', href:'https://sceneview.dev/open/?url=https%3A%2F%2Fexample.com%2Fcar.glb', hash:'', replace(){}},
+      navigator:{userAgent:'Desktop', platform:'MacIntel', maxTouchPoints:0},
+      URL:Object.assign(function(u, b){return new URL(u, b);}, {createObjectURL:()=>`blob:${++blobN}`, revokeObjectURL(){}}),
+      Blob:class{}, URLSearchParams, Set, Map, Uint8Array, TextDecoder, Promise, Error, console:{error(){}, warn(){}},
+      setTimeout, clearTimeout, atob, btoa,
+      window:{addEventListener(t, cb){ winEvents[t] = cb; }},
+      document:{hidden:false, getElementById:getEl, querySelectorAll:()=>[], head:{appendChild(){}}, createElement:() => { const el = {}; queueMicrotask(() => el.onload?.()); return el; }},
+      SVSceneGate:{still:() => still, wait(){ order.push('gate'); return gate(); }},
+      SceneView:{async create(){ return {async loadModel(u){ loaded.push(u); }}; }},
+      fetch:async u => { order.push('fetch ' + u); return {ok:true, arrayBuffer:async () => buffer}; }
+    };
+    scope.window.SVSceneGate = scope.SVSceneGate; scope.window.SceneView = scope.SceneView;
+    runInNewContext(`(async () => {\n${script}\n})()`, scope);
+    for (let i = 0; i < 6; i++) await new Promise(setImmediate);
+    return {order, loaded, winEvents, status: getEl('viewer-status-text').textContent, source: () => getEl('viewer-source').textContent};
+  }
+  // Self-contained GLB: one download, and the viewer gets those bytes.
+  let run = await open(glb({asset:{version:'2.0'}, buffers:[{byteLength:0}]}));
+  assert.deepEqual(run.order.filter(o => o.startsWith('fetch')), ['fetch https://example.com/car.glb']);
+  assert.deepEqual(run.loaded, ['blob:1']);
+  assert.doesNotMatch(run.source(), /3MF/, 'a GLB is not labelled as a converted 3MF');
+  // A GLB that points at an external texture keeps its URL, so the texture still resolves.
+  run = await open(glb({asset:{version:'2.0'}, images:[{uri:'paint.png'}]}));
+  assert.deepEqual(run.loaded, ['https://example.com/car.glb']);
+  // A phone: the opt-in comes before the download.
+  run = await open(glb({asset:{version:'2.0'}}), {still: true});
+  assert.equal(run.order[0], 'gate');
+  assert.equal(run.order[1], 'fetch https://example.com/car.glb');
+  // A file dropped while the link waits on the opt-in: after the tap, only the file loads.
+  let openGate;
+  const pending = new Promise(r => { openGate = r; });
+  run = await open(glb({asset:{version:'2.0'}}), {still: true, gate: () => pending});
+  assert.match(run.status, /Select View in 3D/);
+  const dropped = glb({asset:{version:'2.0'}});
+  run.winEvents.drop({preventDefault(){}, dataTransfer:{files:[{name:'dropped.glb', arrayBuffer:async () => dropped}]}});
+  for (let i = 0; i < 4; i++) await new Promise(setImmediate);
+  openGate();
+  for (let i = 0; i < 6; i++) await new Promise(setImmediate);
+  assert.equal(run.order.filter(o => o.startsWith('fetch')).length, 0, 'the superseded link never downloads');
+  assert.deepEqual(run.loaded, ['blob:1']);
+  assert.match(read('assets/v2.css'), /:is\(#viewer-stage,#vp-stage\)\.scene-pending>\.scene-activate\{position:absolute;top:50%/);
+  assert.match(read('assets/v2.css'), /#viewer-stage\.scene-pending #viewer-status\{justify-content:flex-end;/);
+});
+
+test('/view: the View in 3D button sits on the stage, not under the canvas it clips', () => {
+  // Shared /view links on a phone wait for the tap: the button is appended to the canvas's parent.
+  const page = read('view.html'), css = read('assets/v2.css'), sheet = read('assets/pages/view.css');
+  assert.match(page, /<div class="vp-stage" id="vp-stage">\s*<canvas id="vp-canvas"/);
+  assert.match(page, /SVSceneGate\.wait\(["']vp-canvas["']\)/);
+  // The stage clips its overflow and the canvas fills it: a button left in the flow is invisible.
+  assert.match(sheet, /\.vp-stage\{[^}]*overflow:hidden/);
+  const rule = css.match(/:is\(([^)]*#vp-stage[^)]*)\)\.scene-pending>\.scene-activate\{([^}]*)\}/);
+  assert.ok(rule && rule[1].split(',').includes('#vp-stage'), 'the stage of /view positions the opt-in');
+  assert.match(rule[2], /position:absolute;top:50%;left:50%;transform:translate\(-50%,-50%\)/);
+  assert.match(rule[2], /z-index:2/);
+});
+
+test('pages that open a model from a visitor\'s URL let the browser fetch it from any https host', () => {
+  // /preview/embed accepted any https model URL, but its connect-src listed only sceneview.dev, jsDelivr and Sketchfab:
+  // a model on another host was blocked and the page said it could not load. Every policy a page declares counts.
+  for (const file of ['preview/embed.html', 'preview/index.html', 'embed/index.html', 'view.html', 'open/index.html', 'playground.html']) {
+    const policies = [...read(file).matchAll(/<meta\b(?=[^>]*\bhttp-equiv="Content-Security-Policy")[^>]*\bcontent="([^"]+)"/gi)];
+    assert.ok(policies.length > 0, `${file} declares its policy`);
+    for (const [, policy] of policies) {
+      const connect = policy.split(';').map(part => part.trim().split(/\s+/)).find(([name]) => name === 'connect-src');
+      assert.ok(connect && connect.includes('https:') && connect.includes('blob:'), `${file}: connect-src allows https: and blob:`);
+    }
+  }
+  // The embed opens an https link to a .glb or .gltf, or one on its own origin (a dev server over http).
+  const embed = read('preview/embed.html');
+  const script = embed.match(/<script>\s*(var params = new URLSearchParams[\s\S]*?)<\/script>/)[1];
+  const opens = (search, origin = 'https://sceneview.dev') => {
+    const shown = [], nodes = {'missing-model': {hidden: false}, 'viewer-frame': {hidden: true}};
+    const location = {search, origin};
+    require('node:vm').runInNewContext(script, {URL, URLSearchParams, location, window: {location},
+      document: {getElementById: id => nodes[id]}, SVSceneGate: {modelViewer: (id, url) => shown.push(url)}});
+    assert.equal(nodes['viewer-frame'].hidden, shown.length === 0);
+    return shown[0] || null;
+  };
+  const duck = 'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/Duck/glTF-Binary/Duck.glb';
+  assert.equal(opens(`?model=${encodeURIComponent(duck)}`), duck);
+  assert.equal(opens('?url=https://models.example/Duck.gltf?v=2'), 'https://models.example/Duck.gltf?v=2');
+  assert.equal(opens('?model=http://models.example/Duck.glb'), null);
+  assert.equal(opens('?model=https://models.example/Duck.usdz'), null);
+  assert.equal(opens('?model=/models/Duck.glb'), null);
+  assert.equal(opens('?model=https://models.example/Duck.GLTF'), 'https://models.example/Duck.GLTF');
+  assert.equal(opens('?model=blob:https://sceneview.dev/Duck.glb'), null);
+  assert.equal(opens('?model=javascript:alert(1)//x.glb'), null);
+  assert.equal(opens('?model=http://localhost:8000/models/Duck.glb', 'http://localhost:8000'), 'http://localhost:8000/models/Duck.glb');
+  assert.match(embed, /Supply a valid https model URL/);
+  // A .gltf from another host keeps its own buffers and textures: the scene gate packs it with model-input.js.
+  assert.match(embed, /<script src="\/assets\/scene-gate\.js(?:\?v=[\w.]+)?"><\/script><script src="\/assets\/model-input\.js(?:\?v=[\w.]+)?"><\/script>/);
+});
+
+test('/preview/embed: the View in 3D button sits on the canvas frame, not after a full-screen hidden canvas', () => {
+  // The button and a catalogue poster go to the canvas's parent. With the canvas straight in
+  // <body>, the button landed below a 100vh hidden canvas, past the first screen of a phone.
+  const page = read('preview/embed.html'), css = read('assets/v2.css'), sheet = read('assets/pages/preview-embed.css');
+  assert.match(page, /<div id="viewer-frame" hidden><canvas id="viewer"><\/canvas><\/div>/);
+  assert.match(page, /getElementById\('viewer-frame'\)\.hidden = false;\s*SVSceneGate\.modelViewer\('viewer',/);
+  const rule = css.match(/:is\(([^)]*#viewer-frame[^)]*)\)\.scene-pending>\.scene-activate\{([^}]*)\}/);
+  assert.ok(rule && rule[1].split(',').includes('body[data-sheet-preview-embed] #viewer-frame'), 'the frame of /preview/embed positions the opt-in');
+  assert.match(rule[2], /position:absolute;top:50%;left:50%;transform:translate\(-50%,-50%\)/);
+  // The poster lies over the canvas, and the frame keeps its height if the canvas is removed on an error.
+  assert.match(sheet, /#viewer-frame\{position:relative;min-height:100vh;\}/);
+  assert.match(sheet, /#viewer-frame>\.scene-poster\{position:absolute;inset:0;/);
+});
+
+test('/embed/ and /preview/: the poster and the View in 3D button sit on the 3D frame, the canvas keeps the frame', () => {
+  // scene-gate.js prepends a static <img class="scene-poster"> to the canvas's parent. In the flow it
+  // took the whole frame and pushed the canvas a frame's height down, out of sight.
+  for (const [sheet, frame] of [['assets/pages/embed.css', '#viewer-container'], ['assets/pages/preview.css', '.viewer-frame'], ['assets/pages/preview-embed.css', '#viewer-frame']]) {
+    const poster = rule(read(sheet), `${frame}>.scene-poster`);
+    assert.equal(poster.position, 'absolute', sheet);
+    assert.equal(poster.inset, '0', sheet);
+    assert.equal(poster['object-fit'], 'scale-down', `${sheet}: the 256 px poster is never enlarged`);
+  }
+  // The button rule sits next to `.scene-activate` in v2.css: in the page sheets an earlier layer loses to it.
+  const v2 = read('assets/v2.css');
+  const button = ':is(body[data-sheet-embed] #viewer-container,body[data-sheet-preview] .viewer-frame,body[data-sheet-preview-embed] #viewer-frame).scene-pending>.scene-activate';
+  assert.deepEqual(rule(v2, button), {position:'absolute', top:'50%', left:'50%', transform:'translate(-50%,-50%)', margin:'0'});
+  assert.ok(v2.indexOf(button) > v2.indexOf('.scene-activate{position:relative;'), 'the frame rule follows the base button rule');
+  // The preview canvas lives in a frame of its own size, the first screen under the header.
+  const preview = read('preview/index.html');
+  assert.match(preview, /<div class="viewer-frame"><canvas id="viewer"><\/canvas><\/div>/);
+  const frame = rule(read('assets/pages/preview.css'), '.viewer-frame');
+  assert.equal(frame.position, 'relative');
+  assert.match(frame.height, /^calc\(100svh - /);
+  // The no-model help is hidden unless the script finds no model.
+  assert.equal(rule(read('assets/pages/preview.css'), '.empty').display, 'none');
+  assert.match(preview, /\} else \{\s*viewerContainer\.hidden = true;\s*empty\.classList\.add\('is-flex-visible'\);/);
+  assert.match(read('assets/chrome.css'), /\.is-flex-visible\{display:flex!important\}/);
+});
+
+// Runs the inline script of /embed/ with a small DOM double: what it hands to scene-gate.js, what it
+// sets on the page, and what the visitor reads when the model fails.
+async function runEmbed(search, viewer = { whenReady: async () => {}, dispose() {} }) {
+  const script = [...read('embed/index.html').matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1];
+  const element = () => {
+    const classes = new Set();
+    return { hidden: false, div: { textContent: '' }, classList: { add: c => classes.add(c), contains: c => classes.has(c) },
+      querySelector() { return this.div; } };
+  };
+  const els = { loading: element(), error: element(), footer: element(), viewer: element() };
+  const run = { props: {}, dataset: {}, replaced: null, calls: [], els };
+  const location = new URL('https://sceneview.dev/embed/' + search);
+  runInNewContext(script, {
+    URL, URLSearchParams, location,
+    window: { location, addEventListener() {} },
+    history: { state: null, replaceState(state, title, url) { run.replaced = String(url); } },
+    document: { getElementById: id => els[id], body: { style: { setProperty(k, v) { run.props[k] = v; } } },
+      documentElement: { dataset: run.dataset } },
+    SVSceneGate: { modelViewer(id, url, options) { run.calls.push(JSON.parse(JSON.stringify({ id, url, options }))); return Promise.resolve(viewer); } },
+  });
+  for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r));
+  return run;
+}
+
+test('/embed/ ?bg= colors the page, the waiting frame, the loading panel and the 3D, on /embed/ only', async () => {
+  const red = await runEmbed('?model=m.glb&bg=ff0000');
+  assert.deepEqual(red.calls, [{ id: 'viewer', url: 'm.glb', options: { autoRotate: true, backgroundColor: [1, 0, 0, 1] } }]);
+  assert.deepEqual(red.props, { '--embed-background': '#ff0000' });
+  // Text stays readable: a light color takes the light theme through ?theme=, which theme.js re-reads.
+  assert.equal(red.dataset.theme, 'light');
+  assert.equal(new URL(red.replaced).searchParams.get('theme'), 'light');
+  const short = await runEmbed('?model=m.glb&bg=%23123&autorotate=false');
+  assert.deepEqual(short.calls[0].options, { autoRotate: false, backgroundColor: [0x11 / 255, 0x22 / 255, 0x33 / 255, 1] });
+  assert.deepEqual(short.props, { '--embed-background': '#112233' });
+  assert.equal(short.dataset.theme, 'dark');
+  // An explicit ?theme= wins, and anything but a hex color is ignored rather than injected into CSS.
+  const themed = await runEmbed('?model=m.glb&bg=fff&theme=dark');
+  assert.equal(themed.replaced, null);
+  assert.equal(themed.dataset.theme, undefined);
+  const junk = await runEmbed('?model=m.glb&bg=red;color:blue');
+  assert.deepEqual(junk.props, {});
+  assert.deepEqual(junk.calls[0].options, { autoRotate: true });
+  assert.equal(junk.replaced, null);
+
+  // scene-gate.css paints every .scene-pending frame and poster with --page: /embed/ overrides it in its own sheet.
+  const embed = read('assets/pages/embed.css');
+  const color = 'var(--embed-background,var(--page))';
+  assert.equal(rule(embed, '#viewer-container')['background-color'], color, 'the frame, waiting or live');
+  assert.equal(rule(embed, '.loading-overlay').background, color, 'the loading panel');
+  assert.equal(rule(embed, '#viewer-container>.scene-poster').background, 'none', 'the poster shows the frame color');
+  assert.doesNotMatch(read('assets/scene-gate.css'), /embed-background/, 'scene-gate.css serves every page');
+  assert.match(read('embed/README.md'), /\| `bg` .*3D/);
+});
+
+test('/embed/ and /preview/: a failed model says so once, small iframes keep their footer and their text', async () => {
+  const failed = await runEmbed('?model=missing.glb', null);
+  assert.ok(failed.els.error.classList.contains('visible'), 'the page explains the failure');
+  assert.ok(failed.els.loading.classList.contains('hidden'));
+  assert.match(failed.els.error.div.textContent, /could not load/);
+  const embed = read('assets/pages/embed.css');
+  // scene-gate.js's notice and sceneview.js's "3D preview unavailable" overlay would repeat it.
+  assert.equal(rule(embed, '#viewer-container>:is(.scene-error,.sceneview-fallback)').display, 'none!important');
+  assert.equal(rule(embed, '#viewer-container:has(>.error-message.visible)>:is(.scene-poster,.loading-overlay)').display, 'none');
+  // /preview/ keeps scene-gate.js's notice, over the whole frame, and drops the overlay under it.
+  const preview = read('assets/pages/preview.css');
+  assert.equal(rule(preview, '.viewer-frame>.sceneview-fallback').display, 'none!important');
+  assert.equal(rule(preview, '.viewer-frame>.scene-error').inset, '0');
+  // In a 160×100 iframe the footer wrapped to 73 px; in a 300×150 one the help ran under the footer.
+  const footer = rule(embed, '.footer');
+  assert.equal(footer['white-space'], 'nowrap');
+  assert.equal(footer['text-overflow'], 'ellipsis');
+  const error = rule(embed, '.error-message');
+  assert.equal(error.overflow, 'auto');
+  assert.equal(error.padding, 'var(--space-12)');
+  assert.equal(rule(embed, '.error-message div').margin, 'auto', 'the top of the text stays reachable when it scrolls');
+});
+
 test('home-demo re-observes on persisted pageshow if user left before scrolling', async () => {
   const el = () => ({value:'perseverance_rover', textContent:'', hidden:false, classList:{add(){}, remove(){}}, addEventListener(){}, setAttribute(){}, querySelector:()=>el()});
   const canvas = Object.assign(el(), {clientWidth:400, clientHeight:300});
@@ -738,8 +1093,8 @@ test('view.html gates model download behind SVSceneGate.wait before fetching und
 test('/shopify/ keeps review pricing & noindex while exposing live 3D/QR, concierge CTA and free AR tool links', () => {
   const shopify = read('shopify/index.html');
   assert.match(shopify, /<meta name="robots" content="noindex, nofollow">/);
-  assert.match(shopify, /<script src="\/assets\/scene-gate\.js" defer><\/script>/);
-  assert.match(shopify, /<script src="\/shopify\/shopify-demo\.js" defer><\/script>/);
+  assert.match(shopify, /<script src="\/assets\/scene-gate\.js(?:\?v=[\w.]+)?" defer><\/script>/);
+  assert.match(shopify, /<script src="\/shopify\/shopify-demo\.js(?:\?v=[\w.]+)?" defer><\/script>/);
   assert.equal((shopify.match(/<canvas\b/gi) || []).length, 1);
   for (const needle of ['href="/shopify/check/"', 'href="/shopify/flat/"', 'href="#free-preview"', 'mailto:hello@sceneview.dev', 'data-plan="fix"', 'data-plan="sceneview"', 'data-plan="pack"', '$0', '$49', '$19']) {
     assert.ok(shopify.includes(needle), `missing ${needle}`);
@@ -858,4 +1213,363 @@ test('shopify-demo initializes QR, switches products, handles bfcache, and build
   assert.equal(observed, 2);
   observerCb([{ isIntersecting: true }]);
   await new Promise(setImmediate); await new Promise(setImmediate);
+});
+
+// Home 3D Scan videos: a file is requested only by play() on a card that stays on screen.
+function scanHome() {
+  const timers = [], observers = [], calls = [];
+  const card = name => {
+    const node = {name, videos: []};
+    for (const theme of ['light', 'dark']) node.videos.push({
+      theme, card: node, classList: {contains: c => c === `scan-card__video--${theme}`},
+      closest: () => node, play() {calls.push(`play ${name}-${theme}`); return Promise.resolve();}, pause() {calls.push(`pause ${name}-${theme}`);},
+    });
+    return node;
+  };
+  const cards = [card('kitchen'), card('terrace')];
+  const wrap = {
+    querySelector: () => null,
+    querySelectorAll: selector => selector === 'video' ? cards.flatMap(c => c.videos) : selector === '.scan-card' ? cards : [],
+  };
+  const html = {dataset: {theme: 'dark'}};
+  const document = {documentElement: html, querySelector: s => s === '[data-scan]' ? wrap : null, querySelectorAll: () => [], getElementById: () => null};
+  class IntersectionObserver {constructor(cb) {this.cb = cb; this.nodes = []; observers.push(this);} observe(n) {this.nodes.push(n);} disconnect() {}}
+  class MutationObserver {constructor(cb) {this.cb = cb;} observe() {} disconnect() {}}
+  const window = {addEventListener() {}, IntersectionObserver};
+  runInNewContext(read('assets/home-interactive.js'), {
+    window, document, IntersectionObserver, MutationObserver, matchMedia: () => ({matches: false}),
+    setTimeout: (fn, ms) => {timers.push({fn, ms}); return timers.length;}, clearTimeout: id => {if (timers[id - 1]) timers[id - 1].fn = null;},
+    fetch: async () => ({ok: false}), navigator: {}, console,
+  });
+  const scan = observers.find(o => o.nodes.includes(cards[0]));
+  const show = (c, isIntersecting) => scan.cb([{target: c, isIntersecting}]);
+  const flush = () => timers.splice(0).forEach(t => t.fn && t.fn());
+  return {cards, calls, show, flush, html, observers: scan.nodes};
+}
+test('home scan videos: nothing plays (so nothing downloads) until a card stays on screen, then only that card in the visible theme', () => {
+  const f = scanHome();
+  assert.deepEqual(f.observers.map(c => c.name), ['kitchen', 'terrace']);
+  assert.ok(!f.calls.some(c => c.startsWith('play')));
+  // Flown past during a fast scroll: the card left before the dwell ended.
+  f.show(f.cards[0], true); f.show(f.cards[0], false); f.flush();
+  assert.ok(!f.calls.some(c => c.startsWith('play')), f.calls.join());
+  // Seen: the kitchen's dark video plays; the terrace below it stays untouched.
+  f.show(f.cards[0], true); f.flush();
+  assert.deepEqual(f.calls.filter(c => c.startsWith('play')), ['play kitchen-dark']);
+  // Scrolled away: it pauses.
+  f.calls.length = 0; f.show(f.cards[0], false);
+  assert.ok(f.calls.includes('pause kitchen-dark'));
+  assert.ok(!f.calls.some(c => c.startsWith('play')));
+});
+test('home scan videos keep preload="none" and one source each in the markup', () => {
+  const home = read('index.html');
+  const media = home.slice(home.indexOf('data-scan'), home.indexOf('<!-- 5 ·'));
+  const videos = media.match(/<video\b[^>]*>/g);
+  assert.equal(videos.length, 4);
+  for (const tag of videos) assert.match(tag, /preload="none"/);
+  assert.equal((media.match(/<source\b/g) || []).length, 4);
+  assert.doesNotMatch(media, /\bautoplay\b/);
+});
+
+// /web-demo/ is built from samples/web-demo/site (docs.yml copies it to /web-demo/).
+const webDemo = () => readFileSync(resolve(__dirname, '../samples/web-demo/site/index.html'), 'utf8');
+test('/web-demo/ loads the engine, viewer and lighting from the URLs every other page uses', () => {
+  const html = webDemo();
+  // Paths without the ?v= the deploy adds to every page alike (tools/prepare-site.py).
+  const scripts = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m => m[1].split('?')[0]);
+  assert.ok(scripts.includes('/js/filament/filament.js'), scripts.join());
+  assert.ok(scripts.includes('/js/sceneview.js'), scripts.join());
+  assert.ok(!scripts.some(src => /^(?:\.\/)?js\/(?:filament|sceneview)/.test(src)), scripts.join());
+  // The viewer's default IBL is /environments/neutral_ibl.ktx: no page-relative copy.
+  assert.doesNotMatch(html, /iblUrl:\s*'(?!\/)/);
+  assert.match(read('index.html'), /data-scene-src="\/js\/filament\/filament\.js(?:\?v=\w+)?"/);
+  assert.match(read('index.html'), /data-scene-src="\/js\/sceneview\.js(?:\?v=\w+)?"/);
+  // The copy local runs and the Playwright server use is the same engine, byte for byte.
+  for (const file of ['filament.js', 'filament.wasm']) {
+    assert.ok(readFileSync(resolve(__dirname, '../samples/web-demo/site/js/filament', file))
+      .equals(readFileSync(resolve(root, 'js/filament', file))), file);
+  }
+});
+test('/web-demo/ Physics tab stages the pendulum on the page stage, in the theme colours', () => {
+  const html = webDemo();
+  const vm = require('node:vm');
+  const block = re => (html.match(re) || [])[1] || '';
+  const token = (css, name) => (css.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`)) || [])[1];
+  const light = block(/:root\s*\{([^}]*--stage-color[^}]*)\}/), dark = block(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/);
+  // The system's dark mode and the dark theme picked on the page use the same stage.
+  const systemDark = block(/@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme="light"\]\)\s*\{([^}]*)\}/);
+  for (const name of ['--stage-color', '--md-sys-color-outline-variant']) assert.equal(token(systemDark, name), token(dark, name), name);
+  const code = html.slice(html.indexOf('      function dpLinear(hex) {'), html.indexOf('      function dpApplyTheme() {'));
+  for (const [theme, css, grid] of [['light', light, '--md-sys-color-outline'], ['dark', dark, '--md-sys-color-outline-variant']]) {
+    const box = {currentTheme: () => theme};
+    vm.runInNewContext(code + ';this.colors = dpThemeColors(); this.lin = dpLinear("#FFFFFF");', box);
+    assert.equal(box.colors.stage.toUpperCase(), token(css, '--stage-color').toUpperCase(), `${theme}: the stage colour is the page's`);
+    assert.equal(box.colors.grid.toUpperCase(), token(css, grid).toUpperCase(), `${theme}: grid lines in ${grid}`);
+    assert.deepEqual(Array.from(box.lin), [1, 1, 1, 1]);
+  }
+  const start = html.slice(html.indexOf('      function startDoublePendulum('), html.indexOf('      function stopDoublePendulum('));
+  const stop = html.slice(html.indexOf('      function stopDoublePendulum('), html.indexOf('      function dpReset('));
+  assert.match(start, /dpBuildStage\(dpState\)/, 'the stand and the grid are built');
+  assert.match(start, /dpApplyTheme\(\)/, 'the stage colour is set when the pendulum starts');
+  assert.match(start, /dpSavedBackground = \(sceneViewInstance\._pageBackground \|\| \[0x33 \/ 255, 0x3C \/ 255, 0x57 \/ 255, 1\]\)\.slice\(\)/,
+    'the background before the pendulum is kept, the viewer default when none was set');
+  assert.match(read('js/sceneview.js'), /_DEFAULT_BACKGROUND = \[0x33 \/ 255, 0x3C \/ 255, 0x57 \/ 255, 1\.0\]/, 'that default is the viewer\'s');
+  assert.match(stop, /\n\s+sceneViewInstance\.setBackgroundColor\.apply\(sceneViewInstance, dpSavedBackground\);/, 'and always given back when it stops');
+  assert.match(start, /if \(dpRestoring\) \{ dpRestoring\.then\(function\(\) \{ if \(dpWanted\) startDoublePendulum\(\); \}\); return; \}/,
+    'reopening the tab before the default model lands builds after it');
+  assert.match(html, /var onThemeChange = function\(\) \{ if \(dpRunning\) dpApplyTheme\(\);/, 'a theme switch recolours the running stage');
+});
+test('/web-demo/ Animation tab frames the dragon on its whole flight, then the rest pose again', async () => {
+  const html = webDemo();
+  const {createHash} = require('node:crypto');
+  const baked = JSON.parse(read('assets/dragon-bounds.json'));
+  const glb = readFileSync(resolve(__dirname, '../samples/web-demo/site/models/animated_dragon.glb'));
+  assert.equal(createHash('sha256').update(glb).digest('hex'), baked.sha256, 'dragon-bounds.json is baked from this GLB');
+  const entry = html.match(/file: 'animated_dragon\.glb'[^}]*,\s*animationBounds: \{ min: (\[[^\]]+\]), max: (\[[^\]]+\]) \} \}/);
+  assert.ok(entry, 'the dragon entry carries its animation bounds');
+  const box = {min: JSON.parse(entry[1]), max: JSON.parse(entry[2])};
+  for (const k of ['min', 'max']) box[k].forEach((v, i) => assert.ok(Math.abs(v - baked[k][i]) < 1e-3, `${k}[${i}]`));
+  const code = html.slice(html.indexOf('      function frameAnimationBounds('), html.indexOf('      // ---- Text (issue #1362)'))
+    + html.slice(html.indexOf('      function loadModel(url, name, credit) {'), html.indexOf('      // ---- Credits (#3214)'))
+    + html.slice(html.indexOf('      function applyStudio() {'), html.indexOf('      function setStudioOn('));
+  const events = {}, calls = [];
+  const elements = {
+    'anim-model-select': {value: 'animated_dragon.glb', selectedIndex: 0, options: [{text: 'Animated dragon'}]},
+    'anim-status': {}, 'anim-loop': {checked: true},
+    'anim-play': {addEventListener: (t, cb) => { events.play = cb; }}, 'anim-stop': {addEventListener: (t, cb) => { events.stop = cb; }},
+  };
+  const viewer = {
+    loadModel: async url => { calls.push(['loadModel', url]); }, setAutoRotate() {},
+    playAnimation: () => calls.push(['playAnimation']), stopAnimation: () => calls.push(['stopAnimation']),
+    getCameraOrbit: () => ({angle: 0.8, height: 2.9, radius: 15.8, target: [0, 0.4, -1], fov: 30}),
+    setCameraOrbit: orbit => calls.push(['setCameraOrbit', orbit]), frameModel: () => calls.push(['frameModel']),
+    setStudio: theme => calls.push(['setStudio', theme]),
+  };
+  const context = {document: {getElementById: id => elements[id]}, sceneViewInstance: viewer, MODEL_BASE: 'models/',
+    canvas: {clientWidth: 1090, clientHeight: 800}, setCaption() {}, currentModelName: '', console, Math,
+    framedOnClip: null, showChip() {}, hideChip() {}, curatedFrontYaw() {}, autoRotate: true, setTimeout,
+    studioOn: true, studioSuspended: false, currentTheme: () => 'light',
+    curatedEntry: url => url === 'models/animated_dragon.glb' ? {name: 'Animated dragon', author: 'a', license: 'l', animationBounds: box} : {name: 'Butterfly', author: 'a', license: 'l'}};
+  runInNewContext(code + '\nsetupAnimation();', context);
+  events.play(); await new Promise(setImmediate);
+  const orbit = calls.find(c => c[0] === 'setCameraOrbit')?.[1];
+  assert.ok(orbit, calls.map(c => c[0]).join());
+  const centre = [0, 1, 2].map(i => (box.min[i] + box.max[i]) / 2);
+  orbit.target.forEach((v, i) => assert.ok(Math.abs(v - centre[i]) < 1e-9));
+  assert.equal(orbit.height, centre[1]);
+  // From the nearest point of the swept cylinder, the whole height is inside the 30° view.
+  const sweep = Math.hypot(box.max[0] - box.min[0], box.max[2] - box.min[2]) / 2;
+  const halfHeight = (box.max[1] - box.min[1]) / 2;
+  assert.ok(halfHeight / (orbit.radius - sweep) <= Math.tan(15 * Math.PI / 180) + 1e-9, String(orbit.radius));
+  // The Studio switch frames the rest pose again: the flight keeps its framing.
+  calls.length = 0; context.studioOn = false; context.applyStudio();
+  assert.deepEqual(calls.map(c => c[0]), ['setStudio', 'setCameraOrbit']);
+  assert.deepEqual(calls[1][1], orbit);
+  events.stop();
+  assert.deepEqual(calls.slice(-2).map(c => c[0]), ['stopAnimation', 'frameModel']);
+  calls.length = 0; context.applyStudio();
+  assert.deepEqual(calls.map(c => c[0]), ['setStudio']);
+  // A clip that stays in place (the butterfly) keeps the viewer's own framing.
+  calls.length = 0; elements['anim-model-select'].value = 'animated_butterfly.glb';
+  events.play(); await new Promise(setImmediate);
+  assert.ok(!calls.some(c => c[0] === 'setCameraOrbit'));
+  events.stop();
+  assert.ok(!calls.some(c => c[0] === 'frameModel'));
+  // A model loaded from another tab after the dragon frames its own rest pose: Stop leaves it alone.
+  elements['anim-model-select'].value = 'animated_dragon.glb';
+  events.play(); await new Promise(setImmediate);
+  assert.ok(calls.some(c => c[0] === 'setCameraOrbit'));
+  calls.length = 0;
+  await context.loadModel('models/kitchenaid_stand_mixer.glb', 'KitchenAid stand mixer');
+  events.stop();
+  assert.deepEqual(calls.map(c => c[0]), ['loadModel', 'stopAnimation']);
+});
+
+test('scene-lab loads models that fit the lowest budget it shows, with hints that match the files', () => {
+  const html = read('scene-lab.html');
+  const manifest = JSON.parse(readFileSync(resolve(root, '..', 'assets/manifest.json'), 'utf8'));
+  const sizeOf = Object.fromEntries(manifest.files.map(f => [f.path.split('/').pop(), f.size]));
+  const entries = [...html.matchAll(/\{ id: [^}]*?src: M \+ '([\w-]+\.glb)', bytes: (\d+), triangles: (\d+)[^}]*\}/g)]
+    .map(m => ({ file: m[1], bytes: +m[2], triangles: +m[3], optional: /optional: true/.test(m[0]) }));
+  assert.equal(entries.length, 4);
+  for (const e of entries) assert.equal(e.bytes, sizeOf[e.file], `${e.file}: the bytes hint is the hosted file's size`);
+  const low = read('js/sceneview.js').match(/low: \{ bytes: ([\de.]+), triangles: (\d+)/);
+  const sum = (list, key) => list.reduce((total, e) => total + e[key], 0);
+  // The whole scene, optional entries included, fits the low tier: no tier downloads a model it then skips.
+  assert.ok(sum(entries, 'bytes') <= Number(low[1]), `${sum(entries, 'bytes')} bytes`);
+  assert.ok(sum(entries, 'triangles') <= Number(low[2]), `${sum(entries, 'triangles')} triangles`);
+  assert.doesNotMatch(html, /ChronographWatch|MaterialsVariantsShoe|demos-v4|thumb-ai-3d|Illustration/);
+  // The budget is the models' alone; the total names the engine and the environment beside them.
+  assert.match(html, /'models only · textures ≤ '/);
+  assert.match(html, /<dt>Total<\/dt><dd id="l-page">/);
+});
+
+// Runs Scene Lab's main script against a stub DOM and engine. `gate` and `create` stand in for
+// SVSceneGate.run and SceneView.create; the default scene is the low tier with the primary over
+// budget, the case where the still stayed up over "Scene complete".
+async function runSceneLab({ gate = (target, start) => Promise.resolve().then(start), create } = {}) {
+  const html = read('scene-lab.html');
+  const main = html.match(/<script>\s*(\(function \(\) \{\s*var params = new URLSearchParams[\s\S]*?)<\/script>/)[1];
+  const elements = new Map();
+  const element = () => ({ textContent: '', innerHTML: '', hidden: false, clientWidth: 756, clientHeight: 567, children: [],
+    classes: new Set(), get classList() { const c = this.classes; return { add: n => c.add(n), contains: n => c.has(n) }; },
+    appendChild(child) { this.children.push(child); }, setAttribute() {} });
+  const byId = id => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); };
+  const stats = { tier: 'low', detectedTier: 'high', reasons: [],
+    budget: { bytes: 5e6, triangles: 1e5, textureSize: 1024, pixelRatio: 1.25, optional: false },
+    firstModelAt: null, primaryReadyAt: null, environmentAt: 10, modelsAt: 20, completeAt: 30, bytes: 371188, triangles: 13396,
+    models: [{ id: 'Sunglasses', lod: 'src', bytes: 371188, triangles: 13396, textures: {}, at: 20 }],
+    skipped: [{ id: 'Running shoe', reason: 'bytes' }, { id: 'Headphones', reason: 'optional' }], failed: [], aborted: false };
+  let onReady;
+  const context = {
+    URLSearchParams, URL, Promise, Math, Number, String,
+    location: { search: '?tier=low' },
+    performance: { now: () => 0, getEntriesByType: () => [] },
+    document: { getElementById: byId, querySelectorAll: () => [], createElement: () => element(),
+      documentElement: { dataset: { theme: 'dark' } } },
+    getComputedStyle: () => ({ getPropertyValue: () => '#080D1C' }),
+    setInterval: () => 0, clearInterval() {}, setTimeout() {},
+    SVSceneGate: { still: () => false, run: gate },
+    SceneView: {
+      deviceTier: () => ({ tier: 'low' }),
+      create: create || (() => Promise.resolve({ onFrame() {}, loadScene: () => ({ stats, primary: Promise.resolve(null), complete: Promise.resolve(stats) }) }))
+    },
+  };
+  context.window = { addEventListener: (type, cb) => { if (type === 'DOMContentLoaded') onReady = cb; } };
+  runInNewContext(main, context);
+  onReady();
+  for (let i = 0; i < 6; i++) await new Promise(setImmediate);
+  return byId;
+}
+
+test('scene-lab shows a still of its own render, and clears it and reports skips on every tier', async () => {
+  const html = read('scene-lab.html');
+  const { statSync } = require('node:fs');
+  for (const theme of ['dark', 'light']) assert.ok(statSync(resolve(root, `assets/demos/scene-lab-${theme}.webp`)).size > 1000, theme);
+  assert.match(html, /<img class="poster" id="poster" alt="A still frame of this scene, rendered by SceneView Web on this page/);
+  // Two columns: the stage stays in view beside the measurements instead of leaving an empty column.
+  assert.match(read('assets/pages/scene-lab.css'), /@media \(min-width: 821px\) \{\.stage\{position:sticky;/);
+
+  const byId = await runSceneLab();
+  assert.ok(byId('poster').classList.contains('gone'), 'the still frame goes when the primary is skipped');
+  assert.equal(byId('status').textContent, 'Scene complete — 1 of 3 models, 2 skipped on this tier');
+  assert.equal(byId('t-first').children[0].textContent, 'Running shoe skipped: bytes');
+  assert.equal(byId('lab-hint').hidden, true, 'no "Tap View in 3D" hint where there is no tap');
+});
+
+test('scene-lab clears its still and says so when the engine does not load or start', async () => {
+  // The engine's scripts never arrive: SVSceneGate.run rejects before the page's start runs.
+  let byId = await runSceneLab({ gate: () => Promise.reject(new Error('The 3D renderer could not load.')) });
+  assert.ok(byId('poster').classList.contains('gone'), 'no still frame posing as a scene that never comes');
+  assert.equal(byId('status').textContent, 'The engine did not load');
+  // The scripts arrive but the engine fails to start.
+  byId = await runSceneLab({ create: () => Promise.reject(new Error('WebGL2 unavailable')) });
+  assert.ok(byId('poster').classList.contains('gone'));
+  assert.equal(byId('status').textContent, 'The engine did not start');
+});
+
+test('the AR session viewer sample is a real scan, described on the page', () => {
+  const page = read('rerun/index.html');
+  const meta = JSON.parse(read('assets/demos/garden-scan.json'));
+  const rrd = readFileSync(resolve(root, 'assets/demos/garden-scan.rrd'));
+  assert.equal(rrd.subarray(0, 4).toString('latin1'), 'RRF2');
+  // The garden scan's camera, photos, planes and dense cloud, not a placeholder of a few KB.
+  for (const entity of ['world/dense', 'world/camera', 'world/camera_path', 'world/planes', 'EncodedImage', 'Pinhole']) {
+    assert.ok(rrd.includes(entity), `the sample logs ${entity}`);
+  }
+  assert.ok(rrd.length > 2e6 && rrd.length < 8e6, `the sample weighs ${rrd.length} bytes`);
+  // One outline per plane that ended with a polygon, as the Android export writes them: a plane
+  // merged into another ends with no vertex and has no outline to draw.
+  const logged = [...new Set(rrd.toString('latin1').match(/world\/planes\/\d+/g))].sort();
+  const session = resolve('samples/android-demo/src/main/assets/rerun/example/example-session.jsonl');
+  if (require('node:fs').existsSync(session)) {
+    const last = new Map();
+    for (const line of readFileSync(session, 'utf8').split('\n')) {
+      const e = line.trim() && JSON.parse(line);
+      if (e && e.type === 'plane') last.set(e.entity, e.polygon);
+    }
+    assert.deepEqual(logged, [...last].filter(([, polygon]) => polygon.length >= 2).map(([entity]) => entity).sort());
+  }
+  assert.equal(logged.length, 5);
+  assert.match(page, /href="\/rerun\/\?url=\/assets\/demos\/garden-scan\.rrd&amp;m=\/assets\/demos\/garden-scan\.json"/);
+  assert.equal(meta.title, 'Garden scan');
+  // The empty state, sample button included, is a template in the page's script.
+  const said = page.replace(/\s+/g, ' ');
+  assert.match(said, /The sample is a real garden scan from the 3D Scan demo on a Pixel 9/);
+  assert.ok(said.includes(`${meta.frameCount} photos`), 'the page counts the photos the recording holds');
+  assert.ok(said.includes(`${(rrd.length / 1e6).toFixed(1)}&nbsp;MB`), 'the page states the sample\'s real size');
+});
+
+test('the AR session viewer asks a same-site recording whether it is there, without downloading it', async () => {
+  const page = read('rerun/index.html');
+  const fn = (name) => page.match(new RegExp(`async function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n    \\}\\n`))[0];
+  const calls = [];
+  let reads = 0;
+  const answer = (status, head) => ({
+    ok: status >= 200 && status < 300,
+    status,
+    body: { getReader() { reads++; let sent = false; return { read: async () => (sent ? { done: true } : (sent = true, { done: false, value: new TextEncoder().encode(head) })) }; } },
+  });
+  let next = () => answer(200, 'RRF2rest');
+  const context = {
+    URL, AbortController, TextEncoder, setTimeout, START_PAGE: 'this page',
+    location: { origin: 'https://sceneview.dev', href: 'https://sceneview.dev/rerun/' },
+    document: { addEventListener() {}, removeEventListener() {} },
+    fetch: async (url, init = {}) => { calls.push([url, init.method || 'GET', init.mode]); return next(); },
+  };
+  runInNewContext(`${fn('startsWithRrdHeader')}${fn('checkReachable')}globalThis.checkReachable = checkReachable;`, context);
+
+  await context.checkReachable('https://sceneview.dev/assets/demos/garden-scan.rrd');
+  assert.deepEqual(calls, [['https://sceneview.dev/assets/demos/garden-scan.rrd', 'HEAD', undefined]]);
+  assert.equal(reads, 0, 'no byte of the sample before the viewer downloads it, once');
+
+  next = () => answer(404, '');
+  await assert.rejects(context.checkReachable('https://sceneview.dev/assets/demos/missing.rrd'), /There is no file at this link/);
+
+  // Another host keeps the GET and the RRF2 check: a link signed for GET can refuse a HEAD.
+  calls.length = 0;
+  next = () => answer(200, 'RRF2rest');
+  await context.checkReachable('https://example.com/session.rrd');
+  assert.deepEqual(calls, [['https://example.com/session.rrd', 'GET', undefined]]);
+  assert.equal(reads, 1);
+  next = () => answer(200, '<!do');
+  await assert.rejects(context.checkReachable('https://example.com/page.rrd'), /not a Rerun recording/);
+});
+
+test('narrow screens keep the page gutter, whole words in the comparison and one header row', () => {
+  const css = read('assets/v2.css'), chrome = read('assets/chrome.css');
+  // Rules land where they win: the last components block of v2.css, or unlayered after the rule they override.
+  const components = css.slice(css.lastIndexOf('\n@layer components {'));
+  // /production.html: the adoption cards line up with the intro card above them, at every width (its own formula).
+  assert.equal(rule(css, '[data-apps].app-grid').padding, 'var(--space-24) 0');
+  assert.equal(rule(css, '[data-apps].app-grid')['max-width'], rule(css, 'main>.page-intro')['max-width']);
+  // The /go/ pages: an intro card that is the page itself keeps the gutter around it.
+  assert.equal(rule(components, 'body:has(> .masthead)>.page.page-intro').width, 'calc(100% - 2 * var(--gutter))');
+  // The home comparison: a column is never narrower than its longest word ("anywhere" squeezed Unity to 71 px and
+  // cut "embedd|ed"); the columns keep a gap, and up to 480 px each capability is the title of its two answers.
+  assert.equal(rule(components, '.sdk-home .comparison-table :is(th,td)')['overflow-wrap'], 'break-word');
+  assert.equal(rule(components, '.sdk-home .comparison-table td:not(:last-child)')['padding-right'], 'var(--space-12)');
+  const stacked = components.slice(components.indexOf('@media(max-width:480px){'));
+  assert.equal(rule(stacked, '.sdk-home .comparison-table tr').display, 'grid');
+  assert.equal(rule(stacked, '.sdk-home .comparison-table tbody tr>th')['grid-column'], '1/-1');
+  // Stacked, the column gap is the only space between the two answers: every cell drops its side padding.
+  assert.equal(rule(stacked, '.sdk-home .comparison-table :is(th,td),.sdk-home .comparison-table td:not(:last-child)')['padding-right'], '0');
+  // The Capability title leaves the screen but stays in the table for screen readers.
+  const hidden = rule(stacked, '.sdk-home .comparison-table thead tr>th:first-child');
+  assert.equal(hidden['clip-path'], 'inset(50%)'); assert.equal(hidden.display, undefined);
+  assert.match(home, /Apple\/<wbr>RN\/<wbr>Flutter EOL/);
+  assert.match(home, /<div class="sv-compare-wrap" data-vs-wrap data-vs="unity">\n<table class="comparison-table comparison-table--full">\n<thead><tr><th scope="col">Capability<\/th><th scope="col">SceneView<\/th>/);
+  // /shopify/: below 406 px the app header keeps one row (brand, the way back to sceneview.dev, theme); the in-page
+  // Plans and FAQ links give way. Unlayered, after the unlayered rule that shows them.
+  const appNav = css.indexOf('\n.masthead--app nav{display:flex;');
+  assert.ok(appNav > 0 && css.indexOf('\n@media(max-width:405px){.masthead--app nav{display:none;}}', appNav) > appNav);
+  const depth = at => [...css.slice(0, at)].reduce((d, c) => d + (c === '{') - (c === '}'), 0);
+  assert.equal(depth(css.indexOf('@media(max-width:405px){.masthead--app nav')), 0);
+  assert.equal(depth(appNav), 0);
+  // Below 360 px the site header keeps one row (the GitHub button keeps its icon) and the open menu one row of links.
+  // After the 820 px block it narrows, so it wins at the same specificity.
+  assert.ok(chrome.indexOf('@media(max-width:359px){') > chrome.lastIndexOf('@media(max-width:820px)'));
+  const tiny = chrome.slice(chrome.indexOf('@media(max-width:359px){'));
+  assert.equal(rule(tiny, 'body .masthead .header-github [data-github-stars]').display, 'none');
+  assert.equal(rule(tiny, 'body .masthead .menu-open nav[aria-label="Main navigation"]')['justify-content'], 'space-between');
 });

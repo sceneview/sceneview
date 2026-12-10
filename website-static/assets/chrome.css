@@ -45,7 +45,7 @@ body .scene-slot{background:var(--page)}body .scene-slot canvas{background:var(-
 body[data-sheet-embed]{background:var(--embed-background,var(--page))}
 /* Viewer frames leave room for the same site chrome as every other page. */
 html:has(body[data-sheet-geometry-demo]){height:auto;overflow:auto}body[data-sheet-geometry-demo]{height:auto;overflow:auto}html:has(body[data-sheet-embed]){height:auto;overflow:auto}body[data-sheet-embed]{height:auto;overflow:auto}body[data-sheet-preview-embed]{height:auto;overflow:auto}
-body[data-sheet-geometry-demo]>canvas{height:70svh!important;width:100%!important;position:relative}body[data-sheet-preview-embed]>canvas{height:70svh!important;width:100%!important;position:relative}
+body[data-sheet-geometry-demo]>canvas{height:70svh!important;width:100%!important;position:relative}body[data-sheet-preview-embed] #viewer-frame>canvas{height:70svh!important;width:100%!important;position:relative}
 body[data-sheet-embed]>#viewer-container{height:70svh;flex:none}
 body[data-sheet-open]{display:block;padding:0;min-height:0}body[data-sheet-open]>#viewer-stage{max-width:var(--size-content-max);margin-inline:auto}
 body[data-sheet-rerun]{padding-top:0}
@@ -90,7 +90,7 @@ body .relight-pills{gap:var(--space-12);}
 body .relight-pills button[aria-pressed=true]{background:var(--inverse);color:var(--on-inverse);}body .model-pills button[aria-pressed=true]{background:var(--inverse);color:var(--on-inverse);}
 body .model-pills{gap:var(--space-12);border:0;}
 body .model-pills button{border:1px solid var(--outline);}
-body .playground-poster{object-fit:cover;border-radius:var(--radius-media);}
+body .playground-poster{object-fit:cover;border-radius:var(--radius-media);}body .playground-poster.is-scene-frame{object-fit:contain;}
 body[data-sheet-scene-lab] :is(.bar,main){max-width:var(--grid);margin-inline:auto;padding-inline:var(--gutter);gap:var(--space-12);}
 body[data-sheet-scene-lab] .bar{padding-block:var(--space-24);}
 body[data-sheet-view] .vp-container{max-width:var(--grid);}
@@ -136,6 +136,12 @@ body .masthead .nav-toggle{display:none;margin-left:0;}
  body .masthead nav[aria-label="Main navigation"]{display:none;order:5;width:100%;margin:0;}
  body .masthead .menu-open nav[aria-label="Main navigation"]{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:var(--space-16);}
  body .masthead .docs-drawer{order:4;}
+}
+/* Below 360 px (a 320 px phone) one row cannot hold the brand, Menu, the star count and the theme button: the GitHub
+   button keeps its icon, and the open menu spreads its five links over the row instead of sending the last one to a row of its own. */
+@media(max-width:359px){
+ body .masthead .header-github [data-github-stars]{display:none;}
+ body .masthead .menu-open nav[aria-label="Main navigation"]{justify-content:space-between;gap:0;}
 }
 body[data-sheet-rerun]{background:var(--page);padding:0;}
 body[data-sheet-rerun] .session-bar{height:auto;min-height:0;flex-wrap:wrap;padding:var(--space-16) var(--gutter);}
