@@ -19,8 +19,12 @@
 .web-demo__canvas-wrap{position:relative;width:100%;aspect-ratio:16 / 10;max-width:720px;margin:0 auto;border-radius:var(--radius-media);overflow:hidden;background:var(--surface);border:1px solid var(--hairline);}
 .web-demo__canvas-wrap canvas{width:100%;height:100%;display:block;cursor:grab;}
 .web-demo__canvas-wrap canvas:active{cursor:grabbing;}
-.web-demo__loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--surface);z-index:10;transition:opacity 0.5s;}
+/* The poster stays visible while the model loads: the status sits on it, at the foot of the frame. */
+.web-demo__loading{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:var(--space-16);background:none;pointer-events:none;z-index:10;transition:opacity 0.5s;}
+.web-demo__loading>p{margin:0;padding:var(--space-8) var(--space-16);border:1px solid var(--outline);border-radius:var(--radius-full);background:var(--surface);color:var(--text-dim);font:var(--web-small);}
 .web-demo__loading.hidden{opacity:0;pointer-events:none;}
+/* On a phone the status wraps to two lines: at the top it leaves the model and the engine badge in view. */
+@media(max-width:700px){.web-demo__loading{align-items:flex-start;}}
 .web-demo__spinner{width:36px;height:36px;border:3px solid var(--hairline);border-top-color:var(--primary);border-radius:var(--radius-card);animation:web-spin 0.8s linear infinite;}
 @keyframes web-spin {to{transform:rotate(360deg);}}
 .web-demo__hint{text-align:left;font:var(--web-body);color:var(--text-dim);margin-top:var(--space-16);}
@@ -84,6 +88,8 @@
 .web-powered{padding:var(--space-48) 0;text-align:left;}
 .web-powered__container{max-width:var(--grid);margin:0 auto;padding:0 var(--gutter);}
 .web-powered__inner{display:inline-flex;align-items:center;gap:var(--space-12);font:var(--web-body);color:var(--text-dim);}
+/* On a phone the sentence flows as one line of text around its tag, not three narrow columns. */
+@media(max-width:700px){.web-powered__inner{display:block;line-height:2.4;}}
 .web-powered__tag{display:inline-flex;align-items:center;gap:var(--space-8);padding:var(--space-8) var(--space-16);border-radius:var(--radius-card);background:var(--surface);color:var(--primary);font:var(--web-body);}
 [data-theme="dark"] .web-powered__tag{background:var(--surface);}
 @media (max-width: 1024px) {.web-features__grid{grid-template-columns:repeat(2, 1fr);}
