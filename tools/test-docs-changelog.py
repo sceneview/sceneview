@@ -601,13 +601,44 @@ class PublicContentTests(unittest.TestCase):
                          'Filament MSAA samples. The default is 4, and text renders at 64 px.')
         self.assertEqual(h('- **No demo code in the library.** Image nodes clamp to 4096 px.'),
                          'No demo code in the library. Image nodes clamp to 4096 px.')
+        # Second review: a platform beside a demo, or after the label, leaves the note the demo's, and a named look
+        # stays the design's on any platform.
+        for note in ('- **iOS demo.** Titles use Newsreader at 32 px.', '- **Demo (Android).** Cards use Geist at 14 px.',
+                     '- **Demo app.** Android titles use Newsreader at 32 px.',
+                     '- **Demo app polish.** Titles use Newsreader at 32 px.'):
+            self.assertIsNone(h(note), note)
+        self.assertEqual(h('- New "Atelier" look on Android and iOS — ink primary actions on paper.'),
+                         'New look on Android and iOS.')
+        # An asset with a longer extension, or an asset folder, is the library's; a UI label with a placeholder or
+        # markup, and a file name in capitals, are not API names; a call and type arguments still are.
+        for note in ('- Pose detection loads `https://sceneview.dev/models/pose.tflite`.',
+                     '- Quick Look opens `https://sceneview.dev/models/chair.reality`.',
+                     '- Environments now load from `https://sceneview.dev/environments/`.',
+                     '- Pose detection loads `https://sceneview.dev/ml/pose.tflite`.',
+                     '- `Box(1f)` matches the website.', '- `Node<T>` matches the website.'):
+            self.assertEqual(h(note), note[2:], note)
+        for note in ('- The `Open {model}` button moved on the website.', '- The `Home<br>` link moved on the website.',
+                     '- `Three.JS` was removed from the website.'):
+            self.assertIsNone(h(note), note)
         # In a "### Website" section the same split holds: privacy facts publish, page elements do not.
         site = lambda note: list(hook.published('## v4.80.0 — 2026-12-16\n### Website\n' + note + '\n'))
         for note in ('- Website: the cookie banner lists its buttons in one row.',
                      '- Website: the privacy page stores its scroll position.'):
             self.assertEqual(site(note), [], note)
-        for note in ('- Website: the privacy page lists every cookie.', '- Website: the privacy page says what the SDK collects.'):
+        for note in ('- Website: the privacy page lists every cookie.', '- Website: the privacy page says what the SDK collects.',
+                     # Data that is collected, sent or remembered, a page that tracks, answers and third parties.
+                     '- Website: the cookie banner is gone because no data is collected.',
+                     '- Website: the consent banner says your choice is remembered for a year.',
+                     '- Website: the telemetry toggle: no event is sent until it is on.',
+                     '- Website: the consent dialog no longer tracks before you accept.',
+                     '- Website: the consent dialog remembers your answer for a year.',
+                     '- Website: the privacy page names every third party the SDK calls.',
+                     '- Website: the cookie banner sets no cookies until you accept.',
+                     '- Website: the privacy page lists the IP address it keeps.'):
             self.assertNotEqual(site(note), [], note)
+        for note in ('- Website: the privacy link sets its id for anchors.', '- Website: the privacy page sets what the header shows.',
+                     '- Website: the privacy page lists its section ids in the sidebar.'):
+            self.assertEqual(site(note), [], note)
 
     def test_follow_ups_and_found_by_phrases(self):
         h = hook.highlight
