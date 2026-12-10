@@ -112,6 +112,13 @@ class PublicMarkdownTests(unittest.TestCase):
         self.assertIn('<td data-label="Value">B</td>', result)
         self.assertIn('<code>io.<wbr>github.<wbr>x</code>', result)
 
+    def test_file_extensions_do_not_break_after_their_leading_dot(self):
+        table = '<table><tr><th>Format</th><th>Load</th></tr><tr><td><code>.usdz</code>, <code>.reality</code></td><td><code>ModelNode.load("fox.glb")</code></td></tr></table>'
+        result = hook.label_table(table)
+        self.assertIn('<code>.usdz</code>', result)
+        self.assertIn('<code>.reality</code>', result)
+        self.assertIn('<code>ModelNode.<wbr>load(<wbr>"fox.<wbr>glb")</code>', result)
+
     def test_single_column_tables_keep_native_layout(self):
         table = '<table><tr><th>Name</th></tr><tr><td>A</td></tr></table>'
         self.assertEqual(hook.label_table(table), table)

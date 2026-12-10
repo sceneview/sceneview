@@ -21,7 +21,7 @@ SceneView(modifier = Modifier.fillMaxSize()) {
 SceneView brings its own engine and model loader. Step 4 creates them itself, so one engine can serve the whole screen.
 Check the requirements below, then follow Steps 1 to 5.
 
-![The Khronos Toy Car rendered by SceneView](/assets/home/vp-car.webp){ width="480" height="384" }
+![The Khronos Toy Car rendered by SceneView](/assets/home/vp-car.webp){ width="480" height="240" }
 
 *The Toy Car from Step 3, rendered by Filament, the engine behind SceneView (captured from the browser preview).*
 
