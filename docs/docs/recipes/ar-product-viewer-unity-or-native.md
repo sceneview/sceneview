@@ -62,7 +62,7 @@ fun ProductViewerScreen() {
 ## Open Google's Scene Viewer from a product page
 
 !!! warning "Scene Viewer closes on open since late October 2026"
-    This intent currently opens Scene Viewer, which closes within about two seconds and returns to your app ([model-viewer issue 5210](https://github.com/google/model-viewer/issues/5210), still open on December 10, 2026). Use the SceneView screen above until Google ships a fix. [What fails and what still works](../web-ar-android.md)
+    This intent currently opens Scene Viewer, which closes within about two seconds and returns to your app ([model-viewer issue 5210](https://github.com/google/model-viewer/issues/5210), still open on December 10, 2026). Use the SceneView screen above until Google ships a fix; see [what fails and what still works](../web-ar-android.md).
 
 If Google's placement controls are enough, put this button on the catalog screen and pass the public HTTPS URL of the product's GLB. This path needs no SceneView dependency. Google Play Services for AR opens its own activity and downloads the model. The `file` parameter must be a URL the viewer can fetch. [Google's Scene Viewer intent guide](https://developers.google.com/ar/develop/scene-viewer)
 

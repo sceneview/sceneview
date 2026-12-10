@@ -27,9 +27,11 @@ Apple's Quick Look (USDZ) for iPhone, which is not affected.
 | Shopify theme “View in your space” button (`data-shopify-xr`, Shopify-XR) | Scene Viewer | Closes on open |
 | `<model-viewer ar ar-modes="scene-viewer …">` | Scene Viewer | Closes on open |
 | A link to `intent://arvr.google.com/scene-viewer/1.0?file=…` | Scene Viewer | Closes on open |
-| Android app: `ACTION_VIEW` on `https://arvr.google.com/scene-viewer/1.0` with package `com.google.ar.core` | Scene Viewer | Closes on open (Pixel 4a, Google app 17.80, ARCore 1.57, December 10, 2026) |
+| Android app: `ACTION_VIEW` on `https://arvr.google.com/scene-viewer/1.0` with package `com.google.ar.core` | Scene Viewer | Closes on open |
 | `<model-viewer ar>` with the default `ar-modes` (`webxr scene-viewer quick-look`), in Chrome on an ARCore phone | WebXR | Works |
 | Any page on iPhone or iPad (Quick Look, USDZ) | Quick Look | Not affected |
+
+The Android app intent result above was verified on a Pixel 4a (Google app 17.80, ARCore 1.57) on December 10, 2026.
 
 `<model-viewer>` tries the modes in the order of `ar-modes` and uses the first one the browser
 supports. Chrome on an ARCore phone supports WebXR, so the default order normally never reaches
@@ -37,15 +39,6 @@ Scene Viewer there. It still falls back to Scene Viewer when the WebXR session f
 when WebXR is unavailable, for example inside a third-party iframe without
 `allow="xr-spatial-tracking"`. Pages break when they put `scene-viewer` first, or when they skip `<model-viewer>`
 and launch Scene Viewer directly, which is what Shopify-XR does.
-
-## Check a Shopify product page
-
-The free [Android AR check](https://sceneview.dev/shopify/check/) reads a public Shopify product
-page and says whether its AR button goes through Scene Viewer. It then shows the store's own
-model in Chrome WebXR on Android and in Quick Look on iPhone, with a QR code to open the test on
-a phone. It needs no account. SceneView stores neither the product address nor the result;
-Cloudflare caches the result and the model files for up to five minutes, and its request logs,
-kept for a few days, may include the address.
 
 ## Fix it on a web page
 
@@ -72,6 +65,15 @@ disappears. `ar-scale="fixed"` keeps the product at its authored size. Load
 On Shopify, the theme's built-in button always uses Shopify-XR. To give Android shoppers working
 AR, render the product's GLB and USDZ in a `<model-viewer>` element like the one above (for
 example in a Custom Liquid block), or use an app that opens WebXR on Android.
+
+## Check a Shopify product page
+
+The free [Android AR check](https://sceneview.dev/shopify/check/) reads a public Shopify product
+page and says whether its AR button goes through Scene Viewer. It then shows the store's own
+model in Chrome WebXR on Android and in Quick Look on iPhone, with a QR code to open the test on
+a phone. It needs no account. SceneView stores neither the product address nor the result;
+Cloudflare caches the result and the model files for up to five minutes, and its request logs,
+kept for a few days, may include the address.
 
 ## Fix it in an Android app
 
