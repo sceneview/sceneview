@@ -1180,6 +1180,35 @@ test('/web-demo/ loads the engine, viewer and lighting from the URLs every other
       .equals(readFileSync(resolve(root, 'js/filament', file))), file);
   }
 });
+test('/web-demo/ Physics tab stages the pendulum on the page stage, in the theme colours', () => {
+  const html = webDemo();
+  const vm = require('node:vm');
+  const block = re => (html.match(re) || [])[1] || '';
+  const token = (css, name) => (css.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`)) || [])[1];
+  const light = block(/:root\s*\{([^}]*--stage-color[^}]*)\}/), dark = block(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/);
+  // The system's dark mode and the dark theme picked on the page use the same stage.
+  const systemDark = block(/@media \(prefers-color-scheme: dark\)\s*\{\s*:root:not\(\[data-theme="light"\]\)\s*\{([^}]*)\}/);
+  for (const name of ['--stage-color', '--md-sys-color-outline-variant']) assert.equal(token(systemDark, name), token(dark, name), name);
+  const code = html.slice(html.indexOf('      function dpLinear(hex) {'), html.indexOf('      function dpApplyTheme() {'));
+  for (const [theme, css, grid] of [['light', light, '--md-sys-color-outline'], ['dark', dark, '--md-sys-color-outline-variant']]) {
+    const box = {currentTheme: () => theme};
+    vm.runInNewContext(code + ';this.colors = dpThemeColors(); this.lin = dpLinear("#FFFFFF");', box);
+    assert.equal(box.colors.stage.toUpperCase(), token(css, '--stage-color').toUpperCase(), `${theme}: the stage colour is the page's`);
+    assert.equal(box.colors.grid.toUpperCase(), token(css, grid).toUpperCase(), `${theme}: grid lines in ${grid}`);
+    assert.deepEqual(Array.from(box.lin), [1, 1, 1, 1]);
+  }
+  const start = html.slice(html.indexOf('      function startDoublePendulum('), html.indexOf('      function stopDoublePendulum('));
+  const stop = html.slice(html.indexOf('      function stopDoublePendulum('), html.indexOf('      function dpReset('));
+  assert.match(start, /dpBuildStage\(dpState\)/, 'the stand and the grid are built');
+  assert.match(start, /dpApplyTheme\(\)/, 'the stage colour is set when the pendulum starts');
+  assert.match(start, /dpSavedBackground = \(sceneViewInstance\._pageBackground \|\| \[0x33 \/ 255, 0x3C \/ 255, 0x57 \/ 255, 1\]\)\.slice\(\)/,
+    'the background before the pendulum is kept, the viewer default when none was set');
+  assert.match(read('js/sceneview.js'), /_DEFAULT_BACKGROUND = \[0x33 \/ 255, 0x3C \/ 255, 0x57 \/ 255, 1\.0\]/, 'that default is the viewer\'s');
+  assert.match(stop, /\n\s+sceneViewInstance\.setBackgroundColor\.apply\(sceneViewInstance, dpSavedBackground\);/, 'and always given back when it stops');
+  assert.match(start, /if \(dpRestoring\) \{ dpRestoring\.then\(function\(\) \{ if \(dpWanted\) startDoublePendulum\(\); \}\); return; \}/,
+    'reopening the tab before the default model lands builds after it');
+  assert.match(html, /var onThemeChange = function\(\) \{ if \(dpRunning\) dpApplyTheme\(\);/, 'a theme switch recolours the running stage');
+});
 test('/web-demo/ Animation tab frames the dragon on its whole flight, then the rest pose again', async () => {
   const html = webDemo();
   const {createHash} = require('node:crypto');
