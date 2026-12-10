@@ -46,10 +46,10 @@ import java.nio.ByteOrder
  * Debug-only visual QA of the AR mesh overlay colours (#4623), no ARCore session needed — the
  * arm64 emulator has no camera AR can start on (#2754).
  *
- * Replays the AR colour chain: a room photo goes through what the camera-stream shader does to
- * the feed ([CameraChainReplay]: exact sRGB EOTF, the inverse Filmic in Rec.2020) into an HDR
- * texture drawn behind the scene, and the View is [rememberARView]'s, Filmic tone mapper included — so an overlay
- * blends with the photo exactly as it blends with the camera image. `variant before`: the
+ * [CameraChainReplay] decodes the room photo with the exact sRGB EOTF and inverts Filmic on
+ * Rec.2020 luminance, including D65 compensation. Overlays blend with that HDR texture just as
+ * they blend with the camera feed. [rememberARView] grades both variants with luminance-scaled
+ * Filmic (EVILS). `variant before` selects the
  * materials the Scene Geometry and Plane Node demos used before (55 %-alpha lit brand blue and
  * lilac, an amber cube); the default: `ar_mesh_tint` with the `ar-mesh-*` tokens.
  *
@@ -175,7 +175,7 @@ private fun ReplayScene(
 /**
  * The photo as the AR camera stream lands in the HDR buffer: [CameraChainReplay.cameraToBuffer],
  * what `camera_stream_flat.mat` does per texel (#5231), in a half-float texture the stock image
- * material draws unchanged. Filmic, graded in Rec.2020, then maps it back to the photo on screen.
+ * material draws unchanged. The view then grades Rec.2020 luminance with Filmic (EVILS).
  * The texture lives as long as the engine — a debug screen, freed with it.
  */
 // The ShortBuffer takes the raw half-float bits that RGBA16F expects, not widened values.

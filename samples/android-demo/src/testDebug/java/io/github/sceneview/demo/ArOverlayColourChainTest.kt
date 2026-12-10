@@ -164,7 +164,9 @@ class ArOverlayColourChainTest {
     /**
      * What the View shows for a buffer colour: `ToneMapper.Filmic` with EVILS in Rec.2020, then the
      * exact sRGB OETF. Filament grades as `B * EVILS(D * A * scene)`; the include inverts `B` and
-     * `D * A`, so the forward pass here uses the exact inverses of its two matrices.
+     * `D * A`, so the forward pass here uses the exact inverses of its two matrices. An incorrect
+     * shader matrix can therefore cancel itself in this replay. `ToneMapInverseContractTest` and
+     * `CameraStreamColorContractTest` independently derive the forward transforms from Filament.
      */
     private fun screen(x: FloatArray, evils: Boolean = true): List<Float> {
         val working = MATERIAL_TO_GRADING * x

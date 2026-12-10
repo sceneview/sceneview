@@ -213,9 +213,11 @@ fun createView(engine: Engine): View = engine.createView().apply {
  * 32³ RGB10_A2 grading LUT, indexed in LogC and interpolated trilinearly. At the EVILS knee
  * (max = 1), near-255 channels incur larger LUT errors. Camera round-trip simulation gives
  * p95 ≤ 0.85/255 for maximum channel ≤ 225; at 240, p95 is 2.9/255; at 255, p95 is 19.6/255
- * and the maximum is 103/255 (yellow 255,255,0 → 250,252,104). The current main branch also
- * uses the LUT. Its error adds to rounding and buffer clipping; analytic precision does not
- * guarantee rendered pixel precision. Grading quality is unchanged.
+ * and the maximum is 103/255 (yellow 255,255,0 → 250,252,104). For near-neutral camera
+ * highlights (max ≥ 235, max − min ≤ 30), the simulated p95 maximum channel error rises
+ * from 0.36/255 with per-channel Filmic to 6.1/255 with EVILS. Grey 248 becomes 244,249,244.
+ * A warm highlight (255,240,200) becomes (248,240,204). With `.dimensions(64)`, the simulated
+ * near-neutral p95 falls to 2.65/255. Measure the highlights on device before resizing the LUT.
  *
  * **Transfer leg.** Filament's color-grading output stage is Rec709-sRGB-D65, i.e. the exact
  * piecewise sRGB OETF. The materials used to decode with Filament's `inverseTonemapSRGB()` helper,

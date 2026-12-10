@@ -96,6 +96,16 @@ class ToneMapInverseContractTest {
     // ---- Source contract ----
 
     @Test
+    fun `createARView enables the luminance scaled Filmic grading its materials invert`() {
+        val factory = File("src/main/java/io/github/sceneview/SceneFactories.kt").readText()
+            .substringAfter("\nfun createARView(", "").substringBefore("\n}")
+        val grading = factory.substringAfter("colorGrading = ColorGrading.Builder()", "")
+            .substringBefore(".build(engine)").lines().map { it.substringBefore("//").trim() }
+        assertTrue("AR grading uses Filmic", ".toneMapper(ToneMapper.Filmic())" in grading)
+        assertTrue("AR grading enables EVILS", ".luminanceScaling(true)" in grading)
+    }
+
+    @Test
     fun `video and view materials select the inverse from the view`() {
         viewMatched.forEach { name ->
             val mat = source(name)
@@ -508,9 +518,11 @@ class ToneMapInverseContractTest {
     private fun assertNeverWorseThanPer709(view: String, filmic: Boolean, curve: (DoubleArray) -> DoubleArray) {
         val ramp = (0..255 step 15).toList()
         val cube = ramp.flatMap { r -> ramp.flatMap { g -> ramp.map { b -> intArrayOf(r, g, b) } } }
+        // The historical AR view applied per-channel Filmic and skipped D65 adaptation.
+        val beforeCurve = if (filmic) ::filmicCurve else ::pbrNeutral
         (vivid + cube).forEach { source ->
             val now = offBy(graded(passThroughScene(source, filmic), filmic, curve), source)
-            val before = offBy(graded(per709Scene(source, filmic), filmic, curve), source)
+            val before = offBy(graded(per709Scene(source, filmic), curve = beforeCurve), source)
             assertTrue("$view: ${source.toList()} is $now steps off, $before with the Rec.709 inverse", now <= before + 6)
         }
     }
@@ -536,13 +548,11 @@ class ToneMapInverseContractTest {
     }
 
     @Test
-    fun `vivid cyan in an AR view round-trips without a negative buffer channel`() {
-        // Current main's per-channel Rec.2020 inverse needed a negative red, clipped to zero:
-        // it displayed #00FFFF as (223, 249, 254). Luminance scaling preserves the whole gamut.
+    fun `clipping vivid cyan to the AR buffer adds one displayed red step`() {
         val source = intArrayOf(0x00, 0xFF, 0xFF)
         val scene = passThroughScene(source, filmic = true)
-        assertTrue(scene.all { it >= 0.0 })
-        assertEquals(listOf(0, 255, 255), graded(scene) { luminanceFilmic(it) })
+        assertEquals("the D65-compensated inverse clips cyan's red at the buffer", 0.0, scene[0], 0.0)
+        assertEquals(listOf(1, 255, 255), graded(scene, filmic = true) { luminanceFilmic(it) })
         val working = rec709ToRec2020.times(hex(0x00FFFF))
         val oldScene = rec2020ToRec709.times(inverseFilmicCurve(working)).map { max(it, 0.0) }.toDoubleArray()
         assertEquals(listOf(223, 249, 254), graded(oldScene) { filmicCurve(it) })

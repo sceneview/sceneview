@@ -15,15 +15,15 @@
 // Plain GLSL with no Filament built-in, so it compiles in a vertex block as well (splat.mat
 // pre-distorts one colour per splat there).
 //
-// The Filmic analytic round trip before buffer clipping is exact (up to matrix / floating-point
-// rounding). D65 can require a tiny negative scene channel at the gamut boundary: the buffer
-// clamp alone adds 1.37/255 red on pure cyan. The rendered result also goes through Filament's
-// default 32^3 RGB10_A2 grading LUT, indexed in
-// LogC and trilinearly interpolated. The EVILS knee at max = 1 makes near-255 channels less
-// accurate. Camera round-trip simulation: max channel <= 225 gives p95 <= 0.85/255; at 240,
-// p95 = 2.9/255; at 255, p95 = 19.6/255, max = 103/255 (255,255,0 -> 250,252,104).
-// The LUT is also present on main; its error adds to rounding and buffer clipping, so analytic
-// precision is not a guarantee for rendered pixels. Keep the existing grading quality.
+// The analytic Filmic round trip is exact up to rounding before the buffer clamp. With D65,
+// cyan needs a negative scene red. Clipping it adds 1.37/255 red. Filament's default 32^3
+// RGB10_A2 grading LUT interpolates in LogC across the EVILS knee. Simulated camera round trips
+// give p95 error <= 0.85/255 for max channel <= 225, 2.9/255 at 240 and 19.6/255 at 255,
+// peaking at 103/255 for yellow (255,255,0 -> 250,252,104). For near-neutral highlights
+// (max >= 235, max - min <= 30), p95 max-channel error rises from 0.36/255 with per-channel
+// Filmic to 6.1/255 with EVILS. Grey 248 -> 244,249,244. Warm (255,240,200) -> (248,240,204).
+// With .dimensions(64) the near-neutral p95 falls to 2.65/255 in simulation. Measure these
+// highlights on device before resizing the LUT.
 
 // Exact sRGB EOTF (IEC 61966-2-1). The View's output stage is the exact OETF; Filament's
 // inverseTonemapSRGB() decodes with pow(c, 2.2), which left an S-curve on the round trip (#3338).
@@ -84,12 +84,12 @@ vec3 viewInverseFilmic(vec3 x) {
 // -> clamp -> exact sRGB OETF. Grading exposure defaults to 0 EV; no extra scale to undo.
 const vec3 VIEW_INVERSE_LUMINANCE_REC2020 = vec3(0.2627002, 0.6779981, 0.0593017);
 
-// Exact inverse of Filmic + luminanceScaling(true) for displayable working-space colour o.
-// EVILS sets chromaRatio = x / max(x), then adds white reserves only when
-// F(L(x)) > L(chromaRatio). For x = o * Finv(L(o)) / L(o), F(L(x)) = L(o), whereas
-// L(chromaRatio) = L(o) / max(o) >= L(o), since 0 <= max(o) <= 1. Thus reserves are
-// zero and EVILS reduces to x * F(L(x)) / L(x), proving this inverse (black by continuity).
-// A black translucent shadow scales x uniformly and stays in this no-reserves branch.
+// EVILS adds white reserves when F(L(x)) > L(x / max(x)). For x = o * Finv(L(o)) / L(o),
+// these sides are L(o) and L(o) / max(o). For max(o) <= 1 the reserves are zero and EVILS
+// reduces to x * F(L(x)) / L(x) (black by continuity). A black translucent shadow scales x
+// uniformly and keeps a no-reserves colour in that branch. The rounded matrices satisfy the
+// upper bound within 1e-4: white reaches max(o) = 1.0000938 and can use a small white reserve.
+
 vec3 viewInverseFilmicLuminance(vec3 o) {
     float luminance = dot(o, VIEW_INVERSE_LUMINANCE_REC2020);
     if (luminance <= 0.0) {
