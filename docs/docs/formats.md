@@ -1,6 +1,6 @@
 ---
 title: 3D model formats in SceneView — glTF, GLB, OBJ, STL, PLY, 3MF
-description: "Which 3D model formats SceneView opens: glTF / GLB on every maintained platform, OBJ, STL and PLY on Android, 3MF on Android and the web, USDZ in the end-of-life Apple package, and how the format is detected."
+description: "Compare glTF and GLB support across SceneView platforms, including the final Apple release, and see how SceneView detects USD, OBJ, STL, PLY, and 3MF files."
 ---
 
 # Model Formats
@@ -11,7 +11,7 @@ the bytes, not from the file name** — a file shared into your app with no exte
 
 | Format | Extensions | Where it works | Notes |
 |---|---|---|---|
-| **glTF / GLB** | `.gltf`, `.glb` | Android · Web · Desktop · TV · Flutter and React Native on Android | The native format of the Filament platforms. Skeletal and morph animations, PBR materials, Draco and WebP textures. **Not on Apple**: RealityKit reads no glTF, so `SceneViewSwift`'s `ModelFormat` leaves `.gltf` / `.glb` out on purpose — convert with `tools/convert-usdz.sh`. |
+| **glTF / GLB** | `.gltf`, `.glb` | Android · Web · Desktop · TV · Apple (iOS, macOS, visionOS) · Flutter and React Native 3D viewers on Android and iOS | Android and Web support skeletal and morph animations, PBR materials, Draco meshes, and embedded WebP textures. On Apple, `try await ModelNode.load("models/fox.glb")` uses SceneViewSwift's glTF 2.0 importer. |
 | **USDZ / Reality / USD** | `.usdz`, `.reality`, `.usd`, `.usda`, `.usdc` | Apple (iOS · macOS · visionOS), Flutter / React Native on iOS | Loaded by RealityKit through `SceneViewSwift`, already in meters. |
 | **STL** | `.stl` (binary + ASCII) | Android · Apple | Android converts to GLB in memory; Apple reads it through ModelIO. No unit in the file: millimeters assumed. |
 | **OBJ** | `.obj` (+ `.mtl`) | Android · Apple | Android converts to GLB with material colors; Apple reads it through ModelIO with its sidecar `.mtl`. |
@@ -20,6 +20,10 @@ the bytes, not from the file name** — a file shared into your app with no exte
 
 On Apple, `ModelFormat.sniff(contentsOf:)` decides the format from the bytes first and the
 extension second, and `MeshAsset.load(contentsOf:)` opens the STL / OBJ / PLY / 3MF files.
+
+The Apple glTF importer shows the base mesh for morph targets and skips point and line
+primitives. If a file requires Draco, meshopt, or another unsupported extension, loading
+throws `UnsupportedModelExtensionError`.
 
 ---
 
