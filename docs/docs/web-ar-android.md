@@ -22,7 +22,7 @@ Apple's Quick Look (USDZ) for iPhone, which is not affected.
 
 ## What fails and what still works
 
-| Entry point | Android route | State |
+| Entry point | Route | State |
 |---|---|---|
 | Shopify theme “View in your space” button (`data-shopify-xr`, Shopify-XR) | Scene Viewer | Closes on open |
 | `<model-viewer ar ar-modes="scene-viewer …">` | Scene Viewer | Closes on open |
