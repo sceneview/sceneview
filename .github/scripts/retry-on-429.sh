@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run a command; rerun it only when it failed on an HTTP 429 from a Maven
 # repository, or when a Gradle plugin could not be resolved before any project
-# task ran, at most RETRY_429_ATTEMPTS runs in all.
+# task ran, or an isolated Robolectric runtime network fetch failed,
+# at most RETRY_429_ATTEMPTS runs in all.
 #
 # The plugin case (#5584): twice on 2026-12-09, `org.jetbrains.kotlin.android`
 # 2.4.21 was "not found in any of the following sources" after Gradle's own
@@ -46,7 +47,23 @@ while :; do
   if grep -qE '^e: |Compilation error|FAILURE: Build completed with [0-9]+ failures' "$log"; then
     exit "$status"
   fi
-  if grep -q 'Received status code 429' "$log"; then
+  # 2026-12-10, #5681: Gradle reports this network fetch as a failed test.
+  # Require both fetcher and HTTP IOException in EVERY failed test block,
+  # so a real assertion (including one alongside the fetch) is never retried.
+  if grep -qE ' > .* FAILED$' "$log"; then
+    if ! awk '
+    function check() { if (active && !(fetch && network)) bad = 1 }
+    / > .* FAILED$/ {
+      check(); active = 1; count++; fetch = 0; network = 0; next
+    }
+    active && /java\.lang\.AssertionError at MavenArtifactFetcher\.java:[0-9]+/ { fetch = 1 }
+    active && /java\.io\.IOException at HttpURLConnection\.java:[0-9]+/ { network = 1 }
+    END { check(); exit !(count > 0 && !bad) }
+    ' "$log"; then
+      exit "$status"
+    fi
+    reason="a Robolectric runtime network fetch failed"
+  elif grep -q 'Received status code 429' "$log"; then
     reason="HTTP 429 from a Maven repository"
   elif grep -q 'could not resolve plugin artifact' "$log" &&
        [ "$(grep -E '^> Task :' "$log" | grep -cv '^> Task :buildSrc:')" = 0 ]; then

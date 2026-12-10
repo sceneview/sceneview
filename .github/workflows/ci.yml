@@ -264,6 +264,8 @@ jobs:
               # Recovery coaching call-site regression test in `unit-test`.
               - 'tools/test_ar_coaching_wiring.py'
               - 'samples/android-tv-demo/**'
+              # 2026-12-10, #5681: starter-only PRs must run Android CI after it lands.
+              - 'samples/android-starter/**'
               - 'samples/common/**'
               # The demos' binary assets (tools/fetch-assets.sh).
               - 'assets/manifest.json'
@@ -1013,9 +1015,9 @@ jobs:
         # this task makes a regression of that fix fail a PR.
         #
         # `retry-on-429.sh`: Maven Central rate-limits hosted runners (HTTP
-        # 429 on a Robolectric jar cost 2 of 4 PR runs on 2026-12-03). It
-        # reruns this command, at most 3 runs, only when the output shows a
-        # 429; a test failure is returned on the first run.
+        # 429 on a Robolectric jar cost 2 of 4 PR runs on 2026-12-03).
+        # 2026-12-10, #5679 / #5681: at most 3 runs for a 429 or an isolated
+        # Robolectric runtime fetch failure; real test failures return at once.
         run: |
           bash .github/scripts/retry-on-429.sh ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g \
             :sceneview:testDebugUnitTest \
@@ -1236,13 +1238,14 @@ jobs:
       # This job also runs Robolectric (SDK 28/34) for the plugin's Android
       # Kotlin tests. Keep a separate key from `unit-test` so parallel main
       # jobs cannot race to populate one immutable Actions cache entry.
+      # 2026-12-10, #5681: invalidate when Flutter's own Robolectric pin or SDKs change.
       - name: Restore Flutter Robolectric runtime jars
         id: flutter-robolectric-cache
         if: runner.environment != 'self-hosted'
         uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository/org/robolectric
-          key: robolectric-flutter-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: robolectric-flutter-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'flutter/sceneview_flutter/android/build.gradle', 'flutter/sceneview_flutter/android/src/test/**') }}
 
       - uses: subosito/flutter-action@v2
         with:
@@ -1321,7 +1324,7 @@ jobs:
       #   * results land under the demo's shared build dir (asserted below),
       #     not under `flutter/sceneview_flutter/android/build`.
       - name: Unit-test the Flutter plugin's Android Kotlin
-        # Rerun only on a Maven Central HTTP 429 (see the Unit tests step);
+        # 2026-12-10, #5681: retry 429s and isolated Robolectric network fetches;
         # RETRY_429_LOG keeps the last run's output for the assertion below.
         env:
           RETRY_429_LOG: ${{ runner.temp }}/flutter-android-test.log
@@ -1369,12 +1372,13 @@ jobs:
             exit 1
           fi
 
+      # 2026-12-10, #5681: save under the same runtime-input key as the restore.
       - name: Save Flutter Robolectric runtime jars
         if: ${{ github.ref == 'refs/heads/main' && runner.environment != 'self-hosted' && steps.flutter-robolectric-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v6
         with:
           path: ~/.m2/repository/org/robolectric
-          key: robolectric-flutter-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: robolectric-flutter-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'flutter/sceneview_flutter/android/build.gradle', 'flutter/sceneview_flutter/android/src/test/**') }}
 
   # ── KMP core (iOS-only native targets) ──────────────────────────────────
   # `web-desktop` already compiles the JS KMP targets and `build` consumes
@@ -1395,15 +1399,37 @@ jobs:
 
       - uses: ./.github/actions/setup-gradle
 
+      # 2026-12-10, #5678: reuse the Kotlin/Native downloads; PRs only restore.
+      - name: Read Kotlin version for the Native cache
+        id: kotlin-version
+        run: sed -n 's/^kotlin = "\(.*\)"/kotlin=\1/p' gradle/libs.versions.toml >> "$GITHUB_OUTPUT"
+
+      - name: Restore Kotlin/Native toolchain and dependencies
+        id: konan-cache
+        if: runner.environment != 'self-hosted'
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ steps.kotlin-version.outputs.kotlin }}
+
+      # 2026-12-10, #5678: retry Maven 429s fetching the Native prebuilt.
       - name: Compile KMP core (iOS Kotlin/Native targets)
         run: |
-          ./gradlew \
+          bash .github/scripts/retry-on-429.sh ./gradlew \
             :sceneview-core:compileKotlinIosArm64 \
             :sceneview-core:compileKotlinIosSimulatorArm64 \
             :sceneview-core:compileKotlinIosX64 \
             :sceneview-compose:compileKotlinIosArm64 \
             :sceneview-compose:compileKotlinIosSimulatorArm64 \
             --stacktrace
+
+      # 2026-12-10, #5678: only main warms the hosted Kotlin/Native cache.
+      - name: Save Kotlin/Native toolchain and dependencies
+        if: ${{ github.ref == 'refs/heads/main' && runner.environment != 'self-hosted' && steps.konan-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ steps.kotlin-version.outputs.kotlin }}
 
   # ── Kotlin/Native unit tests (iOS simulator) ────────────────────────────
   # The job above compiles the iOS targets to klibs, which Linux can do. It
@@ -1481,6 +1507,19 @@ jobs:
 
       - uses: ./.github/actions/setup-gradle
 
+      # 2026-12-10, #5678: reuse the Kotlin/Native downloads; PRs only restore.
+      - name: Read Kotlin version for the Native cache
+        id: kotlin-version
+        run: sed -n 's/^kotlin = "\(.*\)"/kotlin=\1/p' gradle/libs.versions.toml >> "$GITHUB_OUTPUT"
+
+      - name: Restore Kotlin/Native toolchain and dependencies
+        id: konan-cache
+        if: runner.environment != 'self-hosted'
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ steps.kotlin-version.outputs.kotlin }}
+
       # -Xmx8g, overriding the -Xmx3g in gradle.properties. NOT a precaution:
       # `linkDebugTestIosSimulatorArm64` OOM-killed the Gradle daemon twice at
       # 4g while this test was being written ("Gradle build daemon disappeared
@@ -1496,6 +1535,14 @@ jobs:
         run: |
           ./gradlew -Dorg.gradle.jvmargs="-Xmx8g -XX:+UseParallelGC -XX:MaxMetaspaceSize=768m" \
             :sceneview-compose:iosSimulatorArm64Test --stacktrace
+
+      # 2026-12-10, #5678: only main warms the hosted Kotlin/Native cache.
+      - name: Save Kotlin/Native toolchain and dependencies
+        if: ${{ github.ref == 'refs/heads/main' && runner.environment != 'self-hosted' && steps.konan-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ steps.kotlin-version.outputs.kotlin }}
 
       - name: Upload native test results
         if: always()
