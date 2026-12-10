@@ -835,6 +835,21 @@ test('/view: the View in 3D button sits on the stage, not under the canvas it cl
   assert.match(rule[2], /z-index:2/);
 });
 
+test('pages that open a model from a visitor\'s URL let the browser fetch it from any https host', () => {
+  // /preview/embed accepted any https model URL, but its connect-src listed only sceneview.dev, jsDelivr and Sketchfab:
+  // a model on another host was blocked and the page said it could not load.
+  for (const file of ['preview/embed.html', 'preview/index.html', 'embed/index.html', 'view.html']) {
+    const policy = read(file).match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/);
+    assert.ok(policy, `${file} declares its policy`);
+    const connect = policy[1].split(';').map(part => part.trim().split(/\s+/)).find(([name]) => name === 'connect-src');
+    assert.ok(connect && connect.includes('https:') && connect.includes('blob:'), `${file}: connect-src allows https: and blob:`);
+  }
+  // The embed asks for an https model URL; an http one could not load on an https page anyway.
+  const embed = read('preview/embed.html');
+  assert.match(embed, /\/\^https:\\\/\\\/\.\+\\\.\(glb\|gltf\)/);
+  assert.match(embed, /Supply a valid https model URL/);
+});
+
 test('/preview/embed: the View in 3D button sits on the canvas frame, not after a full-screen hidden canvas', () => {
   // The button and a catalogue poster go to the canvas's parent. With the canvas straight in
   // <body>, the button landed below a 100vh hidden canvas, past the first screen of a phone.

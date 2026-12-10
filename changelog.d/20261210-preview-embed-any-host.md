@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Website: `/preview/embed` loads models from any https host.** It accepted any https model URL, but its content security policy only let the browser fetch from sceneview.dev, jsDelivr and Sketchfab, so a model hosted anywhere else showed "The model could not load." It now allows https fetches like `/preview` and `/view.html`, and asks for an https URL, since an http model cannot load on the https page anyway.
