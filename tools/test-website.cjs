@@ -1535,3 +1535,32 @@ test('the AR session viewer asks a same-site recording whether it is there, with
   next = () => answer(200, '<!do');
   await assert.rejects(context.checkReachable('https://example.com/page.rrd'), /not a Rerun recording/);
 });
+
+test('narrow screens keep the page gutter, whole words in the comparison and one header row', () => {
+  const css = read('assets/v2.css'), chrome = read('assets/chrome.css');
+  // Rules land where they win: the last components block of v2.css, or unlayered after the rule they override.
+  const components = css.slice(css.lastIndexOf('\n@layer components {'));
+  // /production.html: the adoption cards keep the page gutter, as the intro card above them does.
+  assert.equal(rule(css, '[data-apps].app-grid').padding, 'var(--space-24) var(--gutter)');
+  // The /go/ pages: an intro card that is the page itself keeps the gutter around it.
+  assert.equal(rule(components, 'body:has(> .masthead)>.page.page-intro').width, 'calc(100% - 2 * var(--gutter))');
+  // The home comparison: a column is never narrower than its longest word ("anywhere" squeezed Unity to 71 px and
+  // cut "embedd|ed"); the columns keep a gap, and up to 480 px each capability is the title of its two answers.
+  assert.equal(rule(components, '.sdk-home .comparison-table :is(th,td)')['overflow-wrap'], 'break-word');
+  assert.equal(rule(components, '.sdk-home .comparison-table td:not(:last-child)')['padding-right'], 'var(--space-12)');
+  const stacked = components.slice(components.indexOf('@media(max-width:480px){'));
+  assert.equal(rule(stacked, '.sdk-home .comparison-table tr').display, 'grid');
+  assert.equal(rule(stacked, '.sdk-home .comparison-table tbody tr>th')['grid-column'], '1/-1');
+  assert.match(home, /<div class="sv-compare-wrap" data-vs-wrap data-vs="unity">\n<table class="comparison-table comparison-table--full">\n<thead><tr><th scope="col">Capability<\/th><th scope="col">SceneView<\/th>/);
+  // /shopify/: below 420 px the app header keeps one row (brand, the way back to sceneview.dev, theme); the in-page
+  // Plans and FAQ links give way. Unlayered, after the unlayered rule that shows them.
+  const appNav = css.indexOf('\n.masthead--app nav{display:flex;');
+  assert.ok(appNav > 0 && css.indexOf('\n@media(max-width:420px){.masthead--app nav{display:none;}}', appNav) > appNav);
+  const depth = at => [...css.slice(0, at)].reduce((d, c) => d + (c === '{') - (c === '}'), 0);
+  assert.equal(depth(css.indexOf('@media(max-width:420px){.masthead--app nav')), 0);
+  assert.equal(depth(appNav), 0);
+  // Below 360 px the site header keeps one row (the GitHub button keeps its icon) and the open menu one row of links.
+  const tiny = chrome.slice(chrome.indexOf('@media(max-width:359px){'));
+  assert.equal(rule(tiny, 'body .masthead .header-github [data-github-stars]').display, 'none');
+  assert.equal(rule(tiny, 'body .masthead .menu-open nav[aria-label="Main navigation"]')['justify-content'], 'space-between');
+});

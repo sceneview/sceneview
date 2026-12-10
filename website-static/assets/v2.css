@@ -1321,7 +1321,7 @@ body[data-sheet-credits] .credits-card__files{font:var(--web-small);color:var(--
 .sdk-scan-layout video{display:block;width:100%;aspect-ratio:4/5;object-fit:contain;background:var(--surface);border-radius:var(--radius-media);}
 .play-badge{display:inline-block;}
 .play-badge img{display:block;width:180px;height:auto;}
-[data-apps].app-grid{padding:var(--space-24) 0;grid-template-columns:repeat(2,minmax(0,1fr));}
+[data-apps].app-grid{padding:var(--space-24) var(--gutter);grid-template-columns:repeat(2,minmax(0,1fr));}
 .app-destinations{display:flex;flex-direction:column;gap:var(--space-8);font:var(--web-small);}
 .app-check{display:block;margin-top:calc(var(--space-8) * -.5);color:var(--text-dim);}
 .playground-code{grid-column:1/-1;min-width:0;}
@@ -1396,6 +1396,9 @@ body[data-sheet-privacy] .privacy-hero :is(h1,p),body[data-sheet-privacy] .priva
 .masthead--app nav{display:flex;align-items:center;gap:var(--space-16);margin-left:auto;font:var(--web-small);}
 .masthead--app nav a{padding:var(--space-8) 0;color:var(--text-dim);text-decoration:none;}
 .masthead--app nav a:hover{color:var(--text);}
+/* Below 420 px the app header holds the brand, the way back to sceneview.dev and the theme button on one row; Plans and FAQ
+   are sections of this same page, reached by scrolling. */
+@media(max-width:420px){.masthead--app nav{display:none;}}
 
 @layer pages {
 .sdk-home .comparison-table{width:100%;border-collapse:collapse;}
@@ -1471,4 +1474,18 @@ body[data-sheet-privacy] .privacy-hero :is(h1,p),body[data-sheet-privacy] .priva
  [data-built-apps] .app-shot{height:360px;}
 }
 @media(prefers-reduced-motion:reduce){.hero-v4 *,.hero-cube-art{scroll-behavior:auto;transition:none;animation:none;}}
+/* An intro card that is the page itself (the /go/ pages) keeps the page gutter around it, as the cards inside <main> do. */
+body:has(> .masthead)>.page.page-intro{width:calc(100% - 2 * var(--gutter));}
+/* The comparison table: a column is never narrower than its longest word, so on a phone "embedded" or "Foundation" stays whole. */
+.sdk-home .comparison-table :is(th,td){overflow-wrap:break-word;}
+.sdk-home .comparison-table td:not(:last-child){padding-right:var(--space-12);}
+/* Up to 480 px a capability and its two answers do not fit side by side in whole words: the capability becomes the row's
+   title, its two answers share the row under it, and the column titles name the two answers. */
+@media(max-width:480px){
+.sdk-home .comparison-table,.sdk-home .comparison-table :is(thead,tbody){display:block;}
+.sdk-home .comparison-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--space-12);border-bottom:1px solid var(--hairline);}
+.sdk-home .comparison-table :is(th,td){border-bottom:0;padding-right:0;}
+.sdk-home .comparison-table tbody tr>th{grid-column:1/-1;padding-bottom:0;}
+.sdk-home .comparison-table thead tr>th:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+}
 }
