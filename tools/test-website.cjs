@@ -552,12 +552,14 @@ test('the playground code tabs reuse the site pill tabs and its poster shows the
   }
   const spatial = read('assets/spatial.js');
   assert.match(spatial, /const posters = Object\.fromEntries\(\['phoenix', 'dragon', 'rover', 'dji', 'vespa', 'canon', 'triceratops'\]\n\s+\.map\(name => \[name, `\/assets\/posters\/playground-\$\{name\}\.webp`\]\)\);/);
-  assert.match(spatial, /const narrowPosters = \{dji: '\/assets\/posters\/playground-dji-square\.webp'\};\n\s+const scenePosters = new Set\(Object\.keys\(posters\)\);/);
-  // The drone's square render, for a stage no wider than tall: alpha, 960 px, square.
-  const square = readFileSync(resolve(root, 'assets/posters/playground-dji-square.webp'));
-  assert.equal(square.toString('ascii', 12, 16), 'VP8X');
-  assert.ok(square[20] & 0x10, 'the square drone poster keeps its alpha');
-  assert.deepEqual([square.readUIntLE(24, 3) + 1, square.readUIntLE(27, 3) + 1], [960, 960]);
+  assert.match(spatial, /const narrowPosters = \{dji: \[\[1, '\/assets\/posters\/playground-dji-square\.webp'\], \[1\.7, '\/assets\/posters\/playground-dji-mid\.webp'\]\]\};/);
+  // The drone's renders for narrower stages, at 1 and 1.4: alpha, 960 px tall.
+  for (const [file, width] of [['playground-dji-square.webp', 960], ['playground-dji-mid.webp', 1344]]) {
+    const webp = readFileSync(resolve(root, 'assets/posters', file));
+    assert.equal(webp.toString('ascii', 12, 16), 'VP8X', file);
+    assert.ok(webp[20] & 0x10, `${file} keeps its alpha`);
+    assert.deepEqual([webp.readUIntLE(24, 3) + 1, webp.readUIntLE(27, 3) + 1], [width, 960], file);
+  }
   // Every <option> of the sample list has its poster.
   for (const value of [...playground.matchAll(/<option value="([a-z]+)"[^>]*data-src=/g)].map(match => match[1])) {
     assert.ok(existsSync(resolve(root, `assets/posters/playground-${value}.webp`)), `the ${value} sample has a scene-frame poster`);

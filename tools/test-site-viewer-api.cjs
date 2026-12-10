@@ -239,7 +239,7 @@ function element(dataset={}) {
   };
 }
 const relightButtons = [...read('playground.html').matchAll(/<button([^>]*data-ibl[^>]*)>([^<]*)</g)].map(m=>({...attrs(m[1]), label:m[2]}));
-async function fixture({intersection, theme, initialChoice, stageBox = {width:800, height:400}} = {}) {
+async function fixture({intersection, theme, initialChoice, stageBox = {width:800, height:400}, query = ''} = {}) {
   const canvas=Object.assign(element(),{clientWidth:800,clientHeight:600});
   const credit=Object.assign(element(),{textContent:'Animated Phoenix · NORBERTO-3D · CC BY 4.0',href:'https://sketchfab.com/phoenix'});
   const search=element(), searchStatus=element(), poster=element(), sceneCode=element(), status=element(), error=element(), detail=element();error.querySelector=()=>detail;
@@ -270,14 +270,14 @@ async function fixture({intersection, theme, initialChoice, stageBox = {width:80
   let resize, observed;
   // Blob URLs name the file they hold, so the test can read which bytes went where.
   class PageURL extends URL { static createObjectURL(blob){return `blob:${blob.source}`;} static revokeObjectURL(url){revoked.push(url);} }
-  const scope={window:win,document:{documentElement:{dataset:{theme}},querySelector:()=>stage,querySelectorAll:()=>pills,getElementById:id=>({'model-choice':choice,'clip-choice':clip,'playground-code':sceneCode,'model-search':search,'model-search-status':searchStatus}[id] || null)},location:{origin:'https://sceneview.dev',search:''},matchMedia:()=>({matches:false,addEventListener(){}}),URL:PageURL,URLSearchParams,Option:function(text,value){this.textContent=text;this.value=value;},ResizeObserver:class{constructor(callback){resize=callback;} observe(target){observed=target;} disconnect(){}},
+  const scope={window:win,document:{documentElement:{dataset:{theme}},querySelector:()=>stage,querySelectorAll:()=>pills,getElementById:id=>({'model-choice':choice,'clip-choice':clip,'playground-code':sceneCode,'model-search':search,'model-search-status':searchStatus}[id] || null)},location:{origin:'https://sceneview.dev',search:query},matchMedia:()=>({matches:false,addEventListener(){}}),URL:PageURL,URLSearchParams,Option:function(text,value){this.textContent=text;this.value=value;},ResizeObserver:class{constructor(callback){resize=callback;} observe(target){observed=target;} disconnect(){}},
     fetch:async url=>{fetches.push(url);return failing.has(url) ? {ok:false,status:503} : {ok:true,json:async()=>({min:[-3,0,-3],max:[3,5,3]}),blob:async()=>({source:url})};},navigator:{},console:{error(){}},
     SceneView:{create:async(canvas,options)=>{calls.push(['create',options]);return viewer;}},SVModelInput:{prepare:async url=>{calls.push(['prepare',url]);return url;}}};
   if (intersection) scope.IntersectionObserver=class{constructor(callback){intersection.callback=callback;} observe(target){intersection.target=target;} disconnect(){intersection.disconnected=true;}};
   runInNewContext(read('assets/hero-fit.js'),scope);scope.SVHeroFit=win.SVHeroFit;
   const started=runInNewContext(read('assets/spatial.js'),scope);
   if (!intersection) await started;
-  return {stage,canvas,credit,choice,sceneCode,search,searchStatus,poster,clip,pills,presets,relightStatus,detail,viewer,calls,envRequests,win,pageEvents,resize,observed,fetches,revoked,started,failFetch(url){failing.add(url);},heal(url){failing.delete(url);},failModel(){modelFailure=true;}};
+  return {stage,stageBox,canvas,credit,choice,sceneCode,search,searchStatus,poster,clip,pills,presets,relightStatus,detail,viewer,calls,envRequests,win,pageEvents,resize,observed,fetches,revoked,started,failFetch(url){failing.add(url);},heal(url){failing.delete(url);},failModel(){modelFailure=true;}};
 }
 const settle=async()=>{for(let i=0;i<10;i++) await new Promise(setImmediate);};
 
@@ -439,13 +439,28 @@ test('each sample shows its own scene-frame poster, the same in both themes', as
   assert.match((await fixture({initialChoice:'dragon',intersection:{}})).credit.textContent,/^Animated Dragon · /);
   // The default sample needs nothing restored.
   assert.match((await fixture()).calls.find(c=>c[0]==='loadModel')[1],/phoenix_bird\.glb$/);
-  // The drone's fit turns far wider than a phone's stage: a stage no wider than tall shows its square render.
-  for (const [box,src] of [[{width:356,height:429},'/assets/posters/playground-dji-square.webp'],[{width:908,height:436},'/assets/posters/playground-dji.webp']]) {
+  // A shared model link still wins over a restored pick, and the credit does not name the restored sample.
+  const shared=await fixture({initialChoice:'dragon',query:'?url=https://models.example/robot.glb'});
+  assert.match(shared.calls.find(c=>c[0]==='loadModel')[1],/models\.example\/robot\.glb$/);
+  assert.doesNotMatch(shared.credit.textContent,/Animated Dragon/);
+  // The drone's fit turns far wider than any stage: up to square, then up to 1.7, its own renders; wider, the turn's.
+  const square='/assets/posters/playground-dji-square.webp', mid='/assets/posters/playground-dji-mid.webp', wide='/assets/posters/playground-dji.webp';
+  for (const [box,src] of [[{width:356,height:429},square],[{width:430,height:430},square],[{width:440,height:430},mid],
+                           [{width:645,height:430},mid],[{width:753,height:430},wide],[{width:908,height:436},wide],[{width:0,height:0},wide]]) {
     const f=await fixture({stageBox:box}); f.choice.value='dji'; await f.choice.emit('change');
-    assert.equal(f.poster.src,src);
+    assert.equal(f.poster.src,src,JSON.stringify(box));
     f.choice.value='rover'; await f.choice.emit('change');
     assert.equal(f.poster.src,'/assets/posters/playground-rover.webp');
   }
+  // A drone restored on a phone starts on its square render; turned on its side before the tap, it gets the 1.4 one.
+  const turned=await fixture({initialChoice:'dji',intersection:{},stageBox:{width:356,height:429}});
+  assert.equal(turned.poster.src,square);
+  turned.stageBox.width=700; turned.stageBox.height=430; turned.pageEvents.resize();
+  assert.equal(turned.poster.src,mid);
+  // Once the scene draws, the poster is out of sight: a resize leaves it.
+  const live=await fixture({stageBox:{width:356,height:429}}); live.choice.value='dji'; await live.choice.emit('change'); await settle();
+  live.stageBox.width=908; live.stageBox.height=436; live.pageEvents.resize();
+  assert.equal(live.poster.src,square);
 });
 
 test('the waiting stage names the picked sample, and the scene starts again from the poster frame', async () => {

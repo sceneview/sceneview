@@ -63,14 +63,19 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
   // the scene without a jump or a crop, in either theme.
   const posters = Object.fromEntries(['phoenix', 'dragon', 'rover', 'dji', 'vespa', 'canon', 'triceratops']
     .map(name => [name, `/assets/posters/playground-${name}.webp`]));
-  // The drone's fit turns at 2.9, far wider than a phone's stage, where the camera stands further back than in that
-  // frame: a stage no wider than tall gets a square render of its own, shown whole and scaled by width as the fit is.
-  const narrowPosters = {dji: '/assets/posters/playground-dji-square.webp'};
+  // The drone's fit turns at 2.9, far wider than any stage, and the narrower the stage the further back its camera
+  // stands than in that frame: a stage up to square (a phone) and one up to 1.7 (a phone on its side, a narrow window)
+  // get renders of their own, at 1 and 1.4, each shown whole and scaled by width as the fit is.
+  const narrowPosters = {dji: [[1, '/assets/posters/playground-dji-square.webp'], [1.7, '/assets/posters/playground-dji-mid.webp']]};
   const scenePosters = new Set(Object.keys(posters));
   const stageAspect = () => { const box = stage.querySelector('.scene-viewport')?.getBoundingClientRect?.(); return box?.height ? box.width / box.height : 2; };
-  const posterFor = value => (narrowPosters[value] && stageAspect() <= 1 ? narrowPosters[value] : posters[value]);
+  const posterFor = value => { const aspect = stageAspect(); return narrowPosters[value]?.find(([limit]) => aspect <= limit)?.[1] || posters[value]; };
   const syncPoster = () => { const src = modelChoice && posterFor(modelChoice.value); if (poster && src && !String(poster.src || '').endsWith(src)) { poster.src = src; poster.classList.toggle('is-scene-frame', scenePosters.has(modelChoice.value)); } };
   syncPoster();
+  // A phone turned before the tap, or a window resized while a model loads, changes the stage's aspect under the poster.
+  window.addEventListener?.('resize', () => { if (!sceneLoaded) syncPoster(); });
+  const params = new URLSearchParams(location.search);
+  const sharedURL = params.get('url') || params.get('model') || params.get('src');
   document.getElementById('model-search')?.addEventListener('input', event => {
     const term = event.target.value.trim().toLowerCase();
     const selected = modelChoice.value, selectedOption = modelChoice.selectedOptions[0];
@@ -90,9 +95,9 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
     credit.href = sample.dataset.source;
   };
   // A sample the browser restored before the script ran is the one to load, under its own credit: the poster already
-  // shows it.
+  // shows it. A shared model link (?url=) still wins.
   const restored = modelChoice?.selectedOptions[0];
-  if (restored && !restored.defaultSelected && restored.dataset?.src) {
+  if (!sharedURL && restored && !restored.defaultSelected && restored.dataset?.src) {
     pendingURL = restored.dataset.src;
     if (restored.dataset.author) creditSample(restored);
   }
@@ -103,8 +108,6 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
     if (option?.dataset.author) creditSample(option);
     if (viewer && pendingURL) load(pendingURL);
   });
-  const params = new URLSearchParams(location.search);
-  const sharedURL = params.get('url') || params.get('model') || params.get('src');
   paused ||= params.get('rotate') === 'false' || params.get('autorotate') === 'false';
   stage.querySelector('[data-action="retry"]').addEventListener('click', () => location.reload());
   function message(text) { status.textContent = text; }
