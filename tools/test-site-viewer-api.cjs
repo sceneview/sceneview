@@ -239,7 +239,7 @@ function element(dataset={}) {
   };
 }
 const relightButtons = [...read('playground.html').matchAll(/<button([^>]*data-ibl[^>]*)>([^<]*)</g)].map(m=>({...attrs(m[1]), label:m[2]}));
-async function fixture({intersection, theme} = {}) {
+async function fixture({intersection, theme, initialChoice} = {}) {
   const canvas=Object.assign(element(),{clientWidth:800,clientHeight:600});
   const credit=Object.assign(element(),{textContent:'Animated Phoenix · NORBERTO-3D · CC BY 4.0',href:'https://sketchfab.com/phoenix'});
   const search=element(), searchStatus=element(), poster=element(), sceneCode=element(), status=element(), error=element(), detail=element();error.querySelector=()=>detail;
@@ -247,7 +247,8 @@ async function fixture({intersection, theme} = {}) {
   const presets=relightButtons.map(b=>Object.assign(element(Object.fromEntries(Object.entries(b).filter(([k])=>k.startsWith('data-')).map(([k,v])=>[k.slice(5).replace(/-(\w)/g,(_,c)=>c.toUpperCase()),v]))),{textContent:b.label}));
   const pills=options.map(o=>element({model:o.value}));
   const domOptions=options.map(o=>({value:o.value,textContent:o.label,dataset:{src:o['data-src'],author:o['data-author'],license:o['data-license'],source:o['data-source']}}));
-  const choice=Object.assign(element(),{options:domOptions,value:'phoenix',replaceChildren(...options){this.options=options;},add(option){this.options.push(option);},querySelector(){return null;}});
+  if (initialChoice) { poster.src='/assets/posters/playground-phoenix.webp'; poster.classList.add('is-scene-frame'); }
+  const choice=Object.assign(element(),{options:domOptions,value:initialChoice||'phoenix',replaceChildren(...options){this.options=options;},add(option){this.options.push(option);},querySelector(){return null;}});
   Object.defineProperty(choice,'selectedOptions',{get(){return this.options.filter(o=>o.value===this.value);}});
   const clip=Object.assign(element(),{options:[],replaceChildren(){this.options=[];},add(option){this.options.push(option);}});
   const classes=new Set();
@@ -430,6 +431,10 @@ test('the poster studio follows the site theme before the scene answers', async 
   const light=await fixture({theme:'light'});
   light.choice.value='dragon';await light.choice.emit('change');
   assert.equal(light.poster.src,'/assets/posters/dragon-web.webp');
+  // A sample the browser restored before the script ran gets its own poster, filling the stage.
+  const restored=await fixture({theme:'light',initialChoice:'dragon'});
+  assert.equal(restored.poster.src,'/assets/posters/dragon-web.webp');
+  assert.equal(restored.poster.classList.contains('is-scene-frame'),false);
 });
 
 test('a failed animation envelope is not cached and the next load fetches it again', async () => {

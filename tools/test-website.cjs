@@ -525,12 +525,21 @@ test('the playground code tabs reuse the site pill tabs and its poster shows the
   assert.match(playground, /<a data-model-credit href="https:\/\/sketchfab\.com\/3d-models\/phoenix-bird-844ba0cf144a413ea92c779f18912042">Animated Phoenix · NORBERTO-3D · CC BY 4\.0<\/a>/);
   assert.match(playground, /aria-label="Animated Phoenix rendered in 3D\./);
   assert.doesNotMatch(playground, /animated_dragon\.glb"\);|"https:\/\/sceneview\.dev\/web-demo\/models\/animated_dragon\.glb"\)/);
-  // Its poster is the scene's first frame: a square capture with alpha, one file for both themes,
-  // shown whole where the canvas draws (the old cover-cropped studio poster jumped to a smaller bird).
+  // Its poster is the scene's first frame with alpha, one file for both themes, shown whole where the
+  // canvas draws (the old cover-cropped studio poster jumped to a smaller bird). It is rendered at the
+  // ratio where the fit turns from width-bound to height-bound: shown with contain, a wider stage scales
+  // it by height as the fit does, a narrower one by width.
   const webp = readFileSync(resolve(root, 'assets/posters/playground-phoenix.webp'));
   assert.equal(webp.toString('ascii', 12, 16), 'VP8X');
   assert.ok(webp[20] & 0x10, 'the phoenix poster keeps its alpha');
-  assert.equal(webp.readUIntLE(24, 3) + 1, webp.readUIntLE(27, 3) + 1, 'square: shown with contain, it matches the scene at any stage ratio');
+  const posterAspect = (webp.readUIntLE(24, 3) + 1) / (webp.readUIntLE(27, 3) + 1);
+  const fitBox = {};
+  require('node:vm').runInNewContext(read('assets/hero-fit.js'), fitBox);
+  const phoenixBounds = JSON.parse(read('assets/phoenix-bounds.json'));
+  const fitRadius = aspect => fitBox.SVHeroFit.fit(phoenixBounds, aspect).radius;
+  let lo = 0.2, hi = 5;
+  for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (fitRadius(mid) > fitRadius(100) * (1 + 1e-9)) lo = mid; else hi = mid; }
+  assert.ok(Math.abs(posterAspect / hi - 1) < 0.01, `the poster ratio ${posterAspect.toFixed(4)} is the fit's turn ${hi.toFixed(4)}: re-render it if the bounds change`);
   const spatial = read('assets/spatial.js');
   assert.match(spatial, /phoenix:'\/assets\/posters\/playground-phoenix\.webp'\}/);
   assert.match(spatial, /const lightPosters = \{\};/);
