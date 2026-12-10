@@ -221,4 +221,29 @@ class ShapeGeometryTest {
             }
         }
     }
+
+    // ── getShapeIndices: polygon + Delaunay share one vertex buffer ─────────────
+
+    @Test
+    fun `getShapeIndices shifts Delaunay indices past the polygon vertices`() {
+        val polygon = listOf(Float2(0f, 0f), Float2(4f, 0f), Float2(4f, 4f), Float2(0f, 4f))
+        val delaunay = listOf(Float2(1f, 1f), Float2(3f, 1f), Float2(2f, 3f))
+        val primitives = Shape.getShapeIndices(polygon, emptyList(), delaunay)
+
+        assertEquals(2, primitives.size)
+        assertEquals(Shape.getPolygonIndices(polygon), primitives.subList(0, 1))
+        val delaunayIndices = primitives[1]
+        assertEquals(3, delaunayIndices.size)
+        // Vertices are laid out as polygonPath + delaunayPoints: 0..3 then 4..6.
+        assertEquals(setOf(4, 5, 6), delaunayIndices.toSet())
+    }
+
+    @Test
+    fun `getShapeIndices without Delaunay points is the polygon triangulation`() {
+        val polygon = listOf(Float2(0f, 0f), Float2(1f, 0f), Float2(0f, 1f))
+        assertEquals(
+            Shape.getPolygonIndices(polygon),
+            Shape.getShapeIndices(polygon, emptyList(), emptyList())
+        )
+    }
 }

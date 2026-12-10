@@ -92,12 +92,7 @@ class Shape private constructor(
 
         override fun build(engine: Engine): Shape {
             vertices(getVertices(polygonPath + delaunayPoints, normal, uvScale, color))
-            primitivesIndices(
-                getPolygonIndices(
-                    polygonPath,
-                    polygonHoles
-                ) + getDelaunayIndices(delaunayPoints)
-            )
+            primitivesIndices(getShapeIndices(polygonPath, polygonHoles, delaunayPoints))
             return build(engine) { vertexBuffer, indexBuffer, offsets, boundingBox ->
                 Shape(
                     primitiveType,
@@ -143,8 +138,7 @@ class Shape private constructor(
         update(
             engine = engine,
             vertices = getVertices(polygonPath + delaunayPoints, normal, uvScale, color),
-            primitivesIndices = getPolygonIndices(polygonPath, polygonHoles) +
-                    getDelaunayIndices(delaunayPoints)
+            primitivesIndices = getShapeIndices(polygonPath, polygonHoles, delaunayPoints)
         )
 
         this.polygonPath = polygonPath
@@ -178,6 +172,23 @@ class Shape private constructor(
             }).triangles.toList())
         } else {
             listOf()
+        }
+
+        /**
+         * Index lists for a shape whose vertex buffer holds [polygonPath] followed by
+         * [delaunayPoints], as [Builder.build] and [update] lay it out.
+         *
+         * [getDelaunayIndices] counts from 0, so its indices are shifted past the polygon
+         * vertices; otherwise the Delaunay triangles would reuse the polygon's vertices.
+         */
+        internal fun getShapeIndices(
+            polygonPath: List<Position2>,
+            polygonHoles: List<Int>,
+            delaunayPoints: List<Position2>
+        ): List<List<Int>> {
+            val offset = polygonPath.size
+            return getPolygonIndices(polygonPath, polygonHoles) +
+                    getDelaunayIndices(delaunayPoints).map { primitive -> primitive.map { it + offset } }
         }
     }
 }
