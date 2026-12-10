@@ -985,6 +985,8 @@ body .vp-sample img { background:var(--surface-raised); }
 :is(.code-block,.code-card,.hero-relight-code) pre[data-scroll-more]{-webkit-mask-image:linear-gradient(to left,transparent,#000 36px);mask-image:linear-gradient(to left,transparent,#000 36px);}
 :is(.code-block,.code-card,.hero-relight-code) pre[data-scroll-prev]:not([data-scroll-more]){-webkit-mask-image:linear-gradient(to right,transparent,#000 24px);mask-image:linear-gradient(to right,transparent,#000 24px);}
 :is(.code-block,.code-card,.hero-relight-code) pre[data-scroll-prev][data-scroll-more]{-webkit-mask-image:linear-gradient(to right,transparent,#000 24px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,transparent,#000 24px,#000 calc(100% - 36px),transparent);}
+/* The focus outline sits outside the block, where a mask would cut it: a block focused from the keyboard drops its fade. */
+:is(.code-block,.code-card,.hero-relight-code) pre:is([data-scroll-more],[data-scroll-prev]):focus-visible{-webkit-mask-image:none;mask-image:none;}
 .code-card__header{display:flex;justify-content:space-between;align-items:center;gap:var(--space-16);}
 .code-card__lang-wrap{display:flex;align-items:center;gap:var(--space-8);}
 .code-card__header [data-copy]{font:var(--web-small);padding:var(--space-4) var(--space-12);border:1px solid var(--outline);border-radius:var(--radius-full);background:var(--surface);color:var(--text);}
