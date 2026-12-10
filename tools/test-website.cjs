@@ -863,6 +863,9 @@ test('pages that open a model from a visitor\'s URL let the browser fetch it fro
   assert.equal(opens('?model=http://models.example/Duck.glb'), null);
   assert.equal(opens('?model=https://models.example/Duck.usdz'), null);
   assert.equal(opens('?model=/models/Duck.glb'), null);
+  assert.equal(opens('?model=https://models.example/Duck.GLTF'), 'https://models.example/Duck.GLTF');
+  assert.equal(opens('?model=blob:https://sceneview.dev/Duck.glb'), null);
+  assert.equal(opens('?model=javascript:alert(1)//x.glb'), null);
   assert.equal(opens('?model=http://localhost:8000/models/Duck.glb', 'http://localhost:8000'), 'http://localhost:8000/models/Duck.glb');
   assert.match(embed, /Supply a valid https model URL/);
   // A .gltf from another host keeps its own buffers and textures: the scene gate packs it with model-input.js.

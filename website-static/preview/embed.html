@@ -44,7 +44,8 @@
     // origin is the exception, so its samples also open when the site is served over http on a dev machine.
     var address = null;
     try { address = model ? new URL(model) : null; } catch (e) { address = null; }
-    if (address && (address.protocol === 'https:' || address.origin === location.origin) && /\.(glb|gltf)$/i.test(address.pathname)) {
+    var web = address && /^https?:$/.test(address.protocol);
+    if (web && (address.protocol === 'https:' || address.origin === location.origin) && /\.(glb|gltf)$/i.test(address.pathname)) {
       document.getElementById('missing-model').hidden = true;
       document.getElementById('viewer-frame').hidden = false;
       SVSceneGate.modelViewer('viewer', address.href);

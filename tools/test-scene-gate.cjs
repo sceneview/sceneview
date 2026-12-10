@@ -126,16 +126,28 @@ test('a .gltf is packed into one GLB after the gesture, so its buffers and textu
   f.click(0); await first;
   assert.deepEqual(prepared, ['https://models.example/duck/Duck.gltf?v=2']);
   assert.deepEqual(f.calls, ['create', 'blob:packed-1']);
-  // A .glb goes to the viewer as it is, and the packed file goes with the scene it fed.
+  // The viewer has read the whole file once loadModel() resolves: the packed copy goes then.
+  assert.deepEqual(revoked, ['blob:packed-1']);
+  // A .glb goes to the viewer as it is; a relative .GLTF is packed from its full address.
   const second = f.gate.modelViewer('b', '/SunglassesKhronos.glb');
   await tick(); f.click(1); await second;
   assert.deepEqual(f.calls.slice(-3), ['dispose', 'create', '/SunglassesKhronos.glb']);
-  assert.deepEqual(prepared.length, 1); assert.deepEqual(revoked, ['blob:packed-1']);
+  assert.equal(prepared.length, 1);
+  const relative = f.gate.modelViewer('a', 'models/Duck.GLTF');
+  await tick(); f.click(0); await relative;
+  assert.ok(prepared.includes('https://example.test/models/Duck.GLTF'), prepared.join());
+  assert.match(f.calls.at(-1), /^blob:packed-\d$/);
   // A .gltf whose files cannot be fetched says so instead of leaving an empty frame.
   f.window.SVModelInput.prepare = async () => { throw new Error('The model host returned HTTP 404.'); };
   const broken = f.gate.modelViewer('a', 'https://models.example/missing.gltf');
   await tick(); f.click(0); await broken;
   assert.equal(f.slots[0].children.find(n => n.className === 'scene-error')?.textContent, 'The model could not load. Reload to try again.');
+});
+test('a page without model-input.js hands a .gltf to the viewer as it is', async () => {
+  const f = fixture();
+  await f.gate.modelViewer('a', 'https://models.example/Duck.gltf');
+  assert.deepEqual(f.calls, ['create', 'https://models.example/Duck.gltf']);
+  assert.ok(!f.slots[0].children.some(n => n.className === 'scene-error'));
 });
 test('desktop: a slot without data-scene-in-view (embed, preview, AI 3D) starts at once', async () => {
   const view = viewport(), f = fixture('desktop', view.globals);
