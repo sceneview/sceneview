@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://opencollective.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; base-uri 'self'; object-src 'none'">
+<script src="/assets/analytics.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Meshy + SceneView — Text-to-3D to AR in Jetpack Compose</title>
+<meta name="description" content="Turn a single text prompt into a decimated, PBR-textured GLB and place it at real-world scale in ARCore with Meshy and SceneView for Jetpack Compose.">
+<link rel="canonical" href="https://sceneview.dev/meshy/">
+<meta property="og:title" content="Meshy + SceneView — Text-to-3D to AR in Jetpack Compose">
+<meta property="og:description" content="Two-stage Meshy generation, Cloudflare Worker key proxy, bottom-origin alignment, and Filament PBR rendering in SceneView.">
+<meta property="og:image" content="https://sceneview.dev/assets/meshy/dragon-jade-hero.webp">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg">
+<meta name="author" content="SceneView">
+<meta name="robots" content="index, follow">
+<link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Reference for AI">
+<link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Compact API Overview">
+<meta name="ai-ready" content="true">
+<meta name="mcp-server" content="npx -y sceneview-mcp">
+<meta name="llms-txt" content="https://sceneview.dev/llms.txt">
+<meta property="og:site_name" content="SceneView">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://sceneview.dev/meshy/">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="1600">
+<meta property="og:image:alt" content="Jade carved dragon rendered in SceneView Filament from a Meshy PBR GLB">
+<meta name="twitter:title" content="Meshy + SceneView — Text-to-3D to AR in Jetpack Compose">
+<meta name="twitter:description" content="From text prompt to 1:1 AR placement in Jetpack Compose using Meshy and SceneView Filament.">
+<meta name="twitter:image" content="https://sceneview.dev/assets/meshy/dragon-jade-hero.webp">
+<meta name="twitter:image:alt" content="Jade carved dragon rendered in SceneView Filament from a Meshy PBR GLB">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/v2.css?v=5.7">
+<script src="/assets/v2.js?v=5.7" defer></script><script src="/assets/site-data.js?v=5.7" defer></script></head>
+<body class="meshy-page">
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+<div class="nav-shell">
+<a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
+<nav aria-label="Main navigation">
+<a href="/">Home</a>
+<a href="/demos/">Demos</a>
+<a href="/docs/">Docs</a>
+<a href="/production.html">Production</a>
+<a href="/sponsors.html">Sponsors</a></nav>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
+
+<main id="main">
+<section class="page-intro">
+<div class="hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span>Meshy AI + SceneView · Text-to-3D to AR</span></div>
+<h1>From text prompt to 1:1 AR in Jetpack Compose</h1>
+<p>Generate mobile-budget PBR models with Meshy’s two-stage Text to 3D API, proxy credentials through a lightweight Cloudflare Worker, and drop the resulting GLB straight onto real tables with SceneView and ARCore.</p>
+<div class="actions">
+<a class="btn btn--primary" href="/docs/quickstart/">Android quickstart</a>
+<a class="btn btn--secondary" href="/demos/">Explore live demos</a>
+</div>
+<div class="meshy-draft-note">Filament studio renders from Meshy Text-to-3D GLB assets</div>
+</section>
+
+<section class="section" aria-labelledby="meshy-renders-title">
+<div class="section-head">
+<div class="hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span>Verified GLB Turntables</span></div>
+<h2 id="meshy-renders-title">Two hero assets, decimated for mobile GPU budgets</h2>
+<p class="lead">Raw generative meshes often arrive above two million triangles. Meshy’s 30,000-triangle Remesh preserves crisp normal-mapped filigree and PBR speculars while keeping frame pacing locked on Android.</p>
+</div>
+
+<div class="meshy-showcase-grid">
+<article class="card meshy-model-card">
+<div class="meshy-stage">
+<span class="meshy-stage__badge">Hero #1 · Jade Dragon</span>
+<span class="meshy-stage__tag">30,000 tris PBR</span>
+<video autoplay muted loop playsinline preload="metadata" poster="/assets/meshy/dragon-jade-hero.webp" aria-label="360-degree turntable video of the carved jade dragon generated by Meshy">
+<source src="/assets/meshy/dragon-turntable.mp4" type="video/mp4">
+</video>
+</div>
+<div class="meshy-body">
+<h3>Carved Jade Dragon</h3>
+<p class="meshy-prompt"><strong>Subsurface &amp; metallic inlay:</strong> Pale-green sculpted nephrite jade with crisp gold filigree along the scales, seated on a matte obsidian studio plinth with soft Filament HDRI rim reflections.</p>
+<ul class="meshy-specs" aria-label="Jade Dragon geometry metrics">
+<li><span>Remesh</span><strong>2.86M → 30k</strong></li>
+<li><span>GLB Payload</span><strong>15.8 MB</strong></li>
+<li><span>Shading</span><strong>Jade + Gold PBR</strong></li>
+</ul>
+<div class="meshy-angles">
+<figure>
+<img src="/assets/meshy/dragon-jade-hero.webp" width="1600" height="1600" loading="lazy" alt="Carved jade dragon 3/4 front studio render on slate base">
+<figcaption>3/4 front · Gold scale filigree</figcaption>
+</figure>
+<figure>
+<img src="/assets/meshy/dragon-jade-back.webp" width="1600" height="1600" loading="lazy" alt="Carved jade dragon 3/4 rear studio render showing spine ridge and tail">
+<figcaption>3/4 rear · Spine &amp; tail silhouette</figcaption>
+</figure>
+</div>
+</div>
+</article>
+
+<article class="card meshy-model-card">
+<div class="meshy-stage">
+<span class="meshy-stage__badge">Hero #2 · Chibi Astronaut</span>
+<span class="meshy-stage__tag">9.1 MB GLB</span>
+<video autoplay muted loop playsinline preload="metadata" poster="/assets/meshy/astronaut-hero.webp" aria-label="360-degree turntable video of the stylized orange astronaut generated by Meshy">
+<source src="/assets/meshy/astronaut-turntable.mp4" type="video/mp4">
+</video>
+</div>
+<div class="meshy-body">
+<h3>Stylized Chibi Astronaut</h3>
+<p class="meshy-prompt"><strong>Reflective metallic visor:</strong> Gloss orange EVA suit with smooth silhouette edges and a curved gold-plated helmet visor catching the Filament studio environment probe cleanly.</p>
+<ul class="meshy-specs" aria-label="Chibi Astronaut geometry metrics">
+<li><span>Remesh</span><strong>1.43M → 30k</strong></li>
+<li><span>GLB Payload</span><strong>9.1 MB</strong></li>
+<li><span>Shading</span><strong>Glossy + Metallic</strong></li>
+</ul>
+<div class="meshy-angles">
+<figure>
+<img src="/assets/meshy/astronaut-hero.webp" width="1600" height="1600" loading="lazy" alt="Orange stylized astronaut 3/4 front studio render with gold visor">
+<figcaption>3/4 front · Gold visor reflections</figcaption>
+</figure>
+<figure>
+<img src="/assets/meshy/astronaut-back.webp" width="1600" height="1600" loading="lazy" alt="Orange stylized astronaut rear render showing clean backpack blockout">
+<figcaption>3/4 rear · Clean manifold suit</figcaption>
+</figure>
+</div>
+</div>
+</article>
+</div>
+</section>
+
+<section class="section" aria-labelledby="meshy-arch-title">
+<div class="section-head">
+<div class="hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span>Three-Tier Architecture</span></div>
+<h2 id="meshy-arch-title">Never ship an API key inside an Android APK</h2>
+<p class="lead">The Compose app talks strictly to a tiny Cloudflare Worker over HTTPS. Meshy credits, prompt throttling, and raw bearer tokens stay server-side.</p>
+</div>
+
+<div class="meshy-arch-grid">
+<article class="card meshy-arch-card">
+<span class="meshy-step-num" aria-hidden="true">1</span>
+<h3>Jetpack Compose Client</h3>
+<p>Submits the prompt, polls the worker status endpoint, and previews the fast 5-credit untextured mesh so users can inspect silhouette quality before spending 10 credits on PBR texturing.</p>
+</article>
+<article class="card meshy-arch-card">
+<span class="meshy-step-num" aria-hidden="true">2</span>
+<h3>Cloudflare Worker Proxy</h3>
+<p>Holds the <code>MESHY_API_KEY</code> secret, enforces per-device rate limits, relays preview and retexture task IDs, and avoids bundling third-party keys inside decompilable client bytecode.</p>
+</article>
+<article class="card meshy-arch-card">
+<span class="meshy-step-num" aria-hidden="true">3</span>
+<h3>Meshy API → SceneView</h3>
+<p>Requests <code>Remesh</code> at 30,000 triangles plus <code>auto_size</code> physical meter bounds, caches the signed GLB locally on device, and hands the URI directly to Filament’s <code>ModelNode</code>.</p>
+</article>
+</div>
+</section>
+
+<section class="section" aria-labelledby="meshy-code-title">
+<div class="section-head">
+<div class="hero-eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span><span>Production Field Notes</span></div>
+<h2 id="meshy-code-title">Four implementation details that matter in AR</h2>
+<p class="lead">Shipping generated assets into ARCore surfaced concrete behavior differences compared with static hand-authored models.</p>
+</div>
+
+<div class="meshy-walkthrough">
+<ul class="meshy-notes-list">
+<li>
+<strong>1. Preview silhouette (5 credits) before PBR textures (10 credits)</strong>
+<span>Run the untextured preview stage with <code>should_texture = false</code> first. Only trigger Retexture / Add Textures once the 3D form reads cleanly; otherwise discard for 5 credits instead of 15.</span>
+</li>
+<li>
+<strong>2. Cap mobile triangle count at 30,000 via Remesh</strong>
+<span>High-detail sculpts cross 1.4M–2.8M triangles. Decimating with Remesh shrinks payloads to roughly 9–16 MB and prevents GPU stalls during live AR camera passthrough.</span>
+</li>
+<li>
+<strong>3. Re-center the bottom bounding box origin after Retexture</strong>
+<span>Retexture passes sometimes place the model origin near geometric center, sinking the lower half through real AR tables. Offset Y upward by <code>-boundingBox.min.y</code> so the base kisses the detected plane.</span>
+</li>
+<li>
+<strong>4. Keep contact shadows subtle and grounded in AR</strong>
+<span>A grounded plinth or elevated indirect shadow weight helps glossy materials and pale surfaces read naturally against real wood, carpet, or studio stone without washing out the footprint.</span>
+</li>
+</ul>
+
+<div class="meshy-code-wrap">
+<div class="code-block">
+<div class="code-bar"><span>MeshyArPlacement.kt · Jetpack Compose + SceneView</span><button type="button" data-copy>Copy</button></div>
+<pre><code>@Composable
+fun MeshyArPlacementScreen(cachedGlbFile: File) {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    var placedNode by remember {
+        mutableStateOf&lt;ModelNode?&gt;(null)
+    }
+
+    ARScene(
+        modifier = Modifier.fillMaxSize(),
+        engine = engine,
+        modelLoader = modelLoader,
+        onTapAr = { hitResult -&gt;
+            if (placedNode != null) return@ARScene
+            val anchorNode = AnchorNode(
+                engine,
+                hitResult.createAnchor()
+            )
+            val instance = modelLoader
+                .createModelInstance(cachedGlbFile)
+            val modelNode = ModelNode(
+                modelInstance = instance,
+                autoAnimate = true,
+                scaleToUnits = 0.28f
+            ).apply {
+                // Seat model base onto AR plane
+                position = Position(y = -boundingBox.min.y)
+            }
+            anchorNode.addChildNode(modelNode)
+            placedNode = modelNode
+        }
+    )
+}</code></pre>
+</div>
+</div>
+</div>
+</section>
+</main>
+
+<footer class="site-footer">
+<div class="footer-top">
+<a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<div class="footer-links">
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/web-demo/">Web demo</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+<div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
+</div></div>
+<div class="footer-bottom"><span>Open source · Apache 2.0</span>
+<div>
+<a href="/privacy.html">Privacy</a>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer></body></html>
