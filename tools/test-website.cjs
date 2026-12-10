@@ -1597,7 +1597,8 @@ test('a scene behind "View in 3D" keeps the frame it will draw in, with a poster
   assert.equal(rule(chrome, 'body[data-sheet-geometry-demo] .geometry-stage').height, canvasHeight);
   assert.equal(chrome.split('body[data-sheet-geometry-demo] .geometry-stage{').length, 2, 'one geometry stage rule in chrome.css');
   assert.equal(rule(css, '\n.geometry-stage')['min-height'], canvasHeight);
-  assert.deepEqual(rule(chrome, 'body[data-sheet-geometry-demo] .geometry-stage>#loading'), {position: 'absolute', inset: '0', height: 'auto'});
+  assert.deepEqual(rule(chrome, 'body[data-sheet-geometry-demo] .geometry-stage>#loading'), {position: 'absolute', inset: '0', height: 'auto', padding: 'var(--space-24)', 'text-align': 'center'});
+  assert.equal(rule(read('assets/pages/geometry-demo.css'), '.geometry-stage:not(.geometry-live)>#loading').display, 'none');
   const page = read('geometry-demo.html');
   const stageHtml = page.slice(page.indexOf('<div class="geometry-stage'), page.indexOf('<div class="info">'));
   assert.match(stageHtml, /<div id="loading">/);

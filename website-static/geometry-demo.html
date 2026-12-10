@@ -122,7 +122,7 @@ SVSceneGate.run('c', () => {
 
 const canvas = document.getElementById('c');
 const gl = canvas.getContext('webgl2', { antialias: true, alpha: true });
-if (!gl) { document.getElementById('loading').textContent = 'This browser does not support WebGL2. You can still view the poster and explore the documentation.'; return; }
+if (!gl) { document.getElementById('loading').textContent = 'This browser does not support WebGL2, so this sketch cannot run here.'; return; }
 
 // ── Shaders ──────────────────────────────────────────────────────────────────
 // PBR with 3-point lighting, shadow approximation, and fog

@@ -110,7 +110,7 @@ body[data-sheet-geometry-demo] .controls select{width:auto;flex:1 1 160px;}
 body[data-sheet-geometry-demo] .controls input[type=color]{appearance:none;overflow:hidden;padding:var(--space-4);border-radius:var(--radius-full);}
 body[data-sheet-geometry-demo] input[type=color]::-webkit-color-swatch{border:0;border-radius:var(--radius-full);}
 body[data-sheet-geometry-demo] input[type=color]::-moz-color-swatch{border:0;border-radius:var(--radius-full);}
-body[data-sheet-geometry-demo] .geometry-stage>#loading{position:absolute;inset:0;height:auto;}
+body[data-sheet-geometry-demo] .geometry-stage>#loading{position:absolute;inset:0;height:auto;padding:var(--space-24);text-align:center;}
 
 body .platforms-hero{padding:var(--space-48) 0 var(--space-32);}
 body .platforms-hero__container{padding-inline:var(--gutter);}
