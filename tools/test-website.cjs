@@ -552,6 +552,47 @@ test('the playground code tabs reuse the site pill tabs and its poster shows the
   assert.match(v2, /\.lab-stage \.scene-viewport\.scene-pending>\.playground-poster\.is-scene-frame\{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;\}/);
   assert.match(v2, /\.lab-stage \.scene-viewport\.scene-pending:has\(>\.playground-poster\.is-scene-frame\)>\.scene-activate\{position:absolute;bottom:/);
   assert.match(v2, /@media\(max-width:760px\)\{\.lab-stage \.scene-viewport\.scene-pending:has\(>\.playground-poster\.is-scene-frame\)\{height:min\(110vw,460px\)!important;\}\}/);
+  // Neutral and Circuit leave the canvas transparent: the frame behind it is their backdrop, Neutral's following the
+  // theme, Circuit's on its own night base. Dark and Light paint their wall in the canvas (data-backdrop).
+  for (const env of ['neutral', 'circuit']) {
+    assert.match(playground, new RegExp(`<button type="button" data-environment="${env}" data-ibl="[^"]+" aria-pressed`), `${env} sets no canvas backdrop`);
+  }
+  // The frame and a sample's poster (over the whole frame while its model loads) carry the same backdrop; while the
+  // frame waits for "View in 3D", the poster lets the frame show through. scene-gate.css paints every poster with
+  // --page in the lower "pages" layer.
+  const poster = '.scene-viewport>.playground-poster';
+  const rule = (prefix, env, body) => `\n${prefix}.lab-stage[data-environment="${env}"] .scene-viewport,${prefix}.lab-stage[data-environment="${env}"] ${poster}{background:${body};}`;
+  const backdrops = [
+    rule('', 'neutral', 'radial-gradient(ellipse 72% 65% at 50% 48%,#283044 0%,#151A26 68%,#0E121C 100%)'),
+    rule('[data-theme=light] ', 'neutral', 'radial-gradient(ellipse 72% 65% at 50% 48%,#F3F6FB 0%,#E1E7F0 75%,#D3DCE8 100%)'),
+    rule('', 'circuit', 'radial-gradient(ellipse 75% 60% at 50% 62%,rgba(37,99,235,.34) 0%,rgba(14,165,233,.12) 42%,#060A16 80%) #060A16'),
+  ];
+  // Dark and Light: the poster waits on the wall the canvas paints.
+  for (const env of ['dark-studio', 'light-studio']) {
+    const wall = playground.match(new RegExp(`data-environment="${env}" data-ibl="[^"]+" data-backdrop="(#[0-9A-F]{6})"`, 'i'))[1];
+    backdrops.push(`\n.lab-stage[data-environment="${env}"] ${poster}{background:${wall};}`);
+  }
+  const waiting = '\n.lab-stage[data-environment] .scene-viewport.scene-pending>.playground-poster{background:none;}';
+  for (const text of [...backdrops, waiting]) assert.ok(v2.includes(text), text.trim().slice(0, 90));
+  // The waiting rule ties with the most specific backdrop ([data-theme=light] … neutral, 0-5-0): it must come after them.
+  assert.ok(backdrops.every(text => v2.indexOf(text) < v2.indexOf(waiting)), 'the waiting frame shows through its poster');
+  // All of them sit at the top of @layer components, above scene-gate.css (version_tree may add ?v= to its URL).
+  assert.match(v2, /@import url\('\/assets\/scene-gate\.css(?:\?v=[\w.]+)?'\) layer\(pages\);/);
+  const blank = source => source.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g, match => ' '.repeat(match.length));
+  const blocksAround = (source, at) => {
+    const stack = [];
+    for (let i = 0, head = 0; i < at; i++) {
+      if (source[i] === '{') { stack.push(source.slice(head, i).trim()); head = i + 1; }
+      else if (source[i] === '}') { stack.pop(); head = i + 1; }
+      else if (source[i] === ';') head = i + 1;
+    }
+    return stack;
+  };
+  const bare = blank(v2);
+  for (const text of [...backdrops, waiting]) {
+    assert.deepEqual(blocksAround(bare, v2.indexOf(text) + 1), ['@layer components'], `${text.trim().slice(0, 60)} sits in @layer components`);
+  }
+  assert.match(read('assets/scene-gate.css'), /\.scene-poster\{[^}]*background:var\(--page\)/);
 });
 
 test('product catalogue copy matches its unique sample cards', () => {
