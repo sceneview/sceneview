@@ -1,9 +1,9 @@
 ---
-title: "How do I implement tap-to-place AR (place a 3D model on a detected plane) on Android with Kotlin?"
+title: "Tap to place a 3D model with ARCore in Jetpack Compose"
 description: "Use PlacementScene in SceneView {{ sceneview_version }} to hit-test a tap against a detected ARCore plane and display a GLB at the resulting anchor in Jetpack Compose."
 ---
 
-# How do I implement tap-to-place AR (place a 3D model on a detected plane) on Android with Kotlin?
+# Tap to place a 3D model with ARCore in Jetpack Compose
 
 ## Answer
 

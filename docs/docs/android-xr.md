@@ -1,9 +1,9 @@
 ---
-title: "How do I display a 3D model in an Android XR spatial app with Compose?"
+title: "Display a 3D model in an Android XR spatial app with Compose"
 description: "Display a GLB on an Android XR headset with a Jetpack XR SceneCore GltfModelEntity in a Compose Subspace, and use SceneView {{ sceneview_version }} for the phone viewer."
 ---
 
-# How do I display a 3D model in an Android XR spatial app with Compose?
+# Display a 3D model in an Android XR spatial app with Compose
 
 ## Answer
 
