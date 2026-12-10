@@ -77,7 +77,7 @@ Total models: **148** (plus 6 pending metadata, 9 pending license review).
 - **[MINI Cooper S](https://sketchfab.com/3d-models/mini-cooper-s-b262744901a04cda823f17289d1a4847)** by cenobyte — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[Mongoose Tyax mountain bike](https://sketchfab.com/3d-models/mtb-mongoose-tyax-d5c7ab157aa84eb08e2deaee6165e764)** by Saushkin — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[Monstera Deliciosa Potted Mid-Century Plant](https://sketchfab.com/3d-models/monstera-deliciosa-potted-mid-century-plant-1ab9bf841df04c07b1819be596327629)** by ChubbyPanda — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
-- **[Mosquito in Amber](https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078)** by Loïc Norgeot — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
+- **[Mosquito in Amber](https://sketchfab.com/3d-models/real-time-refraction-demo-mosquito-in-amber-37233d6ed84844fea1ebe88069ea58d1)** by Loïc Norgeot and Geoffrey Marchal for Sketchfab — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[Motorcycle Helmet](https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac)** by sayedgamal655 — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[Mushroom Potion](https://sketchfab.com/3d-models/mushroom-potion-731600a7ec984f06a7f8ea248850859a)** by Ergoni — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[Nike Air Jordan](https://sketchfab.com/3d-models/nike-air-jordan-fd462c530d974f33a523d88a7562f1cf)** by Ar41k — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)

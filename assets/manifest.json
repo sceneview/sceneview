@@ -632,9 +632,9 @@
       "scope": "ios",
       "sha256": "1a6197aa3c3262136fa408bd1e5e6dc592a5d36147157cf0848101e79c866830",
       "size": 3683955,
-      "source": "https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078",
+      "source": "https://sketchfab.com/3d-models/real-time-refraction-demo-mosquito-in-amber-37233d6ed84844fea1ebe88069ea58d1",
       "license": "CC-BY-4.0",
-      "author": "Loïc Norgeot"
+      "author": "Loïc Norgeot and Geoffrey Marchal for Sketchfab"
     },
     {
       "path": "samples/ios-demo/SceneViewDemo/Models/nike_air_jordan.usdz",
@@ -983,9 +983,9 @@
       "scope": "web",
       "sha256": "1c0b49000650e8a8c00d69bc8d64e46d33527871a47d74e4f2278887325cc35f",
       "size": 24229904,
-      "source": "https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078",
+      "source": "https://sketchfab.com/3d-models/real-time-refraction-demo-mosquito-in-amber-37233d6ed84844fea1ebe88069ea58d1",
       "license": "CC-BY-4.0",
-      "author": "Loïc Norgeot"
+      "author": "Loïc Norgeot and Geoffrey Marchal for Sketchfab"
     },
     {
       "path": "website-static/models/platforms/NightCircuit.glb",
