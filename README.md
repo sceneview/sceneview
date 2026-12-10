@@ -6,8 +6,10 @@
 
 **Current release: SceneView 4.x** — `implementation("io.github.sceneview:sceneview:4.79.0")`
 (`io.github.sceneview:arsceneview:4.79.0` for AR). This repository was `SceneView/sceneview-android`;
-old links redirect here. Most code written for 2.x (`Scene(childNodes = …)`, `ARScene(childNodes = …)`)
-still compiles, with deprecation warnings: [upgrade to the 4.x form](https://sceneview.dev/docs/upgrading-from-2-3/).
+old links redirect here. It needs AGP 9.4+, compileSdk 37 and Kotlin 2.3+; on AGP 8, compileSdk 36
+or Kotlin 2.2, use `4.18.0`, same API. Do not fall back to 2.2.1 or older: its Filament is not 16 KB
+aligned, and Google Play blocks app updates that ship it from 1 February 2027. Most code written for
+2.x (`Scene(childNodes = …)`, `ARScene(childNodes = …)`) still compiles, with deprecation warnings: [upgrade to the 4.x form](https://sceneview.dev/docs/upgrading-from-2-3/).
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
