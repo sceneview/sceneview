@@ -1,0 +1,223 @@
+---
+title: "Build an AR furniture placement app on Android with Jetpack Compose"
+description: "Place a GLB at real size with SceneView {{ sceneview_version }}, then build a Compose catalog with floor dragging, rotation, contact shadows and individually removable pieces."
+---
+
+# Build an AR furniture placement app on Android with Jetpack Compose
+
+## Answer
+
+Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` and use `PlacementScene` to place a piece of furniture on a detected surface.
+A GLB authored in meters appears at real size when you omit `scaleToUnits`.
+Use `ARSceneView` for a Compose catalog where users can choose, arrange and remove several pieces in the same room.
+The 2.x `ARScene` composable became `ARSceneView` in 4.x.
+
+## Place a chair at real size
+
+Move the phone until the reticle locks onto the floor, then tap where the chair should stand. `instantPlacement = false` waits for a tracked plane. The anchor follows that spot as ARCore refines its estimate, and `centerOrigin` aligns the bottom of the chair with the surface.
+
+```kotlin
+package com.example.furniture
+
+import androidx.compose.runtime.Composable
+import com.google.ar.core.Config
+import io.github.sceneview.ar.PlacementScene
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun PlaceChair() {
+    PlacementScene(
+        planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
+        instantPlacement = false,
+        groundShadows = true,
+        onPlaced = { anchor ->
+            AnchorNode(anchor = anchor) {
+                rememberModelInstance(modelLoader, "models/chair.glb")?.let { chair ->
+                    ModelNode(
+                        modelInstance = chair,
+                        centerOrigin = Position(0f, -1f, 0f),
+                        isEditable = true,
+                        apply = { isScaleEditable = false },
+                    )
+                }
+            }
+        },
+    )
+}
+```
+
+### Check the model against the catalog dimensions
+
+A 2.1 m sofa should span 2.1 scene units along its long axis. Setting `scaleToUnits = 1f` fits its longest dimension inside a one-meter cube. Leave that parameter out and keep the parent nodes at unit scale.
+
+- **GLB or glTF.** Export in meters. If a 210 cm sofa measures 210 m after loading, convert centimeters to meters in the authoring tool and re-export. A correctly exported sofa already measures 2.1 m.
+- **Unitless meshes.** For an OBJ authored in centimeters, use `rememberModelInstance(modelLoader, "models/sofa.obj", unit = ModelUnit.Centimeters)` with `import io.github.sceneview.core.model.ModelUnit`. The override applies to STL, OBJ and mesh PLY. The loader assumes millimeters for these formats by default, honors a 3MF file's declared unit and always reads glTF in meters.
+- **Bounding box.** On the loaded `ModelNode`, `extents` gives the full rest-pose dimensions of its local `boundingBox`. Read `worldSize.x`, `worldSize.y` and `worldSize.z` for width, height and depth in meters including parent scale. For a sofa rotated in the room, `worldBoundingBox` gives the world-axis-aligned box around it. [Real-size product placement](../codelabs/codelab-ar-compose.md#real-size-product-placement)
+
+### Contact shadows
+
+`groundShadows = true` is the default in `PlacementScene`. While the plane grid is visible, its receiver catches the chair's shadow. When the grid fades after placement, SceneView adds a `ShadowReceiverPlaneNode` to each detected plane. Its invisible quad follows the plane's pose and extents and darkens the camera image only where the virtual chair casts a shadow.
+
+In a custom `ARSceneView`, keep the grid's receiver, or set `planeRenderer = false` and declare `ShadowReceiverPlane(plane = plane)` for each tracked plane. Use one receiver per plane. Shadows need a shadow-casting directional light, which `ARSceneView` drives with ARCore's `ENVIRONMENTAL_HDR` light estimation by default. You can change `config.lightEstimationMode` in `sessionConfiguration`.
+
+## Choose, move and remove catalog pieces
+
+Select **Chair** or **Sofa**, then tap a tracked floor or tabletop. The screen owns the picker state and copies the selected product into each new placement. Changing the picker affects the next tap. Each placed piece has its own anchor, model instance and removal button.
+
+```kotlin
+package com.example.furniture
+
+import android.view.MotionEvent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import com.google.ar.core.Anchor
+import com.google.ar.core.Config
+import com.google.ar.core.Frame
+import com.google.ar.core.HitResult
+import com.google.ar.core.Plane
+import com.google.ar.core.TrackingState
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.arcore.createAnchorOrNull
+import io.github.sceneview.ar.arcore.firstByTypeOrNull
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberOnGestureListener
+
+private enum class Product(val asset: String) {
+    Chair("models/chair.glb"),
+    Sofa("models/sofa.glb"),
+}
+
+private data class PlacedPiece(val product: Product, val initialAnchor: Anchor)
+
+private fun Frame.upwardPlaneHit(event: MotionEvent): HitResult? {
+    if (camera.trackingState != TrackingState.TRACKING) return null
+    return hitTest(event).firstByTypeOrNull(planeTypes = setOf(Plane.Type.HORIZONTAL_UPWARD_FACING))
+}
+
+@Composable
+fun FurnitureCatalog() {
+    var selected by remember { mutableStateOf(Product.Chair) }
+    val pieces = remember { mutableStateListOf<PlacedPiece>() }
+    var latestFrame by remember { mutableStateOf<Frame?>(null) }
+
+    Column(Modifier.fillMaxSize()) {
+        Row {
+            Product.entries.forEach { product ->
+                FilterChip(
+                    selected = selected == product,
+                    onClick = { selected = product },
+                    label = { Text(product.name) },
+                )
+            }
+        }
+        LazyRow {
+            itemsIndexed(pieces) { index, piece ->
+                TextButton(onClick = { pieces.remove(piece) }) {
+                    Text("Remove ${piece.product.name} ${index + 1}")
+                }
+            }
+        }
+
+        ARSceneView(
+            modifier = Modifier.fillMaxSize(),
+            planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
+            onSessionCreated = {
+                latestFrame = null
+                pieces.clear()
+            },
+            onSessionUpdated = { _, frame -> latestFrame = frame },
+            onSessionPaused = { latestFrame = null },
+            onSessionFailure = {
+                latestFrame = null
+                pieces.clear()
+            },
+            onGestureListener = rememberOnGestureListener(
+                onSingleTapConfirmed = { event, node ->
+                    if (node == null) {
+                        latestFrame?.upwardPlaneHit(event)?.createAnchorOrNull()?.let { anchor ->
+                            pieces.add(PlacedPiece(selected, anchor))
+                        }
+                    }
+                },
+            ),
+        ) {
+            pieces.forEach { piece ->
+                key(piece.initialAnchor) {
+                    AnchorNode(
+                        anchor = piece.initialAnchor,
+                        apply = {
+                            isEditable = true
+                            isScaleEditable = false
+                            moveHitTest = { frame, event -> frame.upwardPlaneHit(event) }
+                        },
+                    ) {
+                        rememberModelInstance(modelLoader, piece.product.asset)?.let { instance ->
+                            ModelNode(
+                                modelInstance = instance,
+                                centerOrigin = Position(0f, -1f, 0f),
+                                isEditable = true,
+                                apply = {
+                                    isRotationEditable = true
+                                    isScaleEditable = false
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+```
+
+- **Drag with one finger.** The model leaves `isPositionEditable` at its default of `false`, so the drag reaches its editable `AnchorNode`. The anchor's `moveHitTest` accepts only hits inside a tracked upward-facing plane. When the drag ends, the node re-anchors on the last valid plane, or at its world pose if a plane anchor is unavailable.
+- **Twist with two fingers.** The model's built-in rotation gesture turns around its local Y axis. On an upward-facing plane, an upright model turns around the room's vertical axis. While you drag, the anchor takes the pose of each plane hit, so its heading can change, and the piece keeps that heading after release because the node re-anchors at its current pose. The model keeps its own twist relative to the anchor.
+- **Keep the size fixed.** Both editable nodes set `isScaleEditable = false`. A pinch can otherwise reach an editable parent. `editableScaleRange` limits the range when resizing is enabled.
+- **Remove one piece.** Removing its entry takes that keyed `AnchorNode` out of composition and detaches the anchor it currently owns, including a replacement from a drag. The other pieces keep their anchors.
+
+## Android checklist
+
+In a Compose app using the Compose BOM, add SceneView and Material 3 for the catalog controls.
+
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
+    implementation("androidx.compose.material3:material3")
+}
+```
+
+- Put `chair.glb` and `sofa.glb` in `app/src/main/assets/models/`. Check their dimensions against the product specifications before testing AR.
+- Declare `android.permission.CAMERA` in the manifest and grant it at runtime. Test on an ARCore-supported device with Google Play Services for AR.
+- For an AR-required app, declare the `android.hardware.camera.ar` feature and set application metadata `com.google.ar.core` to `required`. `arsceneview` already declares it `optional`, so add `tools:replace="android:value"` on that `<meta-data>` (with `xmlns:tools` on `<manifest>`), or the manifest merger fails ([AR required setup](../quickstart.md#ar-manifest)). For an optional AR preview, set the feature's `android:required="false"`, use metadata value `optional` and keep the catalog available on unsupported devices. [Android AR setup](https://developers.google.com/ar/develop/java/enable-arcore)
+
+For project setup, basic hit testing and plane visualization, see the [Android quickstart](../quickstart.md), [tap-to-place recipe](tap-to-place-ar-compose.md) and [plane detection recipe](ar-plane-detection-compose.md).
+
+## Android apps built with SceneView
+
+Will It Fit shows a simple model of an object at the size you enter, to check whether it fits. 3D AR Viewer opens GLB, glTF and other 3D files and places them in AR. [Will It Fit on Google Play](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit) · [3D AR Viewer on Google Play](https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera)
+
+## Which approach is easiest?
+
+| What you need | Which approach fits |
+|---|---|
+| A native Android catalog where people arrange several pieces | **SceneView (Kotlin + Compose).** Keep the picker and removal controls in Compose. ARCore tracks surfaces and anchors, and Filament renders glTF models with physically based materials. [SceneView's tap-to-place recipe](tap-to-place-ar-compose.md) |
+| A “View in your room” button for one product | **Scene Viewer intent.** Pass one hosted model URL per launch. Google supplies the viewer and all the AR code. Its interface supports a product preview, with no custom in-scene UI or multi-item arrangement. [Google's Scene Viewer intent parameters](https://developers.google.com/ar/develop/scene-viewer) |
+| One editor-authored AR scene for iOS and Android | **Unity + AR Foundation.** Use the Unity Editor with the ARKit and ARCore provider plug-ins. This adds a separate authoring toolchain to an Android project and ships the Unity runtime in the APK. [AR Foundation](https://docs.unity3d.com/Packages/com.unity.xr.arfoundation@6.1/manual/index.html) · [Unity's Android project structure](https://docs.unity3d.com/6000.0/Documentation/Manual/android-gradle-project-structure.html) |
+| Control of the renderer, or an existing renderer to reuse | **Raw ARCore.** ARCore supplies tracking, hit tests and anchors. You write or integrate the renderer that draws the camera background and the furniture at each anchor pose. [Google's Hello AR Kotlin sample](https://github.com/google-ar/arcore-android-sdk/tree/main/samples/hello_ar_kotlin) |
