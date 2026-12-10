@@ -5066,8 +5066,8 @@ SceneView(cameraManipulator = rememberCameraManipulator(
 
 // Both overloads are keyed on their inputs: a new radius, eye or target rebuilds the
 // manipulator and SceneView glides the camera there (~0.6 s). `key` rebuilds it on demand —
-// "double-tap to reset the view", no `key { }` block needed. Double-tap also zooms in by
-// default (#3608): turn that off on the manipulator, or the zoom starts before the reset glide.
+// "double-tap to reset the view", no `key { }` block needed. Double-tap also toggles close-up/home
+// by default: turn that off on the manipulator before wiring a custom reset glide.
 var resets by remember { mutableIntStateOf(0) }
 SceneView(
     cameraManipulator = rememberCameraManipulator(orbitRadius = 4.5f, key = resets).apply {
@@ -5104,17 +5104,30 @@ is specific to `SceneView` (the deprecated `Scene` alias does not take it); othe
 use this interception protocol.
 
 Touches on an `isEditable = true` node go to the node instead of the camera, including camera
-double-tap zoom. Set `isEditable = false` on a display-only subject if dragging it should orbit
+the close-up/home double-tap. Set `isEditable = false` on a display-only subject if dragging it should orbit
 the camera. `disallowParentIntercept` changes parent interception, not this node/camera isolation.
 
-One finger orbits, two fingers pan, a pinch dollies — and since 4.36.0 a **double-tap zooms in**
-and a **two-finger tap zooms out**, animated over 300 ms, the same convention as Google Maps and
-Photos (#3608). Both taps are on by default in `SceneView` / `ARSceneView` (and their deprecated `Scene` / `ARScene` aliases), are clamped by
-the same min/max distance factors as the pinch, and leave `onSingleTapConfirmed`, node picking and
-a consumer's own `onDoubleTap` untouched — the camera and the listener both see the event.
+One finger orbits, two fingers pan, and a pinch dollies. A **double-tap toggles between a
+close-up and the initial framing**, restoring the home distance, pivot and orbit angles. A
+**two-finger tap does nothing** by default. The toggle animates over 450 ms with
+`CubicBezier(0.22, 1.0, 0.36, 1.0)`, or jumps when system animations are disabled.
+These defaults apply to `DefaultCameraManipulator`; custom manipulators own their tap response.
+The camera and a consumer's `onDoubleTap` listener both see the event; picking and single taps
+are unchanged.
 
-Repeated double-taps do not dead-end: once the camera sits on the closest allowed distance, the
-next double-tap cycles back to the framing the scene was homed at.
+Near home means distance within 10% of home and pivot offset within 10% of the model bounding
+radius (home distance when unknown); an orbit away also returns home. Without a hit, the
+close-up keeps the pivot and uses `max(0.5 * homeDistance, modelBoundingRadius)`.
+The optional `doubleTapHitTest` hook can supply a world-space pivot and uses
+`max(0.5 * currentDistance, 0.45 * modelBoundingRadius)`; SceneView does not wire it automatically.
+Set `modelBoundingRadius` when known. All zoom targets use the same bounds, defaulting to
+0.20–6.0 times home distance. Orbit pitch defaults to 5–85 degrees above the horizon;
+`orbitPitchLimit = OrbitPitchLimit.FreeOrbit` allows -85–85 degrees.
+Default pinch inertia uses a 0.25 s time constant; orbit and pan keep 0.35 s.
+
+Set `doubleTapPolicy = DoubleTapPolicy.ZoomByFactor` to keep the previous double-tap zoom-in
+and two-finger-tap zoom-out behavior, including the 300 ms animation and the return home at the
+minimum distance. `doubleTapZoomFactor` applies only to this policy.
 
 A tap is not an orbit (#3641): one finger only starts orbiting once it has traveled
 `CameraGestureDetector.orbitTouchSlop` pixels — the platform touch slop, which `SceneView` sets
@@ -5125,12 +5138,13 @@ manipulator can therefore treat `grabBegin` as "the user is really dragging". Se
 to `0f` on a hand-built detector to get the old third-move behavior back.
 
 ```kotlin
-// Opt out, or re-tune the step, on the default manipulator:
+// Opt out, or choose the legacy tap policy, on the default manipulator:
 val manipulator = rememberCameraManipulator(orbitRadius = 3f)
 (manipulator as? CameraGestureDetector.DefaultCameraManipulator)?.apply {
     isDoubleTapZoomEnabled = false          // default true
-    doubleTapZoomFactor = 2f                // distance ratio per tap (must be > 1)
-    doubleTapZoomDurationSeconds = 0.3f     // 0 = instantaneous
+    doubleTapPolicy = DoubleTapPolicy.ZoomByFactor // default CloseUpAndHome
+    doubleTapZoomFactor = 2f                // legacy distance ratio per tap (must be > 1)
+    doubleTapZoomDurationSeconds = 0.3f     // legacy default; toggle default 0.45; 0 = jump
 }
 SceneView(cameraManipulator = manipulator)
 ```
@@ -5235,8 +5249,8 @@ SceneView(autoCenterContent = false, cameraManipulator = rememberCameraManipulat
 ))
 ```
 
-There is no built-in gesture that returns the camera to `orbitHomePosition` — the built-in
-double-tap *zooms in* (see "Camera gestures" below). Wire a reset with `key`:
+The built-in double-tap toggles close-up/home and returns an altered camera to its initial
+framing (see "Camera gestures" above). To wire a custom reset instead, use `key`:
 `rememberCameraManipulator(orbitHomePosition = …, key = resets)` and `resets++` in `onDoubleTap`
 (or a button) rebuild the manipulator at that eye, and the camera glides back (#4838). On a
 double-tap, set `isDoubleTapZoomEnabled = false` on the `DefaultCameraManipulator` first, as in

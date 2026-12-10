@@ -1,0 +1,185 @@
+package io.github.sceneview.gesture
+
+import io.github.sceneview.math.Position
+import org.junit.Assert.*
+import org.junit.Test
+import kotlin.math.PI
+
+class CameraOrbitRuleTest {
+    private val home = CameraOrbitPose(4f, Position(1f, 0f, -2f), 0.3f, 0.4f)
+    private val min = CameraGestureDetector.DefaultCameraManipulator.DEFAULT_MIN_ZOOM_DISTANCE_FACTOR
+    private val max = CameraGestureDetector.DefaultCameraManipulator.DEFAULT_MAX_ZOOM_DISTANCE_FACTOR
+    private fun target(
+        pose: CameraOrbitPose = home,
+        radius: Float? = null,
+        hit: Position? = null,
+        policy: DoubleTapPolicy = DoubleTapPolicy.CloseUpAndHome,
+        zoomIn: Boolean = true,
+    ) = cameraDoubleTapTarget(pose, home, radius, policy, zoomIn, 2f, min, max, hit)
+
+    @Test fun nearHomeRequiresBothDistanceAndPivot() {
+        assertTrue(isNearCameraHome(home.copy(distance = 4.3f,
+            pivot = home.pivot + Position(0.1f, 0f, 0f)), home, 2f))
+        assertFalse(isNearCameraHome(home.copy(distance = 4.5f), home, 2f))
+        assertFalse(isNearCameraHome(home.copy(pivot = home.pivot + Position(0.21f, 0f, 0f)), home, 2f))
+    }
+
+    @Test fun nearHomeUsesInclusiveTenPercentThresholdsAndEuclideanOffset() {
+        val origin = home.copy(distance = 10f, pivot = Position(0f))
+        assertTrue(isNearCameraHome(origin.copy(distance = 11f, pivot = Position(1f, 0f, 0f)), origin, 10f))
+        assertTrue(isNearCameraHome(origin.copy(distance = 9f), origin, 10f))
+        assertFalse(isNearCameraHome(origin.copy(pivot = Position(0.8f, 0.8f, 0f)), origin, 10f))
+    }
+
+    @Test fun unknownRadiusUsesHomeDistanceForNearHome() {
+        val pose = home.copy(pivot = home.pivot + Position(0.3f, 0f, 0f))
+        assertTrue(isNearCameraHome(pose, home, null))
+        assertFalse(isNearCameraHome(pose, home, 1f))
+        assertTrue(isNearCameraHome(pose, home, Float.NaN))
+    }
+
+    @Test fun noHitKeepsPivotAndUsesHalfHomeOrRadius() {
+        assertEquals(2f, target().distance, 0f)
+        assertEquals(3f, target(radius = 3f).distance, 0f)
+        assertEquals(home.pivot, target(radius = 3f).pivot)
+        assertEquals(2f, target(home.copy(distance = 4.3f)).distance, 0f)
+    }
+
+    @Test fun hitMovesPivotAndUsesHalfCurrentOrPointFourFiveRadius() {
+        val hit = Position(2f, 1f, 3f)
+        assertEquals(hit, target(hit = hit).pivot)
+        assertEquals(2.15f, target(home.copy(distance = 4.3f), hit = hit).distance, 1e-5f)
+        assertEquals(4.5f, target(radius = 10f, hit = hit).distance, 1e-5f)
+    }
+
+    @Test fun zoomPanOrOrbitAwayReturnsTheEntireHomePose() {
+        listOf(
+            home.copy(distance = 2f),
+            home.copy(pivot = Position(8f, 1f, 0f)),
+            home.copy(yaw = 1.5f),
+            home.copy(pitch = 0.8f),
+        ).forEach { assertEquals(home, target(it, hit = Position(9f))) }
+        assertEquals(home, target(target()))
+    }
+
+    @Test fun twoFingerTapIsIgnoredByTogglePolicy() {
+        val away = home.copy(distance = 2f, yaw = 1f)
+        assertEquals(away, target(away, zoomIn = false))
+    }
+
+    @Test fun targetsUsePointTwoToSixTimesHomeBounds() {
+        assertEquals(0.20f, min, 0f)
+        assertEquals(6f, max, 0f)
+        assertEquals(24f, target(radius = 100f).distance, 0f)
+        assertEquals(24f, target(radius = 100f, hit = Position(0f)).distance, 0f)
+        assertEquals(0.8f, target(home.copy(distance = 1f), policy = DoubleTapPolicy.ZoomByFactor).distance, 1e-5f)
+        assertEquals(24f, target(home.copy(distance = 20f), policy = DoubleTapPolicy.ZoomByFactor, zoomIn = false).distance, 0f)
+    }
+
+    @Test fun legacyPolicyStillUsesExistingFactorMath() {
+        for (d in listOf(0.8f, 1f, 2f, 4f, 12f, 24f)) {
+            for (zoomIn in listOf(true, false)) {
+                assertEquals(doubleTapZoomedDistance(d, 4f, zoomIn, 2f, min, max),
+                    target(home.copy(distance = d), policy = DoubleTapPolicy.ZoomByFactor,
+                        zoomIn = zoomIn).distance, 0f)
+            }
+        }
+    }
+
+    @Test fun pitchPoliciesClampBothEnds() {
+        val radians = (PI / 180).toFloat()
+        assertEquals(5f * radians, clampOrbitPitch(-2f, OrbitPitchLimit.AboveHorizon), 1e-6f)
+        assertEquals(85f * radians, clampOrbitPitch(2f, OrbitPitchLimit.AboveHorizon), 1e-6f)
+        assertEquals(-85f * radians, clampOrbitPitch(-2f, OrbitPitchLimit.FreeOrbit), 1e-6f)
+        assertEquals(85f * radians, clampOrbitPitch(2f, OrbitPitchLimit.FreeOrbit), 1e-6f)
+        assertEquals(0.5f, clampOrbitPitch(0.5f, OrbitPitchLimit.AboveHorizon), 0f)
+        assertEquals(-0.5f, clampOrbitPitch(-0.5f, OrbitPitchLimit.FreeOrbit), 0f)
+    }
+
+    @Test fun bezierHasExactEndpointsIsMonotoneAndFrontLoaded() {
+        assertEquals(0f, cameraToggleEasing(0f), 0f)
+        assertEquals(1f, cameraToggleEasing(1f), 0f)
+        assertTrue(cameraToggleEasing(0.5f) > 0.5f)
+        var previous = 0f
+        for (i in 0..1000) {
+            val next = cameraToggleEasing(i / 1000f)
+            assertTrue(next >= previous)
+            previous = next
+        }
+        // At parameter t=0.5, x=0.3425 and y=0.875 for the specified control points.
+        assertEquals(0.875f, cameraToggleEasing(0.3425f), 1e-5f)
+    }
+
+    @Test fun animationRestoresDistancePivotAndAngles() {
+        val away = home.copy(distance = 1f, pivot = Position(4f), yaw = 1.5f, pitch = 1f)
+        assertEquals(away, interpolateCameraPose(away, home, 0f))
+        assertEquals(home, interpolateCameraPose(away, home, 1f))
+        val mid = interpolateCameraPose(away, home, 0.5f)
+        assertTrue(mid.distance in 1f..4f)
+        assertTrue(mid.pitch in home.pitch..away.pitch)
+        assertTrue(mid.pivot.x in home.pivot.x..away.pivot.x)
+    }
+
+    @Test fun animationCrossesYawSeamByTheShortRoute() {
+        val start = home.copy(yaw = (PI - 0.1).toFloat())
+        val end = home.copy(yaw = (-PI + 0.1).toFloat())
+        val mid = interpolateCameraPose(start, end, 0.5f)
+        assertTrue(mid.yaw > start.yaw)
+        assertTrue(mid.yaw < start.yaw + 0.2f)
+        assertEquals(end, interpolateCameraPose(start, end, 1f))
+    }
+
+    @Test fun inputOrbitUsesVisiblePoseAndClampsAfterAnAnimation() {
+        val moved = home.copy(yaw = home.yaw + 0.1f, pitch = home.pitch - 0.2f)
+        val visible = home.copy(yaw = 2f, pitch = 0.1f)
+        val result = applyOrbitInput(visible, home, moved, false, OrbitPitchLimit.AboveHorizon)
+        assertEquals(2.1f, result.yaw, 1e-5f)
+        assertEquals(clampOrbitPitch(-0.1f, OrbitPitchLimit.AboveHorizon), result.pitch, 1e-5f)
+        assertEquals(visible.pivot, result.pivot)
+    }
+
+    @Test fun panUsesVisibleCameraBasisAndZoomScale() {
+        val reference = home.copy(pivot = Position(0f), yaw = 0f, pitch = 0f)
+        val moved = reference.copy(pivot = Position(1f, 0f, 0f))
+        val visible = reference.copy(distance = 2f, yaw = (PI / 2).toFloat())
+        val result = applyOrbitInput(visible, reference, moved, true, OrbitPitchLimit.AboveHorizon)
+        assertEquals(0f, result.pivot.x, 1e-5f)
+        assertEquals(-0.5f, result.pivot.z, 1e-5f)
+        assertEquals(visible.distance, result.distance, 0f)
+    }
+
+    @Test fun nativeUnitTargetReconstructsTheRealOrbitPivot() {
+        val eye = orbitPoseEye(home)
+        val unitTarget = eye + (home.pivot - eye) / home.distance
+        val result = orbitPoseFromLookAt(eye, unitTarget, home.distance)
+        assertEquals(home.pivot.x, result.pivot.x, 1e-5f)
+        assertEquals(home.pivot.y, result.pivot.y, 1e-5f)
+        assertEquals(home.pivot.z, result.pivot.z, 1e-5f)
+        assertEquals(home.yaw, result.yaw, 1e-5f)
+        assertEquals(home.pitch, result.pitch, 1e-5f)
+    }
+
+    @Test fun onlyDefaultPinchInertiaChanges() {
+        assertEquals(0.25f, pinchInertia(Inertia.Default).timeConstantSeconds, 0f)
+        assertEquals(0.35f, Inertia.Default.timeConstantSeconds, 0f)
+        assertSame(Inertia.None, pinchInertia(Inertia.None))
+        val custom = Inertia(timeConstantSeconds = 0.6f)
+        assertSame(custom, pinchInertia(custom))
+    }
+    @Test fun secondTapDownKeepsItsOwnAnimationButNextDownStopsIt() {
+        val state = CameraTapDownState()
+        assertTrue(state.onDown(100L))
+        state.onDoubleTap(100L) // Android reports the first tap's DOWN to onDoubleTap.
+        assertFalse(state.onDown(200L))
+        assertTrue(state.onDown(300L))
+    }
+
+    @Test fun cameraDetectorCanReceiveDownBeforeDoubleTapCallback() {
+        val state = CameraTapDownState()
+        assertTrue(state.onDown(100L))
+        assertTrue(state.onDown(200L))
+        state.onDoubleTap(100L)
+        assertTrue(state.onDown(300L))
+    }
+
+}

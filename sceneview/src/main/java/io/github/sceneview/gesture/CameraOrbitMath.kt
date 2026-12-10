@@ -1,0 +1,169 @@
+package io.github.sceneview.gesture
+
+import io.github.sceneview.math.Position
+import kotlin.math.abs
+import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/** Pure orbit state; angles are radians, with positive pitch above the horizon. */
+internal data class CameraOrbitPose(
+    val distance: Float,
+    val pivot: Position,
+    val yaw: Float,
+    val pitch: Float,
+)
+
+internal fun clampOrbitPitch(pitch: Float, limit: OrbitPitchLimit): Float {
+    val degrees = (Math.PI / 180.0).toFloat()
+    return pitch.coerceIn(
+        (if (limit == OrbitPitchLimit.AboveHorizon) 5f else -85f) * degrees,
+        85f * degrees,
+    )
+}
+
+private fun vectorLength(v: Position): Float = sqrt(v.x * v.x + v.y * v.y + v.z * v.z)
+
+internal fun orbitPoseEye(pose: CameraOrbitPose): Position = pose.pivot + Position(
+    sin(pose.yaw) * cos(pose.pitch), sin(pose.pitch), cos(pose.yaw) * cos(pose.pitch),
+) * pose.distance
+
+/** Reconstruct the real pivot even when Filament reports a unit-length look-at target. */
+internal fun orbitPoseFromLookAt(eye: Position, target: Position, distance: Float): CameraOrbitPose {
+    val offset = eye - target
+    val direction = offset / vectorLength(offset)
+    return CameraOrbitPose(
+        distance, eye - direction * distance,
+        atan2(direction.x, direction.z), asin(direction.y.coerceIn(-1f, 1f)),
+    )
+}
+
+internal fun shortestOrbitAngle(angle: Float): Float = atan2(sin(angle), cos(angle))
+
+/** Apply native pointer motion in the basis and scale of the visible camera. */
+internal fun applyOrbitInput(
+    pose: CameraOrbitPose,
+    reference: CameraOrbitPose,
+    moved: CameraOrbitPose,
+    strafe: Boolean,
+    limit: OrbitPitchLimit,
+): CameraOrbitPose {
+    if (!strafe) return pose.copy(
+        yaw = pose.yaw + shortestOrbitAngle(moved.yaw - reference.yaw),
+        pitch = clampOrbitPitch(pose.pitch + moved.pitch - reference.pitch, limit),
+    )
+    fun right(p: CameraOrbitPose) = Position(cos(p.yaw), 0f, -sin(p.yaw))
+    fun up(p: CameraOrbitPose) = Position(
+        -sin(p.yaw) * sin(p.pitch), cos(p.pitch), -cos(p.yaw) * sin(p.pitch),
+    )
+    fun dot(a: Position, b: Position) = a.x * b.x + a.y * b.y + a.z * b.z
+    val delta = orbitPoseEye(moved) - orbitPoseEye(reference)
+    val referenceBack = (orbitPoseEye(reference) - reference.pivot) / reference.distance
+    val visibleBack = (orbitPoseEye(pose) - pose.pivot) / pose.distance
+    val translation = (right(pose) * dot(delta, right(reference)) +
+        up(pose) * dot(delta, up(reference)) + visibleBack * dot(delta, referenceBack)) *
+        (pose.distance / reference.distance)
+    return pose.copy(pivot = pose.pivot + translation)
+}
+
+internal fun isNearCameraHome(
+    pose: CameraOrbitPose, home: CameraOrbitPose, radius: Float?,
+): Boolean {
+    val scale = radius?.takeIf { it.isFinite() && it > 0f } ?: home.distance
+    return abs(pose.distance - home.distance) <= 0.1f * home.distance &&
+        vectorLength(pose.pivot - home.pivot) <= 0.1f * scale
+}
+
+internal fun isCameraHomeOrientation(pose: CameraOrbitPose, home: CameraOrbitPose): Boolean =
+    abs(shortestOrbitAngle(pose.yaw - home.yaw)) <= 1e-4f &&
+        abs(pose.pitch - home.pitch) <= 1e-4f
+
+internal fun cameraDoubleTapTarget(
+    pose: CameraOrbitPose,
+    home: CameraOrbitPose,
+    radius: Float?,
+    policy: DoubleTapPolicy,
+    zoomIn: Boolean,
+    factor: Float,
+    minFactor: Float,
+    maxFactor: Float,
+    hit: Position?,
+): CameraOrbitPose {
+    if (policy == DoubleTapPolicy.ZoomByFactor) return pose.copy(distance = doubleTapZoomedDistance(
+        pose.distance, home.distance, zoomIn, factor, minFactor, maxFactor,
+    ))
+    if (!zoomIn) return pose
+    // The spatial near-home test has no angular component. An orbit away still returns home.
+    val target = if (!isNearCameraHome(pose, home, radius) ||
+        !isCameraHomeOrientation(pose, home)) home else {
+        val r = radius?.takeIf { it.isFinite() && it > 0f } ?: 0f
+        pose.copy(
+            pivot = hit ?: pose.pivot,
+            distance = if (hit == null) max(0.5f * home.distance, r)
+                else max(0.5f * pose.distance, 0.45f * r),
+        )
+    }
+    return target.copy(distance = zoomedDistance(
+        target.distance, 0f, home.distance * minFactor, home.distance * maxFactor,
+    ))
+}
+
+/** Invert x(t) by bisection, then evaluate y(t) for CubicBezier(0.22, 1, 0.36, 1). */
+internal fun cameraToggleEasing(progress: Float): Float {
+    if (!progress.isFinite() || progress <= 0f) return 0f
+    if (progress >= 1f) return 1f
+    fun cubic(t: Float, a: Float, b: Float): Float {
+        val u = 1f - t
+        return 3f * u * u * t * a + 3f * u * t * t * b + t * t * t
+    }
+    var low = 0f
+    var high = 1f
+    repeat(24) {
+        val t = (low + high) * 0.5f
+        if (cubic(t, 0.22f, 0.36f) < progress) low = t else high = t
+    }
+    val u = 1f - (low + high) * 0.5f
+    return 1f - u * u * u
+}
+
+internal fun interpolateCameraPose(
+    start: CameraOrbitPose, target: CameraOrbitPose, progress: Float,
+): CameraOrbitPose {
+    if (progress >= 1f) return target
+    if (progress <= 0f) return start
+    val t = cameraToggleEasing(progress)
+    return CameraOrbitPose(
+        exp(ln(start.distance) + (ln(target.distance) - ln(start.distance)) * t),
+        start.pivot + (target.pivot - start.pivot) * t,
+        start.yaw + shortestOrbitAngle(target.yaw - start.yaw) * t,
+        start.pitch + (target.pitch - start.pitch) * t,
+    )
+}
+
+/** Only the default pinch coast changes; custom inertia and the opt-out stay intact. */
+internal fun pinchInertia(inertia: Inertia): Inertia =
+    if (inertia == Inertia.Default) Inertia(timeConstantSeconds = 0.25f,
+        velocityWindowSeconds = inertia.velocityWindowSeconds) else inertia
+
+/** Coordinate the two detector dispatch orders without suppressing a later touch-down. */
+internal class CameraTapDownState {
+    private var previousDownTime = Long.MIN_VALUE
+    private var doubleTapBeforeDown = false
+
+    fun onDoubleTap(firstDownTime: Long) {
+        doubleTapBeforeDown = firstDownTime == previousDownTime
+    }
+
+    /** Whether this DOWN still needs to stop a previous animation. */
+    fun onDown(downTime: Long): Boolean {
+        val stop = !doubleTapBeforeDown
+        doubleTapBeforeDown = false
+        previousDownTime = downTime
+        return stop
+    }
+}

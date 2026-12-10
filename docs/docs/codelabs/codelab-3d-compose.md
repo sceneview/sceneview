@@ -237,7 +237,7 @@ SceneView(
 }
 ```
 
-`node` is the `ModelNode` that was tapped. `scale *= 2.0f` doubles its size in all three axes. Note that the default camera manipulator also zooms in on double-tap (`isDoubleTapZoomEnabled = true` by default); set `isDoubleTapZoomEnabled = false` on the manipulator if you want double-tap to only scale the model.
+`node` is the `ModelNode` that was tapped. `scale *= 2.0f` doubles its size in all three axes. Note that the default camera manipulator also toggles close-up/home on double-tap (`isDoubleTapZoomEnabled = true` by default); set `isDoubleTapZoomEnabled = false` on the manipulator if you want double-tap to only scale the model.
 
 ---
 

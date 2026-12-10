@@ -2316,6 +2316,8 @@ public class io/github/sceneview/gesture/CameraGestureDetector$DefaultCameraMani
 	public fun <init> (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;FF)V
 	public synthetic fun <init> (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;FFILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun doubleTapZoom (IIZ)V
+	public final fun getDoubleTapHitTest ()Lkotlin/jvm/functions/Function2;
+	public final fun getDoubleTapPolicy ()Lio/github/sceneview/gesture/DoubleTapPolicy;
 	public final fun getDoubleTapZoomDurationSeconds ()F
 	public final fun getDoubleTapZoomFactor ()F
 	public final fun getInertia ()Lio/github/sceneview/gesture/Inertia;
@@ -2323,6 +2325,8 @@ public class io/github/sceneview/gesture/CameraGestureDetector$DefaultCameraMani
 	protected final fun getManipulatorZoomSpeed ()F
 	public final fun getMaxZoomDistanceFactor ()F
 	public final fun getMinZoomDistanceFactor ()F
+	public final fun getModelBoundingRadius ()Ljava/lang/Float;
+	public final fun getOrbitPitchLimit ()Lio/github/sceneview/gesture/OrbitPitchLimit;
 	protected final fun getPinchZoomDamping ()F
 	protected final fun getPinchZoomSpeed ()F
 	public fun getTransform ()Ldev/romainguy/kotlin/math/Mat4;
@@ -2335,12 +2339,16 @@ public class io/github/sceneview/gesture/CameraGestureDetector$DefaultCameraMani
 	public fun scrollBegin (IIF)V
 	public fun scrollEnd ()V
 	public fun scrollUpdate (IIFF)V
+	public final fun setDoubleTapHitTest (Lkotlin/jvm/functions/Function2;)V
+	public final fun setDoubleTapPolicy (Lio/github/sceneview/gesture/DoubleTapPolicy;)V
 	public final fun setDoubleTapZoomDurationSeconds (F)V
 	public final fun setDoubleTapZoomEnabled (Z)V
 	public final fun setDoubleTapZoomFactor (F)V
 	public final fun setInertia (Lio/github/sceneview/gesture/Inertia;)V
 	public final fun setMaxZoomDistanceFactor (F)V
 	public final fun setMinZoomDistanceFactor (F)V
+	public final fun setModelBoundingRadius (Ljava/lang/Float;)V
+	public final fun setOrbitPitchLimit (Lio/github/sceneview/gesture/OrbitPitchLimit;)V
 	public fun setViewport (II)V
 	public fun stopInertia ()V
 	public fun update (F)V
@@ -2368,6 +2376,14 @@ public final class io/github/sceneview/gesture/CameraManipulatorKt {
 	public static synthetic fun orbitEyePosition$default (FLdev/romainguy/kotlin/math/Float3;ILjava/lang/Object;)Ldev/romainguy/kotlin/math/Float3;
 	public static final fun orbitHomePosition (Lcom/google/android/filament/utils/Manipulator$Builder;Ldev/romainguy/kotlin/math/Float3;)Lcom/google/android/filament/utils/Manipulator$Builder;
 	public static final fun targetPosition (Lcom/google/android/filament/utils/Manipulator$Builder;Ldev/romainguy/kotlin/math/Float3;)Lcom/google/android/filament/utils/Manipulator$Builder;
+}
+
+public final class io/github/sceneview/gesture/DoubleTapPolicy : java/lang/Enum {
+	public static final field CloseUpAndHome Lio/github/sceneview/gesture/DoubleTapPolicy;
+	public static final field ZoomByFactor Lio/github/sceneview/gesture/DoubleTapPolicy;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/sceneview/gesture/DoubleTapPolicy;
+	public static fun values ()[Lio/github/sceneview/gesture/DoubleTapPolicy;
 }
 
 public final class io/github/sceneview/gesture/FovZoomCameraManipulator : io/github/sceneview/gesture/CameraGestureDetector$CameraManipulator {
@@ -2621,6 +2637,14 @@ public final class io/github/sceneview/gesture/NodeScaleLimit : java/lang/Enum {
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lio/github/sceneview/gesture/NodeScaleLimit;
 	public static fun values ()[Lio/github/sceneview/gesture/NodeScaleLimit;
+}
+
+public final class io/github/sceneview/gesture/OrbitPitchLimit : java/lang/Enum {
+	public static final field AboveHorizon Lio/github/sceneview/gesture/OrbitPitchLimit;
+	public static final field FreeOrbit Lio/github/sceneview/gesture/OrbitPitchLimit;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lio/github/sceneview/gesture/OrbitPitchLimit;
+	public static fun values ()[Lio/github/sceneview/gesture/OrbitPitchLimit;
 }
 
 public class io/github/sceneview/gesture/RotateGestureDetector {
