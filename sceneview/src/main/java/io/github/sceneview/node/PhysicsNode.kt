@@ -80,6 +80,9 @@ class PhysicsBody(
      * meaningful once a force/impulse API exists (`acceleration = force / mass`). Until
      * then this property is a no-op and is kept solely so callers can read back the value
      * they configured.
+     *
+     * No `ReplaceWith`: even though integration ignores mass, this getter preserves the
+     * configured value. Replacing it with a constant would change reads of legacy bodies.
      */
     @Deprecated(
         "Mass is currently a no-op: the Euler integration applies only gravity, which is " +

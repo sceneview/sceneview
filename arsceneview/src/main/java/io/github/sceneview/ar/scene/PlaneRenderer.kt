@@ -143,6 +143,9 @@ class PlaneRenderer(
      * renderer still compiles and never reads `null`. The dots renderer does not sample it:
      * the surface marks are procedural since 4.57.0 (#4307). It is created on the first read
      * and destroyed with the renderer.
+     *
+     * No `ReplaceWith`: procedural marks expose no replacement texture. Removing a read
+     * would also discard the placeholder value the caller may still use.
      */
     @Deprecated("No longer used by the dots renderer: the plane marks are procedural.")
     val planeTexture: Texture get() = placeholderTexture.value
@@ -151,6 +154,9 @@ class PlaneRenderer(
      * Display size of the surface the renderer draws into, still set by `ARSceneView` on every
      * resize. Nothing reads it: the plane under the centre of the screen is picked from the
      * camera pose (#3339), which needs no viewport size.
+     *
+     * No `ReplaceWith`: there is no replacement property. Removing an assignment can discard
+     * evaluation of its right-hand side, and callers can still read back the stored size.
      */
     @Deprecated("Unused since centre-plane selection stopped hit-testing the screen (#3339).")
     override lateinit var viewSize: Size
@@ -313,7 +319,10 @@ class PlaneRenderer(
     }
 
     companion object {
-        /** No longer a parameter of the plane material, which has no texture. */
+        /**
+         * No longer a parameter of the plane material, which has no texture.
+         * No `ReplaceWith`: no procedural material parameter represents a texture binding.
+         */
         @Deprecated("The plane material has no texture parameter any more (#4307).")
         const val MATERIAL_TEXTURE = "texture"
 
