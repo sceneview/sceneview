@@ -1,2 +1,0 @@
-<!-- category: Changed -->
-- **Docs: Inter and JetBrains Mono come from the site's own files, not from Google Fonts.** Material's `fonts.googleapis.com` stylesheet blocked the first paint of every docs page and pulled ten font files from Google; the docs now use the two variable files the rest of sceneview.dev already serves (latin and latin-ext), with the latin Inter file preloaded. Weights are unchanged; italics are drawn by the browser from the upright face.
