@@ -51,8 +51,9 @@
       "source": "sketchfab",
       "sourceId": "0ae80019e6f046168923286d7e628f6f",
       "sourceUrl": "https://sketchfab.com/3d-models/game-boy-classic-0ae80019e6f046168923286d7e628f6f",
-      "author": "JonhyOliver",
+      "author": "Georg Klein (kleingeo)",
       "license": "CC-BY-4.0",
+      "note": "The Sketchfab page is no longer online (404 since at least November 4, 2026; still 404 on December 10). The author and license are the ones Sketchfab wrote into the downloaded file.",
       "shippedAs": [
         "GameBoyClassic.glb"
       ],
@@ -77,7 +78,7 @@
       ],
       "defaultScale": 0.7,
       "cameraDistance": 2.5,
-      "_comment": "Obtained under CC-BY 4.0, which is irrevocable; the Sketchfab page was taken down (404, checked 2026-11-04)."
+      "_comment": "Obtained under CC-BY 4.0, which is irrevocable. Credited to JonhyOliver until #5661; the file's asset.extras say Georg Klein (sketchfab.com/kleingeo)."
     },
     {
       "id": "tree_scene",
@@ -373,9 +374,6 @@
       "sourceUrl": "https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078",
       "author": "Loïc Norgeot",
       "license": "CC-BY-4.0",
-      "shippedAs": [
-        "MosquitoInAmber.glb"
-      ],
       "formats": {
         "glb": {
           "file": "models/glb/mosquito_amber.glb",
@@ -396,6 +394,33 @@
       "usedIn": [
         "android-demo",
         "ios-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 2.0
+    },
+    {
+      "id": "khronos_mosquito_in_amber",
+      "name": "Mosquito in Amber",
+      "_comment": "Website-only: served from website-static/models/platforms, byte-identical to the Khronos glTF Sample Assets copy. The iOS demo's mosquito_amber.usdz is Loïc Norgeot's original (entry mosquito_amber).",
+      "source": "sketchfab",
+      "sourceId": "37233d6ed84844fea1ebe88069ea58d1",
+      "sourceUrl": "https://sketchfab.com/3d-models/real-time-refraction-demo-mosquito-in-amber-37233d6ed84844fea1ebe88069ea58d1",
+      "author": "Loïc Norgeot (model) and Geoffrey Marchal (mosquito scan) for Sketchfab",
+      "license": "CC-BY-4.0",
+      "note": "Model by Loïc Norgeot and mosquito scan by Geoffrey Marchal for Sketchfab, CC BY 4.0. The file is the Khronos glTF Sample Assets copy (https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MosquitoInAmber) of Sketchfab's \"Real-time Refraction Demo: Mosquito in Amber\", which Khronos hand-edited to add PBR extensions (transmission, IOR, volume). Sketchfab adapted it from Loïc Norgeot's \"Mosquito in amber\" (https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078).",
+      "shippedAs": [
+        "MosquitoInAmber.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "mosquito",
+        "amber",
+        "transmission",
+        "volume",
+        "ior"
+      ],
+      "usedIn": [
+        "website"
       ],
       "defaultScale": 1.0,
       "cameraDistance": 2.0
