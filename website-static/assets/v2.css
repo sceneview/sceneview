@@ -274,6 +274,7 @@ code{font:var(--web-code);font-variant-ligatures:none;color:var(--text);}
 /* The gesture words appear only once the scene answers (spatial.js). Until then their place is kept, invisible, so the
    credit beside or under them wraps the same way before and after: the stage does not grow when the scene appears. */
 .stage-bottom>[data-gesture-hint]:empty::before{content:"Drag to orbit · scroll to zoom";visibility:hidden;}
+@media(pointer:coarse){.stage-bottom>[data-gesture-hint]:empty::before{content:"Drag to orbit · pinch to zoom";}}
 .stage-bottom a{text-align:right;min-width:0;overflow-wrap:anywhere;max-width:75%;font:var(--web-body);}
 .stage-bottom a:hover{color:var(--text);}
 .inspector{padding:var(--space-4) 0;}
@@ -308,7 +309,11 @@ footer{max-width:var(--grid);margin:auto;padding:clamp(var(--space-48),6vw,calc(
 @media(max-width:1000px){.nav-shell{gap:var(--space-16);}
 nav[aria-label="Main navigation"] a{padding:var(--space-8) var(--space-8);}
 nav[aria-label="Main navigation"] a[aria-current]:before{left:8px;right:8px;}
-.playground-layout{grid-template-columns:minmax(0,1fr) 260px;}}
+.playground-layout{grid-template-columns:minmax(0,1fr) 260px;}
+/* Up to 1000 px the stage is narrow (beside the code at 761 px, alone below): a credit that does not fit beside the
+   gesture words takes its own row under them, as wide as the stage, instead of a column. */
+.stage-bottom{flex-wrap:wrap;}
+.stage-bottom a{max-width:none;margin-left:auto;}}
 @media(max-width:760px){.nav-shell{flex-wrap:wrap;min-height:0;padding-top:var(--space-16);gap:0;}
 nav[aria-label="Main navigation"]{order:3;width:100%;margin:var(--space-8) 0 0;justify-content:space-between;gap:0;border-top:1px solid var(--hairline);}
 nav[aria-label="Main navigation"] a{padding:var(--space-12) 0 var(--space-12);font:var(--web-small);}
@@ -335,10 +340,6 @@ pre{font:var(--web-code);font-variant-ligatures:none;padding:calc(var(--space-4)
 .lab-stage .scene-viewport{flex:none;height:min(110vw,460px);}
 .scene-dock{justify-content:flex-start;}
 .scene-dock button{padding:var(--space-12) var(--space-8);}
-/* On a narrow stage the credit takes its own row under the gesture words, as wide as the stage, instead of a column
-   beside them. */
-.stage-bottom{flex-wrap:wrap;}
-.stage-bottom a{max-width:none;margin-left:auto;}
 .footer-top{flex-direction:column;gap:var(--space-32);}
 .footer-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:calc(var(--space-4) * 7) var(--space-24);width:100%;}
 .footer-bottom{flex-direction:column;gap:var(--space-12);}}
