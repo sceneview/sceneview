@@ -58,19 +58,24 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
   }
   const poster = stage.querySelector('.scene-poster');
   const modelOptions = modelChoice ? [...modelChoice.options] : [];
-  const posters = {dragon:'/assets/posters/dragon-web.webp', rover:'/models/platforms/thumbnails/perseverance_rover.webp', dji:'/models/platforms/thumbnails/dji_mavic_3_v2.webp', vespa:'/assets/home/vp-scooter.webp', canon:'/models/platforms/thumbnails/canon_eos_rp_v2.webp', triceratops:'/models/platforms/thumbnails/triceratops_skeleton.webp', phoenix:'/assets/posters/playground-phoenix.webp'};
-  // A poster's studio follows the site theme: a white studio has a dark twin, so the dark
-  // theme shows no white block before the scene answers.
-  const darkPosters = {dragon:'/assets/posters/dragon-web-dark.webp'};
-  const lightPosters = {};
-  // The phoenix poster is the scene's first frame on a transparent background, rendered with the
-  // page's own framing: shown whole where the canvas draws, it hands over to the scene without a jump.
-  const scenePosters = new Set(['phoenix']);
-  const root = document.documentElement;
-  const posterFor = value => ({dark: darkPosters, light: lightPosters}[root?.dataset?.theme]?.[value]) || posters[value];
+  // Each sample's poster is the scene's first frame on a transparent background, rendered with the page's own framing
+  // at the aspect where that framing turns from width to height: shown whole where the canvas draws, it hands over to
+  // the scene without a jump or a crop, in either theme.
+  const posters = Object.fromEntries(['phoenix', 'dragon', 'rover', 'dji', 'vespa', 'canon', 'triceratops']
+    .map(name => [name, `/assets/posters/playground-${name}.webp`]));
+  // The drone's fit turns at 2.9, far wider than any stage, and the narrower the stage the further back its camera
+  // stands than in that frame: a stage up to square (a phone) and one up to 1.7 (a phone on its side, a narrow window)
+  // get renders of their own, at 1 and 1.4, each shown whole and scaled by width as the fit is.
+  const narrowPosters = {dji: [[1, '/assets/posters/playground-dji-square.webp'], [1.7, '/assets/posters/playground-dji-mid.webp']]};
+  const scenePosters = new Set(Object.keys(posters));
+  const stageAspect = () => { const box = stage.querySelector('.scene-viewport')?.getBoundingClientRect?.(); return box?.height ? box.width / box.height : 2; };
+  const posterFor = value => { const aspect = stageAspect(); return narrowPosters[value]?.find(([limit]) => aspect <= limit)?.[1] || posters[value]; };
   const syncPoster = () => { const src = modelChoice && posterFor(modelChoice.value); if (poster && src && !String(poster.src || '').endsWith(src)) { poster.src = src; poster.classList.toggle('is-scene-frame', scenePosters.has(modelChoice.value)); } };
   syncPoster();
-  if (root && typeof MutationObserver === 'function') new MutationObserver(syncPoster).observe(root, {attributes: true, attributeFilter: ['data-theme']});
+  // A phone turned before the tap, or a window resized while a model loads, changes the stage's aspect under the poster.
+  window.addEventListener?.('resize', () => { if (!sceneLoaded) syncPoster(); });
+  const params = new URLSearchParams(location.search);
+  const sharedURL = params.get('url') || params.get('model') || params.get('src');
   document.getElementById('model-search')?.addEventListener('input', event => {
     const term = event.target.value.trim().toLowerCase();
     const selected = modelChoice.value, selectedOption = modelChoice.selectedOptions[0];
@@ -82,14 +87,27 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
     const result = document.getElementById('model-search-status');
     if (result) result.textContent = `${matches.length} matching samples. The current model stays selected.`;
   });
+  // The credit names the selected sample as soon as it is picked: under its poster while the scene loads, and before
+  // the first tap on a phone, it never names the previous model (whose shorter line also changed the stage height).
+  const creditSample = sample => {
+    credit.hidden = false;
+    credit.textContent = `${sample.textContent} · ${sample.dataset.author} · ${sample.dataset.license.replaceAll('-', ' ')}`;
+    credit.href = sample.dataset.source;
+  };
+  // A sample the browser restored before the script ran is the one to load, under its own credit: the poster already
+  // shows it. A shared model link (?url=) still wins.
+  const restored = modelChoice?.selectedOptions[0];
+  if (!sharedURL && restored && !restored.defaultSelected && restored.dataset?.src) {
+    pendingURL = restored.dataset.src;
+    if (restored.dataset.author) creditSample(restored);
+  }
   modelChoice?.addEventListener('change', () => {
     const option = modelChoice.selectedOptions[0];
     pendingURL = option?.dataset.src;
     if (poster && posters[option?.value]) {poster.src = posterFor(option.value); poster.classList.toggle('is-scene-frame', scenePosters.has(option.value)); poster.alt = `${option.textContent}, selected sample model`;}
+    if (option?.dataset.author) creditSample(option);
     if (viewer && pendingURL) load(pendingURL);
   });
-  const params = new URLSearchParams(location.search);
-  const sharedURL = params.get('url') || params.get('model') || params.get('src');
   paused ||= params.get('rotate') === 'false' || params.get('autorotate') === 'false';
   stage.querySelector('[data-action="retry"]').addEventListener('click', () => location.reload());
   function message(text) { status.textContent = text; }
@@ -218,10 +236,8 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
       const sample = modelChoice && modelOptions.find(option => option.dataset.src && new URL(option.dataset.src, location.origin).href === currentURL);
       const heroSample = heroModelBtns.find(btn => new URL(btn.dataset.heroSrc, location.origin).href === currentURL);
       credit.hidden = !isDefault && !sample?.dataset.author && !heroSample?.dataset.author;
-      if (sample?.dataset.author) {
-        credit.textContent = `${sample.textContent} · ${sample.dataset.author} · ${sample.dataset.license.replaceAll('-', ' ')}`;
-        credit.href = sample.dataset.source;
-      } else if (heroSample?.dataset.author) {
+      if (sample?.dataset.author) creditSample(sample);
+      else if (heroSample?.dataset.author) {
         credit.textContent = `${heroSample.dataset.label || heroSample.textContent} · ${heroSample.dataset.author} · ${heroSample.dataset.license}`;
         credit.href = heroSample.dataset.source;
       } else if (isDefault) { credit.textContent = defaultCredit.text; credit.href = defaultCredit.href; }
@@ -230,6 +246,10 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
       canvas.setAttribute('aria-label', `${sample?.textContent || heroSample?.dataset.label || (isDragon ? 'Animated dragon' : 'Your model')} rendered in 3D. Drag horizontally to orbit.`);
       await viewer.whenReady();
       if (disposed || request !== generation) return;
+      // The scene turned and played behind the poster while its textures loaded: start it again from the poster's
+      // frame (the fitted angle, the clip's first pose), so the handover shows no jump.
+      if (!userHasInteracted) fit(true);
+      motionState();
       sceneLoaded = true; stage.classList.add('is-ready'); stage.dataset.loaded = 'true';
       message('Scene ready'); updateSceneCode(); viewer.requestRender();
       if (modelChoice) {

@@ -525,25 +525,45 @@ test('the playground code tabs reuse the site pill tabs and its poster shows the
   assert.match(playground, /<a data-model-credit href="https:\/\/sketchfab\.com\/3d-models\/phoenix-bird-844ba0cf144a413ea92c779f18912042">Animated Phoenix · NORBERTO-3D · CC BY 4\.0<\/a>/);
   assert.match(playground, /aria-label="Animated Phoenix rendered in 3D\./);
   assert.doesNotMatch(playground, /animated_dragon\.glb"\);|"https:\/\/sceneview\.dev\/web-demo\/models\/animated_dragon\.glb"\)/);
-  // Its poster is the scene's first frame with alpha, one file for both themes, shown whole where the
-  // canvas draws (the old cover-cropped studio poster jumped to a smaller bird). It is rendered at the
-  // ratio where the fit turns from width-bound to height-bound: shown with contain, a wider stage scales
-  // it by height as the fit does, a narrower one by width.
-  const webp = readFileSync(resolve(root, 'assets/posters/playground-phoenix.webp'));
-  assert.equal(webp.toString('ascii', 12, 16), 'VP8X');
-  assert.ok(webp[20] & 0x10, 'the phoenix poster keeps its alpha');
-  const posterAspect = (webp.readUIntLE(24, 3) + 1) / (webp.readUIntLE(27, 3) + 1);
+  // Every sample's poster is the scene's first frame with alpha, one file for both themes, shown whole where the
+  // canvas draws (the old cover-cropped thumbnails and studio posters were cut and jumped to another size). Each is
+  // rendered at the ratio where the fit turns from width-bound to height-bound: shown with contain, a wider stage
+  // scales it by height as the fit does, a narrower one by width.
   const fitBox = {};
   require('node:vm').runInNewContext(read('assets/hero-fit.js'), fitBox);
-  const phoenixBounds = JSON.parse(read('assets/phoenix-bounds.json'));
-  const fitRadius = aspect => fitBox.SVHeroFit.fit(phoenixBounds, aspect).radius;
-  let lo = 0.2, hi = 5;
-  for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (fitRadius(mid) > fitRadius(100) * (1 + 1e-9)) lo = mid; else hi = mid; }
-  assert.ok(Math.abs(posterAspect / hi - 1) < 0.01, `the poster ratio ${posterAspect.toFixed(4)} is the fit's turn ${hi.toFixed(4)}: re-render it if the bounds change`);
+  const turn = bounds => {
+    const fitRadius = aspect => fitBox.SVHeroFit.fit(bounds, aspect).radius;
+    let lo = 0.2, hi = 40;
+    for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; if (fitRadius(mid) > fitRadius(100) * (1 + 1e-9)) lo = mid; else hi = mid; }
+    return hi;
+  };
+  // The animated samples' envelopes are baked; the others are framed on the loaded model's box.
+  const envelopes = {phoenix: 'phoenix-bounds.json', dragon: 'dragon-bounds.json', rover: 'rover-bounds.json'};
+  for (const name of ['phoenix', 'dragon', 'rover', 'dji', 'vespa', 'canon', 'triceratops']) {
+    const webp = readFileSync(resolve(root, `assets/posters/playground-${name}.webp`));
+    assert.equal(webp.toString('ascii', 12, 16), 'VP8X', name);
+    assert.ok(webp[20] & 0x10, `the ${name} poster keeps its alpha`);
+    const width = webp.readUIntLE(24, 3) + 1, height = webp.readUIntLE(27, 3) + 1;
+    assert.equal(height, 960, `the ${name} poster is 960 px tall, like the others`);
+    if (envelopes[name]) {
+      const ratio = turn(JSON.parse(read(`assets/${envelopes[name]}`)));
+      assert.ok(Math.abs(width / height / ratio - 1) < 0.01, `the ${name} poster ratio ${(width / height).toFixed(4)} is the fit's turn ${ratio.toFixed(4)}: re-render it if the bounds change`);
+    }
+  }
   const spatial = read('assets/spatial.js');
-  assert.match(spatial, /phoenix:'\/assets\/posters\/playground-phoenix\.webp'\}/);
-  assert.match(spatial, /const lightPosters = \{\};/);
-  assert.match(spatial, /const scenePosters = new Set\(\['phoenix'\]\);/);
+  assert.match(spatial, /const posters = Object\.fromEntries\(\['phoenix', 'dragon', 'rover', 'dji', 'vespa', 'canon', 'triceratops'\]\n\s+\.map\(name => \[name, `\/assets\/posters\/playground-\$\{name\}\.webp`\]\)\);/);
+  assert.match(spatial, /const narrowPosters = \{dji: \[\[1, '\/assets\/posters\/playground-dji-square\.webp'\], \[1\.7, '\/assets\/posters\/playground-dji-mid\.webp'\]\]\};/);
+  // The drone's renders for narrower stages, at 1 and 1.4: alpha, 960 px tall.
+  for (const [file, width] of [['playground-dji-square.webp', 960], ['playground-dji-mid.webp', 1344]]) {
+    const webp = readFileSync(resolve(root, 'assets/posters', file));
+    assert.equal(webp.toString('ascii', 12, 16), 'VP8X', file);
+    assert.ok(webp[20] & 0x10, `${file} keeps its alpha`);
+    assert.deepEqual([webp.readUIntLE(24, 3) + 1, webp.readUIntLE(27, 3) + 1], [width, 960], file);
+  }
+  // Every <option> of the sample list has its poster.
+  for (const value of [...playground.matchAll(/<option value="([a-z]+)"[^>]*data-src=/g)].map(match => match[1])) {
+    assert.ok(existsSync(resolve(root, `assets/posters/playground-${value}.webp`)), `the ${value} sample has a scene-frame poster`);
+  }
   assert.equal(existsSync(resolve(root, 'assets/posters/phoenix-web-light.webp')), false);
   assert.match(read('assets/chrome.css'), /body \.playground-poster\.is-scene-frame\{object-fit:contain;\}/);
   const v2 = read('assets/v2.css');
