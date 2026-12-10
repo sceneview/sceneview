@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Website: the playground stage keeps its height when the scene appears on a phone.** The gesture words ("Drag to orbit · scroll to zoom") appear only once the scene answers; on a narrow stage they squeezed the sample credit beside them into more lines, so the stage grew by up to 28 px. Their place is now kept until then, and on a narrow stage the credit takes its own row under them.
