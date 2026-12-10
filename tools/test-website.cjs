@@ -1597,6 +1597,10 @@ test('a scene behind "View in 3D" keeps the frame it will draw in, with a poster
   assert.equal(rule(block, 'body[data-sheet-scene-lab] .stage.scene-pending')['min-height'], '0');
   assert.match(read('assets/pages/scene-lab.css'), /@media \(min-width: 821px\) \{body\[data-sheet-scene-lab\] \.stage\.scene-pending\{position:sticky!important;\}\}/);
   assert.equal(rule(block, ':is(.scene-slot,.geometry-stage,body[data-sheet-scene-lab] .stage).scene-pending>.scene-activate').position, 'absolute');
+  // AI 3D frames on a phone: a compact pill, with the waiting still kept clear above it.
+  const ai3dPhone = block.slice(block.indexOf('@media(max-width:560px){'));
+  assert.equal(rule(ai3dPhone, ':is(.ai3d-preview,.ai3d-examples) .scene-slot.scene-pending>.scene-activate')['min-height'], '32px');
+  assert.equal(rule(ai3dPhone, ':is(.ai3d-preview,.ai3d-examples) .scene-slot.scene-pending>.scene-poster')['padding-bottom'], '24px');
   // /web.html: the button waits at the foot, and at the top on a phone, where the badge takes the foot.
   const webButton = rule(block, '.web-demo__canvas-wrap.scene-pending>.scene-activate');
   assert.equal(webButton.position, 'absolute'); assert.equal(webButton.bottom, 'var(--space-16)');

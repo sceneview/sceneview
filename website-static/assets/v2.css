@@ -828,8 +828,12 @@ body[data-sheet-scene-lab] .stage.scene-pending{min-height:0;}
    takes the foot's width, so the button waits at the top (a tall desktop frame would slide its top under the header). */
 .web-demo__canvas-wrap.scene-pending>.scene-activate{position:absolute;bottom:var(--space-16);left:50%;transform:translateX(-50%);margin:0;z-index:6;}
 @media(max-width:480px){.web-demo__canvas-wrap.scene-pending>.scene-activate{top:var(--space-16);bottom:auto;}}
-/* A phone's AI 3D preview tile is 150-230 px wide: a compact button leaves the model in view. */
-@media(max-width:400px){.ai3d-preview .scene-slot.scene-pending>.scene-activate{bottom:var(--space-8);padding:var(--space-4) var(--space-12);font-size:13px;}}
+/* AI 3D frames on a phone (226x170 at 390 px): a compact pill, and the waiting still keeps 24 px clear above it,
+   so the button never covers the model (art direction, 10/12). Larger frames keep the standard button. */
+@media(max-width:560px){
+:is(.ai3d-preview,.ai3d-examples) .scene-slot.scene-pending>.scene-activate{bottom:8px;padding:6px 14px;font-size:0.78rem;min-height:32px;}
+:is(.ai3d-preview,.ai3d-examples) .scene-slot.scene-pending>.scene-poster{padding-bottom:24px;box-sizing:border-box;}
+}
 .web-install-card{min-width:0;}
 .web-install-card pre{padding:var(--space-16);overflow:auto;}
 .web-api-card__sig{display:block;white-space:normal;overflow-wrap:anywhere;}
