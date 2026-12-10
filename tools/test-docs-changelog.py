@@ -421,7 +421,7 @@ class PublicContentTests(unittest.TestCase):
                      "- Bring back the website's hero film on Android phones.", '- Use the new logo across the docs site.',
                      '- Fixed two demo pages that crashed on the website.', '- Website: the model-viewer fallback is gone.',
                      '- Website: a new hero for demo galleries and Android badges.', '- Website: the playground/docs tab bar is calmer.',
-                     '- Keep the canvas and controls in separate rows, including a 440 px mobile canvas.'):
+                     '- Keep the dragon canvas and controls in separate rows, including a 440 px mobile canvas.'):
             self.assertIsNone(h(note), note)
         for note in ('- Website and README: a sponsors page lists the tiers.', '- A catalog of real products, on the website and in the Android demo.',
                      '- Orbit drag now stops at the [poles](https://sceneview.dev/camera/).', '- Website and docs: a calmer top bar on the home page.',
@@ -482,6 +482,97 @@ class PublicContentTests(unittest.TestCase):
                      '\n- glTF models load again.\n', '\n- npm installs resolve.\n', '\n- sceneview-web loads again.\n',
                      '\n- Fix: `dispose()` frees the engine.\n', '\n- A parity table maps the AR surfaces to iOS.\n'):
             self.assertIn(line, page)
+
+    def test_website_rule_reads_prose_and_keeps_library_privacy_and_docs(self):
+        # Second review of #5626: an address in a code span or next to an API name, a note without a scope, privacy
+        # and a docs note in a "### Website" section are not the website's presentation.
+        h = hook.highlight
+        for note in ('- `DEFAULT_IBL_URL` now points at `https://sceneview.dev/assets/environments/neutral_ibl.ktx`.',
+                     '- `ModelLoader` follows the redirect from sceneview.github.io.',
+                     '- Camera gestures treat a move under 8 px as a tap.', '- Text nodes accept custom typefaces.',
+                     '- Web: the canvas is 300 px tall by default.', '- Tracking pauses for 300 ms after a resume.',
+                     '- Website: the privacy policy says what the SDK collects.', '- Website: cookie consent is asked once.',
+                     '- The demo telemetry stays off until you turn it on on the website.'):
+            self.assertEqual(h(note), note[2:], note)
+        for note in ('- Old links to sceneview.github.io open the home page.', '- Paid support is listed on the teams page.',
+                     '- Demo app: titles use Geist.', '- Keep the dragon canvas and scene controls in separate rows.'):
+            self.assertIsNone(h(note), note)
+        for sentence in ('The codelabs on sceneview.dev compile.', 'KDoc on sceneview.dev lists every parameter.',
+                         'The website and React Native samples agree.', 'The website and Flutter plugin agree.',
+                         'The sceneview.dev/embed page keeps its frame.', 'The sceneview.dev/preview page keeps its frame.'):
+            self.assertFalse(hook.website(sentence), sentence)
+        # A named look or theme is a new one, with the article the sentence already has; cobalt in any spelling is blue.
+        for note, expected in (('- Demo app: the settings offer a new "Atelier" look.', 'Demo app: the settings offer a new look.'),
+                               ('- Demo app: A new "Atelier" look ships.', 'Demo app: A new look ships.'),
+                               ('- Demo app: a "Night" theme joins the settings.', 'Demo app: a theme joins the settings.'),
+                               ('- Demo app: the "Dark" theme is the default.', 'Demo app: the theme is the default.'),
+                               ('- Demo app: a calmer "Atelier" look.', 'Demo app: a calmer look.'),
+                               ('- Demo app: its "Atelier" look is calmer.', 'Demo app: its look is calmer.'),
+                               ('- Demo app: the icon is Cobalt blue.', 'Demo app: the icon is blue.'),
+                               ('- Demo: new "Atelier" look — ink primary actions on paper.', 'Demo: a new look.'),
+                               ('- Demo app: the icon is cobalt-blue.', 'Demo app: the icon is blue.'),
+                               ('- Demo app: Cobalt tints the cards.', 'Demo app: blue tints the cards.'),
+                               ('- **Demo app.** Cobalt tints the cards.', 'Demo app. Blue tints the cards.'),
+                               ('- Demo app: the cards — cobalt accents mark the selected one.', 'Demo app: the cards — blue accents mark the selected one.')):
+            self.assertEqual(h(note), expected, note)
+        # Third review: an address is read only when it is a path, every API name keeps the note, a privacy page or
+        # banner is presentation, a bold label is a scope, and the design's own words make a note the demo's.
+        for note in ('- `ARSceneView` loads its default environment from sceneview.dev.',
+                     '- `HDRLoader` reads the sceneview.dev environments.',
+                     '- `Node.worldScale` matches the sceneview.dev playground.', '- `SceneView { }` matches the website.',
+                     '- `engine.destroy()` frees what the website loaded.', '- `io.github.sceneview.Scene` matches the website.',
+                     '- `DEFAULT_ENVIRONMENT_URL` points at the website.', '- `rememberModel()` loads sceneview.dev models.',
+                     '- `ModelLoader.load(url)` loads sceneview.dev models.', '- `NodeList<ModelNode>` lists the website models.',
+                     '- Models load from `https://sceneview.dev/models/robot.glb` with CORS.',
+                     '- Website: consent is asked before analytics load.', '- Website: telemetry stays off in the docs.',
+                     '- Website: cookies are set only after you accept.', '- Website: no personal data leaves the page.',
+                     '- Website: GDPR requests go to one address.', '- Website: the privacy page says what the SDK collects.',
+                     '- Website: the consent dialog asks once and remembers a refusal.',
+                     '- Website: the cookie banner is gone: nothing is stored.',
+                     # A code span or a type name makes a note the library's, whatever words it uses.
+                     '- `StrokeNode` keeps its ink on a tracking loss.', '- `AugmentedImageNode` tracks a marker printed on paper.',
+                     '- `SceneView` reads the Compose color roles for its background.',
+                     '- The `theme` attribute accepts the "Dark" theme.',
+                     '- Text nodes accept custom typefaces.'):
+            self.assertEqual(h(note), note[2:], note)
+        for note in ('- Use the new logo across `sceneview.dev`.', '- The `playground` tab bar is calmer.',
+                     '- Website: the cookie banner has rounded corners and a new font.',
+                     '- Website: the privacy page has a new hero.', '- The home page\'s consent banner uses Geist and a 12 px radius.',
+                     '- **Demo app.** Titles use Geist (downloadable fonts with system fallbacks).',
+                     '- New "Atelier" look — ink primary actions on paper, hairline cards.',
+                     '- Website: the cookie consent banner has rounded corners.', '- Website: the privacy policy page has a new hero.',
+                     '- Website: the consent prompt has a new font.', '- Website: the privacy link moved to the footer.',
+                     '- Website: the consent buttons are larger.', '- Website: the cookie dialogs are calmer.',
+                     '- Website: the telemetry toggles are aligned.', '- Website: the privacy policy uses Geist.',
+                     '- A calmer `Get started` button on the home page.', '- Move the `View in 3D` button above the fold on the landing page.',
+                     '- Remove `Three.js` from the landing page.', '- Old `Playground` links open the home page.',
+                     '- A calmer hero and footer on `https://sceneview.dev`.', '- The `/playground.html` tab bar is calmer.',
+                     '- A calmer footer on `https://sceneview.dev/`.', '- The privacy policy on the website uses Geist.',
+                     '- Fixes vs. the demo: text renders at 64 px.', '- Ink on paper for every card.', '- New design tokens for the cards.',
+                     '- Calmer color roles for the cards.', '- Softer state layers for the cards.'):
+            self.assertIsNone(h(note), note)
+        # A named look in a note without a scope is the demo's: it loses its name.
+        self.assertEqual(h('- A "Night" theme for the cards.'), 'A theme for the cards.')
+        # A bold label is a scope only in a note without code: these are the library's.
+        self.assertEqual(h('- **Shadow samples.** `shadowOptions` blurs over 4 px.'), 'Shadow samples. `shadowOptions` blurs over 4 px.')
+        self.assertEqual(h('- **No demo code in the library.** `ImageNode` clamps to 4096 px.'),
+                         'No demo code in the library. `ImageNode` clamps to 4096 px.')
+        # A named look keeps the words before it, a code span included.
+        self.assertEqual(h('- Demo app: the `AppTheme` "Night" theme is darker.'), 'Demo app: the `AppTheme` theme is darker.')
+        site = hook.changelog_pages('## v3.6.0 — 2026-03-26\n### Website\n- New hero with a parallax cube. The docs link moved '
+                                    'to the footer.\n- Website: the privacy policy names every cookie.\n')['changelog/3.6.md']
+        self.assertNotIn('parallax', site)
+        self.assertIn('\n- The privacy policy names every cookie.\n', site)
+        page = hook.changelog_pages('## v3.6.0 — 2026-03-26\n### Website\n- Fix Docs 404 (redirect page).\n'
+                                    '- Website: the privacy page lists every cookie.\n- Removed Three.js from every page.\n'
+                                    '### Fixed\n- Fixed: adb reconnects to the phone.\n- Fixed: arcore sessions resume.\n'
+                                    '- Fixed: react-native builds again.\n- Fixed: model-viewer comparisons load.\n'
+                                    '- Fixed: android-demo opens again.\n')['changelog/3.6.md']
+        for line in ('\n- Fix Docs 404 (redirect page).\n', '\n- The privacy page lists every cookie.\n',
+                     '\n- adb reconnects to the phone.\n', '\n- arcore sessions resume.\n', '\n- react-native builds again.\n',
+                     '\n- model-viewer comparisons load.\n', '\n- android-demo opens again.\n'):
+            self.assertIn(line, page)
+        self.assertNotIn('Three.js', page)
 
     def test_follow_ups_and_found_by_phrases(self):
         h = hook.highlight
