@@ -134,6 +134,16 @@ retry_case plugin-miss-then-ok 0 2 'echo x >> "$RUNS"; [ "$(wc -l < "$RUNS")" -g
 retry_case plugin-miss-always 1 3 'echo x >> "$RUNS"; '"$PLUGIN_MISS"'; exit 1'
 retry_case plugin-miss-after-a-task-not-retried 1 1 'echo x >> "$RUNS"; echo "> Task :sceneview:compileDebugKotlin FAILED"; '"$PLUGIN_MISS"'; exit 1'
 retry_case 429-with-compiler-error-not-retried 1 1 'echo x >> "$RUNS"; [ "$(wc -l < "$RUNS")" -ge 2 ] && exit 0; echo "e: file:///x/A.kt:3:1 Unresolved reference: foo"; echo "> Received status code 429 from server: Too Many Requests"; echo "FAILURE: Build completed with 2 failures."; exit 1'
+# 2026-12-10, #5681: only Robolectric HTTP fetch failures may rerun tests.
+ROBOLECTRIC_FETCH='printf "%s\n" "PlatformViewOwnersTest > classMethod FAILED" "    java.lang.AssertionError at MavenArtifactFetcher.java:129" "        Caused by: java.io.IOException at HttpURLConnection.java:2059"'
+retry_case robolectric-fetch-then-ok 0 2 'echo x >> "$RUNS"; [ "$(wc -l < "$RUNS")" -ge 2 ] && exit 0; '"$ROBOLECTRIC_FETCH"'; exit 1'
+retry_case robolectric-fetch-always 1 3 'echo x >> "$RUNS"; '"$ROBOLECTRIC_FETCH"'; exit 1'
+retry_case robolectric-assertion-not-retried 1 1 'echo x >> "$RUNS"; printf "%s\n" "PlatformViewOwnersTest > classMethod FAILED" "    java.lang.AssertionError at MavenArtifactFetcher.java:129"; exit 1'
+retry_case unrelated-io-not-retried 1 1 'echo x >> "$RUNS"; printf "%s\n" "OtherTest > readsFile FAILED" "    java.io.IOException at HttpURLConnection.java:2059"; exit 1'
+retry_case robolectric-with-real-test-failure-not-retried 1 1 'echo x >> "$RUNS"; '"$ROBOLECTRIC_FETCH"'; printf "%s\n" "OtherTest > assertion FAILED" "    java.lang.AssertionError at OtherTest.java:10"; exit 1'
+retry_case real-test-failure-before-robolectric-not-retried 1 1 'echo x >> "$RUNS"; printf "%s\n" "OtherTest > assertion FAILED" "    java.lang.AssertionError at OtherTest.java:10"; '"$ROBOLECTRIC_FETCH"'; exit 1'
+retry_case robolectric-with-compiler-error-not-retried 1 1 'echo x >> "$RUNS"; '"$ROBOLECTRIC_FETCH"'; echo "e: file:///x/A.kt:3:1 Unresolved reference: foo"; exit 1'
+retry_case real-test-with-429-not-retried 1 1 'echo x >> "$RUNS"; printf "%s\n" "OtherTest > assertion FAILED" "    java.lang.AssertionError at OtherTest.java:10" "Received status code 429"; exit 1'
 LOGF="$WORK/last.log"
 RETRY_429_LOG="$LOGF" retry_case log-keeps-last-run 0 2 'echo x >> "$RUNS"; n=$(wc -l < "$RUNS" | tr -d " "); echo "run $n"; [ "$n" -ge 2 ] && exit 0; echo "Received status code 429"; exit 1'
 if [ "$(cat "$LOGF")" = "run 2" ]; then pass=$((pass + 1)); echo "ok   retry log holds only the last run"
