@@ -66,7 +66,7 @@ Put WebXR first and leave Scene Viewer out while it is down:
 On an Android phone or browser without WebXR, `<model-viewer>` then hides its AR button instead
 of showing one that closes. If the viewer sits in an iframe from another origin, add
 `allow="xr-spatial-tracking"` to that iframe, or WebXR is unavailable there and the button
-disappears. `ar-scale="fixed" keeps the product at its authored size. Load
+disappears. `ar-scale="fixed"` keeps the product at its authored size. Load
 `<model-viewer>` itself as its [documentation](https://modelviewer.dev/) shows.
 
 On Shopify, the theme's built-in button always uses Shopify-XR. To give Android shoppers working
