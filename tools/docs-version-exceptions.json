@@ -490,6 +490,41 @@
     "context": "**SceneView handles this for you on both platforms.** Since 4.64.0 on Android, `ModelLoader`"
   },
   {
+    "file": "docs/docs/troubleshooting.md",
+    "line": 246,
+    "version": "4.38.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "- Since 4.38.0, `SceneView` renders on demand by default (`FrameRatePolicy.OnDemand()`). It keeps"
+  },
+  {
+    "file": "docs/docs/troubleshooting.md",
+    "line": 250,
+    "version": "4.77.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "- Since 4.77.0, a paused `ARSceneView` (activity in the background) no longer wakes up every"
+  },
+  {
+    "file": "docs/docs/troubleshooting.md",
+    "line": 269,
+    "version": "4.23.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "fixes it ships with SceneView 4.23.0 and later: update SceneView."
+  },
+  {
+    "file": "docs/docs/troubleshooting.md",
+    "line": 273,
+    "version": "4.30.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "Before 4.30.0, a node could keep a stale transform handle after another node was destroyed, so"
+  },
+  {
+    "file": "docs/docs/troubleshooting.md",
+    "line": 287,
+    "version": "4.73.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "was removed by 4.73.0 ([#4969](https://github.com/sceneview/sceneview/issues/4969)): update"
+  },
+  {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 11,
     "version": "2.3.0",

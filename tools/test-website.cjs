@@ -43,6 +43,18 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
   assert.deepEqual(apps.filter(app => !app.homeOnly).map(app => app.name), ['Volkswagen Group apps','Philips Hue','IKEA','Medal','Wikiloc','Forty','Safie Viewer','Bitkey','Vocable','Meshtastic','GeneXus Augmented Reality','TruVideo camera SDK']);
   assert.equal(apps[0].links.length, 4);
   assert.match(read('production.html'), /data-apps/);
+  // The cards are also written in the page, as site-data.js renders them: the grid no longer pushes the
+  // proofs down when the catalogue arrives (CLS 0.41 on desktop), and they read without JavaScript.
+  const adoption = read('production.html').match(/<section class="app-grid" id="adoption" data-apps>([\s\S]*?)<\/section>/)[1];
+  const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  assert.deepEqual([...adoption.matchAll(/<h3>([^<]*)<\/h3>/g)].map(m => m[1]), apps.filter(app => !app.homeOnly).map(app => escape(app.name)));
+  for (const app of apps.filter(app => !app.homeOnly)) {
+    assert.ok(adoption.includes(`<p class="note">${escape(app.evidence)}</p>`), app.name);
+    for (const link of app.links) {
+      assert.ok(adoption.includes(`href="${escape(link.url).replace(/"/g, '&quot;')}"`), link.name);
+      if (link.check) assert.ok(adoption.includes(`<small class="app-check">${escape(link.check)}</small>`), link.name);
+    }
+  }
   for (const file of ['index.html','companies.html']) {
     assert.doesNotMatch(read(file), /data-apps/);
     assert.match(read(file), /href="\/production.html"/);
@@ -92,9 +104,12 @@ test('public pages carry no working notes, dead fallbacks or links that hide the
     if (html.includes('href="/api/sceneview/latest/sceneview/">API reference</a>')) assert.match(html, /href="\/api\/sceneview\/latest\/arsceneview\/">AR API reference</, file);
     // The submit handlers build the mailto link; a mailto form action only triggers Chrome's insecure-form warning.
     assert.doesNotMatch(html, /<form\b[^>]*action="mailto:/i, file);
-    // A preload must name a file the page uses.
+    // A preload must name a file the page uses: in the page, or a font face of the shared stylesheet.
     for (const [, href] of html.matchAll(/<link\b[^>]*rel="preload"[^>]*href="([^"]+)"/g)) {
-      assert.ok(html.split(href).length > 2, file + ' preloads ' + href + ' without using it');
+      const font = /\.woff2$/.test(href) && read('assets/v2.css').includes('url(' + href + ')');
+      // A font preload without crossorigin is fetched twice.
+      if (font) assert.match(html, new RegExp('<link\\b[^>]*href="' + href.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '"[^>]*\\scrossorigin\\b'), file + ' preloads a font without crossorigin');
+      assert.ok(html.split(href).length > 2 || font, file + ' preloads ' + href + ' without using it');
     }
   }
   // "Dependency source" links open the build file that declares SceneView, not a repository root.
@@ -914,7 +929,10 @@ test('/preview/embed: the View in 3D button sits on the canvas frame, not after 
   assert.ok(rule && rule[1].split(',').includes('body[data-sheet-preview-embed] #viewer-frame'), 'the frame of /preview/embed positions the opt-in');
   assert.match(rule[2], /position:absolute;top:50%;left:50%;transform:translate\(-50%,-50%\)/);
   // The poster lies over the canvas, and the frame keeps its height if the canvas is removed on an error.
-  assert.match(sheet, /#viewer-frame\{position:relative;min-height:100vh;\}/);
+  // It keeps the page color once the scene runs, as before: a transparent frame showed the browser's dark gray.
+  assert.match(sheet, /#viewer-frame\{position:relative;min-height:100vh;background:var\(--page\);\}/);
+  // An iframe viewer: no site header or footer around the 100vh canvas.
+  assert.doesNotMatch(page, /class="masthead"|class="site-footer"/);
   assert.match(sheet, /#viewer-frame>\.scene-poster\{position:absolute;inset:0;/);
 });
 
@@ -1534,4 +1552,121 @@ test('the AR session viewer asks a same-site recording whether it is there, with
   assert.equal(reads, 1);
   next = () => answer(200, '<!do');
   await assert.rejects(context.checkReachable('https://example.com/page.rrd'), /not a Rerun recording/);
+});
+
+test('narrow screens keep the page gutter, whole words in the comparison and one header row', () => {
+  const css = read('assets/v2.css'), chrome = read('assets/chrome.css');
+  // Rules land where they win: the last components block of v2.css, or unlayered after the rule they override.
+  const components = css.slice(css.lastIndexOf('\n@layer components {'));
+  // /production.html: the adoption cards line up with the intro card above them, at every width (its own formula).
+  assert.equal(rule(css, '[data-apps].app-grid').padding, 'var(--space-24) 0');
+  assert.equal(rule(css, '[data-apps].app-grid')['max-width'], rule(css, 'main>.page-intro')['max-width']);
+  // The /go/ pages: an intro card that is the page itself keeps the gutter around it.
+  assert.equal(rule(components, 'body:has(> .masthead)>.page.page-intro').width, 'calc(100% - 2 * var(--gutter))');
+  // The home comparison: a column is never narrower than its longest word ("anywhere" squeezed Unity to 71 px and
+  // cut "embedd|ed"); the columns keep a gap, and up to 480 px each capability is the title of its two answers.
+  assert.equal(rule(components, '.sdk-home .comparison-table :is(th,td)')['overflow-wrap'], 'break-word');
+  assert.equal(rule(components, '.sdk-home .comparison-table td:not(:last-child)')['padding-right'], 'var(--space-12)');
+  const stacked = components.slice(components.indexOf('@media(max-width:480px){'));
+  assert.equal(rule(stacked, '.sdk-home .comparison-table tr').display, 'grid');
+  assert.equal(rule(stacked, '.sdk-home .comparison-table tbody tr>th')['grid-column'], '1/-1');
+  // Stacked, the column gap is the only space between the two answers: every cell drops its side padding.
+  assert.equal(rule(stacked, '.sdk-home .comparison-table :is(th,td),.sdk-home .comparison-table td:not(:last-child)')['padding-right'], '0');
+  // The Capability title leaves the screen but stays in the table for screen readers.
+  const hidden = rule(stacked, '.sdk-home .comparison-table thead tr>th:first-child');
+  assert.equal(hidden['clip-path'], 'inset(50%)'); assert.equal(hidden.display, undefined);
+  assert.match(home, /Apple\/<wbr>RN\/<wbr>Flutter EOL/);
+  assert.match(home, /<div class="sv-compare-wrap" data-vs-wrap data-vs="unity">\n<table class="comparison-table comparison-table--full">\n<thead><tr><th scope="col">Capability<\/th><th scope="col">SceneView<\/th>/);
+  // /shopify/: below 406 px the app header keeps one row (brand, the way back to sceneview.dev, theme); the in-page
+  // Plans and FAQ links give way. Unlayered, after the unlayered rule that shows them.
+  const appNav = css.indexOf('\n.masthead--app nav{display:flex;');
+  assert.ok(appNav > 0 && css.indexOf('\n@media(max-width:405px){.masthead--app nav{display:none;}}', appNav) > appNav);
+  const depth = at => [...css.slice(0, at)].reduce((d, c) => d + (c === '{') - (c === '}'), 0);
+  assert.equal(depth(css.indexOf('@media(max-width:405px){.masthead--app nav')), 0);
+  assert.equal(depth(appNav), 0);
+  // Below 360 px the site header keeps one row (the GitHub button keeps its icon) and the open menu one row of links.
+  // After the 820 px block it narrows, so it wins at the same specificity.
+  assert.ok(chrome.indexOf('@media(max-width:359px){') > chrome.lastIndexOf('@media(max-width:820px)'));
+  const tiny = chrome.slice(chrome.indexOf('@media(max-width:359px){'));
+  assert.equal(rule(tiny, 'body .masthead .header-github [data-github-stars]').display, 'none');
+  assert.equal(rule(tiny, 'body .masthead .menu-open nav[aria-label="Main navigation"]')['justify-content'], 'space-between');
+});
+
+test('a scene behind "View in 3D" keeps the frame it will draw in, with a poster taken from that scene', () => {
+  const css = read('assets/v2.css');
+  // The rules sit in a components block, after the page rules they replace.
+  const at = css.indexOf('/* A scene behind "View in 3D" keeps the frame it will draw in');
+  assert.ok(at > 0 && css.lastIndexOf('\n@layer components {', at) > css.lastIndexOf('\n@layer base {', at));
+  const block = css.slice(at);
+  // The waiting frame has the live frame's ratio, declared once (the live rule says 4/3 too).
+  assert.equal(rule(css, '.scene-slot.scene-pending')['aspect-ratio'], rule(css, '.scene-slot.scene-live')['aspect-ratio']);
+  assert.equal(css.split('\n.scene-slot.scene-pending{').length, 2, 'one waiting scene-slot rule');
+  const web = rule(block, '.web-demo__canvas-wrap.scene-pending');
+  assert.equal(web['min-height'], '0'); assert.equal(web['background-color'], 'var(--surface)');
+  const fill = rule(block, ':is(.scene-slot,.web-demo__canvas-wrap).scene-pending>.scene-poster');
+  assert.equal(fill.position, 'absolute'); assert.equal(fill.inset, '0'); assert.equal(fill.height, '100%');
+  // /geometry-demo: the still takes the live canvas's box, and the stage is that tall at every width (one rule,
+  // no media override, the same floor in v2.css): a taller stage left the scene cut by a straight line above an
+  // empty band. The loading panel covers the stage itself, not the controls above it.
+  const still = rule(block, '.geometry-stage.scene-pending>.geometry-poster-frame');
+  const canvasHeight = rule(css, '.geometry-stage canvas').height;
+  assert.equal(still.inset, '0 0 auto'); assert.equal(still.height, canvasHeight);
+  const chrome = read('assets/chrome.css');
+  assert.equal(rule(chrome, 'body[data-sheet-geometry-demo] .geometry-stage').height, canvasHeight);
+  assert.equal(chrome.split('body[data-sheet-geometry-demo] .geometry-stage{').length, 2, 'one geometry stage rule in chrome.css');
+  assert.equal(rule(css, '\n.geometry-stage')['min-height'], canvasHeight);
+  assert.deepEqual(rule(chrome, 'body[data-sheet-geometry-demo] .geometry-stage>#loading'), {position: 'absolute', inset: '0', height: 'auto', padding: 'var(--space-24)', 'text-align': 'center'});
+  assert.equal(rule(read('assets/pages/geometry-demo.css'), '.geometry-stage:not(.geometry-live)>#loading').display, 'none');
+  const page = read('geometry-demo.html');
+  const stageHtml = page.slice(page.indexOf('<div class="geometry-stage'), page.indexOf('<div class="info">'));
+  assert.match(stageHtml, /<div id="loading">/);
+  // Home: its 16:10 still stays in flow, centred as before; the badge is lifted, not moved.
+  assert.equal(rule(css, '.sdk-demo-stage.scene-slot.scene-pending>.scene-poster').position, 'static');
+  assert.equal(rule(block, '.scene-slot.scene-pending>.ai3d-preview__badge').inset, 'auto');
+  // Scene lab: no 240 px floor at 320 px, and the desktop stage stays sticky while it waits.
+  assert.equal(rule(block, 'body[data-sheet-scene-lab] .stage.scene-pending')['min-height'], '0');
+  assert.match(read('assets/pages/scene-lab.css'), /@media \(min-width: 821px\) \{body\[data-sheet-scene-lab\] \.stage\.scene-pending\{position:sticky!important;\}\}/);
+  assert.equal(rule(block, ':is(.scene-slot,.geometry-stage,body[data-sheet-scene-lab] .stage).scene-pending>.scene-activate').position, 'absolute');
+  // AI 3D frames on a phone: a compact pill, with the waiting still kept clear above it.
+  const ai3dPhone = block.slice(block.indexOf('@media(max-width:560px){'));
+  assert.equal(rule(ai3dPhone, ':is(.ai3d-preview,.ai3d-examples) .scene-slot.scene-pending>.scene-activate')['min-height'], '32px');
+  assert.equal(rule(ai3dPhone, ':is(.ai3d-preview,.ai3d-examples) .scene-slot.scene-pending>.scene-poster')['padding-bottom'], '24px');
+  // /web.html: the button waits at the foot, and at the top on a phone, where the badge takes the foot.
+  const webButton = rule(block, '.web-demo__canvas-wrap.scene-pending>.scene-activate');
+  assert.equal(webButton.position, 'absolute'); assert.equal(webButton.bottom, 'var(--space-16)');
+  assert.match(block, /@media\(max-width:480px\)\{\.web-demo__canvas-wrap\.scene-pending>\.scene-activate\{top:var\(--space-16\);bottom:auto;\}\}/);
+  // What shrank the waiting frames to their poster is gone (the playground keeps its own frame rule).
+  assert.doesNotMatch(css, /padding-top:62\.5%|\.stage\.scene-pending>img\.poster|shopify-stage__viewport\.scene-pending \{ aspect-ratio:auto|\.scene-slot\.scene-pending\{min-height:0;aspect-ratio:auto;\}/);
+  assert.doesNotMatch(css, /:is\(\.geometry-stage,\.stage,/);
+  // /geometry-demo: the shape count keeps its line before the scene fills it in, at every width.
+  const geometry = read('assets/pages/geometry-demo.css');
+  const reserve = geometry.indexOf('.demo-frame .shape-count:empty::before{content:"0 shapes";visibility:hidden;}');
+  assert.ok(reserve > 0 && reserve < geometry.indexOf('@media(max-width:820px)'), 'shape-count reserve outside the phone query');
+  // The posters of the transparent scenes are transparent captures of them, so the frame does not flash dark in light mode.
+  for (const [page, poster] of [['ai-3d.html', 'perseverance-ai3d.webp'], ['ai-3d.html', 'phoenix-ai3d.webp'], ['ai-3d.html', 'waterbottle-ai3d.webp'],
+    ['ai-3d.html', 'shoe-ai3d.webp'], ['ai-3d.html', 'canon-ai3d.webp'], ['web.html', 'perseverance-web.webp']]) {
+    assert.ok(read(page).includes(`class="scene-poster" src="/assets/posters/${poster}"`), `${page}: ${poster}`);
+    const file = readFileSync(resolve(root, 'assets/posters', poster));
+    assert.equal(file.toString('latin1', 12, 16), 'VP8X', poster);
+    assert.ok(file[20] & 0x10, `${poster} has an alpha channel`);
+  }
+  assert.doesNotMatch(read('ai-3d.html') + read('web.html'), /thumb-web-demo\.webp|posters\/phoenix-web\.webp/);
+  // The posters these pages used before stay served while a visitor's cached HTML (4 h at the edge) may still ask for them.
+  for (const old of ['assets/demos-v4/thumb-web-demo.webp', 'assets/posters/phoenix-web.webp']) assert.ok(existsSync(resolve(root, old)), old);
+});
+
+test('the hero install lines break only at their hints and copy the exact Gradle line', () => {
+  const html = read('index.html');
+  for (const artifact of ['sceneview', 'sceneview-compose']) {
+    // The source carries the placeholder; the deploy runs these tests again once prepare-site.py has put the version in.
+    const version = String.raw`(?:\{\{SCENEVIEW_VERSION\}\}|\d+\.\d+\.\d+(?:-[\w.]+)?)`;
+    const shown = new RegExp(`<code data-version-text>implementation\\(<wbr>"io\\.github\\.<wbr>sceneview:<wbr>${artifact === 'sceneview' ? 'sceneview:' : '<span>sceneview-compose:</span>'}<wbr><span>${version}"\\)</span></code>`);
+    assert.match(html, shown, `${artifact}: hints and unbreakable segments`);
+    assert.match(html, new RegExp(`data-copy-text='implementation\\("io\\.github\\.sceneview:${artifact}:${version}"\\)'`), `${artifact}: copy text`);
+  }
+  const css = read('assets/v2.css');
+  assert.ok(css.includes('.hero-install-panel code:has(wbr){white-space:normal;overflow-wrap:normal;}'));
+  assert.ok(css.includes('.hero-install-panel code>span{white-space:nowrap;}'));
+  // The local-dev fill rewrites text nodes, so the hints survive it.
+  assert.match(read('assets/home-interactive.js'), /createTreeWalker\([^)]*SHOW_TEXT/);
 });

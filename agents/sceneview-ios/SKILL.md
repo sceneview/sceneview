@@ -177,6 +177,7 @@ the wrong one.
 | Format | Reader | Default unit |
 |---|---|---|
 | `.usdz` `.usda` `.usdc` `.usd` `.reality` | RealityKit | metres (already metric) |
+| `.gltf` `.glb` (glTF 2.0) | SceneViewSwift's glTF importer | meters |
 | `.stl` | ModelIO | **millimetres** |
 | `.obj` (+ `.mtl`) | ModelIO | metres |
 | `.ply` | ModelIO | metres |
@@ -184,11 +185,12 @@ the wrong one.
 
 `.3mf` is parsed by SceneViewSwift, not by Apple — `MDLAsset` does not read it and
 neither does Quick Look, even though it is the format 3D printing standardised
-on. It is also the only mesh format here that states its own unit.
+on.
 
-**glTF (`.glb` / `.gltf`) is NOT supported on Apple platforms.** Neither
-RealityKit nor ModelIO reads it. Convert to USDZ (Reality Converter,
-`usdzconvert`) or use the Android/web SDK. Do not emit Swift that loads a `.glb`.
+SceneViewSwift added glTF 2.0 in 4.65.0. Bundle a GLB on its own or keep a
+`.gltf` file with any buffers and images it references. Morph targets show their
+base shape, point and line primitives are skipped, and a file that requires Draco
+or meshopt throws `UnsupportedModelExtensionError`: re-export it uncompressed.
 
 **Always reason about the unit.** STL, OBJ and PLY store bare numbers with no
 unit: a slicer STL means millimetres, a photogrammetry OBJ means metres.
@@ -203,6 +205,9 @@ import SceneViewSwift
 
 // USDZ — already metric, `unit:` is ignored.
 let helmet = try await ModelNode.load("models/helmet.usdz")
+
+// glTF 2.0 uses meters.
+let fox = try await ModelNode.load("models/fox.glb")
 
 // STL — millimetres by default, so a 210 mm print is 0.21 m in AR.
 let printed = try await ModelNode.load(contentsOf: stlURL)
@@ -264,7 +269,7 @@ ARSceneView(
 2. **A unitless mesh format needs a `unit:`.** `.stl`, `.obj` and `.ply` carry no
    unit; RealityKit is metric. Pass `unit:` when you know it, and default to the
    format's own convention otherwise (mm for STL — see "Model formats and
-   units"). Never emit code that loads a `.glb` / `.gltf` on Apple platforms.
+   units"). glTF defines distances in meters.
 
 3. **RealityKit entities are `@MainActor`-isolated.** Never mutate an `Entity`
    from `DispatchQueue.global()`. Use `await MainActor.run { }` to cross back.

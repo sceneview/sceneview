@@ -146,8 +146,10 @@ test('all main pages retain discovery, analytics and correct production metadata
     for (const tag of ['<link rel="llms" href="/llms.txt"', '<link rel="llms-full" href="/llms-full.txt"', '<meta name="mcp-server" content="npx -y sceneview-mcp">', 'Content-Security-Policy', 'og:site_name', 'og:locale', 'og:url', 'twitter:title', 'twitter:description', 'apple-touch-icon']) assert.ok(head.includes(tag), `${file}: ${tag}`);
     const image = file==='index.html' ? 'assets/home/og-home-circuit.jpg' : 'og-image.png';
     assert.ok(fs.existsSync(path.join(root,image)));
-    assert.ok(head.includes(`property="og:image" content="https://sceneview.dev/${image}"`));
-    assert.ok(head.includes(`name="twitter:image" content="https://sceneview.dev/${image}"`));
+    // docs.yml runs this file after prepare-site.py, which stamps the card ?v=<12 hex of its SHA-256>.
+    const card = image.replace(/[.]/g, '\\.');
+    assert.match(head, new RegExp(`property="og:image" content="https://sceneview\\.dev/${card}(?:\\?v=[0-9a-f]{12})?"`), file);
+    assert.match(head, new RegExp(`name="twitter:image" content="https://sceneview\\.dev/${card}(?:\\?v=[0-9a-f]{12})?"`), file);
   }
   const schemas = [...read('index.html').matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m=>JSON.parse(m[1]));
   const app = schemas.find(schema=>schema['@type']==='SoftwareApplication');
@@ -602,4 +604,27 @@ test('copyable Web examples use the actual package exports, with numeric orbit a
   assert.equal(orbit.length, 4);
   assert.ok(orbit.slice(1).every(Number.isFinite));
   assert.doesNotMatch(f.sceneCode.textContent,/\d+\.\d{4,}/);
+});
+
+test('a plain wheel turn scrolls the page; Ctrl or Cmd with it zooms the scene, as the hint says', async () => {
+  const f = await fixture();
+  const turn = mods => {
+    const event = {ctrlKey: false, metaKey: false, target: f.canvas, ...mods, stopped: false, prevented: false,
+      stopPropagation() { this.stopped = true; }, preventDefault() { this.prevented = true; }};
+    f.stage.listeners.wheel(event);
+    return {reachesTheSdk: !event.stopped, pageZoomHeld: event.prevented};
+  };
+  // Plain: the SDK's wheel zoom (which calls preventDefault) never sees it, so the page scrolls under the pointer.
+  assert.deepEqual(turn({}), {reachesTheSdk: false, pageZoomHeld: false});
+  // Ctrl or Cmd over the scene: the SDK zooms, the browser does not zoom the page.
+  assert.deepEqual(turn({ctrlKey: true}), {reachesTheSdk: true, pageZoomHeld: true});
+  assert.deepEqual(turn({metaKey: true}), {reachesTheSdk: true, pageZoomHeld: true});
+  // Over a button or caption on the stage the scene cannot zoom, so the browser keeps its page zoom.
+  assert.deepEqual(turn({ctrlKey: true, target: f.credit}), {reachesTheSdk: false, pageZoomHeld: false});
+  // Captured before the canvas, and not passive: a passive listener's preventDefault is ignored.
+  const spatial = read('assets/spatial.js');
+  assert.match(spatial, /\n    stage\.addEventListener\('wheel', event => \{ if \(\(event\.ctrlKey \|\| event\.metaKey\) && event\.target === canvas\) event\.preventDefault\(\); else event\.stopPropagation\(\); \}, \{ capture: true, passive: false \}\);\n/);
+  // The words on screen name that gesture, and no other "scroll to zoom" is left on the page.
+  assert.match(spatial, /hint\.textContent = coarse \? 'Drag to orbit · pinch to zoom' : 'Drag to orbit · Ctrl \+ scroll to zoom';/);
+  assert.doesNotMatch(read('playground.html'), /scroll to zoom/i);
 });

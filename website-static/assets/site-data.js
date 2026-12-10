@@ -15,6 +15,22 @@
     button.setAttribute('aria-label', open ? 'Close main navigation' : 'Open main navigation');
     button.closest('.nav-shell').classList.toggle('menu-open', open);
   });
+  // Escape closes the phone menu and the docs navigation drawer, and gives focus back to their button.
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const menu = document.querySelector('.nav-toggle[aria-expanded="true"]');
+    if (menu) {
+      menu.click();
+      menu.focus();
+      return;
+    }
+    const drawer = document.getElementById('__drawer');
+    if (drawer?.checked) {
+      drawer.checked = false;
+      drawer.dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelector('[data-docs-toggle="__drawer"]')?.focus();
+    }
+  });
 })();
 
 (async () => {
@@ -70,9 +86,6 @@
           if (item.logo) {
             const image = document.createElement('img'); image.src = item.logo; image.alt = item.name; image.loading = 'lazy';
             logos.append(image);
-          } else {
-            const name = document.createElement('span'); name.className = 'app-logo-text'; name.textContent = item.name;
-            logos.append(name);
           }
           const link = document.createElement('a'); link.href = item.url;
           link.textContent = /^https:\/\/play\.google\.com\//.test(item.url) ? `${item.name} on Google Play` : app.evidence.startsWith('Public conference') ? `${item.name} conference talk` : `${item.name} dependency source`;
@@ -85,9 +98,11 @@
         }
         const title = document.createElement('h3'); title.textContent = app.name;
         const evidence = document.createElement('p'); evidence.className = 'note'; evidence.textContent = app.evidence;
-        row.append(logos, title, evidence, destinations); return row;
+        if (logos.childElementCount) row.append(logos, title, evidence, destinations);
+        else row.append(title, evidence, destinations);
+        return row;
       });
       container.replaceChildren(...rows);
     }
-  } catch {} // The source-record link is the static fallback.
+  } catch {} // The cards written in the page stay as they are.
 })();

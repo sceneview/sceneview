@@ -251,6 +251,23 @@ PUBLIC_WORDING = (
     (re.compile(r" after a full QA pass:"), ":"),
     # Other viewers did open .3mf (three.js has a 3MF loader), so the claim stays out of the highlights.
     (re.compile(r", that nothing on Android or the web could view"), ""),
+    # Notes written for the maintainers judged the old state ("honest", "lying", "truthful") or named an internal
+    # pass or tier; the page says what changed.
+    (re.compile(r"\s+honestly\b"), ""),
+    (re.compile(r"\bdocumented truthfully\b"), "documented correctly"),
+    (re.compile(r"\bthe truthful version\b"), "the real version"),
+    (re.compile(r"\bthe honest-subset notes\b"), "the notes on what each port supports"),
+    (re.compile(r"\bthe honest (platform matrix)\b"), r"the \1"),
+    (re.compile(r"\ban honest, user-facing line\b"), "a clear, user-facing line"),
+    (re.compile(r"\b([Hh])onest ((?:capability|demo-status) badges)\b"), lambda m: ("A" if m[1] == "H" else "a") + "ccurate " + m[2]),
+    (re.compile(r"\bdocumentation is now honest\b"), "documentation is now accurate"),
+    (re.compile(r"\band Save to Photos is honest\b"), "and after Save to Photos the controls no longer offer the moved file"),
+    (re.compile(r"^Honest unavailable state, no fake success\."), "A clear unavailable state instead of a fake success."),
+    (re.compile(r"^Honest gap, stated\b"), "Known gap, stated"),
+    (re.compile(r"\bStrip lying\b"), "Remove inaccurate"),
+    (re.compile(r" — film-mode pass:"), ":"),
+    (re.compile(r" \(`?Tier-S`? events\)"), ""),
+    (re.compile(r"\bDecompose `Node` god class\b"), "Split the `Node` class"),
 )
 # Highlights written for the public page, keyed by release and bold label, where the note's own words
 # would not do. Another release with the same label publishes its own words.
@@ -295,7 +312,7 @@ US_SPELLING = (
 )
 # Release dates missing from old headings, as published on GitHub Releases.
 RELEASE_DATES = {
-    "4.0.1": "2026-04-13", "4.0.0": "2026-04-12", "4.0.0-rc.1": "2026-04-11", "3.6.2": "2026-04-07",
+    "4.0.1": "2026-04-13", "4.0.0": "2026-04-12", "4.0.0-rc.1": "2026-04-11",
     "3.3.0": "2026-03-24", "3.1.2": "2026-03-20", "3.1.1": "2026-03-19", "3.0.0": "2026-03-15",
     "2.3.0": "2025-04-19",
 }
@@ -307,8 +324,14 @@ EXTERNAL_RELEASES = {
             "New node types: PhysicsNode, DynamicSkyNode, FogNode, ReflectionProbeNode, LineNode, PathNode, "
             "BillboardNode and TextNode."),
 }
+# CHANGELOG.md headings that name another release than the notes under them, as GitHub Releases has it: the
+# notes headed "v3.6.2" are those of 3.6.1 (2026-04-03); 3.6.2 itself is in EXTERNAL_PATCHES.
+RELABELED = {"## v3.6.2 — Cross-Platform Parity + Render Testing\n": "## v3.6.1 — 2026-04-03\n"}
 # Patch releases on GitHub Releases whose notes are not in CHANGELOG.md: the latest one's date, and a note.
 EXTERNAL_PATCHES = {
+    "3.6": ("2026-04-07", "3.6.2 fixes a crash in `AugmentedFaceNode` on zero-size mesh buffers and stale face "
+            "updates, and updates dependencies; its notes are on "
+            "[GitHub Releases](https://github.com/sceneview/sceneview/releases/tag/v3.6.2)."),
     "2.3": ("2026-10-10", "2.3.1 to 2.3.4 are maintenance releases of the View-based 2.x line; their notes are on "
             "[GitHub Releases](https://github.com/sceneview/sceneview/releases/tag/v2.3.4)."),
 }
@@ -848,6 +871,8 @@ def brief(summary, limit=200):
 
 def changelog_pages(source, warn=None):
     """Group the release history by minor version as public highlights; the full notes stay in CHANGELOG.md."""
+    for heading, release in RELABELED.items():
+        source = source.replace(heading, release)
     written = {}
     for match in re.finditer(r"^## (?:v)?(\d+)\.(\d+)(?:\.\d+)?[^\n]*\n([\s\S]*?)(?=^## |\Z)", source, re.M):
         written.setdefault(f"{match[1]}.{match[2]}", []).append(match[0])
@@ -943,10 +968,11 @@ def label_table(content):
     """Attach each column heading; every table of two or more columns stacks on narrow screens."""
     from html import escape, unescape
     heads = re.findall(r"<th\b[^>]*>(.*?)</th>", content, re.S)
-    # Long identifiers may break after API punctuation, never inside a word.
+    # Long identifiers may break after API punctuation, never inside a word, and never after the
+    # leading dot of a file extension (.reality, .usd).
     content = re.sub(r"(<code>)(.*?)(</code>)",
                      lambda code: code[1] + "".join(
-                         part if part.startswith("<") else re.sub(r"([.(:=,/])", r"\1<wbr>", part)
+                         part if part.startswith("<") else re.sub(r"(?<=[\w)\]\"'])([.(:=,/])", r"\1<wbr>", part)
                          for part in re.split(r"(<[^>]+>)", code[2])) + code[3],
                      content, flags=re.S)
     if len(heads) < 2:

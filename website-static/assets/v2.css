@@ -33,7 +33,6 @@
 @import url('/assets/pages/use-cases.css') layer(pages);
 @import url('/assets/pages/view.css') layer(pages);
 @import url('/assets/pages/web.css') layer(pages);
-@import url('/shopify/shopify.css') layer(pages);
 @import url('/assets/scene-gate.css') layer(pages);
 
 @import url('/assets/chrome.css') layer(chrome);
@@ -273,7 +272,7 @@ code{font:var(--web-code);font-variant-ligatures:none;color:var(--text);}
 .stage-bottom>span{flex-shrink:0;}
 /* The gesture words appear only once the scene answers (spatial.js). Until then their place is kept, invisible, so the
    credit beside or under them wraps the same way before and after: the stage does not grow when the scene appears. */
-.stage-bottom>[data-gesture-hint]:empty::before{content:"Drag to orbit · scroll to zoom";visibility:hidden;}
+.stage-bottom>[data-gesture-hint]:empty::before{content:"Drag to orbit · Ctrl + scroll to zoom";visibility:hidden;}
 @media(pointer:coarse){.stage-bottom>[data-gesture-hint]:empty::before{content:"Drag to orbit · pinch to zoom";}}
 .stage-bottom a{text-align:right;min-width:0;overflow-wrap:anywhere;max-width:75%;font:var(--web-body);}
 .stage-bottom a:hover{color:var(--text);}
@@ -523,20 +522,7 @@ body[data-sheet-geometry-demo] .demo-frame .badge{pointer-events:auto;}
 .web-demo__badge{position:absolute;bottom:12px;left:50%;pointer-events:none;z-index:5;}
 
 .web-install-card{min-width:0;}
-}/* Layout from shopify/shopify.css; appearance is shared below. */
-
-@scope (:root:has(body[data-sheet-shopify])) {
-[data-brand="shopify"] .plan .button{margin-top:auto;}
-
-[data-brand="shopify"] .shopify-finale .button{margin-left:auto;}
-
-@media (max-width: 1100px) {
-[data-brand="shopify"] .shopify-finale .button{margin-left:calc(var(--space-4) * 23);}
-}
-@media (max-width: 700px) {
-[data-brand="shopify"] .shopify-finale .button{margin-left:0;}
-}}
-/* Remaining semantic card and action layouts. */
+}/* Remaining semantic card and action layouts. */
 
 @scope (:root:has(body[data-sheet-go-npm])) {
 .pkg{display:block;}
@@ -584,9 +570,6 @@ body[data-sheet-geometry-demo] .demo-frame .badge{pointer-events:auto;}
 @media(max-width:820px){
 .home .stop .chapter-copy{margin:0;}
 }}
-@scope (:root:has(body[data-sheet-shopify])) {
-[data-brand="shopify"] .plan{min-width:0;display:flex;flex-direction:column;}
-}
 body[data-sheet-geometry-demo] .demo-frame .controls{width:100%;}
 
 /* Shared header theme control. */
@@ -659,7 +642,7 @@ body[data-sheet-geometry-demo] .ai-row{justify-content:flex-start;}
 @media(max-width:480px){.app-grid{grid-template-columns:minmax(0,1fr);}}
 .universes [aria-selected=true] .dot{background:var(--on-inverse);}
 .nowrap{white-space:nowrap;}
-body[data-sheet-scene-lab] .bar{padding-top:var(--space-48);padding-bottom:var(--space-32);}
+body[data-sheet-scene-lab] .bar{padding-top:var(--space-48);padding-bottom:var(--space-32);margin-inline:var(--space-16);}
 body[data-sheet-scene-lab] .bar h1{margin-bottom:var(--space-16);}
 body[data-sheet-scene-lab] .stage{align-self:start;}
 .web-demo__canvas-wrap{max-width:100%;margin-inline:0;}
@@ -699,12 +682,12 @@ body #viewer-stage.scene-pending #viewer-status{justify-content:flex-end;padding
 :is(body[data-sheet-embed] #viewer-container,body[data-sheet-preview] .viewer-frame,body[data-sheet-preview-embed] #viewer-frame).scene-pending>.scene-activate{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;}
 .scene-slot{height:auto;min-height:0;display:flex;flex-direction:column;}
 .scene-slot>.scene-poster{height:auto;min-height:0;aspect-ratio:4/3;object-fit:contain;}
-.scene-slot.scene-pending{min-height:0;aspect-ratio:auto;}
+.scene-slot.scene-pending{min-height:0;aspect-ratio:4/3;}
 .scene-slot.scene-live{aspect-ratio:4/3;}
 .scene-slot.scene-live>.scene-poster{display:none;}
 .scene-pending:has(>.scene-activate){padding-bottom:0;}
-:is(.geometry-stage,.stage,.scene-viewport,.web-demo__canvas-wrap).scene-pending{display:flex;flex-direction:column;height:auto!important;aspect-ratio:auto;min-height:0;background-image:none;}
-:is(.geometry-stage,.stage,.scene-viewport,.web-demo__canvas-wrap).scene-pending>img{position:relative;inset:auto;height:auto;width:100%;object-fit:contain;aspect-ratio:auto;min-height:0;}
+.scene-viewport.scene-pending{display:flex;flex-direction:column;height:auto!important;aspect-ratio:auto;min-height:0;background-image:none;}
+.scene-viewport.scene-pending>img{position:relative;inset:auto;height:auto;width:100%;object-fit:contain;aspect-ratio:auto;min-height:0;}
 /* /playground: a poster that is the scene's first frame stays where the canvas will draw it, in a frame of the scene's own height, with the button at its foot. */
 /* Without :has() the frame cannot keep that height: the poster then stays in the flow, as before. */
 @supports selector(:has(*)){
@@ -725,17 +708,17 @@ body #viewer-stage.scene-pending #viewer-status{justify-content:flex-end;padding
 .lab-stage[data-environment="light-studio"] .scene-viewport>.playground-poster{background:#E7EAEF;}
 .lab-stage[data-environment] .scene-viewport.scene-pending>.playground-poster{background:none;}
 .scene-pending>.status{display:none;}
-.ai3d-preview__badge.badge{position:static;align-self:flex-end;margin:var(--space-8);}
+.ai3d-preview__badge.badge{position:relative;z-index:2;align-self:flex-end;margin:var(--space-8);max-width:calc(100% - var(--space-16));white-space:normal;height:auto;text-align:center;}
 .example-card__viewer{height:auto;min-height:0;aspect-ratio:auto;}
 .web-demo__canvas-wrap{width:100%;max-width:none;flex:1 1 100%;border-radius:var(--radius-media);}
 .web-demo__canvas-wrap>canvas{width:100%;height:100%;}
-.web-hero__code{width:100%;max-width:100%;}
+.web-hero__code{width:100%;max-width:100%;overflow-x:visible;}
+.web-hero__code pre,.playground-code pre{overflow-x:auto;max-width:100%;}
 .web-hero__code code{display:block;width:max-content;min-width:100%;padding-right:var(--space-24);}
 /* The poster is a transparent capture of the live canvas (about 3:1 on desktop), shown whole on the same stage colour in both themes. */
 .geometry-poster-frame{width:100%;aspect-ratio:3/1;overflow:hidden;}
 .geometry-poster-frame>.geometry-poster{width:100%;height:100%;object-fit:cover;}
 .geometry-live>.geometry-poster-frame{display:none;}
-.stage.scene-pending>img.poster{aspect-ratio:2/1;object-fit:cover;object-position:center bottom;}
 .platform-card__viewer:has(.scene-pending){aspect-ratio:auto;}
 .platform-card__viewer.scene-pending{aspect-ratio:auto;}
 .ai3d-examples .scene-activate{background:var(--page);color:var(--text);}
@@ -814,7 +797,31 @@ body .evidence>p{grid-column:2;grid-row:1;}
 body .evidence>a{grid-column:2;}
 body[data-sheet-platforms-showcase]>main{max-width:var(--grid);width:100%;margin-inline:auto;padding:var(--space-48) var(--gutter);}
 body .web-demo__badge{position:static;inset:auto;margin:var(--space-12);align-self:flex-start;}
-body .web-demo__canvas-wrap.scene-pending{overflow:visible;}
+/* A scene behind "View in 3D" keeps the frame it will draw in: the poster fills it and the button sits on it, so the
+   page does not move when the scene takes over (ai-3d, /shopify/, /web.html, /scene-lab.html, /geometry-demo.html). */
+/* The web demo's frame is --surface once live: the transparent poster waits on the same colour. */
+.web-demo__canvas-wrap.scene-pending{min-height:0;background-color:var(--surface);}
+/* Scene lab: the 240 px floor of a waiting scene made the 320 px frame 300x240, then 288x230 live. */
+body[data-sheet-scene-lab] .stage.scene-pending{min-height:0;}
+:is(.scene-slot,.web-demo__canvas-wrap).scene-pending>.scene-poster{position:absolute;inset:0;width:100%;height:100%;min-height:0;aspect-ratio:auto;}
+.web-demo__canvas-wrap.scene-pending>.scene-poster{background:transparent;}
+/* The geometry canvas is 420 px tall, as is its stage (chrome.css): the still takes the same box, so the scene keeps its scale. */
+.geometry-stage.scene-pending>.geometry-poster-frame{position:absolute;inset:0 0 auto;width:100%;height:420px;min-height:0;aspect-ratio:auto;}
+.scene-slot.scene-pending>.ai3d-preview__badge{position:relative;inset:auto;z-index:1;}
+:is(.scene-slot,.geometry-stage,body[data-sheet-scene-lab] .stage).scene-pending>.scene-activate{position:absolute;bottom:var(--space-16);left:50%;transform:translateX(-50%);margin:0;z-index:2;}
+/* The rover fills the middle: the button waits at the foot, beside the renderer badge; on a phone the badge
+   takes the foot's width, so the button waits at the top (a tall desktop frame would slide its top under the header). */
+.web-demo__canvas-wrap.scene-pending>.scene-activate{position:absolute;bottom:var(--space-16);left:50%;transform:translateX(-50%);margin:0;z-index:6;}
+@media(max-width:480px){.web-demo__canvas-wrap.scene-pending>.scene-activate{top:var(--space-16);bottom:auto;}}
+/* AI 3D and /shopify/ frames on a phone: a compact pill, and the waiting still keeps 24 px clear above it,
+   so the button never covers the model (art direction, 10/12). Larger frames keep the standard button. */
+@media(max-width:560px){
+:is(.ai3d-preview,.ai3d-examples) .scene-slot.scene-pending>.scene-activate{bottom:8px;padding:6px 14px;font-size:0.78rem;min-height:32px;}
+:is(.ai3d-preview,.ai3d-examples) .scene-slot.scene-pending>.scene-poster{padding-bottom:24px;box-sizing:border-box;}
+.shopify-stage .scene-slot.scene-pending>.scene-activate{bottom:8px;padding:6px 14px;font-size:0.78rem;min-height:32px;}
+.shopify-stage .scene-slot.scene-pending>.scene-poster{padding-bottom:24px;box-sizing:border-box;}
+.ai3d-preview__badge.badge{margin:4px;padding:2px 7px;font-size:0.625rem;line-height:1.2;max-width:calc(100% - 8px);}
+}
 .web-install-card{min-width:0;}
 .web-install-card pre{padding:var(--space-16);overflow:auto;}
 .web-api-card__sig{display:block;white-space:normal;overflow-wrap:anywhere;}
@@ -827,6 +834,9 @@ body[data-sheet-scene-lab] .row{flex-wrap:wrap;}
 body[data-sheet-scene-lab] .row dd{max-width:100%;overflow-wrap:anywhere;}
 body[data-sheet-geometry-demo] .demo-frame>.badge{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:var(--space-8);white-space:normal;padding:var(--space-12);}
 body[data-sheet-preview]{background:var(--page);}
+body[data-sheet-preview]>.page-title{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+/* Without the site chrome, the embed's missing-model card keeps the 16 px inset of the other page cards. */
+body[data-sheet-preview-embed]>#missing-model{margin:var(--space-16);}
 body[data-sheet-preview]>.empty,body[data-sheet-preview]>.viewer{max-width:var(--grid);margin:auto;padding:var(--space-32) var(--gutter);width:100%;height:auto;min-height:60svh;}
 body[data-sheet-preview]>.empty code{white-space:normal;overflow-wrap:anywhere;}
 html:has(body[data-sheet-embed]),body[data-sheet-embed]{height:100%;overflow:hidden;}
@@ -864,13 +874,14 @@ body:has(> .masthead)>.page .actions{display:flex;flex-wrap:wrap;gap:var(--space
  body table.stacked-table tr { display:block; border-bottom:1px solid var(--outline); padding-block:var(--space-12); }
  body table.stacked-table :is(td,th) { display:block; width:auto; min-width:0; max-width:none; padding:var(--space-8) var(--space-12); border:0; white-space:normal; overflow-wrap:break-word; }
  body table.stacked-table :is(td,th)::before { content:attr(data-label); display:block; font:var(--web-small); color:var(--text-dim); margin-bottom:var(--space-4); }
+ /* Scene Lab models: the entry on its own line, then MB, triangles and time side by side, left-aligned, so each
+    figure sits in the same column from one model to the next. A skipped or failed entry keeps one status line. */
+ body[data-sheet-scene-lab] .table .stacked-table tr { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); padding-block:var(--space-8); }
+ body[data-sheet-scene-lab] .table .stacked-table :is(td,th):first-child, body[data-sheet-scene-lab] .table .stacked-table td[colspan] { grid-column:1 / -1; }
+ body[data-sheet-scene-lab] .table .stacked-table :is(th,td):not(:first-child) { text-align:left; padding-block:var(--space-4); }
  body .vp-cats { flex-wrap:wrap; overflow:visible; }
  body[data-sheet-use-cases] .uc-code .code-card__body { padding:var(--space-8); }
  body[data-sheet-use-cases] .uc-code pre.code { padding:var(--space-12); }
- body .web-demo__canvas-wrap.scene-pending { display:flex; flex-direction:column; height:auto; aspect-ratio:auto; padding-top:62.5%; }
- body .web-demo__canvas-wrap.scene-pending .scene-poster { height:auto; aspect-ratio:16/10; }
- body .web-demo__canvas-wrap.scene-pending .web-demo__badge { position:static; inset:auto; align-self:flex-start; margin:var(--space-12); }
- body .web-demo__canvas-wrap.scene-pending .scene-activate { position:static; inset:auto; align-self:flex-start; margin:0 var(--space-12) var(--space-12); }
 }
 body[data-sheet-shopify] main { display:block; max-width:var(--grid); margin-inline:auto; padding-inline:var(--gutter); }
 body[data-sheet-shopify] main>section { width:100%; margin-inline:0; padding-inline:0; }
@@ -893,12 +904,13 @@ body[data-sheet-shopify] :is(.benefit-grid,.plans-grid) { display:grid; grid-tem
 body[data-sheet-shopify] .compatibility>div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:var(--space-12); padding-block:var(--space-12); border-top:1px solid var(--hairline); }
 body[data-sheet-shopify] .compatibility dd { margin:0; color:var(--text-dim); }
 body[data-sheet-shopify] .compatibility { margin-block:var(--space-24); }
+/* One pattern for every platform row on a phone: the label over the value, whatever the value's length. */
+@media (max-width:700px) { body[data-sheet-shopify] .compatibility>div { flex-direction:column; row-gap:var(--space-4); } }
 body[data-sheet-shopify] .app-context { padding-inline:0; }
 body[data-sheet-shopify] .shopify-stage { min-width:0; display:grid; gap:var(--space-16); }
 body[data-sheet-shopify] .shopify-stage__head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:var(--space-8); }
 body[data-sheet-shopify] .shopify-stage__dims { font:var(--web-small); color:var(--text-dim); font-variant-numeric:tabular-nums; }
 body[data-sheet-shopify] .shopify-stage__viewport { position:relative; border-radius:var(--radius-media); overflow:hidden; border:1px solid var(--hairline); background:var(--page); }
-body[data-sheet-shopify] .shopify-stage__viewport.scene-pending { aspect-ratio:auto; }
 body[data-sheet-shopify] .shopify-stage__viewport canvas { touch-action:pan-y; width:100%; height:100%; display:block; }
 body[data-sheet-shopify] .shopify-stage__bar { display:flex; flex-wrap:wrap; gap:var(--space-8); }
 body[data-sheet-shopify] .shopify-pill { display:inline-flex; align-items:center; min-height:38px; padding:6px 14px; border-radius:var(--radius-full); border:1px solid var(--outline); background:var(--surface-raised); color:var(--text); font:var(--web-small); cursor:pointer; transition:border-color .15s,background .15s,color .15s; }
@@ -936,7 +948,6 @@ body[data-sheet-scene-lab] main { grid-template-columns:minmax(0,1fr) minmax(0,4
 body[data-sheet-scene-lab] .table table { table-layout:auto; width:100%; }
 body[data-sheet-scene-lab] .table :is(th,td) { white-space:normal; overflow-wrap:normal; word-break:normal; hyphens:none; text-align:left; }
 body[data-sheet-scene-lab] .table :is(th,td):not(:first-child) { white-space:nowrap; text-align:right; }
-body[data-sheet-scene-lab] .stage.scene-pending>img.poster { object-position:center; }
 body[data-sheet-preview]>.empty code { padding:var(--space-16); }
 body[data-sheet-preview]>.empty code+p { margin-top:var(--space-24); }
 body .credits-card__license.badge { white-space:normal; overflow-wrap:break-word; max-width:100%; height:auto; }
@@ -961,9 +972,21 @@ body .vp-sample img { background:var(--surface-raised); }
 }
 
 /* A code line wider than its block shows an edge shadow on the side that scrolls. */
-:is(.code-block,.code-card) pre{background:linear-gradient(to right,var(--surface) 30%,transparent) left center/var(--space-48) 100% no-repeat local,linear-gradient(to left,var(--surface) 30%,transparent) right center/var(--space-48) 100% no-repeat local,radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--text) 12%,transparent),transparent) left center/var(--space-16) 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--text) 12%,transparent),transparent) right center/var(--space-16) 100% no-repeat scroll,var(--surface);}
+:is(.code-block,.code-card) pre{background:linear-gradient(to right,var(--surface) 30%,transparent) left center/var(--space-48) 100% no-repeat local,linear-gradient(to left,var(--surface) 30%,transparent) right center/var(--space-48) 100% no-repeat local,radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--text) 28%,transparent),transparent) left center/var(--space-24) 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--text) 28%,transparent),transparent) right center/var(--space-24) 100% no-repeat scroll,var(--surface);}
 /* On a dark block the scroll edge is a darker shade, never a light band. */
-[data-theme=dark] :is(.code-block,.code-card) pre{background:linear-gradient(to right,var(--surface) 30%,transparent) left center/var(--space-48) 100% no-repeat local,linear-gradient(to left,var(--surface) 30%,transparent) right center/var(--space-48) 100% no-repeat local,radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--scrim) 85%,transparent),transparent) left center/var(--space-16) 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--scrim) 85%,transparent),transparent) right center/var(--space-16) 100% no-repeat scroll,var(--surface);}
+[data-theme=dark] :is(.code-block,.code-card) pre{background:linear-gradient(to right,var(--surface) 30%,transparent) left center/var(--space-48) 100% no-repeat local,linear-gradient(to left,var(--surface) 30%,transparent) right center/var(--space-48) 100% no-repeat local,radial-gradient(farthest-side at 0 50%,color-mix(in srgb,var(--primary) 26%,var(--scrim) 70%),transparent) left center/var(--space-24) 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,color-mix(in srgb,var(--primary) 26%,var(--scrim) 70%),transparent) right center/var(--space-24) 100% no-repeat scroll,var(--surface);}
+/* A thin scrollbar says the line goes on, where the edge shadow alone fades into a dark block. */
+:is(.code-block,.code-card) pre{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--text-dim) 45%,transparent) transparent;}
+:is(.code-block,.code-card) pre::-webkit-scrollbar{height:6px;}
+:is(.code-block,.code-card) pre::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--text-dim) 40%,transparent);border-radius:999px;}
+/* Where a line runs on, its letters fade out at that edge (v2.js sets the marks); without scripts the edge shadows above remain. */
+/* Once marked, the fade replaces the edge shadows: they would show through it as a grey band. */
+:is(.code-block,.code-card,.hero-relight-code) pre:is([data-scroll-more],[data-scroll-prev]){background-image:none;}
+:is(.code-block,.code-card,.hero-relight-code) pre[data-scroll-more]{-webkit-mask-image:linear-gradient(to left,transparent,#000 36px);mask-image:linear-gradient(to left,transparent,#000 36px);}
+:is(.code-block,.code-card,.hero-relight-code) pre[data-scroll-prev]:not([data-scroll-more]){-webkit-mask-image:linear-gradient(to right,transparent,#000 24px);mask-image:linear-gradient(to right,transparent,#000 24px);}
+:is(.code-block,.code-card,.hero-relight-code) pre[data-scroll-prev][data-scroll-more]{-webkit-mask-image:linear-gradient(to right,transparent,#000 24px,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,transparent,#000 24px,#000 calc(100% - 36px),transparent);}
+/* The focus outline sits outside the block, where a mask would cut it: a block focused from the keyboard drops its fade. */
+:is(.code-block,.code-card,.hero-relight-code) pre:is([data-scroll-more],[data-scroll-prev]):focus-visible{-webkit-mask-image:none;mask-image:none;}
 .code-card__header{display:flex;justify-content:space-between;align-items:center;gap:var(--space-16);}
 .code-card__lang-wrap{display:flex;align-items:center;gap:var(--space-8);}
 .code-card__header [data-copy]{font:var(--web-small);padding:var(--space-4) var(--space-12);border:1px solid var(--outline);border-radius:var(--radius-full);background:var(--surface);color:var(--text);}
@@ -1040,6 +1063,16 @@ main>.page-intro{max-width:min(var(--grid),calc(100% - var(--gutter) * 2));}
 :root[data-theme="light"] .page-intro h1,:root[data-theme="light"] .sponsor-hero h1{background:none;color:var(--text);-webkit-text-fill-color:currentColor;}
 .page-intro .hero-eyebrow{width:fit-content;max-width:100%;margin:0 0 16px;padding:7px 16px;}
 :root[data-theme="light"] .hero-eyebrow{background:#EEF3FC;color:#101D35;border-color:rgba(37,99,235,.28);box-shadow:none;}
+:root[data-brand="shopify"] .card,:root[data-brand="shopify"] .shopify-stage,:root[data-brand="shopify"] .shopify-tool,:root[data-brand="shopify"] .shopify-form{background:radial-gradient(120% 72% at 50% 0%,rgba(63,191,133,.10),transparent 62%),var(--surface);border-color:rgba(63,191,133,.24);border-top-color:rgba(63,191,133,.46);}
+:root[data-brand="shopify"][data-theme="light"] .card,:root[data-brand="shopify"][data-theme="light"] .shopify-stage,:root[data-brand="shopify"][data-theme="light"] .shopify-tool,:root[data-brand="shopify"][data-theme="light"] .shopify-form{background:#FFFDF9;border-color:#DDD5C7;border-top-color:color-mix(in srgb,#0B7A47 42%,#DDD5C7);box-shadow:0 12px 32px rgba(28,36,30,.06);}
+:root[data-brand="shopify"] .card:hover,:root[data-brand="shopify"] .shopify-tool:hover{border-color:rgba(63,191,133,.58);box-shadow:0 20px 52px rgba(4,12,9,.48),0 0 28px rgba(11,122,71,.22);}
+:root[data-brand="shopify"][data-theme="light"] .card:hover,:root[data-brand="shopify"][data-theme="light"] .shopify-tool:hover{border-color:rgba(11,122,71,.48);box-shadow:0 16px 38px rgba(16,32,24,.10);}
+:root[data-brand="shopify"] .btn--primary,:root[data-brand="shopify"] .button.primary{background:linear-gradient(180deg,#0D854E 0%,#0B7A47 58%,#085E36 100%);color:#fff;border:1px solid rgba(110,231,183,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 8px 24px rgba(11,122,71,.34);}
+:root[data-brand="shopify"] .btn--primary:hover,:root[data-brand="shopify"] .button.primary:hover{background:linear-gradient(180deg,#11975A 0%,#0B7A47 58%,#07532F 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.36),0 12px 28px rgba(11,122,71,.42);}
+:root[data-brand="shopify"] .btn--secondary,:root[data-brand="shopify"] .button:not(.primary){background:rgba(14,22,19,.86);color:#ECFDF5;border:1px solid rgba(63,191,133,.34);box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 8px 24px rgba(4,10,8,.42);}
+:root[data-brand="shopify"] .btn--secondary:hover,:root[data-brand="shopify"] .button:not(.primary):hover{border-color:rgba(63,191,133,.66);}
+:root[data-brand="shopify"][data-theme="light"] .btn--secondary,:root[data-brand="shopify"][data-theme="light"] .button:not(.primary){background:var(--surface-raised);color:var(--text);border-color:var(--outline);box-shadow:none;}
+:root[data-brand="shopify"] .plan-free{border:2px solid var(--primary);background:var(--page);}
 :root[data-theme="light"] .sdk-home .hero-v5 .hero-eyebrow{background:rgba(9,14,28,.86);color:#E2E8F0;border-color:rgba(96,165,250,.34);box-shadow:0 4px 20px rgba(3,5,12,.74);}
 .sdk-home .code-bar button{color:var(--text);background:var(--surface-raised);border:1px solid var(--outline);border-radius:999px;padding:6px 14px;min-height:36px;}
 @media(max-width:480px){.sdk-home .code-bar{flex-wrap:wrap;gap:var(--space-8);}}
@@ -1087,6 +1120,10 @@ main>.page-intro{max-width:min(var(--grid),calc(100% - var(--gutter) * 2));}
 .hero-install-panel{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px;min-width:0;max-width:100%;overflow:hidden;}
 .hero-install-panel[hidden]{display:none;}
 .hero-install-panel code{flex:1 1 0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-ligatures:none;font-size:.82rem;color:#E2E8F0;overflow-x:auto;white-space:nowrap;min-width:0;}
+/* A Gradle line breaks only at its <wbr> hints, after the group and artifact, never hiding its end behind a scroll
+   and never leaving ") alone: the version and its closing quote stay together. */
+.hero-install-panel code:has(wbr){white-space:normal;overflow-wrap:normal;}
+.hero-install-panel code>span{white-space:nowrap;}
 .hero-copy-btn{appearance:none;flex:none;border:1px solid rgba(96,165,250,.45);background:rgba(19,29,56,.9);color:#F1F5FC;border-radius:999px;padding:6px 14px;min-height:34px;font-size:.78rem;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s;}
 .hero-copy-btn:hover{background:#2563EB;border-color:#93C5FD;color:#fff;}
 :root[data-theme="light"] .section .hero-copy-btn{background:var(--surface-raised);color:var(--text);border-color:var(--outline);}
@@ -1203,15 +1240,18 @@ main>.page-intro{max-width:min(var(--grid),calc(100% - var(--gutter) * 2));}
 .mcp-cmd code{flex:1 1 0;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-variant-ligatures:none;font-size:.8rem;color:var(--text);overflow-x:auto;white-space:nowrap;min-width:0;}
 
 /* In production wall (14 verified logos + 3 team cards) */
-.verified-logos-wall{list-style:none;margin:20px 0 28px;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:12px;}
+.sdk-home .production-logos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0 12px;}
+.verified-logos-wall{list-style:none;margin:0 0 28px;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:12px;}
 .verified-logos-wall li{flex:0 1 calc((100% - 48px)/5);min-width:168px;}
-.verified-logos-wall a{display:flex;align-items:center;justify-content:center;height:72px;padding:14px 20px;border-radius:14px;border:1px solid var(--hairline);background:var(--surface);transition:border-color .16s,transform .16s;}
-.verified-logos-wall a:hover{border-color:rgba(96,165,250,.65);transform:translateY(-2px);}
+.sdk-home .production-logos a,.verified-logos-wall a{display:flex;align-items:center;justify-content:center;height:72px;padding:14px 20px;border-radius:14px;border:1px solid var(--hairline);background:var(--surface);transition:border-color .16s,transform .16s;}
+.sdk-home .production-logos a:hover,.verified-logos-wall a:hover{border-color:rgba(96,165,250,.65);transform:translateY(-2px);}
 .sdk-home .production-logos img,.verified-logos-wall img{max-width:100%;max-height:30px;width:auto;height:auto;object-fit:contain;filter:brightness(0) invert(1);opacity:.84;transition:opacity .16s;}
+.sdk-home .production-logos img[src*="volkswagen-logo"]{max-height:40px;}
 .verified-logos-wall img[src*="porsche-logo"],.verified-logos-wall img[src*="cupra-logo"]{width:100%;max-height:22px;}
 .sdk-home .production-logos a:hover img,.verified-logos-wall a:hover img{opacity:1;}
 :root[data-theme="light"] .sdk-home .production-logos img,:root[data-theme="light"] .verified-logos-wall img{filter:brightness(0);opacity:.78;}
 :root[data-theme="light"] .sdk-home .production-logos a:hover img,:root[data-theme="light"] .verified-logos-wall a:hover img{opacity:1;}
+@media(max-width:820px){.sdk-home .production-logos{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:959px){.verified-logos-wall li{flex:0 1 calc((100% - 24px)/3);min-width:0;}}
 @media(max-width:560px){.verified-logos-wall li{flex:0 1 calc((100% - 12px)/2);min-width:0;}}
 .prod-teams-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-bottom:16px;}
@@ -1261,10 +1301,49 @@ body[data-sheet-geometry-demo] .demo-frame{max-width:var(--grid);margin-inline:a
 .btn:active,.presets button:active{transform:translateY(0) scale(.98);}
 @media(prefers-reduced-motion:reduce){.demo-grid .card,.bento-card,.showcase-v5-card,.sc-app-card,.sc-live-card,.plat-card,.prod-team-card,.work-list article,.btn,.presets button{transition:none;transform:none;}}
 
+/* Meshy AI-to-AR showcase (/meshy/) */
+.meshy-page .section{padding-block:56px;}
+.meshy-page .section-head{max-width:780px;margin-bottom:28px;}
+.meshy-page .section-head h2{margin:0 0 10px;font-size:clamp(1.85rem,3.6vw,2.65rem);letter-spacing:-.04em;line-height:1.12;}
+.page-intro .meshy-draft-note{display:inline-flex;align-items:center;gap:8px;width:fit-content;max-width:100%;margin:20px 0 0;padding:7px 16px;border-radius:999px;border:1px solid rgba(56,189,248,.38);background:rgba(14,165,233,.12);color:#BAE6FD;font-size:.8rem;font-weight:600;}
+:root[data-theme="light"] .page-intro .meshy-draft-note{background:#E0F2FE;color:#0369A1;border-color:#7DD3FC;}
+.meshy-showcase-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;}
+.meshy-model-card{display:flex;flex-direction:column;padding:0;overflow:hidden;border-color:rgba(59,130,246,.32);box-shadow:0 18px 48px rgba(2,4,12,.38);}
+:root[data-theme="light"] .meshy-model-card{border-color:var(--outline);box-shadow:0 12px 32px rgba(16,29,53,.08);}
+.meshy-stage{position:relative;aspect-ratio:1/1;background:#05070E;border-bottom:1px solid var(--hairline);overflow:hidden;}
+.meshy-stage video{width:100%;height:100%;object-fit:cover;display:block;}
+.meshy-stage__badge{position:absolute;top:14px;left:14px;padding:6px 12px;border-radius:999px;background:rgba(5,9,20,.88);border:1px solid rgba(96,165,250,.55);color:#F1F5FC;font-size:.76rem;font-weight:700;}
+.meshy-stage__tag{position:absolute;top:14px;right:14px;padding:6px 12px;border-radius:999px;background:rgba(5,9,20,.88);border:1px solid rgba(74,222,128,.45);color:#BBF7D0;font-size:.74rem;font-weight:700;}
+.meshy-body{padding:24px;display:flex;flex-direction:column;gap:16px;flex:1;}
+.meshy-body h3{margin:0;font-size:1.35rem;letter-spacing:-.025em;}
+.meshy-body .meshy-prompt{margin:0;padding:12px 14px;border-radius:12px;background:var(--stage);border:1px solid var(--hairline);font-size:.86rem;color:var(--text-dim);line-height:1.5;}
+.meshy-body .meshy-prompt strong{color:var(--primary-ink);font-weight:700;}
+.meshy-specs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none;}
+.meshy-specs li{padding:10px 12px;border-radius:12px;background:var(--surface-raised);border:1px solid var(--hairline);display:grid;gap:3px;}
+.meshy-specs span{font-size:.72rem;font-weight:600;color:var(--text-faint);text-transform:uppercase;letter-spacing:.04em;}
+.meshy-specs strong{font-size:.9rem;color:var(--text);}
+.meshy-angles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:auto;}
+.meshy-angles figure{margin:0;border-radius:14px;overflow:hidden;border:1px solid var(--hairline);background:#05070E;}
+.meshy-angles img{display:block;width:100%;height:auto;aspect-ratio:1/1;object-fit:cover;}
+.meshy-angles figcaption{padding:8px 10px;font-size:.76rem;color:#CBD5E1;background:rgba(11,15,26,.92);border-top:1px solid #1E293B;}
+.meshy-arch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;}
+.meshy-arch-card{display:flex;flex-direction:column;gap:10px;padding:24px;}
+.meshy-step-num{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:999px;background:rgba(59,130,246,.2);border:1px solid rgba(96,165,250,.5);color:var(--primary-ink);font-size:.82rem;font-weight:700;}
+.meshy-arch-card h3{margin:0;font-size:1.12rem;}
+.meshy-arch-card p{margin:0;font-size:.92rem;color:var(--text-dim);line-height:1.55;}
+.meshy-walkthrough{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:24px;align-items:start;}
+.meshy-walkthrough>*{min-width:0;}
+.meshy-notes-list{list-style:none;margin:0;padding:0;display:grid;gap:12px;}
+.meshy-notes-list li{padding:16px 18px;border-radius:16px;background:var(--surface);border:1px solid var(--hairline);display:grid;gap:4px;}
+.meshy-notes-list strong{font-size:.98rem;color:var(--text);}
+.meshy-notes-list span{font-size:.88rem;color:var(--text-dim);line-height:1.5;}
+.meshy-code-wrap{min-width:0;max-width:100%;}
+.meshy-code-wrap .code-block{border-radius:16px;overflow:hidden;border-color:rgba(59,130,246,.34);max-width:100%;}
+.meshy-code-wrap pre{margin:0;padding:18px 20px;font-size:.8rem;line-height:1.55;overflow-x:auto;white-space:pre;max-width:100%;}
 @media(max-width:1060px){
- .hero-v5-grid,.scan-grid,.ai-grid,.fund-card{grid-template-columns:minmax(0,1fr);}
+ .hero-v5-grid,.scan-grid,.ai-grid,.fund-card,.meshy-walkthrough{grid-template-columns:minmax(0,1fr);}
  .bento-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
- .plat-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
+ .plat-grid,.meshy-arch-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
  .ar-pillars{grid-template-columns:repeat(2,minmax(0,1fr));}
 }
 @media(max-width:820px){
@@ -1272,10 +1351,10 @@ body[data-sheet-geometry-demo] .demo-frame{max-width:var(--grid);margin-inline:a
  .sdk-home .hero-v5{padding:28px 16px 36px;}
  .hero-v5-copy{padding:16px;}
  .hero-v5 h1{font-size:clamp(2.1rem,9.5vw,3rem);}
- .hero-relight-code pre,.sdk-home pre,.install-line pre{padding:12px;font-size:.74rem;max-width:100%;}
+ .hero-relight-code pre,.sdk-home pre,.install-line pre,.meshy-code-wrap pre{padding:12px;font-size:.74rem;max-width:100%;}
  .sdk-home .comparison-table th{white-space:normal;}
  .scan-card__video{max-height:360px;}
- .bento-grid,.showcase-v5-grid,.scan-cards,.plat-grid,.ar-pillars,.prod-teams-grid{grid-template-columns:minmax(0,1fr);}
+ .bento-grid,.showcase-v5-grid,.scan-cards,.plat-grid,.ar-pillars,.prod-teams-grid,.meshy-showcase-grid,.meshy-arch-grid,.meshy-walkthrough,.meshy-specs{grid-template-columns:minmax(0,1fr);}
  .vs-mobile-pick{display:flex;}
  .sv-compare-wrap{padding:6px 12px;}
  [data-vs-wrap="true"] [data-col],.sv-compare-wrap [data-col]{display:none;}
@@ -1321,7 +1400,7 @@ body[data-sheet-credits] .credits-card__files{font:var(--web-small);color:var(--
 .sdk-scan-layout video{display:block;width:100%;aspect-ratio:4/5;object-fit:contain;background:var(--surface);border-radius:var(--radius-media);}
 .play-badge{display:inline-block;}
 .play-badge img{display:block;width:180px;height:auto;}
-[data-apps].app-grid{padding:var(--space-24) 0;grid-template-columns:repeat(2,minmax(0,1fr));}
+[data-apps].app-grid{padding:var(--space-24) 0;max-width:min(var(--grid),calc(100% - var(--gutter) * 2));grid-template-columns:repeat(2,minmax(0,1fr));}
 .app-destinations{display:flex;flex-direction:column;gap:var(--space-8);font:var(--web-small);}
 .app-check{display:block;margin-top:calc(var(--space-8) * -.5);color:var(--text-dim);}
 .playground-code{grid-column:1/-1;min-width:0;}
@@ -1341,7 +1420,7 @@ body[data-sheet-credits] .credits-card__files{font:var(--web-small);color:var(--
 @layer components {
 .sdk-demo-stage.scene-slot,.sdk-demo-stage.scene-slot.scene-live,.sdk-demo-stage.scene-slot.scene-pending{position:relative;aspect-ratio:5/4;justify-content:center;padding:0;}
 .sdk-demo-stage.scene-slot.scene-pending>canvas{display:none;}
-.sdk-demo-stage.scene-slot.scene-pending>.scene-poster{width:100%;height:auto;aspect-ratio:16/10;background:transparent;}
+.sdk-demo-stage.scene-slot.scene-pending>.scene-poster{position:static;inset:auto;width:100%;height:auto;aspect-ratio:16/10;background:transparent;}
 .lab-stage .scene-error{z-index:2;}
 }
 
@@ -1366,8 +1445,9 @@ body [data-oc-tiers]>*:nth-child(5):last-child{grid-column:span 3;}
  body [data-oc-tiers]>*:nth-child(5):last-child{grid-column:auto;}
 }
 @media(max-width:640px){body [data-oc-tiers]{grid-template-columns:minmax(0,1fr);}}
-body [data-oc-members]{display:flex;flex-wrap:wrap;gap:var(--space-16);}
-body [data-oc-members]>*{flex:1 1 calc(var(--space-48) * 4);}
+/* A grid that keeps its empty tracks: the last row's supporters stay as wide as the others. */
+body [data-oc-members]{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--space-48) * 4),1fr));gap:var(--space-16);}
+body [data-oc-members]>p{grid-column:1 / -1;}
 /* Showcase card visuals: crisp full-bleed landscape vs studio-framed Android portrait. */
 body[data-sheet-showcase] .sc-app-card__visual--bleed{padding:0;background:#070D1D;}
 body[data-sheet-showcase] .sc-app-card__visual--bleed>img{width:100%;height:100%;object-fit:cover;border-radius:0;}
@@ -1396,6 +1476,9 @@ body[data-sheet-privacy] .privacy-hero :is(h1,p),body[data-sheet-privacy] .priva
 .masthead--app nav{display:flex;align-items:center;gap:var(--space-16);margin-left:auto;font:var(--web-small);}
 .masthead--app nav a{padding:var(--space-8) 0;color:var(--text-dim);text-decoration:none;}
 .masthead--app nav a:hover{color:var(--text);}
+/* Below 406 px the app header holds the brand, the way back to sceneview.dev and the theme button on one row; Plans and FAQ
+   are sections of this same page, reached by scrolling. */
+@media(max-width:405px){.masthead--app nav{display:none;}}
 
 @layer pages {
 .sdk-home .comparison-table{width:100%;border-collapse:collapse;}
@@ -1419,12 +1502,18 @@ body[data-sheet-privacy] .privacy-hero :is(h1,p),body[data-sheet-privacy] .priva
 @layer roles {
 :root{--page:#03050C;--surface:#0B0F1A;--surface-raised:#121829;--stage:#080D1C;--text:#F1F5FC;--text-dim:#B1BDD2;--text-faint:#93A4C0;--outline:#2B3B58;--hairline:#1E293B;--primary:#3B82F6;--primary-ink:#93C5FD;--accent:#38BDF8;--inverse:#3B82F6;--on-inverse:#fff;}
 :root[data-theme="light"]{--page:#F6F8FC;--surface:#fff;--surface-raised:#EDF2FC;--stage:#E9EFF9;--text:#101D35;--text-dim:#455875;--text-faint:#536681;--outline:#BAC9E0;--hairline:#D4DEEC;--primary:#2563EB;--primary-ink:#1D4ED8;--accent:#0369A1;--inverse:#2563EB;--on-inverse:#fff;}
+:root[data-brand="shopify"]{--page:#070B0A;--surface:#0E1513;--surface-raised:#15201C;--stage:#090F0D;--text:#F2F5F3;--text-dim:#B6C3BC;--text-faint:#94A69D;--outline:#2A3B34;--hairline:#1B2822;--primary:#3FBF85;--primary-ink:#6EE7B7;--accent:#3FBF85;--inverse:#0B7A47;--on-inverse:#fff;}
+:root[data-brand="shopify"][data-theme="light"]{--page:#F7F5F0;--surface:#FFFDF9;--surface-raised:#EFEBE1;--stage:#ECE7DC;--text:#141C17;--text-dim:#46544B;--text-faint:#58675D;--outline:#CFC7B8;--hairline:#E2DBCE;--primary:#0B7A47;--primary-ink:#095E36;--accent:#0B7A47;--inverse:#0B7A47;--on-inverse:#fff;}
 }
 @layer components {
 .masthead,.sdk-home .masthead{position:sticky;top:0;z-index:40;background:#050812;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:1px solid #1E293B;}
 :root[data-theme="light"] .masthead,:root[data-theme="light"] .sdk-home .masthead{background:#F6F8FC;border-bottom:1px solid #D4DEEC;}
+[data-brand="shopify"] .masthead{background:#090E0C;border-bottom:1px solid #1B2822;}
+:root[data-brand="shopify"][data-theme="light"] .masthead{background:#F7F5F0;border-bottom:1px solid #E2DBCE;}
 .masthead .header-github{border:1px solid rgba(96,165,250,.46);background:rgba(11,17,34,.84);color:#F8FAFC;border-radius:999px;padding:7px 14px;box-shadow:0 0 24px rgba(59,130,246,.3),inset 0 1px 0 rgba(191,219,254,.22);}
 :root[data-theme="light"] .masthead .header-github{background:#EEF3FC;color:#101D35;border-color:#BAC9E0;box-shadow:none;}
+[data-brand="shopify"] .masthead .header-github{border-color:rgba(63,191,133,.36);background:rgba(14,22,19,.84);color:#ECFDF5;box-shadow:0 0 20px rgba(11,122,71,.22),inset 0 1px 0 rgba(167,243,208,.18);}
+:root[data-brand="shopify"][data-theme="light"] .masthead .header-github{background:#EFEBE1;color:#141C17;border-color:#CFC7B8;box-shadow:none;}
 .site-footer{background:var(--surface);border-top:1px solid var(--hairline);}
 
 .sdk-home .hero-v4{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:min(920px,calc(100svh - 68px));padding:clamp(68px,10vh,124px) 24px 44px;overflow:hidden;background:radial-gradient(75% 65% at var(--mx,50%) var(--my,42%),rgba(37,99,235,.28),rgba(56,189,248,.10) 42%,transparent 74%),#03050C;color:#F1F5FC;text-align:center;}
@@ -1456,7 +1545,7 @@ body[data-sheet-privacy] .privacy-hero :is(h1,p),body[data-sheet-privacy] .priva
 .sdk-home .app-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding:24px 0 0;}
 #explore .app-shot{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;padding:0;border-bottom:1px solid var(--hairline);border-radius:12px;}
 .demo-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
-.section[aria-labelledby=tools-title] .demo-grid{grid-template-columns:minmax(0,1fr);max-width:calc((100% - 48px)/3);}
+.section[aria-labelledby=tools-title] .demo-grid{grid-template-columns:minmax(0,1fr);max-width:none;}
 .demo-grid .demo-shot{aspect-ratio:16/9;object-fit:cover;}
 @media(max-width:820px){
  .sdk-home .hero-v4{min-height:680px;padding:48px 20px 36px;}
@@ -1466,9 +1555,22 @@ body[data-sheet-privacy] .privacy-hero :is(h1,p),body[data-sheet-privacy] .priva
  .hero-code pre{padding:16px;font-size:.74rem;}
  .sdk-home .section{padding-block:44px;}
  .sdk-home .app-grid,.demo-grid{grid-template-columns:minmax(0,1fr);}
- .section[aria-labelledby=tools-title] .demo-grid{max-width:none;}
  .hero-code .code-bar{gap:8px;padding:12px;}
  [data-built-apps] .app-shot{height:360px;}
 }
 @media(prefers-reduced-motion:reduce){.hero-v4 *,.hero-cube-art{scroll-behavior:auto;transition:none;animation:none;}}
+/* An intro card that is the page itself (the /go/ pages) keeps the page gutter around it, as the cards inside <main> do. */
+body:has(> .masthead)>.page.page-intro{width:calc(100% - 2 * var(--gutter));}
+/* The comparison table: side by side, a column is never narrower than its longest word, so on a phone "embedded" or "Foundation" stays whole. */
+.sdk-home .comparison-table :is(th,td){overflow-wrap:break-word;}
+.sdk-home .comparison-table td:not(:last-child){padding-right:var(--space-12);}
+/* Up to 480 px a capability and its two answers do not fit side by side in whole words: the capability becomes the row's
+   title, its two answers share the row under it, and the column titles name the two answers. */
+@media(max-width:480px){
+.sdk-home .comparison-table,.sdk-home .comparison-table :is(thead,tbody){display:block;}
+.sdk-home .comparison-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--space-12);border-bottom:1px solid var(--hairline);}
+.sdk-home .comparison-table :is(th,td),.sdk-home .comparison-table td:not(:last-child){border-bottom:0;padding-right:0;}
+.sdk-home .comparison-table tbody tr>th{grid-column:1/-1;padding-bottom:0;}
+.sdk-home .comparison-table thead tr>th:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+}
 }
