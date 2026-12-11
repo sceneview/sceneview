@@ -100,7 +100,8 @@ jobs:
           extra=""
           case "${{ matrix.agp }}" in 9.*) extra="-Pandroid.builtInKotlin=false -Pandroid.newDsl=false";; esac
           set +e
-          gradle :app:assembleDebug --stacktrace $extra \
+          # Reruns only on a Maven 429 or an unresolved plugin before any task ran (#5584).
+          bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --stacktrace $extra \
             -Psv=${{ matrix.sv }} -Pagp=${{ matrix.agp }} -Pkotlin=${{ matrix.kotlin }} \
             -Psdk=${{ matrix.sdk }} -Pjvm=${{ matrix.jvm }} -Pbom=${{ matrix.bom }} \
             -Pactivity=${{ matrix.activity }} 2>&1 | tee build.log
@@ -151,5 +152,5 @@ jobs:
       - name: Build the consumer app on this branch
         working-directory: tools/consumer-floor
         run: |
-          gradle :app:assembleDebug --stacktrace -Pandroid.builtInKotlin=false -Pandroid.newDsl=false \
+          bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --stacktrace -Pandroid.builtInKotlin=false -Pandroid.newDsl=false \
             -Psv=$BASE_VERSION-branch -Pcore=$BASE_VERSION
