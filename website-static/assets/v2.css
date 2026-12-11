@@ -1077,6 +1077,17 @@ main>.page-intro{max-width:min(var(--grid),calc(100% - var(--gutter) * 2));}
 .sdk-home .code-bar button{color:var(--text);background:var(--surface-raised);border:1px solid var(--outline);border-radius:999px;padding:6px 14px;min-height:36px;}
 @media(max-width:480px){.sdk-home .code-bar{flex-wrap:wrap;gap:var(--space-8);}}
 .tok-fn{color:#60A5FA;}.tok-kw{color:#38BDF8;}.tok-prop{color:#C084FC;}.tok-ident{color:#93C5FD;}
+/* Keep the same syntax hues readable on the light code surface. */
+:root[data-theme="light"] .tok-fn{color:#0767DE;}
+:root[data-theme="light"] .tok-kw{color:#0673A4;}
+:root[data-theme="light"] .tok-prop{color:#942EFA;}
+:root[data-theme="light"] .tok-ident{color:#0469D9;}
+@media(prefers-color-scheme:light){
+:root:not([data-theme="dark"]) .tok-fn{color:#0767DE;}
+:root:not([data-theme="dark"]) .tok-kw{color:#0673A4;}
+:root:not([data-theme="dark"]) .tok-prop{color:#942EFA;}
+:root:not([data-theme="dark"]) .tok-ident{color:#0469D9;}
+}
 }
 @layer components {
 [data-built-apps] .app-shot{display:block;width:auto;max-width:100%;height:390px;aspect-ratio:auto;object-fit:contain;margin:8px auto 24px;padding:0;background:#0B0F1A;border:4px solid #162036;border-radius:22px;box-shadow:0 0 0 1px #2B3B58,0 14px 32px rgba(2,4,12,.45);}
