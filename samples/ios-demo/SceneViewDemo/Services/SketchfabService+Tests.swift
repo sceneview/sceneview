@@ -14,12 +14,12 @@ final class SketchfabServiceTests: XCTestCase {
     func testDownloadURLPath() async throws {
         let service = SketchfabService()
         let url = service.buildURL(
-            path: "models/abc123/download",
+            path: "models/0123456789abcdef0123456789abcdef/download",
             queryItems: []
         )
         XCTAssertEqual(
             url?.absoluteString,
-            "https://api.sketchfab.com/v3/models/abc123/download"
+            "\(SketchfabConfig.SKETCHFAB_PROXY_BASE_URL)models/0123456789abcdef0123456789abcdef/download"
         )
 
         let searchURL = service.buildURL(
@@ -32,7 +32,7 @@ final class SketchfabServiceTests: XCTestCase {
             ]
         )
         XCTAssertNotNil(searchURL)
-        XCTAssertTrue(searchURL!.absoluteString.hasPrefix("https://api.sketchfab.com/v3/search?"))
+        XCTAssertTrue(searchURL!.absoluteString.hasPrefix("\(SketchfabConfig.SKETCHFAB_PROXY_BASE_URL)search?"))
         let query = searchURL!.query ?? ""
         XCTAssertTrue(query.contains("type=models"))
         XCTAssertTrue(query.contains("q=car"))
@@ -45,13 +45,9 @@ final class SketchfabServiceTests: XCTestCase {
     /// search-response fixture (`SketchfabSearchFixture`), so this exercises
     /// request construction, JSON decoding and model mapping with no live
     /// network and no real API key — a TLS hiccup or an outage on Sketchfab's
-    /// side can no longer fail an unrelated PR (#3811). `SKETCHFAB_API_KEY` is
-    /// only set here to satisfy `SketchfabService`'s missing-key guard before
-    /// the (stubbed) transport is ever reached; the value itself is never
-    /// sent anywhere real. Mirrors the existing `init(session:)` /
-    /// `protocolClasses` seams the #2663 regression pin above already uses.
+    /// side can no longer fail an unrelated PR (#3811). The stub simulates
+    /// the public proxy; no API key is installed in the process environment.
     func testSearchReturnsResults() async throws {
-        setenv("SKETCHFAB_API_KEY", "test-fixture-key-not-live", 1)
         SearchStubURLProtocol.reset(json: SketchfabSearchFixture.carSearchResponseJSON)
 
         let configuration = URLSessionConfiguration.ephemeral
@@ -59,6 +55,8 @@ final class SketchfabServiceTests: XCTestCase {
         let service = SketchfabService(session: URLSession(configuration: configuration))
 
         let results = try await service.search(query: "car", limit: 5)
+        XCTAssertNil(SearchStubURLProtocol.lastRequest?.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertEqual(SearchStubURLProtocol.lastRequest?.url?.host, SketchfabConfig.baseURL.host)
         XCTAssertEqual(results.count, 2, "Expected the two models from the recorded fixture")
         guard let first = results.first else { return }
         XCTAssertEqual(first.uid, "fixture-car-0001")
@@ -73,32 +71,22 @@ final class SketchfabServiceTests: XCTestCase {
         XCTAssertNil(second.tags)
     }
 
-    /// Online: real round-trip against the live Sketchfab API. Opt-in only —
-    /// gated behind `SKETCHFAB_LIVE_INTEGRATION_TEST=1`, which the CI iOS
-    /// workflow (`.github/workflows/ios.yml`) never sets, so this can never
-    /// fail an unrelated PR the way the unconditional live call used to
-    /// (#3811). Run it locally with a real key when validating the live
-    /// integration:
-    ///
-    ///   SKETCHFAB_LIVE_INTEGRATION_TEST=1 SKETCHFAB_API_KEY=<token> \
-    ///     xcodebuild test -scheme SceneViewDemo ...
-    func testLiveSearchReturnsResults() async throws {
-        try XCTSkipUnless(
-            ProcessInfo.processInfo.environment["SKETCHFAB_LIVE_INTEGRATION_TEST"] == "1",
-            "Live Sketchfab integration test is opt-in — set SKETCHFAB_LIVE_INTEGRATION_TEST=1 to run it"
-        )
-        try XCTSkipIf(
-            SketchfabConfig.apiKey == nil,
-            "SKETCHFAB_API_KEY not set — skipping live network test"
-        )
-        let service = SketchfabService()
-        let results = try await service.search(query: "car", limit: 5)
-        XCTAssertGreaterThan(results.count, 0, "Expected at least one model for 'car'")
-        if let first = results.first {
-            XCTAssertFalse(first.uid.isEmpty)
-            XCTAssertFalse(first.name.isEmpty)
-        }
+    /// Signed download URLs are JSON from the proxy; the file itself stays on the CDN.
+    func testDownloadURLUsesProxyWithoutAuthorization() async throws {
+        SearchStubURLProtocol.reset(json: Data("""
+        {"usdz":{"url":"https://cdn.invalid/model.usdz?signed=fixture","size":100,"expires":60}}
+        """.utf8))
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [SearchStubURLProtocol.self]
+        let service = SketchfabService(session: URLSession(configuration: configuration))
+        let url = try await service.downloadURL(for: "0123456789abcdef0123456789abcdef")
+        XCTAssertEqual(url.absoluteString, "https://cdn.invalid/model.usdz?signed=fixture")
+        let request = try XCTUnwrap(SearchStubURLProtocol.lastRequest)
+        XCTAssertEqual(request.url?.path, "/v3/models/0123456789abcdef0123456789abcdef/download")
+        XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "application/json")
     }
+
 }
 
 // MARK: - SearchStubURLProtocol
@@ -115,10 +103,12 @@ private final class SearchStubURLProtocol: URLProtocol {
     /// requests.
     nonisolated(unsafe) static var json = Data()
     nonisolated(unsafe) static var statusCode = 200
+    nonisolated(unsafe) static var lastRequest: URLRequest?
 
     static func reset(json: Data, statusCode: Int = 200) {
         self.json = json
         self.statusCode = statusCode
+        self.lastRequest = nil
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -126,6 +116,7 @@ private final class SearchStubURLProtocol: URLProtocol {
     override func stopLoading() {}
 
     override func startLoading() {
+        Self.lastRequest = request
         guard let client else { return }
         let url = request.url ?? URL(string: "https://stub.invalid")!
         let response = HTTPURLResponse(

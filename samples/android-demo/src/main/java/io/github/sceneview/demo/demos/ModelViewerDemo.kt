@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -124,6 +125,7 @@ import io.github.sceneview.demo.ui.GlassActionPill
 import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import io.github.sceneview.demo.ui.viewer.CatalogueShelf
 import io.github.sceneview.demo.ui.viewer.AnimationBar
+import io.github.sceneview.demo.ui.viewer.humanizeAnimationClipName
 import io.github.sceneview.demo.ui.viewer.EnvironmentSheet
 import io.github.sceneview.demo.ui.viewer.ModelPickerSheet
 import io.github.sceneview.demo.ui.viewer.ModelThumbnails
@@ -559,9 +561,8 @@ internal enum class ModelViewerMode(val label: String, val analyticsMode: String
     Multi("Multi-Model", "multi_model");
 
     companion object {
-        /** Keep launch-tab indices stable; a keyless Park request falls back to Single. */
-        fun available(apiKey: String? = SketchfabConfig.apiKey): List<ModelViewerMode> =
-            if (apiKey == null) listOf(Single) else entries
+        /** Keep launch-tab indices stable. All scenes are available through the proxy. */
+        fun available(): List<ModelViewerMode> = entries
     }
 }
 
@@ -737,6 +738,7 @@ private fun SingleModelSection(
     }
 
     val context = LocalContext.current
+    val resources = LocalResources.current
     val arSupported by produceState<Boolean?>(initialValue = homeState?.arSupported, context) {
         var availability = ArCoreApk.getInstance().checkAvailability(context)
         repeat(20) {
@@ -917,7 +919,11 @@ private fun SingleModelSection(
             presentedInstance = staged
             val animator = staged.animator
             animationNames = (0 until animator.animationCount).map {
-                animator.getAnimationName(it).takeIf(String::isNotBlank) ?: "Clip ${it + 1}"
+                humanizeAnimationClipName(
+                    animator.getAnimationName(it),
+                    it,
+                    fallback = resources.getString(R.string.viewer_animation_clip_fallback, it + 1),
+                )
             }
             homeState?.animationNames = animationNames
         }
@@ -1267,7 +1273,7 @@ private fun SingleModelSection(
             val clampedSliderDistance = (sliderDistance ?: autoFitRadius)
                 .coerceIn(autoFitRadius * VIEWER_MIN_ZOOM_FACTOR, autoFitRadius * VIEWER_MAX_ZOOM_FACTOR)
             LabeledSlider(
-                label = "Camera distance",
+                label = stringResource(R.string.viewer_camera_distance),
                 value = clampedSliderDistance,
                 onValueChange = {
                     setDistance(it)
@@ -1278,35 +1284,27 @@ private fun SingleModelSection(
                     renderInvalidator.requestRender()
                 },
                 valueRange = (autoFitRadius * VIEWER_MIN_ZOOM_FACTOR)..(autoFitRadius * VIEWER_MAX_ZOOM_FACTOR),
-                valueText = "%.2f m".format(Locale.US, clampedSliderDistance),
+                valueText = "%.1f×".format(Locale.US, clampedSliderDistance / autoFitRadius.coerceAtLeast(0.001f)),
             )
             Row(Modifier.fillMaxWidth().toggleable(spinScene) { spinScene = it }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Spin scene")
+                Text(stringResource(R.string.viewer_spin_scene))
                 Switch(spinScene, null)
             }
         },
-        // Dock order reads left to right as the questions a viewer answers: *what* am I
-        // looking at, *under what light*, *does it move*, and *put it back where it was*
-        // (#3402). Every icon changed with it. `ViewInAr` outlined was "Models" while
-        // `ViewInAr` filled was the AR accent right beside it — the same cube twice, which
-        // is what made the row unreadable; `Category` (three solids) says "pick a model"
-        // and leaves the cube to mean AR. `CenterFocusStrong`'s reticle read as a zoom or
-        // a camera-focus control, so Recenter is `RestartAlt` — an action, not a viewfinder.
-        // Animate is `PlayCircle`, iOS's `play.circle`: the same action wears the same glyph.
         dock = listOf(
-            DockItem(Icons.Outlined.Category, "Models", {
+            DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {
                 if (homeState != null && !homeStagePresented.value) return@DockItem
                 modelSheetOpen = true; logControl("models")
             }),
-            DockItem(Icons.Outlined.WbSunny, if (homeState != null) stringResource(R.string.home_scene_light) else "Lighting", {
+            DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {
                 if (homeState != null && !homeStagePresented.value) return@DockItem
                 environmentSheetOpen = true; logControl("lighting")
             }),
-        ) + (if (animationNames.isNotEmpty()) listOf(DockItem(Icons.Outlined.PlayCircle, "Animate", {
+        ) + (if (animationNames.isNotEmpty()) listOf(DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {
             if (homeState != null && !homeStagePresented.value) return@DockItem
             animationBarOpen = !animationBarOpen; logControl("animate")
         }, selected = animationBarOpen)) else emptyList()) +
-            listOf(DockItem(Icons.Outlined.RestartAlt, if (homeState != null) stringResource(R.string.demo_settings_reset) else "Recenter", {
+            listOf(DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.demo_settings_reset), {
                 if (homeState != null && !homeStagePresented.value) return@DockItem
                 logControl("recenter")
                 roundTripRef.value?.recenter()
@@ -1439,10 +1437,10 @@ private fun SingleModelSection(
             (openedFile != null || selectedModel.assetPath != null), inlineLabel = homeState != null),
         chromeToggleOnTap = homeState == null,
         qaCleanHomeFrame = homeState != null && DemoSettings.qaCleanHomeFrame,
-        // The Lighting sheet is glass (#3827): the dock would show through it.
+        // The Lighting sheet is opaque (`surfaceContainer`) with no dimming scrim; on Home, Settings
+        // is also opaque so the bottom navigation bar (`3D | AR | About`) cannot bleed behind it.
         dockHidden = environmentSheetOpen,
-        // The showroom follows the theme — a white studio in light, a charcoal one in dark — so
-        // the glass over it does too.
+        opaqueSheet = homeState != null,
         themedStage = true,
     ) {
         // The scene fills the viewport edge to edge; the chrome floats over it. Framing
@@ -2348,7 +2346,7 @@ private fun MultiModelSection(
     // — [AssetSourceProbe] owns that rule and explains why. The evidence that earned it
     // came from THIS section: on the QA emulator (2026-07-28, key configured) all four
     // slots staged out of `cache/sketchfab/fallback/`, the download endpoint answering
-    // 429, and this section's first cut read `SketchfabConfig.apiKey == null` and
+    // 429, and this section's first cut inferred the origin from key configuration and
     // labelled that exact scene "Streamed (cached)" (#2933).
     //
     // `allLoaded` watches the INSTANCES while the probe's fallback branch watches the
@@ -2364,7 +2362,7 @@ private fun MultiModelSection(
     } else {
         AssetSourceProbe.ofAll(
             resolvedFiles = files,
-            hasApiKey = SketchfabConfig.apiKey != null,
+            hasApiKey = SketchfabConfig.isAvailable,
             loaded = allLoaded,
         )
     }

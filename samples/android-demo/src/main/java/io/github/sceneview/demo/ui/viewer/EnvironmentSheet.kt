@@ -41,9 +41,11 @@ data class ViewerEnvironment(val assetPath: String, val displayName: String) { v
  * The viewer's Lighting sheet.
  *
  * [onCoveredHeightChange] reports how much of the screen the sheet covers, from the bottom edge
- * (#4053): the sheet is glass so the model can be watched while it re-lights, and the viewer
- * re-frames the model into the band above it. It is where the sheet settles ([settledSheetCover]),
- * not its animated offset, so the camera eases once there instead of chasing its slide-in.
+ * (#4053): the sheet keeps `NoScrim` so the model can be watched while it re-lights over an
+ * opaque `surfaceContainer` fill (keeping the bottom navigation bar from bleeding through), and
+ * the viewer re-frames the model into the band above it. It is where the sheet settles
+ * ([settledSheetCover]), not its animated offset, so the camera eases once there instead of
+ * chasing its slide-in.
  */
 @Composable fun EnvironmentSheet(
     environments: List<ViewerEnvironment>, selectedPath: String, intensity: Float, showEnvironment: Boolean,
@@ -63,13 +65,14 @@ data class ViewerEnvironment(val assetPath: String, val displayName: String) { v
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         modifier = Modifier.onSizeChanged { measured = with(density) { it.height.toDp() } },
-        // Glass, no scrim (#3827): the point of this sheet is to watch the model re-light,
-        // and an opaque sheet over a dimming scrim hid the model while you changed it.
-        containerColor = DemoSheetDefaults.glassContainerColor(),
+        // Opaque surface container with no dimming scrim (#3827 + demo-wave-1 D-02): keeps the
+        // live 3D model bright above the sheet while occluding the bottom NavigationBar behind
+        // Reset lighting.
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         scrimColor = DemoSheetDefaults.NoScrim,
         shape =RoundedCornerShape(topStart = SceneViewTokens.Radius.xl, topEnd = SceneViewTokens.Radius.xl),
     ) {
-        Text("Lighting", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md))
+        Text(stringResource(R.string.viewer_lighting_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md))
         // The row is almost always wider than the viewport (7 bundled environments at
         // `viewerEnvironmentTile` + `Space.sm` apiece), so it always needs a scroll hint.
         // A plain `fillMaxWidth()` viewport leaves that to chance: on this sheet's own

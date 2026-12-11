@@ -144,19 +144,13 @@ jobs:
         run: echo "$KEYSTORE_BASE64" | base64 -d > samples/android-demo/release.keystore
 
       # Same pre-flight guards as play-store.yml: these builds land on a real
-      # device (the maintainer's), so a blank ARCore / Sketchfab key must fail
+      # device (the maintainer's), so a blank ARCore key must fail
       # loudly here, not silently on the phone (#1177, #1909, #2095).
       - name: Verify ARCore Cloud key wiring (#1177)
         if: steps.guard.outputs.skip != 'true'
         env:
           ARCORE_API_KEY: ${{ secrets.ARCORE_API_KEY }}
         run: bash .claude/scripts/verify-arcore-key.sh
-
-      - name: Verify Sketchfab API key wiring (#1909, #2095)
-        if: steps.guard.outputs.skip != 'true'
-        env:
-          SKETCHFAB_API_KEY: ${{ secrets.SKETCHFAB_API_KEY }}
-        run: bash .claude/scripts/verify-sketchfab-key.sh
 
       # Firebase (Analytics, Crashlytics, Messaging) for the demo app only. The
       # secret is the base64 of a google-services.json carrying both clients
@@ -186,8 +180,6 @@ jobs:
           SCENEVIEW_DEMO_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
           # Required for Streetscape Geometry / Geospatial / Cloud Anchors demos.
           ARCORE_API_KEY: ${{ secrets.ARCORE_API_KEY }}
-          # Explore tab's Sketchfab gallery (see play-store.yml).
-          SKETCHFAB_API_KEY: ${{ secrets.SKETCHFAB_API_KEY }}
         run: |
           build_aab() {
             ./gradlew :samples:android-demo:bundleRelease \
