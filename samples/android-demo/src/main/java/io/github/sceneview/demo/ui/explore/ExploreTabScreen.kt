@@ -841,17 +841,9 @@ internal object ExploreTestTags {
 /**
  * Defensive banner shown in the Explore tab when Sketchfab is unavailable.
  *
- * Two cases, distinguished by [keyRejected]:
- *  - [keyRejected] == `false` — [SketchfabConfig.apiKey] is `null`: the build
- *    shipped without a `SKETCHFAB_API_KEY` secret (#1909).
- *  - [keyRejected] == `true`  — the key is present but the API rejected it with
- *    HTTP 401/403 (revoked, wrong scope, typo, or a rate-limit burst) (#2095).
- *
- * The banner is intentionally outlined (neutral container) rather than error-
- * colored — the app is degraded but functional: the curated samples + category
- * grid + recent searches all still work. Tapping the banner surfaces a short
- * dialog explaining the situation + the `local.properties` workaround for
- * contributors building from source.
+ * [keyRejected] distinguishes a proxy authorization failure (HTTP 401/403)
+ * from other unavailability. Curated samples, categories and other sources
+ * remain usable while the online catalog is unavailable.
  */
 @Composable
 private fun SketchfabDisabledBanner(keyRejected: Boolean = false) {

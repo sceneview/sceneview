@@ -216,7 +216,6 @@ final class ExploreSearchModel {
         if let sketchfab = error as? SketchfabError {
             switch sketchfab {
             case .requestFailed(let status): return status == 401 || status == 403
-            case .missingApiKey: return true
             default: return false
             }
         }

@@ -37,17 +37,6 @@ if (arcoreApiKey.isEmpty()) {
     arcoreApiKey = loadFromLocalProperties("ARCORE_API_KEY")
 }
 
-// SKETCHFAB_API_KEY env var -> local.properties `sketchfab.api.key`. Injected
-// into BuildConfig so SketchfabService can authenticate against
-// api.sketchfab.com. Empty => Sketchfab features stay disabled
-// (SketchfabConfig.apiKey returns null, the service throws MissingApiKey).
-// TODO V1.1: route requests via a backend proxy so end-users never see
-// the master key in the APK. See SketchfabConfig.kt.
-def sketchfabApiKey = System.getenv("SKETCHFAB_API_KEY") ?: ""
-if (sketchfabApiKey.isEmpty()) {
-    sketchfabApiKey = loadFromLocalProperties("sketchfab.api.key")
-}
-
 // `-PdemoPlainDebug=true`: build the debug variant as the plain public demo —
 // application id `io.github.sceneview.demo`, label "SceneView", store icon —
 // instead of the side-by-side QA app (see the `debug` build type). CI does not
@@ -131,7 +120,6 @@ android {
 
         // The key MUST NEVER be committed — see the resolution block above.
         manifestPlaceholders["arcoreApiKey"] = arcoreApiKey
-        buildConfigField "String", "SKETCHFAB_API_KEY", "\"${sketchfabApiKey}\""
         // The home hero keys a rung that crashed in a driver to the Filament that failed there.
         buildConfigField "String", "FILAMENT_VERSION", "\"${libs.versions.filament.get()}\""
     }
@@ -342,17 +330,9 @@ androidComponents {
 
 // Build-time fail-loud guard for store secrets (#1915).
 //
-// An empty SKETCHFAB_API_KEY / ARCORE_API_KEY compiles silently — Gradle is
-// happy with `""` — and ships a store APK whose Sketchfab carousels are
-// invisible and whose Streetscape / Geospatial / Cloud Anchor demos are
-// disabled, with nothing surfacing the cause. That is the exact silent-fail
-// class that caused #1909 (empty carousels on Play Store for weeks).
-//
-// Refuse to assemble a RELEASE variant when either secret is empty. Debug
-// builds stay permissive — developers without the keys still need to compile.
-// Forks / PRs from forks (no access to org secrets) opt out by setting
-// `SV_ALLOW_MISSING_SECRETS=1` in the environment, or pass
-// `-PSV_ALLOW_MISSING_SECRETS=1` on the Gradle command line.
+// ARCORE_API_KEY is the only store secret required by the app. Sketchfab
+// authentication belongs to tools/sketchfab-proxy and never enters a build.
+// Forks may opt out with SV_ALLOW_MISSING_SECRETS=1 as before.
 //
 // AGP 9 removed the legacy `android { applicationVariants }` container this used
 // to iterate, so the guard now hangs off the release assemble task by name. This
@@ -368,9 +348,6 @@ tasks.matching { it.name == "assembleRelease" }.configureEach { assembleTask ->
             return
         }
         def missing = []
-        if (sketchfabApiKey == null || sketchfabApiKey.trim().isEmpty()) {
-            missing << "SKETCHFAB_API_KEY"
-        }
         if (arcoreApiKey == null || arcoreApiKey.trim().isEmpty()) {
             missing << "ARCORE_API_KEY"
         }
@@ -379,15 +356,15 @@ tasks.matching { it.name == "assembleRelease" }.configureEach { assembleTask ->
                     "Release build refusing to ship without store secrets: " +
                     "${missing.join(', ')}.\n" +
                     "  An empty key compiles silently and ships a store APK with\n" +
-                    "  invisible Sketchfab carousels / disabled AR Geospatial demos\n" +
+                    "  disabled AR Geospatial demos\n" +
                     "  (the #1909 silent-fail class).\n" +
                     "  Fix: set the missing secret(s) as environment variables\n" +
                     "  (CI: GitHub Secrets), or in the repo-root local.properties\n" +
-                    "  (SKETCHFAB_API_KEY -> sketchfab.api.key, ARCORE_API_KEY -> ARCORE_API_KEY).\n" +
+                    "  (ARCORE_API_KEY -> ARCORE_API_KEY).\n" +
                     "  Forks without org secrets: pass -PSV_ALLOW_MISSING_SECRETS=1\n" +
                     "  or export SV_ALLOW_MISSING_SECRETS=1 to override.")
         }
-        logger.lifecycle("✅ Release secret guard (#1915): SKETCHFAB_API_KEY + ARCORE_API_KEY present.")
+        logger.lifecycle("✅ Release secret guard (#1915): ARCORE_API_KEY present.")
     }
 }
 
