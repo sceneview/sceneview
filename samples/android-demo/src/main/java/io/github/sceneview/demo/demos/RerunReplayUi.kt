@@ -157,6 +157,8 @@ internal fun SheetFigureRow(label: String, value: String, modifier: Modifier = M
  */
 @Composable
 private fun LayerRow(layer: RerunLayer, value: String?, session: ArDebugSession) {
+    val label = stringResource(layer.label)
+    val hint = stringResource(layer.hint)
     val on = session.isVisible(layer.group)
     Row(
         modifier = Modifier
@@ -164,7 +166,7 @@ private fun LayerRow(layer: RerunLayer, value: String?, session: ArDebugSession)
             .toggleable(value = on, role = Role.Switch) { session.toggle(layer.group) }
             .heightIn(min = SceneViewTokens.Layout.touchTarget)
             .padding(vertical = Space.xs)
-            .semantics { contentDescription = listOfNotNull(layer.label, value, layer.hint).joinToString(", ") }
+            .semantics { contentDescription = listOfNotNull(label, value, hint).joinToString(", ") }
             .testTag(RERUN_LAYER_ROW_TAG + layer.group.name),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
@@ -172,12 +174,12 @@ private fun LayerRow(layer: RerunLayer, value: String?, session: ArDebugSession)
         LayerSwatch(layer.group, on)
         Column(Modifier.weight(1f)) {
             Text(
-                text = layer.label,
+                text = label,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = layer.hint,
+                text = hint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

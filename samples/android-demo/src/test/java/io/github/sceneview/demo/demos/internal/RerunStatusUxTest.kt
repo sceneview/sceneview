@@ -47,9 +47,9 @@ class RerunStatusUxTest {
 
     @Test
     fun `the intro is one plain sentence`() {
-        assertPlain(RERUN_INTRO)
-        assertEquals(1, RERUN_INTRO.count { it == '.' })
-        assertTrue(RERUN_INTRO.endsWith("."))
+        assertPlain(EnglishDemoStrings.get(RERUN_INTRO))
+        assertEquals(1, EnglishDemoStrings.get(RERUN_INTRO).count { it == '.' })
+        assertTrue(EnglishDemoStrings.get(RERUN_INTRO).endsWith("."))
     }
 
     @Test

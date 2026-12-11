@@ -114,7 +114,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
     // Inspection mode (Android Studio @Preview pane, Robolectric tests): bypass the
     // Filament-backed body BEFORE rememberEngine(), which needs .so files LayoutLib lacks.
     if (LocalInspectionMode.current) {
-        DemoPreviewPlaceholder(title = "Lines & Paths", onBack = onBack)
+        DemoPreviewPlaceholder(title = stringResource(R.string.demo_lines_paths_title), onBack = onBack)
         return
     }
 

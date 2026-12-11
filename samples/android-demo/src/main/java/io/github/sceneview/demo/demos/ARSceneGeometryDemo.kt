@@ -1,11 +1,12 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.demoStrings
+
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -137,6 +138,7 @@ fun ARStreetscapeDemo(onBack: () -> Unit) = GeospatialPermissionGate(
     approximateReason = stringResource(R.string.demo_ar_scene_mesh_streetscape_approximate),
     onBack = onBack,
 ) {
+    val sessionStrings = demoStrings()
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
@@ -235,13 +237,13 @@ fun ARStreetscapeDemo(onBack: () -> Unit) = GeospatialPermissionGate(
                 playbackDataset = arPlaybackDataset,
                 planeRenderer = false,
                 sessionConfiguration = { session, config ->
-                    configureStreetscapeGeometry(TAG, session, config, state)
+                    configureStreetscapeGeometry(TAG, session, config, state, sessionStrings)
                 },
                 onSessionFailed = { exception ->
                     Log.e(TAG, "AR session failed", exception)
                     // Map to friendly copy (#2349) — never surface the raw
                     // "FatalException" class name to the user.
-                    state.sessionError = friendlyArSessionError(exception)
+                    state.sessionError = friendlyArSessionError(exception, sessionStrings)
                 },
                 onSessionFailure = { failure -> state.onSessionFailure(failure) },
                 onARCoreAvailability = {
@@ -658,6 +660,7 @@ private fun configureStreetscapeGeometry(
     session: Session,
     config: Config,
     state: SceneGeometryState,
+    strings: io.github.sceneview.demo.common.DemoStrings,
 ) {
     val geospatialOk = runCatching {
         session.isGeospatialModeSupported(Config.GeospatialMode.ENABLED)
@@ -666,7 +669,7 @@ private fun configureStreetscapeGeometry(
         false
     }
     if (!geospatialOk) {
-        state.geospatialUnavailable = "Scene geometry isn't available here"
+        state.geospatialUnavailable = strings.get(R.string.geometry_unavailable)
         Log.w(tag, "Geospatial mode unsupported — running plain AR session")
         config.planeFindingMode = Config.PlaneFindingMode.DISABLED
         return
@@ -680,7 +683,7 @@ private fun configureStreetscapeGeometry(
         // then fails at configure() time with an IllegalStateException. Surface a readable
         // message instead of a hard crash.
         Log.w(tag, "Geospatial config failed — falling back", error)
-        state.geospatialUnavailable = "Scene geometry couldn't start"
+        state.geospatialUnavailable = strings.get(R.string.geometry_failed)
         config.geospatialMode = Config.GeospatialMode.DISABLED
         config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.DISABLED
         config.planeFindingMode = Config.PlaneFindingMode.DISABLED

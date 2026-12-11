@@ -1169,7 +1169,7 @@ private fun RerunReplayScreen(
     // The session on screen as open files: .rrd, .glb and .ply, written on the phone.
     val export = DockItem(
         icon = Icons.Rounded.IosShare,
-        label = RerunExportFormat.DOCK_LABEL,
+        label = stringResource(RerunExportFormat.DOCK_LABEL),
         caption = RerunExportFormat.DOCK_CAPTION,
         onClick = onExport,
         enabled = media != null,
@@ -1399,7 +1399,7 @@ private fun RerunSheet(head: (@Composable () -> Unit)? = null) {
         Spacer(Modifier.size(Space.md))
     }
     Text(
-        text = RERUN_REPLAY_INTRO,
+        text = stringResource(RERUN_REPLAY_INTRO),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -2513,7 +2513,7 @@ private fun RerunSetupSection() {
         )
         // What streaming does, under its own heading: it is the advanced path, not the demo.
         Text(
-            text = RERUN_INTRO,
+            text = stringResource(RERUN_INTRO),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -79,7 +79,7 @@
     <string name="samples_back">Retour</string>
     <string name="samples_chip_preview">Aperçu</string>
     <string name="samples_chip_soon">Bientôt</string>
-    <string name="samples_chip_in_review">En révision</string>
+    <string name="samples_chip_in_review">À tester</string>
     <string name="samples_chip_new">Nouveau</string>
     <string name="samples_chip_updated">Mise à jour</string>
     <plurals name="show_more_count">
@@ -163,7 +163,7 @@
     <string name="settings_usage_statistics_supporting_on">Partage des statistiques d’utilisation des démos et des rapports d’erreur. Le désactiver réinitialise l’identifiant d’analyse et supprime les rapports non envoyés.</string>
     <string name="consent_privacy_policy">Politique de confidentialité</string>
     <string name="settings_notifications_title">Notifications</string>
-    <string name="settings_notifications_supporting">Nouveaux démos et sorties, quelques fois par mois au maximum.</string>
+    <string name="settings_notifications_supporting">Nouvelles démos et versions, quelques fois par mois au maximum.</string>
     <string name="team_card_title">Votre équipe utilise SceneView ?</string>
     <string name="team_card_body">Indiquez le nom de votre application. Avec votre accord, nous l’ajoutons à la vitrine des applications en production. En cas de problème, vous pouvez contacter directement le mainteneur.</string>
     <string name="team_card_mail">Nous écrire</string>
@@ -175,7 +175,7 @@
     <string name="push_prompt_notify_me">M’informer</string>
     <string name="push_prompt_not_now">Pas maintenant</string>
     <string name="notification_channel_whats_new">Nouveautés</string>
-    <string name="notification_channel_whats_new_description">Nouveaux démos et versions de la démo SceneView.</string>
+    <string name="notification_channel_whats_new_description">Nouvelles démos et versions de l’application SceneView.</string>
     <string name="push_default_title">Nouveau dans la démo SceneView</string>
     <string name="push_default_body">Une nouvelle démo est disponible. Appuyez pour l’essayer.</string>
     <string name="about_source_title">Source sur GitHub</string>
@@ -209,12 +209,12 @@
     <string name="demo_content_failed">Une partie de cette scène n\'a pas pu se charger. Revenez au catalogue et rouvrez cette démo pour réessayer.</string>
     <string name="demo_loading_generic">Chargement…</string>
     <string name="demo_settings_title">Paramètres</string>
-    <string name="demo_settings_fab_cd">Paramètres de démonstration</string>
+    <string name="demo_settings_fab_cd">Paramètres de la démo</string>
     <string name="demo_more_options_cd">Plus d\'options</string>
     <string name="demo_full_screen_cd">Plein écran</string>
     <string name="demo_full_screen_exit_cd">Quitter le plein écran</string>
     <string name="demo_settings_reset">Réinitialiser</string>
-    <string name="demo_settings_reset_cd">Réinitialiser les paramètres de démonstration aux valeurs par défaut</string>
+    <string name="demo_settings_reset_cd">Rétablir les paramètres par défaut de la démo</string>
     <string name="demo_settings_close_cd">Fermer les paramètres</string>
     <string name="demo_reset_action">Réinitialiser la démo</string>
     <string name="demo_reset_cd">Réinitialiser cette démo à son état initial</string>

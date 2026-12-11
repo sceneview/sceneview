@@ -278,7 +278,7 @@ fun LightingDemo(onBack: () -> Unit) {
     // only by the sun (`DynamicSkyNode`, in the scene's own scope), the status pill and the slider.
     val sunSkyFile by remember { derivedStateOf { LightingStage.skyEnvironmentFor(hour).file } }
     val sunFadeSkyTint by remember { derivedStateOf { LightingStage.stageFadeSkyTint(hour) } }
-    val sunStatus by remember {
+    val sunStatus by remember(lightingStrings) {
         derivedStateOf { "%.1f".format(Locale.US, hour) to LightingStage.periodLabel(hour, lightingStrings) }
     }
     val environmentFile = when (rig) {

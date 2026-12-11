@@ -3,7 +3,7 @@
     <string name="demo_ar_rerun_object_size_caption">Longueur × profondeur × hauteur</string>
     <string name="demo_ar_rerun_object_too_large">Trop grand pour une boîte</string>
     <string name="demo_ar_rerun_object_too_large_caption">Appuyez sur un seul meuble</string>
-    <string name="demo_ar_rerun_title">Scan 3D</string>
+    <string name="demo_ar_rerun_title">3D Scan</string>
     <string name="demo_ar_rerun_subtitle">Déplacez-vous dans un espace et regardez-le prendre forme en 3D</string>
     <string name="demo_ar_rerun_recenter">Retour à votre position</string>
     <string name="demo_ar_rerun_recenter_description">Suivez à nouveau votre position</string>

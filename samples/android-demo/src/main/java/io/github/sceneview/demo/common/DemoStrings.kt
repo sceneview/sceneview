@@ -3,6 +3,7 @@ package io.github.sceneview.demo.common
 import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 
@@ -18,6 +19,7 @@ fun Resources.demoStrings(): DemoStrings = DemoStrings { id, arguments ->
 @Composable
 fun demoStrings(): DemoStrings {
     // Subscribe to locale changes even when the Resources instance is retained.
-    LocalConfiguration.current
-    return LocalContext.current.resources.demoStrings()
+    val configuration = LocalConfiguration.current
+    val resources = LocalContext.current.resources
+    return remember(resources, configuration) { resources.demoStrings() }
 }

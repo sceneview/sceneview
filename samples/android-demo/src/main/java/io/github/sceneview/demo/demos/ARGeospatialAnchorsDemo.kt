@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.demoStrings
+
 
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.Manifest
@@ -8,7 +10,6 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
-import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -391,6 +392,7 @@ private fun GeospatialSection(
     mode: GeospatialAnchorMode,
     onModeChange: (GeospatialAnchorMode) -> Unit,
 ) {
+    val sessionStrings = demoStrings()
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
@@ -603,20 +605,20 @@ private fun GeospatialSection(
                 // Geospatial needs no plane detection; it only costs tracking budget.
                 config.planeFindingMode = Config.PlaneFindingMode.DISABLED
                 if (!supported) {
-                    geospatialUnavailable = "This phone doesn't support Geospatial anchors."
+                    geospatialUnavailable = sessionStrings.get(R.string.geospatial_unavailable)
                     return@ARSceneView
                 }
                 runCatching { config.geospatialMode = Config.GeospatialMode.ENABLED }
                     .onFailure { error ->
                         Log.w(TAG, "Geospatial config failed", error)
-                        geospatialUnavailable = "Geospatial couldn't start on this phone."
+                        geospatialUnavailable = sessionStrings.get(R.string.geospatial_failed)
                         config.geospatialMode = Config.GeospatialMode.DISABLED
                     }
             },
             onSessionCreated = { session -> arSession = session },
             onSessionFailed = { exception ->
                 Log.e(TAG, "AR session failed", exception)
-                sessionError = friendlyArSessionError(exception)
+                sessionError = friendlyArSessionError(exception, sessionStrings)
             },
             onSessionFailure = { failure ->
                 if (sessionState.onFailure(failure)) {
@@ -801,13 +803,9 @@ private fun GeospatialExplainer(mode: GeospatialAnchorMode) {
     Text(
         text = when (mode) {
             GeospatialAnchorMode.Terrain ->
-                "Terrain anchors sit on Google's outdoor ground model, placed by latitude and " +
-                    "longitude — no plane detection. Stand outside, drop one, walk away: it " +
-                    "stays at that spot."
+                stringResource(R.string.geospatial_terrain_explainer)
             GeospatialAnchorMode.Rooftop ->
-                "Rooftop anchors sit on the building at that latitude and longitude, or on the " +
-                    "ground where Google has no building. Point across the street at a " +
-                    "building, then drop."
+                stringResource(R.string.geospatial_rooftop_explainer)
         },
         style = MaterialTheme.typography.bodyMedium,
     )

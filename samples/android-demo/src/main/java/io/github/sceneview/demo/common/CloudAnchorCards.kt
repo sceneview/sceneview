@@ -355,7 +355,7 @@ private fun RoomQualityMeter(quality: RoomQuality) {
         filled = filled,
         segments = ROOM_QUALITY_SEGMENTS,
         accent = accent,
-        description = "Room mapping ${quality.label(demoStrings())}, $filled of $ROOM_QUALITY_SEGMENTS",
+        description = stringResource(R.string.cloud_room_quality_description, quality.label(demoStrings()), filled, ROOM_QUALITY_SEGMENTS),
     )
 }
 

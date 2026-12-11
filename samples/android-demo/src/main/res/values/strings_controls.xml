@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="replay_layer_path">Camera path</string>
+    <string name="replay_layer_path_hint">Where the phone went, stronger is later</string>
+    <string name="replay_layer_photos">Camera photos</string>
+    <string name="replay_layer_photos_hint">A frame every few steps, in its frustum</string>
+    <string name="replay_layer_planes">Planes</string>
+    <string name="replay_layer_planes_hint">Floors in blue, walls in lilac</string>
+    <string name="replay_layer_points">Points</string>
+    <string name="replay_layer_points_hint">Everything the camera saw</string>
+    <string name="geospatial_unavailable">This phone doesn\'t support Geospatial anchors.</string>
+    <string name="geospatial_failed">Geospatial couldn\'t start on this phone.</string>
+    <string name="geospatial_terrain_explainer">Terrain anchors sit on Google\'s outdoor ground model, placed by latitude and longitude — no plane detection. Stand outside, drop one, walk away: it stays at that spot.</string>
+    <string name="geospatial_rooftop_explainer">Rooftop anchors sit on the building at that latitude and longitude, or on the ground where Google has no building. Point across the street at a building, then drop.</string>
+    <string name="ar_plane_move_slowly">Move the device slowly to scan a surface…</string>
+</resources>

@@ -51,7 +51,6 @@ import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberScene
 import io.github.sceneview.sample.ui.LabeledSlider
-import java.util.Locale
 
 /**
  * AR pose placement demo.
@@ -194,7 +193,7 @@ fun ARPoseDemo(onBack: () -> Unit) {
                     shape = readoutShape,
                 ) {
                     Text(
-                        text = stringResource(R.string.ui_x_2f_y_2f_z_2f).format(Locale.US, x, y, z),
+                        text = stringResource(R.string.ui_x_2f_y_2f_z_2f, x, y, z),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )

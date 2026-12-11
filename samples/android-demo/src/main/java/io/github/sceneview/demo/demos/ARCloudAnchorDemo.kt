@@ -414,7 +414,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
                 val shared = shareText(
                     context = context,
                     text = cloudAnchorShareText(code, context.resources.demoStrings()),
-                    chooserTitle = "Share anchor code",
+                    chooserTitle = context.getString(R.string.cloud_share_code),
                     subject = "SceneView cloud anchor",
                 )
                 // Nothing on the device can handle a text share (#3263). Fall back to the

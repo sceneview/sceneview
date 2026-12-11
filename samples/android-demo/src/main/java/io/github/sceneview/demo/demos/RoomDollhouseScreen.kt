@@ -146,7 +146,9 @@ internal fun RoomDollhouseScreen(
     arPlaybackDataset: File?,
     startIn3d: Boolean = false,
 ) {
-    val dollhouseCopy = DollhouseCopy(demoStrings())
+    val originStrings = demoStrings()
+    val originLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val dollhouseCopy = DollhouseCopy(originStrings)
     // The whole room, cut open: read once per recording, off the main thread — a dense cloud
     // takes its floor, its cut and its surfels rebuilt.
     val built by produceState<DollhouseBuild?>(null, media) {
@@ -191,7 +193,7 @@ internal fun RoomDollhouseScreen(
     var showHint by remember { mutableStateOf(false) }
     var hintShown by remember { mutableStateOf(false) }
     val inRoom = stage == DollhouseStage.InRoom
-    val origin = remember(session) { session?.let { sessionOrigin(it) } }
+    val origin = remember(session, originStrings, originLocale) { session?.let { sessionOrigin(it, originLocale, originStrings) } }
     val choices = remember(sessions) {
         sessions.orEmpty().let { kept ->
             val byId = kept.associateBy { it.id }
@@ -539,7 +541,9 @@ private fun DemoTopOverlayScope.DollhouseRecordingChip(
     corner: Boolean = false,
     note: String? = null,
 ) {
-    val dollhouseCopy = DollhouseCopy(demoStrings())
+    val originStrings = demoStrings()
+    val originLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val dollhouseCopy = DollhouseCopy(originStrings)
     val chrome = LocalStageChrome.current
     var menu by remember { mutableStateOf(false) }
     val canChange = choices.any { it.id != current?.id }
@@ -612,7 +616,7 @@ private fun DemoTopOverlayScope.DollhouseRecordingChip(
                         Column {
                             Text(info.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                text = remember(info) { sessionOrigin(info) },
+                                text = remember(info, originStrings, originLocale) { sessionOrigin(info, originLocale, originStrings) },
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                             )
@@ -653,7 +657,9 @@ private fun DollhouseMessage(
     others: List<LandingSession> = emptyList(),
     onPick: (RerunStoredSession) -> Unit = {},
 ) {
-    val dollhouseCopy = DollhouseCopy(demoStrings())
+    val originStrings = demoStrings()
+    val originLocale = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
+    val dollhouseCopy = DollhouseCopy(originStrings)
     val chrome = LocalStageChrome.current
     Box(
         modifier = Modifier
@@ -695,7 +701,7 @@ private fun DollhouseMessage(
                 )
                 others.take(MAX_OTHERS).forEach { other ->
                     val info = other.info
-                    val otherOrigin = remember(info) { sessionOrigin(info) }
+                    val otherOrigin = remember(info, originStrings, originLocale) { sessionOrigin(info, originLocale, originStrings) }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()

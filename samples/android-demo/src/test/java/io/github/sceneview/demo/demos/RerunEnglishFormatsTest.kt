@@ -62,7 +62,7 @@ class RerunEnglishFormatsTest {
             planes = 1,
             photos = 1,
         )
-        assertEquals("Sep 30, 1:56 PM · ${RerunSessionSource.Recorded.label}", sessionOrigin(session).plainSpaces())
+        assertEquals("Sep 30, 1:56 PM · ${EnglishDemoStrings.get(RerunSessionSource.Recorded.label)}", sessionOrigin(session, locale = Locale.US, strings = EnglishDemoStrings).plainSpaces())
     }
 
     @Test
@@ -190,6 +190,6 @@ class RerunEnglishFormatsTest {
             planes = 1,
             photos = 1,
         )
-        assertEquals(RerunSessionSource.Recorded.label, sessionOrigin(session))
+        assertEquals(EnglishDemoStrings.get(RerunSessionSource.Recorded.label), sessionOrigin(session, locale = Locale.US, strings = EnglishDemoStrings))
     }
 }

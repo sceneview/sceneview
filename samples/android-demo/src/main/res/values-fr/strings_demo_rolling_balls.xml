@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="demo_rolling_balls_title">Rouler des balles</string>
+    <string name="demo_rolling_balls_title">Balles en mouvement</string>
     <string name="demo_rolling_balls_subtitle">Inclinez une planche de bois et faites rouler les balles</string>
     <string name="demo_rolling_balls_counts">Carrosseries : %1$d · impacts : %2$d</string>
     <string name="demo_rolling_balls_reset">Réinitialiser</string>

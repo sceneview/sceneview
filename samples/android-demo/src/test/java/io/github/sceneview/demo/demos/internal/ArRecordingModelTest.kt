@@ -231,7 +231,7 @@ class ArRecordingModelTest {
     @Test
     fun `titles are dates, never raw file names`() {
         val today = LocalDate.of(2026, 9, 26)
-        fun title(name: String) = formatRecordingTitle(EnglishDemoStrings, recordingTitleOf(name), today)
+        fun title(name: String) = formatRecordingTitle(EnglishDemoStrings, recordingTitleOf(name), today, Locale.US)
         assertEquals("Today, 14:05", title("ar-session-20260926-140512.mp4"))
         assertEquals("Yesterday, 09:30", title("ar-session-20260925-093000.mp4"))
         assertEquals("Sep 3, 18:45", title("ar-session-20260903-184501.mp4"))

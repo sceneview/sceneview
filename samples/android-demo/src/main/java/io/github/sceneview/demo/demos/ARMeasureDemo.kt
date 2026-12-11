@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.demoStrings
+
 import android.content.ClipData
 import android.content.Intent
 import android.os.Build
@@ -804,7 +806,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                                 objectMeasure.dimension(axis).value?.let { axis to it }
                             }.toMap()
                             val json = objectMeasureJson(values, Build.MODEL)
-                            val text = objectMeasureShareText(values)
+                            val text = objectMeasureShareText(values, context.resources.demoStrings())
                             objectSharing = true
                             shareScope.launch {
                                 val uri = withContext(Dispatchers.IO) {
@@ -823,9 +825,9 @@ fun MeasureScreen(onBack: () -> Unit) {
                                         clipData = ClipData.newRawUri(null, uri)
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
-                                    context.startActivity(Intent.createChooser(send, "Share object dimensions"))
+                                    context.startActivity(Intent.createChooser(send, context.getString(R.string.measure_share_dimensions)))
                                 }.isSuccess) {
-                                    objectMessage = "Could not share the JSON file. Try again."
+                                    objectMessage = context.getString(R.string.measure_share_failed)
                                 }
                                 objectSharing = false
                             }
@@ -918,8 +920,8 @@ fun MeasureScreen(onBack: () -> Unit) {
                             }
                             if (next == objectMeasure) {
                                 anchor?.detach()
-                                objectMessage = if (!depthSupported) "Depth unavailable. Enter the dimension with Edit mm."
-                                    else "Couldn't find the surface here. Move the phone slowly sideways, then aim at the object's edge again."
+                                objectMessage = if (!depthSupported) context.getString(R.string.measure_depth_unavailable)
+                                    else context.getString(R.string.measure_surface_missing)
                             } else {
                                 changeObject(next)
                                 aim = null
@@ -1225,7 +1227,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                 recordQa("share", board)
                 shareText(
                     context = context,
-                    text = measureShareText(figureNumbers, units, locale),
+                    text = measureShareText(figureNumbers, units, locale, context.resources.demoStrings()),
                     chooserTitle = shareTitle,
                 )
             },

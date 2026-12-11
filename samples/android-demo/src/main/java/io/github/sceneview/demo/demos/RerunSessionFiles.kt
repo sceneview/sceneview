@@ -257,7 +257,7 @@ internal class RerunLandingCache {
                 }
                 LandingSession(
                     info, thumbnail, if (thumbnail != null) null else store.footprintOf(info.id),
-                    sessionOrigin(info), ScanCopy(strings).figures(info.pathMetres, info.points, info.photos, info.duration, locale),
+                    sessionOrigin(info, locale, strings), ScanCopy(strings).figures(info.pathMetres, info.points, info.photos, info.duration, locale),
                 ).also { sessions[file] = it }
             }
         }
@@ -321,9 +321,10 @@ internal fun recordingTitle(
  * "Sep 28, 2:32 PM · Recorded" ([scanDate]); "Recorded" alone when the title already says when
  * ("Room · Sep 28, 2:32 PM"), so a card never writes the same date twice (#4720).
  */
-internal fun sessionOrigin(session: RerunStoredSession, locale: Locale = Locale.US): String {
+internal fun sessionOrigin(session: RerunStoredSession, locale: Locale = Locale.getDefault(), strings: DemoStrings): String {
     val date = scanDate(session.createdAt * MILLIS, locale)
-    return if (session.title.contains(date)) session.source.label else "$date · ${session.source.label}"
+    val source = strings.get(session.source.label)
+    return if (session.title.contains(date)) source else strings.get(io.github.sceneview.demo.R.string.demo_ar_rerun_plan_heading, date, source)
 }
 
 /** A scan file ready to share: the [file] in the cache and its weight, read off the main thread. */

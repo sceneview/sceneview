@@ -167,7 +167,7 @@ fun CreditsSheet(onDismiss: () -> Unit) {
                 }
                 items(hdAssets, key = { "hd-" + it.id }) { asset ->
                     CreditsRow(
-                        title = asset.title,
+                        title = if (asset.id == "yolox-tiny") stringResource(R.string.credits_object_recognition) else asset.title,
                         subtitle = stringResource(R.string.credits_hd_row_subtitle, asset.author, asset.license),
                         onOpen = { openUrl(asset.source) },
                         openDescription = stringResource(R.string.credits_hd_row_open_cd),

@@ -102,7 +102,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
     // Inspection mode (Android Studio @Preview pane, Robolectric tests): bypass the
     // Filament-backed body BEFORE any rememberEngine() call — LayoutLib ships no .so files.
     if (LocalInspectionMode.current) {
-        DemoPreviewPlaceholder(title = "Custom Geometry", onBack = onBack)
+        DemoPreviewPlaceholder(title = stringResource(R.string.demo_custom_geometry_title), onBack = onBack)
         return
     }
 

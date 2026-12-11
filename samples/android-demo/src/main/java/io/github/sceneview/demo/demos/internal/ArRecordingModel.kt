@@ -260,8 +260,6 @@ private const val SESSION_PREFIX = "ar-session-"
 private const val SAMPLE_PREFIX = "bundled-"
 private val FILE_STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.US)
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
-private val DAY_OF_YEAR: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.US)
-private val FULL_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
 
 /** File name of a new recording: `ar-session-20260925-140512.mp4`. */
 fun recordingFileName(at: LocalDateTime): String = "$SESSION_PREFIX${FILE_STAMP.format(at)}.mp4"
@@ -292,7 +290,7 @@ fun recordingTitleOf(fileName: String): RecordingTitle {
 }
 
 /** "Today, 14:05", "Yesterday, 09:12", "Sep 24, 14:05", "Sep 24, 2025", "Sample recording". */
-fun formatRecordingTitle(strings: DemoStrings, title: RecordingTitle, today: LocalDate): String = when (title) {
+fun formatRecordingTitle(strings: DemoStrings, title: RecordingTitle, today: LocalDate, locale: Locale = Locale.getDefault()): String = when (title) {
     RecordingTitle.Sample -> strings.get(R.string.ui_sample_recording)
     is RecordingTitle.Named -> title.name
     is RecordingTitle.Captured -> {
@@ -300,8 +298,8 @@ fun formatRecordingTitle(strings: DemoStrings, title: RecordingTitle, today: Loc
         when {
             day == today -> strings.get(R.string.ui_today_1_s , TIME.format(title.at))
             day == today.minusDays(1) -> strings.get(R.string.ui_yesterday_1_s , TIME.format(title.at))
-            day.year == today.year -> strings.get(R.string.ui_1_s_2_s_4 , DAY_OF_YEAR.format(title.at), TIME.format(title.at))
-            else -> FULL_DATE.format(title.at)
+            day.year == today.year -> strings.get(R.string.ui_1_s_2_s_4 , DateTimeFormatter.ofPattern(if (locale.language == "fr") "d MMM" else "MMM d", locale).format(title.at), TIME.format(title.at))
+            else -> DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale).format(title.at)
         }
     }
 }

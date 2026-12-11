@@ -35,4 +35,12 @@ class LocalizedCopyTest {
         assertEquals("Pièce suivante", ScanScopeCopy(FrenchDemoStrings).NEXT_ROOM)
         assertEquals("Effacer le placement", FrenchDemoStrings.get(io.github.sceneview.demo.R.string.spatial_clear))
     }
+    @Test fun `French measure shares explain the dimensions and their provenance`() {
+        val values = mapOf(ObjectDimension.Length to ObjectMeasureValue(800.0, ObjectMeasureProvenance.Manual))
+        val text = objectMeasureShareText(values, FrenchDemoStrings)
+        assertTrue(text, text.startsWith("Objet 800"))
+        assertTrue(text, text.contains("saisi manuellement"))
+        assertFalse(text, text.contains("entered manually"))
+    }
+
 }

@@ -171,7 +171,7 @@ private const val ONE_FRAME_SECONDS = 1f / 60f
 fun CosmosDemo(onBack: () -> Unit) {
     val captionStrings = io.github.sceneview.demo.common.demoStrings()
     if (LocalInspectionMode.current) {
-        DemoPreviewPlaceholder(title = "Cosmos", onBack = onBack)
+        DemoPreviewPlaceholder(title = stringResource(R.string.demo_cosmos_title), onBack = onBack)
         return
     }
 

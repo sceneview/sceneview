@@ -75,7 +75,7 @@ class RerunLandingMemoryTest {
         val cache = RerunLandingCache()
         val first = store.landingSessions(cache, Locale.US, EnglishDemoStrings).single()
         assertSame(first, store.landingSessions(cache, Locale.US, EnglishDemoStrings).single())
-        assertEquals(sessionOrigin(session), first.origin)
+        assertEquals(sessionOrigin(session, strings = EnglishDemoStrings), first.origin)
         file.writeText(session.copy(title = "Renamed").toJson())
         val renamed = store.landingSessions(cache, Locale.US, EnglishDemoStrings).single()
         assertNotSame(first, renamed)
@@ -97,7 +97,7 @@ class RerunLandingMemoryTest {
         compose.onNodeWithContentDescription(backLabel).performClick()
         assertEquals(1, backs)
         compose.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_FAB).performClick()
-        compose.onNodeWithText(RERUN_REPLAY_INTRO).assertIsDisplayed()
+        compose.onNodeWithText(io.github.sceneview.demo.demos.internal.EnglishDemoStrings.get(RERUN_REPLAY_INTRO)).assertIsDisplayed()
         compose.onNodeWithTag(DemoScaffoldTestTags.FEEDBACK_ACTION).assertExists()
         compose.onNodeWithTag(DemoScaffoldTestTags.QA_MODE_ACTION).assertExists()
     }

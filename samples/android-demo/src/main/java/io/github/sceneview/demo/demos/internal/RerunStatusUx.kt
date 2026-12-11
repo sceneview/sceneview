@@ -12,14 +12,10 @@ import java.util.Locale
  */
 
 /** What streaming to a computer does, under the sheet's "Advanced" heading. */
-const val RERUN_INTRO: String =
-    "Sends what the camera sees to Rerun on your computer, so you can scrub through it frame by frame."
+val RERUN_INTRO: Int = R.string.rerun_stream_intro
 
 /** Atop the sheet, on every screen of the demo: what it records, and where that stays. */
-const val RERUN_REPLAY_INTRO: String =
-    "\"Start scanning\" keeps the camera's path, its photos, the surfaces and the points, then " +
-        "shows the space in 3D. \"See an example\" plays a real room scanned the same way. " +
-        "Your scans stay on this phone until you share or delete them."
+val RERUN_REPLAY_INTRO: Int = R.string.rerun_scan_intro
 
 /** The status line over the camera: a dot, a [title] and a quieter [detail] line. */
 data class RerunStatusUx(

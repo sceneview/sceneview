@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.common
 
+import io.github.sceneview.demo.R
+import androidx.compose.ui.res.stringResource
+
 import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -109,7 +112,7 @@ fun DemoBottomOverlayScope.GeospatialStatusPanel(
             filled = card.meterSegments,
             segments = GEOSPATIAL_ACCURACY_SEGMENTS,
             accent = card.meterTone.accent(),
-            description = "Location accuracy, ${card.meterSegments} of $GEOSPATIAL_ACCURACY_SEGMENTS",
+            description = stringResource(R.string.geospatial_accuracy_description, card.meterSegments, GEOSPATIAL_ACCURACY_SEGMENTS),
             modifier = Modifier.testTag(GEOSPATIAL_ACCURACY_METER_TAG),
         )
 
