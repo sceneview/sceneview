@@ -57,16 +57,16 @@ internal fun MeshyControls(status: String, focus: Int, canFocus: Boolean, onFocu
 
 /** One caption in a centred 9:16 frame, clear of the top 12% and bottom 18% social chrome. */
 @Composable
-internal fun MeshyCaptureCaption(seconds: Float, modifier: Modifier = Modifier) {
+internal fun MeshyCaptureCaption(seconds: Float, sinceLanding: Float, cardStart: Float, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val width = minOf(maxWidth, maxHeight * (9f / 16f))
         val height = width * (16f / 9f)
-        val card = MeshyVoyage.showCard(seconds)
+        val card = MeshyVoyage.showCard(sinceLanding, cardStart)
         Box(Modifier.size(width, height).padding(top = height * 0.12f, bottom = height * 0.18f),
             contentAlignment = Alignment.BottomCenter) {
             Surface(shape = CircleShape, color = Color(0x940E1016), contentColor = Color(0xFFF7F5F1),
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))) {
-                Text(if (card) CREDIT else MeshyVoyage.caption(seconds),
+                Text(if (card) CREDIT else MeshyVoyage.caption(seconds, sinceLanding),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                     style = if (card) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
                     maxLines = 1, textAlign = TextAlign.Center)

@@ -61,7 +61,6 @@ fun MeshyVoyageDemo(onBack: () -> Unit) {
 @Composable
 private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
     val capture = DemoSettings.meshyCapture
-    DemoFullScreenSystemBars(capture)
     val context = LocalContext.current
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -81,6 +80,7 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
     var studioReady by remember { mutableStateOf(false) }
     var floorRunning by remember { mutableStateOf(false) }
     var placed by remember { mutableStateOf(false) }
+    var placedAt by remember { mutableStateOf<Float?>(null) }
     var floorUnavailable by remember { mutableStateOf(false) }
     val ar = MeshyVoyage.act(seconds) == MeshyVoyage.Act.Floor
     // Distinct instances, preloaded before the take: switching renderers does not reparse GLBs.
@@ -99,6 +99,18 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
         .takeIf { it.size == 3 }.orEmpty()
     val floorModels = floorStates.mapNotNull { (it as? ModelLoadState.Ready)?.instance }
         .takeIf { it.size == 2 }.orEmpty()
+    val durations = remember(floorModels.firstOrNull()) {
+        val animator = floorModels.firstOrNull()?.animator
+        fun duration(name: String): Float {
+            if (animator == null) return 0f
+            val index = (0 until animator.animationCount).firstOrNull { animator.getAnimationName(it) == name }
+            return index?.let { animator.getAnimationDuration(it).coerceAtLeast(0.1f) } ?: 0f
+        }
+        duration("Jumping_Down") to duration("Big_Wave_Hello")
+    }
+    val sinceLanding = MeshyVoyage.sinceLanding(seconds, placedAt)
+    val cardStart = MeshyVoyage.cardStart(durations.first, durations.second)
+    val end = placedAt?.let { it + cardStart + MeshyVoyage.CARD_SECONDS } ?: Float.MAX_VALUE
     val modelsReady = orbitModels.size == 3 && floorModels.size == 2 && !modelLoader.isLoading
     val metadataValid = remember(orbitModels, floorModels) {
         (orbitModels + floorModels).all {
@@ -117,6 +129,8 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
     floorFrame.holdUntil(modelsReady && glow != null, what = "Meshy AR models")
     val firstFrame = if (ar) floorFrame else orbitFrame
     val permission = rememberArCameraPermission()
+    // Permission dialogs restore window focus; the AR cut replaces the rendering surface.
+    DemoFullScreenSystemBars(capture, rehideOnFocus = true, reapplyKey = ar to permission.granted)
     val cover = rememberUpdatedState(
         failed || modelFailed || (ar && (!permission.granted || floorUnavailable)) ||
             (modelsReady && glow != null && firstFrame.sceneReady.value && (ar || studioReady))
@@ -125,9 +139,9 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
         if (failed || modelFailed) DemoContentIssue.Failed else null
     )
     val canAdvance = cover.value && !failed && !modelFailed && playing && (!ar || floorRunning) &&
-        (!capture || seconds < MeshyVoyage.END)
+        (!capture || seconds < end)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(canAdvance, lifecycle, ar, capture) {
+    LaunchedEffect(canAdvance, lifecycle, ar, capture, end) {
         if (!canAdvance) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var previous = withFrameNanos { it }
@@ -135,8 +149,8 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
                 withFrameNanos { now ->
                     // A suspended app or a shader-link hitch must not skip the landing or wave.
                     val dt = ((now - previous) / 1e9f).coerceIn(0f, 0.1f)
-                    val end = if (!ar) MeshyVoyage.AR_START else if (capture) MeshyVoyage.END else Float.MAX_VALUE
-                    seconds = (seconds + dt).coerceAtMost(end)
+                    val limit = if (!ar) MeshyVoyage.AR_START else if (capture) end else Float.MAX_VALUE
+                    seconds = (seconds + dt).coerceAtMost(limit)
                     previous = now
                 }
             }
@@ -152,7 +166,7 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
         monitorArMotionSensors = ar && !capture,
         onReset = onRetry,
         controls = { Text("Models generated with the Meshy API (meshy.ai).") },
-        topOverlay = if (!capture && placed && MeshyVoyage.showCard(seconds)) ({ MeshyCreditCard() }) else null,
+        topOverlay = if (!capture && placed && MeshyVoyage.showCard(sinceLanding, cardStart)) ({ MeshyCreditCard() }) else null,
         dock = if (capture) emptyList() else listOf(
             DockItem(Icons.Filled.PlayArrow, "Voyage", onRetry, caption = "Voyage"),
             DockItem(Icons.Filled.ViewInAr, "Place in AR", {
@@ -173,9 +187,14 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
         if (seconds >= MeshyVoyage.ORBIT_END) {
             ArCameraStagePermissionGate(permission) {
                 MeshyFloorScene(
-                    engine, modelLoader, materialLoader, floorModels.takeIf { metadataValid }.orEmpty(), glow, seconds, capture,
+                    engine, modelLoader, materialLoader, floorModels.takeIf { metadataValid }.orEmpty(), glow,
+                    seconds, sinceLanding, durations.first, durations.second, capture,
                     active = ar, onFrame = floorFrame.onFrame,
-                    onPlacement = { placed = it }, onRunning = { floorRunning = it },
+                    onPlacement = {
+                        placed = it
+                        if (it && placedAt == null) placedAt = seconds
+                        if (!it) placedAt = null
+                    }, onRunning = { floorRunning = it },
                     onUnavailable = { floorUnavailable = it },
                 )
             }
@@ -188,7 +207,7 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
             )
         }
         if (capture && cover.value && !failed && !modelFailed && !floorUnavailable && (!ar || permission.granted)) {
-            MeshyCaptureCaption(seconds, modifier = Modifier.fillMaxSize())
+            MeshyCaptureCaption(seconds, sinceLanding, cardStart, modifier = Modifier.fillMaxSize())
         }
     }
 }

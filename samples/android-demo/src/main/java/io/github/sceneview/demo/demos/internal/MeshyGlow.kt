@@ -74,10 +74,13 @@ internal fun rememberMeshyGlow(engine: Engine, loader: MaterialLoader, onFailure
             // All Filament calls resume on main, as in CosmosDemo.
             staged.forEach { ownedMeshes += it.upload(engine) }
             fun spriteInstance(intensity: Float) = loader.createInstance(sprite).apply {
+                // Same additive package as Cosmos; neither invisible skirts nor glows occlude PBR.
+                setDepthWrite(false)
                 setParameter("time", 0f); setParameter("intensity", intensity)
                 setParameter("sizeScale", 1f); setParameter("twinkle", 0f); setParameter("minPixels", 1f)
             }
             val warp = loader.createInstance(ribbon).apply {
+                setDepthWrite(false)
                 setParameter("time", 0f); setParameter("intensity", 0f)
                 setParameter("widthScale", 1f); setParameter("minPixels", 1.1f)
                 setParameter("head", 10f); setParameter("headGlow", 0f)

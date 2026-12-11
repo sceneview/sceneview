@@ -23,17 +23,26 @@ all scaffold chrome. The final card replaces the caption, keeping just one text 
 
 The camera warms underneath the space scene during the four-second warp. Separate orbit
 and AR model instances are loaded before the take, avoiding glTF parsing at the cut.
-The 35-second content clock starts after models, textures, glow geometry and studio IBL
+The orbit content clock starts after models, textures, glow geometry and studio IBL
 have loaded. It pauses on backgrounding, at the AR cut while the camera starts / finds
-a horizontal floor, and on tracking loss. The AR sequence therefore needs a textured,
-lit floor in view; a cold AR session may make the wall-clock take longer than 35 seconds.
+a horizontal floor, and on tracking loss. Placement records its own start instant: the
+landing, walk, wave, ring, beacon and card all use elapsed content time from that instant.
+The AR sequence therefore needs a textured, lit floor in view; searching never consumes
+the performance. The capture caption stays on “Jumping into your room…” until placement.
 Bones and translation share this clock, so a tracking interruption consumes neither a clip
 nor the walk. The advertised frame rate is a capture target and must be measured on hardware.
 
 Interactive: the selector focuses a model and pauses the orbit. Voyage restarts the take;
 Place in AR starts the warp. Tap a tracked floor to land, then tap to add the beacon.
-Capture mode places automatically, then adds the beacon four seconds after the wave ends.
-Capture holds its final frame at 35 s; interactive mode keeps the Idle loop running.
+Capture mode uses the shared `findAutoPlacementSurface` / `AutoPlacementState` path:
+centre ray first, then visible tracked plane centres, with the unmodified horizontal,
+polygon, tracking and 0.25–3 m policy. There is no dwell and no placement during the warp.
+Interactive taps also satisfy `UsableSurfacePolicy`; they do not fall back to another point.
+The beacon appears 0.4 s after the wave ends. The card starts after at least 12 s of AR
+performance and at least 1 s with the beacon visible, then holds for 3 s. For the release
+clips this means beacon at 12 s, card at 13 s and capture freeze at 16 s after placement
+(about 32 s of content including orbit/warp, plus loading, surface waits and tracking pauses).
+Longer replacement clips extend the AR act automatically. Interactive Idle keeps looping.
 The overflow menu's Demo settings sheet contains the Meshy credit, leaving just the
 two requested actions in the dock.
 
@@ -51,9 +60,29 @@ Replace the placeholder artwork only with a real frame.
 HTTP range inspection of the supplied release confirmed the animation order, with
 `Jumping_Down` lasting 3.267 s and `Big_Wave_Hello` 5.333 s. The beacon's mesh bounds
 are 0.30 m high; the rover's largest axis is approximately 2.072 m and the studio parent
-fits it to 1.3 m. These metadata checks do not substitute for visual review.
+fits it to 0.40 m, behind the two foreground subjects. The macro paths keep their subjects
+whole; the wide shot separates their projected envelopes on narrow and wide screens.
+The orbit uses an opaque target like Cosmos, with the same additive sprite/ribbon packages
+and explicit depth-write disabling. This avoids composing their opaque-alpha quad skirts
+over a separate Compose gradient. Camera warm-up still uses stacked texture surfaces.
+Capture re-hides system bars on window focus, permission changes and the AR cut.
+These metadata and source checks do not substitute for visual review.
 
-Local checks actually run:
+First-device-take correction checks (no Kotlin compilation or device action):
+
+- Contact sheet reviewed at 2–42 s, plus local GLB accessor bounds and clip durations.
+- Python projection audit of the camera table: `Framing audit: 6025 projected subject envelopes passed; minimum wide-shot gap 0.0048 NDC.`
+- Source material audit: `Material audit: both reused Cosmos materials use additive blending and disable depth writes.`
+- `git diff --check -- samples/android-demo`: no output, exit 0.
+- Pure `MeshyVoyageTest` updated for late placement, captions, clip-dependent card duration,
+  metre-scale motion and whole-subject/separated framing across five aspect ratios.
+  JVM tests and APK/replay validation remain for CI; they were not run on this Mac.
+
+The black-quad diagnosis is based on the additive shaders' alpha output and the original
+transparent target. Verify its removal, placement on the recorded room, full clip sequence,
+bar persistence after permission/focus changes, and actual frame rate on the next CI take.
+
+Initial implementation checks (before the first real-device take):
 
 - `collate-demos.sh --kt-only`: `Regenerated ...GeneratedDemos.kt from 47 fragment(s).`
 - `git diff --check`: no output, exit 0.

@@ -1,16 +1,22 @@
 package io.github.sceneview.demo.demos.internal
 
-/** The capture clock pauses at the AR cut until a real floor placement exists. */
+/** Orbit time and placement-relative performance time; a surface wait consumes no AR content. */
 internal object MeshyVoyage {
     const val ORBIT_END = 12f
     const val AR_START = 16f
-    const val CARD_START = 32f
-    const val END = 35f
+    const val MIN_PERFORMANCE_SECONDS = 12f
+    const val CARD_SECONDS = 3f
+    const val BEACON_HOLD_SECONDS = 1f
     const val EXPLORER_HEIGHT = 0.25f
     const val BEACON_HEIGHT = 0.20f
     const val WALK_SECONDS = 3f
     const val WALK_METERS = 0.25f
-    const val BEACON_DELAY = 4f
+    const val BEACON_DELAY = 0.4f
+    const val ROVER_SIZE = 0.40f
+    const val EXPLORER_X = -0.38f
+    const val BEACON_X = 0.38f
+    const val BEACON_Z = -0.05f
+    const val ROVER_Z = -0.95f
     val animationNames = listOf("Swim_Idle", "Jumping_Down", "Casual_Walk", "Big_Wave_Hello", "Idle")
 
     enum class Act(val title: String) {
@@ -23,15 +29,24 @@ internal object MeshyVoyage {
         else -> Act.Floor
     }
 
-    /** Same one-second caption lead as Cosmos; the AR caption waits for the clean cut. */
-    fun caption(seconds: Float): String = when {
+    /** Same caption lead as Cosmos; reality is only advertised after placement. */
+    fun caption(seconds: Float, sinceLanding: Float): String = when {
         seconds < 6f - CosmosVoyageCamera.CAPTION_LEAD_SECONDS -> "Generated with Meshy API"
         seconds < ORBIT_END - CosmosVoyageCamera.CAPTION_LEAD_SECONDS -> "Lit & bloomed in SceneView"
-        seconds < AR_START -> "Jumping into your room…"
+        seconds < AR_START || sinceLanding < 0f -> "Jumping into your room…"
         else -> "Real scale · 60 fps on Android"
     }
 
-    fun showCard(seconds: Float): Boolean = seconds in CARD_START..END
+    fun sinceLanding(seconds: Float, placedAt: Float?): Float =
+        placedAt?.let { (seconds - it).coerceAtLeast(0f) } ?: -1f
+
+    /** Keep the full wave and a readable beacon beat, even if a future asset has longer clips. */
+    fun cardStart(landingDuration: Float, waveDuration: Float): Float = maxOf(
+        MIN_PERFORMANCE_SECONDS,
+        landingDuration + WALK_SECONDS + waveDuration + BEACON_DELAY + BEACON_HOLD_SECONDS,
+    )
+
+    fun showCard(sinceLanding: Float, cardStart: Float): Boolean = sinceLanding >= cardStart
 
     /** Scale the parent, never the bottom-aligned model's one-time origin offset. */
     fun heightScale(targetMeters: Float, boundsHeight: Float): Float {
@@ -68,16 +83,16 @@ internal object MeshyVoyage {
     // World-space keys let the existing Cosmos evaluator handle the lens, roll and splines.
     val shots = listOf(
         shot(
-            key(0f, -0.22f, 0.24f, 0.55f, -0.18f, 0.20f, 0f, 28f, -4f),
-            key(4f, -0.10f, 0.25f, 0.43f, -0.18f, 0.20f, 0f, 46f, 4f),
+            key(0f, -0.40f, 0.20f, 1.25f, EXPLORER_X, 0.13f, 0f, 28f, -4f),
+            key(4f, -0.22f, 0.18f, 1.80f, EXPLORER_X, 0.13f, 0f, 46f, 4f),
         ),
         shot(
-            key(0f, 0.38f, 0.19f, 0.60f, 0.22f, 0.16f, -0.10f, 28f, 4f),
-            key(4f, 0.14f, 0.24f, 0.47f, 0.22f, 0.16f, -0.10f, 46f, -4f),
+            key(0f, 0.44f, 0.25f, 1.05f, BEACON_X, 0.15f, BEACON_Z, 28f, 4f),
+            key(4f, 0.20f, 0.23f, 1.50f, BEACON_X, 0.15f, BEACON_Z, 46f, -4f),
         ),
         shot(
-            key(0f, 1.4f, 0.65f, 2.4f, 0f, 0.05f, -0.25f, 28f, -2f),
-            key(4f, -1.2f, 0.48f, 2.2f, 0f, 0.05f, -0.25f, 32f, 2f),
+            key(0f, 0.15f, 0.65f, 3.3f, 0f, 0.13f, -0.25f, 28f, -2f),
+            key(4f, -0.15f, 0.60f, 3.8f, 0f, 0.13f, -0.25f, 32f, 2f),
         ),
     )
 

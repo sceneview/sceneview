@@ -10,7 +10,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import com.google.android.filament.Engine
@@ -68,7 +67,12 @@ internal fun MeshyOrbitScene(
     val roverScale = remember(models.getOrNull(2)) {
         models.getOrNull(2)?.let {
             val bounds = it.model.restPoseBoundingBox.toAabb().extents
-            1.3f / maxOf(bounds.x, bounds.y, bounds.z).coerceAtLeast(0.01f)
+            MeshyVoyage.ROVER_SIZE / maxOf(bounds.x, bounds.y, bounds.z).coerceAtLeast(0.01f)
+        } ?: 1f
+    }
+    val explorerScale = remember(models.firstOrNull()) {
+        models.firstOrNull()?.let {
+            MeshyVoyage.heightScale(MeshyVoyage.EXPLORER_HEIGHT, it.model.restPoseBoundingBox.toAabb().extents.y)
         } ?: 1f
     }
     val swimIndex = remember(models.firstOrNull()) {
@@ -76,12 +80,15 @@ internal fun MeshyOrbitScene(
             (0 until animator.animationCount).firstOrNull { animator.getAnimationName(it) == "Swim_Idle" }
         }
     }
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF07090F), Color(0xFF162447))))) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF07090F))) {
         SceneView(
             modifier = Modifier.fillMaxSize().onSizeChanged { if (it.height > 0) aspect[0] = it.width.toFloat() / it.height },
             engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
             environmentLoader = environmentLoader, environment = environment ?: fallback,
-            isOpaque = false, surfaceType = SurfaceType.TextureSurface,
+            // Match Cosmos's opaque target. Its additive sprites output alpha=1 even at
+            // zero radiance; compositing that alpha over Compose exposes black quad skirts.
+            // Keep TextureSurface for stacking over the camera while it warms beneath us.
+            isOpaque = true, surfaceType = SurfaceType.TextureSurface,
             view = view, cameraNode = camera, mainLightNode = null,
             cameraManipulator = null, autoCenterContent = false,
             frameRatePolicy = FrameRatePolicy.Continuous(),
@@ -100,9 +107,9 @@ internal fun MeshyOrbitScene(
                 val p = voyage.pose
                 camera.lookAt(Position(p[0], p[1], p[2]), Position(p[3], p[4], p[5]), Direction(p[6], p[7], p[8]))
                 camera.focalLength = voyage.focal.toDouble()
-                handles[0]?.position = Position(-0.18f, MeshyVoyage.drift(seconds), 0f)
-                handles[2]?.position = Position(0.22f, 0.008f * kotlin.math.sin(seconds * 0.3f + 1f), -0.10f)
-                handles[3]?.position = Position(0f, -0.16f + 0.01f * kotlin.math.sin(seconds * 0.25f), -0.65f)
+                handles[0]?.position = Position(MeshyVoyage.EXPLORER_X, MeshyVoyage.drift(seconds), 0f)
+                handles[2]?.position = Position(MeshyVoyage.BEACON_X, 0.008f * kotlin.math.sin(seconds * 0.3f + 1f), MeshyVoyage.BEACON_Z)
+                handles[3]?.position = Position(0f, 0.01f * kotlin.math.sin(seconds * 0.25f), MeshyVoyage.ROVER_Z)
                 handles[1]?.let {
                     it.position = Position(p[0], p[1], p[2])
                     it.lookAt(Position(p[3], p[4], p[5]), upDirection = Direction(p[6], p[7], p[8]), smooth = false)
@@ -128,20 +135,20 @@ internal fun MeshyOrbitScene(
                 Node(apply = { handles[1] = this }) { MeshyGlowNode(glow.warp, glow.warpMaterial) }
             }
             models.getOrNull(0)?.let { instance ->
-                Node(position = Position(-0.18f, 0f, 0f), apply = { handles[0] = this }) {
+                Node(position = Position(MeshyVoyage.EXPLORER_X, 0f, 0f), scale = Scale(explorerScale), apply = { handles[0] = this }) {
                     ModelNode(modelInstance = instance, autoAnimate = false)
                     if (glow != null) MeshyGlowNode(glow.chest, glow.glowMaterial)
                 }
             }
             models.getOrNull(1)?.let { instance ->
-                Node(position = Position(0.22f, 0f, -0.10f), apply = { handles[2] = this }) {
-                    ModelNode(modelInstance = instance, autoAnimate = false)
+                Node(position = Position(MeshyVoyage.BEACON_X, 0f, MeshyVoyage.BEACON_Z), apply = { handles[2] = this }) {
+                    ModelNode(modelInstance = instance, autoAnimate = false, centerOrigin = Position(0f, -1f, 0f))
                     if (glow != null) MeshyGlowNode(glow.core, glow.glowMaterial)
                 }
             }
             models.getOrNull(2)?.let { instance ->
-                Node(position = Position(0f, -0.16f, -0.65f), scale = Scale(roverScale), apply = { handles[3] = this }) {
-                    ModelNode(modelInstance = instance, autoAnimate = false)
+                Node(position = Position(0f, 0f, MeshyVoyage.ROVER_Z), scale = Scale(roverScale), apply = { handles[3] = this }) {
+                    ModelNode(modelInstance = instance, autoAnimate = false, centerOrigin = Position(0f, -1f, 0f))
                     if (glow != null) MeshyGlowNode(glow.headlights, glow.glowMaterial)
                 }
             }

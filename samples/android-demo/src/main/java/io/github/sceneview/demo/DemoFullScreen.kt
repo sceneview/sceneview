@@ -2,6 +2,7 @@ package io.github.sceneview.demo
 
 import android.app.Activity
 import android.content.ContextWrapper
+import android.view.ViewTreeObserver
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -16,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -93,10 +95,14 @@ internal fun BoxScope.DemoFullScreenExit(visible: Boolean, onExit: () -> Unit) {
  * tab already hides them, and must not get them back from a demo leaving full screen.
  */
 @Composable
-internal fun DemoFullScreenSystemBars(focused: Boolean) {
+internal fun DemoFullScreenSystemBars(
+    focused: Boolean,
+    rehideOnFocus: Boolean = false,
+    reapplyKey: Any? = Unit,
+) {
     if (!focused) return
     val view = LocalView.current
-    DisposableEffect(view) {
+    DisposableEffect(view, rehideOnFocus) {
         val activity = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
             .filterIsInstance<Activity>()
             .firstOrNull()
@@ -107,9 +113,20 @@ internal fun DemoFullScreenSystemBars(focused: Boolean) {
         val behavior = controller.systemBarsBehavior
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.systemBars())
+        val observer = view.viewTreeObserver
+        val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+            if (hasFocus) controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        if (rehideOnFocus) observer.addOnWindowFocusChangeListener(focusListener)
         onDispose {
+            if (rehideOnFocus && observer.isAlive) observer.removeOnWindowFocusChangeListener(focusListener)
             controller.systemBarsBehavior = behavior
             if (barsWereShown) controller.show(WindowInsetsCompat.Type.systemBars())
         }
+    }
+    LaunchedEffect(view, reapplyKey) {
+        val activity = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
+            .filterIsInstance<Activity>().firstOrNull()
+        activity?.window?.let { WindowCompat.getInsetsController(it, view).hide(WindowInsetsCompat.Type.systemBars()) }
     }
 }
