@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_meshy_voyage_title">Meshy Voyage</string>
+    <string name="demo_meshy_voyage_subtitle">De l’orbite au sol, des modèles Meshy à taille réelle</string>
+    <string name="demo_meshy_voyage_loading">Préparation de Meshy Voyage…</string>
+    <string name="demo_meshy_voyage_controls">Modèles générés avec l’API Meshy (meshy.ai).</string>
+    <string name="demo_meshy_voyage_replay">Voyage</string>
+    <string name="demo_meshy_voyage_place_ar">Placer en AR</string>
+    <string name="demo_meshy_voyage_find_floor">Viser le sol · toucher pour poser</string>
+    <string name="demo_meshy_voyage_act_orbit">Forgé en orbite</string>
+    <string name="demo_meshy_voyage_act_warp">Cap sur le réel</string>
+    <string name="demo_meshy_voyage_act_floor">En direct au sol</string>
+    <string name="demo_meshy_voyage_caption_generated">Créés avec l’API Meshy</string>
+    <string name="demo_meshy_voyage_caption_lit">Éclairage et halo : SceneView</string>
+    <string name="demo_meshy_voyage_caption_arriving">Arrivée dans la pièce…</string>
+    <string name="demo_meshy_voyage_caption_real_scale">Taille réelle · 60 i/s sur Android</string>
+    <string name="demo_meshy_voyage_credit">API Meshy + SceneView · Temps réel sur Android</string>
+    <string name="demo_meshy_voyage_focus_explorer">Explorateur</string>
+    <string name="demo_meshy_voyage_focus_beacon">Balise</string>
+    <string name="demo_meshy_voyage_focus_rover">Rover</string>
+</resources>

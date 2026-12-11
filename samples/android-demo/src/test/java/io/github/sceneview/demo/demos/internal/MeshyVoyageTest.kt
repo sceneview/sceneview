@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -76,6 +77,9 @@ class MeshyVoyageTest {
         assertEquals(MeshyVoyage.Act.Warp, MeshyVoyage.act(15.999f))
         assertEquals(MeshyVoyage.Act.Floor, MeshyVoyage.act(16f))
         assertEquals(MeshyVoyage.Act.Floor, MeshyVoyage.act(35f))
+        assertEquals(R.string.demo_meshy_voyage_act_orbit, MeshyVoyage.Act.Orbit.titleRes)
+        assertEquals(R.string.demo_meshy_voyage_act_warp, MeshyVoyage.Act.Warp.titleRes)
+        assertEquals(R.string.demo_meshy_voyage_act_floor, MeshyVoyage.Act.Floor.titleRes)
         val card = MeshyVoyage.cardStart(1.8f, 2.4f)
         assertEquals(12f, card, 0f)
         assertFalse(MeshyVoyage.showCard(-1f, card))
@@ -87,15 +91,15 @@ class MeshyVoyageTest {
 
     @Test
     fun `captions lead their keys and reality caption waits for placement`() {
-        assertEquals("Generated with Meshy API", MeshyVoyage.caption(0f, -1f))
-        assertEquals("Generated with Meshy API", MeshyVoyage.caption(4.999f, -1f))
-        assertEquals("Lit & bloomed in SceneView", MeshyVoyage.caption(5f, -1f))
-        assertEquals("Lit & bloomed in SceneView", MeshyVoyage.caption(10.999f, -1f))
-        assertEquals("Jumping into your room…", MeshyVoyage.caption(11f, -1f))
-        assertEquals("Jumping into your room…", MeshyVoyage.caption(15.999f, -1f))
-        assertEquals("Jumping into your room…", MeshyVoyage.caption(16f, -1f))
-        assertEquals("Jumping into your room…", MeshyVoyage.caption(100f, -1f))
-        assertEquals("Real scale · 60 fps on Android", MeshyVoyage.caption(100f, 0f))
+        assertEquals(R.string.demo_meshy_voyage_caption_generated, MeshyVoyage.captionRes(0f, -1f))
+        assertEquals(R.string.demo_meshy_voyage_caption_generated, MeshyVoyage.captionRes(4.999f, -1f))
+        assertEquals(R.string.demo_meshy_voyage_caption_lit, MeshyVoyage.captionRes(5f, -1f))
+        assertEquals(R.string.demo_meshy_voyage_caption_lit, MeshyVoyage.captionRes(10.999f, -1f))
+        assertEquals(R.string.demo_meshy_voyage_caption_arriving, MeshyVoyage.captionRes(11f, -1f))
+        assertEquals(R.string.demo_meshy_voyage_caption_arriving, MeshyVoyage.captionRes(15.999f, -1f))
+        assertEquals(R.string.demo_meshy_voyage_caption_arriving, MeshyVoyage.captionRes(16f, -1f))
+        assertEquals(R.string.demo_meshy_voyage_caption_arriving, MeshyVoyage.captionRes(100f, -1f))
+        assertEquals(R.string.demo_meshy_voyage_caption_real_scale, MeshyVoyage.captionRes(100f, 0f))
     }
 
     @Test

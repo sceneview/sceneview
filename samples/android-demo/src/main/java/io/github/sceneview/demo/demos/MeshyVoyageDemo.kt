@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -34,6 +35,7 @@ import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
+import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.ArCameraStagePermissionGate
 import io.github.sceneview.demo.common.rememberArCameraPermission
 import io.github.sceneview.demo.demos.internal.MeshyAssets
@@ -54,7 +56,7 @@ import java.io.File
 @Composable
 fun MeshyVoyageDemo(onBack: () -> Unit) {
     if (LocalInspectionMode.current) {
-        DemoPreviewPlaceholder(title = "Meshy Voyage", onBack = onBack)
+        DemoPreviewPlaceholder(title = stringResource(R.string.demo_meshy_voyage_title), onBack = onBack)
         return
     }
     var attempt by remember { mutableIntStateOf(0) }
@@ -169,24 +171,26 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
     }
 
     DemoScaffold(
-        title = "Meshy Voyage", onBack = onBack,
+        title = stringResource(R.string.demo_meshy_voyage_title), onBack = onBack,
         firstFrameRendered = cover, contentIssue = issue,
-        loadingLabel = "Preparing Meshy Voyage…",
+        loadingLabel = stringResource(R.string.demo_meshy_voyage_loading),
         chromeHidden = capture, dockHidden = capture, modeSwitch = null,
         actionsMenu = true,
         monitorArMotionSensors = ar && !capture,
         onReset = onRetry,
-        controls = { Text("Models generated with the Meshy API (meshy.ai).") },
+        controls = { Text(stringResource(R.string.demo_meshy_voyage_controls)) },
         topOverlay = if (!capture && placed && MeshyVoyage.showCard(sinceLanding, cardStart)) ({ MeshyCreditCard() }) else null,
         dock = if (capture) emptyList() else listOf(
-            DockItem(Icons.Filled.PlayArrow, "Voyage", onRetry, caption = "Voyage"),
-            DockItem(Icons.Filled.ViewInAr, "Place in AR", {
+            DockItem(Icons.Filled.PlayArrow, stringResource(R.string.demo_meshy_voyage_replay), onRetry,
+                caption = stringResource(R.string.demo_meshy_voyage_replay)),
+            DockItem(Icons.Filled.ViewInAr, stringResource(R.string.demo_meshy_voyage_place_ar), {
                 if (!ar && modelsReady) { playing = true; seconds = MeshyVoyage.ORBIT_END }
-            }, caption = "Place in AR"),
+            }, caption = stringResource(R.string.demo_meshy_voyage_place_ar)),
         ),
         bottomOverlay = if (capture) null else ({
             MeshyControls(
-                status = if (ar && !placed) "Find a floor · tap to land" else MeshyVoyage.act(seconds).title,
+                status = stringResource(if (ar && !placed) R.string.demo_meshy_voyage_find_floor
+                    else MeshyVoyage.act(seconds).titleRes),
                 focus = if (playing) MeshyVoyage.shotIndex(seconds) else focus,
                 canFocus = !ar && seconds < MeshyVoyage.ORBIT_END,
                 onFocus = { focus = it; playing = false },

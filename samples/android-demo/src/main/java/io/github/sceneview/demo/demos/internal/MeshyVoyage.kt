@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.demos.internal
 
+import androidx.annotation.StringRes
+import io.github.sceneview.demo.R
+
 /** Orbit time and placement-relative performance time; a surface wait consumes no AR content. */
 internal object MeshyVoyage {
     const val ORBIT_END = 12f
@@ -26,8 +29,10 @@ internal object MeshyVoyage {
     const val ROVER_Z = -0.95f
     val animationNames = listOf("Swim_Idle", "Jumping_Down", "Casual_Walk", "Big_Wave_Hello", "Idle")
 
-    enum class Act(val title: String) {
-        Orbit("Forged in Orbit"), Warp("Warp to Reality"), Floor("Live on Your Floor"),
+    enum class Act(@StringRes val titleRes: Int) {
+        Orbit(R.string.demo_meshy_voyage_act_orbit),
+        Warp(R.string.demo_meshy_voyage_act_warp),
+        Floor(R.string.demo_meshy_voyage_act_floor),
     }
 
     fun act(seconds: Float): Act = when {
@@ -37,11 +42,12 @@ internal object MeshyVoyage {
     }
 
     /** Same caption lead as Cosmos; reality is only advertised after placement. */
-    fun caption(seconds: Float, sinceLanding: Float): String = when {
-        seconds < 6f - CosmosVoyageCamera.CAPTION_LEAD_SECONDS -> "Generated with Meshy API"
-        seconds < ORBIT_END - CosmosVoyageCamera.CAPTION_LEAD_SECONDS -> "Lit & bloomed in SceneView"
-        seconds < AR_START || sinceLanding < 0f -> "Jumping into your room…"
-        else -> "Real scale · 60 fps on Android"
+    @StringRes
+    fun captionRes(seconds: Float, sinceLanding: Float): Int = when {
+        seconds < 6f - CosmosVoyageCamera.CAPTION_LEAD_SECONDS -> R.string.demo_meshy_voyage_caption_generated
+        seconds < ORBIT_END - CosmosVoyageCamera.CAPTION_LEAD_SECONDS -> R.string.demo_meshy_voyage_caption_lit
+        seconds < AR_START || sinceLanding < 0f -> R.string.demo_meshy_voyage_caption_arriving
+        else -> R.string.demo_meshy_voyage_caption_real_scale
     }
 
     fun sinceLanding(seconds: Float, placedAt: Float?): Float =
