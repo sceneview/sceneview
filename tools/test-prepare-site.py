@@ -214,7 +214,9 @@ class AssetVersionTests(unittest.TestCase):
             self.assertGreater(checked[root], 200)
             self.assertGreaterEqual(checked[demo], 4)
             self.assertIn("@import url('/assets/chrome.css?v=0123456789ab')", (root / 'assets/v2.css').read_text())
-            self.assertRegex((demo / 'index.html').read_text(), r'<script src="/?js/sceneview\.js\?v=0123456789ab"></script>')
+            # The web demo loads both engine scripts `async`, found by id (#5700): versioned all the same.
+            for engine in (r'filament/filament\.js', r'sceneview\.js'):
+                self.assertRegex((demo / 'index.html').read_text(), r'<script src="/?js/' + engine + r'\?v=0123456789ab" async id="')
             for path, before in untouched.items():
                 self.assertEqual(path.read_bytes(), before, path)
             # script.js leaves the theme to theme.js when a page loads it: its check must still match.
