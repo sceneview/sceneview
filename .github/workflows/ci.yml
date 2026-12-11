@@ -828,25 +828,30 @@ jobs:
           cache-write: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
       - name: Warm all root-build dependency configurations
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           bash .github/scripts/retry-on-429.sh ./gradlew --max-workers=2 \
             --no-configuration-cache --init-script .github/actions/setup-gradle/warm-gradle-cache.gradle \
             warmCiGradleCache --stacktrace
 
       # Flutter is a separate Gradle build; root allprojects cannot reach it.
+      # Warming runs only for the cache writer (main pushes); PRs restore.
       - uses: subosito/flutter-action@v2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         with:
           flutter-version: "3.41.6"
           channel: stable
           cache: true
 
       - name: Prepare the standalone Flutter dependency graph
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         working-directory: samples/flutter-demo
         run: |
           flutter pub get
           printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$FLUTTER_ROOT" "$ANDROID_HOME" > android/local.properties
 
       - name: Warm standalone Flutter dependency configurations
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           bash .github/scripts/retry-on-429.sh ./gradlew -p samples/flutter-demo/android --max-workers=2 \
             --no-configuration-cache --init-script "$GITHUB_WORKSPACE/.github/actions/setup-gradle/warm-gradle-cache.gradle" \
