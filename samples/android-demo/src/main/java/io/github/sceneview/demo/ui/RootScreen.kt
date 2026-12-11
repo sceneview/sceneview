@@ -45,6 +45,7 @@ import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
@@ -81,6 +82,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.material3.TopAppBarDefaults
@@ -104,6 +106,9 @@ import androidx.compose.animation.togetherWith
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.rememberListedDemos
 import io.github.sceneview.demo.BuildConfig
+import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.cleanHomeFrameOverlay
+import io.github.sceneview.demo.resolveQaCleanHomeFrame
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.hdpack.HdPackSettingsRow
@@ -137,6 +142,10 @@ import io.github.sceneview.demo.whatsnew.rememberReturningSheetState
 import io.github.sceneview.demo.isArDemo
 import io.github.sceneview.demo.ui.home.HomeScreen
 import io.github.sceneview.demo.ui.home.HomeScene
+import io.github.sceneview.demo.ui.home.HomeChromeState
+import io.github.sceneview.demo.ui.home.HomeDemoRail
+import io.github.sceneview.demo.ui.home.homeBottomChromeVisible
+import io.github.sceneview.demo.ui.home.homeDemoCatalogue
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.Lifecycle
@@ -178,6 +187,10 @@ internal fun RootScreen(
     var arSessionActive by remember { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var page by rememberSaveable { mutableStateOf(HomePage.Scene) }
+    val homeVisible = selectedTab == RootTab.Showcase && page == HomePage.Scene
+    val homeChrome = remember { HomeChromeState() }
+    val listedDemos = rememberListedDemos()
+    val homeCatalogue = remember(listedDemos) { homeDemoCatalogue(listedDemos) }
     val galleryOpen = page == HomePage.Gallery
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     // Keep the one scene while Samples covers it; a new root visit starting on Samples waits
@@ -395,33 +408,52 @@ internal fun RootScreen(
             }
         },
         bottomBar = {
-            // Conditional rendering rather than just `visible = !arSessionActive`
-            // because the bottomBar slot reserves layout space when present —
-            // hiding it via Modifier.alpha or visibility would still steal ~90 px
-            // from the live AR camera viewport (#2238).
+            // Fade both home discovery surfaces together, then release their layout space.
+            // The rail is outside SceneView's bounds, so horizontal drags cannot orbit it.
             if (!arSessionActive) {
-                NavigationBar(modifier = Modifier.testTag("root-tabs")) {
-                    RootTab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            selected = selectedTab == tab,
-                            onClick = { selectedTab = tab },
-                            // The existing unseen rule now points to About's update entry.
-                            icon = {
-                                if (tab == RootTab.About && whatsNewSince.hasUnseen) {
-                                    BadgedBox(badge = {
-                                        Badge(
-                                            containerColor = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.testTag("about-updates-badge"),
-                                        )
-                                    }) {
-                                        Icon(tab.icon, contentDescription = null)
-                                    }
-                                } else {
-                                    Icon(tab.icon, contentDescription = null)
-                                }
-                            },
-                            label = { Text(stringResource(tab.labelRes)) },
-                        )
+                AnimatedVisibility(
+                    visible = homeBottomChromeVisible(
+                        homeVisible, homeChrome.viewerSheetOpen, homeChrome.settingsSheetOpen,
+                    ),
+                    enter = fadeIn(if (motionEnabled) tween(150) else snap()),
+                    exit = fadeOut(if (motionEnabled) tween(150) else snap()),
+                ) {
+                    Column {
+                        if (homeVisible) {
+                            HomeDemoRail(
+                                catalogue = homeCatalogue,
+                                onDemoClick = { id ->
+                                    Telemetry.nextOpenSource = OpenSource.HomeRail
+                                    onDemoClick(id)
+                                },
+                                onSamples = { page = HomePage.Samples },
+                                modifier = Modifier.cleanHomeFrameOverlay(resolveQaCleanHomeFrame(DemoSettings.qaCleanHomeFrame)),
+                            )
+                        }
+                        NavigationBar(modifier = Modifier.testTag("root-tabs")) {
+                            RootTab.entries.forEach { tab ->
+                                NavigationBarItem(
+                                    selected = selectedTab == tab,
+                                    onClick = { selectedTab = tab },
+                                    // The existing unseen rule now points to About's update entry.
+                                    icon = {
+                                        if (tab == RootTab.About && whatsNewSince.hasUnseen) {
+                                            BadgedBox(badge = {
+                                                Badge(
+                                                    containerColor = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.testTag("about-updates-badge"),
+                                                )
+                                            }) {
+                                                Icon(tab.icon, contentDescription = null)
+                                            }
+                                        } else {
+                                            Icon(tab.icon, contentDescription = null)
+                                        }
+                                    },
+                                    label = { Text(stringResource(tab.labelRes)) },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -455,6 +487,7 @@ internal fun RootScreen(
                         page != HomePage.Gallery && lifecycleState == Lifecycle.State.RESUMED && !inspectionMode,
                     visible = selectedTab == RootTab.Showcase && page == HomePage.Scene,
                     onSamples = { page = HomePage.Samples },
+                    chromeState = homeChrome,
                 )
             }
             // AnimatedContent disposes the screen it leaves, and every `rememberSaveable`
@@ -515,7 +548,6 @@ internal fun RootScreen(
                         TeamCard.onHome()
                     }
                     val teamCardContext = LocalContext.current
-                    val listedDemos = rememberListedDemos()
                     // The 3D tab files the 3D demos, the AR tab the AR ones: a demo lives in
                     // one tab, never two. The search field still finds every demo.
                     val threeDIds = remember(listedDemos) {
@@ -927,6 +959,10 @@ private fun AboutSupportCard(onSupportClick: () -> Unit) {
                     .fillMaxWidth()
                     .heightIn(min = SceneViewTokens.Layout.touchTarget),
                 shape = RoundedCornerShape(SceneViewTokens.Radius.md),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
             ) {
                 Text(
                     text = stringResource(R.string.support_sheet_title),

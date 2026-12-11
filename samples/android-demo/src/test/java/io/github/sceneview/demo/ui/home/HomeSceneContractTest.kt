@@ -75,7 +75,7 @@ class HomeSceneContractTest {
         assertTrue(read("demos/ModelViewerDemo.kt").contains("homeState == null && modelSwapped"))
     }
 
-    @Test fun `the home dock keeps its three tools and Settings remains in overflow`() {
+    @Test fun `the home dock keeps its four tools and Settings remains in overflow`() {
         val scaffold = read("DemoScaffold.kt")
         val viewer = read("demos/ModelViewerDemo.kt")
         assertTrue(scaffold.contains("controlsItem = if (actionsMenu || onSamples != null) null"))

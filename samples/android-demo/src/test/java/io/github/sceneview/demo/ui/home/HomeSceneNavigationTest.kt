@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -23,6 +24,12 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import io.github.sceneview.demo.demos.HomeModelViewerState
+import io.github.sceneview.demo.DemoScaffoldTestTags
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.listedDemos
+import io.github.sceneview.demo.ALL_DEMOS
+import io.github.sceneview.demo.telemetry.OpenSource
+import io.github.sceneview.demo.telemetry.Telemetry
 import io.github.sceneview.demo.sponsors.SponsorsFeed
 import io.github.sceneview.demo.sponsors.SponsorsScreen
 import io.github.sceneview.demo.sponsors.parseSponsorsFeed
@@ -131,15 +138,56 @@ class HomeSceneNavigationTest {
         rule.onNodeWithText("Sponsors").assertDoesNotExist()
     }
 
-    @Test fun `Samples opens the catalogue and system Back returns to the scene with tabs`() {
+    @Test fun `All demos opens the catalogue and system Back returns to the scene with tabs`() {
         setUp()
+        val count = listedDemos(ALL_DEMOS, xrDevice = false).size
+        val resources = ApplicationProvider.getApplicationContext<Application>().resources
+        rule.onNodeWithText(resources.getQuantityString(R.plurals.home_all_demos, count, count)).assertIsDisplayed()
+        rule.onNodeWithText(resources.getQuantityString(R.plurals.home_rail_explore, count, count)).assertIsDisplayed()
         rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
         rule.onNodeWithTag("root-tabs").assertIsDisplayed()
         rule.onNodeWithTag("home-scene-samples").performClick()
+        rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
         rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed()
         rule.runOnIdle { back.onBackPressed() }
         rule.onNodeWithTag(HomeTestTags.GRID).assertDoesNotExist()
         rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
+        rule.onNodeWithTag("root-tabs").assertIsDisplayed()
+        rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
+    }
+
+    @Test fun `rail opens a demo directly and Back restores the home rail`() {
+        val previous = Telemetry.nextOpenSource
+        try {
+            setUp()
+            rule.onNodeWithTag("home-rail-cosmos").performClick()
+            rule.onNodeWithText("Opened cosmos").assertIsDisplayed()
+            assertEquals(OpenSource.HomeRail, Telemetry.nextOpenSource)
+            rule.onNodeWithText("Back to Samples").performClick()
+            rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
+        } finally {
+            Telemetry.nextOpenSource = previous
+        }
+    }
+
+    @Test fun `Browse catalog opens Samples and AR already has its own catalogue`() {
+        setUp()
+        rule.onNodeWithTag("home-rail-browse").performClick()
+        rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed()
+        rule.runOnIdle { back.onBackPressed() }
+        rule.onNodeWithText("AR", substring = false).performClick()
+        rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
+        rule.onNodeWithTag("root-tabs").assertIsDisplayed()
+    }
+
+    @Test fun `Settings hides rail and navigation until its sheet closes`() {
+        setUp()
+        rule.onNodeWithTag(DemoScaffoldTestTags.ACTIONS_MENU).performClick()
+        rule.onNodeWithContentDescription("Demo settings").performClick()
+        rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
+        rule.onNodeWithTag("root-tabs").assertDoesNotExist()
+        rule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_CLOSE).performClick()
+        rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
         rule.onNodeWithTag("root-tabs").assertIsDisplayed()
     }
 
