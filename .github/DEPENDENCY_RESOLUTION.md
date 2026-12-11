@@ -67,6 +67,98 @@ Google never excluded the same group from Central.
 
 ## CI network settings (Gradle 9.9.3)
 
+### December 11 cache poisoning and plugin-marker failures
+
+Measured on **2026-12-11**, the failed **Build & upload internal AAB** job in
+[Deploy Demo to Play Internal (per-push), run 48849224308](https://github.com/sceneview/sceneview/actions/runs/48849224308)
+saved `setup-java-Linux-x64-gradle-9b6788c8…`: **167 MB**, created at
+**17:38:16Z** (18:38:16 UTC+1), two seconds before the job finished. It failed
+during configuration with `org.jetbrains.kotlin.android` **2.4.21** not found,
+before resolving the build graph. Later main and PR jobs restored this nearly
+empty home for the same build-file hash, then downloaded dependencies again.
+Healthy entries for other hashes measured **516–666 MB**. The repository held
+**10.39 GB across 16 entries**, above its 10 GB cache quota, also causing eviction.
+
+All three runs of `retry-on-429.sh` failed over roughly three minutes. The logs
+listed Maven Central and the Gradle Plugin Portal, but no HTTP status for the
+marker request. The artifact returned HTTP 200 on Central, the portal and the
+Google Central mirror when checked. That establishes availability at probe
+time, not the historical failure status; **429 is still unproven for this
+incident**. Earlier plugin failures are tracked in
+[#5584](https://github.com/sceneview/sceneview/issues/5584).
+
+### One cache writer
+
+The composite action's `cache-write` input defaults to `false`. Only `ci.yml`'s
+**Build libraries & samples** job opts in, and the action additionally requires
+a hosted runner, `push`, and `refs/heads/main`. The job runs on every main push
+that starts CI, even when the Android path filter is false. PRs, nightly runs,
+deploys, tags and all other callers restore only; the Robolectric caches are
+unchanged.
+
+Before building, `warm-gradle-cache.gradle` resolves every resolvable project
+and buildscript configuration in the root build and the standalone Flutter
+Android build. It downloads external module artifacts without building project
+outputs, and fails on resolution errors. Flutter SDK setup and `pub get` make
+its separate plugin graph available. The same warm-up steps run read-only on
+PRs so CI validates them before they can populate main's cache. The existing
+assemblies still have to succeed. The writer has a 40-minute budget including
+warm-up and cache upload. This populates the **Linux x64** home; native macOS
+jobs retain their existing self-hosted home, and other OS/architecture keys
+remain read-only.
+
+The [Basic Caching documentation](https://github.com/gradle/actions/blob/main/docs/setup-gradle.md#basic-caching)
+does **not** promise success-only saves. The
+[v6 action](https://github.com/gradle/actions/blob/v6/setup-gradle/action.yml)
+declares `post-if: '!cancelled()'`, so post-processing also runs after failure.
+Its [basic provider](https://github.com/gradle/actions/blob/v6/sources/src/cache-service-basic.ts)
+ignores `_buildResults` when saving; an exact restored key skips saving, but a
+miss can save after a failed build. `cache-cleanup: on-success` is an enhanced
+provider feature, not a save-on-success guard for basic.
+
+`purge-failed-gradle-cache` waits for the writer **including its post-actions**.
+On an unsuccessful writer it lists the exact key in `refs/heads/main` and uses
+`gh cache delete` for the matching IDs. No match is a successful no-op; API and
+deletion errors fail the purge job. The key is recorded before setup or Flutter
+can generate files, using the basic provider's OS, Node architecture and hash
+patterns. Only the purge job has `actions: write` inside CI; the reusable nightly
+call must also grant that permission ceiling, although its purge is skipped.
+A failed writer can evict an existing healthy entry with the same key; the next
+successful writer repopulates it. Concurrent readers can restore an entry
+before the purge, but cannot save it again.
+
+Basic entries are immutable, have no restore-key fallback, and bundle `caches`
+and `wrapper` into one entry without cleanup. The new CI `.gradle` init scripts
+are included in its build-file hash, so this change rotates away from the
+poisoned key without deleting live caches locally. Subsequent build-file
+changes create fresh keys; old entries remain subject to GitHub eviction.
+
+### Hosted CI Central mirror
+
+The shared action installs `ci-maven-mirror.gradle` into hosted jobs' Gradle
+`init.d`, alongside the existing diagnostics. It inserts
+`https://maven-central.storage-download.googleapis.com/maven2/` immediately
+before each Central repository, retaining `repo.maven.apache.org` as fallback
+when a release is absent from the mirror. Google's own
+[mirror page](https://storage-download.googleapis.com/maven-central/index.html)
+documents that endpoint; the
+[Google Cloud announcement](https://cloudplatform.googleblog.com/2015/11/faster-builds-for-Java-developers-with-Maven-Central-mirror.html)
+describes the service. The mirror page explicitly says it is not an officially
+supported Google product. Repository fallback handles missing content; it is
+not a failover guarantee for mirror network errors or HTTP 5xx.
+
+`beforeSettings` covers **pluginManagement**, including settings-plugin markers,
+as well as dependency repositories. Project and buildscript Central repositories
+are covered too, including `buildSrc` and standalone builds. Original repository
+objects and their content filters remain intact. Mirrors reuse the root settings'
+`googleMavenGroups` exclusions and exclude both foojay coordinates; Google-only
+groups still resolve from Google Maven and foojay still resolves from the portal.
+Standalone builds retain their own settings policy. No SDK repository declaration
+or `settings.gradle` changes, and no mirror init script is installed on the
+shared self-hosted Mac.
+
+### Retries and evidence
+
 The wrapper version is unchanged. The shared `setup-gradle` action appends JVM
 system properties to `GRADLE_OPTS` through `GITHUB_ENV`, preserving existing
 options. All its callers, including the reusable CI called by `nightly-ci.yml`,
@@ -100,6 +192,10 @@ plain rerun). Any other output is returned at once, and so is a run whose log
 also shows an independent failure (a Kotlin `e:` line, `Compilation error`, or
 `Build completed with N failures`). A sustained Google/Central/portal
 outage, missing version, broken proxy, or exhausted retry budget can still fail CI.
+Plugin-resolution reruns append `--info` once and retain it on later attempts,
+so Gradle prints the failing marker request's HTTP evidence. The first attempt
+keeps normal verbosity. Diagnostics also accept reported mirror and plugin-portal
+URLs, without inventing requests or following redirects.
 Robolectric's runtime SDK downloads use their own resolver; the existing separate
 Robolectric caches remain necessary.
 
@@ -108,13 +204,15 @@ Robolectric caches remain necessary.
 Local verification deliberately runs **no Gradle build**. The offline policy test
 checks namespace boundaries and executes the actual CI environment shell snippet
 in a temporary directory. The existing offline retry tests and `actionlint` cover
-workflow changes. Neither `cache-read-only`, `cache-provider`, nor Robolectric
-`actions/cache/restore@v6` / save keys or conditions changes.
+workflow changes. The basic cache provider and Robolectric
+`actions/cache/restore@v6` / save keys and conditions remain unchanged; Gradle
+cache write eligibility now follows the single-writer policy above.
 
-`settings.gradle` and the setup action are shared CI paths, so the PR runs:
+The setup action and `ci.yml` are shared CI paths, so the PR runs:
 
 - **Build libraries & samples:** `assembleDebug` (including the snippets compile
-  guard), Android/TV demo assemblies and `:samples:android-demo:bundleRelease`.
+  guard), Android/TV demo assemblies, `:samples:android-demo:bundleRelease`, and
+  the root/standalone warm-up configurations without writing the Gradle cache.
 - **API compatibility:** `apiCheck` checks the committed public JVM signatures.
 - **Lint / Unit tests:** existing lint, detekt and JVM/Robolectric tasks.
 - **Build web targets / Compile KMP core / KMP native unit tests:** existing JS,

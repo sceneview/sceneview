@@ -1,0 +1,19 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
+// Opt-in with --init-script; never compile project outputs while warming dependencies.
+gradle.projectsEvaluated {
+    gradle.rootProject.tasks.register('warmCiGradleCache') {
+        doLast {
+            gradle.rootProject.allprojects.each { project ->
+                [project.buildscript.configurations, project.configurations].each { configurations ->
+                    configurations.findAll { it.canBeResolved }.each { configuration ->
+                        logger.lifecycle("Warming ${project.path}:${configuration.name}")
+                        configuration.incoming.artifactView {
+                            componentFilter { it instanceof ModuleComponentIdentifier }
+                        }.files.files
+                    }
+                }
+            }
+        }
+    }
+}

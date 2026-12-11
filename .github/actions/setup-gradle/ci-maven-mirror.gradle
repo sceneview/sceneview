@@ -1,0 +1,36 @@
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
+
+// Google's mirror: https://storage-download.googleapis.com/maven-central/index.html
+// Keep Central as a fallback for releases that have not reached the mirror.
+gradle.beforeSettings { settings ->
+    def mirrorCentral = { repositories ->
+        repositories.withType(MavenArtifactRepository).all { central ->
+            if (!(central.url.host in ['repo.maven.apache.org', 'repo1.maven.org']) ||
+                central.url.path.replaceAll('/+$', '') != '/maven2') return
+
+            def mirror = repositories.maven {
+                name = "${central.name}GoogleMirror"
+                url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+                content {
+                    // Reuse the settings policy; never broaden Google's namespaces.
+                    if (settings.extensions.extraProperties.has('googleMavenGroups')) {
+                        settings.ext.googleMavenGroups.each { excludeGroupByRegex(it) }
+                    }
+                    excludeGroup('org.gradle.toolchains.foojay-resolver-convention')
+                    excludeModule('org.gradle.toolchains', 'foojay-resolver')
+                }
+            }
+            // Leave the original repository and its filters intact, immediately after the mirror.
+            repositories.remove(mirror)
+            repositories.add(repositories.indexOf(central), mirror)
+        }
+    }
+
+    // beforeSettings also covers markers used by settings plugins (foojay).
+    mirrorCentral(settings.pluginManagement.repositories)
+    mirrorCentral(settings.dependencyResolutionManagement.repositories)
+    gradle.beforeProject { project ->
+        mirrorCentral(project.buildscript.repositories)
+        mirrorCentral(project.repositories)
+    }
+}
