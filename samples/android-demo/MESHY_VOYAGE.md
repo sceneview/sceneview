@@ -86,7 +86,7 @@ Java/Kotlin paths share `src/main/java/io/github/sceneview/demo/`.
 | `DemoScaffold.kt` | Controls remain reachable in the overflow menu when the dock is minimal |
 | `DemoPreviews.kt` | Preview registration |
 | `src/main/res/values/strings_demo_meshy_voyage.xml` | Catalogue copy |
-| `src/main/res/drawable-nodpi/preview_meshy_voyage.png` | Solid preview placeholder |
+| `DemoPreviews.kt` | Explicit `Preview.Missing` until the 9:16 reel provides a real capture |
 | `src/test/java/io/github/sceneview/demo/demos/internal/MeshyVoyageTest.kt` | Pure timeline, camera, caption, motion and scale tests |
 | `src/test/java/io/github/sceneview/demo/MeshyCaptureRoutingTest.kt` | Capture ingress and camera-gate contract |
 | `src/test/java/io/github/sceneview/demo/DemoRegistryIntegrityTest.kt` | Catalogue order and deferred camera-permission expectations |

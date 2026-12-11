@@ -3,6 +3,7 @@ package io.github.sceneview.demo
 import android.net.Uri
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +36,7 @@ class MeshyCaptureRoutingTest {
         val entry = ALL_DEMOS.single { it.id == "meshy-voyage" }
         assertTrue(entry.isArDemo)
         assertFalse(entry.opensCameraOnEntry)
-        assertEquals(R.drawable.preview_meshy_voyage, DemoPreviews.resourceFor(entry.id))
+        // No preview until the reel provides a real capture (DEMO_IMAGES.md handoff).
+        assertNull(DemoPreviews.resourceFor(entry.id))
     }
 }
