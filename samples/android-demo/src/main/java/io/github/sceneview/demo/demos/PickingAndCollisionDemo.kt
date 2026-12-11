@@ -103,7 +103,6 @@ import io.github.sceneview.sample.rememberMaterialInstance
  */
 @Composable
 fun PickingAndCollisionDemo(onBack: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
     var highlightedIndices by remember { mutableStateOf(setOf<Int>()) }
     var tapCount by remember { mutableIntStateOf(0) }
     var isCardVisible by remember { mutableStateOf(true) }
@@ -334,7 +333,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                         isVisible = isCardVisible
                     ) {
                         PickedCard(
-                            title = context.getString(R.string.ui_live_compose_in_3d),
+                            title = stringResource(R.string.ui_live_compose_in_3d),
                             highlighted = highlightedIndices.size,
                             total = shapes.size,
                             tapCount = tapCount,
@@ -351,7 +350,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                         isVisible = isCardVisible
                     ) {
                         PickedCard(
-                            title = context.getString(R.string.ui_and_its_back),
+                            title = stringResource(R.string.ui_and_its_back),
                             highlighted = highlightedIndices.size,
                             total = shapes.size,
                             tapCount = tapCount,

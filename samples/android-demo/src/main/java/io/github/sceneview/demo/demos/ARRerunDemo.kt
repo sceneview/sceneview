@@ -94,6 +94,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
@@ -1481,6 +1482,7 @@ private fun RerunLiveScreen(
 ) {
     val scanScopeCopy = ScanScopeCopy(demoStrings())
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     // #4500: a scan being saved outlives this screen. The capture's own work runs in a scope kept
     // until its save is done, and the save itself in the process's (RerunScanBuilds).
@@ -2393,22 +2395,22 @@ private fun RerunLiveScreen(
                     result = result,
                     onDismiss = { shareResult = null },
                     onCopyPath = { path ->
-                        copyToClipboard(context, context.getString(R.string.ui_path), path)
-                        Toast.makeText(context, context.getString(R.string.ui_path_copied), Toast.LENGTH_SHORT).show()
+                        copyToClipboard(context, resources.getString(R.string.ui_path), path)
+                        Toast.makeText(context, resources.getString(R.string.ui_path_copied), Toast.LENGTH_SHORT).show()
                     },
                     onCopyUrl = { url ->
-                        copyToClipboard(context, context.getString(R.string.ui_viewer_url), url)
-                        Toast.makeText(context, context.getString(R.string.ui_viewer_url_copied), Toast.LENGTH_SHORT).show()
+                        copyToClipboard(context, resources.getString(R.string.ui_viewer_url), url)
+                        Toast.makeText(context, resources.getString(R.string.ui_viewer_url_copied), Toast.LENGTH_SHORT).show()
                     },
                     onShare = onShare@{ url ->
                         if (url.isNullOrBlank()) return@onShare
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, url)
-                            putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.ui_ar_session_sceneview))
+                            putExtra(Intent.EXTRA_SUBJECT, resources.getString(R.string.ui_ar_session_sceneview))
                         }
                         context.startActivity(
-                            Intent.createChooser(intent, context.getString(R.string.ui_share_ar_session))
+                            Intent.createChooser(intent, resources.getString(R.string.ui_share_ar_session))
                         )
                     },
                 )

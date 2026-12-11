@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
@@ -154,6 +155,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun ARCloudAnchorDemo(onBack: () -> Unit) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
@@ -388,7 +390,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
                             resolveTask = CloudAnchorTask.Succeeded(code)
                         } else {
                             anchor?.detach()
-                            operationCloudStatus = result.toCloudServiceStatus(context.getString(R.string.ui_resolve))
+                            operationCloudStatus = result.toCloudServiceStatus(resources.getString(R.string.ui_resolve))
                             resolveTask = CloudAnchorTask.Failed(cloudAnchorFailureOf(result.name))
                         }
                     }
@@ -413,8 +415,8 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
             CloudAnchorAction.ShareCode -> hostedCode?.let { code ->
                 val shared = shareText(
                     context = context,
-                    text = cloudAnchorShareText(code, context.resources.demoStrings()),
-                    chooserTitle = context.getString(R.string.cloud_share_code),
+                    text = cloudAnchorShareText(code, resources.demoStrings()),
+                    chooserTitle = resources.getString(R.string.cloud_share_code),
                     subject = "SceneView cloud anchor",
                 )
                 // Nothing on the device can handle a text share (#3263). Fall back to the

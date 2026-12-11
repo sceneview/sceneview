@@ -72,6 +72,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -353,6 +354,7 @@ fun MeasureScreen(onBack: () -> Unit) {
     val arPlaybackDataset = rememberArPlaybackDataset()
     val haptic = rememberHapticFeedback()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val locale: Locale = LocalLocale.current.platformLocale
 
     val aimControl = remember { MeasureCandidateControl<MeasureAim>() }
@@ -825,9 +827,9 @@ fun MeasureScreen(onBack: () -> Unit) {
                                         clipData = ClipData.newRawUri(null, uri)
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
-                                    context.startActivity(Intent.createChooser(send, context.getString(R.string.measure_share_dimensions)))
+                                    context.startActivity(Intent.createChooser(send, resources.getString(R.string.measure_share_dimensions)))
                                 }.isSuccess) {
-                                    objectMessage = context.getString(R.string.measure_share_failed)
+                                    objectMessage = resources.getString(R.string.measure_share_failed)
                                 }
                                 objectSharing = false
                             }
@@ -920,8 +922,8 @@ fun MeasureScreen(onBack: () -> Unit) {
                             }
                             if (next == objectMeasure) {
                                 anchor?.detach()
-                                objectMessage = if (!depthSupported) context.getString(R.string.measure_depth_unavailable)
-                                    else context.getString(R.string.measure_surface_missing)
+                                objectMessage = if (!depthSupported) resources.getString(R.string.measure_depth_unavailable)
+                                    else resources.getString(R.string.measure_surface_missing)
                             } else {
                                 changeObject(next)
                                 aim = null

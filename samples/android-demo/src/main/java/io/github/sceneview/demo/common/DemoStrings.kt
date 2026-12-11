@@ -5,7 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 
 /** Resource access injected into presentation models so their decisions remain JVM-testable. */
 fun interface DemoStrings {
@@ -18,8 +18,8 @@ fun Resources.demoStrings(): DemoStrings = DemoStrings { id, arguments ->
 
 @Composable
 fun demoStrings(): DemoStrings {
-    // Subscribe to locale changes even when the Resources instance is retained.
+    // Recreate the adapter on locale changes even when Resources retains its identity.
     val configuration = LocalConfiguration.current
-    val resources = LocalContext.current.resources
+    val resources = LocalResources.current
     return remember(resources, configuration) { resources.demoStrings() }
 }

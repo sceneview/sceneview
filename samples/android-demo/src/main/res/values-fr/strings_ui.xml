@@ -490,7 +490,7 @@
     <string name="ui_ready_a_take_keeps_the_camera_video_the_motion_sensors_and_your_1">Prêt. La prise conserve la vidéo, les données des capteurs de mouvement et vos %1$s renards.</string>
     <string name="ui_recording_stopped_the_phone_couldn_t_write_the_file_free_up_some">Enregistrement arrêté : impossible d’écrire le fichier sur le téléphone. Libérez de l’espace, puis recommencez.</string>
     <string name="ui_the_recording_couldn_t_start_hold_the_phone_still_for_a_second_th">Impossible de démarrer l’enregistrement. Gardez le téléphone immobile une seconde, puis réessayez.</string>
-    <string name="ui_1_s_images_remembered">%1$s images mémorisées</string>
+    <string name="ui_1_s_images_remembered">%1$d images mémorisées</string>
     <string name="ui_scanning_for_images">Recherche d\'images…</string>
     <string name="ui_it_came_to_life">L’image s’anime</string>
     <string name="ui_scanning_for_pictures">Recherche d\'images…</string>

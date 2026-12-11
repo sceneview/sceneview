@@ -489,7 +489,7 @@
     <string name="ui_ready_a_take_keeps_the_camera_video_the_motion_sensors_and_your_1">Ready. A take keeps the camera video, the motion sensors and your %1$s foxes.</string>
     <string name="ui_recording_stopped_the_phone_couldn_t_write_the_file_free_up_some">Recording stopped: the phone couldn\'t write the file. Free up some space, then record again.</string>
     <string name="ui_the_recording_couldn_t_start_hold_the_phone_still_for_a_second_th">The recording couldn\'t start. Hold the phone still for a second, then try again.</string>
-    <string name="ui_1_s_images_remembered">%1$s images remembered</string>
+    <string name="ui_1_s_images_remembered">%1$d images remembered</string>
     <string name="ui_scanning_for_images">Scanning for images…</string>
     <string name="ui_it_came_to_life">It came to life</string>
     <string name="ui_scanning_for_pictures">Scanning for pictures…</string>

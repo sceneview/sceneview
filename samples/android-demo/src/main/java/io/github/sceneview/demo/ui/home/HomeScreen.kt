@@ -234,14 +234,16 @@ fun HomeScreen(
         DemoContainerTransform.armedId = id.takeUnless { it == "cosmos" }
         openDemo(id)
     }
-    // Featured pins a demo once; search still covers the full catalogue.
-    val top = remember(byId, catalogueIds) {
+    // Keep every category row; vary Featured so its shortcuts do not repeat the first card.
+    val firstCatalogueId = visible.firstOrNull()?.id
+    val top = remember(byId, catalogueIds, firstCatalogueId) {
         homeTopSections(
             featured = FEATURED_IDS.filter { it in byId && (catalogueIds == null || it in catalogueIds) },
+            firstCatalogueId = firstCatalogueId,
         )
     }
     val featuredShelf = remember(top, byId) { top.featured.mapNotNull { byId[it] } }
-    val rows = top.catalogue(visible.map { it.id }, searching).mapNotNull { byId[it] }
+    val rows = top.catalogue(visible.map { it.id }).mapNotNull { byId[it] }
     // A header earns its row only when it separates something: a search whose results
     // all sit in one category does not get a lone header above them.
     val showSections = remember(rows) { rows.map { it.category }.distinct().size > 1 }

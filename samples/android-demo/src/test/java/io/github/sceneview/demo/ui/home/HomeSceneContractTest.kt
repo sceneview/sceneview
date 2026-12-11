@@ -54,8 +54,7 @@ class HomeSceneContractTest {
                 }
             }
             val top = homeTopSections(FEATURED_IDS)
-            assertEquals(ids, top.catalogue(ids, filtered = false))
-            assertEquals(ids, top.catalogue(ids, filtered = true))
+            assertEquals(ids, top.catalogue(ids))
             for (id in LEGACY_FEATURED_DEMO_IDS) {
                 assertTrue("former page $id is missing", id in ids)
                 assertTrue(listed.single { it.id == id }.tags.isNotEmpty())

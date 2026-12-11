@@ -261,37 +261,49 @@ class DemoRegistryIntegrityTest {
     }
 
     @Test
-    fun `every listed demo appears once across Featured and category rows`() {
+    fun `every listed demo keeps exactly one category row`() {
         for (xrDevice in listOf(false, true)) {
             val listed = listedDemos(ALL_DEMOS, xrDevice)
             val top = homeTopSections(FEATURED_IDS)
-            val catalogue = top.catalogue(listed.map { it.id }, filtered = false)
+            val catalogue = top.catalogue(listed.map { it.id })
             val categories = DEMO_CATEGORIES.associateWith { category ->
                 catalogue.filter { id -> listed.single { it.id == id }.category == category }
             }
-            assertEquals(listed.map { it.id }.filterNot { it in top.featured }, categories.values.flatten())
+            assertEquals(listed.map { it.id }, categories.values.flatten())
             assertEquals(
                 listed.associate { it.id to 1 },
-                (top.featured.filter { id -> listed.any { it.id == id } } + categories.values.flatten())
-                    .groupingBy { it }.eachCount(),
+                categories.values.flatten().groupingBy { it }.eachCount(),
             )
         }
     }
 
     @Test
-    fun `Featured demos leave their category rows and remain searchable`() {
+    fun `Featured demos keep their category rows and remain searchable`() {
         val listed = listedDemos(ALL_DEMOS, xrDevice = false)
         val top = homeTopSections(FEATURED_IDS)
-        val catalogue = top.catalogue(listed.map { it.id }, filtered = false)
+        val catalogue = top.catalogue(listed.map { it.id })
         for (id in top.featured) {
             val demo = listed.single { it.id == id }
             val categoryIds = catalogue.filter { entry -> listed.single { it.id == entry }.category == demo.category }
-            assertEquals("$id is already pinned in Featured", 0, categoryIds.count { it == id })
+            assertEquals("$id must remain in its category", 1, categoryIds.count { it == id })
             assertEquals("$id must remain searchable", 1,
-                top.catalogue(listed.map { it.id }, filtered = true).count { it == id })
+                top.catalogue(listed.map { it.id }).count { it == id })
         }
         assertEquals(DemoCategory.CREATE, listed.single { it.id == "materials" }.category)
         assertEquals(DemoCategory.PLAY, listed.single { it.id == "cosmos" }.category)
+    }
+
+    @Test
+    fun `each tab avoids repeating its first category card in Featured`() {
+        val listed = listedDemos(ALL_DEMOS, xrDevice = false)
+        for (ar in listOf(false, true)) {
+            val tab = listed.filter { it.isArDemo == ar }
+            val ids = tab.map { it.id }
+            val top = homeTopSections(FEATURED_IDS.filter { it in ids }, firstCatalogueId = ids.first())
+            assertTrue("Featured must still offer shortcuts", top.featured.isNotEmpty())
+            assertFalse("The first category card must not repeat in Featured", ids.first() in top.featured)
+            assertEquals(ids, top.catalogue(ids))
+        }
     }
 
     @Test
