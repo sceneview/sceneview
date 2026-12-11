@@ -38,7 +38,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -88,9 +87,10 @@ fun ProductPageDemo(onBack: () -> Unit) {
         if (motion && !showDimensions) ProductPageProfile
         else ProductPageProfile.copy(secondsPerRevolution = Float.POSITIVE_INFINITY, elevationBobDegrees = 0f)
     }
-    val context = LocalContext.current
-    val centimetres: (Float) -> String = remember(context) {
-        { metres -> context.getString(R.string.product_page_cm, (metres * 100).roundToInt()) }
+    val cmFormat = stringResource(R.string.product_page_cm)
+    val productName = stringResource(R.string.product_page_name)
+    val centimetres: (Float) -> String = remember(cmFormat) {
+        { metres -> String.format(java.util.Locale.getDefault(), cmFormat, (metres * 100).roundToInt()) }
     }
     Scaffold(topBar = {
         TopAppBar(
@@ -136,7 +136,7 @@ fun ProductPageDemo(onBack: () -> Unit) {
                         ready = instance != null,
                         loadFailed = modelState is ModelLoadState.Failed,
                         onViewInAr = {
-                            openProductPageInAr(context.getString(R.string.product_page_name))
+                            openProductPageInAr(productName)
                         },
                     )
                 }
