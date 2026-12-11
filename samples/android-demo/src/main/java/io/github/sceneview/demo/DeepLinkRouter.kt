@@ -30,6 +30,9 @@ import android.net.Uri
  */
 internal object DeepLinkRouter {
 
+    /** Legacy AR-tab targets now select Samples with its AR filter; demo ids stay intact. */
+    fun isArTabTarget(rawId: String?): Boolean = rawId in setOf("ar", "ar-view", "ar_view")
+
     /** Custom URL scheme registered in `AndroidManifest.xml`. */
     const val SCHEME_CUSTOM: String = "sceneview"
 

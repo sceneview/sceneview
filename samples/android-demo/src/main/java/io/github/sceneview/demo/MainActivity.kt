@@ -124,6 +124,12 @@ class MainActivity : ComponentActivity() {
     private val pendingDemoId = MutableStateFlow<String?>(null)
     val pendingDemoIdFlow: StateFlow<String?> get() = pendingDemoId.asStateFlow()
 
+    /** A retired AR-tab link opens the unified catalogue without opening a camera. */
+    private val pendingArCatalogue = MutableStateFlow(false)
+    val pendingArCatalogueFlow: StateFlow<Boolean> get() = pendingArCatalogue.asStateFlow()
+    fun consumePendingArCatalogue() { pendingArCatalogue.value = false }
+
+
     /**
      * A model file another app asked this one to open through `ACTION_VIEW`, or an `ACTION_SEND`
      * from a share sheet (#3482).
@@ -388,6 +394,11 @@ class MainActivity : ComponentActivity() {
         }
         val rawId = intent?.getStringExtra("demo")
             ?: intent?.data?.let(DeepLinkRouter::extractCandidate)
+        if (DeepLinkRouter.isArTabTarget(rawId)) {
+            pendingDemoId.value = null
+            pendingArCatalogue.value = true
+            return
+        }
         val tabParam = intent?.getStringExtra(DeepLinkRouter.QUERY_PARAM_TAB)
             ?: DeepLinkRouter.parseTabParam(intent?.data)
         val launch = DeepLinkRouter.resolveLaunch(pendingDemoId.value, rawId, tabParam)
@@ -701,6 +712,13 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
     // consume the pending id so a config change doesn't replay it.
     val pendingId by (activity?.pendingDemoIdFlow?.collectAsState()
         ?: remember { MutableStateFlow<String?>(null) }.collectAsState())
+    val pendingArCatalogue by (activity?.pendingArCatalogueFlow?.collectAsState()
+        ?: remember { MutableStateFlow(false) }.collectAsState())
+    LaunchedEffect(pendingArCatalogue) {
+        if (pendingArCatalogue && !navController.popBackStack("list", inclusive = false)) {
+            navController.navigate("list") { launchSingleTop = true }
+        }
+    }
     // "Open with SceneView" (#3482). Staging is async, so this always arrives after the first
     // composition — never as a NavHost start destination. The Model Viewer is the target because
     // it is the app's flagship viewer: framing, lighting, animation and the View-in-AR handoff are
@@ -819,7 +837,7 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
             }
         ) {
             composable("list") {
-                // Three-tab root (Showcase / AR View / About). Demo deep links
+                // Three-tab root (Home / Samples / About). Demo deep links
                 // (`adb am start ... --es demo <id>`) never land here — they
                 // navigate straight to "demo/<id>" (see the pending-demo
                 // handling above). The Play update snackbar lives in RootScreen's
@@ -834,6 +852,8 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 }
                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                     RootScreen(
+                        arCatalogueRequested = pendingArCatalogue,
+                        onArCatalogueConsumed = { activity?.consumePendingArCatalogue() },
                         sponsorsFeed = sponsorsFeed,
                         homeSceneState = homeSceneState,
                         sceneActive = transition.targetState == EnterExitState.Visible,

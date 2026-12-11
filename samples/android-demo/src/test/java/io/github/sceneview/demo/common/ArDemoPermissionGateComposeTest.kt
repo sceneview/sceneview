@@ -26,8 +26,15 @@ import com.google.ar.core.ArCoreApk
 import io.github.sceneview.ar.ARCameraPermissionRecovery
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
-import io.github.sceneview.demo.ui.ArLauncherScreen
-import io.github.sceneview.demo.ui.AR_LAUNCHER_HINT_TAG
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
+import io.github.sceneview.demo.ALL_DEMOS
+import io.github.sceneview.demo.listedDemos
+import io.github.sceneview.demo.ui.ArCatalogueHint
+import io.github.sceneview.demo.ui.home.HomeScreen
+import io.github.sceneview.demo.ui.home.SamplesFilter
+import io.github.sceneview.demo.ui.AR_CATALOGUE_HINT_TAG
 import io.github.sceneview.demo.ui.home.HomeTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -141,7 +148,7 @@ class ArDemoPermissionGateComposeTest {
         var settingsOpened = 0
         composeRule.setContent {
             SceneViewDemoTheme {
-                ArLauncherScreen(
+                ArCatalogue(
                     availability = ArCoreApk.Availability.SUPPORTED_INSTALLED,
                     cameraGranted = false,
                     cameraRecovery = ARCameraPermissionRecovery.SettingsWithRequest,
@@ -153,6 +160,7 @@ class ArDemoPermissionGateComposeTest {
         composeRule.onNodeWithText(app.getString(R.string.ar_tab_camera_hint)).assertIsDisplayed()
         composeRule.onNodeWithText(app.getString(R.string.ar_permission_open_settings)).assertDoesNotExist()
         composeRule.onNodeWithText(app.getString(R.string.ar_permission_allow)).assertDoesNotExist()
+        composeRule.onNodeWithTag(HomeTestTags.GRID).performScrollToNode(hasTestTag(HomeTestTags.row("ar-placement")))
         composeRule.onNodeWithTag(HomeTestTags.row("ar-placement")).performClick()
         assertEquals("ar-placement", opened)
         assertEquals(0, settingsOpened)
@@ -163,7 +171,7 @@ class ArDemoPermissionGateComposeTest {
         var settingsOpened = 0
         composeRule.setContent {
             SceneViewDemoTheme {
-                ArLauncherScreen(
+                ArCatalogue(
                     availability = ArCoreApk.Availability.SUPPORTED_INSTALLED,
                     cameraGranted = false,
                     cameraRecovery = ARCameraPermissionRecovery.Settings,
@@ -183,7 +191,7 @@ class ArDemoPermissionGateComposeTest {
         var checks = 0
         composeRule.setContent {
             SceneViewDemoTheme {
-                ArLauncherScreen(
+                ArCatalogue(
                     availability = ArCoreApk.Availability.UNKNOWN_ERROR,
                     cameraGranted = false,
                     cameraRecovery = ARCameraPermissionRecovery.Request,
@@ -199,10 +207,28 @@ class ArDemoPermissionGateComposeTest {
         assertEquals(1, checks)
     }
 
+    @Composable
+    private fun ArCatalogue(
+        availability: ArCoreApk.Availability,
+        cameraGranted: Boolean,
+        cameraRecovery: ARCameraPermissionRecovery,
+        onOpenSettings: () -> Unit,
+        onArDemoClick: (String) -> Unit,
+        onCheckAgain: () -> Unit = {},
+    ) {
+        HomeScreen(
+            demos = listedDemos(ALL_DEMOS, xrDevice = false), query = "", onQueryChange = {},
+            onDemoClick = onArDemoClick, onBrowseOnlineClick = {}, filter = SamplesFilter.Ar,
+            arHint = {
+                ArCatalogueHint(availability, cameraGranted, cameraRecovery, onOpenSettings, onCheckAgain)
+            },
+        )
+    }
+
     /** Tap the inline annotation, rather than treating the entire hint as a button. */
     private fun clickStatusLink(label: String) {
         val layouts = mutableListOf<TextLayoutResult>()
-        val hint = composeRule.onNodeWithTag(AR_LAUNCHER_HINT_TAG)
+        val hint = composeRule.onNodeWithTag(AR_CATALOGUE_HINT_TAG)
         hint.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         val layout = layouts.single()
         val offset = layout.layoutInput.text.text.indexOf(label)
