@@ -53,8 +53,9 @@ fi
 # SceneViewSwift, Flutter and React Native ended at this release (DEPRECATION.md).
 # Their install snippets must never follow the Android release version.
 EOL_VERSION="4.68.0"
-# The iOS/macOS demo app got one more App Store build after the packages ended.
-IOS_DEMO_LAST_VERSION="4.69.7"
+# The iOS/macOS demo app got App Store builds after the packages ended (4.69.7, then
+# 4.69.8 to refresh its listing in December 2026).
+IOS_DEMO_LAST_VERSION="4.69.8"
 SOURCE_VERSION=$(grep '^VERSION_NAME=' "$REPO_ROOT/gradle.properties" | cut -d= -f2)
 if [ -z "$SOURCE_VERSION" ]; then
     echo -e "${RED}FATAL: Cannot read VERSION_NAME from gradle.properties${NC}"
@@ -647,7 +648,7 @@ fi
 # SceneViewDemo target ships to both — SUPPORTED_PLATFORMS includes macosx). It was a
 # release blind spot: the pipeline only bumped CURRENT_PROJECT_VERSION (the build
 # number), so every build since v4.9.0 reported marketing version 4.9.0 to the App
-# Store (issue #2085). Keep this at the last App Store build, 4.69.7
+# Store (issue #2085). Keep this at the last App Store build, 4.69.8
 # (DEPRECATION.md), independently of the Android demo version.
 #
 # The 3-component `[0-9]+\.[0-9]+\.[0-9]+` regex deliberately skips the test target's
