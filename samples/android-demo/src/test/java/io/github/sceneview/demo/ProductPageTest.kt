@@ -51,12 +51,16 @@ class ProductPageTest {
     @Test
     fun `colour and dimensions controls retain their selection and AR invokes the handoff`() {
         var arOpens = 0
+        var appliedVariant: String? = null
         compose.setContent {
-            var selected by remember { mutableStateOf("Beach") }
+            var selected by remember { mutableStateOf("beach") }
             var dimensions by remember { mutableStateOf(false) }
             MaterialTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    ProductPageDetails(listOf("Beach", "Street", "Night"), selected, { selected = it },
+                    ProductPageDetails(listOf("beach", "street", "midnight"), selected, {
+                        selected = it
+                        appliedVariant = it
+                    },
                         dimensions, { dimensions = it }, "30 cm", ready = true, loadFailed = false,
                         onViewInAr = { arOpens++ })
                 }
@@ -65,6 +69,8 @@ class ProductPageTest {
         compose.onNodeWithText("Beach").assertIsSelected()
         compose.onNodeWithText("Street").performClick().assertIsSelected()
         compose.onNodeWithText("Beach").assertIsNotSelected()
+        compose.onNodeWithText("Midnight").assertExists()
+        compose.runOnIdle { assertEquals("street", appliedVariant) }
         compose.onNodeWithContentDescription("Show dimensions").performScrollTo().assertIsOff()
             .performClick().assertIsOn().performClick().assertIsOff()
         compose.onNodeWithText("See it in your room").performScrollTo().assertIsEnabled().performClick()

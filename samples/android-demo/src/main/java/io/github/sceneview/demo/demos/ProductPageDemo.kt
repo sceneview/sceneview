@@ -38,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,15 +54,22 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.placement.extentScaledTo
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.demos.internal.DemoSubjects
+import io.github.sceneview.demo.demos.internal.PRODUCT_PAGE_LABEL_SCALE
 import io.github.sceneview.demo.demos.internal.productPageHeroRadius
+import io.github.sceneview.demo.demos.internal.productPageMarkColors
+import io.github.sceneview.demo.demos.internal.productPagePlacement
+import io.github.sceneview.demo.demos.internal.productPageVariantLabel
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.themedStageChrome
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Scale
 import io.github.sceneview.model.animationEnvelope
 import io.github.sceneview.model.model
+import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.node.Node
 import io.github.sceneview.rememberModelLoadState
+import io.github.sceneview.toAabb
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -102,14 +110,17 @@ fun ProductPageDemo(onBack: () -> Unit) {
             },
         )
     }) { padding ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding).background(themedStageChrome().ground)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
             val heroHeight = minOf(420.dp, maxHeight * 0.6f)
             val aspect = (maxWidth / heroHeight).toDouble()
-            val radius = remember(envelope, aspect) {
-                envelope?.let { productPageHeroRadius(it, aspect, productSubject.realSizeMetres) }
+            val radius = remember(envelope, aspect, showDimensions) {
+                envelope?.let { productPageHeroRadius(it, aspect, productSubject.realSizeMetres, showDimensions) }
                     ?: productSubject.realSizeMetres
-            } + if (showDimensions) 0.08f else 0f
-            CinematicHero(listState = listState, height = heroHeight, profile = profile, contentRadius = radius) {
+            }
+            val ground = themedStageChrome().ground
+            // CinematicHero fades its backdrop and scene into the page painted underneath.
+            CinematicHero(listState = listState, height = heroHeight, profile = profile, contentRadius = radius,
+                backdrop = Brush.verticalGradient(listOf(ground, ground))) {
                 ProductPageHero(
                     variant = variant, showDimensions = showDimensions, format = centimetres,
                     onLoadState = { modelState = it },
@@ -161,22 +172,39 @@ private fun SceneScope.ProductPageHero(
     val state = rememberModelLoadState(modelLoader, productSubject.assetPath)
     SideEffect { onLoadState(state) }
     val instance = (state as? ModelLoadState.Ready)?.instance
-    val size = remember(instance) { instance?.extentScaledTo(productSubject.realSizeMetres) }
+    val placement = remember(instance) { instance?.model?.restPoseBoundingBox?.toAabb()?.let(::productPagePlacement) }
+    val colors = productPageMarkColors(MaterialTheme.colorScheme)
     var filamentScene by remember { mutableStateOf<Scene?>(null) }
     var root by remember { mutableStateOf<Node?>(null) }
+    val cameraScratch = remember { DoubleArray(3) }
+    val cameraPosition = remember { Position() }
+    val facing: () -> Position = remember {
+        {
+            // Same attached-view camera lookup as SplatNode; coordinates stay in world space
+            // even when CinematicHero auto-centres the shared model/marks parent.
+            root?.collisionSystem?.view?.camera?.getPosition(cameraScratch)?.let { eye ->
+                cameraPosition.x = eye[0].toFloat()
+                cameraPosition.y = eye[1].toFloat()
+                cameraPosition.z = eye[2].toFloat()
+            }
+            cameraPosition
+        }
+    }
     // CinematicHero does not expose an environment parameter. Its node attachment callback
     // supplies the scene to a global IBL probe, without replacing the hero or changing the SDK.
-    Node(apply = {
+    Node(scale = Scale(productSubject.realSizeMetres), apply = {
         root = this
         onAddedToScene = { filamentScene = it }
         onRemovedFromScene = { filamentScene = null }
     }) {
-        instance?.let {
-            ModelNode(modelInstance = it, scaleToUnits = productSubject.realSizeMetres,
-                centerOrigin = Position(), position = Position(y = (size?.y ?: 0f) / 2f), autoAnimate = false)
+        if (instance != null && placement != null) {
+            ModelNode(modelInstance = instance, scale = placement.modelScale,
+                position = placement.modelPosition, autoAnimate = false)
         }
-        if (showDimensions && size != null) {
-            DimensionMarks(size = size, format = format, labelScale = 0.25f)
+        if (showDimensions && placement != null) {
+            DimensionMarks(size = placement.size, labels = placement.size * productSubject.realSizeMetres,
+                format = format, labelScale = PRODUCT_PAGE_LABEL_SCALE, facing = facing,
+                lineColor = colors.line, labelText = colors.text, labelBackground = colors.background)
         }
     }
     val environment = rememberModelDemoEnvironment(environmentLoader)
@@ -212,7 +240,8 @@ internal fun ProductPageDetails(
             Text(stringResource(R.string.product_page_colour), style = MaterialTheme.typography.titleMedium)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
                 variants.forEach { name ->
-                    FilterChip(selected = name == selectedVariant, onClick = { onVariantChange(name) }, label = { Text(name) })
+                    FilterChip(selected = name == selectedVariant, onClick = { onVariantChange(name) },
+                        label = { Text(productPageVariantLabel(name)) })
                 }
             }
         }
