@@ -86,6 +86,18 @@ and still logged **18** `Received status code 429 from server: Too Many Requests
 for `kotlinx-coroutines-core-1.10.2.pom` on `repo.maven.apache.org` at 21:54:52Z.
 `gh run view` shows the latest attempt by default; pass `--attempt 1` to read it.
 
+The first mirror run of this PR ([run 48892157049](https://github.com/sceneview/sceneview/actions/runs/48892157049))
+logged the mirror for the root build's plugins and dependencies, yet its
+**Flutter plugin + demo APK** job still met a 429: `plugins.gradle.org/m2`
+answered **303** for `kotlin-gradle-plugins-bom-1.9.20.pom` and the redirect to
+`repo.maven.apache.org` returned **429**. The failing container was the
+buildscript of Flutter's included `flutter_tools/gradle` build, which declares no
+plugin repository and so uses the portal implicitly. The CI mirror therefore
+also goes before the portal, and an empty plugin repository list is made
+explicit (`gradlePluginPortal()`, Gradle's own default) so the mirror can sit in
+front of it. `flutter build` hides Gradle's lifecycle output, so the mirror line
+does not appear in that job's log.
+
 All three runs of `retry-on-429.sh` failed over roughly three minutes. The logs
 listed Maven Central and the Gradle Plugin Portal, but no HTTP status for the
 marker request. The artifact returned HTTP 200 on Central, the portal and the

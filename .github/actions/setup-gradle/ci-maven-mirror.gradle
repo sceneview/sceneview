@@ -5,8 +5,15 @@ import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 gradle.beforeSettings { settings ->
     def mirrorCentral = { repositories, String scope ->
         repositories.withType(MavenArtifactRepository).all { central ->
-            if (!(central.url.host in ['repo.maven.apache.org', 'repo1.maven.org']) ||
-                central.url.path.replaceAll('/+$', '') != '/maven2') return
+            def path = central.url.path.replaceAll('/+$', '')
+            def isCentral = central.url.host in ['repo.maven.apache.org', 'repo1.maven.org'] && path == '/maven2'
+            // The plugin portal answers 303 to repo.maven.apache.org for every
+            // artifact Central hosts, so a portal-only container (Flutter's
+            // included `:gradle` build) still met Central's 429 on 2026-12-11.
+            def isPortal = central.url.host == 'plugins.gradle.org' && path == '/m2'
+            if (!(isCentral || isPortal)) return
+            // One mirror per container, before the first Central or portal entry.
+            if (repositories.withType(MavenArtifactRepository).any { it.url.host == 'maven-central.storage-download.googleapis.com' }) return
 
             def mirror = repositories.maven {
                 name = "${central.name}GoogleMirror"
@@ -25,6 +32,14 @@ gradle.beforeSettings { settings ->
             repositories.add(repositories.indexOf(central), mirror)
             if (scope != null) logger.lifecycle("CI Maven mirror: ${scope} resolves ${mirror.url} before ${central.url}")
         }
+    }
+
+    // A build that declares no plugin repository (Flutter's included
+    // flutter_tools/gradle) gets the portal implicitly, which the hook above
+    // never sees. Declare the same default explicitly, behind the mirror.
+    gradle.settingsEvaluated { evaluated ->
+        def plugins = evaluated.pluginManagement.repositories
+        if (plugins.isEmpty()) plugins.gradlePluginPortal()
     }
 
     // beforeSettings also covers markers used by settings plugins (foojay).
