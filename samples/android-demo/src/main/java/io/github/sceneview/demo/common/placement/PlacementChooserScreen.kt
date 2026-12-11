@@ -187,6 +187,7 @@ fun PlacementChooserScreen(
             Text(
                 text = stringResource(R.string.ar_placement_chooser_headline),
                 style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = SceneViewTokens.Space.md),
             )
             Spacer(Modifier.height(SceneViewTokens.Space.xs))
             Text(
