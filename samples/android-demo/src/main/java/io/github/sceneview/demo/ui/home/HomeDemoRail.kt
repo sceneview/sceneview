@@ -35,7 +35,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.previewPainter
@@ -63,8 +62,7 @@ internal fun HomeDemoRail(
             Text(
                 pluralStringResource(R.plurals.home_rail_explore, catalogue.totalCount, catalogue.totalCount),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -73,8 +71,7 @@ internal fun HomeDemoRail(
             Text(
                 stringResource(R.string.home_rail_browse),
                 color = MaterialTheme.colorScheme.primary,
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
+                style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onSamples)
@@ -101,8 +98,7 @@ internal fun HomeDemoRail(
                         Text(
                             pluralStringResource(R.plurals.home_rail_more, catalogue.moreCount, catalogue.moreCount),
                             color = MaterialTheme.colorScheme.primary,
-                            fontSize = 12.5.sp,
-                            lineHeight = 16.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                         )
                     }
@@ -135,7 +131,7 @@ private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, onClick: () -> Unit
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(10.dp)) {
             Text(
                 stringResource(demo.titleRes), color = Color.White,
-                fontSize = 12.5.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             val subtitle = when (demo.id) {
@@ -147,7 +143,7 @@ private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, onClick: () -> Unit
             }
             Text(
                 stringResource(subtitle), color = Color.White,
-                fontSize = 10.5.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }

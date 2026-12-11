@@ -30,6 +30,7 @@ import io.github.sceneview.demo.listedDemos
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.telemetry.OpenSource
 import io.github.sceneview.demo.telemetry.Telemetry
+import io.github.sceneview.demo.telemetry.TelemetryArCoreShadow
 import io.github.sceneview.demo.sponsors.SponsorsFeed
 import io.github.sceneview.demo.sponsors.SponsorsScreen
 import io.github.sceneview.demo.sponsors.parseSponsorsFeed
@@ -170,11 +171,16 @@ class HomeSceneNavigationTest {
         }
     }
 
-    @Test fun `Browse catalog opens Samples and AR already has its own catalogue`() {
+    // Keep the real AR launcher, without binding Play Services in Robolectric.
+    @Test
+    @Config(shadows = [TelemetryArCoreShadow::class])
+    fun `Browse catalog opens Samples and AR already has its own catalogue`() {
         setUp()
         rule.onNodeWithTag("home-rail-browse").performClick()
         rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed()
+        rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
         rule.runOnIdle { back.onBackPressed() }
+        rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
         rule.onNodeWithText("AR", substring = false).performClick()
         rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
         rule.onNodeWithTag("root-tabs").assertIsDisplayed()

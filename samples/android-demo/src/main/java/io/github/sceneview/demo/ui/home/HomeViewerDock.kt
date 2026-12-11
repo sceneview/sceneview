@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,9 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
@@ -69,8 +68,8 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(item.icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-                    Text(item.caption, color = color, fontSize = 11.sp, lineHeight = 13.sp,
-                        fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                    Text(item.caption, color = color, style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1, softWrap = false)
                 }
             }
             Button(
@@ -84,8 +83,7 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
             ) {
                 Icon(accent.icon, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(4.dp))
-                Text(accent.label, fontSize = 13.sp, lineHeight = 16.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                Text(accent.label, maxLines = 1, softWrap = false)
             }
         }
     }
