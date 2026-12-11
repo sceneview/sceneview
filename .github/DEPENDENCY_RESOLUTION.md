@@ -72,12 +72,19 @@ Google never excluded the same group from Central.
 Measured on **2026-12-11**, the failed **Build & upload internal AAB** job in
 [Deploy Demo to Play Internal (per-push), run 48849224308](https://github.com/sceneview/sceneview/actions/runs/48849224308)
 saved `setup-java-Linux-x64-gradle-9b6788c8…`: **167 MB**, created at
-**17:38:16Z** (18:38:16 UTC+1), two seconds before the job finished. It failed
+**18:38:16Z**, two seconds before the job finished (18:38:18Z). It failed
 during configuration with `org.jetbrains.kotlin.android` **2.4.21** not found,
 before resolving the build graph. Later main and PR jobs restored this nearly
 empty home for the same build-file hash, then downloaded dependencies again.
 Healthy entries for other hashes measured **516–666 MB**. The repository held
 **10.39 GB across 16 entries**, above its 10 GB cache quota, also causing eviction.
+
+A healthy-sized cache does not remove Central rate limiting. The first attempt of
+the #5720 Lint job ([run 48883129656, job 150330168400](https://github.com/sceneview/sceneview/actions/runs/48883129656/job/150330168400),
+attempt 1) restored the **666 MB** entry `setup-java-Linux-x64-gradle-f0ec4eed…`
+and still logged **18** `Received status code 429 from server: Too Many Requests`
+for `kotlinx-coroutines-core-1.10.2.pom` on `repo.maven.apache.org` at 21:54:52Z.
+`gh run view` shows the latest attempt by default; pass `--attempt 1` to read it.
 
 All three runs of `retry-on-429.sh` failed over roughly three minutes. The logs
 listed Maven Central and the Gradle Plugin Portal, but no HTTP status for the
