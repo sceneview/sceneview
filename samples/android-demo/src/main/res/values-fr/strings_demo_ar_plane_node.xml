@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_plane_node_title">Cycle de vie des surfaces</string>
+    <string name="demo_ar_plane_node_subtitle">Les surfaces de surveillance apparaissent et se mettent à jour</string>
+    <plurals name="demo_ar_plane_node_tracked">
+        <item quantity="one">%d plan suivi</item>
+        <item quantity="other">%d plans suivis</item>
+    </plurals>
+    <plurals name="demo_ar_plane_node_detected">
+        <item quantity="one">%d détecté depuis le démarrage</item>
+        <item quantity="other">%d détecté depuis le démarrage</item>
+    </plurals>
+</resources>

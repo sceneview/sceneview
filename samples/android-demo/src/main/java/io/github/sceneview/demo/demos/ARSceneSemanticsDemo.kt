@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
@@ -204,13 +205,12 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
-                        text = "Semantic overlay",
+                        text = stringResource(R.string.ui_semantic_overlay),
                         style = MaterialTheme.typography.titleSmall
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Each pixel of the camera feed is color-coded by ARCore's " +
-                            "12-class outdoor scene model. Slide to blend.",
+                        text = stringResource(R.string.ui_each_pixel_of_the_camera_feed_is_color_coded_by_arcore_s_12_class),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -223,8 +223,8 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(text = "Camera", style = MaterialTheme.typography.bodyMedium)
-                Text(text = "Semantic", style = MaterialTheme.typography.bodyMedium)
+                Text(text = stringResource(R.string.demo_mode_camera), style = MaterialTheme.typography.bodyMedium)
+                Text(text = stringResource(R.string.ui_semantic), style = MaterialTheme.typography.bodyMedium)
             }
             Slider(
                 value = overlayBlend,
@@ -233,7 +233,7 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                text = "Blend: ${(overlayBlend * 100).toInt()} %",
+                text = stringResource(R.string.ui_blend_1_s , (overlayBlend * 100).toInt()),
                 style = MaterialTheme.typography.labelMedium
             )
 
@@ -274,8 +274,7 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                         shape = MaterialTheme.shapes.large
                     ) {
                         Text(
-                            text = "Your device doesn't have the ARCore Scene Semantics " +
-                                "model — see ARCore docs for the supported device list.",
+                            text = stringResource(R.string.ui_your_device_doesn_t_have_the_arcore_scene_semantics_model_see_arc),
                             style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                         )
@@ -309,12 +308,12 @@ fun ARSceneSemanticsDemo(onBack: () -> Unit) {
                     ) {
                         Text(
                             text = when (effectiveReason) {
-                                TrackingFailureReason.INSUFFICIENT_LIGHT -> "Not enough light"
-                                TrackingFailureReason.EXCESSIVE_MOTION -> "Moving too fast"
+                                TrackingFailureReason.INSUFFICIENT_LIGHT -> stringResource(R.string.ui_not_enough_light)
+                                TrackingFailureReason.EXCESSIVE_MOTION -> stringResource(R.string.ui_moving_too_fast)
                                 TrackingFailureReason.INSUFFICIENT_FEATURES ->
-                                    "Not enough detail — point at a textured outdoor scene"
-                                TrackingFailureReason.CAMERA_UNAVAILABLE -> "Camera unavailable"
-                                TrackingFailureReason.BAD_STATE -> "AR session error"
+                                    stringResource(R.string.ui_not_enough_detail_point_at_a_textured_outdoor_scene)
+                                TrackingFailureReason.CAMERA_UNAVAILABLE -> stringResource(R.string.ui_camera_unavailable)
+                                TrackingFailureReason.BAD_STATE -> stringResource(R.string.ui_ar_session_error)
                                 else -> stringResource(R.string.ar_status_scanning)
                             },
                             style = MaterialTheme.typography.bodyMedium,
@@ -465,13 +464,13 @@ internal fun SceneSemanticsOutdoorNotice(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = "Trained on outdoor scenes — labels are unreliable indoors",
+                    text = stringResource(R.string.ui_trained_on_outdoor_scenes_labels_are_unreliable_indoors),
                     style = MaterialTheme.typography.labelLarge,
                 )
                 val status = when {
                     semanticsSupported != true -> null
-                    !semanticsEverReceived -> "Warming up Scene Semantics…"
-                    sceneUnclassified -> "Nothing classified yet — try a street, park or back yard."
+                    !semanticsEverReceived -> stringResource(R.string.ui_warming_up_scene_semantics)
+                    sceneUnclassified -> stringResource(R.string.ui_nothing_classified_yet_try_a_street_park_or_back_yard)
                     else -> null
                 }
                 if (status != null) {
@@ -622,7 +621,7 @@ internal fun SceneSemanticsLabelHud(labels: List<LabelFraction>, modifier: Modif
     ) {
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
             Text(
-                text = "Scene Semantics",
+                text = stringResource(R.string.ui_scene_semantics),
                 style = MaterialTheme.typography.labelLarge
             )
             Spacer(Modifier.height(6.dp))
@@ -662,7 +661,7 @@ private fun LabelRow(label: SemanticLabel, fraction: Float) {
                 )
         )
         Text(
-            text = "${(clampedFraction * 100).toInt()} %",
+            text = stringResource(R.string.ui_1_s , (clampedFraction * 100).toInt()),
             style = SceneViewTokens.Type.figure.copy(fontFamily = FontFamily.Monospace),
             color = Color.White
         )

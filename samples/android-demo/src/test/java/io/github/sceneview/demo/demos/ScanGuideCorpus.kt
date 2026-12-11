@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import io.github.sceneview.demo.demos.internal.ArDebugEvent
 import io.github.sceneview.demo.demos.internal.ArDebugTrace
@@ -148,7 +150,7 @@ internal object ScanGuideCorpus {
                     oldRaw = oldRaw,
                     oldShown = oldShown,
                     oldTarget = oldCue,
-                    oldText = oldShown?.takeIf { found >= 1 }?.let { ScanCopy.turnHint(it) },
+                    oldText = oldShown?.takeIf { found >= 1 }?.let { englishScanCopy.turnHint(it) },
                     target = g.target?.let { floatArrayOf(it.x, it.z) },
                     fix = g.target?.fix == true,
                     degrees = g.heading?.degrees,
@@ -160,7 +162,7 @@ internal object ScanGuideCorpus {
                     arrow = walls.arrowShown,
                     tick = tick,
                     ribbon = g.ribbon?.copyOf(),
-                    newText = hint?.takeIf { found >= 1 || it.fix }?.let { ScanCopy.guideHint(it, LOCALE) },
+                    newText = hint?.takeIf { found >= 1 || it.fix }?.let { englishScanCopy.guideHint(it, LOCALE) },
                 )
             }
             if (time >= trace.duration) break

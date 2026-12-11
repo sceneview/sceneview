@@ -101,9 +101,9 @@ class MeasureObjectTest {
     @Test fun `status describes each dimensions provenance honestly`() {
         ObjectDimension.entries.forEach { axis ->
             assertEquals("${axis.name} entered manually. Continue, correct or repeat.",
-                objectMeasureStatus(axis, ObjectMeasureValue(182.0, ObjectMeasureProvenance.Manual)))
+                objectMeasureStatus(EnglishDemoStrings, axis, ObjectMeasureValue(182.0, ObjectMeasureProvenance.Manual)))
             assertEquals("${axis.name} captured. Continue, correct or repeat.",
-                objectMeasureStatus(axis, ObjectMeasureValue(182.0, ObjectMeasureProvenance.Measured)))
+                objectMeasureStatus(EnglishDemoStrings, axis, ObjectMeasureValue(182.0, ObjectMeasureProvenance.Measured)))
         }
     }
 
@@ -128,10 +128,10 @@ class MeasureObjectTest {
             ObjectDimension.Height to ObjectMeasureValue(35.0, ObjectMeasureProvenance.Manual),
         )
         assertEquals("Object 182 × 120 × 35 mm (L × W × H) — approximate; L entered manually; W measured; H entered manually.",
-            objectMeasureShareText(values))
+            objectMeasureShareText(values, strings = EnglishDemoStrings))
         assertEquals("Object 182 × — × — mm (L × W × H) — approximate; L entered manually.",
-            objectMeasureShareText(values.filterKeys { it == ObjectDimension.Length }))
-        assertEquals("Object — × — × — mm (L × W × H) — approximate.", objectMeasureShareText(emptyMap()))
+            objectMeasureShareText(values.filterKeys { it == ObjectDimension.Length }, strings = EnglishDemoStrings))
+        assertEquals("Object — × — × — mm (L × W × H) — approximate.", objectMeasureShareText(emptyMap(), strings = EnglishDemoStrings))
     }
 
     @Test fun `JSON preserves numbers provenance unknowns and uncalibrated uncertainty`() {

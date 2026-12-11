@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_body_tracker_title">Entraîneur de squats</string>
+    <string name="demo_ar_body_tracker_subtitle">Compte vos squats à voix haute et vous indique quand descendre plus bas</string>
+    <string name="demo_ar_body_tracker_explainer">Tenez le téléphone à peu près à la hauteur des hanches avec l\'écran face à vous, reculez jusqu\'à ce que tout votre corps soit à l\'écran et accroupissez-vous. Chaque répétition compte – à voix haute – lorsque vos genoux dépassent environ 100° et que vous vous relevez ; un squat qui s\'arrête court reçoit un « Allez plus bas ». La pose est lue sur le téléphone, à partir de l\'image de la caméra : rien ne sort de l\'appareil. La réinitialisation remet le compte à zéro.</string>
+    <string name="demo_squat_camera_label">Appareil photo</string>
+    <string name="demo_squat_camera_front">Avant</string>
+    <string name="demo_squat_camera_back">Arrière</string>
+    <string name="demo_squat_camera_front_hint">Vous vous accroupissez face à l\'écran et voyez le décompte.</string>
+    <string name="demo_squat_camera_back_hint">Pour filmer quelqu’un d’autre pendant ses squats.</string>
+    <string name="demo_squat_camera_front_unavailable">La caméra avant n\'a pas pu démarrer sur ce téléphone, la caméra arrière est donc allumée. Appuyez sur Avant pour réessayer.</string>
+    <string name="demo_squat_voice">Comptage vocal</string>
+    <string name="demo_squat_voice_hint">Dit chaque répétition à voix haute et « Allez plus bas » lorsqu\'un squat est trop superficiel</string>
+    <string name="demo_squat_voice_shallow">Descendre plus bas</string>
+    <string name="demo_ar_body_tracker_status_no_model">Le comptage des squats n\'est pas disponible pour le moment – la caméra fonctionne toujours.</string>
+    <string name="demo_ar_body_tracker_hint_aim">Reculez jusqu\'à ce que tout votre corps soit à l\'écran</string>
+    <string name="demo_ar_body_tracker_hint_aim_back">Cadrer tout le corps de la personne accroupie</string>
+    <string name="demo_squat_feedback_ready">Prêt — commencez quand vous le souhaitez</string>
+    <string name="demo_squat_feedback_lower">Plus bas</string>
+    <string name="demo_squat_feedback_stand_up">Bonne profondeur — levez-vous</string>
+    <string name="demo_squat_feedback_rep">Bien joué !</string>
+    <string name="demo_squat_feedback_shallow">Pas assez bas — répétition non comptée</string>
+    <string name="demo_squat_reps_label">Répétitions</string>
+    <string name="demo_squat_knee_angle">Genou %1$d°</string>
+    <string name="demo_squat_knee_hidden">Genoux hors de vue</string>
+    <string name="demo_squat_depth_description">Profondeur de squat %1$d pour cent</string>
+</resources>

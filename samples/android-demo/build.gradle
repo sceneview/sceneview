@@ -264,7 +264,7 @@ android {
         // own AARs, which would otherwise render system-provided strings
         // ("Cancel", "Show more") in the device language on a non-English
         // phone while every demo string stayed English.
-        localeFilters += ['en-rUS']
+        localeFilters += ['en-rUS', 'fr']
 
         // `.filamat` and `.ktx` are already compressed payloads — re-zipping
         // them in the APK only wastes CPU. `.glb` and `.hdr` stay compressible:

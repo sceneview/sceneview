@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_lighting_title">Éclairage</string>
+    <string name="demo_lighting_subtitle">Lumière de studio, lumière du jour, reflets, brouillard et ombrages</string>
+    <string name="demo_lighting_loading">Chargement de la scène…</string>
+    <string name="demo_lighting_rig_image">Image</string>
+    <string name="demo_lighting_rig_studio">Studio</string>
+    <string name="demo_lighting_rig_sun">Soleil</string>
+    <string name="demo_lighting_rig_image_explainer">Un environnement HDR constitue l’ensemble : le vernis graphite le reflète. Faites pivoter l\'environnement et la lumière tourne avec lui.</string>
+    <string name="demo_lighting_rig_studio_explainer">Trois lumières de studio : une lumière principale avec ombre, un éclairage d’appoint et un contre-jour. Leurs positions sont visibles dans la scène. Déplacez la lumière principale pour observer les volumes.</string>
+    <string name="demo_lighting_rig_sun_explainer">Un soleil sur une horloge. L\'heure détermine sa couleur, sa hauteur et sa force, et le ciel change avec elle, donc minuit est la nuit plutôt qu\'un midi sombre.</string>
+    <string name="demo_lighting_status_image">Basé sur l\'image · %1$s · %2$d°</string>
+    <string name="demo_lighting_status_studio">Studio · principale %1$s · %2$d kcd · %3$d lumières</string>
+    <string name="demo_lighting_status_sun">Soleil · %1$s h · %2$s</string>
+    <string name="demo_lighting_environment">Environnement</string>
+    <string name="demo_lighting_rotation">Rotation de l\'environnement</string>
+    <string name="demo_lighting_rotation_hint">Filament fait tourner l\'éclairage, pas le ciel peint — cache le ciel pour qu\'il puisse pivoter.</string>
+    <string name="demo_lighting_ibl_intensity">Intensité environnementale</string>
+    <string name="demo_lighting_sky">Afficher le ciel</string>
+    <string name="demo_lighting_key_angle">Angle de la lumière principale</string>
+    <string name="demo_lighting_key_intensity">Intensité de la lumière principale</string>
+    <string name="demo_lighting_key_color">Couleur de la lumière principale</string>
+    <string name="demo_lighting_fill">Lumière d\'appoint</string>
+    <string name="demo_lighting_rim">Contre-jour</string>
+    <string name="demo_lighting_markers">Montrer les lumières</string>
+    <string name="demo_lighting_time_of_day">Heure de la journée</string>
+    <string name="demo_lighting_haze">Brume</string>
+    <string name="demo_lighting_exposure">Exposition</string>
+    <string name="demo_lighting_section_reflections">Reflets</string>
+    <string name="demo_lighting_section_frame">Image</string>
+    <string name="demo_lighting_probe">Réflexions locales</string>
+    <string name="demo_lighting_probe_hint">Une sonde de réflexion échange les reflets pour un coucher de soleil pendant que la caméra se trouve à l\'intérieur de sa zone.</string>
+    <string name="demo_lighting_probe_zone">Zone de réflexion</string>
+    <string name="demo_lighting_ssao">Ombres de contact</string>
+    <string name="demo_lighting_ssao_hint">L\'occlusion ambiante assombrit les petits plis et les surfaces voisines.</string>
+    <string name="demo_lighting_fog">Brouillard</string>
+    <string name="demo_lighting_fog_density">Densité du brouillard</string>
+    <string name="demo_lighting_msaa">Bords lisses · géométrie</string>
+    <string name="demo_lighting_fxaa">Bords lisses · image</string>
+    <string name="demo_lighting_dithering">Tramage</string>
+</resources>

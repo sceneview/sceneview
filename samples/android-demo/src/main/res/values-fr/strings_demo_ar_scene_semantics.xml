@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_scene_semantics_title">Reconnaître les surfaces extérieures</string>
+    <string name="demo_ar_scene_semantics_subtitle">Reconnaître des parties de la scène extérieure</string>
+</resources>

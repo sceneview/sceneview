@@ -1,4 +1,7 @@
 package io.github.sceneview.demo.demos.internal
+import io.github.sceneview.demo.demos.internal.englishScanScopeCopy
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -137,33 +140,33 @@ class ScanScopeTest {
 
     @Test
     fun `each scope names its scan and coaches in its own words`() {
-        assertEquals("Object · Oct 19, 3:12 PM", ScanScopeCopy.sessionTitle(ScanScope.Object, 1, "Oct 19, 3:12 PM"))
-        assertEquals("Room · Oct 19, 3:12 PM", ScanScopeCopy.sessionTitle(ScanScope.Room, 1, "Oct 19, 3:12 PM"))
-        assertEquals("Room 2 · Oct 19, 3:12 PM", ScanScopeCopy.sessionTitle(ScanScope.Home, 2, "Oct 19, 3:12 PM"))
-        val obj = ScanScopeCopy.coaching(ScanScope.Object, ScanCopy.COACH_SCANNING)
-        val room = ScanScopeCopy.coaching(ScanScope.Room, ScanCopy.COACH_SCANNING)
-        assertEquals(ScanScopeCopy.scanning(ScanScope.Object), obj)
-        assertEquals(ScanScopeCopy.scanning(ScanScope.Room), room)
+        assertEquals("Object · Oct 19, 3:12 PM", englishScanScopeCopy.sessionTitle(ScanScope.Object, 1, "Oct 19, 3:12 PM"))
+        assertEquals("Room · Oct 19, 3:12 PM", englishScanScopeCopy.sessionTitle(ScanScope.Room, 1, "Oct 19, 3:12 PM"))
+        assertEquals("Room 2 · Oct 19, 3:12 PM", englishScanScopeCopy.sessionTitle(ScanScope.Home, 2, "Oct 19, 3:12 PM"))
+        val obj = englishScanScopeCopy.coaching(ScanScope.Object, englishScanCopy.COACH_SCANNING)
+        val room = englishScanScopeCopy.coaching(ScanScope.Room, englishScanCopy.COACH_SCANNING)
+        assertEquals(englishScanScopeCopy.scanning(ScanScope.Object), obj)
+        assertEquals(englishScanScopeCopy.scanning(ScanScope.Room), room)
         assertTrue(obj != room)
         assertEquals(
-            ScanScopeCopy.nothingNew(ScanScope.Object),
-            ScanScopeCopy.coaching(ScanScope.Object, ScanCopy.COACH_NOTHING_NEW),
+            englishScanScopeCopy.nothingNew(ScanScope.Object),
+            englishScanScopeCopy.coaching(ScanScope.Object, englishScanCopy.COACH_NOTHING_NEW),
         )
         // What is not guidance reads the same in every scope.
-        assertEquals(ScanCopy.TRACKING_LOST, ScanScopeCopy.coaching(ScanScope.Object, ScanCopy.TRACKING_LOST))
-        assertNull(ScanScopeCopy.coaching(ScanScope.Home, null))
+        assertEquals(englishScanCopy.TRACKING_LOST, englishScanScopeCopy.coaching(ScanScope.Object, englishScanCopy.TRACKING_LOST))
+        assertNull(englishScanScopeCopy.coaching(ScanScope.Home, null))
     }
 
     @Test
     fun `a home paused between rooms says where to go next`() {
         assertEquals(
             "Room 1 saved. Walk to Room 2, then tap Start. Nothing is captured on the way.",
-            ScanScopeCopy.coaching(ScanScope.Home, ScanCopy.COACH_PAUSED, nextRoom = 2),
+            englishScanScopeCopy.coaching(ScanScope.Home, englishScanCopy.COACH_PAUSED, nextRoom = 2),
         )
         // A pause inside a room is a plain pause.
-        assertEquals(ScanCopy.COACH_PAUSED, ScanScopeCopy.coaching(ScanScope.Home, ScanCopy.COACH_PAUSED))
-        assertEquals("1 room", ScanScopeCopy.roomCount(1))
-        assertEquals("3 rooms", ScanScopeCopy.roomCount(3))
+        assertEquals(englishScanCopy.COACH_PAUSED, englishScanScopeCopy.coaching(ScanScope.Home, englishScanCopy.COACH_PAUSED))
+        assertEquals("1 room", englishScanScopeCopy.roomCount(1))
+        assertEquals("3 rooms", englishScanScopeCopy.roomCount(3))
     }
 
     @Test
@@ -175,12 +178,12 @@ class ScanScopeTest {
         // No floor plan, no map of the ground, no next room.
         assertFalse(space.hasFloorPlan || space.mapsGround || space.roomByRoom)
         // Named by what it is, not "a space": the first one scanned under that name was a kitchen.
-        assertEquals("A cupboard or shelf", ScanScopeCopy.title(space))
-        assertEquals("Scan a cupboard or shelf", ScanScopeCopy.start(space))
-        assertEquals("Cupboard or shelf", ScanScopeCopy.label(space, 1))
-        assertEquals("Cupboard or shelf · Nov 14, 5:40 PM", ScanScopeCopy.sessionTitle(space, 1, "Nov 14, 5:40 PM"))
+        assertEquals("A cupboard or shelf", englishScanScopeCopy.title(space))
+        assertEquals("Scan a cupboard or shelf", englishScanScopeCopy.start(space))
+        assertEquals("Cupboard or shelf", englishScanScopeCopy.label(space, 1))
+        assertEquals("Cupboard or shelf · Nov 14, 5:40 PM", englishScanScopeCopy.sessionTitle(space, 1, "Nov 14, 5:40 PM"))
         // What it is for is said where it is chosen.
-        assertTrue(ScanScopeCopy.how(space), "inside measurements" in ScanScopeCopy.how(space))
+        assertTrue(englishScanScopeCopy.how(space), "inside measurements" in englishScanScopeCopy.how(space))
         assertEquals(space, RerunStoredSession.scopeOf("space"))
     }
 
@@ -188,10 +191,10 @@ class ScanScopeTest {
     fun `no scope says Room Scan`() {
         val words = ScanScope.entries.flatMap {
             listOf(
-                ScanScopeCopy.title(it), ScanScopeCopy.detail(it), ScanScopeCopy.how(it),
-                ScanScopeCopy.start(it), ScanScopeCopy.scanning(it), ScanScopeCopy.nothingNew(it),
+                englishScanScopeCopy.title(it), englishScanScopeCopy.detail(it), englishScanScopeCopy.how(it),
+                englishScanScopeCopy.start(it), englishScanScopeCopy.scanning(it), englishScanScopeCopy.nothingNew(it),
             )
-        } + ScanScopeCopy.CHOOSER_TITLE + ScanScopeCopy.CHOOSER_BODY
+        } + englishScanScopeCopy.CHOOSER_TITLE + englishScanScopeCopy.CHOOSER_BODY
         words.forEach { assertFalse(it, it.contains("Room Scan", ignoreCase = true)) }
     }
 
@@ -229,10 +232,10 @@ class ScanScopeTest {
         assertTrue("the Map view and its coverage stay", area.mapsGround)
         assertFalse("an object has no ground to map", ScanScope.Object.mapsGround)
         assertTrue(ScanScope.Room.mapsGround && ScanScope.Home.mapsGround)
-        assertEquals("Area · Oct 19, 3:12 PM", ScanScopeCopy.sessionTitle(area, 1, "Oct 19, 3:12 PM"))
+        assertEquals("Area · Oct 19, 3:12 PM", englishScanScopeCopy.sessionTitle(area, 1, "Oct 19, 3:12 PM"))
         val words = listOf(
-            ScanScopeCopy.title(area), ScanScopeCopy.detail(area), ScanScopeCopy.how(area),
-            ScanScopeCopy.start(area), ScanScopeCopy.scanning(area), ScanScopeCopy.nothingNew(area),
+            englishScanScopeCopy.title(area), englishScanScopeCopy.detail(area), englishScanScopeCopy.how(area),
+            englishScanScopeCopy.start(area), englishScanScopeCopy.scanning(area), englishScanScopeCopy.nothingNew(area),
         )
         words.forEach { word ->
             listOf("ceiling", "wall", "floor plan", "room").forEach { assertFalse(word, word.contains(it, ignoreCase = true)) }

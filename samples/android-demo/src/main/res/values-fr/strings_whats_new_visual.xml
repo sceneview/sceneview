@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="news_fixed">Corrigé</string>
+    <string name="news_faster">Plus rapide</string>
+    <string name="news_simpler">Plus simple</string>
+    <string name="news_refined">Amélioré</string>
+    <string name="news_app_update">Autour de l\'application</string>
+    <string name="news_app_preview">Aperçu de l\'application animée SceneView</string>
+    <string name="news_empty_title">Vous avez tout vu.</string>
+    <string name="news_empty_body">De nouvelles expériences apparaîtront ici avec un aperçu et un raccourci pour les essayer.</string>
+    <string name="news_ask_question">Un canapé de 2 m peut-il tenir ici ?</string>
+    <string name="news_ask_answer">2,4 m libre</string>
+</resources>

@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
 import kotlin.math.roundToInt
 
 /** Resource-backed messages for the capture's single instruction line. */
@@ -156,10 +158,10 @@ class ScanLiveInstruction {
 }
 
 /** Where the capture is, of its three steps: the step row under the shutter says it. */
-enum class ScanStep(val label: String) {
-    Scan("Scan"),
-    Review("Review"),
-    Model("Model"),
+enum class ScanStep(@androidx.annotation.StringRes val label: Int) {
+    Scan(R.string.ui_scan),
+    Review(R.string.ui_review),
+    Model(R.string.scan_result_layer_model),
     ;
 
     companion object {
@@ -175,14 +177,14 @@ enum class ScanStep(val label: String) {
  * What stops the scan from adding anything, and the one thing that gets out of it. Said as a
  * banner, never as a "Next" line: a blocker is not a step.
  */
-enum class ScanBlocker(val cause: String, val wayOut: String) {
-    TrackingLost("Tracking lost", "Point at an area you already scanned"),
-    TooDark("Too dark to track", "Turn on a light or move somewhere brighter"),
-    TooFast("Moving too fast", "Slow down until this goes away"),
-    LowTexture("Too little detail here", "Move closer to the surface"),
-    NoDepth("No depth yet", "Keep the lens clear and move slowly"),
-    DepthLost("Depth lost", "Keep the lens clear and move slowly"),
-    Full("This scan is full", "Tap Stop and review to keep what you have"),
+enum class ScanBlocker(@androidx.annotation.StringRes val cause: Int, @androidx.annotation.StringRes val wayOut: Int) {
+    TrackingLost(R.string.ui_tracking_lost, R.string.ui_point_at_an_area_you_already_scanned),
+    TooDark(R.string.ui_too_dark_to_track, R.string.ui_turn_on_a_light_or_move_somewhere_brighter),
+    TooFast(R.string.ui_moving_too_fast, R.string.ui_slow_down_until_this_goes_away),
+    LowTexture(R.string.ui_too_little_detail_here, R.string.ui_move_closer_to_the_surface),
+    NoDepth(R.string.ui_no_depth_yet, R.string.ui_keep_the_lens_clear_and_move_slowly),
+    DepthLost(R.string.ui_depth_lost, R.string.ui_keep_the_lens_clear_and_move_slowly),
+    Full(R.string.ui_this_scan_is_full, R.string.ui_tap_stop_and_review_to_keep_what_you_have),
 }
 
 /** The capture's one message at the bottom: what blocks it, or else where to go next. */
@@ -266,16 +268,16 @@ object CaptureChrome {
     /** The gauge's top short of a complete room: never full, never green, before it is. */
     private const val SHORT_OF_DONE = 0.95f
 
-    const val NEXT = "Next"
-    const val STOP_AND_REVIEW = "Stop and review"
-    const val BUILD_MODEL = "Build 3D model"
-    const val REVIEW_DETAIL = "Build the 3D model and save it on this phone, or keep scanning to add more."
-    const val PAUSED_NEXT = "Tap Resume to scan again — nothing is captured while paused"
-    const val IN_REVIEW = "In review"
-    const val BUILDING = "Building the model"
-    const val NOT_SAVED = "Not saved"
-    const val NOTHING_COVERED = "Nothing covered yet"
-    const val FLOOR_MOSTLY = "Floor mostly covered — tap Stop and review"
+
+
+
+
+
+
+
+
+
+
 
     /** A room the walls close and the floor covers: the moment to stop, and the only one. */
     fun complete(wallsDone: Boolean, floorShare: Float): Boolean = wallsDone && floorShare >= FLOOR_DONE_SHARE
@@ -304,87 +306,38 @@ object CaptureChrome {
      * what stops the scan is a [ScanBlocker], everything else the next step. [dark] is ARCore's
      * own reason for losing tracking: too little light.
      */
-    fun cue(line: String?, dark: Boolean = false): CaptureCue? = when (line) {
-        null -> null
-        ScanCopy.TRACKING_LOST -> CaptureCue.Blocked(if (dark) ScanBlocker.TooDark else ScanBlocker.TrackingLost)
-        ScanCopy.COACH_SLOWER -> CaptureCue.Blocked(ScanBlocker.TooFast)
-        ScanCopy.COACH_LOW_TEXTURE -> CaptureCue.Blocked(ScanBlocker.LowTexture)
-        ScanCopy.COACH_NO_DEPTH -> CaptureCue.Blocked(ScanBlocker.NoDepth)
-        ScanCopy.COACH_DEPTH_LOST -> CaptureCue.Blocked(ScanBlocker.DepthLost)
-        ScanCopy.SCAN_FULL -> CaptureCue.Blocked(ScanBlocker.Full)
-        ScanCopy.COACH_PAUSED -> CaptureCue.Next(PAUSED_NEXT)
-        else -> CaptureCue.Next(line)
-    }
 
     /**
      * [cue], said aloud through [spoken] when it is the guide's line ([ScanCopy.guideHint] of
      * [shown]): a screen reader then hears the turn and the distance as [GuideSpeech] paces them,
      * not every stride the line shows.
      */
-    fun spoken(cue: CaptureCue, shown: ScanGuideHint?, spoken: ScanGuideHint?): CaptureCue {
-        if (cue !is CaptureCue.Next || shown == null || spoken == null || cue.text != ScanCopy.guideHint(shown)) return cue
-        return cue.copy(spoken = ScanCopy.guideHint(spoken))
-    }
+
 
     /**
      * The room's coaching [line] once [done]: a room complete as far as its floor goes says so,
      * instead of [ScanCopy.ROOM_DONE]'s "complete".
      */
-    fun roomLine(line: String?, done: RoomDone?): String? =
-        if (done == RoomDone.Plateau && line == ScanCopy.ROOM_DONE) FLOOR_MOSTLY else line
 
     /** `Next: Walk over the hatched floor`. */
-    fun nextLine(text: String): String = "$NEXT: $text"
 
     /** The step row, said aloud: `Step 2 of 3: Review`. */
-    fun stepDescription(step: ScanStep): String = "Step ${step.ordinal + 1} of ${ScanStep.entries.size}: ${step.label}"
 
     /**
      * The capture's top line, the useful state: `Room · 72 % scanned`, `Area · 12 m² covered`,
      * `Room · Stuck`, `Room · Tracking lost` while [trackingLost] holds the capture; past the
      * capture, what is happening (`Room · Building the model`).
      */
-    fun headline(
-        label: String?,
-        phase: ScanPhase,
-        activity: ScanActivity,
-        roomShare: Float? = null,
-        covered: Float? = null,
-        trackingLost: Boolean = false,
-    ): String {
-        val state = when {
-            phase == ScanPhase.Reviewing -> IN_REVIEW
-            phase == ScanPhase.Saving -> BUILDING
-            phase == ScanPhase.SaveFailed -> NOT_SAVED
-            trackingLost -> ScanBlocker.TrackingLost.cause
-            activity == ScanActivity.Paused -> ScanCopy.PAUSED
-            activity == ScanActivity.Stuck -> ScanCopy.STUCK
-            roomShare != null -> "${(roomShare.coerceIn(0f, 1f) * PERCENT).roundToInt()} % scanned"
-            covered != null && covered > 0f -> "${ScanAreaCopy.area(covered)} covered"
-            covered != null -> NOTHING_COVERED
-            else -> ScanCopy.SCANNING
-        }
-        return label?.let { "$it · $state" } ?: state
-    }
+
 
     /**
      * Live Room's second line, what was really captured and nothing it cannot know: the time,
      * the floor scanned and the points — `0:42 · 6.2 m² floor · 12,345 points`. No share of a
      * room whose extent the scan does not know.
      */
-    fun honestDetail(clock: String, floorSquareMetres: Float, points: Int, floorLabel: String, pointsLabel: String): String {
-        val n = points.coerceAtLeast(0)
-        return "$clock · ${ScanAreaCopy.area(floorSquareMetres.coerceAtLeast(0f))} $floorLabel · " +
-            "${ArDebugFormat.count(n)} $pointsLabel"
-    }
+
 
     /** The second line: `3 of 4 walls · 0:42` on a room, `0:42 · 1,234 points captured` elsewhere. */
-    fun detail(clock: String, walls: Int?, points: Int): String = when {
-        walls == null -> "$clock · ${ScanCopy.pointsCaptured(points)}"
-        walls <= 0 -> "${ScanCopy.WALLS_NONE} · $clock"
-        walls <= ScanGuide.ROOM_WALLS -> "$walls of ${ScanGuide.ROOM_WALLS} walls · $clock"
-        else -> "${ScanCopy.wallsFound(walls)} · $clock"
-    }
 
     /** The haptic from [before] to [after]: a blocker showing or changing, clearing, the room completing. */
     fun haptic(before: CaptureChromeState, after: CaptureChromeState): ScanHaptic? = when {
@@ -474,4 +427,94 @@ object ScanCompletion {
 
     /** Whether the red button finishes a capture [seconds] long (`null`: no clock, as in a QA state). */
     fun canFinish(seconds: Float?): Boolean = seconds == null || seconds >= FINISH_AFTER_SECONDS
+}
+
+
+/** Localized presentation of the capture rules. */
+class CaptureCopy(private val strings: DemoStrings) {
+    private val scanCopy get() = ScanCopy(strings)
+    private val PERCENT = 100
+    val NEXT: String get() = strings.get(R.string.ui_next)
+
+    val STOP_AND_REVIEW: String get() = strings.get(R.string.ui_stop_and_review)
+
+    val BUILD_MODEL: String get() = strings.get(R.string.ui_build_3d_model)
+
+    val REVIEW_DETAIL: String get() = strings.get(R.string.ui_build_the_3d_model_and_save_it_on_this_phone_or_keep_scanning_to)
+
+    val PAUSED_NEXT: String get() = strings.get(R.string.ui_tap_resume_to_scan_again_nothing_is_captured_while_paused)
+
+    val IN_REVIEW: String get() = strings.get(R.string.samples_chip_in_review)
+
+    val BUILDING: String get() = strings.get(R.string.ui_building_the_model)
+
+    val NOT_SAVED: String get() = strings.get(R.string.ui_not_saved)
+
+    val NOTHING_COVERED: String get() = strings.get(R.string.ui_nothing_covered_yet)
+
+    val FLOOR_MOSTLY: String get() = strings.get(R.string.ui_floor_mostly_covered_tap_stop_and_review)
+
+    fun cue(line: String?, dark: Boolean = false): CaptureCue? = when (line) {
+        null -> null
+        scanCopy.TRACKING_LOST -> CaptureCue.Blocked(if (dark) ScanBlocker.TooDark else ScanBlocker.TrackingLost)
+        scanCopy.COACH_SLOWER -> CaptureCue.Blocked(ScanBlocker.TooFast)
+        scanCopy.COACH_LOW_TEXTURE -> CaptureCue.Blocked(ScanBlocker.LowTexture)
+        scanCopy.COACH_NO_DEPTH -> CaptureCue.Blocked(ScanBlocker.NoDepth)
+        scanCopy.COACH_DEPTH_LOST -> CaptureCue.Blocked(ScanBlocker.DepthLost)
+        scanCopy.SCAN_FULL -> CaptureCue.Blocked(ScanBlocker.Full)
+        scanCopy.COACH_PAUSED -> CaptureCue.Next(PAUSED_NEXT)
+        else -> CaptureCue.Next(line)
+    }
+
+
+    fun spoken(cue: CaptureCue, shown: ScanGuideHint?, spoken: ScanGuideHint?): CaptureCue {
+        if (cue !is CaptureCue.Next || shown == null || spoken == null || cue.text != scanCopy.guideHint(shown)) return cue
+        return cue.copy(spoken = scanCopy.guideHint(spoken))
+    }
+
+    fun roomLine(line: String?, done: RoomDone?): String? =
+        if (done == RoomDone.Plateau && line == scanCopy.ROOM_DONE) FLOOR_MOSTLY else line
+
+
+    fun nextLine(text: String): String = strings.get(R.string.ui_1_s_2_s_3 , NEXT, text)
+
+
+    fun stepDescription(step: ScanStep): String = strings.get(R.string.ui_step_1_s_of_2_s_3_s , step.ordinal + 1, ScanStep.entries.size, strings.get(step.label))
+
+
+    fun headline(
+        label: String?,
+        phase: ScanPhase,
+        activity: ScanActivity,
+        roomShare: Float? = null,
+        covered: Float? = null,
+        trackingLost: Boolean = false,
+    ): String {
+        val state = when {
+            phase == ScanPhase.Reviewing -> IN_REVIEW
+            phase == ScanPhase.Saving -> BUILDING
+            phase == ScanPhase.SaveFailed -> NOT_SAVED
+            trackingLost -> strings.get(ScanBlocker.TrackingLost.cause)
+            activity == ScanActivity.Paused -> scanCopy.PAUSED
+            activity == ScanActivity.Stuck -> scanCopy.STUCK
+            roomShare != null -> strings.get(R.string.ui_1_s_scanned , (roomShare.coerceIn(0f, 1f) * PERCENT).roundToInt())
+            covered != null && covered > 0f -> strings.get(R.string.scan_coverage_area , ScanAreaCopy.area(covered))
+            covered != null -> NOTHING_COVERED
+            else -> scanCopy.SCANNING
+        }
+        return label?.let { strings.get(R.string.demo_ar_rerun_plan_heading , it, state) } ?: state
+    }
+
+    fun honestDetail(clock: String, floorSquareMetres: Float, points: Int, floorLabel: String, pointsLabel: String): String {
+        val n = points.coerceAtLeast(0)
+        return strings.get(R.string.ui_1_s_2_s_3_s_4_s_5_s , clock, ScanAreaCopy.area(floorSquareMetres.coerceAtLeast(0f)), floorLabel, ArDebugFormat.count(n), pointsLabel)
+    }
+
+    fun detail(clock: String, walls: Int?, points: Int): String = when {
+        walls == null -> strings.get(R.string.demo_ar_rerun_plan_heading , clock, scanCopy.pointsCaptured(points))
+        walls <= 0 -> strings.get(R.string.demo_ar_rerun_plan_heading , scanCopy.WALLS_NONE, clock)
+        walls <= ScanGuide.ROOM_WALLS -> strings.get(R.string.ui_1_s_of_2_s_walls_3_s , walls, ScanGuide.ROOM_WALLS, clock)
+        else -> strings.get(R.string.demo_ar_rerun_plan_heading , scanCopy.wallsFound(walls), clock)
+    }
+
 }

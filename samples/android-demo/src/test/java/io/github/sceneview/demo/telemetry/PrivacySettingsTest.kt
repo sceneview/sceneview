@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
+import io.github.sceneview.demo.R
 import io.github.sceneview.demo.sponsors.SponsorsFeed
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.ui.AboutTabContent
@@ -76,27 +77,27 @@ class PrivacySettingsTest {
                 }
             }
         }
-        val choice = rule.onNodeWithText("Share usage statistics")
+        val choice = rule.onNodeWithText(context.getString(R.string.settings_usage_statistics_title))
         choice.performScrollTo().assertIsDisplayed().assertIsOff()
-        rule.onNodeWithText("Sample usage statistics and crash reports. Off until you turn sharing on.")
+        rule.onNodeWithText(context.getString(R.string.settings_usage_statistics_supporting))
             .assertIsDisplayed()
         assertEquals(0, FirebaseStartupShadow.attempts)
         capture(dark, "off")
         choice.performClick().assertIsOn()
         rule.onNodeWithText(
-            "Sharing sample usage statistics and crash reports. Turning it off resets the analytics ID and deletes unsent crash reports.",
+            context.getString(R.string.settings_usage_statistics_supporting_on),
         ).assertIsDisplayed()
         assertEquals(ConsentState.Granted, TelemetryPrefs(context).consentState)
         capture(dark, "on")
         choice.performClick().assertIsOff()
         assertEquals(ConsentState.Denied, TelemetryPrefs(context).consentState)
-        rule.onNodeWithText("Privacy policy").performScrollTo().assertIsDisplayed().performClick()
+        rule.onNodeWithText(context.getString(R.string.consent_privacy_policy)).performScrollTo().assertIsDisplayed().performClick()
         assertEquals("https://sceneview.dev/privacy.html", shadowOf(rule.activity).nextStartedActivity.dataString)
     }
 
     private fun capture(dark: Boolean, state: String) {
-        rule.onNodeWithText("Privacy policy").performScrollTo()
-        rule.onNodeWithText("Privacy & notifications").assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.consent_privacy_policy)).performScrollTo()
+        rule.onNodeWithText(context.getString(R.string.about_group_privacy)).assertIsDisplayed()
         val image = rule.onRoot().captureToImage().asAndroidBitmap()
         val output = File("/tmp/sceneview-consent-1a/about-privacy-${if (dark) "dark" else "light"}-$state.png")
         output.parentFile.mkdirs()

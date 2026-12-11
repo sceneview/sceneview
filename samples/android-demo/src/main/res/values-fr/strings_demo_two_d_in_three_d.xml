@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_two_d_in_three_d_title">Panneaux et médias</string>
+    <string name="demo_two_d_in_three_d_subtitle">Live UI, texte, images et vidéo dans une scène 3D</string>
+    <string name="demo_two_d_in_three_d_inspect_hint">Appuyez sur la fusée pour la relooker</string>
+    <string name="demo_two_d_in_three_d_explainer">Tout ce qui est plat ici vit dans la scène 3D. La carte à côté de la fusée est l\'interface utilisateur de composition en direct (ViewNode) : appuyez sur une partie, puis choisissez une finition. Derrière lui, ImageNode accroche une image, VideoNode lit un clip diffusé, BillboardNode garde le badge tourné vers vous et TextNode écrit les étiquettes. Faites glisser pour les contourner.</string>
+    <string name="demo_two_d_in_three_d_nose">Nez</string>
+    <string name="demo_two_d_in_three_d_body">Corps</string>
+    <string name="demo_two_d_in_three_d_window">Fenêtre</string>
+    <string name="demo_two_d_in_three_d_fins">Ailerons</string>
+    <string name="demo_two_d_in_three_d_engine">Moteur</string>
+    <string name="demo_two_d_in_three_d_matte">Mat</string>
+    <string name="demo_two_d_in_three_d_gloss">Brillant</string>
+    <string name="demo_two_d_in_three_d_metal">Métal brossé</string>
+    <string name="demo_two_d_in_three_d_gold">Or</string>
+    <string name="demo_two_d_in_three_d_spin">Tourner</string>
+    <string name="demo_two_d_in_three_d_reset">Réinitialiser</string>
+    <string name="demo_two_d_in_three_d_always_on_top">Toujours au top</string>
+    <string name="demo_two_d_in_three_d_play">Jouer</string>
+    <string name="demo_two_d_in_three_d_pause">Pause</string>
+    <string name="demo_two_d_in_three_d_face_camera">Caméra faciale</string>
+    <string name="demo_two_d_in_three_d_image_node">Noeud d\'image</string>
+    <string name="demo_two_d_in_three_d_video_node">Nœud vidéo</string>
+    <string name="demo_two_d_in_three_d_video_loading">Chargement de la vidéo…</string>
+    <string name="demo_two_d_in_three_d_video_unavailable">Vidéo indisponible</string>
+    <string name="demo_two_d_in_three_d_video_unavailable_detail">Vérifiez votre connexion</string>
+    <string name="demo_two_d_in_three_d_video_credit">Vidéo : Big Buck Bunny (extrait) © 2008 Blender Foundation · www.bigbuckbunny.org · CC BY 3.0</string>
+</resources>
