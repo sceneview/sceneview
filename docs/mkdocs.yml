@@ -84,6 +84,7 @@ nav:
     - Android XR: android-xr.md
     - Integrations: integrations.md
     - AR Recording & Playback: ar-recording.md
+    - Text to 3D to AR with Meshy: meshy-text-to-3d-ar.md
     - Performance: performance.md
     - Testing: testing.md
   - Features:
