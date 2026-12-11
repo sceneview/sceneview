@@ -82,7 +82,7 @@
         <p class="qr-hint" id="qr-url"></p>
       </div>
       <div class="actions">
-        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/open/?demo=ar-rerun">3D Scan demo</a>
+        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">3D Scan demo</a>
       </div>
     </div>
 
@@ -97,7 +97,7 @@
       </div>
       <p id="viewer-source" class="file-name"></p>
       <div class="actions">
-        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/open/?demo=ar-rerun">3D Scan demo</a>
+        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">3D Scan demo</a>
       </div>
     </div>
 
@@ -112,7 +112,7 @@
       </div>
       <p id="drop-hint">…or drop a <code class="url">.3mf</code> file anywhere on this page.</p>
       <div class="actions">
-        <a class="btn btn-primary button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/open/?demo=ar-rerun">3D Scan demo</a>
+        <a class="btn btn-primary button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">3D Scan demo</a>
       </div>
     </div>
   </main>
@@ -564,9 +564,8 @@
             if (!viewerCreatePromise) {
               viewerCreatePromise = SceneView.create('viewer-canvas', {
                 autoRotate: true,
-                // DESIGN.md `stage-background` (#0B0F16), as displayed — so the
-                // canvas matches the stage frame around it in both themes.
-                backgroundColor: [0x0B / 255, 0x0F / 255, 0x16 / 255, 1.0],
+                // Let the stage's theme color show through, including later theme switches.
+                transparent: true,
               }).then((viewer) => {
                 activeViewer = viewer;
                 return viewer;

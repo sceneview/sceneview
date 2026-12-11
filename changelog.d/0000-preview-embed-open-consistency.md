@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Website: consistent preview and embed scenes.** The Water Bottle poster reuses its scene capture and camera framing, and the chrome-less iframe fits its viewport with a matching background. Embed documentation links to the iframe viewer. The scene lab keeps mobile gutters, a compact aligned model table and a hint only where activation is required. Open-model scenes follow the light or dark theme, desktop actions share a row, and the 3D Scan action opens the demo’s Play listing.
