@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **sceneview.dev keeps the API reference of the current release under `latest` and of the last two minor versions under their own numbers.** Each release used to add two 58 MB Dokka copies and never remove one. 66 of them made the site 4.46 GB, against GitHub Pages' 1 GB limit, and page builds failed at random. A release now also fails before deploying if the site would exceed 950 MB. Links to a removed version are redirected by the site's 404 page (#5586).

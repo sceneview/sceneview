@@ -311,30 +311,9 @@ jobs:
           path: site/api/sceneview
         continue-on-error: true
 
-      # The deploy step replaces the published tree wholesale
-      # (`keep_files: false`). If this run has no fresh Dokka artifact we
-      # must carry over the API docs already live on sceneview.github.io,
-      # otherwise a docs-only deploy would wipe `/api/` — the exact
-      # 404-class regression #925 is about.
-      - name: Preserve already-published Dokka API docs
-        if: steps.dokka.outcome != 'success'
-        run: |
-          if find site/api/sceneview -mindepth 1 -print -quit 2>/dev/null | grep -q .; then
-            echo "Dokka artifact present — nothing to preserve."
-            exit 0
-          fi
-          echo "No fresh Dokka artifact; pulling /api/ from the live site."
-          tmp="$(mktemp -d)"
-          if git clone --depth 1 --branch main \
-              https://github.com/sceneview/sceneview.github.io.git "$tmp" 2>/dev/null \
-              && [ -d "$tmp/api" ]; then
-            rm -rf site/api
-            cp -r "$tmp/api" site/api
-            echo "Carried over existing /api/ from sceneview.github.io."
-          else
-            echo "::warning::Could not fetch existing /api/; this deploy will not include API docs."
-          fi
-          rm -rf "$tmp"
+      # The live `/api/` tree is not copied here any more: the deploy job
+      # reads it after taking the shared deploy lock (#5587), so a release
+      # published in between is never rolled back by an older snapshot.
 
       # ── 5. Verify the assembled tree ────────────────────────────────────
       - name: Verify build
@@ -438,6 +417,62 @@ jobs:
         with:
           name: sceneview-site
           path: site
+
+      # The build job copied `/api/` from the live site before this job took
+      # the deploy lock. A release that published or pruned API versions in
+      # between (release.yml, same lock) would be undone by that snapshot:
+      # its new `latest/` overwritten, its removed versions restored (#5587).
+      # Re-read `/api/` now, under the lock. If it still cannot be read after
+      # three tries, fail: publishing the snapshot could roll a release back.
+      - name: Refresh /api/ from the live site under the deploy lock
+        run: |
+          set -uo pipefail
+          for attempt in 1 2 3; do
+            tmp="$(mktemp -d)"
+            if git clone --quiet --depth 1 --filter=blob:none --sparse --branch main \
+                  https://github.com/sceneview/sceneview.github.io.git "$tmp" &&
+               git -C "$tmp" sparse-checkout set api; then
+              if ! listing="$(git -C "$tmp" ls-tree HEAD -- api)"; then
+                rm -rf "$tmp"
+                echo "::error::Could not read sceneview.github.io's tree; not deploying."
+                exit 1
+              fi
+              rm -rf site/api
+              if [ -z "$listing" ]; then
+                echo "sceneview.github.io has no /api/ yet; deploying without it."
+              elif [ -d "$tmp/api" ]; then
+                cp -R "$tmp/api" site/api
+                echo "Refreshed site/api from sceneview.github.io under the deploy lock."
+              else
+                rm -rf "$tmp"
+                echo "::error::/api/ exists on sceneview.github.io but was not checked out; not deploying."
+                exit 1
+              fi
+              rm -rf "$tmp"
+              exit 0
+            fi
+            rm -rf "$tmp"
+            echo "Attempt $attempt to re-read /api/ failed."
+            [ "$attempt" = 3 ] || sleep 20
+          done
+          echo "::error::Could not re-read /api/ from sceneview.github.io; not deploying a snapshot that may predate a release."
+          exit 1
+
+      # The release's own check measured its API docs against the site as it
+      # was then; this deploy publishes the newly built site with them, so
+      # it is measured again here, as pushed (#5587).
+      - name: Check the published site stays under 950 MB
+        run: |
+          set -euo pipefail
+          bytes() { find "$1" -type f -exec wc -c {} + 2>/dev/null | awk '$2 != "total" { s += $1 } END { printf "%.0f\n", s }'; }
+          total=$(bytes site); models=0
+          [ -d site/models ] && models=$(bytes site/models)
+          mb() { awk -v b="$1" 'BEGIN { printf "%.0f MB", b / 1000000 }'; }
+          echo "Published site: $(mb "$total") (models/ $(mb "$models")); limit 950 MB."
+          if [ "$total" -gt 950000000 ]; then
+            echo "::error::sceneview.github.io would be $(mb "$total"), over the 950 MB budget under GitHub Pages' 1 GB limit. The next thing to move out is models/ ($(mb "$models")), to R2 (#5587)."
+            exit 1
+          fi
 
       # Publish the COMPLETE assembled tree (landing page + /docs/ +
       # /web-demo/ + /api/sceneview/) to the user-facing repo. This is the

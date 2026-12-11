@@ -384,6 +384,9 @@ jobs:
               - '.github/scripts/pages-build-ensure.sh'
               - '.github/scripts/retry-on-429.sh'
               - '.github/scripts/test-pages-build-ensure.sh'
+              - '.github/scripts/prune-api-versions.sh'
+              - '.github/scripts/test-prune-api-versions.sh'
+              - '.github/scripts/site-size-check.sh'
             play-store-scripts:
               - '.github/workflows/ci.yml'
               - '.github/workflows/play-store.yml'
@@ -651,6 +654,9 @@ jobs:
 
       - name: Run the offline retry-script tests
         run: bash .github/scripts/test-pages-build-ensure.sh
+
+      - name: Run the API reference pruning tests
+        run: bash .github/scripts/test-prune-api-versions.sh
 
       - name: Check repository routing and CI network settings without Gradle
         run: python3 .github/scripts/test_gradle_dependency_policy.py

@@ -139,8 +139,9 @@ module and the TruVideo camera SDK. Lenskart ships Sceneform Maintained, SceneVi
 
 **API reference (Dokka):** browse the full generated API docs at
 `https://sceneview.dev/api/sceneview/latest/sceneview/` (3D) and
-`https://sceneview.dev/api/sceneview/latest/arsceneview/` (AR). Each release
-is also archived under `/api/sceneview/<version>/`.
+`https://sceneview.dev/api/sceneview/latest/arsceneview/` (AR). The last two
+minor versions before it stay under `/api/sceneview/<version>/`; links to an
+older version are redirected to `latest`.
 
 ---
 

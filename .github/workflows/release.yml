@@ -207,6 +207,9 @@ jobs:
   publish-api-docs:
     name: Publish API docs
     runs-on: ubuntu-latest
+    outputs:
+      # 'false' when an older tag was rerun and the API docs were not pushed.
+      deployed: ${{ steps.carry-api.outputs.deploy != 'false' }}
     # Headroom for the worst case: 3 Dokka retry attempts × `timeout_minutes:
     # 10` (#1127) + checkout/setup-gradle + the gh-pages deploy step (#1252).
     # The previous 15 would have killed the job mid-retry before the wrapper
@@ -272,18 +275,14 @@ jobs:
       # `Preserve already-published Dokka API docs` step in docs.yml pulls
       # `/api/` straight from the live site. See #1500.
 
-      # Arrange the just-generated Dokka HTML under a versioned tree so the
-      # gh-pages deploy below publishes it to a stable, browseable URL.
-      # Layout written into ./aggregated-dokka/ :
-      #   <version>/sceneview/index.html      ← :sceneview module API
-      #   <version>/arsceneview/index.html    ← :arsceneview module API
-      #   latest/sceneview/index.html         ← copy of the just-tagged version
-      #   latest/arsceneview/index.html
-      # Combined with `destination_dir: api/sceneview` + `keep_files: true`
-      # in the deploy step, this produces:
-      #   sceneview.dev/api/sceneview/<version>/sceneview/
-      #   sceneview.dev/api/sceneview/latest/sceneview/
-      # See #1252.
+      # Arrange the just-generated Dokka HTML as `latest/` (#1252):
+      #   latest/sceneview/index.html         ← :sceneview module API
+      #   latest/arsceneview/index.html       ← :arsceneview module API
+      #   latest/version.txt                  ← the version it documents
+      # The current version exists only as latest/ (a copy under its own
+      # number would double its 67 MB): its versioned folder appears when a
+      # newer release replaces it, see the next step. The site's 404 page
+      # sends /api/sceneview/<version>/ links to latest/ meanwhile (#5586).
       - name: Arrange Dokka HTML for gh-pages
         id: arrange-dokka
         run: |
@@ -301,13 +300,136 @@ jobs:
             echo "::error::Dokka HTML missing — expected $SCENEVIEW_HTML/index.html and $ARSCENEVIEW_HTML/index.html"
             exit 1
           fi
-          for slot in "$VERSION" latest; do
-            mkdir -p "aggregated-dokka/$slot/sceneview" "aggregated-dokka/$slot/arsceneview"
-            cp -r "$SCENEVIEW_HTML/." "aggregated-dokka/$slot/sceneview/"
-            cp -r "$ARSCENEVIEW_HTML/." "aggregated-dokka/$slot/arsceneview/"
-          done
-          echo "Arranged Dokka HTML for v$VERSION (+ latest/) under aggregated-dokka/"
+          mkdir -p aggregated-dokka/latest/sceneview aggregated-dokka/latest/arsceneview
+          cp -r "$SCENEVIEW_HTML/." aggregated-dokka/latest/sceneview/
+          cp -r "$ARSCENEVIEW_HTML/." aggregated-dokka/latest/arsceneview/
+          # Dokka leaves its library-version field empty: this marker tells
+          # the next release which version `latest/` held (#5587).
+          echo "$VERSION" > aggregated-dokka/latest/version.txt
+          echo "Arranged Dokka HTML for v$VERSION as latest/ under aggregated-dokka/"
           find aggregated-dokka -maxdepth 2 -type d | sort
+
+      # Keep `latest/` and the last API_DOCS_KEEP_MINORS minor versions under
+      # sceneview.dev/api/sceneview/ (#5587). With `keep_files: true` every
+      # release used to add two 58-67 MB Dokka copies and never remove one:
+      # 66 of them made the site 4.46 GB against GitHub Pages' 1 GB limit,
+      # and Pages builds failed at random. Now:
+      #   - the version `latest/` held until now moves to its own folder. It
+      #     is read from latest/version.txt, or, for a `latest/` deployed
+      #     before that marker, from the "deploy: API docs for vX" message of
+      #     the last commit that touched it; otherwise no folder is made and
+      #     the 404 page sends its links to latest/ (#5586);
+      #   - the published versions are listed without being downloaded, and
+      #     only the survivors of prune-api-versions.sh are checked out;
+      #   - the deploy below replaces only the `api/sceneview/` subtree with
+      #     the result (peaceiris runs `git rm -r '*'` inside
+      #     `destination_dir` alone, never the site root).
+      # If the published tree cannot be read, the job fails before deploying:
+      # a deploy without it would overwrite latest/ and lose that version.
+      - name: Carry over and prune published API versions
+        id: carry-api
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          VERSION: ${{ steps.arrange-dokka.outputs.version }}
+          API_DOCS_KEEP_MINORS: "2"
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          live="$RUNNER_TEMP/site-api"
+          plan="$RUNNER_TEMP/api-plan"
+          listing="$RUNNER_TEMP/api-entries"
+          semver='^[0-9]+\.[0-9]+\.[0-9]+$'
+          for attempt in 1 2 3; do
+            rm -rf "$live"
+            git clone --quiet --depth 1 --filter=blob:none --no-checkout --branch main \
+              https://github.com/sceneview/sceneview.github.io.git "$live" && break
+            [ "$attempt" = 3 ] && { echo "::error::Could not clone sceneview.github.io; not deploying."; exit 1; }
+            sleep 20
+          done
+          # NUL-delimited (plain --name-only quotes unusual names), written to
+          # a file so a failed listing stops the job.
+          # A missing api/sceneview/ (empty listing) starts from nothing; a
+          # failed tree read stops the job.
+          present="$(git -C "$live" ls-tree HEAD -- api/sceneview)"
+          if [ -n "$present" ]; then
+            git -C "$live" ls-tree -z --name-only HEAD:api/sceneview > "$listing"
+          else
+            echo "::warning::sceneview.github.io has no api/sceneview/; publishing latest/ alone."
+            : > "$listing"
+          fi
+          entries=()
+          while IFS= read -r -d '' name; do entries+=("$name"); done < "$listing"
+          # Which version does the published latest/ document?
+          # A marker that exists must be read (a failed fetch stops the job);
+          # the commit message is the fallback only for a latest/ without one.
+          # If that lookup fails, the job stops rather than lose the version.
+          previous=""
+          if [ -n "$(git -C "$live" ls-tree HEAD -- api/sceneview/latest/version.txt)" ]; then
+            previous="$(git -C "$live" show HEAD:api/sceneview/latest/version.txt | tr -d '[:space:]')"
+            [[ "$previous" =~ $semver ]] || {
+              echo "::error::latest/version.txt on sceneview.github.io is not a version ('$previous'); not deploying."; exit 1; }
+          elif [ -n "$(git -C "$live" ls-tree HEAD -- api/sceneview/latest)" ]; then
+            message="$(curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+                "$GITHUB_API_URL/repos/sceneview/sceneview.github.io/commits?path=api/sceneview/latest&per_page=1" |
+              jq -r '.[0].commit.message // ""')"
+            previous="$(sed -nE '1s/^deploy: API docs for v([0-9]+\.[0-9]+\.[0-9]+)( .*)?$/\1/p' <<< "$message")"
+          fi
+          [[ "$previous" =~ $semver ]] && [ "$previous" != "$VERSION" ] || previous=""
+          # A rerun of an older tag must not replace newer docs: latest/ is the
+          # only published copy of the current release.
+          if [ -n "$previous" ] && [ "$(printf '%s\n%s\n' "$previous" "$VERSION" | sort -V | tail -1)" = "$previous" ]; then
+            echo "::warning::latest/ already documents v$previous, newer than v$VERSION; API docs not deployed."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            rm -rf "$live"
+            exit 0
+          fi
+          echo "latest/ held ${previous:-an unverified version}; it becomes v$VERSION."
+          # Mirror the would-be tree as empty folders and let the pruning
+          # script pick the survivors. A folder named after the version being
+          # released would duplicate latest/: it is dropped.
+          mkdir -p "$plan/latest"
+          for name in "${entries[@]}"; do
+            [ "$name" = latest ] || [ "$name" = "$VERSION" ] || mkdir -p "$plan/$name"
+          done
+          [ -z "$previous" ] || mkdir -p "$plan/$previous"
+          bash .github/scripts/prune-api-versions.sh "$plan" "$API_DOCS_KEEP_MINORS" "$VERSION"
+          # Check out only what survives (top-level files come with the cone).
+          wanted=(api/sceneview/latest)
+          for name in "${entries[@]}"; do
+            if [ "$name" != latest ] && [ -e "$plan/$name" ]; then wanted+=("api/sceneview/$name"); fi
+          done
+          git -C "$live" sparse-checkout set --cone "${wanted[@]}"
+          git -C "$live" checkout --quiet HEAD
+          for name in "${entries[@]}"; do
+            src="$live/api/sceneview/$name"
+            if [ "$name" != latest ] && [ -e "$plan/$name" ] && [ ! -e "aggregated-dokka/$name" ]; then
+              [ -e "$src" ] || { echo "::error::$name is missing from the checkout; not deploying."; exit 1; }
+              cp -R "$src" "aggregated-dokka/$name"
+            fi
+          done
+          if [ -n "$previous" ] && [ -d "$plan/$previous" ] && [ ! -e "aggregated-dokka/$previous" ] &&
+             [ -d "$live/api/sceneview/latest" ]; then
+            cp -R "$live/api/sceneview/latest" "aggregated-dokka/$previous"
+            rm -f "aggregated-dokka/$previous/version.txt"
+            echo "Moved the previous latest/ to $previous/."
+          fi
+          rm -rf "$live" "$plan" "$listing"
+          bash .github/scripts/prune-api-versions.sh aggregated-dokka "$API_DOCS_KEEP_MINORS" "$VERSION"
+
+      # Fail before deploying when the published site would pass 950 MB, a
+      # margin under GitHub Pages' 1 GB limit (#5587). Sizes come from the
+      # site's git tree listing; nothing is downloaded.
+      - name: Check the published site stays under 950 MB
+        if: startsWith(github.ref, 'refs/tags/v') && steps.carry-api.outputs.deploy != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tree="$RUNNER_TEMP/site-tree.json"
+          curl -fsSL --retry 3 -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/sceneview/sceneview.github.io/git/trees/main?recursive=1" -o "$tree" ||
+            echo '{}' > "$tree"
+          bash .github/scripts/site-size-check.sh "$tree" aggregated-dokka
 
       # Publish the versioned Dokka tree to the marketing-site repo
       # `sceneview/sceneview.github.io` so `sceneview.dev/api/sceneview/*`
@@ -317,18 +439,18 @@ jobs:
       # `docs.yml` already uses for the cross-repo Pages push, so no
       # new secret is required.
       #
-      # `keep_files: true` is critical: the target repo also hosts the
-      # marketing site + docs (deployed by docs.yml) and previously-released
-      # API versions — without it, actions-gh-pages would wipe everything not
-      # in `publish_dir`. With `destination_dir: api/sceneview`, only that
-      # subtree is touched; the site root and other `/api/sceneview/<ver>/`
-      # folders are preserved across deploys.
+      # `destination_dir` is critical: the target repo also hosts the
+      # marketing site + docs (deployed by docs.yml). With
+      # `destination_dir: api/sceneview`, only that subtree is touched, even
+      # with `keep_files: false`; the site root is preserved across deploys.
+      # Which `/api/sceneview/<ver>/` folders survive is decided by the
+      # carry-over and pruning step above.
       #
       # Only runs on real tag pushes — on workflow_dispatch the working tree
       # may not match a published tag, so we skip to avoid mislabelling
       # `latest/`.
       - name: Deploy Dokka to sceneview.dev
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && steps.carry-api.outputs.deploy != 'false'
         uses: peaceiris/actions-gh-pages@v4
         with:
           deploy_key: ${{ secrets.PAGES_DEPLOY_KEY }}
@@ -336,7 +458,8 @@ jobs:
           publish_branch: main
           publish_dir: ./aggregated-dokka
           destination_dir: api/sceneview
-          keep_files: true
+          # The subtree is replaced by the pruned set built above.
+          keep_files: false
           commit_message: "deploy: API docs for ${{ github.ref_name }}"
           user_name: github-actions[bot]
           user_email: github-actions[bot]@users.noreply.github.com
@@ -354,7 +477,7 @@ jobs:
   api-docs-pages-build:
     name: Pages built the API docs
     needs: publish-api-docs
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') && needs.publish-api-docs.outputs.deployed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     permissions:
