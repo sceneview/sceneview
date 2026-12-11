@@ -49,13 +49,16 @@ internal const val PRODUCT_PAGE_DIMENSIONS_YAW_DEGREES = 35f
 
 internal data class ProductPageDimensionsFraming(
     val fit: CameraFit,
-    val bounds: Aabb,
+    val points: List<Position>,
     val labelScale: Float,
-)
+) {
+    // Filament's 24 mm sensor gives the vertical FOV used by the fitter on the padded viewport.
+    val focalLengthMm: Double get() = 12.0 / tan(Math.toRadians(ProductPageProfile.fovDegrees / 2.0))
+}
 
 /**
- * Fit the parked front-right view, including every tag, using the public corner fitter.
- * The optical target centres the projected bounds, rather than their world-space centroid.
+ * Fit the parked front-right view, including every tag. Keep the rendered parts separate:
+ * the corners of their union invent empty near/bottom geometry that shrinks and lifts the group.
  */
 internal fun productPageDimensionsFraming(
     size: Position, aspect: Double, realSizeMetres: Float, heroHeightDp: Float, fontScale: Float = 1f,
@@ -67,12 +70,10 @@ internal fun productPageDimensionsFraming(
     val safeAspect = if (aspect.isFinite() && aspect > 0.0) aspect else 1.0
     val tanY = tan(Math.toRadians(ProductPageProfile.fovDegrees / 2.0)).toFloat()
     fun frame(scale: Float, eye: Position): ProductPageDimensionsFraming {
-        val local = productPageMarkedBounds(size, scale, eye)
-        val bounds = Aabb(local.center * realSizeMetres, local.halfExtent * realSizeMetres)
-        val fit = requireNotNull(fitCameraToBounds(bounds, direction,
-            verticalFovDegrees = ProductPageProfile.fovDegrees.toDouble(),
-            aspect = safeAspect / PRODUCT_PAGE_VISIBLE_FRACTION, widthFill = 0.85f, heightFill = 0.8f))
-        return ProductPageDimensionsFraming(fit, bounds, scale)
+        val points = productPageMarkedPoints(size, scale, eye).map { it * realSizeMetres }
+        val fit = productPageFitPoints(points, -direction, tanY.toDouble(),
+            safeAspect / PRODUCT_PAGE_VISIBLE_FRACTION)
+        return ProductPageDimensionsFraming(fit, points, scale)
     }
     // Text size and billboard orientation depend on the eye, while both affect the fit.
     // Fit the actual parked quads, not their worst-case diagonals over an unused full orbit.
@@ -98,7 +99,7 @@ internal fun productPageDimensionsFraming(
  * SDK geometry constants are internal: these mirror DimensionMarksGeometry, not product units.
  * Tags face the fitted camera, world +Y up without roll, just like TextNode's billboard.
  */
-internal fun productPageMarkedBounds(size: Position, labelScale: Float, eye: Position): Aabb {
+internal fun productPageMarkedPoints(size: Position, labelScale: Float, eye: Position): List<Position> = buildList {
     val halfWidth = 0.34f * labelScale / 2f
     val halfHeight = 0.085f * labelScale / 2f
     val front = size.z / 2f + 0.07f
@@ -108,25 +109,81 @@ internal fun productPageMarkedBounds(size: Position, labelScale: Float, eye: Pos
         Position(right + 0.03f + halfWidth, halfHeight + 0.03f, 0f),
         Position(right + 0.02f, size.y + halfHeight + 0.04f, front + 0.02f),
     )
-    // Include the line edging and the ticks, not just the shoe.
-    val lines = Aabb.fromMinMax(Position(-size.x / 2f - 0.014f, 0f, -size.z / 2f - 0.014f),
-        Position(right + 0.03f, maxOf(size.y + 0.004f, 0.06f), front + 0.014f))
-    val bounds = slots.fold(lines) { bounds, slot ->
+    fun box(center: Position, size: Position) {
+        val half = size / 2f
+        repeat(8) { i -> add(center + Position(
+            if (i and 1 == 0) -half.x else half.x,
+            if (i and 2 == 0) -half.y else half.y,
+            if (i and 4 == 0) -half.z else half.z,
+        )) }
+    }
+    // ProductPageHero's modelScale/modelPosition put its rest box in this exact local frame.
+    box(Position(0f, size.y / 2f, 0f), size)
+    // Every CubeNode in DimensionMarks, including edging, floor ticks and height caps.
+    val w = size.x; val h = size.y; val d = size.z
+    box(Position(0f, 0.0005f, front), Position(w + 0.028f, 0.001f, 0.028f))
+    box(Position(right, 0.0005f, 0f), Position(0.028f, 0.001f, d + 0.028f))
+    box(Position(0f, 0.004f, front), Position(w, 0.008f, 0.008f))
+    box(Position(-w / 2f, 0.03f, front), Position(0.008f, 0.06f, 0.008f))
+    box(Position(w / 2f, 0.03f, front), Position(0.008f, 0.06f, 0.008f))
+    box(Position(right, 0.004f, 0f), Position(0.008f, 0.008f, d))
+    box(Position(right, 0.03f, -d / 2f), Position(0.008f, 0.06f, 0.008f))
+    box(Position(right, h / 2f, front), Position(0.008f, h, 0.008f))
+    box(Position(right, h, front), Position(0.06f, 0.008f, 0.008f))
+    box(Position(right, 0.004f, front), Position(0.06f, 0.008f, 0.008f))
+    for (slot in slots) {
         val delta = eye - slot
         val horizontal = sqrt(delta.x * delta.x + delta.z * delta.z)
         val length = sqrt(horizontal * horizontal + delta.y * delta.y)
         val rightAxis = Position(delta.z / horizontal, 0f, -delta.x / horizontal)
         val upAxis = Position(-delta.x * delta.y / (horizontal * length), horizontal / length,
             -delta.z * delta.y / (horizontal * length))
-        val half = Position(
-            abs(rightAxis.x) * halfWidth + abs(upAxis.x) * halfHeight,
-            abs(upAxis.y) * halfHeight,
-            abs(rightAxis.z) * halfWidth + abs(upAxis.z) * halfHeight,
-        )
-        bounds.union(Aabb(slot, half))
+        for (x in listOf(-1f, 1f)) for (y in listOf(-1f, 1f)) {
+            add(slot + rightAxis * (x * halfWidth) + upAxis * (y * halfHeight))
+        }
     }
-    // Sub-pixel allowance for fixed-point convergence and Float transforms in the renderer.
-    return Aabb(bounds.center, bounds.halfExtent + Position(0.001f))
+}
+
+/**
+ * The SDK fitter accepts one AABB (or animation pose boxes), not a set of oriented quads.
+ * Use the same tangent-plane constraints here on the actual points, without re-boxing them.
+ * Each point satisfies |p - offset| <= slope * (eyeDepth - pointDepth).
+ */
+private fun productPageFitPoints(points: List<Position>, back: Position, tanY: Double, aspect: Double): CameraFit {
+    val horizontal = sqrt(back.x * back.x + back.z * back.z)
+    val right = Position(back.z / horizontal, 0f, -back.x / horizontal)
+    val up = Position(-back.x * back.y / horizontal, horizontal, -back.z * back.y / horizontal)
+    fun dot(p: Position, axis: Position) =
+        p.x.toDouble() * axis.x + p.y.toDouble() * axis.y + p.z.toDouble() * axis.z
+    val xs = points.map { dot(it, right) }
+    val ys = points.map { dot(it, up) }
+    val zs = points.map { dot(it, back) }
+    fun depth(ps: List<Double>, slope: Double): Double {
+        val high = ps.indices.maxOf { ps[it] + slope * zs[it] }
+        val low = ps.indices.maxOf { -ps[it] + slope * zs[it] }
+        return (high + low) / (2.0 * slope)
+    }
+    val eyeDepth = maxOf(depth(xs, tanY * aspect * 0.85), depth(ys, tanY * 0.8), zs.max() + 1e-6)
+    // At the chosen depth, centre each axis's perspective extrema, including the non-binding axis.
+    fun offset(ps: List<Double>): Double {
+        var low = ps.min()
+        var high = ps.max()
+        repeat(60) {
+            val mid = (low + high) / 2.0
+            var min = Double.POSITIVE_INFINITY
+            var max = Double.NEGATIVE_INFINITY
+            for (i in ps.indices) {
+                val projected = (ps[i] - mid) / (eyeDepth - zs[i])
+                min = minOf(min, projected)
+                max = maxOf(max, projected)
+            }
+            if (min + max > 0.0) low = mid else high = mid
+        }
+        return (low + high) / 2.0
+    }
+    val eye = right * offset(xs).toFloat() + up * offset(ys).toFloat() + back * eyeDepth.toFloat()
+    val distance = (eyeDepth - (zs.min() + zs.max()) / 2.0).toFloat()
+    return CameraFit(eye, eye - back * distance)
 }
 
 /** Scale the SDK's 82 px text on an 85 mm / 128 px tag to at least 12 sp at the hero's distance. */

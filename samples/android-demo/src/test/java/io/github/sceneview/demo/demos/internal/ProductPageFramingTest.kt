@@ -19,8 +19,8 @@ class ProductPageFramingTest {
     private val envelope = AnimationEnvelope(listOf(Box(0f, 0f, 0f, 0.5f, 0.25f, 0.2f)))
     private val size = Position(1f, 0.5f, 0.4f)
     private val realSize = 0.3f
-    private val pixelAspect = 1080.0 / 1030.0
-    private val pixelHeroHeightDp = 1030f / 3f
+    private val pixelAspect = 1080.0 / 1148.0
+    private val pixelHeroHeightDp = 1148f / 2.75f
     private val tanY = tan(Math.toRadians(ProductPageProfile.fovDegrees / 2.0)).toFloat()
 
     @Test
@@ -48,6 +48,10 @@ class ProductPageFramingTest {
         val fit = productPageDimensionsFraming(placed, pixelAspect, realSize, pixelHeroHeightDp)
         assertPosition(framing().fit.eye, fit.fit.eye)
         assertPosition(framing().fit.target, fit.fit.target)
+        for (point in renderedPoints(fit, authored.bounds.toAabb())) {
+            val p = project(point, fit, pixelAspect)
+            assertTrue("transformed scene point clipped: $p", abs(p.x) <= 0.851f && abs(p.y) <= 0.801f)
+        }
     }
 
     @Test
@@ -68,30 +72,41 @@ class ProductPageFramingTest {
     }
 
     @Test
-    fun `marked bounds fill at least eighty percent of the Pixel 4a hero width`() {
+    fun `rendered group fills eighty five percent of the Pixel 4a hero and centres near y760`() {
         val frame = framing()
-        val points = corners(frame.bounds).map { project(it, frame, pixelAspect) }
+        val points = renderedPoints(frame).map { project(it, frame, pixelAspect) }
         val widthFill = (points.maxOf { it.x } - points.minOf { it.x }) / 2f
         assertTrue("Pixel 4a width fill $widthFill", widthFill >= 0.8f)
         assertEquals(0.85f, widthFill, 1e-4f)
+        assertEquals(918f, widthFill * 1080f, 0.2f)
+        val fullHero = points.map { fullHeroPoint(it) }
+        val center = (fullHero.maxOf { it.y } + fullHero.minOf { it.y }) / 2f
+        assertEquals(759.72f, 312f + (1f - center) / 2f * 1148f, 0.2f)
     }
 
     @Test
-    fun `all eight marked corners stay inside and centred above the faded bottom band`() {
+    fun `rendered model strokes and tag quads stay inside and centred above the faded bottom band`() {
         for (aspect in listOf(0.65, 360.0 / 420.0, pixelAspect, 1.8, 2.4)) {
             val frame = framing(aspect)
-            val points = corners(frame.bounds).map { project(it, frame, aspect) }
-            assertEquals(8, points.size)
+            val rendered = renderedPoints(frame)
+            val points = rendered.map { project(it, frame, aspect) }
+            assertEquals(100, points.size)
+            // Compare against independently reconstructed scene geometry, not the fitter's union.
+            assertEquals(rendered.size, frame.points.size)
+            for (point in rendered) assertTrue("rendered point absent from fit: $point",
+                frame.points.any { distance3(it, point) < 1e-5f })
             for (p in points) {
                 assertTrue("aspect $aspect corner $p", abs(p.x) <= 0.851f)
                 assertTrue("aspect $aspect corner $p", abs(p.y) <= 0.801f)
                 // contentPadding maps this visible-area frustum into the full hero viewport.
-                val fullHeroY = PRODUCT_PAGE_VISIBLE_FRACTION * p.y + 1f - PRODUCT_PAGE_VISIBLE_FRACTION
-                val fromTop = (1f - fullHeroY) / 2f
+                val fromTop = (1f - fullHeroPoint(p).y) / 2f
                 assertTrue("corner in fade: $fromTop", fromTop in 0f..PRODUCT_PAGE_VISIBLE_FRACTION)
             }
             assertEquals(0f, (points.maxOf { it.x } + points.minOf { it.x }) / 2f, 1e-4f)
             assertEquals(0f, (points.maxOf { it.y } + points.minOf { it.y }) / 2f, 1e-4f)
+            val fullHero = points.map { fullHeroPoint(it) }
+            val centerFromTop = (1f - (fullHero.maxOf { it.y } + fullHero.minOf { it.y }) / 2f) / 2f
+            assertEquals(0.39f, centerFromTop, 1e-4f)
             if (aspect >= 1.8) {
                 assertEquals(0.8f, (points.maxOf { it.y } - points.minOf { it.y }) / 2f, 1e-4f)
             }
@@ -105,7 +120,7 @@ class ProductPageFramingTest {
             val projected = project(p * realSize, frame, pixelAspect)
             // Convert each visible-area NDC axis to its physical pixel span.
             return Position(projected.x * 540f,
-                projected.y * (1030f * PRODUCT_PAGE_VISIBLE_FRACTION / 2f), projected.z)
+                projected.y * (1148f * PRODUCT_PAGE_VISIBLE_FRACTION / 2f), projected.z)
         }
         // DimensionMarksGeometry: depth along Z at right = w/2 + 0.07, height at front = d/2 + 0.07.
         val start = pixels(Position(0.57f, 0.004f, -0.2f))
@@ -138,10 +153,8 @@ class ProductPageFramingTest {
                 val quad = tagCorners(slot * realSize, frame.fit.eye,
                     halfWidth * realSize, halfHeight * realSize)
                 for (corner in quad) {
-                    val lo = frame.bounds.min
-                    val hi = frame.bounds.max
-                    assertTrue("tag $index outside marked bounds: $corner",
-                        corner.x in lo.x..hi.x && corner.y in lo.y..hi.y && corner.z in lo.z..hi.z)
+                    assertTrue("tag $index missing from point fit: $corner",
+                        frame.points.any { distance3(it, corner) < 1e-5f })
                     val p = project(corner, frame, aspect)
                     assertTrue("tag $index clipped: $p", abs(p.x) < 1f && abs(p.y) < 1f)
                 }
@@ -182,10 +195,49 @@ class ProductPageFramingTest {
         val up = Position(-back.x * back.y / horizontal, horizontal, -back.z * back.y / horizontal)
         val relative = p - frame.fit.eye
         val depth = -dot(relative, back)
+        // The actual SceneView lens, rather than a second assumed FOV in the test.
+        val lensTanY = (12.0 / frame.focalLengthMm).toFloat()
         assertTrue("point behind camera: $p", depth > 0f)
-        return Position((dot(relative, right) / (depth * tanY * aspect / PRODUCT_PAGE_VISIBLE_FRACTION)).toFloat(),
-            dot(relative, up) / (depth * tanY), depth)
+        return Position((dot(relative, right) / (depth * lensTanY * aspect / PRODUCT_PAGE_VISIBLE_FRACTION)).toFloat(),
+            dot(relative, up) / (depth * lensTanY), depth)
     }
+
+    /** SceneView's contentPadding scales Y and shifts the optical centre above the fade. */
+    private fun fullHeroPoint(p: Position) =
+        Position(p.x, PRODUCT_PAGE_VISIBLE_FRACTION * p.y + 1f - PRODUCT_PAGE_VISIBLE_FRACTION, p.z)
+
+    /**
+     * Independent reconstruction of ProductPageHero + DimensionMarks. Start with authored model
+     * coordinates and apply the exact model and shared parent transforms used by the scene.
+     * Keep each CubeNode and each oriented TextNode separate: corners of a union are not rendered.
+     */
+    private fun renderedPoints(frame: ProductPageDimensionsFraming, authored: Aabb =
+        Aabb(Position(12f, -3f, 5f), Position(5f, 2.5f, 2f))): List<Position> = buildList {
+        val placement = productPagePlacement(authored)
+        addAll(corners(authored).map { (it * placement.modelScale + placement.modelPosition) * realSize })
+        // Centre and full size of each CubeNode, in the marks' normalised bottom-centred frame.
+        val cubes = listOf(
+            Position(0f, 0.0005f, 0.27f) to Position(1.028f, 0.001f, 0.028f),
+            Position(0.57f, 0.0005f, 0f) to Position(0.028f, 0.001f, 0.428f),
+            Position(0f, 0.004f, 0.27f) to Position(1f, 0.008f, 0.008f),
+            Position(-0.5f, 0.03f, 0.27f) to Position(0.008f, 0.06f, 0.008f),
+            Position(0.5f, 0.03f, 0.27f) to Position(0.008f, 0.06f, 0.008f),
+            Position(0.57f, 0.004f, 0f) to Position(0.008f, 0.008f, 0.4f),
+            Position(0.57f, 0.03f, -0.2f) to Position(0.008f, 0.06f, 0.008f),
+            Position(0.57f, 0.25f, 0.27f) to Position(0.008f, 0.5f, 0.008f),
+            Position(0.57f, 0.5f, 0.27f) to Position(0.06f, 0.008f, 0.008f),
+            Position(0.57f, 0.004f, 0.27f) to Position(0.06f, 0.008f, 0.008f),
+        )
+        for ((center, size) in cubes) addAll(corners(Aabb(center, size / 2f)).map { it * realSize })
+        val hw = 0.17f * frame.labelScale
+        val hh = 0.0425f * frame.labelScale
+        for (center in listOf(Position(0f, hh + 0.03f, 0.30f + hw),
+            Position(0.60f + hw, hh + 0.03f, 0f), Position(0.59f, 0.54f + hh, 0.29f))) {
+            addAll(tagCorners(center * realSize, frame.fit.eye, hw * realSize, hh * realSize))
+        }
+    }
+
+    private fun distance3(a: Position, b: Position): Float = sqrt(dot(a - b, a - b))
 
     private fun corners(bounds: Aabb) = (0..7).map { i ->
         Position(if (i and 1 == 0) bounds.min.x else bounds.max.x,

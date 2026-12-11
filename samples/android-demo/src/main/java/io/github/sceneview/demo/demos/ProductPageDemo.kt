@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -78,7 +79,7 @@ import io.github.sceneview.demo.demos.internal.productPagePlacement
 import io.github.sceneview.demo.demos.internal.productPageVariantLabel
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.theme.themedStageChrome
+import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
 import io.github.sceneview.model.animationEnvelope
@@ -91,7 +92,6 @@ import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.toAabb
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-import kotlin.math.tan
 
 private val productSubject = DemoSubjects.materialVariants.first()
 internal val ProductPageProfile = CinematicCameraProfile.HeroProduct
@@ -139,7 +139,9 @@ fun ProductPageDemo(onBack: () -> Unit) {
                     ?: productSubject.realSizeMetres
             }
             val fontScale = LocalDensity.current.fontScale
-            val ground = themedStageChrome().ground
+            // Retain the original cool stage ground rather than Atelier's warm surfaceDim.
+            val ground = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f)
+                StageChrome.Media.ground else StageChrome.Light.ground
             if (showDimensions) {
                 val dimensions = remember(bounds, aspect, heroHeight, fontScale) {
                     val normalisedSize = bounds?.let(::productPagePlacement)?.size ?: Position(1f, 0.5f, 0.4f)
@@ -194,11 +196,10 @@ private fun ProductPageDimensionsHero(
     content: @Composable SceneScope.() -> Unit,
 ) {
     val engine = rememberEngine()
-    val camera = rememberCameraNode(engine) {
-        // Same 24 mm sensor and vertical FOV as CinematicHero; survives viewport resizes.
-        focalLength = 12.0 / tan(Math.toRadians(ProductPageProfile.fovDegrees / 2.0))
-    }
+    val camera = rememberCameraNode(engine)
     SideEffect {
+        // Keep the lens used by the point fit on the actual contentPadding viewport.
+        camera.focalLength = framing.focalLengthMm
         camera.position = framing.fit.eye
         camera.lookAt(framing.fit.target, smooth = false)
     }
