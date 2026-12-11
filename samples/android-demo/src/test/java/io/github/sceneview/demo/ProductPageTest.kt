@@ -44,8 +44,8 @@ class ProductPageTest {
         assertEquals(R.string.demo_product_page_subtitle, demo.subtitleRes)
         assertTrue(demo.sourcePath!!.endsWith("/ProductPageDemo.kt"))
         assertEquals("product-page", DeepLinkRouter.validate(demo.id, ALL_DEMOS))
-        assertEquals(R.drawable.preview_model_viewer_light, DemoPreviews.resourceFor(demo.id))
-        assertEquals(R.drawable.preview_model_viewer_dark, DemoPreviews.resourceFor(demo.id, dark = true))
+        assertEquals(R.drawable.preview_product_page_light, DemoPreviews.resourceFor(demo.id))
+        assertEquals(R.drawable.preview_product_page_dark, DemoPreviews.resourceFor(demo.id, dark = true))
     }
 
     @Test
