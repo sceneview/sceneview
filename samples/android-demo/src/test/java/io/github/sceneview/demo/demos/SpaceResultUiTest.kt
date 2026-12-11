@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos
+import io.github.sceneview.demo.demos.internal.englishScanScopeCopy
+
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -142,10 +144,10 @@ class SpaceResultUiTest {
     fun `the choice offers a space, with what it is for`() {
         choosing = true
         show()
-        composeRule.onNodeWithText(ScanScopeCopy.title(ScanScope.Space)).assertIsDisplayed()
-        composeRule.onNodeWithText(ScanScopeCopy.detail(ScanScope.Space)).assertIsDisplayed()
+        composeRule.onNodeWithText(englishScanScopeCopy.title(ScanScope.Space)).assertIsDisplayed()
+        composeRule.onNodeWithText(englishScanScopeCopy.detail(ScanScope.Space)).assertIsDisplayed()
         composeRule.onNodeWithTag("$SCAN_SCOPE_TAG-${ScanScope.Space.key}").assertIsSelected()
-        composeRule.onNodeWithText(ScanScopeCopy.start(ScanScope.Space)).assertIsDisplayed()
+        composeRule.onNodeWithText(englishScanScopeCopy.start(ScanScope.Space)).assertIsDisplayed()
         save("choice-dark")
         dark = false
         composeRule.waitForIdle()

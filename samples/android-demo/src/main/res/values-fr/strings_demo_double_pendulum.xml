@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_double_pendulum_title">Pendule double</string>
+    <string name="demo_double_pendulum_lead_arm">Bras de guidage</string>
+    <string name="demo_double_pendulum_trailing_arm">Bras oscillant</string>
+    <string name="demo_double_pendulum_gravity">Gravité</string>
+    <string name="demo_double_pendulum_release">Lâcher</string>
+    <string name="demo_double_pendulum_explainer">Un pendule chaotique à deux maillons : de minuscules changements divergent énormément. Les équations de mouvement s\'exécutent dans sceneview-core (KMP partagé) – la même simulation pilote la démo iOS. La caméra cadre la balançoire entièrement accessible, centrée sur la charnière ; le support, la grille de sol et l\'ombre restent en place, de sorte que chaque orbite se lit comme la caméra se déplace.</string>
+    <string name="demo_double_pendulum_trail">Tracer la pointe</string>
+    <string name="demo_double_pendulum_trail_hint">Dessine le trajet de l’extrémité du pendule</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wall_title">Placement du mur</string>
+    <string name="wall_phase_scanning">Pointez un mur et avancez lentement.</string>
+    <string name="wall_preview_size">Téléviseur · Taille d\'aperçu</string>
+    <string name="wall_reset">Réinitialiser l\'emplacement</string>
+    <string name="wall_scale_down">Réduire</string>
+    <string name="wall_scale_up">Mise à l\'échelle</string>
+    <string name="wall_dpad_left">Déplacer vers la gauche</string>
+    <string name="wall_dpad_right">Déplacer vers la droite</string>
+    <string name="wall_dpad_up">Monter</string>
+    <string name="wall_dpad_down">Descendre</string>
+    <string name="wall_dpad_rotate_clockwise">Tourner dans le sens des aiguilles d\'une montre</string>
+    <string name="wall_dpad_rotate_counterclockwise">Tourner dans le sens inverse des aiguilles d\'une montre</string>
+</resources>

@@ -36,7 +36,7 @@ object SceneModel {
     /** The detector as a one-file download for [HdPackStore], with the credit `CREDITS.md` gives it. */
     val ASSET = HdAsset(
         id = "yolox-tiny",
-        title = "YOLOX-Tiny (COCO object detector, TFLite)",
+        title = "Object recognition",
         file = SHA256,
         sha256 = SHA256,
         bytes = BYTES,

@@ -246,7 +246,7 @@
     <!-- "Your team ships SceneView?" (teamcard/TeamCard.kt): an in-app card, never a push.
          Verbatim from the "Used in" docs (sceneview#5280): no price, no paid offer, no service. -->
     <string name="team_card_title">Your team ships SceneView?</string>
-    <string name="team_card_body">Tell us your app\'s name. It goes into the Used in list once you\'ve approved the line, and you can reach the maintainer directly when something breaks.</string>
+    <string name="team_card_body">Tell us your app\'s name. We add it to the Production showcase once you approve the listing, and you can contact the maintainer directly if anything breaks.</string>
     <string name="team_card_mail">Email us</string>
     <string name="team_card_dismiss">Dismiss</string>
     <string name="team_card_no_mail_app">No email app on this device. Write to %1$s.</string>
@@ -275,7 +275,7 @@
     <!-- Credits bottom sheet (#1152 Stage 3 — CC-BY attribution surface) -->
     <string name="credits_sheet_title">Streamed model credits</string>
     <string name="credits_sheet_subtitle">Every model below is streamed from Sketchfab under CC-BY 4.0. Tap a row to open the original page.</string>
-    <string name="credits_sheet_footer">Bundled (offline) models and HDR environments are credited in assets/CREDITS.md inside the APK.</string>
+    <string name="credits_sheet_footer">Credits for bundled models and HDR environments are included with the app.</string>
     <string name="credits_row_subtitle">by %1$s — CC-BY 4.0</string>
     <string name="credits_row_open_cd">Open Sketchfab page</string>
 

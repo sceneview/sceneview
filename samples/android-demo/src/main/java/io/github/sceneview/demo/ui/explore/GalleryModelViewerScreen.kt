@@ -910,7 +910,7 @@ private fun RenderContent(
             // Hide the "· N polys" suffix rather than show a misleading "0 polys" when the
             // source exposes no face count (e.g. Poly Haven). Mirrors the StatsRow poly
             // chip, which is likewise gated on faceCount > 0.
-            text = "Drag to orbit · Pinch to zoom",
+            text = stringResource(R.string.home_scene_gesture_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),

@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import io.github.sceneview.demo.demos.internal.ArDebugEvent
 import io.github.sceneview.demo.demos.internal.DenseFusion
@@ -39,14 +41,14 @@ class ScanDenseMapTest {
             dense.add(DepthBackProjection.project(walk.frame(i)))
             seen += dense.detail()
             coaching(lost = false, photos = false, detail = dense.detail())?.let(shown::add)
-            val hud = ScanCopy.pointsCaptured(dense.count)
+            val hud = englishScanCopy.pointsCaptured(dense.count)
             assertFalse(hud, hud.contains("/") || hud.contains("limit", ignoreCase = true))
             last = dense.count
         }
         assertFalse("never full on an ordinary flat", ScanDetail.Full in seen)
         assertTrue("it did make room, and said so", ScanDetail.Adjusting in seen)
-        assertFalse(ScanCopy.SCAN_FULL in shown)
-        assertTrue(ScanCopy.ADJUSTING_DETAIL in shown)
+        assertFalse(englishScanCopy.SCAN_FULL in shown)
+        assertTrue(englishScanCopy.ADJUSTING_DETAIL in shown)
         // The count is the confirmed voxels; the saved scan keeps them and the surfaces one frame swept.
         assertEquals(dense.fusion.cloud(minViews = DenseFusion.MIN_VIEWS).count, last)
         assertTrue(dense.savedCloud().count >= last)
@@ -92,16 +94,16 @@ class ScanDenseMapTest {
         for (frame in 0 until 3) dense.add(plane(frame))
         assertEquals(ScanDetail.Full, dense.detail())
         assertEquals(
-            ScanCopy.SCAN_FULL,
+            englishScanCopy.SCAN_FULL,
             coaching(lost = false, photos = true, detail = ScanDetail.Full),
         )
         // A lost track still speaks first; a paused scan still says it is paused.
         assertEquals(
-            ScanCopy.TRACKING_LOST,
+            englishScanCopy.TRACKING_LOST,
             coaching(lost = true, photos = false, detail = ScanDetail.Full),
         )
         assertEquals(
-            ScanCopy.COACH_PAUSED,
+            englishScanCopy.COACH_PAUSED,
             coaching(lost = false, photos = false, detail = ScanDetail.Full, phase = ScanPhase.Paused),
         )
     }
@@ -153,7 +155,7 @@ class ScanDenseMapTest {
     }
 
     private fun coaching(lost: Boolean, photos: Boolean, detail: ScanDetail, phase: ScanPhase = ScanPhase.Scanning) =
-        ScanCopy.coaching(phase, trackingLost = lost, photoLimitReached = photos, detail = detail)
+        englishScanCopy.coaching(phase, trackingLost = lost, photoLimitReached = photos, detail = detail)
 
     /** Frame [frame] of a floor: a fresh 30 × 30 patch of 2 cm voxels, and the last one seen again. */
     private fun plane(frame: Int): DenseSamples {

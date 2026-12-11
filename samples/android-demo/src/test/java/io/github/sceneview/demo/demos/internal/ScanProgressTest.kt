@@ -1,4 +1,7 @@
 package io.github.sceneview.demo.demos.internal
+import io.github.sceneview.demo.demos.internal.englishScanAreaCopy
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -101,23 +104,23 @@ class ScanProgressTest {
 
     @Test
     fun `the covered area reads in m², a decimal under 10`() {
-        assertEquals("0.0 m²", ScanAreaCopy.area(0f))
-        assertEquals("0.4 m²", ScanAreaCopy.area(0.375f))
-        assertEquals("7.5 m²", ScanAreaCopy.area(7.5f))
-        assertEquals("10 m²", ScanAreaCopy.area(9.97f))
-        assertEquals("38 m²", ScanAreaCopy.area(38.2f))
-        assertEquals("0.0 m²", ScanAreaCopy.area(Float.NaN))
+        assertEquals("0.0 m²", englishScanAreaCopy.area(0f))
+        assertEquals("0.4 m²", englishScanAreaCopy.area(0.375f))
+        assertEquals("7.5 m²", englishScanAreaCopy.area(7.5f))
+        assertEquals("10 m²", englishScanAreaCopy.area(9.97f))
+        assertEquals("38 m²", englishScanAreaCopy.area(38.2f))
+        assertEquals("0.0 m²", englishScanAreaCopy.area(Float.NaN))
     }
 
     @Test
     fun `"move closer" is said after what the user cannot act on, before the rest`() {
         fun line(lost: Boolean = false, photos: Boolean = false, low: Boolean = false, detail: ScanDetail = ScanDetail.Fine) =
-            ScanCopy.coaching(ScanPhase.Scanning, lost, photos, detail, coach = ScanCoach.Line.Slower, lowTexture = low)
-        assertEquals(ScanCopy.TRACKING_LOST, line(lost = true, low = true))
-        assertEquals(ScanCopy.FULL, line(photos = true, low = true))
-        assertEquals(ScanCopy.COACH_LOW_TEXTURE, line(low = true, detail = ScanDetail.Adjusting))
-        assertEquals(ScanCopy.COACH_SLOWER, line(detail = ScanDetail.Adjusting))
-        assertEquals(ScanCopy.COACH_PAUSED, ScanCopy.coaching(ScanPhase.Paused, false, false, lowTexture = true))
+            englishScanCopy.coaching(ScanPhase.Scanning, lost, photos, detail, coach = ScanCoach.Line.Slower, lowTexture = low)
+        assertEquals(englishScanCopy.TRACKING_LOST, line(lost = true, low = true))
+        assertEquals(englishScanCopy.FULL, line(photos = true, low = true))
+        assertEquals(englishScanCopy.COACH_LOW_TEXTURE, line(low = true, detail = ScanDetail.Adjusting))
+        assertEquals(englishScanCopy.COACH_SLOWER, line(detail = ScanDetail.Adjusting))
+        assertEquals(englishScanCopy.COACH_PAUSED, englishScanCopy.coaching(ScanPhase.Paused, false, false, lowTexture = true))
     }
 
     @Test

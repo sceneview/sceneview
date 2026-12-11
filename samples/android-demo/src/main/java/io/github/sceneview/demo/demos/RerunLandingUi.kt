@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -190,26 +192,27 @@ private val stage: StageChrome @Composable get() = LocalStageChrome.current
 
 @Composable
 private fun LandingPage(state: RerunLandingState, actions: RerunLandingActions) {
+    val scanCopy = ScanCopy(demoStrings())
     Column(verticalArrangement = Arrangement.spacedBy(Space.md)) {
         Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(
-                text = ScanCopy.LANDING_TITLE,
+                text = scanCopy.LANDING_TITLE,
                 style = Type.display.copy(color = stage.onGlass),
                 modifier = Modifier.semantics { heading() },
             )
-            Text(text = ScanCopy.LANDING_BODY, style = Type.body.copy(color = stage.onGlassMuted))
+            Text(text = scanCopy.LANDING_BODY, style = Type.body.copy(color = stage.onGlassMuted))
         }
         RecordRoomCard(onClick = actions.onRecord)
         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             GlassAction(
                 icon = Icons.Rounded.PlayArrow,
-                label = ScanCopy.WATCH_SAMPLE,
+                label = scanCopy.WATCH_SAMPLE,
                 onClick = actions.onWatchSample,
                 modifier = Modifier.weight(1f).testTag(WATCH_SAMPLE_TAG),
             )
             GlassAction(
                 icon = Icons.Outlined.FileOpen,
-                label = ScanCopy.OPEN_FILE,
+                label = scanCopy.OPEN_FILE,
                 onClick = actions.onOpenFile,
                 modifier = Modifier.testTag(OPEN_FILE_TAG),
             )
@@ -217,7 +220,7 @@ private fun LandingPage(state: RerunLandingState, actions: RerunLandingActions) 
         // What happened to the file just opened: under the button that opened it, not
         // inside the list of sessions.
         state.notice?.let { NoticeCard(it, onDismiss = actions.onDismissNotice) }
-        if (state.openingFile) OpeningCard(ScanCopy.OPENING_FILE)
+        if (state.openingFile) OpeningCard(scanCopy.OPENING_FILE)
     }
 }
 
@@ -227,6 +230,7 @@ private fun LandingPage(state: RerunLandingState, actions: RerunLandingActions) 
  */
 @Composable
 internal fun RecordRoomCard(onClick: () -> Unit) {
+    val scanCopy = ScanCopy(demoStrings())
     val shape = RoundedCornerShape(Radius.lg)
     Row(
         modifier = Modifier
@@ -249,9 +253,9 @@ internal fun RecordRoomCard(onClick: () -> Unit) {
             Icon(Icons.Rounded.Videocam, contentDescription = null, tint = stage.onAccent)
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = ScanCopy.RECORD, style = Type.card.copy(color = stage.onAccent))
+            Text(text = scanCopy.RECORD, style = Type.card.copy(color = stage.onAccent))
             Text(
-                text = ScanCopy.PRIVACY,
+                text = scanCopy.PRIVACY,
                 style = Type.caption.copy(color = stage.onAccent.copy(alpha = MUTED_ALPHA)),
             )
         }
@@ -285,6 +289,7 @@ private fun GlassAction(icon: ImageVector, label: String, onClick: () -> Unit, m
 /** "Your scans": the notice, the file being opened, then the cards — or the empty state. */
 @Composable
 private fun SessionsSection(state: RerunLandingState, actions: RerunLandingActions, listState: LazyListState) {
+    val scanCopy = ScanCopy(demoStrings())
     var confirming by remember { mutableStateOf<LandingSession?>(null) }
     var sharing by remember { mutableStateOf<LandingSession?>(null) }
     val context = LocalContext.current
@@ -312,13 +317,13 @@ private fun SessionsSection(state: RerunLandingState, actions: RerunLandingActio
             LandingListItem {
                 Row {
                     Text(
-                        text = ScanCopy.SESSIONS_TITLE,
+                        text = scanCopy.SESSIONS_TITLE,
                         style = Type.card.copy(color = stage.onGlass),
                         modifier = Modifier.weight(1f).alignByBaseline().semantics { heading() },
                     )
                     if (!sessions.isNullOrEmpty()) {
                         Text(
-                            text = ScanCopy.ON_THIS_PHONE,
+                            text = scanCopy.ON_THIS_PHONE,
                             style = Type.caption.copy(color = stage.onGlassMuted),
                             modifier = Modifier.alignByBaseline(),
                         )
@@ -327,7 +332,7 @@ private fun SessionsSection(state: RerunLandingState, actions: RerunLandingActio
             }
         }
         if (state.savingScan) item(key = "saving") {
-            LandingListItem { OpeningCard(ScanCopy.SAVING, testTag = SAVING_SCAN_TAG) }
+            LandingListItem { OpeningCard(scanCopy.SAVING, testTag = SAVING_SCAN_TAG) }
         }
         if (sessions?.isEmpty() == true && !state.savingScan) item(key = "empty") { LandingListItem { EmptySessions() } }
         items(sessions.orEmpty(), key = { it.id }, contentType = { "session" }) { session ->
@@ -352,8 +357,8 @@ private fun SessionsSection(state: RerunLandingState, actions: RerunLandingActio
         val destructive = MaterialTheme.colorScheme.error
         AlertDialog(
             onDismissRequest = { confirming = null },
-            title = { Text(ScanCopy.deleteTitle(session.info.title)) },
-            text = { Text(ScanCopy.DELETE_DETAIL) },
+            title = { Text(scanCopy.deleteTitle(session.info.title)) },
+            text = { Text(scanCopy.DELETE_DETAIL) },
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -362,9 +367,9 @@ private fun SessionsSection(state: RerunLandingState, actions: RerunLandingActio
                         discardSharedScan(context)
                         actions.onDelete(session)
                     },
-                ) { Text(ScanCopy.DELETE, color = destructive) }
+                ) { Text(scanCopy.DELETE, color = destructive) }
             },
-            dismissButton = { TextButton(onClick = { confirming = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirming = null }) { Text(stringResource(R.string.hd_pack_dialog_cancel)) } },
         )
     }
 }
@@ -427,6 +432,7 @@ private fun LandingCard(
 /** No session yet: a dashed outline where the cards will be, and what goes there. */
 @Composable
 private fun EmptySessions() {
+    val scanCopy = ScanCopy(demoStrings())
     val dash = stage.onGlassMuted.copy(alpha = DASH_ALPHA)
     Column(
         modifier = Modifier
@@ -446,8 +452,8 @@ private fun EmptySessions() {
             .testTag(SESSIONS_EMPTY_TAG),
         verticalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
-        Text(text = ScanCopy.SESSIONS_EMPTY_TITLE, style = Type.card.copy(color = stage.onGlass))
-        Text(text = ScanCopy.SESSIONS_EMPTY, style = Type.body.copy(color = stage.onGlassMuted))
+        Text(text = scanCopy.SESSIONS_EMPTY_TITLE, style = Type.card.copy(color = stage.onGlass))
+        Text(text = scanCopy.SESSIONS_EMPTY, style = Type.body.copy(color = stage.onGlassMuted))
     }
 }
 
@@ -463,6 +469,7 @@ private fun SessionCard(
     onViewInAr: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val scanCopy = ScanCopy(demoStrings())
     val info = session.info
     var menu by remember { mutableStateOf(false) }
     Row(
@@ -499,7 +506,7 @@ private fun SessionCard(
         }
         Box {
             IconButton(onClick = { menu = true }, modifier = Modifier.testTag(SESSION_MENU_TAG)) {
-                Icon(Icons.Rounded.MoreVert, contentDescription = "More for ${info.title}", tint = stage.onGlass)
+                Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.ui_more_for_1_s , info.title), tint = stage.onGlass)
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(
@@ -521,7 +528,7 @@ private fun SessionCard(
                 )
                 val destructive = MaterialTheme.colorScheme.error
                 DropdownMenuItem(
-                    text = { Text(ScanCopy.DELETE, color = destructive) },
+                    text = { Text(scanCopy.DELETE, color = destructive) },
                     leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null, tint = destructive) },
                     onClick = {
                         menu = false

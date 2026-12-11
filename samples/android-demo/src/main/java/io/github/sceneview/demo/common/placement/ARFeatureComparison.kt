@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.common.placement
 
 import android.os.SystemClock
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -54,6 +55,7 @@ internal fun ARFeatureComparison(feature: PlacementFeature, onBack: () -> Unit) 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Unit, onRestart: () -> Unit) {
+    val depthOcclusionCopy = DepthOcclusionCopy(demoStrings())
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
@@ -182,8 +184,8 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
         topOverlay = {
             if (supported && feature == PlacementFeature.DEPTH) {
                 DemoStatusCard(
-                    text = DepthOcclusionCopy.stateTitle(control.enabled) + ". " +
-                        DepthOcclusionCopy.stateConsequence(control.enabled),
+                    text = depthOcclusionCopy.stateTitle(control.enabled) + ". " +
+                        depthOcclusionCopy.stateConsequence(control.enabled),
                     tone = DemoStatusTone.Guidance,
                     icon = if (control.enabled) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
                 )

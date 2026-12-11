@@ -2,6 +2,9 @@
 
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
+
 import io.github.sceneview.math.Position
 import java.util.Locale
 
@@ -109,12 +112,13 @@ fun measureShareText(
     figures: List<MeasureFigureNumbers>,
     system: MeasureUnitSystem,
     locale: Locale,
+    strings: DemoStrings,
 ): String {
     fun len(m: Float) = formatMeasureLength(m, system, locale)
     fun area(m: Float) = formatMeasureArea(m, system, locale)
     fun volume(m: Float) = formatMeasureVolume(m, system, locale)
     val lines = ArrayList<String>()
-    lines += "Measured with SceneView"
+    lines += strings.get(R.string.measure_report_title)
     var distance = 0
     var wall = 0
     var room = 0
@@ -125,52 +129,52 @@ fun measureShareText(
             MeasureMode.Object -> Unit // Shared separately as sceneview.measure/1 JSON.
             MeasureMode.Distance -> {
                 distance++
-                lines += "Distance $distance"
-                f.segments.forEachIndexed { i, s -> lines += "  Segment ${i + 1}: ${len(s)}" }
+                lines += strings.get(R.string.measure_report_distance, distance)
+                f.segments.forEachIndexed { i, s -> lines += strings.get(R.string.measure_report_segment, i + 1, len(s)) }
                 if (f.segments.size > 1) {
-                    lines += if (f.closed) "  Perimeter: ${len(f.length)}" else "  Total: ${len(f.length)}"
+                    lines += if (f.closed) strings.get(R.string.measure_report_perimeter, len(f.length)) else strings.get(R.string.measure_report_total, len(f.length))
                 }
-                f.outlineArea?.let { lines += "  Area: ${area(it)}" }
+                f.outlineArea?.let { lines += strings.get(R.string.measure_report_area, area(it)) }
             }
             MeasureMode.Wall -> {
                 wall++
-                lines += "Wall $wall"
-                lines += "  Width: ${len(f.length)}"
-                f.height?.let { lines += "  Height: ${len(it)}" }
-                f.wallArea?.let { lines += "  Area: ${area(it)}" }
-                f.openingsArea?.let { lines += "  Doors and windows: ${area(it)}" }
-                f.netWallArea?.let { lines += "  Net area: ${area(it)}" }
+                lines += strings.get(R.string.measure_report_wall, wall)
+                lines += strings.get(R.string.measure_report_width, len(f.length))
+                f.height?.let { lines += strings.get(R.string.measure_report_height, len(it)) }
+                f.wallArea?.let { lines += strings.get(R.string.measure_report_area, area(it)) }
+                f.openingsArea?.let { lines += strings.get(R.string.measure_report_openings, area(it)) }
+                f.netWallArea?.let { lines += strings.get(R.string.measure_report_net, area(it)) }
             }
             MeasureMode.Room -> {
                 room++
-                lines += "Room $room"
-                f.segments.forEachIndexed { i, s -> lines += "  Wall ${i + 1}: ${len(s)}" }
-                lines += "  Perimeter: ${len(f.length)}"
-                f.outlineArea?.let { lines += "  Floor area: ${area(it)}" }
-                f.height?.let { lines += "  Ceiling height: ${len(it)}" }
-                f.wallArea?.let { lines += "  Wall area: ${area(it)}" }
-                f.openingsArea?.let { lines += "  Doors and windows: ${area(it)}" }
-                f.netWallArea?.let { lines += "  Net wall area: ${area(it)}" }
-                f.volume?.let { lines += "  Volume: ${volume(it)}" }
+                lines += strings.get(R.string.measure_report_room, room)
+                f.segments.forEachIndexed { i, s -> lines += strings.get(R.string.measure_report_wall_length, i + 1, len(s)) }
+                lines += strings.get(R.string.measure_report_perimeter, len(f.length))
+                f.outlineArea?.let { lines += strings.get(R.string.measure_report_floor, area(it)) }
+                f.height?.let { lines += strings.get(R.string.measure_report_ceiling, len(it)) }
+                f.wallArea?.let { lines += strings.get(R.string.measure_report_wall_area, area(it)) }
+                f.openingsArea?.let { lines += strings.get(R.string.measure_report_openings, area(it)) }
+                f.netWallArea?.let { lines += strings.get(R.string.measure_report_net_wall, area(it)) }
+                f.volume?.let { lines += strings.get(R.string.measure_report_volume, volume(it)) }
             }
         }
     }
     lines += ""
-    lines += "AR measurements on a phone are accurate to a few centimetres."
+    lines += strings.get(R.string.measure_report_accuracy)
     return lines.joinToString("\n")
 }
 
 /** Readable dimensions and per-dimension provenance alongside the JSON attachment. */
-internal fun objectMeasureShareText(values: Map<ObjectDimension, ObjectMeasureValue>): String {
+internal fun objectMeasureShareText(values: Map<ObjectDimension, ObjectMeasureValue>, strings: DemoStrings): String {
     val dimensions = ObjectDimension.entries.joinToString(" × ") { objectMeasureNumber(values[it]) }
     val provenance = ObjectDimension.entries.mapNotNull { axis ->
         values[axis]?.let { value ->
             "${axis.symbol} " + when (value.provenance) {
-                ObjectMeasureProvenance.Measured -> "measured"
-                ObjectMeasureProvenance.Manual -> "entered manually"
+                ObjectMeasureProvenance.Measured -> strings.get(R.string.measure_report_measured)
+                ObjectMeasureProvenance.Manual -> strings.get(R.string.measure_report_manual)
             }
         }
     }.joinToString("; ")
-    return "Object $dimensions mm (L × W × H) — approximate" +
+    return strings.get(R.string.measure_report_object, dimensions) +
         if (provenance.isEmpty()) "." else "; $provenance."
 }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_rerun_plan_share_dxf">Partager DXF (CAD)</string>
+    <string name="demo_ar_rerun_plan_dxf_heading">%1$s · plan d\'étage</string>
+    <string name="demo_ar_rerun_plan_dxf_verify">Plan indicatif, pas mesure certifiée : vérifier chaque chiffre sur place.</string>
+    <string name="demo_ar_rerun_plan_dxf_units">Dessiné en millimètres · chiffres en mètres.</string>
+    <string name="demo_ar_rerun_plan_dxf_units_feet">Dessiné en pouces · chiffres en pieds et en pouces.</string>
+    <string name="demo_ar_rerun_plan_dxf_estimates">≈ marque une estimation : l\'analyse n\'a pas vu tout ce dont ce chiffre avait besoin.</string>
+    <string name="demo_ar_rerun_plan_dxf_door">Porte %1$s</string>
+    <string name="demo_ar_rerun_plan_dxf_window">Fenêtre %1$s</string>
+    <string name="demo_ar_rerun_plan_dxf_sill">seuil %1$s</string>
+</resources>

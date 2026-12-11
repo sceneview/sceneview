@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_depth_occlusion_title">Les objets masquent les objets</string>
+    <string name="demo_ar_depth_occlusion_subtitle">Les surfaces réelles cachent le contenu virtuel</string>
+    <string name="ar_depth_comparison">Les objets réels devant le modèle le cachent lorsque l\'occlusion est activée.</string>
+    <string name="ar_depth_requirement">Nécessite l\'API de profondeur ARCore.</string>
+    <string name="ar_comparison_unavailable">Cette fonctionnalité n\'est pas disponible sur cet appareil.</string>
+    <string name="ar_comparison_failed">Impossible de modifier l’effet. Réessayez.</string>
+    <string name="ar_occlusion_turn_off">Désactiver l\'occlusion</string>
+    <string name="ar_occlusion_turn_on">Activer l\'occlusion</string>
+</resources>

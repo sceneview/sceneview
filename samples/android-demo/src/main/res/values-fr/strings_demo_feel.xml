@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_feel_title">Matter</string>
+    <string name="demo_feel_subtitle">Six surfaces. Touchez, appuyez et explorez leurs réactions</string>
+    <string name="demo_feel_loading">Préparation de l’atelier des matières…</string>
+    <string name="demo_feel_instruction">Appuyer longuement sur la matière · Glisser sur le côté pour changer</string>
+    <string name="demo_feel_pulse_button">Test de chute</string>
+    <string name="demo_feel_depth_metric">%1$d mm</string>
+    <string name="demo_feel_rigid_metric">Rigide</string>
+    <string name="demo_feel_spec_foam">Viscoélastique · 0,35 N/mm</string>
+    <string name="demo_feel_spec_gel">Élastomère · 0,65 N/mm</string>
+    <string name="demo_feel_spec_velvet">Fibres anisotropes · 1,25 N/mm</string>
+    <string name="demo_feel_spec_leather">Grain souple · 3,5 N/mm</string>
+    <string name="demo_feel_spec_marble">Pierre polie · 160 N/mm</string>
+    <string name="demo_feel_spec_steel">Alliage brossé · 240 N/mm</string>
+    <string name="demo_feel_foam">Mousse à mémoire de forme</string>
+    <string name="demo_feel_gel">Gel</string>
+    <string name="demo_feel_velvet">Velours</string>
+    <string name="demo_feel_leather">Cuir</string>
+    <string name="demo_feel_marble">Marbre</string>
+    <string name="demo_feel_steel">Acier brossé</string>
+    <string name="demo_feel_foam_rest">Souple et lent · Appuyez puis relâchez : l’empreinte reste un instant</string>
+    <string name="demo_feel_gel_rest">Transparent et élastique · Appuyez puis relâchez vite pour le voir onduler</string>
+    <string name="demo_feel_velvet_rest">Fibres douces · Appuyez délicatement pour les écarter</string>
+    <string name="demo_feel_leather_rest">Grain souple · Appuyez : il se déforme, puis se lisse</string>
+    <string name="demo_feel_rigid_rest">Rigide · La surface ne se déforme pas sous la pression</string>
+    <string name="demo_feel_foam_press">Déformation de %1$d mm · retour lent</string>
+    <string name="demo_feel_gel_response">Déformation de %1$d mm · retour élastique</string>
+    <string name="demo_feel_gel_rebound">Rebond de %1$d mm · retour élastique</string>
+    <string name="demo_feel_smooth_response">Déformation de %1$d mm · retour progressif</string>
+    <string name="demo_feel_rigid_response">Ne bouge pas</string>
+</resources>

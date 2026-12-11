@@ -193,7 +193,7 @@ fun MaterialsDemo(onBack: () -> Unit) {
     // Inspection mode (Android Studio @Preview pane, Robolectric tests): bypass the
     // Filament-backed body BEFORE rememberEngine(), which needs .so files LayoutLib lacks.
     if (LocalInspectionMode.current) {
-        DemoPreviewPlaceholder(title = "Materials", onBack = onBack)
+        DemoPreviewPlaceholder(title = stringResource(R.string.demo_materials_title), onBack = onBack)
         return
     }
 

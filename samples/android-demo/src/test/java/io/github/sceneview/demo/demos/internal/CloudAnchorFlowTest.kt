@@ -78,7 +78,7 @@ class CloudAnchorFlowTest {
         assertEquals(emptyList<CloudAnchorButton>(), state.actionBar())
         val card = state.card()
         assertTrue(card is CloudAnchorCard.Blocked)
-        assertEquals("ARCore key rejected", (card as CloudAnchorCard.Blocked).copy.title)
+        assertEquals("Cloud anchors unavailable", (card as CloudAnchorCard.Blocked).copy.title)
     }
 
     @Test

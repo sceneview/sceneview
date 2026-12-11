@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
 import io.github.sceneview.demo.common.DemoStatusTone
 
 /**
@@ -241,11 +243,11 @@ data class CloudAnchorFlowState(
  * the user has something specific to do. A plain cold start is [DemoStatusTone.Progress],
  * because waiting is the correct behaviour there and a warning icon would overstate it.
  */
-private fun CloudAnchorFlowState.notTrackingStatus(): CloudAnchorStatus =
+private fun CloudAnchorFlowState.notTrackingStatus(strings: DemoStrings): CloudAnchorStatus =
     if (trackingHint != null) {
         CloudAnchorStatus(trackingHint, DemoStatusTone.Guidance)
     } else {
-        CloudAnchorStatus("Move the phone slowly to start tracking.", DemoStatusTone.Progress)
+        CloudAnchorStatus(strings.get(R.string.ui_move_the_phone_slowly_to_start_tracking), DemoStatusTone.Progress)
     }
 
 /** Every action the screen can offer. [allows] decides which of them are live right now. */
@@ -374,32 +376,32 @@ data class CloudAnchorStatus(
  * The complete sentence for a failed request. Short, in the app's voice, and it always
  * names the next move — never the ARCore constant.
  */
-fun CloudAnchorFailure.message(): String = when (this) {
+fun CloudAnchorFailure.message(strings: DemoStrings): String = when (this) {
     CloudAnchorFailure.NotAuthorized ->
-        "Google Cloud rejected this build's ARCore key."
+        strings.get(R.string.ui_cloud_anchors_aren_t_available_in_this_build_try_again_after_upda)
     CloudAnchorFailure.QuotaExhausted ->
-        "This project's ARCore Cloud quota is used up."
+        strings.get(R.string.ui_cloud_anchors_are_busy_right_now_try_again_later)
     CloudAnchorFailure.CodeNotFound ->
-        "No anchor for that code. Codes expire after $CLOUD_ANCHOR_TTL_DAYS day."
+        strings.get(R.string.ui_no_anchor_for_that_code_codes_expire_after_1_s_day , CLOUD_ANCHOR_TTL_DAYS)
     CloudAnchorFailure.RoomNotMapped ->
-        "Not enough room detail to host. Restart and map more of the room."
+        strings.get(R.string.ui_not_enough_room_detail_to_host_restart_and_map_more_of_the_room)
     CloudAnchorFailure.NoMatchHere ->
-        "That anchor is somewhere else. Stand where it was hosted."
+        strings.get(R.string.ui_that_anchor_is_somewhere_else_stand_where_it_was_hosted)
     CloudAnchorFailure.ServiceUnavailable ->
-        "Cloud Anchor service unreachable. Try again."
+        strings.get(R.string.ui_cloud_anchor_service_unreachable_try_again)
     CloudAnchorFailure.VersionMismatch ->
-        "Update Google Play Services for AR, then try again."
+        strings.get(R.string.ui_update_google_play_services_for_ar_then_try_again)
     CloudAnchorFailure.Internal ->
-        "Cloud Anchor request failed. Try again."
+        strings.get(R.string.ui_cloud_anchor_request_failed_try_again)
 }
 
 /** The one-line form of a blocker, for the coaching pill. [CloudAnchorBlockedCopy] is the card form. */
-fun CloudAnchorBlocker.message(): String = when (this) {
-    CloudAnchorBlocker.ApiKeyMissing -> "This build has no ARCore Cloud API key."
-    CloudAnchorBlocker.ApiKeyRejected -> "Google Cloud rejected this build's ARCore key."
-    CloudAnchorBlocker.QuotaExhausted -> "This project's ARCore Cloud quota is used up."
-    CloudAnchorBlocker.NoNetwork -> "No network. Cloud Anchors need an internet connection."
-    CloudAnchorBlocker.ArUnavailable -> "AR is unavailable on this device."
+fun CloudAnchorBlocker.message(strings: DemoStrings): String = when (this) {
+    CloudAnchorBlocker.ApiKeyMissing -> strings.get(R.string.ui_cloud_anchors_aren_t_available_in_this_build_try_placing_a_model)
+    CloudAnchorBlocker.ApiKeyRejected -> strings.get(R.string.ui_cloud_anchors_aren_t_available_in_this_build_try_again_after_upda)
+    CloudAnchorBlocker.QuotaExhausted -> strings.get(R.string.ui_cloud_anchors_are_busy_right_now_try_again_later)
+    CloudAnchorBlocker.NoNetwork -> strings.get(R.string.ui_no_network_cloud_anchors_need_an_internet_connection)
+    CloudAnchorBlocker.ArUnavailable -> strings.get(R.string.ui_ar_is_unavailable_on_this_device)
 }
 
 /**
@@ -409,50 +411,50 @@ fun CloudAnchorBlocker.message(): String = when (this) {
  * that led to it — the fix for the invisible-progress bug: "Uploading the room scan to Google Cloud…" is now
  * derived from `host == Running`, not from a String nothing read.
  */
-fun CloudAnchorFlowState.status(): CloudAnchorStatus {
-    blocker?.let { return CloudAnchorStatus(it.message(), DemoStatusTone.Blocked) }
+fun CloudAnchorFlowState.status(strings: DemoStrings): CloudAnchorStatus {
+    blocker?.let { return CloudAnchorStatus(it.message(strings), DemoStatusTone.Blocked) }
     return when (step) {
-        CloudAnchorStep.Host -> hostStatus()
-        CloudAnchorStep.Resolve -> resolveStatus()
+        CloudAnchorStep.Host -> hostStatus(strings)
+        CloudAnchorStep.Resolve -> resolveStatus(strings)
     }
 }
 
-private fun CloudAnchorFlowState.hostStatus(): CloudAnchorStatus = when {
+private fun CloudAnchorFlowState.hostStatus(strings: DemoStrings): CloudAnchorStatus = when {
     host == CloudAnchorTask.Running ->
-        CloudAnchorStatus("Uploading the room scan to Google Cloud…", DemoStatusTone.Progress)
+        CloudAnchorStatus(strings.get(R.string.ui_uploading_the_room_scan_to_google_cloud), DemoStatusTone.Progress)
     host is CloudAnchorTask.Failed ->
-        CloudAnchorStatus(host.failure.message(), DemoStatusTone.Blocked)
+        CloudAnchorStatus(host.failure.message(strings), DemoStatusTone.Blocked)
     host is CloudAnchorTask.Succeeded -> CloudAnchorStatus(
-        "Hosted. Share the code to open it elsewhere.",
+        strings.get(R.string.ui_hosted_share_the_code_to_open_it_elsewhere),
         DemoStatusTone.Guidance,
         CloudAnchorStatusIcon.Success,
     )
-    !tracking -> notTrackingStatus()
+    !tracking -> notTrackingStatus(strings)
     !anchorPlaced ->
-        CloudAnchorStatus("Move slowly to find a surface.", DemoStatusTone.Guidance)
+        CloudAnchorStatus(strings.get(R.string.ar_place_move_slowly), DemoStatusTone.Guidance)
     roomQuality == RoomQuality.Insufficient ->
-        CloudAnchorStatus("Walk around the anchor to map the room.", DemoStatusTone.Guidance)
+        CloudAnchorStatus(strings.get(R.string.ui_walk_around_the_anchor_to_map_the_room), DemoStatusTone.Guidance)
     roomQuality == RoomQuality.Sufficient ->
-        CloudAnchorStatus("Good enough to host. More mapping resolves better.", DemoStatusTone.Guidance)
+        CloudAnchorStatus(strings.get(R.string.ui_good_enough_to_host_more_mapping_resolves_better), DemoStatusTone.Guidance)
     else ->
-        CloudAnchorStatus("Room mapped. Tap Host.", DemoStatusTone.Guidance)
+        CloudAnchorStatus(strings.get(R.string.ui_room_mapped_tap_host), DemoStatusTone.Guidance)
 }
 
-private fun CloudAnchorFlowState.resolveStatus(): CloudAnchorStatus = when {
+private fun CloudAnchorFlowState.resolveStatus(strings: DemoStrings): CloudAnchorStatus = when {
     resolve == CloudAnchorTask.Running ->
-        CloudAnchorStatus("Downloading the anchor and matching this room…", DemoStatusTone.Progress)
+        CloudAnchorStatus(strings.get(R.string.ui_downloading_the_anchor_and_matching_this_room), DemoStatusTone.Progress)
     resolve is CloudAnchorTask.Failed ->
-        CloudAnchorStatus(resolve.failure.message(), DemoStatusTone.Blocked)
+        CloudAnchorStatus(resolve.failure.message(strings), DemoStatusTone.Blocked)
     resolve is CloudAnchorTask.Succeeded -> CloudAnchorStatus(
-        "Resolved. Look around to find the anchor.",
+        strings.get(R.string.ui_resolved_look_around_to_find_the_anchor),
         DemoStatusTone.Guidance,
         CloudAnchorStatusIcon.Success,
     )
-    !tracking -> notTrackingStatus()
+    !tracking -> notTrackingStatus(strings)
     trimmedCode.isEmpty() ->
-        CloudAnchorStatus("Paste a code shared from another device.", DemoStatusTone.Guidance)
+        CloudAnchorStatus(strings.get(R.string.ui_paste_a_code_shared_from_another_device), DemoStatusTone.Guidance)
     else ->
-        CloudAnchorStatus("Stand where it was hosted, then tap Resolve.", DemoStatusTone.Guidance)
+        CloudAnchorStatus(strings.get(R.string.ui_stand_where_it_was_hosted_then_tap_resolve), DemoStatusTone.Guidance)
 }
 
 /** Title and body of the explanation card for a configuration blocker. */
@@ -465,21 +467,18 @@ data class CloudAnchorBlockedCopy(val title: String, val body: String)
  * sentence, and **no action** — every one of these is fixed off the device, so a button
  * here would do nothing.
  */
-fun CloudAnchorBlocker.blockedCopy(): CloudAnchorBlockedCopy? = when (this) {
+fun CloudAnchorBlocker.blockedCopy(strings: DemoStrings): CloudAnchorBlockedCopy? = when (this) {
     CloudAnchorBlocker.ApiKeyMissing -> CloudAnchorBlockedCopy(
-        title = "Cloud Anchors not configured",
-        body = "This build has no ARCore Cloud API key, so anchors cannot be hosted or " +
-            "resolved. Set ARCORE_API_KEY in local.properties and rebuild.",
+        title = strings.get(R.string.ui_cloud_anchors_unavailable),
+        body = strings.get(R.string.ui_this_build_cannot_share_cloud_anchors_try_placing_a_model_in_ar_i),
     )
     CloudAnchorBlocker.ApiKeyRejected -> CloudAnchorBlockedCopy(
-        title = "ARCore key rejected",
-        body = "Google Cloud refused this build's ARCore API key. Check that the key's " +
-            "SHA-1 restriction matches the certificate that signed this app.",
+        title = strings.get(R.string.ui_cloud_anchors_unavailable),
+        body = strings.get(R.string.ui_cloud_anchors_aren_t_available_in_this_build_try_again_after_upda),
     )
     CloudAnchorBlocker.QuotaExhausted -> CloudAnchorBlockedCopy(
-        title = "Cloud quota used up",
-        body = "This project's ARCore Cloud quota is spent. Check the ARCore API quotas " +
-            "in the Google Cloud Console.",
+        title = strings.get(R.string.ui_try_again_later),
+        body = strings.get(R.string.ui_cloud_anchors_are_busy_right_now_try_again_later),
     )
     CloudAnchorBlocker.NoNetwork -> null
     CloudAnchorBlocker.ArUnavailable -> null
@@ -514,8 +513,8 @@ sealed interface CloudAnchorCard {
  * field while the user was placing an anchor to *host*, and hide it the moment a
  * resolve succeeded, i.e. exactly backwards.
  */
-fun CloudAnchorFlowState.card(): CloudAnchorCard {
-    blocker?.blockedCopy()?.let { return CloudAnchorCard.Blocked(it) }
+fun CloudAnchorFlowState.card(strings: DemoStrings): CloudAnchorCard {
+    blocker?.blockedCopy(strings)?.let { return CloudAnchorCard.Blocked(it) }
     return when (step) {
         CloudAnchorStep.Host -> when {
             host is CloudAnchorTask.Succeeded -> CloudAnchorCard.HostedCode(host.code)
@@ -544,35 +543,35 @@ data class CloudAnchorButton(
  * means the same thing. The old screen had five different sentences for two states and
  * two different casings of "Cloud Anchor ID".
  */
-fun CloudAnchorFlowState.actionBar(): List<CloudAnchorButton> {
+fun CloudAnchorFlowState.actionBar(strings: DemoStrings): List<CloudAnchorButton> {
     // A card-worthy blocker owns the band; the buttons would all be dead anyway.
     if (blocker?.needsExplanationCard == true) return emptyList()
 
     val restart = CloudAnchorButton(
         action = CloudAnchorAction.Restart,
-        label = "Restart",
+        label = strings.get(R.string.ui_restart),
         enabled = allows(CloudAnchorAction.Restart),
     )
     return when (step) {
         CloudAnchorStep.Host -> if (host is CloudAnchorTask.Succeeded) {
             listOf(
-                CloudAnchorButton(CloudAnchorAction.ShareCode, "Share", allows(CloudAnchorAction.ShareCode)),
-                CloudAnchorButton(CloudAnchorAction.CopyCode, "Copy", allows(CloudAnchorAction.CopyCode)),
+                CloudAnchorButton(CloudAnchorAction.ShareCode, strings.get(R.string.demo_ar_measure_action_share), allows(CloudAnchorAction.ShareCode)),
+                CloudAnchorButton(CloudAnchorAction.CopyCode, strings.get(R.string.ui_copy), allows(CloudAnchorAction.CopyCode)),
                 restart,
             )
         } else {
             listOf(
-                CloudAnchorButton(CloudAnchorAction.Host, "Host", allows(CloudAnchorAction.Host)),
+                CloudAnchorButton(CloudAnchorAction.Host, strings.get(R.string.ui_host), allows(CloudAnchorAction.Host)),
             ) + if (restart.enabled) listOf(restart) else emptyList()
         }
 
         CloudAnchorStep.Resolve -> if (resolve is CloudAnchorTask.Succeeded) {
-            listOf(restart.copy(label = "Resolve another"))
+            listOf(restart.copy(label = strings.get(R.string.ui_resolve_another)))
         } else {
             val resolveButton =
-                CloudAnchorButton(CloudAnchorAction.Resolve, "Resolve", allows(CloudAnchorAction.Resolve))
+                CloudAnchorButton(CloudAnchorAction.Resolve, strings.get(R.string.ui_resolve), allows(CloudAnchorAction.Resolve))
             val pasteButton =
-                CloudAnchorButton(CloudAnchorAction.PasteCode, "Paste", allows(CloudAnchorAction.PasteCode))
+                CloudAnchorButton(CloudAnchorAction.PasteCode, strings.get(R.string.ui_paste), allows(CloudAnchorAction.PasteCode))
             // `SceneActionBar` renders the first button filled and the rest tonal, so the
             // first slot has to be the action that can actually be taken. With an empty
             // field that is Paste — leading with a dead filled Resolve would put the
@@ -603,15 +602,14 @@ fun shortCloudAnchorCode(code: String): String =
  * What the system share sheet sends for [code] — the full id plus the one sentence the
  * recipient needs to act on it.
  */
-fun cloudAnchorShareText(code: String): String =
-    "Open the SceneView demo's Cloud Anchors screen, switch to Resolve and paste this " +
-        "code within $CLOUD_ANCHOR_TTL_DAYS day:\n$code"
+fun cloudAnchorShareText(code: String, strings: DemoStrings): String =
+    strings.get(R.string.ui_open_the_sceneview_demo_s_cloud_anchors_screen_switch_to_resolve , CLOUD_ANCHOR_TTL_DAYS, code)
 
 /** The caption under the room-mapping meter — one word, matching the status sentence's promise. */
-fun RoomQuality.label(): String = when (this) {
-    RoomQuality.Insufficient -> "Mapping"
-    RoomQuality.Sufficient -> "Good enough"
-    RoomQuality.Good -> "Well mapped"
+fun RoomQuality.label(strings: DemoStrings): String = when (this) {
+    RoomQuality.Insufficient -> strings.get(R.string.ui_mapping)
+    RoomQuality.Sufficient -> strings.get(R.string.ui_good_enough)
+    RoomQuality.Good -> strings.get(R.string.ui_well_mapped)
 }
 
 /** How many of the meter's three segments are lit. */

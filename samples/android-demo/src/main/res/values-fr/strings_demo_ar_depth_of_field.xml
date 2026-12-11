@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_depth_of_field_title">Mise au point portrait</string>
+    <string name="demo_ar_depth_of_field_subtitle">Gardez le ventilateur net et floutez la pièce derrière</string>
+    <string name="portrait_mode_original">Original</string>
+    <string name="portrait_mode_portrait">Portrait</string>
+    <string name="portrait_status_original">Original : tout est net</string>
+    <string name="portrait_status_waiting">Déplacez-vous lentement, puis appuyez sur votre bureau pour placer le ventilateur</string>
+    <string name="portrait_status_subject">Mise au point sur le ventilateur, à %1$s. La pièce derrière est floue</string>
+    <string name="portrait_status_point">Mise au point à %1$s. Appuyez sur le ventilateur pour le rendre net</string>
+    <string name="portrait_status_unsupported">Ce téléphone n\'a pas de profondeur ARCore, la pièce ne peut donc pas être floue</string>
+    <string name="portrait_distance_metres">%1$.2f m</string>
+    <string name="portrait_how_title">Comment ça marche</string>
+    <string name="portrait_how_body">Appuyez sur votre bureau pour placer le ventilateur. Comme le mode portrait de l\'appareil photo d\'un téléphone : le ventilateur du bureau reste net et la pièce se brouille avec la distance, lue à partir de ARCore Depth. Faites le tour et le focus suit le ventilateur du bureau. Appuyez plutôt sur la pièce pour vous y concentrer, appuyez sur le ventilateur du bureau pour revenir. Passez à l\'original pour comparer.</string>
+    <string name="portrait_blur">Flou</string>
+    <string name="portrait_focus_distance">Distance de mise au point</string>
+    <string name="portrait_refocus">Faire la mise au point sur le ventilateur</string>
+    <string name="portrait_focus_point">Point de mise au point</string>
+</resources>

@@ -1,8 +1,10 @@
 package io.github.sceneview.demo.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -131,20 +133,40 @@ class StageChrome(
          * light scheme's `primary` as the accent.
          */
         val Light = StageChrome(
-            ground = Color(0xFFF1F3F5),
-            glass = Color(0xE0FFFFFF),
-            onGlass = Color(0xFF1A1A2E),
-            onGlassMuted = Color(0xFF3D4654),
-            edgeRing = Color(0x1F1A1A2E),
+            ground = md_theme_light_surfaceDim,
+            glass = md_theme_light_surfaceContainer.copy(alpha = 0.88f),
+            onGlass = md_theme_light_onSurface,
+            onGlassMuted = md_theme_light_onSurfaceVariant,
+            edgeRing = md_theme_light_onSurface.copy(alpha = 0.12f),
             edgeHalo = Color.Transparent,
-            scrim = Color(0x99F1F3F5),
-            scrimDock = Color(0xADF1F3F5),
-            card = Color(0xE0FFFFFF),
-            onCard = Color(0xFF1A1A2E),
-            onCardMuted = Color(0xFF3D4654),
-            track = Color(0x141A1A2E),
-            accent = Color(0xFF005BC1),
-            onAccent = Color(0xFFFFFFFF),
+            scrim = md_theme_light_surfaceDim.copy(alpha = 0.60f),
+            scrimDock = md_theme_light_surfaceDim.copy(alpha = 0.68f),
+            card = md_theme_light_surfaceContainer.copy(alpha = 0.88f),
+            onCard = md_theme_light_onSurface,
+            onCardMuted = md_theme_light_onSurfaceVariant,
+            track = md_theme_light_onSurface.copy(alpha = 0.08f),
+            accent = md_theme_light_primary,
+            onAccent = md_theme_light_onPrimary,
+            lightStatusIcons = false,
+            debug = SceneViewTokens.DebugView.Light,
+        )
+
+        /** Light stage surfaces follow the active app scheme, including Atelier. */
+        fun light(colors: ColorScheme) = StageChrome(
+            ground = colors.surfaceDim,
+            glass = colors.surfaceContainer.copy(alpha = 0.88f),
+            onGlass = colors.onSurface,
+            onGlassMuted = colors.onSurfaceVariant,
+            edgeRing = colors.onSurface.copy(alpha = 0.12f),
+            edgeHalo = Color.Transparent,
+            scrim = colors.surfaceDim.copy(alpha = 0.60f),
+            scrimDock = colors.surfaceDim.copy(alpha = 0.68f),
+            card = colors.surfaceContainer.copy(alpha = 0.88f),
+            onCard = colors.onSurface,
+            onCardMuted = colors.onSurfaceVariant,
+            track = colors.onSurface.copy(alpha = 0.08f),
+            accent = colors.primary,
+            onAccent = colors.onPrimary,
             lightStatusIcons = false,
             debug = SceneViewTokens.DebugView.Light,
         )
@@ -156,5 +178,7 @@ val LocalStageChrome = staticCompositionLocalOf { StageChrome.Media }
 
 /** The stage chrome for the current theme: [StageChrome.Light] in light, [StageChrome.Media] in dark. */
 @Composable
-fun themedStageChrome(): StageChrome =
-    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) StageChrome.Media else StageChrome.Light
+fun themedStageChrome(): StageChrome {
+    val colors = MaterialTheme.colorScheme
+    return if (colors.surface.luminance() < 0.5f) StageChrome.Media else remember(colors) { StageChrome.light(colors) }
+}
