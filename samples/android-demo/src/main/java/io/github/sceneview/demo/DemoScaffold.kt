@@ -144,6 +144,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -173,6 +174,8 @@ import io.github.sceneview.demo.recording.shareCapture
 import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.logSampleInteraction
 import io.github.sceneview.demo.theme.LocalStageChrome
+import io.github.sceneview.demo.ui.home.HomeViewerDock
+import io.github.sceneview.demo.ui.home.PublishHomeSettingsSheet
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.demo.theme.motionFade
@@ -834,6 +837,7 @@ fun DemoScaffold(
     RequestLightStatusBarIcons(active = !focused && stage.lightStatusIcons)
 
     var settingsExpanded by rememberSaveable { mutableStateOf(false) }
+    if (onSamples != null) PublishHomeSettingsSheet(settingsExpanded)
     // `sample_interaction` / `settings`: every sample's settings sheet, logged in one place.
     val telemetrySampleId = LocalSampleId.current
     LaunchedEffect(settingsExpanded) {
@@ -1830,7 +1834,9 @@ private fun BoxScope.DemoIdentityRow(
         if (onSamples != null) {
             GlassActionPill(
                 icon = Icons.Outlined.GridView,
-                label = stringResource(R.string.home_samples),
+                label = rememberListedDemos().size.let { count ->
+                    pluralStringResource(R.plurals.home_all_demos, count, count)
+                },
                 onClick = onSamples,
                 modifier = Modifier.testTag("home-scene-samples"),
             )
@@ -2101,6 +2107,10 @@ private fun BoxScope.DemoDock(
             }
             .padding(bottom = SceneViewTokens.Space.md),
     ) {
+        if (accent?.inlineLabel == true) {
+            HomeViewerDock(items, accent)
+            return@Box
+        }
         // The dock had no edge at all: a 14 % white fill straight onto the camera frame,
         // which is 1.47:1 over a dark scene and vanishes entirely over a bright one. It is
         // the app's most-used control surface, so it gets the same `over-media-edge` as
