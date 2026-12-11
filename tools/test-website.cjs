@@ -748,6 +748,11 @@ test('website GA4 counts each page view without storing anything and respects br
   transport.window.fetch(collect, {method:'POST', body:'en=page_view&dl=' + encodeURIComponent('https://sceneview.dev/docs/b/?h=secret+term') + '&dr=' + encodeURIComponent('https://sceneview.dev/docs/a/#x') + '\nen=scroll&epn.percent_scrolled=90'});
   transport.navigator.sendBeacon(collect, 'en=page_view&dl=' + encodeURIComponent('https://sceneview.dev/embed/?url=a&theme=dark'));
   transport.window.fetch('https://sceneview.dev/api/?token=1');
+  // GA4's own site search lifts `q` and the like from the address: its term is dropped too.
+  transport.window.fetch('https://region1.google-analytics.com/g/collect?v=2&en=view_search_results&ep.search_term=findme&dl=' + encodeURIComponent('https://sceneview.dev/docs/?q=findme'), {body:'en=page_view\nen=view_search_results&ep.search_term=findme&epn.x=1'});
+  assert.doesNotMatch(sent[3].url + '\n' + sent[3].body, /findme/);
+  assert.match(sent[3].url, /[?&]en=view_search_results(&|$)/);
+  assert.match(sent[3].body, /\nen=view_search_results&epn\.x=1$/);
   const addresses = hit => [...new URL(hit.url).searchParams, ...String(hit.body || '').split('\n').flatMap(line => [...new URLSearchParams(line)])].filter(([k]) => k === 'dl' || k === 'dr').map(([, v]) => v);
   assert.deepEqual(addresses(sent[0]), ['https://sceneview.dev/view.html', 'https://sceneview.dev/docs/', 'https://sceneview.dev/docs/b/', 'https://sceneview.dev/docs/a/']);
   assert.deepEqual(addresses(sent[1]), ['https://sceneview.dev/view.html', 'https://sceneview.dev/docs/', 'https://sceneview.dev/embed/']);
@@ -1764,7 +1769,12 @@ test('GA4 loader counts page views and stores nothing, in a real browser with li
     ws = new WebSocket(target.webSocketDebuggerUrl);
     await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
     let id = 0; const pending = new Map();
-    ws.onmessage = m => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); } };
+    const requests = [];
+    ws.onmessage = m => {
+      const d = JSON.parse(m.data);
+      if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id); }
+      if (d.method === 'Network.requestWillBeSent') requests.push(d.params.request);
+    };
     ws.onclose = () => { for (const settle of pending.values()) settle({error: {message: 'Chrome closed the connection'}}); pending.clear(); };
     const send = (method, params = {}) => new Promise((r, j) => { const n = ++id; pending.set(n, d => d.error ? j(new Error(method + ': ' + d.error.message)) : r(d.result)); ws.send(JSON.stringify({id: n, method, params})); });
     const evaluate = async expression => (await send('Runtime.evaluate', {expression, returnByValue: true, awaitPromise: true})).result.value;
@@ -1811,7 +1821,7 @@ test('GA4 loader counts page views and stores nothing, in a real browser with li
     };
     const ids = [];
     // A page opened with a query string, then a link from it: neither query string is sent.
-    for (const [path, expected, referrer] of [['/?token=abc#top', '/', null], ['/second/', '/second/', '/']]) {
+    for (const [path, expected, referrer] of [['/?token=abc&q=findme#top', '/', null], ['/second/', '/second/', '/']]) {
       if (referrer) await evaluate(`location.href = ${JSON.stringify(path)}`);
       else await send('Page.navigate', {url: origin + path});
       const hit = await pageView(origin + expected, path);
@@ -1832,6 +1842,30 @@ test('GA4 loader counts page views and stores nothing, in a real browser with li
     assert.equal(nav.get('cid'), ids[1], 'held in memory for the tab, as privacy.html says');
     await storesNothing();
     await noQueries();
+    assert.doesNotMatch(JSON.stringify(await evaluate('window.__hits')), /findme|searched/, 'no search words from an address');
+    // Where neither fetch nor sendBeacon works, the tag sends an image request: its addresses
+    // are cleaned too. Seen at the network layer, where the analytics hosts are blocked.
+    await send('Network.setBlockedURLs', {urls: ['*google-analytics.com*', '*analytics.google.com*']});
+    await send('Page.addScriptToEvaluateOnNewDocument', {source: `(() => {
+      const isHit = u => /google-analytics\\.com|analytics\\.google\\.com/.test(String(u));
+      const f = window.fetch; window.fetch = (u, o) => { if (isHit(u)) throw new TypeError('no fetch'); return f(u, o); };
+      const b = navigator.sendBeacon && navigator.sendBeacon.bind(navigator); if (b) navigator.sendBeacon = (u, d) => isHit(u) ? false : b(u, d);
+    })();`});
+    await send('Page.navigate', {url: origin + '/fallback/?token=abc'});
+    await sleep(3000);
+    // An image request to the collector, as the tag's fallback makes it, leaves cleaned.
+    await evaluate(`new Image().src = 'https://region1.google-analytics.com/g/collect?v=2&en=page_view&dl=' + encodeURIComponent(location.origin + '/fallback/next/?h=searched+words') + '&dr=' + encodeURIComponent(location.origin + '/view.html?url=signed')`);
+    let images = [];
+    for (let i = 0; i < 50 && !images.some(r => /fallback%2Fnext/.test(r.url)); i++) {
+      await sleep(200);
+      images = requests.filter(r => /\/g\/collect/.test(r.url) && r.method === 'GET');
+    }
+    assert.ok(images.some(r => new URL(r.url).searchParams.get('dl') === origin + '/fallback/next/'), 'an image hit leaves with its address cleaned');
+    for (const r of images) {
+      const q = new URL(r.url).searchParams;
+      for (const k of ['dl', 'dr']) assert.doesNotMatch(q.get(k) || '', /[?#]/, `${k} of an image hit keeps a query string`);
+    }
+    await storesNothing();
   } finally {
     if (ws) ws.close();
     chrome.kill('SIGKILL');

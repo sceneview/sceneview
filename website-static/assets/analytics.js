@@ -62,6 +62,8 @@
   function randomId() { return Math.floor(1e9 * Math.random()) + '.' + Math.floor(1e9 * Math.random()); }
   var jar = typeof Document !== 'undefined' && Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
   var cookieFree = !!(jar && jar.get && jar.set);
+  // A sandboxed frame without allow-same-origin cannot read cookies: analytics storage stays denied.
+  try { if (cookieFree) jar.get.call(document); } catch (e) { cookieFree = false; }
   if (cookieFree) {
     var withoutGa = function () {
       return jar.get.call(document).split(';').filter(function (pair) {
@@ -99,11 +101,15 @@
     var cut = address.search(/[?#]/);
     return cut < 0 ? address : address.slice(0, cut);
   }
+  // GA4's site search also reads `q` and the like from the real address and sends it as
+  // `view_search_results`; its term goes too (the docs count searches with their own event).
   function withoutQueries(params) {
-    return params.replace(/(^|&)(dl|dr)=([^&\n]*)/g, function (all, lead, key, value) {
+    var cleaned = params.replace(/(^|&)(dl|dr)=([^&\n]*)/g, function (all, lead, key, value) {
       try { return lead + key + '=' + encodeURIComponent(bare(decodeURIComponent(value))); }
       catch (e) { return lead + key + '='; }
     });
+    if (!/(^|&)en=view_search_results(&|$)/.test(cleaned)) return cleaned;
+    return cleaned.replace(/(^|&)ep\.search_term=[^&\n]*/g, '').replace(/^&/, '');
   }
   function isHit(url) {
     return typeof url === 'string' && /^https:\/\/([a-z0-9-]+\.)*(google-analytics\.com|analytics\.google\.com)\/g\/collect/.test(url);
@@ -121,6 +127,16 @@
       if (isHit(url)) return beacon.call(navigator, cleanHit(url), cleanBody(data));
       return beacon.apply(navigator, arguments);
     };
+  }
+  // Where neither transport works, the tag falls back to an image request.
+  var imageSrc = typeof HTMLImageElement !== 'undefined' && Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+  if (imageSrc && imageSrc.set) {
+    Object.defineProperty(HTMLImageElement.prototype, 'src', {
+      configurable: true,
+      enumerable: imageSrc.enumerable,
+      get: imageSrc.get,
+      set: function (value) { imageSrc.set.call(this, isHit(value) ? cleanHit(value) : value); }
+    });
   }
   if (window.fetch) {
     var fetchFirst = window.fetch;
