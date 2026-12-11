@@ -18,7 +18,7 @@ object CameraPathFragment : DemoFragment {
         subtitleRes = R.string.demo_camera_path_subtitle,
         category = DemoCategory.VIEW_3D,
         icon = Icons.Filled.Videocam,
-        order = 2,
+        order = 3,
         addedIn = "4.64.0",
         updatedIn = "4.77.0",
         tags = setOf("camera path", "camera", "keyframes", "path", "orbit", "cinematic", "timeline", "no-camera"),

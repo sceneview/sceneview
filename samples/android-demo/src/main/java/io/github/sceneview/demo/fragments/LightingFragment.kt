@@ -25,7 +25,7 @@ object LightingFragment : DemoFragment {
         subtitleRes = R.string.demo_lighting_subtitle,
         category = DemoCategory.CREATE,
         icon = Icons.Filled.Lightbulb,
-        order = 7,
+        order = 8,
         addedIn = "4.0.0",
         updatedIn = "4.77.0",
         tags = setOf(

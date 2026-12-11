@@ -17,7 +17,7 @@ object FeelFragment : DemoFragment {
         subtitleRes = R.string.demo_feel_subtitle,
         category = DemoCategory.PLAY,
         icon = Icons.Filled.TouchApp,
-        order = 14,
+        order = 15,
         addedIn = "4.70.0",
         updatedIn = "4.79.0",
         status = DemoStatus.InReview,

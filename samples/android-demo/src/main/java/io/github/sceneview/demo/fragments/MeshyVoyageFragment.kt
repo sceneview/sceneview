@@ -18,7 +18,7 @@ object MeshyVoyageFragment : DemoFragment {
         subtitleRes = R.string.demo_meshy_voyage_subtitle,
         category = DemoCategory.PLAY,
         icon = Icons.Filled.AutoAwesome,
-        order = 16,
+        order = 17,
         addedIn = "4.80.0",
         status = DemoStatus.InReview,
         tags = setOf("meshy", "pbr", "animation", "ar", "space", "bloom", "capture"),

@@ -17,7 +17,7 @@ object GeometryFragment : DemoFragment {
         subtitleRes = R.string.demo_geometry_subtitle,
         category = DemoCategory.CREATE,
         icon = Icons.Filled.Category,
-        order = 10,
+        order = 11,
         addedIn = "4.0.0",
         updatedIn = "4.57.0",
         tags = setOf(
