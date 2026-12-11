@@ -16,10 +16,10 @@ internal object MeshyVoyage {
     const val EXPLORER_HEIGHT = 0.25f
     const val BEACON_HEIGHT = 0.20f
     const val WALK_SECONDS = 3f
-    const val WALK_METERS = 0.25f
+    const val WALK_METERS = 0.12f
     const val LANDING_SCREEN_X = 0.5f
     const val LANDING_SCREEN_Y = 0.52f
-    const val BEACON_SIDE_METERS = 0.22f
+    const val BEACON_SIDE_METERS = 0.30f
     const val BEACON_BEHIND_METERS = 0.10f
     const val BEACON_DELAY = 0.4f
     const val ROVER_SIZE = 0.40f
@@ -91,6 +91,22 @@ internal object MeshyVoyage {
     fun walkDistance(sinceLanding: Float, landingDuration: Float): Float =
         WALK_METERS * ((sinceLanding - landingDuration) / WALK_SECONDS).coerceIn(0f, 1f)
 
+    /** A repeated camera timestamp is not a new image (notably at the end of playback). */
+    class CameraImages {
+        private var timestampNs = 0L
+        private var freshAtMillis: Long? = null
+
+        fun observe(timestampNs: Long, nowMillis: Long) {
+            if (timestampNs <= 0L || timestampNs == this.timestampNs) return
+            this.timestampNs = timestampNs
+            freshAtMillis = nowMillis
+        }
+
+        fun isFresh(nowMillis: Long): Boolean = freshAtMillis?.let {
+            nowMillis - it in 0L..500L
+        } ?: false
+    }
+
     /** Metre-space choreography, frozen in the anchor's coordinates at placement time. */
     data class FloorLayout(
         val walkX: Float, val walkZ: Float,
@@ -100,7 +116,7 @@ internal object MeshyVoyage {
         // The GLB faces local +Z. Turning the parent leaves its authored foot origin intact.
         val walkYaw: Float get() = yaw(walkX, walkZ)
         fun facingYaw(distance: Float): Float = yaw(cameraX - walkX * distance, cameraZ - walkZ * distance)
-        // Back toward the landing mark (opposite the walk), then farther from the camera.
+        // Opposite side of the landing mark, 30 cm from the final explorer, plus depth.
         val beaconX: Float get() = walkX * (WALK_METERS - BEACON_SIDE_METERS) - backX * BEACON_BEHIND_METERS
         val beaconZ: Float get() = walkZ * (WALK_METERS - BEACON_SIDE_METERS) - backZ * BEACON_BEHIND_METERS
 
@@ -108,7 +124,7 @@ internal object MeshyVoyage {
             kotlin.math.atan2(x, z) * 180f / kotlin.math.PI.toFloat()
     }
 
-    /** Camera +Z points backward; its floor perpendicular is screen-left, even on a yawed anchor. */
+    /** Walk toward the view centre; a centred landing takes only a 12 cm step to screen-right. */
     fun floorLayout(
         backX: Float, backZ: Float, rightX: Float, rightZ: Float,
         cameraX: Float, cameraZ: Float,
@@ -125,7 +141,13 @@ internal object MeshyVoyage {
         } else {
             bx = 0f; bz = 1f
         }
-        return FloorLayout(-bz, bx, bx, bz, cameraX, cameraZ)
+        // Camera +Z points backward. Resolve its floor perpendicular against display-right,
+        // then choose the sign that reduces the landing's horizontal camera-space offset.
+        val handedness = if (bz * rightX - bx * rightZ < 0f) -1f else 1f
+        val rx = bz * handedness
+        val rz = -bx * handedness
+        val towardCentre = if (cameraX * rx + cameraZ * rz < -0.0001f) -1f else 1f
+        return FloorLayout(rx * towardCentre, rz * towardCentre, bx, bz, cameraX, cameraZ)
     }
 
     fun animation(sinceLanding: Float, landingDuration: Float, waveDuration: Float): String = when {

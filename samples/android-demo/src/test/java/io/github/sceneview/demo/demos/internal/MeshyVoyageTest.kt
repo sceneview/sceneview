@@ -232,9 +232,9 @@ class MeshyVoyageTest {
         assertEquals(0f, MeshyVoyage.animationTime(landing + 3f + wave, landing, wave), 0.00001f)
         assertEquals(0f, MeshyVoyage.walkDistance(-10f, landing), 0f)
         assertEquals(0f, MeshyVoyage.walkDistance(landing, landing), 0f)
-        assertEquals(0.125f, MeshyVoyage.walkDistance(landing + 1.5f, landing), 0.00001f)
-        assertEquals(0.25f, MeshyVoyage.walkDistance(landing + 3f, landing), 0.00001f)
-        assertEquals(0.25f, MeshyVoyage.walkDistance(100f, landing), 0f)
+        assertEquals(0.06f, MeshyVoyage.walkDistance(landing + 1.5f, landing), 0.00001f)
+        assertEquals(0.12f, MeshyVoyage.walkDistance(landing + 3f, landing), 0.00001f)
+        assertEquals(0.12f, MeshyVoyage.walkDistance(100f, landing), 0f)
         assertFalse(MeshyVoyage.beaconDue(landing + 3f + wave + MeshyVoyage.BEACON_DELAY - 0.01f, landing, wave))
         assertTrue(MeshyVoyage.beaconDue(landing + 3f + wave + MeshyVoyage.BEACON_DELAY, landing, wave))
     }
@@ -247,15 +247,15 @@ class MeshyVoyageTest {
     }
 
     @Test
-    fun `walk stays screen left and perpendicular to the floor view at every camera heading`() {
+    fun `centred landing walks only twelve cm screen right perpendicular to the floor view`() {
         for (heading in -180..180 step 15) for (horizontalShare in listOf(1f, 0.7f, 0.01f)) {
             val angle = Math.toRadians(heading.toDouble())
             val bx = kotlin.math.sin(angle).toFloat()
             val bz = kotlin.math.cos(angle).toFloat()
             val floor = MeshyVoyage.floorLayout(bx * horizontalShare, bz * horizontalShare,
                 bz, -bx, bx, bz)
-            assertEquals(-bz, floor.walkX, 0.00001f)
-            assertEquals(bx, floor.walkZ, 0.00001f)
+            assertEquals(bz, floor.walkX, 0.00001f)
+            assertEquals(-bx, floor.walkZ, 0.00001f)
             assertEquals(1f, kotlin.math.hypot(floor.walkX, floor.walkZ), 0.00001f)
             assertEquals(0f, floor.walkX * bx + floor.walkZ * bz, 0.00001f)
             for (elapsed in listOf(-1f, 0f, 1.5f, 3f, 100f)) {
@@ -266,7 +266,7 @@ class MeshyVoyageTest {
                 assertEquals(0f, x * bx + z * bz, 0.00001f)
                 assertEquals(distance, kotlin.math.hypot(x, z), 0.00001f)
             }
-            assertEquals(0.25f, MeshyVoyage.WALK_METERS, 0f)
+            assertEquals(0.12f, MeshyVoyage.WALK_METERS, 0f)
             val yaw = Math.toRadians(floor.walkYaw.toDouble())
             assertEquals(floor.walkX, kotlin.math.sin(yaw).toFloat(), 0.00001f)
             assertEquals(floor.walkZ, kotlin.math.cos(yaw).toFloat(), 0.00001f)
@@ -287,9 +287,9 @@ class MeshyVoyageTest {
             val floor = MeshyVoyage.floorLayout(back.first, back.second, right.first, right.second,
                 back.first, back.second)
             val worldWalk = rotate(floor.walkX, floor.walkZ, anchorYaw)
-            val screenLeft = rotate(-1f, 0f, cameraYaw)
-            assertEquals(screenLeft.first, worldWalk.first, 0.00001f)
-            assertEquals(screenLeft.second, worldWalk.second, 0.00001f)
+            val screenRight = rotate(1f, 0f, cameraYaw)
+            assertEquals(screenRight.first, worldWalk.first, 0.00001f)
+            assertEquals(screenRight.second, worldWalk.second, 0.00001f)
         }
     }
 
@@ -298,18 +298,18 @@ class MeshyVoyageTest {
         for ((rx, rz) in listOf(1f to 0f, 0f to 1f, -0.3f to 0.4f)) {
             val length = kotlin.math.hypot(rx, rz)
             val floor = MeshyVoyage.floorLayout(0f, 0f, rx, rz, 0f, 0f)
-            assertEquals(-rx / length, floor.walkX, 0.00001f)
-            assertEquals(-rz / length, floor.walkZ, 0.00001f)
+            assertEquals(rx / length, floor.walkX, 0.00001f)
+            assertEquals(rz / length, floor.walkZ, 0.00001f)
             assertTrue(floor.walkYaw.isFinite())
             assertTrue(floor.facingYaw(MeshyVoyage.WALK_METERS).isFinite())
         }
         val fallback = MeshyVoyage.floorLayout(0f, 0f, 0f, 0f, 0f, 0f)
-        assertEquals(-1f, fallback.walkX, 0f)
+        assertEquals(1f, fallback.walkX, 0f)
         assertEquals(0f, fallback.walkZ, 0f)
     }
 
     @Test
-    fun `beacon sits back toward frame centre and behind the final explorer who faces the camera`() {
+    fun `beacon sits on the unwalked side thirty cm from explorer who faces the camera`() {
         for (heading in -180..180 step 15) {
             val angle = Math.toRadians(heading.toDouble())
             val bx = kotlin.math.sin(angle).toFloat()
@@ -321,8 +321,8 @@ class MeshyVoyageTest {
             val dz = floor.beaconZ - finalZ
             assertEquals(-MeshyVoyage.BEACON_SIDE_METERS, dx * floor.walkX + dz * floor.walkZ, 0.00001f)
             assertEquals(-MeshyVoyage.BEACON_BEHIND_METERS, dx * bx + dz * bz, 0.00001f)
-            // The beacon is near the landing's centre line, rather than farther off the side.
-            assertTrue(kotlin.math.abs(floor.beaconX * floor.walkX + floor.beaconZ * floor.walkZ) < 0.04f)
+            // It is across the landing mark, on the side the explorer did not walk to.
+            assertEquals(-0.18f, floor.beaconX * floor.walkX + floor.beaconZ * floor.walkZ, 0.00001f)
             val yaw = Math.toRadians(floor.facingYaw(MeshyVoyage.WALK_METERS).toDouble())
             val toCameraX = floor.cameraX - finalX
             val toCameraZ = floor.cameraZ - finalZ
@@ -330,6 +330,101 @@ class MeshyVoyageTest {
             assertEquals(toCameraX / distance, kotlin.math.sin(yaw).toFloat(), 0.00001f)
             assertEquals(toCameraZ / distance, kotlin.math.cos(yaw).toFloat(), 0.00001f)
         }
+    }
+
+    @Test
+    fun `off centre landings choose the lateral direction toward the view centre`() {
+        for (heading in -180..180 step 15) for (side in listOf(-0.2f, 0.2f)) {
+            val a = Math.toRadians(heading.toDouble())
+            val bx = kotlin.math.sin(a).toFloat()
+            val bz = kotlin.math.cos(a).toFloat()
+            val floor = MeshyVoyage.floorLayout(bx, bz, bz, -bx,
+                bx * 1.1f + bz * side, bz * 1.1f - bx * side)
+            val initialScreenOffset = -side
+            val finalScreenOffset = initialScreenOffset +
+                (floor.walkX * bz - floor.walkZ * bx) * MeshyVoyage.WALK_METERS
+            assertTrue(kotlin.math.abs(finalScreenOffset) < kotlin.math.abs(initialScreenOffset))
+        }
+    }
+
+    /** Anchor-space camera pose captured at placement; +Z backward, +X display-right. */
+    private data class FloorCamera(
+        val eye: FloatArray, val back: FloatArray, val right: FloatArray, val up: FloatArray,
+        val verticalFovDegrees: Float,
+    ) {
+        fun projectedPoint(x: Float, y: Float, z: Float): FloatArray {
+            val delta = floatArrayOf(x - eye[0], y - eye[1], z - eye[2])
+            fun dot(axis: FloatArray) = delta.indices.sumOf { (delta[it] * axis[it]).toDouble() }.toFloat()
+            val depth = -dot(back)
+            assertTrue("point behind placement camera", depth > 0f)
+            val halfHeight = depth * kotlin.math.tan(Math.toRadians(verticalFovDegrees / 2.0)).toFloat()
+            return floatArrayOf(0.5f + dot(right) / (2f * halfHeight * (9f / 16f)),
+                0.5f - dot(up) / (2f * halfHeight))
+        }
+    }
+
+    @Test
+    fun `entire walk and beacon keep eight percent portrait margin at the placement camera`() {
+        // Centred capture landing, including the 1.1 m instant fallback and a narrow 60°
+        // vertical lens. Heading is relative to the anchor, so arbitrary anchor yaw is covered.
+        // Envelopes exceed the release GLBs' rest bounds (hero 15.5 x 25 x 6.9 cm,
+        // beacon 17.7 x 30 x 17.7 cm before its 2/3 scale), with gesture headroom.
+        for (heading in -180..180 step 30) for (pitch in listOf(15, 30, 45, 55)) {
+            for (distance in listOf(1.1f, 1.5f, 2f)) for (fov in listOf(60f, 70f, 80f)) {
+                val a = Math.toRadians(heading.toDouble())
+                val p = Math.toRadians(pitch.toDouble())
+                val bx = kotlin.math.sin(a).toFloat()
+                val bz = kotlin.math.cos(a).toFloat()
+                val sp = kotlin.math.sin(p).toFloat()
+                val cp = kotlin.math.cos(p).toFloat()
+                val back = floatArrayOf(bx * cp, sp, bz * cp)
+                val right = floatArrayOf(bz, 0f, -bx)
+                val up = floatArrayOf(-bx * sp, cp, -bz * sp)
+                val captionOffset = (MeshyVoyage.LANDING_SCREEN_Y - 0.5f) * 2f * distance *
+                    kotlin.math.tan(Math.toRadians(fov / 2.0)).toFloat()
+                val camera = FloorCamera(FloatArray(3) { back[it] * distance + up[it] * captionOffset },
+                    back, right, up, fov)
+                val landing = camera.projectedPoint(0f, 0f, 0f)
+                assertEquals(MeshyVoyage.LANDING_SCREEN_X, landing[0], 0.00001f)
+                assertEquals(MeshyVoyage.LANDING_SCREEN_Y, landing[1], 0.00001f)
+                val floor = MeshyVoyage.floorLayout(back[0], back[2], right[0], right[2],
+                    camera.eye[0], camera.eye[2])
+                for (step in 0..30) {
+                    val walk = MeshyVoyage.walkDistance(step / 10f, 0f)
+                    for (subject in 0..1) {
+                        val x = if (subject == 0) floor.walkX * walk else floor.beaconX
+                        val z = if (subject == 0) floor.walkZ * walk else floor.beaconZ
+                        val radius = if (subject == 0) 0.11f else 0.065f
+                        val height = if (subject == 0) 0.28f else MeshyVoyage.BEACON_HEIGHT
+                        for (y in listOf(0f, height)) for (angle in 0 until 360 step 15) {
+                            val r = Math.toRadians(angle.toDouble())
+                            val point = camera.projectedPoint(x + radius * kotlin.math.cos(r).toFloat(), y,
+                                z + radius * kotlin.math.sin(r).toFloat())
+                            val at = "subject=$subject step=$step heading=$heading pitch=$pitch distance=$distance fov=$fov"
+                            assertTrue("horizontal margin: $at", point[0] in 0.08f..0.92f)
+                            assertTrue("vertical clipping: $at", point[1] in 0f..1f)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `camera EOF or missing frames pause the clock and a fresh image resumes it`() {
+        val images = MeshyVoyage.CameraImages()
+        assertFalse(images.isFresh(0L))
+        images.observe(0L, 0L)
+        assertFalse(images.isFresh(0L))
+        images.observe(100L, 1_000L)
+        assertTrue(images.isFresh(1_000L))
+        assertTrue(images.isFresh(1_500L))
+        // EOF may repeatedly return the same timestamp; it must not refresh the allowance.
+        images.observe(100L, 1_500L)
+        assertFalse(images.isFresh(1_501L))
+        assertFalse(images.isFresh(30_000L))
+        images.observe(200L, 30_001L)
+        assertTrue(images.isFresh(30_001L))
     }
 
     @Test
