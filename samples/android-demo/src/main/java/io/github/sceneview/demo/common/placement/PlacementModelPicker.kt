@@ -474,11 +474,21 @@ internal fun PlacementModelCard(
                             },
                     )
                 } else if (rendered is ModelThumbnailState.Ready) {
+                    // The Mavic has no bundled picture: its live snapshot needs the same scale.
                     Image(
                         bitmap = rendered.bitmap,
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().height(PICKER_CARD_MEDIA_HEIGHT),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(PICKER_CARD_MEDIA_HEIGHT)
+                            .graphicsLayer {
+                                val scale = placementThumbnailScaleFor(
+                                    model.assetLocation.substringAfterLast('/').substringBeforeLast('.'),
+                                )
+                                scaleX = scale
+                                scaleY = scale
+                            },
                     )
                 } else {
                     PlacementGlyph()
