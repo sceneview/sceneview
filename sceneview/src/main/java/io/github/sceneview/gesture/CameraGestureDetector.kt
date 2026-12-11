@@ -7,10 +7,9 @@ import android.view.ViewConfiguration
 import com.google.android.filament.Camera
 import com.google.android.filament.utils.Float2
 import com.google.android.filament.utils.Manipulator
-import com.google.android.filament.utils.distance
-import com.google.android.filament.utils.mix
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import io.github.sceneview.node.CameraNode
@@ -1149,3 +1148,14 @@ class FovZoomCameraManipulator @JvmOverloads constructor(
         const val DEFAULT_PINCH_FOV_SPEED: Float = 0.05f
     }
 }
+
+// Filament's Float2 helpers are inline and ship JVM 21 bytecode, which cannot be inlined into
+// this module's JVM 11 target. These two are all this file needs.
+private fun distance(a: Float2, b: Float2): Float {
+    val dx = a.x - b.x
+    val dy = a.y - b.y
+    return sqrt(dx * dx + dy * dy)
+}
+
+private fun mix(a: Float2, b: Float2, t: Float): Float2 =
+    Float2(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
