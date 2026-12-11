@@ -7,7 +7,7 @@
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
-  <title>SceneView 3D Preview</title>
+  <title>SceneView 3D Preview — SceneView</title>
   <meta name="description" content="Interactive 3D preview — powered by SceneView">
   <meta name="robots" content="noindex, nofollow">
   <!-- Open Graph / Twitter — shared-link unfurls (#3688) -->
@@ -80,7 +80,7 @@
       var modelName = '3D model';
       try { modelName = decodeURIComponent(new URL(modelUrl, location.href).pathname.split('/').pop()) || modelName; } catch (e) {}
       document.getElementById('preview-title').textContent = modelName + ' in 3D';
-      document.title = modelName + ' — SceneView 3D Preview';
+      document.title = modelName + ' — 3D Preview — SceneView';
       SVSceneGate.modelViewer('viewer', modelUrl, { autoRotate: autoRotate });
 
       document.getElementById('share-btn')?.addEventListener('click', function (e) {

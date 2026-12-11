@@ -1557,6 +1557,11 @@ body[data-sheet-privacy] .privacy-hero :is(h1,p),body[data-sheet-privacy] .priva
 #explore .app-shot{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;padding:0;border-bottom:1px solid var(--hairline);border-radius:12px;}
 .demo-grid{grid-template-columns:repeat(3,minmax(0,1fr));}
 .section[aria-labelledby=tools-title] .demo-grid{grid-template-columns:minmax(0,1fr);max-width:none;}
+.section[aria-labelledby=tools-title] .demo-tool{display:flex;align-items:center;gap:var(--space-24);}
+.demo-tool__visual{flex:none;color:var(--primary);}
+.demo-tool h3{margin-bottom:var(--space-12);}
+.demo-tool p{max-width:none;}
+@media(max-width:820px){.section[aria-labelledby=tools-title] .demo-tool{flex-direction:column;align-items:flex-start;}}
 .demo-grid .demo-shot{aspect-ratio:16/9;object-fit:cover;}
 @media(max-width:820px){
  .sdk-home .hero-v4{min-height:680px;padding:48px 20px 36px;}

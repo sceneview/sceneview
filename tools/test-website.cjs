@@ -29,7 +29,7 @@ test('the five primary pages share one navigation and accurate platform labels',
     assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), expected, file);
     assert.equal((nav.match(/aria-current="page"/g) || []).length, 1, file);
     // The only fixed star figure allowed is the floor wording; everything else stays dynamic.
-    assert.doesNotMatch(staticHtml(html).replace(/more than 1,300 stars on GitHub/g, ''), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
+    assert.doesNotMatch(staticHtml(html).replace(/more than 1,400 stars on GitHub/g, ''), /Shopify|Thomas Gorisse|pricing|1,400|500\+/i);
   }
   assert.doesNotMatch(home, /data-universe|Move the car|Walk round it|Each set downloads/);
   assert.match(home, /href="\/docs\/quickstart\/">Get started/);
@@ -708,7 +708,7 @@ test('public claims stay within what ships and what is measured', () => {
   assert.doesNotMatch(read('showcase.html'), /KMP geometry API/);
   // Home: no AR physics, the allowed star wording, and only two donation buttons.
   assert.doesNotMatch(home, /ARCore physics|hallucinating/);
-  assert.match(home, /more than 1,300 stars on GitHub/);
+  assert.match(home, /more than 1,400 stars on GitHub/);
   const fund = home.match(/<div class="fund-actions">([\s\S]*?)<\/div>/)[1];
   assert.deepEqual([...fund.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(m => m[1]), ['https://opencollective.com/sceneview', 'https://github.com/sponsors/sceneview']);
   // Open Collective backers are people only.

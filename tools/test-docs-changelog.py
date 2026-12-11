@@ -823,6 +823,15 @@ class PublicContentTests(unittest.TestCase):
             self.assertIn('\n    ' + hook.DEMO_ONLY + '\n', index, bullet)
         self.assertRegex(self.pages['changelog.md'], r'3\.1\.x\]\([^)]+\) — [\d-]+\n\n    ' + re.escape(hook.DEMO_ONLY) + '\n')
 
+    def test_share_descriptions_cover_minor_line_when_latest_patch_is_ci_only(self):
+        for minor, expected in (
+            ('4.15', 'SceneMeshNode adds classified ARCore Streetscape Geometry meshes'),
+            ('4.6', 'Unified demo titles and subtitles across Android and iOS'),
+        ):
+            description = re.search(r'(?m)^description: "(.*)"$', self.pages[f'changelog/{minor}.md'])[1]
+            self.assertIn(expected, description)
+            self.assertNotIn('Maintenance and stability updates', description)
+
     def test_published_text_is_american_english(self):
         spell = hook.us_spelling
         self.assertEqual(spell('Colour, centre and grey are neutralised; behaviour in the catalogue, in millimetres, is recognised.'),
