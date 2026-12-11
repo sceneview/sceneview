@@ -11,6 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.math.tan
 
 class ProductPageFramingTest {
@@ -78,6 +79,65 @@ class ProductPageFramingTest {
                 assertTrue("aspect $aspect corner $p", kotlin.math.abs(p.x) <= 0.626f)
                 assertTrue("aspect $aspect corner $p", kotlin.math.abs(p.y) <= 0.801f)
             }
+        }
+    }
+
+    @Test
+    fun `centring the shoe and marks union keeps every tag sixteen dp inside a phone hero`() {
+        for (heightDp in listOf(320f, 420f)) {
+            val aspect = 360.0 / heightDp
+            val realSize = 0.3f
+            val radius = productPageHeroRadius(envelope, aspect, realSize, true)
+            val scale = productPageLabelScale(radius, realSize, heightDp)
+            val halfWidth = 0.34f * scale / 2f
+            val halfHeight = 0.085f * scale / 2f
+            // DimensionMarks' slots for a 30 x 15 x 12 cm shoe, in normalised units.
+            val slots = listOf(
+                Position(0f, halfHeight + 0.03f, 0.2f + 0.07f + 0.03f + halfWidth),
+                Position(0.5f + 0.07f + 0.03f + halfWidth, halfHeight + 0.03f, 0f),
+                Position(0.5f + 0.07f + 0.02f, 0.5f + halfHeight + 0.04f, 0.2f + 0.07f + 0.02f),
+            )
+            val elevation = Math.toRadians(ProductPageProfile.elevationDegrees.toDouble())
+            val s = sin(elevation).toFloat()
+            val c = cos(elevation).toFloat()
+            val distance = cinematicDistance(radius, ProductPageProfile) / realSize
+            val shoe = Aabb(Position(0f, 0.25f, 0f), Position(0.5f, 0.25f, 0.2f))
+            val eyeOffset = Position(0f, distance * s, distance * c)
+            var pivot = shoe.center
+            // The scene-root marks addition re-arms auto-centering over all renderables.
+            // Re-evaluate the billboards after each centring step, including the first frame.
+            repeat(3) {
+                val corners = slots.flatMap { tagCorners(it, pivot + eyeOffset, halfWidth, halfHeight) }
+                val union = corners.fold(shoe) { bounds, p ->
+                    Aabb.fromMinMax(
+                        Position(minOf(bounds.min.x, p.x), minOf(bounds.min.y, p.y), minOf(bounds.min.z, p.z)),
+                        Position(maxOf(bounds.max.x, p.x), maxOf(bounds.max.y, p.y), maxOf(bounds.max.z, p.z)),
+                    )
+                }
+                pivot = union.center
+                assertTrue("target includes right-hand tags", pivot.x > 0f)
+                for (corner in slots.flatMap { tagCorners(it, pivot + eyeOffset, halfWidth, halfHeight) }) {
+                    val p = corner - pivot
+                    val depth = distance - p.y * s - p.z * c
+                    val xDp = 180f + (180f * p.x / (depth * tanY * aspect)).toFloat()
+                    val yDp = heightDp / 2f * (1f - (p.y * c - p.z * s) / (depth * tanY))
+                    assertTrue("height $heightDp tag x=$xDp", xDp in 16f..344f)
+                    assertTrue("height $heightDp tag y=$yDp", yDp in 16f..(heightDp - 16f))
+                }
+            }
+        }
+    }
+
+    /** Full camera-facing quad, with its top towards world +Y, matching TextNode's billboard. */
+    private fun tagCorners(center: Position, eye: Position, halfWidth: Float, halfHeight: Float): List<Position> {
+        val delta = eye - center
+        val horizontal = sqrt(delta.x * delta.x + delta.z * delta.z)
+        val length = sqrt(horizontal * horizontal + delta.y * delta.y)
+        val right = Position(delta.z / horizontal, 0f, -delta.x / horizontal)
+        val up = Position(-delta.x * delta.y / (horizontal * length), horizontal / length,
+            -delta.z * delta.y / (horizontal * length))
+        return listOf(-1f, 1f).flatMap { x ->
+            listOf(-1f, 1f).map { y -> center + right * (x * halfWidth) + up * (y * halfHeight) }
         }
     }
 

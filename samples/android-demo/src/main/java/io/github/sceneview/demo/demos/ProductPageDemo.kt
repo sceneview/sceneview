@@ -31,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -186,7 +187,7 @@ private fun SceneScope.ProductPageHero(
     val facing: () -> Position = remember {
         {
             // Same attached-view camera lookup as SplatNode; coordinates stay in world space
-            // even when CinematicHero auto-centres the shared model/marks parent.
+            // even when CinematicHero auto-centres the model and marks together.
             root?.collisionSystem?.view?.camera?.getPosition(cameraScratch)?.let { eye ->
                 cameraPosition.x = eye[0].toFloat()
                 cameraPosition.y = eye[1].toFloat()
@@ -206,7 +207,12 @@ private fun SceneScope.ProductPageHero(
             ModelNode(modelInstance = instance, scale = placement.modelScale,
                 position = placement.modelPosition, autoAnimate = false)
         }
-        if (showDimensions && placement != null) {
+    }
+    if (showDimensions && placement != null) key(labelScale) {
+        // A scene-root sibling re-arms CinematicHero's auto-centre pass when marks appear or
+        // their text size changes. Its union now includes the right-hand tags, rather than
+        // retaining the shoe-only pivot latched before the nested marks were added.
+        Node(scale = Scale(productSubject.realSizeMetres)) {
             DimensionMarks(size = placement.size, labels = placement.size * productSubject.realSizeMetres,
                 format = format, labelScale = labelScale, facing = facing,
                 lineColor = colors.line, labelText = colors.text, labelBackground = colors.background)
