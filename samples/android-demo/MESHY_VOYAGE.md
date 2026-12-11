@@ -148,15 +148,9 @@ Java/Kotlin paths share `src/main/java/io/github/sceneview/demo/`.
 | Root `changelog.d/0000-meshy-voyage.md` | Release fragment; rename the placeholder number for the PR |
 | Root `parity-manifest.yml` | Android-only entry and matching ledger counts |
 
-To make room at editorial order 16 without changing later sections, existing orders 1–16
-move down by one. Only the `order` field changes in these existing fragment files:
-`ModelViewerFragment.kt`, `AnimationPhysicsFragment.kt`, `CameraPathFragment.kt`,
-`CameraAndGesturesFragment.kt`, `PickingAndCollisionFragment.kt`, `SplatPreviewFragment.kt`,
-`MaterialsFragment.kt`, `LightingFragment.kt`, `ContactShadowPreviewFragment.kt`,
-`CustomGeometryFragment.kt`, `GeometryFragment.kt`, `LinesPathsFragment.kt`,
-`SpatialAudioFragment.kt`, `TwoDInThreeDFragment.kt`, `FeelFragment.kt`, `CosmosFragment.kt`.
-`GeneratedDemos.kt` is regenerated locally and ignored by Git; no generated documentation
-or SDK module is changed.
+Meshy Voyage takes editorial order 17, right after Cosmos (16), once Product page (#5706)
+has taken order 0. Every existing fragment from order 17 on moves down by one; only the
+`order` field changes in those files.
 
 Implementation files stay separate: the screen owns readiness and the lifecycle clock;
 `MeshyOrbitScene` and `MeshyFloorScene` own rendering; `MeshyChrome` owns the HUD;
