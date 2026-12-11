@@ -6,8 +6,16 @@
 // answer with a server redirect. A browser that lands there goes to the same page on
 // sceneview.dev instead, which search engines treat as a redirect; every page's canonical link
 // already names sceneview.dev. Files that are not pages (.well-known, llms.txt, models) are untouched.
-if (location.hostname === 'sceneview.github.io')
-  location.replace('https://sceneview.dev' + location.pathname + location.search + location.hash);
+// The page that sent the visitor to the old address would be lost on the way (sceneview.dev would
+// name this one), so its origin rides along in `sv_from`, which assets/analytics.js reports as the
+// referrer and takes out of the address bar. A page shown inside another (an embed) stays put.
+// samples/web-demo/site/index.html carries the same lines.
+if (location.hostname === 'sceneview.github.io' && window.top === window.self) {
+  let from = '';
+  try { const referrer = new URL(document.referrer); if (referrer.hostname !== location.hostname) from = referrer.origin + '/'; } catch {}
+  location.replace('https://sceneview.dev' + location.pathname +
+    (from ? (location.search ? location.search + '&' : '?') + 'sv_from=' + encodeURIComponent(from) : location.search) + location.hash);
+}
 (() => {
   const system = matchMedia('(prefers-color-scheme: dark)');
   const valid = value => value === 'light' || value === 'dark';

@@ -209,22 +209,34 @@ test('shared theme persists across site and Material and follows query, saved ch
 });
 
 test('pages opened on the GitHub Pages address go to the same page on sceneview.dev', () => {
-  function themeOn(hostname) {
-    const replaced = [], system = {matches:false, addEventListener() {}};
-    const location = {hostname, pathname:'/docs/nodes/', search:'?q=1', hash:'#lights', href:'https://' + hostname + '/docs/nodes/?q=1#lights',
-      replace:url => replaced.push(url)};
-    runInNewContext(read('assets/theme.js'), {document:{documentElement:{dataset:{}}, body:null, querySelectorAll:()=>[], addEventListener() {}},
-      location, window:{addEventListener() {}}, localStorage:{getItem:()=>null, setItem() {}}, history:{replaceState() {}},
-      matchMedia:()=>system, URLSearchParams, URL});
-    return replaced;
-  }
-  assert.deepEqual(themeOn('sceneview.github.io'), ['https://sceneview.dev/docs/nodes/?q=1#lights']);
-  assert.deepEqual(themeOn('sceneview.dev'), []);
-  assert.deepEqual(themeOn('localhost'), []);
-  // The web demo does not load theme.js: it carries the same line at the top of its <head>.
+  // The web demo does not load theme.js: it carries the same lines at the top of its <head>.
   const demo = readFileSync(resolve('samples/web-demo/site/index.html'), 'utf8');
-  const head = demo.slice(0, demo.indexOf('/assets/analytics.js'));
-  assert.match(head, /location\.hostname === 'sceneview\.github\.io'\) location\.replace\('https:\/\/sceneview\.dev' \+ location\.pathname \+ location\.search \+ location\.hash\)/);
+  const demoRedirect = demo.slice(0, demo.indexOf('/assets/analytics.js')).match(/<script>(if \(location\.hostname === 'sceneview\.github\.io'[\s\S]*?)<\/script>/)[1];
+  for (const [name, source] of [['theme.js', read('assets/theme.js')], ['the web demo', demoRedirect]]) {
+    const open = (hostname, {referrer = '', search = '?q=1', framed = false} = {}) => {
+      const replaced = [], system = {matches:false, addEventListener() {}};
+      const location = {hostname, pathname:'/docs/nodes/', search, hash:'#lights', href:'https://' + hostname + '/docs/nodes/' + search + '#lights',
+        replace:url => replaced.push(url)};
+      const window = {addEventListener() {}};
+      window.self = window;
+      window.top = framed ? {} : window;
+      runInNewContext(source, {document:{documentElement:{dataset:{}}, body:null, querySelectorAll:()=>[], addEventListener() {}, referrer},
+        location, window, localStorage:{getItem:()=>null, setItem() {}}, history:{replaceState() {}},
+        matchMedia:()=>system, URLSearchParams, URL, encodeURIComponent});
+      return replaced;
+    };
+    assert.deepEqual(open('sceneview.github.io'), ['https://sceneview.dev/docs/nodes/?q=1#lights'], name);
+    // The page that sent the visitor rides along as an origin, for analytics.js to report.
+    assert.deepEqual(open('sceneview.github.io', {referrer:'https://www.google.com/search?q=sceneview'}),
+      ['https://sceneview.dev/docs/nodes/?q=1&sv_from=https%3A%2F%2Fwww.google.com%2F#lights'], name);
+    assert.deepEqual(open('sceneview.github.io', {referrer:'https://chatgpt.com/', search:''}),
+      ['https://sceneview.dev/docs/nodes/?sv_from=https%3A%2F%2Fchatgpt.com%2F#lights'], name);
+    assert.deepEqual(open('sceneview.github.io', {referrer:'https://sceneview.github.io/docs/'}), ['https://sceneview.dev/docs/nodes/?q=1#lights'], name);
+    // A page shown inside another (an embed) stays where it is.
+    assert.deepEqual(open('sceneview.github.io', {framed:true}), [], name);
+    assert.deepEqual(open('sceneview.dev'), [], name);
+    assert.deepEqual(open('localhost'), [], name);
+  }
 });
 
 function fixture({ live = true, failure = new Error('HTTP 404') } = {}) {

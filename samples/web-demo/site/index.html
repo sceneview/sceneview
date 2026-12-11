@@ -5,7 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <!-- The GitHub Pages address serves the site too; a visitor there goes to the same page on
          sceneview.dev, the site's address (as website-static/assets/theme.js does for the other pages). -->
-    <script>if (location.hostname === 'sceneview.github.io') location.replace('https://sceneview.dev' + location.pathname + location.search + location.hash);</script>
+    <script>if (location.hostname === 'sceneview.github.io' && window.top === window.self) {
+      let from = '';
+      try { const referrer = new URL(document.referrer); if (referrer.hostname !== location.hostname) from = referrer.origin + '/'; } catch {}
+      location.replace('https://sceneview.dev' + location.pathname +
+        (from ? (location.search ? location.search + '&' : '?') + 'sv_from=' + encodeURIComponent(from) : location.search) + location.hash);
+    }</script>
     <!-- GA4, the site's one loader (website-static/assets/analytics.js). Synchronous on
          purpose: it only defines the gtag() shim, the library itself loads async. It is
          served from the site root, so a local run gets a harmless 404. -->
