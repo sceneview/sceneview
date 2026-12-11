@@ -4,8 +4,18 @@ plugins {
 }
 
 kotlin {
+    coreLibrariesVersion = "2.2.20"
+    compilerOptions {
+        apiVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2
+        languageVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2
+    }
+
     // Android target (JVM-based, consumed by the Android sceneview module)
-    jvm("android")
+    jvm("android") {
+        compilerOptions {
+            jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
+        }
+    }
 
     // iOS targets
     iosArm64()
@@ -51,11 +61,17 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation("org.jetbrains.kotlin:kotlin-stdlib")
-            api(libs.kotlin.math)
+            api(libs.kotlin.library.math)
         }
 
         commonTest.dependencies {
             implementation(kotlin("test"))
         }
     }
+}
+
+// Keep any Java sources on the same consumer bytecode floor as the JVM Kotlin target.
+tasks.withType<JavaCompile>().configureEach {
+    sourceCompatibility = "11"
+    targetCompatibility = "11"
 }

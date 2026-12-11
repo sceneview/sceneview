@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+SceneView itself now targets JVM 11 and Kotlin language/API 2.2, publishes Kotlin 2.2-compatible metadata and stdlib 2.2.20, and declares minCompileSdk 35 (the Compose 1.11 requirement). The published libraries use Compose BOM 2026.06.01, AndroidX Core 1.18.0, and kotlin-math 1.6.0; sample toolchains are unchanged. Filament 1.76+ still requires compileSdk 37 and Kotlin 2.3 until [google/filament#10929](https://github.com/google/filament/issues/10929) is resolved.

@@ -6,7 +6,7 @@ name: Consumer toolchain floor
 # here, and the `expect: fail` row pins down the wall we have not removed yet: when it starts
 # passing, the matrix and this file move together.
 #
-# The `branch` job publishes this checkout's sceneview + arsceneview to mavenLocal and builds
+# The `branch` job publishes this checkout's Android libraries and core JVM publications and builds
 # the same app at the floor the README announces for the current release, so a dependency
 # bump that raises the floor (a new compileSdk, AGP or Kotlin requirement) fails on its PR.
 
@@ -117,7 +117,7 @@ jobs:
           echo "Fails on the known toolchain wall, as expected."
 
   branch:
-    name: This branch · AGP 9.4.1 · compileSdk 37 · Kotlin 2.3.20 · JVM 21
+    name: This branch · release floor and June 2026 Filament-only wall
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -136,13 +136,16 @@ jobs:
             echo "KEY_EOF"
           } >> "$GITHUB_ENV"
 
-      # sceneview-core stays at the release this branch is based on (the root VERSION_NAME).
-      - name: Publish this branch's sceneview and arsceneview to mavenLocal
+      # Publish only core's root metadata and JVM (named "android") publications on Linux.
+      # The aggregate :sceneview-core:publishToMavenLocal also includes Apple publications.
+      - name: Publish this branch's Android libraries and core JVM to mavenLocal
         run: |
           base=$(grep '^VERSION_NAME=' gradle.properties | cut -d= -f2)
           echo "BASE_VERSION=$base" >> "$GITHUB_ENV"
-          bash .github/scripts/retry-on-429.sh ./gradlew :sceneview:publishToMavenLocal :arsceneview:publishToMavenLocal \
-            -PVERSION_NAME=$base-branch -PsigningInMemoryKeyPassword= --no-configuration-cache --stacktrace
+          bash .github/scripts/retry-on-429.sh ./gradlew :sceneview-core:publishKotlinMultiplatformPublicationToMavenLocal \
+            :sceneview-core:publishAndroidPublicationToMavenLocal \
+            :sceneview:publishToMavenLocal :arsceneview:publishToMavenLocal \
+            -PVERSION_NAME="$base-branch" -PsigningInMemoryKeyPassword= --no-configuration-cache --stacktrace
 
       - uses: gradle/actions/setup-gradle@v6
         with:
@@ -153,4 +156,62 @@ jobs:
         working-directory: tools/consumer-floor
         run: |
           bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --stacktrace -Pandroid.builtInKotlin=false -Pandroid.newDsl=false \
-            -Psv=$BASE_VERSION-branch -Pcore=$BASE_VERSION
+            -Psv="$BASE_VERSION-branch" -Pcore="$BASE_VERSION-branch"
+
+      - name: Check that only Filament blocks the June 2026 consumer
+        working-directory: tools/consumer-floor
+        shell: bash
+        run: |
+          set +e
+          bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --stacktrace --console=plain \
+            -Pandroid.builtInKotlin=false -Pandroid.newDsl=false \
+            -Psv="$BASE_VERSION-branch" -Pcore="$BASE_VERSION-branch" \
+            -Pagp=9.2.0 -Psdk=36 -Pkotlin=2.2.20 -Pjvm=11 \
+            -Pbom=2026.06.01 -Pactivity=1.10.1 2>&1 | tee june-2026.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" = 0 ]; then
+            echo "::error::The June 2026 consumer now builds: Filament's floor moved. Update the compatibility matrix and replace this expected failure with a passing row."
+            exit 1
+          fi
+          python3 - <<'PYTHON'
+          import pathlib
+          import re
+          import sys
+
+          log = pathlib.Path("june-2026.log").read_text()
+          def fail(message):
+              print(f"::error::{message}")
+              sys.exit(1)
+
+          requirements = re.findall(
+              r"Dependency '([^'\n]+)' requires libraries and applications that depend on it to compile against version[^\n]*",
+              log,
+          )
+          if not requirements:
+              fail("Failed without a Filament compileSdk requirement; inspect june-2026.log.")
+          others = sorted({name for name in requirements if not name.startswith("com.google.android.filament:")})
+          if others:
+              fail("Non-Filament dependencies still raise the compileSdk floor: " + ", ".join(others))
+
+          # Compiler diagnostics can put the artifact path on the adjacent line. Inspect
+          # the entire diagnostic paragraph, including Maven paths as well as coordinates.
+          for paragraph in re.split(r"\n\s*\n", log):
+              if re.search(r"incompatible version of Kotlin|source must not be null", paragraph, re.I):
+                  if re.search(r"io[./]github[./]sceneview", paragraph):
+                      fail("SceneView still emits incompatible Kotlin metadata; inspect june-2026.log.")
+
+          # An unrelated failed task must not be hidden by an expected Filament diagnostic.
+          failed_tasks = set(re.findall(r"Execution failed for task '([^']+)'", log))
+          if failed_tasks != {":app:checkDebugAarMetadata"}:
+              fail("Failure was not limited to :app:checkDebugAarMetadata; inspect june-2026.log.")
+          print("Only Filament's compileSdk requirement blocks the June 2026 consumer, as expected.")
+          PYTHON
+
+      - name: Upload the June 2026 consumer log
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: consumer-floor-june-2026
+          path: tools/consumer-floor/june-2026.log
+          if-no-files-found: ignore

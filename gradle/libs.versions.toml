@@ -6,6 +6,7 @@ composeMultiplatform = "1.12.2"
 
 # AndroidX Core
 coreKtx = "1.19.1"
+coreKtxLibrary = "1.18.0"
 coreSplashscreen = "1.2.0"
 appcompat = "1.8.0"
 fragmentKtx = "1.9.1"
@@ -13,6 +14,7 @@ startupRuntime = "1.2.0"
 
 # Compose
 composeBom = "2026.09.00"
+composeBomLibrary = "2026.06.01"
 composeMaterial3Expressive = "1.5.0-rc01"
 activityCompose = "1.13.0"
 navigationCompose = "2.10.2"
@@ -21,6 +23,7 @@ lifecycleRuntimeCompose = "2.10.0"
 # Kotlin Libraries
 coroutines = "1.11.0"
 kotlinMath = "1.8.0"
+kotlinMathLibrary = "1.6.0"
 
 # 3D / AR
 # Jetpack XR ARCore — preview SDK for hand & face tracking on Android XR
@@ -194,6 +197,7 @@ detekt = "2.0.0-alpha.7"
 [libraries]
 # AndroidX Core
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-core-library-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtxLibrary" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashscreen" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragmentKtx" }
@@ -201,6 +205,7 @@ androidx-startup-runtime = { group = "androidx.startup", name = "startup-runtime
 
 # Compose BOM (manages all Compose versions)
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-library-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBomLibrary" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 # JVM Compose layout assertions (Robolectric). Version comes from the BOM.
@@ -223,6 +228,7 @@ kotlin-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coro
 kotlin-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlin-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlin-math = { group = "dev.romainguy", name = "kotlin-math", version.ref = "kotlinMath" }
+kotlin-library-math = { group = "dev.romainguy", name = "kotlin-math", version.ref = "kotlinMathLibrary" }
 
 # Filament
 filament-android = { group = "com.google.android.filament", name = "filament-android", version.ref = "filament" }
