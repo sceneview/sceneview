@@ -95,7 +95,7 @@ class CatalogueScreensTest {
                                 availability = ArCoreApk.Availability.SUPPORTED_INSTALLED,
                                 cameraGranted = true,
                                 cameraRecovery = ARCameraPermissionRecovery.Request,
-                                onRequestCamera = {}, onOpenSettings = {}, onStartArSession = {}, onArDemoClick = {},
+                                onOpenSettings = {}, onArDemoClick = {},
                             )
                         }
                     }
