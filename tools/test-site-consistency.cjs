@@ -79,6 +79,40 @@ test('Escape closes the open phone menu or docs drawer and gives focus back to i
   keydown({key:'Escape'}); assert.equal(drawer.checked,false); assert.equal(changed,true); assert.equal(focused,'drawer');
 });
 
+test('Escape closes docs search first and returns focus to the actual desktop or phone opener', () => {
+  for (const viewport of ['desktop', 'phone']) {
+    const handlers = {}, changes = [];
+    let focused = null, menuClicks = 0;
+    const search = {id:'__search', checked:false, dispatchEvent:event=>changes.push(event)};
+    const drawer = {checked:true};
+    const opener = {dataset:{docsToggle:'__search'}, focus:()=>{focused=viewport;}};
+    vm.runInNewContext(read('website-static/assets/site-data.js'), {
+      Event: function(type, options) { this.type = type; this.bubbles = options.bubbles; },
+      document:{addEventListener:(type,fn)=>{handlers[type]=fn;},
+        getElementById:id=>id === '__search' ? search : drawer,
+        querySelector:selector=>selector.includes('search-query') ? {focus:()=>{focused='query';}}
+          : selector.startsWith('.nav-toggle') ? {click:()=>{menuClicks++;}} : null,
+        querySelectorAll:()=>[]}
+    });
+    const click = () => handlers.click({target:{closest:selector=>selector === '[data-docs-toggle]' ? opener : null}});
+    click();
+    assert.equal(search.checked,true);
+    assert.equal(focused,'query');
+    handlers.keydown({key:'Enter'});
+    handlers.keydown({key:'Escape',defaultPrevented:true});
+    assert.equal(search.checked,true);
+    handlers.keydown({key:'Escape'});
+    assert.equal(search.checked,false);
+    assert.equal(focused,viewport);
+    assert.equal(drawer.checked,true);
+    assert.equal(menuClicks,0);
+    assert.equal(changes.length,2);
+    assert.ok(changes.every(event=>event.type === 'change' && event.bubbles));
+    click(); click();
+    assert.equal(search.checked,false, 'click still closes search');
+  }
+});
+
 test('docs pages agree with each other, with the code and with the site', () => {
   const {join} = require('node:path');
   const pages = [];

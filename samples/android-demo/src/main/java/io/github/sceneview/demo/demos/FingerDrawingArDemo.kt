@@ -95,7 +95,7 @@ fun FingerDrawingArDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerB
     // Inspection mode (Android Studio @Preview pane, Robolectric tests): bypass the
     // Filament-backed body BEFORE any rememberEngine() call — LayoutLib ships no .so files.
     if (LocalInspectionMode.current) {
-        DemoPreviewPlaceholder(title = "Finger Drawing", onBack = onBack)
+        DemoPreviewPlaceholder(title = stringResource(R.string.demo_finger_drawing_title), onBack = onBack)
         return
     }
     // Only this mode opens the camera, so only this mode asks for it: the 3D mode stays

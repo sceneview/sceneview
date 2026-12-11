@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos.internal
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -209,29 +211,29 @@ class RoomScanTest {
 
     @Test
     fun `the copy says the scan stays on the phone`() {
-        assertEquals("Saved on your phone. Nothing leaves it unless you share it.", ScanCopy.PRIVACY)
-        assertTrue(ScanCopy.IDLE_DETAIL.endsWith(ScanCopy.PRIVACY))
+        assertEquals("Saved on your phone. Nothing leaves it unless you share it.", englishScanCopy.PRIVACY)
+        assertTrue(englishScanCopy.IDLE_DETAIL.endsWith(englishScanCopy.PRIVACY))
     }
 
     @Test
     fun `the figures read from a metre away and fit three abreast`() {
-        assertEquals("0", ScanCopy.figure(0))
-        assertEquals("9,999", ScanCopy.figure(9_999))
-        assertEquals("12k", ScanCopy.figure(12_400))
-        assertEquals("photo", ScanCopy.label(1, "photo", "photos"))
-        assertEquals("photos", ScanCopy.label(0, "photo", "photos"))
-        assertEquals("photos", ScanCopy.label(2, "photo", "photos"))
+        assertEquals("0", englishScanCopy.figure(0))
+        assertEquals("9,999", englishScanCopy.figure(9_999))
+        assertEquals("12k", englishScanCopy.figure(12_400))
+        assertEquals("photo", englishScanCopy.label(1, "photo", "photos"))
+        assertEquals("photos", englishScanCopy.label(0, "photo", "photos"))
+        assertEquals("photos", englishScanCopy.label(2, "photo", "photos"))
     }
 
     @Test
     fun `a kept session's figures read like the iOS card's`() {
-        assertEquals("4.2 m · 3.8k points · 42 photos · 0:18", ScanCopy.figures(4.23f, 3_812, 42, 18.4f, Locale.UK))
-        assertEquals("42 cm · 1 point · 1 photo · 1:05", ScanCopy.figures(0.42f, 1, 1, 65f, Locale.UK))
+        assertEquals("4.2 m · 3.8k points · 42 photos · 0:18", englishScanCopy.figures(4.23f, 3_812, 42, 18.4f, Locale.UK))
+        assertEquals("42 cm · 1 point · 1 photo · 1:05", englishScanCopy.figures(0.42f, 1, 1, 65f, Locale.UK))
         // No photos and no length: the figures say only what the session has.
-        assertEquals("0 m · 0 points", ScanCopy.figures(Float.NaN, 0, 0, Float.NaN, Locale.UK))
+        assertEquals("0 m · 0 points", englishScanCopy.figures(Float.NaN, 0, 0, Float.NaN, Locale.UK))
         // US English: the path in the replay's feet and inches, the rest unchanged.
-        assertEquals("13 ft 11 in · 3.8k points · 42 photos · 0:18", ScanCopy.figures(4.23f, 3_812, 42, 18.4f, Locale.US))
-        assertEquals("4,2 m · 3,8k points · 42 photos · 0:18", ScanCopy.figures(4.23f, 3_812, 42, 18.4f, Locale.FRANCE))
+        assertEquals("13 ft 11 in · 3.8k points · 42 photos · 0:18", englishScanCopy.figures(4.23f, 3_812, 42, 18.4f, Locale.US))
+        assertEquals("4,2 m · 3,8k points · 42 photos · 0:18", englishScanCopy.figures(4.23f, 3_812, 42, 18.4f, Locale.FRANCE))
     }
 
     @Test
@@ -239,17 +241,17 @@ class RoomScanTest {
         val file = "kitchen.svscan"
         assertEquals(
             "“kitchen.svscan” holds no camera path, points or surfaces to replay.",
-            ScanCopy.importFailure(RerunImportFailure.Empty(file), file),
+            englishScanCopy.importFailure(RerunImportFailure.Empty(file), file),
         )
         assertEquals(
             "“a.rrd” is a compressed Rerun recording. Save it again from Rerun without compression.",
-            ScanCopy.importFailure(RerunImportFailure.RrdCompressed("a.rrd"), "a.rrd"),
+            englishScanCopy.importFailure(RerunImportFailure.RrdCompressed("a.rrd"), "a.rrd"),
         )
         assertEquals(
             "“a.rrd” comes from a newer version of Rerun than this app can read.",
-            ScanCopy.importFailure(RerunImportFailure.RrdNewerVersion("a.rrd"), "a.rrd"),
+            englishScanCopy.importFailure(RerunImportFailure.RrdNewerVersion("a.rrd"), "a.rrd"),
         )
-        assertEquals("Delete “Room”?", ScanCopy.deleteTitle("Room"))
+        assertEquals("Delete “Room”?", englishScanCopy.deleteTitle("Room"))
     }
 
     // ── End to end ────────────────────────────────────────────────────────────

@@ -1,11 +1,15 @@
 // Navigation stays available without third-party API requests.
 (() => {
+  let searchOpener;
   document.addEventListener('click', event => {
     const docsButton = event.target.closest('[data-docs-toggle]');
     if (docsButton) {
       const toggle = document.getElementById(docsButton.dataset.docsToggle);
       if (toggle) { toggle.checked = !toggle.checked; toggle.dispatchEvent(new Event('change', { bubbles: true })); }
-      if (toggle?.checked && toggle.id === '__search') document.querySelector('[data-md-component="search-query"]')?.focus();
+      if (toggle?.checked && toggle.id === '__search') {
+        searchOpener = docsButton;
+        document.querySelector('[data-md-component="search-query"]')?.focus();
+      }
       return;
     }
     const button = event.target.closest('.nav-toggle');
@@ -15,9 +19,16 @@
     button.setAttribute('aria-label', open ? 'Close main navigation' : 'Open main navigation');
     button.closest('.nav-shell').classList.toggle('menu-open', open);
   });
-  // Escape closes the phone menu and the docs navigation drawer, and gives focus back to their button.
+  // Escape closes search first, then navigation, and returns focus to the opening button.
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const search = document.getElementById('__search');
+    if (search?.checked) {
+      search.checked = false;
+      search.dispatchEvent(new Event('change', { bubbles: true }));
+      searchOpener?.focus();
+      return;
+    }
     const menu = document.querySelector('.nav-toggle[aria-expanded="true"]');
     if (menu) {
       menu.click();
@@ -84,7 +95,7 @@
         const destinations = document.createElement('div'); destinations.className = 'app-destinations';
         for (const item of app.links) {
           if (item.logo) {
-            const image = document.createElement('img'); image.src = item.logo; image.alt = item.name; image.loading = 'lazy';
+            const image = document.createElement('img'); image.src = item.logo; image.width = item.logoWidth; image.height = item.logoHeight; image.alt = item.name; image.loading = 'lazy';
             logos.append(image);
           }
           const link = document.createElement('a'); link.href = item.url;

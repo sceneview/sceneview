@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_raw_depth_cloud_title">Points de profondeur</string>
+    <string name="demo_ar_raw_depth_cloud_subtitle">Explorez la forme de votre environnement</string>
+    <string name="demo_ar_raw_depth_cloud_move_hint">Déplacez votre appareil pour que la profondeur brute converge</string>
+    <string name="demo_ar_raw_depth_cloud_move_hint_short">Déplacer l\'appareil — aucun point pour l\'instant</string>
+</resources>

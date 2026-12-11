@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -126,6 +127,8 @@ import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import io.github.sceneview.demo.ui.viewer.CatalogueShelf
 import io.github.sceneview.demo.ui.viewer.AnimationBar
 import io.github.sceneview.demo.ui.viewer.humanizeAnimationClipName
+import io.github.sceneview.demo.ui.home.PublishHomeViewerSheet
+import io.github.sceneview.demo.ui.home.homeAnimateCaption
 import io.github.sceneview.demo.ui.viewer.EnvironmentSheet
 import io.github.sceneview.demo.ui.viewer.ModelPickerSheet
 import io.github.sceneview.demo.ui.viewer.ModelThumbnails
@@ -320,134 +323,10 @@ private fun bundledSubject(
     frontYaw = CATALOGUE_FRONT_YAW,
 )
 
-/**
- * A catalogue product that ships in the APK ([CatalogueProducts.BUNDLED]): its bundled file,
- * opened three-quarter like an [hdOnly] entry, with the HD pack's render of the same bytes as
- * its card. No `hdAssetId` — the APK's copy IS the HD file, there is nothing to download.
- */
-private fun bundledProduct(
-    id: String,
-    title: String,
-    @StringRes description: Int,
-) = BundledViewerModel(
-    assetPath = requireNotNull(CatalogueProducts.bundledAssetPath(id)) { "$id is not bundled" },
-    displayName = title,
-    description = description,
-    frontYaw = CATALOGUE_FRONT_YAW,
-    thumbnailStem = "hd_" + id.replace('-', '_'),
-)
-
-/**
- * A model that only exists in the HD pack: no bundled file, its card render as thumbnail
- * (`model_thumb_hd_<id with underscores>`) until the download lands.
- *
- * Catalogue products open three-quarter, as their cards show them, like the mammoth: the
- * framing then fits the footprint of the TURNED box. Head-on, a 4.69 m car was framed on its
- * 1.9 m width and its length ran off both screen edges as soon as it turned.
- *
- * [facesMinusZ] marks a file authored facing -Z, like the Soldier: the viewer's +Z camera saw
- * its back — the MINI's tail lights, the phones' and the tablet's camera side. The web viewer
- * surveyed every catalogue file and turns the same five by 180° (#4575).
- */
-private fun hdOnly(
-    id: String,
-    title: String,
-    @StringRes description: Int,
-    facesMinusZ: Boolean = false,
-) = BundledViewerModel(
-    assetPath = null,
-    displayName = title,
-    description = description,
-    frontYaw = if (facesMinusZ) CATALOGUE_FRONT_YAW + 180f else CATALOGUE_FRONT_YAW,
-    hdAssetId = id,
-    thumbnailStem = "hd_" + id.replace('-', '_'),
-)
-
-/** The catalogue's opening turn, the mammoth's and the rover's (see [hdOnly]). */
+/** Bundled subjects open three-quarter like their picker thumbnails. */
 private const val CATALOGUE_FRONT_YAW = -30f
 
-/**
- * The Models sheet's "Museum & Space" shelf (2026-09-29): museum scans from the HD pack,
- * downloaded after install, shown at their real size. Names and ids are shared with the iOS demo.
- *
- * None has a bundled stand-in — the APK ships nothing close to a space capsule or a mammoth, and
- * a helmet in their place would read as the wrong model. Until the file is in, the stage shows the
- * card's own render (made from the same GLB) under the download pill.
- */
-private val MUSEUM_VIEWER_MODELS = listOf(
-    BundledViewerModel(
-        assetPath = null,
-        displayName = "Apollo 11 Command Module",
-        description = R.string.demo_model_desc_apollo11_exterior,
-        hdAssetId = "apollo11-exterior",
-        thumbnailStem = "hd_apollo11_exterior",
-    ),
-    BundledViewerModel(
-        assetPath = null,
-        displayName = "Apollo 11 Interior",
-        description = R.string.demo_model_desc_apollo11_interior,
-        hdAssetId = "apollo11-interior",
-        thumbnailStem = "hd_apollo11_interior",
-    ),
-    BundledViewerModel(
-        assetPath = null,
-        displayName = "Woolly Mammoth",
-        description = R.string.demo_model_desc_woolly_mammoth,
-        // Head-on, the tusks hide the skeleton: it opens three-quarter, as its card shows it.
-        frontYaw = -30f,
-        hdAssetId = "woolly-mammoth",
-        thumbnailStem = "hd_woolly_mammoth",
-    ),
-    // 23 mechanism clips (arm, mast, wheels…): a rig, not a performance. It opens still, and
-    // three-quarter like the mammoth — head-on it is a wall of wheels.
-    BundledViewerModel(
-        assetPath = null,
-        displayName = "Perseverance Rover",
-        description = R.string.demo_model_desc_perseverance,
-        frontYaw = -30f,
-        hdAssetId = "perseverance",
-        thumbnailStem = "hd_perseverance",
-        autoplayAnimations = false,
-    ),
-    // Real-product catalogue (#4560): museum pieces and one sci-fi drone, at real size.
-        hdOnly(
-            "bell-x1", "Bell X-1 (1947)",
-            R.string.demo_model_desc_hd_bell_x1,
-        ),
-        hdOnly(
-            "triceratops-skeleton", "Triceratops skeleton",
-            R.string.demo_model_desc_hd_triceratops_skeleton,
-        ),
-        hdOnly(
-            "fangyi-bronze", "Fangyi bronze vessel",
-            R.string.demo_model_desc_hd_fangyi_bronze,
-        ),
-        hdOnly(
-            "citroen-h-van", "Citroën H-style van",
-            R.string.demo_model_desc_hd_citroen_h_van,
-            facesMinusZ = true,
-        ),
-        hdOnly(
-            "mech-drone", "Mech drone (sci-fi)",
-            R.string.demo_model_desc_hd_mech_drone,
-        ),
-)
-
-/**
- * The Models sheet's real-product shelves (#4560): everyday objects people actually own —
- * furniture, cars, bikes, appliances, tech, sneakers — each at its real size, one shelf per
- * category, everyday first. Like Museum & Space they come from the HD pack, one download per
- * model on its pill's tap: 60 files and ~230 MB is not something the APK can carry. The same
- * GLBs back the website's catalogue on `/view` (`assets/catalog.json`). The ten products the APK
- * does carry ([CatalogueProducts.BUNDLED]) are in the bundled list instead, not here: every card
- * on these shelves downloads before it opens.
- */
-private val CATALOGUE_SHELVES = emptyList<CatalogueShelf>()
-
-private val HD_STUDIO_MODELS = emptyList<BundledViewerModel>()
-
-/** Every entry of the Models sheet: bundled, the product shelves and Museum & Space. */
-private val ALL_VIEWER_MODELS = BUNDLED_VIEWER_MODELS + HD_STUDIO_MODELS
+private val ALL_VIEWER_MODELS = BUNDLED_VIEWER_MODELS
 
 /** The section a scene card of the Models sheet opens. */
 private fun ViewerScene.mode(): ModelViewerMode = when (this) {
@@ -556,9 +435,9 @@ private class EasedFraming {
     }
 }
 
-internal enum class ModelViewerMode(val label: String, val analyticsMode: String) {
-    Single("Single Model", "single_model"),
-    Multi("Multi-Model", "multi_model");
+internal enum class ModelViewerMode(@StringRes val label: Int, val analyticsMode: String) {
+    Single(R.string.ui_single_model, "single_model"),
+    Multi(R.string.ui_multi_model, "multi_model");
 
     companion object {
         /** Keep launch-tab indices stable. All scenes are available through the proxy. */
@@ -578,7 +457,7 @@ private fun ModeSelector(
                 selected = m == current,
                 onClick = { onModeChange(m) },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                label = { Text(m.label) },
+                label = { Text(stringResource(m.label)) },
             )
         }
     }
@@ -656,14 +535,14 @@ private fun SingleModelSection(
     // sunlit living room, so they read "Studio" and "Interior" — the names Material Studio
     // already gives the same two files.
     val viewerEnvironments = remember(showroomDark) { listOf(
-        ViewerEnvironment(DemoSubjects.modelViewer.environmentPath(showroomDark), "Showroom"),
-        ViewerEnvironment("environments/chinese_garden_2k.hdr", "Chinese Garden"),
-        ViewerEnvironment("environments/sky_on_fire_2k.hdr", "Sunset"),
-        ViewerEnvironment("environments/studio_warm_2k.hdr", "Studio"),
-        ViewerEnvironment("environments/studio_2k.hdr", "Interior"),
-        ViewerEnvironment("environments/outdoor_cloudy_2k.hdr", "Outdoor Cloudy"),
-        ViewerEnvironment("environments/night_sky_2k.hdr", "Night Sky"),
-        ViewerEnvironment("environments/rooftop_night_2k.hdr", "Rooftop Night"),
+        ViewerEnvironment(DemoSubjects.modelViewer.environmentPath(showroomDark), R.string.ui_showroom),
+        ViewerEnvironment("environments/chinese_garden_2k.hdr", R.string.ui_chinese_garden),
+        ViewerEnvironment("environments/sky_on_fire_2k.hdr", R.string.demo_materials_env_sunset),
+        ViewerEnvironment("environments/studio_warm_2k.hdr", R.string.demo_materials_env_studio),
+        ViewerEnvironment("environments/studio_2k.hdr", R.string.demo_materials_env_interior),
+        ViewerEnvironment("environments/outdoor_cloudy_2k.hdr", R.string.ui_outdoor_cloudy),
+        ViewerEnvironment("environments/night_sky_2k.hdr", R.string.ui_night_sky),
+        ViewerEnvironment("environments/rooftop_night_2k.hdr", R.string.ui_rooftop_night),
     ) }
     // The lighting the user picked in the sheet; `null` = the showroom of the current theme.
     var userEnvironment by remember { mutableStateOf(homeState?.environment) }
@@ -1206,6 +1085,7 @@ private fun SingleModelSection(
     }
     // Back closes transient chrome before leaving the demo.
     val anySheetOpen = animationBarOpen || modelSheetOpen || environmentSheetOpen
+    if (homeState != null) PublishHomeViewerSheet(modelSheetOpen || environmentSheetOpen || unitSheetOpen)
     // #3822 — swapping to a bundled model (e.g. "Soldier") from the Models sheet is not a
     // navigation the back stack knows about either: it is the same screen with different
     // content. Without this, back from a swapped-in model skipped straight past the demo's
@@ -1300,10 +1180,11 @@ private fun SingleModelSection(
                 if (homeState != null && !homeStagePresented.value) return@DockItem
                 environmentSheetOpen = true; logControl("lighting")
             }),
-        ) + (if (animationNames.isNotEmpty()) listOf(DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {
+        ) + (if (homeState != null || animationNames.isNotEmpty()) listOf(DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {
             if (homeState != null && !homeStagePresented.value) return@DockItem
             animationBarOpen = !animationBarOpen; logControl("animate")
-        }, selected = animationBarOpen)) else emptyList()) +
+        }, selected = animationBarOpen, enabled = animationNames.isNotEmpty(),
+            caption = if (homeState != null) homeAnimateCaption() else stringResource(R.string.viewer_dock_animate))) else emptyList()) +
             listOf(DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.demo_settings_reset), {
                 if (homeState != null && !homeStagePresented.value) return@DockItem
                 logControl("recenter")
@@ -2377,9 +2258,9 @@ private fun MultiModelSection(
         assetSource = assetSource,
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
-        dock = listOf(DockItem(Icons.Outlined.Category, "Models", { modelSheetOpen = true })),
+        dock = listOf(DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), { modelSheetOpen = true })),
         controls = {
-            Text("Visibility", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ui_visibility), style = MaterialTheme.typography.labelLarge)
             // Labels come from the resolved slug's curated-English `displayName`
             // (the registry's own name), never from a hardcoded noun — the
             // registry decides what stands in each slot, so it decides the label
@@ -2397,7 +2278,7 @@ private fun MultiModelSection(
                         // handle. DemoMathTest asserts every PARK_SLOTS uid resolves, so
                         // this branch is unreachable from THIS repo's registry; it is
                         // there for a build that edits SampleAssets without the tests.
-                        label = { Text(slug?.displayName ?: "Model ${index + 1}") },
+                        label = { Text(slug?.displayName ?: stringResource(R.string.ui_model_1_s , index + 1)) },
                     )
                 }
             }
@@ -2413,7 +2294,7 @@ private fun MultiModelSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Spin scene", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.viewer_spin_scene), style = MaterialTheme.typography.bodyMedium)
                 Switch(checked = spinScene, onCheckedChange = null)
             }
         },

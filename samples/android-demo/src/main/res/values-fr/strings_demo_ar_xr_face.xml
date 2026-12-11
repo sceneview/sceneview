@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_xr_face_title">Suivi du visage (Jetpack XR)</string>
+    <string name="demo_ar_xr_face_xr_required">Casque Jetpack XR requis pour le suivi du visage en direct</string>
+    <string name="demo_ar_xr_face_xr_available">Runtime Jetpack XR détecté — utilisez XrFaceNode pour le suivi en direct</string>
+    <string name="demo_ar_xr_face_reference_note">Affichage d\'un maillage de face de référence statique. Sur un casque Android XR, XrFaceNode reflète un véritable visage suivi.</string>
+</resources>

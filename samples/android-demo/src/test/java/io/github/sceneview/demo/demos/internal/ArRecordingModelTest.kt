@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos.internal
+import io.github.sceneview.demo.demos.internal.EnglishDemoStrings
+
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -229,7 +231,7 @@ class ArRecordingModelTest {
     @Test
     fun `titles are dates, never raw file names`() {
         val today = LocalDate.of(2026, 9, 26)
-        fun title(name: String) = formatRecordingTitle(recordingTitleOf(name), today)
+        fun title(name: String) = formatRecordingTitle(EnglishDemoStrings, recordingTitleOf(name), today, Locale.US)
         assertEquals("Today, 14:05", title("ar-session-20260926-140512.mp4"))
         assertEquals("Yesterday, 09:30", title("ar-session-20260925-093000.mp4"))
         assertEquals("Sep 3, 18:45", title("ar-session-20260903-184501.mp4"))
@@ -280,48 +282,48 @@ class ArRecordingModelTest {
         assertTrue(contents.hasCameraData)
         assertFalse(contents.hasPlacements)
         assertEquals(1, contents.otherDataTracks)
-        assertEquals("Camera video · Motion sensors", recordingContentsLine(contents, null))
+        assertEquals("Camera video · Motion sensors", recordingContentsLine(EnglishDemoStrings, contents, null))
     }
 
     @Test
     fun `the placement track is recognised and counted`() {
         val contents = recordingContentsOf(sampleMimes + PlacementTrack.MIME_TYPE)
         assertTrue(contents.hasPlacements)
-        assertEquals("Camera video · Motion sensors · 2 placements", recordingContentsLine(contents, 2))
-        assertEquals("Camera video · Motion sensors · 1 placement", recordingContentsLine(contents, 1))
-        assertEquals("Camera video · Motion sensors · Your placements", recordingContentsLine(contents, null))
+        assertEquals("Camera video · Motion sensors · 2 placements", recordingContentsLine(EnglishDemoStrings, contents, 2))
+        assertEquals("Camera video · Motion sensors · 1 placement", recordingContentsLine(EnglishDemoStrings, contents, 1))
+        assertEquals("Camera video · Motion sensors · Your placements", recordingContentsLine(EnglishDemoStrings, contents, null))
         // A take recorded without placing anything does not claim placements.
-        assertEquals("Camera video · Motion sensors", recordingContentsLine(contents, 0))
+        assertEquals("Camera video · Motion sensors", recordingContentsLine(EnglishDemoStrings, contents, 0))
     }
 
     @Test
     fun `where the camera lost its place is listed worst first in plain words`() {
-        val lines = lostReasonLines(
+        val lines = lostReasonLines(EnglishDemoStrings,
             mapOf("INSUFFICIENT_FEATURES" to 12, "EXCESSIVE_MOTION" to 26, "INSUFFICIENT_LIGHT" to 0, "BAD_STATE" to 1),
             totalFrames = 550,
         )
         assertEquals(listOf("Moved too fast · 5%", "Not enough detail · 2%", "Restarting · 1%"), lines)
-        assertTrue(lostReasonLines(mapOf("EXCESSIVE_MOTION" to 3), totalFrames = 0).isEmpty())
-        assertEquals(1, lostReasonLines(mapOf("A" to 1, "B" to 2), totalFrames = 10, limit = 1).size)
+        assertTrue(lostReasonLines(EnglishDemoStrings, mapOf("EXCESSIVE_MOTION" to 3), totalFrames = 0).isEmpty())
+        assertEquals(1, lostReasonLines(EnglishDemoStrings, mapOf("A" to 1, "B" to 2), totalFrames = 10, limit = 1).size)
     }
 
     @Test
     fun `a saved take is summed up as length, size and placements`() {
-        assertEquals("0:18 · 4.1 MB · 2 placements", savedTakeSummary(18_300, 4_100_000, 2))
-        assertEquals("0:05 · 900 kB · 1 placement", savedTakeSummary(5_000, 900_000, 1))
-        assertEquals("1:02 · 38.4 MB", savedTakeSummary(62_000, 38_400_000, 0))
+        assertEquals("0:18 · 4.1 MB · 2 placements", savedTakeSummary(EnglishDemoStrings, 18_300, 4_100_000, 2))
+        assertEquals("0:05 · 900 kB · 1 placement", savedTakeSummary(EnglishDemoStrings, 5_000, 900_000, 1))
+        assertEquals("1:02 · 38.4 MB", savedTakeSummary(EnglishDemoStrings, 62_000, 38_400_000, 0))
     }
 
     @Test
     fun `before recording the screen says what a take will keep`() {
-        assertEquals("Tap a surface to place a fox, then record.", readyToRecordLine(0))
-        assertTrue(readyToRecordLine(1).endsWith("your fox."))
-        assertTrue(readyToRecordLine(3).contains("camera video, the motion sensors and your 3 foxes"))
+        assertEquals("Tap a surface to place a fox, then record.", readyToRecordLine(EnglishDemoStrings, 0))
+        assertTrue(readyToRecordLine(EnglishDemoStrings, 1).endsWith("your fox."))
+        assertTrue(readyToRecordLine(EnglishDemoStrings, 3).contains("camera video, the motion sensors and your 3 foxes"))
     }
 
     @Test
     fun `recorder failures are explained without the developer message`() {
-        val lines = listOf(recorderErrorLine(storageFailed = true), recorderErrorLine(storageFailed = false))
+        val lines = listOf(recorderErrorLine(EnglishDemoStrings, storageFailed = true), recorderErrorLine(EnglishDemoStrings, storageFailed = false))
         assertTrue(lines[0].contains("space"))
         assertTrue(lines[1].contains("try again"))
         for (text in lines) {
@@ -333,7 +335,7 @@ class ArRecordingModelTest {
 
     @Test
     fun `a file with nothing recognisable still names its video`() {
-        assertEquals("Camera video", recordingContentsLine(recordingContentsOf(emptyList()), null))
+        assertEquals("Camera video", recordingContentsLine(EnglishDemoStrings, recordingContentsOf(emptyList()), null))
     }
 
     // ── Live stats ───────────────────────────────────────────────────────────────────────
@@ -347,10 +349,10 @@ class ArRecordingModelTest {
                 LiveStat("1", "Surface"),
                 LiveStat("3", "Placed"),
             ),
-            liveCaptureStats(frames = 1204, metersMoved = 2.3f, surfaces = 1, placements = 3, locale = Locale.US),
+            liveCaptureStats(EnglishDemoStrings, frames = 1204, metersMoved = 2.3f, surfaces = 1, placements = 3, locale = Locale.US),
         )
-        assertEquals("Restored", liveCaptureStats(1, 0f, 2, 0, placementsLabel = "Restored")[3].label)
-        assertEquals("Frame", liveCaptureStats(1, 0f, 2, 0)[0].label)
+        assertEquals("Restored", liveCaptureStats(EnglishDemoStrings, 1, 0f, 2, 0, placementsLabel = "Restored")[3].label)
+        assertEquals("Frame", liveCaptureStats(EnglishDemoStrings, 1, 0f, 2, 0)[0].label)
     }
 
     // ── Take quality ─────────────────────────────────────────────────────────────────────
@@ -366,13 +368,13 @@ class ArRecordingModelTest {
 
     @Test
     fun `quality copy never uses AR jargon`() {
-        val lines = listOf(takeQualityLine(94, 100), takeQualityLine(41, 100), takeQualityLine(0, 0))
+        val lines = listOf(takeQualityLine(EnglishDemoStrings, 94, 100), takeQualityLine(EnglishDemoStrings, 41, 100), takeQualityLine(EnglishDemoStrings, 0, 0))
         assertTrue(lines[0].contains("94%"))
         assertTrue(lines[1].contains("may not replay"))
         val onScreen = lines + listOf(
             "INSUFFICIENT_LIGHT", "EXCESSIVE_MOTION", "INSUFFICIENT_FEATURES",
             "CAMERA_UNAVAILABLE", "BAD_STATE", "NONE",
-        ).map(::lostReasonLabel)
+        ).map { lostReasonLabel(EnglishDemoStrings, it) }
         for (text in onScreen) {
             for (jargon in listOf("tracking", "ARCore", "plane", "_")) {
                 assertFalse("'$text' contains '$jargon'", text.contains(jargon, ignoreCase = true))

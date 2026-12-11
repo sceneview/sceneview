@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos
 
 import android.content.Context
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -101,14 +102,15 @@ internal object ScanScopeStore {
  */
 @Composable
 internal fun ScanScopePage(selected: ScanScope, onSelect: (ScanScope) -> Unit, onStart: () -> Unit) {
-    StagePage(bottomBar = { StartCard(ScanScopeCopy.start(selected), onClick = onStart) }) {
+    val scanScopeCopy = ScanScopeCopy(demoStrings())
+    StagePage(bottomBar = { StartCard(scanScopeCopy.start(selected), onClick = onStart) }) {
         Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(
-                text = ScanScopeCopy.CHOOSER_TITLE,
+                text = scanScopeCopy.CHOOSER_TITLE,
                 style = Type.display.copy(color = stage.onGlass),
                 modifier = Modifier.semantics { heading() },
             )
-            Text(text = ScanScopeCopy.CHOOSER_BODY, style = Type.body.copy(color = stage.onGlassMuted))
+            Text(text = scanScopeCopy.CHOOSER_BODY, style = Type.body.copy(color = stage.onGlassMuted))
         }
         Column(
             modifier = Modifier.selectableGroup(),
@@ -124,6 +126,7 @@ internal fun ScanScopePage(selected: ScanScope, onSelect: (ScanScope) -> Unit, o
 /** One kind of scan, as a radio card: the icon in its well, what it is for, how it goes. */
 @Composable
 private fun ScopeCard(scope: ScanScope, selected: Boolean, onClick: () -> Unit) {
+    val scanScopeCopy = ScanScopeCopy(demoStrings())
     val shape = RoundedCornerShape(Radius.lg)
     Row(
         modifier = Modifier
@@ -153,8 +156,8 @@ private fun ScopeCard(scope: ScanScope, selected: Boolean, onClick: () -> Unit) 
             Icon(scope.icon, contentDescription = null, tint = if (selected) stage.onAccent else stage.onGlass)
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            Text(ScanScopeCopy.title(scope), style = Type.card.copy(color = stage.onGlass))
-            Text(ScanScopeCopy.detail(scope), style = Type.body.copy(color = stage.onGlass))
+            Text(scanScopeCopy.title(scope), style = Type.card.copy(color = stage.onGlass))
+            Text(scanScopeCopy.detail(scope), style = Type.body.copy(color = stage.onGlass))
         }
         Icon(
             imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
@@ -176,6 +179,7 @@ private val ScanScope.icon: ImageVector
 /** The primary action on the accent fill, with the privacy promise under it, as the landing's. */
 @Composable
 private fun StartCard(label: String, onClick: () -> Unit) {
+    val scanCopy = ScanCopy(demoStrings())
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -189,7 +193,7 @@ private fun StartCard(label: String, onClick: () -> Unit) {
         verticalArrangement = Arrangement.Center,
     ) {
         Text(label, style = Type.title.copy(color = stage.onAccent))
-        Text(ScanCopy.PRIVACY, style = Type.caption.copy(color = stage.onAccent.copy(alpha = MUTED_ALPHA)))
+        Text(scanCopy.PRIVACY, style = Type.caption.copy(color = stage.onAccent.copy(alpha = MUTED_ALPHA)))
     }
 }
 
@@ -199,15 +203,16 @@ private fun StartCard(label: String, onClick: () -> Unit) {
  */
 @Composable
 internal fun HomeSummaryPage(home: HomeScan, onOpenPlan: (HomeRoom) -> Unit, onScanAnother: () -> Unit) {
+    val scanScopeCopy = ScanScopeCopy(demoStrings())
     val words = rememberPlanWords()
     StagePage {
         Column(verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(
-                text = ScanScopeCopy.HOME_TITLE,
+                text = scanScopeCopy.HOME_TITLE,
                 style = Type.display.copy(color = stage.onGlass),
                 modifier = Modifier.semantics { heading() },
             )
-            Text(ScanScopeCopy.roomCount(home.rooms.size), style = Type.body.copy(color = stage.onGlassMuted))
+            Text(scanScopeCopy.roomCount(home.rooms.size), style = Type.body.copy(color = stage.onGlassMuted))
         }
         if (home.rooms.isNotEmpty()) {
             PlanSection(words.survey.rooms, testTag = HOME_ROOMS_TAG) {
@@ -216,7 +221,7 @@ internal fun HomeSummaryPage(home: HomeScan, onOpenPlan: (HomeRoom) -> Unit, onS
             }
         }
         home.rooms.forEach { room -> HomeRoomSection(room, words, onOpenPlan = { onOpenPlan(room) }) }
-        SummaryAction(Icons.Rounded.Add, ScanScopeCopy.SCAN_ANOTHER_ROOM, onClick = onScanAnother)
+        SummaryAction(Icons.Rounded.Add, scanScopeCopy.SCAN_ANOTHER_ROOM, onClick = onScanAnother)
         Text(words.survey.notice, style = Type.caption.copy(color = stage.onGlassMuted))
     }
 }
@@ -224,6 +229,7 @@ internal fun HomeSummaryPage(home: HomeScan, onOpenPlan: (HomeRoom) -> Unit, onS
 /** One room of the summary: its name and title, its plan, its figures, and Open plan. */
 @Composable
 private fun HomeRoomSection(room: HomeRoom, words: PlanWords, onOpenPlan: () -> Unit) {
+    val scanScopeCopy = ScanScopeCopy(demoStrings())
     val survey = room.survey
     Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         Text(
@@ -241,7 +247,7 @@ private fun HomeRoomSection(room: HomeRoom, words: PlanWords, onOpenPlan: () -> 
                     color = stage.accent,
                     strokeWidth = Space.xs / 2,
                 )
-                Text(ScanScopeCopy.MEASURING, style = Type.body.copy(color = stage.onGlassMuted))
+                Text(scanScopeCopy.MEASURING, style = Type.body.copy(color = stage.onGlassMuted))
             }
             return@Column
         }
@@ -252,7 +258,7 @@ private fun HomeRoomSection(room: HomeRoom, words: PlanWords, onOpenPlan: () -> 
                 Text(it, style = Type.body.copy(color = stage.onGlass))
             }
         }
-        SummaryAction(null, ScanScopeCopy.OPEN_PLAN, onClick = onOpenPlan)
+        SummaryAction(null, scanScopeCopy.OPEN_PLAN, onClick = onOpenPlan)
     }
 }
 

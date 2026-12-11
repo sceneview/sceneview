@@ -23,8 +23,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.imageResource
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.theme.md_theme_dark_surfaceContainer
-import io.github.sceneview.demo.theme.md_theme_light_surfaceContainer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -163,7 +161,7 @@ fun previewPainterFor(id: String, dark: Boolean = isSystemInDarkTheme()): Painte
                 animationSpec = SceneViewTokens.Motion.fade(),
                 label = "previewFade",
             )
-            val placeholder = if (dark) md_theme_dark_surfaceContainer else md_theme_light_surfaceContainer
+            val placeholder = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
             remember(bitmap, placeholder) {
                 PreviewPainter(bitmap?.let { BitmapPainter(it) }, placeholder, alpha, DemoPreviews.isCutout(id))
             }

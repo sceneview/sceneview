@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.luminance
@@ -19,7 +21,6 @@ import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
 import io.github.sceneview.demo.demos.internal.measureRoomSurvey
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -65,9 +66,13 @@ class MeasurePlanCardSurfaceTest {
         )
     }
 
+    private var expectedOnSurface = Color.Unspecified
+
     private fun open(darkTheme: Boolean) {
         composeRule.setContent {
             SceneViewDemoTheme(darkTheme = darkTheme) {
+                val onSurface = MaterialTheme.colorScheme.onSurface
+                SideEffect { expectedOnSurface = onSurface }
                 MeasurePlanOverlay(
                     page = page,
                     title = "Measured room",
@@ -101,7 +106,7 @@ class MeasurePlanCardSurfaceTest {
         open(darkTheme = false)
         val ground = ground()
         assertTrue("card ground $ground", ground.luminance() > 0.5f)
-        assertEquals(StageChrome.Light.onCard, valueInk())
+        assertEquals(expectedOnSurface, valueInk())
     }
 
     @Test

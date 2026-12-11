@@ -2,9 +2,6 @@
 
 package io.github.sceneview.demo.ui
 
-import io.github.sceneview.demo.telemetry.logOutboundLink
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -73,21 +70,7 @@ import io.github.sceneview.demo.hdpack.rememberHdPackStore
 fun CreditsSheet(onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val context = LocalContext.current
-    val openUrl: (String) -> Unit = { url ->
-        logOutboundLink(url)
-        // Devices without a browser (Android Go, stripped AOSP, user uninstalled
-        // Chrome) throw ActivityNotFoundException → app crashes. runCatching +
-        // toast keeps the app alive and tells the user why nothing happened. #1208
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        }.onFailure {
-            android.widget.Toast.makeText(
-                context,
-                "No browser installed to open $url",
-                android.widget.Toast.LENGTH_LONG
-            ).show()
-        }
-    }
+    val openUrl: (String) -> Unit = { url -> context.openAboutLink(url) }
 
     val bundledCredits = remember(context) {
         bundledModelCredits(context.assets.open("CREDITS.md").bufferedReader().use { it.readText() })
@@ -184,7 +167,7 @@ fun CreditsSheet(onDismiss: () -> Unit) {
                 }
                 items(hdAssets, key = { "hd-" + it.id }) { asset ->
                     CreditsRow(
-                        title = asset.title,
+                        title = if (asset.id == "yolox-tiny") stringResource(R.string.credits_object_recognition) else asset.title,
                         subtitle = stringResource(R.string.credits_hd_row_subtitle, asset.author, asset.license),
                         onOpen = { openUrl(asset.source) },
                         openDescription = stringResource(R.string.credits_hd_row_open_cd),
@@ -264,16 +247,13 @@ private fun CreditsRow(
 }
 
 /** Map an internal `SampleAssets` category key to a human-facing title. */
-private fun categoryLabel(category: String): String = when (category) {
-    "solar" -> "Solar (Orbital AR)"
-    // The Scene Gallery this group came from is gone (#4102). Every model left in it is in the
-    // Model Viewer's "Surprise me" pool (#4103); the Nile scan, shown nowhere since #4102, left
-    // the registry, and the Skovfogedegen Oak moved in when the Park dropped it.
-    "gallery" -> "Model Viewer (Surprise me)"
-    "animation" -> "Animation"
-    "park" -> "Park (Multi-model)"
-    "ar_placement" -> "AR Placement"
-    "physics" -> "Physics"
-    "materials" -> "Materials"
-    else -> category.replaceFirstChar { it.titlecase() }
-}
+@Composable
+private fun categoryLabel(category: String): String = stringResource(when (category) {
+    "solar" -> R.string.demo_ar_orbital_title
+    "gallery" -> R.string.demo_model_viewer
+    "animation", "physics" -> R.string.category_play
+    "park" -> R.string.category_view_3d
+    "ar_placement" -> R.string.category_place_ar
+    "materials" -> R.string.category_create
+    else -> R.string.credits_sheet_title
+})

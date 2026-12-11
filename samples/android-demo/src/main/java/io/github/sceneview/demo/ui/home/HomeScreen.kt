@@ -234,14 +234,16 @@ fun HomeScreen(
         DemoContainerTransform.armedId = id.takeUnless { it == "cosmos" }
         openDemo(id)
     }
-    // Featured is a shortcut; every demo also keeps its permanent catalogue row.
-    val top = remember(byId, catalogueIds) {
+    // Keep every category row; vary Featured so its shortcuts do not repeat the first card.
+    val firstCatalogueId = visible.firstOrNull()?.id
+    val top = remember(byId, catalogueIds, firstCatalogueId) {
         homeTopSections(
             featured = FEATURED_IDS.filter { it in byId && (catalogueIds == null || it in catalogueIds) },
+            firstCatalogueId = firstCatalogueId,
         )
     }
     val featuredShelf = remember(top, byId) { top.featured.mapNotNull { byId[it] } }
-    val rows = visible
+    val rows = top.catalogue(visible.map { it.id }).mapNotNull { byId[it] }
     // A header earns its row only when it separates something: a search whose results
     // all sit in one category does not get a lone header above them.
     val showSections = remember(rows) { rows.map { it.category }.distinct().size > 1 }
@@ -669,7 +671,7 @@ private fun TitleRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        IconButton(onClick = onSearchClick, modifier = Modifier.offset(x = 12.dp)) {
+        IconButton(onClick = onSearchClick) {
             Icon(
                 imageVector = Icons.Filled.Search,
                 contentDescription = stringResource(R.string.home_search),

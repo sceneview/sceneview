@@ -54,8 +54,7 @@ class HomeSceneContractTest {
                 }
             }
             val top = homeTopSections(FEATURED_IDS)
-            assertEquals(ids, top.catalogue(ids, filtered = false))
-            assertEquals(ids, top.catalogue(ids, filtered = true))
+            assertEquals(ids, top.catalogue(ids))
             for (id in LEGACY_FEATURED_DEMO_IDS) {
                 assertTrue("former page $id is missing", id in ids)
                 assertTrue(listed.single { it.id == id }.tags.isNotEmpty())
@@ -75,7 +74,7 @@ class HomeSceneContractTest {
         assertTrue(read("demos/ModelViewerDemo.kt").contains("homeState == null && modelSwapped"))
     }
 
-    @Test fun `the home dock keeps its three tools and Settings remains in overflow`() {
+    @Test fun `the home dock keeps its four tools and Settings remains in overflow`() {
         val scaffold = read("DemoScaffold.kt")
         val viewer = read("demos/ModelViewerDemo.kt")
         assertTrue(scaffold.contains("controlsItem = if (actionsMenu || onSamples != null) null"))

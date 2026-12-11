@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_surfaces_title">Rendu de surface</string>
+    <string name="demo_ar_surfaces_subtitle">Points sur les sols, tirets sur les murs, anneaux sur les plafonds</string>
+    <string name="ar_surfaces_dock_surfaces_label">Afficher les surfaces détectées</string>
+    <string name="ar_surfaces_dock_surfaces_caption">Surfaces</string>
+    <string name="ar_surfaces_status_scanning">Déplacez votre téléphone lentement : des points marquent les sols, des tirets marquent les murs.</string>
+    <string name="ar_surfaces_status_found">Appuyez sur le sol pour placer %1$s.</string>
+    <string name="ar_surfaces_status_placed">Faites glisser %1$s pour le déplacer, tournez-le pour le faire pivoter ou appuyez sur le sol pour le placer ailleurs.</string>
+    <string name="ar_surfaces_status_move">Déplacez lentement votre téléphone pour qu\'il puisse voir la pièce.</string>
+</resources>

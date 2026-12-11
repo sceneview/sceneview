@@ -346,6 +346,11 @@ DEMO_SCOPE = re.compile(r"^(?i:demo(?: app)?s?|sample apps?|website|playground|(
 MINOR_SUMMARIES = {
     "3.0": "Compose-native rewrite: the entire public API is redesigned around Jetpack Compose.",
 }
+# When the latest patch has no public highlights, describe the changes in the minor line.
+FALLBACK_MINOR_SUMMARIES = {
+    "4.15": "SceneMeshNode adds classified ARCore Streetscape Geometry meshes, alongside iOS camera modes and demo updates.",
+    "4.6": "Unified demo titles and subtitles across Android and iOS, plus fixes for material and environment loader leaks.",
+}
 # Read in CHANGELOG.md, on the category headings and the notes a page publishes.
 BREAKING = re.compile(r"(?im)^### [^\n]*(?<!non-)\bbreaking\b(?! fix)|^- (?:\*\*)?(?:Breaking\b|[^\n]*\(breaking\b)|\bno deprecated overload\b")
 REF = "\x00"
@@ -903,7 +908,7 @@ def changelog_pages(source, warn=None):
                         if b and (DEMO_SCOPE.match(plain(b)) or not re.match(r"[^:]{1,40}:\s", plain(b)))]
             options[minor] = [DEMO_ONLY + " " + brief(example, 140) for example in examples if not example[:1].islower()] + [DEMO_ONLY]
         else:
-            options[minor] = ["Maintenance and stability updates."]
+            options[minor] = [FALLBACK_MINOR_SUMMARIES.get(minor, "Maintenance and stability updates.")]
     # Each index line says something of its own: a summary that an older line already gives goes to the
     # older release, which shipped it first, and the newer line takes its next highlight.
     used, chosen = set(), {}

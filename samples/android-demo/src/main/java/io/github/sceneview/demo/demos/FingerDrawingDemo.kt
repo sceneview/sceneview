@@ -124,7 +124,7 @@ fun FingerDrawingDemo(onBack: () -> Unit, brush: FingerBrush = rememberFingerBru
     // Inspection mode (Android Studio @Preview pane, Robolectric tests): bypass the
     // Filament-backed body BEFORE any rememberEngine() call — LayoutLib ships no .so files.
     if (LocalInspectionMode.current) {
-        DemoPreviewPlaceholder(title = "Finger Drawing", onBack = onBack)
+        DemoPreviewPlaceholder(title = stringResource(R.string.demo_finger_drawing_title), onBack = onBack)
         return
     }
 

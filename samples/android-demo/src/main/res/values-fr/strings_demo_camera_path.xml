@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_camera_path_title">Trajets de caméra</string>
+    <string name="demo_camera_path_subtitle">Lire, mettre en pause et parcourir un mouvement de caméra cinématique</string>
+    <string name="camera_path_play">Lire le chemin de la caméra</string>
+    <string name="camera_path_pause">Suspendre le parcours de la caméra</string>
+    <string name="camera_path_timeline">Chronologie du trajet de la caméra</string>
+</resources>
