@@ -14,6 +14,10 @@ internal object MeshyVoyage {
     const val BEACON_HEIGHT = 0.20f
     const val WALK_SECONDS = 3f
     const val WALK_METERS = 0.25f
+    const val LANDING_SCREEN_X = 0.5f
+    const val LANDING_SCREEN_Y = 0.52f
+    const val BEACON_SIDE_METERS = 0.22f
+    const val BEACON_BEHIND_METERS = 0.10f
     const val BEACON_DELAY = 0.4f
     const val ROVER_SIZE = 0.40f
     const val EXPLORER_X = -0.38f
@@ -80,6 +84,43 @@ internal object MeshyVoyage {
 
     fun walkDistance(sinceLanding: Float, landingDuration: Float): Float =
         WALK_METERS * ((sinceLanding - landingDuration) / WALK_SECONDS).coerceIn(0f, 1f)
+
+    /** Metre-space choreography, frozen in the anchor's coordinates at placement time. */
+    data class FloorLayout(
+        val walkX: Float, val walkZ: Float,
+        val backX: Float, val backZ: Float,
+        val cameraX: Float, val cameraZ: Float,
+    ) {
+        // The GLB faces local +Z. Turning the parent leaves its authored foot origin intact.
+        val walkYaw: Float get() = yaw(walkX, walkZ)
+        fun facingYaw(distance: Float): Float = yaw(cameraX - walkX * distance, cameraZ - walkZ * distance)
+        // Back toward the landing mark (opposite the walk), then farther from the camera.
+        val beaconX: Float get() = walkX * (WALK_METERS - BEACON_SIDE_METERS) - backX * BEACON_BEHIND_METERS
+        val beaconZ: Float get() = walkZ * (WALK_METERS - BEACON_SIDE_METERS) - backZ * BEACON_BEHIND_METERS
+
+        private fun yaw(x: Float, z: Float): Float =
+            kotlin.math.atan2(x, z) * 180f / kotlin.math.PI.toFloat()
+    }
+
+    /** Camera +Z points backward; its floor perpendicular is screen-left, even on a yawed anchor. */
+    fun floorLayout(
+        backX: Float, backZ: Float, rightX: Float, rightZ: Float,
+        cameraX: Float, cameraZ: Float,
+    ): FloorLayout {
+        val backLength = kotlin.math.hypot(backX, backZ)
+        val rightLength = kotlin.math.hypot(rightX, rightZ)
+        val bx: Float
+        val bz: Float
+        if (backLength > 0.0001f) {
+            bx = backX / backLength; bz = backZ / backLength
+        } else if (rightLength > 0.0001f) {
+            // Looking straight down: the projected camera X axis still defines the frame.
+            bx = -rightZ / rightLength; bz = rightX / rightLength
+        } else {
+            bx = 0f; bz = 1f
+        }
+        return FloorLayout(-bz, bx, bx, bz, cameraX, cameraZ)
+    }
 
     fun animation(sinceLanding: Float, landingDuration: Float, waveDuration: Float): String = when {
         sinceLanding < 0f -> "Swim_Idle"

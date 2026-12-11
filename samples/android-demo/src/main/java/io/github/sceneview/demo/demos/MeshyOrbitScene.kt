@@ -44,6 +44,7 @@ internal fun MeshyOrbitScene(
     engine: Engine, modelLoader: ModelLoader, materialLoader: MaterialLoader,
     models: List<ModelInstance>, glow: MeshyGlow?, seconds: Float, focus: Int?,
     onFrame: (Long) -> Unit, onReady: (Boolean) -> Unit, onFailure: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val view = rememberFilmicView(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
@@ -80,7 +81,7 @@ internal fun MeshyOrbitScene(
             (0 until animator.animationCount).firstOrNull { animator.getAnimationName(it) == "Swim_Idle" }
         }
     }
-    Box(Modifier.fillMaxSize().background(Color(0xFF07090F))) {
+    Box(modifier.fillMaxSize().background(Color(0xFF07090F))) {
         SceneView(
             modifier = Modifier.fillMaxSize().onSizeChanged { if (it.height > 0) aspect[0] = it.width.toFloat() / it.height },
             engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
@@ -114,7 +115,7 @@ internal fun MeshyOrbitScene(
                     it.position = Position(p[0], p[1], p[2])
                     it.lookAt(Position(p[3], p[4], p[5]), upDirection = Direction(p[6], p[7], p[8]), smooth = false)
                 }
-                glow?.update(seconds, voyage.streaks, 0f)
+                glow?.update(seconds, voyage.streaks)
                 models.firstOrNull()?.animator?.let { animator ->
                     if (swimIndex != null) {
                         animator.applyAnimation(swimIndex, seconds % animator.getAnimationDuration(swimIndex).coerceAtLeast(0.1f))
@@ -160,9 +161,7 @@ internal fun MeshyOrbitScene(
                 it.levels = 6; it.resolution = 512; it.lensFlare = false
             }
         }
-        // Cosmos's warp fades its additive field; a black veil also fades the lit PBR subjects.
-        if (seconds >= MeshyVoyage.ORBIT_END) {
-            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 1f - voyage.fade)))
-        }
+        // Keep the final streak frame lit. The parent fades this whole layer only once the
+        // camera underneath has rendered, rather than fading to an empty black intermediate.
     }
 }

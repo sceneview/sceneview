@@ -2,6 +2,8 @@
 
 package io.github.sceneview.demo.demos
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -19,6 +21,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.lifecycle.Lifecycle
@@ -128,8 +131,14 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
     val floorFrame = rememberFirstFrameState(engine)
     orbitFrame.holdUntil(modelsReady && glow != null && studioReady, what = "Meshy studio")
     floorFrame.holdUntil(modelsReady && glow != null, what = "Meshy AR models")
-    val firstFrame = if (ar) floorFrame else orbitFrame
     val permission = rememberArCameraPermission()
+    val warpAlpha = remember { Animatable(1f) }
+    val revealFloor = ar && (floorFrame.sceneReady.value || !permission.granted || floorUnavailable || placementTimedOut)
+    LaunchedEffect(revealFloor) {
+        if (revealFloor) warpAlpha.animateTo(0f, tween(250))
+    }
+    // The orbit remains real content while the camera warms; do not replace it with a loading scrim.
+    val firstFrame = if (ar && warpAlpha.value == 0f) floorFrame else orbitFrame
     // Permission dialogs restore window focus; the AR cut replaces the rendering surface.
     DemoFullScreenSystemBars(capture, rehideOnFocus = true, reapplyKey = ar to permission.granted)
     val cover = rememberUpdatedState(
@@ -139,7 +148,8 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
     val issue = rememberUpdatedState(
         if (failed || modelFailed) DemoContentIssue.Failed else null
     )
-    val canAdvance = cover.value && !failed && !modelFailed && !placementTimedOut && playing && (!ar || floorRunning) &&
+    val canAdvance = cover.value && !failed && !modelFailed && !placementTimedOut && playing &&
+        (!ar || (floorRunning && floorFrame.sceneReady.value)) &&
         (!capture || seconds < end)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(canAdvance, lifecycle, ar, capture, end) {
@@ -189,7 +199,7 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
             ArCameraStagePermissionGate(permission) {
                 MeshyFloorScene(
                     engine, modelLoader, materialLoader, floorModels.takeIf { metadataValid }.orEmpty(), glow,
-                    seconds, sinceLanding, durations.first, durations.second, capture,
+                    sinceLanding, durations.first, durations.second, capture,
                     active = ar, onFrame = floorFrame.onFrame,
                     onPlacement = {
                         placed = it
@@ -201,11 +211,13 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
                 )
             }
         }
-        if (!ar) {
+        if (!ar || warpAlpha.value > 0f) {
             MeshyOrbitScene(
-                engine, modelLoader, materialLoader, orbitModels.takeIf { metadataValid }.orEmpty(), glow, seconds,
+                engine, modelLoader, materialLoader, orbitModels.takeIf { metadataValid }.orEmpty(), glow,
+                minOf(seconds, MeshyVoyage.AR_START),
                 focus.takeUnless { playing }, orbitFrame.onFrame,
                 onReady = { studioReady = it }, onFailure = { failed = true },
+                modifier = Modifier.graphicsLayer { alpha = warpAlpha.value },
             )
         }
         if (capture && (placementTimedOut ||

@@ -38,11 +38,10 @@ internal class MeshyGlow(val meshes: List<MeshyGpuMesh>, val materials: List<Mat
     val warpMaterial get() = materials[2]
     val ringMaterial get() = materials[3]
 
-    fun update(time: Float, streaks: Float, ringFade: Float) {
+    fun update(time: Float, streaks: Float) {
         skyMaterial.setParameter("time", time)
         warpMaterial.setParameter("time", time)
         warpMaterial.setParameter("intensity", streaks)
-        ringMaterial.setParameter("intensity", ringFade)
     }
 }
 

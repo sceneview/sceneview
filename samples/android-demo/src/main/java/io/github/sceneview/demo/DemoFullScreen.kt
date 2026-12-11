@@ -117,9 +117,25 @@ internal fun DemoFullScreenSystemBars(
         val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
             if (hasFocus) controller.hide(WindowInsetsCompat.Type.systemBars())
         }
-        if (rehideOnFocus) observer.addOnWindowFocusChangeListener(focusListener)
+        // AR startup and permission recovery can restore bars without another focus event.
+        // Check before drawing so a capture never paints that restored status/navigation band.
+        val drawListener = ViewTreeObserver.OnPreDrawListener {
+            val insets = ViewCompat.getRootWindowInsets(view)
+            if (view.hasWindowFocus() && (insets?.isVisible(WindowInsetsCompat.Type.statusBars()) == true ||
+                    insets?.isVisible(WindowInsetsCompat.Type.navigationBars()) == true)) {
+                controller.hide(WindowInsetsCompat.Type.systemBars())
+            }
+            true
+        }
+        if (rehideOnFocus) {
+            observer.addOnWindowFocusChangeListener(focusListener)
+            observer.addOnPreDrawListener(drawListener)
+        }
         onDispose {
-            if (rehideOnFocus && observer.isAlive) observer.removeOnWindowFocusChangeListener(focusListener)
+            if (rehideOnFocus && observer.isAlive) {
+                observer.removeOnWindowFocusChangeListener(focusListener)
+                observer.removeOnPreDrawListener(drawListener)
+            }
             controller.systemBarsBehavior = behavior
             if (barsWereShown) controller.show(WindowInsetsCompat.Type.systemBars())
         }
