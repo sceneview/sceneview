@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_pool_title">Piscine dans votre jardin</string>
+    <string name="demo_ar_pool_subtitle">Configurer une piscine creusée à l\'échelle de table 1:1 ou 1:10</string>
+    <string name="ar_pool_intro">Prévisualisez une piscine creusée taillée dans votre pelouse à l\'échelle 1:1, ou passez à une table 1:10 pour inspecter les finitions, les marches romaines et l\'éclairage nocturne à l\'intérieur sur n\'importe quelle table. Faites glisser pour déplacer et tournez pour aligner.</string>
+    <string name="ar_pool_hint">Faites glisser pour déplacer · Tournez pour aligner · Commutez 1:10 pour le dessus de table</string>
+    <string name="ar_pool_size">Taille</string>
+    <string name="ar_pool_size_option">%1$d × %2$d m</string>
+    <string name="ar_pool_dimensions">%1$d × %2$d m · %3$d m² · %4$d m³</string>
+    <string name="ar_pool_dimensions_miniature">%1$s · présenté au 1:6</string>
+    <string name="ar_pool_dimensions_tabletop">Modèle 1:10 · %1$s</string>
+    <string name="ar_pool_scale">Échelle</string>
+    <string name="ar_pool_scale_garden">Jardin 1:1</string>
+    <string name="ar_pool_scale_tabletop">Modèle 1:10</string>
+    <string name="ar_pool_scale_dock">Échelle</string>
+    <string name="ar_pool_scale_label">Mode échelle : %1$s</string>
+    <string name="ar_pool_liner">Doublure</string>
+    <string name="ar_pool_liner_white">Carrare</string>
+    <string name="ar_pool_liner_sand">Côte d\'Azur</string>
+    <string name="ar_pool_liner_gray">Basalte</string>
+    <string name="ar_pool_liner_blue">Égée</string>
+    <string name="ar_pool_coping">Pierre de couronnement</string>
+    <string name="ar_pool_coping_limestone">Calcaire</string>
+    <string name="ar_pool_coping_travertine">Travertin</string>
+    <string name="ar_pool_coping_basalt">Basalte foncé</string>
+    <string name="ar_pool_coping_dock">Pierre</string>
+    <string name="ar_pool_coping_label">Pierre de couronnement : %1$s</string>
+    <string name="ar_pool_night">Nuit</string>
+    <string name="ar_pool_night_label">Nuit, lumières de la piscine allumées</string>
+    <string name="ar_pool_night_switch">Nuit, avec LED sous-marines</string>
+</resources>

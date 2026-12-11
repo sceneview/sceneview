@@ -6,6 +6,7 @@
 
 package io.github.sceneview.demo
 
+
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
@@ -1779,7 +1780,7 @@ private fun BoxScope.DemoChrome(
                     exit = fadeOut(SceneViewTokens.Motion.fade()),
                     modifier = Modifier.matchParentSize(),
                 ) {
-                    Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize()) {
                         DemoDock(
                             items = items,
                             accent = dockAccent,
@@ -1863,6 +1864,7 @@ private fun BoxScope.DemoIdentityRow(
                         }
                     )
                 }
+                val assetSourceDescription = stringResource(R.string.ui_asset_source_1_s, sourceLabel.orEmpty())
                 GlassPill(
                     modifier = Modifier
                         .weight(1f, fill = false)
@@ -1870,7 +1872,7 @@ private fun BoxScope.DemoIdentityRow(
                             if (sourceLabel != null) {
                                 Modifier
                                     .testTag(DemoScaffoldTestTags.ASSET_SOURCE_CHIP)
-                                    .semantics { contentDescription = "Asset source: $sourceLabel" }
+                                    .semantics { contentDescription = assetSourceDescription }
                             } else Modifier
                         ),
                 ) {
@@ -1929,7 +1931,7 @@ private fun BoxScope.DemoIdentityRow(
                             .testTag(DemoScaffoldTestTags.QA_PILL),
                     ) {
                         Text(
-                            text = " QA ×",
+                            text = stringResource(R.string.ui_qa),
                             style = MaterialTheme.typography.labelSmall,
                             color = LocalStageChrome.current.onGlass,
                             maxLines = 1,

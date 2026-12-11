@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.R
+import androidx.annotation.StringRes
 import io.github.sceneview.demo.demos.internal.DebugGroup
 import io.github.sceneview.demo.demos.internal.DebugPose
 import io.github.sceneview.demo.demos.internal.ReplayLens
@@ -10,7 +12,7 @@ import io.github.sceneview.demo.demos.internal.ReplayLens
  */
 
 /** One layer row of the replay's settings sheet: the group it shows or hides, its name, and what it draws. */
-internal data class RerunLayer(val group: DebugGroup, val label: String, val hint: String)
+internal data class RerunLayer(val group: DebugGroup, @StringRes val label: Int, @StringRes val hint: Int)
 
 internal object RerunReplayControls {
     /**
@@ -19,10 +21,10 @@ internal object RerunReplayControls {
      * not listed — a room scan places none, and the row read as noise.
      */
     val layers: List<RerunLayer> = listOf(
-        RerunLayer(DebugGroup.Trail, "Camera path", "Where the phone went, stronger is later"),
-        RerunLayer(DebugGroup.Cameras, "Camera photos", "A frame every few steps, in its frustum"),
-        RerunLayer(DebugGroup.Planes, "Planes", "Floors in blue, walls in lilac"),
-        RerunLayer(DebugGroup.Points, "Points", "Everything the camera saw"),
+        RerunLayer(DebugGroup.Trail, R.string.replay_layer_path, R.string.replay_layer_path_hint),
+        RerunLayer(DebugGroup.Cameras, R.string.replay_layer_photos, R.string.replay_layer_photos_hint),
+        RerunLayer(DebugGroup.Planes, R.string.replay_layer_planes, R.string.replay_layer_planes_hint),
+        RerunLayer(DebugGroup.Points, R.string.replay_layer_points, R.string.replay_layer_points_hint),
     )
 
     /**

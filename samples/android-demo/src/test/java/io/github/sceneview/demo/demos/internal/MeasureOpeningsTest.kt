@@ -133,7 +133,7 @@ class MeasureOpeningsTest {
         assertEquals(10f, numbers.wallArea!!, 1e-4f)
         assertEquals(0.9f * 2.1f + 1f, numbers.openingsArea!!, 1e-4f)
         assertEquals(10f - 0.9f * 2.1f - 1f, numbers.netWallArea!!, 1e-4f)
-        val text = measureShareText(listOf(numbers), MeasureUnitSystem.Metric, Locale.US)
+        val text = measureShareText(listOf(numbers), MeasureUnitSystem.Metric, Locale.US, strings = EnglishDemoStrings)
         assertTrue(text, text.contains("  Area: 10.0 m²"))
         assertTrue(text, text.contains("  Doors and windows: 2.89 m²"))
         assertTrue(text, text.contains("  Net area: 7.11 m²"))
@@ -144,7 +144,7 @@ class MeasureOpeningsTest {
         val numbers = measureFigureNumbers(wallBoard().figures.last(), listOf(a, b))
         assertNull(numbers.openingsArea)
         assertNull(numbers.netWallArea)
-        assertFalse(measureShareText(listOf(numbers), MeasureUnitSystem.Metric, Locale.US).contains("Net area"))
+        assertFalse(measureShareText(listOf(numbers), MeasureUnitSystem.Metric, Locale.US, strings = EnglishDemoStrings).contains("Net area"))
     }
 
     @Test
@@ -169,9 +169,9 @@ class MeasureOpeningsTest {
         assertEquals(14f, numbers.length, 1e-4f)
         assertEquals(35f, numbers.wallArea!!, 1e-4f)
         assertEquals(30f, numbers.volume!!, 1e-4f)
-        val text = measureShareText(listOf(numbers), MeasureUnitSystem.Metric, Locale.US)
+        val text = measureShareText(listOf(numbers), MeasureUnitSystem.Metric, Locale.US, strings = EnglishDemoStrings)
         assertTrue(text, text.contains("  Volume: 30.0 m³"))
-        val imperial = measureShareText(listOf(numbers), MeasureUnitSystem.Imperial, Locale.US)
+        val imperial = measureShareText(listOf(numbers), MeasureUnitSystem.Imperial, Locale.US, strings = EnglishDemoStrings)
         assertTrue(imperial, imperial.contains("  Volume: 1059 ft³"))
     }
 

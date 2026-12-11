@@ -3,7 +3,6 @@
 package io.github.sceneview.demo.demos
 
 import io.github.sceneview.demo.demos.internal.DemoSubjects
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -347,7 +346,7 @@ private fun CameraPathTimeline(
                     .semantics { contentDescription = timelineLabel },
             )
             Text(
-                text = "${formatClock(player.seconds)} / ${formatClock(duration)}",
+                text = stringResource(R.string.ui_1_s_2_s , formatClock(player.seconds), formatClock(duration)),
                 style = SceneViewTokens.Type.caption.copy(fontFeatureSettings = TABULAR_FIGURES),
                 color = if (enabled) chrome.onGlass else chrome.onGlassMuted,
                 modifier = Modifier.padding(end = SceneViewTokens.Space.sm),

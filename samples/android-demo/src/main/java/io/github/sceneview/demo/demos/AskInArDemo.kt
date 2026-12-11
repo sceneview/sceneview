@@ -243,7 +243,8 @@ fun AskInArDemo(onBack: () -> Unit) {
     val activity = LocalActivity.current
     val context = LocalContext.current
     val proxyUrl = AskArLiveConfig.proxyUrl(context, activity?.intent)
-    val provider = remember(proxyUrl) { AskArLiveConfig.provider(proxyUrl) }
+    val answerStrings = io.github.sceneview.demo.common.demoStrings()
+    val provider = remember(proxyUrl, answerStrings) { AskArLiveConfig.provider(proxyUrl, answerStrings) }
     LaunchedEffect(proxyUrl) {
         if (proxyUrl.isNotBlank()) Log.i(LOG_TAG, "live: on ${Uri.parse(proxyUrl).host ?: "unknown"}")
     }
@@ -405,6 +406,7 @@ private fun AskInArScene(
     provider: StreamingAnswerProvider,
     liveEnabled: Boolean,
 ) {
+    val answerStrings = io.github.sceneview.demo.common.demoStrings()
     val context = LocalContext.current
     val activity = LocalActivity.current
     val state = remember { AskState() }
@@ -503,6 +505,7 @@ private fun AskInArScene(
         val reply = ScriptedAnswerProvider.answer(
             question,
             AskContext(distanceAheadMeters = state.distanceAhead, room = room),
+            answerStrings,
         )
         state.replyTyped = true
         val plan = reply.plan
@@ -1538,7 +1541,8 @@ private fun AskSuggestions(onSuggestion: (String) -> Unit) {
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(Space.sm, Alignment.CenterHorizontally),
     ) {
-        ASK_SUGGESTIONS.forEach { suggestion ->
+        ASK_SUGGESTIONS.forEach { suggestionRes ->
+            val suggestion = stringResource(suggestionRes)
             GlassSurface(
                 modifier = Modifier.clickable { onSuggestion(suggestion) },
                 shape = RoundedCornerShape(SceneViewTokens.Radius.full),
@@ -2537,8 +2541,8 @@ private val ConversationMaxHeight = Space.x4l * 2 // 192 dp
 
 /** Room questions the offline script answers well, offered as one-tap suggestions. */
 private val ASK_SUGGESTIONS = listOf(
-    "How far is that wall?",
-    "Will a 2 m sofa fit here?",
+    R.string.ask_example_1,
+    R.string.ask_example_10,
 )
 
 /** How long a question waits for ARCore to see the room before it gives up. */

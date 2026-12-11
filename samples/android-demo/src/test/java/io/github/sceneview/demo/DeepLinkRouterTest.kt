@@ -522,8 +522,8 @@ class DeepLinkRouterTest {
         // on-device fallback); 42 with Camera Path; 43 with Model Thumbnails; 44 with Matter;
         // 45 with Spatial answer; 46 with Ask in AR.
         assertEquals(
-            "Android registers 46 demos after step 0, #4603, Finger Drawing, Pool in the garden, wave 1, Camera Path, Model Thumbnails, Matter, Spatial answer and Ask in AR",
-            46,
+            "Android registers 47 demos including Product page",
+            47,
             ALL_DEMOS.size,
         )
     }

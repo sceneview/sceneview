@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ask_ar_title">Ask in AR</string>
+    <string name="demo_ask_ar_subtitle">Demandez à voix haute et la réponse s\'écrit dans la pièce</string>
+    <string name="demo_ask_ar_idle_hint">Demandez où accrocher un tableau, si un canapé rentre ici ou comment purger un radiateur</string>
+    <string name="demo_ask_ar_you">Vous</string>
+    <string name="demo_ask_ar_answerer">Ask in AR</string>
+    <string name="demo_ask_ar_listening">Écoute…</string>
+    <string name="demo_ask_ar_tracking_hint">Déplacez lentement votre téléphone pour qu\'il puisse voir la pièce</string>
+    <string name="demo_ask_ar_ask">Poser une question</string>
+    <string name="demo_ask_ar_stop">Arrêter l’écoute</string>
+    <string name="demo_ask_ar_clear">Effacer la réponse</string>
+    <string name="demo_ask_ar_no_speech">La reconnaissance vocale n\'est pas disponible sur ce téléphone. Tapez votre question ci-dessous ou essayez un exemple.</string>
+    <string name="demo_ask_ar_not_heard">Je n’ai pas compris. Appuyez sur le micro et parlez un peu plus près, ou saisissez votre question ci-dessous.</string>
+    <string name="demo_ask_ar_voice_unavailable">La voix ne fonctionne pas sur ce téléphone pour le moment. Tapez plutôt votre question ci-dessous.</string>
+    <string name="demo_ask_ar_type_hint">Tapez votre question</string>
+    <string name="demo_ask_ar_send">Envoyer la question</string>
+    <string name="demo_ask_ar_mic_denied">Autorisez le microphone pour poser une question à voix haute, ou saisissez-la ci-dessous.</string>
+    <string name="demo_ask_ar_thinking">Analyse de la pièce…</string>
+</resources>

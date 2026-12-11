@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import android.content.Context
 import android.graphics.Paint
 import android.os.Build
@@ -179,14 +180,12 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
-                        text = "How to read",
+                        text = stringResource(R.string.ui_how_to_read),
                         style = MaterialTheme.typography.titleSmall
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Raw depth samples are colored by distance (red = 0.3 m, " +
-                            "blue = 5 m). Drag the slider right to drop low-confidence " +
-                            "samples — the noise should fall away at object edges first.",
+                        text = stringResource(R.string.ui_raw_depth_samples_are_colored_by_distance_red_0_3_m_blue_5_m_drag),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -201,8 +200,7 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
                     shape = MaterialTheme.shapes.small
                 ) {
                     Text(
-                        text = "Your device doesn't support ARCore raw depth. " +
-                            "Try a Pixel 4+ / depth-capable phone.",
+                        text = stringResource(R.string.ui_your_device_doesn_t_support_arcore_raw_depth_try_a_pixel_4_depth),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(12.dp)
                     )
@@ -217,11 +215,11 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "All samples",
+                    text = stringResource(R.string.ui_all_samples),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    text = "High confidence only",
+                    text = stringResource(R.string.ui_high_confidence_only),
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -232,7 +230,7 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                text = "Confidence ≥ $confidenceThreshold / 255 · $visiblePointCount points",
+                text = stringResource(R.string.ui_confidence_1_s_255_2_s_points , confidenceThreshold, visiblePointCount),
                 style = MaterialTheme.typography.labelMedium
             )
             // Developer-only debug toggle — visible when QA mode is on. Lets QA
@@ -257,7 +255,7 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
                     shape = MaterialTheme.shapes.large
                 ) {
                     Text(
-                        text = "Computing raw depth — move slowly across a textured scene",
+                        text = stringResource(R.string.ui_computing_raw_depth_move_slowly_across_a_textured_scene),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
@@ -330,16 +328,16 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
                 // the demo; no reason at all is plain scanning.
                 val (statusText, statusTone) = when (effectiveReason) {
                     TrackingFailureReason.INSUFFICIENT_LIGHT ->
-                        "Not enough light" to DemoStatusTone.Guidance
+                        stringResource(R.string.ui_not_enough_light) to DemoStatusTone.Guidance
                     TrackingFailureReason.EXCESSIVE_MOTION ->
-                        "Moving too fast" to DemoStatusTone.Guidance
+                        stringResource(R.string.ui_moving_too_fast) to DemoStatusTone.Guidance
                     TrackingFailureReason.INSUFFICIENT_FEATURES ->
-                        "Not enough detail — point at a textured surface" to
+                        stringResource(R.string.ui_not_enough_detail_point_at_a_textured_surface) to
                             DemoStatusTone.Guidance
                     TrackingFailureReason.CAMERA_UNAVAILABLE ->
-                        "Camera unavailable" to DemoStatusTone.Blocked
+                        stringResource(R.string.ui_camera_unavailable) to DemoStatusTone.Blocked
                     TrackingFailureReason.BAD_STATE ->
-                        "AR session error" to DemoStatusTone.Blocked
+                        stringResource(R.string.ui_ar_session_error) to DemoStatusTone.Blocked
                     else -> stringResource(R.string.ar_status_scanning) to
                         DemoStatusTone.Progress
                 }

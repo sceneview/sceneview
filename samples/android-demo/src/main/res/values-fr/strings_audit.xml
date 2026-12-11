@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sample_update_available">Mise à jour disponible</string>
+    <string name="sample_update_action">Mettre à jour</string>
+    <string name="sample_update_waiting">En attente de Google Play…</string>
+    <string name="sample_update_downloading">Téléchargement de la mise à jour…</string>
+    <string name="sample_update_ready">Mise à jour prête</string>
+    <string name="sample_update_restart">Redémarrer</string>
+    <string name="sample_update_failed">Échec de la mise à jour</string>
+    <string name="sample_update_open_store">Ouvrir Google Play</string>
+    <string name="sample_update_dismiss">Fermer</string>
+    <string name="cloud_room_quality_description">Cartographie de la pièce : %1$s, %2$d sur %3$d</string>
+    <string name="geospatial_accuracy_description">Précision de la position, %1$d sur %2$d</string>
+    <string name="credits_object_recognition">Reconnaissance d’objets</string>
+    <string name="cloud_share_code">Partager le code d’ancrage</string>
+    <string name="recording_share_subject">Enregistrement AR — SceneView</string>
+    <string name="recording_share_description">Un enregistrement AR réalisé avec SceneView. Regardez-le dans une application vidéo ou rejouez-le en AR avec SceneView.</string>
+    <string name="recording_share_chooser">Partager l’enregistrement AR</string>
+    <string name="measure_share_dimensions">Partager les dimensions de l’objet</string>
+    <string name="measure_share_failed">Impossible de partager le fichier JSON. Réessayez.</string>
+    <string name="measure_depth_unavailable">Profondeur indisponible. Saisissez la dimension avec Modifier mm.</string>
+    <string name="measure_capture_failed">Impossible de mesurer ce point. Restez immobile et réessayez.</string>
+</resources>

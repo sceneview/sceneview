@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="session_recorded">Enregistré</string>
+    <string name="session_scan_file">Fichier de scan</string>
+    <string name="session_rrd_file">Fichier .rrd</string>
+    <string name="measure_report_title">Mesuré avec SceneView</string>
+    <string name="measure_report_distance">Distance %1$d</string>
+    <string name="measure_report_wall">Mur %1$d</string>
+    <string name="measure_report_room">Pièce %1$d</string>
+    <string name="measure_report_segment">"  Segment %1$d : %2$s"</string>
+    <string name="measure_report_wall_length">"  Mur %1$d : %2$s"</string>
+    <string name="measure_report_perimeter">"  Périmètre : %1$s"</string>
+    <string name="measure_report_total">"  Total : %1$s"</string>
+    <string name="measure_report_area">"  Surface : %1$s"</string>
+    <string name="measure_report_width">"  Largeur : %1$s"</string>
+    <string name="measure_report_height">"  Hauteur : %1$s"</string>
+    <string name="measure_report_openings">"  Portes et fenêtres : %1$s"</string>
+    <string name="measure_report_net">"  Surface nette : %1$s"</string>
+    <string name="measure_report_floor">"  Surface au sol : %1$s"</string>
+    <string name="measure_report_ceiling">"  Hauteur sous plafond : %1$s"</string>
+    <string name="measure_report_wall_area">"  Surface des murs : %1$s"</string>
+    <string name="measure_report_net_wall">"  Surface nette des murs : %1$s"</string>
+    <string name="measure_report_volume">"  Volume : %1$s"</string>
+    <string name="measure_report_accuracy">Les mesures AR sur téléphone sont précises à quelques centimètres près.</string>
+    <string name="measure_report_measured">mesuré</string>
+    <string name="measure_report_manual">saisi manuellement</string>
+    <string name="measure_report_object">Objet %1$s mm (L × l × H) — approximatif</string>
+</resources>

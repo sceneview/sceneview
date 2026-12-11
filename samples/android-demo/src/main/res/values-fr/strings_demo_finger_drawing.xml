@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_finger_drawing_title">Dessiner en 3D</string>
+    <string name="demo_finger_drawing_subtitle">Peignez dans l\'air, puis contournez-le</string>
+    <string name="demo_finger_drawing_explainer">Chaque trait est un tube généré dans Kotlin à partir du trajet de votre doigt et dessiné par un MeshNode. Dessinez, faites tourner la scène avec Orbite, puis dessinez à nouveau sous le nouvel angle.</string>
+    <string name="demo_finger_drawing_ar_explainer">Chaque trait est un tube généré dans Kotlin et accroché à une ancre ARCore à portée de bras devant le téléphone. Maintenez votre doigt immobile et déplacez le téléphone pour parcourir la pièce.</string>
+    <string name="demo_finger_drawing_draw_hint">Dessiner avec un doigt</string>
+    <string name="demo_finger_drawing_orbit_hint">Faites glisser pour regarder autour de votre dessin</string>
+    <string name="demo_finger_drawing_ar_draw_hint">Dessinez avec un doigt ou maintenez-le immobile et déplacez le téléphone</string>
+    <string name="demo_finger_drawing_ar_tracking_hint">Déplacez le téléphone lentement pour qu\'il trouve sa place dans la pièce</string>
+    <string name="demo_finger_drawing_ar_hidden_hint">Déplacez lentement le téléphone pour ramener votre dessin</string>
+    <string name="demo_finger_drawing_orbit">Orbite</string>
+    <string name="demo_finger_drawing_undo">Annuler</string>
+    <string name="demo_finger_drawing_clear">Effacer</string>
+    <string name="demo_finger_drawing_clear_all">Tout effacer</string>
+    <string name="demo_finger_drawing_colour">Couleur</string>
+    <string name="demo_finger_drawing_colour_coral">Corail</string>
+    <string name="demo_finger_drawing_colour_azure">Azur</string>
+    <string name="demo_finger_drawing_colour_amber">Ambre</string>
+    <string name="demo_finger_drawing_colour_mint">Menthe</string>
+    <string name="demo_finger_drawing_colour_orchid">Orchidée</string>
+    <string name="demo_finger_drawing_thickness">Épaisseur</string>
+    <string name="demo_finger_drawing_thickness_value">%1$d DP</string>
+    <plurals name="demo_finger_drawing_strokes">
+        <item quantity="one">%1$d trait</item>
+        <item quantity="other">%1$d traits</item>
+    </plurals>
+</resources>

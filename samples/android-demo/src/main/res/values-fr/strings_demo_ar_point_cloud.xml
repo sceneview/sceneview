@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_point_cloud_title">Points caractéristiques</string>
+    <string name="demo_ar_point_cloud_subtitle">Voir les points suivis par votre caméra</string>
+    <plurals name="demo_ar_point_cloud_count">
+        <item quantity="one">Point %1$d</item>
+        <item quantity="other">Points %1$d</item>
+    </plurals>
+    <plurals name="demo_ar_point_cloud_count_sparse">
+        <item quantity="one">Point %1$d · avancez lentement pour construire le cloud</item>
+        <item quantity="other">Points %1$d · avancez lentement pour construire le cloud</item>
+    </plurals>
+    <string name="demo_ar_point_cloud_move_hint">Avancez lentement pour construire le cloud</string>
+    <string name="demo_ar_point_cloud_move_hint_short">Toujours en train de numériser — continuez à avancer</string>
+    <string name="demo_ar_point_cloud_about">Chaque point est un point ARCore reconnu dans votre pièce. Les points orange sont ce que la caméra voit actuellement ; le nuage garde tout ce qu\'il a vu, alors marchez lentement et regardez la pièce se remplir.</string>
+    <string name="demo_ar_point_cloud_confident_only">Afficher uniquement les points sûrs</string>
+    <string name="demo_ar_point_cloud_confident_only_hint">Masque les points dont ARCore n\'est toujours pas sûr : moins de points, moins de bruit.</string>
+    <string name="demo_ar_point_cloud_start_over">Recommencer</string>
+</resources>
