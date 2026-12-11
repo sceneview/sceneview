@@ -180,13 +180,15 @@ jobs:
           import sys
 
           log = pathlib.Path("june-2026.log").read_text()
+          # AGP wraps its messages across lines: match on a whitespace-collapsed copy.
+          flat = re.sub(r"\s+", " ", log)
           def fail(message):
               print(f"::error::{message}")
               sys.exit(1)
 
           requirements = re.findall(
-              r"Dependency '([^'\n]+)' requires libraries and applications that depend on it to compile against version[^\n]*",
-              log,
+              r"Dependency '([^']+)' requires libraries and applications that depend on it to compile against version",
+              flat,
           )
           if not requirements:
               fail("Failed without a Filament compileSdk requirement; inspect june-2026.log.")
@@ -194,18 +196,21 @@ jobs:
           if others:
               fail("Non-Filament dependencies still raise the compileSdk floor: " + ", ".join(others))
 
-          # Compiler diagnostics can put the artifact path on the adjacent line. Inspect
-          # the entire diagnostic paragraph, including Maven paths as well as coordinates.
-          for paragraph in re.split(r"\n\s*\n", log):
-              if re.search(r"incompatible version of Kotlin|source must not be null", paragraph, re.I):
-                  if re.search(r"io[./]github[./]sceneview", paragraph):
-                      fail("SceneView still emits incompatible Kotlin metadata; inspect june-2026.log.")
+          # Kotlin 2.2 cannot read Filament's Kotlin 2.4 module or the 2.4 stdlib it pulls in.
+          # Any other module named in a Kotlin metadata error is ours to fix.
+          for line in re.findall(r"e: [^\n]*(?:incompatible version of Kotlin|source must not be null)[^\n]*", log, re.I):
+              # SceneView artifacts as Gradle resolves them (not this app's own sources, whose
+              # package is io.github.sceneview.floor).
+              if re.search(r"io\.github\.sceneview/|/(?:ar)?sceneview(?:-core)?-[0-9][^/]*\.(?:jar|aar)|(?:ar)?sceneview(?:-core)?(?:_release)?\.kotlin_module", line):
+                  fail("SceneView still emits Kotlin metadata a 2.2 compiler cannot read: " + line[:300])
+              if not re.search(r"filament|kotlin-stdlib|Class 'kotlin\.", line):
+                  fail("Unexpected Kotlin metadata error: " + line[:300])
 
           # An unrelated failed task must not be hidden by an expected Filament diagnostic.
           failed_tasks = set(re.findall(r"Execution failed for task '([^']+)'", log))
-          if failed_tasks != {":app:checkDebugAarMetadata"}:
-              fail("Failure was not limited to :app:checkDebugAarMetadata; inspect june-2026.log.")
-          print("Only Filament's compileSdk requirement blocks the June 2026 consumer, as expected.")
+          if not failed_tasks <= {":app:checkDebugAarMetadata", ":app:compileDebugKotlin"}:
+              fail("A task other than the AAR metadata check and Kotlin compile failed: " + ", ".join(sorted(failed_tasks)))
+          print("Only Filament (compileSdk 37, Kotlin 2.4 metadata and stdlib) blocks the June 2026 consumer, as expected.")
           PYTHON
 
       - name: Upload the June 2026 consumer log
