@@ -84,7 +84,7 @@
         const destinations = document.createElement('div'); destinations.className = 'app-destinations';
         for (const item of app.links) {
           if (item.logo) {
-            const image = document.createElement('img'); image.src = item.logo; image.alt = item.name; image.loading = 'lazy';
+            const image = document.createElement('img'); image.src = item.logo; image.width = item.logoWidth; image.height = item.logoHeight; image.alt = item.name; image.loading = 'lazy';
             logos.append(image);
           }
           const link = document.createElement('a'); link.href = item.url;
