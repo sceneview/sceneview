@@ -175,15 +175,15 @@ internal object MeshyVoyage {
     // World-space keys let the existing Cosmos evaluator handle the lens, roll and splines.
     val shots = listOf(
         shot(
-            key(0f, -0.40f, 0.20f, 1.25f, EXPLORER_X, 0.13f, 0f, 28f, -4f),
+            key(0f, -0.40f, 0.20f, 1.25f, EXPLORER_X, 0.13f, 0f, 28f, -4f, R.string.demo_meshy_voyage_caption_generated),
             key(4f, -0.22f, 0.18f, 1.80f, EXPLORER_X, 0.13f, 0f, 46f, 4f),
         ),
         shot(
-            key(0f, 0.44f, 0.25f, 1.05f, BEACON_X, 0.15f, BEACON_Z, 28f, 4f),
+            key(0f, 0.44f, 0.25f, 1.05f, BEACON_X, 0.15f, BEACON_Z, 28f, 4f, R.string.demo_meshy_voyage_caption_lit),
             key(4f, 0.20f, 0.23f, 1.50f, BEACON_X, 0.15f, BEACON_Z, 46f, -4f),
         ),
         shot(
-            key(0f, 0.15f, 0.65f, 3.3f, 0f, 0.13f, -0.25f, 28f, -2f),
+            key(0f, 0.15f, 0.65f, 3.3f, 0f, 0.13f, -0.25f, 28f, -2f, R.string.demo_meshy_voyage_caption_lit),
             key(4f, -0.15f, 0.60f, 3.8f, 0f, 0.13f, -0.25f, 32f, 2f),
         ),
     )
@@ -192,9 +192,11 @@ internal object MeshyVoyage {
 
     private fun shot(a: VoyageKey, b: VoyageKey) = VoyageShot(CosmosScene.Galaxy, listOf(a, b))
 
+    // The Cosmos evaluator requires a caption on each shot's first key (#5707).
+    // Meshy draws its own caption (captionRes), so these only mirror it.
     private fun key(t: Float, x: Float, y: Float, z: Float, tx: Float, ty: Float, tz: Float,
-                    focal: Float, roll: Float) = VoyageKey(
+                    focal: Float, roll: Float, @StringRes caption: Int? = null) = VoyageKey(
         at = t, anchor = VoyageAnchor.World, eye = floatArrayOf(x, y, z),
-        target = floatArrayOf(tx, ty, tz), focal = focal, roll = roll,
+        target = floatArrayOf(tx, ty, tz), focal = focal, roll = roll, caption = caption,
     )
 }
