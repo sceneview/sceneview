@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -54,8 +55,8 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.placement.extentScaledTo
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.demos.internal.DemoSubjects
-import io.github.sceneview.demo.demos.internal.PRODUCT_PAGE_LABEL_SCALE
 import io.github.sceneview.demo.demos.internal.productPageHeroRadius
+import io.github.sceneview.demo.demos.internal.productPageLabelScale
 import io.github.sceneview.demo.demos.internal.productPageMarkColors
 import io.github.sceneview.demo.demos.internal.productPagePlacement
 import io.github.sceneview.demo.demos.internal.productPageVariantLabel
@@ -117,12 +118,16 @@ fun ProductPageDemo(onBack: () -> Unit) {
                 envelope?.let { productPageHeroRadius(it, aspect, productSubject.realSizeMetres, showDimensions) }
                     ?: productSubject.realSizeMetres
             }
+            val labelScale = productPageLabelScale(radius, productSubject.realSizeMetres,
+                heroHeight.value, LocalDensity.current.fontScale)
             val ground = themedStageChrome().ground
+            // CinematicHero has no animated reframe API; apply the new radius directly.
             // CinematicHero fades its backdrop and scene into the page painted underneath.
             CinematicHero(listState = listState, height = heroHeight, profile = profile, contentRadius = radius,
                 backdrop = Brush.verticalGradient(listOf(ground, ground))) {
                 ProductPageHero(
                     variant = variant, showDimensions = showDimensions, format = centimetres,
+                    labelScale = labelScale,
                     onLoadState = { modelState = it },
                 )
             }
@@ -166,7 +171,7 @@ internal fun openProductPageInAr(displayName: String) {
 /** Content uses CinematicHero's own engine and loaders, so no second renderer is allocated. */
 @Composable
 private fun SceneScope.ProductPageHero(
-    variant: String?, showDimensions: Boolean, format: (Float) -> String,
+    variant: String?, showDimensions: Boolean, format: (Float) -> String, labelScale: Float,
     onLoadState: (ModelLoadState) -> Unit,
 ) {
     val state = rememberModelLoadState(modelLoader, productSubject.assetPath)
@@ -203,7 +208,7 @@ private fun SceneScope.ProductPageHero(
         }
         if (showDimensions && placement != null) {
             DimensionMarks(size = placement.size, labels = placement.size * productSubject.realSizeMetres,
-                format = format, labelScale = PRODUCT_PAGE_LABEL_SCALE, facing = facing,
+                format = format, labelScale = labelScale, facing = facing,
                 lineColor = colors.line, labelText = colors.text, labelBackground = colors.background)
         }
     }

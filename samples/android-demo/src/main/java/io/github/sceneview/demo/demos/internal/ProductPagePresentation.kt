@@ -43,14 +43,10 @@ internal fun productPagePlacement(bounds: Aabb): ProductPagePlacement {
     )
 }
 
-internal const val PRODUCT_PAGE_LABEL_SCALE = 0.75f
-
 /**
- * Conservative bounds about the shoe's centre, in the shared frame. DimensionMarks' furthest
- * slot is 0.07 + 0.03 + half a tag outside the box; a fully pitched billboard adds at most half
- * its diagonal (0.34 x 0.085, scaled by 0.75). 0.37 covers both, including the floor edging;
- * 0.21 above/below covers the height slot and its turned tag. Keep all corners, not a silhouette.
+ * Frame the physical box with 15% breathing room. Billboard quads are annotations, not product
+ * geometry: fitting their worst-case rotated diagonals made the shoe disappear into the hero.
  */
 internal fun productPageMarkedBounds(size: Size): Aabb = Aabb(
-    halfExtent = size / 2f + Position(0.37f, 0.21f, 0.37f),
+    halfExtent = size * (1.15f / 2f),
 )
