@@ -5,7 +5,7 @@ Start here if you are new to SceneView; the [demo app](../android-demo/) shows e
 
 ## Run it
 
-From the repository root, with a device or emulator connected:
+From the repository root, with **JDK 21** (Android Studio's bundled JBR 21 works; JDK 17 fails while compiling `sceneview-core`) and a device or emulator connected:
 
 ```bash
 ./gradlew :samples:android-starter:installDebug
