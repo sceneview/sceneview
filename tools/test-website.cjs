@@ -208,6 +208,41 @@ test('shared theme persists across site and Material and follows query, saved ch
   assert.equal(document.documentElement.dataset.theme, 'light');
 });
 
+test('pages opened on the GitHub Pages address go to the same page on sceneview.dev', () => {
+  // The web demo does not load theme.js: it carries the same lines at the top of its <head>.
+  const demo = readFileSync(resolve('samples/web-demo/site/index.html'), 'utf8');
+  const demoRedirect = demo.slice(0, demo.indexOf('/assets/analytics.js')).match(/<script>(if \(location\.hostname === 'sceneview\.github\.io'[\s\S]*?)<\/script>/)[1];
+  for (const [name, source] of [['theme.js', read('assets/theme.js')], ['the web demo', demoRedirect]]) {
+    const open = (hostname, {referrer = '', search = '?q=1', framed = false} = {}) => {
+      const replaced = [], system = {matches:false, addEventListener() {}};
+      const location = {hostname, pathname:'/docs/nodes/', search, hash:'#lights', href:'https://' + hostname + '/docs/nodes/' + search + '#lights',
+        replace:url => replaced.push(url)};
+      const window = {addEventListener() {}};
+      window.self = window;
+      window.top = framed ? {} : window;
+      runInNewContext(source, {document:{documentElement:{dataset:{}}, body:null, querySelectorAll:()=>[], addEventListener() {}, referrer},
+        location, window, localStorage:{getItem:()=>null, setItem() {}}, history:{replaceState() {}},
+        matchMedia:()=>system, URLSearchParams, URL, encodeURIComponent});
+      return replaced;
+    };
+    assert.deepEqual(open('sceneview.github.io'), ['https://sceneview.dev/docs/nodes/?q=1#lights'], name);
+    // The page that sent the visitor rides along as an origin, for analytics.js to report.
+    assert.deepEqual(open('sceneview.github.io', {referrer:'https://www.google.com/search?q=sceneview'}),
+      ['https://sceneview.dev/docs/nodes/?q=1&sv_from=https%3A%2F%2Fwww.google.com%2F#lights'], name);
+    assert.deepEqual(open('sceneview.github.io', {referrer:'https://chatgpt.com/', search:''}),
+      ['https://sceneview.dev/docs/nodes/?sv_from=https%3A%2F%2Fchatgpt.com%2F#lights'], name);
+    assert.deepEqual(open('sceneview.github.io', {referrer:'https://sceneview.github.io/docs/'}), ['https://sceneview.dev/docs/nodes/?q=1#lights'], name);
+    // An Android app that opened the link (Gmail, Discord…) is named as such; other schemes are not carried.
+    assert.deepEqual(open('sceneview.github.io', {referrer:'android-app://com.google.android.gm/', search:''}),
+      ['https://sceneview.dev/docs/nodes/?sv_from=android-app%3A%2F%2Fcom.google.android.gm%2F#lights'], name);
+    assert.deepEqual(open('sceneview.github.io', {referrer:'file:///tmp/a.html'}), ['https://sceneview.dev/docs/nodes/?q=1#lights'], name);
+    // A page shown inside another (an embed) stays where it is.
+    assert.deepEqual(open('sceneview.github.io', {framed:true}), [], name);
+    assert.deepEqual(open('sceneview.dev'), [], name);
+    assert.deepEqual(open('localhost'), [], name);
+  }
+});
+
 function fixture({ live = true, failure = new Error('HTTP 404') } = {}) {
   const classes = new Set(live ? ['is-live'] : ['is-loading']);
   const poster = { src: 'old.webp' };
@@ -688,7 +723,7 @@ test('SDK telemetry and public website analytics are disclosed separately', () =
 });
 
 test('website GA4 counts each page view without storing anything and respects browser opt-outs', () => {
-  function analyticsFixture(signals = {}, {referrer = '', href = 'https://sceneview.dev/', cookieJar = true, sent} = {}) {
+  function analyticsFixture(signals = {}, {referrer = '', href = 'https://sceneview.dev/', cookieJar = true, sent, framed = false} = {}) {
     // A document whose cookie jar lives on the prototype, like a browser's, holding the
     // two-year `_ga` cookies a visitor from before 6 December may still have.
     class Document {}
@@ -702,7 +737,10 @@ test('website GA4 counts each page view without storing anything and respects br
         else jar.set(name, pair.slice(pair.indexOf('=') + 1));
       }});
     const url = new URL(href);
-    const appended = [], events = {}, window = {location:{pathname:url.pathname, origin:url.origin, href, hostname:url.hostname}}, document = Object.assign(new Document(), {
+    const appended = [], events = {}, replaced = [], window = {location:{pathname:url.pathname, origin:url.origin, href, hostname:url.hostname, search:url.search, hash:url.hash},
+      history:{state:null, replaceState:(state, title, address) => replaced.push(address)}};
+    window.self = window; window.top = framed ? {} : window;
+    const document = Object.assign(new Document(), {
       head:{appendChild:node => appended.push(node)}, createElement:() => ({}), referrer,
       addEventListener:(type, cb) => {events[type] = cb;}, querySelectorAll:() => []
     });
@@ -710,8 +748,8 @@ test('website GA4 counts each page view without storing anything and respects br
       window.fetch = (resource, init) => sent.push({url:resource, body:init && init.body});
       signals = {...signals, sendBeacon:(url, data) => sent.push({url, body:data})};
     }
-    runInNewContext(read('assets/analytics.js'), {window, document, navigator:signals, location:window.location, URL, Date, Document, setTimeout, clearTimeout, encodeURIComponent, decodeURIComponent});
-    return {window, appended, document, navigator:signals, stored:() => [...jar].map(([name, value]) => `${name}=${value}`).join('; ')};
+    runInNewContext(read('assets/analytics.js'), {window, document, navigator:signals, location:window.location, URL, URLSearchParams, Date, Document, setTimeout, clearTimeout, encodeURIComponent, decodeURIComponent});
+    return {window, appended, document, replaced, navigator:signals, stored:() => [...jar].map(([name, value]) => `${name}=${value}`).join('; ')};
   }
   const active = analyticsFixture();
   assert.equal(active.appended.length, 1);
@@ -724,7 +762,7 @@ test('website GA4 counts each page view without storing anything and respects br
   assert.equal(config[2].cookie_expires, 1);
   assert.equal(config[2].allow_google_signals, false);
   assert.equal(config[2].page_location, 'https://sceneview.dev/');
-  assert.equal('page_referrer' in config[2], false, 'no referrer, none sent');
+  assert.equal(config[2].page_referrer, '', 'no referrer: an empty one, so the tag does not read document.referrer itself');
   // Old `_ga` cookies are expired on load; the tag's writes go nowhere and its reads get a
   // fresh random `_ga`, never an old one; other cookies pass.
   assert.equal(active.stored(), 'theme=dark');
@@ -767,6 +805,57 @@ test('website GA4 counts each page view without storing anything and respects br
     assert.equal(optedOut.appended.length, 0);
     assert.equal(optedOut.window.dataLayer, undefined);
   }
+  // A visitor sent on from the old address (theme.js) brings the origin of the page that sent
+  // them: it is reported as the referrer, and leaves the address bar before anything reads it.
+  const carriedFrom = (href, referrer, signals = {}) => {
+    const run = analyticsFixture(signals, {href, referrer});
+    const config = (run.window.dataLayer || []).find(args => args[0] === 'config');
+    return {replaced:run.replaced, referrer:config && config[2].page_referrer, location:config && config[2].page_location};
+  };
+  assert.deepEqual(carriedFrom('https://sceneview.dev/docs/?sv_from=https%3A%2F%2Fwww.google.com%2F#install', 'https://sceneview.github.io/'),
+    {replaced:['/docs/#install'], referrer:'https://www.google.com/', location:'https://sceneview.dev/docs/'});
+  assert.deepEqual(carriedFrom('https://sceneview.dev/view.html?url=a.glb&sv_from=https%3A%2F%2Fchatgpt.com%2F', 'https://sceneview.github.io/'),
+    {replaced:['/view.html?url=a.glb'], referrer:'https://chatgpt.com/', location:'https://sceneview.dev/view.html'});
+  assert.deepEqual(carriedFrom('https://sceneview.dev/docs/?sv_from=android-app%3A%2F%2Fcom.google.android.gm%2F', 'https://sceneview.github.io/'),
+    {replaced:['/docs/'], referrer:'android-app://com.google.android.gm/', location:'https://sceneview.dev/docs/'});
+  // The rest of the address is kept exactly as it was.
+  assert.deepEqual(carriedFrom('https://sceneview.dev/view.html?a=b%20c&sv_from=https%3A%2F%2Fwww.google.com%2F&debug#x', 'https://sceneview.github.io/').replaced,
+    ['/view.html?a=b%20c&debug#x']);
+  // Anything but a bare origin is dropped, and the old address sent nobody: a direct visit.
+  for (const value of ['https%3A%2F%2Fevil.example%2Fpage%3Fx%3D1', 'https%3A%2F%2Fx%5Cspam%2F', 'javascript%3Aalert(1)%2F', 'https%3A%2F%2Fuser%40evil.example%2F', '%E0%A4%A']) {
+    assert.deepEqual(carriedFrom('https://sceneview.dev/?sv_from=' + value, 'https://sceneview.github.io/'),
+      {replaced:['/'], referrer:'', location:'https://sceneview.dev/'}, value);
+  }
+  assert.deepEqual(carriedFrom('https://sceneview.dev/docs/', 'https://sceneview.github.io/docs/'),
+    {replaced:[], referrer:'', location:'https://sceneview.dev/docs/'});
+  // Only believed on arrival from the old address (or with no referrer): a link elsewhere that
+  // carries it does not change who sent the visitor.
+  assert.deepEqual(carriedFrom('https://sceneview.dev/?sv_from=https%3A%2F%2Fspam.example%2F', 'https://news.example/item?id=1'),
+    {replaced:['/'], referrer:'https://news.example/item', location:'https://sceneview.dev/'});
+  assert.deepEqual(carriedFrom('https://sceneview.dev/?sv_from=https%3A%2F%2Fwww.google.com%2F', ''),
+    {replaced:['/'], referrer:'https://www.google.com/', location:'https://sceneview.dev/'});
+  assert.deepEqual(carriedFrom('https://sceneview.dev/', 'https://news.example/item?id=1'),
+    {replaced:[], referrer:'https://news.example/item', location:'https://sceneview.dev/'});
+  // No referrer is passed as an empty one: left out, the tag would read document.referrer.
+  assert.deepEqual(carriedFrom('https://sceneview.dev/', ''), {replaced:[], referrer:'', location:'https://sceneview.dev/'});
+  assert.deepEqual(carriedFrom('https://sceneview.dev/', 'android-app://com.discord/'), {replaced:[], referrer:'android-app://com.discord/', location:'https://sceneview.dev/'});
+  // Opted out, the address is still cleaned, and nothing is sent.
+  assert.deepEqual(carriedFrom('https://sceneview.dev/?sv_from=https%3A%2F%2Fwww.google.com%2F', '', {doNotTrack:'1'}), {replaced:['/'], referrer:undefined, location:undefined});
+  // On the old address the page is about to leave for sceneview.dev, which counts it: nothing
+  // here. A page of the old address shown in a frame stays where it is, and is counted.
+  const leaving = analyticsFixture({}, {href:'https://sceneview.github.io/docs/'});
+  assert.equal(leaving.appended.length, 0);
+  assert.equal(leaving.window.dataLayer, undefined);
+  // A /go/* page there does not move on by itself: it is already on its way to sceneview.dev,
+  // whose /go/* page counts the visit and moves on. Opted out, the callback still runs.
+  let movedOn = 0;
+  leaving.window.gtag('event', 'go_redirect', {event_callback:() => movedOn++});
+  assert.equal(movedOn, 0);
+  analyticsFixture({doNotTrack:'1'}).window.gtag('event', 'go_redirect', {event_callback:() => movedOn++});
+  assert.equal(movedOn, 1);
+  const framedOld = analyticsFixture({}, {href:'https://sceneview.github.io/view.html', framed:true});
+  assert.equal(framedOld.appended.length, 1);
+  assert.equal(framedOld.window.dataLayer.find(args => args[0] === 'config')[2].page_location, 'https://sceneview.github.io/view.html');
 });
 
 test('MkDocs analytics partial honours DNT/GPC, keeps feedback and search, and leaves instant nav to GA4', () => {

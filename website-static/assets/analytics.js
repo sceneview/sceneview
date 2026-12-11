@@ -32,13 +32,46 @@
   // legacy `window.doNotTrack` / `navigator.msDoNotTrack`) and Global Privacy Control.
   // When opted out, `gtag` stays a stub that still runs `event_callback` so the /go/*
   // interstitials redirect immediately instead of waiting for their timeout.
+  // A visitor sent on from the old address (sceneview.github.io, see theme.js) carries the
+  // origin of the page that sent them in `sv_from`: it becomes the referrer reported below, and
+  // leaves the address bar before anything reads it, opted out or not. The browser's own
+  // referrer is then the old address, which sent nobody: with no `sv_from`, the visit is direct.
+  var OLD_HOST = 'sceneview.github.io';
+  var referrerHost = '';
+  try { referrerHost = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) { /* not a URL */ }
+  var cameThroughOldHost = referrerHost === OLD_HOST;
+  var carriedReferrer = '';
+  try {
+    if (/(^\?|&)sv_from=/.test(window.location.search)) {
+      var kept = [], carried = null;
+      window.location.search.slice(1).split('&').forEach(function (part) {
+        if (part.indexOf('sv_from=') === 0) { if (carried === null) carried = part.slice(8); }
+        else if (part) kept.push(part);
+      });
+      window.history.replaceState(window.history.state, '', window.location.pathname + (kept.length ? '?' + kept.join('&') : '') + window.location.hash);
+      // Believed only on arrival from the old address (or with no referrer at all), and only
+      // as a bare origin: scheme, host, and a single slash.
+      if (cameThroughOldHost || !referrerHost) {
+        var value = decodeURIComponent(carried);
+        var from = new URL(value);
+        if (/^(https?|android-app):$/.test(from.protocol) && from.host && !from.username && !from.password &&
+            from.protocol + '//' + from.host + '/' === value) carriedReferrer = value;
+      }
+    }
+  } catch (e) { /* no history, or a value that is not a URL: nothing is carried */ }
+
   var optedOut =
     navigator.doNotTrack === '1' || window.doNotTrack === '1' ||
     navigator.msDoNotTrack === '1' || navigator.globalPrivacyControl === true;
-  if (optedOut) {
+  // On the old address the page is about to leave for sceneview.dev (theme.js), which counts
+  // it: counting it here as well would count it twice.
+  var leaving = window.location.hostname === 'sceneview.github.io' && window.top === window.self;
+  if (optedOut || leaving) {
     window.gtag = function () {
       var params = arguments[2];
-      if (params && typeof params.event_callback === 'function') params.event_callback();
+      // Leaving, the page is already on its way to sceneview.dev, where a /go/* page counts
+      // its visit and moves on: moving on from here as well would race that.
+      if (!leaving && params && typeof params.event_callback === 'function') params.event_callback();
     };
     return;
   }
@@ -201,17 +234,21 @@
       cookie_expires: 1,
       page_location: here.origin + here.pathname
     };
+    // Always set: left out or empty, the tag would read `document.referrer` itself, query
+    // string included. An empty one is sent as no referrer, a direct visit (checked in Chrome).
+    page.page_referrer = '';
     try {
       if (referrer) {
         var from = new URL(referrer);
-        page.page_referrer = from.origin + from.pathname;
+        // Not `origin`: an app referrer (android-app://package/) has none.
+        page.page_referrer = from.protocol + '//' + from.host + from.pathname;
       }
-    } catch (e) { /* not a URL: the tag gets no referrer */ }
+    } catch (e) { /* not a URL: no referrer */ }
     return page;
   }
 
   gtag('js', new Date());
-  gtag('config', MEASUREMENT_ID, pageConfig(document.referrer));
+  gtag('config', MEASUREMENT_ID, pageConfig(carriedReferrer || (cameThroughOldHost ? '' : document.referrer)));
   // Pages that change without a load (the docs' instant navigation) are counted by GA4's
   // enhanced measurement on each history change, checked in Chrome: with this page's id, held
   // in memory only (privacy.html says so), and the new address, cleaned as above. A second
