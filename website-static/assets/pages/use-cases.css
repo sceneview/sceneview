@@ -39,6 +39,8 @@
 .uc-code__intro strong{font:inherit;}
 .uc-code .code-card__body pre{font:var(--web-code);font-variant-ligatures:none;}
 .uc-syn-comment{opacity:0.6;}
+:root[data-theme="light"] .uc-syn-comment{opacity:0.62;}
+@media(prefers-color-scheme:light){:root:not([data-theme="dark"]) .uc-syn-comment{opacity:0.62;}}
 .uc-fold > summary{display:flex;align-items:center;gap:var(--space-16);padding:var(--space-16) var(--space-24);cursor:pointer;list-style:none;font:var(--web-body);color:var(--text-dim);}
 .uc-fold > summary::-webkit-details-marker{display:none;}
 .uc-fold > summary::after{content:"";flex:none;margin-left:auto;width:var(--space-8);height:var(--space-8);border-right:2px solid var(--primary);border-bottom:2px solid var(--primary);transform:rotate(45deg);transition:transform var(--d-base) var(--ease);}
