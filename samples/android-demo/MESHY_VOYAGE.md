@@ -24,20 +24,32 @@ all scaffold chrome. The final card replaces the caption, keeping just one text 
 The camera warms underneath the space scene during the four-second warp. Separate orbit
 and AR model instances are loaded before the take, avoiding glTF parsing at the cut.
 The orbit content clock starts after models, textures, glow geometry and studio IBL
-have loaded. It pauses on backgrounding, at the AR cut while the camera starts / finds
-a horizontal floor, and on tracking loss. Placement records its own start instant: the
+have loaded. It pauses on backgrounding, at the AR cut while the camera starts / places
+an anchor, and on tracking loss. Placement records its own start instant: the
 landing, walk, wave, ring, beacon and card all use elapsed content time from that instant.
-The AR sequence therefore needs a textured, lit floor in view; searching never consumes
-the performance. The capture caption stays on “Jumping into your room…” until placement.
+Searching never consumes the performance. The capture caption stays on
+“Jumping into your room…” until placement, or switches to the end card on placement timeout.
 Bones and translation share this clock, so a tracking interruption consumes neither a clip
 nor the walk. The advertised frame rate is a capture target and must be measured on hardware.
 
 Interactive: the selector focuses a model and pauses the orbit. Voyage restarts the take;
-Place in AR starts the warp. Tap a tracked floor to land, then tap to add the beacon.
+Place in AR starts the warp. Tap to land, then tap to add the beacon.
 Capture mode uses the shared `findAutoPlacementSurface` / `AutoPlacementState` path:
 centre ray first, then visible tracked plane centres, with the unmodified horizontal,
 polygon, tracking and 0.25–3 m policy. There is no dwell and no placement during the warp.
-Interactive taps also satisfy `UsableSurfacePolicy`; they do not fall back to another point.
+Interactive taps first try a horizontal hit satisfying `UsableSurfacePolicy`.
+Only MeshyFloorScene enables ARCore Instant Placement (`LOCAL_Y_UP`). If the shared search
+finds no usable plane after 2.5 s of accumulated TRACKING camera time in capture mode,
+or a tap has no usable plane in interactive mode, it tries `hitTestInstantPlacement` at
+50% of viewport width / 68% of height with an approximate distance of 1.1 m.
+The first successful anchor is retained, including when its InstantPlacementPoint refines
+to FULL_TRACKING or a plane appears later. The shadow and ring remain on the anchor's
+local floor, independent of the explorer's scale and landing animation.
+If no anchor is created within 8 s of foreground AR wait, capture shows and holds the
+closing card anyway, even when the camera never tracks or supplies no frames. One
+`MeshyVoyage` warning records `camera_not_tracking`, `insufficient_tracking_time`, or
+`instant_placement_no_anchor`. This wait clock starts only once the floor is active and
+assets are ready; it excludes the warp and background time. Interactive mode has no timeout.
 The beacon appears 0.4 s after the wave ends. The card starts after at least 12 s of AR
 performance and at least 1 s with the beacon visible, then holds for 3 s. For the release
 clips this means beacon at 12 s, card at 13 s and capture freeze at 16 s after placement
@@ -56,6 +68,17 @@ animation names and durations, visor / crystal highlights without armor smear,
 chest and headlight sprite alignment, AR foot contact and measured 25 / 20 cm height,
 tracking recovery, offline cached launch, caption safe area and system-bar restoration.
 Replace the placeholder artwork only with a real frame.
+
+Second-device-take correction (Instant Placement fallback):
+
+- Pure `MeshyVoyageTest` covers the 2,499 / 2,500 ms tracking boundary, interrupted
+  tracking accumulation, interactive taps, the 7,999 / 8,000 ms foreground deadline,
+  a camera that never tracks, and suppression of both fallback and timeout after anchoring.
+- CI must run these JVM tests and build the sample; neither is run locally.
+- Replay the bundled 18 s Pixel 9 room on the Pixel 4a: verify the explorer lands without
+  a detected plane, the full landing/walk/wave/beacon sequence plays, the anchor is not
+  replaced by a later plane, and the ring/shadow stay at the local floor. Also verify the
+  end card after 8 s with no tracking, and immediate interactive tap fallback.
 
 HTTP range inspection of the supplied release confirmed the animation order, with
 `Jumping_Down` lasting 3.267 s and `Big_Wave_Hello` 5.333 s. The beacon's mesh bounds

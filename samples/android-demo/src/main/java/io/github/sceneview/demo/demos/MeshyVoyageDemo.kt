@@ -82,6 +82,7 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
     var placed by remember { mutableStateOf(false) }
     var placedAt by remember { mutableStateOf<Float?>(null) }
     var floorUnavailable by remember { mutableStateOf(false) }
+    var placementTimedOut by remember { mutableStateOf(false) }
     val ar = MeshyVoyage.act(seconds) == MeshyVoyage.Act.Floor
     // Distinct instances, preloaded before the take: switching renderers does not reparse GLBs.
     // Keep ownership outside both scenes, whose node trees may leave independently.
@@ -132,13 +133,13 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
     // Permission dialogs restore window focus; the AR cut replaces the rendering surface.
     DemoFullScreenSystemBars(capture, rehideOnFocus = true, reapplyKey = ar to permission.granted)
     val cover = rememberUpdatedState(
-        failed || modelFailed || (ar && (!permission.granted || floorUnavailable)) ||
+        (capture && placementTimedOut) || failed || modelFailed || (ar && (!permission.granted || floorUnavailable)) ||
             (modelsReady && glow != null && firstFrame.sceneReady.value && (ar || studioReady))
     )
     val issue = rememberUpdatedState(
         if (failed || modelFailed) DemoContentIssue.Failed else null
     )
-    val canAdvance = cover.value && !failed && !modelFailed && playing && (!ar || floorRunning) &&
+    val canAdvance = cover.value && !failed && !modelFailed && !placementTimedOut && playing && (!ar || floorRunning) &&
         (!capture || seconds < end)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(canAdvance, lifecycle, ar, capture, end) {
@@ -196,6 +197,7 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
                         if (!it) placedAt = null
                     }, onRunning = { floorRunning = it },
                     onUnavailable = { floorUnavailable = it },
+                    onPlacementTimeout = { placementTimedOut = true },
                 )
             }
         }
@@ -206,8 +208,10 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
                 onReady = { studioReady = it }, onFailure = { failed = true },
             )
         }
-        if (capture && cover.value && !failed && !modelFailed && !floorUnavailable && (!ar || permission.granted)) {
-            MeshyCaptureCaption(seconds, sinceLanding, cardStart, modifier = Modifier.fillMaxSize())
+        if (capture && (placementTimedOut ||
+                (cover.value && !failed && !modelFailed && !floorUnavailable && (!ar || permission.granted)))) {
+            MeshyCaptureCaption(seconds, sinceLanding, cardStart, modifier = Modifier.fillMaxSize(),
+                forceCard = placementTimedOut)
         }
     }
 }

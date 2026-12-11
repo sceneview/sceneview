@@ -9,6 +9,66 @@ import kotlin.math.sqrt
 /** No Android or Filament calls: schedule, camera table, captions and metre-scale maths. */
 class MeshyVoyageTest {
     @Test
+    fun `capture fallback requires 2500 ms of tracking rather than wall time`() {
+        var wait = MeshyVoyage.advancePlacementWait(MeshyVoyage.PlacementWait(), 3_000L, false)
+        assertEquals(3_000L, wait.elapsedMillis)
+        assertEquals(0L, wait.trackingMillis)
+        assertFalse(MeshyVoyage.instantPlacementDue(wait, true, false, false, false))
+        wait = MeshyVoyage.advancePlacementWait(wait, 2_499L, true)
+        assertFalse(MeshyVoyage.instantPlacementDue(wait, true, false, true, false))
+        // Tracking interruptions pause the allowance; they do not reset accumulated time.
+        wait = MeshyVoyage.advancePlacementWait(wait, 500L, false)
+        assertEquals(2_499L, wait.trackingMillis)
+        assertFalse(MeshyVoyage.instantPlacementDue(wait, true, false, false, false))
+        wait = MeshyVoyage.advancePlacementWait(wait, 1L, true)
+        assertEquals(6_000L, wait.elapsedMillis)
+        assertEquals(2_500L, wait.trackingMillis)
+        assertTrue(MeshyVoyage.instantPlacementDue(wait, true, false, true, false))
+        assertFalse(MeshyVoyage.instantPlacementDue(wait, true, false, false, false))
+        assertEquals(1.1f, MeshyVoyage.INSTANT_DISTANCE_METERS, 0f)
+    }
+
+    @Test
+    fun `interactive fallback is immediate on a tracking tap and never automatic`() {
+        val initial = MeshyVoyage.PlacementWait()
+        val late = MeshyVoyage.advancePlacementWait(initial, 30_000L, true)
+        assertTrue(MeshyVoyage.instantPlacementDue(initial, false, true, true, false))
+        assertFalse(MeshyVoyage.instantPlacementDue(initial, false, true, false, false))
+        assertFalse(MeshyVoyage.instantPlacementDue(late, false, false, true, false))
+        // A tap cannot bypass capture mode's tracking allowance.
+        assertFalse(MeshyVoyage.instantPlacementDue(initial, true, true, true, false))
+        assertFalse(MeshyVoyage.placementExpired(late, false, false))
+    }
+
+    @Test
+    fun `capture closes after eight seconds even if tracking or instant hits never arrive`() {
+        for (tracking in listOf(false, true)) {
+            var wait = MeshyVoyage.advancePlacementWait(MeshyVoyage.PlacementWait(), 7_999L, tracking)
+            assertFalse(MeshyVoyage.placementExpired(wait, true, false))
+            wait = MeshyVoyage.advancePlacementWait(wait, 1L, tracking)
+            assertTrue(MeshyVoyage.placementExpired(wait, true, false))
+            wait = MeshyVoyage.advancePlacementWait(wait, 1_000L, tracking)
+            assertTrue(MeshyVoyage.placementExpired(wait, true, false))
+        }
+    }
+
+    @Test
+    fun `an existing anchor disables fallback and timeout for the whole performance`() {
+        val wait = MeshyVoyage.PlacementWait(60_000L, 60_000L)
+        for (capture in listOf(false, true)) for (tracking in listOf(false, true)) {
+            assertFalse(MeshyVoyage.instantPlacementDue(wait, capture, true, tracking, true))
+            assertFalse(MeshyVoyage.placementExpired(wait, capture, true))
+        }
+    }
+
+    @Test
+    fun `placement clock ignores backwards deltas`() {
+        val wait = MeshyVoyage.PlacementWait(3_000L, 2_000L)
+        assertEquals(wait, MeshyVoyage.advancePlacementWait(wait, -100L, true))
+        assertEquals(wait, MeshyVoyage.advancePlacementWait(wait, 0L, false))
+    }
+
+    @Test
     fun `acts meet at 12 and 16 seconds while the floor has its own schedule`() {
         assertEquals(MeshyVoyage.Act.Orbit, MeshyVoyage.act(0f))
         assertEquals(MeshyVoyage.Act.Orbit, MeshyVoyage.act(11.999f))

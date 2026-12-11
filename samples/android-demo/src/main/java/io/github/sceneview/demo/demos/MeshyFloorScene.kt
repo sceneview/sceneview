@@ -3,6 +3,7 @@
 package io.github.sceneview.demo.demos
 
 import android.os.SystemClock
+import android.util.Log
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -11,9 +12,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.filament.Engine
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
@@ -49,14 +54,14 @@ import io.github.sceneview.rememberARView
 import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.toAabb
 
-/** Camera-only AR stage; real horizontal hits, no instant placement or studio backdrop. */
+/** Camera-only AR stage; usable horizontal planes first, then a persistent instant anchor. */
 @Composable
 internal fun MeshyFloorScene(
     engine: Engine, modelLoader: ModelLoader, materialLoader: MaterialLoader,
     models: List<ModelInstance>, glow: MeshyGlow?, seconds: Float, sinceLanding: Float,
     landingDuration: Float, waveDuration: Float, capture: Boolean, active: Boolean,
     onFrame: (Long) -> Unit, onPlacement: (Boolean) -> Unit, onRunning: (Boolean) -> Unit,
-    onUnavailable: (Boolean) -> Unit,
+    onUnavailable: (Boolean) -> Unit, onPlacementTimeout: () -> Unit,
 ) {
     var anchor by remember { mutableStateOf<Anchor?>(null) }
     var beaconPlaced by remember { mutableStateOf(false) }
@@ -65,6 +70,10 @@ internal fun MeshyFloorScene(
     var cameraReady by remember { mutableStateOf(false) }
     var availability by remember { mutableStateOf<ARCoreAvailability?>(null) }
     var sessionFailed by remember { mutableStateOf(false) }
+    var cameraTracking by remember { mutableStateOf(false) }
+    var wait by remember { mutableStateOf(MeshyVoyage.PlacementWait()) }
+    var placementTimedOut by remember { mutableStateOf(false) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val placement = remember { AutoPlacementState() }
     val view = rememberARView(engine)
     // Debug builds replay a recorded room (`--es ar_playback_file <path>`) for a phone on a stand.
@@ -86,6 +95,13 @@ internal fun MeshyFloorScene(
         }
     }
     val assetsReady = explorer != null && beacon != null && glow != null && !modelLoader.isLoading
+    fun instantAnchor(frame: Frame): Anchor? {
+        if (viewport.width <= 0 || viewport.height <= 0) return null
+        return runCatching {
+            frame.hitTestInstantPlacement(viewport.width * 0.5f, viewport.height * 0.68f,
+                MeshyVoyage.INSTANT_DISTANCE_METERS).firstOrNull()?.createAnchorOrNull()
+        }.getOrNull()
+    }
     fun place(frame: Frame, x: Float, y: Float) {
         if (!active || !assetsReady || anchor != null) return
         if (frame.camera.trackingState != TrackingState.TRACKING) return
@@ -97,12 +113,40 @@ internal fun MeshyFloorScene(
                 plane.isPoseInPolygon(result.hitPose), result.distance,
             )
         }
-        hit?.createAnchorOrNull()?.let { anchor = it; onPlacement(true) }
+        val placed = hit?.createAnchorOrNull() ?: if (MeshyVoyage.instantPlacementDue(
+            wait, capture = false, tapped = true, cameraTracking = true, hasAnchor = anchor != null,
+        )) instantAnchor(frame) else null
+        placed?.let { anchor = it; onPlacement(true) }
     }
 
-    LaunchedEffect(capture, active, assetsReady) {
-        if (capture && active && assetsReady) placement.requestPlacement()
-        else placement.withdrawRequest()
+    LaunchedEffect(capture, active, assetsReady, lifecycle) {
+        if (!capture || !active || !assetsReady) {
+            placement.withdrawRequest()
+            return@LaunchedEffect
+        }
+        placement.requestPlacement()
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var previous = SystemClock.uptimeMillis()
+            // This clock also runs if ARCore supplies no frames, but never in the background.
+            while (anchor == null && !placementTimedOut) {
+                withFrameNanos {
+                    val now = SystemClock.uptimeMillis()
+                    wait = MeshyVoyage.advancePlacementWait(wait, now - previous, cameraTracking)
+                    previous = now
+                    if (MeshyVoyage.placementExpired(wait, capture, anchor != null)) {
+                        placementTimedOut = true
+                        placement.withdrawRequest()
+                        val reason = when {
+                            !cameraTracking -> "camera_not_tracking"
+                            wait.trackingMillis < MeshyVoyage.INSTANT_PLACEMENT_AFTER_MS -> "insufficient_tracking_time"
+                            else -> "instant_placement_no_anchor"
+                        }
+                        Log.w("MeshyVoyage", "AR placement timed out after 8 s: $reason; showing end card")
+                        onPlacementTimeout()
+                    }
+                }
+            }
+        }
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -122,36 +166,43 @@ internal fun MeshyFloorScene(
         materialLoader = materialLoader, view = view, surfaceType = SurfaceType.TextureSurface,
         playbackDataset = playback,
         planeRenderer = !capture && anchor == null,
-        instantPlacementMode = Config.InstantPlacementMode.DISABLED,
+        instantPlacementMode = Config.InstantPlacementMode.LOCAL_Y_UP,
         sessionConfiguration = { _, config ->
+            config.instantPlacementMode = Config.InstantPlacementMode.LOCAL_Y_UP
             config.planeFindingMode = Config.PlaneFindingMode.HORIZONTAL
             config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
         },
         onARCoreAvailability = { availability = it; onUnavailable(it != null) },
         arCoreAvailabilityOverlay = { PlacementAvailabilityOverlay(it) },
-        onSessionFailed = { sessionFailed = true; onRunning(false); onUnavailable(true) },
-        onSessionResumed = { placement.cameraResumed() },
+        onSessionFailed = { sessionFailed = true; cameraTracking = false; onRunning(false); onUnavailable(true) },
+        onSessionResumed = { cameraTracking = false; placement.cameraResumed() },
         onSessionUpdated = { session, frame ->
             latestFrame = frame
+            cameraTracking = frame.camera.trackingState == TrackingState.TRACKING
             cameraReady = true
             sessionFailed = false
             onUnavailable(false)
             onFrame(frame.timestamp)
-            if (active && capture && assetsReady) {
-                val candidate = if (placement.wantsSurface) {
+            if (active && capture && assetsReady && anchor == null && !placementTimedOut) {
+                val candidate = if (cameraTracking && placement.wantsSurface) {
                     val tracked = session.getAllTrackables(Plane::class.java)
                         .filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null }
                     findAutoPlacementSurface(frame, tracked, viewport.width, viewport.height)
                 } else null
+                val instantDue = MeshyVoyage.instantPlacementDue(wait, capture, tapped = false,
+                    cameraTracking = cameraTracking, hasAnchor = anchor != null)
                 val effect = placement.onFrame(
-                    FrameInput(SystemClock.uptimeMillis(), frame.camera.trackingState == TrackingState.TRACKING,
-                        candidate != null, anchor?.trackingState?.let { it == TrackingState.TRACKING }),
-                    commit = { candidate?.createAnchor()?.let { anchor = it.anchor; true } ?: false },
+                    FrameInput(SystemClock.uptimeMillis(), cameraTracking,
+                        candidate != null || instantDue, anchor?.trackingState?.let { it == TrackingState.TRACKING }),
+                    commit = {
+                        val placed = candidate?.createAnchor()?.anchor ?: if (instantDue) instantAnchor(frame) else null
+                        placed?.let { anchor = it; true } ?: false
+                    },
                 )
                 if (effect == FrameEffect.PLACE) onPlacement(true)
             }
             onRunning(active && anchor?.trackingState == TrackingState.TRACKING &&
-                frame.camera.trackingState == TrackingState.TRACKING && explorer != null && glow != null)
+                cameraTracking && explorer != null && glow != null)
             if (anchor != null && sinceLanding >= 0f && explorer != null && clipIndex != null) {
                 val animator = explorer.animator
                 val duration = animator.getAnimationDuration(clipIndex).coerceAtLeast(0.1f)
@@ -172,11 +223,12 @@ internal fun MeshyFloorScene(
     ) {
         anchor?.let { placed ->
             AnchorNode(anchor = placed) {
+                // Both paths share the anchor's local Y=0, including instant-point refinement.
                 // The landing marker stays at the hit point while the explorer walks away.
                 if (glow != null) MeshyGlowNode(glow.ring, glow.ringMaterial)
                 Node(position = Position(0f, 0f, walk)) {
                     ContactShadow(size = Size(0.22f, 0f, 0.22f), intensity = 0.35f,
-                        context = ContactShadowContext.Floor, position = Position(0f, 0.002f, 0f))
+                        context = ContactShadowContext.Floor, position = Position(0f, 0f, 0f))
                     // This parent owns scale; the model retains its authored foot origin.
                     Node(scale = Scale(explorerScale)) {
                         explorer?.let {

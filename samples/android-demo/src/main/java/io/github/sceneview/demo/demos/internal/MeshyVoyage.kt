@@ -7,6 +7,9 @@ internal object MeshyVoyage {
     const val MIN_PERFORMANCE_SECONDS = 12f
     const val CARD_SECONDS = 3f
     const val BEACON_HOLD_SECONDS = 1f
+    const val INSTANT_PLACEMENT_AFTER_MS = 2_500L
+    const val PLACEMENT_TIMEOUT_MS = 8_000L
+    const val INSTANT_DISTANCE_METERS = 1.1f
     const val EXPLORER_HEIGHT = 0.25f
     const val BEACON_HEIGHT = 0.20f
     const val WALK_SECONDS = 3f
@@ -47,6 +50,26 @@ internal object MeshyVoyage {
     )
 
     fun showCard(sinceLanding: Float, cardStart: Float): Boolean = sinceLanding >= cardStart
+
+    /** Foreground wait is independent of the content clock, which stops before landing. */
+    data class PlacementWait(val elapsedMillis: Long = 0L, val trackingMillis: Long = 0L)
+
+    fun advancePlacementWait(wait: PlacementWait, deltaMillis: Long, cameraTracking: Boolean): PlacementWait {
+        val delta = deltaMillis.coerceAtLeast(0L)
+        return PlacementWait(wait.elapsedMillis + delta,
+            wait.trackingMillis + if (cameraTracking) delta else 0L)
+    }
+
+    /** Consult only after trying the shared usable-plane policy; never replace an anchor. */
+    fun instantPlacementDue(
+        wait: PlacementWait, capture: Boolean, tapped: Boolean,
+        cameraTracking: Boolean, hasAnchor: Boolean,
+    ): Boolean = !hasAnchor && cameraTracking &&
+        (if (capture) wait.trackingMillis >= INSTANT_PLACEMENT_AFTER_MS else tapped)
+
+    /** A camera that never tracks must still let a capture reach its closing card. */
+    fun placementExpired(wait: PlacementWait, capture: Boolean, hasAnchor: Boolean): Boolean =
+        capture && !hasAnchor && wait.elapsedMillis >= PLACEMENT_TIMEOUT_MS
 
     /** Scale the parent, never the bottom-aligned model's one-time origin offset. */
     fun heightScale(targetMeters: Float, boundsHeight: Float): Float {
