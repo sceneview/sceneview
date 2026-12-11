@@ -32,10 +32,27 @@
   // legacy `window.doNotTrack` / `navigator.msDoNotTrack`) and Global Privacy Control.
   // When opted out, `gtag` stays a stub that still runs `event_callback` so the /go/*
   // interstitials redirect immediately instead of waiting for their timeout.
+  // A visitor sent on from the old address (sceneview.github.io, see theme.js) carries the
+  // origin of the page that sent them in `sv_from`: it becomes the referrer reported below, and
+  // leaves the address bar before anything reads it, opted out or not.
+  var carriedReferrer = '';
+  try {
+    var query = new URLSearchParams(window.location.search);
+    if (query.has('sv_from')) {
+      if (/^https?:\/\/[^\/?#]+\/$/.test(query.get('sv_from'))) carriedReferrer = query.get('sv_from');
+      query.delete('sv_from');
+      var rest = query.toString();
+      window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
+    }
+  } catch (e) { /* no URLSearchParams or history: the address keeps it, nothing breaks */ }
+
   var optedOut =
     navigator.doNotTrack === '1' || window.doNotTrack === '1' ||
     navigator.msDoNotTrack === '1' || navigator.globalPrivacyControl === true;
-  if (optedOut) {
+  // On the old address the page is about to leave for sceneview.dev (theme.js), which counts
+  // it: counting it here as well would count it twice.
+  var leaving = window.location.hostname === 'sceneview.github.io' && window.top === window.self;
+  if (optedOut || leaving) {
     window.gtag = function () {
       var params = arguments[2];
       if (params && typeof params.event_callback === 'function') params.event_callback();
@@ -211,7 +228,7 @@
   }
 
   gtag('js', new Date());
-  gtag('config', MEASUREMENT_ID, pageConfig(document.referrer));
+  gtag('config', MEASUREMENT_ID, pageConfig(carriedReferrer || document.referrer));
   // Pages that change without a load (the docs' instant navigation) are counted by GA4's
   // enhanced measurement on each history change, checked in Chrome: with this page's id, held
   // in memory only (privacy.html says so), and the new address, cleaned as above. A second
