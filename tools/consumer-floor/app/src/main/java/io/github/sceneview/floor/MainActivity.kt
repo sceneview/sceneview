@@ -1,4 +1,4 @@
-package floor
+package io.github.sceneview.floor
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity

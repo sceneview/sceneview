@@ -9,9 +9,9 @@ def core = project.findProperty("core") ?: sv
 def sdk = property("sdk") as int
 def jvm = property("jvm") as String
 android {
-    namespace "floor"
+    namespace "io.github.sceneview.floor"
     compileSdk sdk
-    defaultConfig { applicationId "floor"; minSdk 24; targetSdk sdk; versionCode 1; versionName sv }
+    defaultConfig { applicationId "io.github.sceneview.floor"; minSdk 24; targetSdk sdk; versionCode 1; versionName sv }
     compileOptions {
         sourceCompatibility JavaVersion.toVersion(jvm)
         targetCompatibility JavaVersion.toVersion(jvm)
