@@ -29,6 +29,7 @@ import io.github.sceneview.demo.common.placement.PlacementAvailabilityOverlay
 import io.github.sceneview.demo.demos.internal.MeshyGlow
 import io.github.sceneview.demo.demos.internal.MeshyGlowNode
 import io.github.sceneview.demo.demos.internal.MeshyVoyage
+import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Position
@@ -58,6 +59,8 @@ internal fun MeshyFloorScene(
     var availability by remember { mutableStateOf<ARCoreAvailability?>(null) }
     var sessionFailed by remember { mutableStateOf(false) }
     val view = rememberARView(engine)
+    // Debug builds replay a recorded room (`--es ar_playback_file <path>`) for a phone on a stand.
+    val playback = rememberArPlaybackDataset()
     val explorer = models.getOrNull(0)
     val beacon = models.getOrNull(1)
     val durations = remember(explorer) {
@@ -110,6 +113,7 @@ internal fun MeshyFloorScene(
         modifier = Modifier.fillMaxSize().onSizeChanged { viewport = it },
         lifecycle = rememberHostLifecycle(), engine = engine, modelLoader = modelLoader,
         materialLoader = materialLoader, view = view, surfaceType = SurfaceType.TextureSurface,
+        playbackDataset = playback,
         planeRenderer = anchor == null,
         sessionConfiguration = { _, config ->
             config.planeFindingMode = Config.PlaneFindingMode.HORIZONTAL
