@@ -1047,6 +1047,20 @@ demos:
     parity: missing
     evidence: >-
       MeshyVoyageDemo.kt and MeshyVoyageTest.kt; on-device visual review pending.
+  - id: product-page
+    androidStatus: Working
+    iosStatus: android-only
+    reason: Scroll-driven product page is Android-only for now; iOS later.
+    category: VIEW_3D
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/ProductPageDemo.kt
+    ios: []
+    iosFiles: []
+    contract: >-
+      A bundled sneaker in CinematicHero turns as the page scrolls. Colour chips
+      apply material variants, dimensions show estimated real size in cm, and
+      See it in your room opens the same model in the existing AR placement flow.
+    parity: missing
+    evidence: ProductPageDemo.kt; no iOS screen yet.
   - id: ar-depth-of-field
     androidStatus: Working
     iosStatus: android-only

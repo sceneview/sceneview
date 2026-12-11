@@ -1,0 +1,278 @@
+package io.github.sceneview.demo.demos
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.google.android.filament.Scene
+import io.github.sceneview.CinematicCameraProfile
+import io.github.sceneview.CinematicHero
+import io.github.sceneview.DimensionMarks
+import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneScope
+import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.placement.extentScaledTo
+import io.github.sceneview.demo.common.rememberModelDemoEnvironment
+import io.github.sceneview.demo.demos.internal.DemoSubjects
+import io.github.sceneview.demo.demos.internal.productPageHeroRadius
+import io.github.sceneview.demo.demos.internal.productPageLabelScale
+import io.github.sceneview.demo.demos.internal.productPageMarkColors
+import io.github.sceneview.demo.demos.internal.productPagePlacement
+import io.github.sceneview.demo.demos.internal.productPageVariantLabel
+import io.github.sceneview.demo.theme.LocalMotionEnabled
+import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.themedStageChrome
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Scale
+import io.github.sceneview.model.animationEnvelope
+import io.github.sceneview.model.model
+import io.github.sceneview.model.restPoseBoundingBox
+import io.github.sceneview.node.Node
+import io.github.sceneview.rememberModelLoadState
+import io.github.sceneview.toAabb
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+private val productSubject = DemoSubjects.materialVariants.first()
+internal val ProductPageProfile = CinematicCameraProfile.HeroProduct
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProductPageDemo(onBack: () -> Unit) {
+    BackHandler(onBack = onBack)
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var variant by rememberSaveable { mutableStateOf<String?>(null) }
+    var showDimensions by rememberSaveable { mutableStateOf(false) }
+    var modelState by remember { mutableStateOf<ModelLoadState?>(null) }
+    val instance = (modelState as? ModelLoadState.Ready)?.instance
+    val size = remember(instance) { instance?.extentScaledTo(productSubject.realSizeMetres) }
+    val envelope = remember(instance) { instance?.model?.animationEnvelope() }
+    val variants = remember(instance) { instance?.materialVariantNames.orEmpty().toList() }
+    val motion = LocalMotionEnabled.current
+    // Infinity yields zero idle angular speed; scrolling still drives CinematicHero's camera.
+    val profile = remember(motion, showDimensions) {
+        if (motion && !showDimensions) ProductPageProfile
+        else ProductPageProfile.copy(secondsPerRevolution = Float.POSITIVE_INFINITY, elevationBobDegrees = 0f)
+    }
+    val cmFormat = stringResource(R.string.product_page_cm)
+    val productName = stringResource(R.string.product_page_name)
+    val centimetres: (Float) -> String = remember(cmFormat) {
+        { metres -> String.format(java.util.Locale.getDefault(), cmFormat, (metres * 100).roundToInt()) }
+    }
+    Scaffold(topBar = {
+        TopAppBar(
+            title = { Text(stringResource(R.string.demo_product_page_title)) },
+            navigationIcon = {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.product_page_back))
+                }
+            },
+        )
+    }) { padding ->
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
+            val heroHeight = minOf(420.dp, maxHeight * 0.6f)
+            val aspect = (maxWidth / heroHeight).toDouble()
+            val radius = remember(envelope, aspect, showDimensions) {
+                envelope?.let { productPageHeroRadius(it, aspect, productSubject.realSizeMetres, showDimensions) }
+                    ?: productSubject.realSizeMetres
+            }
+            val labelScale = productPageLabelScale(radius, productSubject.realSizeMetres,
+                heroHeight.value, LocalDensity.current.fontScale)
+            val ground = themedStageChrome().ground
+            // CinematicHero has no animated reframe API; apply the new radius directly.
+            // CinematicHero fades its backdrop and scene into the page painted underneath.
+            CinematicHero(listState = listState, height = heroHeight, profile = profile, contentRadius = radius,
+                backdrop = Brush.verticalGradient(listOf(ground, ground))) {
+                ProductPageHero(
+                    variant = variant, showDimensions = showDimensions, format = centimetres,
+                    labelScale = labelScale,
+                    onLoadState = { modelState = it },
+                )
+            }
+            LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                // Must stay transparent and first: all hero drags belong to the list.
+                item { Spacer(Modifier.fillMaxWidth().height(heroHeight)) }
+                item {
+                    ProductPageDetails(
+                        variants = variants, selectedVariant = variant ?: variants.firstOrNull(),
+                        onVariantChange = { variant = it },
+                        showDimensions = showDimensions,
+                        onDimensionsChange = { visible ->
+                            showDimensions = visible
+                            if (visible) scope.launch {
+                                if (motion) listState.animateScrollToItem(0) else listState.scrollToItem(0)
+                            }
+                        },
+                        measurements = size?.let {
+                            stringResource(R.string.product_page_measurements,
+                                centimetres(it.x), centimetres(it.y), centimetres(it.z))
+                        },
+                        ready = instance != null,
+                        loadFailed = modelState is ModelLoadState.Failed,
+                        onViewInAr = {
+                            openProductPageInAr(productName)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+internal fun openProductPageInAr(displayName: String) {
+    DemoSettings.openedModelSizeMeters = null
+    DemoSettings.openedModelDisplayName = null
+    DemoSettings.requestedModelDisplayName = displayName
+    DemoSettings.requestedRoute = "demo/ar-placement?model=${productSubject.assetPath}"
+}
+
+/** Content uses CinematicHero's own engine and loaders, so no second renderer is allocated. */
+@Composable
+private fun SceneScope.ProductPageHero(
+    variant: String?, showDimensions: Boolean, format: (Float) -> String, labelScale: Float,
+    onLoadState: (ModelLoadState) -> Unit,
+) {
+    val state = rememberModelLoadState(modelLoader, productSubject.assetPath)
+    SideEffect { onLoadState(state) }
+    val instance = (state as? ModelLoadState.Ready)?.instance
+    val placement = remember(instance) { instance?.model?.restPoseBoundingBox?.toAabb()?.let(::productPagePlacement) }
+    val colors = productPageMarkColors(MaterialTheme.colorScheme)
+    var filamentScene by remember { mutableStateOf<Scene?>(null) }
+    var root by remember { mutableStateOf<Node?>(null) }
+    val cameraScratch = remember { DoubleArray(3) }
+    val cameraPosition = remember { Position() }
+    val facing: () -> Position = remember {
+        {
+            // Same attached-view camera lookup as SplatNode; coordinates stay in world space
+            // even when CinematicHero auto-centres the model and marks together.
+            root?.collisionSystem?.view?.camera?.getPosition(cameraScratch)?.let { eye ->
+                cameraPosition.x = eye[0].toFloat()
+                cameraPosition.y = eye[1].toFloat()
+                cameraPosition.z = eye[2].toFloat()
+            }
+            cameraPosition
+        }
+    }
+    // CinematicHero does not expose an environment parameter. Its node attachment callback
+    // supplies the scene to a global IBL probe, without replacing the hero or changing the SDK.
+    Node(scale = Scale(productSubject.realSizeMetres), apply = {
+        root = this
+        onAddedToScene = { filamentScene = it }
+        onRemovedFromScene = { filamentScene = null }
+    }) {
+        if (instance != null && placement != null) {
+            ModelNode(modelInstance = instance, scale = placement.modelScale,
+                position = placement.modelPosition, autoAnimate = false)
+        }
+    }
+    if (showDimensions && placement != null) key(labelScale) {
+        // A scene-root sibling re-arms CinematicHero's auto-centre pass when marks appear or
+        // their text size changes. Its union now includes the right-hand tags, rather than
+        // retaining the shoe-only pivot latched before the nested marks were added.
+        Node(scale = Scale(productSubject.realSizeMetres)) {
+            DimensionMarks(size = placement.size, labels = placement.size * productSubject.realSizeMetres,
+                format = format, labelScale = labelScale, facing = facing,
+                lineColor = colors.line, labelText = colors.text, labelBackground = colors.background)
+        }
+    }
+    val environment = rememberModelDemoEnvironment(environmentLoader)
+    filamentScene?.let { ReflectionProbeNode(filamentScene = it, environment = environment) }
+    LaunchedEffect(instance, variant, environment) {
+        instance?.let { model ->
+            val names = model.materialVariantNames
+            val index = variant?.let(names::indexOf)?.takeIf { it >= 0 } ?: 0
+            if (names.isNotEmpty()) model.applyMaterialVariant(index)
+        }
+        root?.requestRender()
+    }
+}
+
+/** Hoisted controls can be exercised on the JVM without creating a Filament engine. */
+@Composable
+internal fun ProductPageDetails(
+    variants: List<String>, selectedVariant: String?, onVariantChange: (String) -> Unit,
+    showDimensions: Boolean, onDimensionsChange: (Boolean) -> Unit,
+    measurements: String?, ready: Boolean, loadFailed: Boolean, onViewInAr: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
+            .padding(SceneViewTokens.Space.lg),
+        verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.lg),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
+            Text(stringResource(R.string.product_page_name), style = MaterialTheme.typography.headlineMedium)
+            Text(stringResource(R.string.product_page_description), style = MaterialTheme.typography.bodyLarge)
+        }
+        if (!ready) Text(stringResource(if (loadFailed) R.string.product_page_load_failed else R.string.product_page_loading))
+        Column {
+            Text(stringResource(R.string.product_page_colour), style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
+                variants.forEach { name ->
+                    FilterChip(selected = name == selectedVariant, onClick = { onVariantChange(name) },
+                        label = { Text(productPageVariantLabel(name)) })
+                }
+            }
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(SceneViewTokens.Space.md), verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
+                Text(stringResource(R.string.product_page_size), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.product_page_size_note), style = MaterialTheme.typography.bodyMedium)
+                measurements?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    val label = stringResource(R.string.product_page_dimensions)
+                    Text(label, modifier = Modifier.weight(1f))
+                    Switch(checked = showDimensions, onCheckedChange = onDimensionsChange, enabled = ready,
+                        modifier = Modifier.semantics { contentDescription = label })
+                }
+            }
+        }
+        Text(stringResource(R.string.product_page_ar_description), style = MaterialTheme.typography.bodyLarge)
+        Button(onClick = onViewInAr, enabled = ready, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.product_page_ar))
+        }
+    }
+}
