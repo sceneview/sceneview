@@ -1,8 +1,9 @@
 {#-
   Override MkDocs Material's Google Analytics integration so every docs page uses
-  `/assets/analytics.js` (which honours Do Not Track & Global Privacy Control and keeps
-  analytics storage denied), while preserving the feedback widget, search blur and
-  instant-navigation page updates through `window.gtag` (a no-op stub when opted out).
+  `/assets/analytics.js` (which honours Do Not Track & Global Privacy Control and stores
+  nothing on the device), while preserving the feedback widget and search blur through
+  `window.gtag` (a no-op stub when opted out). Instant-navigation pages are counted by GA4's
+  enhanced measurement on each history change; a second `config` call would send nothing.
 -#}
 <script src="/assets/analytics.js"></script>
 <script id="__analytics">
@@ -35,14 +36,6 @@ function __md_analytics() {
           });
         }
         feedback.hidden = false;
-      });
-    }
-    if (typeof location$ !== "undefined" && location$.subscribe) {
-      location$.subscribe(function (loc) {
-        emit("config", property, {
-          page_path: loc.pathname,
-          page_location: (loc.origin || window.location.origin) + loc.pathname
-        });
       });
     }
   });

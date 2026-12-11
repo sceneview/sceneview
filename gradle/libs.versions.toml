@@ -29,6 +29,8 @@ kotlinMath = "1.8.0"
 # at runtime. See arsceneview/docs/JETPACK-XR-INTEGRATION.md for the
 # integration approach and slicing plan (issue #1738).
 jetpackXrArCore = "1.1.0-alpha02"
+jetpackXrSceneCore = "1.0.0"
+jetpackXrCompose = "1.0.0-rc01"
 
 # Filament 1.77.3 — must match the material-binary version (MATERIAL_VERSION 77)
 # of the .filamat files committed under sceneview/src/main/assets/materials/ and
@@ -236,6 +238,8 @@ arcore = { group = "com.google.ar", name = "core", version.ref = "arCore" }
 # this themselves; arsceneview/ wires it as compileOnly so non-XR apps don't
 # pull it. See arsceneview/docs/JETPACK-XR-INTEGRATION.md (#1738).
 androidx-xr-arcore = { group = "androidx.xr.arcore", name = "arcore", version.ref = "jetpackXrArCore" }
+androidx-xr-scenecore = { group = "androidx.xr.scenecore", name = "scenecore", version.ref = "jetpackXrSceneCore" }
+androidx-xr-compose = { group = "androidx.xr.compose", name = "compose", version.ref = "jetpackXrCompose" }
 
 # Fuel (HTTP client)
 fuel = { group = "com.github.kittinunf.fuel", name = "fuel", version.ref = "fuel" }

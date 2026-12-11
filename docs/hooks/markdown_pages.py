@@ -24,6 +24,11 @@ def on_page_read_source(page, config, **kwargs):
     if not filament_web:
         raise ValueError("filamentWeb missing from gradle/libs.versions.toml")
     content = content.replace("{{ filament_web_version }}", filament_web.group(1))
+    if "{{ play_services_location_version }}" in content:
+        location = re.search(r'^playServicesLocation\s*=\s*"([^"]+)"', toml, re.MULTILINE)
+        if not location:
+            raise ValueError("playServicesLocation missing from gradle/libs.versions.toml")
+        content = content.replace("{{ play_services_location_version }}", location.group(1))
     if page.file.src_uri == "contributing.md":
         content = re.sub(r"\]\(([^ )]+)\)", lambda m: m[0] if re.match(r"(?:[a-z][\w+.-]*:|/|#)", m[1]) else f"](https://github.com/sceneview/sceneview/blob/main/{m[1]})", content)
     return content
@@ -142,7 +147,93 @@ FRAGMENT_WORDS = 3
 TOOLING = re.compile(r"\b[\w-]+\.(?:sh|py|yml|mjs|cjs)\b|\.github/|\bactions/[\w-]+|\[skip ci\]|\bCI Gate\b|\bgh pr\b")
 # Prices, plans and payments are not release highlights: the paid MCP gateway of 4.0 is gone,
 # and support goes through Open Collective and GitHub Sponsors.
-COMMERCIAL = re.compile(r"\bStripe\b|\bcheckout\b|\bbilling\b|\bpricing\b|\bpaid[- ]tiers?\b|\bPro tier\b|\bFREE_TOOLS\b|\bmcp-gateway\b|\bMCP Gateway\b|\b(?:the|hosted) gateway\b|\bpurchases?\b|\bpayments?\b|\btips? fund\b|[$€£]\s?\d|\d\s?[€£]", re.I)
+COMMERCIAL = re.compile(r"\bStripe\b|\bpaid support\b|\bcheckout\b|\bbilling\b|\bpricing\b|\bpaid[- ]tiers?\b|\bPro tier\b|\bFREE_TOOLS\b|\bmcp-gateway\b|\bMCP Gateway\b|\b(?:the|hosted) gateway\b|\bpurchases?\b|\bpayments?\b|\btips? fund\b|[$€£]\s?\d|\d\s?[€£]", re.I)
+# The website (sceneview.dev: its home page, playground, docs site and marketing pages) is not the SDK, and a note
+# about how it looks or reads is not a release highlight. The domain is the website only on its own: "mcp.sceneview.dev"
+# is the MCP server, and a link target is not read (see website()).
+WEBSITE = (r"(?:\b(?:web ?site|site's|site-wide|home ?page|landing[- ]page|playground|docs site|website-static|dragon canvas)\b"
+           r"|(?<![\w.])`?(?:https?://)?sceneview\.(?:dev|github\.io)\b)")
+# A note on what the website says about privacy (its policy, consent, cookies, telemetry) is for every
+# visitor and every app that ships the SDK: it is never a note on the website's presentation (see privacy()).
+PRIVACY = re.compile(r"\b(?:privacy|consent|telemetry|cookies?|personal data|GDPR)\b", re.I)
+# A privacy page, banner or button is an element of the page ("the cookie consent banner has rounded corners"),
+# unless the note says what happens to the data ("the consent dialog asks once and remembers a refusal"): a fact word
+# that governs data, within three words ("lists every cookie", "says what the SDK collects"), data that is collected,
+# stored or sent ("no event is sent until it is on"), or a page that tracks. "The cookie banner lists its buttons in
+# one row" and "the privacy page stores its scroll position" are about the page.
+PRIVACY_UI = re.compile(r"\b(?:privacy|consent|telemetry|cookies?)\s+(?:\w+\s+)?(?:banners?|pages?|links?|buttons?|dialogs?"
+                        r"|prompts?|pop-?ups?|modals?|bars?|icons?|toggles?)\b", re.I)
+PRIVACY_DATA = (r"(?:cookies?|data|analytics|events?|identifiers?|(?-i:IDs?|IP)|visits?|visitors?|consent|choices?|refusals?"
+                r"|answers?|preferences?|telemetry|tracking|logs?|accounts?|third[- ]part(?:y|ies)|anything|nothing|what|which)\b")
+PRIVACY_FACT = re.compile(r"\b(?:collect\w*|stor(?:e|es|ed|ing|age)|asks?|asked|sends?|sent|shar(?:e|es|ed|ing)|tracks?|tracked"
+                          r"|remember\w*|refus\w*|accept\w*|declin\w*|delet\w*|retain\w*|anonymi\w*|records?|recorded|lists?"
+                          r"|listed|names|says|explains?|describes?)(?:\s+(?!(?:and|or|but)\b)[\w'-]+){0,3}?\s+" + PRIVACY_DATA
+                          + r"|\b" + PRIVACY_DATA + r"\s+(?:is|are|was|were|gets?|stays?)\s+(?:not\s+|never\s+|only\s+|no longer\s+)?"
+                          r"(?:collected|stored|sent|shared|tracked|remembered|recorded|logged|kept|retained|deleted|anonymi\w+)"
+                          r"|\bsets? (?:no )?cookies?\b|\btrack(?:s|ed)\b|\b(?:not|never|no longer)\s+tracks?\b|\bopt(?:s|ed)?[- ](?:in|out)\b|\bnothing is\b", re.I)
+# An API name in a code span makes a note one about the SDK, whatever address it names: "`DEFAULT_IBL_URL` now points
+# at sceneview.dev". A type with a case change in its name ("`ARSceneView`", "`HDRLoader`", "`SceneView { }`"), a
+# member of a type ("`Node.worldScale`"), a nested type ("`View.BloomOptions`", "`Texture.Builder()`"), a constant, a
+# camelCase member ("`loadModel()`"), a call ("`engine.destroy()`"), a qualified name ("`io.github.sceneview.Scene`")
+# or one capitalized word with a call, a block or type arguments ("`Scene { }`", "`Box(1f)`", "`Node<T>`"). A UI
+# label ("`Get started`", "`Playground`", "`Open {model}`", "`Home<br>`") or a file ("`Three.js`", "`Three.JS`") is
+# not one.
+FILE_TYPES = r"(?:js|mjs|cjs|ts|kt|kts|swift|glb|gltf|usdz|ktx|hdr|png|jpe?g|webp|svg|html?|css|json|md|txt|py|sh|ya?ml|xml)"
+API_NAME = re.compile(r"`(?:[A-Z][A-Za-z0-9]*?(?:[a-z0-9][A-Z]|[A-Z][a-z])\w*|[A-Z][A-Z0-9]*_[A-Z0-9_]+|[a-z][a-z0-9]*[A-Z]\w*"
+                      r"|[A-Z]\w*\.(?!" + FILE_TYPES + r"\b)[a-z]\w*|[A-Z]\w*\.(?!(?i:" + FILE_TYPES + r")\b)[A-Z]\w*"
+                      r"|[A-Z][a-z0-9]*(?=\s?\{(?:\s[^`]*)?\}|\([^`)]*\)|<(?:(?:in|out)\s)?[A-Z])"
+                      r"|[a-z]\w*(?:\.\w+)+\(\)|[a-z]\w*(?:\.[a-z]\w*)*\.[A-Z]\w*)"
+                      r"(?:\(\))?(?:\s?\{[^`]*|\([^`]*|<[^`]*|\.(?!" + FILE_TYPES + r"\b)[A-Za-z_][^`]*)?`")
+# The start of a note whose subject is the website: "Website: …", "The website's home hero film …", "Old website
+# addresses …", "A website page …", "Rebuild the static website …", "Bring back the website's … pages",
+# "Refreshed sceneview.dev with …".
+WEBSITE_SUBJECT = re.compile(r"(?:[a-z]+(?: back)? )?(?:(?:the|a|an|old) )?(?:(?:static|main) )?" + WEBSITE, re.I)
+# What a developer uses on the web is not the website's presentation: the web SDK and its viewer (not Google's
+# model-viewer), the routes that open, embed or replay a model (/view, /open, /embed, /preview, /rerun and its AR
+# session page), the docs and API reference routes, the MCP server, llms.txt, code snippets, examples and code tabs,
+# and SceneView in Claude Artifacts. A note that names one stays, wherever it is (see website()).
+TOOL = re.compile(r"\bsceneview\.js\b|\bsceneview-web\b|\bSceneView Web\b|<?\bscene-view\b|(?<!model-)\bviewers?\b|\bembeds?\b"
+                  r"|\bAR session (?:page|viewer)\b|\bAPI reference\b"
+                  r"|(?:sceneview\.(?:dev|github\.io)|(?<![\w.]))/(?:view|open|embed|preview|rerun|docs|api)\b"
+                  r"|\bMCP\b|\bllms\.txt\b|\bsnippets?\b|\bcode tabs?\b|\bexamples?\b|\bClaude Artifacts?\b", re.I)
+# A note that names the website and one of these is also about the SDK, its apps or its docs ("Fixed CDN versions in
+# README and website", "on the website and in the Android demo") and stays; so does a website note whose scope or
+# subject names one ("Website and README: …", "Website and docs code examples …"). "Demo pages" and "demo
+# galleries" are the website's.
+PRODUCT = re.compile(r"\b(?:README|demo(?:s|'s)?(?!\s+(?:pages?|galler(?:y|ies))\b)|apps?|samples?|Android|iOS|macOS|visionOS"
+                     r"|Flutter|React Native|SDK|API|librar(?:y|ies)|modules?|agents?|Maven|npm|Kotlin|Swift\w*|Compose|ARCore"
+                     r"|ARKit)\b", re.I)
+DOCS = re.compile(r"\b(?:docs?|documentation|guides?|cookbook|recipes?|codelabs?|KDoc)\b(?! site)", re.I)
+# Design detail says nothing to a developer: typefaces, the palette's own names ("ink" on "paper"), design tokens,
+# color roles, state layers and lengths in CSS pixels. Read only in the prose of a demo app or website note
+# (showcase()), never in a code span: "`TextNode` accepts custom typefaces" and "strokes use `androidx.ink`" are API.
+DESIGN = re.compile(r"\b(?:Newsreader|Inter|Roboto(?: Flex| Serif)?|Google Sans(?: Flex)?|SF Pro|Space Grotesk|Instrument Serif"
+                    r"|Fraunces|Geist)\b(?!-)|\b(?:typefaces?|display titles|downloadable fonts?|font fallbacks?)\b|\bink\b|\bon paper\b"
+                    r"|\bdesign tokens?\b|\bcolou?r roles\b|\bstate layers\b|\d\s?px\b")
+# A design token is a kebab-case name ("new `motion-handover` token"), not an API value ("an `Authorization` token").
+TOKEN = re.compile(r"`[a-z]+(?:-[a-z]+)+` tokens?\b")
+# A named look ('a new "Atelier" look', 'the "Night" theme') loses its name: "a new look", "the theme".
+NAMED_LOOK = re.compile(r"(?:\bnew )?\"[A-Z]\w*\" (look|theme)\b")
+# Words only a design note uses: a named look and the palette's own names ("ink primary actions on paper"). A note
+# without a scope that uses them is the demo's or the website's (see showcase()), not the library's.
+# Read only in a note without a code span or a type name: "`StrokeNode` keeps its ink on a tracking loss" is API.
+DESIGN_VOICE = re.compile(r"\"[A-Z]\w*\" (?:look|theme)\b|\bink (?:primary|on)\b|\bon paper\b|\bdesign tokens?\b|\bcolou?r roles\b"
+                          r"|\bstate layers\b")
+# A length or a time in a parenthesis ("(it started at 570 px, now 360 px)", "(up to 2 ms)"), how long a glitch
+# lasted ("for ~85 ms") and the viewport widths a layout fix was checked at ("between 601 and 720 px") are the
+# maintainers' measurements. A before/after figure ("in 150 ms instead of 350 ms") is the change itself, and a default
+# or a bound ("(default 250 ms)", "(minimum 12 dp)") is what a developer sets: both stay.
+MEASURE = re.compile(r"\d\s?(?:px|ms|dp)\b")
+BOUND = re.compile(r"\b(?:default|minimum|maximum|min|max)\b", re.I)
+DURATION = re.compile(r"\s+(?:for (?:~\s?|about |up to )?|between \d+(?:\s?(?:px|dp))? and )\d[\d.]*\s?(?:ms|px|dp)\b")
+# A scope that names a demo app or the website: its notes may carry design detail (see showcase()).
+SHOWCASE = re.compile(r"\b(?:demo(?:s|'s)?|android-demo|ios-demo|samples?|3D Scan)\b|" + WEBSITE, re.I)
+# A note about the library names it: a code span, a platform, a CamelCase type (see showcase() for platforms).
+PLATFORM = re.compile(r"\b(?:Android|iOS|macOS|visionOS)\b")
+LIBRARY = re.compile(r"`|\b(?:SDK|API|librar(?:y|ies)|modules?|Android|iOS|macOS|visionOS|Kotlin|Swift\w*|Compose|ARCore|ARKit"
+                     r"|Filament)\b|\b[A-Z][a-z]+[A-Z]\w*\b")
+# A first word that stays in lower case: a package, a tool or a module ("npm", "sceneview-web", "llms.txt").
+LOWERCASE_NAME = re.compile(r"(?:npm|adb|arcore|react-native|model-viewer|gradle\w*|sceneview\S*|arsceneview\S*|mcp\S*|[\w-]+-demo)\b")
 # Companies are named only with public evidence that their app ships SceneView (a checked store
 # build, a public build file or a Maven Central POM). Lenskart ships Sceneform Maintained, Safie's
 # evidence is a public talk, and Arte, Lascade (SmartRuler) and Forty rest on their teams' word:
@@ -160,6 +251,23 @@ PUBLIC_WORDING = (
     (re.compile(r" after a full QA pass:"), ":"),
     # Other viewers did open .3mf (three.js has a 3MF loader), so the claim stays out of the highlights.
     (re.compile(r", that nothing on Android or the web could view"), ""),
+    # Notes written for the maintainers judged the old state ("honest", "lying", "truthful") or named an internal
+    # pass or tier; the page says what changed.
+    (re.compile(r"\s+honestly\b"), ""),
+    (re.compile(r"\bdocumented truthfully\b"), "documented correctly"),
+    (re.compile(r"\bthe truthful version\b"), "the real version"),
+    (re.compile(r"\bthe honest-subset notes\b"), "the notes on what each port supports"),
+    (re.compile(r"\bthe honest (platform matrix)\b"), r"the \1"),
+    (re.compile(r"\ban honest, user-facing line\b"), "a clear, user-facing line"),
+    (re.compile(r"\b([Hh])onest ((?:capability|demo-status) badges)\b"), lambda m: ("A" if m[1] == "H" else "a") + "ccurate " + m[2]),
+    (re.compile(r"\bdocumentation is now honest\b"), "documentation is now accurate"),
+    (re.compile(r"\band Save to Photos is honest\b"), "and after Save to Photos the controls no longer offer the moved file"),
+    (re.compile(r"^Honest unavailable state, no fake success\."), "A clear unavailable state instead of a fake success."),
+    (re.compile(r"^Honest gap, stated\b"), "Known gap, stated"),
+    (re.compile(r"\bStrip lying\b"), "Remove inaccurate"),
+    (re.compile(r" — film-mode pass:"), ":"),
+    (re.compile(r" \(`?Tier-S`? events\)"), ""),
+    (re.compile(r"\bDecompose `Node` god class\b"), "Split the `Node` class"),
 )
 # Highlights written for the public page, keyed by release and bold label, where the note's own words
 # would not do. Another release with the same label publishes its own words.
@@ -204,7 +312,7 @@ US_SPELLING = (
 )
 # Release dates missing from old headings, as published on GitHub Releases.
 RELEASE_DATES = {
-    "4.0.1": "2026-04-13", "4.0.0": "2026-04-12", "4.0.0-rc.1": "2026-04-11", "3.6.2": "2026-04-07",
+    "4.0.1": "2026-04-13", "4.0.0": "2026-04-12", "4.0.0-rc.1": "2026-04-11",
     "3.3.0": "2026-03-24", "3.1.2": "2026-03-20", "3.1.1": "2026-03-19", "3.0.0": "2026-03-15",
     "2.3.0": "2025-04-19",
 }
@@ -216,8 +324,14 @@ EXTERNAL_RELEASES = {
             "New node types: PhysicsNode, DynamicSkyNode, FogNode, ReflectionProbeNode, LineNode, PathNode, "
             "BillboardNode and TextNode."),
 }
+# CHANGELOG.md headings that name another release than the notes under them, as GitHub Releases has it: the
+# notes headed "v3.6.2" are those of 3.6.1 (2026-04-03); 3.6.2 itself is in EXTERNAL_PATCHES.
+RELABELED = {"## v3.6.2 — Cross-Platform Parity + Render Testing\n": "## v3.6.1 — 2026-04-03\n"}
 # Patch releases on GitHub Releases whose notes are not in CHANGELOG.md: the latest one's date, and a note.
 EXTERNAL_PATCHES = {
+    "3.6": ("2026-04-07", "3.6.2 fixes a crash in `AugmentedFaceNode` on zero-size mesh buffers and stale face "
+            "updates, and updates dependencies; its notes are on "
+            "[GitHub Releases](https://github.com/sceneview/sceneview/releases/tag/v3.6.2)."),
     "2.3": ("2026-10-10", "2.3.1 to 2.3.4 are maintenance releases of the View-based 2.x line; their notes are on "
             "[GitHub Releases](https://github.com/sceneview/sceneview/releases/tag/v2.3.4)."),
 }
@@ -393,6 +507,142 @@ def without_asides(sentence):
     return text.translate(RESTORED)
 
 
+def website(sentence):
+    """A note about the website's presentation: its subject is the website ("sceneview.dev playground: …", "The
+    website's home hero film …", "Rebuild the static website …"), unless its scope or subject also names the SDK, its
+    apps or its docs ("Website and README: …", "Website and docs code examples …", "iOS website links …"); or it
+    names the website and none of them ("Use the blue prism brand mark across the main website"). A note that names a
+    tool a developer uses on the web (TOOL) or says what the site does with privacy (PRIVACY) is never one: "Website:
+    every model on `/view` …", "Website: the privacy policy says what the SDK collects". An address in a code span is
+    not the website, and an API name makes the note one about the SDK."""
+    text = re.sub(r"\]\([^)]*\)", "]", sentence)  # a link target says where, not what changed
+    if TOOL.search(text) or (privacy(text) and not design(text)):
+        return False
+    subject = WEBSITE_SUBJECT.match(text)
+    if subject:
+        scope = re.match(r"([^:]{1,40}):(?:\s|$)", text)
+        joined = re.match(r"(?:'s)?\s*(?:and|&|\+)\s+(?:the\s+)?(\S+(?:\s+\S+)?)", text[subject.end():])  # "and React Native …"
+        named = " ".join([subject[0]] + [part[1] for part in (scope, joined) if part])
+        return not (PRODUCT.search(named) or DOCS.search(named))
+    return (bool(re.search(WEBSITE, masked(text, paths_only=True), re.I)) and not API_NAME.search(text)
+            and not PRODUCT.search(text) and not DOCS.search(text))
+
+
+def privacy(text):
+    """What the note says about privacy: a privacy term, not as a page element unless the note says what happens to
+    the data."""
+    return bool(PRIVACY.search(text)) and (not PRIVACY_UI.search(text) or bool(PRIVACY_FACT.search(text)))
+
+
+def masked(text, paths_only=False):
+    """The prose of a sentence: each code span keeps its place and length, without its content. With `paths_only`,
+    only a span that holds the address of a file or an asset folder goes, wherever it sits in the span
+    ("`https://sceneview.dev/models/robot.glb`", "`curl -I https://sceneview.dev/models/robot.glb`",
+    "`https://sceneview.dev/environments/`"): a page
+    ("`https://sceneview.dev/shopify/`", "`sceneview.dev/teams`", "`/playground.html`"), "`sceneview.dev`" and
+    "`playground`" still name the website."""
+    span = (r"`[^`]*?(?:https?://)?[\w-]+(?:\.[\w-]+)+/(?:[^`\s\"')]*\.(?!html?(?!\w))\w{1,8}(?![\w./-])"
+            r"|(?:[^`\s\"')]*/)?(?:models|environments|assets|textures)/)[^`]*`" if paths_only else r"`[^`]*`")
+    return re.sub(span, lambda span: "`" + "_" * (len(span[0]) - 2) + "`", text)
+
+
+def clause_start(before):
+    """Whether a word that follows `before` opens a sentence or a clause ("Demo: ", "… — ")."""
+    return not before.strip() or bool(re.search(r"(?:[:.;!?]|\s[—–])\s*$", before))
+
+
+def sentence_start(before):
+    """Whether a word that follows `before` opens a sentence."""
+    return not before.strip() or bool(re.search(r"[.!?]\s+$", before))
+
+
+def sub_prose(pattern, replace, text):
+    """`pattern` replaced in the prose of `text` only; `replace(match, before)` sees all that precedes the match."""
+    mask, out, last = masked(text), [], 0
+    for match in pattern.finditer(mask):
+        out += [text[last:match.start()], replace(match, mask[:match.start()])]
+        last = match.end()
+    return "".join(out + [text[last:]])
+
+
+def outside_code(text, change):
+    """`change` applied to the prose only, never inside a code span."""
+    return "".join(part if index % 2 else change(part) for index, part in enumerate(re.split(r"(`[^`]*`)", text)))
+
+
+def showcase(sentence):
+    """A note about a demo app or the website, where design detail is noise: its scope names one ("Demo app: …",
+    "Demo app. Titles use …", "3D Scan (demo): …"), or it speaks the design's own words ('New "Atelier" look — ink
+    primary actions on paper'). Any other note is the library's: "Camera gestures treat a move under 8 px as a tap"
+    and "Text nodes accept custom typefaces" say what a developer gets. So is a note that names the library, a code
+    span, a type name or a platform ("Android: AR drawing keeps its ink on a tracking loss"): its words are not the
+    design's. A label is read on its own: one that names the library is its title ("Filament MSAA samples.", "No demo
+    code in the library."), a platform beside a demo is the demo's ("iOS demo.", "Demo (Android)."), and a platform
+    in the text after it, or beside a named look ('New "Atelier" look on Android and iOS'), does not make it the
+    library's."""
+    code = re.search(r"`|\b[A-Z][a-z0-9]+[A-Z]\w*", sentence)  # a code span or a type name: the note is the library's
+    scope = re.match(r"(.{1,40}?)(?::\s|\s[—–]\s)", sentence)
+    if scope and SHOWCASE.search(scope[1]):
+        return True  # "`model-viewer` demo: …", "iOS demo (SketchfabService): …"
+    title = None if scope or code else re.match(
+        r"(.{1,40}?)(?<!\bvs)(?<!\be\.g)(?<!\bi\.e)(?<!\bincl)(?<!\betc)\.\s", sentence)
+    label = (scope or title)[1] if scope or title else sentence
+    named = LIBRARY.search(PLATFORM.sub("", label))
+    if title and SHOWCASE.search(label) and not named:
+        return True
+    platform = PLATFORM.search(label) and not SHOWCASE.search(label) and not NAMED_LOOK.search(sentence)
+    return not (code or named or platform) and bool(DESIGN_VOICE.search(sentence))
+
+
+def design(part):
+    """Design detail in the prose of `part`: a design term, or a design token's name."""
+    return bool(DESIGN.search(masked(part)) or TOKEN.search(part))
+
+
+def without_design(sentence):
+    """In a demo app or website note, drop design detail: a parenthesis that names it or holds a measurement
+    ("(downloadable fonts with system fallbacks)", "(it started at 570 px, now 360 px)"), how long a glitch lasted
+    ("for ~85 ms") and a trailing clause that names it ("— ink primary actions on paper, …"). A named look is "a new
+    look"; cobalt is blue. The change it qualifies stays, and so do code spans, defaults and bounds."""
+    if not showcase(sentence):
+        return sentence
+    text = sub_prose(COBALT, lambda cobalt, before: "Blue" if sentence_start(before) else "blue",
+                     sub_prose(NAMED_LOOK, named_look, sentence))
+    text = outside_code(text, lambda prose: DURATION.sub("", prose))
+    mask = masked(text)
+    for match in reversed(list(re.finditer(r"\s*\((?:[^()]|\([^()]*\))*\)(?!:)", mask))):
+        if design(text[match.start():match.end()]) or (MEASURE.search(match[0]) and not BOUND.search(match[0])):
+            text, mask = text[:match.start()] + text[match.end():], mask[:match.start()] + mask[match.end():]
+    term = DESIGN.search(mask)
+    heads = [text[:end.start()] for end in re.finditer(r";\s|\s[—–]\s", mask) if term and end.start() < term.start()]
+    head = next((head for head in reversed(heads) if balanced(head) and not fragment(head)), None)
+    return head.rstrip(" .,:;") + "." if head is not None else text
+
+
+COBALT = re.compile(r"\b(?:SceneView )?[Cc]obalt(?:[ -]blue)?\b")
+
+
+def named_look(look, before):
+    """'a new "Atelier" look' is "a new look", 'the "Dark" theme' is "the theme", 'Demo: new "Atelier" look' is
+    "Demo: a new look": the name goes, the sentence keeps its own words, and only a clause that opens on the look
+    takes "a"."""
+    new = "new " if look[0].startswith("new ") else ""
+    return ("a " if clause_start(before) else "") + new + look[1]
+
+
+def without_category(sentence, category):
+    """"Fixed: restarts no longer leak …" under "### Fixed" says "Fixed" twice: the prefix goes. The next word takes a
+    capital only when it is a plain lower-case word ("collaborative-session"), not a name ("iOS", "llms.txt", "npm")."""
+    prefix = re.match(r"(\w+):\s+(?=\S)", sentence)
+    stem = lambda word: re.sub(r"(?:es|ed|e|s|d)$", "", word.lower())
+    if not (prefix and category and stem(prefix[1]) == stem(category[4:].strip())):
+        return sentence
+    rest = sentence[prefix.end():]
+    if re.match(r"[a-z]+(?:-[a-z]+)*(?=[\s,;:]|$)", rest) and not LOWERCASE_NAME.match(rest):
+        return rest[:1].upper() + rest[1:]
+    return rest
+
+
 def highlight(bullet, version=None, warn=None):
     """One complete sentence for a top-level release-note bullet, or None for maintainer detail. `warn`
     hears of a bare label that publishes nothing though nothing marks it as maintainer detail."""
@@ -469,7 +719,14 @@ def highlight(bullet, version=None, warn=None):
             continue
         # A bench aside goes after the sentence is judged, so cutting it never clears maintainer detail.
         candidate = without_asides(candidate)
-        if BENCH.search(candidate) or LEANS_ON_PREVIOUS.search(candidate):
+        if BENCH.search(candidate) or LEANS_ON_PREVIOUS.search(candidate) or website(candidate):
+            marked = True
+            continue
+        # Whether the note is a demo's or the website's is read before its design detail goes: a named look is a
+        # design word, and once it is "a new look" a platform beside it would make the note look like the library's.
+        shown = showcase(candidate)
+        candidate = without_design(candidate)
+        if shown and design(candidate):
             marked = True
             continue
         if fragment(candidate):
@@ -496,7 +753,7 @@ def release_heading(heading):
 def published(section, warn=None):
     """Each note a release section publishes: its category, the category heading as written, the note
     as written and its highlight sentence."""
-    category, heading, skipping = None, None, False
+    category, heading, skipping, site = None, None, False, False
     version = re.match(r"## \[?v?(\d+\.\d+\.\d+(?:-[\w.]+)?)", section)
     version = version and version[1]
     for block in re.finditer(r"(?m)^(### [^\n]+)$|^(Investigation\b[^\n]*:)$|^- [^\n]*(?:\n(?:[ \t]+[^\n]*|(?=\n)))*", section):
@@ -512,10 +769,16 @@ def published(section, warn=None):
             # a Dependabot alert's write-up ("Severity: moderate (CVSS 6.1).").
             skipping = bool(MAINTAINER_LABEL.match(name) or MAINTAINER_LABEL.match(detail) or COMMERCIAL.search(title)
                             or re.search(r"\bDependabot\b", block[1]))
+            # A "### Website" section is about the website: only its notes on a tool a developer uses, the docs or
+            # privacy publish.
+            site = website(name + ":")
             continue
-        sentence = None if skipping else highlight(block[0], version, warn)
+        # Under "### Website", what publishes is the highlight: it must itself name the tool, the docs or privacy.
+        about = lambda text: TOOL.search(text) or DOCS.search(text) or privacy(text)
+        sentence = None if skipping or (site and not about(block[0])) else highlight(block[0], version, warn)
+        sentence = None if site and sentence and not about(sentence) else sentence
         if sentence:
-            yield category, heading, block[0], sentence
+            yield category, heading, block[0], without_category(sentence, category)
 
 
 def breaking(section):
@@ -608,6 +871,8 @@ def brief(summary, limit=200):
 
 def changelog_pages(source, warn=None):
     """Group the release history by minor version as public highlights; the full notes stay in CHANGELOG.md."""
+    for heading, release in RELABELED.items():
+        source = source.replace(heading, release)
     written = {}
     for match in re.finditer(r"^## (?:v)?(\d+)\.(\d+)(?:\.\d+)?[^\n]*\n([\s\S]*?)(?=^## |\Z)", source, re.M):
         written.setdefault(f"{match[1]}.{match[2]}", []).append(match[0])
@@ -703,10 +968,11 @@ def label_table(content):
     """Attach each column heading; every table of two or more columns stacks on narrow screens."""
     from html import escape, unescape
     heads = re.findall(r"<th\b[^>]*>(.*?)</th>", content, re.S)
-    # Long identifiers may break after API punctuation, never inside a word.
+    # Long identifiers may break after API punctuation, never inside a word, and never after the
+    # leading dot of a file extension (.reality, .usd).
     content = re.sub(r"(<code>)(.*?)(</code>)",
                      lambda code: code[1] + "".join(
-                         part if part.startswith("<") else re.sub(r"([.(:=,/])", r"\1<wbr>", part)
+                         part if part.startswith("<") else re.sub(r"(?<=[\w)\]\"'])([.(:=,/])", r"\1<wbr>", part)
                          for part in re.split(r"(<[^>]+>)", code[2])) + code[3],
                      content, flags=re.S)
     if len(heads) < 2:

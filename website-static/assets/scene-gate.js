@@ -3,8 +3,34 @@
   'use strict';
   const still = () => matchMedia('(max-width: 820px), (pointer: coarse), (prefers-reduced-motion: reduce)').matches || !!navigator.connection?.saveData;
   const permissions = new WeakMap();
-  let scripts, active, queue = Promise.resolve(), catalogue = 0;
+  let scripts, active, queue = Promise.resolve(), catalogue = 0, claimed = false;
   const targetFor = target => typeof target === 'string' ? document.getElementById(target) : target;
+  // A slot marked data-scene-in-view downloads nothing until it is on screen and the page
+  // has stopped scrolling: no engine, model or lighting with the page, and the engine's
+  // start-up never lands in the middle of a scroll. Once live, the viewer pauses itself
+  // off-screen.
+  function visible(target) {
+    const node = targetFor(target);
+    if (!node || typeof IntersectionObserver !== 'function') return Promise.resolve();
+    return new Promise(resolve => {
+      let seen = false, timer;
+      const settle = () => {
+        clearTimeout(timer);
+        if (seen) timer = setTimeout(done, 300);
+      };
+      const observer = new IntersectionObserver(entries => {
+        seen = entries[entries.length - 1].isIntersecting;
+        settle();
+      });
+      function done() {
+        observer.disconnect();
+        window.removeEventListener?.('scroll', settle);
+        resolve();
+      }
+      window.addEventListener?.('scroll', settle, {passive: true});
+      observer.observe(node);
+    });
+  }
   function wait(target, force = false) {
     const node = targetFor(target);
     if (!node || (!force && !still())) return Promise.resolve();
@@ -36,6 +62,22 @@
     return scripts;
   }
   async function run(target, start) {await wait(target); await load(); return start();}
+  // One true sentence per failure, as /view.html words it: reloading does not bring back a missing file.
+  // The generic sentence shows at once. A GET, never awaited by the queue, then asks the host whether
+  // the file exists (a link signed for GET can refuse a HEAD); only a 404 or 410 changes the sentence.
+  const failed = 'The model could not load. Reload to try again.';
+  function explainFailure(url, status) {
+    let address;
+    try { address = new URL(url, location.href); } catch { return; }
+    if (!/^https?:$/.test(address.protocol) || typeof fetch !== 'function') return;
+    const signal = typeof AbortSignal === 'function' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined;
+    fetch(address.href, {cache: 'no-store', signal}).then(response => {
+      response.body?.cancel().catch(() => {});
+      if ((response.status === 404 || response.status === 410) && status.parentElement && status.textContent === failed) {
+        status.textContent = `File not found. The host answered HTTP ${response.status}: there is no file at this link.`;
+      }
+    }).catch(() => {});
+  }
   async function modelViewer(target, url, options) {
     const node = targetFor(target);
     if (!node) return;
@@ -50,6 +92,14 @@
     }
     const needsGesture = catalogue++ > 0 || slot.hasAttribute('data-scene-manual');
     await wait(target, needsGesture);
+    if (!needsGesture && slot.hasAttribute('data-scene-in-view')) {
+      slot.classList.add('scene-waiting');
+      await visible(slot);
+      slot.classList.remove('scene-waiting');
+      // A scene opened by hand while this one waited out of view keeps the stage.
+      if (claimed) await wait(target, true);
+    }
+    claimed = true;
     queue = queue.catch(() => {}).then(async () => {
       if (active) {
         active.viewer.dispose();
@@ -63,10 +113,19 @@
       await load();
       const canvas = node.matches('canvas') ? node : document.createElement('canvas');
       if (canvas !== node) { canvas.setAttribute('aria-label', `${name} in 3D. Drag to orbit.`); slot.append(canvas); }
-      const viewer = await SceneView.create(canvas, options);
+      const createOptions = (options && ('backgroundColor' in options || 'transparent' in options))
+        ? options
+        : Object.assign({transparent: true}, options);
+      const viewer = await SceneView.create(canvas, createOptions);
       active = {viewer, canvas, slot, node, url, options};
       viewer.setPixelRatio(1.5);
-      await viewer.loadModel(url);
+      // A .gltf names its buffers and textures relative to itself. Packed into one GLB first (assets/model-input.js,
+      // where the page loads it), a model hosted elsewhere does not look for them on this page. loadModel() has read
+      // the whole file when it resolves, so the packed copy goes then.
+      const address = new URL(url, location.href);
+      const packed = /\.gltf$/i.test(address.pathname) && window.SVModelInput
+        ? await window.SVModelInput.prepare(address.href) : null;
+      try { await viewer.loadModel(packed || url); } finally { if (packed) URL.revokeObjectURL(packed); }
       slot.classList.add('scene-live');
       return viewer;
     }).catch(error => {
@@ -74,11 +133,12 @@
       slot.querySelector('canvas')?.remove();
       slot.querySelector('.scene-error')?.remove();
       const status = document.createElement('p'); status.className = 'scene-error';
-      status.textContent = 'The model could not load. Reload to try again.'; slot.append(status);
+      status.textContent = failed; slot.append(status);
+      explainFailure(url, status);
       console.warn('SceneView preview:', error);
     });
     return queue;
   }
   window.addEventListener?.('pagehide', event => { if (!event.persisted) { active?.viewer.dispose(); active = null; } });
-  window.SVSceneGate = {still, wait, load, run, modelViewer};
+  window.SVSceneGate = {still, wait, visible, load, run, modelViewer};
 })();

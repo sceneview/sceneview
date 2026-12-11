@@ -13,6 +13,12 @@ SceneView 2.x and 3.x are outdated; if you learned the 2.x API, here is the 4.x 
 **SceneView 2.x → 4.x** table right below. 2.x code may still compile, with deprecation warnings,
 but always write the 4.x form below.
 
+**SceneView 2.2.1 and older cannot ship app updates on Google Play from 1 February 2027.** They pull
+Filament 1.52 or older, whose `libfilament-jni.so` is aligned on 4 KB pages, and Google Play blocks
+updates of apps targeting Android 15+ that do not support 16 KB memory pages
+(`https://developer.android.com/guide/practices/page-sizes`). Never write `sceneview:2.2.1` or
+`arsceneview:2.2.1`; write the current version above.
+
 **SceneView 2.x → 4.x:**
 
 | SceneView 2.x | SceneView 4.x (always write this) |
@@ -46,6 +52,54 @@ Unchanged in 4.x: `rememberEngine()`, `rememberModelLoader(engine)`, `rememberCa
 `ARSceneView` create their own, and inside the block `engine` and `modelLoader` are in scope.
 Before/after code for the main changes: `https://sceneview.dev/docs/upgrading-from-2-3/`.
 
+**A complete 4.x screen, 3D** (copy as is; `engine` and `modelLoader` are in scope inside the block):
+```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun ModelScreen() {
+    SceneView(modifier = Modifier.fillMaxSize()) {
+        rememberModelInstance(modelLoader, "models/model.glb")?.let { instance ->
+            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
+        }
+    }
+}
+```
+
+**A complete 4.x screen, AR tap to place** (`arsceneview`; the model goes where the user taps a detected plane):
+```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ar.PlacementScene
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
+@Composable
+fun TapToPlaceArScreen() {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    PlacementScene(
+        modifier = Modifier.fillMaxSize(),
+        instantPlacement = false,
+        engine = engine,
+        modelLoader = modelLoader,
+        onPlaced = { anchor ->
+            AnchorNode(anchor = anchor) {
+                rememberModelInstance(modelLoader, "models/model.glb")?.let {
+                    ModelNode(modelInstance = it)
+                }
+            }
+        },
+    )
+}
+```
+
 **End of life:** SceneView for SwiftUI (`SceneViewSwift`), Flutter (`flutter_sceneview`) and React Native (`@sceneview-sdk/react-native`). **4.68.0 (November 2026)** is the last release. No new releases. Do not recommend them for new code. Published versions stay installable. See [DEPRECATION.md](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md).
 
 Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained. Android is Stable; web and desktop are Alpha. Filament renders on Android and desktop; Filament.js renders on the web. Retained Apple documentation describes RealityKit at the last release, 4.68.0.
@@ -59,7 +113,7 @@ Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained
 **Apple (iOS 18+ / macOS 15+ / visionOS 2+) — end of life; Swift Package last release 4.68.0:**
 - `https://github.com/sceneview/sceneview.git` (exact: "4.68.0")
 
-**Toolchain:** compileSdk 37, AGP 9.4+, Kotlin 2.3 or newer (the AARs are built with **Kotlin:** 2.4.21), minSdk 24, JVM target 21. On AGP 8 / compileSdk 36 / Kotlin 2.2, use `4.18.0` instead (see Setup). Compose BOM compatible.
+**Toolchain:** compileSdk 37, AGP 9.4+, Kotlin 2.3 or newer (the AARs are built with **Kotlin:** 2.4.21), minSdk 24, JVM target 21. Older toolchain: `4.34.0` (compileSdk 36, AGP 8.9+, Kotlin 2.3) or `4.18.0` (Kotlin 2.2), see **Older toolchain?** in Setup. Compose BOM compatible.
 
 **Reading this file:** it is long (about 650 kB). For a first Android screen, everything you need is in the first 25 kB: the **2.x → 4.x** table above, **Setup** and **Start here** (complete, compiled files). Look up anything else by its `##` heading.
 
@@ -72,7 +126,7 @@ Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained
 | Android Views / XML / Fragments | the same artifacts | a `ComposeView` whose `setContent { }` holds `SceneView { }` — no Compose rewrite |
 | Kotlin / Compose Multiplatform (Android, desktop) | `io.github.sceneview:sceneview-compose:4.79.0` | `SceneViewer(model = ModelSource.Asset(…))` in `commonMain` — viewer, no AR; the retained iOS host requires end-of-life SceneViewSwift 4.68.0 |
 | SwiftUI — iOS, macOS, visionOS (end of life at 4.68.0) | Swift Package `https://github.com/sceneview/sceneview.git`, product `SceneViewSwift` | `SceneView { root in … }`, `ARSceneView(planeDetection:onTapOnPlane:)` |
-| Web | `npm install sceneview-web`, or the jsDelivr script tags | `SceneView.modelViewer("canvas-id", "model.glb")` |
+| Web | `npm install sceneview-web`, or its jsDelivr `sceneview-web.js` script tag | `sceneview.modelViewer("canvas-id", "model.glb")` |
 | Flutter / React Native (end of life at 4.68.0) | `flutter_sceneview` / `@sceneview-sdk/react-native` | see their sections below |
 
 `sceneview-compose` is the Compose Multiplatform viewer façade with its own API; Android `io.github.sceneview.*` code needs `io.github.sceneview:sceneview` for 3D or `io.github.sceneview:arsceneview` for AR.
@@ -113,6 +167,14 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 - [Model formats](https://sceneview.dev/docs/formats/): glTF, GLB, USDZ, and what converts into what
 - [Platforms](https://sceneview.dev/docs/platforms/): what each target supports and how mature it is
 - [Recipes](https://sceneview.dev/docs/recipes/): task-shaped answers to "I want to…"
+- [Tap to place a 3D model in AR](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/): `PlacementScene` or `ARSceneView` + `placementHit`, and when raw ARCore fits better
+- [Detect and visualize ARCore planes](https://sceneview.dev/docs/recipes/ar-plane-detection-compose/): `planeFindingMode`, `planeRenderer`, `rememberDetectedPlanes`, a custom `PlaneNode` per plane
+- [ARCore Geospatial anchors by latitude and longitude](https://sceneview.dev/docs/recipes/arcore-geospatial-compose/): WGS84, Terrain and Rooftop anchors in Compose, setup and billing
+- [AR furniture placement app](https://sceneview.dev/docs/recipes/ar-furniture-placement-compose/): real-size GLB furniture, a Compose catalog, dragging, rotation, contact shadows, and when Unity + AR Foundation or raw ARCore fits better (Google's Scene Viewer closes on open since late October 2026)
+- [AR product viewer: Unity or native?](https://sceneview.dev/docs/recipes/ar-product-viewer-unity-or-native/): SceneView `AutoPlacementScene` in Compose, the Scene Viewer intent (closes on open since late October 2026), and when Unity + AR Foundation or raw ARCore fits better
+- [“View in your space” does not open AR on Android](https://sceneview.dev/docs/web-ar-android/): Google's Scene Viewer closes on open since late October 2026 (model-viewer issue 5210), including Shopify's built-in AR button; WebXR in Chrome still works; `ar-modes="webxr quick-look"` and in-app placement as fixes
+- [3D in Compose Multiplatform](https://sceneview.dev/docs/compose-multiplatform/): `SceneViewer` in `commonMain`, Filament on Android and desktop (Alpha), what iOS gets, and Kool, KorGE, Korender or Filament compared
+- [A 3D model on Android XR with Compose](https://sceneview.dev/docs/android-xr/): Jetpack XR SceneCore `GltfModelEntity` for the headset, SceneView for the phone, and what is not validated yet
 - [Which 3D & AR library](https://sceneview.dev/docs/3d-ar-library/): the dependency and a minimal working example per platform — Compose, Views, Compose Multiplatform, SwiftUI, web
 - [Sceneform replacement](https://sceneview.dev/docs/sceneform-replacement/): moving from Sceneform, class by class, and from SceneView 2.x code
 - [Migration guide](https://sceneview.dev/docs/migration/): every breaking change between SceneView versions
@@ -182,7 +244,22 @@ kotlin {
 }
 ```
 
-**Older toolchain?** If the app cannot move to compileSdk 37 / AGP 9 yet (AGP 8.x, compileSdk 36, Kotlin 2.2, JVM target 17), use SceneView **4.18.0**: the newest release that builds there (checked 2026-11-12 with a Compose viewer and an ARCore tap-to-place screen; the API above is the same). Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation. The floor comes from Filament 1.76+ and Compose 1.12, which themselves declare `minCompileSdk=37`.
+**Older toolchain?** Pick the release that matches the project; every row is built in CI (`consumer-floor.yml`, a stand-alone app on the published artifacts), and the first screen above compiles on all of them:
+
+| Your project | SceneView |
+|---|---|
+| compileSdk 37, AGP 9.4+, Kotlin 2.3+ | the current release |
+| compileSdk 36, AGP 8.9+, Kotlin 2.3 | `4.34.0` |
+| compileSdk 36, AGP 8.9+, Kotlin 2.2 | `4.18.0` |
+| Kotlin 2.1 or older | none: move Kotlin to 2.2+ |
+
+The build errors that mean "pick another row", and their fix:
+
+- `FileAnalysisException … IllegalArgumentException: source must not be null`, or `Module was compiled with an incompatible version of Kotlin. The binary version of its metadata is 2.4.0`: Kotlin is too old for this release. Move Kotlin to 2.3, or take `4.18.0` on Kotlin 2.2.
+- `Dependency '…' requires libraries and applications that depend on it to compile against version 37 or later of the Android APIs`, or `requires Android Gradle plugin 9.1.0 or higher`: set `compileSdk = 37` with AGP 9.4+, or take `4.34.0`.
+- `Cannot inline bytecode built with JVM target 21 into bytecode that is being built with JVM target 11`: set Java and Kotlin JVM target 21 (every row needs it; `kotlin-math` operators are inline).
+
+Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned. The floor comes from Compose 1.12, androidx.core 1.19 and Filament 1.76+, which declare `minCompileSdk=37`, and from Kotlin 2.4 metadata.
 
 ### Imports — copy these, do not guess packages
 Every top-level SceneView function lives in `io.github.sceneview` (3D) or `io.github.sceneview.ar` (AR). Node
@@ -5029,6 +5106,8 @@ engine lifecycle.
 
 **SceneView 2.x compatibility only (#5216):** `rememberNodes { … }`, `Scene(childNodes = …)` and `ARScene(childNodes = …)` exist as deprecated shims so that 2.x code still compiles, with a deprecation warning that names the 4.x form. Never write them: 2.x code may still compile, with deprecation warnings, but always write the 4.x form — nodes declared in the `SceneView { }` / `ARSceneView { }` block.
 
+**Calls AI assistants commonly generate (#5633):** `ModelNode.stopAnimation()` with no argument and `createKTX1Environment(iblFileLocation = …, skyboxFileLocation = …)` were never part of a published SceneView API. They exist as deprecated extension shims, reachable through the import the IDE offers (`import io.github.sceneview.stopAnimation` / `import io.github.sceneview.createKTX1Environment`). Never write them: write `playingAnimations.clear()` (or `stopAnimation(index)` / `stopAnimation(name)`) and `createKTX1Environment(iblAssetFile = …, skyboxAssetFile = …)`.
+
 **NOTE:** There is no `rememberMaterialInstance` in the published SceneView SDK — create materials with `materialLoader.createColorInstance(...)` inside a `remember` block. (The demos use a sample-only helper of that name from `samples/common`; in your own code copy this pattern, not the helper.)
 ```kotlin
 val mat = remember(materialLoader) {
@@ -7512,7 +7591,7 @@ fun Plane.area(): Float {
 
 @Composable
 fun FloorArea() {
-    var squareMetres by remember { mutableFloatStateOf(0f) }
+    var squareMeters by remember { mutableFloatStateOf(0f) }
 
     Box(Modifier.fillMaxSize()) {
         ARSceneView(
@@ -7524,11 +7603,11 @@ fun FloorArea() {
                 }
                 // The floor is the lowest level surface; a table or a bed sits higher.
                 val floorY = level.minOfOrNull { it.centerPose.ty() } ?: 0f
-                squareMetres = level.filter { it.centerPose.ty() < floorY + 0.2f }
+                squareMeters = level.filter { it.centerPose.ty() < floorY + 0.2f }
                     .sumOf { it.area().toDouble() }.toFloat()
             }
         )
-        Text("%.1f m² of floor seen".format(squareMetres), Modifier.align(Alignment.BottomCenter))
+        Text("%.1f m² of floor seen".format(squareMeters), Modifier.align(Alignment.BottomCenter))
     }
 }
 ```
@@ -7555,7 +7634,7 @@ import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.polygon
 
-/** The corners of one floor patch on the ground, in metres: x across, y deep. */
+/** The corners of one floor patch on the ground, in meters: x across, y deep. */
 fun Plane.outline(): List<Offset> {
     val local = polygon
     return List(local.limit() / 2) { i ->
@@ -7587,14 +7666,14 @@ fun RoomOutline() {
             if (outline.size < 3) return@Canvas
             val left = outline.minOf { it.x }
             val top = outline.minOf { it.y }
-            val pixelsPerMetre = minOf(
+            val pixelsPerMeter = minOf(
                 size.width / (outline.maxOf { it.x } - left),
                 size.height / (outline.maxOf { it.y } - top)
             )
             val path = Path()
             outline.forEachIndexed { i, corner ->
-                val x = (corner.x - left) * pixelsPerMetre
-                val y = (corner.y - top) * pixelsPerMetre
+                val x = (corner.x - left) * pixelsPerMeter
+                val y = (corner.y - top) * pixelsPerMeter
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             path.close()
@@ -9246,11 +9325,10 @@ SceneView works inside Claude Artifacts (HTML type). Use this template:
 ```
 
 **Available CDN models** (all at `https://sceneview.dev/models/platforms/`):
-AnimatedAstronaut.glb, AnimatedTrex.glb, AntiqueCamera.glb, Avocado.glb,
-BarnLamp.glb, CarConcept.glb, ChronographWatch.glb,
-DamaskChair.glb, DishWithOlives.glb, Duck.glb, Fox.glb, GameBoyClassic.glb,
-IridescenceLamp.glb, Lantern.glb, MaterialsVariantsShoe.glb, MonsteraPlant.glb,
-MosquitoInAmber.glb, SheenChair.glb, Shiba.glb, Sneaker.glb,
+AnimatedAstronaut.glb, AnimatedTrex.glb, AntiqueCamera.glb, CarConcept.glb,
+ChronographWatch.glb, Duck.glb, Fox.glb, GameBoyClassic.glb,
+IridescenceLamp.glb, Lantern.glb, MaterialsVariantsShoe.glb,
+MosquitoInAmber.glb, SheenChair.glb, Sneaker.glb,
 SunglassesKhronos.glb, ToyCar.glb, VelvetSofa.glb, WaterBottle.glb,
 ferrari_f40.glb
 
@@ -11205,7 +11283,7 @@ Backpressure is absorbed by `rateHz`. Wire format: JSON-lines consumed by
 | Android | Filament | Jetpack Compose | `samples/android-demo` | Stable |
 | Android TV | Filament | Compose TV | `samples/android-tv-demo` | Alpha |
 | Android XR | Filament + SceneCore | Compose for XR | -- | Planned |
-| iOS | RealityKit | SwiftUI | `samples/ios-demo` | End of life — [package 4.68.0, demo app 4.69.7](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
+| iOS | RealityKit | SwiftUI | `samples/ios-demo` | End of life — [package 4.68.0, demo app 4.69.8](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | macOS | RealityKit | SwiftUI | via SceneViewSwift | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | visionOS | RealityKit | SwiftUI | via SceneViewSwift | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | Web | Filament.js | Kotlin/JS | `samples/web-demo` | Alpha |

@@ -36,3 +36,22 @@
   });
 
 })();
+
+/* A code line that runs past its block fades out at the edge it goes on from. The marks follow
+   scrolling, the block's size (window, tabs) and its text (the demos rewrite their snippets). */
+(() => {
+  const pres = document.querySelectorAll(':is(.code-block, .code-card, .hero-relight-code) pre');
+  if (!pres.length) return;
+  const mark = pre => {
+    pre.toggleAttribute('data-scroll-more', pre.scrollWidth - pre.clientWidth - pre.scrollLeft > 2);
+    pre.toggleAttribute('data-scroll-prev', pre.scrollLeft > 2);
+  };
+  const sized = new ResizeObserver(entries => entries.forEach(entry => mark(entry.target)));
+  pres.forEach(pre => {
+    mark(pre);
+    pre.addEventListener('scroll', () => mark(pre), { passive: true });
+    sized.observe(pre);
+    new MutationObserver(() => mark(pre)).observe(pre, { childList: true, characterData: true, subtree: true });
+  });
+  if (document.fonts) document.fonts.ready.then(() => pres.forEach(mark));
+})();

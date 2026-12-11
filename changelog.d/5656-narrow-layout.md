@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Website: narrow screens keep the page gutter, whole words and one header row.** The adoption cards of `/production.html` and the intro card of the `/go/` pages touched both edges of the window; the home comparison cut words such as "embedd/ed" on a phone and now stacks each capability over its two answers up to 480 px; the `/shopify/` header and, below 360 px, the site header no longer wrap their theme button onto a second row.

@@ -24,8 +24,9 @@ platform it covers.
 
 ### What is here
 
-- Model loading from an asset, from bytes, or from a URL — glTF / GLB on Android and
-  desktop, `.usdz` / `.reality` on iOS (RealityKit reads no glTF; see the table below)
+- Load glTF 2.0 on Android, desktop, and the retained iOS host: a GLB from bytes or a URL (a self-contained
+  `.gltf` too, with `modelBytesFileExtension = "gltf"` for bytes on iOS), and any glTF from an asset. Use a bundled asset for glTF with
+  separate buffers or textures.
 - Orbit camera with hoistable, saveable state
 - A directional key light and an environment (default, flat colour, or HDR)
 - Tap hit-testing against the model
@@ -52,7 +53,7 @@ no honest common shape.
 | Platform | Renderer | Status |
 |---|---|---|
 | Android | Filament, via `io.github.sceneview.SceneView` | ✅ implemented |
-| iOS | RealityKit, via `SceneViewSwift` | End of life: `SceneViewSwift` stopped at 4.68.0 ([DEPRECATION.md](../DEPRECATION.md)). Implemented; needs a one-time app registration, below |
+| iOS | RealityKit, via `SceneViewSwift` | Implemented. SceneViewSwift reached [end of life](../DEPRECATION.md) at 4.68.0. Register the host once per app. |
 | Desktop (JVM) | Filament, via filament-kmp (Maven). Offscreen readback → Skia. **JDK 21+** | ✅ implemented |
 
 Unimplemented platforms render a visible placeholder naming the platform and the reason,
@@ -161,7 +162,7 @@ here.
 | | Android (Filament) | iOS (RealityKit) |
 |---|---|---|
 | `onFrame` | called every frame | **never called.** `SceneViewSwift` publishes no per-frame callback, and a polled timer would report times that are not the renderer's |
-| `ModelSource.Asset` / `Url` / `Bytes` | glTF / GLB | **`.usdz` / `.reality` only.** RealityKit does not read glTF. Convert with `tools/convert-usdz.sh` |
+| `ModelSource.Asset` / `Url` / `Bytes` | glTF / GLB | SceneViewSwift imports glTF / GLB starting with 4.65.0. RealityKit loads USD and `.reality`. Use a self-contained model for URLs and bytes. |
 | `onTap` miss | fires with `null` | **no callback at all.** RealityKit's hit-test gesture only fires when it hits something |
 | `ModelHit.position` | true ray-surface intersection | the tapped entity's **bounds centre** — the exact point is unavailable outside visionOS |
 | `EnvironmentSource.Color` | key light only, flat colour behind | flat colour behind, but the model is still lit by RealityKit's default IBL, which is not exposed |

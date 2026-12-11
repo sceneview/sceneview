@@ -1,0 +1,2 @@
+<!-- category: Docs -->
+- **Docs: the release notes pages keep library, privacy and docs notes that mention the website.** An API name in a code span, an address in a path, a note without a scope, a privacy note and a docs note in a "Website" section now publish. A privacy page or banner, a bold "Demo app." label and the design's own words ("ink primary actions on paper") stay off. A named look loses its name ("a new look", "the theme"), and lower-case tool names (`adb`, `arcore`, `react-native`, `model-viewer`) keep their case after a "Fixed:" prefix.

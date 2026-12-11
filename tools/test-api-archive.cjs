@@ -81,7 +81,8 @@ test('anything else on the 404 page is left alone', () => {
 
 test('the 404 page loads the archive script first and has the hidden note', () => {
   const page = read('website-static/404.html');
-  assert.match(page, /<script src="\/assets\/api-archive\.js"><\/script>\s*<script src="\/assets\/theme\.js"><\/script>/);
+  // docs.yml prepares website-static in place before this runs: the deploy's ?v= is on both URLs there.
+  assert.match(page, /<script src="\/assets\/api-archive\.js(?:\?v=[\w.]+)?"><\/script>\s*<script src="\/assets\/theme\.js(?:\?v=[\w.]+)?"><\/script>/);
   assert.match(page, /<p class="api-archive-note" id="api-archive-note" hidden><\/p>/);
   const script = read('website-static/assets/api-archive.js');
   assert.doesNotMatch(script, /innerHTML|eval\(|document\.write/);

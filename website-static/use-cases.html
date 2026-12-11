@@ -257,7 +257,7 @@
 
 <span class="syn-orange">@Composable</span>
 <span class="syn-pink">fun</span> <span class="syn-purple">FloorArea</span>() {
-    <span class="syn-pink">var</span> squareMetres <span class="syn-pink">by</span> remember { <span class="syn-blue">mutableFloatStateOf</span>(<span class="syn-orange">0f</span>) }
+    <span class="syn-pink">var</span> squareMeters <span class="syn-pink">by</span> remember { <span class="syn-blue">mutableFloatStateOf</span>(<span class="syn-orange">0f</span>) }
 
     <span class="syn-purple">Box</span>(<span class="syn-purple">Modifier</span>.<span class="syn-blue">fillMaxSize</span>()) {
         <span class="syn-purple">ARSceneView</span>(
@@ -270,11 +270,11 @@
                 <span class="uc-syn-comment">// The floor is the lowest level surface; a table or a bed sits higher.</span>
                 <span class="syn-pink">val</span> floorY = level.minOfOrNull { it.centerPose.<span class="syn-blue">ty</span>() } ?: <span class="syn-orange">0f</span>
                 <span class="uc-syn-comment">// Rounded to 0.1 m²: the text recomposes only when the figure changes.</span>
-                squareMetres = level.filter { it.centerPose.<span class="syn-blue">ty</span>() &lt; floorY + <span class="syn-orange">0.2f</span> }
+                squareMeters = level.filter { it.centerPose.<span class="syn-blue">ty</span>() &lt; floorY + <span class="syn-orange">0.2f</span> }
                     .sumOf { it.<span class="syn-blue">area</span>().<span class="syn-blue">toDouble</span>() }.<span class="syn-blue">let</span> { (it * <span class="syn-orange">10</span>).<span class="syn-blue">roundToInt</span>() / <span class="syn-orange">10f</span> }
             }
         )
-        <span class="syn-purple">Text</span>(<span class="syn-green">"%.1f m² of floor seen"</span>.<span class="syn-blue">format</span>(squareMetres), <span class="syn-purple">Modifier</span>.<span class="syn-blue">align</span>(<span class="syn-purple">Alignment</span>.<span class="syn-purple">BottomCenter</span>))
+        <span class="syn-purple">Text</span>(<span class="syn-green">"%.1f m² of floor seen"</span>.<span class="syn-blue">format</span>(squareMeters), <span class="syn-purple">Modifier</span>.<span class="syn-blue">align</span>(<span class="syn-purple">Alignment</span>.<span class="syn-purple">BottomCenter</span>))
     }
 }</code></pre>
             </div>
@@ -380,14 +380,14 @@
             <span class="syn-pink">if</span> (outline.size &lt; <span class="syn-orange">3</span>) <span class="syn-pink">return</span><span class="syn-orange">@Canvas</span>
             <span class="syn-pink">val</span> left = outline.minOf { it.x }
             <span class="syn-pink">val</span> top = outline.minOf { it.y }
-            <span class="syn-pink">val</span> pixelsPerMetre = <span class="syn-blue">minOf</span>(
+            <span class="syn-pink">val</span> pixelsPerMeter = <span class="syn-blue">minOf</span>(
                 size.width / (outline.maxOf { it.x } - left),
                 size.height / (outline.maxOf { it.y } - top)
             )
             <span class="syn-pink">val</span> path = <span class="syn-purple">Path</span>()
             outline.forEachIndexed { i, corner -&gt;
-                <span class="syn-pink">val</span> x = (corner.x - left) * pixelsPerMetre
-                <span class="syn-pink">val</span> y = (corner.y - top) * pixelsPerMetre
+                <span class="syn-pink">val</span> x = (corner.x - left) * pixelsPerMeter
+                <span class="syn-pink">val</span> y = (corner.y - top) * pixelsPerMeter
                 <span class="syn-pink">if</span> (i == <span class="syn-orange">0</span>) path.<span class="syn-blue">moveTo</span>(x, y) <span class="syn-pink">else</span> path.<span class="syn-blue">lineTo</span>(x, y)
             }
             path.<span class="syn-blue">close</span>()
@@ -427,7 +427,7 @@
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
 <div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
-<div><p>Demos</p><a href="/demos/">Overview</a><a href="/playground.html">Playground</a><a href="/web-demo/">Web demo</a><a href="/view.html">Open a model</a><a href="/geometry-demo.html">Geometry</a><a href="/showcase.html">Showcase</a></div>
+<div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/web-demo/">Web demo</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
 </div></div>
