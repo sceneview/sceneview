@@ -150,7 +150,6 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
         chromeHidden = capture, dockHidden = capture, modeSwitch = null,
         actionsMenu = true,
         monitorArMotionSensors = ar && !capture,
-        arSessionFailed = ar && floorUnavailable,
         onReset = onRetry,
         controls = { Text("Models generated with the Meshy API (meshy.ai).") },
         topOverlay = if (!capture && placed && MeshyVoyage.showCard(seconds)) ({ MeshyCreditCard() }) else null,

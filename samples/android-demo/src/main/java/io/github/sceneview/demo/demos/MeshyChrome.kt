@@ -21,7 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.sceneview.demo.demos.internal.MeshyVoyage
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
 
@@ -32,7 +31,7 @@ internal fun MeshyCreditCard() {
     Surface(shape = CircleShape, color = Color(0x940E1016), contentColor = Color(0xFFF7F5F1),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))) {
         Text(CREDIT, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-            fontSize = 10.sp, maxLines = 1, textAlign = TextAlign.Center)
+            style = MaterialTheme.typography.labelSmall, maxLines = 1, textAlign = TextAlign.Center)
     }
 }
 
@@ -69,7 +68,8 @@ internal fun MeshyCaptureCaption(seconds: Float, modifier: Modifier = Modifier) 
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))) {
                 Text(if (card) CREDIT else MeshyVoyage.caption(seconds),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                    fontSize = if (card) 10.sp else 12.sp, maxLines = 1, textAlign = TextAlign.Center)
+                    style = if (card) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
+                    maxLines = 1, textAlign = TextAlign.Center)
             }
         }
     }
