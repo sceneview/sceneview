@@ -15,7 +15,7 @@ This guide is the story of that build: what I did in the Meshy web app, what I m
   <source src="../assets/images/meshy/guide1-pixel4a.mp4" type="video/mp4">
 </video>
 
-*On a Pixel 4a, 25 s: the prompt, the preview mesh, Add textures, then the model the app has just generated, standing in a room. The phone renders the model and its shadow live over a recorded ARCore session; the room and the camera movement come from that recording.*
+*On a Pixel 4a, 29 s: the prompt, the preview mesh, Add textures, then the model the app has just generated, placed in a room at Meshy's 1.80 m estimate and brought down to 25 cm with one tap. The phone renders the model and its shadow live over a recorded ARCore session; the room and the camera movement come from that recording.*
 
 ## What is the project?
 
@@ -63,9 +63,9 @@ Meshy 7.5 is generous with geometry: the astronaut came out at 1.43 million tria
 
 One more setting matters for AR: **size**. A model exported from the web app may not come out at the size you want. My first AR test put a 1.90 m astronaut in the room, a vinyl toy taller than me. The download dialog has a **Resize** option to set the height you want; through the API, `auto_size` does it for you. At 25 cm, the toy is toy-sized.
 
-![The same astronaut at 1.90 m and at 25 cm, next to a chair](assets/images/meshy/ar-size-1-90-m-vs-25-cm.jpg)
+![The same astronaut at 1.90 m and at 25 cm, next to an office chair](assets/images/meshy/ar-size-1-90-m-vs-25-cm.jpg)
 
-*The same Meshy astronaut in one frame, on one anchor, next to a chair: 1.90 m as exported from the web app, and 25 cm after resizing (Pixel 4a, replaying a recorded ARCore session).*
+*The same Meshy astronaut in one frame, on one anchor: 1.90 m as exported from the web app, and 25 cm after resizing, with a real office chair for scale (Pixel 4a, replaying a recorded ARCore session).*
 
 ### Step 3: Move generation to the API, behind a proxy
 
@@ -81,7 +81,7 @@ The app uses **Text to 3D** with Smart Topology (`ai_model: meshy-t2.5`, `target
 
 On the phone, a coroutine polls the task until it ends and shows Meshy's progress. A preview can still be textured for three days; after that, Retexture fails with `input_task_expired`, and the app says so.
 
-In my test runs, the preview took 28 to 56 seconds and the texture pass 29 to 63 seconds, with no wait in the queue.
+In my test runs, the preview took 28 to 56 seconds and the texture pass 29 seconds to 2 minutes, with no wait in the queue.
 
 <div class="grid" markdown>
 
@@ -95,7 +95,7 @@ In my test runs, the preview took 28 to 56 seconds and the texture pass 29 to 63
 
 ### Step 5: Show the model with SceneView
 
-A downloaded GLB is just a local file, so SceneView loads it like a bundled asset. In Compose, it's a `SceneView` with a `ModelNode`, `autoFitContent` to frame any size, and a soft contact shadow under the model so it looks grounded. The height shown under the viewer comes from the model's bounding box, in meters, which is where Meshy's `auto_size` estimate pays off.
+A downloaded GLB is just a local file, so SceneView loads it like a bundled asset. In Compose, it's a `SceneView` with a `ModelNode`, `autoFitContent` to frame any size, a studio HDR light so the gold visor and the glossy paint catch highlights, and a soft contact shadow under the model so it looks grounded. The estimated height on the stage comes from the model's bounding box, in meters, which is where Meshy's `auto_size` estimate pays off.
 
 <video controls muted playsinline loop preload="metadata" width="480">
   <source src="/assets/meshy/astronaut-turntable.mp4" type="video/mp4">
@@ -105,11 +105,11 @@ A downloaded GLB is just a local file, so SceneView loads it like a bundled asse
 
 ### Step 6: Place it in AR at Meshy's estimated size
 
-The AR screen is an `ARSceneView` with horizontal plane detection. A tap hit-tests the camera frame, keeps only hits on a tracked floor plane, and anchors the model there. Two choices make placement look right: Meshy's scale stays as is (one unit is one meter), and the origin moves to the bottom of the bounding box so the model rests on the floor. Gestures are split between the anchor (drag) and the model (pinch and twist), and a **Reset scale** button brings back Meshy's size after a pinch.
+The AR screen is an `ARSceneView` with horizontal plane detection. A tap hit-tests the camera frame, keeps only hits on a tracked floor plane, and anchors the model there. Two choices make placement look right: Meshy's scale stays as is (one unit is one meter), and the origin moves to the bottom of the bounding box so the model rests on the floor. Gestures are split between the anchor (drag) and the model (pinch and twist). A dock at the bottom shows the size: **25 cm** shrinks the model to desk-toy size in one tap, and **100%** brings back Meshy's estimate. One catch: SceneView's `centerOrigin` is a one-time offset, so scaling the model node afterwards lifts it off the floor. The app scales a parent node instead, and the feet stay on the anchor.
 
-![The generated astronaut standing in the room, at Meshy's estimated 1.80 m](assets/images/meshy/guide1-step6-ar-pixel4a.jpg){ width="360" }
+![The generated astronaut on the floor at 25 cm, after one tap](assets/images/meshy/guide1-step6-ar-pixel4a.jpg){ width="360" }
 
-*The astronaut the app has just generated, placed on the floor at Meshy's estimate: 1.80 m, as tall as a person. See "What didn't" below.*
+*The astronaut the app has just generated. Meshy estimated it at 1.80 m, as tall as a person; one tap on 25 cm makes it the desk toy it is. See "What didn't" below.*
 
 ## Results
 
@@ -133,7 +133,7 @@ The AR screen is an `ARSceneView` with horizontal plane detection. A tap hit-tes
 
 **What didn't, and the workarounds.**
 
-- The size is an estimate from the prompt, not a measurement, and it can be wrong. In my last run, Meshy estimated the "vinyl collectible figure" astronaut at 1.80 m, so it stood on my floor as tall as a person. The app shows the estimate on screen and lets the user pinch to scale; putting the size in the prompt ("a 25 cm vinyl figure") also helps.
+- The size is an estimate from the prompt, not a measurement, and it can be wrong. In my last run, Meshy estimated the "vinyl collectible figure" astronaut at 1.80 m, so it stood on my floor as tall as a person. The app shows the estimate on screen and lets the user pinch to scale or tap 25 cm; putting the size in the prompt ("a 25 cm vinyl figure") also helps.
 - The Retexture pass can move the model's origin to its center. In AR, that put half the model under the floor. The fix is one line on the SceneView side: move the origin to the bottom of the bounding box at display time. The GLB file keeps Meshy's origin.
 - A web export comes in at an arbitrary size (my astronaut stood 1.90 m tall in AR). Use Resize in the download dialog, or `auto_size` through the API.
 - Two tasks mean two waits in Meshy's queue. The review step is worth it, but the app has to make the wait clear.
