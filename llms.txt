@@ -113,7 +113,7 @@ Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained
 **Apple (iOS 18+ / macOS 15+ / visionOS 2+) — end of life; Swift Package last release 4.68.0:**
 - `https://github.com/sceneview/sceneview.git` (exact: "4.68.0")
 
-**Toolchain:** compileSdk 37, AGP 9.4+, Kotlin 2.3 or newer (the AARs are built with **Kotlin:** 2.4.21), minSdk 24, JVM target 21. On AGP 8 / compileSdk 36 / Kotlin 2.2, use `4.18.0` instead (see Setup). Compose BOM compatible.
+**Toolchain:** compileSdk 37, AGP 9.4+, Kotlin 2.3 or newer (the AARs are built with **Kotlin:** 2.4.21), minSdk 24, JVM target 21. Older toolchain: `4.34.0` (compileSdk 36, AGP 8.9+, Kotlin 2.3) or `4.18.0` (Kotlin 2.2), see **Older toolchain?** in Setup. Compose BOM compatible.
 
 **Reading this file:** it is long (about 650 kB). For a first Android screen, everything you need is in the first 25 kB: the **2.x → 4.x** table above, **Setup** and **Start here** (complete, compiled files). Look up anything else by its `##` heading.
 
@@ -244,7 +244,22 @@ kotlin {
 }
 ```
 
-**Older toolchain?** If the app cannot move to compileSdk 37 / AGP 9 yet (AGP 8.x, compileSdk 36, Kotlin 2.2, JVM target 17), use SceneView **4.18.0**: the newest release that builds there (checked 2026-11-12 with a Compose viewer and an ARCore tap-to-place screen; the API above is the same). Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation. The floor comes from Filament 1.76+ and Compose 1.12, which themselves declare `minCompileSdk=37`.
+**Older toolchain?** Pick the release that matches the project; every row is built in CI (`consumer-floor.yml`, a stand-alone app on the published artifacts), and the first screen above compiles on all of them:
+
+| Your project | SceneView |
+|---|---|
+| compileSdk 37, AGP 9.4+, Kotlin 2.3+ | the current release |
+| compileSdk 36, AGP 8.9+, Kotlin 2.3 | `4.34.0` |
+| compileSdk 36, AGP 8.9+, Kotlin 2.2 | `4.18.0` |
+| Kotlin 2.1 or older | none: move Kotlin to 2.2+ |
+
+The build errors that mean "pick another row", and their fix:
+
+- `FileAnalysisException … IllegalArgumentException: source must not be null`, or `Module was compiled with an incompatible version of Kotlin. The binary version of its metadata is 2.4.0`: Kotlin is too old for this release. Move Kotlin to 2.3, or take `4.18.0` on Kotlin 2.2.
+- `Dependency '…' requires libraries and applications that depend on it to compile against version 37 or later of the Android APIs`, or `requires Android Gradle plugin 9.1.0 or higher`: set `compileSdk = 37` with AGP 9.4+, or take `4.34.0`.
+- `Cannot inline bytecode built with JVM target 21 into bytecode that is being built with JVM target 11`: set Java and Kotlin JVM target 21 (every row needs it; `kotlin-math` operators are inline).
+
+Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned. The floor comes from Compose 1.12, androidx.core 1.19 and Filament 1.76+, which declare `minCompileSdk=37`, and from Kotlin 2.4 metadata.
 
 ### Imports — copy these, do not guess packages
 Every top-level SceneView function lives in `io.github.sceneview` (3D) or `io.github.sceneview.ar` (AR). Node
