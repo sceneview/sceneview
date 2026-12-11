@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.catmullRomSpline
 import io.github.sceneview.math.quadraticBezier
@@ -18,10 +19,10 @@ import kotlin.math.sqrt
  * point (centripetal Catmull-Rom). Picking between them is the demo's central lesson, so it is
  * a control rather than a hard-coded choice.
  */
-internal enum class CurveKind(val label: String) {
-    Linear("Polyline"),
-    Rounded("Rounded"),
-    Smooth("Spline"),
+internal enum class CurveKind(@androidx.annotation.StringRes val label: Int) {
+    Linear(R.string.ui_polyline),
+    Rounded(R.string.ui_rounded),
+    Smooth(R.string.ui_spline),
 }
 
 /**

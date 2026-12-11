@@ -238,16 +238,16 @@ fun ARPointCloudDemo(onBack: () -> Unit) {
             ) {
                 val (statusText, statusTone) = when (effectiveReason) {
                     TrackingFailureReason.INSUFFICIENT_LIGHT ->
-                        "Not enough light" to DemoStatusTone.Guidance
+                        stringResource(R.string.ui_not_enough_light) to DemoStatusTone.Guidance
                     TrackingFailureReason.EXCESSIVE_MOTION ->
-                        "Moving too fast" to DemoStatusTone.Guidance
+                        stringResource(R.string.ui_moving_too_fast) to DemoStatusTone.Guidance
                     TrackingFailureReason.INSUFFICIENT_FEATURES ->
-                        "Not enough detail — point at a textured surface" to
+                        stringResource(R.string.ui_not_enough_detail_point_at_a_textured_surface) to
                             DemoStatusTone.Guidance
                     TrackingFailureReason.CAMERA_UNAVAILABLE ->
-                        "Camera unavailable" to DemoStatusTone.Blocked
+                        stringResource(R.string.ui_camera_unavailable) to DemoStatusTone.Blocked
                     TrackingFailureReason.BAD_STATE ->
-                        "AR session error" to DemoStatusTone.Blocked
+                        stringResource(R.string.ui_ar_session_error) to DemoStatusTone.Blocked
                     else -> stringResource(R.string.ar_status_scanning) to
                         DemoStatusTone.Progress
                 }

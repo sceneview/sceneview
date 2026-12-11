@@ -2,6 +2,7 @@
 
 package io.github.sceneview.demo.demos
 
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -109,25 +110,25 @@ fun ARPoseDemo(onBack: () -> Unit) {
         title = stringResource(R.string.demo_ar_pose_title),
         onBack = onBack,
         controls = {
-            Text("Position Controls", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ui_position_controls), style = MaterialTheme.typography.labelLarge)
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 LabeledSlider(
-                    label = "X",
+                    label = stringResource(R.string.ui_x),
                     value = x,
                     onValueChange = { x = it },
                     valueRange = -1f..1f,
                 )
 
                 LabeledSlider(
-                    label = "Y",
+                    label = stringResource(R.string.ui_y),
                     value = y,
                     onValueChange = { y = it },
                     valueRange = -0.5f..0.5f,
                 )
 
                 LabeledSlider(
-                    label = "Z",
+                    label = stringResource(R.string.ui_z),
                     value = z,
                     onValueChange = { z = it },
                     valueRange = -0.5f..0.5f,
@@ -193,7 +194,7 @@ fun ARPoseDemo(onBack: () -> Unit) {
                     shape = readoutShape,
                 ) {
                     Text(
-                        text = "X %.2f   Y %.2f   Z %.2f".format(Locale.US, x, y, z),
+                        text = stringResource(R.string.ui_x_2f_y_2f_z_2f).format(Locale.US, x, y, z),
                         style = MaterialTheme.typography.titleMedium,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )

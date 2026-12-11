@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_mode_floor">Étage</string>
+    <string name="demo_mode_wall">Mur</string>
+    <string name="demo_mode_quick_place">Placement rapide</string>
+    <string name="demo_mode_camera">Appareil photo</string>
+    <string name="demo_mode_pip">PiP</string>
+    <string name="demo_mode_balls">Balles</string>
+    <string name="demo_mode_pendulum">Pendule</string>
+    <string name="demo_mode_table">Sur votre table</string>
+    <string name="demo_mode_rerun">Scan 3D</string>
+    <string name="demo_mode_session_mp4">Séance MP4</string>
+    <string name="demo_mode_cloud_anchors">Ancres cloud</string>
+    <string name="demo_mode_collaborative">Collaboratif</string>
+    <string name="demo_mode_anchors">Ancres</string>
+    <string name="demo_mode_streetscape">Paysage de rue</string>
+    <string name="demo_mode_hands">Mains</string>
+    <string name="demo_mode_face">Visage</string>
+    <string name="demo_mode_inspect">Inspecter</string>
+    <string name="demo_mode_media">Médias</string>
+    <string name="demo_mode_3d">3D</string>
+    <string name="demo_mode_ar">AR</string>
+</resources>

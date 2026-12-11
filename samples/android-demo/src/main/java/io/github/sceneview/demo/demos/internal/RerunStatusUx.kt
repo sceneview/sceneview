@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
 import java.util.Locale
 
 /*
@@ -28,6 +30,7 @@ data class RerunStatusUx(
 )
 
 fun rerunStatusUx(
+    strings: DemoStrings,
     isConnected: Boolean,
     eventsSent: Long,
     eventsPerSecond: Float,
@@ -35,19 +38,18 @@ fun rerunStatusUx(
 ): RerunStatusUx =
     if (isConnected) {
         val rate = eventsPerSecond.takeIf { it.isFinite() && it > 0f }?.let {
-            " · ${String.format(locale, "%.0f", it)} per second"
+            strings.get(R.string.ui_1_s_per_second , String.format(locale, "%.0f", it))
         }.orEmpty()
         RerunStatusUx(
-            title = "Streaming to your computer",
-            detail = "${String.format(locale, "%,d", eventsSent)} " +
-                (if (eventsSent == 1L) "event" else "events") + " sent$rate",
+            title = strings.get(R.string.ui_streaming_to_your_computer),
+            detail = strings.get(if (eventsSent == 1L) R.string.ui_one_event_sent else R.string.ui_many_events_sent, String.format(locale, "%,d", eventsSent), rate),
             live = true,
         )
     } else {
         // Without a computer the screen is a room scanner: it says what Record does.
         RerunStatusUx(
-            title = ScanCopy.IDLE_TITLE,
-            detail = ScanCopy.IDLE_DETAIL,
+            title = ScanCopy(strings).IDLE_TITLE,
+            detail = ScanCopy(strings).IDLE_DETAIL,
             live = false,
         )
     }

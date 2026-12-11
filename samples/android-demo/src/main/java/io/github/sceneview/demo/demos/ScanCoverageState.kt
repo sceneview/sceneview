@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -390,13 +391,14 @@ internal fun ScanCoverageMap(
     expanded: Boolean = false,
     onToggle: (() -> Unit)? = null,
 ) {
+    val scanAreaCopy = ScanAreaCopy
     val dark = MaterialTheme.colorScheme.surface.luminance() < LUMINANCE_MID
     val scrim = if (dark) ArOverlay.scrimDark else ArOverlay.scrimLight
     val shape = RoundedCornerShape(SceneViewTokens.Radius.lg)
     val mapShape = RoundedCornerShape(SceneViewTokens.Radius.md)
     // The figure as it reads: the m² grows a cell at a time, the text a tenth at a time, and only
     // the text's change recomposes the card (#4743).
-    val area by remember(state) { derivedStateOf { ScanAreaCopy.area(state.coveredSquareMetres) } }
+    val area by remember(state) { derivedStateOf { scanAreaCopy.area(state.coveredSquareMetres) } }
     val label = stringResource(R.string.scan_coverage_label, area)
     val toggleLabel = stringResource(if (expanded) R.string.scan_coverage_collapse else R.string.scan_coverage_expand)
     val interaction = remember { MutableInteractionSource() }

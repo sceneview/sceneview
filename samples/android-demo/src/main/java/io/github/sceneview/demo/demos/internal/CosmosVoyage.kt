@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
@@ -86,7 +88,7 @@ internal class VoyageKey(
     val focal: Float = CosmosVoyageCamera.DEFAULT_FOCAL,
     val roll: Float = 0f,
     val ahead: Float = 0f,
-    val caption: String? = null,
+    @androidx.annotation.StringRes val caption: Int? = null,
 )
 
 /**
@@ -135,12 +137,12 @@ internal object CosmosVoyage {
             exit = VoyageExit.Warp,
             keys = listOf(
                 VoyageKey(0f, VoyageAnchor.World, v(0.6f, 0.72f, 1.35f), ORIGIN, focal = 22f,
-                    caption = "A spiral galaxy of 60,000 stars"),
+                    caption = R.string.ui_a_spiral_galaxy_of_60_000_stars),
                 VoyageKey(4f, VoyageAnchor.World, v(0.5f, 2.4f, 1.9f), ORIGIN, focal = 24f,
-                    caption = "Pulling back to see it whole"),
+                    caption = R.string.ui_pulling_back_to_see_it_whole),
                 VoyageKey(8.5f, VoyageAnchor.World, v(-0.9f, 5.3f, 1.4f), ORIGIN, focal = 26f, roll = -8f),
                 VoyageKey(12.5f, VoyageAnchor.World, v(1.9f, 0.62f, 1.55f), ORIGIN, focal = 28f,
-                    caption = "Skimming the arms toward the core"),
+                    caption = R.string.ui_skimming_the_arms_toward_the_core),
                 // Low over the arms, but outside the core's glow: inside it the frame burns to
                 // white and the jump's streaks would not read.
                 VoyageKey(15.5f, VoyageAnchor.World, v(1.3f, 0.16f, 0.95f), v(0f, 0.04f, 0f), focal = 24f,
@@ -157,10 +159,10 @@ internal object CosmosVoyage {
             exit = VoyageExit.Fade,
             keys = listOf(
                 VoyageKey(0f, VoyageAnchor.World, v(0.22f, 0.12f, 1.0f), ORIGIN, focal = 20f,
-                    caption = "Inside a particle collision"),
+                    caption = R.string.ui_inside_a_particle_collision),
                 VoyageKey(3.5f, VoyageAnchor.World, v(1.3f, 0.55f, 2.3f), ORIGIN, focal = 22f),
                 VoyageKey(7.5f, VoyageAnchor.World, v(-0.7f, 1.2f, 4.4f), ORIGIN, focal = 24f,
-                    caption = "A particle collision, traced"),
+                    caption = R.string.ui_a_particle_collision_traced),
                 VoyageKey(11f, VoyageAnchor.World, v(-2.4f, 0.8f, 5.6f), ORIGIN, focal = 24f, roll = -4f),
             ),
         ),
@@ -172,7 +174,7 @@ internal object CosmosVoyage {
             exit = VoyageExit.Warp,
             keys = listOf(
                 VoyageKey(0f, VoyageAnchor.Framing, ORIGIN, ORIGIN, focal = 28f,
-                    caption = "Currents swirling into whirlpools"),
+                    caption = R.string.ui_currents_swirling_into_whirlpools),
                 VoyageKey(5f, VoyageAnchor.Framing, ORIGIN, v(0.06f, 0.08f, 0f), focal = 36f),
                 VoyageKey(10f, VoyageAnchor.Framing, ORIGIN, v(-0.04f, 0.14f, 0f), focal = 46f),
             ),
@@ -186,19 +188,19 @@ internal object CosmosVoyage {
             exit = VoyageExit.Fade,
             keys = listOf(
                 VoyageKey(0f, VoyageAnchor.Orbit, v(0.8f, 0.7f, 6.6f), ORIGIN, focal = 24f,
-                    caption = "A hot blue star and its magnetic loops"),
+                    caption = R.string.ui_a_hot_blue_star_and_its_magnetic_loops),
                 VoyageKey(4f, VoyageAnchor.Orbit, v(3.4f, 1.1f, 4.0f), ORIGIN, focal = 26f, roll = 6f),
                 // From here the camera heads for the planet: the caption names it as it turns.
                 VoyageKey(8f, VoyageAnchor.Orbit, v(4.6f, 1.6f, 0.2f), ORIGIN, focal = 30f,
-                    caption = "A ringed world in blue starlight"),
+                    caption = R.string.ui_a_ringed_world_in_blue_starlight),
                 VoyageKey(11.5f, VoyageAnchor.Planet, v(2.3f, 0.7f, 1.7f), ORIGIN, focal = 30f),
                 VoyageKey(15f, VoyageAnchor.Planet, v(1.05f, 0.16f, 0.62f), v(-0.1f, 0f, -0.15f), focal = 26f,
-                    roll = -5f, caption = "Skimming its rings"),
+                    roll = -5f, caption = R.string.ui_skimming_its_rings),
                 VoyageKey(18.5f, VoyageAnchor.Planet, v(0.28f, 0.14f, 1.12f), v(-0.3f, 0.02f, -0.1f), focal = 24f),
                 // Backing away with the planet still in frame: aimed just past it toward the star,
                 // not at the star itself, which would push the planet off the side.
                 VoyageKey(21.5f, VoyageAnchor.Planet, v(-0.2f, 1.5f, 4.6f), v(-0.4f, 0f, -0.15f), focal = 24f,
-                    caption = "Pulling back to the whole system"),
+                    caption = R.string.ui_pulling_back_to_the_whole_system),
                 VoyageKey(25f, VoyageAnchor.Framing, ORIGIN, ORIGIN, focal = 28f),
                 VoyageKey(28f, VoyageAnchor.Framing, v(0f, 0.8f, 7f), ORIGIN, focal = 24f),
             ),
@@ -206,7 +208,7 @@ internal object CosmosVoyage {
     )
 
     /** The caption a shot opens on: shown from the frame the voyage switches to [scene]. */
-    fun openingCaption(scene: CosmosScene): String = shotOf(scene).keys.first().caption.orEmpty()
+    fun openingCaption(scene: CosmosScene): Int = requireNotNull(shotOf(scene).keys.first().caption)
 
     /**
      * How much of the galaxy's light reaches a camera [distance] from its core, 0 → 1: the jump
@@ -320,7 +322,7 @@ internal class CosmosVoyageCamera(private val rig: CosmosRig = CosmosRig()) {
         private set
 
     /** The caption of the last key passed (by [CAPTION_LEAD_SECONDS]), or of the first one. */
-    var caption: String = ""
+    var caption: Int = 0
         private set
 
     // Four resolved keys (eye 3, target 3, up 3, focal, ahead) and the sampled result.
@@ -487,8 +489,8 @@ internal class CosmosVoyageCamera(private val rig: CosmosRig = CosmosRig()) {
         out[AHEAD] = slots[SLOT + AHEAD] + (slots[2 * SLOT + AHEAD] - slots[SLOT + AHEAD]) * smoothstep(0f, 1f, u)
     }
 
-    private fun captionAt(shot: VoyageShot, t: Float): String {
-        var text = shot.keys[0].caption.orEmpty()
+    private fun captionAt(shot: VoyageShot, t: Float): Int {
+        var text = requireNotNull(shot.keys[0].caption)
         for (key in shot.keys) {
             if (key.at - CAPTION_LEAD_SECONDS > t) break
             key.caption?.let { text = it }

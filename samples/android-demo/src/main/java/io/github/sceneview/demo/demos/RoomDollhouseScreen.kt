@@ -1,6 +1,8 @@
 package io.github.sceneview.demo.demos
 
+
 import android.os.SystemClock
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -144,6 +146,7 @@ internal fun RoomDollhouseScreen(
     arPlaybackDataset: File?,
     startIn3d: Boolean = false,
 ) {
+    val dollhouseCopy = DollhouseCopy(demoStrings())
     // The whole room, cut open: read once per recording, off the main thread — a dense cloud
     // takes its floor, its cut and its surfels rebuilt.
     val built by produceState<DollhouseBuild?>(null, media) {
@@ -289,7 +292,7 @@ internal fun RoomDollhouseScreen(
         firstFrameRendered = ready,
         // The permission card stands where the camera view would be: no scene to call ready.
         hasScene = !(inRoom && !camera.granted),
-        loadingLabel = DollhouseCopy.OPENING,
+        loadingLabel = dollhouseCopy.OPENING,
         // The camera feed is media; the 3D view, the empty state and the error follow the theme.
         themedStage = !inRoom,
         // The mode pill belongs to 3D Scan's landing, not to a session opened from it.
@@ -297,7 +300,7 @@ internal fun RoomDollhouseScreen(
         // Held sideways, the pill above the dock would stand in the middle of the room's band:
         // the scale moves into the recording's chip, in the top end corner (#4527).
         peekHeader = if (fit != null && showsScale && !compactHeight) {
-            DollhouseCopy.peek(title, fit, realSize && inRoom, pinch)
+            dollhouseCopy.peek(title, fit, realSize && inRoom, pinch)
         } else null,
         onReset = if (inRoom) ::reset else null,
         // Which recording stands, by name and date, and the way to stand another.
@@ -307,16 +310,16 @@ internal fun RoomDollhouseScreen(
                     // Where the room stands, said only once it does, and only when it is known.
                     // Held sideways the scale line below already says "Real size": once is enough.
                     place = if (inRoom && !(compactHeight && showsScale && place == DollhousePlace.RealSize)) {
-                        DollhouseCopy.place(place)
+                        dollhouseCopy.place(place)
                     } else null,
                     title = session?.title ?: title,
                     origin = origin,
                     scale = if (fit != null && showsScale && compactHeight) {
-                        DollhouseCopy.size(fit, realSize && inRoom, pinch)
+                        dollhouseCopy.size(fit, realSize && inRoom, pinch)
                     } else null,
                     corner = compactHeight,
                     note = if (compactHeight && stage == DollhouseStage.Preview && !arAvailable) {
-                        DollhouseCopy.NO_AR
+                        dollhouseCopy.NO_AR
                     } else null,
                     choices = choices,
                     current = session,
@@ -325,15 +328,15 @@ internal fun RoomDollhouseScreen(
             }
         } else null,
         controls = {
-            Text(DollhouseCopy.INTRO, style = MaterialTheme.typography.bodyMedium)
+            Text(dollhouseCopy.INTRO, style = MaterialTheme.typography.bodyMedium)
             if (fit != null && hasSurfaces) {
                 Text(
-                    text = DollhouseCopy.size(fit, realSize && inRoom, pinch),
+                    text = dollhouseCopy.size(fit, realSize && inRoom, pinch),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(top = Space.sm),
                 )
                 Box(Modifier.padding(top = Space.sm)) {
-                    SwitchRow(DollhouseCopy.SHOW_PATH, showPath) { showPath = it }
+                    SwitchRow(dollhouseCopy.SHOW_PATH, showPath) { showPath = it }
                 }
             }
         },
@@ -341,20 +344,20 @@ internal fun RoomDollhouseScreen(
             DollhouseStage.InRoom, DollhouseStage.Preview -> listOfNotNull(
                 DockItem(
                     icon = Icons.Rounded.ViewInAr,
-                    label = DollhouseCopy.VIEW_AR_LABEL,
-                    caption = DollhouseCopy.VIEW_AR,
+                    label = dollhouseCopy.VIEW_AR_LABEL,
+                    caption = dollhouseCopy.VIEW_AR,
                     onClick = { previewChosen = false },
                     enabled = arAvailable,
                     selected = inRoom,
                 ),
                 DockItem(
                     icon = Icons.Rounded._3dRotation,
-                    label = DollhouseCopy.VIEW_3D_LABEL,
-                    caption = DollhouseCopy.VIEW_3D,
+                    label = dollhouseCopy.VIEW_3D_LABEL,
+                    caption = dollhouseCopy.VIEW_3D,
                     onClick = { if (inRoom) previewChosen = true else orbit.recenter() },
                     selected = !inRoom,
                 ),
-                DollhouseCopy.scaleToggle(realSize).let { toggle ->
+                dollhouseCopy.scaleToggle(realSize).let { toggle ->
                     DockItem(
                         icon = Icons.Outlined.Straighten,
                         label = toggle.label,
@@ -366,7 +369,7 @@ internal fun RoomDollhouseScreen(
                 DockItem(
                     icon = Icons.Outlined.RestartAlt,
                     label = stringResource(R.string.ar_dock_reset_label),
-                    caption = DollhouseCopy.RESET,
+                    caption = dollhouseCopy.RESET,
                     onClick = ::reset,
                     enabled = state.hasPlacement,
                 ).takeIf { inRoom },
@@ -389,17 +392,17 @@ internal fun RoomDollhouseScreen(
                         showGestureHint = showHint,
                         lowLight = trackingFailure == TrackingFailureReason.INSUFFICIENT_LIGHT,
                     )
-                    val text = if (!armed) DollhouseCopy.RESET_HOLD else when (status) {
+                    val text = if (!armed) dollhouseCopy.RESET_HOLD else when (status) {
                         null -> null
-                        ScanRoomStatus.OpeningScan -> DollhouseCopy.OPENING
-                        ScanRoomStatus.MoveSlowly -> DollhouseCopy.PLACE_HINT
+                        ScanRoomStatus.OpeningScan -> dollhouseCopy.OPENING
+                        ScanRoomStatus.MoveSlowly -> dollhouseCopy.PLACE_HINT
                         ScanRoomStatus.KeepOnSurface -> stringResource(R.string.ar_place_keep_on_surface)
                         ScanRoomStatus.TrackingPaused -> stringResource(R.string.ar_place_tracking_paused)
                         ScanRoomStatus.TrackingPausedLowLight ->
                             stringResource(R.string.ar_place_tracking_paused_low_light)
                         ScanRoomStatus.FindingPlacement -> stringResource(R.string.ar_place_finding_placement)
-                        ScanRoomStatus.GestureHint -> DollhouseCopy.GESTURE_HINT
-                        ScanRoomStatus.Scale -> fit?.let { DollhouseCopy.pinched(it, state.scaleFactor, realSize) }
+                        ScanRoomStatus.GestureHint -> dollhouseCopy.GESTURE_HINT
+                        ScanRoomStatus.Scale -> fit?.let { dollhouseCopy.pinched(it, state.scaleFactor, realSize) }
                     }
                     DemoStatusBanner(text, tone = DemoStatusTone.Guidance)
                     PlacementActionCard(
@@ -411,7 +414,7 @@ internal fun RoomDollhouseScreen(
                     )
                 }
                 DollhouseStage.Preview ->
-                    if (!arAvailable) DemoStatusBanner(DollhouseCopy.NO_AR, tone = DemoStatusTone.Guidance)
+                    if (!arAvailable) DemoStatusBanner(dollhouseCopy.NO_AR, tone = DemoStatusTone.Guidance)
                 else -> Unit
             }
             }
@@ -421,16 +424,16 @@ internal fun RoomDollhouseScreen(
         when (stage) {
             DollhouseStage.Loading -> Unit // the scaffold's cover says it is opening
             DollhouseStage.Empty -> DollhouseMessage(
-                title = DollhouseCopy.EMPTY_TITLE,
-                body = DollhouseCopy.EMPTY_BODY,
+                title = dollhouseCopy.EMPTY_TITLE,
+                body = dollhouseCopy.EMPTY_BODY,
                 onRecord = onRecord,
                 testTag = DOLLHOUSE_EMPTY_TAG,
             )
             DollhouseStage.Failed, DollhouseStage.NoSurfaces -> {
                 val failed = stage == DollhouseStage.Failed
                 DollhouseMessage(
-                    title = if (failed) title else DollhouseCopy.NO_SURFACES_TITLE,
-                    body = if (failed) DollhouseCopy.OPEN_FAILED else DollhouseCopy.NO_SURFACES_BODY,
+                    title = if (failed) title else dollhouseCopy.NO_SURFACES_TITLE,
+                    body = if (failed) dollhouseCopy.OPEN_FAILED else dollhouseCopy.NO_SURFACES_BODY,
                     onRecord = onRecord,
                     testTag = if (failed) DOLLHOUSE_FAILED_TAG else DOLLHOUSE_NO_SURFACES_TAG,
                     recording = session?.title ?: title,
@@ -536,6 +539,7 @@ private fun DemoTopOverlayScope.DollhouseRecordingChip(
     corner: Boolean = false,
     note: String? = null,
 ) {
+    val dollhouseCopy = DollhouseCopy(demoStrings())
     val chrome = LocalStageChrome.current
     var menu by remember { mutableStateOf(false) }
     val canChange = choices.any { it.id != current?.id }
@@ -547,7 +551,7 @@ private fun DemoTopOverlayScope.DollhouseRecordingChip(
                 .widthIn(max = if (corner) DOLLHOUSE_CORNER_CARD_WIDTH else MessageMaxWidth)
                 .clip(RoundedCornerShape(Radius.md))
                 .background(chrome.glass)
-                .clickable(enabled = canChange, role = Role.Button, onClickLabel = DollhouseCopy.CHANGE_RECORDING) {
+                .clickable(enabled = canChange, role = Role.Button, onClickLabel = dollhouseCopy.CHANGE_RECORDING) {
                     menu = true
                 }
                 .padding(horizontal = Space.md, vertical = Space.sm)
@@ -613,14 +617,14 @@ private fun DemoTopOverlayScope.DollhouseRecordingChip(
                                 maxLines = 1,
                             )
                             Text(
-                                text = DollhouseCopy.surfaces(info.planes, info.points),
+                                text = dollhouseCopy.surfaces(info.planes, info.points),
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                             )
                         }
                     },
                     trailingIcon = if (info.id == current?.id) {
-                        { Icon(Icons.Rounded.Check, contentDescription = "Standing now") }
+                        { Icon(Icons.Rounded.Check, contentDescription = stringResource(R.string.ui_standing_now)) }
                     } else null,
                     onClick = {
                         menu = false
@@ -649,6 +653,7 @@ private fun DollhouseMessage(
     others: List<LandingSession> = emptyList(),
     onPick: (RerunStoredSession) -> Unit = {},
 ) {
+    val dollhouseCopy = DollhouseCopy(demoStrings())
     val chrome = LocalStageChrome.current
     Box(
         modifier = Modifier
@@ -684,7 +689,7 @@ private fun DollhouseMessage(
             RecordRoomCard(onClick = onRecord)
             if (others.isNotEmpty()) {
                 Text(
-                    text = DollhouseCopy.OTHER_RECORDINGS,
+                    text = dollhouseCopy.OTHER_RECORDINGS,
                     style = Type.caption.copy(color = chrome.onGlassMuted),
                     modifier = Modifier.semantics { heading() },
                 )
@@ -707,7 +712,7 @@ private fun DollhouseMessage(
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = otherOrigin + " · " + DollhouseCopy.surfaces(info.planes, info.points),
+                            text = otherOrigin + " · " + dollhouseCopy.surfaces(info.planes, info.points),
                             style = Type.caption.copy(color = chrome.onGlassMuted),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

@@ -101,9 +101,9 @@ class MeasureObjectTest {
     @Test fun `status describes each dimensions provenance honestly`() {
         ObjectDimension.entries.forEach { axis ->
             assertEquals("${axis.name} entered manually. Continue, correct or repeat.",
-                objectMeasureStatus(axis, ObjectMeasureValue(182.0, ObjectMeasureProvenance.Manual)))
+                objectMeasureStatus(EnglishDemoStrings, axis, ObjectMeasureValue(182.0, ObjectMeasureProvenance.Manual)))
             assertEquals("${axis.name} captured. Continue, correct or repeat.",
-                objectMeasureStatus(axis, ObjectMeasureValue(182.0, ObjectMeasureProvenance.Measured)))
+                objectMeasureStatus(EnglishDemoStrings, axis, ObjectMeasureValue(182.0, ObjectMeasureProvenance.Measured)))
         }
     }
 

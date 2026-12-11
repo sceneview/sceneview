@@ -1,4 +1,7 @@
 package io.github.sceneview.demo.demos.internal
+import io.github.sceneview.demo.demos.internal.EnglishDemoStrings
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -23,23 +26,23 @@ class RerunStatusUxTest {
 
     @Test
     fun `without a computer the status says what Record does, calmly`() {
-        val ux = rerunStatusUx(isConnected = false, eventsSent = 0, eventsPerSecond = 0f)
+        val ux = rerunStatusUx(EnglishDemoStrings, isConnected = false, eventsSent = 0, eventsPerSecond = 0f)
         assertFalse(ux.live)
-        assertEquals(ScanCopy.IDLE_TITLE, ux.title)
-        assertEquals(ScanCopy.IDLE_DETAIL, ux.detail)
-        assertTrue(ux.detail.endsWith(ScanCopy.PRIVACY))
+        assertEquals(englishScanCopy.IDLE_TITLE, ux.title)
+        assertEquals(englishScanCopy.IDLE_DETAIL, ux.detail)
+        assertTrue(ux.detail.endsWith(englishScanCopy.PRIVACY))
         assertPlain(ux.title)
         assertPlain(ux.detail)
     }
 
     @Test
     fun `while connected the status counts what reached the computer`() {
-        val ux = rerunStatusUx(isConnected = true, eventsSent = 1204, eventsPerSecond = 10f, locale = Locale.US)
+        val ux = rerunStatusUx(EnglishDemoStrings, isConnected = true, eventsSent = 1204, eventsPerSecond = 10f, locale = Locale.US)
         assertTrue(ux.live)
         assertEquals("Streaming to your computer", ux.title)
         assertEquals("1,204 events sent · 10 per second", ux.detail)
-        assertEquals("1 event sent", rerunStatusUx(true, 1, 0f).detail)
-        assertEquals("0 events sent", rerunStatusUx(true, 0, Float.NaN).detail)
+        assertEquals("1 event sent", rerunStatusUx(EnglishDemoStrings, true, 1, 0f).detail)
+        assertEquals("0 events sent", rerunStatusUx(EnglishDemoStrings, true, 0, Float.NaN).detail)
     }
 
     @Test
@@ -72,11 +75,11 @@ class RerunStatusUxTest {
     @Test
     fun `save labels and failures carry no jargon either`() {
         listOf(
-            rerunSaveActionUx(sharing = false, isConnected = false).label,
-            rerunSaveActionUx(sharing = false, isConnected = true).label,
-            rerunSaveActionUx(sharing = true, isConnected = true).label,
-            rerunSaveFailureMessage(null),
-            rerunSaveFailureMessage("sidecar is in live mode; restart with --save"),
+            rerunSaveActionUx(EnglishDemoStrings, sharing = false, isConnected = false).label,
+            rerunSaveActionUx(EnglishDemoStrings, sharing = false, isConnected = true).label,
+            rerunSaveActionUx(EnglishDemoStrings, sharing = true, isConnected = true).label,
+            rerunSaveFailureMessage(EnglishDemoStrings, null),
+            rerunSaveFailureMessage(EnglishDemoStrings, "sidecar is in live mode; restart with --save"),
         ).forEach(::assertPlain)
     }
 }

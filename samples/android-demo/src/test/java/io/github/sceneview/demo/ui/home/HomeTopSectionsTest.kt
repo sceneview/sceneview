@@ -21,13 +21,20 @@ class HomeTopSectionsTest {
         assertEquals(listOf("a", "b"), top.catalogue(listOf("a", "b"), false))
     }
 
-    @Test fun `each former carousel page remains in the catalogue`() {
+    @Test fun `browsing omits pinned demos and keeps unpinned legacy pages`() {
         val top = homeTopSections(FEATURED_IDS)
-        assertTrue(top.catalogue(LEGACY_FEATURED_DEMO_IDS, false).containsAll(LEGACY_FEATURED_DEMO_IDS))
+        assertEquals(LEGACY_FEATURED_DEMO_IDS.filterNot { it in FEATURED_IDS },
+            top.catalogue(LEGACY_FEATURED_DEMO_IDS, false))
     }
 
     @Test fun `the common Featured list stays intact`() {
         assertEquals(FEATURED_IDS, homeTopSections(FEATURED_IDS).featured)
+    }
+
+    @Test fun `the 3D Featured shelf keeps its three cards`() {
+        val ids = FEATURED_IDS.filterNot { it.startsWith("ar-") }
+        assertEquals(listOf("cosmos", "model-viewer", "materials"), ids)
+        assertTrue(homeTopSections(ids).catalogue(ids, false).isEmpty())
     }
 
     @Test fun `no Featured shortcut is listed twice`() {
@@ -35,9 +42,9 @@ class HomeTopSectionsTest {
         assertEquals(top.featured.distinct(), top.featured)
     }
 
-    @Test fun `the whole catalogue keeps a banner in its category`() {
+    @Test fun `a pinned demo appears only in Featured while browsing`() {
         val top = homeTopSections(listOf("a", "b"))
-        assertEquals(listOf("a", "b", "c", "d"), top.catalogue(listOf("a", "b", "c", "d"), false))
+        assertEquals(listOf("c", "d"), top.catalogue(listOf("a", "b", "c", "d"), false))
     }
 
     @Test fun `a search lists every match whether Featured or not`() {

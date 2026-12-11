@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_rolling_balls_title">Rouler des balles</string>
+    <string name="demo_rolling_balls_subtitle">Inclinez une planche de bois et faites rouler les balles</string>
+    <string name="demo_rolling_balls_counts">Carrosseries : %1$d · impacts : %2$d</string>
+    <string name="demo_rolling_balls_reset">Réinitialiser</string>
+    <string name="demo_rolling_balls_drop">Laisser tomber</string>
+    <string name="demo_rolling_balls_burst">Rafale ×5</string>
+    <string name="demo_rolling_balls_drop_ten">Laisser tomber 10</string>
+    <string name="demo_rolling_balls_ball_rubber">Caoutchouc</string>
+    <string name="demo_rolling_balls_ball_steel">Chromé</string>
+    <string name="demo_rolling_balls_ball_brass">Laiton</string>
+    <string name="demo_rolling_balls_ball_glass">Verre</string>
+    <string name="demo_rolling_balls_ball_gold">Or</string>
+    <string name="demo_rolling_balls_board_label">Finition planche</string>
+    <string name="demo_rolling_balls_board_maple">Érable et noyer</string>
+    <string name="demo_rolling_balls_board_smoked">Chêne Fumé</string>
+    <string name="demo_rolling_balls_board_hinoki">Hinoki et ébène</string>
+    <string name="demo_rolling_balls_board_chip">Bois</string>
+    <string name="demo_rolling_balls_explainer">PhysicsBody.step fournit la gravité et le rebond au sol ; cet démo ajoute des impulsions de sphère pondérées en masse à un pas fixe de 120 Hz. Les balles roulent comme le font les sphères solides : 5/7 de la traction de la pente, moins un peu de résistance au roulement. Le caoutchouc rebondit, l\'acier est lourd et rebondit à peine, le laiton et le verre se situent entre les deux, et l\'or est le plus lourd de tous. Appuyez sur le plateau pour y déposer une balle ; faites glisser une balle pour la porter, lâchez-la à mi-chemin pour la lancer – la balle tenue repousse les autres. Reset rejoue le même plan d’ouverture.</string>
+    <string name="demo_rolling_balls_tilt_label">Inclinez le plateau</string>
+    <string name="demo_rolling_balls_tilt_drag">Inclinaison</string>
+    <string name="demo_rolling_balls_tilt_level">Niveau</string>
+    <string name="demo_rolling_balls_tilt_pitch">Lancez · vers vous</string>
+    <string name="demo_rolling_balls_tilt_roll">Rouler · gauche et droite</string>
+    <string name="demo_rolling_balls_tilt_hint">Faites glisser le plateau pour le faire basculer · appuyez pour laisser tomber une balle</string>
+    <string name="demo_rolling_balls_orbit_hint">Faites glisser pour faire le tour du plateau · appuyez pour laisser tomber une balle</string>
+    <string name="demo_rolling_balls_tilt_explainer">La planche est suspendue à un nœud pivot, jusqu\'à 35° dans les deux sens. Chaque image s\'oriente vers la traînée et le vecteur de gravité pivote dans l\'inclinaison indiquée par l\'image, de sorte que le plan du sol et les rails restent plats dans la simulation pendant que les balles roulent sur la pente à l\'écran.</string>
+</resources>

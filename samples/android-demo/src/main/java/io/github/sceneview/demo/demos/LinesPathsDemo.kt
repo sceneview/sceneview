@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -199,7 +200,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         // crossfaded into an equally black scene: loading and loaded were indistinguishable
         // (#3397). The scene itself is now the fix; the label just says what is coming.
         loadingLabel = stringResource(R.string.demo_lines_paths_loading),
-        peekHeader = "Follow the moving marker along the curve",
+        peekHeader = stringResource(R.string.ui_follow_the_moving_marker_along_the_curve),
         onResetSettings = {
             curve = CurveKind.Smooth
             strokeMillimetres = LinesPathsScene.DEFAULT_STROKE_MM
@@ -209,20 +210,20 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         dock = listOf(
             DockItem(
                 icon = Icons.Filled.ScatterPlot,
-                label = "Points",
+                label = stringResource(R.string.ui_points),
                 onClick = { showPoints = !showPoints },
                 selected = showPoints,
             ),
             DockItem(
                 icon = if (animating) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                label = "Animate",
+                label = stringResource(R.string.demo_materials_animate),
                 onClick = { animating = !animating },
                 selected = animating,
             ),
             recenterDockItem(recenter),
         ),
         controls = {
-            Text("Curve", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ui_curve), style = MaterialTheme.typography.labelLarge)
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -232,7 +233,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                     FilterChip(
                         selected = curve == kind,
                         onClick = { curve = kind },
-                        label = { Text(kind.label) },
+                        label = { Text(stringResource(kind.label)) },
                     )
                 }
             }
@@ -240,7 +241,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
             Spacer(modifier = Modifier.height(12.dp))
 
             LabeledSlider(
-                label = "Stroke",
+                label = stringResource(R.string.ui_stroke),
                 value = strokeMillimetres,
                 onValueChange = { strokeMillimetres = it },
                 valueRange = LinesPathsScene.MIN_STROKE_MM..LinesPathsScene.MAX_STROKE_MM,
@@ -259,7 +260,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Control Points", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.ui_control_points), style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = showPoints, onCheckedChange = null)
             }
 
@@ -272,7 +273,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Animate", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.demo_materials_animate), style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = animating, onCheckedChange = null)
             }
         },

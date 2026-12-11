@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.Manifest
 import android.app.Activity
@@ -7,6 +8,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -451,7 +453,7 @@ private fun GeospatialSection(
         !isNetworkAvailable -> CloudServiceStatus.NoNetwork
         else -> earthState.toCloudServiceStatus("Geospatial") ?: CloudServiceStatus.Available
     }
-    val earthError = earthErrorMessage(earthState?.name)
+    val earthError = earthErrorMessage(earthState?.name, demoStrings())
     val frame = GeospatialFrame(
         mode = mode,
         blocked = sessionError != null || cloudStatus.isUnavailable ||
@@ -557,7 +559,7 @@ private fun GeospatialSection(
             )
             if (drops.isNotEmpty()) {
                 Text(
-                    text = "Anchors",
+                    text = stringResource(R.string.demo_mode_anchors),
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(top = SceneViewTokens.Space.md),
                 )
@@ -566,7 +568,7 @@ private fun GeospatialSection(
                         String.format(Locale.US, "%.5f, %.5f", lat, drop.longitude ?: 0.0)
                     } ?: "no location"
                     Text(
-                        text = "#${drop.id + 1} · $where · ${drop.feedback().message()}",
+                        text = stringResource(R.string.ui_1_s_2_s_3_s , drop.id + 1, where, drop.feedback().message(demoStrings())),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (drop.outcome.isFailure()) {
                             MaterialTheme.colorScheme.error
@@ -753,22 +755,22 @@ internal fun GeospatialScreen(
         dock = listOf(
             DockItem(
                 icon = Icons.Rounded.Terrain,
-                label = "Terrain anchors",
-                caption = "Terrain",
+                label = stringResource(R.string.ui_terrain_anchors),
+                caption = stringResource(R.string.demo_ar_scene_mesh_legend_terrain),
                 onClick = { onModeChange(GeospatialAnchorMode.Terrain) },
                 selected = frame.mode == GeospatialAnchorMode.Terrain,
             ),
             DockItem(
                 icon = Icons.Rounded.Apartment,
-                label = "Rooftop anchors",
-                caption = "Rooftop",
+                label = stringResource(R.string.ui_rooftop_anchors),
+                caption = stringResource(R.string.ui_rooftop),
                 onClick = { onModeChange(GeospatialAnchorMode.Rooftop) },
                 selected = frame.mode == GeospatialAnchorMode.Rooftop,
             ),
             DockItem(
                 icon = Icons.Rounded.DeleteSweep,
-                label = "Clear all anchors",
-                caption = "Clear",
+                label = stringResource(R.string.ui_clear_all_anchors),
+                caption = stringResource(R.string.home_clear),
                 onClick = onClear,
                 enabled = dropCount > 0,
             ),
@@ -783,8 +785,8 @@ internal fun GeospatialScreen(
                     tone = DemoStatusTone.Progress,
                 )
                 GeospatialOverlay.Status -> GeospatialStatusPanel(
-                    card = frame.statusCard(),
-                    action = frame.primaryAction(),
+                    card = frame.statusCard(demoStrings()),
+                    action = frame.primaryAction(demoStrings()),
                     onDrop = onDrop,
                 )
             }

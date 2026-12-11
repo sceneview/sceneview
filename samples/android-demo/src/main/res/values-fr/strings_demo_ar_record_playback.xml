@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_record_playback_title">Enregistrement AR</string>
+    <string name="ar_rec_step_record">Enregistrer</string>
+    <string name="ar_rec_step_recordings">Enregistrements</string>
+    <string name="ar_rec_start_recording">Démarrer l\'enregistrement</string>
+    <string name="ar_rec_stop_recording">Arrêter l\'enregistrement</string>
+    <string name="ar_rec_recording">Enregistrement</string>
+    <string name="ar_rec_may_not_replay">Cette partie ne peut pas être rejouée.</string>
+    <string name="ar_rec_saved_title">Enregistrement sauvegardé</string>
+    <string name="ar_rec_replay">Rejouer</string>
+    <string name="ar_rec_share">Partager</string>
+    <string name="ar_rec_close">Fermer</string>
+    <string name="ar_rec_starting_replay">Démarrage de la relecture…</string>
+    <string name="ar_rec_replaying">Relecture</string>
+    <string name="ar_rec_stop">Arrêter</string>
+    <string name="ar_rec_replay_finished">Lecture terminée</string>
+    <string name="ar_rec_replay_again">Rejouer à nouveau</string>
+    <string name="ar_rec_all_recordings">Tous les enregistrements</string>
+    <string name="ar_rec_lost_heading">Là où la caméra a perdu sa place</string>
+    <string name="ar_rec_gallery_title">Enregistrements</string>
+    <string name="ar_rec_gallery_subtitle">Appuyez sur un enregistrement pour le relire en AR, exactement comme il a été filmé.</string>
+    <string name="ar_rec_new_badge">Nouveau</string>
+    <string name="ar_rec_more_actions">Plus d\'actions</string>
+    <string name="ar_rec_save_to_downloads">Enregistrer dans les téléchargements</string>
+    <string name="ar_rec_delete">Supprimer</string>
+    <string name="ar_rec_delete_title">Supprimer cet enregistrement ?</string>
+    <string name="ar_rec_delete_body">Il est supprimé de ce téléphone. Cela ne peut pas être annulé.</string>
+    <string name="ar_rec_cancel">Annuler</string>
+    <string name="ar_rec_empty_title">Aucun enregistrement pour l\'instant</string>
+    <string name="ar_rec_empty_body">Filmez une pièce une fois, puis repassez-la ici aussi souvent que vous le souhaitez, sans lever le téléphone.</string>
+    <string name="ar_rec_saved_to_downloads">Enregistré dans Téléchargements/SceneView/%1$s</string>
+    <string name="ar_rec_save_failed">Impossible d\'enregistrer dans les téléchargements.</string>
+    <string name="ar_rec_share_failed">Impossible de partager cet enregistrement.</string>
+    <string name="ar_rec_keeps_title">Ce que conserve un enregistrement</string>
+    <string name="ar_rec_keeps_video_title">Vidéo de la caméra</string>
+    <string name="ar_rec_keeps_video_body">Ce que la caméra a vu, lisible dans n\'importe quelle application vidéo.</string>
+    <string name="ar_rec_keeps_motion_title">Capteurs de mouvement</string>
+    <string name="ar_rec_keeps_motion_body">Accéléromètre et gyroscope, donc le replay se déroule exactement comme vous l\'avez fait.</string>
+    <string name="ar_rec_keeps_placements_title">Vos emplacements</string>
+    <string name="ar_rec_keeps_placements_body">La position de chaque %1$s, dans une piste de données ajoutée au fichier par l’application.</string>
+    <string name="ar_rec_keeps_rebuilt">Reconstruit en replay : le trajet de la caméra et les surfaces.</string>
+</resources>

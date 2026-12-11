@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.common
 
+import io.github.sceneview.demo.common.demoStrings
+import androidx.compose.ui.res.stringResource
+import io.github.sceneview.demo.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -115,23 +118,23 @@ fun DemoBottomOverlayScope.CloudAnchorFlowCard(
         }
 
         is CloudAnchorCard.RoomMapping -> CardShell(modifier, CLOUD_ANCHOR_MAPPING_CARD_TAG) {
-            CardLabel("Room mapping")
+            CardLabel(stringResource(R.string.ui_room_mapping))
             RoomQualityMeter(card.quality)
             Text(
-                text = card.quality.label(),
+                text = card.quality.label(demoStrings()),
                 style = SceneViewTokens.Type.body,
                 color = SceneViewTokens.ArOverlay.onScrim,
             )
         }
 
         is CloudAnchorCard.HostedCode -> CardShell(modifier, CLOUD_ANCHOR_CODE_CARD_TAG) {
-            CardLabel("Anchor code")
+            CardLabel(stringResource(R.string.ui_anchor_code))
             CodeText(card.code)
             Text(
                 text = if (copied) {
-                    "Copied to clipboard"
+                    stringResource(R.string.ui_copied_to_clipboard)
                 } else {
-                    "Expires in ${card.ttlDays} day".let { if (card.ttlDays == 1) it else it + "s" }
+                    androidx.compose.ui.res.pluralStringResource(R.plurals.cloud_code_expires, card.ttlDays, card.ttlDays)
                 },
                 style = SceneViewTokens.Type.caption,
                 color = if (copied) {
@@ -143,12 +146,12 @@ fun DemoBottomOverlayScope.CloudAnchorFlowCard(
         }
 
         is CloudAnchorCard.ResolveInput -> CardShell(modifier, CLOUD_ANCHOR_INPUT_CARD_TAG) {
-            CardLabel("Anchor code")
+            CardLabel(stringResource(R.string.ui_anchor_code))
             CodeField(value = card.code, onValueChange = onCodeChange)
         }
 
         is CloudAnchorCard.ResolvedCode -> CardShell(modifier, CLOUD_ANCHOR_CODE_CARD_TAG) {
-            CardLabel("Anchor code")
+            CardLabel(stringResource(R.string.ui_anchor_code))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
                 verticalAlignment = Alignment.CenterVertically,
@@ -258,13 +261,14 @@ private fun CardLabel(text: String) {
  */
 @Composable
 private fun CodeText(code: String) {
+    val codeDescription = stringResource(R.string.ui_anchor_code_1_s , code)
     Text(
         text = shortCloudAnchorCode(code),
         style = SceneViewTokens.Type.body,
         color = SceneViewTokens.ArOverlay.onScrim,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.clearAndSetSemantics { contentDescription = "Anchor code $code" },
+        modifier = Modifier.clearAndSetSemantics { contentDescription = codeDescription },
     )
 }
 
@@ -306,7 +310,7 @@ private fun CodeField(value: String, onValueChange: (String) -> Unit) {
         decorationBox = { field ->
             if (value.isEmpty()) {
                 Text(
-                    text = "Paste the shared code",
+                    text = stringResource(R.string.ui_paste_the_shared_code),
                     style = SceneViewTokens.Type.body,
                     color = SceneViewTokens.ArOverlay.onScrimMuted,
                     maxLines = 1,
@@ -351,7 +355,7 @@ private fun RoomQualityMeter(quality: RoomQuality) {
         filled = filled,
         segments = ROOM_QUALITY_SEGMENTS,
         accent = accent,
-        description = "Room mapping ${quality.label()}, $filled of $ROOM_QUALITY_SEGMENTS",
+        description = "Room mapping ${quality.label(demoStrings())}, $filled of $ROOM_QUALITY_SEGMENTS",
     )
 }
 

@@ -5,6 +5,7 @@ import android.os.Looper
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -567,7 +568,7 @@ private fun DemoBottomOverlayScope.SceneGeometryStatusBanner(
     // Earth states that are neither `ENABLED` nor one of the shared Cloud failures: an
     // outdated Google Play Services for AR, an internal error. They used to leave this
     // screen on "Looking for…" and then on the outdoor hint, as if the place were at fault.
-    val earthError = earthErrorMessage(state.earthState?.name)
+    val earthError = earthErrorMessage(state.earthState?.name, demoStrings())
     // ForcedTrackingFailure.override shadows the real ARCore-reported reason when a
     // developer has picked one in the debug menu (#1881). Read it here so flipping the
     // override re-renders the overlay immediately.

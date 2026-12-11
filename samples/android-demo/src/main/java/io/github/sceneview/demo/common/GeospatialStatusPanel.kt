@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.common
 
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -159,7 +160,7 @@ fun DemoBottomOverlayScope.GeospatialStatusPanel(
                     )
                 }
                 Text(
-                    text = drop.message(),
+                    text = drop.message(demoStrings()),
                     style = SceneViewTokens.Type.body.balanced(),
                     color = SceneViewTokens.ArOverlay.onScrim,
                 )

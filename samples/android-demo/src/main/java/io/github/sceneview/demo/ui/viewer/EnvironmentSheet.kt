@@ -35,7 +35,7 @@ import io.github.sceneview.demo.common.DemoSheetDefaults
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.sample.ui.LabeledSlider
 
-data class ViewerEnvironment(val assetPath: String, val displayName: String) { val assetName get() = assetPath.substringAfterLast('/').substringBeforeLast('.') }
+data class ViewerEnvironment(val assetPath: String, @androidx.annotation.StringRes val displayName: Int) { val assetName get() = assetPath.substringAfterLast('/').substringBeforeLast('.') }
 
 /**
  * The viewer's Lighting sheet.
@@ -95,10 +95,11 @@ data class ViewerEnvironment(val assetPath: String, val displayName: String) { v
             ) {
                 environments.forEach { env ->
                     val selected = env.assetPath == selectedPath
+                    val environmentName = stringResource(env.displayName)
                     val shape = RoundedCornerShape(SceneViewTokens.Radius.md)
                     Column(
                         Modifier.width(SceneViewTokens.Layout.viewerEnvironmentTile)
-                            .semantics(mergeDescendants = true) { contentDescription = env.displayName }
+                            .semantics(mergeDescendants = true) { contentDescription = environmentName }
                             .clickable { onSelect(env) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -140,7 +141,7 @@ data class ViewerEnvironment(val assetPath: String, val displayName: String) { v
                         // and "Outdoor Cloudy" both clipped to their first word, and
                         // "Studio" / "Studio Warm" then read as the same tile twice.
                         Text(
-                            env.displayName, style = MaterialTheme.typography.labelMedium,
+                            stringResource(env.displayName), style = MaterialTheme.typography.labelMedium,
                             maxLines = 2, textAlign = TextAlign.Center,
                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = SceneViewTokens.Space.xs),

@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.DemoStrings
 import android.app.Activity
 import android.content.ClipData
 import android.content.Context
@@ -10,6 +11,7 @@ import android.net.Uri
 import android.text.format.DateFormat
 import android.util.Log
 import androidx.annotation.VisibleForTesting
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.FileProvider
@@ -237,7 +239,7 @@ internal class RerunLandingCache {
     private val sessions = HashMap<File, LandingSession>()
 
     @Synchronized
-    fun load(store: RerunSessionStore, locale: Locale): List<LandingSession> {
+    fun load(store: RerunSessionStore, locale: Locale, strings: DemoStrings): List<LandingSession> {
         val files = HashSet<File>()
         val loaded = store.list().map { info ->
             val file = File(store.directoryOf(info.id), RerunSessionStore.INFO)
@@ -255,7 +257,7 @@ internal class RerunLandingCache {
                 }
                 LandingSession(
                     info, thumbnail, if (thumbnail != null) null else store.footprintOf(info.id),
-                    sessionOrigin(info), ScanCopy.figures(info.pathMetres, info.points, info.photos, info.duration, locale),
+                    sessionOrigin(info), ScanCopy(strings).figures(info.pathMetres, info.points, info.photos, info.duration, locale),
                 ).also { sessions[file] = it }
             }
         }
@@ -268,10 +270,10 @@ internal class RerunLandingCache {
 }
 
 /** Every kept session with precomputed card strings, newest first, exposed by produceState. */
-internal suspend fun RerunSessionStore.landingSessions(cache: RerunLandingCache, locale: Locale): List<LandingSession> =
+internal suspend fun RerunSessionStore.landingSessions(cache: RerunLandingCache, locale: Locale, strings: DemoStrings): List<LandingSession> =
     withContext(Dispatchers.IO) {
         runCatching { sweepOrphans() }
-        cache.load(this@landingSessions, locale)
+        cache.load(this@landingSessions, locale, strings)
     }
 
 /**
@@ -308,11 +310,12 @@ private const val SCAN_DATE_SKELETON = "MMMd jmm"
  * "Room 2 · …" for the second room of a home.
  */
 internal fun recordingTitle(
+    strings: DemoStrings,
     nowMillis: Long,
     scope: ScanScope = ScanScope.Room,
     roomNumber: Int = 1,
     locale: Locale = Locale.US,
-): String = ScanScopeCopy.sessionTitle(scope, roomNumber, scanDate(nowMillis, locale))
+): String = ScanScopeCopy(strings).sessionTitle(scope, roomNumber, scanDate(nowMillis, locale))
 
 /**
  * "Sep 28, 2:32 PM · Recorded" ([scanDate]); "Recorded" alone when the title already says when

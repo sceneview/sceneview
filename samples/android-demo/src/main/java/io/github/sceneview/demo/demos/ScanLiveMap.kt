@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos
 
 import android.os.SystemClock
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -107,6 +108,7 @@ internal fun ScanLiveMap(
     /** The floor's covered and still-to-scan tiles; Live Room draws the coloured cloud alone. */
     showGround: Boolean = true,
 ) {
+    val scanAreaCopy = ScanAreaCopy
     var following by remember { mutableStateOf(true) }
     val orbit = remember {
         ArDebugOrbitCamera(
@@ -176,7 +178,7 @@ internal fun ScanLiveMap(
     val steppedBack by rememberUpdatedState(overview)
     val heading = remember { HeadingHolder() }
 
-    val area by remember(coverage) { derivedStateOf { ScanAreaCopy.area(coverage.coveredSquareMetres) } }
+    val area by remember(coverage) { derivedStateOf { scanAreaCopy.area(coverage.coveredSquareMetres) } }
     val label = stringResource(R.string.scan_coverage_label, area)
     Box(
         modifier = modifier

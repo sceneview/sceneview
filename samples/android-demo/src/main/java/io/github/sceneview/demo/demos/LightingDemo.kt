@@ -162,6 +162,7 @@ import com.google.android.filament.Scene as FilamentScene
  */
 @Composable
 fun LightingDemo(onBack: () -> Unit) {
+    val lightingStrings = io.github.sceneview.demo.common.demoStrings()
     // Inspection mode (@Preview pane, Robolectric tests): bail out BEFORE rememberEngine(),
     // which needs Filament .so files LayoutLib does not have.
     if (LocalInspectionMode.current) {
@@ -278,7 +279,7 @@ fun LightingDemo(onBack: () -> Unit) {
     val sunSkyFile by remember { derivedStateOf { LightingStage.skyEnvironmentFor(hour).file } }
     val sunFadeSkyTint by remember { derivedStateOf { LightingStage.stageFadeSkyTint(hour) } }
     val sunStatus by remember {
-        derivedStateOf { "%.1f".format(Locale.US, hour) to LightingStage.periodLabel(hour) }
+        derivedStateOf { "%.1f".format(Locale.US, hour) to LightingStage.periodLabel(hour, lightingStrings) }
     }
     val environmentFile = when (rig) {
         LightingRig.Image -> environmentOption.file
@@ -448,12 +449,12 @@ fun LightingDemo(onBack: () -> Unit) {
         peekHeader = when (rig) {
             LightingRig.Image -> stringResource(
                 R.string.demo_lighting_status_image,
-                environmentOption.label,
+                stringResource(environmentOption.label),
                 environmentRotation.toInt(),
             )
             LightingRig.Studio -> stringResource(
                 R.string.demo_lighting_status_studio,
-                keyColor.label,
+                stringResource(keyColor.label),
                 (keyIntensity / 1000f).toInt(),
                 1 + (if (fillEnabled) 1 else 0) + (if (rimEnabled) 1 else 0),
             )
@@ -490,7 +491,7 @@ fun LightingDemo(onBack: () -> Unit) {
         dock = listOf(
             DockItem(
                 icon = if (orbiting) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                label = "Animate",
+                label = stringResource(R.string.demo_materials_animate),
                 selected = orbiting,
                 onClick = { orbiting = !orbiting },
             ),
@@ -498,13 +499,13 @@ fun LightingDemo(onBack: () -> Unit) {
             // thumb; the Studio markers moved to a switch in that rig's controls.
             DockItem(
                 icon = Icons.Filled.BlurOn,
-                label = "Fog",
+                label = stringResource(R.string.demo_lighting_fog),
                 selected = fogEnabled,
                 onClick = { fogEnabled = !fogEnabled },
             ),
             DockItem(
                 icon = Icons.Filled.Lens,
-                label = "Reflections",
+                label = stringResource(R.string.demo_lighting_section_reflections),
                 selected = probeEnabled,
                 onClick = { setProbeEnabled(!probeEnabled) },
             ),
@@ -617,7 +618,7 @@ fun LightingDemo(onBack: () -> Unit) {
                         valueText = "%.1f h · %s".format(
                             Locale.US,
                             hour,
-                            LightingStage.periodLabel(hour),
+                            LightingStage.periodLabel(hour, lightingStrings),
                         ),
                     )
                     Spacer(modifier = Modifier.height(SceneViewTokens.Space.sm))
@@ -693,7 +694,7 @@ fun LightingDemo(onBack: () -> Unit) {
                     FilterChip(
                         selected = fogColor == option,
                         onClick = { fogColor = option },
-                        label = { Text(option.label) },
+                        label = { Text(stringResource(option.label)) },
                         enabled = fogEnabled,
                     )
                 }
@@ -921,6 +922,7 @@ private fun EnvironmentSwatches(
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
     ) {
         LightingStage.environments.forEach { option ->
+            val optionDescription = stringResource(option.label)
             Box(
                 modifier = Modifier
                     .size(SWATCH_SIZE)
@@ -945,13 +947,13 @@ private fun EnvironmentSwatches(
                         }
                     )
                     .clickable { onSelect(option) }
-                    .semantics { contentDescription = option.label },
+                    .semantics { contentDescription = optionDescription },
             )
         }
     }
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.xs))
     Text(
-        text = selected.label,
+        text = stringResource(selected.label),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -969,6 +971,7 @@ private fun KeyColorSwatches(
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md),
     ) {
         LightingStage.keyColors.forEach { option ->
+            val optionDescription = stringResource(option.label)
             Box(
                 modifier = Modifier
                     .size(SWATCH_SIZE)
@@ -990,7 +993,7 @@ private fun KeyColorSwatches(
                         }
                     )
                     .clickable { onSelect(option) }
-                    .semantics { contentDescription = option.label },
+                    .semantics { contentDescription = optionDescription },
             )
         }
     }

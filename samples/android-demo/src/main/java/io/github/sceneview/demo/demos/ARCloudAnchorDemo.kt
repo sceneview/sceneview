@@ -6,6 +6,7 @@ import io.github.sceneview.demo.telemetry.logModelLoadFailed
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
@@ -259,7 +260,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     val forcedScenario = ForcedCloudAnchorScenario.override?.takeIf { qaStateOverridesAllowed() }
     val flow = forcedScenario?.state() ?: liveState
 
-    val status = flow.status()
+    val status = flow.status(demoStrings())
     var modelInstance by remember { mutableStateOf<ModelInstance?>(null) }
     var modelFailed by remember { mutableStateOf(false) }
     val telemetrySampleId = io.github.sceneview.demo.telemetry.LocalSampleId.current
@@ -387,7 +388,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
                             resolveTask = CloudAnchorTask.Succeeded(code)
                         } else {
                             anchor?.detach()
-                            operationCloudStatus = result.toCloudServiceStatus("Resolve")
+                            operationCloudStatus = result.toCloudServiceStatus(context.getString(R.string.ui_resolve))
                             resolveTask = CloudAnchorTask.Failed(cloudAnchorFailureOf(result.name))
                         }
                     }
@@ -412,7 +413,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
             CloudAnchorAction.ShareCode -> hostedCode?.let { code ->
                 val shared = shareText(
                     context = context,
-                    text = cloudAnchorShareText(code),
+                    text = cloudAnchorShareText(code, context.resources.demoStrings()),
                     chooserTitle = "Share anchor code",
                     subject = "SceneView cloud anchor",
                 )
@@ -441,8 +442,8 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
         dock = listOf(
             DockItem(
                 icon = Icons.Rounded.CloudUpload,
-                label = "Host an anchor",
-                caption = "Host",
+                label = stringResource(R.string.ui_host_an_anchor),
+                caption = stringResource(R.string.ui_host),
                 onClick = {
                     if (step != CloudAnchorStep.Host) { restart(); step = CloudAnchorStep.Host }
                 },
@@ -451,8 +452,8 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
             ),
             DockItem(
                 icon = Icons.Rounded.CloudDownload,
-                label = "Resolve a shared code",
-                caption = "Resolve",
+                label = stringResource(R.string.ui_resolve_a_shared_code),
+                caption = stringResource(R.string.ui_resolve),
                 onClick = {
                     if (step != CloudAnchorStep.Resolve) { restart(); step = CloudAnchorStep.Resolve }
                 },
@@ -534,12 +535,12 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
             PlacementActionCard(placementCard, { show3D = true },
                 { placementState.keepScanning(SystemClock.uptimeMillis()) }, restart, restart)
             CloudAnchorFlowCard(
-                card = flow.card(),
+                card = flow.card(demoStrings()),
                 onCodeChange = { codeInput = it },
                 copied = justCopied,
             )
 
-            val buttons = flow.actionBar()
+            val buttons = flow.actionBar(demoStrings())
             if (buttons.isNotEmpty()) {
                 SceneActionBar(
                     *buttons.map { button ->

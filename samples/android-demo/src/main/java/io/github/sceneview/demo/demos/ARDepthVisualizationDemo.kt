@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
@@ -231,14 +232,12 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
-                        text = "How to read",
+                        text = stringResource(R.string.ui_how_to_read),
                         style = MaterialTheme.typography.titleSmall
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Warm colors (red/yellow) = near (~0.3 m). " +
-                            "Cool colors (cyan/blue) = far (~5 m). " +
-                            "Transparent pixels = no depth data.",
+                        text = stringResource(R.string.ui_warm_colors_red_yellow_near_0_3_m_cool_colors_cyan_blue_far_5_m_t),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -253,8 +252,7 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
                     shape = MaterialTheme.shapes.small
                 ) {
                     Text(
-                        text = "Your device doesn't support the ARCore Depth API. " +
-                            "Try a Pixel 4+ / depth-capable phone.",
+                        text = stringResource(R.string.ui_your_device_doesn_t_support_the_arcore_depth_api_try_a_pixel_4_de),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(12.dp)
                     )
@@ -269,11 +267,11 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Camera",
+                    text = stringResource(R.string.demo_mode_camera),
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Text(
-                    text = "Depth",
+                    text = stringResource(R.string.ui_depth),
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -284,7 +282,7 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                text = "Blend: ${(blend * 100).toInt()} %",
+                text = stringResource(R.string.ui_blend_1_s , (blend * 100).toInt()),
                 style = MaterialTheme.typography.labelMedium
             )
             // Developer-only debug toggle — visible when QA mode is on. Lets QA
@@ -308,7 +306,7 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
                     shape = MaterialTheme.shapes.large
                 ) {
                     Text(
-                        text = "Warming up depth — move the camera slowly across a textured scene",
+                        text = stringResource(R.string.ui_warming_up_depth_move_the_camera_slowly_across_a_textured_scene),
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
@@ -337,8 +335,8 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text("Near (~0.3 m)", style = MaterialTheme.typography.labelMedium)
-                            Text("Far (~5 m)", style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.ui_near_0_3_m), style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.ui_far_5_m), style = MaterialTheme.typography.labelMedium)
                         }
                         Box(
                             modifier = Modifier
@@ -373,16 +371,16 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
                 // plain "scanning" fallback is a normal transient state.
                 val (statusText, statusTone) = when (effectiveReason) {
                     TrackingFailureReason.INSUFFICIENT_LIGHT ->
-                        "Not enough light" to DemoStatusTone.Guidance
+                        stringResource(R.string.ui_not_enough_light) to DemoStatusTone.Guidance
                     TrackingFailureReason.EXCESSIVE_MOTION ->
-                        "Moving too fast" to DemoStatusTone.Guidance
+                        stringResource(R.string.ui_moving_too_fast) to DemoStatusTone.Guidance
                     TrackingFailureReason.INSUFFICIENT_FEATURES ->
-                        "Not enough detail — point at a textured surface" to
+                        stringResource(R.string.ui_not_enough_detail_point_at_a_textured_surface) to
                             DemoStatusTone.Guidance
                     TrackingFailureReason.CAMERA_UNAVAILABLE ->
-                        "Camera unavailable" to DemoStatusTone.Blocked
+                        stringResource(R.string.ui_camera_unavailable) to DemoStatusTone.Blocked
                     TrackingFailureReason.BAD_STATE ->
-                        "AR session error" to DemoStatusTone.Blocked
+                        stringResource(R.string.ui_ar_session_error) to DemoStatusTone.Blocked
                     else -> stringResource(R.string.ar_status_scanning) to
                         DemoStatusTone.Progress
                 }

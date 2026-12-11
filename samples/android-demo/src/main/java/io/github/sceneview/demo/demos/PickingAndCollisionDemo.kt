@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import android.view.MotionEvent
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Arrangement
@@ -102,6 +103,7 @@ import io.github.sceneview.sample.rememberMaterialInstance
  */
 @Composable
 fun PickingAndCollisionDemo(onBack: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var highlightedIndices by remember { mutableStateOf(setOf<Int>()) }
     var tapCount by remember { mutableIntStateOf(0) }
     var isCardVisible by remember { mutableStateOf(true) }
@@ -210,9 +212,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
         // One settings panel — the two sub-mode tabs are gone (#3329).
         controls = {
             Text(
-                "Tap a shape to light it up: the tap is a ray cast through the library's " +
-                    "CollisionSystem. Tap the floating card — either face — and the touch is " +
-                    "forwarded into the real Compose tree rendered on it.",
+                stringResource(R.string.ui_tap_a_shape_to_light_it_up_the_tap_is_a_ray_cast_through_the_libr),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -226,7 +226,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Compose card", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.ui_compose_card), style = MaterialTheme.typography.labelLarge)
                 Spacer(modifier = Modifier.width(12.dp))
                 Switch(checked = isCardVisible, onCheckedChange = null)
             }
@@ -235,7 +235,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
         // out against the Settings FAB instead of blindly beside it (#2779).
         bottomOverlay = {
             SceneActionBar(
-                SceneAction("Reset Colors", onClick = { highlightedIndices = emptySet() }),
+                SceneAction(stringResource(R.string.ui_reset_colors), onClick = { highlightedIndices = emptySet() }),
             )
         }
     ) {
@@ -334,7 +334,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                         isVisible = isCardVisible
                     ) {
                         PickedCard(
-                            title = "Live Compose in 3D",
+                            title = context.getString(R.string.ui_live_compose_in_3d),
                             highlighted = highlightedIndices.size,
                             total = shapes.size,
                             tapCount = tapCount,
@@ -351,7 +351,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                         isVisible = isCardVisible
                     ) {
                         PickedCard(
-                            title = "…and its back",
+                            title = context.getString(R.string.ui_and_its_back),
                             highlighted = highlightedIndices.size,
                             total = shapes.size,
                             tapCount = tapCount,
@@ -481,13 +481,13 @@ internal fun PickedCardContent(
             // The card reports the ray hit-test state, so the two halves of the demo visibly
             // share one picking pass instead of living in two tabs.
             Text(
-                text = "$highlighted / $total shapes lit",
+                text = stringResource(R.string.ui_1_s_2_s_shapes_lit , highlighted, total),
                 style = MaterialTheme.typography.bodyMedium
             )
-            Text(text = "Tapped $tapCount times", style = MaterialTheme.typography.bodyMedium)
+            Text(text = stringResource(R.string.ui_tapped_1_s_times , tapCount), style = MaterialTheme.typography.bodyMedium)
             Spacer(modifier = Modifier.height(8.dp))
             Button(onClick = onTap) {
-                Text("Tap me")
+                Text(stringResource(R.string.ui_tap_me))
             }
         }
     }

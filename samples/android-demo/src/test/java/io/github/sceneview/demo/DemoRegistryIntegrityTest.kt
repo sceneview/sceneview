@@ -261,7 +261,7 @@ class DemoRegistryIntegrityTest {
     }
 
     @Test
-    fun `every listed demo appears in exactly one category of the unfiltered catalogue`() {
+    fun `every listed demo appears once across Featured and category rows`() {
         for (xrDevice in listOf(false, true)) {
             val listed = listedDemos(ALL_DEMOS, xrDevice)
             val top = homeTopSections(FEATURED_IDS)
@@ -269,23 +269,26 @@ class DemoRegistryIntegrityTest {
             val categories = DEMO_CATEGORIES.associateWith { category ->
                 catalogue.filter { id -> listed.single { it.id == id }.category == category }
             }
-            assertEquals(listed.map { it.id }, categories.values.flatten())
+            assertEquals(listed.map { it.id }.filterNot { it in top.featured }, categories.values.flatten())
             assertEquals(
                 listed.associate { it.id to 1 },
-                categories.values.flatten().groupingBy { it }.eachCount(),
+                (top.featured.filter { id -> listed.any { it.id == id } } + categories.values.flatten())
+                    .groupingBy { it }.eachCount(),
             )
         }
     }
 
     @Test
-    fun `a featured demo is also in its permanent catalogue category`() {
+    fun `Featured demos leave their category rows and remain searchable`() {
         val listed = listedDemos(ALL_DEMOS, xrDevice = false)
         val top = homeTopSections(FEATURED_IDS)
         val catalogue = top.catalogue(listed.map { it.id }, filtered = false)
         for (id in top.featured) {
             val demo = listed.single { it.id == id }
             val categoryIds = catalogue.filter { entry -> listed.single { it.id == entry }.category == demo.category }
-            assertEquals("$id must still appear once under ${demo.category}", 1, categoryIds.count { it == id })
+            assertEquals("$id is already pinned in Featured", 0, categoryIds.count { it == id })
+            assertEquals("$id must remain searchable", 1,
+                top.catalogue(listed.map { it.id }, filtered = true).count { it == id })
         }
         assertEquals(DemoCategory.CREATE, listed.single { it.id == "materials" }.category)
         assertEquals(DemoCategory.PLAY, listed.single { it.id == "cosmos" }.category)

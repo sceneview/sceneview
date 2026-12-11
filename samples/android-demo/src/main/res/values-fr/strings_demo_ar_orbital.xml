@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_orbital_title">Attrapez les dépliants</string>
+    <string name="demo_ar_orbital_subtitle">Un jardin de papillons de poche. Attrapez les quatre.</string>
+    <string name="flyer_collection">%1$d / %2$d collectés</string>
+    <string name="flyer_score">points %1$d</string>
+    <string name="flyer_complete">Belle prise.</string>
+    <string name="flyer_instruction">Appuyez sur un papillon pour l\'attraper</string>
+    <string name="flyer_tracking">Déplacez lentement votre téléphone pour réveiller le jardin</string>
+    <string name="flyer_result">Quatre papillons dans %1$.1f s. Meilleur cette visite : %2$d pts.</string>
+    <string name="flyer_catch">Attraper le plus proche</string>
+    <string name="flyer_again">Voler encore</string>
+    <string name="flyer_recall">Amenez-les ici</string>
+    <string name="flyer_loading">Les papillons sont en route…</string>
+    <string name="flyer_load_failed">Les papillons ne pouvaient pas charger. Essayez à nouveau de faire pousser le jardin.</string>
+    <string name="flyer_retry">Réessayez</string>
+</resources>
