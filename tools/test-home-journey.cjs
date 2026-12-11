@@ -28,7 +28,7 @@ test('release assembly resolves dependency and schema from VERSION_NAME and writ
     const html = fs.readFileSync(path.join(dir,'index.html'),'utf8');
     assert.ok(html.includes(`sceneview:${version}`));
     assert.ok(html.includes(`filament@${filamentWeb}`));
-    assert.match(html, /SDK EOL 4\.68\.0; demo 4\.69\.7/);
+    assert.match(html, /SDK EOL 4\.68\.0; demo 4\.69\.8/);
     const workflow = fs.readFileSync(path.resolve(fs.realpathSync(__dirname), '../.github/workflows/docs.yml'),'utf8');
     assert.ok(workflow.indexOf('run: python3 tools/prepare-site.py') < workflow.indexOf('cp -r website-static/. site/'));
   } finally {fs.rmSync(dir,{recursive:true});}

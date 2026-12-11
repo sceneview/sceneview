@@ -149,9 +149,9 @@
   {
     "file": "docs/docs/end-of-life.md",
     "line": 8,
-    "version": "4.69.7",
+    "version": "4.69.8",
     "reason": "Frozen package or demo release, November 2026; source: DEPRECATION.md.",
-    "context": "The Apple demo app separately ended at 4.69.7. Existing installations keep working."
+    "context": "The Apple demo app separately ended at 4.69.8. Existing installations keep working."
   },
   {
     "file": "docs/docs/migration.md",

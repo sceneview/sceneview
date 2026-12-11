@@ -1,1 +1,1 @@
-This update keeps the app in step with the latest SceneView release. Nothing changes in how you use it.
+A clearer store page: the name, description and screenshots now say what the app shows, live 3D and AR scenes on iPhone and iPad, including the 3D room scan. Small fixes to screen recording and to files opened in AR.

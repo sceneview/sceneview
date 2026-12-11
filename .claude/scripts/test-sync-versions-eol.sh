@@ -16,7 +16,7 @@ REPO = Path(sys.argv[1])
 BASH = sys.argv[2]
 del sys.argv[1:]
 EOL = "4.68.0"
-CURRENT = "4.69.7"
+CURRENT = "4.69.8"
 FUTURE = "99.12.3-rc.1"
 URL = "https://github.com/sceneview/sceneview.git"
 PIN = f'.package(url: "{URL}", exact: "{EOL}")\n'
