@@ -6,13 +6,15 @@ plugins {
 kotlin {
 
     // Android target (JVM-based, consumed by the Android sceneview module)
-    // The Android-facing JVM target is read by apps: Kotlin 2.2 metadata, JVM 11. The stdlib
-    // stays at the compiler's version, because the JS target links the compiler's own stdlib
-    // ABI (a 2.2 stdlib fails there), and coreLibrariesVersion is one setting for all targets.
+    // Kotlin 2.2 metadata for every target (KMP requires one language level across the
+    // source-set chain). The stdlib stays at the compiler's version: the JS target links the
+    // compiler's own stdlib ABI, and coreLibrariesVersion is one setting for all targets.
+    compilerOptions {
+        apiVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2
+        languageVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2
+    }
     jvm("android") {
         compilerOptions {
-            apiVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2
-            languageVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2
             jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
         }
     }
