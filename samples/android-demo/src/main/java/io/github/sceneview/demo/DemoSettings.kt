@@ -24,6 +24,9 @@ import androidx.compose.runtime.setValue
  * ```
  */
 object DemoSettings {
+    /** Public Meshy Voyage filming mode; reset from every launch intent. */
+    var meshyCapture: Boolean by mutableStateOf(false)
+
     /** Optional bundled asset/slug handed from Model Viewer to AR Placement. */
     var requestedModel: String? by mutableStateOf(null)
 

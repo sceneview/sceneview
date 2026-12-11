@@ -1,0 +1,161 @@
+@file:OptIn(io.github.sceneview.ExperimentalSceneViewApi::class)
+
+package io.github.sceneview.demo.demos
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import com.google.android.filament.Engine
+import com.google.android.filament.LightManager
+import io.github.sceneview.FrameRatePolicy
+import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
+import io.github.sceneview.demo.common.rememberFilmicView
+import io.github.sceneview.demo.demos.internal.CosmosVoyageCamera
+import io.github.sceneview.demo.demos.internal.MeshyGlow
+import io.github.sceneview.demo.demos.internal.MeshyGlowNode
+import io.github.sceneview.demo.demos.internal.MeshyVoyage
+import io.github.sceneview.environment.rememberHDREnvironment
+import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.math.Direction
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Scale
+import io.github.sceneview.math.colorOf
+import io.github.sceneview.model.ModelInstance
+import io.github.sceneview.model.model
+import io.github.sceneview.model.restPoseBoundingBox
+import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.toAabb
+import io.github.sceneview.node.Node as NodeImpl
+
+/** Studio IBL lights PBR; the additive Cosmos field is only a backdrop. */
+@Composable
+internal fun MeshyOrbitScene(
+    engine: Engine, modelLoader: ModelLoader, materialLoader: MaterialLoader,
+    models: List<ModelInstance>, glow: MeshyGlow?, seconds: Float, focus: Int?,
+    onFrame: (Long) -> Unit, onReady: (Boolean) -> Unit, onFailure: () -> Unit,
+) {
+    val view = rememberFilmicView(engine)
+    val environmentLoader = rememberEnvironmentLoader(engine)
+    val environment = rememberHDREnvironment(environmentLoader, "environments/studio_showroom_dark_2k.hdr", createSkybox = false)
+    val fallback = rememberEnvironment(environmentLoader, isOpaque = false)
+    val currentEnvironment = rememberUpdatedState(environment)
+    LaunchedEffect(environment) {
+        environment?.indirectLight?.intensity = 25_000f
+        onReady(environment != null)
+    }
+    // The usual bounded loading cover becomes an explicit error if the HDR never decodes.
+    LaunchedEffect(environmentLoader) {
+        kotlinx.coroutines.delay(30_000)
+        if (currentEnvironment.value == null) onFailure()
+    }
+    val camera = rememberCameraNode(engine) { near = 0.01f; far = 200f }
+    val voyage = remember { CosmosVoyageCamera() }
+    val warpPose = remember { FloatArray(9) }
+    val handles = remember { arrayOfNulls<NodeImpl>(4) }
+    val aspect = remember { floatArrayOf(9f / 16f) }
+    val roverScale = remember(models.getOrNull(2)) {
+        models.getOrNull(2)?.let {
+            val bounds = it.model.restPoseBoundingBox.toAabb().extents
+            1.3f / maxOf(bounds.x, bounds.y, bounds.z).coerceAtLeast(0.01f)
+        } ?: 1f
+    }
+    val swimIndex = remember(models.firstOrNull()) {
+        models.firstOrNull()?.animator?.let { animator ->
+            (0 until animator.animationCount).firstOrNull { animator.getAnimationName(it) == "Swim_Idle" }
+        }
+    }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF07090F), Color(0xFF162447))))) {
+        SceneView(
+            modifier = Modifier.fillMaxSize().onSizeChanged { if (it.height > 0) aspect[0] = it.width.toFloat() / it.height },
+            engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
+            environmentLoader = environmentLoader, environment = environment ?: fallback,
+            isOpaque = false, surfaceType = SurfaceType.TextureSurface,
+            view = view, cameraNode = camera, mainLightNode = null,
+            cameraManipulator = null, autoCenterContent = false,
+            frameRatePolicy = FrameRatePolicy.Continuous(),
+            onFrame = { nanos ->
+                onFrame(nanos)
+                val index = focus ?: MeshyVoyage.shotIndex(seconds)
+                val t = if (focus != null) 2f else (seconds - index * 4f).coerceIn(0f, 4f)
+                voyage.evaluate(MeshyVoyage.shots[index], t, seconds, aspect[0], false)
+                if (index == 0) voyage.pose[4] += MeshyVoyage.drift(seconds)
+                if (seconds >= MeshyVoyage.ORBIT_END) {
+                    voyage.pose.copyInto(warpPose)
+                    val focal = voyage.focal
+                    // Exactly Cosmos's focal surge and streak envelope, stretched to four seconds.
+                    voyage.warpAway(warpPose, focal, (seconds - 12f) / 4f)
+                }
+                val p = voyage.pose
+                camera.lookAt(Position(p[0], p[1], p[2]), Position(p[3], p[4], p[5]), Direction(p[6], p[7], p[8]))
+                camera.focalLength = voyage.focal.toDouble()
+                handles[0]?.position = Position(-0.18f, MeshyVoyage.drift(seconds), 0f)
+                handles[2]?.position = Position(0.22f, 0.008f * kotlin.math.sin(seconds * 0.3f + 1f), -0.10f)
+                handles[3]?.position = Position(0f, -0.16f + 0.01f * kotlin.math.sin(seconds * 0.25f), -0.65f)
+                handles[1]?.let {
+                    it.position = Position(p[0], p[1], p[2])
+                    it.lookAt(Position(p[3], p[4], p[5]), upDirection = Direction(p[6], p[7], p[8]), smooth = false)
+                }
+                glow?.update(seconds, voyage.streaks, 0f)
+                models.firstOrNull()?.animator?.let { animator ->
+                    if (swimIndex != null) {
+                        animator.applyAnimation(swimIndex, seconds % animator.getAnimationDuration(swimIndex).coerceAtLeast(0.1f))
+                        animator.updateBoneMatrices()
+                    }
+                }
+            },
+        ) {
+            LightNode(type = LightManager.Type.DIRECTIONAL, intensity = 65_000f,
+                color = colorOf(1f, 241f / 255f, 214f / 255f), direction = Direction(-1f, -1.414f, -1f))
+            LightNode(type = LightManager.Type.DIRECTIONAL, intensity = 28_000f,
+                color = colorOf(122f / 255f, 215f / 255f, 1f), direction = Direction(1f, -0.5f, 1f))
+            if (glow != null) {
+                MeshyGlowNode(glow.stars, glow.skyMaterial)
+                Node(position = Position(0f, -3f, -12f), scale = Scale(7f)) {
+                    MeshyGlowNode(glow.galaxy, glow.skyMaterial)
+                }
+                Node(apply = { handles[1] = this }) { MeshyGlowNode(glow.warp, glow.warpMaterial) }
+            }
+            models.getOrNull(0)?.let { instance ->
+                Node(position = Position(-0.18f, 0f, 0f), apply = { handles[0] = this }) {
+                    ModelNode(modelInstance = instance, autoAnimate = false)
+                    if (glow != null) MeshyGlowNode(glow.chest, glow.glowMaterial)
+                }
+            }
+            models.getOrNull(1)?.let { instance ->
+                Node(position = Position(0.22f, 0f, -0.10f), apply = { handles[2] = this }) {
+                    ModelNode(modelInstance = instance, autoAnimate = false)
+                    if (glow != null) MeshyGlowNode(glow.core, glow.glowMaterial)
+                }
+            }
+            models.getOrNull(2)?.let { instance ->
+                Node(position = Position(0f, -0.16f, -0.65f), scale = Scale(roverScale), apply = { handles[3] = this }) {
+                    ModelNode(modelInstance = instance, autoAnimate = false)
+                    if (glow != null) MeshyGlowNode(glow.headlights, glow.glowMaterial)
+                }
+            }
+        }
+        // After SceneView's own quality effects, like Cosmos; threshold protects matte armor.
+        LaunchedEffect(view) {
+            view.bloomOptions = view.bloomOptions.also {
+                it.enabled = true; it.strength = 0.18f; it.threshold = true
+                it.levels = 6; it.resolution = 512; it.lensFlare = false
+            }
+        }
+        // Cosmos's warp fades its additive field; a black veil also fades the lit PBR subjects.
+        if (seconds >= MeshyVoyage.ORBIT_END) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 1f - voyage.fade)))
+        }
+    }
+}

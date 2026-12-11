@@ -87,6 +87,13 @@ class DemoPreviewsTest {
     }
 
     @Test
+    fun `Meshy placeholder decodes through the shared bitmap preview cache`() = runBlocking {
+        val bitmap = DemoPreviews.bitmap(resources, requireNotNull(DemoPreviews.resourceFor("meshy-voyage")))
+        assertEquals(800, bitmap.width)
+        assertEquals(640, bitmap.height)
+    }
+
+    @Test
     fun `a cached bitmap is reused until memory is trimmed`() = runBlocking {
         val res = requireNotNull(DemoPreviews.resourceFor("ar-rerun"))
         val first = DemoPreviews.bitmap(resources, res)

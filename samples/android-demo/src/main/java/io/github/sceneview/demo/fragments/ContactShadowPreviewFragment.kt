@@ -21,7 +21,7 @@ object ContactShadowPreviewFragment : DemoFragment {
         // users expect a camera pass-through and read the screen as broken.
         category = DemoCategory.CREATE,
         icon = Icons.Filled.Contrast,
-        order = 9,
+        order = 8,
         addedIn = "4.25.0",
         updatedIn = "4.77.0",
         tags = setOf("contact shadow preview", "shadow", "contact-shadow", "procedural", "grounding", "no-camera"),

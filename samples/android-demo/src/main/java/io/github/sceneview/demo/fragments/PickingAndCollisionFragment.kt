@@ -22,7 +22,7 @@ object PickingAndCollisionFragment : DemoFragment {
         subtitleRes = R.string.demo_picking_collision_subtitle,
         category = DemoCategory.VIEW_3D,
         icon = Icons.Filled.TouchApp,
-        order = 5,
+        order = 4,
         addedIn = "4.17.0",
         tags = setOf("picking & collision", "picking", "hit-test", "collision", "ray", "viewnode", "overlay"),
     )

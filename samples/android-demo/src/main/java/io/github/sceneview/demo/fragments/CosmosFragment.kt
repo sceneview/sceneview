@@ -22,7 +22,7 @@ object CosmosFragment : DemoFragment {
         subtitleRes = R.string.demo_cosmos_subtitle,
         category = DemoCategory.PLAY,
         icon = Icons.Filled.AutoAwesome,
-        order = 16,
+        order = 15,
         addedIn = "4.49.0",
         updatedIn = "4.79.0",
         tags = setOf(

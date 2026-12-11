@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_meshy_voyage_title">Meshy Voyage</string>
+    <string name="demo_meshy_voyage_subtitle">From orbit to your floor, with Meshy models at real scale</string>
+</resources>

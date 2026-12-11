@@ -1426,7 +1426,7 @@ fun DemoScaffold(
                                     onRecord = recorder?.let { { toggleRecording() } },
                                     recording = recorder?.isRecording == true,
                                     onPhoto = recorder?.takeUnless { it.isRecording }?.let { { takePhoto() } },
-                                    onSettings = if (onSamples != null) ({ settingsExpanded = true }) else null,
+                                    onSettings = if (onSamples != null || controls != null) ({ settingsExpanded = true }) else null,
                                 )
                             }
                         } else {

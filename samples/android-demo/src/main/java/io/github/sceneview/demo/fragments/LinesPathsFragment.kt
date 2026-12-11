@@ -17,7 +17,7 @@ object LinesPathsFragment : DemoFragment {
         subtitleRes = R.string.demo_lines_paths_subtitle,
         category = DemoCategory.CREATE,
         icon = Icons.Filled.Timeline,
-        order = 12,
+        order = 11,
         addedIn = "4.0.1",
         tags = setOf(
             "lines & paths",

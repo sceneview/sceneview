@@ -72,6 +72,7 @@ object DemoPreviews {
         "camera-gestures" to Preview.Image(R.drawable.preview_camera_gestures_light, R.drawable.preview_camera_gestures_dark),
         "camera-path" to Preview.Image(R.drawable.preview_camera_path_light, R.drawable.preview_camera_path_dark),
         "contact-shadow-preview" to Preview.Image(R.drawable.preview_contact_shadow_preview_light, R.drawable.preview_contact_shadow_preview_dark),
+        "meshy-voyage" to Preview.Image(R.drawable.preview_meshy_voyage),
         "cosmos" to Preview.Image(R.drawable.preview_cosmos_light, R.drawable.preview_cosmos_dark),
         "custom-geometry" to Preview.Image(R.drawable.demo_image_custom_geometry, cutout = true),
         "debug-overlay" to Preview.Image(R.drawable.preview_debug_overlay_light, R.drawable.preview_debug_overlay_dark),

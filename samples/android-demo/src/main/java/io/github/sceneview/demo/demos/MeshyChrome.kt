@@ -1,0 +1,76 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+
+package io.github.sceneview.demo.demos
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.sceneview.demo.demos.internal.MeshyVoyage
+import io.github.sceneview.demo.ui.ConnectedChoiceRow
+
+private const val CREDIT = "Meshy API + SceneView · Real-time on Android"
+
+@Composable
+internal fun MeshyCreditCard() {
+    Surface(shape = CircleShape, color = Color(0x940E1016), contentColor = Color(0xFFF7F5F1),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))) {
+        Text(CREDIT, modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+            fontSize = 10.sp, maxLines = 1, textAlign = TextAlign.Center)
+    }
+}
+
+/** Cosmos's measured bottom band: status over selector, with the dock below both. */
+@Composable
+internal fun MeshyControls(status: String, focus: Int, canFocus: Boolean, onFocus: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(color = Color(0xCC0E1016), contentColor = Color(0xFFF7F5F1), shape = CircleShape) {
+            Text(status, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        }
+        if (canFocus) Surface(shape = CircleShape, color = Color(0xCC121419),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))) {
+            ConnectedChoiceRow(options = listOf(0, 1, 2), selected = focus,
+                onSelect = onFocus, label = { listOf("Explorer", "Beacon", "Rover")[it] },
+                fillWidth = false, colors = ToggleButtonDefaults.colors(
+                    containerColor = Color.Transparent, contentColor = Color(0xFFF7F5F1),
+                    checkedContainerColor = Color(0xFF7AD7FF), checkedContentColor = Color(0xFF07090F)))
+        }
+    }
+}
+
+/** One caption in a centred 9:16 frame, clear of the top 12% and bottom 18% social chrome. */
+@Composable
+internal fun MeshyCaptureCaption(seconds: Float, modifier: Modifier = Modifier) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val width = minOf(maxWidth, maxHeight * (9f / 16f))
+        val height = width * (16f / 9f)
+        val card = MeshyVoyage.showCard(seconds)
+        Box(Modifier.size(width, height).padding(top = height * 0.12f, bottom = height * 0.18f),
+            contentAlignment = Alignment.BottomCenter) {
+            Surface(shape = CircleShape, color = Color(0x940E1016), contentColor = Color(0xFFF7F5F1),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))) {
+                Text(if (card) CREDIT else MeshyVoyage.caption(seconds),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    fontSize = if (card) 10.sp else 12.sp, maxLines = 1, textAlign = TextAlign.Center)
+            }
+        }
+    }
+}

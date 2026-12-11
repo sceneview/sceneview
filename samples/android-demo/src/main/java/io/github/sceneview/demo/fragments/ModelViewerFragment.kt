@@ -17,7 +17,7 @@ object ModelViewerFragment : DemoFragment {
         subtitleRes = R.string.demo_model_viewer_subtitle,
         category = DemoCategory.VIEW_3D,
         icon = Icons.Filled._3dRotation,
-        order = 1,
+        order = 0,
         addedIn = "4.0.0",
         updatedIn = "4.49.0",
         tags = setOf("models", "gltf", "glb", "hdr", "ibl", "orbit", "ar", "viewer"),

@@ -271,6 +271,7 @@ class MainActivity : ComponentActivity() {
         // Both go through the DeepLinkRouter clamp, so a non-finite, unparseable, or
         // out-of-range value is dropped to null (default framing) rather than crashing.
         DemoSettings.cameraDistance = resolveCameraDistance(intent)
+        DemoSettings.meshyCapture = resolveMeshyCapture(intent)
         // Optional initial tab for a consolidated (segmented-button) demo. Set from the alias
         // that opened it (`--es demo shape` → Shape tab) or an explicit `--es tab <i>` extra /
         // `?tab=<id|index>` query. Absent / unparseable → null (demo keeps its default tab).
@@ -328,6 +329,7 @@ class MainActivity : ComponentActivity() {
         DemoSettings.arReplayProbe = resolveArReplayProbe(intent)
         DemoSettings.arSessionProbe = QaARSessionProbe.resolve(intent, DemoSettings.arReplayProbe)
         DemoSettings.cameraDistance = resolveCameraDistance(intent)
+        DemoSettings.meshyCapture = resolveMeshyCapture(intent)
         if (BuildConfig.DEBUG) Telemetry.applyDebugConsent(this, intent.getStringExtra("telemetry_consent"))
         applyLaunch(intent)
     }
@@ -405,6 +407,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         Telemetry.nextEntryId = launch.demoId?.let { it to (rawId ?: it) }
+    }
+
+    /** Public filming mode is limited to this route and reset for every new launch. */
+    private fun resolveMeshyCapture(intent: Intent?): Boolean {
+        if (intent == null || pendingDemoId.value != "meshy-voyage") return false
+        @Suppress("DEPRECATION")
+        val extra = intent.extras?.get(DeepLinkRouter.QUERY_PARAM_CAPTURE)
+        return DeepLinkRouter.captureRequested(extra) || DeepLinkRouter.parseCapture(intent.data)
     }
 
     /**

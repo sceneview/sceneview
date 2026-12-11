@@ -30,6 +30,19 @@ import android.net.Uri
  */
 internal object DeepLinkRouter {
 
+    /** Public filming flag: only the Meshy Voyage route consumes it. */
+    const val QUERY_PARAM_CAPTURE = "capture"
+
+    /** Accept adb Boolean / integer extras and URL strings without a truthy fallback. */
+    fun captureRequested(value: Any?): Boolean = when (value) {
+        true, 1, "1", "true" -> true
+        else -> false
+    }
+
+    fun parseCapture(uri: Uri?): Boolean =
+        parse(uri) == "meshy-voyage" && captureRequested(uri?.getQueryParameter(QUERY_PARAM_CAPTURE))
+
+
     /** Custom URL scheme registered in `AndroidManifest.xml`. */
     const val SCHEME_CUSTOM: String = "sceneview"
 

@@ -301,7 +301,7 @@ class DemoRegistryIntegrityTest {
                 "materials", "lighting", "contact-shadow-preview", "custom-geometry", "geometry",
                 "lines-paths", "spatial-audio", "two-d-in-three-d",
             ),
-            DemoCategory.PLAY to listOf("matter", "cosmos", "rolling-balls", "finger-drawing"),
+            DemoCategory.PLAY to listOf("matter", "cosmos", "meshy-voyage", "rolling-balls", "finger-drawing"),
             DemoCategory.PLACE_AR to listOf(
                 "ar-placement", "ar-orbital", "ar-pool", "ar-image", "spatial-answer", "ask-ar",
             ),
@@ -393,10 +393,10 @@ class DemoRegistryIntegrityTest {
      * permission it never uses; a new AR demo is gated unless it is added here on purpose.
      */
     @Test
-    fun `every AR demo asks for the camera on entry, except the four that open without one`() {
+    fun `every AR demo asks for the camera on entry, except the demos that open without one`() {
         val arDemos = ALL_DEMOS.filter { it.isArDemo }
         assertEquals(
-            setOf("ar-placement", "ar-rerun", "ar-splat-room", "ar-xr"),
+            setOf("ar-placement", "ar-rerun", "ar-splat-room", "ar-xr", "meshy-voyage"),
             arDemos.filterNot { it.opensCameraOnEntry }.map { it.id }.toSet(),
         )
         assertTrue("the AR demos behind the route gate", arDemos.count { it.opensCameraOnEntry } > 0)

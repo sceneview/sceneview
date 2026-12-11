@@ -30,7 +30,7 @@ object TwoDInThreeDFragment : DemoFragment {
         subtitleRes = R.string.demo_two_d_in_three_d_subtitle,
         category = DemoCategory.CREATE,
         icon = Icons.Filled.WebAsset,
-        order = 14,
+        order = 13,
         addedIn = "4.17.0",
         tags = setOf(
             "2d in 3d",
