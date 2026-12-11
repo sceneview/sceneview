@@ -15,7 +15,7 @@ This guide is the story of that build: what I did in the Meshy web app, what I m
   <source src="../assets/images/meshy/guide1-pixel4a.mp4" type="video/mp4">
 </video>
 
-*On a Pixel 4a, 35 s: the prompt, the preview mesh, Add textures, then the model the app has just generated, standing in a room. The phone renders the model and its shadow live over a recorded ARCore session; the room and the camera movement come from that recording.*
+*On a Pixel 4a, 25 s: the prompt, the preview mesh, Add textures, then the model the app has just generated, standing in a room. The phone renders the model and its shadow live over a recorded ARCore session; the room and the camera movement come from that recording.*
 
 ## What is the project?
 
@@ -81,7 +81,7 @@ The app uses **Text to 3D** with Smart Topology (`ai_model: meshy-t2.5`, `target
 
 On the phone, a coroutine polls the task until it ends and shows Meshy's progress. A preview can still be textured for three days; after that, Retexture fails with `input_task_expired`, and the app says so.
 
-In my test runs, the preview took 38 to 56 seconds and the texture pass 29 to 63 seconds, with no wait in the queue.
+In my test runs, the preview took 28 to 56 seconds and the texture pass 29 to 63 seconds, with no wait in the queue.
 
 <div class="grid" markdown>
 
