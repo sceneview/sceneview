@@ -42,11 +42,3 @@ internal fun productPagePlacement(bounds: Aabb): ProductPagePlacement {
         modelPosition = centerOriginTranslation(bounds.center, bounds.halfExtent, scale, Position(y = -1f)),
     )
 }
-
-/**
- * Frame the physical box with 15% breathing room. Billboard quads are annotations, not product
- * geometry: fitting their worst-case rotated diagonals made the shoe disappear into the hero.
- */
-internal fun productPageMarkedBounds(size: Size): Aabb = Aabb(
-    halfExtent = size * (1.15f / 2f),
-)
