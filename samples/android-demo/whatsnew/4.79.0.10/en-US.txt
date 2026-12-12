@@ -1,7 +1,7 @@
-- Home, Samples and About: one catalogue for every 3D and AR demo, with a live search count.
-- New: Meshy Voyage brings generated models from space to your floor in AR.
-- New: a Product page where a 3D product turns as you scroll.
-- The app switches to French as soon as you change language.
-- Smoother Home and real pictures on more demos.
+- Home, Samples and About: one catalog for every 3D and AR demo, with a live search count.
+- New: Meshy Voyage brings generated 3D models from orbit to your floor in AR.
+- New: Product page — scroll to turn a 3D sneaker and place it in AR.
+- Instant French when you switch app language.
+- Smoother Home and real previews on more demos.
 - Sketchfab search goes through our server, with no key in the app.
-- One-time donation through Google Play; everything stays free.
+- One-time donation via Google Play; everything stays free.
