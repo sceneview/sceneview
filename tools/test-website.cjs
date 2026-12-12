@@ -48,7 +48,16 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
   const adoption = read('production.html').match(/<section class="app-grid" id="adoption" data-apps>([\s\S]*?)<\/section>/)[1];
   const escape = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   assert.deepEqual([...adoption.matchAll(/<h3>([^<]*)<\/h3>/g)].map(m => m[1]), apps.filter(app => !app.homeOnly).map(app => escape(app.name)));
+  const cards = [...adoption.matchAll(/<article class="card app-card">([\s\S]*?)<\/article>/g)].map(match => match[1]);
   for (const app of apps.filter(app => !app.homeOnly)) {
+    const title = `<h3>${escape(app.name)}</h3>`;
+    const card = cards.find(card => card.includes(title));
+    const logos = app.links.filter(link => link.logo);
+    for (const logo of logos) assert.match(logo.logo, /\.svg$/, logo.name);
+    const logoSlot = logos.length ? `<div class="app-logo">${logos.map(logo =>
+      `<img src="${logo.logo}" width="${logo.logoWidth}" height="${logo.logoHeight}" alt="${escape(logo.name)}" loading="lazy">`
+    ).join('')}</div>` : '';
+    assert.ok(card.startsWith(logoSlot + title), app.name);
     assert.ok(adoption.includes(`<p class="note">${escape(app.evidence)}</p>`), app.name);
     for (const link of app.links) {
       assert.ok(adoption.includes(`href="${escape(link.url).replace(/"/g, '&quot;')}"`), link.name);
@@ -78,7 +87,9 @@ test('all adoption pages read one evidence catalogue and retain a source fallbac
   const forty = apps.find(app => app.name === 'Forty');
   assert.equal(forty.evidence, 'Confirmed by its developer');
   assert.match(forty.links[0].check, /the Forty team confirmed in .*20\d\d/);
-  assert.doesNotMatch(apps.find(app => app.name === 'Vocable').links[0].logo, /willowtree/);
+  for (const name of ['Wikiloc', 'Forty', 'Vocable']) {
+    assert.ok(apps.find(app => app.name === name).links.every(link => !link.logo), name);
+  }
   // Safie rests on a public talk only: no Google Play build is claimed until one is checked.
   const safie = apps.find(app => app.name === 'Safie Viewer');
   assert.equal(safie.evidence, 'Public conference talk');

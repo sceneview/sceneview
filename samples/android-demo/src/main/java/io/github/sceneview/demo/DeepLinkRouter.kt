@@ -1,6 +1,7 @@
 package io.github.sceneview.demo
 
 import android.net.Uri
+import io.github.sceneview.demo.demos.internal.MeshyCaptureBand
 
 /**
  * Parses an incoming intent's data URI and returns the demo id to open,
@@ -32,6 +33,21 @@ internal object DeepLinkRouter {
 
     /** Legacy AR-tab targets now select Samples with its AR filter; demo ids stay intact. */
     fun isArTabTarget(rawId: String?): Boolean = rawId in setOf("ar", "ar-view", "ar_view")
+
+    /** Public filming flag: only the Meshy Voyage route consumes it. */
+    const val QUERY_PARAM_CAPTURE = "capture"
+
+    /** Accept adb Boolean / integer extras and URL strings without a truthy fallback. */
+    fun captureRequested(value: Any?): Boolean = when (value) {
+        true, 1, "1", "true" -> true
+        else -> false
+    }
+
+    fun parseCapture(uri: Uri?): Boolean =
+        parse(uri) == "meshy-voyage" && captureRequested(uri?.getQueryParameter(QUERY_PARAM_CAPTURE))
+
+    fun parseCaptureFrame(uri: Uri?): MeshyCaptureBand? =
+        if (parseCapture(uri)) MeshyCaptureBand.parse(uri?.getQueryParameter("captureFrame")) else null
 
     /** Custom URL scheme registered in `AndroidManifest.xml`. */
     const val SCHEME_CUSTOM: String = "sceneview"

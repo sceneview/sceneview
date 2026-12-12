@@ -70,6 +70,7 @@ object DemoPreviews {
         "camera-gestures" to Preview.Image(R.drawable.preview_camera_gestures_light, R.drawable.preview_camera_gestures_dark),
         "camera-path" to Preview.Image(R.drawable.preview_camera_path_light, R.drawable.preview_camera_path_dark),
         "contact-shadow-preview" to Preview.Image(R.drawable.preview_contact_shadow_preview_light, R.drawable.preview_contact_shadow_preview_dark),
+        "meshy-voyage" to Preview.Missing("Capture the explorer landing on a real floor after the warp, with the beacon glowing beside it."),
         "cosmos" to Preview.Image(R.drawable.preview_cosmos_light, R.drawable.preview_cosmos_dark),
         "custom-geometry" to Preview.Image(R.drawable.demo_image_custom_geometry, cutout = true),
         "debug-overlay" to Preview.Image(R.drawable.preview_debug_overlay_light, R.drawable.preview_debug_overlay_dark),
@@ -86,8 +87,8 @@ object DemoPreviews {
         // Temporary: replace with a Pixel 4a capture of Product page before merge.
         "product-page" to Preview.Image(R.drawable.preview_product_page_light, R.drawable.preview_product_page_dark),
         "rolling-balls" to Preview.Image(R.drawable.preview_rolling_balls_light, R.drawable.preview_rolling_balls_dark),
-        "spatial-answer" to Preview.Missing("Capture the default 80 by 40 cm desk, 75 cm high, with dimensions."),
-        "spatial-audio" to Preview.Missing("Capture the procedural emitter sphere, orbit and sound-wave shells."),
+        "spatial-answer" to Preview.Image(R.drawable.preview_spatial_answer_light, R.drawable.preview_spatial_answer_dark),
+        "spatial-audio" to Preview.Image(R.drawable.preview_spatial_audio_light, R.drawable.preview_spatial_audio_dark),
         "splat-preview" to Preview.Image(R.drawable.preview_splat_preview_light, R.drawable.preview_splat_preview_dark),
         "two-d-in-three-d" to Preview.Image(R.drawable.preview_two_d_in_three_d_light, R.drawable.preview_two_d_in_three_d_dark),
     )

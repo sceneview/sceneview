@@ -91,10 +91,14 @@
           }
           row.append(...shots, title, description, link); return row;
         }
-        const logos = document.createElement('div'); logos.className = 'app-logo';
+        let logos;
         const destinations = document.createElement('div'); destinations.className = 'app-destinations';
         for (const item of app.links) {
-          if (item.logo) {
+          if (item.logo?.endsWith('.svg')) {
+            if (!logos) {
+              logos = document.createElement('div'); logos.className = 'app-logo';
+              row.append(logos);
+            }
             const image = document.createElement('img'); image.src = item.logo; image.width = item.logoWidth; image.height = item.logoHeight; image.alt = item.name; image.loading = 'lazy';
             logos.append(image);
           }
@@ -109,8 +113,7 @@
         }
         const title = document.createElement('h3'); title.textContent = app.name;
         const evidence = document.createElement('p'); evidence.className = 'note'; evidence.textContent = app.evidence;
-        if (logos.childElementCount) row.append(logos, title, evidence, destinations);
-        else row.append(title, evidence, destinations);
+        row.append(title, evidence, destinations);
         return row;
       });
       container.replaceChildren(...rows);

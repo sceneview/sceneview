@@ -96,6 +96,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      # Required by ci.yml's purge job permission declaration, even when skipped.
+      actions: write
     uses: ./.github/workflows/ci.yml
     with:
       force-all: ${{ github.event_name == 'workflow_dispatch' || needs.nightly-changes.outputs.base-sha == '' }}

@@ -64,7 +64,7 @@
 # Do not enforce the correlation, and never "fix" a row to restore it.
 #
 # ─── CURRENT STATE — measured, not narrated ────────────────────────────────
-# Current ledger (2026-10-29, `camera-path` goes working on iOS): 43 rows, 29 working / 0 stub / 14 android-only.
+# Current ledger (2026-12-11, Meshy Voyage Android-first): 44 rows, 29 working / 0 stub / 15 android-only.
 # (2026-10-29, + `model-thumbnails` and `camera-path`: 43 rows, 28 working / 0 stub / 15 android-only.)
 # (2026-10-26, +1 android-only: `camera-path`, a keyframed camera orbit with a timeline — no iOS screen yet.)
 # (2026-10-26, +1 android-only: `model-thumbnails`, #4822 — off-screen model thumbnails, no iOS screen yet.)
@@ -1026,11 +1026,27 @@ demos:
   # must be *accepted* without having a screen has somewhere to go. (The
   # value is legal, not enforced — see the header: no script checks this file.)
 
-  # ─── android-only (14) — iOS has no screen, and no catalogue entry ───────
+  # ─── android-only (15) — iOS has no screen, and no catalogue entry ───────
   # Not a 404: `SceneViewDemoApp.onOpenURL` forwards an unregistered id to
   # `DemoDeepLinkRegistry.destination(for:)`, which answers with the honest
   # `DeepLinkPlaceholder`. The cross-platform QR-code contract holds; what
   # these ids no longer get is a Samples card that leads nowhere.
+  - id: meshy-voyage
+    androidStatus: InReview
+    iosStatus: android-only
+    reason: >-
+      Android-first Meshy showcase; no iOS screen. SceneViewSwift is end of life at 4.68.0.
+    category: PLAY
+    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/MeshyVoyageDemo.kt
+    ios: []
+    iosFiles: []
+    contract: >-
+      Three Meshy PBR models in a studio-lit Cosmos voyage, a four-second warp,
+      then live AR with a 25 cm explorer landing, walking and waving beside a
+      20 cm beacon. Capture deep link runs the caption-only 35-second sequence.
+    parity: missing
+    evidence: >-
+      MeshyVoyageDemo.kt and MeshyVoyageTest.kt; on-device visual review pending.
   - id: product-page
     androidStatus: Working
     iosStatus: android-only

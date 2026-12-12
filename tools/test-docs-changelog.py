@@ -89,6 +89,7 @@ class ChangelogTests(unittest.TestCase):
                              len(re.findall(r'^## ' + re.escape(version) + r'\b', relabeled, re.M)), version)
         # 3.6: the notes GitHub Releases gives 3.6.1 are published as 3.6.1, and the page says what 3.6.2 fixed.
         self.assertIn('## [v3.6.1](https://github.com/sceneview/sceneview/releases/tag/v3.6.1) — 2026-04-03', pages['changelog/3.6.md'])
+        self.assertIn('## [3.6.0](https://github.com/sceneview/sceneview/releases/tag/v3.6.0) — 2026-03-30', pages['changelog/3.6.md'])
         self.assertNotIn('v3.6.2]', pages['changelog/3.6.md'])
         self.assertIn('3.6.2 fixes a crash in `AugmentedFaceNode`', pages['changelog/3.6.md'])
         self.assertNotRegex(output, r'#\d{3,}')
@@ -831,6 +832,22 @@ class PublicContentTests(unittest.TestCase):
             description = re.search(r'(?m)^description: "(.*)"$', self.pages[f'changelog/{minor}.md'])[1]
             self.assertIn(expected, description)
             self.assertNotIn('Maintenance and stability updates', description)
+
+    def test_4_78_describes_the_separate_demo_tabs(self):
+        summary = '3D and AR demos now have separate tabs.'
+        self.assertRegex(self.pages['changelog.md'], r'4\.78\.x\]\(changelog/4\.78\.md\) — 2026-11-30\n\n    '
+                         + re.escape(hook.DEMO_ONLY + ' ' + summary))
+        self.assertIn(f'- Demo app: {summary}', self.pages['changelog/4.78.md'])
+        self.assertNotIn('two tabs that say what they hold', self.text.lower())
+
+    def test_demo_class_names_are_preserved_with_historical_context(self):
+        notice = 'Demo class and file names refer to the sample code at the time of each release.'
+        for minor, identifier in (('4.24', '`ModelViewerDemo`'), ('4.1', 'ModelViewerDemo: helmet')):
+            page = self.pages[f'changelog/{minor}.md']
+            self.assertEqual(page.count(notice), 1)
+            self.assertLess(page.index(notice), page.index(identifier))
+        self.assertNotIn(notice, self.pages['changelog/4.18.md'])  # SceneViewDemo is the app name.
+        self.assertNotIn(notice, self.pages['changelog/4.78.md'])
 
     def test_published_text_is_american_english(self):
         spell = hook.us_spelling

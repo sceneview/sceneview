@@ -90,6 +90,20 @@ class ReplayReportingTest(unittest.TestCase):
             self.assertEqual("fail", self.merge([demo])[0])
             self.assertEqual((1, "fail"), self.verdict()[:2])
 
+    def test_missing_camera_image_is_red_even_after_frames_advance(self):
+        demo = self.demo("failed")
+        demo["checks"] += [
+            {"check": "NO_CAMERA_IMAGE", "passed": False},
+            {"check": "BACKGROUND_TEXTURE", "passed": False},
+        ]
+        demo["capture"] = None
+        status, merged = self.merge([demo])
+        self.assertEqual(("fail", [demo]), (status, merged["demos"]))
+        code, kind, table = self.verdict()
+        self.assertEqual((1, "fail"), (code, kind))
+        self.assertIn("❌no_camera_image", table)
+        self.assertIn("❌background_texture", table)
+
     def test_zero_frames_and_missing_shards_cannot_pass(self):
         self.assertEqual("skip", self.merge([self.demo("skipped", frames=0)])[0])
         self.assertEqual((1, "fail"), self.verdict()[:2])
