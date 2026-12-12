@@ -91,6 +91,7 @@ import io.github.sceneview.ar.arcore.isTracking
 import io.github.sceneview.ar.arcore.readUnlessClosed
 import io.github.sceneview.ar.camera.ARCameraStream
 import io.github.sceneview.ar.camera.CAMERA_COVER_REVEAL_FRAMES
+import io.github.sceneview.ar.camera.STALE_CAMERA_COVER_TIMEOUT_NANOS
 import io.github.sceneview.ar.camera.cameraCoverVisible
 import io.github.sceneview.ar.camera.freshCameraImage
 import io.github.sceneview.ar.camera.presentedCameraFrames
@@ -203,13 +204,19 @@ internal suspend fun awaitHostResumed(isResumed: StateFlow<Boolean>): Boolean {
     return true
 }
 
+/** Selects a timestamp to hold while a live camera or active recording can supply another image. */
+internal fun cameraTimestampToHold(
+    boundCameraTimestamp: Long,
+    playbackStatus: PlaybackStatus?,
+): Long = if (playbackStatus == null || playbackStatus == PlaybackStatus.FINISHED) 0L else boundCameraTimestamp
+
 /**
- * Whether this tick's frame is submitted to the surface (#3108, #4493, #5137).
+ * Gates GPU submissions to the surface (#3108, #4493, #5137).
  *
  * Leave the last submitted buffer on the surface while a system overlay pauses the host.
- * Native resume can finish before the camera has provided a usable image. Until a different
- * image is bound, neither virtual content changes nor a resize can force a draw over the old
- * external texture. A fresh image is eligible on every tick until a submission succeeds.
+ * After a successful resume, hold it until a different camera image is bound, the viewport size
+ * changes, or the timeout expires. A fresh image is eligible on every tick until a submission
+ * succeeds. When resume fails, the open session can still draw its nodes.
  *
  * When the retained surface is destroyed, the startup cover handles the replacement surface.
  * Outside a lifecycle interruption, preserve the normal rules for camera handover and new swap
@@ -217,12 +224,20 @@ internal suspend fun awaitHostResumed(isResumed: StateFlow<Boolean>): Boolean {
  *
  * Lifecycle, surface and render-loop callbacks all use this gate on the main thread.
  */
-internal class ARFramePresentGate {
+internal class ARFramePresentGate(private val nanoTime: () -> Long = System::nanoTime) {
     private var hasPresentedCameraImage = false
     private var pausedCameraTimestamp = 0L
+    private var resumedAtNanos = 0L
+    private var viewportWidth = 0
+    private var viewportHeight = 0
 
-    fun onHostPaused(boundLiveCameraTimestamp: Long) {
-        pausedCameraTimestamp = if (hasPresentedCameraImage) boundLiveCameraTimestamp else 0L
+    fun onHostPaused(boundCameraTimestamp: Long) {
+        pausedCameraTimestamp = if (hasPresentedCameraImage) boundCameraTimestamp else 0L
+    }
+
+    fun onHostResumed(sessionIsResumed: Boolean) {
+        if (!sessionIsResumed) pausedCameraTimestamp = 0L
+        if (pausedCameraTimestamp != 0L) resumedAtNanos = nanoTime()
     }
 
     fun onPresented(boundCameraTimestamp: Long) {
@@ -235,6 +250,25 @@ internal class ARFramePresentGate {
         pausedCameraTimestamp = 0L
     }
 
+    fun onSurfaceResized(width: Int, height: Int) {
+        if (width == viewportWidth && height == viewportHeight) return
+        viewportWidth = width
+        viewportHeight = height
+        pausedCameraTimestamp = 0L
+    }
+
+    /**
+     * Whether this tick's frame should be submitted to the surface.
+     *
+     * @param sessionIsClosed `null` without a session, see [canTickARScene].
+     * @param hostIsResumed whether the host lifecycle is resumed.
+     * @param cameraInUseByAnotherSession whether another SceneView currently holds the camera.
+     * @param hasCameraStream whether the view has a camera stream.
+     * @param boundCameraTimestamp timestamp of the camera image bound for drawing, or zero.
+     * @param hasNewArFrame whether this tick's `session.update()` returned a new camera image.
+     * @param sceneChanged whether virtual content changed (the settle window is open).
+     * @param framesOwed frames owed to a new or resized viewport.
+     */
     @Suppress("LongParameterList")
     fun shouldPresent(
         sessionIsClosed: Boolean?,
@@ -245,13 +279,20 @@ internal class ARFramePresentGate {
         hasNewArFrame: Boolean,
         sceneChanged: Boolean,
         framesOwed: Int,
-    ): Boolean = when {
-        !hostIsResumed || !canTickARScene(sessionIsClosed) -> false
-        hasCameraStream && pausedCameraTimestamp != 0L ->
-            !cameraInUseByAnotherSession && freshCameraImage(boundCameraTimestamp, pausedCameraTimestamp)
-        framesOwed > 0 -> true
-        cameraInUseByAnotherSession && boundCameraTimestamp != 0L -> false
-        else -> hasNewArFrame || sceneChanged
+    ): Boolean {
+        if (!hostIsResumed || !canTickARScene(sessionIsClosed)) return false
+        if (hasCameraStream && pausedCameraTimestamp != 0L) {
+            if (nanoTime() - resumedAtNanos < STALE_CAMERA_COVER_TIMEOUT_NANOS) {
+                return !cameraInUseByAnotherSession &&
+                    freshCameraImage(boundCameraTimestamp, pausedCameraTimestamp)
+            }
+            pausedCameraTimestamp = 0L
+        }
+        return when {
+            framesOwed > 0 -> true
+            cameraInUseByAnotherSession && boundCameraTimestamp != 0L -> false
+            else -> hasNewArFrame || sceneChanged
+        }
     }
 }
 
@@ -459,7 +500,9 @@ internal class ChangeGate<T>(initial: T) {
  *                                 `NavHost` with transitions, pass [rememberHostLifecycle] so the
  *                                 camera stays live while the screen animates out instead of
  *                                 freezing on its last image. Once this lifecycle pauses, the
- *                                 last presented image stays on screen. While another
+ *                                 last presented image stays on screen. After a successful
+ *                                 resume, the same viewport can keep it for up to two seconds
+ *                                 while it waits to draw a fresh camera image. While another
  *                                 `ARSceneView` holds the camera, nodes keep ticking but nothing
  *                                 is drawn until the camera is back.
  * @param cameraPermissionOverlay  Optional overlay shown when camera permission is denied; pass `null` to suppress.
@@ -1160,9 +1203,12 @@ fun ARSceneView(
     val sessionProbeRef = remember { AtomicReference(sessionProbe) }
     sessionProbeRef.set(sessionProbe)
 
+    // Keep a thread-safe ref so lifecycle callbacks and the render loop always use the latest
+    // camera stream instance, even if it was recreated by a recomposition.
     val cameraStreamRef = remember { AtomicReference<ARCameraStream?>(cameraStream) }
     val framePresentGate = remember { ARFramePresentGate() }
-    // The render loop parks on this flow during a pause without polling or recomposing.
+    // The StateFlow suspends the render loop while paused without polling (#5330).
+    // Reading `.value` in the loop never recomposes the call.
     val isResumed = remember { MutableStateFlow(false) }
 
     // Camera permission denial (#3308): `null` while granted or not yet answered, otherwise
@@ -1372,6 +1418,7 @@ fun ARSceneView(
         val observer = object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
                 arCore.resume(context, permissionHandler)
+                framePresentGate.onHostResumed(sessionIsResumed = arCore.session?.isResumed == true)
                 isResumed.value = true
             }
 
@@ -1379,16 +1426,12 @@ fun ARSceneView(
                 isResumed.value = false
                 val session = arCore.session
                 val boundTimestamp = cameraStreamRef.get()?.boundFrameTimestamp ?: 0L
-                // A recording may already be on its final frame. Its playback texture can
-                // keep drawing when no newer image is ever going to arrive.
-                val liveCameraTimestamp = if (boundTimestamp != 0L && session?.isClosed == false &&
-                    session.playbackStatus == PlaybackStatus.NONE
-                ) {
-                    boundTimestamp
-                } else {
-                    0L
-                }
-                framePresentGate.onHostPaused(liveCameraTimestamp)
+                // A finished recording may never supply another image. Its playback texture can
+                // keep drawing after resume.
+                val playbackStatus = if (boundTimestamp != 0L && session != null) {
+                    readUnlessClosed<PlaybackStatus?>(session.isClosed, null) { session.playbackStatus }
+                } else null
+                framePresentGate.onHostPaused(cameraTimestampToHold(boundTimestamp, playbackStatus))
                 arCore.pause()
             }
         }
@@ -1822,8 +1865,8 @@ fun ARSceneView(
             arCore.session?.setDisplayGeometry(display.rotation, width, height)
             @Suppress("DEPRECATION")
             arPlaneRenderer.viewSize = Size(width, height)
-            // Owe the resized viewport a frame. A live camera returning from pause must bind a
-            // fresh image first if the surface still holds its last buffer.
+            // A size change releases the hold so the viewport can draw at its new geometry.
+            framePresentGate.onSurfaceResized(width, height)
             arFramesOwed.set(1)
         }
         sceneRenderer.onSurfaceReady = { viewHeight ->

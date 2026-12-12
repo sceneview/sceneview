@@ -719,7 +719,7 @@ open class ARCameraStream(
         private set
 
     /**
-     * `Frame.timestamp` of the camera image last bound to the quad; `0` before the first one.
+     * `Frame.timestamp` of the last camera image prepared for drawing; `0` before the first one.
      * `ARSceneView` uses it to wait for a fresh image after a pause or surface loss.
      */
     internal var boundFrameTimestamp: Long = 0L
@@ -775,6 +775,8 @@ open class ARCameraStream(
             setLayerVisible(true)
             hasCameraFrame = true
         }
+        // A coordinate update failure can leave a newly bound texture with the previous UVs.
+        // Keep the old timestamp in that case. The post-resume hold has a timeout.
         boundFrameTimestamp = timestamp
 
         // The depth texture feeds both the depth-occlusion material AND the people-occlusion
