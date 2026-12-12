@@ -720,8 +720,7 @@ open class ARCameraStream(
 
     /**
      * `Frame.timestamp` of the camera image last bound to the quad; `0` before the first one.
-     * `ARSceneView` compares it across a stop/start to tell a fresh image from the stale one the
-     * texture still holds.
+     * `ARSceneView` uses it to wait for a fresh image after a pause or surface loss.
      */
     internal var boundFrameTimestamp: Long = 0L
         private set
@@ -741,7 +740,6 @@ open class ARCameraStream(
             textureName = frame.cameraTextureName,
             textures = cameraTextures,
         ) ?: return
-        boundFrameTimestamp = timestamp
 
         // EIS transforms are valid only while EIS is configured. OFF retains main's 2D path.
         coordinateUploads.acquire()?.let { upload ->
@@ -774,9 +772,10 @@ open class ARCameraStream(
         // Both the real camera texture and the real UVs are now bound, so the quad is safe to
         // draw. Reveal it once (#3373).
         if (!hasCameraFrame) {
-            hasCameraFrame = true
             setLayerVisible(true)
+            hasCameraFrame = true
         }
+        boundFrameTimestamp = timestamp
 
         // The depth texture feeds both the depth-occlusion material AND the people-occlusion
         // material (the latter keeps the depth path so static geometry still occludes). Upload
