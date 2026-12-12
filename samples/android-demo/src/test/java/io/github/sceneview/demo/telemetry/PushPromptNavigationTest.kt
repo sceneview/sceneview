@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.telemetry
 
+import android.app.Application
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -11,7 +12,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.test.core.app.ApplicationProvider
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,13 +22,17 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(application = Application::class, sdk = [34])
 class PushPromptNavigationTest {
     @get:Rule val rule = createComposeRule()
+    private val context = ApplicationProvider.getApplicationContext<Context>()
+
+    @Before
+    @After
+    fun freshProcess() = TelemetryTestEnvironment.reset(context)
 
     @Test
     fun `only a return to the existing tab host counts`() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
         context.getSharedPreferences("sceneview_demo_telemetry", Context.MODE_PRIVATE)
             .edit().putInt("push_prompt_home_returns", 1).apply()
         val store = TelemetryPrefs(context)
@@ -48,6 +55,7 @@ class PushPromptNavigationTest {
         rule.runOnIdle {
             assertEquals(0, store.homeReturns)
             navController.navigate("demo/cosmos")
+            assertEquals(setOf("cosmos"), store.openedDemoIds)
             redirectPending = true
             navController.popBackStack("list", inclusive = false)
             redirectPending = false
@@ -58,7 +66,6 @@ class PushPromptNavigationTest {
             navController.navigate("demo/cosmos")
             navController.popBackStack()
             assertEquals(1, store.homeReturns)
-            assertEquals(setOf("cosmos"), store.openedDemoIds)
             hostAttached = false
         }
         rule.runOnIdle { hostAttached = true }
