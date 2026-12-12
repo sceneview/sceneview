@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -205,7 +206,7 @@ internal fun LiveCaptureCard(
             Text(text = formatClock(elapsedMillis), style = OnScrimTitle)
             if (sizeBytes > 0L) {
                 Text(
-                    text = "  ·  ${formatFileSize(sizeBytes)}",
+                    text = stringResource(R.string.ui_1_s_2 , formatFileSize(sizeBytes)),
                     style = OnScrimCaption,
                 )
             }
@@ -505,6 +506,7 @@ internal fun RecordingsGallery(
     onDelete: (File) -> Unit,
     onRecord: () -> Unit,
 ) {
+    val recordingStrings = io.github.sceneview.demo.common.demoStrings()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + LocalDemoChromeTopInset.current
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
         LocalDemoChromeBottomInset.current + Space.md
@@ -553,7 +555,7 @@ internal fun RecordingsGallery(
                 RecordingRow(
                     file = file,
                     library = library,
-                    title = formatRecordingTitle(recordingTitleOf(file.name), today),
+                    title = formatRecordingTitle(recordingStrings, recordingTitleOf(file.name), today),
                     isNew = file.name == newestName,
                     onReplay = { onReplay(file) },
                     onShare = { onShare(file) },
@@ -576,6 +578,7 @@ private fun RecordingRow(
     onSaveToDownloads: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val recordingStrings = io.github.sceneview.demo.common.demoStrings()
     val details by produceState(library.cached(file), file.absolutePath, file.lastModified()) {
         value = library.details(file)
     }
@@ -632,7 +635,7 @@ private fun RecordingRow(
             Text(lengthAndSize, style = SceneViewTokens.Type.caption.copy(color = ArOverlay.onScrimMuted))
             if (d != null) {
                 Text(
-                    text = recordingContentsLine(d.contents, d.placementCount),
+                    text = recordingContentsLine(recordingStrings, d.contents, d.placementCount),
                     style = SceneViewTokens.Type.caption.copy(color = ArOverlay.onScrimMuted),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

@@ -74,7 +74,7 @@ fun ModelViewerScreen() {
 | `ViewNode` | Android View or Jetpack Compose UI rendered into a 3D quad. |
 | `LineNode` | Single line segment between two 3D points. |
 | `PathNode` | Polyline through an ordered list of 3D points. |
-| `ShapeNode` | Triangulated 2D shape (polygon/Delaunay) extruded into 3D geometry. |
+| `ShapeNode` | Flat, triangulated 2D shape (polygon/Delaunay) with no thickness. |
 | `MeshNode` | Custom `RenderableManager` mesh from VertexBuffer + IndexBuffer. |
 | `Node` | Invisible transform node; use for grouping / hierarchy. |
 

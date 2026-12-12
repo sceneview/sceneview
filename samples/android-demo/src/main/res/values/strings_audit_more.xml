@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ar_error_location">This needs your precise location — allow it in Settings and try again.</string>
+    <string name="ar_error_unsupported">This AR feature isn\'t available on this phone. Try AR Placement instead.</string>
+    <string name="ar_error_camera">The camera isn\'t available right now — close other camera apps and try again.</string>
+    <string name="ar_error_permission">AR can\'t start without the camera permission — grant it in Settings and retry.</string>
+    <string name="ar_error_start">AR couldn\'t start on this phone. Close other camera apps, then reopen this screen.</string>
+    <string name="geometry_unavailable">Scene geometry isn\'t available here</string>
+    <string name="geometry_failed">Scene geometry couldn\'t start</string>
+    <string name="rerun_stream_intro">Sends what the camera sees to Rerun on your computer, so you can scrub through it frame by frame.</string>
+    <string name="rerun_scan_intro">Start scanning keeps the camera’s path, photos, surfaces and points, then shows the space in 3D. See an example plays a room scanned the same way. Your scans stay on this phone until you share or delete them.</string>
+    <string name="scan_export_dock">Export and share this space</string>
+    <string name="measure_surface_missing">Couldn\'t find the surface here. Move the phone slowly sideways, then aim at the object\'s edge again.</string>
+</resources>

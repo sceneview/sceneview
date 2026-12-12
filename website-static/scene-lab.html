@@ -52,7 +52,8 @@
       <p class="status" id="status" role="status">Loading the engine</p>
     </section>
     <section class="panel card" aria-label="Measurements">
-      <p class="note lab-hint" id="lab-hint">Tap <strong>View in 3D</strong> on the scene to start the measurement. The numbers below fill in as each step finishes; a dash means the step has not run yet.</p>
+      <p class="note lab-hint" id="lab-hint" hidden>Tap <strong>View in 3D</strong> on the scene to start the measurement. The numbers below fill in as each step finishes; a dash means the step has not run yet.</p>
+      <script>if (SVSceneGate.still()) document.getElementById('lab-hint').hidden = false;</script>
       <div class="key"><strong id="k-full">–</strong><span>full scene, ms after navigation</span></div>
       <h2>Device</h2>
       <dl>
@@ -77,7 +78,7 @@
       <h2>Models</h2>
       <p class="note" id="models-empty">Each model is listed here once it has loaded.</p>
       <div class="table" id="models-table" hidden>
-        <table class="stacked-table">
+        <table class="lab-model-table">
           <thead><tr><th scope="col" data-label="Entry">Entry</th><th scope="col" data-label="MB">MB</th><th scope="col" data-label="Triangles">Triangles</th><th scope="col" data-label="At, ms">At, ms</th></tr></thead>
           <tbody id="models"></tbody>
         </table>
@@ -290,8 +291,6 @@
     function clearPoster() { $('poster').classList.add('gone'); }
 
     window.addEventListener('DOMContentLoaded', function () {
-      // Only a phone, a slow link or reduced motion waits for a tap; elsewhere the scene starts at once.
-      if (!SVSceneGate.still()) $('lab-hint').hidden = true;
       SVSceneGate.run('stage', function () {
         var tier = SceneView.deviceTier({ tier: forced });
         lab.device = tier;

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_capture_back">Retour</string>
+    <string name="scan_capture_done">Terminé</string>
+    <string name="scan_capture_next_room">Pièce suivante</string>
+    <string name="scan_capture_pause">Pause</string>
+    <string name="scan_capture_resume">Reprendre</string>
+    <string name="scan_capture_finish">Terminer le scan</string>
+    <string name="scan_capture_finish_short">Terminer</string>
+    <string name="scan_capture_paused">En pause · rien n\'est capturé</string>
+    <string name="scan_capture_camera">Ce que voit la caméra</string>
+    <string name="scan_capture_figures">%1$s · %2$s numérisé</string>
+    <string name="scan_capture_starting">Déplacez lentement votre téléphone pour démarrer</string>
+    <string name="scan_capture_go_back">Revenez à votre position précédente</string>
+    <string name="scan_capture_stuck">Toujours perdu. Appuyez sur le bouton rouge pour conserver cette analyse ou revenez en arrière pour redémarrer</string>
+    <string name="scan_capture_slower">Déplacez-vous un peu plus lentement</string>
+    <string name="scan_capture_more_light">Plus de lumière nécessaire</string>
+    <string name="scan_capture_sweep">Filmer le sol et les murs, lentement</string>
+    <string name="scan_capture_keep_going">Continuez à tourner lentement jusqu\'à ce que le cercle soit plein</string>
+    <string name="scan_capture_keep_going_object">Continuez à en faire le tour jusqu\'à ce que le cercle soit rempli</string>
+    <string name="scan_capture_keep_going_outdoor">Continuez à marcher lentement, le sol en vue</string>
+    <string name="scan_capture_walls">Orientez le téléphone vers le haut des murs</string>
+    <string name="scan_capture_hole_ahead">Continuez, rien n\'a encore été analysé</string>
+    <string name="scan_capture_hole_left">Tournez à gauche, rien n\'a encore été scanné</string>
+    <string name="scan_capture_hole_right">Tournez à droite, rien n\'a encore été scanné</string>
+    <string name="scan_capture_hole_behind">Retournez-vous, rien n\'a encore été scanné derrière vous</string>
+    <string name="scan_capture_complete">La boucle est bouclée. Appuyez sur le bouton rouge pour terminer</string>
+    <string name="scan_capture_when_ready_object">Filmé tout ce que vous pouvez atteindre ? Appuyez sur le bouton rouge</string>
+    <string name="scan_capture_when_ready_outdoor">Tout est scanné ? Appuyez sur le bouton rouge pour terminer</string>
+    <string name="scan_capture_sweep_space">Filmer lentement l\'intérieur : dos, côtés, bas et haut</string>
+    <string name="scan_capture_keep_going_space">Continuez à filmer l\'intérieur, tous les côtés</string>
+    <string name="scan_capture_when_ready_space">Filmé de tous les côtés à l\'intérieur ? Appuyez sur le bouton rouge</string>
+    <string name="scan_capture_stay_space">Restez devant l\'ouverture. Pour une pièce entière, revenez en arrière et choisissez Une pièce</string>
+    <string name="scan_capture_stay_object">Restez sur un objet. Pour une pièce entière, revenez en arrière et choisissez Une pièce</string>
+    <string name="scan_capture_face_back">Pointez droit vers l\'arrière</string>
+    <string name="scan_capture_face_bottom">Maintenant le bas : inclinez votre téléphone vers le bas</string>
+    <string name="scan_capture_face_left">Maintenant le côté gauche : tournez votre téléphone vers la gauche</string>
+    <string name="scan_capture_face_right">Maintenant le côté droit : tournez votre téléphone vers la droite</string>
+    <string name="scan_capture_face_top">Maintenant le haut : inclinez votre téléphone vers le haut</string>
+    <string name="scan_capture_saving">Enregistrement du scan…</string>
+    <string name="scan_capture_live_model">Votre scan · 3D en direct</string>
+    <string name="scan_capture_sweep_object">Filmer l\'objet lentement, de tous les côtés</string>
+    <string name="scan_capture_sweep_outdoor">Filmez le sol lentement en marchant</string>
+    <string name="scan_capture_between_rooms">Pièce sauvegardée. Passez à la pièce suivante, puis appuyez sur Démarrer.</string>
+    <string name="scan_capture_photos_only">Ce téléphone capture des photos et des points caractéristiques, sans surface dense.</string>
+</resources>

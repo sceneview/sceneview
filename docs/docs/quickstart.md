@@ -21,7 +21,7 @@ SceneView(modifier = Modifier.fillMaxSize()) {
 SceneView brings its own engine and model loader. Step 4 creates them itself, so one engine can serve the whole screen.
 Check the requirements below, then follow Steps 1 to 5.
 
-![The Khronos Toy Car rendered by SceneView](/assets/home/vp-car.webp){ width="480" height="384" }
+![The Khronos Toy Car rendered by SceneView](/assets/home/vp-car.webp){ width="480" height="240" }
 
 *The Toy Car from Step 3, rendered by Filament, the engine behind SceneView (captured from the browser preview).*
 
@@ -46,7 +46,7 @@ SceneView {{ sceneview_version }} sets these floors on the app that depends on i
 | JVM target (Java and Kotlin) | **21** | SceneView and its `kotlin-math` dependency ship Java 21 bytecode with public `inline` functions. Any `Position`/`Float3` arithmetic inlines them, and Kotlin refuses to inline JVM 21 bytecode into a lower target. |
 | JDK | **21** or newer | Needed to compile Java at target 21. JVM unit tests that load SceneView classes also need a JDK 21 runtime. |
 
-**Older toolchain?** If the app cannot move to compileSdk 37 / AGP 9 yet (AGP 8.x, compileSdk 36, Kotlin 2.2, JVM target 17), use SceneView **4.18.0**: the newest release that builds there, with the same API as above. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation. The floor comes from Filament 1.76+ and Compose 1.12, which themselves declare `minCompileSdk=37`.
+**Older toolchain?** On compileSdk 36 with AGP 8.9+, use SceneView **4.34.0** (Kotlin 2.3) or **4.18.0** (Kotlin 2.2), still with JVM target 21; both build the screens on this page, checked in CI by `consumer-floor.yml`. On Kotlin 2.1 or older, move Kotlin first. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned.
 
 In the app module's `build.gradle.kts`:
 

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_share">Partager</string>
+    <string name="scan_close">Fermer</string>
+    <string name="scan_place">Placer en AR</string>
+    <string name="scan_share_privacy">Ce fichier contient votre pièce en 3D, ses photos et le chemin parcouru. Toute personne à qui vous l’envoyez peut les voir.</string>
+    <string name="scan_share_privacy_without_photos">Même sans photos, les surfaces et points 3D de ce fichier montrent votre pièce et le chemin que vous avez parcouru. Toute personne à qui vous l’envoyez peut les voir.</string>
+    <string name="scan_share_include_photos">Inclure des photos</string>
+    <string name="scan_share_file_size">Taille du fichier</string>
+    <string name="scan_share_file_size_unknown">Inconnu</string>
+    <string name="scan_share_preparing">Préparation du fichier…</string>
+    <string name="scan_share_failed">Impossible de préparer le fichier. Fermez puis réessayez.</string>
+    <string name="scan_no_photos">Cette numérisation ne contient aucune photo.</string>
+</resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_replay_tap_sizes">%1$s × %2$s × %3$s</string>
+    <string name="demo_replay_tap_description">Objet sélectionné : longueur %1$s, profondeur %2$s, hauteur %3$s</string>
+    <string name="demo_replay_tap_named_description">%1$s : longueur %2$s, profondeur %3$s, hauteur %4$s</string>
+    <string name="demo_replay_tap_one_side">Vu d’un seul côté, les dimensions peuvent être sous-estimées</string>
+    <string name="demo_replay_tap_with_note">%1$s. %2$s</string>
+</resources>

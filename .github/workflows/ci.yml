@@ -648,6 +648,7 @@ jobs:
           sparse-checkout: |
             .github/scripts
             .github/actions/setup-gradle
+            .github/workflows
 
       - name: Run the offline retry-script tests
         run: bash .github/scripts/test-pages-build-ensure.sh
@@ -776,8 +777,8 @@ jobs:
   # Gap #6 (#1311): the former single "Build & lint" job ran assembleDebug +
   # 2 demo APKs + JaCoCo unit tests + lint sequentially (~8.5 min long pole).
   # It is now split into three jobs that run in parallel on separate runners
-  # and share the same Gradle build cache (the `setup-gradle` composite action
-  # is `cache-read-only` on non-push, so the cache is consistent across them).
+  # and share the same Gradle build cache. Only build opts into writing on
+  # main pushes, after warming the dependency graphs used by the other jobs.
   # Trades a few extra runner-minutes for ~3 min wall-clock. All three are
   # required checks on `main` by job name.
   #
@@ -798,9 +799,11 @@ jobs:
   build:
     name: Build libraries & samples
     needs: changes
-    if: inputs.force-all || needs.changes.outputs.android == 'true'
+    if: github.event_name == 'push' || inputs.force-all || needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    outputs:
+      cache-key: ${{ steps.cache-key.outputs.key }}
 
     steps:
       - uses: actions/checkout@v7
@@ -809,7 +812,50 @@ jobs:
         with:
           scopes: android tv
 
+      # Record before setup/Flutter generate files matched by the basic key.
+      # Patterns: gradle/actions v6 sources/src/cache-service-basic.ts.
+      - name: Record writer cache key
+        id: cache-key
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          BUILD_FILES_HASH: ${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'buildSrc/**/Versions.kt', 'buildSrc/**/Dependencies.kt', 'gradle/*.versions.toml', '**/versions.properties') }}
+        run: |
+          arch="$(node -p 'process.arch')"
+          printf 'key=setup-java-%s-%s-gradle-%s\n' "$RUNNER_OS" "$arch" "$BUILD_FILES_HASH" >> "$GITHUB_OUTPUT"
+
       - uses: ./.github/actions/setup-gradle
+        with:
+          cache-write: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+      - name: Warm all root-build dependency configurations
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          bash .github/scripts/retry-on-429.sh ./gradlew --max-workers=2 \
+            --no-configuration-cache --init-script .github/actions/setup-gradle/warm-gradle-cache.gradle \
+            warmCiGradleCache --stacktrace
+
+      # Flutter is a separate Gradle build; root allprojects cannot reach it.
+      # Warming runs only for the cache writer (main pushes); PRs restore.
+      - uses: subosito/flutter-action@v2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          flutter-version: "3.41.6"
+          channel: stable
+          cache: true
+
+      - name: Prepare the standalone Flutter dependency graph
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: samples/flutter-demo
+        run: |
+          flutter pub get
+          printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$FLUTTER_ROOT" "$ANDROID_HOME" > android/local.properties
+
+      - name: Warm standalone Flutter dependency configurations
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          bash .github/scripts/retry-on-429.sh ./gradlew -p samples/flutter-demo/android --max-workers=2 \
+            --no-configuration-cache --init-script "$GITHUB_WORKSPACE/.github/actions/setup-gradle/warm-gradle-cache.gradle" \
+            warmCiGradleCache --stacktrace
 
       - name: Build libraries + samples
         env:
@@ -862,6 +908,32 @@ jobs:
         env:
           SV_ALLOW_MISSING_SECRETS: "1"
         run: ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g :samples:android-demo:bundleRelease --stacktrace
+
+  # This must be a downstream job: setup-gradle saves in its post-action,
+  # after ordinary steps (including failure() steps) have finished.
+  purge-failed-gradle-cache:
+    name: Purge failed Gradle cache writer
+    needs: build
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.build.result != 'success' && needs.build.outputs.cache-key != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete the failed writer's exact main cache entry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CACHE_KEY: ${{ needs.build.outputs.cache-key }}
+        run: |
+          set -euo pipefail
+          cache_ids="$(gh cache list --key "$CACHE_KEY" --ref refs/heads/main --limit 100 \
+            --json id,key --jq '.[] | select(.key == env.CACHE_KEY) | .id')"
+          while IFS= read -r cache_id; do
+            if [ -n "$cache_id" ]; then gh cache delete "$cache_id"; fi
+          done <<< "$cache_ids"
 
   lint:
     name: Lint

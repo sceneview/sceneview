@@ -45,7 +45,7 @@ object ArPlacementFragment : DemoFragment {
         subtitleRes = R.string.demo_ar_placement_subtitle,
         category = DemoCategory.PLACE_AR,
         icon = Icons.Filled.ViewInAr,
-        order = 19,
+        order = 20,
         addedIn = "4.0.0",
         updatedIn = "4.77.0",
         tags = setOf(

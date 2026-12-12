@@ -3,6 +3,7 @@ package io.github.sceneview.demo
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.Choreographer
 import androidx.activity.ComponentActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -83,7 +84,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -123,6 +123,12 @@ class MainActivity : ComponentActivity() {
      */
     private val pendingDemoId = MutableStateFlow<String?>(null)
     val pendingDemoIdFlow: StateFlow<String?> get() = pendingDemoId.asStateFlow()
+
+    /** A retired AR-tab link opens the unified catalogue without opening a camera. */
+    private val pendingArCatalogue = MutableStateFlow(false)
+    val pendingArCatalogueFlow: StateFlow<Boolean> get() = pendingArCatalogue.asStateFlow()
+    fun consumePendingArCatalogue() { pendingArCatalogue.value = false }
+
 
     /**
      * A model file another app asked this one to open through `ACTION_VIEW`, or an `ACTION_SEND`
@@ -378,6 +384,8 @@ class MainActivity : ComponentActivity() {
      * unparseable value resolves to `null` so the demo keeps its default first tab.
      */
     private fun applyLaunch(intent: Intent?) {
+        DemoSettings.meshyCapture = false
+        DemoSettings.meshyCaptureBand = null
         if (PushIntent.from(intent) != null) {
             // A tapped push opens through [pendingPushDemo], resolved by [handleEntry]: only its
             // mode is left to settle, and only once (a recreation hands back the same intent).
@@ -388,10 +396,18 @@ class MainActivity : ComponentActivity() {
         }
         val rawId = intent?.getStringExtra("demo")
             ?: intent?.data?.let(DeepLinkRouter::extractCandidate)
+        if (DeepLinkRouter.isArTabTarget(rawId)) {
+            pendingDemoId.value = null
+            pendingArCatalogue.value = true
+            return
+        }
         val tabParam = intent?.getStringExtra(DeepLinkRouter.QUERY_PARAM_TAB)
             ?: DeepLinkRouter.parseTabParam(intent?.data)
         val launch = DeepLinkRouter.resolveLaunch(pendingDemoId.value, rawId, tabParam)
         pendingDemoId.value = launch.demoId
+        DemoSettings.meshyCapture = resolveMeshyCapture(intent)
+        DemoSettings.meshyCaptureBand = DeepLinkRouter.parseCaptureFrame(intent?.data)
+            .takeIf { DemoSettings.meshyCapture }
         DemoSettings.initialTab = launch.initialTab
         DemoSettings.openRecordAction = launch.openRecord
         // A removed demo's link lands on the home screen, and says why rather than nothing.
@@ -405,6 +421,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         Telemetry.nextEntryId = launch.demoId?.let { it to (rawId ?: it) }
+    }
+
+    /** Public filming mode is limited to this route and reset for every new launch. */
+    private fun resolveMeshyCapture(intent: Intent?): Boolean {
+        if (intent == null || pendingDemoId.value != "meshy-voyage") return false
+        @Suppress("DEPRECATION")
+        val extra = intent.extras?.get(DeepLinkRouter.QUERY_PARAM_CAPTURE)
+        return DeepLinkRouter.captureRequested(extra) || DeepLinkRouter.parseCapture(intent.data)
     }
 
     /**
@@ -569,35 +593,32 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Returns `true` if the given path is inside this app's external-files directory
-     * (the only location where AR fixtures legitimately live). Anything else — system
-     * paths, other apps' data, photos, downloads — gets rejected. Without this guard,
-     * any app on the device could craft a deep link with `--es ar_playback_file <path>`
-     * and trick the demo into opening arbitrary files (Logcat would log the path,
-     * leaking it). MP4 parsing itself is safe (ARCore rejects non-datasets), but
-     * defence-in-depth.
-     */
-    /**
-     * The replay probe for this launch: debug builds only, and only for a valid
-     * `--es ar_playback_file` (same app-files confinement as [isWithinAppFilesDir]).
+     * The debug replay probe for a recording in this app's external files, or a staged
+     * private recording during a Meshy capture.
      * `--ez ar_qa_hide_models true` hides every model: the deliberate failure that proves the
      * harness's coverage check fails when nothing is drawn.
      */
     private fun resolveArReplayProbe(intent: Intent?): ARReplayProbe? {
-        if (!BuildConfig.DEBUG) return null
-        val file = intent?.getStringExtra("ar_playback_file")
-            ?.takeIf { isWithinAppFilesDir(it) }
-            ?.let(::File)
-            ?.takeIf { it.isFile }
-            ?: return null
+        if (!BuildConfig.DEBUG || intent == null) return null
+        val path = intent.getStringExtra("ar_playback_file") ?: return null
+        val capture = resolveMeshyCapture(intent)
+        val file = when {
+            isWithinAppFilesDir(path) -> File(path).takeIf { it.isFile }
+            capture -> resolveMeshyReplayRecording(File(path), filesDir)
+            else -> null
+        }
+        if (file == null) {
+            if (capture) Log.w("MeshyVoyage", "Replay recording unavailable, using the live camera")
+            return null
+        }
         return ARReplayProbe(file, hideModels = intent.getBooleanExtra("ar_qa_hide_models", false))
     }
 
-    private fun isWithinAppFilesDir(path: String): Boolean {
-        val base = getExternalFilesDir(null)?.absolutePath ?: return false
-        val canonical = runCatching { java.io.File(path).canonicalPath }.getOrNull() ?: return false
-        return canonical.startsWith(base)
-    }
+    /** Confines files selected by an intent to this app's external-files directory. */
+    private fun isWithinAppFilesDir(path: String): Boolean = runCatching {
+        val base = getExternalFilesDir(null)?.canonicalPath ?: return false
+        File(path).canonicalPath.startsWith(base + File.separator)
+    }.getOrDefault(false)
 
     override fun onResume() {
         super.onResume()
@@ -631,6 +652,14 @@ class MainActivity : ComponentActivity() {
         updateManager.destroy()
     }
 }
+
+/** Debug Meshy captures also accept MP4 fixtures staged by run-as in private app storage. */
+internal fun resolveMeshyReplayRecording(file: File, filesDir: File): File? = runCatching {
+    val recordings = filesDir.canonicalFile.resolve("ar-recordings")
+    file.canonicalFile.takeIf {
+        it.parentFile == recordings && it.extension.equals("mp4", ignoreCase = true) && it.isFile
+    }
+}.getOrNull()
 
 /**
  * Whether the file an activity's intent carries — "Open with SceneView", a model or a scan — has
@@ -701,6 +730,13 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
     // consume the pending id so a config change doesn't replay it.
     val pendingId by (activity?.pendingDemoIdFlow?.collectAsState()
         ?: remember { MutableStateFlow<String?>(null) }.collectAsState())
+    val pendingArCatalogue by (activity?.pendingArCatalogueFlow?.collectAsState()
+        ?: remember { MutableStateFlow(false) }.collectAsState())
+    LaunchedEffect(pendingArCatalogue) {
+        if (pendingArCatalogue && !navController.popBackStack("list", inclusive = false)) {
+            navController.navigate("list") { launchSingleTop = true }
+        }
+    }
     // "Open with SceneView" (#3482). Staging is async, so this always arrives after the first
     // composition — never as a NavHost start destination. The Model Viewer is the target because
     // it is the app's flagship viewer: framing, lighting, animation and the View-in-AR handoff are
@@ -819,7 +855,7 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
             }
         ) {
             composable("list") {
-                // Three-tab root (Showcase / AR View / About). Demo deep links
+                // Three-tab root (Home / Samples / About). Demo deep links
                 // (`adb am start ... --es demo <id>`) never land here — they
                 // navigate straight to "demo/<id>" (see the pending-demo
                 // handling above). The Play update snackbar lives in RootScreen's
@@ -834,6 +870,8 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 }
                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                     RootScreen(
+                        arCatalogueRequested = pendingArCatalogue,
+                        onArCatalogueConsumed = { activity?.consumePendingArCatalogue() },
                         sponsorsFeed = sponsorsFeed,
                         homeSceneState = homeSceneState,
                         sceneActive = transition.targetState == EnterExitState.Visible,
@@ -902,21 +940,20 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
         val currentEntry by navController.currentBackStackEntryAsState()
         val onListScreen = currentEntry?.destination?.route == "list"
 
+        PushPromptHost(
+            navController = navController,
+            onHome = onListScreen,
+            isCatalogueRedirectPending = {
+                activity?.pendingArCatalogueFlow?.value == true ||
+                    activity?.pendingHomeFlow?.value == true
+            },
+        )
+
         // The pending report (metadata + logcat + screenshot), captured the
         // moment the user asks to report — BEFORE the sheet is composed, so
         // the sheet itself is never in the screenshot. Not rememberSaveable:
         // a Bitmap can't ride a config change; the sheet simply closes, and
         // re-opening re-captures in <100 ms.
-        // Returns to Home after a sample, for the notification pre-prompt (telemetry/PushPrompt.kt).
-        var homeReturns by remember { mutableIntStateOf(0) }
-        var lastRoute by remember { mutableStateOf<String?>(null) }
-        val route = currentEntry?.destination?.route
-        LaunchedEffect(route) {
-            if (route == "list" && lastRoute?.startsWith("demo/") == true) homeReturns++
-            lastRoute = route
-        }
-        PushPromptHost(returnedHomeFromSample = homeReturns, onHome = onListScreen)
-
         var bugReport by remember { mutableStateOf<PendingBugReport?>(null) }
         val reportScope = rememberCoroutineScope()
 

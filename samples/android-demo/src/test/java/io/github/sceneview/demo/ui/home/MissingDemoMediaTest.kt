@@ -42,7 +42,8 @@ class MissingDemoMediaTest {
     fun missingCardsInDarkTheme() = checkSurfaces(true)
 
     @Test fun missingCardSharesAnIllustratedPeersHeightWithoutReservingMedia() {
-        val missing = ALL_DEMOS.first { it.id == "spatial-answer" }
+        val missing = ALL_DEMOS.first { it.id == "point-and-ask" }
+        assertTrue("pick a demo that is still Missing", DemoPreviews.previews[missing.id] is DemoPreviews.Preview.Missing)
         val illustrated = ALL_DEMOS.first { it.id == "ar-orbital" }
         assertTrue(DemoPreviews.previews[illustrated.id] is DemoPreviews.Preview.Image)
         val peers = listOf(missing, illustrated)

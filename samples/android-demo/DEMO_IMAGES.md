@@ -1,6 +1,6 @@
 # Demo images — migration inventory and capture handoff
 
-Current catalogue: **46 demos: 28 Image and 18 explicit Missing entries**. Casting inventory updated **2026-12-08** from `demos/internal/DemoSubjects.kt`. The `recapture 08/12, sujet …` markers below are a handoff to the parent session, which will replace cards and home posters from device captures; they do not claim a completed capture. This pass changes no image or asset. Earlier capture dates and verification reports describe historical sessions.
+Current catalogue: **48 demos: 35 Image and 13 explicit Missing entries**. Casting inventory updated **2026-12-08** from `demos/internal/DemoSubjects.kt`. The `recapture 08/12, sujet …` markers below are a handoff to the parent session, which will replace cards and home posters from device captures; they do not claim a completed capture. This pass changes no image or asset. Earlier capture dates and verification reports describe historical sessions.
 
 ## Historical set A captures — 2026-12-04
 
@@ -60,10 +60,10 @@ N is conditional on headline matching; an image being listed does not mean every
 | `ar-orbital` | A; L in search: `preview_ar_orbital_light/preview_ar_orbital_dark` (P:64); H: —; N: separate animated butterfly scene (N:100,224) | Garden of procedural cobalt butterflies (`demos/OrbitalARDemo.kt:606`) | `preview_ar_orbital_light.webp` / `preview_ar_orbital_dark.webp` | **recaptured — 2026-12-07, Pixel 4a (floor replay, no chair)** |
 | `ar-people-occlusion` | A; L in search: `preview_ar_people_occlusion_light/preview_ar_people_occlusion_dark` (P:67); H: —; N: same preview (N:103) | Air Jordan 1 with people comparison (`DemoSubjects.arPlacement`) | Existing no-image state | **missing — set A capture pending** |
 | `ar-placement` | A; L in search: `preview_ar_placement_light/preview_ar_placement_dark` (P:68); X: same preview (X:601); H: —; N: room + Sloane sofa collage (N:154) | Air Jordan 1 (0.3 m) first; registry-backed AR picker | `preview_ar_placement_light.webp` / `preview_ar_placement_dark.webp` | **recapture 08/12, sujet Air Jordan 1** |
-| `ar-plane-node` | A; L in search: `preview_ar_plane_node_light/preview_ar_plane_node_dark` (P:69); H: —; N: same preview (N:103) | Camera with one cube marker per detected plane (`demos/ARPlaneNodeDemo.kt:249`) | neutral card background + existing name | **missing** |
-| `ar-point-cloud` | A; L in search: `preview_ar_point_cloud_light/preview_ar_point_cloud_dark` (P:71); H: —; N: same preview (N:103) | Live camera feature points; no GLB (`demos/ARPointCloudDemo.kt`) | neutral card background + existing name | **missing** |
+| `ar-plane-node` | A; L in search: `preview_ar_plane_node_light/preview_ar_plane_node_dark` (P:69); H: —; N: same preview (N:103) | Camera with one cube marker per detected plane (`demos/ARPlaneNodeDemo.kt:249`) | neutral card background + existing name | **captured — 2026-12-12, AR replay on the CI emulator (recorded room session, run 48958849211, merge of #5725), one image for both themes, 800 × 640** |
+| `ar-point-cloud` | A; L in search: `preview_ar_point_cloud_light/preview_ar_point_cloud_dark` (P:71); H: —; N: same preview (N:103) | Live camera feature points; no GLB (`demos/ARPointCloudDemo.kt`) | neutral card background + existing name | **captured — 2026-12-12, AR replay on the CI emulator (recorded room session, run 48958849211, merge of #5725), one image for both themes, 800 × 640** |
 | `ar-pool` | A; L in search: `preview_ar_pool_light/preview_ar_pool_dark` (P:73); H: —; N: same preview (N:103) | Procedural Family pool, Garden scale (8 × 4 m), white liner (`demos/ARPoolDemo.kt:213`) | `preview_ar_pool_light.webp` / `preview_ar_pool_dark.webp` | — |
-| `ar-raw-depth-point-cloud` | A; L in search: `preview_ar_raw_depth_point_cloud_light/preview_ar_raw_depth_point_cloud_dark` (P:74); H: —; N: same preview (N:103) | Camera raw-depth reconstruction as points; no GLB (`demos/ARRawDepthPointCloudDemo.kt:371`) | neutral card background + existing name | **missing** |
+| `ar-raw-depth-point-cloud` | A; L in search: `preview_ar_raw_depth_point_cloud_light/preview_ar_raw_depth_point_cloud_dark` (P:74); H: —; N: same preview (N:103) | Camera raw-depth reconstruction as points; no GLB (`demos/ARRawDepthPointCloudDemo.kt:371`) | neutral card background + existing name | **captured — 2026-12-12, AR replay on the CI emulator (recorded room session, run 48958849211, merge of #5725), one image for both themes, 800 × 640** |
 | `ar-rerun` | A; L in search: `preview_ar_rerun_light/preview_ar_rerun_dark` (P:75); H: —; N: same preview (N:103) | Scan landing page; bundled session replay available without camera (`demos/ARRerunDemo.kt; ../DemoRegistry.kt:229`) | `preview_ar_rerun_light.webp` / `preview_ar_rerun_dark.webp` | — |
 | `ar-scene-semantics` | A; L in search: `preview_ar_scene_semantics_light/preview_ar_scene_semantics_dark` (P:76); H: —; N: same preview (N:103) | Camera semantic labels and outdoor legend; no GLB (`demos/ARSceneSemanticsDemo.kt:121`) | neutral card background + existing name | **missing** |
 | `ar-splat-room` | A; L in search: `preview_ar_splat_room_light/preview_ar_splat_room_dark` (P:77); H: —; N: same preview (N:103) | Rerun room-dollhouse mode; user recording or empty state (`demos/ARRerunDemo.kt; ../fragments/ArSplatRoomFragment.kt`) | `preview_ar_splat_room_light.webp` / `preview_ar_splat_room_dark.webp` | — |
@@ -73,6 +73,7 @@ N is conditional on headline matching; an image being listed does not mean every
 | `camera-gestures` | L: `preview_camera_gestures_light/preview_camera_gestures_dark` (P:78); H: —; N: same preview (N:103) | Canon AT-1 (0.15 m) | `preview_camera_gestures_light.webp` / `preview_camera_gestures_dark.webp` | **recapture 08/12, sujet Canon AT-1** |
 | `camera-path` | L: no image (L:99, A:205, N:107 icon fallback); H: —; N: street + Peugeot 2008 collage (N:155) | Mavic 3 (0.35 m) | `preview_camera_path_light.webp` / `preview_camera_path_dark.webp` | **recapture 08/12, sujet Mavic 3** |
 | `contact-shadow-preview` | L: `preview_contact_shadow_preview_light/preview_contact_shadow_preview_dark` (P:79); H: —; N: table + SMEG toaster collage (N:156) | Two Lanterns (0.5 m each) comparing contact shadows, plus the wall clock | `preview_contact_shadow_preview_light.webp` / `preview_contact_shadow_preview_dark.webp` | **recapture 08/12, sujet Lantern** |
+| `meshy-voyage` | L in search: none yet; H: —; N: same entry | Meshy-generated explorer, beacon and rover; orbit then AR landing (`demos/MeshyVoyageDemo.kt`) | `preview_meshy_voyage.webp` (one image for both themes: ARCore replay camera) | **captured 12/12 on the Pixel 4a**: frame 32.8 s of the reel v4 AR take, explorer landed beside the glowing beacon, potted plant for scale, no UI, 800 × 640 |
 | `cosmos` | L: `preview_cosmos_light/preview_cosmos_dark` (P:46); H: same subject, dark preview (H:174); N: same preview (N:103) | Procedural galaxy; automatic voyage unless QA/spacetime mode (`demos/CosmosDemo.kt:179`) | `preview_cosmos_light.webp` / `preview_cosmos_dark.webp` | — |
 | `custom-geometry` | L: `preview_custom_geometry_light/preview_custom_geometry_dark` (P:80); H: —; N: same preview (N:103) | Procedural torus ribbon knot, generated vertices (`demos/CustomGeometryDemo.kt:66`) | `demo_image_custom_geometry.webp` | — |
 | `debug-overlay` | L: `preview_debug_overlay_light/preview_debug_overlay_dark` (P:81); H: —; N: same preview (N:103) | One procedural sphere initially; stress test adds a sphere grid (`demos/DebugOverlayDemo.kt:146`) | `preview_debug_overlay_light.webp` / `preview_debug_overlay_dark.webp` | — |
@@ -86,9 +87,10 @@ N is conditional on headline matching; an image being listed does not mean every
 | `model-viewer` | L: `preview_model_viewer_light/preview_model_viewer_dark` (P:90); X: same preview (X:601); H: live stage (H:169); N: same preview (N:103) | Chronograph Watch (0.05 m) first; bundled picker and twelve-subject Surprise | `preview_model_viewer_light.webp` / `preview_model_viewer_dark.webp` | **recapture 08/12, sujet Chronograph Watch** |
 | `picking-collision` | L: `preview_picking_collision_light/preview_picking_collision_dark` (P:91); H: —; N: same preview (N:103) | Five procedural shapes (three cubes, two spheres) and a live Compose card (`demos/PickingAndCollisionDemo.kt:282,411`) | `demo_image_picking_collision.webp` | — |
 | `point-and-ask` | A; L in search: `preview_point_and_ask_light/preview_point_and_ask_dark` (P:92); H: —; N: same preview (N:103) | Camera question flow; Drop 3D defaults to Canon AT-1 (0.15 m), with KitchenAid Stand Mixer and SMEG Toaster options | Existing no-image state | **missing — set A capture pending** |
+| `product-page` | Canonical preview shared by Samples and search | Materials Variants Shoe (0.3 m) in a scroll-driven product page | `preview_product_page_light.webp` / `preview_product_page_dark.webp` | **captured — 2026-12-11, Pixel 4a (CI APK of `3e52961`, front three-quarter frame of the turntable, 800 × 640)** |
 | `rolling-balls` | L: `preview_rolling_balls_light/preview_rolling_balls_dark` (P:50); H: same subject, dark preview (H:174); N: same preview (N:103) | Procedural wooden board and rubber/glass/steel balls; Rubber selected (`demos/RollingBallsDemo.kt:206`) | `preview_rolling_balls_light.webp` / `preview_rolling_balls_dark.webp` | — |
-| `spatial-answer` | L: no image (L:99, A:205, N:107 icon fallback); H: —; N: app icon/orbit on gradient (N:107) | Procedural desk by default; Antique Ceramic Vase (0.4 m) for asset payloads (`DemoSubjects.spatialAnswer`) | neutral card background + existing name | **missing** |
-| `spatial-audio` | L: `preview_spatial_audio_light/preview_spatial_audio_dark` (P:93); H: —; N: same preview (N:103) | Procedural moving emitter sphere, orbit and translucent wave shells (`demos/SpatialAudioDemo.kt:319`) | neutral card background + existing name | **missing** |
+| `spatial-answer` | L: no image (L:99, A:205, N:107 icon fallback); H: —; N: app icon/orbit on gradient (N:107) | Procedural desk by default; Antique Ceramic Vase (0.4 m) for asset payloads (`DemoSubjects.spatialAnswer`) | neutral card background + existing name | **captured — 2026-12-12, Pixel 4a (CI APK of `d02c4620d66`, default state, 800 × 640)** |
+| `spatial-audio` | L: `preview_spatial_audio_light/preview_spatial_audio_dark` (P:93); H: —; N: same preview (N:103) | Procedural moving emitter sphere, orbit and translucent wave shells (`demos/SpatialAudioDemo.kt:319`) | neutral card background + existing name | **captured — 2026-12-12, Pixel 4a (CI APK of `d02c4620d66`, default state, 800 × 640)** |
 | `splat-preview` | L: `preview_splat_preview_light/preview_splat_preview_dark` (P:94); H: same subject, dark preview (H:174); N: same preview (N:103) | Niantic raccoon_family.spz, cropped to the stump (`demos/SplatPreviewDemo.kt:56`) | `preview_splat_preview_light.webp` / `preview_splat_preview_dark.webp` | — |
 | `two-d-in-three-d` | L: `preview_two_d_in_three_d_light/preview_two_d_in_three_d_dark` (P:95); H: —; N: same preview (N:103) | Procedural rocket, selectable parts and live Compose panels (`demos/TwoDInThreeDDemo.kt:141`) | `preview_two_d_in_three_d_light.webp` / `preview_two_d_in_three_d_dark.webp` | — |
 
@@ -164,14 +166,9 @@ Each row is an explicit `Preview.Missing`, not a generated substitute. Prefer a 
 | `ar-image` | Capture the cobalt butterfly rising from the tracked picture. | Printed target and at least one full butterfly above it. |
 | `ar-ml-object-label` | Capture a detected real object with its ML Kit label. | One everyday object and its actual ML Kit label together. |
 | `ar-people-occlusion` | Capture a person hiding part of the placed Air Jordan 1 with people occlusion enabled. | Real person in front of the virtual model; visibly hidden portion, no face required. |
-| `ar-plane-node` | Capture the cube markers on detected real planes. | Floor and table planes with their cube markers; avoid an empty scan. |
-| `ar-point-cloud` | Capture the live feature points over the camera feed. | Tracked room corner with feature points visible against camera context. |
-| `ar-raw-depth-point-cloud` | Capture the reconstructed raw-depth points in a real room. | Reconstructed room/furniture edge with near and far depth in view. |
 | `ar-scene-semantics` | Capture the semantic overlay and legend in a real outdoor scene. | Outdoor ground/building/sky boundaries with real semantic overlay and legend. |
 | `ar-xr` | Capture the default static reference hand skeleton on the phone. | Full reference hand and every fingertip; default Hands mode, no fake room backdrop. |
 | `point-and-ask` | Capture a real camera question and its supported on-device answer; Drop 3D defaults to Canon AT-1. | Supported phone after a real question, object and answer visible; do not capture only the unavailable dialog. |
-| `spatial-answer` | Capture the default 80 by 40 cm desk, 75 cm high, with dimensions. | Full default desk and all three readable dimensions, centred with margin. |
-| `spatial-audio` | Capture the procedural emitter sphere, orbit and sound-wave shells. | Emitter, orbit and at least one wave shell fully in view, after the first stable frame. |
 
 ## Remaining sofa references — set A audit
 
@@ -240,30 +237,13 @@ See [MODEL_SET_A_REVIEW.md](MODEL_SET_A_REVIEW.md) for the screen mapping, each 
 
 ## Park scene availability
 
-The Models sheet offers Park only when `SketchfabConfig.apiKey != null`; its sole
-preview is `model_picker_park_streamed.webp`. Keyless builds have no Scenes header
-or scene cards. Keyed builds retain the existing bundled `SampleAssets` fallbacks
-for offline or rate-limited streaming.
+The Models sheet offers Park in every build through the public Sketchfab proxy;
+its sole preview is `model_picker_park_streamed.webp`. The app needs no Sketchfab
+API token. The `multi-model` alias and explicit viewer tab 1 open Multi; a normal
+catalogue launch opens Single. Existing bundled `SampleAssets` remain the fallback
+when streaming fails, including offline or rate-limited requests.
 
-| Entry path | Keyless behavior |
-| --- | --- |
-| `multi-model` deep link or `demo` extra, `model-viewer?tab=1`, `--es tab 1` | `MainActivity.applyLaunch` / `DeepLinkRouter` settle the pending tab; `ModelViewerDemo` consumes it against Single-only modes and opens Single. |
-| Debug `DemoHostActivity` with the same alias/tab extras | Its pending tab reaches the same guarded viewer. |
-| Catalogue, search, Featured and Explore sample carousel | The registered `model-viewer` fragment opens the guarded viewer, normally Single. |
-| Home scene | `homeState` forces Single and supplies no scenes to the picker. |
-| Models sheet and section changes | Both picker callers use available scenes; the mode-change callback rejects Multi without a key. |
-| Activity recreation / state restoration | Viewer mode uses `remember`, not `rememberSaveable`; re-entry resolves the mode through the same key gate. |
-
-The historical scene-card instructions in `tools/demo-previews/README.md` still
-describe a keyless capture. That file is outside this change's permitted scope
-and needs a separate documentation correction. No device action or new capture
-was performed for this change.
-
-Validation for this change: targeted `:samples:android-demo:testDebugUnitTest`,
-`BUILD SUCCESSFUL in 26s`; **144 tests, 0 failures, 0 errors, 0 skipped**. This includes
-`DemoImagePolicyTest` (12), `DemoPreviewsTest` (9), `MissingDemoMediaTest` (3),
-`ModelViewerAvailabilityTest` (5), all existing `ui.viewer` tests (43),
-`DeepLinkRouterTest` (60) and `DemoModeHostTest` (12). The demo and test sources
-compiled. Gradle's binary test results needed an isolated `/private/tmp` directory
-after deletion of its default result directory failed. No device or visual
-verification was performed; `local.properties` was not read.
+The preview represents the streamed scene. Check the asset-source indicator when
+capturing Park: a proxy failure can still produce a fully rendered bundled scene
+with different models. See `tools/sketchfab-proxy/README.md` for deployment and
+`tools/demo-previews/README.md` for the historical capture inventory.

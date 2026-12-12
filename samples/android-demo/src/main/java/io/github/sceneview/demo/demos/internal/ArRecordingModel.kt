@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.LocalDate
@@ -258,8 +260,6 @@ private const val SESSION_PREFIX = "ar-session-"
 private const val SAMPLE_PREFIX = "bundled-"
 private val FILE_STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.US)
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.US)
-private val DAY_OF_YEAR: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.US)
-private val FULL_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)
 
 /** File name of a new recording: `ar-session-20260925-140512.mp4`. */
 fun recordingFileName(at: LocalDateTime): String = "$SESSION_PREFIX${FILE_STAMP.format(at)}.mp4"
@@ -290,16 +290,16 @@ fun recordingTitleOf(fileName: String): RecordingTitle {
 }
 
 /** "Today, 14:05", "Yesterday, 09:12", "Sep 24, 14:05", "Sep 24, 2025", "Sample recording". */
-fun formatRecordingTitle(title: RecordingTitle, today: LocalDate): String = when (title) {
-    RecordingTitle.Sample -> "Sample recording"
+fun formatRecordingTitle(strings: DemoStrings, title: RecordingTitle, today: LocalDate, locale: Locale = Locale.getDefault()): String = when (title) {
+    RecordingTitle.Sample -> strings.get(R.string.ui_sample_recording)
     is RecordingTitle.Named -> title.name
     is RecordingTitle.Captured -> {
         val day = title.at.toLocalDate()
         when {
-            day == today -> "Today, ${TIME.format(title.at)}"
-            day == today.minusDays(1) -> "Yesterday, ${TIME.format(title.at)}"
-            day.year == today.year -> "${DAY_OF_YEAR.format(title.at)}, ${TIME.format(title.at)}"
-            else -> FULL_DATE.format(title.at)
+            day == today -> strings.get(R.string.ui_today_1_s , TIME.format(title.at))
+            day == today.minusDays(1) -> strings.get(R.string.ui_yesterday_1_s , TIME.format(title.at))
+            day.year == today.year -> strings.get(R.string.ui_1_s_2_s_4 , DateTimeFormatter.ofPattern(if (locale.language == "fr") "d MMM" else "MMM d", locale).format(title.at), TIME.format(title.at))
+            else -> DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM).withLocale(locale).format(title.at)
         }
     }
 }
@@ -383,22 +383,22 @@ fun recordingContentsOf(mimeTypes: List<String>): RecordingContents {
  * [placementCount] is `null` when unknown; the placements part is then named without a count,
  * and left out when the count is known to be zero.
  */
-fun recordingContentsLine(contents: RecordingContents, placementCount: Int?): String {
+fun recordingContentsLine(strings: DemoStrings, contents: RecordingContents, placementCount: Int?): String {
     val parts = buildList {
-        if (contents.hasVideo) add("Camera video")
-        if (contents.motionSensorTracks > 0) add("Motion sensors")
+        if (contents.hasVideo) add(strings.get(R.string.ar_rec_keeps_video_title))
+        if (contents.motionSensorTracks > 0) add(strings.get(R.string.ar_rec_keeps_motion_title))
         val showPlacements = if (placementCount == null) contents.hasPlacements else placementCount > 0
         if (showPlacements) {
             add(
                 when (placementCount) {
-                    null -> "Your placements"
-                    1 -> "1 placement"
-                    else -> "$placementCount placements"
+                    null -> strings.get(R.string.ar_rec_keeps_placements_title)
+                    1 -> strings.get(R.string.ui_1_placement)
+                    else -> strings.get(R.string.ui_1_s_placements , placementCount)
                 }
             )
         }
     }
-    return if (parts.isEmpty()) "Camera video" else parts.joinToString(" · ")
+    return if (parts.isEmpty()) strings.get(R.string.ar_rec_keeps_video_title) else parts.joinToString(" · ")
 }
 
 // ── Live numbers ─────────────────────────────────────────────────────────────────────────
@@ -411,17 +411,17 @@ data class LiveStat(val value: String, val label: String)
  * far the phone moved, surfaces found, and placements ([placementsLabel] is "Placed" while
  * recording, "Restored" on replay), with [locale]'s separators.
  */
-fun liveCaptureStats(
+fun liveCaptureStats(strings: DemoStrings,
     frames: Int,
     metersMoved: Float,
     surfaces: Int,
     placements: Int,
-    placementsLabel: String = "Placed",
+    placementsLabel: String = strings.get(R.string.ui_placed),
     locale: Locale = Locale.getDefault(),
 ): List<LiveStat> = listOf(
-    LiveStat(formatCount(frames, locale), if (frames == 1) "Frame" else "Frames"),
-    LiveStat(formatDistance(metersMoved, locale), "Moved"),
-    LiveStat(formatCount(surfaces, locale), if (surfaces == 1) "Surface" else "Surfaces"),
+    LiveStat(formatCount(frames, locale), if (frames == 1) strings.get(R.string.demo_lighting_section_frame) else strings.get(R.string.ui_frames)),
+    LiveStat(formatDistance(metersMoved, locale), strings.get(R.string.ui_moved)),
+    LiveStat(formatCount(surfaces, locale), if (surfaces == 1) strings.get(R.string.ui_surface) else strings.get(R.string.ar_surfaces_dock_surfaces_caption)),
     LiveStat(formatCount(placements, locale), placementsLabel),
 )
 
@@ -442,13 +442,13 @@ fun steadyPercent(trackedFrames: Int, totalFrames: Int): Int =
     if (totalFrames <= 0) 0 else (trackedFrames.coerceIn(0, totalFrames) * 100) / totalFrames
 
 /** The one sentence under a finished take or replay — no "tracking", no "ARCore". */
-fun takeQualityLine(trackedFrames: Int, totalFrames: Int): String {
+fun takeQualityLine(strings: DemoStrings, trackedFrames: Int, totalFrames: Int): String {
     val percent = steadyPercent(trackedFrames, totalFrames)
     return when (takeQualityOf(trackedFrames, totalFrames)) {
-        TakeQuality.Steady -> "The camera held its position $percent% of the time. This take replays well."
+        TakeQuality.Steady -> strings.get(R.string.ui_the_camera_held_its_position_1_s_of_the_time_this_take_replays_we , percent)
         TakeQuality.Unsteady ->
-            "The camera held its position only $percent% of the time. Parts of this take may not replay."
-        TakeQuality.Empty -> "No camera frames yet."
+            strings.get(R.string.ui_the_camera_held_its_position_only_1_s_of_the_time_parts_of_this_t , percent)
+        TakeQuality.Empty -> strings.get(R.string.ui_no_camera_frames_yet)
     }
 }
 
@@ -456,20 +456,20 @@ fun takeQualityLine(trackedFrames: Int, totalFrames: Int): String {
  * Plain name for an ARCore tracking-failure reason, keyed on the enum name so this file
  * stays free of ARCore types.
  */
-fun lostReasonLabel(reasonName: String): String = when (reasonName) {
-    "INSUFFICIENT_LIGHT" -> "Too dark"
-    "EXCESSIVE_MOTION" -> "Moved too fast"
-    "INSUFFICIENT_FEATURES" -> "Not enough detail"
-    "CAMERA_UNAVAILABLE" -> "Camera in use"
-    "BAD_STATE" -> "Restarting"
-    else -> "Lost position"
+fun lostReasonLabel(strings: DemoStrings, reasonName: String): String = when (reasonName) {
+    "INSUFFICIENT_LIGHT" -> strings.get(R.string.ui_too_dark)
+    "EXCESSIVE_MOTION" -> strings.get(R.string.ui_moved_too_fast)
+    "INSUFFICIENT_FEATURES" -> strings.get(R.string.ui_not_enough_detail)
+    "CAMERA_UNAVAILABLE" -> strings.get(R.string.ui_camera_in_use)
+    "BAD_STATE" -> strings.get(R.string.ui_restarting)
+    else -> strings.get(R.string.ui_lost_position)
 }
 
 /**
  * Where a take lost its place, worst first: "Moved too fast · 5%", at most [limit] lines.
  * [framesByReason] is keyed on the ARCore reason's enum name, as [lostReasonLabel].
  */
-fun lostReasonLines(framesByReason: Map<String, Int>, totalFrames: Int, limit: Int = 3): List<String> {
+fun lostReasonLines(strings: DemoStrings, framesByReason: Map<String, Int>, totalFrames: Int, limit: Int = 3): List<String> {
     if (totalFrames <= 0) return emptyList()
     return framesByReason.entries
         .filter { it.value > 0 }
@@ -477,17 +477,17 @@ fun lostReasonLines(framesByReason: Map<String, Int>, totalFrames: Int, limit: I
         .take(limit)
         .map { (reason, frames) ->
             val percent = ((frames.toLong() * 100 + totalFrames / 2) / totalFrames).coerceAtLeast(1)
-            "${lostReasonLabel(reason)} · $percent%"
+            strings.get(R.string.ui_1_s_2_s_5 , lostReasonLabel(strings, reason), percent)
         }
 }
 
 /** The line under "Recording saved": "0:18 · 4.1 MB · 2 placements". */
-fun savedTakeSummary(durationMillis: Long, sizeBytes: Long, placements: Int): String = buildList {
+fun savedTakeSummary(strings: DemoStrings, durationMillis: Long, sizeBytes: Long, placements: Int): String = buildList {
     add(formatClock(durationMillis))
     add(formatFileSize(sizeBytes))
     when {
-        placements == 1 -> add("1 placement")
-        placements > 1 -> add("$placements placements")
+        placements == 1 -> add(strings.get(R.string.ui_1_placement))
+        placements > 1 -> add(strings.get(R.string.ui_1_s_placements , placements))
     }
 }.joinToString(" · ")
 
@@ -495,10 +495,10 @@ fun savedTakeSummary(durationMillis: Long, sizeBytes: Long, placements: Int): St
  * The line above the shutter once the camera has its bearings: what to do first, then what a
  * take will hold — said before recording, not discovered after.
  */
-fun readyToRecordLine(placements: Int): String = when {
-    placements <= 0 -> "Tap a surface to place a fox, then record."
-    placements == 1 -> "Ready. A take keeps the camera video, the motion sensors and your fox."
-    else -> "Ready. A take keeps the camera video, the motion sensors and your $placements foxes."
+fun readyToRecordLine(strings: DemoStrings, placements: Int): String = when {
+    placements <= 0 -> strings.get(R.string.ui_tap_a_surface_to_place_a_fox_then_record)
+    placements == 1 -> strings.get(R.string.ui_ready_a_take_keeps_the_camera_video_the_motion_sensors_and_your_f)
+    else -> strings.get(R.string.ui_ready_a_take_keeps_the_camera_video_the_motion_sensors_and_your_1 , placements)
 }
 
 /**
@@ -506,11 +506,11 @@ fun readyToRecordLine(placements: Int): String = when {
  * developers ("no AR session attached — call recordFrame(session) first"), so it is never
  * shown; [storageFailed] is `ARRecorder.State.IO_ERROR`, a take ARCore stopped mid-way.
  */
-fun recorderErrorLine(storageFailed: Boolean): String =
+fun recorderErrorLine(strings: DemoStrings, storageFailed: Boolean): String =
     if (storageFailed) {
-        "Recording stopped: the phone couldn't write the file. Free up some space, then record again."
+        strings.get(R.string.ui_recording_stopped_the_phone_couldn_t_write_the_file_free_up_some)
     } else {
-        "The recording couldn't start. Hold the phone still for a second, then try again."
+        strings.get(R.string.ui_the_recording_couldn_t_start_hold_the_phone_still_for_a_second_th)
     }
 
 // ── Replay ───────────────────────────────────────────────────────────────────────────────

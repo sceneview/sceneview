@@ -62,6 +62,22 @@
     return scripts;
   }
   async function run(target, start) {await wait(target); await load(); return start();}
+  // One true sentence per failure, as /view.html words it: reloading does not bring back a missing file.
+  // The generic sentence shows at once. A GET, never awaited by the queue, then asks the host whether
+  // the file exists (a link signed for GET can refuse a HEAD); only a 404 or 410 changes the sentence.
+  const failed = 'The model could not load. Reload to try again.';
+  function explainFailure(url, status) {
+    let address;
+    try { address = new URL(url, location.href); } catch { return; }
+    if (!/^https?:$/.test(address.protocol) || typeof fetch !== 'function') return;
+    const signal = typeof AbortSignal === 'function' && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined;
+    fetch(address.href, {cache: 'no-store', signal}).then(response => {
+      response.body?.cancel().catch(() => {});
+      if ((response.status === 404 || response.status === 410) && status.parentElement && status.textContent === failed) {
+        status.textContent = `File not found. The host answered HTTP ${response.status}: there is no file at this link.`;
+      }
+    }).catch(() => {});
+  }
   async function modelViewer(target, url, options) {
     const node = targetFor(target);
     if (!node) return;
@@ -72,6 +88,26 @@
       const poster = document.createElement('img');
       poster.className = 'scene-poster'; poster.src = `/models/platforms/thumbnails/${name}.webp`;
       poster.alt = `${name} rendered from the model`; poster.decoding = 'async';
+      if (name === 'WaterBottle' && typeof ResizeObserver === 'function') {
+        // #5687's 4:3 capture uses this viewer's default camera and lighting.
+        // Its clear pixels carry alpha 9/255; remove that veil without recoloring the model.
+        // Otherwise the capture's rectangle shows against the page, especially in dark mode.
+        poster.style.filter = 'url(/assets/posters/waterbottle-alpha.svg#clear-background)';
+        // _frameBox backs the camera away by 1 / clamp(aspect, .5, 1) on narrow frames.
+        // Project that same frame here instead of scaling up a dark 256 px catalogue thumbnail.
+        poster.src = '/assets/posters/waterbottle-ai3d.webp';
+        const fitPoster = () => {
+          const {width, height} = slot.getBoundingClientRect();
+          if (!width || !height) return;
+          const h = height * Math.max(.5, Math.min(1, width / height));
+          // The global img max-width must not squeeze this 4:3 projection after centering it.
+          Object.assign(poster.style, {objectFit: 'fill', maxWidth: 'none', width: `${h * 4 / 3}px`, height: `${h}px`,
+            left: `${(width - h * 4 / 3) / 2}px`, top: `${(height - h) / 2}px`, background: 'none'});
+        };
+        const observer = new ResizeObserver(fitPoster);
+        observer.observe(slot); fitPoster();
+        window.addEventListener('pagehide', event => { if (!event.persisted) observer.disconnect(); });
+      }
       slot.prepend(poster);
     }
     const needsGesture = catalogue++ > 0 || slot.hasAttribute('data-scene-manual');
@@ -117,7 +153,8 @@
       slot.querySelector('canvas')?.remove();
       slot.querySelector('.scene-error')?.remove();
       const status = document.createElement('p'); status.className = 'scene-error';
-      status.textContent = 'The model could not load. Reload to try again.'; slot.append(status);
+      status.textContent = failed; slot.append(status);
+      explainFailure(url, status);
       console.warn('SceneView preview:', error);
     });
     return queue;

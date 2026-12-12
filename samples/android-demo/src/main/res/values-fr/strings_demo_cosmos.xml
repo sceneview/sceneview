@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_cosmos_title">Cosmos</string>
+    <string name="demo_cosmos_subtitle">Regardez une galaxie, une étoile et des tempêtes de particules briller</string>
+    <string name="demo_cosmos_loading">Illuminer le cosmos</string>
+    <string name="demo_cosmos_spacetime">Gravité</string>
+    <string name="demo_cosmos_autoplay">Lecture automatique</string>
+    <string name="demo_cosmos_autoplay_play">Lecture automatique des quatre scènes</string>
+    <string name="demo_cosmos_autoplay_pause">Suspendre la lecture automatique</string>
+    <string name="demo_cosmos_spacetime_legend">Gravité : chaque masse plie l’espace-temps</string>
+    <string name="demo_cosmos_speed_label">Déformation temporelle : %1$s</string>
+    <string name="demo_cosmos_recenter">Recentrer</string>
+    <string name="demo_cosmos_recenter_label">Centrer la caméra sur le sujet</string>
+</resources>

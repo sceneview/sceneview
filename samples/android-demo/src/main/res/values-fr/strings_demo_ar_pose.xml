@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_pose_title">Placement des poses</string>
+    <string name="ar_pose_reflection_probe">Reflets du coucher du soleil</string>
+    <string name="ar_pose_reflection_probe_hint">Activer pour les reflets du coucher du soleil, désactiver pour l\'éclairage de la pièce en direct.</string>
+    <string name="ar_pose_reflection_probe_loading">Chargement des reflets du coucher du soleil…</string>
+</resources>

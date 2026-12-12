@@ -1,4 +1,7 @@
 package io.github.sceneview.demo.demos.internal
+import io.github.sceneview.demo.demos.internal.englishCaptureCopy
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -27,7 +30,7 @@ class RoomCompletionTest {
         assertNull(room.update(true, lShare, scanning = true, nowMs = t + CaptureChrome.FLOOR_STALL_MS - 2_001L))
         // ...past it, complete as far as the floor goes.
         assertEquals(RoomDone.Plateau, room.update(true, lShare, scanning = true, nowMs = t + CaptureChrome.FLOOR_STALL_MS))
-        assertEquals(CaptureChrome.FLOOR_MOSTLY, CaptureChrome.roomLine(ScanCopy.ROOM_DONE, RoomDone.Plateau))
+        assertEquals(englishCaptureCopy.FLOOR_MOSTLY, englishCaptureCopy.roomLine(englishScanCopy.ROOM_DONE, RoomDone.Plateau))
     }
 
     @Test
@@ -58,21 +61,21 @@ class RoomCompletionTest {
 
     @Test
     fun `the room line changes only for a room complete as far as its floor goes`() {
-        assertEquals(ScanCopy.ROOM_DONE, CaptureChrome.roomLine(ScanCopy.ROOM_DONE, RoomDone.Covered))
-        assertEquals(ScanCopy.ROOM_DONE, CaptureChrome.roomLine(ScanCopy.ROOM_DONE, null))
-        assertEquals(ScanCopy.FLOOR_LEFT, CaptureChrome.roomLine(ScanCopy.FLOOR_LEFT, RoomDone.Plateau))
-        assertNull(CaptureChrome.roomLine(null, RoomDone.Plateau))
+        assertEquals(englishScanCopy.ROOM_DONE, englishCaptureCopy.roomLine(englishScanCopy.ROOM_DONE, RoomDone.Covered))
+        assertEquals(englishScanCopy.ROOM_DONE, englishCaptureCopy.roomLine(englishScanCopy.ROOM_DONE, null))
+        assertEquals(englishScanCopy.FLOOR_LEFT, englishCaptureCopy.roomLine(englishScanCopy.FLOOR_LEFT, RoomDone.Plateau))
+        assertNull(englishCaptureCopy.roomLine(null, RoomDone.Plateau))
     }
 
     @Test
     fun `a lost track reads as such at the top, not as a pause`() {
         assertEquals(
             "Room · Tracking lost",
-            CaptureChrome.headline("Room", ScanPhase.Paused, ScanActivity.Paused, roomShare = 0.4f, trackingLost = true),
+            englishCaptureCopy.headline("Room", ScanPhase.Paused, ScanActivity.Paused, roomShare = 0.4f, trackingLost = true),
         )
-        assertEquals("Room · Paused", CaptureChrome.headline("Room", ScanPhase.Paused, ScanActivity.Paused, roomShare = 0.4f))
+        assertEquals("Room · Paused", englishCaptureCopy.headline("Room", ScanPhase.Paused, ScanActivity.Paused, roomShare = 0.4f))
         // Past the capture, what happens wins.
-        assertEquals("Room · In review", CaptureChrome.headline("Room", ScanPhase.Reviewing, ScanActivity.Paused, trackingLost = true))
+        assertEquals("Room · In review", englishCaptureCopy.headline("Room", ScanPhase.Reviewing, ScanActivity.Paused, trackingLost = true))
     }
 
     @Test

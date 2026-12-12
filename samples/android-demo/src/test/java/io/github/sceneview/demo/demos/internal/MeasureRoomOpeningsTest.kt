@@ -135,13 +135,13 @@ class MeasureRoomOpeningsTest {
         val numbers = room().numbers()
         assertNull(numbers.openingsArea)
         assertNull(numbers.netWallArea)
-        assertFalse(measureShareText(listOf(numbers), MeasureUnitSystem.Metric, Locale.US).contains("Net"))
+        assertFalse(measureShareText(listOf(numbers), MeasureUnitSystem.Metric, Locale.US, strings = EnglishDemoStrings).contains("Net"))
     }
 
     @Test
     fun `the share text gives a room's openings and net wall area`() {
         val numbers = room().addOpening(door).addOpening(window).numbers()
-        val text = measureShareText(listOf(numbers), MeasureUnitSystem.Metric, Locale.US)
+        val text = measureShareText(listOf(numbers), MeasureUnitSystem.Metric, Locale.US, strings = EnglishDemoStrings)
         assertTrue(text, text.contains("  Wall area: 35.0 m²"))
         assertTrue(text, text.contains("  Doors and windows: 3.09 m²"))
         assertTrue(text, text.contains("  Net wall area: 31.9 m²"))

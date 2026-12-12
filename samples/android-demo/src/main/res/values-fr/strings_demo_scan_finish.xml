@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan_result_finishing">Nettoyer les murs et le sol · étape 2 sur 2</string>
+    <string name="scan_result_finishing_surface">Nettoyer la surface · étape 2 sur 2</string>
+    <string name="scan_result_finishing_again">Montré comme numérisé : terminer à nouveau votre modèle…</string>
+    <string name="scan_result_raw_memory">Affiché comme numérisé : la finition de ce modèle nécessite plus de mémoire que celle dont dispose ce téléphone.</string>
+    <string name="scan_result_raw_memory_retry">Affiché comme scanné : le téléphone manque de mémoire. Ouvrez à nouveau l\'analyse pour la terminer.</string>
+    <string name="scan_result_finished">Votre modèle est prêt.</string>
+    <string name="scan_result_raw_unfinished">Affiché comme numérisé : le modèle n\'a pas pu être terminé. Ouvrez à nouveau l\'analyse pour réessayer.</string>
+    <string name="scan_finish_method_title">Terminez votre modèle</string>
+    <string name="scan_finish_method_body">Choisissez comment le scan devient un modèle.</string>
+    <string name="scan_finish_method_fused">Tel que numérisé</string>
+    <string name="scan_finish_method_fused_detail">La surface telle qu\'elle a été fusionnée lors de le scan. Le plus rapide à terminer.</string>
+    <string name="scan_finish_method_filled">Rempli</string>
+    <string name="scan_finish_method_filled_detail">Comble les petits trous. Le traitement prend environ 2 à 10 fois plus de temps et peut ajouter un peu de surface au bord des zones scannées.</string>
+    <string name="scan_finish_method_filled_unavailable">Non disponible : ce scan n\'a pas conservé les points de surface dont il avait besoin.</string>
+    <string name="scan_finish_method_filled_half">Ce scan est trop grand pour conserver tous les détails lors du remplissage. Le traitement utilise une résolution réduite de moitié.</string>
+    <string name="scan_finish_method_filled_quarter">Ce scan est trop grand pour conserver tous les détails lors du remplissage. Le traitement utilise un quart de la résolution.</string>
+    <string name="scan_finish_method_filled_too_big">Indisponible : ce scan est trop volumineux pour la mémoire du téléphone.</string>
+    <string name="scan_finish_method_finish">Terminer le modèle</string>
+</resources>
