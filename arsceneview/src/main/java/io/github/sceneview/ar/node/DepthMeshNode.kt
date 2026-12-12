@@ -14,11 +14,14 @@ import com.google.ar.core.Config
 import com.google.ar.core.Frame
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
+import io.github.sceneview.ar.ArMeshUpload
+import io.github.sceneview.ar.ArMeshUploads
 import io.github.sceneview.ar.arcore.DEFAULT_DEPTH_EDGE_THRESHOLD_METERS
 import io.github.sceneview.ar.arcore.DEFAULT_DEPTH_MESH_STRIDE
 import io.github.sceneview.ar.arcore.DepthMeshGeometry
 import io.github.sceneview.ar.arcore.buildDepthMeshGeometry
 import io.github.sceneview.ar.arcore.transform
+import io.github.sceneview.isValid
 import io.github.sceneview.math.Transform
 import io.github.sceneview.node.MeshNode
 import io.github.sceneview.safeDestroyIndexBuffer
@@ -108,9 +111,9 @@ open class DepthMeshNode(
     /**
      * Most recently built depth mesh, or `null` until the first successful rebuild.
      *
-     * Vertices are in **ARCore camera space** at the time of the rebuild. Combine with the node's
-     * current [worldTransform] to get world-space positions — or read [DepthMeshSnapshot.worldTransform]
-     * which captures the camera pose at rebuild time.
+     * Vertices are in **ARCore camera space** at the time of the rebuild. Use
+     * [DepthMeshSnapshot.worldTransform] to get world-space positions even while rendering
+     * an earlier mesh.
      *
      * Threading: read and write on the render / AR-frame thread only (#1811). Reading from a
      * background coroutine is **unsupported** — the field may be torn or stale.
@@ -143,6 +146,16 @@ open class DepthMeshNode(
      */
     private var ownedVertexBuffer: VertexBuffer = vertexBuffer
     private var ownedIndexBuffer: IndexBuffer = indexBuffer
+
+    private val meshUploads = ArMeshUploads<Pair<DepthMeshGeometry, Transform>>(
+        maxStreams = 2,
+        targetAlive = { !isDestroyed && engine.isValid },
+        onDeferredUpload = { requestRender() },
+        upload = { (geometry, transform), upload ->
+            uploadGeometry(geometry, upload)
+            worldTransform = transform
+        },
+    )
 
     /**
      * Returns the current vertex buffer (live, may change across rebuilds when capacity grows).
@@ -243,9 +256,9 @@ open class DepthMeshNode(
                 edgeThresholdMeters = edgeThresholdMeters,
             )
 
-            uploadGeometry(geometry)
-            // Track the camera pose at rebuild time so the node visually follows the camera.
-            worldTransform = camera.pose.transform
+            // These camera-space vertices and their pose must reach the renderable together.
+            val transform = camera.pose.transform
+            meshUploads.submit(geometry to transform)
             lastRebuildTimestampMs = now
 
             val snapshot = DepthMeshSnapshot(
@@ -253,7 +266,7 @@ open class DepthMeshNode(
                 indices = geometry.indices,
                 width = geometry.width,
                 height = geometry.height,
-                worldTransform = worldTransform,
+                worldTransform = transform,
                 timestampMs = now,
             )
             latestSnapshot = snapshot
@@ -275,7 +288,7 @@ open class DepthMeshNode(
      * `setGeometryAt` — a use-after-free if the render thread picks up the renderable mid-update
      * (#1805).
      */
-    private fun uploadGeometry(geometry: DepthMeshGeometry) {
+    private fun uploadGeometry(geometry: DepthMeshGeometry, upload: ArMeshUpload) {
         // Build any newly-needed buffers WITHOUT swapping the owned* fields yet (#1840). If the
         // upload below throws (engine teardown mid-frame, OOM, etc.) we still need a clean handle
         // on every buffer this method allocated so we can free them — and we still need the OLD
@@ -286,6 +299,7 @@ open class DepthMeshNode(
         val newVertexAllocCount = rebuild.newVertexCount ?: allocatedVertexCount
         val newIndexAllocCount = rebuild.newIndexCount ?: allocatedIndexCount
 
+        val positions = geometry.positions
         val indicesCount = geometry.indices.size
         try {
             // Filament's setBufferAt / setBuffer capture a global ref to the direct ByteBuffer and
@@ -296,21 +310,24 @@ open class DepthMeshNode(
             // pattern used by every other Geometry.kt caller and trades GC churn for correctness.
             // The fresh buffer is unreferenced after this method returns; GC reclaims it once
             // Filament's JNI global ref is dropped (or sooner if Filament has already copied).
-            val positions = geometry.positions
             val vertexBytesNeeded = positions.size * Float.SIZE_BYTES
             val vertexBytes =
                 ByteBuffer.allocateDirect(vertexBytesNeeded).order(ByteOrder.nativeOrder())
             vertexBytes.asFloatBuffer().put(positions)
             // ByteBuffer position stays at 0 (we mutated the FloatBuffer view only); setBufferAt
             // reads from the underlying ByteBuffer's position.
-            targetVertexBuffer.setBufferAt(engine, 0, vertexBytes, 0, vertexBytesNeeded)
+            if (vertexBytesNeeded > 0) {
+                upload.vertices(engine, targetVertexBuffer, 0, vertexBytes, vertexBytesNeeded)
+            }
 
             val indices = geometry.indices
             val indexBytesNeeded = indices.size * Int.SIZE_BYTES
             val indexBytes =
                 ByteBuffer.allocateDirect(indexBytesNeeded).order(ByteOrder.nativeOrder())
             indexBytes.asIntBuffer().put(indices)
-            targetIndexBuffer.setBuffer(engine, indexBytes, 0, indexBytesNeeded)
+            if (indexBytesNeeded > 0) {
+                upload.indices(engine, targetIndexBuffer, indexBytes, indexBytesNeeded)
+            }
 
             // Tell Filament how many indices to actually render. We don't expose the offset/count
             // overload publicly, but we can replace the renderable's geometry in-place.
@@ -326,13 +343,9 @@ open class DepthMeshNode(
                 0,
                 indicesCount,
             )
-
-            // Recompute and apply the AABB so frustum culling works once the mesh has real content.
-            renderableManager.setAxisAlignedBoundingBox(renderableInstance, computeAabb(positions))
         } catch (t: Throwable) {
-            // setBufferAt / setBuffer / setGeometryAt / setAxisAlignedBoundingBox threw (engine
-            // teardown mid-frame is the realistic case). The renderable is still bound to the
-            // PREVIOUS owned* buffers — keep those reachable via the unchanged owned* fields, and
+            // If an upload or rebind throws, the renderable still holds the previous buffers.
+            // Keep those reachable via the unchanged owned* fields and
             // destroy the freshly-allocated buffers that nothing else owns now (#1840).
             rebuild.newVertexBuffer?.let { engine.safeDestroyVertexBuffer(it) }
             rebuild.newIndexBuffer?.let { engine.safeDestroyIndexBuffer(it) }
@@ -353,6 +366,7 @@ open class DepthMeshNode(
             allocatedIndexCount = newIndexAllocCount
             engine.safeDestroyIndexBuffer(stale)
         }
+        renderableManager.setAxisAlignedBoundingBox(renderableInstance, computeAabb(positions))
     }
 
     /**
@@ -394,11 +408,16 @@ open class DepthMeshNode(
                 .attribute(VertexAttribute.POSITION, 0, AttributeType.FLOAT3)
                 .build(engine)
         }
-        val newIndexBuffer = plan.newIndexCount?.let { count ->
-            IndexBuffer.Builder()
-                .bufferType(IndexBuffer.Builder.IndexType.UINT)
-                .indexCount(count)
-                .build(engine)
+        val newIndexBuffer = try {
+            plan.newIndexCount?.let { count ->
+                IndexBuffer.Builder()
+                    .bufferType(IndexBuffer.Builder.IndexType.UINT)
+                    .indexCount(count)
+                    .build(engine)
+            }
+        } catch (failure: Throwable) {
+            newVertexBuffer?.let { engine.safeDestroyVertexBuffer(it) }
+            throw failure
         }
         return BufferRebuild(
             newVertexBuffer = newVertexBuffer,
@@ -427,6 +446,7 @@ open class DepthMeshNode(
         // Once only (#4259): a second call would free handles, material instances and an
         // entity id that may already belong to another node.
         if (isDestroyed) return
+        meshUploads.discardPending()
         // Destroy the renderable BEFORE the buffers — otherwise Filament's bookkeeping yelps
         // about a renderable still referencing a freed VertexBuffer (#1123 same pattern).
         super.destroy()

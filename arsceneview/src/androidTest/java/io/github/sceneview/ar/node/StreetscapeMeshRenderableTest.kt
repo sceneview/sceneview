@@ -108,11 +108,16 @@ class StreetscapeMeshRenderableTest {
 
     @Test
     fun changedCounts_rebuildTheRenderable_andDestroyTheOldOne() {
+        lateinit var first: Node
         runOnMain {
             sync(TERRAIN_TILE)
-            val first = renderable.meshNode!!
+            first = renderable.meshNode!!
 
-            assertTrue(sync(BUILDING_TWO_TILES))
+            assertFalse(sync(BUILDING_TWO_TILES))
+            assertSame(first, renderable.meshNode)
+        }
+        consumeUntil { renderable.meshNode !== first }
+        runOnMain {
             val second = renderable.meshNode!!
             assertNotSame(first, second)
             assertTrue("the replaced renderable is destroyed", first.isDestroyed)
@@ -125,17 +130,44 @@ class StreetscapeMeshRenderableTest {
 
     @Test
     fun meshBecomingEmpty_dropsTheRenderable_andComingBackRebuildsIt() {
+        lateinit var first: Node
         runOnMain {
             sync(TERRAIN_TILE)
-            val first = renderable.meshNode!!
+            first = renderable.meshNode!!
 
-            assertTrue(sync(TERRAIN_EMPTY))
+            assertFalse(sync(TERRAIN_EMPTY))
+            assertSame(first, renderable.meshNode)
+        }
+        consumeUntil { renderable.meshNode == null }
+        runOnMain {
             assertNull(renderable.meshNode)
             assertTrue(first.isDestroyed)
             assertTrue(parent.childNodes.isEmpty())
 
             assertTrue(sync(TERRAIN_TILE))
             assertNotNull(renderable.meshNode)
+        }
+    }
+
+    @Test
+    fun newestMeshCanReturnToTheDisplayedCountsWithDifferentVertices() {
+        lateinit var first: Node
+        val latestPositions = TERRAIN_TILE.positions.copyOf().apply {
+            for (i in 1 until size step 3) this[i] = 2f
+        }
+        runOnMain {
+            sync(TERRAIN_TILE)
+            first = renderable.meshNode!!
+            assertFalse(sync(BUILDING_TWO_TILES))
+            assertFalse(sync(TestMesh(latestPositions, TERRAIN_TILE.indices)))
+            assertSame(first, renderable.meshNode)
+        }
+        consumeUntil { renderable.meshNode !== first }
+        runOnMain {
+            val latest = renderable.meshNode!!
+            val rm = engine.renderableManager
+            val box = rm.getAxisAlignedBoundingBox(rm.getInstance(latest.entity), null)
+            assertEquals(2f, box.center[1], EPS)
         }
     }
 
@@ -162,6 +194,17 @@ class StreetscapeMeshRenderableTest {
 
     private fun runOnMain(block: () -> Unit) =
         InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
+
+    private fun consumeUntil(condition: () -> Boolean) {
+        val deadline = android.os.SystemClock.uptimeMillis() + 10_000
+        var done = false
+        while (!done && android.os.SystemClock.uptimeMillis() < deadline) {
+            runOnMain { engine.flushAndWait() }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            runOnMain { done = condition() }
+        }
+        assertTrue("The deferred Streetscape update should land after Filament flushes", done)
+    }
 
     private class TestMesh(val positions: FloatArray, val indices: IntArray) {
         val vertexCount get() = positions.size / 3

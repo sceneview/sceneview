@@ -1,0 +1,148 @@
+package io.github.sceneview.ar
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import java.nio.IntBuffer
+import java.nio.ShortBuffer
+
+class ArMeshUploadsTest {
+    private data class Mesh(val revision: Int, val vertexCount: Int, val streamCount: Int)
+
+    @Test
+    fun stalledConsumerKeepsOneBatchAndThenUploadsTheLatestWholeMesh() {
+        val streamCounts = mapOf(
+            "depth growth" to (2 to 2),
+            "point cloud growth" to (2 to 2),
+            "plane polygon" to (2 to 2),
+            "lit face" to (4 to 2),
+            "unlit face" to (4 to 1),
+            "Streetscape rebuild" to (4 to 4),
+        )
+        for ((path, counts) in streamCounts) {
+            val (initialStreams, updateStreams) = counts
+            val issued = mutableListOf<Mesh>()
+            val releases = ArrayDeque<Runnable>()
+            var renderRequests = 0
+            val uploads = ArMeshUploads<Mesh>(
+                maxStreams = initialStreams,
+                targetAlive = { true },
+                onDeferredUpload = { renderRequests++ },
+                upload = { mesh, batch ->
+                    issued += mesh
+                    repeat(mesh.streamCount) { batch.stream { releases.addLast(it) } }
+                },
+            )
+            val first = Mesh(0, 3, initialStreams)
+            val latest = Mesh(20_000, 10, updateStreams)
+            uploads.submit(first)
+            for (revision in 1 until latest.revision) {
+                uploads.submit(Mesh(revision, 4 + revision % 5, updateStreams))
+            }
+            uploads.submit(latest)
+
+            assertEquals(path, listOf(first), issued)
+            assertEquals(path, initialStreams, releases.size)
+            repeat(initialStreams - 1) { releases.removeFirst().run() }
+            assertEquals(path, listOf(first), issued)
+            assertEquals(path, 0, renderRequests)
+
+            releases.removeFirst().run()
+            assertEquals(path, listOf(first, latest), issued)
+            assertEquals(path, updateStreams, releases.size)
+            assertEquals(path, 1, renderRequests)
+            repeat(updateStreams) { releases.removeFirst().run() }
+            assertEquals(path, listOf(first, latest), issued)
+            assertTrue(path, releases.isEmpty())
+        }
+    }
+
+    @Test
+    fun rejectedStreamLeavesAcceptedStreamsInFlight() {
+        val issued = mutableListOf<Int>()
+        lateinit var release: Runnable
+        val failure = IllegalStateException("Buffer submission failed")
+        val uploads = ArMeshUploads<Int>(
+            maxStreams = 2,
+            targetAlive = { true },
+            onDeferredUpload = {},
+            upload = { revision, batch ->
+                issued += revision
+                if (revision == 0) {
+                    batch.stream { release = it }
+                    batch.stream { throw failure }
+                }
+            },
+        )
+        assertSame(failure, assertThrows(IllegalStateException::class.java) { uploads.submit(0) })
+        uploads.submit(1)
+        uploads.submit(2)
+        assertEquals(listOf(0), issued)
+
+        release.run()
+        assertEquals(listOf(0, 2), issued)
+        // A state with no streams, such as an empty mesh, leaves the gate open.
+        uploads.submit(3)
+        assertEquals(listOf(0, 2, 3), issued)
+    }
+
+    @Test
+    fun discardedOrDestroyedTargetsDoNotIssuePendingWork() {
+        val issued = mutableListOf<Int>()
+        lateinit var release: Runnable
+        var alive = true
+        var renderRequests = 0
+        val uploads = ArMeshUploads<Int>(
+            maxStreams = 1,
+            targetAlive = { alive },
+            onDeferredUpload = { renderRequests++ },
+            upload = { value, batch ->
+                issued += value
+                batch.stream { release = it }
+            },
+        )
+        uploads.submit(0)
+        uploads.submit(1)
+        uploads.discardPending()
+        release.run()
+        assertEquals(listOf(0), issued)
+
+        uploads.submit(2)
+        uploads.submit(3)
+        alive = false
+        release.run()
+        uploads.submit(4)
+        assertEquals(listOf(0, 2), issued)
+        assertEquals(0, renderRequests)
+    }
+
+    @Test
+    fun meshSnapshotsOwnTheDataAndPreserveSourcePositions() {
+        val floats = FloatBuffer.wrap(floatArrayOf(1f, 2f, 3f)).apply { position(1); limit(2) }
+        val ints = IntBuffer.wrap(intArrayOf(1, 2, 3)).apply { position(1); limit(2) }
+        val shorts = ShortBuffer.wrap(shortArrayOf(1, 2, 3)).apply { position(1); limit(2) }
+        val floatCopy = floats.copyForMeshUpload()
+        val intCopy = ints.copyForMeshUpload()
+        val shortCopy = shorts.copyForMeshUpload()
+        floats.put(0, 99f)
+        ints.put(0, 99)
+        shorts.put(0, 99)
+
+        assertEquals(listOf(1, 1, 1), listOf(floats.position(), ints.position(), shorts.position()))
+        assertEquals(
+            listOf(2, 2, 2),
+            listOf(floatCopy.remaining(), intCopy.remaining(), shortCopy.remaining()),
+        )
+        assertTrue(floatCopy.isDirect && intCopy.isDirect && shortCopy.isDirect)
+        assertEquals(ByteOrder.nativeOrder(), floatCopy.order())
+        assertEquals(ByteOrder.nativeOrder(), intCopy.order())
+        assertEquals(ByteOrder.nativeOrder(), shortCopy.order())
+        assertEquals(1f, floatCopy.get(), 0f)
+        assertEquals(1, intCopy.get())
+        assertEquals(1, shortCopy.get().toInt())
+    }
+}

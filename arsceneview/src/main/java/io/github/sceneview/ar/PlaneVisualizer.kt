@@ -8,12 +8,15 @@ import com.google.android.filament.RenderableManager
 import com.google.android.filament.Scene
 import com.google.android.filament.VertexBuffer
 import com.google.ar.core.Plane
+import com.google.ar.core.Pose
 import com.google.ar.core.TrackingState
 import dev.romainguy.kotlin.math.Float3
+import io.github.sceneview.SceneRenderInvalidators
 import io.github.sceneview.ar.scene.PlaneRenderer
 import io.github.sceneview.ar.scene.planeMaterialPresetFor
 import io.github.sceneview.collision.Matrix
 import io.github.sceneview.collision.TransformProvider
+import io.github.sceneview.isValid
 import io.github.sceneview.math.normalToTangent
 import io.github.sceneview.safeDestroyIndexBuffer
 import io.github.sceneview.safeDestroyVertexBuffer
@@ -45,9 +48,9 @@ import kotlin.math.sqrt
  *    light, a thin 12 cm ring and slow ripples where the camera points.
  * 5. **Tidy exit.** Hiding or disabling a plane fades it out instead of cutting it.
  *
- * The mesh is rebuilt on every [updatePlane] (at [PlaneRenderer.maxUpdatesPerSecond]) into
- * preallocated buffers; the animations advance in [tick], called every frame, which only
- * writes the uniforms that changed. Neither path allocates.
+ * [updatePlane] snapshots the polygon (at [PlaneRenderer.maxUpdatesPerSecond]). The latest
+ * snapshot is rebuilt into preallocated buffers once the previous upload is released.
+ * [tick] advances the animations and writes only the uniforms that changed.
  *
  * Threading: every Filament JNI call must run on the render thread. [PlaneRenderer.update] is
  * called on that thread — do not poke this class from a background coroutine.
@@ -126,15 +129,23 @@ class PlaneVisualizer(
         .bufferType(IndexBuffer.Builder.IndexType.UINT)
         .build(engine)
 
-    // Reused direct buffers and their typed views, created once. The mesh is rewritten at
-    // most `maxUpdatesPerSecond` times a second, long after Filament
-    // consumed the previous upload.
+    // The gate allows a rewrite only after Filament has released both buffers.
     private val positionData: ByteBuffer =
         ByteBuffer.allocateDirect(MAX_VERTS * POSITION_STRIDE).order(ByteOrder.nativeOrder())
     private val positionFloats: FloatBuffer = positionData.asFloatBuffer()
     private val indexData: ByteBuffer =
         ByteBuffer.allocateDirect(MAX_INDICES * INT_BYTES).order(ByteOrder.nativeOrder())
     private val indexInts = indexData.asIntBuffer()
+
+    private data class PlaneMesh(val boundary: FloatArray, val pose: Pose, val revealRadius: Float)
+
+    private var isDestroyed = false
+    private val meshUploads = ArMeshUploads<PlaneMesh>(
+        maxStreams = 2,
+        targetAlive = { !isDestroyed && engine.isValid },
+        onDeferredUpload = { SceneRenderInvalidators.requestRender(scene) },
+        upload = ::rebuildMesh,
+    )
 
     private var currentIndexCount = 0
     private var builtPrimitiveCount = 0
@@ -232,13 +243,17 @@ class PlaneVisualizer(
      * Re-reads the plane's pose, polygon and type from ARCore and re-uploads the mesh.
      */
     fun updatePlane() {
+        if (isDestroyed) return
         isTracking = plane.trackingState == TrackingState.TRACKING
         if (!isTracking) {
+            meshUploads.discardPending()
             refreshRenderable()
             return
         }
-        plane.centerPose.toMatrix(planeMatrix.data, 0)
-        if (!rebuildMesh()) {
+        val boundary = plane.polygon
+        boundary.rewind()
+        if (boundary.limit() / 2 !in 3..MAX_BOUNDARY_VERTS) {
+            meshUploads.discardPending()
             currentIndexCount = 0
             removePlaneFromScene()
             return
@@ -250,8 +265,9 @@ class PlaneVisualizer(
                 lastAppliedType = lastAppliedPlaneType,
             )
         }
-        animation.targetRadius = computeScanRadius(plane.polygon) + REVEAL_MARGIN_M
-        refreshRenderable()
+        val radius = computeScanRadius(boundary) + REVEAL_MARGIN_M
+        val polygon = FloatArray(boundary.limit()).also { boundary.get(it) }
+        meshUploads.submit(PlaneMesh(polygon, plane.centerPose, radius))
     }
 
     /**
@@ -302,19 +318,17 @@ class PlaneVisualizer(
      * outer ring at `y = 0`, then the same ring pulled [FEATHER_LENGTH] inwards at `y = 1`.
      * The shader reads that `y` as the edge ramp and flattens it.
      */
-    private fun rebuildMesh(): Boolean {
-        val boundary = plane.polygon
-        boundary.rewind()
-        val boundaryVertexCount = boundary.limit() / 2
-        if (boundaryVertexCount < 3 || boundaryVertexCount > MAX_BOUNDARY_VERTS) return false
+    private fun rebuildMesh(mesh: PlaneMesh, upload: ArMeshUpload) {
+        val boundary = mesh.boundary
+        val boundaryVertexCount = boundary.size / 2
 
         positionFloats.clear()
         for (i in 0 until boundaryVertexCount) {
-            positionFloats.put(boundary.get(i * 2)).put(0f).put(boundary.get(i * 2 + 1))
+            positionFloats.put(boundary[i * 2]).put(0f).put(boundary[i * 2 + 1])
         }
         for (i in 0 until boundaryVertexCount) {
-            val x = boundary.get(i * 2)
-            val z = boundary.get(i * 2 + 1)
+            val x = boundary[i * 2]
+            val z = boundary[i * 2 + 1]
             val magnitude = sqrt(x * x + z * z)
             val scale = if (magnitude != 0f) {
                 1f - min(FEATHER_LENGTH / magnitude, FEATHER_SCALE)
@@ -325,8 +339,8 @@ class PlaneVisualizer(
         }
         val vertexCount = boundaryVertexCount * 2
         positionData.rewind()
-        vertexBuffer.setBufferAt(
-            engine, BUFFER_INDEX_POSITION, positionData, 0, vertexCount * POSITION_STRIDE
+        upload.vertices(
+            engine, vertexBuffer, BUFFER_INDEX_POSITION, positionData, vertexCount * POSITION_STRIDE
         )
 
         indexInts.clear()
@@ -339,10 +353,13 @@ class PlaneVisualizer(
             indexInts.put(i).put(next).put(firstInner + i)
             indexInts.put(firstInner + i).put(next).put(firstInner + next)
         }
-        currentIndexCount = indexInts.position()
+        val indexCount = indexInts.position()
         indexData.rewind()
-        indexBuffer.setBuffer(engine, indexData, 0, currentIndexCount * INT_BYTES)
-        return true
+        upload.indices(engine, indexBuffer, indexData, indexCount * INT_BYTES)
+        currentIndexCount = indexCount
+        mesh.pose.toMatrix(planeMatrix.data, 0)
+        animation.targetRadius = mesh.revealRadius
+        refreshRenderable()
     }
 
     private fun refreshRenderable() {
@@ -419,6 +436,9 @@ class PlaneVisualizer(
      * caller: [PlaneRenderer] destroys the two it created right after this call.
      */
     fun destroy() {
+        if (isDestroyed) return
+        isDestroyed = true
+        meshUploads.discardPending()
         removePlaneFromScene()
         if (builtPrimitiveCount > 0) engine.renderableManager.destroy(entity)
         engine.safeDestroyVertexBuffer(vertexBuffer)

@@ -1581,8 +1581,8 @@ class ARSceneScope internal constructor(
      *                            allocation), like [rememberDepthCollider] / [rememberDepthMesh].
      * @param materialInstance    Optional material applied to the cloud. An unlit colored material
      *                            from [MaterialLoader.createUnlitColorInstance] is the usual choice.
-     * @param onPointCloudUpdated Invoked on each update with the rendered point count — use it to
-     *                            drive a tracking-quality indicator.
+     * @param onPointCloudUpdated Invoked on each successful update with the filtered point
+     *                            count. Use it to drive a tracking-quality indicator.
      */
     @Composable
     fun rememberPointCloud(

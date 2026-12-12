@@ -65,8 +65,9 @@ open class StreetscapeGeometryNode(
      * mesh (no vertex or no whole triangle). Filament cannot build a renderable for an empty
      * mesh, so none is created; the node draws nothing until a geometry update brings vertices.
      *
-     * The instance is replaced when ARCore changes the mesh (see "Empty meshes" above): changes
-     * made directly on it (visibility, layer, material, touchability, ...) are lost on a rebuild.
+     * The instance is replaced when ARCore changes the mesh (see "Empty meshes" above).
+     * A replacement can wait for the preceding upload to finish. Changes made directly on
+     * the instance (visibility, layer, material, touchability, ...) are lost on a rebuild.
      * Configure the renderable through the constructor's `meshMaterialInstance` and `builder`,
      * which every rebuild re-applies, or on this node.
      */
@@ -97,6 +98,11 @@ open class StreetscapeGeometryNode(
 
         // Bail while the constructor dispatch is in flight (#2624) — init applies the state below.
         if (!constructed) return
+        if (isDestroyed) return
+        if (trackable == null) {
+            meshRenderable.discardPending()
+            return
+        }
         applyTrackableState()
         // Only reached when ARCore reported this geometry as updated this frame.
         syncMesh()
@@ -111,8 +117,8 @@ open class StreetscapeGeometryNode(
 
     /**
      * Builds [meshNode] on the first call, then rebuilds it when the mesh's vertex or index count
-     * changed since it was built, and drops it when the mesh became empty. Only reads the vertex
-     * and index buffers when a (re)build happens.
+     * changed since it was built, and drops it when the mesh became empty. Reads the vertex
+     * and index buffers while ARCore still owns the current frame.
      */
     private fun syncMesh() {
         val mesh = streetscapeGeometry.mesh

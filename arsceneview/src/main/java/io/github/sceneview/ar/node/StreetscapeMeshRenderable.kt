@@ -8,8 +8,14 @@ import com.google.android.filament.RenderableManager.PrimitiveType
 import com.google.android.filament.VertexBuffer
 import com.google.android.filament.VertexBuffer.AttributeType
 import com.google.android.filament.VertexBuffer.VertexAttribute
+import io.github.sceneview.ar.ArMeshUpload
+import io.github.sceneview.ar.ArMeshUploads
+import io.github.sceneview.ar.copyForMeshUpload
+import io.github.sceneview.isValid
 import io.github.sceneview.node.MeshNode
 import io.github.sceneview.node.Node
+import io.github.sceneview.safeDestroyIndexBuffer
+import io.github.sceneview.safeDestroyVertexBuffer
 import java.nio.FloatBuffer
 import java.nio.IntBuffer
 
@@ -37,13 +43,29 @@ internal class StreetscapeMeshRenderable(
     private var builtVertexCount = -1
     private var builtIndexCount = -1
 
+    private data class Mesh(
+        val vertexCount: Int,
+        val indexCount: Int,
+        val positions: FloatBuffer?,
+        val indices: IntBuffer?,
+    )
+
+    private val meshUploads = ArMeshUploads<Mesh>(
+        maxStreams = 4,
+        targetAlive = { !parent.isDestroyed && engine.isValid },
+        onDeferredUpload = { parent.requestRender() },
+        upload = ::rebuild,
+    )
+
+    fun discardPending() = meshUploads.discardPending()
+
     /**
      * Builds the renderable on the first call, then rebuilds it when the vertex or index count
      * changed, or drops it when the mesh became empty. The previous [meshNode] is destroyed.
      *
-     * The buffers are only read when a (re)build happens.
+     * The buffers are read if the counts changed or a rebuild is already waiting.
      *
-     * @return `true` when [meshNode] was replaced (or dropped).
+     * @return `true` when the counts changed immediately. A rebuild may wait for Filament.
      */
     fun sync(
         vertexCount: Int,
@@ -51,14 +73,28 @@ internal class StreetscapeMeshRenderable(
         vertexList: () -> FloatBuffer,
         indexList: () -> IntBuffer,
     ): Boolean {
-        if (vertexCount == builtVertexCount && indexCount == builtIndexCount) return false
-        builtVertexCount = vertexCount
-        builtIndexCount = indexCount
+        if (parent.isDestroyed) return false
+        val matchesBuiltCounts = vertexCount == builtVertexCount && indexCount == builtIndexCount
+        // The latest mesh can return to the displayed counts with different vertices.
+        // Preserve that state when replacing a pending rebuild.
+        if (matchesBuiltCounts && !meshUploads.hasPending) return false
+        val renderable = isStreetscapeMeshRenderable(vertexCount, indexCount)
+        meshUploads.submit(
+            Mesh(
+                vertexCount, indexCount,
+                positions = if (renderable) vertexList().copyForMeshUpload() else null,
+                indices = if (renderable) indexList().copyForMeshUpload() else null,
+            )
+        )
+        return !matchesBuiltCounts && builtVertexCount == vertexCount && builtIndexCount == indexCount
+    }
+
+    private fun rebuild(mesh: Mesh, upload: ArMeshUpload) {
+        val replacement = build(mesh, upload)
         meshNode?.destroy()
-        // Clear before building: a build that throws must not leave a destroyed node referenced.
-        meshNode = null
-        meshNode = build(vertexCount, indexCount, vertexList, indexList)
-        return true
+        meshNode = replacement
+        builtVertexCount = mesh.vertexCount
+        builtIndexCount = mesh.indexCount
     }
 
     /**
@@ -68,76 +104,61 @@ internal class StreetscapeMeshRenderable(
      * `RenderableManager.Builder.build` ("AABB can't be empty") because the renderable receives
      * shadows by default.
      */
-    private fun build(
-        vertexCount: Int,
-        indexCount: Int,
-        vertexList: () -> FloatBuffer,
-        indexList: () -> IntBuffer,
-    ): MeshNode? {
-        if (!isStreetscapeMeshRenderable(vertexCount, indexCount)) return null
-        val positions = vertexList()
+    private fun build(mesh: Mesh, upload: ArMeshUpload): MeshNode? {
+        val (vertexCount, indexCount) = mesh
+        val positions = mesh.positions ?: return null
+        val indices = checkNotNull(mesh.indices)
         val boundingBox = computeStreetscapeAabb(positions, vertexCount) ?: return null
-        val indices = indexList()
-        return MeshNode(
-            engine = engine,
-            primitiveType = PrimitiveType.TRIANGLES,
-            vertexBuffer = VertexBuffer.Builder()
-                // POSITION + TANGENTS + UV0, one backing buffer each (#3215).
-                //
-                // ARCore ships positions only, but the lit materials this node is normally given
-                // (`opaque_colored` / `transparent_colored` from MaterialLoader.createColorInstance)
-                // require POSITION|TANGENTS|UV0 (MAT_REQA 0xB). Filament does not fail the
-                // mismatch — it logs `missing required attributes (0xb), declared=0x1` and shades
-                // the overlay with a constant fallback normal. So the node derives smooth
-                // per-vertex normals from the mesh once per build, and encodes them as tangent
-                // quaternions; UV0 is a zero buffer (no natural parameterisation, and the
-                // colored materials never sample it). See StreetscapeMeshAttributes.kt.
-                .bufferCount(BUFFER_COUNT)
-                // Position Attribute (x, y, z)
-                .attribute(VertexAttribute.POSITION, BUFFER_INDEX_POSITION, AttributeType.FLOAT3)
-                // Tangent frame quaternion (x, y, z, w) — Filament's per-vertex normal input.
-                // No `.normalized(TANGENTS)`: that flag is for integer formats, these are FLOAT4.
-                .attribute(
-                    VertexAttribute.TANGENTS,
-                    BUFFER_INDEX_TANGENT,
-                    AttributeType.FLOAT4,
-                    0,
-                    STREETSCAPE_TANGENT_STRIDE
-                )
-                .attribute(
-                    VertexAttribute.UV0,
-                    BUFFER_INDEX_UV,
-                    AttributeType.FLOAT2,
-                    0,
-                    STREETSCAPE_UV_STRIDE
-                )
-                .vertexCount(vertexCount)
-                .build(engine)
-                .apply {
-                    setBufferAt(engine, BUFFER_INDEX_POSITION, positions)
-                    setBufferAt(
-                        engine,
-                        BUFFER_INDEX_TANGENT,
-                        computeStreetscapeTangents(positions, indices, vertexCount)
-                    )
-                    setBufferAt(engine, BUFFER_INDEX_UV, zeroStreetscapeUvs(vertexCount))
-                },
-            indexBuffer = IndexBuffer.Builder()
+        val tangents = computeStreetscapeTangents(positions, indices, vertexCount)
+        val uvs = zeroStreetscapeUvs(vertexCount)
+        // ARCore ships positions only. The lit color materials also need tangents and UVs
+        // (#3215), so derive tangent frames from the mesh and use zero UVs.
+        val vertexBuffer = VertexBuffer.Builder()
+            .bufferCount(BUFFER_COUNT)
+            .attribute(VertexAttribute.POSITION, BUFFER_INDEX_POSITION, AttributeType.FLOAT3)
+            // Tangent frame quaternion (x, y, z, w) is Filament's per-vertex normal input.
+            .attribute(
+                VertexAttribute.TANGENTS,
+                BUFFER_INDEX_TANGENT,
+                AttributeType.FLOAT4,
+                0,
+                STREETSCAPE_TANGENT_STRIDE
+            )
+            .attribute(
+                VertexAttribute.UV0,
+                BUFFER_INDEX_UV,
+                AttributeType.FLOAT2,
+                0,
+                STREETSCAPE_UV_STRIDE
+            )
+            .vertexCount(vertexCount)
+            .build(engine)
+        var indexBuffer: IndexBuffer? = null
+        try {
+            val builtIndices = IndexBuffer.Builder()
                 .bufferType(IndexBuffer.Builder.IndexType.UINT)
                 .indexCount(indexCount)
                 .build(engine)
-                .apply {
-                    setBuffer(engine, indices)
-                },
-            boundingBox = boundingBox,
-            materialInstance = materialInstance,
-            // The VertexBuffer/IndexBuffer above are built just for this MeshNode and owned by
-            // it exclusively — free them when the node is destroyed (#2037). The mesh node is a
-            // child of [parent], so Node.destroy()'s recursive child teardown (#2036) reaches it
-            // when the StreetscapeGeometryNode is destroyed.
-            destroyBuffersOnDispose = true,
-            builder = builder
-        ).apply { parent = this@StreetscapeMeshRenderable.parent }
+            indexBuffer = builtIndices
+            upload.vertices(engine, vertexBuffer, BUFFER_INDEX_POSITION, positions)
+            upload.vertices(engine, vertexBuffer, BUFFER_INDEX_TANGENT, tangents)
+            upload.vertices(engine, vertexBuffer, BUFFER_INDEX_UV, uvs)
+            upload.indices(engine, builtIndices, indices)
+            return MeshNode(
+                engine = engine,
+                primitiveType = PrimitiveType.TRIANGLES,
+                vertexBuffer = vertexBuffer,
+                indexBuffer = builtIndices,
+                boundingBox = boundingBox,
+                materialInstance = materialInstance,
+                destroyBuffersOnDispose = true,
+                builder = builder
+            ).apply { parent = this@StreetscapeMeshRenderable.parent }
+        } catch (failure: Throwable) {
+            engine.safeDestroyVertexBuffer(vertexBuffer)
+            indexBuffer?.let { engine.safeDestroyIndexBuffer(it) }
+            throw failure
+        }
     }
 }
 
