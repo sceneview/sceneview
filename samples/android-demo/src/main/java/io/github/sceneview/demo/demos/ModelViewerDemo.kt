@@ -202,6 +202,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import java.io.File
 import com.google.ar.core.ArCoreApk
+import com.google.android.filament.View
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.animation.core.Animatable
@@ -1788,6 +1789,15 @@ private fun SingleModelSection(
                 radius = stageRadius,
                 requestRender = renderInvalidator::requestRender,
             )
+            if (homeState != null) {
+                // Even the watch's seconds hand redraws the entire showroom. Let Filament
+                // scale its internal targets under load, then redraw at native size on pause.
+                val hasClips = animationNames.isNotEmpty()
+                LaunchedEffect(view, hasClips, animationPlaying, spinScene) {
+                    view.dynamicResolutionOptions = homeResolutionOptions(hasClips, animationPlaying, spinScene)
+                    renderInvalidator.requestRender()
+                }
+            }
             HomeSceneCaptureEffect(homeCapture, sceneLifecycle)
 
             // A Museum & Space scan with no model on the stage yet: its own render (the picker
@@ -2582,6 +2592,16 @@ private fun OverflowChipRow(content: @Composable RowScope.() -> Unit) {
         )
     }
 }
+
+/** Use the same scale range as Feel. Autoplay can be set even on a model with no clips. */
+internal fun homeResolutionOptions(hasClips: Boolean, playing: Boolean, spinning: Boolean) =
+    View.DynamicResolutionOptions().apply {
+        enabled = spinning || (hasClips && playing)
+        homogeneousScaling = true
+        minScale = 0.67f
+        maxScale = 1f
+        quality = View.QualityLevel.MEDIUM
+    }
 
 /**
  * What covers the viewer's scene on a phone held sideways: the scaffold's [chrome], and the
