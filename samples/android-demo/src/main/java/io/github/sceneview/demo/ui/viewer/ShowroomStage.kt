@@ -291,6 +291,18 @@ internal object ShowroomMath {
     const val LEGACY_BLOOM_STRENGTH = 0.1f
 
     /**
+     * Null removes the pass. Zero keeps the dark Prism's separate color grading pass without
+     * adding glow to white. Filament 1.77.3 (FRenderer::renderJob) can otherwise fold grading
+     * into the color pass on backends with framebuffer fetch when bloom, MSAA, DoF and TAA are off.
+     */
+    fun bloomStrength(isDark: Boolean, showroomLit: Boolean, keepBloomPass: Boolean): Float? = when {
+        !showroomLit -> LEGACY_BLOOM_STRENGTH
+        isDark -> BLOOM_STRENGTH
+        keepBloomPass -> 0f
+        else -> null
+    }
+
+    /**
      * The studio vignette: the corners are multiplied by a grey (`stage-studio-vignette`), never
      * by black, so the floor in front of the subject keeps its tone and the eye goes to the
      * subject. Same curve as the web viewer.
@@ -622,7 +634,7 @@ internal fun ShowroomToneMapping(engine: Engine, view: View, neutral: Boolean, r
 /**
  * The showroom's post-processing on [view], applied after the SDK's render-quality preset — so
  * compose it after the `SceneView` call. When enabled, ambient occlusion scales with the subject's [radius];
- * bloom stays off on the white studio, where it only hazes; a grey vignette
+ * the white studio gets no visible bloom. A grey vignette
  * ([ShowroomMath.vignetteGrey]) lets the studio's corners fall away in both themes. No
  * screen-space reflections: the floor's mirror image is a planar one ([ShowroomReflection]).
  */
@@ -636,16 +648,18 @@ internal fun ShowroomViewOptions(
     radius: Float,
     requestRender: () -> Unit,
     ambientOcclusion: Boolean = true,
+    keepBloomPass: Boolean = false,
 ) {
-    LaunchedEffect(view, isDark, staged, showroomLit, radius, ambientOcclusion) {
+    LaunchedEffect(view, isDark, staged, showroomLit, radius, ambientOcclusion, keepBloomPass) {
         view.ambientOcclusionOptions = view.ambientOcclusionOptions.also {
             it.enabled = ambientOcclusion
             it.radius = ShowroomMath.aoRadius(radius)
             it.bilateralThreshold = ShowroomMath.aoBilateralThreshold(radius)
         }
+        val bloom = ShowroomMath.bloomStrength(isDark, showroomLit, keepBloomPass)
         view.bloomOptions = view.bloomOptions.also {
-            it.enabled = isDark || !showroomLit
-            it.strength = if (showroomLit) ShowroomMath.BLOOM_STRENGTH else ShowroomMath.LEGACY_BLOOM_STRENGTH
+            it.enabled = bloom != null
+            it.strength = bloom ?: ShowroomMath.BLOOM_STRENGTH
         }
         view.vignetteOptions = view.vignetteOptions.also {
             val grey = ShowroomMath.vignetteGrey(isDark)

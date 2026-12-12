@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import io.github.sceneview.demo.BuildConfig
 import kotlin.math.roundToInt
 
 /** Reads only the home texture, never the window (which also contains tabs and floating chrome). */
@@ -29,11 +30,17 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
     private var captureNextUpdate = false
     var hasPresentedFrame by mutableStateOf(false)
         private set
+    // Debug counters for PrismFrameProbe. Plain fields so neither callback redraws Compose.
+    var submissions = 0
+        private set
+    var textureUpdates = 0
+        private set
     private var texture: TextureView? = null
     private var originalListener: TextureView.SurfaceTextureListener? = null
     private var captureListener: TextureView.SurfaceTextureListener? = null
 
     fun onFrame() {
+        if (BuildConfig.DEBUG) submissions++
         // Resolve once the AndroidView has been attached, after its first presented frame.
         if (texture?.isAttachedToWindow != true) {
             findTexture(root)?.takeIf { it !== texture }?.let(::observeTexture)
@@ -55,6 +62,7 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
                 delegate?.onSurfaceTextureSizeChanged(surface, width, height)
             }
             override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+                if (BuildConfig.DEBUG) textureUpdates++
                 delegate?.onSurfaceTextureUpdated(surface)
                 if (captureNextUpdate) {
                     // A backend fence can complete before TextureView acquires its buffer.

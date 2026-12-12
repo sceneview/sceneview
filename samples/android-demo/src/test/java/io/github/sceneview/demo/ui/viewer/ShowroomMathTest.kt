@@ -6,6 +6,7 @@ import dev.romainguy.kotlin.math.Float3
 import io.github.sceneview.demo.theme.SceneViewTokens
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.PI
@@ -133,6 +134,20 @@ class ShowroomMathTest {
         assertEquals(ShowroomMath.SHOWROOM_INTENSITY, ShowroomMath.baseIntensity(ShowroomMath.LIGHT_HDR), 0f)
         assertEquals(ShowroomMath.LEGACY_INTENSITY, ShowroomMath.baseIntensity("environments/studio_2k.hdr"), 0f)
         assertEquals(ShowroomMath.LEGACY_INTENSITY, ShowroomMath.baseIntensity(null), 0f)
+    }
+
+    @Test
+    fun `Prism keeps the bloom pass in both studios but only dark adds glow`() {
+        assertEquals(0f, ShowroomMath.bloomStrength(isDark = false, showroomLit = true, keepBloomPass = true)!!, 0f)
+        assertNull(ShowroomMath.bloomStrength(isDark = false, showroomLit = true, keepBloomPass = false))
+        for (keepPass in listOf(false, true)) {
+            val dark = ShowroomMath.bloomStrength(isDark = true, showroomLit = true, keepBloomPass = keepPass)
+            assertEquals(0.12f, dark!!, 0f)
+            for (isDark in listOf(false, true)) {
+                val other = ShowroomMath.bloomStrength(isDark, showroomLit = false, keepBloomPass = keepPass)
+                assertEquals(0.1f, other!!, 0f)
+            }
+        }
     }
 
     @Test

@@ -53,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import io.github.sceneview.environment.Environment
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.derivedStateOf
@@ -95,6 +96,7 @@ import io.github.sceneview.Aabb
 import io.github.sceneview.toAabb
 import io.github.sceneview.verticalFovDegreesForFocalLength
 import io.github.sceneview.demo.AssetSourceState
+import io.github.sceneview.demo.BuildConfig
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.LocalDemoFullScreen
@@ -1404,6 +1406,14 @@ private fun SingleModelSection(
             }
             val restingAspect = sceneFrame?.restingAspect
             val isPrism = homePrism != null
+            // Same-APK control for #5737. Keep qa_mode off so the hero actually animates.
+            val prismBaseline = BuildConfig.DEBUG && isPrism &&
+                LocalActivity.current?.intent?.getBooleanExtra("prism_baseline", false) == true
+            val prismProbe = if (BuildConfig.DEBUG && prismMoving && homeCapture != null) {
+                remember(homePrism, showroomDark, litEnvironmentPath, prismBaseline, view, homeCapture) {
+                    PrismFrameProbe(showroomDark, view, homeCapture)
+                }
+            } else null
             val framing = remember(bounds, maxWidth, maxHeight, topInset, bottomInset, restingAspect, isPrism) {
                 val extents = bounds?.extents ?: return@remember null
                 viewerHomeFraming(
@@ -1698,7 +1708,7 @@ private fun SingleModelSection(
                                 origin.x.toInt(), origin.y.toInt(),
                                 origin.x.toInt() + coordinates.size.width, origin.y.toInt() + coordinates.size.height,
                             )
-                            if (io.github.sceneview.demo.BuildConfig.DEBUG) {
+                            if (BuildConfig.DEBUG) {
                                 android.util.Log.d("HomeSceneViewport",
                                     "sizePx=${coordinates.size.width}x${coordinates.size.height} originPx=${coordinates.positionInWindow()}")
                             }
@@ -1717,6 +1727,7 @@ private fun SingleModelSection(
                     lifecycle = sceneLifecycle,
                     onFrame = stageOnFrame,
                     onAnimationFrame = if (prismMoving && homePrism != null) { nanos ->
+                        prismProbe?.tick(nanos)
                         homePrism.frame(nanos)
                         homeState?.prismSeconds = homePrism.seconds
                     } else null,
@@ -1837,6 +1848,7 @@ private fun SingleModelSection(
                 radius = stageRadius,
                 requestRender = renderInvalidator::requestRender,
                 ambientOcclusion = !isPrism,
+                keepBloomPass = isPrism && !prismBaseline,
             )
             if (isPrism) {
                 LaunchedEffect(view) {
