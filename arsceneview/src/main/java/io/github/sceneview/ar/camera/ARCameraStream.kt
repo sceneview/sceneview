@@ -145,9 +145,11 @@ open class ARCameraStream(
             return _renderableInstance
         }
 
-    /**
-     * Passing multiple textures allows for a multithreaded rendering pipeline
-     */
+    // The texture names below belong to this share group. Another Activity can change the
+    // main thread's current context without changing this stream or its Filament engine.
+    internal val textureContext = ARCameraTextureContext.capture()
+
+    /** Passing multiple textures allows for a multithreaded rendering pipeline. */
     val cameraTextureIds = IntArray(6) { OpenGL.createExternalTextureId() }
 
     /**

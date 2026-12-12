@@ -201,7 +201,7 @@ public sealed class ARSessionFailure(public open val cause: Exception) {
     public data class TextureNotSet(override val cause: TextureNotSetException) :
         ARSessionFailure(cause)
 
-    /** No OpenGL context was current on the calling thread. Internal — should not surface. */
+    /** No OpenGL context was current on the calling thread. Retry after restoring the context. */
     public data class MissingGlContext(override val cause: MissingGlContextException) :
         ARSessionFailure(cause)
 

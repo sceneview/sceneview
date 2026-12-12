@@ -18,6 +18,7 @@ import com.google.ar.core.RecordingStatus
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.exceptions.FatalException
+import com.google.ar.core.exceptions.MissingGlContextException
 import io.github.sceneview.ar.arcore.ARSession
 
 /**
@@ -200,19 +201,21 @@ class ARCore(
 
     /** Updates only the native session, outside the host's per-frame callbacks. */
     @MainThread
-    internal fun updateSessionOrNull(beforeUpdate: () -> Unit = {}): Frame? = try {
-        session?.let {
+    internal fun updateSessionOrNull(beforeUpdate: () -> Unit = {}): Frame? {
+        val running = session?.takeIf { it.isResumed && !it.isClosed } ?: return null
+        return try {
             beforeUpdate()
-            it.updateOrNull()
+            running.updateOrNull()
+        } catch (exception: Exception) {
+            if (exception !is FatalException && exception !is MissingGlContextException) throw exception
+            // A fatal update or a missing context needs recovery (#4501). Close the session
+            // before notifying the host, so a throwing callback cannot leave it updating.
+            destroy()
+            Log.e("ARCore", "ARCore session update failed; the session was closed", exception)
+            publishAvailability(ARCoreAvailability.SessionFailed)
+            onException(exception)
+            null
         }
-    } catch (exception: FatalException) {
-        // A fatal native session cannot recover on the next frame (#4501). Close it before
-        // notifying the host, so even a throwing callback cannot leave the retry loop running.
-        destroy()
-        publishAvailability(ARCoreAvailability.SessionFailed)
-        Log.e("ARCore", "ARCore session update failed; the session was closed", exception)
-        onException(exception)
-        null
     }
 
     /**

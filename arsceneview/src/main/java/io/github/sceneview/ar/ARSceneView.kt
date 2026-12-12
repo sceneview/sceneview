@@ -421,7 +421,7 @@ internal class ChangeGate<T>(initial: T) {
  * @param onSessionCreated         Called once when the ARCore [Session] is ready.
  * @param onSessionResumed         Called each time the session is resumed.
  * @param onSessionPaused          Called each time the session is paused.
- * @param onSessionFailed          Called if ARCore initialization fails or a fatal frame update closes
+ * @param onSessionFailed          Called if ARCore initialization fails or a frame update failure closes
  *                                 the session. Discard app-held objects belonging to that session.
  *                                 Receives a raw [Exception]. **Soft-deprecated (#1844)** in favour
  *                                 of [onSessionFailure] for typed, exhaustive `when` matching
@@ -1162,6 +1162,9 @@ fun ARSceneView(
     // ARCore availability (#3374): `null` while AR can start or the check is still running,
     // otherwise why it cannot. Cleared when a session finally comes up.
     var arCoreAvailability by remember { mutableStateOf<ARCoreAvailability?>(null) }
+    // Both the frame loop and a recreated session need the latest stream and its textures.
+    val cameraStreamRef = remember { AtomicReference<ARCameraStream?>(cameraStream) }
+    val restoreCameraContext = remember { AtomicBoolean(true) }
     val arCore = remember {
         // Snapshotted at first composition. ARCore requires setPlaybackDataset() to be called
         // BEFORE the first resume(), so we capture the param value once when the session is
@@ -1177,7 +1180,8 @@ fun ARSceneView(
             onSessionCreated = { session ->
                 cameraPermissionState = null
                 // Availability is cleared by a successful resume, through ARCore's callback.
-                cameraStream?.let { session.setCameraTextureNames(it.cameraTextureIds) }
+                val stream = cameraStreamRef.get()
+                stream?.let { session.setCameraTextureNames(it.cameraTextureIds) }
                 // Bind the playback source first — ARCore mandates the dataset is set before
                 // resume(), and configure() happens here, then resume() runs immediately
                 // after this callback returns. File path takes precedence over Uri (the
@@ -1299,13 +1303,14 @@ fun ARSceneView(
                 // `prev == cameraStream` early-out. Leaving `attachedScene` null on that path
                 // would make `destroy()`'s removeEntity a no-op and recycle an entity id the
                 // scene still holds, which is the very hazard this tracking exists to close.
-                cameraStream?.let {
+                stream?.let {
                     scene.addEntity(it.entity)
                     it.attachedScene = scene
                 }
                 onSessionCreatedRef.get()?.invoke(session)
             },
             onSessionResumed = { session ->
+                restoreCameraContext.set(true)
                 // No focusMode reapply here (#2573): ARCore session config persists across
                 // pause/resume, the creation path already applies the typed param before
                 // `sessionConfiguration` (callback wins), and the gated LaunchedEffect covers
@@ -1594,9 +1599,6 @@ fun ARSceneView(
 
     // ── Camera stream lifecycle ───────────────────────────────────────────────────────────────────
 
-    // Keep a thread-safe ref so the render loop always uses the latest camera stream instance,
-    // even if it was recreated by a recomposition.
-    val cameraStreamRef = remember { AtomicReference<ARCameraStream?>(cameraStream) }
     val prevCameraStreamRef = remember { AtomicReference<ARCameraStream?>(null) }
     // Placed objects' contacts, registered through the scope and grounding the occlusion around
     // them; handed to whichever camera stream is current.
@@ -1611,6 +1613,7 @@ fun ARSceneView(
         cameraStream?.groundContacts = groundContacts
         val prev = prevCameraStreamRef.get()
         if (prev != cameraStream) {
+            restoreCameraContext.set(true)
             prev?.let {
                 scene.remove(it.entity)
                 // Registration is now tracked on the stream so its `destroy()` can recycle the
@@ -1907,6 +1910,11 @@ fun ARSceneView(
                     arCore.session?.let { session ->
                         try {
                             arCore.updateSessionOrNull {
+                                // ARCore shares the current EGL context on update. Restore the
+                                // texture binding on the first update after a resume or stream swap.
+                                if (restoreCameraContext.getAndSet(false)) {
+                                    cameraStreamRef.get()?.textureContext?.makeCurrent()
+                                }
                                 beforeARSessionUpdate(sessionProbeRef.get())
                             }?.let { frame ->
                                 hasNewArFrame =

@@ -9,6 +9,7 @@ import com.google.ar.core.RecordingStatus
 import com.google.ar.core.Session
 import com.google.ar.core.exceptions.CameraNotAvailableException
 import com.google.ar.core.exceptions.FatalException
+import com.google.ar.core.exceptions.MissingGlContextException
 import io.github.sceneview.ar.arcore.ARSession
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -464,6 +465,51 @@ class ARSessionResumeFailureTest {
         assertEquals(2, creationCalls)
         assertEquals(2, resumedCallbacks)
         assertEquals(1, failures.size)
+    }
+
+    @Test
+    fun `missing GL context closes and reports the session once`() {
+        arCore.resume(context, handler = null)
+        val failed = arCore.session!!
+        val failure = MissingGlContextException()
+        updateFailure = failure
+
+        repeat(786) { assertNull(arCore.updateSessionOrNull()) }
+
+        assertEquals(1, updateCalls)
+        assertTrue(failed.isClosed)
+        assertNull(arCore.session)
+        assertEquals(listOf(failure), failures)
+        assertEquals(ARCoreAvailability.SessionFailed, arCore.arCoreAvailability)
+        assertEquals(1, ShadowLog.getLogsForTag("ARCore").count { it.throwable === failure })
+
+        arCore.retryARCoreAvailability()
+
+        assertNotSame(failed, arCore.session)
+        assertTrue(arCore.session!!.isResumed)
+        assertNull(arCore.arCoreAvailability)
+    }
+
+    @Test
+    fun `frame preparation waits for the session to resume`() {
+        arCore.resume(context, handler = null)
+        val session = arCore.session!!
+        arCore.pause()
+        var preparations = 0
+        val prepare = { preparations += 1 }
+
+        assertNull(arCore.updateSessionOrNull(prepare))
+        assertEquals(0, preparations)
+        assertEquals(0, updateCalls)
+
+        arCore.resume(context, handler = null)
+        assertSame(session, arCore.session)
+        val failure = FatalException("EGL failed after resume")
+        updateFailure = failure
+        assertNull(arCore.updateSessionOrNull(prepare))
+        assertEquals(1, preparations)
+        assertEquals(1, updateCalls)
+        assertEquals(listOf(failure), failures)
     }
 
     @Test
