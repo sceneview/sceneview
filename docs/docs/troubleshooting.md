@@ -97,11 +97,11 @@ textures round-trip exactly.
 `npx @gltf-transform/cli png model.glb out.glb --formats webp` (re-encodes the WebP textures to PNG), or re-export from
 Blender with PNG/JPEG textures. PNG, JPEG, and KTX2 decode natively everywhere.
 
-### `UnsupportedGltfExtensionException` (AVIF textures, KHR meshopt)
+### `UnsupportedGltfExtensionException` (AVIF textures, KHR meshopt, `KHR_materials_dispersion`, `KHR_materials_specular`, `KHR_materials_volume`)
 
 A glTF file can list extensions in `extensionsRequired`: a viewer that does not implement one of
-them must refuse the file. Filament's `gltfio` does not check that list itself, so such a model
-loads **untextured or broken**. `ModelLoader` now checks it before any Filament call.
+them must refuse the file. Filament's `gltfio` does not check that list itself, so a model can
+render **untextured or broken**. `ModelLoader` checks the list before any Filament call.
 `awaitModelInstance` refuses such a model with `UnsupportedGltfExtensionException`, whose
 `extensions` names what is missing, and `rememberModelLoadState` gives `Failed`. Every other load
 (`createModel*`, `loadModel*`, the `load*Async` calls, `rememberModelInstance`) logs the
@@ -111,14 +111,19 @@ The usual culprits are `EXT_texture_avif` and `KHR_meshopt_compression` in expor
 generation or optimization pipelines. `ModelLoader.SUPPORTED_GLTF_EXTENSIONS` lists what works.
 gltfpack `-mi` output requires `EXT_mesh_gpu_instancing`, which gltfio does not read:
 `awaitModelInstance` and `rememberModelLoadState` refuse it, so re-export without `-mi`.
+
+Every Android loading API strips `KHR_materials_dispersion`, `KHR_materials_specular` and
+`KHR_materials_volume` from models it loads. A model that only lists them in `extensionsUsed`
+loads without their effects. If `extensionsRequired` names any of them, `awaitModelInstance`
+throws `UnsupportedGltfExtensionException` and `rememberModelLoadState` returns `Failed`.
+
 **Fix:** re-export without AVIF and without `KHR_meshopt_compression`: KTX2, PNG or JPEG textures
 (or WebP, which SceneView converts for you) and `EXT_meshopt_compression`, e.g.
 `npx @gltf-transform/cli optimize model.glb out.glb --texture-compress ktx2` or `--texture-compress webp`
 (`optimize` writes `EXT_meshopt_compression` by default).
 
-On Android, the same error applies when a model requires `KHR_materials_dispersion`,
-`KHR_materials_specular` or `KHR_materials_volume`. The permissive loaders strip these material
-extensions before handing the model to Filament to prevent a native crash.
+For the three material extensions, remove the affected names from `extensionsRequired` or use
+`loadModelInstance` or `rememberModelInstance` to load the model without their effects.
 
 ### Black screen / no rendering
 
