@@ -57,6 +57,11 @@ android {
         minSdk 24
         targetSdk 36
 
+        // AGP 9 defaults minCompileSdk to compileSdk; Compose 1.11 only requires 35.
+        aarMetadata {
+            minCompileSdk = 35
+        }
+
         consumerProguardFiles "consumer-rules.pro"
 
         // Instrumented tests live in `src/androidTest/` and exercise real Filament JNI
@@ -80,8 +85,8 @@ android {
         }
     }
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_21
-        targetCompatibility = JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
     }
     buildFeatures {
         compose = true
@@ -117,16 +122,19 @@ android {
 // and with it the `android { kotlinOptions { } }` block. The Kotlin JVM target
 // now lives in the top-level `kotlin { }` extension AGP registers itself.
 kotlin {
+    coreLibrariesVersion = "2.2.20"
     compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21
+        apiVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2
+        languageVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11
     }
 }
 
 dependencies {
     // Compose BOM — manages all Compose artifact versions
-    implementation platform(libs.androidx.compose.bom)
+    implementation platform(libs.androidx.compose.library.bom)
 
-    implementation libs.androidx.core.ktx
+    implementation libs.androidx.core.library.ktx
     implementation libs.androidx.appcompat
 
     // Compose
@@ -164,7 +172,7 @@ dependencies {
     // Compose layout assertions on the JVM, via Robolectric — no emulator. For
     // ARCoreAvailabilityOverlayLayoutTest: the public overlay cards are measured in the
     // parents a host may give them (#4509).
-    testImplementation platform(libs.androidx.compose.bom)
+    testImplementation platform(libs.androidx.compose.library.bom)
     testImplementation libs.androidx.compose.ui.test.junit4
     // The verbatim 2.x agent answer in `agentcompat/Answer2.kt` draws its hint with Material 3
     // `Text`, as an app would: it must compile unchanged (#5216).
