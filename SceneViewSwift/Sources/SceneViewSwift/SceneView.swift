@@ -74,6 +74,17 @@ public enum LightSlot: Equatable {
     case custom(LightNode)
 }
 
+/// Excludes an entity and all its descendants from the bounds used by
+/// ``SceneView`` for automatic camera framing.
+///
+/// Attach the marker to a floor or to a parent containing scenery.
+/// ```swift
+/// floor.components.set(FramingExclusionComponent())
+/// ```
+public struct FramingExclusionComponent: Component {
+    public init() {}
+}
+
 public struct SceneView: View {
     let content: (Entity) -> Void
     var sceneEnvironment: SceneEnvironment?
@@ -497,6 +508,9 @@ public struct SceneView: View {
     /// Controls whether the library translates the user-content root entity
     /// so its centroid lands at the orbit pivot on the first frame the
     /// scene's `visualBounds` is non-empty. Default `true`. Closes #1026.
+    ///
+    /// To centre only the subject, add a ``FramingExclusionComponent`` to
+    /// each subtree that should be left out of the camera's bounds.
     ///
     /// Pass `false` for scenes that rely on intentional off-centre
     /// placement (e.g. carousels, narrative dioramas, story-mode demos
@@ -1886,6 +1900,8 @@ private struct SceneViewRepresentation: View {
     /// `RealityViewCameraContent` on iOS / macOS and `RealityViewContent` on
     /// visionOS (see ``RealitySceneContent``).
     private func setupScene(_ realityContent: inout RealitySceneContent) {
+        FramingExclusionComponent.registerComponent()
+
         // Seed the initial orbit pose before anything reads the camera. Done
         // here (once, on RealityView `make:`) rather than in the `@State`
         // initializer, which cannot see this view's stored properties. Drag,
@@ -2291,12 +2307,9 @@ private struct SceneViewRepresentation: View {
         // the `contentRoot` itself is skipped (it is a transform-only node).
         // `relativeTo: entities.root` gives every box in the stable world frame
         // so the union is meaningful AND immune to the `AnchorEntity` re-pin
-        // feedback described above. Contact-shadow quads are left out: a decal
-        // wider than the model it grounds would pull the camera back for nothing.
-        Entity.contactShadowFreeBounds(
-            of: Array(entities.contentRoot.children),
-            relativeTo: entities.root
-        )
+        // feedback described above. Contact shadows and marked scenery are
+        // excluded so their size does not pull the camera away from the subject.
+        entities.contentRoot.framingBoundsOfChildren(relativeTo: entities.root)
     }
 
     /// Re-arms the one-shot fit-to-bounds pass so the next frames re-fit the

@@ -468,23 +468,29 @@ extension Entity {
     /// The visual bounds of this entity's subtree relative to `reference`, leaving out every
     /// contact-shadow quad (and anything under one). `nil` while nothing has visible geometry.
     func contactShadowFreeBounds(relativeTo reference: Entity?) -> BoundingBox? {
-        Self.contactShadowFreeBounds(of: [self], relativeTo: reference)
+        Self.bounds(of: [self], relativeTo: reference) {
+            $0.components.has(ContactShadowComponent.self)
+        }
     }
 
-    /// The union of the visual bounds of `roots` and their descendants relative to
-    /// `reference`, leaving out every contact-shadow quad (and anything under one). `nil` while
-    /// nothing has visible geometry. ``SceneView``'s automatic framing measures its content
-    /// with it.
-    ///
-    /// Walks the subtrees with non-recursive `visualBounds` (same union, since every
-    /// descendant is visited): a recursive query on an ancestor would fold the shadow's own
-    /// quad — wider than the model by design — back in. Empty or non-finite boxes (an
-    /// entity without a mesh) are skipped.
-    static func contactShadowFreeBounds(of roots: [Entity], relativeTo reference: Entity?) -> BoundingBox? {
+    /// Bounds of the content below this root for automatic camera framing.
+    func framingBoundsOfChildren(relativeTo reference: Entity?) -> BoundingBox? {
+        guard !isExcludedFromFraming else { return nil }
+        return Self.bounds(of: Array(children), relativeTo: reference) { $0.isExcludedFromFraming }
+    }
+
+    private var isExcludedFromFraming: Bool {
+        components.has(ContactShadowComponent.self) || components.has(FramingExclusionComponent.self)
+    }
+
+    /// Measure each entity non-recursively so an ancestor cannot contribute an excluded child's bounds.
+    private static func bounds(
+        of roots: [Entity], relativeTo reference: Entity?, excluding: (Entity) -> Bool
+    ) -> BoundingBox? {
         var accumulator = ContentBounds.Accumulator()
         var stack = roots
         while let entity = stack.popLast() {
-            if entity.components.has(ContactShadowComponent.self) { continue }
+            if excluding(entity) { continue }
             stack.append(contentsOf: entity.children)
             accumulator.add(entity.visualBounds(recursive: false, relativeTo: reference))
         }

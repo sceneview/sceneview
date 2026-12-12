@@ -237,11 +237,37 @@ final class ContactShadowNodeTests: XCTestCase {
         root.addChild(a)
         root.addChild(b)
         ContactShadowNode.under(b, spread: 20)        // 4 m wide quad
-        let bounds = Entity.contactShadowFreeBounds(of: Array(root.children), relativeTo: root)
+        let bounds = root.framingBoundsOfChildren(relativeTo: root)
         XCTAssertEqual(bounds?.min.x ?? 0, -1.1, accuracy: 1e-5)
         XCTAssertEqual(bounds?.max.x ?? 0, 1.1, accuracy: 1e-5)
         XCTAssertEqual(bounds?.extents.z ?? 0, 0.2, accuracy: 1e-5)
-        XCTAssertNil(Entity.contactShadowFreeBounds(of: [], relativeTo: root))
+        XCTAssertNil(Entity().framingBoundsOfChildren(relativeTo: root))
+    }
+
+    func testFramingBoundsExcludeMarkedFloorSubtreeUntilMarkerIsRemoved() throws {
+        let root = Entity()
+        let box = ModelEntity(mesh: .generateBox(size: 1))
+        box.position = [1, 1, 0]
+        root.addChild(box)
+
+        let scenery = Entity()
+        let floor = ModelEntity(mesh: .generateBox(width: 16, height: 0.25, depth: 8))
+        scenery.addChild(floor)
+        root.addChild(scenery)
+        scenery.components.set(FramingExclusionComponent())
+
+        let framed = try XCTUnwrap(root.framingBoundsOfChildren(relativeTo: root))
+        XCTAssertEqual(framed.min, [0.5, 0.5, -0.5])
+        XCTAssertEqual(framed.max, [1.5, 1.5, 0.5])
+
+        let shadowBounds = try XCTUnwrap(root.contactShadowFreeBounds(relativeTo: root))
+        XCTAssertEqual(shadowBounds.min, [-8, -0.125, -4])
+        XCTAssertEqual(shadowBounds.max, [8, 1.5, 4])
+
+        scenery.components.remove(FramingExclusionComponent.self)
+        let restored = try XCTUnwrap(root.framingBoundsOfChildren(relativeTo: root))
+        XCTAssertEqual(restored.min, shadowBounds.min)
+        XCTAssertEqual(restored.max, shadowBounds.max)
     }
 
     func testModelNodeConvenienceAddsOneShadow() {
