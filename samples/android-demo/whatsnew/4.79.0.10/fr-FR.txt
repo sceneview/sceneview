@@ -1,0 +1,7 @@
+- Accueil, Samples et À propos : un seul catalogue pour les démos 3D et AR, avec le nombre de résultats en direct.
+- Nouveau : Meshy Voyage amène des modèles générés de l'espace à votre sol, en AR.
+- Nouveau : une page Produit où un produit 3D tourne au défilement.
+- L'app passe en français dès le changement de langue.
+- Accueil plus fluide, vraies images sur plus de démos.
+- Sketchfab passe par notre serveur, sans clé dans l'app.
+- Don ponctuel via Google Play ; tout reste gratuit.
