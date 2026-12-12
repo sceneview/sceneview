@@ -14,7 +14,7 @@ class BundledModelCreditsTest {
             .first { it.isFile }
         val rows = bundledModelCredits(file.readText())
         val subjects = listOf(
-            DemoSubjects.modelViewer, DemoSubjects.lighting, DemoSubjects.cameraPath,
+            DemoSubjects.homeHero, DemoSubjects.modelViewer, DemoSubjects.lighting, DemoSubjects.cameraPath,
             DemoSubjects.cameraGestures, DemoSubjects.contactShadows, DemoSubjects.secondaryCamera,
             DemoSubjects.materialOcclusion, DemoSubjects.pointAndAsk, DemoSubjects.arPlacement,
             DemoSubjects.arSurfaces, DemoSubjects.arCloudAnchor, DemoSubjects.arCollaborative,

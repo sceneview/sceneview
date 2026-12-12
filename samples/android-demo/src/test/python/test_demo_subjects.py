@@ -88,11 +88,11 @@ class DemoSubjectsTest(unittest.TestCase):
         self.assertIn("DemoSubjects.lighting.environmentPath()", lighting)
         self.assertIn("DemoSubjects.lighting.environment?.alternate", lighting)
 
-    def test_home_uses_the_watch_and_its_bounds_in_the_showroom(self):
+    def test_home_uses_the_prism_and_its_bounds_in_the_showroom(self):
         source = (SOURCES / "ui/home/HomeHeroScene.kt").read_text()
         for expression in [
-            "HOME_HERO_MODEL: String = DemoSubjects.modelViewer.assetPath",
-            "DemoSubjects.modelViewer.environmentPath(dark)",
+            "HOME_HERO_MODEL: String = DemoSubjects.homeHero.assetPath",
+            "DemoSubjects.homeHero.environmentPath(dark)",
             "modelInstance?.model?.restPoseBoundingBox?.toAabb()",
             "contactShadowGrounding(", "rememberFitOrbitRadius(",
             "scale = Scale(grounding.scale)", "position = grounding.offset",
@@ -102,11 +102,15 @@ class DemoSubjectsTest(unittest.TestCase):
         for obsolete in ["NightSet", "NightLamps", "nightCameraPose", "scaleToUnits = 4.5f"]:
             self.assertNotIn(obsolete, source)
 
-    def test_default_poster_follows_the_selected_watch(self):
+    def test_default_poster_follows_the_selected_subject(self):
         source = (SOURCES / "demos/HomeModelViewerState.kt").read_text()
-        self.assertIn("selectedModel: BundledViewerModel = BUNDLED_VIEWER_MODELS.first()", source)
+        self.assertIn("selectedModel: BundledViewerModel = HOME_PRISM_MODEL", source)
+        self.assertIn("assetPath = DemoSubjects.homeHero.assetPath", source)
         self.assertIn("selectedModel, streamedFileUrl, environment", source)
         self.assertIn("it.key == posterKey(dark)", source)
+        path, _, size = subjects()["homeHero"]
+        self.assertEqual("procedural/sceneview_hero_core.glb", path)
+        self.assertEqual(0.25, size)
 
     def test_screen_casting_and_physical_dimensions(self):
         expected = {
@@ -138,11 +142,14 @@ class DemoSubjectsTest(unittest.TestCase):
 
     def test_every_subject_is_already_bundled_and_credited(self):
         credits = (APP / "src/main/assets/CREDITS.md").read_text()
-        for path, label, size in subjects().values():
+        for name, (path, label, size) in subjects().items():
             with self.subTest(subject=label):
-                row = ENTRIES[Path(path).name]
-                self.assertTrue(row["source"])
-                self.assertTrue(row["license"])
+                if name == "homeHero":
+                    self.assertTrue((APP / "src/main/assets" / path).is_file())
+                else:
+                    row = ENTRIES[Path(path).name]
+                    self.assertTrue(row["source"])
+                    self.assertTrue(row["license"])
                 self.assertGreater(size, 0)
                 self.assertIn(f"`{path}`", credits)
 

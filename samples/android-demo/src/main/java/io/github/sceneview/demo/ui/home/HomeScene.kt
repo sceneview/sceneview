@@ -38,6 +38,7 @@ import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.HOME_PRISM_MODEL
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import io.github.sceneview.demo.demos.ModelViewerDemo
 import io.github.sceneview.demo.demos.posterFrame
@@ -91,7 +92,10 @@ internal fun HomeScene(
                         DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {}),
                         DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {}),
                         DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {},
-                            enabled = state.animationNames.isNotEmpty(), caption = homeAnimateCaption()),
+                            enabled = if (state.selectedModel == HOME_PRISM_MODEL && state.streamedFileUrl == null) {
+                                LocalMotionEnabled.current
+                            } else state.animationNames.isNotEmpty(),
+                            caption = homeAnimateCaption()),
                         DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.demo_settings_reset), {}),
                     ),
                     dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}, enabled = state.arSupported != false && state.selectedModel.assetPath != null, inlineLabel = true),
