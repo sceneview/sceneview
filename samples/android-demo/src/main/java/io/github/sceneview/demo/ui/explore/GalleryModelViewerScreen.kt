@@ -71,6 +71,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -136,6 +137,7 @@ import io.github.sceneview.rememberModelLoader
 import java.util.Collections
 import java.util.IdentityHashMap
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -201,6 +203,7 @@ internal fun GalleryModelViewerStages(
 ) {
     val unavailableMessage = stringResource(R.string.gallery_not_downloadable)
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var stage by remember(model.cardKey) {
         mutableStateOf<Stage>(if (model.downloadable) Stage.Downloading(attempt = 0) else Stage.Error(unavailableMessage))
     }
@@ -213,14 +216,21 @@ internal fun GalleryModelViewerStages(
                     R.plurals.gallery_unsupported_extensions, error.extensions.size, error.extensions.joinToString(),
                 ),
             )
+        } else if (error.hasOutOfMemoryCause()) {
+            Stage.Error(message = "", retry = rendering.copy(attempt = rendering.attempt + 1))
         } else {
-            Stage.Error(
-                message = "",
-                retry = Stage.Downloading(
-                    attempt = rendering.attempt + 1,
-                    invalidateDownload = !error.hasOutOfMemoryCause(),
-                ),
-            )
+            rejectedDownloads[model.cardKey] = true
+            Stage.Error(message = "", retry = Stage.Downloading(rendering.attempt + 1))
+        }
+    }
+
+    fun retry(error: Stage.Error) {
+        val target = error.retry ?: return onDismiss()
+        scope.launch {
+            val next = if (target is Stage.Rendering && !withContext(Dispatchers.IO) { target.file.isFile }) {
+                Stage.Downloading(target.attempt)
+            } else target
+            if (stage == error) stage = next
         }
     }
 
@@ -319,10 +329,7 @@ internal fun GalleryModelViewerStages(
                     )
                     is Stage.Error -> ErrorContent(
                         message = s.message,
-                        onAction = {
-                            if (s.retry == null) onDismiss()
-                            else if (stage == s) stage = s.retry
-                        },
+                        onAction = { retry(s) },
                         actionLabel = stringResource(
                             if (s.retry == null) R.string.gallery_back else R.string.demo_loading_retry,
                         ),
@@ -373,13 +380,16 @@ private fun Throwable.hasOutOfMemoryCause(): Boolean {
     return generateSequence(cause) { it.cause }.takeWhile(seen::add).any { it is OutOfMemoryError }
 }
 
+// A rejected download may next be opened in a new dialog. Its source owns the whole cache entry.
+private val rejectedDownloads = ConcurrentHashMap<String, Boolean>()
+
 private sealed interface Stage {
     // AnimatedContent can still hold the previous load at this path during its error fade.
-    data class Downloading(val attempt: Int, val invalidateDownload: Boolean = false) : Stage
+    data class Downloading(val attempt: Int) : Stage
     data class Rendering(val file: File, val attempt: Int) : Stage
 
     /** [message] is the line under the card's title; blank when the title says it all. */
-    data class Error(val message: String, val retry: Downloading? = null) : Stage
+    data class Error(val message: String, val retry: Stage? = null) : Stage
 }
 
 // ── Downloading ───────────────────────────────────────────────────────────
@@ -418,11 +428,11 @@ private fun DownloadingContent(
             for (p in progressChannel) { downloadProgress = p }
         }
         val nextStage = withContext(Dispatchers.IO) {
-            var needsInvalidation = download.invalidateDownload
             runCatching {
-                if (needsInvalidation) {
+                // Remove the marker only after successful invalidation, even if the dialog closed.
+                rejectedDownloads.computeIfPresent(model.cardKey) { _, _ ->
                     source.invalidateDownload(model)
-                    needsInvalidation = false
+                    null
                 }
                 val file = source.download(model) { read, total ->
                     progressChannel.trySend(Pair(read, total))
@@ -431,7 +441,7 @@ private fun DownloadingContent(
             }.getOrElse {
                 // The class only: a message may carry a signed CDN URL.
                 android.util.Log.w("GalleryViewer", "Model download failed: ${it.javaClass.name}")
-                Stage.Error(downloadFailedMsg, retry = Stage.Downloading(download.attempt + 1, needsInvalidation))
+                Stage.Error(downloadFailedMsg, retry = Stage.Downloading(download.attempt + 1))
             }
         }
         progressChannel.close()

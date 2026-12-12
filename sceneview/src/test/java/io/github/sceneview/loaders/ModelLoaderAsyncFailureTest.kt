@@ -1,5 +1,6 @@
 package io.github.sceneview.loaders
 
+import android.net.Uri
 import android.os.Looper
 import com.google.android.filament.Engine
 import com.google.android.filament.gltfio.AssetLoader
@@ -7,6 +8,7 @@ import io.github.sceneview.node.FilamentWithoutJni
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -26,6 +28,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import io.github.sceneview.core.stl.StlParseException
 import java.io.File
+import java.io.InputStream
 import java.util.Collections
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
@@ -182,6 +185,29 @@ class ModelLoaderAsyncFailureTest {
         val unparsed = awaitSuspend { loader.awaitModelInstance(html) }.exceptionOrNull()
         assertTrue("$unparsed", unparsed is StlParseException)
         assertFalse(loader.hasGltfLoaders)
+    }
+
+    @Test
+    fun `awaitModelInstance retains the final read OOM while the nullable loader returns null`() {
+        val uri = Uri.parse("content://models/large.glb")
+        val failures = mutableListOf<OutOfMemoryError>()
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        shadowOf(resolver).registerInputStreamSupplier(uri) {
+            object : InputStream() {
+                override fun read(): Int {
+                    val failure = OutOfMemoryError("read attempt ${failures.size + 1}")
+                    failures += failure
+                    throw failure
+                }
+            }
+        }
+
+        val error = awaitSuspend { loader.awaitModelInstance(uri.toString()) }.exceptionOrNull()
+        assertTrue("$error", error is IllegalArgumentException)
+        assertEquals(2, failures.size)
+        assertSame(failures.last(), generateSequence(error) { it.cause }.last())
+        assertNull(awaitSuspend { loader.loadModelInstance(uri.toString()) }.getOrThrow())
+        assertEquals(4, failures.size)
     }
 
     // `loadModelThen` catches every `RuntimeException` around the conversion, and a cancellation

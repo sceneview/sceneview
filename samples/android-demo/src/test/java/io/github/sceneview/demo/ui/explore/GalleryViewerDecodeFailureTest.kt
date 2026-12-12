@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -153,21 +155,54 @@ class GalleryViewerDecodeFailureTest {
     }
 
     @Test
-    fun `Retry reopens the cached model after an out of memory error`() {
-        assertRetryUsesCachedModel(OutOfMemoryError("external buffer"))
+    fun `reopening a rejected model downloads its replacement without pressing Retry`() {
+        val source = CachingSource(cache.newFile("corrupt.glb").apply { writeText("corrupt") })
+        val open = mutableStateOf(true)
+        rule.setContent {
+            SceneViewDemoTheme {
+                if (open.value) {
+                    GalleryModelViewerStages(MODEL, source, onDismiss = { open.value = false }) { file, _, _, _, failed ->
+                        if (remember(file) { file.readText() == VALID }) {
+                            Text("scene", Modifier.testTag(SCENE))
+                        } else {
+                            LaunchedEffect(file) { failed(InvalidObjectException("invalid glTF")) }
+                        }
+                    }
+                }
+            }
+        }
+        rule.waitUntil(TIMEOUT_MS) { rule.onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
+        val close = ApplicationProvider.getApplicationContext<Context>().getString(R.string.feedback_cd_close)
+        rule.onNodeWithContentDescription(close).performClick()
+        rule.onNodeWithText("Retry").assertDoesNotExist()
+        rule.runOnIdle { open.value = true }
+        rule.waitUntil(TIMEOUT_MS) { rule.onAllNodesWithTag(SCENE).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(2, source.requests.get())
+        assertEquals(1, source.downloads.get())
+    }
+
+    @Test
+    fun `Retry reopens the cached model offline after an out of memory error`() {
+        assertMemoryRetry(OutOfMemoryError("external buffer"))
     }
 
     @Test
     fun `Retry reopens the cached model when a nested cause is an out of memory error`() {
-        assertRetryUsesCachedModel(IllegalArgumentException("decode", IllegalStateException(OutOfMemoryError())))
+        assertMemoryRetry(IllegalArgumentException("decode", IllegalStateException(OutOfMemoryError())))
     }
 
-    private fun assertRetryUsesCachedModel(failure: Throwable) {
+    @Test
+    fun `Retry downloads again if the cache was cleared after a memory error`() {
+        assertMemoryRetry(OutOfMemoryError(), removeFile = true)
+    }
+
+    private fun assertMemoryRetry(failure: Throwable, removeFile: Boolean = false) {
         val source = CachingSource(cache.newFile("cached.glb").apply { writeText("original bytes") })
+        val loads = AtomicInteger()
         rule.setContent {
             SceneViewDemoTheme {
                 GalleryModelViewerStages(MODEL, source, onDismiss = {}) { file, _, _, _, onLoadFailed ->
-                    if (source.requests.get() == 1) {
+                    if (remember(file) { loads.incrementAndGet() } == 1) {
                         LaunchedEffect(file) { onLoadFailed(failure) }
                     } else {
                         Text(remember(file) { file.readText() }, Modifier.testTag(SCENE))
@@ -177,11 +212,12 @@ class GalleryViewerDecodeFailureTest {
         }
 
         rule.waitUntil(TIMEOUT_MS) { rule.onAllNodesWithText("Retry").fetchSemanticsNodes().isNotEmpty() }
+        if (removeFile) assertTrue(source.file.delete()) else source.offline = true
         rule.onNodeWithText("Retry").performClick()
         rule.waitUntil(TIMEOUT_MS) { rule.onAllNodesWithTag(SCENE).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithText("original bytes").assertIsDisplayed()
-        assertEquals(2, source.requests.get())
-        assertEquals(0, source.downloads.get())
+        rule.onNodeWithText(if (removeFile) VALID else "original bytes").assertIsDisplayed()
+        assertEquals(if (removeFile) 2 else 1, source.requests.get())
+        assertEquals(if (removeFile) 1 else 0, source.downloads.get())
     }
 
     @Test
@@ -254,6 +290,7 @@ class GalleryViewerDecodeFailureTest {
     private class CachingSource(val file: File) : ModelSource {
         val downloads = AtomicInteger()
         val requests = AtomicInteger()
+        @Volatile var offline = false
 
         override val id = ModelSourceId.SKETCHFAB
         override val isAvailable = true
@@ -268,6 +305,7 @@ class GalleryViewerDecodeFailureTest {
         }
 
         override suspend fun download(model: GalleryModel, onProgress: ((Long, Long) -> Unit)?): File {
+            check(!offline) { "Catalog unavailable" }
             if (!file.exists()) {
                 file.writeText(VALID)
                 downloads.incrementAndGet()
