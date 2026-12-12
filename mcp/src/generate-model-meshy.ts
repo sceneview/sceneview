@@ -28,6 +28,7 @@
  */
 
 import type { GenerateModelError, GenerateModelResult, GenerateQuality } from "./generate-model.js";
+import { generationRequestSignal } from "./generate-model-request.js";
 
 export const MESHY_API_BASE = "https://api.meshy.ai";
 export const MESHY_KEYS_URL = "https://www.meshy.ai/developers/keys";
@@ -63,6 +64,7 @@ export const MESHY_ATTRIBUTION = "Meshy (https://www.meshy.ai)";
 
 /** Meshy's default wait between polls when `Retry-After` is missing. */
 const DEFAULT_POLL_INTERVAL_MS = 5_000;
+const MIN_RETRY_AFTER_MS = 1_000;
 
 /** `task_error.type` values that a new attempt can fix without changing the input. */
 const TRANSIENT_TASK_ERRORS = new Set(["timeout", "service_unavailable", "server_error"]);
@@ -125,7 +127,9 @@ function retryAfterMs(response: Response): number | undefined {
   const raw = response.headers?.get?.("retry-after");
   if (!raw) return undefined;
   const seconds = Number(raw);
-  return Number.isFinite(seconds) && seconds >= 0 ? seconds * 1000 : undefined;
+  return Number.isFinite(seconds) && seconds >= 0
+    ? Math.max(MIN_RETRY_AFTER_MS, seconds * 1000)
+    : undefined;
 }
 
 /**
@@ -140,7 +144,7 @@ export function meshyHttpError(
 ): GenerateModelError {
   const detail = message ? `: ${message}` : "";
   const what = `HTTP ${status}${code ? ` ${code}` : ""}${detail}`;
-  if (status === 401) {
+  if (status === 401 || code === "api_key_invalid") {
     return fail(
       "unauthorized",
       `Meshy rejected the API key (${what}). Double-check it at ${MESHY_KEYS_URL}, or create a new one — keys look like "msy_...".`
@@ -199,7 +203,20 @@ export function meshyHttpError(
   return fail("bad_response", `Meshy returned ${what}`);
 }
 
-async function call<T>(apiKey: string, path: string, body?: unknown): Promise<Call<T>> {
+async function call<T>(
+  apiKey: string,
+  path: string,
+  deadline: number,
+  body?: unknown
+): Promise<Call<T>> {
+  const timedOut = (): Call<T> => ({
+    ok: false,
+    retryable: false,
+    error: fail("timeout", "The Meshy request exceeded the generation deadline."),
+  });
+  const signal = generationRequestSignal(deadline);
+  if (!signal) return timedOut();
+
   let response: Response;
   try {
     response = await fetch(`${MESHY_API_BASE}${path}`, {
@@ -210,8 +227,10 @@ async function call<T>(apiKey: string, path: string, body?: unknown): Promise<Ca
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal,
     });
   } catch (err) {
+    if (signal.aborted) return timedOut();
     const cause = err instanceof Error ? err.message : String(err);
     return {
       ok: false,
@@ -229,6 +248,7 @@ async function call<T>(apiKey: string, path: string, body?: unknown): Promise<Ca
   try {
     parsed = await response.json();
   } catch (err) {
+    if (signal.aborted) return timedOut();
     if (!response.ok) {
       return {
         ok: false,
@@ -248,11 +268,12 @@ async function call<T>(apiKey: string, path: string, body?: unknown): Promise<Ca
     const error = (parsed ?? {}) as MeshyErrorBody;
     const code = typeof error.code === "string" ? error.code : "";
     const message = typeof error.message === "string" ? error.message.slice(0, 300) : "";
+    const mapped = meshyHttpError(response.status, code, message, wait);
     return {
       ok: false,
-      retryable,
+      retryable: retryable && mapped.code !== "unauthorized",
       retryAfterMs: wait,
-      error: meshyHttpError(response.status, code, message, wait),
+      error: mapped,
     };
   }
   return { ok: true, body: parsed as T, retryAfterMs: wait };
@@ -262,9 +283,10 @@ async function call<T>(apiKey: string, path: string, body?: unknown): Promise<Ca
 async function submit(
   apiKey: string,
   path: string,
-  body: unknown
+  body: unknown,
+  deadline: number
 ): Promise<{ ok: true; taskId: string; retryAfterMs?: number } | GenerateModelError> {
-  const created = await call<MeshyTask>(apiKey, path, body);
+  const created = await call<MeshyTask>(apiKey, path, deadline, body);
   if (!created.ok) return created.error;
   const taskId = created.body?.id ?? created.body?.result;
   if (typeof taskId !== "string" || !taskId) {
@@ -286,10 +308,15 @@ async function waitFor(
   let lastStatus = "PENDING";
   let lastProgress = 0;
   let waitMs = firstWaitMs ?? pollIntervalMs;
-  for (;;) {
-    await sleep(Math.max(0, Math.min(waitMs, deadline - Date.now())));
-    const poll = await call<MeshyTask>(apiKey, `${MESHY_TASKS_PATH}/${encodeURIComponent(taskId)}`);
+  while (Date.now() < deadline) {
+    await sleep(Math.min(waitMs, deadline - Date.now()));
+    const poll = await call<MeshyTask>(
+      apiKey,
+      `${MESHY_TASKS_PATH}/${encodeURIComponent(taskId)}`,
+      deadline
+    );
     if (!poll.ok) {
+      if (poll.error.code === "timeout") break;
       // Only rate limits, server errors and network failures are retried.
       if (!poll.retryable) {
         return {
@@ -318,14 +345,12 @@ async function waitFor(
         }
       }
     }
-    if (Date.now() >= deadline) {
-      return fail(
-        "timeout",
-        `Meshy task ${taskId} did not finish within ${Math.round(timeoutMs / 1000)}s (last status: "${lastStatus}", progress ${lastProgress}%). It may still complete and consume credits — check it at GET ${taskUrl} with your key, or at https://www.meshy.ai, before generating again (a new request is a new paid task).`
-      );
-    }
     waitMs = poll.retryAfterMs ?? pollIntervalMs;
   }
+  return fail(
+    "timeout",
+    `Meshy task ${taskId} did not finish within ${Math.round(timeoutMs / 1000)}s (last status: "${lastStatus}", progress ${lastProgress}%). It may still complete and consume credits — check it at GET ${taskUrl} with your key, or at https://www.meshy.ai, before generating again (a new request is a new paid task).`
+  );
 }
 
 /**
@@ -356,12 +381,14 @@ export async function generateWithMeshy(options: {
     ? await submit(
         options.apiKey,
         MESHY_TEXT_TO_3D_PATH,
-        buildMeshyTextBody(options.prompt as string, options.quality)
+        buildMeshyTextBody(options.prompt as string, options.quality),
+        deadline
       )
     : await submit(
         options.apiKey,
         MESHY_IMAGE_TO_3D_PATH,
-        buildMeshyImageBody(options.imageUrl as string, options.quality)
+        buildMeshyImageBody(options.imageUrl as string, options.quality),
+        deadline
       );
   if (!created.ok) return created;
 

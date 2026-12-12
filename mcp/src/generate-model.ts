@@ -52,6 +52,7 @@
  */
 
 import { generateWithMeshy, MESHY_KEYS_URL, MESHY_TIERS } from "./generate-model-meshy.js";
+import { generationRequestSignal } from "./generate-model-request.js";
 import { generateWithTrellis, RUNWARE_KEYS_URL, TRELLIS_TIERS } from "./generate-model-runware.js";
 
 // ─── Configuration ──────────────────────────────────────────────────────────
@@ -433,6 +434,9 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
     return missingKeyError(requested);
   }
 
+  const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
+  const timeoutMs = options.timeoutMs ?? tier.timeoutMs;
+  const deadline = Date.now() + timeoutMs;
   const headers = {
     Authorization: `Bearer ${apiKey}`,
     "Content-Type": "application/json",
@@ -446,14 +450,24 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
     quality,
   });
 
+  const submitTimeout: GenerateModelError = {
+    ok: false,
+    code: "timeout",
+    message: "The Tripo request exceeded the generation deadline.",
+  };
+  const submitSignal = generationRequestSignal(deadline);
+  if (!submitSignal) return submitTimeout;
+
   let submitResponse: Response;
   try {
     submitResponse = await fetch(TRIPO_TASK_ENDPOINT, {
       method: "POST",
       headers,
       body: JSON.stringify(body),
+      signal: submitSignal,
     });
   } catch (err) {
+    if (submitSignal.aborted) return submitTimeout;
     const cause = err instanceof Error ? err.message : String(err);
     return {
       ok: false,
@@ -470,6 +484,7 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
   try {
     submitPayload = (await submitResponse.json()) as TripoEnvelope<TripoSubmitData>;
   } catch (err) {
+    if (submitSignal.aborted) return submitTimeout;
     const cause = err instanceof Error ? err.message : String(err);
     return {
       ok: false,
@@ -497,17 +512,18 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
   }
 
   // ── 2. Poll until the task finalizes (bounded) ─────────────────────────────
-  const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
-  const timeoutMs = options.timeoutMs ?? tier.timeoutMs;
-  const deadline = Date.now() + timeoutMs;
   let lastStatus = "queued";
   let lastProgress = 0;
 
   for (;;) {
+    const signal = generationRequestSignal(deadline);
+    if (!signal) break;
+
     let pollResponse: Response;
     try {
-      pollResponse = await fetch(`${TRIPO_TASK_ENDPOINT}/${taskId}`, { headers });
+      pollResponse = await fetch(`${TRIPO_TASK_ENDPOINT}/${taskId}`, { headers, signal });
     } catch (err) {
+      if (signal.aborted) break;
       const cause = err instanceof Error ? err.message : String(err);
       return {
         ok: false,
@@ -527,6 +543,7 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
       try {
         pollPayload = (await pollResponse.json()) as TripoEnvelope<TripoTaskData>;
       } catch {
+        if (signal.aborted) break;
         pollPayload = undefined;
       }
 
@@ -582,21 +599,20 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
       }
     }
 
-    if (Date.now() >= deadline) {
-      return {
-        ok: false,
-        code: "timeout",
-        message: [
-          `Tripo task ${taskId} did not finish within ${Math.round(timeoutMs / 1000)}s`,
-          `(last status: "${lastStatus}", progress ${lastProgress}%).`,
-          "The generation may still complete on Tripo's side — credits may be consumed.",
-          "Retry, or check the task on https://platform.tripo3d.ai.",
-        ].join(" "),
-      };
-    }
-
-    await sleep(pollIntervalMs);
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    await sleep(Math.min(pollIntervalMs, remaining));
   }
+  return {
+    ok: false,
+    code: "timeout",
+    message: [
+      `Tripo task ${taskId} did not finish within ${Math.round(timeoutMs / 1000)}s`,
+      `(last status: "${lastStatus}", progress ${lastProgress}%).`,
+      "The generation may still complete on Tripo's side — credits may be consumed.",
+      "Retry, or check the task on https://platform.tripo3d.ai.",
+    ].join(" "),
+  };
 }
 
 /**
