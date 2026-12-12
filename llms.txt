@@ -694,7 +694,7 @@ fun ARSceneView(
     sceneUnderstanding: SceneUnderstanding? = null,  // v4.10.0+ — grouped occlusion/lighting/physics/planeVisualization (#1767, RealityKit parity). null = use the individual flags. Never turns planes back on over planeRenderer = false.
     cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),
     view: View = rememberARView(engine),
-    renderQuality: RenderQuality? = null,   // v4.19.0+ (#2524) — one-line preset; NULLABLE: null keeps createARView's camera-feed-tuned defaults (no SSAO/bloom). Pass Performance/Cinematic to opt in. Filmic AR tone mapper preserved.
+    renderQuality: RenderQuality? = null,   // v4.19.0+ (#2524) — one-line preset; NULLABLE: null keeps createARView's camera-feed-tuned defaults (no SSAO/bloom). Pass Performance/Cinematic to opt in. Preserves Filmic with luminance scaling (EVILS).
     isOpaque: Boolean = true,
     renderer: Renderer = rememberRenderer(engine),
     scene: Scene = rememberScene(engine),
@@ -769,9 +769,10 @@ finger waits for the camera until the gesture ends.
 `createARView` (minimal post-processing — no SSAO/bloom — over the live feed, soft DPCF shadows).
 A preset never turns SSAO or bloom on over the camera feed either. Pass a preset
 explicitly to opt in, e.g. `ARSceneView(renderQuality = RenderQuality.Performance) { }` for
-battery-sensitive overlays. The Filmic AR tone mapper that round-trips the camera background
+battery-sensitive overlays. The luminance-scaled Filmic AR tone mapper that round-trips the camera background
 (#1434) survives every preset. You can still tune imperatively via
 `view.applyRenderQuality(...)` on the `rememberARView(engine)` instance (see "Render Quality").
+If you set a custom Filmic `ColorGrading` on an AR view, add `.luminanceScaling(true)` to its builder or camera colours will drift.
 
 Minimal usage:
 ```kotlin
@@ -5087,7 +5088,7 @@ engine lifecycle.
 | `rememberSceneRecorder()` | `SceneRecorder` | Photo (PixelCopy, JPEG/PNG) and MP4 video (1080p30, optional mic, time limit, watermark) of the rendered scene — pass `recorder.surfaceMirrorer` to the scene (see "Capture the scene") |
 | `rememberSurfaceMirrorer()` | `SurfaceMirrorer` | Lower level: mirror frames to your own encoder surface, no MediaProjection (see "Capture the scene") |
 | `rememberView(engine)` | `View` | Filament view (one per viewport), PBR Neutral tone mapper; disposal frees the view and the `ColorGrading` it built, never one you set (#5232) |
-| `rememberARView(engine)` | `View` | AR-tuned view (Filmic tone mapper — round-trips the camera background, #1434); disposal frees it like `rememberView` |
+| `rememberARView(engine)` | `View` | AR-tuned view (Filmic with luminance scaling, paired with the camera materials' inverse, #1434, #5435); disposal frees it like `rememberView` |
 | `rememberRenderer(engine)` | `Renderer` | Filament renderer (one per window) |
 | `rememberScene(engine)` | `Scene` | Filament scene graph |
 | `rememberCollisionSystem(view)` | `CollisionSystem` | Hit-testing system |
@@ -5728,7 +5729,7 @@ enum class RenderQuality { Cinematic, Default, Performance }
 | `Performance` | off | OFF | OFF | FXAA | LOW + dynamic resolution | low-end devices, many-model scenes, battery-sensitive flows |
 
 In AR (`createARView` / `rememberARView`), every preset keeps SSAO and bloom off over the camera
-feed (#657) and keeps the Filmic tone mapper (#1434); the rest of the preset applies.
+feed (#657) and keeps the luminance-scaled Filmic tone mapper (#1434, #5435); the rest of the preset applies.
 
 ```kotlin
 SceneView(renderQuality = RenderQuality.Cinematic) { /* … */ }
@@ -5864,7 +5865,7 @@ SceneView(surfaceType = SurfaceType.TextureSurface, isOpaque = false)  // Textur
 | Crash on background thread | Filament JNI on wrong thread | Use `rememberModelInstance` or `Dispatchers.Main` |
 | AR not starting | Missing CAMERA permission or ARCore | Handle `onSessionFailure`, check `ArCoreApk.checkAvailability()` |
 | Model too big/small | Model units mismatch | Use `scaleToUnits` parameter |
-| Oversaturated AR camera | Wrong tone mapper | Use `rememberARView(engine)` (Filmic tone mapper — round-trips the camera background, #1434) |
+| AR camera colors drift | Grading mismatches the camera materials | Use `rememberARView(engine)` or enable `.luminanceScaling(true)` on your custom Filmic grading (#1434, #5435) |
 | Crash on empty bounding box | Filament 1.70+ enforcement | SceneView auto-sanitizes; update to latest version |
 | Directional shadow gone after updating SceneView | `LightManager.ShadowOptions()` starts at 0 in Filament 1.77 (#10565) | Use `castShadows(true)` and edit `lightManager.getShadowOptions(instance)` instead of a new `ShadowOptions()` |
 | Material crash on dispose | Entity still in scene | SceneView handles cleanup order automatically |

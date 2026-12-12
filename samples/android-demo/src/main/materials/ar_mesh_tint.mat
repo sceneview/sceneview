@@ -10,24 +10,20 @@
 //   strength — float [0,1], the overlay's depth of colour (see below).
 // matc profile: mobile-only, OpenGL + Vulkan — this blob ships in the demo APK, not in the AAR.
 //
-// Why not `blending: transparent`: the AR view runs ToneMapper.Filmic, and the camera stream
-// pre-applies Inverse_Tonemap_Filmic so the feed round-trips. A white wall therefore sits at
-// ~1.1 in the buffer — above any overlay colour — and a 0.55-alpha blend composites to
-// 0.55 * colour + 0.45 * 1.1: the wall wins and the tone mapper returns a pastel (#d2a8ff
-// lilac over a white wall came out #e3dde9, #005bc1 came out #ced3e1). No alpha keeps the
-// room visible and the colour legible at the same time.
+// The AR view grades Rec.2020 luminance with Filmic (EVILS). The camera stream applies the
+// matching inverse before blending, so a bright wall can exceed 1 in the HDR buffer.
+// A 0.55-alpha overlay mixes 0.55 * colour + 0.45 * wall. The wall contributes to every
+// channel and dilutes the overlay colour. The earlier per-channel Filmic view displayed
+// #d2a8ff lilac as #e3dde9 over a white wall (#4623).
 //
 // The blend here is `out = a * S + S * dst` (srcRGB srcAlpha, dstRGB srcColor), with
 // S = color * strength * GAIN and a = LAID_DOWN:
 //   - the `S * dst` term multiplies the camera image by the colour — a filter, so the room's
-//     light and shade read through, in the colour (#1f8bff over a white wall → #2ddbf8, over a
-//     mid-grey floor → #0770cb);
+//     light and shade read through in the overlay colour;
 //   - over a dark corner `dst` is ~0 and the `a * S` term lays a deep version of the colour down
-//     itself (#023080), so the overlay never vanishes into the shadow.
-// `a` is small on purpose: the camera image is pre-inverted through Filmic, so a mid-grey floor
-// sits near 0.15 in the buffer, and any larger `a` drowns the floor's pattern (at 0.3 a rug's
-// stripes came out 1.3x apart under the overlay instead of 3x). GAIN lifts the colour out of
-// Filmic's toe, where an orange turns red. The framebuffer alpha is kept (srcA zero, dstA one).
+//     itself, so the overlay stays visible in shadow.
+// A small `a` preserves contrast in the camera image. GAIN lifts the overlay luminance
+// out of Filmic's toe. The framebuffer alpha is kept (srcA zero, dstA one).
 //
 // Faces are shaded from their screen-space derivative normal against a fixed key direction, so
 // a building's roof, its two visible walls and the ground beneath it take three different
