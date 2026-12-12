@@ -61,5 +61,11 @@
             android:name=".RenderPresetQaActivity"
             android:exported="true"
             android:theme="@style/Theme.SceneViewDemo" />
+        <!-- Visual QA for the corrected GitHub Discussions snippets. -->
+        <activity
+            android:name="io.github.sceneview.demo.DiscussionsQaActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.SceneViewDemo" />
     </application>
 </manifest>
