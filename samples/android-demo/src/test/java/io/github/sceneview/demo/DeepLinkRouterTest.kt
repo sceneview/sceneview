@@ -520,10 +520,10 @@ class DeepLinkRouterTest {
         // Pool in the garden; 41 since wave 1 of the AR catalogue clean-up retired three AR ids
         // and hid a fourth (`ar-ml-object-label`, registered but unlisted as Point & Ask's
         // on-device fallback); 42 with Camera Path; 43 with Model Thumbnails; 44 with Matter;
-        // 45 with Spatial answer; 46 with Ask in AR.
+        // 45 with Spatial answer; 46 with Ask in AR; 47 with Product page; 48 with Meshy Voyage.
         assertEquals(
-            "Android registers 47 demos including Product page",
-            47,
+            "Android registers 48 demos including Product page and Meshy Voyage",
+            48,
             ALL_DEMOS.size,
         )
     }

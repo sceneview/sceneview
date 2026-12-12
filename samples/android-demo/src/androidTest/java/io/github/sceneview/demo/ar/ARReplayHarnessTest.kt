@@ -718,8 +718,10 @@ class ARReplayHarnessTest {
 
         /**
          * Phone reference poses never open a camera or an AR session, so only survival is graded.
+         * Meshy Voyage opens in a dark orbit and reaches AR only after its warp, so its first
+         * screen is graded on survival too.
          */
-        val NO_SESSION_ON_ENTRY = setOf("ar-xr")
+        val NO_SESSION_ON_ENTRY = setOf("ar-xr", "meshy-voyage")
 
         /**
          * Demos that start AR from a chooser or preview: after the launch probe arrives, retry
