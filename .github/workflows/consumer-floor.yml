@@ -92,6 +92,13 @@ jobs:
         with:
           gradle-version: ${{ matrix.gradle }}
           cache-read-only: true
+      # Same Maven Central mirror as every other Gradle job (#5723): this row
+      # met 606 Central 429s on plugin resolution on 2026-12-12.
+      - name: Install the CI Maven mirror
+        run: |
+          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          cp .github/actions/setup-gradle/ci-maven-mirror.gradle \
+            "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/sceneview-maven-mirror.gradle"
       - name: Build the consumer app
         working-directory: tools/consumer-floor
         env:
