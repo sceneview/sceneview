@@ -38,6 +38,7 @@ apiValidation {
         "common",
         "android-demo",
         "android-tv-demo",
+        "android-starter",
         "android-auto-demo",
         "desktop-demo",
         // sceneview-web is a JS-only KMP module published to npm, not Maven.

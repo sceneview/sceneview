@@ -6,10 +6,11 @@ This directory contains sample apps demonstrating SceneView capabilities across 
 
 ## Quick reference — "I want to..."
 
-The sample names below (except `android-demo`) are `sceneview-mcp` sample IDs — fetch the full code with the MCP `get_sample` tool — not directories under `samples/`.
+The sample names below (except `android-starter` and `android-demo`) are `sceneview-mcp` sample IDs — fetch the full code with the MCP `get_sample` tool — not directories under `samples/`.
 
 | I want to... | Sample | Key code |
 |---|---|---|
+| Start from the smallest runnable app | [`android-starter`](android-starter/) | One `SceneView { }` screen, one model |
 | Show a 3D model with orbit camera | `model-viewer` | `SceneView { ModelNode(modelInstance) }` |
 | Place a model in AR on a surface | `ar-model-viewer` | `ARSceneView { AnchorNode { ModelNode() } }` |
 | Control camera orbit/pan/zoom | `camera-manipulator` | `rememberCameraManipulator()` |
@@ -50,6 +51,7 @@ The sample names below (except `android-demo`) are `sceneview-mcp` sample IDs �
 
 | Sample | Description |
 |---|---|
+| `android-starter` | The smallest runnable app: one Compose screen, one model loaded from a URL. `./gradlew :samples:android-starter:installDebug` |
 | `android-demo` | Play Store demo app — Showcase, AR View, About tabs (45 demos in 6 catalogue sections, 43 listed on a phone; Material 3) |
 
 ## Common recipes (copy-paste ready)
