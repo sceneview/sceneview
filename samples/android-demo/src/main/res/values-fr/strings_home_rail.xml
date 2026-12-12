@@ -14,7 +14,6 @@
     </plurals>
     <string name="home_rail_browse">Tout le catalogue ›</string>
     <string name="home_rail_cosmos_subtitle">60 000 étoiles et saut</string>
-    <string name="home_rail_materials_subtitle">Métal et verre PBR</string>
     <string name="home_rail_physics_subtitle">Corps et impulsions</string>
     <string name="home_rail_ai_subtitle">Du texte ou d’une photo à la 3D</string>
     <string name="home_rail_lighting_subtitle">Studio HDR et IBL</string>

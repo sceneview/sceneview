@@ -16,7 +16,7 @@ internal data class DemoSubject(
     val realSizeMetres: Float,
     // AR subjects leave this null: their light comes from ARCore.
     val environment: DemoEnvironment? = null,
-    // Product-facing turn about the centred bounds, used by Lighting and Variants.
+    // Product-facing turn about the centred bounds, used by Lighting.
     val presentationYawDegrees: Float = 0f,
 ) {
     fun environmentPath(isDark: Boolean = false): String = requireNotNull(environment).path(isDark)
@@ -43,7 +43,6 @@ internal object DemoSubjects {
         "environments/studio_warm_2k.hdr",
         alternate = "environments/outdoor_cloudy_2k.hdr",
     )
-    private val garden = DemoEnvironment("environments/chinese_garden_2k.hdr")
     private val chronograph = DemoSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", 0.05f, presentationYawDegrees = -30f)
     private val mavic = DemoSubject("models/dji_mavic_3_v2.glb", "Mavic 3", 0.35f)
     private val airJordan = DemoSubject("models/air_jordan_1.glb", "Air Jordan 1", 0.3f)
@@ -65,10 +64,7 @@ internal object DemoSubjects {
     val cameraGestures = DemoSubject("models/canon_at1.glb", "Canon AT-1", 0.15f, environment = showroom)
     val contactShadows = DemoSubject("models/khronos_lantern.glb", "Lantern", 0.5f, environment = warmStudio)
     val secondaryCamera = DemoSubject("models/moto_helmet_v2.glb", "Moto Helmet", 0.35f, environment = showroom)
-    val materialOcclusion = DemoSubject("models/shiba.glb", "Shiba", 0.7f, environment = garden)
-    // The art direction asked for Shoe + Sunglasses; only the Shoe and the Chronograph declare
-    // KHR_materials_variants in their shipped GLB JSON headers, so the Chronograph stands in.
-    val materialVariants = listOf(shoe, chronograph).map { it.copy(environment = showroom) }
+    val productPage = shoe.copy(environment = showroom)
     /** Point & Ask's default drop prop; [pointAndAskProps] is the whole picker, in order. */
     val pointAndAsk = DemoSubject("models/canon_at1.glb", "Canon AT-1", 0.15f)
     val pointAndAskProps = listOf(canon, kitchenAid, smeg)

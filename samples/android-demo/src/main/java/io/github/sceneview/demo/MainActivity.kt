@@ -900,7 +900,8 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                     navArgument("answer") { type = NavType.StringType; nullable = true; defaultValue = null },
                 ),
             ) { backStackEntry ->
-                val id = backStackEntry.arguments?.getString("id") ?: return@composable
+                val routeId = backStackEntry.arguments?.getString("id") ?: return@composable
+                val id = DeepLinkRouter.MATERIALS_REDIRECTS[routeId] ?: routeId
                 DemoSettings.requestedModel = backStackEntry.arguments?.getString("model")
                 DemoSettings.requestedAnswer = if (id == "spatial-answer") backStackEntry.arguments?.getString("answer") else null
                 val onBack: () -> Unit = { navController.popBackStack() }

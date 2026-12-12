@@ -93,7 +93,7 @@ import io.github.sceneview.toAabb
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-private val productSubject = DemoSubjects.materialVariants.first()
+private val productSubject = DemoSubjects.productPage
 internal val ProductPageProfile = CinematicCameraProfile.HeroProduct
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -42,7 +42,7 @@ class SamplesCatalogueScreenTest {
     fun `unified list, filters with search and Labs last in French in light`() = checkCatalogue(false)
 
     private fun checkCatalogue(dark: Boolean) {
-        val ids = listOf("cosmos", "ar-placement", "materials", "ar-measure")
+        val ids = listOf("cosmos", "ar-placement", "product-page", "ar-measure")
         val working = ids.mapIndexed { index, id ->
             ALL_DEMOS.single { it.id == id }.copy(status = DemoStatus.Working,
                 order = index, tags = if (index < 3) setOf("needle") else emptySet())

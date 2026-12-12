@@ -113,7 +113,7 @@ public class DemoImagePolicyTest {
     @Test public void setACardsUseCapturedPairsAndKeepBlockedSessionsMissing() throws IOException {
         String table = Files.readString(PACKAGE.resolve("DemoPreviews.kt"));
         for (String id : List.of("model-viewer", "lighting", "camera-gestures", "camera-path",
-            "model-thumbnails", "materials", "animation-physics", "contact-shadow-preview",
+            "model-thumbnails", "animation-physics", "contact-shadow-preview",
             "ar-placement", "ar-surfaces")) {
             String resource = "preview_" + id.replace('-', '_');
             assertTrue("Use both supplied scene captures for " + id, table.contains(
@@ -137,8 +137,10 @@ public class DemoImagePolicyTest {
             if (entry.group(2).equals("Missing")) missing.add(entry.group(1));
             else images++;
         }
+        String missingLabel = missing.size() == 1 ? "entry" : "entries";
         assertTrue("The current inventory count must match the catalogue", inventory.contains(
-            (images + missing.size()) + " demos: " + images + " Image and " + missing.size() + " explicit Missing entries"));
+            (images + missing.size()) + " demos: " + images + " images and " + missing.size() +
+                " explicit missing " + missingLabel));
         String handoff = inventory.substring(inventory.indexOf("## Missing images — real-phone capture handoff"));
         handoff = handoff.substring(0, handoff.indexOf("\n## "));
         Set<String> outstanding = new HashSet<>();

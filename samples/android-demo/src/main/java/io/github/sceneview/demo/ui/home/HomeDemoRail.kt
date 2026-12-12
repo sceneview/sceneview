@@ -136,7 +136,6 @@ private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, onClick: () -> Unit
             )
             val subtitle = when (demo.id) {
                 "cosmos" -> R.string.home_rail_cosmos_subtitle
-                "materials" -> R.string.home_rail_materials_subtitle
                 "rolling-balls", "matter" -> R.string.home_rail_physics_subtitle
                 "lighting" -> R.string.home_rail_lighting_subtitle
                 else -> if (demo.generates3d()) R.string.home_rail_ai_subtitle else demo.subtitleRes
