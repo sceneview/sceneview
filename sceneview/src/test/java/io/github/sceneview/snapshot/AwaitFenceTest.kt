@@ -1,6 +1,7 @@
 package io.github.sceneview.snapshot
 
 import com.google.android.filament.Fence.FenceStatus
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.advanceTimeBy
@@ -8,7 +9,6 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,9 +45,20 @@ class AwaitFenceTest {
         timeoutMs = timeoutMs,
     )
 
-    private fun assertFailure(expected: FenceAwaitResult, actual: FenceAwaitResult) {
-        assertEquals(expected, actual)
-        assertNotNull(actual.failureReason)
+    @Test
+    fun fence_failures_report_their_reason_as_a_snapshot_failure() {
+        val reasons = mapOf(
+            FenceAwaitResult.CREATE_FAILED to "could not create the GPU fence",
+            FenceAwaitResult.FLUSH_FAILED to "could not flush the GPU fence",
+            FenceAwaitResult.WAIT_FAILED to "waiting for the GPU fence threw an exception",
+            FenceAwaitResult.FENCE_ERROR to "the GPU fence reported an error",
+            FenceAwaitResult.TIMED_OUT to "the GPU did not catch up with the render in time",
+        )
+
+        for ((result, reason) in reasons) {
+            val failure: SnapshotResult.Failed? = result.failure
+            assertEquals(result.name, reason, failure?.reason)
+        }
     }
 
     @Test
@@ -57,7 +68,7 @@ class AwaitFenceTest {
         val result = await(fence)
 
         assertEquals(FenceAwaitResult.REACHED, result)
-        assertNull(result.failureReason)
+        assertNull(result.failure)
         assertEquals(3, fence.checks)
         assertEquals(1, fence.destroyed)
         assertEquals("one poll per check, never a busy wait", 48L, currentTime)
@@ -83,7 +94,7 @@ class AwaitFenceTest {
     fun a_backend_that_never_catches_up_times_out_and_destroys_the_fence() = runTest {
         val fence = FakeFence(reachedAfterChecks = Int.MAX_VALUE)
 
-        assertFailure(FenceAwaitResult.TIMED_OUT, await(fence, timeoutMs = 500))
+        assertEquals(FenceAwaitResult.TIMED_OUT, await(fence, timeoutMs = 500))
 
         assertEquals(1, fence.destroyed)
         assertEquals(500L, currentTime)
@@ -103,6 +114,18 @@ class AwaitFenceTest {
     }
 
     @Test
+    fun cancellation_thrown_by_a_fence_poll_escapes_and_destroys_the_fence() = runTest {
+        val fence = FakeFence(reachedAfterChecks = 1)
+        val cancellation = CancellationException("cancelled during poll")
+
+        val failure = runCatching { await(fence, pollFence = { throw cancellation }) }.exceptionOrNull()
+
+        assertTrue(failure is CancellationException)
+        assertEquals(cancellation.message, failure?.message)
+        assertEquals(1, fence.destroyed)
+    }
+
+    @Test
     fun a_destroyed_engine_skips_fence_creation_and_returns_immediately() = runTest {
         val result = await(
             isEngineValid = { false },
@@ -110,7 +133,7 @@ class AwaitFenceTest {
         )
 
         assertEquals(FenceAwaitResult.ENGINE_GONE, result)
-        assertNull(result.failureReason)
+        assertNull(result.failure)
         assertEquals(0L, currentTime)
     }
 
@@ -125,7 +148,7 @@ class AwaitFenceTest {
         val result = wait.await()
 
         assertEquals(FenceAwaitResult.ENGINE_GONE, result)
-        assertNull(result.failureReason)
+        assertNull(result.failure)
         assertEquals(0, fence.checks)
         assertEquals(0, fence.destroyed)
         assertEquals(16L, currentTime)
@@ -133,37 +156,37 @@ class AwaitFenceTest {
 
     @Test
     fun a_missing_fence_on_a_live_engine_fails_immediately() = runTest {
-        assertFailure(FenceAwaitResult.CREATE_FAILED, await())
+        assertEquals(FenceAwaitResult.CREATE_FAILED, await())
         assertEquals(0L, currentTime)
     }
 
     @Test
-    fun a_throw_from_fence_creation_fails_immediately() = runTest {
-        val result = await(createFence = { error("creation failed") })
+    fun an_error_from_fence_creation_fails_immediately() = runTest {
+        val result = await(createFence = { throw LinkageError("creation failed") })
 
-        assertFailure(FenceAwaitResult.CREATE_FAILED, result)
+        assertEquals(FenceAwaitResult.CREATE_FAILED, result)
         assertEquals(0L, currentTime)
     }
 
     @Test
-    fun a_throw_from_flush_fails_immediately_and_destroys_the_created_fence() = runTest {
+    fun an_error_from_flush_fails_immediately_and_destroys_the_created_fence() = runTest {
         val fence = FakeFence(reachedAfterChecks = 1)
 
-        val result = await(fence, flush = { error("flush failed") })
+        val result = await(fence, flush = { throw LinkageError("flush failed") })
 
-        assertFailure(FenceAwaitResult.FLUSH_FAILED, result)
+        assertEquals(FenceAwaitResult.FLUSH_FAILED, result)
         assertEquals(0, fence.checks)
         assertEquals(1, fence.destroyed)
         assertEquals(0L, currentTime)
     }
 
     @Test
-    fun a_throw_from_wait_fails_on_that_poll_and_destroys_the_fence() = runTest {
+    fun an_error_from_wait_fails_on_that_poll_and_destroys_the_fence() = runTest {
         val fence = FakeFence(reachedAfterChecks = 1)
 
-        val result = await(fence, pollFence = { error("wait failed") })
+        val result = await(fence, pollFence = { throw LinkageError("wait failed") })
 
-        assertFailure(FenceAwaitResult.WAIT_FAILED, result)
+        assertEquals(FenceAwaitResult.WAIT_FAILED, result)
         assertEquals(1, fence.checks)
         assertEquals(1, fence.destroyed)
         assertEquals(16L, currentTime)
@@ -175,7 +198,7 @@ class AwaitFenceTest {
 
         val result = await(fence, pollFence = { FenceStatus.ERROR })
 
-        assertFailure(FenceAwaitResult.FENCE_ERROR, result)
+        assertEquals(FenceAwaitResult.FENCE_ERROR, result)
         assertEquals(1, fence.checks)
         assertEquals(1, fence.destroyed)
         assertEquals(16L, currentTime)

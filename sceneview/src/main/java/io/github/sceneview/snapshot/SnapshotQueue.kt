@@ -98,14 +98,16 @@ internal fun renderInterruption(isAlive: Boolean, holdsModel: Boolean): String? 
 }
 
 /** A fence wait's outcome and, when it fails, the reason reported by the snapshot request. */
-internal enum class FenceAwaitResult(val failureReason: String? = null) {
+internal enum class FenceAwaitResult(failureReason: String? = null) {
     ENGINE_GONE,
     REACHED,
     CREATE_FAILED("could not create the GPU fence"),
     FLUSH_FAILED("could not flush the GPU fence"),
     WAIT_FAILED("waiting for the GPU fence threw an exception"),
     FENCE_ERROR("the GPU fence reported an error"),
-    TIMED_OUT("the GPU did not catch up with the render in time"),
+    TIMED_OUT("the GPU did not catch up with the render in time");
+
+    val failure: SnapshotResult.Failed? = failureReason?.let { SnapshotResult.Failed(it) }
 }
 
 /**
@@ -135,7 +137,7 @@ internal suspend fun <F : Any> awaitFence(
         createFence()
     } catch (e: CancellationException) {
         throw e
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
         return FenceAwaitResult.CREATE_FAILED
     } ?: return FenceAwaitResult.CREATE_FAILED
 
@@ -144,7 +146,7 @@ internal suspend fun <F : Any> awaitFence(
             flush()
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
             return FenceAwaitResult.FLUSH_FAILED
         }
         return withTimeoutOrNull(timeoutMs) {
@@ -156,7 +158,7 @@ internal suspend fun <F : Any> awaitFence(
                     pollFence(fence)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (_: Exception) {
+                } catch (_: Throwable) {
                     return@withTimeoutOrNull FenceAwaitResult.WAIT_FAILED
                 }
             } while (status == FenceStatus.TIMEOUT_EXPIRED)

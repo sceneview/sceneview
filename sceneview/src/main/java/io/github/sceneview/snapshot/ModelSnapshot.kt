@@ -405,7 +405,7 @@ class ModelSnapshot @MainThread constructor(
     private suspend fun render(key: SnapshotKey): SnapshotResult {
         // Its own main-thread turn, never the caller's (a grid's first frame), and nothing queued
         // behind the previous request's GPU work.
-        awaitBackend().failureReason?.let { return SnapshotResult.Failed(it) }
+        awaitBackend().failure?.let { return it }
         if (!isAlive) return SnapshotResult.Failed(SNAPSHOT_DESTROYED)
         val modelLoader = sharedModelLoader ?: ownModelLoader ?: run {
             val built = ModelLoader(engine, appContext).also { ownModelLoader = it }
@@ -450,12 +450,12 @@ class ModelSnapshot @MainThread constructor(
                 while (interruption() == null && modelLoader.isLoading) {
                     modelLoader.updateLoad()
                     val wait = awaitBackend()
-                    if (wait.failureReason != null) return@withTimeoutOrNull wait
+                    if (wait.failure != null) return@withTimeoutOrNull wait
                 }
                 FenceAwaitResult.REACHED
             }
             interruption()?.let { return SnapshotResult.Failed(it) }
-            textureWait?.failureReason?.let { return SnapshotResult.Failed(it) }
+            textureWait?.failure?.let { return it }
             val texturesReady = textureWait != null
             if (!texturesReady) Log.w(TAG, "${key.fileLocation}: textures still loading after $TEXTURE_TIMEOUT_MS ms")
             // Skinned models: pose the skin once, at rest.
@@ -476,9 +476,8 @@ class ModelSnapshot @MainThread constructor(
                 interruption()?.let { return SnapshotResult.Failed(it) }
                 return when {
                     captured == null -> SnapshotResult.Failed("the render timed out")
-                    captured.bitmap == null -> SnapshotResult.Failed(
-                        captured.failure ?: "it drew nothing: the image is fully transparent"
-                    )
+                    captured.bitmap == null -> captured.failure
+                        ?: SnapshotResult.Failed("it drew nothing: the image is fully transparent")
                     else -> SnapshotResult.Rendered(
                         captured.bitmap,
                         complete = isComplete(texturesReady, extensions),
@@ -553,7 +552,7 @@ class ModelSnapshot @MainThread constructor(
         val target = captureTarget(width, height)
         // The swap chain just made, this model's uploads, an earlier request's frames: executed
         // first, so the timeouts below measure this capture and not a backlog.
-        awaitBackend().failureReason?.let { return CapturedFrame(null, it) }
+        awaitBackend().failure?.let { return CapturedFrame(null, it) }
         if (!isAlive) return null
         // Frames of an abandoned request may still be on their way: let them land first.
         val drained = withTimeoutOrNull(CAPTURE_TIMEOUT_MS) {
@@ -583,7 +582,7 @@ class ModelSnapshot @MainThread constructor(
                     // seconds on an emulator. That wait is the backend's, never the main thread's,
                     // and it is not counted against the capture timeout below: the frame is
                     // awaited once the backend has executed it.
-                    awaitBackend().failureReason?.let { return CapturedFrame(null, it) }
+                    awaitBackend().failure?.let { return CapturedFrame(null, it) }
                     if (!isAlive) return null
                     deadline = SystemClock.uptimeMillis() + FRAME_BUDGET_MS
                 } else if (SystemClock.uptimeMillis() > deadline) {
@@ -713,8 +712,8 @@ class ModelSnapshot @MainThread constructor(
         imageThread = null
     }
 
-    /** An image read back: [bitmap] is `null` when it was fully transparent or could not be copied. */
-    private class CapturedFrame(val bitmap: Bitmap?, val failure: String? = null)
+    /** A captured image, a transparent frame, or a failure during capture. */
+    private class CapturedFrame(val bitmap: Bitmap?, val failure: SnapshotResult.Failed? = null)
 
     /** One output size: an [ImageReader], the swap chain that draws into it, and the frame count. */
     private class CaptureTarget(
@@ -765,7 +764,9 @@ class ModelSnapshot @MainThread constructor(
                                 drawn.copyPixelsFromBuffer(pixels)
                                 // Immutable: it is shared with the cache and every caller.
                                 CapturedFrame(drawn.copy(Bitmap.Config.ARGB_8888, false).also { drawn.recycle() })
-                            }.getOrElse { CapturedFrame(null, "the image could not be copied: $it") }
+                            }.getOrElse {
+                                CapturedFrame(null, SnapshotResult.Failed("the image could not be copied: $it"))
+                            }
                         )
                     }
                 } finally {
