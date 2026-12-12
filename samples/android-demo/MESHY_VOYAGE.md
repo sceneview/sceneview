@@ -41,10 +41,11 @@ the room.
 
 The v3 recording's camera tilts downward at the cut. Its ring moves from about
 (0.54, 0.52) at the first visible frame toward (0.44, 0.35) as playback ends.
-The replay now rechecks the anchor against the latest rendered camera under the
-warp and can re-aim before revealing. The first landing pose and ring are ready on
-the cut. If the anchored camera is still unready 3 s after warp, the capture closes
-with the end card. The `MeshyVoyage` log gives replay time at orbit start, warp start
+Capture keeps the first accepted anchor for the whole take. Replay checks the
+landing and explorer framing before creating it and rechecks them against the
+latest rendered camera under the warp. The first landing pose and ring are ready on
+the cut. If tracking or framing still prevents the cut 3 s after warp, the capture
+closes with the end card. The `MeshyVoyage` log gives replay time at orbit start, warp start
 and reveal, crop fractions and camera distance at reveal, and median and p95
 intervals between submitted orbit frames. A reveal past 16 s logs a warning.
 

@@ -209,6 +209,13 @@ internal object MeshyVoyage {
             kotlin.math.atan2(x, z) * 180f / kotlin.math.PI.toFloat()
     }
 
+    data class FloorPlacement<A : Any>(val anchor: A, val layout: FloorLayout)
+
+    /** Return a new placement only if the stage has no anchor and creation succeeds. */
+    fun <A : Any> placeFloorOnce(
+        current: FloorPlacement<A>?, layout: FloorLayout, createAnchor: () -> A?,
+    ): FloorPlacement<A>? = if (current == null) createAnchor()?.let { FloorPlacement(it, layout) } else null
+
     /** Walk toward the view centre; a centred landing takes only a 12 cm step to screen-right. */
     fun floorLayout(
         backX: Float, backZ: Float, rightX: Float, rightZ: Float,

@@ -103,7 +103,7 @@ class MeshyVoyageTest {
     }
 
     @Test
-    fun `replay re-aims when the rendered camera carries an anchor away during the cut`() {
+    fun `replay cut waits when the rendered camera carries the landing out of frame`() {
         val target = MeshyVoyage.LandingProjection(0.42f, 0.68f, 1.50f)
         assertTrue(target.fitsReplayCut())
         assertTrue(target.copy(x = 0.39f, y = 0.63f, distanceMeters = 1.57f).fitsReplayCut())
@@ -111,6 +111,32 @@ class MeshyVoyageTest {
         assertFalse(target.copy(x = 0.54f).fitsReplayCut())
         assertFalse(target.copy(distanceMeters = 2.5f).fitsReplayCut())
         assertFalse(target.copy(y = Float.NaN).fitsReplayCut())
+    }
+
+    @Test
+    fun `a later plane cannot create a second anchor after the estimated ray lands`() {
+        val estimatedLayout = MeshyVoyage.floorLayout(0f, 1f, 1f, 0f, 0f, 1.5f, capture = true)
+        val planeLayout = MeshyVoyage.floorLayout(1f, 0f, 0f, -1f, 1.56f, 0f, capture = true)
+        var placement: MeshyVoyage.FloorPlacement<String>? = null
+        val attempts = mutableListOf<String>()
+
+        placement = MeshyVoyage.placeFloorOnce(placement, planeLayout) {
+            attempts += "unavailable plane"
+            null
+        } ?: placement
+        assertNull(placement)
+
+        placement = MeshyVoyage.placeFloorOnce(placement, estimatedLayout) {
+            attempts += "estimated ray"
+            "estimated anchor"
+        } ?: placement
+        placement = MeshyVoyage.placeFloorOnce(placement, planeLayout) {
+            attempts += "late plane"
+            "plane anchor"
+        } ?: placement
+
+        assertEquals(listOf("unavailable plane", "estimated ray"), attempts)
+        assertEquals(MeshyVoyage.FloorPlacement("estimated anchor", estimatedLayout), placement)
     }
 
     @Test
