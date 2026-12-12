@@ -518,6 +518,8 @@ fun Engine.safeDestroyIndirectLight(indirectLight: IndirectLight) =
 
 fun Engine.safeDestroySkybox(skybox: Skybox) = runCatching { destroySkybox(skybox) }
 
+// Tolerant by design: in the AR teardown path the Engine can be destroyed before the
+// MaterialLoader disposes, and destroying through a dead wrapper then throws.
 fun Engine.safeDestroyMaterial(material: Material) = runCatching { destroyMaterial(material) }
 fun Engine.safeDestroyMaterialInstance(materialInstance: MaterialInstance) = runCatching {
     // Forgotten first: Filament may reuse the freed address for an instance SceneView never

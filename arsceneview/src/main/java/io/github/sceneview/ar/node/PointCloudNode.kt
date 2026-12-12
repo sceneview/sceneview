@@ -91,7 +91,9 @@ open class PointCloudNode(
     // before the first valid point cloud populates the real bounds — see DepthMeshNode #1783.
     boundingBox = Box(
         0f, 0f, 0f,
-        DEGENERATE_AABB_HALF_EXTENT_M, DEGENERATE_AABB_HALF_EXTENT_M, DEGENERATE_AABB_HALF_EXTENT_M,
+        DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M,
+        DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M,
+        DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M,
     ),
     materialInstance = materialInstance,
     builder = builder,
@@ -218,7 +220,7 @@ open class PointCloudNode(
                 0,
                 requestedCount,
             )
-            renderableManager.setAxisAlignedBoundingBox(renderableInstance, computePointCloudAabb(positions))
+            renderableManager.setAxisAlignedBoundingBox(renderableInstance, computeAabb(positions))
         } catch (t: Throwable) {
             // Upload threw — keep the old buffers reachable, free only the new ones (#1840).
             newVertexBuffer?.let { engine.safeDestroyVertexBuffer(it) }
@@ -266,12 +268,6 @@ open class PointCloudNode(
         /** Initial buffer capacity (in points). ARCore typically tracks a few hundred points. */
         internal const val INITIAL_POINT_CAPACITY: Int = 256
 
-        /**
-         * Half-extent (metres) for the degenerate AABB used before the first real point cloud.
-         * Filament SIGABRTs on an empty AABB — see [DepthMeshNode.DEGENERATE_AABB_HALF_EXTENT_M].
-         */
-        internal const val DEGENERATE_AABB_HALF_EXTENT_M: Float = 1e-3f
-
         private fun createVertexBuffer(engine: Engine, count: Int): VertexBuffer =
             VertexBuffer.Builder()
                 .bufferCount(1)
@@ -291,51 +287,6 @@ open class PointCloudNode(
         private fun createInitialIndexBuffer(engine: Engine): IndexBuffer =
             createIndexBuffer(engine, INITIAL_POINT_CAPACITY)
     }
-}
-
-/**
- * Computes an axis-aligned bounding box from a flat-packed `xyz` array, clamping every half-extent
- * to at least [PointCloudNode.DEGENERATE_AABB_HALF_EXTENT_M] so Filament never sees an empty box
- * (it SIGABRTs on one — see [computeAabb] in `DepthMeshNode.kt`, the #1783 / #1806 invariant).
- *
- * Extracted as an `internal` top-level function so the bounds math can be pinned by a JVM unit
- * test without touching the Filament JNI surface.
- */
-internal fun computePointCloudAabb(positions: FloatArray): Box {
-    if (positions.isEmpty()) return Box(
-        0f, 0f, 0f,
-        PointCloudNode.DEGENERATE_AABB_HALF_EXTENT_M,
-        PointCloudNode.DEGENERATE_AABB_HALF_EXTENT_M,
-        PointCloudNode.DEGENERATE_AABB_HALF_EXTENT_M,
-    )
-    var minX = Float.POSITIVE_INFINITY
-    var minY = Float.POSITIVE_INFINITY
-    var minZ = Float.POSITIVE_INFINITY
-    var maxX = Float.NEGATIVE_INFINITY
-    var maxY = Float.NEGATIVE_INFINITY
-    var maxZ = Float.NEGATIVE_INFINITY
-    var i = 0
-    while (i < positions.size) {
-        val x = positions[i]
-        val y = positions[i + 1]
-        val z = positions[i + 2]
-        if (x < minX) minX = x
-        if (y < minY) minY = y
-        if (z < minZ) minZ = z
-        if (x > maxX) maxX = x
-        if (y > maxY) maxY = y
-        if (z > maxZ) maxZ = z
-        i += 3
-    }
-    val minHalf = PointCloudNode.DEGENERATE_AABB_HALF_EXTENT_M
-    return Box(
-        (minX + maxX) * 0.5f,
-        (minY + maxY) * 0.5f,
-        (minZ + maxZ) * 0.5f,
-        ((maxX - minX) * 0.5f).coerceAtLeast(minHalf),
-        ((maxY - minY) * 0.5f).coerceAtLeast(minHalf),
-        ((maxZ - minZ) * 0.5f).coerceAtLeast(minHalf),
-    )
 }
 
 /**

@@ -130,7 +130,7 @@ class DepthMeshCollisionTest {
             0f, 0f, 1f,    // 2
         )
         val idx = intArrayOf(0, 1, 2)
-        val y = nearestSurfaceYBelow(pos, idx, x = 0f, y = 5f, z = 0f, radius = 0.1f)
+        val y = nearestSurfaceYBelow(pos, idx, x = 0f, z = 0f, radius = 0.1f)
         assertNotNull(y)
         assertEquals(0.0f, y!!, 1e-5f)
     }
@@ -144,7 +144,7 @@ class DepthMeshCollisionTest {
         )
         val idx = intArrayOf(0, 1, 2)
         // (10, 10) is far outside the triangle and far outside the radius — must miss.
-        val y = nearestSurfaceYBelow(pos, idx, x = 10f, y = 0f, z = 10f, radius = 0.05f)
+        val y = nearestSurfaceYBelow(pos, idx, x = 10f, z = 10f, radius = 0.05f)
         assertNull(y)
     }
 
@@ -159,7 +159,7 @@ class DepthMeshCollisionTest {
         )
         val idx = intArrayOf(0, 1, 2)
         // At the centroid the interpolated Y should average to 0.5.
-        val y = nearestSurfaceYBelow(pos, idx, x = 0f, y = 5f, z = -1f / 3f, radius = 0.1f)
+        val y = nearestSurfaceYBelow(pos, idx, x = 0f, z = -1f / 3f, radius = 0.1f)
         assertNotNull(y)
         assertEquals(0.5f, y!!, 1e-4f)
     }
@@ -175,7 +175,7 @@ class DepthMeshCollisionTest {
             -2f, 1f, -2f, 2f, 1f, -2f, 0f, 1f, 2f,
         )
         val idx = intArrayOf(0, 1, 2, 3, 4, 5)
-        val y = nearestSurfaceYBelow(pos, idx, x = 0f, y = 5f, z = 0f, radius = 0.05f)
+        val y = nearestSurfaceYBelow(pos, idx, x = 0f, z = 0f, radius = 0.05f)
         assertNotNull(y)
         assertEquals(1.0f, y!!, 1e-4f)
     }
@@ -183,7 +183,7 @@ class DepthMeshCollisionTest {
     @Test
     fun `empty indices returns null`() {
         val pos = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
-        val y = nearestSurfaceYBelow(pos, IntArray(0), x = 0f, y = 5f, z = 0f, radius = 0.1f)
+        val y = nearestSurfaceYBelow(pos, IntArray(0), x = 0f, z = 0f, radius = 0.1f)
         assertNull(y)
     }
 
@@ -197,7 +197,7 @@ class DepthMeshCollisionTest {
         )
         val idx = intArrayOf(0, 1, 2)
         // No exception, no crash; just nothing under the query.
-        val y = nearestSurfaceYBelow(pos, idx, x = 0.5f, y = 5f, z = 0f, radius = 0.05f)
+        val y = nearestSurfaceYBelow(pos, idx, x = 0.5f, z = 0f, radius = 0.05f)
         assertNull(y)
     }
 
@@ -213,7 +213,7 @@ class DepthMeshCollisionTest {
         // Triangle 0 is valid; triangle 1 references vertex index 99 which is out of bounds.
         val idx = intArrayOf(0, 1, 2, 99, 100, 101)
         // Must not crash — malformed triangle is skipped, valid triangle is still considered.
-        val y = nearestSurfaceYBelow(pos, idx, x = 0.25f, y = 5f, z = 0.25f, radius = 0.1f)
+        val y = nearestSurfaceYBelow(pos, idx, x = 0.25f, z = 0.25f, radius = 0.1f)
         assertNotNull(y)
         assertEquals(0f, y!!, 1e-5f)
     }
@@ -223,7 +223,7 @@ class DepthMeshCollisionTest {
         val pos = floatArrayOf(0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 1f)
         // Single triangle with one negative index — must be skipped, return null.
         val idx = intArrayOf(-1, 1, 2)
-        val y = nearestSurfaceYBelow(pos, idx, x = 0.25f, y = 5f, z = 0.25f, radius = 0.1f)
+        val y = nearestSurfaceYBelow(pos, idx, x = 0.25f, z = 0.25f, radius = 0.1f)
         assertNull(y)
     }
 
@@ -237,7 +237,7 @@ class DepthMeshCollisionTest {
             0f, 0f, 1f,
         )
         val idx = intArrayOf(0, 1, 2)
-        val y = nearestSurfaceYBelow(pos, idx, x = 1.04f, y = 5f, z = 0f, radius = 0.05f)
+        val y = nearestSurfaceYBelow(pos, idx, x = 1.04f, z = 0f, radius = 0.05f)
         assertNotNull(y)
         // The fallback picks the highest vertex of the triangle (0.5).
         assertEquals(0.5f, y!!, 1e-4f)
