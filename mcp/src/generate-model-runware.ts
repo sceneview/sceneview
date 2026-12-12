@@ -258,7 +258,12 @@ export async function generateWithTrellis(options: {
   let finalPoll = false;
 
   for (;;) {
-    const poll = await post(options.apiKey, [{ taskType: "getResponse", taskUUID }], deadline, "poll");
+    const poll = await post(
+      options.apiKey,
+      [{ taskType: "getResponse", taskUUID }],
+      deadline,
+      "poll"
+    );
     if (!poll.ok) {
       // A key that stops working is final; other hiccups are retried until the deadline.
       if (poll.error.code === "unauthorized") return poll.error;
