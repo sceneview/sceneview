@@ -53,8 +53,9 @@ class MeshyCaptureRoutingTest {
         val entry = ALL_DEMOS.single { it.id == "meshy-voyage" }
         assertTrue(entry.isArDemo)
         assertFalse(entry.opensCameraOnEntry)
-        // No preview until the reel provides a real capture (DEMO_IMAGES.md handoff).
-        assertNull(DemoPreviews.resourceFor(entry.id))
+        // The Pixel 4a capture from the reel's AR take, the same camera image in both themes.
+        assertEquals(R.drawable.preview_meshy_voyage, DemoPreviews.resourceFor(entry.id))
+        assertEquals(R.drawable.preview_meshy_voyage, DemoPreviews.resourceFor(entry.id, dark = true))
     }
 
     @Test
