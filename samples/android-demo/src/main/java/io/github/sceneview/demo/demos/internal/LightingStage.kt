@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
@@ -288,7 +290,7 @@ object LightingStage {
      */
     data class EnvironmentOption(
         val id: String,
-        val label: String,
+        @androidx.annotation.StringRes val label: Int,
         val file: String,
         val swatchTop: Color,
         val swatchBottom: Color,
@@ -298,35 +300,35 @@ object LightingStage {
     val environments: List<EnvironmentOption> = listOf(
         EnvironmentOption(
             id = "studio",
-            label = "Studio",
+            label = R.string.demo_materials_env_studio,
             file = DemoSubjects.lighting.environmentPath(),
             swatchTop = Color(0xFFF2EFE8),
             swatchBottom = Color(0xFF6E6A63),
         ),
         EnvironmentOption(
             id = "studio-warm",
-            label = "Warm studio",
+            label = R.string.ui_warm_studio,
             file = requireNotNull(DemoSubjects.lighting.environment?.alternate),
             swatchTop = Color(0xFFFFE7C2),
             swatchBottom = Color(0xFF4A3B2C),
         ),
         EnvironmentOption(
             id = "cloudy",
-            label = "Overcast",
+            label = R.string.ui_overcast,
             file = "environments/outdoor_cloudy_2k.hdr",
             swatchTop = Color(0xFFD6DEE8),
             swatchBottom = Color(0xFF7C8794),
         ),
         EnvironmentOption(
             id = "garden",
-            label = "Garden",
+            label = R.string.ui_garden,
             file = "environments/chinese_garden_2k.hdr",
             swatchTop = Color(0xFFBFD4C4),
             swatchBottom = Color(0xFF4A5A46),
         ),
         EnvironmentOption(
             id = "sunset",
-            label = "Sunset",
+            label = R.string.demo_materials_env_sunset,
             // A real sunset (#4052). `sunset_2k.hdr` is an overcast seascape despite its name.
             file = "environments/sky_on_fire_2k.hdr",
             swatchTop = Color(0xFFFFB874),
@@ -334,14 +336,14 @@ object LightingStage {
         ),
         EnvironmentOption(
             id = "rooftop-night",
-            label = "Rooftop",
+            label = R.string.ui_rooftop,
             file = "environments/rooftop_night_2k.hdr",
             swatchTop = Color(0xFF3C4A6B),
             swatchBottom = Color(0xFF14171F),
         ),
         EnvironmentOption(
             id = "night-sky",
-            label = "Night sky",
+            label = R.string.ui_night_sky_2,
             file = "environments/night_sky_2k.hdr",
             swatchTop = Color(0xFF1B2340),
             swatchBottom = Color(0xFF0B0F16),
@@ -381,14 +383,14 @@ object LightingStage {
     }
 
     /** Short name of the period an hour falls in — the Sun rig's live readout. */
-    fun periodLabel(hour: Float): String = when {
-        hour < NIGHT_END_HOUR -> "Night"
-        hour < GOLDEN_MORNING_END_HOUR -> "Sunrise"
-        hour < 11f -> "Morning"
-        hour < 14f -> "Midday"
-        hour < GOLDEN_EVENING_START_HOUR -> "Afternoon"
-        hour < NIGHT_START_HOUR -> "Golden hour"
-        else -> "Night"
+    fun periodLabel(hour: Float, strings: DemoStrings): String = when {
+        hour < NIGHT_END_HOUR -> strings.get(R.string.demo_materials_env_night)
+        hour < GOLDEN_MORNING_END_HOUR -> strings.get(R.string.ui_sunrise)
+        hour < 11f -> strings.get(R.string.ui_morning)
+        hour < 14f -> strings.get(R.string.ui_midday)
+        hour < GOLDEN_EVENING_START_HOUR -> strings.get(R.string.ui_afternoon)
+        hour < NIGHT_START_HOUR -> strings.get(R.string.ui_golden_hour)
+        else -> strings.get(R.string.demo_materials_env_night)
     }
 
     /**
@@ -514,7 +516,7 @@ object LightingStage {
 
     /** A key-light colour, as both the UI swatch and the linear RGB Filament is given. */
     data class LightColor(
-        val label: String,
+        @androidx.annotation.StringRes val label: Int,
         val swatch: Color,
         val r: Float,
         val g: Float,
@@ -527,21 +529,21 @@ object LightingStage {
      * a linear colour, and the swatch beside it is the sRGB the user sees.
      */
     val keyColors: List<LightColor> = listOf(
-        LightColor("Neutral", Color(0xFFFFF6E8), 1f, 0.97f, 0.92f),
-        LightColor("Tungsten", Color(0xFFFFC169), 1f, 0.78f, 0.45f),
-        LightColor("Daylight", Color(0xFFCFE0FF), 0.72f, 0.83f, 1f),
-        LightColor("Magenta", Color(0xFFFF8FD0), 1f, 0.48f, 0.78f),
+        LightColor(R.string.ui_neutral, Color(0xFFFFF6E8), 1f, 0.97f, 0.92f),
+        LightColor(R.string.ui_tungsten, Color(0xFFFFC169), 1f, 0.78f, 0.45f),
+        LightColor(R.string.ui_daylight, Color(0xFFCFE0FF), 0.72f, 0.83f, 1f),
+        LightColor(R.string.ui_magenta, Color(0xFFFF8FD0), 1f, 0.48f, 0.78f),
     )
 
     // ── Fog presets ──────────────────────────────────────────────────────────────────────────
 
     /** A fog colour preset for the Frame section. */
-    data class FogColor(val label: String, val color: Color)
+    data class FogColor(@androidx.annotation.StringRes val label: Int, val color: Color)
 
     val fogColors: List<FogColor> = listOf(
-        FogColor("Mist", Color(0xFFCCDDFF)),
-        FogColor("Warm haze", Color(0xFFFFDDAA)),
-        FogColor("Smoke", Color(0xFF8A8F98)),
+        FogColor(R.string.ui_mist, Color(0xFFCCDDFF)),
+        FogColor(R.string.ui_warm_haze, Color(0xFFFFDDAA)),
+        FogColor(R.string.ui_smoke, Color(0xFF8A8F98)),
     )
 
     // ── Intensities ──────────────────────────────────────────────────────────────────────────

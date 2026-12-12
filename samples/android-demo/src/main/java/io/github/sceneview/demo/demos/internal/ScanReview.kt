@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
 import io.github.sceneview.math.Position
 import java.util.Locale
 import kotlin.math.abs
@@ -240,44 +242,44 @@ class ScanFixWatch(val zone: RescanZone, val baseline: Float, private val starte
 }
 
 /** The review's words, English as the capture's other lines ([ScanCopy]). */
-object ScanReviewCopy {
-    const val CHECKING = "Checking for parts you missed…"
-    const val CLEAR_TITLE = "Nothing left to fix"
-    const val CLEAR_DETAIL = "Walls and floor are covered. Tap ${CaptureChrome.BUILD_MODEL}, or keep scanning to add more."
-    const val NEXT_PART = "Next part"
+class ScanReviewCopy(private val strings: DemoStrings) {
+    val CHECKING: String get() = strings.get(R.string.ui_checking_for_parts_you_missed)
+    val CLEAR_TITLE: String get() = strings.get(R.string.ui_nothing_left_to_fix)
+    val CLEAR_DETAIL: String get() = strings.get(R.string.ui_walls_and_floor_are_covered_tap_1_s_or_keep_scanning_to_add_more , CaptureCopy(strings).BUILD_MODEL)
+    val NEXT_PART: String get() = strings.get(R.string.ui_next_part)
 
     /** Parts a fix was tried on and that came back: as good as this capture gets there. */
     fun setAside(count: Int): String = if (count == 1) {
-        "1 part you fixed still looks thin: this is as far as it goes."
+        strings.get(R.string.ui_1_part_you_fixed_still_looks_thin_this_is_as_far_as_it_goes)
     } else {
-        "$count parts you fixed still look thin: this is as far as they go."
+        strings.get(R.string.ui_1_s_parts_you_fixed_still_look_thin_this_is_as_far_as_they_go , count)
     }
 
     /** Fix now's spoken label: "Fix part 1 of 2, Missing wall". */
     fun fixLabel(zone: RescanZone, index: Int, count: Int): String =
-        "Fix part ${index + 1} of $count, ${kindOf(zone.kind)}"
+        strings.get(R.string.ui_fix_part_1_s_of_2_s_3_s , index + 1, count, kindOf(zone.kind))
 
     private fun kindOf(kind: RescanKind) = when (kind) {
-        RescanKind.MissingWall -> "Missing wall"
-        RescanKind.FloorHole -> "Hole in the floor"
-        RescanKind.LowDensity -> "Sparse area"
+        RescanKind.MissingWall -> strings.get(R.string.scan_rescan_missing_wall)
+        RescanKind.FloorHole -> strings.get(R.string.scan_rescan_floor_hole)
+        RescanKind.LowDensity -> strings.get(R.string.scan_rescan_low_density)
     }
-    const val FIX_NOW = "Fix now"
-    const val BUILD_ANYWAY = "Build anyway"
+    val FIX_NOW: String get() = strings.get(R.string.ui_fix_now)
+    val BUILD_ANYWAY: String get() = strings.get(R.string.ui_build_anyway)
 
     /** "2 parts to fix before you leave". */
     fun title(count: Int): String =
-        if (count == 1) "1 part to fix before you leave" else "$count parts to fix before you leave"
+        if (count == 1) strings.get(R.string.ui_1_part_to_fix_before_you_leave) else strings.get(R.string.ui_1_s_parts_to_fix_before_you_leave , count)
 
     /** What [zone] is, short, as the result's list names it: "Missing wall · 1.2 m". */
     fun part(zone: RescanZone): String =
-        "${kindOf(zone.kind)} · ${metres(zone.size)} ${if (zone.kind == RescanKind.MissingWall) "m" else "m²"}"
+        strings.get(R.string.ui_1_s_2_s_3_s_2 , kindOf(zone.kind), metres(zone.size), if (zone.kind == RescanKind.MissingWall) "m" else "m²")
 
     /** "Part 1 of 2 · Missing wall · 1.2 m". */
     fun focus(zone: RescanZone, index: Int, count: Int): String =
-        if (count == 1) part(zone) else "Part ${index + 1} of $count · ${part(zone)}"
+        if (count == 1) part(zone) else strings.get(R.string.ui_part_1_s_of_2_s_3_s , index + 1, count, part(zone))
 
     private fun metres(value: Float): String = String.format(Locale.ROOT, "%.1f", (value * TENTHS).roundToInt() / TENTHS)
 
-    private const val TENTHS = 10f
+    private val TENTHS = 10f
 }

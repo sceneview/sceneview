@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_plane_grid_preview_title">Aperçu de la grille du plan AR</string>
+    <string name="demo_plane_grid_preview_subtitle">La surface AR marque sur une surface statique — aucune caméra n\'est nécessaire</string>
+    <string name="plane_grid_preview_floor">Étage</string>
+    <string name="plane_grid_preview_wall">Mur</string>
+    <string name="plane_grid_preview_ceiling">Plafond</string>
+    <string name="plane_grid_preview_bright_background">Fond clair (extérieur)</string>
+    <string name="plane_grid_preview_tilt">Inclinaison de la surface</string>
+</resources>

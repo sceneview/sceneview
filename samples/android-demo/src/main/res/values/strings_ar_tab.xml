@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ar_tab_camera_hint">AR demos ask for camera permission when you open them</string>
+    <string name="ar_tab_labs">Labs</string>
+</resources>

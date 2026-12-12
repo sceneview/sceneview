@@ -1,11 +1,13 @@
 {#-
   mkdocs-material 9.8.2 partials/nav.html (the version pinned in
-  .github/workflows/requirements/docs.txt), with one addition: the sponsors slot after the
-  list. Inside the primary nav it sits at the foot of the sidebar on wide screens and stays
-  pinned under the scrolling list in the mobile drawer. Re-copy on a Material upgrade.
+  .github/workflows/requirements/docs.txt), with the sponsors slot and an
+  ancestor highlight for changelog version pages. Re-copy on a Material upgrade.
 -#}
 {% import "partials/nav-item.html" as item with context %}
 {% set class = "md-nav md-nav--primary" %}
+{% if page and page.parent and page.parent.is_page and page.parent.file.src_uri == "changelog.md" %}
+  {% set class = class ~ " md-nav--changelog-version" %}
+{% endif %}
 {% if "navigation.tabs" in features %}
   {% set class = class ~ " md-nav--lifted" %}
 {% endif %}

@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -55,6 +56,7 @@ internal fun HomeScene(
     active: Boolean,
     onSamples: () -> Unit,
     visible: Boolean = true,
+    chromeState: HomeChromeState? = null,
     viewer: @Composable (Lifecycle) -> Unit = { lifecycle ->
         SampleTelemetry("model-viewer", source = OpenSource.HomeScene, countsAsVisit = false, lifecycleOverride = lifecycle) {
             ModelViewerDemo(onBack = {}, homeState = state, onSamples = onSamples, homeLifecycle = lifecycle)
@@ -62,39 +64,39 @@ internal fun HomeScene(
     },
 ) {
     val lifecycle = rememberHomeSceneLifecycle(visible)
-    Box(Modifier.fillMaxSize().testTag("home-model-viewer")
-        .then(if (visible) Modifier else Modifier.clearAndSetSemantics {})) {
-        if (active) {
-            viewer(lifecycle)
-        } else {
-            // Same chrome while Navigation owns the transition, without a second live engine.
-            DemoScaffold(
-                title = stringResource(R.string.demo_model_viewer_screen_title),
-                onBack = {},
-                onSamples = onSamples,
-                modeSwitch = null,
-                qaCleanHomeFrame = DemoSettings.qaCleanHomeFrame,
-                hasScene = false,
-                bottomOverlay = if (!state.gestureSeen) {{
-                    Text(
-                        stringResource(R.string.home_scene_gesture_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = LocalStageChrome.current.onGlassMuted,
-                        modifier = Modifier.testTag("home-scene-gesture-hint"),
-                    )
-                }} else null,
-                themedStage = true,
-                dock = listOf(
-                    DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {}),
-                    DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {}),
-                    DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.demo_settings_reset), {}),
-                ).let { items ->
-                    if (state.animationNames.isEmpty()) items else items.toMutableList().apply {
-                        add(2, DockItem(Icons.Outlined.PlayCircle, "Animate", {}))
-                    }
-                },
-                dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}, enabled = state.arSupported != false && state.selectedModel.assetPath != null, inlineLabel = true),
-            ) { HomeScenePoster(presented = false, frame = state.posterFrame(showroomIsDark())) }
+    CompositionLocalProvider(LocalHomeChromeState provides chromeState) {
+        Box(Modifier.fillMaxSize().testTag("home-model-viewer")
+            .then(if (visible) Modifier else Modifier.clearAndSetSemantics {})) {
+            if (active) {
+                viewer(lifecycle)
+            } else {
+                // Same chrome while Navigation owns the transition, without a second live engine.
+                DemoScaffold(
+                    title = stringResource(R.string.demo_model_viewer_screen_title),
+                    onBack = {},
+                    onSamples = onSamples,
+                    modeSwitch = null,
+                    qaCleanHomeFrame = DemoSettings.qaCleanHomeFrame,
+                    hasScene = false,
+                    bottomOverlay = if (!state.gestureSeen) {{
+                        Text(
+                            stringResource(R.string.home_scene_gesture_hint),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = LocalStageChrome.current.onGlassMuted,
+                            modifier = Modifier.testTag("home-scene-gesture-hint"),
+                        )
+                    }} else null,
+                    themedStage = true,
+                    dock = listOf(
+                        DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {}),
+                        DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {}),
+                        DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {},
+                            enabled = state.animationNames.isNotEmpty(), caption = homeAnimateCaption()),
+                        DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.demo_settings_reset), {}),
+                    ),
+                    dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}, enabled = state.arSupported != false && state.selectedModel.assetPath != null, inlineLabel = true),
+                ) { HomeScenePoster(presented = false, frame = state.posterFrame(showroomIsDark())) }
+            }
         }
     }
 }

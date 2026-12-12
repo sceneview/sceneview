@@ -59,6 +59,8 @@ abstract class DependencyResolutionDiagnostics implements FlowAction<DependencyR
             def prefixes = [
                 'repo.maven.apache.org': '/maven2/',
                 'repo1.maven.org': '/maven2/',
+                'maven-central.storage-download.googleapis.com': '/maven2/',
+                'plugins.gradle.org': '/m2/',
                 'dl.google.com': '/dl/android/maven2/',
                 'maven.google.com': '/'
             ]
@@ -90,7 +92,7 @@ abstract class DependencyResolutionDiagnostics implements FlowAction<DependencyR
                 URI uri = repositoryUri(match.toString())
                 if (uri != null) {
                     urls.add(uri.toString())
-                    String path = uri.path.replaceFirst('^/(dl/)?android/maven2/', '').replaceFirst('^/maven2/', '').replaceFirst('^/', '')
+                    String path = uri.path.replaceFirst('^/(dl/)?android/maven2/', '').replaceFirst('^/(maven2|m2)/', '').replaceFirst('^/', '')
                     def parts = path.split('/')
                     if (parts.length >= 4) addModule(modules, parts[0..-4].join('.'), parts[-3], parts[-2])
                 }

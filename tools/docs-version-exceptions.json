@@ -149,9 +149,9 @@
   {
     "file": "docs/docs/end-of-life.md",
     "line": 8,
-    "version": "4.69.7",
+    "version": "4.69.8",
     "reason": "Frozen package or demo release, November 2026; source: DEPRECATION.md.",
-    "context": "The Apple demo app separately ended at 4.69.7. Existing installations keep working."
+    "context": "The Apple demo app separately ended at 4.69.8. Existing installations keep working."
   },
   {
     "file": "docs/docs/migration.md",
@@ -439,13 +439,6 @@
     "version": "2.4.21",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
     "context": "| Kotlin | **2.3** or newer | SceneView is compiled with Kotlin 2.4.21; a 2.3 compiler reads its metadata, 2.2 refuses it. |"
-  },
-  {
-    "file": "docs/docs/quickstart.md",
-    "line": 34,
-    "version": "4.18.0",
-    "reason": "Pinned SceneView compatibility release for the older AGP 8 / compileSdk 36 toolchain.",
-    "context": "**Older toolchain?** If the app cannot move to compileSdk 37 / AGP 9 yet (AGP 8.x, compileSdk 36, Kotlin 2.2, JVM target 17), use SceneView **4.18.0**: the newest release that builds there, with the same API as above. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation. The floor comes from Filament 1.76+ and Compose 1.12, which themselves declare `minCompileSdk=37`."
   },
   {
     "file": "docs/docs/recipes/android-mobile-jetpack-xr-bridge.md",
@@ -1769,5 +1762,26 @@
     "version": "2.3.0",
     "reason": "Google Play 16 KB page-size deadline: the last releases that pull a 4 KB-aligned Filament, and the first aligned one.",
     "context": "2.3.0 and every later release are 16 KB aligned. If your app is on 2.2.x or older, move to"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 49,
+    "version": "4.34.0",
+    "reason": "Pinned SceneView compatibility release for the compileSdk 36 / AGP 8.9 toolchain, built in CI by consumer-floor.yml.",
+    "context": "**Older toolchain?** On compileSdk 36 with AGP 8.9+, use SceneView **4.34.0** (Kotlin 2.3) or **4.18.0** (Kotlin 2.2), still with JVM target 21; both build the screens on this page, checked in CI by `consumer-floor.yml`. On Kotlin 2.1 or older, move Kotlin first. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned."
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 49,
+    "version": "4.18.0",
+    "reason": "Pinned SceneView compatibility release for the compileSdk 36 / AGP 8.9 toolchain, built in CI by consumer-floor.yml.",
+    "context": "**Older toolchain?** On compileSdk 36 with AGP 8.9+, use SceneView **4.34.0** (Kotlin 2.3) or **4.18.0** (Kotlin 2.2), still with JVM target 21; both build the screens on this page, checked in CI by `consumer-floor.yml`. On Kotlin 2.1 or older, move Kotlin first. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned."
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 49,
+    "version": "2.2.1",
+    "reason": "Historical release named as the last one that is not 16 KB aligned (Filament 1.52).",
+    "context": "**Older toolchain?** On compileSdk 36 with AGP 8.9+, use SceneView **4.34.0** (Kotlin 2.3) or **4.18.0** (Kotlin 2.2), still with JVM target 21; both build the screens on this page, checked in CI by `consumer-floor.yml`. On Kotlin 2.1 or older, move Kotlin first. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned."
   }
 ]

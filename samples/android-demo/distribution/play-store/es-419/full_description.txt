@@ -23,7 +23,7 @@ Las pantallas siguen el tema claro u oscuro del teléfono. La app está en ingl�
 
 PARA DESARROLLADORES
 
-Un modelo 3D en pantalla es un composable; colocarlo en AR, una llamada. Busca una pantalla como la que quieres crear y copia su código de GitHub a tu proyecto. SDK, ejemplos y app son de código abierto: SceneView tiene más de 1.300 estrellas en GitHub y más de 500 repositorios públicos lo declaran dependencia.
+Un modelo 3D en pantalla es un composable; colocarlo en AR, una llamada. Busca una pantalla como la que quieres crear y copia su código de GitHub a tu proyecto. SDK, ejemplos y app son de código abierto: SceneView tiene más de 1.400 estrellas en GitHub.
 
 github.com/sceneview/sceneview
 

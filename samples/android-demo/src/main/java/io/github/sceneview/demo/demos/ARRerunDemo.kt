@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -15,6 +16,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -92,6 +94,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
@@ -279,6 +282,8 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
+    val scanCopy = ScanCopy(demoStrings())
+    val scanScopeCopy = ScanScopeCopy(demoStrings())
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
@@ -324,10 +329,11 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     var sessionsVersion by remember { mutableIntStateOf(0) }
     // A scan saved after its capture screen was left (#4500) lands in the list too.
     val savedAway = RerunScanBuilds.savedAway
+    val scanStrings = demoStrings()
     val landingCache = remember { RerunLandingCache() }
     val landingLocale = LocalLocale.current.platformLocale
     val sessions by produceState<List<LandingSession>?>(null, sessionsVersion, savedAway, landingLocale) {
-        value = store.landingSessions(landingCache, landingLocale)
+        value = store.landingSessions(landingCache, landingLocale, scanStrings)
     }
     // What the landing says about the last file opened: why it did not open, or that it is opening.
     var notice by remember { mutableStateOf<String?>(null) }
@@ -342,7 +348,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     // The live model as the capture last drew it: its result opens on it, never on an empty stage.
     var scanStill by remember { mutableStateOf<ScanStill?>(null) }
     // The replay is titled after the session it shows, as the card that opened it is.
-    var scanTitle by remember { mutableStateOf(ScanCopy.REPLAY_TITLE) }
+    var scanTitle by remember { mutableStateOf(scanCopy.REPLAY_TITLE) }
     // The scan's own files, for the export sheet; the sample's are read from the assets there.
     var scanPack by remember { mutableStateOf<RerunCapturePack?>(null) }
     // A part of the open scan scanned again (#4736): for the live screen it was started for only.
@@ -424,7 +430,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     var dollhouseReturn by remember { mutableStateOf(if (startInDollhouse) null else RerunScreen.Landing) }
     var dollhouseRequest by remember { mutableStateOf<String?>(null) }
     var dollhouseMedia by remember { mutableStateOf<RerunReplayMedia?>(null) }
-    var dollhouseTitle by remember { mutableStateOf(ScanCopy.REPLAY_TITLE) }
+    var dollhouseTitle by remember { mutableStateOf(scanCopy.REPLAY_TITLE) }
     var dollhouseFailed by remember { mutableStateOf(false) }
     // Record, opened from the dollhouse's empty state, comes back to it with the new room.
     var recordingForDollhouse by remember { mutableStateOf(false) }
@@ -638,7 +644,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
                 kept -> Unit
                 else -> {
                     toLanding()
-                    notice = ScanCopy.OPEN_FAILED
+                    notice = scanCopy.OPEN_FAILED
                 }
             }
         }
@@ -655,8 +661,8 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
             result
                 .onSuccess { openStored(it.id, it.title, it.scope) }
                 .onFailure { failure ->
-                    notice = (failure as? RerunImportFailure)?.let { ScanCopy.importFailure(it, it.message.orEmpty()) }
-                        ?: ScanCopy.OPEN_FAILED
+                    notice = (failure as? RerunImportFailure)?.let { scanCopy.importFailure(it, it.message.orEmpty()) }
+                        ?: scanCopy.OPEN_FAILED
                 }
         }
         Unit
@@ -702,7 +708,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
             rooms.forEach { capture ->
                 val opened = loadRerunSession(capture()) ?: return@LaunchedEffect
                 val number = home.nextNumber
-                home = home.add(null, "${ScanScopeCopy.label(ScanScope.Home, number)} · $QA_PLAN_TITLE")
+                home = home.add(null, "${scanScopeCopy.label(ScanScope.Home, number)} · $QA_PLAN_TITLE")
                 // One survey at a time: each holds its own grid (#4675).
                 home = home.measured(number, withContext(Dispatchers.Default) { surveyOf(opened) })
             }
@@ -852,7 +858,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
                     // A room of the home still open joins its summary, measured as any other.
                     if (scan != null && homeOf != null && homeOf == home.id) onRoomSaved(scan, title, id)
                 },
-                onSaveFailedAway = { notice = ScanCopy.SAVE_FAILED_AWAY },
+                onSaveFailedAway = { notice = scanCopy.SAVE_FAILED_AWAY },
                 onFinishHome = { screen = RerunScreen.Home },
                 engine = engine,
                 modelLoader = modelLoader,
@@ -911,7 +917,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
         }
         RerunScreen.Model -> RerunModelScreen(
             source = modelSource,
-            title = if (showingScan) scanTitle else ScanCopy.REPLAY_TITLE,
+            title = if (showingScan) scanTitle else scanCopy.REPLAY_TITLE,
             store = store.takeIf { scanId != null },
             id = scanId,
             onModel = { resultModel = it },
@@ -973,12 +979,12 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
                 )
                 // QA: the synthetic room's model, and no recording to go with it.
                 onModel && modelSource is RerunModelSource.Synthetic ->
-                    RerunExportSource(title = ScanCopy.REPLAY_TITLE, model = model?.let { { it } })
+                    RerunExportSource(title = scanCopy.REPLAY_TITLE, model = model?.let { { it } })
                 // The bundled room replay exports its own recording.
                 else -> {
                     val appContext = context.applicationContext
                     RerunExportSource(
-                        title = ScanCopy.SAMPLE_TITLE,
+                        title = scanCopy.SAMPLE_TITLE,
                         capture = { sampleCapturePack(appContext) },
                         model = model?.takeIf { onModel }?.let { { it } },
                         scope = ScanScope.Room,
@@ -1084,10 +1090,11 @@ private fun RerunReplayScreen(
     modelLoader: ModelLoader,
     materialLoader: MaterialLoader,
 ) {
+    val scanCopy = ScanCopy(demoStrings())
     val thumbnails = remember(media) { media?.thumbnails?.mapValues { it.value.asImageBitmap() }.orEmpty() }
     // The object tapped in the 3D view or the map is still the one picked back from the Camera view.
     val selection = remember(media) { ScanSelection() }
-    val title = if (isScan) scanTitle else ScanCopy.SAMPLE_TITLE
+    val title = if (isScan) scanTitle else scanCopy.SAMPLE_TITLE
     // The stage the chrome really leaves, measured on screen: the room is fitted between the
     // header above and the timeline bar below, whatever the phone or the font scale. A phone on
     // its side has no height to give a row under the room: the bar stands in the top corner,
@@ -1163,7 +1170,7 @@ private fun RerunReplayScreen(
     // The session on screen as open files: .rrd, .glb and .ply, written on the phone.
     val export = DockItem(
         icon = Icons.Rounded.IosShare,
-        label = RerunExportFormat.DOCK_LABEL,
+        label = stringResource(RerunExportFormat.DOCK_LABEL),
         caption = RerunExportFormat.DOCK_CAPTION,
         onClick = onExport,
         enabled = media != null,
@@ -1176,7 +1183,7 @@ private fun RerunReplayScreen(
             RerunSheet { RerunLayersSection(session) }
         },
         firstFrameRendered = readyState,
-        loadingLabel = if (isScan) ScanCopy.LOADING else RERUN_REPLAY_LOADING,
+        loadingLabel = if (isScan) scanCopy.LOADING else RERUN_REPLAY_LOADING,
         themedStage = true,
         // The room has the screen (#4379): a tap on the stage hides the header, the timeline and
         // the dock, and another brings them back.
@@ -1253,7 +1260,7 @@ private fun RerunReplayScreen(
         dock = listOfNotNull(
             DockItem(
                 icon = Icons.Rounded._3dRotation,
-                label = "3D view",
+                label = stringResource(R.string.ui_3d_view),
                 caption = "3D",
                 onClick = { if (mode == RerunMode.Scene) orbit.recenter() else onMode(RerunMode.Scene) },
                 selected = mode == RerunMode.Scene,
@@ -1262,15 +1269,15 @@ private fun RerunReplayScreen(
             // what the 3D view's orbit already shows (#4683). An outdoor area keeps it (#4720).
             DockItem(
                 icon = Icons.Rounded.Map,
-                label = "Map view",
-                caption = "Map",
+                label = stringResource(R.string.ui_map_view),
+                caption = stringResource(R.string.ui_map),
                 onClick = { onMode(RerunMode.Map) },
                 selected = mode == RerunMode.Map,
             ).takeIf { mapsGround },
             DockItem(
                 icon = Icons.Rounded.Movie,
-                label = "Camera frames",
-                caption = "Camera",
+                label = stringResource(R.string.ui_camera_frames),
+                caption = stringResource(R.string.demo_mode_camera),
                 onClick = { onMode(RerunMode.Camera) },
                 selected = mode == RerunMode.Camera,
             ),
@@ -1393,7 +1400,7 @@ private fun RerunSheet(head: (@Composable () -> Unit)? = null) {
         Spacer(Modifier.size(Space.md))
     }
     Text(
-        text = RERUN_REPLAY_INTRO,
+        text = stringResource(RERUN_REPLAY_INTRO),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -1473,7 +1480,9 @@ private fun RerunLiveScreen(
     /** A part of a scan scanned again (#4736): guided live, merged into a copy of the scan on save. */
     rescan: RescanTarget? = null,
 ) {
+    val scanScopeCopy = ScanScopeCopy(demoStrings())
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     // #4500: a scan being saved outlives this screen. The capture's own work runs in a scope kept
     // until its save is done, and the save itself in the process's (RerunScanBuilds).
@@ -1703,6 +1712,7 @@ private fun RerunLiveScreen(
         }
     }
     val status = rerunStatusUx(
+        strings = demoStrings(),
         isConnected = isConnected,
         eventsSent = eventCount,
         eventsPerSecond = if (qaConnected) QA_EVENTS_PER_SECOND else eventsPerSec,
@@ -1844,7 +1854,7 @@ private fun RerunLiveScreen(
                 return@launch
             }
             val pack = built.getOrNull()?.also {
-                if (builtPack == null) builtTitle = recordingTitle(now, scanScope, roomNumber)
+                if (builtPack == null) builtTitle = recordingTitle(appContext.resources.demoStrings(), now, scanScope, roomNumber, java.util.Locale.getDefault())
                 builtPack = it
             }
             if (pack == null) {
@@ -2127,7 +2137,7 @@ private fun RerunLiveScreen(
                 seconds = scan?.elapsedSeconds() ?: qaLong?.shownSeconds ?: stats.duration,
                 // The floor an object's scan or a cupboard's covers says nothing of them: their time only.
                 floorSquareMetres = scanCoverage.coveredSquareMetres.takeIf { !scanScope.closeUp },
-                label = ScanScopeCopy.label(scanScope, roomNumber),
+                label = scanScopeCopy.label(scanScope, roomNumber),
                 recording = recording && phase == ScanPhase.Scanning,
             )
         },
@@ -2385,22 +2395,22 @@ private fun RerunLiveScreen(
                     result = result,
                     onDismiss = { shareResult = null },
                     onCopyPath = { path ->
-                        copyToClipboard(context, "Path", path)
-                        Toast.makeText(context, "Path copied", Toast.LENGTH_SHORT).show()
+                        copyToClipboard(context, resources.getString(R.string.ui_path), path)
+                        Toast.makeText(context, resources.getString(R.string.ui_path_copied), Toast.LENGTH_SHORT).show()
                     },
                     onCopyUrl = { url ->
-                        copyToClipboard(context, "Viewer URL", url)
-                        Toast.makeText(context, "Viewer URL copied", Toast.LENGTH_SHORT).show()
+                        copyToClipboard(context, resources.getString(R.string.ui_viewer_url), url)
+                        Toast.makeText(context, resources.getString(R.string.ui_viewer_url_copied), Toast.LENGTH_SHORT).show()
                     },
                     onShare = onShare@{ url ->
                         if (url.isNullOrBlank()) return@onShare
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, url)
-                            putExtra(Intent.EXTRA_SUBJECT, "AR session — SceneView")
+                            putExtra(Intent.EXTRA_SUBJECT, resources.getString(R.string.ui_ar_session_sceneview))
                         }
                         context.startActivity(
-                            Intent.createChooser(intent, "Share AR session")
+                            Intent.createChooser(intent, resources.getString(R.string.ui_share_ar_session))
                         )
                     },
                 )
@@ -2479,7 +2489,7 @@ private fun DemoBottomOverlayScope.RerunCameraBottomOverlay(
     // #3831): with no computer attached a save can only fail, and the status card
     // already says so without an error-toned banner.
     if (BuildConfig.DEBUG && rerunShowsSaveAction(isConnected = isConnected, sharing = sharing)) {
-        val saveUx = rerunSaveActionUx(sharing = sharing, isConnected = isConnected)
+        val saveUx = rerunSaveActionUx(demoStrings(), sharing = sharing, isConnected = isConnected)
         SceneActionBar(
             SceneAction(
                 label = saveUx.label,
@@ -2505,7 +2515,7 @@ private fun RerunSetupSection() {
         )
         // What streaming does, under its own heading: it is the advanced path, not the demo.
         Text(
-            text = RERUN_INTRO,
+            text = stringResource(RERUN_INTRO),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -2517,7 +2527,7 @@ private fun RerunSetupSection() {
 private fun RerunSetupStepRow(number: Int, step: RerunSetupStep) {
     Row(verticalAlignment = Alignment.Top) {
         Text(
-            text = "$number.",
+            text = stringResource(R.string.ui_1_s_3 , number),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.width(Space.md + Space.xs),
@@ -2557,7 +2567,7 @@ private fun ShareResultDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(if (result.success) "Recording saved" else "Couldn't save")
+            Text(if (result.success) stringResource(R.string.ar_rec_saved_title) else stringResource(R.string.ui_couldn_t_save))
         },
         text = {
             if (result.success) {
@@ -2566,20 +2576,20 @@ private fun ShareResultDialog(
                 // Never surface the bridge's raw internal reason (e.g. "call
                 // connect() first") — map it to actionable setup copy (#2658).
                 Text(
-                    text = rerunSaveFailureMessage(result.reason),
+                    text = rerunSaveFailureMessage(demoStrings(), result.reason),
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
         },
         confirmButton = {
             if (result.success && viewerUrl != null) {
-                TextButton(onClick = { onShare(viewerUrl) }) { Text("Share link") }
+                TextButton(onClick = { onShare(viewerUrl) }) { Text(stringResource(R.string.spatial_share_link)) }
             } else {
-                TextButton(onClick = onDismiss) { Text("Close") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.demo_ar_measure_snap_close)) }
             }
         },
         dismissButton = if (result.success && viewerUrl != null) {
-            { TextButton(onClick = onDismiss) { Text("Done") } }
+            { TextButton(onClick = onDismiss) { Text(stringResource(R.string.scan_capture_done)) } }
         } else null,
     )
 }
@@ -2592,11 +2602,11 @@ private fun ShareResultBody(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         Text(
-            "${result.events} events recorded.",
+            stringResource(R.string.ui_1_s_events_recorded , result.events),
             style = MaterialTheme.typography.bodyMedium,
         )
         result.path?.let { path ->
-            Text("Saved on your computer:", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.ui_saved_on_your_computer), style = MaterialTheme.typography.labelMedium)
             Text(
                 path,
                 style = MaterialTheme.typography.bodySmall,
@@ -2605,18 +2615,14 @@ private fun ShareResultBody(
             OutlinedButton(
                 onClick = { onCopyPath(path) },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Copy path") }
+            ) { Text(stringResource(R.string.ui_copy_path)) }
         }
         Text(
-            "To view: drop the .rrd file onto sceneview.dev/rerun/.\n\n" +
-                "To share: host the file at a public HTTPS address ending in .rrd, " +
-                "with cross-origin requests (CORS) allowed. Then send " +
-                "https://sceneview.dev/rerun/?url=<encoded-public-url> " +
-                "using that address.",
+            stringResource(R.string.ui_to_view_drop_the_rrd_file_onto_sceneview_dev_rerun_n_nto_share_ho),
             style = MaterialTheme.typography.bodySmall,
         )
         rerunShareableViewerUrl(result.viewerUrl)?.let { url ->
-            Text("Hosted recording:", style = MaterialTheme.typography.labelSmall)
+            Text(stringResource(R.string.ui_hosted_recording), style = MaterialTheme.typography.labelSmall)
             Text(
                 url,
                 style = MaterialTheme.typography.bodySmall,
@@ -2625,7 +2631,7 @@ private fun ShareResultBody(
             OutlinedButton(
                 onClick = { onCopyUrl(url) },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Copy viewer URL") }
+            ) { Text(stringResource(R.string.ui_copy_viewer_url)) }
         }
     }
 }

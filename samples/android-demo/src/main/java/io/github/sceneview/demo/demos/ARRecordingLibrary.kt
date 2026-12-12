@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.R
+
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -225,17 +227,16 @@ internal fun shareRecording(context: Context, file: File): Boolean {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "video/mp4"
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, "AR recording — SceneView")
+        putExtra(Intent.EXTRA_SUBJECT, context.getString(R.string.recording_share_subject))
         putExtra(
             Intent.EXTRA_TEXT,
-            "An AR recording made with SceneView. It plays in any video app, and replays " +
-                "in AR with ARSceneView(playbackDataset = file).",
+            context.getString(R.string.recording_share_description),
         )
         // The share sheet's preview reads the clip's URI: without it, the grant misses the sheet.
         clipData = ClipData.newRawUri(file.name, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(intent, "Share AR recording"))
+    context.startActivity(Intent.createChooser(intent, context.getString(R.string.recording_share_chooser)))
     return true
 }
 

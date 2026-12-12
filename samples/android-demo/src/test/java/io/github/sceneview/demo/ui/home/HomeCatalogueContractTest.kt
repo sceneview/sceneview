@@ -14,6 +14,19 @@ class HomeCatalogueContractTest {
     private fun read(path: String) = File(source, path).readText()
 
     @Test
+    fun `the home catalogue pill counts the same device list as Samples`() {
+        val scaffold = read("DemoScaffold.kt")
+        val pill = scaffold.substringAfter("if (onSamples != null) {\n            GlassActionPill(")
+            .substringBefore("Spacer(Modifier.weight(1f))")
+        assertTrue(pill.contains("rememberListedDemos().size"))
+        assertTrue(pill.contains("pluralStringResource(R.plurals.home_all_demos, count, count)"))
+        assertFalse(pill.contains("R.string.home_samples"))
+        val root = read("ui/RootScreen.kt")
+        assertTrue(root.contains("homeDemoCatalogue(listedDemos)"))
+        assertTrue(root.contains("demos = listedDemos"))
+    }
+
+    @Test
     fun `3D and AR cards always fade into the same opaque theme surface`() {
         listOf("ui/home/HomeListRow.kt", "ui/home/DemoMediaCard.kt", "whatsnew/WhatsNewFeatureCard.kt").forEach { path ->
             val card = read(path)
@@ -23,7 +36,7 @@ class HomeCatalogueContractTest {
             }
             assertFalse("$path makes the card surface translucent", card.substringBefore("internal fun StatusChip").contains("surfaceContainer.copy(alpha"))
         }
-        assertTrue("AR must share the demo card", read("ui/ArViewTab.kt").contains("DemoMediaCard("))
+        assertTrue("AR must share the catalogue row", read("ui/ArViewTab.kt").contains("DemoListRow("))
     }
 
     @Test

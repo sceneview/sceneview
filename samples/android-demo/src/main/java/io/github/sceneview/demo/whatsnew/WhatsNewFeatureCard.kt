@@ -146,24 +146,25 @@ private fun categoryTag(category: WhatsNewCategory): Int? = when (category) {
 
 @Composable
 private fun AppUpdateThumbnail() {
+    val colors = MaterialTheme.colorScheme
     val motion = LocalMotionEnabled.current
     val phase by rememberInfiniteTransition(label = "release-orbit").animateFloat(
         initialValue = 0f, targetValue = 6.283185f,
         animationSpec = infiniteRepeatable(tween(16000, easing = LinearEasing)), label = "release-orbit-phase",
     )
-    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF172B5C), Color(0xFF10192C)))),
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(colors.primaryContainer, colors.surfaceContainer))),
         contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val radius = size.height * 0.36f
-            drawCircle(Color(0xFF36558E), radius, style = Stroke(1.dp.toPx()))
+            drawCircle(colors.outlineVariant, radius, style = Stroke(1.dp.toPx()))
             repeat(8) { index ->
                 val angle = index * 0.785398f + if (motion) phase else 0f
-                drawCircle(Color(0xFF7A9BFF), if (index % 2 == 0) 3.dp.toPx() else 1.5.dp.toPx(),
+                drawCircle(colors.primary, if (index % 2 == 0) 3.dp.toPx() else 1.5.dp.toPx(),
                     center + Offset(cos(angle), sin(angle)) * radius)
             }
         }
         Image(painterResource(R.drawable.ic_sceneview_mark), contentDescription = stringResource(R.string.news_app_preview),
-            colorFilter = ColorFilter.tint(Color(0xFF9BB7FF)),
+            colorFilter = ColorFilter.tint(colors.onPrimaryContainer),
             modifier = Modifier.size(78.dp))
     }
 }

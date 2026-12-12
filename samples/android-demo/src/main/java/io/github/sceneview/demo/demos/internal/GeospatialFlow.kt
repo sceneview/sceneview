@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -226,32 +228,32 @@ private const val ABOVE_YOU_M = 3.0
  * anchors sit on the outdoor ground — so the line says so instead of leaving the user to
  * look for a model that is under their feet.
  */
-fun DropFeedback.message(): String = when (outcome) {
-    DropOutcome.Resolving -> "Placing your anchor…"
-    DropOutcome.Anchored -> anchoredMessage()
+fun DropFeedback.message(strings: DemoStrings): String = when (outcome) {
+    DropOutcome.Resolving -> strings.get(R.string.ui_placing_your_anchor)
+    DropOutcome.Anchored -> anchoredMessage(strings)
     DropOutcome.NoDataHere -> when (mode) {
-        GeospatialAnchorMode.Terrain -> "Couldn't anchor: Google has no terrain data at this spot."
+        GeospatialAnchorMode.Terrain -> strings.get(R.string.ui_couldn_t_anchor_google_has_no_terrain_data_at_this_spot)
         GeospatialAnchorMode.Rooftop ->
-            "Couldn't anchor: Google has no building or terrain data at this spot."
+            strings.get(R.string.ui_couldn_t_anchor_google_has_no_building_or_terrain_data_at_this_sp)
     }
-    DropOutcome.NotAuthorized -> "Couldn't anchor: this app's API key isn't allowed to use Geospatial."
-    DropOutcome.Failed -> "Couldn't anchor this time. Try again in a moment."
+    DropOutcome.NotAuthorized -> strings.get(R.string.ui_geospatial_anchors_aren_t_available_in_this_build_try_again_after)
+    DropOutcome.Failed -> strings.get(R.string.ui_couldn_t_anchor_this_time_try_again_in_a_moment)
 }
 
-private fun DropFeedback.anchoredMessage(): String {
-    val distance = horizontalDistanceM ?: return "Anchor placed."
-    val away = "Anchored ${metres(distance)} away"
-    val height = heightDeltaM ?: return "$away."
+private fun DropFeedback.anchoredMessage(strings: DemoStrings): String {
+    val distance = horizontalDistanceM ?: return strings.get(R.string.ui_anchor_placed)
+    val away = strings.get(R.string.ui_anchored_1_s_away , metres(distance))
+    val height = heightDeltaM ?: return strings.get(R.string.ui_1_s_3 , away)
     return when {
         height <= -BELOW_YOU_M -> when (mode) {
-            GeospatialAnchorMode.Terrain -> "$away, ${metres(-height)} below you at street level."
-            GeospatialAnchorMode.Rooftop -> "$away, ${metres(-height)} below you."
+            GeospatialAnchorMode.Terrain -> strings.get(R.string.ui_1_s_2_s_below_you_at_street_level , away, metres(-height))
+            GeospatialAnchorMode.Rooftop -> strings.get(R.string.ui_1_s_2_s_below_you , away, metres(-height))
         }
         height >= ABOVE_YOU_M -> when (mode) {
-            GeospatialAnchorMode.Terrain -> "$away, ${metres(height)} above you."
-            GeospatialAnchorMode.Rooftop -> "$away, ${metres(height)} above you on the rooftop."
+            GeospatialAnchorMode.Terrain -> strings.get(R.string.ui_1_s_2_s_above_you , away, metres(height))
+            GeospatialAnchorMode.Rooftop -> strings.get(R.string.ui_1_s_2_s_above_you_on_the_rooftop , away, metres(height))
         }
-        else -> "$away."
+        else -> strings.get(R.string.ui_1_s_3 , away)
     }
 }
 
@@ -381,19 +383,19 @@ private fun GeospatialFrame.meterSegments(): Int = when (localization) {
 }
 
 /** The card for this frame. Only meaningful when [overlay] is [GeospatialOverlay.Status]. */
-fun GeospatialFrame.statusCard(): GeospatialStatusCard {
+fun GeospatialFrame.statusCard(strings: DemoStrings): GeospatialStatusCard {
     if (!cameraTracking) {
         // Earth cannot localize a phone ARCore is not tracking, so nothing below applies
         // yet. Also the state after a tracking loss mid-session, so the title must not
         // say "starting".
         return GeospatialStatusCard(
             indicator = GeospatialIndicator.Working,
-            title = "Sensing your surroundings…",
+            title = strings.get(R.string.ui_sensing_your_surroundings),
             accuracy = null,
             meterSegments = 0,
             meterTone = GeospatialTone.Guidance,
             coverage = null,
-            hint = "Move your phone slowly.",
+            hint = strings.get(R.string.ui_move_your_phone_slowly),
             drop = lastDrop,
         )
     }
@@ -411,31 +413,31 @@ fun GeospatialFrame.statusCard(): GeospatialStatusCard {
             GeospatialLocalization.Localized -> GeospatialIndicator.Done
         },
         title = when (localization) {
-            GeospatialLocalization.Pretracking -> "Finding your location…"
-            GeospatialLocalization.Localizing -> "Improving accuracy…"
-            GeospatialLocalization.Localized -> "Location locked"
-            GeospatialLocalization.TakingLong -> "Accuracy is still low here"
+            GeospatialLocalization.Pretracking -> strings.get(R.string.demo_ar_scene_mesh_localizing)
+            GeospatialLocalization.Localizing -> strings.get(R.string.ui_improving_accuracy)
+            GeospatialLocalization.Localized -> strings.get(R.string.ui_location_locked)
+            GeospatialLocalization.TakingLong -> strings.get(R.string.ui_accuracy_is_still_low_here)
         },
         accuracy = if (localization == GeospatialLocalization.Pretracking) {
             null
         } else {
-            accuracyLabel(horizontalAccuracyM, yawAccuracyDeg)
+            accuracyLabel(horizontalAccuracyM, yawAccuracyDeg, strings)
         },
         meterSegments = segments,
         meterTone = tone,
         coverage = when (vps) {
             VpsCoverage.Unknown, VpsCoverage.Error -> null
-            VpsCoverage.Checking -> "Checking Street View coverage…"
-            VpsCoverage.Available -> "Street View coverage here: best accuracy."
-            VpsCoverage.Unavailable -> "No Street View coverage here: GPS and compass only."
+            VpsCoverage.Checking -> strings.get(R.string.ui_checking_street_view_coverage)
+            VpsCoverage.Available -> strings.get(R.string.ui_street_view_coverage_here_best_accuracy)
+            VpsCoverage.Unavailable -> strings.get(R.string.ui_no_street_view_coverage_here_gps_and_compass_only)
         },
         hint = when (localization) {
             GeospatialLocalization.Pretracking ->
-                "Point your phone at the buildings and street around you."
+                strings.get(R.string.ui_point_your_phone_at_the_buildings_and_street_around_you)
             GeospatialLocalization.Localizing ->
-                "Go outside and slowly pan across nearby buildings."
+                strings.get(R.string.ui_go_outside_and_slowly_pan_across_nearby_buildings)
             GeospatialLocalization.TakingLong ->
-                "Geospatial works outdoors. Step outside and look at building fronts."
+                strings.get(R.string.ui_geospatial_works_outdoors_step_outside_and_look_at_building_front)
             GeospatialLocalization.Localized -> null
         },
         drop = lastDrop,
@@ -457,14 +459,14 @@ fun accuracySegments(horizontalAccuracyM: Double?, yawAccuracyDeg: Double?): Int
 }
 
 /** "±4 m position · ±9° heading", or `null` without a reading. */
-fun accuracyLabel(horizontalAccuracyM: Double?, yawAccuracyDeg: Double?): String? {
+fun accuracyLabel(horizontalAccuracyM: Double?, yawAccuracyDeg: Double?, strings: DemoStrings): String? {
     if (horizontalAccuracyM == null || yawAccuracyDeg == null) return null
     val position = if (horizontalAccuracyM < 10.0) {
         String.format(Locale.US, "%.1f", horizontalAccuracyM)
     } else {
         horizontalAccuracyM.roundToInt().toString()
     }
-    return "±$position m position · ±${yawAccuracyDeg.roundToInt()}° heading"
+    return strings.get(R.string.ui_1_s_m_position_2_s_heading , position, yawAccuracyDeg.roundToInt())
 }
 
 /**
@@ -485,16 +487,16 @@ data class GeospatialPrimaryAction(
  * appears where it was dropped at the time of the drop, because the same estimate turns
  * it into a latitude/longitude and back; low accuracy shows up as drift afterwards.
  */
-fun GeospatialFrame.primaryAction(): GeospatialPrimaryAction {
+fun GeospatialFrame.primaryAction(strings: DemoStrings): GeospatialPrimaryAction {
     val label = when (mode) {
-        GeospatialAnchorMode.Terrain -> "Drop anchor"
-        GeospatialAnchorMode.Rooftop -> "Drop on rooftop"
+        GeospatialAnchorMode.Terrain -> strings.get(R.string.ui_drop_anchor)
+        GeospatialAnchorMode.Rooftop -> strings.get(R.string.ui_drop_on_rooftop)
     }
     val ready = cameraTracking && localization != GeospatialLocalization.Pretracking && hasFix
     return GeospatialPrimaryAction(
         label = label,
         enabled = ready,
-        reason = if (ready) null else "Waiting for your location",
+        reason = if (ready) null else strings.get(R.string.ui_waiting_for_your_location),
     )
 }
 
@@ -506,13 +508,13 @@ fun GeospatialFrame.primaryAction(): GeospatialPrimaryAction {
  * Before #3832 these states left the main view saying nothing useful, with the actual
  * state only in the settings sheet as `Earth not ready (state: …)`.
  */
-fun earthErrorMessage(earthStateName: String?): String? = when (earthStateName) {
+fun earthErrorMessage(earthStateName: String?, strings: DemoStrings): String? = when (earthStateName) {
     null, "ENABLED", "ERROR_NOT_AUTHORIZED", "ERROR_RESOURCE_EXHAUSTED" -> null
     "ERROR_APK_VERSION_TOO_OLD" ->
-        "Update Google Play Services for AR to use Geospatial anchors."
+        strings.get(R.string.ui_update_google_play_services_for_ar_to_use_geospatial_anchors)
     "ERROR_GEOSPATIAL_MODE_DISABLED" ->
-        "Geospatial is turned off for this session. Leave the demo and open it again."
-    else -> "Geospatial stopped on an internal error. Leave the demo and open it again."
+        strings.get(R.string.ui_geospatial_is_turned_off_for_this_session_leave_the_demo_and_open)
+    else -> strings.get(R.string.ui_geospatial_stopped_on_an_internal_error_leave_the_demo_and_open_i)
 }
 
 /**

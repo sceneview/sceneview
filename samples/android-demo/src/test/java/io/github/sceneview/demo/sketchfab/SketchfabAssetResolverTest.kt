@@ -3,6 +3,8 @@ package io.github.sceneview.demo.sketchfab
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,9 +23,8 @@ import java.io.File
  * Unit tests for [SketchfabAssetResolver].
  *
  * All tests run offline:
- *  - `SketchfabConfig.apiKey` is `null` (no env var, no BuildConfig value) so
- *    the network path is never exercised; every `resolve` returns the bundled
- *    fallback.
+ *  - A local MockWebServer returns 404 for the proxy resolution request, so
+ *    the resolver's bundled fallback is exercised without real network access.
  *  - We use Robolectric only for `Context` + AssetManager. The default
  *    Robolectric AssetManager finds files under `src/test/resources/`,
  *    which lets us stage a synthetic GLB without touching the real
@@ -35,11 +36,14 @@ class SketchfabAssetResolverTest {
     private lateinit var context: Context
     private lateinit var resolver: SketchfabAssetResolver
     private lateinit var service: SketchfabService
+    private lateinit var proxy: MockWebServer
 
     @Before
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
-        service = SketchfabService.getInstance(context)
+        proxy = MockWebServer()
+        proxy.start()
+        service = SketchfabService(context, baseUrl = proxy.url("/v3/").toString())
         // Clear the on-disk cache between tests so the LRU pruner is
         // deterministic.
         service.cacheRoot().listFiles()?.forEach { it.deleteRecursively() }
@@ -48,23 +52,15 @@ class SketchfabAssetResolverTest {
 
     @After
     fun tearDown() {
+        proxy.close()
         service.cacheRoot().listFiles()?.forEach { it.deleteRecursively() }
     }
 
     // ─── resolve() — fallback path ─────────────────────────────────────────
 
     @Test
-    fun `resolve falls back to bundled asset when no API key`() {
-        // SketchfabConfig.apiKey is null under unit tests → resolver should
-        // never attempt a network call and always return the staged
-        // fallback file under cacheRoot()/fallback/.
-        if (SketchfabConfig.apiKey != null) {
-            // The dev machine has the env var exported. We can't safely
-            // assert the fallback path because the resolver may try the
-            // network. Skip rather than make a real round-trip from a unit
-            // test.
-            return
-        }
+    fun `resolve falls back to bundled asset when the proxy refuses the model`() {
+        proxy.enqueue(MockResponse.Builder().code(404).body("{}").build())
         val slug = SampleAssets.all.first()
         // The synthetic GLB lives in `samples/android-demo/src/main/assets/
         // models/<...>.glb` which Robolectric's asset manager picks up
@@ -77,7 +73,7 @@ class SketchfabAssetResolverTest {
             // expected error in Robolectric when the asset path is
             // missing. The fact that we hit *this* exception (not
             // `Unknown`, not a network error) proves the fallback path
-            // executed without a key.
+            // executed after the simulated proxy failure.
             assertEquals(slug.uid, e.uid)
             assertEquals(slug.fallbackBundledPath, e.bundledPath)
             return

@@ -299,7 +299,7 @@ fun ARPlacementDemo(
     // Per-demo offline indicator chip (#1152 Stage 3), reporting the ARMED row.
     //
     // For a streamed row the origin is MEASURED from the file the resolver handed back,
-    // never inferred from `SketchfabConfig.apiKey` (#2953): a key can be present and the
+    // never inferred from proxy configuration (#2953): the proxy can be configured and the
     // resolve still land on the bundled fallback — no network, aeroplane mode, a 4xx, the
     // WAF — and this chip would then claim "Streamed (cached)" over the stand-in the next
     // tap actually places. `loaded` is the FILE here, not a parsed `ModelInstance`: a tap
@@ -315,7 +315,7 @@ fun ARPlacementDemo(
     } else {
         AssetSourceProbe.of(
             resolvedFile = armedFile,
-            hasApiKey = SketchfabConfig.apiKey != null,
+            hasApiKey = SketchfabConfig.isAvailable,
             loaded = armedFile != null,
         )
     }

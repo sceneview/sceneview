@@ -17,7 +17,7 @@ object ArDepthOfFieldFragment : DemoFragment {
         subtitleRes = R.string.demo_ar_depth_of_field_subtitle,
         category = DemoCategory.UNDERSTAND,
         icon = Icons.Filled.CenterFocusStrong,
-        order = 34,
+        order = 35,
         addedIn = "4.11.2",
         updatedIn = "4.77.0",
         tags = setOf("ar", "depth", "bokeh", "focus", "portrait", "blur", "post-fx"),

@@ -28,7 +28,7 @@ test('release assembly resolves dependency and schema from VERSION_NAME and writ
     const html = fs.readFileSync(path.join(dir,'index.html'),'utf8');
     assert.ok(html.includes(`sceneview:${version}`));
     assert.ok(html.includes(`filament@${filamentWeb}`));
-    assert.match(html, /SDK EOL 4\.68\.0; demo 4\.69\.7/);
+    assert.match(html, /SDK EOL 4\.68\.0; demo 4\.69\.8/);
     const workflow = fs.readFileSync(path.resolve(fs.realpathSync(__dirname), '../.github/workflows/docs.yml'),'utf8');
     assert.ok(workflow.indexOf('run: python3 tools/prepare-site.py') < workflow.indexOf('cp -r website-static/. site/'));
   } finally {fs.rmSync(dir,{recursive:true});}
@@ -318,7 +318,7 @@ test('viewer coherence: real controls, orbit limits, home updates, compat mouse 
 });
 test('home media and main-page static content satisfy the visitor contract', () => {
   // The floor wording is the only fixed star figure allowed; it never overstates the live count.
-  for(const file of ['index.html','playground.html','docs.html','production.html','sponsors.html']) assert.doesNotMatch(read(file).replace(/more than 1,300 stars on GitHub/g,''), /Shopify|Thomas Gorisse|pricing|1,300|500\+/i);
+  for(const file of ['index.html','playground.html','docs.html','production.html','sponsors.html']) assert.doesNotMatch(read(file).replace(/more than 1,400 stars on GitHub/g,''), /Shopify|Thomas Gorisse|pricing|1,400|500\+/i);
   const home=read('index.html'); assert.equal((home.match(/<canvas\b(?![^>]*data-hero-canvas)/g)||[]).length,1);
   assert.doesNotMatch(home,/data-universe|Move the car|Walk round it|Each set downloads|Will it fit on the|Sceneform stopped|CarConcept/i);
   assert.match(home,/href="\/view.html"/);assert.match(home,/href="\/docs\/comparison\/"/);

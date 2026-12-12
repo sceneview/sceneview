@@ -6,8 +6,25 @@
 
 **Current release: SceneView 4.x** — `implementation("io.github.sceneview:sceneview:4.79.0")`
 (`io.github.sceneview:arsceneview:4.79.0` for AR). This repository was `SceneView/sceneview-android`;
-old links redirect here. Most code written for 2.x (`Scene(childNodes = …)`, `ARScene(childNodes = …)`)
-still compiles, with deprecation warnings: [upgrade to the 4.x form](https://sceneview.dev/docs/upgrading-from-2-3/).
+old links redirect here. It needs compileSdk 37, AGP 9.4+, Kotlin 2.3+ and JVM target 21; on an older
+toolchain, pick the row that matches (every row is built in CI by `consumer-floor.yml`):
+
+| Your project | SceneView |
+|---|---|
+| compileSdk 37, AGP 9.4+, Kotlin 2.3+ | the current release |
+| compileSdk 36, AGP 8.9+, Kotlin 2.3 | `4.34.0` |
+| compileSdk 36, AGP 8.9+, Kotlin 2.2 | `4.18.0` |
+| Kotlin 2.1 or older | none: move Kotlin to 2.2+ |
+
+The build errors that mean "pick another row", and their fix:
+
+- `FileAnalysisException … IllegalArgumentException: source must not be null`, or `Module was compiled with an incompatible version of Kotlin. The binary version of its metadata is 2.4.0`: Kotlin is too old for this release. Move Kotlin to 2.3, or take `4.18.0` on Kotlin 2.2.
+- `Dependency '…' requires libraries and applications that depend on it to compile against version 37 or later of the Android APIs`, or `requires Android Gradle plugin 9.1.0 or higher`: set `compileSdk = 37` with AGP 9.4+, or take `4.34.0`.
+- `Cannot inline bytecode built with JVM target 21 into bytecode that is being built with JVM target 11`: set Java and Kotlin JVM target 21 (every row needs it; `kotlin-math` operators are inline).
+
+Do not fall back to 2.2.1 or older: its Filament is not 16 KB aligned, and Google Play blocks app
+updates that ship it from 1 February 2027. Most code written for
+2.x (`Scene(childNodes = …)`, `ARScene(childNodes = …)`) still compiles, with deprecation warnings: [upgrade to the 4.x form](https://sceneview.dev/docs/upgrading-from-2-3/).
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize

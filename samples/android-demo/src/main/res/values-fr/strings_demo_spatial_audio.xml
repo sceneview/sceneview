@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_spatial_audio_title">Audio spatial</string>
+    <string name="demo_spatial_audio_subtitle">Son de position qui effectue un panoramique pendant votre orbite</string>
+    <string name="demo_spatial_audio_hint">La sphère violette est la source sonore : la boucle de cloche y est attachée, et les obus qui en sortent sont le son qui s\'en échappe. Vous êtes l’auditeur – la caméra. Faites glisser vers l\'orbite et la cloche se déplace entre vos oreilles et change de volume avec la distance.</string>
+    <string name="demo_spatial_audio_legend_source">Source sonore — la cloche est attachée à cette sphère</string>
+    <string name="demo_spatial_audio_legend_listener">Auditeur — la caméra, c\'est-à-dire vous</string>
+    <string name="demo_spatial_audio_readout">Distance %1$s à m · Volume %2$d%%</string>
+    <string name="demo_spatial_audio_falloff_label">Atténuation de la distance</string>
+    <string name="demo_spatial_audio_inverse">Inverse</string>
+    <string name="demo_spatial_audio_linear">Linéaire</string>
+</resources>

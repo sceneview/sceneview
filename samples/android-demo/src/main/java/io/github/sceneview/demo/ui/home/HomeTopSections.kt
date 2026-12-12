@@ -1,10 +1,14 @@
 package io.github.sceneview.demo.ui.home
 
-/** Featured shortcuts never remove a demo from its permanent category or search results. */
+/** Featured shortcuts supplement the complete category catalogue. */
 data class HomeTopSections(val featured: List<String>) {
-    @Suppress("UNUSED_PARAMETER")
-    fun catalogue(ids: List<String>, filtered: Boolean): List<String> = ids
+    fun catalogue(ids: List<String>): List<String> = ids
 }
 
-/** A carousel no longer claims demos ahead of Featured; keep its editorial order, once each. */
-fun homeTopSections(featured: List<String>): HomeTopSections = HomeTopSections(featured.distinct())
+/** Avoid repeating the first category card in Featured when other shortcuts are available (D-09). */
+fun homeTopSections(featured: List<String>, firstCatalogueId: String? = null): HomeTopSections {
+    val shortcuts = featured.distinct()
+    return HomeTopSections(
+        if (shortcuts.size > 1) shortcuts.filterNot { it == firstCatalogueId } else shortcuts,
+    )
+}
