@@ -42,6 +42,7 @@ on:
       - 'tools/test-home-journey.cjs'
       - 'tools/test-site-consistency.cjs'
       - 'tools/test-docs-changelog.py'
+      - 'tools/add-dokka-navigation.py'
       - 'DEPRECATION.md'
       - 'assets/manifest.json'
       - 'tools/fetch-assets.sh'
@@ -335,6 +336,12 @@ jobs:
             echo "::warning::Could not fetch existing /api/; this deploy will not include API docs."
           fi
           rm -rf "$tmp"
+
+      - name: Add site links to the Dokka API archive
+        run: |
+          if find site/api/sceneview -name '*.html' -print -quit 2>/dev/null | grep -q .; then
+            python3 tools/add-dokka-navigation.py site/api/sceneview
+          fi
 
       # ── 5. Verify the assembled tree ────────────────────────────────────
       - name: Verify build

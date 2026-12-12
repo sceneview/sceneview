@@ -1,0 +1,31 @@
+.sceneview-api-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: 4px;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid currentColor;
+}
+
+.sceneview-api-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 8px;
+  border-radius: 4px;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.sceneview-api-nav a:hover,
+.sceneview-api-nav a:focus-visible {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.sceneview-api-nav a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

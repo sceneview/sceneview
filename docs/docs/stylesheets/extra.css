@@ -36,6 +36,12 @@ body { background:var(--page); color:var(--text); }
 .docs-tools .md-search { color:var(--text); }
 .site-footer { box-sizing:border-box; }
 .md-nav__source, .md-nav--primary .md-nav__title { background:var(--surface); color:var(--text); }
+/* The index and its section are active ancestors on a generated release page. */
+.md-nav--changelog-version .md-nav__item--active > .md-nav__link,
+.md-nav--changelog-version .md-nav__item--active > .md-nav > .md-nav__title {
+  color:var(--md-typeset-a-color);
+  font-weight:600;
+}
 /* The drawer's source row is a plain link (partials/source.html: no GitHub stats fetch), so it gets the
    drawer rows' height and inset itself instead of Material's two-line component layout. */
 .md-nav__source { padding:0; }
