@@ -6123,8 +6123,17 @@
     /** Release the assets added by createBox(), createSphere() and createCylinder(). @private */
     _destroyPrimitives() {
       if (!this._primitiveAssets) return;
-      this._primitiveAssets.forEach(asset => this._destroyAsset(asset));
-      this._primitiveAssets.length = 0;
+      try {
+        for (const asset of this._primitiveAssets) {
+          try {
+            this._destroyAsset(asset);
+          } catch (e) {
+            console.warn('SceneView: failed to destroy primitive asset', e);
+          }
+        }
+      } finally {
+        this._primitiveAssets.length = 0;
+      }
     }
 
     // ---------------------------------------------------------------
@@ -6254,7 +6263,8 @@
      * @param {number[]} center - [x, y, z] position
      * @param {number[]} size - [w, h, d] dimensions
      * @param {number[]} color - [r, g, b, a] linear color (0-1) — glTF baseColorFactor; convert an sRGB hex first or it renders pastel
-     * @returns {Object|null} The glTF asset, or null on failure
+     * @returns {Object|null} The glTF asset handle, or null on failure. The handle is
+     *   invalid after `clearScene()`, replacement via `loadModel()`, or `dispose()`.
      */
     createBox(center, size, color) {
       var hw = (size[0] || 1) / 2;
@@ -6298,7 +6308,8 @@
      * @param {number[]} center - [x, y, z] position
      * @param {number} radius - sphere radius
      * @param {number[]} color - [r, g, b, a] linear color (0-1) — glTF baseColorFactor; convert an sRGB hex first or it renders pastel
-     * @returns {Object|null} The glTF asset, or null on failure
+     * @returns {Object|null} The glTF asset handle, or null on failure. The handle is
+     *   invalid after `clearScene()`, replacement via `loadModel()`, or `dispose()`.
      */
     createSphere(center, radius, color) {
       var r = radius || 0.5;
@@ -6336,7 +6347,8 @@
      * @param {number} radius - cylinder radius
      * @param {number} height - cylinder height
      * @param {number[]} color - [r, g, b, a] linear color (0-1) — glTF baseColorFactor; convert an sRGB hex first or it renders pastel
-     * @returns {Object|null} The glTF asset, or null on failure
+     * @returns {Object|null} The glTF asset handle, or null on failure. The handle is
+     *   invalid after `clearScene()`, replacement via `loadModel()`, or `dispose()`.
      */
     createCylinder(center, radius, height, color) {
       var r = radius || 0.5;
