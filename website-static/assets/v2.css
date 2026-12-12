@@ -1590,3 +1590,15 @@ body:has(> .masthead)>.page.page-intro{width:calc(100% - 2 * var(--gutter));}
 .sdk-home .comparison-table thead tr>th:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
 }
 }
+
+/* Audit: the iframe owns exactly its viewport, and its transparent canvas keeps the page backdrop. */
+body[data-sheet-preview-embed]{padding:0;min-height:0;height:100dvh;overflow:hidden;background:var(--page);}
+body[data-sheet-preview-embed] #viewer-frame{height:100dvh;min-height:0;}
+body[data-sheet-scene-lab] .bar.page-intro{width:calc(100% - 2 * var(--space-16));max-width:var(--grid);margin-inline:auto;}
+body[data-sheet-scene-lab] .row{flex-wrap:nowrap;}
+body[data-sheet-scene-lab] .row dt{flex-shrink:0;}
+body[data-sheet-scene-lab] .row dd{min-width:0;}
+@media(min-width:821px){
+ body[data-sheet-open] main{max-width:var(--grid);}
+ body[data-sheet-open] .actions{flex-direction:row;flex-wrap:wrap;}
+}
