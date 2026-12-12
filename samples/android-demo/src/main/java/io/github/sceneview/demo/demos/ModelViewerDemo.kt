@@ -1768,8 +1768,8 @@ private fun SingleModelSection(
                             shadowAlpha = fitProgress.value,
                         )
                     }
-                    // The dark Prism showroom lets its soft floor shadow carry the grounding.
-                    if (bounds != null && !(isPrism && showroomDark && showroomStaged)) {
+                    // The Prism showroom uses soft contact shadows and skips the wide blended grid.
+                    if (bounds != null && !(isPrism && showroomStaged)) {
                         ViewerGroundGrid(
                             floorY = stageFloorY,
                             target = modelCenter,

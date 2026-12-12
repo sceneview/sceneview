@@ -178,7 +178,7 @@ def brackets():
     up = (0, math.cos(pitch), -math.sin(pitch))
     front = (0, -up[2], up[1])
     # Four corner brackets on a plane facing the opening camera, with inset front and back caps.
-    length, width, chamfer, depth = 0.047, 0.0105, 0.0016, 0.008
+    length, width, chamfer, depth = 0.047, 0.013125, 0.0016, 0.008
     for sx, sy in product((-1, 1), repeat=2):
         corner = add((sx * 0.181, HALF_SIDE, 0), add(mul(up, sy * 0.129), mul(front, 0.070)))
 

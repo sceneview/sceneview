@@ -39,20 +39,19 @@ internal class PrismMaterials(loader: MaterialLoader) {
     private val trim = loader.createInstance(pbr)
     private val ring = loader.createInstance(loader.createMaterial("materials/cosmos_ring.filamat"))
     private val darkShellSlots by lazy(LazyThreadSafetyMode.NONE) {
-        // Alpha compositing reveals the core. The studio's Fresnel reflection catches the cyan
-        // bevels as they turn.
+        // Keep the core visible through the sapphire faces and catch the studio at grazing angles.
         listOf(
-            loader.clearGlass(0x9CCDEA, alpha = 0.06f, metallic = 0f, roughness = 0.07f, reflectance = 0.35f),
-            loader.clearGlass(0xB9DAF1, alpha = 0.24f, metallic = 0f, roughness = 0.30f, reflectance = 0.55f),
-            loader.clearGlass(0x66D2F4, alpha = 0.40f, metallic = 0.55f, roughness = 0.12f, reflectance = 0.58f),
+            loader.clearGlass(0x3278F2, alpha = 0.14f, metallic = 0.10f, roughness = 0.07f, reflectance = 0.48f),
+            loader.clearGlass(0x80B8FF, alpha = 0.24f, metallic = 0f, roughness = 0.30f, reflectance = 0.55f),
+            loader.clearGlass(0x4A94FF, alpha = 0.46f, metallic = 0.62f, roughness = 0.10f, reflectance = 0.65f),
         )
     }
     private val lightShellSlots by lazy(LazyThreadSafetyMode.NONE) {
-        val glass = loader.createMaterial("materials/studio_glass.filamat")
+        // The narrow PBR highlight and cobalt bevel replace the extra cubemap refraction sample.
         listOf(
-            loader.createInstance(glass).apply { lightGlass(0x4E8EF7, 0.30f, 0.08f, 0.90f) },
-            loader.createInstance(glass).apply { lightGlass(0xA8CAFD, 0.56f, 0.34f, 0.72f) },
-            loader.createInstance(glass).apply { lightGlass(0x286DDD, 0.70f, 0.11f, 0.82f) },
+            loader.clearGlass(0x4E8EF7, alpha = 0.28f, metallic = 0.10f, roughness = 0.05f, reflectance = 0.55f),
+            loader.clearGlass(0xA8CAFD, alpha = 0.56f, metallic = 0f, roughness = 0.34f, reflectance = 0.50f),
+            loader.clearGlass(0x286DDD, alpha = 0.70f, metallic = 0.55f, roughness = 0.11f, reflectance = 0.55f),
         )
     }
     private val bracketSlots = listOf(chrome, trim)
@@ -64,8 +63,9 @@ internal class PrismMaterials(loader: MaterialLoader) {
         if (themedDark == dark) return false
         themedDark = dark
         titanium.metal(if (dark) 0x465465 else 0x1E293B, if (dark) 0.92f else 0.88f, if (dark) 0.22f else 0.24f)
-        chrome.metal(if (dark) 0xB7C7DA else 0xDDE5F0, if (dark) 0.94f else 0.90f, if (dark) 0.16f else 0.18f)
-        trim.metal(if (dark) 0x327BEE else 0x245AC8, 0.90f, 0.18f)
+        // Leave a diffuse component so the bracket faces stay legible away from a softbox.
+        chrome.metal(if (dark) 0xDCEBFA else 0x1346D1, if (dark) 0.48f else 0.35f, 0.26f)
+        trim.metal(if (dark) 0x8ABAF0 else 0x3279F1, if (dark) 0.72f else 0.60f, 0.20f)
         veins.metal(0x11223F, 0f, 0.30f)
         veinTint = linear(if (dark) 0x38BDF8 else 0x1D6CF6)
         val pulse = if (lastPulse.isNaN()) 1f else lastPulse
@@ -111,18 +111,6 @@ internal class PrismMaterials(loader: MaterialLoader) {
     private fun MaterialLoader.clearGlass(
         rgb: Int, alpha: Float, metallic: Float, roughness: Float, reflectance: Float,
     ): MaterialInstance = createColorInstance(Color.Transparent, metallic, roughness, reflectance).apply {
-        glassTint(rgb, alpha)
-    }
-
-    private fun MaterialInstance.lightGlass(rgb: Int, alpha: Float, roughness: Float, transmission: Float) {
-        glassTint(rgb, alpha)
-        setParameter("roughness", roughness)
-        setParameter("reflectance", 0.5f)
-        setParameter("transmission", transmission)
-        setParameter("ior", 1.48f)
-    }
-
-    private fun MaterialInstance.glassTint(rgb: Int, alpha: Float) {
         val color = linear(rgb)
         // Filament's transparent blend expects premultiplied linear colour.
         setParameter("color", color.x * alpha, color.y * alpha, color.z * alpha, alpha)
