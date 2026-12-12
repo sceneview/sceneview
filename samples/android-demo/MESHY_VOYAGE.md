@@ -19,6 +19,7 @@ The orbit camera, landing ray and captions use that same rectangle.
 `--ez capture true` also works with the demo's `--es demo meshy-voyage` launcher.
 The capture mode hides system bars and scaffold chrome. Its captions sit at 78%
 of the crop height.
+The AR caption reads “Real-scale AR on Android.”
 
 In a debug build, `--es ar_playback_file <absolute-path>` replays a room recording.
 It accepts the app's external-files path or an MP4 staged in the app's private
@@ -30,22 +31,33 @@ under the opaque orbit and warp. The orbit waits for the models and the replay
 position that puts the planned reveal at or after 11.5 s. With the current 12.5 s
 lead-in, the first replay image already satisfies the time requirement.
 
-At warp end the replay hit-tests at 55% of crop width and 62% of crop height. It
-tries a usable horizontal plane, then Instant Placement at 1.1 m on the same ray.
-The first landing pose and ring are ready on the cut. If the anchored camera is
-still unready at 3 s after warp, the capture closes with the end card. The
-`MeshyVoyage` log gives replay time at orbit start, warp start and reveal, and the
-median and p95 intervals between submitted orbit frames. A reveal past 16 s logs
-a warning.
+At warp end the replay aims through the rendered camera at 42% of crop width and
+68% of crop height, on the parquet in front of the plant pot in the supplied room.
+It prefers a usable horizontal plane within 1.6 m. The fallback requests Instant
+Placement at 1.5 m and anchors the estimate in world space. If ARCore supplies no
+usable instant point at that depth, the same rendered ray supplies the 1.5 m
+estimate. This keeps instant depth refinement from pulling the explorer back across
+the room.
+
+The v3 recording's camera tilts downward at the cut. Its ring moves from about
+(0.54, 0.52) at the first visible frame toward (0.44, 0.35) as playback ends.
+The replay now rechecks the anchor against the latest rendered camera under the
+warp and can re-aim before revealing. The first landing pose and ring are ready on
+the cut. If the anchored camera is still unready 3 s after warp, the capture closes
+with the end card. The `MeshyVoyage` log gives replay time at orbit start, warp start
+and reveal, crop fractions and camera distance at reveal, and median and p95
+intervals between submitted orbit frames. A reveal past 16 s logs a warning.
 
 Live camera capture starts the camera under the warp. It tests the main ray and
 nearby rays, then enables Instant Placement after 1 s of tracked camera time.
 It can hold the final stars for up to 6 s after the warp before falling back to
-the end card. Both capture paths keep their first anchor as tracking refines it.
+the end card. Once the replay cuts to AR, the explorer stays anchored as the camera moves.
 
 The explorer walks 12 cm, waves, then the beacon appears 30 cm away on screen-right.
-The placement checks the beacon's projected bounds with an 8% crop margin and checks
-them again at the beacon cue. The final card comes 1.5 s after that cue, holds for
+Replay placement checks the explorer's jump and walk with an 8% crop margin and
+clearance above the caption. Capture placement checks the beacon's bounds with the
+same crop margin and restages it against the rendered camera at the beacon cue.
+The final card comes 1.5 s after that cue, holds for
 2 s, and fades to black in 0.35 s. The release clips give a 26.55 s take when the
 camera is ready at the cut. The replay performance finishes over the last camera
 image and tracked pose when the dataset ends. Live tracking interruptions pause

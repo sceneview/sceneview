@@ -21,6 +21,8 @@ internal data class MeshyCaptureFrame(val left: Int, val top: Int, val width: In
 
     fun x(fraction: Float) = left + width * fraction
     fun y(fraction: Float) = top + height * fraction
+    fun fractionX(pixel: Float) = (pixel - left) / width
+    fun fractionY(pixel: Float) = (pixel - top) / height
 
     fun contains(pixelX: Float, pixelY: Float, margin: Float): Boolean =
         pixelX in x(margin)..x(1f - margin) && pixelY in y(margin)..y(1f - margin)

@@ -2,6 +2,7 @@ package io.github.sceneview.demo.demos.internal
 
 import androidx.annotation.StringRes
 import io.github.sceneview.demo.R
+import kotlin.math.abs
 import kotlin.math.ceil
 
 /** Orbit time and placement-relative performance time; a surface wait consumes no AR content. */
@@ -18,14 +19,25 @@ internal object MeshyVoyage {
     const val BEACON_HOLD_SECONDS = 1.5f
     const val INSTANT_PLACEMENT_AFTER_MS = 1_000L
     const val INSTANT_DISTANCE_METERS = 1.1f
+    const val REPLAY_INSTANT_DISTANCE_METERS = 1.5f
+    private const val REPLAY_MAX_PLANE_DISTANCE_METERS = 1.6f
+    private const val REPLAY_MIN_INSTANT_DISTANCE_METERS = 1.4f
+    private const val REPLAY_MAX_REVEAL_DISTANCE_METERS = 1.65f
     const val EXPLORER_HEIGHT = 0.25f
     const val BEACON_HEIGHT = 0.20f
     const val WALK_SECONDS = 1.2f
     const val WALK_METERS = 0.12f
-    const val LANDING_SCREEN_X = 0.55f
-    const val LANDING_SCREEN_Y = 0.62f
+    const val LANDING_SCREEN_X = 0.42f
+    const val LANDING_SCREEN_Y = 0.68f
     const val CAPTION_Y = 0.78f
     const val SUBJECT_MARGIN = 0.08f
+    private const val REPLAY_TARGET_TOLERANCE = 0.08f
+    private const val INSTANT_TARGET_TOLERANCE = 0.02f
+    private const val CAPTION_CLEARANCE = 0.035f
+    private const val EXPLORER_FEET_RADIUS = 0.055f
+    private const val EXPLORER_RADIUS = 0.11f
+    private const val EXPLORER_JUMP_TOP = 0.39f
+    private const val EXPLORER_WAVE_TOP = 0.30f
     const val BEACON_RADIUS = 0.065f
     const val BEACON_SIDE_METERS = 0.30f
     const val BEACON_BEHIND_METERS = 0.10f
@@ -80,6 +92,21 @@ internal object MeshyVoyage {
         replayCapture && !warpEnded -> CapturePlacement.Wait
         replayCapture || instantPlacementDue(trackingMillis) -> CapturePlacement.PlaneOrInstant
         else -> CapturePlacement.Plane
+    }
+
+    fun replayPlaneInRange(distanceMeters: Float): Boolean =
+        distanceMeters.isFinite() && distanceMeters > 0f && distanceMeters <= REPLAY_MAX_PLANE_DISTANCE_METERS
+
+    data class LandingProjection(val x: Float, val y: Float, val distanceMeters: Float) {
+        fun fitsReplayCut(): Boolean =
+            nearTarget(REPLAY_TARGET_TOLERANCE) &&
+                distanceMeters > 0f && distanceMeters <= REPLAY_MAX_REVEAL_DISTANCE_METERS
+
+        fun fitsReplayInstant(): Boolean = nearTarget(INSTANT_TARGET_TOLERANCE) &&
+            distanceMeters in REPLAY_MIN_INSTANT_DISTANCE_METERS..REPLAY_MAX_PLANE_DISTANCE_METERS
+
+        private fun nearTarget(tolerance: Float): Boolean =
+            abs(x - LANDING_SCREEN_X) <= tolerance && abs(y - LANDING_SCREEN_Y) <= tolerance
     }
 
     fun floorPerformanceCanAdvance(anchoredCameraReady: Boolean, replayCapture: Boolean, revealed: Boolean): Boolean =
@@ -204,13 +231,34 @@ internal object MeshyVoyage {
         val handedness = if (bz * rightX - bx * rightZ < 0f) -1f else 1f
         val rx = bz * handedness
         val rz = -bx * handedness
-        // The capture ray lands right of centre, so take the short step left before the wave.
-        val towardCentre = if (capture || cameraX * rx + cameraZ * rz < -0.0001f) -1f else 1f
+        // The capture mark is left of centre. Step right, away from the crop's left edge.
+        val towardCentre = if (!capture && cameraX * rx + cameraZ * rz < -0.0001f) -1f else 1f
         val wx = rx * towardCentre
         val wz = rz * towardCentre
         return FloorLayout(wx, wz, bx, bz, cameraX, cameraZ,
             wx * (WALK_METERS - BEACON_SIDE_METERS) - bx * BEACON_BEHIND_METERS,
             wz * (WALK_METERS - BEACON_SIDE_METERS) - bz * BEACON_BEHIND_METERS)
+    }
+
+    /** Bound the jump at the landing mark and the sweep of the full walk through the wave. */
+    fun captureExplorerFits(
+        floor: FloorLayout, frame: MeshyCaptureFrame,
+        project: (x: Float, y: Float, z: Float) -> Pair<Float, Float>?,
+    ): Boolean {
+        val captionTop = frame.y(CAPTION_Y - CAPTION_CLEARANCE)
+        fun fits(walk: Float, y: Float, radius: Float): Boolean =
+            listOf(-radius, radius).all { side ->
+                listOf(-radius, radius).all { back ->
+                    val x = floor.walkX * (walk + side) + floor.backX * back
+                    val z = floor.walkZ * (walk + side) + floor.backZ * back
+                    val point = project(x, y, z)
+                    point != null && point.second <= captionTop &&
+                        frame.contains(point.first, point.second, SUBJECT_MARGIN)
+                }
+            }
+        // The straight walk is bounded by the envelopes at its endpoints.
+        return fits(0f, 0f, EXPLORER_FEET_RADIUS) && fits(0f, EXPLORER_JUMP_TOP, EXPLORER_RADIUS) &&
+            fits(WALK_METERS, 0f, EXPLORER_FEET_RADIUS) && fits(WALK_METERS, EXPLORER_WAVE_TOP, EXPLORER_RADIUS)
     }
 
     /** Keep the beacon 30 cm from the explorer, swinging farther into the room if needed. */
@@ -225,14 +273,13 @@ internal object MeshyVoyage {
             val angle = Math.toRadians(degrees.toDouble())
             val right = BEACON_SIDE_METERS * kotlin.math.cos(angle).toFloat()
             val depth = BEACON_SIDE_METERS * kotlin.math.sin(angle).toFloat()
-            val beaconX = x - floor.walkX * right - floor.backX * depth
-            val beaconZ = z - floor.walkZ * right - floor.backZ * depth
+            val beaconX = x + floor.walkX * right - floor.backX * depth
+            val beaconZ = z + floor.walkZ * right - floor.backZ * depth
             val centre = project(beaconX, 0f, beaconZ) ?: continue
             if (centre.first <= explorer.first) continue
             val fits = beaconCorners.all { (dx, y, dz) ->
                 val corner = project(beaconX + dx, y, beaconZ + dz)
-                corner != null && corner.first >= frame.x(0.5f) &&
-                    frame.contains(corner.first, corner.second, SUBJECT_MARGIN)
+                corner != null && frame.contains(corner.first, corner.second, SUBJECT_MARGIN)
             }
             if (fits) return floor.copy(beaconX = beaconX, beaconZ = beaconZ)
         }

@@ -183,6 +183,7 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
         if (failed || modelFailed) DemoContentIssue.Failed else null
     )
     val waitingForCut = capture && placedAt == null && fallbackAt == null
+    val landingProjection = remember { mutableStateOf<MeshyVoyage.LandingProjection?>(null) }
     val anchoredCameraReady = rememberUpdatedState(
         permission.granted && !floorUnavailable && floorRunning && floorFrame.sceneReady.value
     )
@@ -221,11 +222,18 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
                         orbitFrameTimes?.logSummary(replayCapture)
                     }
                     if (waitingForCut) {
-                        when (MeshyVoyage.handoff(seconds, anchoredCameraReady.value, replayCapture)) {
+                        val projected = landingProjection.value
+                        val cutReady = anchoredCameraReady.value && projected != null
+                        when (MeshyVoyage.handoff(seconds, cutReady, replayCapture)) {
                             MeshyVoyage.Handoff.Reveal -> {
                                 placedAt = seconds
                                 val holdMillis = ((seconds - MeshyVoyage.AR_START) * 1_000f).roundToInt()
-                                replayClock?.logEvent("Reveal ($holdMillis ms after warp)", warnIfLate = true)
+                                val landing = requireNotNull(projected)
+                                val reveal = String.format(Locale.ROOT,
+                                    "Reveal (%d ms after warp) anchor crop=(%.3f, %.3f) distance=%.2f m",
+                                    holdMillis, landing.x, landing.y, landing.distanceMeters)
+                                if (replayClock != null) replayClock.logEvent(reveal, warnIfLate = true)
+                                else Log.i("MeshyVoyage", reveal)
                             }
                             MeshyVoyage.Handoff.Fallback -> {
                                 Log.w("MeshyVoyage", "AR cut timed out waiting for an anchored camera")
@@ -278,7 +286,10 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
                     sinceLanding, durations.first, durations.second, capture, captureFrame,
                     viewport.width, viewport.height, warpEnded = ar,
                     playback = playback, replayClock = replayClock, onReplayReady = { replayReady = true },
-                    stageStartedAtMillis = stageStartedAtMillis, onRevealFrame = floorFrame.onFrame,
+                    stageStartedAtMillis = stageStartedAtMillis,
+                    isAwaitingCaptureCut = { capture && placedAt == null && fallbackAt == null },
+                    onRevealFrame = floorFrame.onFrame,
+                    onLandingProjection = { landingProjection.value = it },
                     onPlacement = {
                         placed = it
                         if (!capture) placedAt = if (it) seconds else null

@@ -14,7 +14,7 @@
     <string name="demo_meshy_voyage_caption_generated">Generated with Meshy API</string>
     <string name="demo_meshy_voyage_caption_lit">Real-time PBR in SceneView</string>
     <string name="demo_meshy_voyage_caption_arriving">Into your room…</string>
-    <string name="demo_meshy_voyage_caption_real_scale">AR on Android · 60 fps</string>
+    <string name="demo_meshy_voyage_caption_real_scale">Real-scale AR on Android</string>
     <string name="demo_meshy_voyage_end_card">Meshy API × SceneView</string>
     <string name="demo_meshy_voyage_credit">Meshy API + SceneView · Real-time on Android</string>
     <string name="demo_meshy_voyage_focus_explorer">Explorer</string>

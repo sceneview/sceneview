@@ -71,7 +71,7 @@ class MeshyVoyageTest {
     }
 
     @Test
-    fun `replay uses the cut frame for placement and limits the wait to half a second`() {
+    fun `replay starts placement at warp end and limits the cut wait to three seconds`() {
         val wait = MeshyVoyage.CapturePlacement.Wait
         val plane = MeshyVoyage.CapturePlacement.Plane
         val instant = MeshyVoyage.CapturePlacement.PlaneOrInstant
@@ -86,6 +86,31 @@ class MeshyVoyageTest {
         assertEquals(MeshyVoyage.Handoff.Reveal, MeshyVoyage.handoff(start + 2.999f, true, replayCapture = true))
         assertEquals(MeshyVoyage.Handoff.Fallback, MeshyVoyage.handoff(start + 3f, false, replayCapture = true))
         assertEquals(MeshyVoyage.Handoff.Fallback, MeshyVoyage.handoff(start + 3f, true, replayCapture = true))
+    }
+
+    @Test
+    fun `replay prefers a near plane and uses a metre scale estimate for a distant hit`() {
+        assertTrue(MeshyVoyage.replayPlaneInRange(1.6f))
+        for (distance in listOf(1.601f, 2.5f, Float.NaN, Float.POSITIVE_INFINITY, 0f)) {
+            assertFalse(MeshyVoyage.replayPlaneInRange(distance))
+        }
+        val target = MeshyVoyage.LandingProjection(0.42f, 0.68f, MeshyVoyage.REPLAY_INSTANT_DISTANCE_METERS)
+        assertEquals(1.5f, target.distanceMeters, 0f)
+        assertTrue(target.fitsReplayInstant())
+        assertFalse(target.copy(y = 0.64f).fitsReplayInstant())
+        assertFalse(target.copy(distanceMeters = 1.1f).fitsReplayInstant())
+        assertFalse(target.copy(distanceMeters = 2.5f).fitsReplayInstant())
+    }
+
+    @Test
+    fun `replay re-aims when the rendered camera carries an anchor away during the cut`() {
+        val target = MeshyVoyage.LandingProjection(0.42f, 0.68f, 1.50f)
+        assertTrue(target.fitsReplayCut())
+        assertTrue(target.copy(x = 0.39f, y = 0.63f, distanceMeters = 1.57f).fitsReplayCut())
+        assertFalse(target.copy(x = 0.44f, y = 0.35f).fitsReplayCut())
+        assertFalse(target.copy(x = 0.54f).fitsReplayCut())
+        assertFalse(target.copy(distanceMeters = 2.5f).fitsReplayCut())
+        assertFalse(target.copy(y = Float.NaN).fitsReplayCut())
     }
 
     @Test
@@ -380,7 +405,7 @@ class MeshyVoyageTest {
     }
 
     @Test
-    fun `beacon stays inside the default and recording crops on the right of the explorer`() {
+    fun `explorer and beacon fit the default and recording crops at replay landing distances`() {
         // Test a native 9:16 screen and both crops on a tall screen. The actual camera
         // projection is in window pixels, so off-centre crops have asymmetric viewing bounds.
         val windows = listOf(
@@ -389,7 +414,7 @@ class MeshyVoyageTest {
             2340 to meshyCaptureFrame(1080, 2340, MeshyCaptureBand(0.045, 0.725)),
         )
         for ((height, crop) in windows) for (heading in -180..180 step 30) {
-            for (pitch in listOf(15, 30, 45, 55)) for (distance in listOf(1.1f, 1.5f, 2f)) {
+            for (pitch in listOf(15, 30, 45, 55)) for (distance in listOf(1.4f, 1.5f, 1.6f)) {
                 for (fov in listOf(60.0, 70.0, 80.0)) {
                     val width = 1080f
                     val aspect = width / height
@@ -420,24 +445,37 @@ class MeshyVoyageTest {
                     assertEquals(landingX, landing.first, 0.001f)
                     assertEquals(landingY, landing.second, 0.001f)
                     val floor = MeshyVoyage.floorLayout(back[0], back[2], right[0], right[2], eye[0], eye[2], capture = true)
+                    assertTrue(MeshyVoyage.captureExplorerFits(floor, crop, ::project))
                     val staged = requireNotNull(MeshyVoyage.captureBeacon(floor, crop, ::project)) {
                         "No beacon position for $crop heading=$heading pitch=$pitch distance=$distance fov=$fov"
                     }
                     val endX = floor.walkX * MeshyVoyage.WALK_METERS
                     val endZ = floor.walkZ * MeshyVoyage.WALK_METERS
                     assertEquals(0.30f, kotlin.math.hypot(staged.beaconX - endX, staged.beaconZ - endZ), 0.00001f)
-                    assertTrue(project(endX, 0f, endZ).first < landingX)
+                    assertTrue(project(endX, 0f, endZ).first > landingX)
                     assertTrue(project(staged.beaconX, 0f, staged.beaconZ).first > project(endX, 0f, endZ).first)
                     for (x in listOf(-0.065f, 0.065f)) for (z in listOf(-0.065f, 0.065f)) {
                         for (y in listOf(0f, MeshyVoyage.BEACON_HEIGHT)) {
                             val corner = project(staged.beaconX + x, y, staged.beaconZ + z)
-                            assertTrue(corner.first >= crop.x(0.5f))
                             assertTrue(crop.contains(corner.first, corner.second, 0.08f))
                         }
                     }
                 }
             }
         }
+    }
+
+    @Test
+    fun `explorer framing rejects the walk beyond the safe edge or across the caption`() {
+        val crop = meshyCaptureFrame(1080, 2340, MeshyCaptureBand(0.045, 0.725))
+        val floor = MeshyVoyage.floorLayout(0f, 1f, 1f, 0f, 0f, 1f, capture = true)
+        fun fits(xOffset: Float, yOffset: Float) = MeshyVoyage.captureExplorerFits(floor, crop) { x, y, _ ->
+            crop.x(xOffset + x / 0.9f) to crop.y(yOffset - y / 1.5f)
+        }
+        assertTrue(fits(0.42f, 0.68f))
+        assertTrue(fits(0.33f, 0.52f)) // The remaining pan and tilt seen after the v3 cut.
+        assertFalse(fits(0.74f, 0.68f)) // Mark is inside but the walk exits.
+        assertFalse(fits(0.42f, 0.76f)) // The foot reaches into the pill.
     }
 
     @Test
