@@ -42,9 +42,13 @@ class UnsupportedGltfExtensionException(
 internal object GltfRequiredExtensions {
 
     /**
-     * The extensions Filament 1.72.1's gltfio renders, plus `KHR_mesh_quantization`, which needs
-     * no parsing: it only widens the accessor types, and gltfio uploads quantized attributes as they
-     * are. gltfpack writes it next to `EXT_meshopt_compression`.
+     * The extensions SceneView's Android glTF loader can honour, including
+     * `KHR_mesh_quantization`, which only widens the accessor types. gltfio uploads quantized
+     * attributes as they are, and gltfpack writes it next to `EXT_meshopt_compression`.
+     *
+     * [GltfMaterialCompatibility] strips `KHR_materials_dispersion`, `KHR_materials_specular`
+     * and `KHR_materials_volume` to avoid native crashes, so strict loads refuse them when
+     * required.
      *
      * Not listed although cgltf parses them, because gltfio's `AssetLoader` never reads what they
      * carry: `KHR_materials_anisotropy`, `KHR_materials_iridescence`,
@@ -60,16 +64,13 @@ internal object GltfRequiredExtensions {
         "KHR_draco_mesh_compression",
         "KHR_lights_punctual",
         "KHR_materials_clearcoat",
-        "KHR_materials_dispersion",
         "KHR_materials_emissive_strength",
         "KHR_materials_ior",
         "KHR_materials_pbrSpecularGlossiness",
         "KHR_materials_sheen",
-        "KHR_materials_specular",
         "KHR_materials_transmission",
         "KHR_materials_unlit",
         "KHR_materials_variants",
-        "KHR_materials_volume",
         "KHR_mesh_quantization",
         "KHR_texture_basisu",
         "KHR_texture_transform",

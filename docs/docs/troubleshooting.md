@@ -116,6 +116,10 @@ gltfpack `-mi` output requires `EXT_mesh_gpu_instancing`, which gltfio does not 
 `npx @gltf-transform/cli optimize model.glb out.glb --texture-compress ktx2` or `--texture-compress webp`
 (`optimize` writes `EXT_meshopt_compression` by default).
 
+On Android, the same error applies when a model requires `KHR_materials_dispersion`,
+`KHR_materials_specular` or `KHR_materials_volume`. The permissive loaders strip these material
+extensions before handing the model to Filament to prevent a native crash.
+
 ### Black screen / no rendering
 
 A completely black or empty viewport usually means the scene is set up but nothing is visible to
