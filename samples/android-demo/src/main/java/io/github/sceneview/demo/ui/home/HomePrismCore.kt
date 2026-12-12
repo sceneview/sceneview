@@ -39,9 +39,9 @@ internal class PrismMaterials(loader: MaterialLoader) {
     private val trim = loader.createInstance(pbr)
     private val ring = loader.createInstance(loader.createMaterial("materials/cosmos_ring.filamat"))
     private val darkShellSlots by lazy(LazyThreadSafetyMode.NONE) {
-        // Keep the core visible through the sapphire faces and catch the studio at grazing angles.
+        // Clear faces reveal the faceted core. Sapphire stays on the inset and chamfers.
         listOf(
-            loader.clearGlass(0x3278F2, alpha = 0.14f, metallic = 0.10f, roughness = 0.07f, reflectance = 0.48f),
+            loader.clearGlass(0x9CCDEA, alpha = 0.06f, metallic = 0f, roughness = 0.07f, reflectance = 0.35f),
             loader.clearGlass(0x80B8FF, alpha = 0.24f, metallic = 0f, roughness = 0.30f, reflectance = 0.55f),
             loader.clearGlass(0x4A94FF, alpha = 0.46f, metallic = 0.62f, roughness = 0.10f, reflectance = 0.65f),
         )
@@ -104,7 +104,7 @@ internal class PrismMaterials(loader: MaterialLoader) {
     fun pulseVeins(pulse: Float) {
         if (pulse == lastPulse) return
         lastPulse = pulse
-        val strength = 2.2f * pulse
+        val strength = 2.8f * pulse
         veins.setParameter("emissive", veinTint.x * strength, veinTint.y * strength, veinTint.z * strength)
     }
 
