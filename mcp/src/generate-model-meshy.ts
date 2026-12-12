@@ -28,7 +28,11 @@
  */
 
 import type { GenerateModelError, GenerateModelResult, GenerateQuality } from "./generate-model.js";
-import { generationRequestSignal } from "./generate-model-request.js";
+import {
+  generationRequestSignal,
+  generationRequestTimeout,
+  waitForGenerationPoll,
+} from "./generate-model-request.js";
 
 export const MESHY_API_BASE = "https://api.meshy.ai";
 export const MESHY_KEYS_URL = "https://www.meshy.ai/developers/keys";
@@ -89,10 +93,6 @@ interface MeshyErrorBody {
 type Call<T> =
   | { ok: true; body: T; retryAfterMs?: number }
   | { ok: false; error: GenerateModelError; retryable: boolean; retryAfterMs?: number };
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 function fail(code: GenerateModelError["code"], message: string): GenerateModelError {
   return { ok: false, code, message };
@@ -209,28 +209,29 @@ async function call<T>(
   deadline: number,
   body?: unknown
 ): Promise<Call<T>> {
-  const timedOut = (): Call<T> => ({
+  const isPoll = body === undefined;
+  const timedOut = (aborted = false): Call<T> => ({
     ok: false,
-    retryable: false,
-    error: fail("timeout", "The Meshy request exceeded the generation deadline."),
+    retryable: isPoll,
+    error: generationRequestTimeout("Meshy", aborted && !isPoll),
   });
-  const signal = generationRequestSignal(deadline);
+  const signal = generationRequestSignal(deadline, isPoll ? "poll" : "create");
   if (!signal) return timedOut();
 
   let response: Response;
   try {
     response = await fetch(`${MESHY_API_BASE}${path}`, {
-      method: body === undefined ? "GET" : "POST",
+      method: isPoll ? "GET" : "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         Accept: "application/json",
-        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(isPoll ? {} : { "Content-Type": "application/json" }),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(isPoll ? {} : { body: JSON.stringify(body) }),
       signal,
     });
   } catch (err) {
-    if (signal.aborted) return timedOut();
+    if (signal.aborted) return timedOut(true);
     const cause = err instanceof Error ? err.message : String(err);
     return {
       ok: false,
@@ -248,7 +249,7 @@ async function call<T>(
   try {
     parsed = await response.json();
   } catch (err) {
-    if (signal.aborted) return timedOut();
+    if (signal.aborted) return timedOut(true);
     if (!response.ok) {
       return {
         ok: false,
@@ -308,16 +309,16 @@ async function waitFor(
   let lastStatus = "PENDING";
   let lastProgress = 0;
   let waitMs = firstWaitMs ?? pollIntervalMs;
-  while (Date.now() < deadline) {
-    await sleep(Math.min(waitMs, deadline - Date.now()));
+  for (;;) {
+    const nextPoll = await waitForGenerationPoll(deadline, waitMs);
+    if (!nextPoll) break;
     const poll = await call<MeshyTask>(
       apiKey,
       `${MESHY_TASKS_PATH}/${encodeURIComponent(taskId)}`,
       deadline
     );
     if (!poll.ok) {
-      if (poll.error.code === "timeout") break;
-      // Only rate limits, server errors and network failures are retried.
+      // Only timeouts, rate limits, server errors and network failures are retried.
       if (!poll.retryable) {
         return {
           ...poll.error,
@@ -345,6 +346,7 @@ async function waitFor(
         }
       }
     }
+    if (nextPoll === "final") break;
     waitMs = poll.retryAfterMs ?? pollIntervalMs;
   }
   return fail(

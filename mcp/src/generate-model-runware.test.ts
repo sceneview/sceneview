@@ -196,11 +196,13 @@ describe("generateWithTrellis", () => {
     expect((result as GenerateModelError).code).toBe("unauthorized");
   });
 
-  it("times out when the task never finishes", async () => {
+  it("times out with the progress from the final poll", async () => {
     vi.useFakeTimers();
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(rw(SUBMIT_OK))
+      .mockResolvedValueOnce(rw(POLL_RUNNING))
+      .mockResolvedValueOnce(rw({ data: [{ ...POLL_RUNNING.data[0], progress: 80 }] }))
       .mockResolvedValue(rw(POLL_RUNNING));
     vi.stubGlobal("fetch", fetchMock);
     const pending = generateWithTrellis({
@@ -211,11 +213,14 @@ describe("generateWithTrellis", () => {
       timeoutMs: 1_000,
       newUuid: () => "uuid-2",
     });
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
     const result = await pending;
     expect((result as GenerateModelError).code).toBe("timeout");
-    expect((result as GenerateModelError).message).toContain("40%");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect((result as GenerateModelError).message).toContain("80%");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 });
 

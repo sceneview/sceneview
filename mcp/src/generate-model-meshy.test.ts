@@ -231,11 +231,14 @@ describe("generateWithMeshy", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it("times out without polling if Retry-After extends beyond the deadline", async () => {
+  it("makes one final poll if Retry-After extends beyond the deadline", async () => {
     vi.useFakeTimers();
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(res(created("img-1"), 202, { "Retry-After": "7" }));
+      .mockResolvedValueOnce(res(created("img-1"), 202, { "Retry-After": "7" }))
+      .mockImplementationOnce(
+        () => new Promise((resolve) => setTimeout(() => resolve(res(succeeded("img-1"))), 100))
+      );
     vi.stubGlobal("fetch", fetchMock);
 
     const pending = generateWithMeshy({
@@ -244,9 +247,12 @@ describe("generateWithMeshy", () => {
       quality: "fast",
       timeoutMs: 1_000,
     });
-    await vi.advanceTimersByTimeAsync(1_000);
-    expect(await pending).toMatchObject({ ok: false, code: "timeout" });
+    await vi.advanceTimersByTimeAsync(499);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await pending).toMatchObject({ ok: true });
   });
 
   it("surfaces task_error on a FAILED task and says when a retry can help", async () => {
@@ -370,7 +376,7 @@ describe("generateWithMeshy", () => {
     expect(result.code).toBe("timeout");
     expect(result.message).toContain("70%");
     expect(result.message).toContain(`${TASKS_URL}/img-1`);
-    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(fetchMock).toHaveBeenCalledTimes(6);
   });
 
   it("refuses a prompt over Meshy's 800-character limit before any request", async () => {
@@ -512,6 +518,7 @@ describe("generate_3d_model — Meshy output through the tool", () => {
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   it("downloads the GLB without forwarding the Meshy key, then saves it", async () => {
+    vi.useFakeTimers();
     process.env.MESHY_API_KEY = "msy_secret";
     const built = buildParametricGlb({ parts: [{ shape: "box", size: [1, 1, 1] }] } as never);
     if (!built.ok) throw new Error(built.message);
@@ -530,11 +537,15 @@ describe("generate_3d_model — Meshy output through the tool", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const target = path.join(dir, "chair.glb");
-    const r = await runGenerate3dModel({
+    const pending = runGenerate3dModel({
       imageUrl: "https://example.com/chair.png",
       provider: "meshy",
       save_to_path: target,
     });
+    // Let the save-path I/O finish and Meshy schedule its first poll.
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+    await vi.advanceTimersByTimeAsync(1_000);
+    const r = await pending;
 
     expect(r.isError).toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(3);

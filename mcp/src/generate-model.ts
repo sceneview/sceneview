@@ -52,7 +52,11 @@
  */
 
 import { generateWithMeshy, MESHY_KEYS_URL, MESHY_TIERS } from "./generate-model-meshy.js";
-import { generationRequestSignal } from "./generate-model-request.js";
+import {
+  generationRequestSignal,
+  generationRequestTimeout,
+  waitForGenerationPoll,
+} from "./generate-model-request.js";
 import { generateWithTrellis, RUNWARE_KEYS_URL, TRELLIS_TIERS } from "./generate-model-runware.js";
 
 // ─── Configuration ──────────────────────────────────────────────────────────
@@ -276,10 +280,6 @@ function isHttpUrl(value: string): boolean {
   return /^https?:\/\//i.test(value.trim());
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 /**
  * Build the task-submission body for the requested mode + quality tier.
  * Exported for tests only.
@@ -450,13 +450,8 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
     quality,
   });
 
-  const submitTimeout: GenerateModelError = {
-    ok: false,
-    code: "timeout",
-    message: "The Tripo request exceeded the generation deadline.",
-  };
   const submitSignal = generationRequestSignal(deadline);
-  if (!submitSignal) return submitTimeout;
+  if (!submitSignal) return generationRequestTimeout("Tripo");
 
   let submitResponse: Response;
   try {
@@ -467,7 +462,7 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
       signal: submitSignal,
     });
   } catch (err) {
-    if (submitSignal.aborted) return submitTimeout;
+    if (submitSignal.aborted) return generationRequestTimeout("Tripo", true);
     const cause = err instanceof Error ? err.message : String(err);
     return {
       ok: false,
@@ -484,7 +479,7 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
   try {
     submitPayload = (await submitResponse.json()) as TripoEnvelope<TripoSubmitData>;
   } catch (err) {
-    if (submitSignal.aborted) return submitTimeout;
+    if (submitSignal.aborted) return generationRequestTimeout("Tripo", true);
     const cause = err instanceof Error ? err.message : String(err);
     return {
       ok: false,
@@ -514,36 +509,37 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
   // ── 2. Poll until the task finalizes (bounded) ─────────────────────────────
   let lastStatus = "queued";
   let lastProgress = 0;
+  let finalPoll = false;
 
   for (;;) {
-    const signal = generationRequestSignal(deadline);
+    const signal = generationRequestSignal(deadline, "poll");
     if (!signal) break;
 
-    let pollResponse: Response;
+    let pollResponse: Response | undefined;
     try {
       pollResponse = await fetch(`${TRIPO_TASK_ENDPOINT}/${taskId}`, { headers, signal });
     } catch (err) {
-      if (signal.aborted) break;
-      const cause = err instanceof Error ? err.message : String(err);
-      return {
-        ok: false,
-        code: "network",
-        message: `Lost connection to Tripo while polling task ${taskId} (${cause}). The generation may still complete — retry later or check https://platform.tripo3d.ai.`,
-      };
+      if (!signal.aborted) {
+        const cause = err instanceof Error ? err.message : String(err);
+        return {
+          ok: false,
+          code: "network",
+          message: `Lost connection to Tripo while polling task ${taskId} (${cause}). The generation may still complete — retry later or check https://platform.tripo3d.ai.`,
+        };
+      }
     }
 
-    if (pollResponse.status === 401 || pollResponse.status === 403) {
+    if (pollResponse?.status === 401 || pollResponse?.status === 403) {
       return httpError(pollResponse.status, pollResponse.statusText);
     }
 
-    // Transient poll hiccups (429 burst, 5xx, malformed JSON) are tolerated:
+    // Transient poll hiccups (timeouts, 429 burst, 5xx, malformed JSON) are tolerated:
     // keep polling until the bounded deadline instead of failing the task.
-    if (pollResponse.ok) {
+    if (pollResponse?.ok) {
       let pollPayload: TripoEnvelope<TripoTaskData> | undefined;
       try {
         pollPayload = (await pollResponse.json()) as TripoEnvelope<TripoTaskData>;
       } catch {
-        if (signal.aborted) break;
         pollPayload = undefined;
       }
 
@@ -599,9 +595,10 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
       }
     }
 
-    const remaining = deadline - Date.now();
-    if (remaining <= 0) break;
-    await sleep(Math.min(pollIntervalMs, remaining));
+    if (finalPoll) break;
+    const nextPoll = await waitForGenerationPoll(deadline, pollIntervalMs);
+    if (!nextPoll) break;
+    finalPoll = nextPoll === "final";
   }
   return {
     ok: false,
