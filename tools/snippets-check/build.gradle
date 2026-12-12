@@ -45,6 +45,7 @@ android {
         main {
             kotlin.srcDirs += "$buildDir/generated/snippets"
             kotlin.srcDirs += "src/llm2x/kotlin"
+            kotlin.srcDirs += "src/discussions/kotlin"
         }
     }
 }
