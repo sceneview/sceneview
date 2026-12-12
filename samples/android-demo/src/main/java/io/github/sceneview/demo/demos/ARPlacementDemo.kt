@@ -267,7 +267,7 @@ fun ARPlacementDemo(
         requestedExtraRow,
         streamedThumbnails,
     ) {
-        // A streamed row joins the grid once its own picture is known (or it is the armed
+        // A streamed row joins the catalogue once its own picture is known (or it is the armed
         // one): a tile with a placeholder glyph and a "Streamed" caption read as a hole in the
         // catalogue (2026 walkthrough), and offline or keyless the bundled rows suffice.
         val shownSlugs = placementSlugs.filter { slug ->
@@ -373,10 +373,7 @@ fun ARPlacementDemo(
         onBack = onBackPressed,
     ) {
         if (wallMode) {
-            WallPlacementDemo(
-                onBack = onBackPressed,
-                playbackDataset = io.github.sceneview.demo.rememberArPlaybackDataset(),
-            )
+            models.armed(picker)?.let { WallPlacementForModel(it, onBackPressed) }
             return@ArDemoPermissionGate
         }
 

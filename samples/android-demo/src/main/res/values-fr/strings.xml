@@ -263,6 +263,12 @@
     <string name="open_model_failed">Impossible d\'ouvrir ce fichier — SceneView lit .3mf, .glb, .gltf, .stl, .obj et .ply</string>
     <string name="ar_placement_floor">Sol</string>
     <string name="ar_placement_wall">Mur</string>
+    <string name="ar_showroom_info">À propos de cette démo de placement</string>
+    <string name="ar_showroom_selected">Sélectionné</string>
+    <string name="ar_showroom_unselected">Non sélectionné</string>
+    <string name="ar_showroom_model_size">%1$s · %2$s</string>
+    <string name="ar_showroom_size_centimeters">%1$d cm</string>
+    <string name="ar_showroom_size_meters">%1$.2f m</string>
     <string name="ar_placement_wall_model">Télévision</string>
     <string name="ar_placement_wall_help">Placez automatiquement un téléviseur sur un mur. Échelle d\'aperçu – pas la taille d\'un vrai téléviseur.</string>
     <string name="demo_ar_session_failed">AR n\'a pas pu démarrer. Revenez au catalogue et rouvrez cette démo pour réessayer.</string>
