@@ -14,6 +14,7 @@ import com.google.android.filament.VertexBuffer.VertexAttribute.UV0
 import com.google.ar.core.AugmentedFace
 import com.google.ar.core.AugmentedFace.RegionType
 import com.google.ar.core.Frame
+import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import com.google.ar.core.Trackable
 import com.google.ar.core.TrackingState
@@ -111,8 +112,8 @@ open class AugmentedFaceNode(
      * two cheek bones.
      *
      * Z+ is forward out of the nose, Y+ is upwards, and X+ is towards the left.
-     * The units are in meters. When the face trackable state is TRACKING, this pose is synced with
-     * the latest frame. When face trackable state is PAUSED, an identity pose will be returned.
+     * The units are in meters. While tracking, this pose advances with the mesh upload from the
+     * same ARCore frame.
      *
      * Use [regionNodes] to retrieve poses of specific regions of the face.
      */
@@ -122,7 +123,7 @@ open class AugmentedFaceNode(
      * The face mesh node, created lazily once ARCore provides valid mesh buffers.
      *
      * Returns `null` until the first tracking frame with non-empty mesh data.
-     * Vertex positions and normals are updated every frame while tracking;
+     * Vertex positions and normals are refreshed while tracking.
      * UVs and triangle indices are set once (they are static per ARCore docs).
      */
     var meshNode: MeshNode? = null
@@ -142,7 +143,14 @@ open class AugmentedFaceNode(
     private var identityTangentsVertexCount: Int = 0
 
     private data class FaceTopology(val uvs: FloatBuffer, val indices: ShortBuffer)
-    private data class FaceMesh(val positions: FloatBuffer, val normals: FloatBuffer?)
+    private data class FaceMesh(
+        val positions: FloatBuffer,
+        val normals: FloatBuffer?,
+        val centerPose: Pose,
+        val noseTipPose: Pose,
+        val foreheadLeftPose: Pose,
+        val foreheadRightPose: Pose,
+    )
 
     private var meshTopology: FaceTopology? = null
     private val meshUploads = ArMeshUploads<FaceMesh>(
@@ -158,6 +166,7 @@ open class AugmentedFaceNode(
      *
      * Defines face regions to query the pose for. Left and right are defined relative to the person
      * that the mesh belongs to. To retrieve the center pose use [AugmentedFace.getCenterPose].
+     * While tracking, the region poses advance with the mesh upload from the same ARCore frame.
      */
     val regionNodes = RegionType.values().associateWith {
         PoseNode(engine).apply { parent = this@AugmentedFaceNode }
@@ -242,14 +251,12 @@ open class AugmentedFaceNode(
             FaceMesh(
                 positions = vertices.copyForMeshUpload(),
                 normals = if (computeTangents) augmentedFace.meshNormals.copyForMeshUpload() else null,
+                centerPose = augmentedFace.centerPose,
+                noseTipPose = augmentedFace.getRegionPose(RegionType.NOSE_TIP),
+                foreheadLeftPose = augmentedFace.getRegionPose(RegionType.FOREHEAD_LEFT),
+                foreheadRightPose = augmentedFace.getRegionPose(RegionType.FOREHEAD_RIGHT),
             )
         )
-
-        centerNode.pose = augmentedFace.centerPose
-
-        regionNodes.forEach { (regionType, regionNode) ->
-            regionNode.pose = augmentedFace.getRegionPose(regionType)
-        }
     }
 
     private fun uploadFaceMesh(mesh: FaceMesh, upload: ArMeshUpload) {
@@ -267,6 +274,10 @@ open class AugmentedFaceNode(
             upload.vertices(engine, existing.vertexBuffer, 0, mesh.positions)
             if (tangents != null) upload.vertices(engine, existing.vertexBuffer, 1, tangents)
         }
+        centerNode.pose = mesh.centerPose
+        regionNodes.getValue(RegionType.NOSE_TIP).pose = mesh.noseTipPose
+        regionNodes.getValue(RegionType.FOREHEAD_LEFT).pose = mesh.foreheadLeftPose
+        regionNodes.getValue(RegionType.FOREHEAD_RIGHT).pose = mesh.foreheadRightPose
     }
 
     private fun createFaceMeshNode(

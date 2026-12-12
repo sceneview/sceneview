@@ -5,6 +5,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.nio.IntBuffer
@@ -144,5 +145,42 @@ class ArMeshUploadsTest {
         assertEquals(1f, floatCopy.get(), 0f)
         assertEquals(1, intCopy.get())
         assertEquals(1, shortCopy.get().toInt())
+    }
+
+    @Test
+    fun arMeshProducersDoNotUploadDirectlyToFilament() {
+        val sourcePath = "src/main/java/io/github/sceneview/ar"
+        val sourceRoot = File(sourcePath).takeIf { it.isDirectory }
+            ?: File("arsceneview/$sourcePath")
+        val directUpload = Regex("""\b(?:setBufferAt|setBuffer|setIndices)\s*\(""")
+        for (path in listOf(
+            "node/DepthMeshNode.kt",
+            "node/PointCloudNode.kt",
+            "PlaneVisualizer.kt",
+            "node/AugmentedFaceNode.kt",
+            "node/StreetscapeMeshRenderable.kt",
+        )) {
+            val source = File(sourceRoot, path).readText()
+            val allowedCall = if (path == "PlaneVisualizer.kt") {
+                // This constant tangent stream is uploaded only in the constructor and never
+                // rewritten. Only the recurring position and index uploads need back-pressure.
+                val initStart = source.indexOf("\n    init {")
+                val initEnd = source.indexOf("\n    }", initStart)
+                Regex("""vertexBuffer\.setBufferAt\(\s*engine,\s*BUFFER_INDEX_TANGENT,\s*tangentData,""")
+                    .find(source, initStart + 1)
+                    ?.range
+                    ?.takeIf { it.last < initEnd }
+            } else {
+                null
+            }
+            val bypasses = directUpload.findAll(source)
+                .filterNot { allowedCall?.contains(it.range.first) == true }
+                .map { it.value.trim() }
+                .toList()
+            assertTrue(
+                "$path must route mesh uploads through the gate. Direct calls: $bypasses",
+                bypasses.isEmpty(),
+            )
+        }
     }
 }

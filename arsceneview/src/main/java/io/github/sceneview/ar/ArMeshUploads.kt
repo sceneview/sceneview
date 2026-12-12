@@ -18,7 +18,8 @@ import java.nio.ShortBuffer
 /**
  * Submits complete AR mesh states through the same gate as Geometry. The gate owns the
  * scheduling decision, including rebuilds that replace all the underlying Filament buffers.
- * Submissions and release callbacks both run on the main thread.
+ * Call [submit] and [discardPending] on the main thread. Filament releases the streams on
+ * that thread too, where the gate can issue the next upload.
  */
 internal class ArMeshUploads<T : Any>(
     maxStreams: Int,
@@ -28,7 +29,7 @@ internal class ArMeshUploads<T : Any>(
 ) {
     private class Submission<T>(val value: T) {
         var submitting = true
-        var failure: Throwable? = null
+        var failure: Exception? = null
     }
 
     private val gate = LatestWinsUploadGate<Submission<T>>(
@@ -38,13 +39,13 @@ internal class ArMeshUploads<T : Any>(
             val batch = ArMeshUpload(maxStreams, onReleased)
             try {
                 upload(submission.value, batch)
-            } catch (failure: Throwable) {
+            } catch (failure: Exception) {
                 // A failed rebuild may already have handed off some streams. Keep those
                 // in flight until released, even when reporting the error to the caller.
                 if (submission.submitting) {
                     submission.failure = failure
                 } else {
-                    Log.e("Sceneview", "Deferred AR mesh upload failed", failure)
+                    Log.e("SceneView", "Deferred AR mesh upload failed", failure)
                 }
             } finally {
                 batch.finish()
@@ -89,6 +90,7 @@ internal class ArMeshUpload(private var unusedSlots: Int, onReleased: () -> Unit
     fun finish() = repeat(unusedSlots + 1) { countdown.release() }
 }
 
+/** Keeps deferred uploads on the main thread that owns the AR renderables and buffers. */
 private val releaseHandler by lazy { Handler(Looper.getMainLooper()) }
 
 // ARCore can reuse the native memory backing these buffers at its next Session.update().

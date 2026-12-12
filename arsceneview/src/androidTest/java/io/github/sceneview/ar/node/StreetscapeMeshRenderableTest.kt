@@ -41,6 +41,7 @@ class StreetscapeMeshRenderableTest {
     private lateinit var engine: Engine
     private lateinit var parent: Node
     private lateinit var renderable: StreetscapeMeshRenderable
+    private var renderableBuilds = 0
 
     @Before
     fun setup() {
@@ -52,7 +53,7 @@ class StreetscapeMeshRenderableTest {
                 engine = engine,
                 parent = parent,
                 materialInstance = null,
-                builder = {}
+                builder = { renderableBuilds++ }
             )
         }
     }
@@ -124,6 +125,30 @@ class StreetscapeMeshRenderableTest {
             assertEquals(listOf(second), parent.childNodes.toList())
             val box = engine.renderableManager
                 .getAxisAlignedBoundingBox(engine.renderableManager.getInstance(second.entity), null)
+            assertEquals(4f, box.halfExtent[1], EPS)
+        }
+    }
+
+    @Test
+    fun thousandsOfSyncsWithoutAFrame_issueOnlyOneMeshUpload() {
+        lateinit var first: Node
+        runOnMain {
+            assertTrue(sync(TERRAIN_TILE))
+            first = renderable.meshNode!!
+            // Hold the main thread without a frame or flush, so no release can open the gate.
+            repeat(5_000) { revision ->
+                sync(if (revision % 2 == 0) TERRAIN_TILE else BUILDING_TWO_TILES)
+            }
+            assertEquals("Only the initial upload may have built a renderable", 1, renderableBuilds)
+            assertSame(first, renderable.meshNode)
+        }
+
+        consumeUntil { renderable.meshNode !== first }
+        runOnMain {
+            assertEquals("Only the latest waiting mesh should build after release", 2, renderableBuilds)
+            val latest = renderable.meshNode!!
+            val rm = engine.renderableManager
+            val box = rm.getAxisAlignedBoundingBox(rm.getInstance(latest.entity), null)
             assertEquals(4f, box.halfExtent[1], EPS)
         }
     }

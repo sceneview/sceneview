@@ -241,12 +241,12 @@ class PlaneVisualizer(
 
     /**
      * Re-reads the plane's pose, polygon and type from ARCore and re-uploads the mesh.
+     * Call on the main thread.
      */
     fun updatePlane() {
         if (isDestroyed) return
         isTracking = plane.trackingState == TrackingState.TRACKING
         if (!isTracking) {
-            meshUploads.discardPending()
             refreshRenderable()
             return
         }

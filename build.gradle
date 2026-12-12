@@ -30,12 +30,6 @@ plugins {
 // is an intentional, reviewable diff. For the AI-first SDK this guards the
 // exact signatures that `llms.txt` promises against silent drift.
 apiValidation {
-    // Shared implementation details used by the separate arsceneview module.
-    ignoredClasses += [
-        "io.github.sceneview.geometries.LatestWinsUploadGate",
-        "io.github.sceneview.geometries.ReleaseCountdown",
-    ]
-
     // Validate ONLY the four published library modules: sceneview,
     // arsceneview (Android libraries), sceneview-core and sceneview-compose
     // (KMP). Everything else is ignored by project name:
