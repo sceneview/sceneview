@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos.internal
+import io.github.sceneview.demo.demos.internal.englishDepthOcclusionCopy
+
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -18,8 +20,8 @@ class DepthOcclusionCopyTest {
 
     @Test
     fun `state title names the effect, not the ARCore setting`() {
-        assertEquals("Occlusion ON", DepthOcclusionCopy.stateTitle(true))
-        assertEquals("Occlusion OFF", DepthOcclusionCopy.stateTitle(false))
+        assertEquals("Occlusion ON", englishDepthOcclusionCopy.stateTitle(true))
+        assertEquals("Occlusion OFF", englishDepthOcclusionCopy.stateTitle(false))
     }
 
     @Test
@@ -27,8 +29,8 @@ class DepthOcclusionCopyTest {
         // The regression this guards: a pill that reads `DEPTH ON` and stops there. A
         // still frame can only carry a before/after contrast in words, so both states
         // must describe what the user should be seeing.
-        val on = DepthOcclusionCopy.stateConsequence(true)
-        val off = DepthOcclusionCopy.stateConsequence(false)
+        val on = englishDepthOcclusionCopy.stateConsequence(true)
+        val off = englishDepthOcclusionCopy.stateConsequence(false)
         assertNotEquals("The two states must not read the same", on, off)
         assertTrue("ON must say real objects win: was \"$on\"", on.contains("hide"))
         assertTrue("OFF must say the model wins: was \"$off\"", off.contains("draws over"))
@@ -38,11 +40,11 @@ class DepthOcclusionCopyTest {
     fun `toggle button names the action, not the current state`() {
         // A button labelled the same as the pill above it leaves the user unsure whether
         // it reports or acts.
-        assertEquals("Turn occlusion off", DepthOcclusionCopy.toggleAction(true))
-        assertEquals("Turn occlusion on", DepthOcclusionCopy.toggleAction(false))
+        assertEquals("Turn occlusion off", englishDepthOcclusionCopy.toggleAction(true))
+        assertEquals("Turn occlusion on", englishDepthOcclusionCopy.toggleAction(false))
         assertNotEquals(
-            DepthOcclusionCopy.toggleAction(true),
-            DepthOcclusionCopy.stateTitle(true),
+            englishDepthOcclusionCopy.toggleAction(true),
+            englishDepthOcclusionCopy.stateTitle(true),
         )
     }
 
@@ -51,14 +53,14 @@ class DepthOcclusionCopyTest {
         // The scaffold's tracking banner is louder and more urgent; stacking a second
         // sentence on it is noise.
         assertNull(
-            DepthOcclusionCopy.coachingHint(
+            englishDepthOcclusionCopy.coachingHint(
                 isTracking = false,
                 hasPlacedModel = false,
                 occlusionOn = true,
             )
         )
         assertNull(
-            DepthOcclusionCopy.coachingHint(
+            englishDepthOcclusionCopy.coachingHint(
                 isTracking = false,
                 hasPlacedModel = true,
                 occlusionOn = false,
@@ -68,7 +70,7 @@ class DepthOcclusionCopyTest {
 
     @Test
     fun `tracking with nothing placed uses automatic-placement coaching`() {
-        val hint = DepthOcclusionCopy.coachingHint(
+        val hint = englishDepthOcclusionCopy.coachingHint(
             isTracking = true,
             hasPlacedModel = false,
             occlusionOn = true,
@@ -78,12 +80,12 @@ class DepthOcclusionCopyTest {
 
     @Test
     fun `once placed, the hint names the gesture that reveals the effect`() {
-        val on = DepthOcclusionCopy.coachingHint(
+        val on = englishDepthOcclusionCopy.coachingHint(
             isTracking = true,
             hasPlacedModel = true,
             occlusionOn = true,
         )
-        val off = DepthOcclusionCopy.coachingHint(
+        val off = englishDepthOcclusionCopy.coachingHint(
             isTracking = true,
             hasPlacedModel = true,
             occlusionOn = false,
@@ -102,7 +104,7 @@ class DepthOcclusionCopyTest {
 
     @Test
     fun `the unsupported-device sentence states both the limit and its cause`() {
-        val text = DepthOcclusionCopy.UNSUPPORTED
+        val text = englishDepthOcclusionCopy.UNSUPPORTED
         assertTrue("must name the cause: \"$text\"", text.contains("Depth API"))
         assertTrue("must state the consequence: \"$text\"", text.contains("occlusion"))
     }

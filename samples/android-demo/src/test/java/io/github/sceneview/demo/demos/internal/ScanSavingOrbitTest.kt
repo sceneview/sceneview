@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos.internal
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
@@ -76,8 +78,8 @@ class ScanSavingOrbitTest {
 
     @Test
     fun `the saving card says what it fuses`() {
-        assertEquals("Fusing 261k points…", ScanCopy.fusing(261_400))
-        assertEquals("Fusing 1 point…", ScanCopy.fusing(1))
-        assertEquals(ScanCopy.SAVING, ScanCopy.fusing(0))
+        assertEquals("Fusing 261k points…", englishScanCopy.fusing(261_400))
+        assertEquals("Fusing 1 point…", englishScanCopy.fusing(1))
+        assertEquals(englishScanCopy.SAVING, englishScanCopy.fusing(0))
     }
 }

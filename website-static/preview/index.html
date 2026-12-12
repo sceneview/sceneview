@@ -7,7 +7,7 @@
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
-  <title>SceneView 3D Preview</title>
+  <title>SceneView 3D Preview — SceneView</title>
   <meta name="description" content="Interactive 3D preview — powered by SceneView">
   <meta name="robots" content="noindex, nofollow">
   <!-- Open Graph / Twitter — shared-link unfurls (#3688) -->
@@ -51,6 +51,7 @@
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 
 
+  <h1 class="page-title" id="preview-title">3D preview</h1>
   <div class="viewer" id="viewer-container">
     <div class="viewer-frame"><canvas id="viewer"></canvas></div>
   </div>
@@ -76,6 +77,10 @@
       if (document.getElementById('share-btn')) document.getElementById('share-btn').disabled = false;
       if (document.getElementById('share-reason')) document.getElementById('share-reason').hidden = true;
       if (actions) actions.classList.add('is-flex-visible');
+      var modelName = '3D model';
+      try { modelName = decodeURIComponent(new URL(modelUrl, location.href).pathname.split('/').pop()) || modelName; } catch (e) {}
+      document.getElementById('preview-title').textContent = modelName + ' in 3D';
+      document.title = modelName + ' — 3D Preview — SceneView';
       SVSceneGate.modelViewer('viewer', modelUrl, { autoRotate: autoRotate });
 
       document.getElementById('share-btn')?.addEventListener('click', function (e) {

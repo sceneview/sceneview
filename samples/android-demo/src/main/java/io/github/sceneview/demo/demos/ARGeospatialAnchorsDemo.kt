@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.demoStrings
+
+
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.Manifest
 import android.app.Activity
@@ -389,6 +392,7 @@ private fun GeospatialSection(
     mode: GeospatialAnchorMode,
     onModeChange: (GeospatialAnchorMode) -> Unit,
 ) {
+    val sessionStrings = demoStrings()
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
@@ -451,7 +455,7 @@ private fun GeospatialSection(
         !isNetworkAvailable -> CloudServiceStatus.NoNetwork
         else -> earthState.toCloudServiceStatus("Geospatial") ?: CloudServiceStatus.Available
     }
-    val earthError = earthErrorMessage(earthState?.name)
+    val earthError = earthErrorMessage(earthState?.name, demoStrings())
     val frame = GeospatialFrame(
         mode = mode,
         blocked = sessionError != null || cloudStatus.isUnavailable ||
@@ -557,7 +561,7 @@ private fun GeospatialSection(
             )
             if (drops.isNotEmpty()) {
                 Text(
-                    text = "Anchors",
+                    text = stringResource(R.string.demo_mode_anchors),
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(top = SceneViewTokens.Space.md),
                 )
@@ -566,7 +570,7 @@ private fun GeospatialSection(
                         String.format(Locale.US, "%.5f, %.5f", lat, drop.longitude ?: 0.0)
                     } ?: "no location"
                     Text(
-                        text = "#${drop.id + 1} · $where · ${drop.feedback().message()}",
+                        text = stringResource(R.string.ui_1_s_2_s_3_s , drop.id + 1, where, drop.feedback().message(demoStrings())),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (drop.outcome.isFailure()) {
                             MaterialTheme.colorScheme.error
@@ -601,20 +605,20 @@ private fun GeospatialSection(
                 // Geospatial needs no plane detection; it only costs tracking budget.
                 config.planeFindingMode = Config.PlaneFindingMode.DISABLED
                 if (!supported) {
-                    geospatialUnavailable = "This phone doesn't support Geospatial anchors."
+                    geospatialUnavailable = sessionStrings.get(R.string.geospatial_unavailable)
                     return@ARSceneView
                 }
                 runCatching { config.geospatialMode = Config.GeospatialMode.ENABLED }
                     .onFailure { error ->
                         Log.w(TAG, "Geospatial config failed", error)
-                        geospatialUnavailable = "Geospatial couldn't start on this phone."
+                        geospatialUnavailable = sessionStrings.get(R.string.geospatial_failed)
                         config.geospatialMode = Config.GeospatialMode.DISABLED
                     }
             },
             onSessionCreated = { session -> arSession = session },
             onSessionFailed = { exception ->
                 Log.e(TAG, "AR session failed", exception)
-                sessionError = friendlyArSessionError(exception)
+                sessionError = friendlyArSessionError(exception, sessionStrings)
             },
             onSessionFailure = { failure ->
                 if (sessionState.onFailure(failure)) {
@@ -753,22 +757,22 @@ internal fun GeospatialScreen(
         dock = listOf(
             DockItem(
                 icon = Icons.Rounded.Terrain,
-                label = "Terrain anchors",
-                caption = "Terrain",
+                label = stringResource(R.string.ui_terrain_anchors),
+                caption = stringResource(R.string.demo_ar_scene_mesh_legend_terrain),
                 onClick = { onModeChange(GeospatialAnchorMode.Terrain) },
                 selected = frame.mode == GeospatialAnchorMode.Terrain,
             ),
             DockItem(
                 icon = Icons.Rounded.Apartment,
-                label = "Rooftop anchors",
-                caption = "Rooftop",
+                label = stringResource(R.string.ui_rooftop_anchors),
+                caption = stringResource(R.string.ui_rooftop),
                 onClick = { onModeChange(GeospatialAnchorMode.Rooftop) },
                 selected = frame.mode == GeospatialAnchorMode.Rooftop,
             ),
             DockItem(
                 icon = Icons.Rounded.DeleteSweep,
-                label = "Clear all anchors",
-                caption = "Clear",
+                label = stringResource(R.string.ui_clear_all_anchors),
+                caption = stringResource(R.string.home_clear),
                 onClick = onClear,
                 enabled = dropCount > 0,
             ),
@@ -783,8 +787,8 @@ internal fun GeospatialScreen(
                     tone = DemoStatusTone.Progress,
                 )
                 GeospatialOverlay.Status -> GeospatialStatusPanel(
-                    card = frame.statusCard(),
-                    action = frame.primaryAction(),
+                    card = frame.statusCard(demoStrings()),
+                    action = frame.primaryAction(demoStrings()),
                     onDrop = onDrop,
                 )
             }
@@ -799,13 +803,9 @@ private fun GeospatialExplainer(mode: GeospatialAnchorMode) {
     Text(
         text = when (mode) {
             GeospatialAnchorMode.Terrain ->
-                "Terrain anchors sit on Google's outdoor ground model, placed by latitude and " +
-                    "longitude — no plane detection. Stand outside, drop one, walk away: it " +
-                    "stays at that spot."
+                stringResource(R.string.geospatial_terrain_explainer)
             GeospatialAnchorMode.Rooftop ->
-                "Rooftop anchors sit on the building at that latitude and longitude, or on the " +
-                    "ground where Google has no building. Point across the street at a " +
-                    "building, then drop."
+                stringResource(R.string.geospatial_rooftop_explainer)
         },
         style = MaterialTheme.typography.bodyMedium,
     )

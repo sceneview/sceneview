@@ -12,7 +12,7 @@ Source of truth: [`assets/catalog.json`](catalog.json). This file is generated
 by [`.claude/scripts/generate-credits.py`](../.claude/scripts/generate-credits.py).
 Re-run the script after any catalog edit to keep both files in sync.
 
-Total models: **148** (plus 6 pending metadata, 9 pending license review).
+Total models: **149** (plus 6 pending metadata, 9 pending license review).
 
 ---
 
@@ -55,7 +55,7 @@ Total models: **148** (plus 6 pending metadata, 9 pending license review).
 - **[Ferrari F40](https://sketchfab.com/3d-models/ferrari-f40-52a66c41cfcd4f999fb1b1c49bf24d70)** by Black Snow — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[Fiat 500 (classic)](https://sketchfab.com/3d-models/fiat-500-4606659ff31142e3b8080f995514452f)** by Francesco Coldesina — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[FREE 1975 Porsche 911 (930) Turbo](https://sketchfab.com/3d-models/free-1975-porsche-911-930-turbo-8568d9d14a994b9cae59499f0dbed21e)** by Karol Miklas — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
-- **[Game Boy Classic](https://sketchfab.com/3d-models/game-boy-classic-0ae80019e6f046168923286d7e628f6f)** by JonhyOliver — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
+- **[Game Boy Classic](https://sketchfab.com/3d-models/game-boy-classic-0ae80019e6f046168923286d7e628f6f)** by Georg Klein (kleingeo) — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[Glass kettle](https://sketchfab.com/3d-models/glass-kettle-3f646a36c0a142cfa451af70357f4235)** by Halil Kantarci — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[GoPro HERO8](https://sketchfab.com/3d-models/gopro-hero-8-3b38ac33b19d49d4b23b8125c6e1912b)** by Umezawa — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[IKEA KALLAX shelf](https://sketchfab.com/3d-models/kallax-shelf-e2d30124563947608a500df26f77b659)** by CN Entertainment — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
@@ -78,6 +78,7 @@ Total models: **148** (plus 6 pending metadata, 9 pending license review).
 - **[Mongoose Tyax mountain bike](https://sketchfab.com/3d-models/mtb-mongoose-tyax-d5c7ab157aa84eb08e2deaee6165e764)** by Saushkin — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[Monstera Deliciosa Potted Mid-Century Plant](https://sketchfab.com/3d-models/monstera-deliciosa-potted-mid-century-plant-1ab9bf841df04c07b1819be596327629)** by ChubbyPanda — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[Mosquito in Amber](https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078)** by Loïc Norgeot — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
+- **[Mosquito in Amber](https://sketchfab.com/3d-models/real-time-refraction-demo-mosquito-in-amber-37233d6ed84844fea1ebe88069ea58d1)** by Loïc Norgeot (model) and Geoffrey Marchal (mosquito scan) for Sketchfab — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[Motorcycle Helmet](https://sketchfab.com/3d-models/moto-helmet-6c75ac1b13a047bd86742f37ce25adac)** by sayedgamal655 — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[Mushroom Potion](https://sketchfab.com/3d-models/mushroom-potion-731600a7ec984f06a7f8ea248850859a)** by Ergoni — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)
 - **[Nike Air Jordan](https://sketchfab.com/3d-models/nike-air-jordan-fd462c530d974f33a523d88a7562f1cf)** by Ar41k — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/)

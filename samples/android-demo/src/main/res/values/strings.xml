@@ -246,7 +246,7 @@
     <!-- "Your team ships SceneView?" (teamcard/TeamCard.kt): an in-app card, never a push.
          Verbatim from the "Used in" docs (sceneview#5280): no price, no paid offer, no service. -->
     <string name="team_card_title">Your team ships SceneView?</string>
-    <string name="team_card_body">Tell us your app\'s name. It goes into the Used in list once you\'ve approved the line, and you can reach the maintainer directly when something breaks.</string>
+    <string name="team_card_body">Tell us your app\'s name. We add it to the Production showcase once you approve the listing, and you can contact the maintainer directly if anything breaks.</string>
     <string name="team_card_mail">Email us</string>
     <string name="team_card_dismiss">Dismiss</string>
     <string name="team_card_no_mail_app">No email app on this device. Write to %1$s.</string>
@@ -275,7 +275,7 @@
     <!-- Credits bottom sheet (#1152 Stage 3 — CC-BY attribution surface) -->
     <string name="credits_sheet_title">Streamed model credits</string>
     <string name="credits_sheet_subtitle">Every model below is streamed from Sketchfab under CC-BY 4.0. Tap a row to open the original page.</string>
-    <string name="credits_sheet_footer">Bundled (offline) models and HDR environments are credited in assets/CREDITS.md inside the APK.</string>
+    <string name="credits_sheet_footer">Credits for bundled models and HDR environments are included with the app.</string>
     <string name="credits_row_subtitle">by %1$s — CC-BY 4.0</string>
     <string name="credits_row_open_cd">Open Sketchfab page</string>
 
@@ -428,11 +428,11 @@
     <string name="demo_model_phoenix">Phoenix</string>
     <string name="demo_model_plant">Diffuse Transmission Plant</string>
     <string name="demo_materials_mode_variants">Variants</string>
-    <string name="demo_model_desc_car_concept">Graphite clearcoat and pearlescent paint on a concept car.</string>
-    <string name="demo_model_desc_sunglasses">Iridescent lenses and a metal frame.</string>
-    <string name="demo_model_desc_shoe">Three material variants on one sneaker.</string>
-    <string name="demo_model_desc_plant">Animated leaves with diffuse transmission.</string>
-    <string name="demo_model_desc_bundled">Explore the surfaces and details of this bundled model.</string>
-    <string name="demo_model_desc_watch">A chronograph with metal, glass and an animated second hand.</string>
-    <string name="demo_model_desc_phoenix">A skeletal animation on a phoenix in flight.</string>
+    <string name="demo_model_desc_car_concept">Graphite clearcoat and pearl paint</string>
+    <string name="demo_model_desc_sunglasses">Iridescent lenses and metal frame</string>
+    <string name="demo_model_desc_shoe">Three material variants on one shoe</string>
+    <string name="demo_model_desc_plant">Translucent leaves in motion</string>
+    <string name="demo_model_desc_bundled">Surfaces and details in 3D</string>
+    <string name="demo_model_desc_watch">Metal, glass and moving second hand</string>
+    <string name="demo_model_desc_phoenix">Skeletal flight animation</string>
 </resources>

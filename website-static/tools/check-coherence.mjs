@@ -123,14 +123,17 @@ function checkPage(file) {
   if (!base) report(file, source, 0, 'missing /assets/v2.css stylesheet');
   for (const m of html.matchAll(/<style\b|<[a-z][^>]*\sstyle\s*=/gi)) report(file, source, m.index, 'move inline CSS into v2.css');
   const visible = html.replace(/<(script|style|template|head)\b[^>]*>[\s\S]*?<\/\1>/gi, blank)
+    // The adoption cards' app checks are written from assets/data/apps.json (tools/test-website.cjs keeps them
+    // equal): they name the checked third-party app build, not a SceneView version.
+    .replace(/<small class="app-check">[^<]*<\/small>/g, blank)
     .replace(/<[^>]*>/g, blank);
-  // No manual versions are exempt: installation snippets use build placeholders too.
+  // No other manual versions are exempt: installation snippets use build placeholders too.
   for (const m of visible.matchAll(/\b\d+\.\d+\.\d+\b/g)) report(file, source, m.index, 'handwritten version in visible copy');
   const canvases = [...html.matchAll(/<(canvas|model-viewer)\b[^>]*>/gi)]
     .filter(m => m[1].toLowerCase() !== 'canvas' || !/\sdata-hero-canvas(?:\s|=|>)/i.test(m[0]));
   if (canvases.length > 1) report(file, source, canvases[1].index, 'more than one eager viewer');
-  // The documented iframe endpoint deliberately has no site chrome.
-  const iframe = relative(root, file).split(sep).join('/') === 'embed/index.html';
+  // The iframe endpoints deliberately have no site chrome.
+  const iframe = ['embed/index.html', 'preview/embed.html'].includes(relative(root, file).split(sep).join('/'));
   for (const tag of ['header', 'footer']) if ([...html.matchAll(new RegExp('<' + tag + '\\b', 'gi'))].length !== (iframe ? 0 : 1))
     report(file, source, 0, iframe ? `iframe must omit ${tag}` : `public pages require one ${tag}`);
   const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)?.[1];

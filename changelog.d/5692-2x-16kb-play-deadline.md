@@ -1,0 +1,2 @@
+<!-- category: Docs -->
+- **SceneView 2.2.1 and older miss the Google Play 16 KB deadline.** They pull Filament 1.52, whose native library is aligned on 4 KB pages; from 1 February 2027 Google Play blocks updates of apps targeting Android 15+ that ship it. 2.3.0 and later are 16 KB aligned. `llms.txt`, the 2.3.x upgrade page and the tap-to-place recipe now say so, and `llms.txt` opens with two complete 4.x screens (3D and AR tap to place).

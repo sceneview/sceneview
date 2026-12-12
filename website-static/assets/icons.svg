@@ -10,8 +10,8 @@
   role="img" plus an aria-label on the outer svg.
 
   ms-<name>  Material Symbols Outlined, 24 px optical size, weight 400, fill 0, grade 0:
-             the same drawing the Material Symbols font renders on the current pages.
-             <span class="material-symbols-outlined">view_in_ar</span> maps to #ms-view_in_ar.
+             the same drawing the retired Material Symbols font rendered.
+             A former <span class="material-symbols-outlined">view_in_ar</span> maps to #ms-view_in_ar.
              Source: github.com/google/material-design-icons, commit 737e332 (2026-10-02),
              symbols/web/NAME/materialsymbolsoutlined/NAME_24px.svg.
              Copyright Google LLC, Apache License 2.0.

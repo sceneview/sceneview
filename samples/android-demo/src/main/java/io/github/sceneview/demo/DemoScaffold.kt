@@ -6,6 +6,7 @@
 
 package io.github.sceneview.demo
 
+
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
@@ -143,6 +144,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -172,6 +174,8 @@ import io.github.sceneview.demo.recording.shareCapture
 import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.logSampleInteraction
 import io.github.sceneview.demo.theme.LocalStageChrome
+import io.github.sceneview.demo.ui.home.HomeViewerDock
+import io.github.sceneview.demo.ui.home.PublishHomeSettingsSheet
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.demo.theme.motionFade
@@ -833,6 +837,7 @@ fun DemoScaffold(
     RequestLightStatusBarIcons(active = !focused && stage.lightStatusIcons)
 
     var settingsExpanded by rememberSaveable { mutableStateOf(false) }
+    if (onSamples != null) PublishHomeSettingsSheet(settingsExpanded)
     // `sample_interaction` / `settings`: every sample's settings sheet, logged in one place.
     val telemetrySampleId = LocalSampleId.current
     LaunchedEffect(settingsExpanded) {
@@ -1775,7 +1780,7 @@ private fun BoxScope.DemoChrome(
                     exit = fadeOut(SceneViewTokens.Motion.fade()),
                     modifier = Modifier.matchParentSize(),
                 ) {
-                    Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize()) {
                         DemoDock(
                             items = items,
                             accent = dockAccent,
@@ -1829,7 +1834,9 @@ private fun BoxScope.DemoIdentityRow(
         if (onSamples != null) {
             GlassActionPill(
                 icon = Icons.Outlined.GridView,
-                label = stringResource(R.string.home_samples),
+                label = rememberListedDemos().size.let { count ->
+                    pluralStringResource(R.plurals.home_all_demos, count, count)
+                },
                 onClick = onSamples,
                 modifier = Modifier.testTag("home-scene-samples"),
             )
@@ -1857,6 +1864,7 @@ private fun BoxScope.DemoIdentityRow(
                         }
                     )
                 }
+                val assetSourceDescription = stringResource(R.string.ui_asset_source_1_s, sourceLabel.orEmpty())
                 GlassPill(
                     modifier = Modifier
                         .weight(1f, fill = false)
@@ -1864,7 +1872,7 @@ private fun BoxScope.DemoIdentityRow(
                             if (sourceLabel != null) {
                                 Modifier
                                     .testTag(DemoScaffoldTestTags.ASSET_SOURCE_CHIP)
-                                    .semantics { contentDescription = "Asset source: $sourceLabel" }
+                                    .semantics { contentDescription = assetSourceDescription }
                             } else Modifier
                         ),
                 ) {
@@ -1923,7 +1931,7 @@ private fun BoxScope.DemoIdentityRow(
                             .testTag(DemoScaffoldTestTags.QA_PILL),
                     ) {
                         Text(
-                            text = " QA ×",
+                            text = stringResource(R.string.ui_qa),
                             style = MaterialTheme.typography.labelSmall,
                             color = LocalStageChrome.current.onGlass,
                             maxLines = 1,
@@ -2099,6 +2107,10 @@ private fun BoxScope.DemoDock(
             }
             .padding(bottom = SceneViewTokens.Space.md),
     ) {
+        if (accent?.inlineLabel == true) {
+            HomeViewerDock(items, accent)
+            return@Box
+        }
         // The dock had no edge at all: a 14 % white fill straight onto the camera frame,
         // which is 1.47:1 over a dark scene and vanishes entirely over a bright one. It is
         // the app's most-used control surface, so it gets the same `over-media-edge` as
@@ -2371,9 +2383,10 @@ internal fun BoxScope.FirstFrameCover(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md),
             ) {
-                // M3 Expressive morphing-shape indicator at its spec size (48 dp).
+                // M3 Expressive morphing-shape indicator at its spec size (48 dp), contrasting
+                // against LocalStageChrome.current.ground in both Light and Dark themes.
                 androidx.compose.material3.LoadingIndicator(
-                    color = MaterialTheme.colorScheme.primary,
+                    color = LocalStageChrome.current.onGlass,
                 )
                 if (loadingLabel != null) {
                     io.github.sceneview.demo.ui.NarrationText(

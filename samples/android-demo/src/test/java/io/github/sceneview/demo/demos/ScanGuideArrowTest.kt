@@ -1,4 +1,7 @@
 package io.github.sceneview.demo.demos
+import io.github.sceneview.demo.demos.internal.englishCaptureCopy
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,7 +61,7 @@ class ScanGuideArrowTest {
         assertTrue("an arrow with the target behind", walls.arrowShown)
         composeRule.setContent { Box(Modifier.fillMaxSize()) { ScanGuideArrow(walls) } }
         composeRule.waitForIdle()
-        val said = ScanCopy.guideHint(walls.hint!!, Locale.UK)
+        val said = englishScanCopy.guideHint(walls.hint!!, Locale.UK)
         composeRule.onNodeWithContentDescription(said).assertExists()
         // Turned round to the gap: lined up at some point during the turn, and the arrow went.
         var lined = false
@@ -83,14 +86,14 @@ class ScanGuideArrowTest {
         while (time < WALK_TO_S) {
             observeUntil(time + STEP_S)
             val hint = walls.hint ?: continue
-            val text = ScanCopy.guideHint(hint)
+            val text = englishScanCopy.guideHint(hint)
             shown += text
-            composeRule.runOnUiThread { cue = CaptureChrome.spoken(CaptureCue.Next(text), hint, walls.spokenHint) }
+            composeRule.runOnUiThread { cue = englishCaptureCopy.spoken(CaptureCue.Next(text), hint, walls.spokenHint) }
             composeRule.waitForIdle()
             val config = composeRule.onNodeWithTag(SCAN_HINT_TAG).fetchSemanticsNode().config
             assertEquals(LiveRegionMode.Polite, config[SemanticsProperties.LiveRegion])
             val spoken = walls.spokenHint!!
-            assertEquals(listOf(CaptureChrome.nextLine(ScanCopy.guideHint(spoken))), config[SemanticsProperties.ContentDescription])
+            assertEquals(listOf(englishCaptureCopy.nextLine(englishScanCopy.guideHint(spoken))), config[SemanticsProperties.ContentDescription])
             if (heard.lastOrNull()?.second != spoken) heard += time to spoken
         }
         assertTrue("the walk changed the line: $shown", shown.size >= 3)
@@ -103,7 +106,7 @@ class ScanGuideArrowTest {
             if (distanceOnly) assertTrue("$a then $b", b.first - a.first >= GuideSpeech.GAP_MS / 1000f - 1e-3f)
         }
         // Another line than the guide's is not a live region.
-        composeRule.runOnUiThread { cue = CaptureChrome.spoken(CaptureCue.Next("Walk along this wall to finish it"), walls.hint, walls.spokenHint) }
+        composeRule.runOnUiThread { cue = englishCaptureCopy.spoken(CaptureCue.Next("Walk along this wall to finish it"), walls.hint, walls.spokenHint) }
         composeRule.waitForIdle()
         val other = composeRule.onNodeWithTag(SCAN_HINT_TAG).fetchSemanticsNode().config
         assertTrue(LiveRegionMode.Polite != other.getOrElseNullable(SemanticsProperties.LiveRegion) { null })

@@ -201,7 +201,7 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                 val trackingLost = trackingFailureReason != null
                 DemoStatusBanner(
                     text = if (trackingLost) {
-                        "Move the device slowly to scan a surface…"
+                        stringResource(R.string.ar_plane_move_slowly)
                     } else {
                         stringResource(R.string.ar_status_scanning)
                     },

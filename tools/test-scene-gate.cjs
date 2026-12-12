@@ -143,6 +143,34 @@ test('a .gltf is packed into one GLB after the gesture, so its buffers and textu
   await tick(); f.click(0); await broken;
   assert.equal(f.slots[0].children.find(n => n.className === 'scene-error')?.textContent, 'The model could not load. Reload to try again.');
 });
+test('a failed model says so at once, then "File not found" only when a GET to the host answers 404 or 410', async () => {
+  const asked = [], answer = [];
+  const answers = {'https://models.example/gone.glb': 404, 'https://models.example/broken.glb': 200};
+  const fetch = (url, options) => { asked.push([url, options.cache]); return new Promise(resolve => answer.push(() => resolve({status: answers[url], body: {cancel: () => Promise.resolve()}}))); };
+  const failing = {async create() { return {setPixelRatio(){}, async loadModel() { throw new Error('parse'); }, dispose(){}}; }};
+  for (const [url, text] of [
+    ['https://models.example/gone.glb', 'File not found. The host answered HTTP 404: there is no file at this link.'],
+    ['https://models.example/broken.glb', 'The model could not load. Reload to try again.'],
+  ]) {
+    const f = fixture('desktop', {SceneView: failing, fetch, console: {warn() {}}});
+    await f.gate.modelViewer('a', url);
+    assert.equal(f.slots[0].children.find(n => n.className === 'scene-error')?.textContent, 'The model could not load. Reload to try again.');
+    answer.shift()(); await tick(); await tick();
+    assert.equal(f.slots[0].children.find(n => n.className === 'scene-error')?.textContent, text, url);
+  }
+  // A GET, never a HEAD: a link signed for GET can refuse a HEAD.
+  assert.deepEqual(asked, [['https://models.example/gone.glb', 'no-store'], ['https://models.example/broken.glb', 'no-store']]);
+});
+test('a host that never answers does not hold the queue, and a blob: model asks no host', async () => {
+  const asked = [];
+  const failing = {async create() { return {setPixelRatio(){}, async loadModel() { throw new Error('webgl'); }, dispose(){}}; }};
+  for (const url of ['https://models.example/slow.glb', 'blob:https://example.test/1234']) {
+    const f = fixture('desktop', {SceneView: failing, fetch: address => { asked.push(address); return new Promise(() => {}); }, console: {warn() {}}});
+    await f.gate.modelViewer('a', url);
+    assert.equal(f.slots[0].children.find(n => n.className === 'scene-error')?.textContent, 'The model could not load. Reload to try again.');
+  }
+  assert.deepEqual(asked, ['https://models.example/slow.glb']);
+});
 test('a page without model-input.js hands a .gltf to the viewer as it is', async () => {
   const f = fixture();
   await f.gate.modelViewer('a', 'https://models.example/Duck.gltf');

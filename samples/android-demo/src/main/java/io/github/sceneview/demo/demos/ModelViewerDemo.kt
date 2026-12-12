@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -72,6 +73,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -124,6 +126,9 @@ import io.github.sceneview.demo.ui.GlassActionPill
 import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import io.github.sceneview.demo.ui.viewer.CatalogueShelf
 import io.github.sceneview.demo.ui.viewer.AnimationBar
+import io.github.sceneview.demo.ui.viewer.humanizeAnimationClipName
+import io.github.sceneview.demo.ui.home.PublishHomeViewerSheet
+import io.github.sceneview.demo.ui.home.homeAnimateCaption
 import io.github.sceneview.demo.ui.viewer.EnvironmentSheet
 import io.github.sceneview.demo.ui.viewer.ModelPickerSheet
 import io.github.sceneview.demo.ui.viewer.ModelThumbnails
@@ -318,134 +323,10 @@ private fun bundledSubject(
     frontYaw = CATALOGUE_FRONT_YAW,
 )
 
-/**
- * A catalogue product that ships in the APK ([CatalogueProducts.BUNDLED]): its bundled file,
- * opened three-quarter like an [hdOnly] entry, with the HD pack's render of the same bytes as
- * its card. No `hdAssetId` — the APK's copy IS the HD file, there is nothing to download.
- */
-private fun bundledProduct(
-    id: String,
-    title: String,
-    @StringRes description: Int,
-) = BundledViewerModel(
-    assetPath = requireNotNull(CatalogueProducts.bundledAssetPath(id)) { "$id is not bundled" },
-    displayName = title,
-    description = description,
-    frontYaw = CATALOGUE_FRONT_YAW,
-    thumbnailStem = "hd_" + id.replace('-', '_'),
-)
-
-/**
- * A model that only exists in the HD pack: no bundled file, its card render as thumbnail
- * (`model_thumb_hd_<id with underscores>`) until the download lands.
- *
- * Catalogue products open three-quarter, as their cards show them, like the mammoth: the
- * framing then fits the footprint of the TURNED box. Head-on, a 4.69 m car was framed on its
- * 1.9 m width and its length ran off both screen edges as soon as it turned.
- *
- * [facesMinusZ] marks a file authored facing -Z, like the Soldier: the viewer's +Z camera saw
- * its back — the MINI's tail lights, the phones' and the tablet's camera side. The web viewer
- * surveyed every catalogue file and turns the same five by 180° (#4575).
- */
-private fun hdOnly(
-    id: String,
-    title: String,
-    @StringRes description: Int,
-    facesMinusZ: Boolean = false,
-) = BundledViewerModel(
-    assetPath = null,
-    displayName = title,
-    description = description,
-    frontYaw = if (facesMinusZ) CATALOGUE_FRONT_YAW + 180f else CATALOGUE_FRONT_YAW,
-    hdAssetId = id,
-    thumbnailStem = "hd_" + id.replace('-', '_'),
-)
-
-/** The catalogue's opening turn, the mammoth's and the rover's (see [hdOnly]). */
+/** Bundled subjects open three-quarter like their picker thumbnails. */
 private const val CATALOGUE_FRONT_YAW = -30f
 
-/**
- * The Models sheet's "Museum & Space" shelf (2026-09-29): museum scans from the HD pack,
- * downloaded after install, shown at their real size. Names and ids are shared with the iOS demo.
- *
- * None has a bundled stand-in — the APK ships nothing close to a space capsule or a mammoth, and
- * a helmet in their place would read as the wrong model. Until the file is in, the stage shows the
- * card's own render (made from the same GLB) under the download pill.
- */
-private val MUSEUM_VIEWER_MODELS = listOf(
-    BundledViewerModel(
-        assetPath = null,
-        displayName = "Apollo 11 Command Module",
-        description = R.string.demo_model_desc_apollo11_exterior,
-        hdAssetId = "apollo11-exterior",
-        thumbnailStem = "hd_apollo11_exterior",
-    ),
-    BundledViewerModel(
-        assetPath = null,
-        displayName = "Apollo 11 Interior",
-        description = R.string.demo_model_desc_apollo11_interior,
-        hdAssetId = "apollo11-interior",
-        thumbnailStem = "hd_apollo11_interior",
-    ),
-    BundledViewerModel(
-        assetPath = null,
-        displayName = "Woolly Mammoth",
-        description = R.string.demo_model_desc_woolly_mammoth,
-        // Head-on, the tusks hide the skeleton: it opens three-quarter, as its card shows it.
-        frontYaw = -30f,
-        hdAssetId = "woolly-mammoth",
-        thumbnailStem = "hd_woolly_mammoth",
-    ),
-    // 23 mechanism clips (arm, mast, wheels…): a rig, not a performance. It opens still, and
-    // three-quarter like the mammoth — head-on it is a wall of wheels.
-    BundledViewerModel(
-        assetPath = null,
-        displayName = "Perseverance Rover",
-        description = R.string.demo_model_desc_perseverance,
-        frontYaw = -30f,
-        hdAssetId = "perseverance",
-        thumbnailStem = "hd_perseverance",
-        autoplayAnimations = false,
-    ),
-    // Real-product catalogue (#4560): museum pieces and one sci-fi drone, at real size.
-        hdOnly(
-            "bell-x1", "Bell X-1 (1947)",
-            R.string.demo_model_desc_hd_bell_x1,
-        ),
-        hdOnly(
-            "triceratops-skeleton", "Triceratops skeleton",
-            R.string.demo_model_desc_hd_triceratops_skeleton,
-        ),
-        hdOnly(
-            "fangyi-bronze", "Fangyi bronze vessel",
-            R.string.demo_model_desc_hd_fangyi_bronze,
-        ),
-        hdOnly(
-            "citroen-h-van", "Citroën H-style van",
-            R.string.demo_model_desc_hd_citroen_h_van,
-            facesMinusZ = true,
-        ),
-        hdOnly(
-            "mech-drone", "Mech drone (sci-fi)",
-            R.string.demo_model_desc_hd_mech_drone,
-        ),
-)
-
-/**
- * The Models sheet's real-product shelves (#4560): everyday objects people actually own —
- * furniture, cars, bikes, appliances, tech, sneakers — each at its real size, one shelf per
- * category, everyday first. Like Museum & Space they come from the HD pack, one download per
- * model on its pill's tap: 60 files and ~230 MB is not something the APK can carry. The same
- * GLBs back the website's catalogue on `/view` (`assets/catalog.json`). The ten products the APK
- * does carry ([CatalogueProducts.BUNDLED]) are in the bundled list instead, not here: every card
- * on these shelves downloads before it opens.
- */
-private val CATALOGUE_SHELVES = emptyList<CatalogueShelf>()
-
-private val HD_STUDIO_MODELS = emptyList<BundledViewerModel>()
-
-/** Every entry of the Models sheet: bundled, the product shelves and Museum & Space. */
-private val ALL_VIEWER_MODELS = BUNDLED_VIEWER_MODELS + HD_STUDIO_MODELS
+private val ALL_VIEWER_MODELS = BUNDLED_VIEWER_MODELS
 
 /** The section a scene card of the Models sheet opens. */
 private fun ViewerScene.mode(): ModelViewerMode = when (this) {
@@ -554,14 +435,13 @@ private class EasedFraming {
     }
 }
 
-internal enum class ModelViewerMode(val label: String, val analyticsMode: String) {
-    Single("Single Model", "single_model"),
-    Multi("Multi-Model", "multi_model");
+internal enum class ModelViewerMode(@StringRes val label: Int, val analyticsMode: String) {
+    Single(R.string.ui_single_model, "single_model"),
+    Multi(R.string.ui_multi_model, "multi_model");
 
     companion object {
-        /** Keep launch-tab indices stable; a keyless Park request falls back to Single. */
-        fun available(apiKey: String? = SketchfabConfig.apiKey): List<ModelViewerMode> =
-            if (apiKey == null) listOf(Single) else entries
+        /** Keep launch-tab indices stable. All scenes are available through the proxy. */
+        fun available(): List<ModelViewerMode> = entries
     }
 }
 
@@ -577,7 +457,7 @@ private fun ModeSelector(
                 selected = m == current,
                 onClick = { onModeChange(m) },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                label = { Text(m.label) },
+                label = { Text(stringResource(m.label)) },
             )
         }
     }
@@ -655,14 +535,14 @@ private fun SingleModelSection(
     // sunlit living room, so they read "Studio" and "Interior" — the names Material Studio
     // already gives the same two files.
     val viewerEnvironments = remember(showroomDark) { listOf(
-        ViewerEnvironment(DemoSubjects.modelViewer.environmentPath(showroomDark), "Showroom"),
-        ViewerEnvironment("environments/chinese_garden_2k.hdr", "Chinese Garden"),
-        ViewerEnvironment("environments/sky_on_fire_2k.hdr", "Sunset"),
-        ViewerEnvironment("environments/studio_warm_2k.hdr", "Studio"),
-        ViewerEnvironment("environments/studio_2k.hdr", "Interior"),
-        ViewerEnvironment("environments/outdoor_cloudy_2k.hdr", "Outdoor Cloudy"),
-        ViewerEnvironment("environments/night_sky_2k.hdr", "Night Sky"),
-        ViewerEnvironment("environments/rooftop_night_2k.hdr", "Rooftop Night"),
+        ViewerEnvironment(DemoSubjects.modelViewer.environmentPath(showroomDark), R.string.ui_showroom),
+        ViewerEnvironment("environments/chinese_garden_2k.hdr", R.string.ui_chinese_garden),
+        ViewerEnvironment("environments/sky_on_fire_2k.hdr", R.string.demo_materials_env_sunset),
+        ViewerEnvironment("environments/studio_warm_2k.hdr", R.string.demo_materials_env_studio),
+        ViewerEnvironment("environments/studio_2k.hdr", R.string.demo_materials_env_interior),
+        ViewerEnvironment("environments/outdoor_cloudy_2k.hdr", R.string.ui_outdoor_cloudy),
+        ViewerEnvironment("environments/night_sky_2k.hdr", R.string.ui_night_sky),
+        ViewerEnvironment("environments/rooftop_night_2k.hdr", R.string.ui_rooftop_night),
     ) }
     // The lighting the user picked in the sheet; `null` = the showroom of the current theme.
     var userEnvironment by remember { mutableStateOf(homeState?.environment) }
@@ -737,6 +617,7 @@ private fun SingleModelSection(
     }
 
     val context = LocalContext.current
+    val resources = LocalResources.current
     val arSupported by produceState<Boolean?>(initialValue = homeState?.arSupported, context) {
         var availability = ArCoreApk.getInstance().checkAvailability(context)
         repeat(20) {
@@ -917,7 +798,11 @@ private fun SingleModelSection(
             presentedInstance = staged
             val animator = staged.animator
             animationNames = (0 until animator.animationCount).map {
-                animator.getAnimationName(it).takeIf(String::isNotBlank) ?: "Clip ${it + 1}"
+                humanizeAnimationClipName(
+                    animator.getAnimationName(it),
+                    it,
+                    fallback = resources.getString(R.string.viewer_animation_clip_fallback, it + 1),
+                )
             }
             homeState?.animationNames = animationNames
         }
@@ -1200,6 +1085,7 @@ private fun SingleModelSection(
     }
     // Back closes transient chrome before leaving the demo.
     val anySheetOpen = animationBarOpen || modelSheetOpen || environmentSheetOpen
+    if (homeState != null) PublishHomeViewerSheet(modelSheetOpen || environmentSheetOpen || unitSheetOpen)
     // #3822 — swapping to a bundled model (e.g. "Soldier") from the Models sheet is not a
     // navigation the back stack knows about either: it is the same screen with different
     // content. Without this, back from a swapped-in model skipped straight past the demo's
@@ -1267,7 +1153,7 @@ private fun SingleModelSection(
             val clampedSliderDistance = (sliderDistance ?: autoFitRadius)
                 .coerceIn(autoFitRadius * VIEWER_MIN_ZOOM_FACTOR, autoFitRadius * VIEWER_MAX_ZOOM_FACTOR)
             LabeledSlider(
-                label = "Camera distance",
+                label = stringResource(R.string.viewer_camera_distance),
                 value = clampedSliderDistance,
                 onValueChange = {
                     setDistance(it)
@@ -1278,35 +1164,28 @@ private fun SingleModelSection(
                     renderInvalidator.requestRender()
                 },
                 valueRange = (autoFitRadius * VIEWER_MIN_ZOOM_FACTOR)..(autoFitRadius * VIEWER_MAX_ZOOM_FACTOR),
-                valueText = "%.2f m".format(Locale.US, clampedSliderDistance),
+                valueText = "%.1f×".format(Locale.US, clampedSliderDistance / autoFitRadius.coerceAtLeast(0.001f)),
             )
             Row(Modifier.fillMaxWidth().toggleable(spinScene) { spinScene = it }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Spin scene")
+                Text(stringResource(R.string.viewer_spin_scene))
                 Switch(spinScene, null)
             }
         },
-        // Dock order reads left to right as the questions a viewer answers: *what* am I
-        // looking at, *under what light*, *does it move*, and *put it back where it was*
-        // (#3402). Every icon changed with it. `ViewInAr` outlined was "Models" while
-        // `ViewInAr` filled was the AR accent right beside it — the same cube twice, which
-        // is what made the row unreadable; `Category` (three solids) says "pick a model"
-        // and leaves the cube to mean AR. `CenterFocusStrong`'s reticle read as a zoom or
-        // a camera-focus control, so Recenter is `RestartAlt` — an action, not a viewfinder.
-        // Animate is `PlayCircle`, iOS's `play.circle`: the same action wears the same glyph.
         dock = listOf(
-            DockItem(Icons.Outlined.Category, "Models", {
+            DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {
                 if (homeState != null && !homeStagePresented.value) return@DockItem
                 modelSheetOpen = true; logControl("models")
             }),
-            DockItem(Icons.Outlined.WbSunny, if (homeState != null) stringResource(R.string.home_scene_light) else "Lighting", {
+            DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {
                 if (homeState != null && !homeStagePresented.value) return@DockItem
                 environmentSheetOpen = true; logControl("lighting")
             }),
-        ) + (if (animationNames.isNotEmpty()) listOf(DockItem(Icons.Outlined.PlayCircle, "Animate", {
+        ) + (if (homeState != null || animationNames.isNotEmpty()) listOf(DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {
             if (homeState != null && !homeStagePresented.value) return@DockItem
             animationBarOpen = !animationBarOpen; logControl("animate")
-        }, selected = animationBarOpen)) else emptyList()) +
-            listOf(DockItem(Icons.Outlined.RestartAlt, if (homeState != null) stringResource(R.string.demo_settings_reset) else "Recenter", {
+        }, selected = animationBarOpen, enabled = animationNames.isNotEmpty(),
+            caption = if (homeState != null) homeAnimateCaption() else stringResource(R.string.viewer_dock_animate))) else emptyList()) +
+            listOf(DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.demo_settings_reset), {
                 if (homeState != null && !homeStagePresented.value) return@DockItem
                 logControl("recenter")
                 roundTripRef.value?.recenter()
@@ -1439,10 +1318,10 @@ private fun SingleModelSection(
             (openedFile != null || selectedModel.assetPath != null), inlineLabel = homeState != null),
         chromeToggleOnTap = homeState == null,
         qaCleanHomeFrame = homeState != null && DemoSettings.qaCleanHomeFrame,
-        // The Lighting sheet is glass (#3827): the dock would show through it.
+        // The Lighting sheet is opaque (`surfaceContainer`) with no dimming scrim; on Home, Settings
+        // is also opaque so the bottom navigation bar (`3D | AR | About`) cannot bleed behind it.
         dockHidden = environmentSheetOpen,
-        // The showroom follows the theme — a white studio in light, a charcoal one in dark — so
-        // the glass over it does too.
+        opaqueSheet = homeState != null,
         themedStage = true,
     ) {
         // The scene fills the viewport edge to edge; the chrome floats over it. Framing
@@ -2348,7 +2227,7 @@ private fun MultiModelSection(
     // — [AssetSourceProbe] owns that rule and explains why. The evidence that earned it
     // came from THIS section: on the QA emulator (2026-07-28, key configured) all four
     // slots staged out of `cache/sketchfab/fallback/`, the download endpoint answering
-    // 429, and this section's first cut read `SketchfabConfig.apiKey == null` and
+    // 429, and this section's first cut inferred the origin from key configuration and
     // labelled that exact scene "Streamed (cached)" (#2933).
     //
     // `allLoaded` watches the INSTANCES while the probe's fallback branch watches the
@@ -2364,7 +2243,7 @@ private fun MultiModelSection(
     } else {
         AssetSourceProbe.ofAll(
             resolvedFiles = files,
-            hasApiKey = SketchfabConfig.apiKey != null,
+            hasApiKey = SketchfabConfig.isAvailable,
             loaded = allLoaded,
         )
     }
@@ -2379,9 +2258,9 @@ private fun MultiModelSection(
         assetSource = assetSource,
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
-        dock = listOf(DockItem(Icons.Outlined.Category, "Models", { modelSheetOpen = true })),
+        dock = listOf(DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), { modelSheetOpen = true })),
         controls = {
-            Text("Visibility", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ui_visibility), style = MaterialTheme.typography.labelLarge)
             // Labels come from the resolved slug's curated-English `displayName`
             // (the registry's own name), never from a hardcoded noun — the
             // registry decides what stands in each slot, so it decides the label
@@ -2399,7 +2278,7 @@ private fun MultiModelSection(
                         // handle. DemoMathTest asserts every PARK_SLOTS uid resolves, so
                         // this branch is unreachable from THIS repo's registry; it is
                         // there for a build that edits SampleAssets without the tests.
-                        label = { Text(slug?.displayName ?: "Model ${index + 1}") },
+                        label = { Text(slug?.displayName ?: stringResource(R.string.ui_model_1_s , index + 1)) },
                     )
                 }
             }
@@ -2415,7 +2294,7 @@ private fun MultiModelSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Spin scene", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.viewer_spin_scene), style = MaterialTheme.typography.bodyMedium)
                 Switch(checked = spinScene, onCheckedChange = null)
             }
         },

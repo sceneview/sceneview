@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_materials_title">Matériaux</string>
+    <string name="demo_materials_title_detail">Matériaux · %1$s</string>
+    <string name="demo_materials_subtitle">Comparez le métal, le verre, le tissu et la lueur</string>
+    <string name="demo_materials_loading">Éclairage du studio…</string>
+    <string name="demo_materials_mode_gallery">Galerie</string>
+    <string name="demo_materials_mode_inspect">Inspecter</string>
+    <string name="demo_materials_mode_occlusion">Occlusions</string>
+    <string name="demo_materials_gallery_hint">Appuyez sur une sphère pour zoomer dessus</string>
+    <string name="demo_materials_tap_hint">Appuyez sur n\'importe quelle sphère pour faire voler la caméra dessus et ouvrir ses paramètres. Faites glisser n\'importe où (également sur les étiquettes) pour déplacer la caméra.</string>
+    <string name="demo_materials_picker_label">Matériau</string>
+    <string name="demo_materials_environment_label">Environnement</string>
+    <string name="demo_occlusion_material_toggle">Occluseur visible</string>
+    <string name="demo_occlusion_material_status_visible">Occluder illustré · une plaque teintée recouvre %1$s</string>
+    <string name="demo_occlusion_material_status_occluding">Matériau d\'occlusion · invisible, cache toujours %1$s</string>
+    <string name="demo_occlusion_material_explainer">Un plan se trouve entre la caméra et %1$s. Activez sa visibilité pour voir la plaque teintée. Désactivez-la pour masquer la plaque : elle continue de cacher les objets derrière elle.</string>
+    <string name="demo_materials_preset_chrome">Chrome poli</string>
+    <string name="demo_materials_preset_gold">Or poli</string>
+    <string name="demo_materials_preset_copper">Cuivre satiné</string>
+    <string name="demo_materials_preset_aluminium">Aluminium brossé</string>
+    <string name="demo_materials_preset_ceramic">Céramique émaillée</string>
+    <string name="demo_materials_preset_car_paint">Peinture automobile — vernis</string>
+    <string name="demo_materials_preset_velvet">Velours — brillant</string>
+    <string name="demo_materials_preset_crystal">Cristal — transmission</string>
+    <string name="demo_materials_preset_glow">Enseigne au néon — émissive</string>
+    <string name="demo_materials_explainer_chrome">Aux valeurs prédéfinies, métallique = 1 et rugosité = 0,02 transforment la sphère en un reflet presque parfait du studio.</string>
+    <string name="demo_materials_explainer_gold">Aux valeurs prédéfinies, métallique = 1 donne à la couleur de base la réflectance de l\'or et la rugosité = 0,14 adoucit ses reflets.</string>
+    <string name="demo_materials_explainer_copper">Aux valeurs prédéfinies, métallique = 1 et rugosité = 0,32 répartissent les reflets cuivrés en un reflet satiné.</string>
+    <string name="demo_materials_explainer_aluminium">Aux valeurs prédéfinies, métallique = 1 et rugosité = 0,55 diffusent les reflets de l\'aluminium dans une finition d\'aspect brossé.</string>
+    <string name="demo_materials_explainer_ceramic">Aux valeurs prédéfinies, métallique = 0, rugosité = 0,06 et réflectance = 0,7 confèrent à la céramique un éclat vitré net.</string>
+    <string name="demo_materials_explainer_car_paint">Aux valeurs prédéfinies, clearCoat = 1 ajoute un deuxième lobe spéculaire sur la couche de base : le point culminant le plus net est la laque.</string>
+    <string name="demo_materials_explainer_velvet">Aux valeurs prédéfinies, sheenColor ajoute un bord de tissu teinté et sheenRoughness = 0,3 contrôle sa propagation à des angles rasants.</string>
+    <string name="demo_materials_explainer_crystal">Aux valeurs prédéfinies, transmission = 1 et ior = 1,5 laissent l\'environnement se réfracter à travers le cristal.</string>
+    <string name="demo_materials_explainer_glow">Aux valeurs prédéfinies, émissive est la teinte multipliée par 1,5, de sorte que la surface du néon reste lumineuse indépendamment de la lumière du studio. Poussez-le beaucoup plus haut et le mappeur de tons coupe la lueur vers le blanc.</string>
+    <string name="demo_materials_base_matte">Base · plastique mat</string>
+    <string name="demo_materials_base_layer">Base · pas de couche supplémentaire</string>
+    <string name="demo_materials_single">Unique</string>
+    <string name="demo_materials_compare">Comparez</string>
+    <string name="demo_materials_hide_base">Masquer la comparaison de base</string>
+    <string name="demo_materials_show_base">Afficher la comparaison de base</string>
+    <string name="demo_materials_animate">Animer</string>
+    <string name="demo_materials_pause_camera">Mettre la caméra en pause</string>
+    <string name="demo_materials_animate_camera">Animer la caméra</string>
+    <string name="demo_materials_back_gallery">Retour à la galerie</string>
+    <string name="demo_materials_inspect_preset">Inspecter ce matériel</string>
+    <string name="demo_materials_metallic">Métallique</string>
+    <string name="demo_materials_roughness">Rugosité</string>
+    <string name="demo_materials_clearcoat">Vernis transparent</string>
+    <string name="demo_materials_sheen">Brillance</string>
+    <string name="demo_materials_transmission">Transmission</string>
+    <string name="demo_materials_emissive">Force émissive</string>
+    <string name="demo_materials_env_studio">Atelier</string>
+    <string name="demo_materials_env_interior">Intérieur</string>
+    <string name="demo_materials_env_sunset">Coucher de soleil</string>
+    <string name="demo_materials_env_night">Nuit</string>
+    <string name="demo_materials_occluder">Obturateur</string>
+    <string name="demo_materials_show_occluder">Afficher le plan d\'occlusion</string>
+</resources>

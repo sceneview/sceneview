@@ -21,6 +21,11 @@ EXTERNAL_URLS = {
     "docs/": ("docs/mkdocs.yml",),
     "llms.txt": ("llms.txt",),
     "llms-full.txt": ("docs/docs/llms-full.txt",),
+    # The two free Shopify tools are served by the sceneview-shopify-try Worker,
+    # from another repository; /shopify/ (noindex until the app is listed)
+    # presents them, so its history stands in for theirs.
+    "shopify/check/": ("website-static/shopify/index.html",),
+    "shopify/flat/": ("website-static/shopify/index.html",),
 }
 # A new destination inherits its predecessor's history until its first commit.
 # This also lets a local-only redesign generate a sitemap without committing.

@@ -3,6 +3,7 @@
 package io.github.sceneview.demo.common
 
 import android.content.res.Configuration
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,11 +52,11 @@ private fun CloudAnchorScenarioSample(scenario: CloudAnchorScenario) {
             // from inside the module; 0.dp matches every demo now that the dock is centred.
             val scope = DemoBottomOverlayScope(this, 0.dp)
             with(scope) {
-                DemoStatusBanner(text = state.status().text, tone = state.status().tone)
-                if (state.card() != CloudAnchorCard.None) {
+                DemoStatusBanner(text = state.status(demoStrings()).text, tone = state.status(demoStrings()).tone)
+                if (state.card(demoStrings()) != CloudAnchorCard.None) {
                     Column(modifier = Modifier.padding(top = 8.dp)) {
                         DemoBottomOverlayScope(this, 0.dp)
-                            .CloudAnchorFlowCard(card = state.card(), onCodeChange = {})
+                            .CloudAnchorFlowCard(card = state.card(demoStrings()), onCodeChange = {})
                     }
                 }
             }

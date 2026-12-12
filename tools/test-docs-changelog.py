@@ -77,11 +77,21 @@ class ChangelogTests(unittest.TestCase):
         source = (Path(__file__).resolve().parents[1] / 'CHANGELOG.md').read_text()
         pages = hook.changelog_pages(source)
         # Headings keep their version and date; issue numbers are dropped from the public view.
-        versions = re.findall(r'^## (v?\d+\.\d+(?:\.\d+)?)\b', source, re.M)
+        # A heading that names another release than its notes (hook.RELABELED) is published under the right one.
+        relabeled = source
+        for heading, release in hook.RELABELED.items():
+            self.assertIn(heading, source)
+            relabeled = relabeled.replace(heading, release)
+        versions = re.findall(r'^## (v?\d+\.\d+(?:\.\d+)?)\b', relabeled, re.M)
         output = '\n'.join(text for path, text in pages.items() if path != 'changelog.md')
         for version in versions:
             self.assertEqual(len(re.findall(r'^## \[?' + re.escape(version) + r'\b', output, re.M)),
-                             len(re.findall(r'^## ' + re.escape(version) + r'\b', source, re.M)), version)
+                             len(re.findall(r'^## ' + re.escape(version) + r'\b', relabeled, re.M)), version)
+        # 3.6: the notes GitHub Releases gives 3.6.1 are published as 3.6.1, and the page says what 3.6.2 fixed.
+        self.assertIn('## [v3.6.1](https://github.com/sceneview/sceneview/releases/tag/v3.6.1) — 2026-04-03', pages['changelog/3.6.md'])
+        self.assertIn('## [3.6.0](https://github.com/sceneview/sceneview/releases/tag/v3.6.0) — 2026-03-30', pages['changelog/3.6.md'])
+        self.assertNotIn('v3.6.2]', pages['changelog/3.6.md'])
+        self.assertIn('3.6.2 fixes a crash in `AugmentedFaceNode`', pages['changelog/3.6.md'])
         self.assertNotRegex(output, r'#\d{3,}')
         self.assertGreater(len(pages), 50)
         self.assertLess(len(pages['changelog.md']), 22000)
@@ -102,6 +112,13 @@ class PublicMarkdownTests(unittest.TestCase):
         self.assertIn('class="stacked-table"', result)
         self.assertIn('<td data-label="Value">B</td>', result)
         self.assertIn('<code>io.<wbr>github.<wbr>x</code>', result)
+
+    def test_file_extensions_do_not_break_after_their_leading_dot(self):
+        table = '<table><tr><th>Format</th><th>Load</th></tr><tr><td><code>.usdz</code>, <code>.reality</code></td><td><code>ModelNode.load("fox.glb")</code></td></tr></table>'
+        result = hook.label_table(table)
+        self.assertIn('<code>.usdz</code>', result)
+        self.assertIn('<code>.reality</code>', result)
+        self.assertIn('<code>ModelNode.<wbr>load(<wbr>"fox.<wbr>glb")</code>', result)
 
     def test_single_column_tables_keep_native_layout(self):
         table = '<table><tr><th>Name</th></tr><tr><td>A</td></tr></table>'
@@ -807,6 +824,31 @@ class PublicContentTests(unittest.TestCase):
             self.assertIn('\n    ' + hook.DEMO_ONLY + '\n', index, bullet)
         self.assertRegex(self.pages['changelog.md'], r'3\.1\.x\]\([^)]+\) — [\d-]+\n\n    ' + re.escape(hook.DEMO_ONLY) + '\n')
 
+    def test_share_descriptions_cover_minor_line_when_latest_patch_is_ci_only(self):
+        for minor, expected in (
+            ('4.15', 'SceneMeshNode adds classified ARCore Streetscape Geometry meshes'),
+            ('4.6', 'Unified demo titles and subtitles across Android and iOS'),
+        ):
+            description = re.search(r'(?m)^description: "(.*)"$', self.pages[f'changelog/{minor}.md'])[1]
+            self.assertIn(expected, description)
+            self.assertNotIn('Maintenance and stability updates', description)
+
+    def test_4_78_describes_the_separate_demo_tabs(self):
+        summary = '3D and AR demos now have separate tabs.'
+        self.assertRegex(self.pages['changelog.md'], r'4\.78\.x\]\(changelog/4\.78\.md\) — 2026-11-30\n\n    '
+                         + re.escape(hook.DEMO_ONLY + ' ' + summary))
+        self.assertIn(f'- Demo app: {summary}', self.pages['changelog/4.78.md'])
+        self.assertNotIn('two tabs that say what they hold', self.text.lower())
+
+    def test_demo_class_names_are_preserved_with_historical_context(self):
+        notice = 'Demo class and file names refer to the sample code at the time of each release.'
+        for minor, identifier in (('4.24', '`ModelViewerDemo`'), ('4.1', 'ModelViewerDemo: helmet')):
+            page = self.pages[f'changelog/{minor}.md']
+            self.assertEqual(page.count(notice), 1)
+            self.assertLess(page.index(notice), page.index(identifier))
+        self.assertNotIn(notice, self.pages['changelog/4.18.md'])  # SceneViewDemo is the app name.
+        self.assertNotIn(notice, self.pages['changelog/4.78.md'])
+
     def test_published_text_is_american_english(self):
         spell = hook.us_spelling
         self.assertEqual(spell('Colour, centre and grey are neutralised; behaviour in the catalogue, in millimetres, is recognised.'),
@@ -867,7 +909,7 @@ class PublicContentTests(unittest.TestCase):
         # A label keeps its code spans, so "`dispose()`" keeps its parentheses; a path in a label reads as plain words.
         self.assertEqual(h('- **Web: `dispose()` frees the engine.**'), 'Web: `dispose()` frees the engine.')
         self.assertIn('`SceneView.mainLight(_:)` + `SceneView.fillLight(_:)` modifiers.', self.pages['changelog/4.2.md'])
-        self.assertIn('iOS `ViewNode<Content>` documentation is now honest.', self.pages['changelog/4.15.md'])
+        self.assertIn('iOS `ViewNode<Content>` documentation is now accurate.', self.pages['changelog/4.15.md'])
         # Code spans do not count against a label's length: a short label still joins its detail.
         self.assertIn('`PhysicsNode.applyImpulse` applies an impulse. It used `addForce`', self.pages['changelog/4.39.md'])
         self.assertEqual(h('- **Web: `sceneview-web.d.ts` matches the Kotlin source.**'), 'Web: sceneview-web.d.ts matches the Kotlin source.')
@@ -974,6 +1016,11 @@ class PublicContentTests(unittest.TestCase):
         self.assertEqual(h('- **SceneView opens .3mf**, the format print flows emit, that nothing on Android or the web could view.'),
                          'SceneView opens .3mf, the format print flows emit.')
         self.assertNotRegex(self.text, r'refonte|sceneview\.github\.io/(?:view|open)|nothing on Android or the web could view|^- Android: add Spatial answer')
+        # The maintainers' verdicts on the old state and their internal pass names stay in CHANGELOG.md.
+        self.assertNotRegex(self.text, r'(?i)\b(?:honest(?:ly)?|truthful(?:ly)?|lying|Tier-S|god class|film-mode pass)\b')
+        self.assertIn('Remove inaccurate "implemented" badges from the Flutter demo.', self.text)
+        self.assertIn('Screen recording stops when you leave the demo, and after Save to Photos the controls no longer offer the moved file.', self.text)
+        self.assertIn('Documented that the Web renderer cannot recycle Filament entity ids', self.text)
 
     def test_headings_keep_version_and_date_and_categories_merge(self):
         source = ('## v4.1.0 — iOS V1 honest + Android rendering uplift (2026-05-11)\n### New — Rerun\n- **Rerun bridge** streams AR frames.\n'

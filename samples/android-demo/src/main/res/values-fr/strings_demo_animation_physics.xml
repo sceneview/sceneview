@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_animation_physics_title">Animations</string>
+    <string name="demo_animation_physics_subtitle">Lire, mettre en pause, parcourir et mélanger deux clips sur le Phoenix</string>
+    <string name="demo_animation_physics_loading">Chargement de %1$s…</string>
+    <string name="demo_animation_physics_no_clip">Aucun clip d\'animation disponible</string>
+    <string name="demo_animation_physics_clip_loading">Chargement…</string>
+    <string name="demo_animation_physics_scrub">Parcourir les poses · met la lecture en pause</string>
+    <string name="demo_animation_physics_time">%1$.1f / %2$.1f s</string>
+    <string name="demo_animation_physics_blend_to">Mélanger avec un deuxième clip</string>
+    <string name="demo_animation_physics_blend">%1$s → %2$s</string>
+    <string name="demo_animation_physics_weight">%1$d%%</string>
+    <string name="demo_animation_physics_animation_explainer">Lisez ou mettez en pause l\'animation Phoenix, ou parcourez la chronologie pour inspecter une pose. Choisissez un deuxième clip et ajustez le mélange pour mélanger les deux animations.</string>
+    <string name="demo_animation_physics_subject">Sujet</string>
+    <string name="demo_animation_physics_camera">Caméra · cadrage secondaire</string>
+    <string name="demo_animation_physics_clip">Clip d\'animation</string>
+    <string name="demo_animation_physics_playback">Lecture</string>
+    <string name="demo_animation_physics_speed">Vitesse</string>
+    <string name="demo_animation_physics_loop">Boucle</string>
+    <string name="demo_animation_physics_once">Une fois</string>
+    <string name="demo_animation_physics_ibl">Luminosité</string>
+    <string name="demo_animation_physics_camera_hero">Rotation</string>
+    <string name="demo_animation_physics_camera_reveal">Révéler</string>
+    <string name="demo_animation_physics_camera_vertigo">Vertige</string>
+    <string name="demo_animation_physics_camera_tracking">Suivi</string>
+    <string name="demo_animation_physics_camera_free">Libre</string>
+    <string name="demo_animation_physics_pause">Pause</string>
+    <string name="demo_animation_physics_play">Lire</string>
+    <string name="demo_animation_physics_speed_value">%1$.1f×</string>
+    <string name="demo_animation_physics_lux">%1$d lux</string>
+    <string name="demo_animation_physics_clip_status">%1$s · %2$.1f / %3$.1f s</string>
+    <string name="demo_animation_physics_playing">Lecture en cours</string>
+    <string name="demo_animation_physics_paused">En pause</string>
+    <string name="demo_animation_physics_blend_status">%1$s → %2$s · mélange %3$d%%</string>
+</resources>

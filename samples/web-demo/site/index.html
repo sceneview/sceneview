@@ -3,6 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <!-- The GitHub Pages address serves the site too; a visitor there goes to the same page on
+         sceneview.dev, the site's address (as website-static/assets/theme.js does for the other pages). -->
+    <script>if (location.hostname === 'sceneview.github.io' && window.top === window.self) {
+      let from = '';
+      try { const referrer = new URL(document.referrer); if (/^(https?|android-app):$/.test(referrer.protocol) && referrer.host && referrer.hostname !== location.hostname) from = referrer.protocol + '//' + referrer.host + '/'; } catch {}
+      location.replace('https://sceneview.dev' + location.pathname +
+        (from ? (location.search ? location.search + '&' : '?') + 'sv_from=' + encodeURIComponent(from) : location.search) + location.hash);
+    }</script>
     <!-- GA4, the site's one loader (website-static/assets/analytics.js). Synchronous on
          purpose: it only defines the gtag() shim, the library itself loads async. It is
          served from the site root, so a local run gets a harmless 404. -->
@@ -29,19 +37,20 @@
     <meta name="twitter:image" content="https://sceneview.dev/og-image.png">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 
-    <!-- The opening model starts downloading with the page, not after the engine boots. -->
-    <link rel="preload" href="models/kitchenaid_stand_mixer.glb" as="fetch" crossorigin>
+    <!-- The opening model starts downloading with the page, not after the engine boots, but at
+         low priority: its 2.8 MB would otherwise take the bandwidth the page needs to paint. -->
+    <link rel="preload" href="models/kitchenaid_stand_mixer.glb" as="fetch" crossorigin fetchpriority="low">
 
     <!-- Filament.js WASM engine — self-hosted (never an external CDN, see issue #1586).
          filament.js resolves filament.wasm relative to its own directory. The engine and the
          viewer load from the site root, the URLs the home page and the Web page use, so a
          visitor coming from them does not download them a second time (the Playground shares
-         the engine; it still loads the viewer as /js/sceneview.js?v=4.79.0). -->
-    <script src="/js/filament/filament.js"></script>
+         the engine; it still loads the viewer as /js/sceneview.js?v=4.79.0).
+         Both load `async`: the page and its model cards paint while the engine (5 MB with its
+         wasm) downloads, and initSceneView() waits for the two before it creates the 3D view. -->
+    <script src="/js/filament/filament.js" async id="filament-js" onload="this.dataset.settled=1" onerror="this.dataset.settled=1"></script>
     <!-- SceneView.js — website-static/js/sceneview.js (see README). -->
-    <script src="/js/sceneview.js"></script>
-    <!-- Source-agnostic model catalog layer (Sketchfab | Icosa | Poly Haven | bundled samples). -->
-    <script src="js/model-sources.js"></script>
+    <script src="/js/sceneview.js" async id="sceneview-js" onload="this.dataset.settled=1" onerror="this.dataset.settled=1"></script>
 
     <style>
         /* ---- Design tokens --------------------------------------------------------
@@ -1124,6 +1133,8 @@
         </main>
     </div>
 
+    <!-- Source-agnostic model catalog layer (Sketchfab | Icosa | Poly Haven | bundled samples). -->
+    <script src="js/model-sources.js"></script>
     <script>
     (function() {
       'use strict';
@@ -1367,9 +1378,28 @@
         });
       }
 
+      // filament.js and sceneview.js load `async` from the head (see there): resolves once both
+      // have run, whichever finished first. The tags are found by id: the deploy adds ?v= to
+      // their URLs (tools/prepare-site.py).
+      // Settles once both engine scripts have loaded or failed. The tags mark themselves as they
+      // settle, so one that settled before this runs is not waited for. A failure then surfaces
+      // exactly as it did with blocking tags: from SceneView.create, with its placeholder and the
+      // "Failed to initialize" chip.
+      function engineLoaded() {
+        return Promise.all(['filament-js', 'sceneview-js'].map(function(id) {
+          return new Promise(function(resolve) {
+            var tag = document.getElementById(id);
+            if (!tag || tag.dataset.settled) { resolve(); return; }
+            tag.addEventListener('load', function() { resolve(); });
+            tag.addEventListener('error', function() { resolve(); });
+          });
+        }));
+      }
+
       async function initSceneView(modelFile, modelName) {
         loadingModelName.textContent = modelName || modelFile;
         try {
+          await engineLoaded();
           // Keep the opaque loading surface until geometry, textures and lighting are ready.
           var instance = await SceneView.create('scene-canvas', { studio: studioOn ? currentTheme() : false });
           sceneViewInstance = instance;

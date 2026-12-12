@@ -20,8 +20,8 @@ class SketchfabSource(private val service: SketchfabService) : ModelSource {
 
     override val id: ModelSourceId = ModelSourceId.SKETCHFAB
 
-    /** Sketchfab needs an API key; without one the chip is hidden from the picker. */
-    override val isAvailable: Boolean get() = SketchfabConfig.apiKey != null
+    /** The public proxy makes Sketchfab available without client credentials. */
+    override val isAvailable: Boolean get() = SketchfabConfig.isAvailable
 
     override val feedKinds: List<FeedKind> =
         listOf(FeedKind.TRENDING, FeedKind.STAFF_PICKS, FeedKind.RECENTLY_ADDED)

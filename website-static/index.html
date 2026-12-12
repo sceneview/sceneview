@@ -107,6 +107,7 @@
 </script>
 <script src="/assets/theme.js"></script>
 <link rel="preload" href="/assets/home/hero-circuit-1920.webp" imagesrcset="/assets/home/hero-circuit-1280.webp 1280w, /assets/home/hero-circuit-1920.webp 1920w, /assets/home/hero-circuit-2560.webp 2560w" imagesizes="(max-width: 900px) 100vw, 640px" as="image" fetchpriority="high">
+<link rel="preload" href="/assets/fonts/inter/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/v2.css?v=5.14">
 
 <script src="/assets/v2.js?v=5.7" defer></script>
@@ -161,10 +162,10 @@
 <button type="button" role="tab" id="ht-android" aria-controls="hp-android" aria-selected="true" data-label="Android" data-href="/docs/quickstart/">Android</button>
 <button type="button" role="tab" id="ht-web" aria-controls="hp-web" aria-selected="false" tabindex="-1" data-label="Web" data-href="/docs/quickstart-web/">Web</button>
 <button type="button" role="tab" id="ht-desktop" aria-controls="hp-desktop" aria-selected="false" tabindex="-1" data-label="Desktop" data-href="/docs/compose-multiplatform/">Desktop</button>
-<a class="hero-install-qs" href="/docs/quickstart/" data-hero-quickstart><span data-hero-quickstart-label>Android quickstart</span> →</a>
+<a class="hero-install-qs" href="/docs/quickstart/" data-hero-quickstart><span data-hero-quickstart-label>Android quickstart</span>&nbsp;→</a>
 </div>
 <div class="hero-install-panel" role="tabpanel" id="hp-android" aria-labelledby="ht-android">
-<code data-version-text>implementation("io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}")</code>
+<code data-version-text>implementation(<wbr>"io.github.<wbr>sceneview:<wbr>sceneview:<wbr><span>{{SCENEVIEW_VERSION}}")</span></code>
 <button class="hero-copy-btn" type="button" data-copy-text='implementation("io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}")'>Copy</button>
 </div>
 <div class="hero-install-panel" role="tabpanel" id="hp-web" aria-labelledby="ht-web" hidden>
@@ -172,11 +173,11 @@
 <button class="hero-copy-btn" type="button" data-copy-text='&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt;&#10;&lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;'>Copy</button>
 </div>
 <div class="hero-install-panel" role="tabpanel" id="hp-desktop" aria-labelledby="ht-desktop" hidden>
-<code data-version-text>implementation("io.github.sceneview:sceneview-compose:{{SCENEVIEW_VERSION}}")</code>
+<code data-version-text>implementation(<wbr>"io.github.<wbr>sceneview:<wbr><span>sceneview-compose:</span><wbr><span>{{SCENEVIEW_VERSION}}")</span></code>
 <button class="hero-copy-btn" type="button" data-copy-text='implementation("io.github.sceneview:sceneview-compose:{{SCENEVIEW_VERSION}}")'>Copy</button>
 </div>
 </div>
-<p class="hero-proof-line">Android <b>Stable</b> · Android TV, web and desktop <b>Alpha</b> · Apache 2.0 · <a href="/web.html">SceneView Web (Alpha) →</a></p>
+<p class="hero-proof-line">Android <b>Stable</b> · Android TV, web and desktop <b>Alpha</b> · Apache 2.0 · <a href="/web.html">SceneView Web (Alpha)&nbsp;→</a></p>
 </div>
 
 <div class="hero-stage-shell" id="hero-stage-shell" data-stage-mode="circuit">
@@ -211,7 +212,7 @@
 <ul class="hero-clarity-strip" aria-label="What SceneView does">
 <li><strong>5 lines of Jetpack Compose</strong><span>Drop interactive PBR models inside existing Android screens via <code>SceneView { ModelNode(...) }</code>.</span></li>
 <li><strong>Grounded ARCore rendering</strong><span>Soft DPCF shadows by default, depth occlusion behind furniture with one <code>depthMode</code> parameter, and 3D room scans.</span></li>
-<li><strong>Apache 2.0 · Proven in prod</strong><span>Ships in Volkswagen, Philips Hue, IKEA, and Medal (<a href="/production.html">Google Play evidence →</a>).</span></li>
+<li><strong>Apache 2.0 · Proven in prod</strong><span>Ships in Volkswagen, Philips Hue, IKEA, and Medal (<a href="/production.html">Google Play evidence&nbsp;→</a>).</span></li>
 </ul>
 </section>
 
@@ -428,7 +429,7 @@
 </div>
 <div class="showcase-v5-body">
 <span class="showcase-meta">Android · Offline 3D Clearance</span>
-<h3>Will It Fit: Real-3D Clearance</h3>
+<h3>Will It Fit: Furniture &amp; Ruler</h3>
 <p>Check physically whether sofas, wardrobes, fridges, and TVs clear doorways, stair turns, elevators, and car trunks before moving day.</p>
 <div class="showcase-links">
 <a class="btn btn--primary" href="https://thomasgorisse.github.io/willitfit/">Check Fit</a>
@@ -452,7 +453,7 @@
 </div>
 </article>
 </div>
-<p class="note"><a href="/showcase.html">More demos and sample apps →</a></p>
+<p class="note"><a href="/showcase.html">More demos and sample apps&nbsp;→</a></p>
 </section>
 
 <!-- 7 · PLATFORM SUPPORT — Clear status across maintained & legacy targets -->
@@ -465,27 +466,27 @@
 <div class="card plat-card">
 <div class="plat-card__head"><h3>Android</h3><span class="plat-status plat-status--stable">Stable</span></div>
 <p>Jetpack Compose, Filament PBR, ARCore Depth &amp; Plane tracking, ViewNode &amp; SceneView API.</p>
-<a href="/docs/quickstart/">Android quickstart →</a>
+<a href="/docs/quickstart/">Android quickstart&nbsp;→</a>
 </div>
 <div class="card plat-card">
 <div class="plat-card__head"><h3>Web (WASM)</h3><span class="plat-status plat-status--alpha">Alpha</span></div>
 <p>Google Filament compiled to WebAssembly with WebGL2 and orbit camera controls. No WebXR yet: the published package and the web demo have no AR or VR mode.</p>
-<a href="/docs/quickstart-web/">Web quickstart →</a>
+<a href="/docs/quickstart-web/">Web quickstart&nbsp;→</a>
 </div>
 <div class="card plat-card">
 <div class="plat-card__head"><h3>Desktop</h3><span class="plat-status plat-status--alpha">Alpha</span></div>
 <p>Compose Multiplatform desktop viewer running native Filament on macOS, Windows, and Linux (JDK 21+).</p>
-<a href="/docs/compose-multiplatform/">Desktop quickstart →</a>
+<a href="/docs/compose-multiplatform/">Desktop quickstart&nbsp;→</a>
 </div>
 <div class="card plat-card">
 <div class="plat-card__head"><h3>Android TV</h3><span class="plat-status plat-status--alpha">Alpha</span></div>
 <p>The same Compose artifact runs on Android TV. Your app maps the D-pad to the camera; the TV quickstart shows orbit and zoom.</p>
-<a href="/docs/platforms/">Platform matrix →</a>
+<a href="/docs/platforms/">Platform matrix&nbsp;→</a>
 </div>
 <div class="card plat-card">
 <div class="plat-card__head"><h3>Android XR</h3><span class="plat-status plat-status--preview">Preview, opt-in</span></div>
 <p>Opt-in hand and face tracking in <code>io.github.sceneview.ar.xr</code>, built on ARCore for Jetpack XR. Spatial panels are not shipped.</p>
-<a href="/docs/android-xr/">Android XR setup →</a>
+<a href="/docs/android-xr/">Android XR setup&nbsp;→</a>
 </div>
 </div>
 <p class="note plat-eol-note">Legacy bindings — <b>Apple</b> (SwiftUI / RealityKit USDZ), <b>Flutter</b>, and <b>React Native</b> — reached end of life at release <code data-eol-text>{{SCENEVIEW_EOL_VERSION}}</code> (<a href="https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md">DEPRECATION.md</a>).</p>
@@ -535,7 +536,7 @@
 <template id="mcp-codex"><p class="mcp-label">OpenAI Codex (terminal)</p><div class="mcp-cmd"><code>$ codex mcp add sceneview -- npx -y sceneview-mcp</code><button class="hero-copy-btn" type="button" data-copy-text="codex mcp add sceneview -- npx -y sceneview-mcp">Copy</button></div></template>
 <template id="mcp-cursor"><p class="mcp-label">Cursor (<code>.cursor/mcp.json</code>)</p><div class="mcp-cmd"><code>{"mcpServers":{"sceneview":{"command":"npx","args":["-y","sceneview-mcp"]}}}</code><button class="hero-copy-btn" type="button" data-copy-text='{"mcpServers":{"sceneview":{"command":"npx","args":["-y","sceneview-mcp"]}}}'>Copy</button></div></template>
 <template id="mcp-copilot"><p class="mcp-label">GitHub Copilot in VS Code (<code>.vscode/mcp.json</code>)</p><div class="mcp-cmd"><code>{"servers":{"sceneview":{"type":"stdio","command":"npx","args":["-y","sceneview-mcp"]}}}</code><button class="hero-copy-btn" type="button" data-copy-text='{"servers":{"sceneview":{"type":"stdio","command":"npx","args":["-y","sceneview-mcp"]}}}'>Copy</button></div></template>
-<template id="mcp-jetbrains"><p class="mcp-label">JetBrains AI Assistant (Settings → Tools → MCP)</p><div class="mcp-cmd"><code>{"mcpServers":{"sceneview":{"command":"npx","args":["-y","sceneview-mcp"]}}}</code><button class="hero-copy-btn" type="button" data-copy-text='{"mcpServers":{"sceneview":{"command":"npx","args":["-y","sceneview-mcp"]}}}'>Copy</button></div></template>
+<template id="mcp-jetbrains"><p class="mcp-label">JetBrains AI Assistant (Settings&nbsp;→ Tools&nbsp;→ MCP)</p><div class="mcp-cmd"><code>{"mcpServers":{"sceneview":{"command":"npx","args":["-y","sceneview-mcp"]}}}</code><button class="hero-copy-btn" type="button" data-copy-text='{"mcpServers":{"sceneview":{"command":"npx","args":["-y","sceneview-mcp"]}}}'>Copy</button></div></template>
 <template id="mcp-opencode"><p class="mcp-label">OpenCode (<code>opencode.json</code>)</p><div class="mcp-cmd"><code>{"mcp":{"sceneview":{"type":"local","command":["npx","-y","sceneview-mcp"],"enabled":true}}}</code><button class="hero-copy-btn" type="button" data-copy-text='{"mcp":{"sceneview":{"type":"local","command":["npx","-y","sceneview-mcp"],"enabled":true}}}'>Copy</button></div></template>
 </section>
 
@@ -544,7 +545,7 @@
 <span id="metrics"></span>
 <div class="section-head">
 <h2 id="used-title">In production · Verified adoption</h2>
-<p class="lead">SceneView has <a href="https://github.com/sceneview/sceneview">more than 1,300 stars on GitHub</a>, and <a href="/companies.html#adoption">over 500 public repositories</a> declare it as a dependency. Below are Google Play binaries, Maven POMs and open-source apps verified to ship SceneView classes, and one public conference talk (these observations are not endorsements).</p>
+<p class="lead">SceneView has <a href="https://github.com/sceneview/sceneview">more than 1,400 stars on GitHub</a>, and <a href="/companies.html#adoption">over 500 public repositories</a> declare it as a dependency. Below are Google Play binaries, Maven POMs and open-source apps verified to ship SceneView classes, and one public conference talk (these observations are not endorsements).</p>
 </div>
 <div class="production-logos"><a href="/production.html"><img src="/assets/brand/used-in/volkswagen-logo.svg" alt="Volkswagen Group apps" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/philips-hue-logo.svg" alt="Philips Hue" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/ikea-wordmark-black.svg" alt="IKEA" loading="lazy"></a><a href="/production.html"><img src="/assets/brand/used-in/medal-logo-black.svg" alt="Medal" loading="lazy"></a></div>
 <ul class="verified-logos-wall" aria-label="Additional verified production apps and SDKs">
@@ -574,7 +575,7 @@
 </article>
 </div>
 <p class="note">Niantic Spatial builds its official Android SDK samples on SceneView (<a href="https://github.com/nianticspatial/nsdk-samples-kotlin">nsdk-samples-kotlin</a>).</p>
-<p class="note"><a href="/production.html">How each app was checked, and when →</a></p>
+<p class="note"><a href="/production.html">How each app was checked, and when&nbsp;→</a></p>
 </section>
 
 <!-- 10 · ANDROID DEMO & FUND SCENEVIEW -->
@@ -633,7 +634,7 @@
 <details><summary>Can AI coding assistants use SceneView?</summary><p>Yes. SceneView publishes an MCP server (<code>sceneview-mcp</code>) and an <code>llms.txt</code> file, so any assistant that supports the Model Context Protocol can read the current API instead of guessing it. The <a href="/docs/ai-agents/">docs</a> give the setup for each client.</p></details>
 <details><summary>What is SceneView’s license?</summary><p>Apache 2.0. The sample 3D models keep their own licenses, listed on the <a href="/credits.html">credits page</a>.</p></details>
 </div>
-<p><a href="/docs/comparison/">Compare with Unity, Sceneform and raw ARCore →</a></p>
+<p><a href="/docs/comparison/">Compare with Unity, Sceneform and raw ARCore&nbsp;→</a></p>
 </section>
 
 <!-- 12 · INSTALL & FINAL CTA -->

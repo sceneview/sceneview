@@ -7,7 +7,7 @@ import Foundation
 ///
 /// This adapter is deliberately thin: it maps `SketchfabModel` onto the
 /// source-agnostic `GalleryModel` and delegates every network round-trip to the
-/// existing `SketchfabService` (which owns the auth, cancellation, and streamed
+/// existing `SketchfabService` (which owns proxy requests, cancellation, and streamed
 /// USDZ download path proven in #2356 / #2662), so the multi-source refactor
 /// never touched the Sketchfab client.
 ///
@@ -16,8 +16,8 @@ import Foundation
 struct SketchfabSource: ModelSource {
     let id: ModelSourceId = .sketchfab
 
-    /// Sketchfab needs an API key; without one the chip is hidden from the picker.
-    var isAvailable: Bool { SketchfabConfig.apiKey != nil }
+    /// The public proxy makes Sketchfab available without client credentials.
+    var isAvailable: Bool { SketchfabConfig.isAvailable }
 
     let feedKinds: [FeedKind] = [.trending, .staffPicks, .recentlyAdded]
 

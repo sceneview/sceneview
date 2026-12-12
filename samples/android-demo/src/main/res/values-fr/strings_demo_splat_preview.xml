@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_splat_preview_title">Photographie 3D</string>
+    <string name="demo_splat_preview_subtitle">Explorez une capture photographique composée d\'éclaboussures gaussiennes</string>
+    <string name="demo_splat_preview_loading">Ouverture du scan…</string>
+    <string name="demo_splat_preview_intro">Quelqu\'un s\'est promené autour de cette souche d\'arbre en filmant avec un téléphone. Il n\'y a ni modèle ni texture ici - le scan est stocké sous forme de points colorés, et c\'est ce que vous regardez.</string>
+    <string name="demo_splat_preview_points_label">Points tirés</string>
+    <string name="demo_splat_preview_points_value">%1$s de %2$s</string>
+    <string name="demo_splat_preview_points_hint">Gagner moins de points est la façon dont une grande capture maintient une fréquence d\'images stable sur un téléphone plus ancien. Le dossier contient toujours chacun d’entre eux.</string>
+    <string name="demo_splat_preview_file">raccoon_family.spz · %1$s · ouvert dans %2$d ms. Capture par Niantic Labs (démos SPZ, MIT), recadrée jusqu\'au moignon pour cette démo.</string>
+    <string name="demo_splat_preview_file_loading">Ouverture de raccoon_family.spz…</string>
+    <string name="demo_splat_preview_peek">Capture téléphonique · Points %1$s · %2$s</string>
+</resources>

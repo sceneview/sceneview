@@ -19,6 +19,13 @@ The two sections below separate historical patch fixes from the current API migr
 2. **2.3.4 → 4.x.** The Compose-only API. More work, covered here in summary and in detail in the
    [Migration Guide](migration.md#sceneview-2x-to-3x).
 
+!!! warning "SceneView 2.2.1 and older: Google Play deadline"
+    SceneView 2.2.1 and older pull Filament 1.52 or older, whose native library is aligned on 4 KB
+    pages. From **1 February 2027**, Google Play blocks updates of apps targeting Android 15+ that do
+    not support 16 KB memory pages ([Android guide](https://developer.android.com/guide/practices/page-sizes)).
+    2.3.0 and every later release are 16 KB aligned. If your app is on 2.2.x or older, move to
+    {{ sceneview_version }} before that date.
+
 Go straight from 2.3.4 to the latest 4.x. Do not stop at 3.x: 3.0.0 ships Filament **1.56.0**,
 older than the 1.68.2 of 2.3.2 to 2.3.4.
 

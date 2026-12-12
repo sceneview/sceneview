@@ -285,7 +285,7 @@ fun DebugOverlayDemo(onBack: () -> Unit) {
                     },
                 enabled = currentCount >= targetCount,
             ) {
-                Text(if (stressRunning) "Stop test" else "Start stress test")
+                Text(if (stressRunning) stringResource(R.string.ui_stop_test) else stringResource(R.string.ui_start_stress_test))
             }
 
             DemoStatusBanner(

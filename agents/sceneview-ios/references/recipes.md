@@ -157,10 +157,9 @@ it to `.rrd` ([`RerunShowcaseDemo.swift`](https://github.com/sceneview/sceneview
 — source-agnostic catalog protocol behind the demo's Explore tab
 (Sketchfab | Icosa Gallery | Poly Haven), mirroring the Android `ModelSource`
 port (#2685 → #2700): bounded streaming JSON reads, per-feed resilience,
-persisted source selection (`GallerySourcesRegistry`). Render boundary:
-RealityKit loads USDZ only, so the glTF-native CC catalogs are
-browse/search-only behind `ModelSource.rendersInApp` with an honest
-"coming soon" viewer state.
+persisted source selection (`GallerySourcesRegistry`). The demo downloads
+USDZ from Sketchfab and USD from Poly Haven. It hides Icosa because that
+catalog's download method throws `renderNotSupported`.
 
 ## Cross-platform parity
 

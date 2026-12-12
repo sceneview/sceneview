@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import android.content.res.Resources
 import android.graphics.drawable.Drawable
 import android.os.Looper
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +25,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.theme.md_theme_light_surfaceContainer
+import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -54,6 +55,7 @@ class DemoPreviewsTest {
 
     private val decodeThreads = CopyOnWriteArrayList<Thread>()
     private var decodeGate: CountDownLatch? = null
+    private var previewBackground = Color.Unspecified
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val baseResources = context.resources
 
@@ -106,7 +108,7 @@ class DemoPreviewsTest {
         decodeGate = CountDownLatch(1)
         val observed = observePreview()
 
-        val placeholder = List(64) { md_theme_light_surfaceContainer }
+        val placeholder = List(64) { previewBackground }
         assertEquals(
             "the first frame must be neutral without waiting for a decode",
             placeholder,
@@ -122,7 +124,7 @@ class DemoPreviewsTest {
         }
         val expected = pixels(
             BitmapPainter(DemoPreviews.cachedBitmap(requireNotNull(DemoPreviews.resourceFor("ar-rerun")))!!),
-            background = md_theme_light_surfaceContainer,
+            background = previewBackground,
         )
         assertEquals("a newly decoded picture must start at zero opacity", placeholder, pixels(observed.last()!!))
         composeRule.mainClock.advanceTimeBy(SceneViewTokens.Motion.fadeMillis / 2L)
@@ -147,7 +149,7 @@ class DemoPreviewsTest {
             "a cache hit must be fully visible without a fade",
             pixels(
                 BitmapPainter(DemoPreviews.cachedBitmap(requireNotNull(DemoPreviews.resourceFor("ar-rerun")))!!),
-                md_theme_light_surfaceContainer,
+                previewBackground,
             ),
             pixels(observed.first()!!),
         )
@@ -178,7 +180,8 @@ class DemoPreviewsTest {
 
     @Test
     fun `a demo without a capture leaves the card background visible`() {
-        val demo = ALL_DEMOS.first { it.id == "spatial-answer" }
+        val demo = ALL_DEMOS.first { it.id == "point-and-ask" }
+        assertTrue("pick a demo that is still Missing", DemoPreviews.previews[demo.id] is DemoPreviews.Preview.Missing)
         val observed = CopyOnWriteArrayList<Painter?>()
         composeRule.setContent {
             val painter = demo.previewPainter(dark = false)
@@ -252,8 +255,14 @@ class DemoPreviewsTest {
         val demo = ALL_DEMOS.first { it.id == "ar-rerun" }
         composeRule.setContent {
             CompositionLocalProvider(LocalContext provides previewContext) {
-                val painter = demo.previewPainter(dark = false)
-                SideEffect { observed += painter }
+                SceneViewDemoTheme(darkTheme = false) {
+                    val background = MaterialTheme.colorScheme.surfaceContainer
+                    val painter = demo.previewPainter(dark = false)
+                    SideEffect {
+                        previewBackground = background
+                        observed += painter
+                    }
+                }
             }
         }
         return observed

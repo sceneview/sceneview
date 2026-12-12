@@ -74,8 +74,8 @@ class AskDrawingTest {
         assertEquals(1f, HangPicture.inkScale(HangPicture.REFERENCE_DISTANCE), 1e-6f)
         assertEquals(1.5f, HangPicture.inkScale(3f), 1e-6f)
         assertEquals(1f, HangPicture.inkScale(null), 1e-6f)
-        val near = HangPicture.plan(wallAhead.copy(distance = 2f), 0f).sheets.single().writing
-        val far = HangPicture.plan(wallAhead.copy(distance = 3f), 0f).sheets.single().writing
+        val near = HangPicture.plan(wallAhead.copy(distance = 2f), 0f, strings = EnglishDemoStrings).sheets.single().writing
+        val far = HangPicture.plan(wallAhead.copy(distance = 3f), 0f, strings = EnglishDemoStrings).sheets.single().writing
         assertEquals(1.5f, far.strokes[0].radii.max() / near.strokes[0].radii.max(), 0.02f)
         val length = { w: Handwriting -> w.strokes[0].points.last().x - w.strokes[0].points.first().x }
         assertEquals(length(near), length(far), 1e-5f)
@@ -107,7 +107,7 @@ class AskDrawingTest {
 
     @Test fun `the drawn level line ends exactly on the level line, wobbling a few millimetres between`() {
         val floorY = -0.2f
-        val plan = HangPicture.plan(wallAhead, floorY)
+        val plan = HangPicture.plan(wallAhead, floorY, strings = EnglishDemoStrings)
         val sheet = plan.sheets.single()
         assertEquals(SheetFacing.Wall, sheet.facing)
         val stroke = sheet.writing.strokes.first()
@@ -121,7 +121,7 @@ class AskDrawingTest {
     }
 
     @Test fun `each nail is a cross of two strokes on the line`() {
-        val plan = HangPicture.plan(wallAhead, floorY = 0f)
+        val plan = HangPicture.plan(wallAhead, floorY = 0f, strings = EnglishDemoStrings)
         val strokes = plan.sheets.single().writing.strokes
         // The two crosses come right after the line and its centre tick, so the picture can hang on them.
         val crosses = strokes.subList(2, 6)
@@ -152,10 +152,10 @@ class AskDrawingTest {
 
     @Test fun `the hang answer is drawn on the wall, or asks for one`() {
         val room = AskRoom(Float3(0f, 1.5f, 0f), Float3(0f, 0f, -1f), FloorRead(0f, true), wall = wallAhead)
-        val answer = ScriptedAnswerProvider.hangAnswer(room)
+        val answer = ScriptedAnswerProvider.hangAnswer(room, strings = EnglishDemoStrings)
         assertNotNull(answer.plan)
-        assertEquals(HangPicture.NOTE, answer.text)
-        val noWall = ScriptedAnswerProvider.hangAnswer(room.copy(wall = null))
+        assertEquals(HangPicture.note(EnglishDemoStrings), answer.text)
+        val noWall = ScriptedAnswerProvider.hangAnswer(room.copy(wall = null), strings = EnglishDemoStrings)
         assertNull(noWall.plan)
         assertTrue(noWall.text.contains("wall"))
     }
@@ -205,7 +205,7 @@ class AskDrawingTest {
 
     @Test fun `the drawn footprint lands on those corners`() {
         val spot = SofaSpot(Float3(0f, 0f, -1.8f))
-        val plan = SofaFit.plan(spot, north)
+        val plan = SofaFit.plan(spot, north, strings = EnglishDemoStrings)
         val floor = plan.sheets.first { it.facing == SheetFacing.Floor }
         val lift = Float3(0f, SofaFit.FLOOR_LIFT, 0f)
         val corners = SofaFit.corners(spot.centre, north)
@@ -226,7 +226,7 @@ class AskDrawingTest {
     }
 
     @Test fun `the length line is the footprint's own length, ticked at both ends, its label inside it`() {
-        val floor = SofaFit.plan(SofaSpot(Float3(0f, 0f, -1.8f)), north).sheets.first { it.facing == SheetFacing.Floor }
+        val floor = SofaFit.plan(SofaSpot(Float3(0f, 0f, -1.8f)), north, strings = EnglishDemoStrings).sheets.first { it.facing == SheetFacing.Floor }
         val dashCount = 2 * SofaFit.dashes(2f).size + 2 * SofaFit.dashes(0.9f).size
         // Tick, left half, "2 m", right half, tick.
         val strokes = floor.writing.strokes.drop(dashCount)
@@ -279,14 +279,14 @@ class AskDrawingTest {
 
     @Test fun `the verdict writes a number only when one was measured`() {
         // Walls 1.2 m left and 1.1 m right of the centre: 2.3 m across, 30 cm more than the sofa.
-        assertEquals("Fits. *30 cm* to spare.", SofaFit.verdict(1.2f, 1.1f))
-        assertEquals("Too tight: *15 cm* short.", SofaFit.verdict(0.9f, 0.95f))
-        assertEquals("Fits, *only just.*", SofaFit.verdict(1.01f, 1.0f))
+        assertEquals("Fits. *30 cm* to spare.", SofaFit.verdict(1.2f, 1.1f, strings = EnglishDemoStrings))
+        assertEquals("Too tight: *15 cm* short.", SofaFit.verdict(0.9f, 0.95f, strings = EnglishDemoStrings))
+        assertEquals("Fits, *only just.*", SofaFit.verdict(1.01f, 1.0f, strings = EnglishDemoStrings))
         // Nothing hit, or one wall clear of the sofa's end: no number.
-        assertEquals("2 m by 90 cm, *right here.*", SofaFit.verdict(null, null))
-        assertEquals("Fits. *Lots of room.*", SofaFit.verdict(1.5f, null))
+        assertEquals("2 m by 90 cm, *right here.*", SofaFit.verdict(null, null, strings = EnglishDemoStrings))
+        assertEquals("Fits. *Lots of room.*", SofaFit.verdict(1.5f, null, strings = EnglishDemoStrings))
         // One wall cutting into it: how far to slide it.
-        assertEquals("Fits. Slide it *20 cm* over.", SofaFit.verdict(null, 0.8f))
+        assertEquals("Fits. Slide it *20 cm* over.", SofaFit.verdict(null, 0.8f, strings = EnglishDemoStrings))
     }
 
     @Test fun `the sofa answer writes its verdict above the footprint, upright`() {
@@ -294,7 +294,7 @@ class AskDrawingTest {
             camera, north, FloorRead(0f, true),
             sofa = SofaSpot(Float3(0f, 0f, -1.8f), left = 1.2f, right = 1.1f),
         )
-        val answer = ScriptedAnswerProvider.sofaAnswer(room)
+        val answer = ScriptedAnswerProvider.sofaAnswer(room, strings = EnglishDemoStrings)
         assertEquals("Fits. *30 cm* to spare.", answer.text)
         val plan = answer.plan!!
         val verdict = plan.sheets.single { it.facing == SheetFacing.Billboard }
@@ -355,7 +355,7 @@ class AskDrawingTest {
 
     @Test fun `the bleed drawing is anchored on the hit, its circle on the surface, the steps beside it`() {
         val screw = WallSpot(Float3(0.4f, 0.5f, -1f), Float3(0f, 0f, 1f))
-        val plan = RadiatorBleed.plan(screw, camera = Float3(0f, 1.2f, 0f))
+        val plan = RadiatorBleed.plan(screw, camera = Float3(0f, 1.2f, 0f), strings = EnglishDemoStrings)
         assertNear(Float3(0.4f, 0.5f, -1f + RadiatorBleed.SURFACE_LIFT), plan.origin)
         val surface = plan.sheets.first()
         assertEquals(SheetFacing.Wall, surface.facing)
@@ -371,7 +371,7 @@ class AskDrawingTest {
         val steps = plan.sheets.last()
         assertEquals(SheetFacing.Billboard, steps.facing)
         assertEquals(RadiatorBleed.STEPS_GAP, abs(steps.offset.x), 1e-6f)
-        assertEquals(RadiatorBleed.STEPS.flatMap { it.split(' ') }, steps.writing.lines.flatten())
+        assertEquals(RadiatorBleed.steps(EnglishDemoStrings).flatMap { it.split(' ') }, steps.writing.lines.flatten())
         assertTrue(plan.sheets.drop(1).all { it.facing == SheetFacing.Billboard })
     }
 
@@ -379,7 +379,7 @@ class AskDrawingTest {
         for (camera in listOf(Float3(0f, 1.2f, 0f), Float3(-0.6f, 1.2f, 0f))) {
             val screw = WallSpot(Float3(0f, 0.5f, -1f), Float3(0f, 0f, 1f))
             val side = RadiatorBleed.stepsSide(screw, camera)
-            val plan = RadiatorBleed.plan(screw, camera)
+            val plan = RadiatorBleed.plan(screw, camera, strings = EnglishDemoStrings)
             val (surface, label, steps) = plan.sheets
             fun xs(sheet: InkSheet) = sheet.writing.strokes.flatMap { s -> s.points.map { sheet.offset.x + it.x } }
             // The arrow is the surface's second stroke: its middle on the other side.
@@ -432,17 +432,17 @@ class AskDrawingTest {
 
     @Test fun `the radiator answer needs a spot to anchor on`() {
         val room = AskRoom(camera, north, FloorRead(0f, true), wall = WallSpot(Float3(0f, 0.5f, -1f), Float3(0f, 0f, 1f)))
-        assertNotNull(ScriptedAnswerProvider.radiatorAnswer(room).plan)
-        assertNull(ScriptedAnswerProvider.radiatorAnswer(room.copy(wall = null)).plan)
+        assertNotNull(ScriptedAnswerProvider.radiatorAnswer(room, strings = EnglishDemoStrings).plan)
+        assertNull(ScriptedAnswerProvider.radiatorAnswer(room.copy(wall = null), strings = EnglishDemoStrings).plan)
     }
 
     // ── Drawing ──────────────────────────────────────────────────────────────────────────────
 
     @Test fun `both drawings take a few seconds, one stroke after the other`() {
         val plans = listOf(
-            HangPicture.plan(wallAhead, 0f),
-            SofaFit.plan(SofaSpot(Float3(0f, 0f, -1.8f), 1.2f, 1.1f), north),
-            RadiatorBleed.plan(WallSpot(Float3(0f, 0.5f, -1f), Float3(0f, 0f, 1f)), camera),
+            HangPicture.plan(wallAhead, 0f, strings = EnglishDemoStrings),
+            SofaFit.plan(SofaSpot(Float3(0f, 0f, -1.8f), 1.2f, 1.1f), north, strings = EnglishDemoStrings),
+            RadiatorBleed.plan(WallSpot(Float3(0f, 0.5f, -1f), Float3(0f, 0f, 1f)), camera, strings = EnglishDemoStrings),
         )
         for (plan in plans) {
             // The drawing, then its real object: still a short watch.
@@ -470,9 +470,9 @@ class AskDrawingTest {
 
     @Test fun `each drawing brings in its real object on the plan's clock`() {
         val plans = mapOf(
-            PropKind.PictureFrame to HangPicture.plan(wallAhead, 0f),
-            PropKind.Sofa to SofaFit.plan(SofaSpot(Float3(0f, 0f, -1.8f), 1.2f, 1.1f), north),
-            PropKind.BleedKey to RadiatorBleed.plan(WallSpot(Float3(0f, 0.5f, -1f), Float3(0f, 0f, 1f)), camera),
+            PropKind.PictureFrame to HangPicture.plan(wallAhead, 0f, strings = EnglishDemoStrings),
+            PropKind.Sofa to SofaFit.plan(SofaSpot(Float3(0f, 0f, -1.8f), 1.2f, 1.1f), north, strings = EnglishDemoStrings),
+            PropKind.BleedKey to RadiatorBleed.plan(WallSpot(Float3(0f, 0.5f, -1f), Float3(0f, 0f, 1f)), camera, strings = EnglishDemoStrings),
         )
         for ((kind, plan) in plans) {
             val prop = plan.props.single()
@@ -495,7 +495,7 @@ class AskDrawingTest {
     }
 
     @Test fun `the picture is hung once the nails are marked`() {
-        val plan = HangPicture.plan(wallAhead, 0f)
+        val plan = HangPicture.plan(wallAhead, 0f, strings = EnglishDemoStrings)
         val prop = plan.props.single()
         val wall = plan.sheets.single().writing
         // The nails are the four short strokes just before the frame comes in.
@@ -505,7 +505,7 @@ class AskDrawingTest {
     }
 
     @Test fun `the picture hangs flush on the wall, centred on the level line`() {
-        val prop = HangPicture.plan(wallAhead, 0f).props.single()
+        val prop = HangPicture.plan(wallAhead, 0f, strings = EnglishDemoStrings).props.single()
         assertEquals(0f, prop.offset.x, 0f)
         assertEquals(0f, prop.offset.y, 0f)
         // Its back on the wall, its front just under the ink.
@@ -514,7 +514,7 @@ class AskDrawingTest {
     }
 
     @Test fun `the sofa rises inside its footprint, under the verdict`() {
-        val plan = SofaFit.plan(SofaSpot(Float3(0f, 0f, -1.8f)), north)
+        val plan = SofaFit.plan(SofaSpot(Float3(0f, 0f, -1.8f)), north, strings = EnglishDemoStrings)
         val prop = plan.props.single()
         assertEquals(SofaFit.LENGTH, prop.size.x, 0f)
         assertEquals(SofaFit.DEPTH, prop.size.z, 0f)

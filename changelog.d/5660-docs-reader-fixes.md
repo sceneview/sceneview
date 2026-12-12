@@ -1,0 +1,2 @@
+<!-- category: Docs -->
+- **Docs: release notes in public words, 3.6.1 under its own number, dark-mode captures and a reachable drawer on phones.** Published notes no longer judge the old state ("honest", "lying") or name internal passes; the 3.6 page gives 3.6.1 its own notes and says what 3.6.2 fixed; the use-case captures follow the theme; adoption claims link to the dated evidence; and on phones the docs drawer's back arrows are no longer hidden under the site header.

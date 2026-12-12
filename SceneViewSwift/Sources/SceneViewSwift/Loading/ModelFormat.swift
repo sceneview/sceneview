@@ -12,7 +12,8 @@ import Foundation
 /// switch try ModelFormat.sniff(contentsOf: url) {
 /// case .stl, .obj, .ply: print("mesh file, needs a unit")
 /// case .threeMF:         print("3MF — carries its own unit")
-/// default:               print("USD/Reality — already in metres")
+/// case .gltf, .glb:      print("glTF 2.0 — already in meters")
+/// default:               print("USD/Reality — already in meters")
 /// }
 /// ```
 public enum ModelFormat: String, Sendable, CaseIterable, Codable {
@@ -44,8 +45,7 @@ public enum ModelFormat: String, Sendable, CaseIterable, Codable {
     // MARK: Parsed by SceneViewSwift
 
     /// 3D Manufacturing Format — a zip container around an XML mesh description.
-    /// The only mesh format in this list that carries its own unit, and the only one
-    /// neither RealityKit nor ModelIO reads. See ``ThreeMFDocument``.
+    /// SceneViewSwift reads the unit declared in the file. See ``ThreeMFDocument``.
     case threeMF = "3mf"
     /// glTF 2.0 as JSON (`.gltf`), with its buffers and images either inline (`data:`
     /// URIs) or in files next to it. Metres by spec. Opened by SceneViewSwift's own

@@ -25,12 +25,23 @@
 .sc-app-card__github:hover{color:var(--primary);}
 .sc-app-card__desc{font:var(--web-body);color:var(--text-dim);margin-bottom:var(--space-16);}
 .sc-app-card__actions{display:flex;align-items:center;gap:var(--space-12);flex-wrap:wrap;}
-.sc-badge{display:inline-flex;align-items:center;gap:var(--space-8);padding:var(--space-8) var(--space-16);border-radius:var(--radius-card);background:var(--surface);color:var(--text);font:var(--web-small);text-decoration:none;transition:transform var(--d-base) var(--ease),
-                  opacity var(--d-base);}
-.sc-badge:hover{transform:scale(1.05);opacity:0.9;}
-.sc-badge__text-top{font:var(--web-small);display:block;opacity:0.85;}
-.sc-badge__text-bottom{font:var(--web-small);display:block;}
-.sc-badge--browser{background:var(--primary);color:var(--on-primary);}
+.sc-browser-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: var(--space-48);
+  padding: 0 var(--space-24);
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font: var(--web-small);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.sc-browser-link:hover {
+  background: color-mix(in srgb, var(--primary) 94%, var(--on-primary));
+}
 .sc-live-grid{display:grid;grid-template-columns:repeat(2, 1fr);gap:var(--space-24);}
 .sc-live-card__visual{aspect-ratio:16 / 9;background:var(--surface);display:flex;align-items:center;justify-content:center;padding:var(--space-32);position:relative;}
 .sc-live-card__body{padding:var(--space-24);}

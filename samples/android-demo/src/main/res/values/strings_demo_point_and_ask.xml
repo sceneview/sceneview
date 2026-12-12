@@ -12,13 +12,13 @@
     <!-- Gemini Nano can't answer right now (#2648). Never a bare verdict: the reason line says
          why, "Check again" re-probes (several causes clear by themselves), and the fallback is
          another on-device demo — no cloud model, by design. -->
-    <string name="demo_point_and_ask_unavailable_title">Gemini Nano can\'t answer on this phone right now</string>
-    <string name="demo_point_and_ask_unavailable_reason_no_aicore">This phone has no Google AICore, which runs Gemini Nano. Point &amp; Ask needs a Pixel 8 or newer, or a recent flagship.</string>
-    <string name="demo_point_and_ask_unavailable_reason_not_supported">Google AICore says Gemini Nano isn\'t available. Either this phone isn\'t supported, or AICore hasn\'t finished setting up — that can take a few hours after an update.</string>
-    <string name="demo_point_and_ask_unavailable_reason_not_ready">Google AICore is still setting up Gemini Nano. Leave the phone on Wi-Fi for a while, then check again.</string>
-    <string name="demo_point_and_ask_unavailable_reason_update">Google AICore is too old for this app. Update it from Google Play, then check again.</string>
-    <string name="demo_point_and_ask_unavailable_reason_check_failed">Checking Gemini Nano failed with an unexpected error.</string>
-    <string name="demo_point_and_ask_unavailable_reason_timeout">Google AICore didn\'t answer the availability check in time.</string>
+    <string name="demo_point_and_ask_unavailable_title">On-device answers aren’t available right now</string>
+    <string name="demo_point_and_ask_unavailable_reason_no_aicore">This phone cannot run on-device answers. Try object labels instead.</string>
+    <string name="demo_point_and_ask_unavailable_reason_not_supported">On-device answers aren’t ready on this phone. After a system update, setup can take a few hours.</string>
+    <string name="demo_point_and_ask_unavailable_reason_not_ready">On-device answers are still being prepared. Leave the phone on Wi-Fi for a while, then check again.</string>
+    <string name="demo_point_and_ask_unavailable_reason_update">Update the on-device AI service from Google Play, then check again.</string>
+    <string name="demo_point_and_ask_unavailable_reason_check_failed">Couldn’t check whether on-device answers are available. Try again.</string>
+    <string name="demo_point_and_ask_unavailable_reason_timeout">The on-device AI service didn’t respond in time. Try again.</string>
     <string name="demo_point_and_ask_action_check_again">Check again</string>
     <string name="demo_point_and_ask_action_aicore_short">Update AICore</string>
     <string name="demo_point_and_ask_fallback_body">Meanwhile, ML Kit Object Labels names what the camera sees, also fully on this phone.</string>
@@ -30,9 +30,9 @@
     <string name="demo_point_and_ask_downloading_meter_cd">Gemini Nano download, %1$d percent</string>
     <string name="demo_point_and_ask_downloading_hint">Google AICore downloads it once, then answers run fully on this phone. You can keep using the app.</string>
     <string name="demo_point_and_ask_action_retry_download">Retry download</string>
-    <string name="demo_point_and_ask_error_download">The Gemini Nano download stopped — check the connection and storage, then retry</string>
-    <string name="demo_point_and_ask_error_not_ready">Google AICore is still setting up Gemini Nano — try again in a few minutes</string>
-    <string name="demo_point_and_ask_error_timeout">Gemini Nano took too long to start answering — tap to try again</string>
+    <string name="demo_point_and_ask_error_download">The download stopped. Check your connection and free storage, then try again.</string>
+    <string name="demo_point_and_ask_error_not_ready">On-device answers are still being prepared. Try again in a few minutes.</string>
+    <string name="demo_point_and_ask_error_timeout">The answer took too long. Tap to try again.</string>
     <string name="demo_point_and_ask_downloading_progress">Downloading Gemini Nano… %1$d MB</string>
     <string name="demo_point_and_ask_answer_source">Gemini Nano · on-device</string>
     <!-- Shown instead of answer_source when ConnectivityManager reports no active network —
@@ -41,27 +41,27 @@
     <!-- Failure messages. One per distinct cause: a single catch-all string made every
          failure mode look the same on screen and in logcat, and invited a user whose
          device can never answer to keep tapping (#3343). -->
-    <string name="demo_point_and_ask_error">Gemini Nano couldn\'t answer — tap to try again</string>
+    <string name="demo_point_and_ask_error">Couldn’t answer this time. Tap to try again.</string>
     <string name="demo_point_and_ask_error_capture">Couldn\'t capture the AR frame — hold still and tap again</string>
-    <string name="demo_point_and_ask_error_empty">Gemini Nano returned an empty answer — try rephrasing your question</string>
-    <string name="demo_point_and_ask_error_unavailable">Gemini Nano isn\'t available on this device</string>
-    <string name="demo_point_and_ask_error_system_update">Gemini Nano needs a system update (Android System Intelligence / AICore)</string>
-    <string name="demo_point_and_ask_error_disk_space">Not enough free storage for Gemini Nano — free some space and tap again</string>
-    <string name="demo_point_and_ask_error_busy">Gemini Nano is busy or throttled right now — tap again in a moment</string>
+    <string name="demo_point_and_ask_error_empty">No answer was returned. Try rephrasing your question.</string>
+    <string name="demo_point_and_ask_error_unavailable">On-device answers aren’t available on this phone.</string>
+    <string name="demo_point_and_ask_error_system_update">Update the phone’s system AI service, then try again.</string>
+    <string name="demo_point_and_ask_error_disk_space">Not enough free storage. Free up some space, then try again.</string>
+    <string name="demo_point_and_ask_error_busy">On-device answers are busy right now. Try again in a moment.</string>
     <string name="demo_point_and_ask_error_too_large">The question was too long for the on-device model — try a shorter one</string>
-    <string name="demo_point_and_ask_error_image">Gemini Nano rejected the captured frame — point at something and tap again</string>
+    <string name="demo_point_and_ask_error_image">The image couldn’t be read. Point at an object and try again.</string>
     <!-- The AR viewport was punched out of the read-back: camera + virtual objects missing,
          everything else intact (#2654/#3276/#3407). -->
-    <string name="demo_point_and_ask_error_capture_layer">The AR view was missing from the captured frame — nothing for the model to look at</string>
+    <string name="demo_point_and_ask_error_capture_layer">The AR view was missing from the image. Hold still and try again.</string>
     <!-- The read-back was intact but flat: a black viewport, a covered lens, or a lost AR
          layer in its opaque form. Caught before it reaches the model (#3407). -->
-    <string name="demo_point_and_ask_error_capture_blank">The captured frame was blank — Gemini Nano would have seen nothing</string>
+    <string name="demo_point_and_ask_error_capture_blank">The captured image was blank. Aim at something well lit and try again.</string>
 
     <!-- Shown once the SAME round keeps failing. It changes the headline only: the precise
          cause and its action stay on the card, and nothing here claims the device cannot run
          the model — that claim is reserved for a platform report (#3407). -->
     <string name="demo_point_and_ask_error_repeated_title">This keeps failing here</string>
-    <string name="demo_point_and_ask_error_repeated_body">Gemini Nano is installed and ready on this device — it is this step that keeps going wrong. Try aiming at a well-lit, textured surface, or reset the demo to start a clean session.</string>
+    <string name="demo_point_and_ask_error_repeated_body">On-device answers are ready, but this request keeps failing. Aim at a well-lit, textured surface or reset the demo and try again.</string>
     <string name="demo_point_and_ask_error_cd">Error</string>
 
     <!-- One concrete next step per failure (AskRecovery). -->
@@ -99,5 +99,5 @@
     <string name="demo_point_and_ask_voice_prompt">Ask a question</string>
 
     <!-- Drop-3D mode picker (#3083) -->
-    <string name="demo_point_and_ask_prop_picker_label">Long-press drops</string>
+    <string name="demo_point_and_ask_prop_picker_label">Models placed with a long press</string>
 </resources>

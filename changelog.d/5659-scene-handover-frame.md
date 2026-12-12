@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Website: a 3D scene that waits for "View in 3D" no longer changes size when it starts.** On phones the waiting frame was the poster plus the button, then the scene took its own frame: /web.html jumped from 560 to 224 px, and ai-3d, /shopify/, /scene-lab.html and /geometry-demo.html moved too. The poster now fills the scene's own frame with the button on it, and the rover and phoenix posters are transparent captures of their scenes instead of dark squares in light mode.

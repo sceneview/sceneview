@@ -1,3 +1,4 @@
 Consistent text across every screen, using the Android system font and one shared set of sizes. No font downloads needed.
 Double-tap a 3D viewer to look closer, then double-tap to return. Automatic rotation stops when you touch the model, and camera framing stays steady.
 Choose a one-time donation amount through Google Play. Every feature stays free.
+Meshy Voyage takes generated models from a lit space scene to your floor in AR.

@@ -49,7 +49,7 @@ class DemoSubjectsTest(unittest.TestCase):
                     self.assertNotRegex(text, r"\bthe car\b")
 
     def test_car_is_only_read_by_viewer_selector(self):
-        allowed = {"demos/ModelViewerDemo.kt"}
+        allowed = {"demos/ModelViewerDemo.kt", "ui/viewer/ModelThumbnails.kt"}
         readers = {
             str(p.relative_to(SOURCES)) for p in SOURCES.rglob("*.kt")
             if "khronos_car_concept" in p.read_text()

@@ -1,6 +1,14 @@
 @import url("/assets/design-tokens.css");
 @import url("/assets/chrome.css");
 
+/* The site's own Inter and JetBrains Mono files (variable, latin and latin-ext; the same faces as
+   website-static/assets/v2.css), in place of Material's render-blocking Google Fonts stylesheet
+   (the empty `fonts` block in overrides/main.html). `fallback` keeps the display Google Fonts gave the docs. */
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:fallback;src:url(/assets/fonts/inter/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2) format("woff2");unicode-range:U+100-2BA, U+2BD-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-2FF, U+304, U+308, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:fallback;src:url(/assets/fonts/inter/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2) format("woff2");unicode-range:U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:fallback;src:url(/assets/fonts/jetbrains-mono/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPx7cwhsk.woff2) format("woff2");unicode-range:U+100-2BA, U+2BD-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-2FF, U+304, U+308, U+329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:fallback;src:url(/assets/fonts/jetbrains-mono/tDbv2o-flEEny0FZhsfKu5WU4zr3E_BX0PnT8RD8yKwBNntkaToggR7BYRbKPxDcwg.woff2) format("woff2");unicode-range:U+0-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+304, U+308, U+329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;}
+
 :root { --grid:var(--size-page-max); --gutter:var(--space-16); --md-text-font:"Inter"; --md-code-font:"JetBrains Mono"; }
 [data-md-color-scheme] {
   --md-primary-fg-color:var(--primary); --md-primary-fg-color--light:var(--primary); --md-primary-fg-color--dark:var(--primary);
@@ -13,16 +21,44 @@
   --md-typeset-table-color:var(--hairline); --md-footer-bg-color:var(--page); --md-footer-fg-color:var(--text);
 }
 
+/* Material's light code colors read 4.43 to 4.45:1 on --surface (#F1F3F5): a shade darker passes 4.5:1. */
+[data-md-color-scheme=default] {
+  --md-code-hl-keyword-color:#3d6bc2; --md-code-hl-function-color:#a444b5;
+  --md-code-hl-number-color:#d61355; --md-code-hl-special-color:#d61355;
+}
+
 /* Material retains its search dialog, drawer and generated reference layout. */
 body { background:var(--page); color:var(--text); }
-.masthead { flex-shrink:0; }
+body .masthead { position:sticky; top:0; z-index:30; flex-shrink:0; }
 .masthead .nav-shell { box-sizing:border-box; width:100%; }
 .masthead .theme-button { cursor:pointer; font:var(--web-small); text-decoration:none; }
 .docs-tools .docs-drawer { display:none; margin-left:var(--space-8); }
 .docs-tools .md-search { color:var(--text); }
 .site-footer { box-sizing:border-box; }
+/* Material measures the header for its sticky sidebars. Remove the extra space above the columns
+   and use the same header height when scrolling to a content anchor. */
+.md-main__inner { margin-top:0; }
+.md-typeset :target { --md-scroll-margin:var(--docs-masthead-height,3.6rem); }
+/* Material lifts headings 0.2rem past the margin; with a sticky masthead that hides their top edge. */
+.md-typeset :is(h1,h2,h3,h4,h5,h6):target { --md-scroll-offset:0rem; }
+@media (min-width:60em) { .md-sidebar--secondary { padding-block:0; } }
 .md-nav__source, .md-nav--primary .md-nav__title { background:var(--surface); color:var(--text); }
+/* The index and its section are active ancestors on a generated release page. */
+.md-nav--changelog-version .md-nav__item--active > .md-nav__link,
+.md-nav--changelog-version .md-nav__item--active > .md-nav > .md-nav__title {
+  color:var(--md-typeset-a-color);
+  font-weight:600;
+}
+@media (max-width:76.234375em) {
+  .md-nav__source { padding:0; }
+  /* Match .md-nav__link on Material's 20px root scale. */
+  .md-nav--primary .md-nav__source > .md-source {
+    display:flex; align-items:center; padding:.6rem .8rem; font-size:.8rem; font-weight:400; line-height:1.5; color:var(--text);
+  }
+}
 @media (min-width:76.25em) {
+  .md-sidebar--primary { padding-block:0; }
+  [data-md-toggle="search"]:checked ~ .docs-tools { position:fixed; top:var(--space-16); left:0; right:0; }
   /* The sidebar title scrolls with its list: nothing sticks over the links, so no link is ever cut. */
   .md-nav--primary > .md-nav__title { position:static; background:var(--page); box-shadow:none; padding:var(--space-8) var(--space-12);
     border-bottom:1px solid var(--hairline); }
@@ -48,11 +84,12 @@ body { background:var(--page); color:var(--text); }
 }
 /* Material styles its open search only under ".md-header"; the search lives in .docs-tools here,
    so the same open-state rules are repeated for it, or the dialog opens with no visible results. */
-/* Open search sits above the site masthead (z-index 30), or the masthead covers the phone's search field. */
+/* Open search sits above the site masthead (z-index 30), or the masthead covers the phone's search field, and above
+   the phone's open drawer (32), or "/" opened the search half under it. */
 .docs-tools { z-index:0; transition:z-index 0s .3s; }
-[data-md-toggle=search]:checked ~ .docs-tools { z-index:31; transition:none; }
+[data-md-toggle=search]:checked ~ .docs-tools { z-index:33; transition:none; }
 /* The share toast stays above the open search. */
-.md-dialog { z-index:32; }
+.md-dialog { z-index:34; }
 [data-md-toggle=search]:checked ~ .docs-tools .md-search__form { color:var(--md-default-fg-color); background-color:var(--md-default-bg-color); border-radius:.1rem .1rem 0 0; box-shadow:0 0 .6rem #00000012; }
 [data-md-toggle=search]:checked ~ .docs-tools .md-search__input:valid ~ .md-search__options > .md-icon { pointer-events:auto; opacity:1; transform:scale(1); }
 [data-md-toggle=search]:checked ~ .docs-tools .md-search__input:valid ~ .md-search__options > .md-icon:hover { opacity:.7; }
@@ -78,6 +115,8 @@ body { background:var(--page); color:var(--text); }
 :root body .md-search-result .md-typeset h1 { font:inherit; letter-spacing:normal; font-size:.8rem; font-weight:400; line-height:1.4; margin:.55rem 0; color:var(--md-default-fg-color); }
 :root body .md-search-result .md-typeset h2 { font:inherit; letter-spacing:normal; font-size:.64rem; font-weight:700; line-height:1.6; margin:.5em 0; }
 @media (max-width:76.234375em) { .docs-tools .docs-drawer { display:inline-flex; } }
+/* Keep the open drawer and overlay above the sticky header so the drawer title and back arrows stay visible. */
+@media (max-width:76.234375em) { .md-sidebar--primary { z-index:32; } .md-overlay { z-index:31; } }
 @media (max-width:820px) {
   .masthead .nav-shell { gap:var(--space-8); }
   .masthead .theme-button { padding:var(--space-8); }

@@ -9,7 +9,7 @@ SceneViewSwift (iOS, macOS and visionOS), `flutter_sceneview` and
 They receive no new releases and are not recommended for new projects.
 Published versions remain available; the source remains under the Apache 2.0 license.
 
-The Apple demo app separately ended at 4.69.7. Existing installations keep working.
+The Apple demo app separately ended at 4.69.8. Existing installations keep working.
 
 For an existing integration, keep the frozen package or fork its source. For new Apple
 apps, use RealityKit and ARKit, or Quick Look for a single USDZ model. Flutter and React

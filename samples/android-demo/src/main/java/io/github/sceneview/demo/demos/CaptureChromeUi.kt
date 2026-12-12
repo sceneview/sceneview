@@ -2,6 +2,7 @@ package io.github.sceneview.demo.demos
 
 import android.os.SystemClock
 import androidx.annotation.StringRes
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -49,6 +50,7 @@ import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.ScanScope
 import io.github.sceneview.demo.demos.internal.ScanInstruction
+import io.github.sceneview.demo.demos.internal.CaptureCopy
 import io.github.sceneview.demo.demos.internal.CaptureChrome
 import io.github.sceneview.demo.demos.internal.CaptureChromeState
 import io.github.sceneview.demo.demos.internal.CaptureCue
@@ -168,13 +170,14 @@ private val ChevronSize = 20.dp
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ScanStepRow(step: ScanStep, modifier: Modifier = Modifier) {
+    val captureCopy = CaptureCopy(demoStrings())
     Surface(
         shape = RoundedCornerShape(SceneViewTokens.Radius.lg),
         color = ScanControlFill,
         contentColor = ArOverlay.onScrim,
         modifier = modifier
             .testTag(SCAN_STEPS_TAG)
-            .semantics(mergeDescendants = true) { stateDescription = CaptureChrome.stepDescription(step) },
+            .semantics(mergeDescendants = true) { stateDescription = captureCopy.stepDescription(step) },
     ) {
         // A row that wraps, step by step, rather than clip "Model" on a narrow screen at a large font.
         FlowRow(
@@ -202,7 +205,7 @@ internal fun ScanStepRow(step: ScanStep, modifier: Modifier = Modifier) {
                         Spacer(Modifier.width(Space.xs))
                     }
                     Text(
-                        text = each.label,
+                        text = stringResource(each.label),
                         style = if (current) ScanLineStyle else ScanDetailStyle,
                         color = if (current) ArOverlay.onScrim else ArOverlay.onScrimMuted,
                         maxLines = 1,
@@ -221,6 +224,7 @@ internal fun ScanStepRow(step: ScanStep, modifier: Modifier = Modifier) {
  */
 @Composable
 internal fun ScanCueLine(cue: CaptureCue, modifier: Modifier = Modifier) {
+    val captureCopy = CaptureCopy(demoStrings())
     when (cue) {
         is CaptureCue.Blocked -> Surface(
             shape = RoundedCornerShape(SceneViewTokens.Radius.md),
@@ -244,8 +248,8 @@ internal fun ScanCueLine(cue: CaptureCue, modifier: Modifier = Modifier) {
                 )
                 Spacer(Modifier.width(Space.sm))
                 Column {
-                    Text(text = cue.blocker.cause, style = ScanLineStyle, color = ArOverlay.onScrim)
-                    Text(text = cue.blocker.wayOut, style = ScanDetailStyle, color = ArOverlay.onScrim)
+                    Text(text = stringResource(cue.blocker.cause), style = ScanLineStyle, color = ArOverlay.onScrim)
+                    Text(text = stringResource(cue.blocker.wayOut), style = ScanDetailStyle, color = ArOverlay.onScrim)
                 }
             }
         }
@@ -262,7 +266,7 @@ internal fun ScanCueLine(cue: CaptureCue, modifier: Modifier = Modifier) {
                     // the others are read when reached.
                     cue.spoken?.let { spoken ->
                         Modifier.clearAndSetSemantics {
-                            contentDescription = CaptureChrome.nextLine(spoken)
+                            contentDescription = captureCopy.nextLine(spoken)
                             liveRegion = LiveRegionMode.Polite
                         }
                     } ?: Modifier.semantics(mergeDescendants = true) {},
@@ -281,7 +285,7 @@ internal fun ScanCueLine(cue: CaptureCue, modifier: Modifier = Modifier) {
                 Spacer(Modifier.width(Space.sm))
                 Text(
                     text = buildAnnotatedString {
-                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append("${CaptureChrome.NEXT}: ") }
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append("${captureCopy.NEXT}: ") }
                         append(cue.text)
                     },
                     style = ScanDetailStyle,
