@@ -505,9 +505,11 @@ test('public prose is written in American English', () => {
     if (['changelog.md', 'contributing.md'].includes(file.split('/').pop()) || /credits/i.test(file)) return;
     for (const word of words(markdown(read(file)))) hits.push(`${file}: ${word}`);
   });
-  // CONTRIBUTING.md and llms.txt are US English too, but they join this check only once ci.yml's
-  // website-coherence filter lists them: docs.yml already runs this test on them before each deploy,
-  // so a pull request that ci.yml never checked would otherwise block the deploy after merge.
+  // Published as /docs/contributing/ and /llms.txt; ci.yml's website-coherence filter lists both,
+  // so a pull request that changes them is checked before docs.yml runs this test at deploy.
+  for (const file of ['CONTRIBUTING.md', 'llms.txt']) {
+    for (const word of words(markdown(read(file)))) hits.push(`${file}: ${word}`);
+  }
   assert.deepEqual(hits, [], 'US spelling: color, behavior, center, meter, gray, catalog, license (noun), canceled, -ize, apartment, elevator, car trunk');
 });
 
