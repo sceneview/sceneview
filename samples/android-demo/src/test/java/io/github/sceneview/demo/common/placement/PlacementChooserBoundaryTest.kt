@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -23,6 +26,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.theme.DesignTokens
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import org.junit.Assert.assertEquals
@@ -33,6 +38,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "en-rUS-w411dp-h891dp-xhdpi")
@@ -66,9 +72,13 @@ class PlacementChooserBoundaryTest {
             .assertIsDisplayed().getUnclippedBoundsInRoot()
         val catalogue = composeRule.onNodeWithTag(PlacementChooserTestTags.CATALOGUE)
             .assertIsDisplayed().getUnclippedBoundsInRoot()
+        val ctaEdge = composeRule.onNodeWithTag(PlacementChooserTestTags.CTA_BAR_EDGE)
+            .getUnclippedBoundsInRoot()
 
         assertTrue(title.bottom <= controls.top)
         assertTrue(controls.bottom <= catalogue.top)
+        val gap = ctaEdge.top - catalogue.bottom
+        assertTrue(gap in (SceneViewTokens.Space.md - 1.dp)..(SceneViewTokens.Space.md + 1.dp))
         composeRule.onNodeWithText("Floor").assertIsSelected()
         composeRule.onNodeWithText("Wall").performClick().assertIsSelected()
         composeRule.onNodeWithTag(PlacementChooserTestTags.CATALOGUE).assertIsDisplayed()
@@ -122,6 +132,23 @@ class PlacementChooserBoundaryTest {
             .assertIsSelected()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Selected"))
+    }
+
+    @Test
+    fun selectedTileAndPlacementRingUseTheThemeAccent() {
+        renderChooser(darkTheme = true)
+
+        val tile = composeRule.onNodeWithText("Air Jordan 1").assertIsSelected()
+            .captureToImage().asAndroidBitmap()
+        assertEquals(DesignTokens.Dark.accent.toArgb(), tile.getPixel(1, tile.height / 2))
+
+        // Robolectric skips the live Filament surface. Check the ring's material binding here.
+        val floor = File("src/main/java/io/github/sceneview/demo/common/placement/PlacementShowroom.kt")
+            .readText().substringAfter("private fun SceneScope.ShowroomFloor")
+            .substringBefore("private fun showroomCameraDistance")
+        assertTrue(floor.contains("val accent = MaterialTheme.demoAccent"))
+        assertTrue(floor.contains("materialLoader.createUnlitColorInstance(accent)"))
+        assertTrue(floor.contains("materialInstance = ring"))
     }
 
     private lateinit var picker: PlacementPickerState

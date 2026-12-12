@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -56,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -63,11 +63,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
+import io.github.sceneview.demo.theme.DesignTokens
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.demoAccent
 import kotlin.math.roundToInt
 
 /**
@@ -90,6 +93,7 @@ fun PlacementChooserScreen(
     val armedModel = models.armed(picker)
     val ctaState = placementCtaState(arSupported = arSupported, hasArmedModel = armedModel != null)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val accent = MaterialTheme.demoAccent
     var showInfo by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
@@ -129,60 +133,75 @@ fun PlacementChooserScreen(
         },
     ) { contentPadding ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val stageHeight = maxHeight * 0.37f
+            val minStageHeight = maxHeight * 0.37f
             // Leave room for three gaps and a quarter of the next tile at the trailing edge.
             val gutter = 10.dp
             val tileWidth = ((maxWidth - SceneViewTokens.Space.md - gutter * 3) / 3.25f)
                 .coerceAtLeast(SceneViewTokens.Layout.touchTarget)
 
-            Column(
+            Layout(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(contentPadding)
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = SceneViewTokens.Space.md),
-                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-            ) {
-                if (armedModel != null) {
-                    PlacementShowroom(
-                        model = armedModel,
-                        wallMode = wallMode,
-                        modifier = Modifier
-                            .padding(horizontal = SceneViewTokens.Space.md)
-                            .fillMaxWidth()
-                            .height(stageHeight),
-                    )
-                    ShowroomModelTitle(
-                        model = armedModel,
-                        modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
-                    )
-                }
-                SingleChoiceSegmentedButtonRow(
-                    modifier = Modifier
-                        .padding(horizontal = SceneViewTokens.Space.md)
-                        .fillMaxWidth()
-                        .testTag(PlacementChooserTestTags.SURFACE_MODES),
-                ) {
-                    listOf(R.string.ar_placement_floor, R.string.ar_placement_wall)
-                        .forEachIndexed { index, label ->
-                            val isWall = index == 1
-                            SegmentedButton(
-                                selected = wallMode == isWall,
-                                onClick = { onWallModeChange(isWall) },
-                                shape = SegmentedButtonDefaults.itemShape(index, 2),
-                                modifier = Modifier.heightIn(min = SceneViewTokens.Layout.touchTarget),
-                                colors = SegmentedButtonDefaults.colors(
-                                    activeContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                    activeContentColor = MaterialTheme.colorScheme.onSurface,
-                                    activeBorderColor = MaterialTheme.colorScheme.outline,
-                                    inactiveContainerColor = MaterialTheme.colorScheme.surface,
-                                    inactiveBorderColor = MaterialTheme.colorScheme.outline,
-                                ),
-                                label = { Text(stringResource(label)) },
+                content = {
+                    if (armedModel != null) {
+                        PlacementShowroom(
+                            model = armedModel,
+                            wallMode = wallMode,
+                            modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
+                        )
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
+                        if (armedModel != null) {
+                            ShowroomModelTitle(
+                                model = armedModel,
+                                modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
                             )
                         }
+                        SingleChoiceSegmentedButtonRow(
+                            modifier = Modifier
+                                .padding(horizontal = SceneViewTokens.Space.md)
+                                .fillMaxWidth()
+                                .testTag(PlacementChooserTestTags.SURFACE_MODES),
+                        ) {
+                            listOf(R.string.ar_placement_floor, R.string.ar_placement_wall)
+                                .forEachIndexed { index, label ->
+                                    val isWall = index == 1
+                                    SegmentedButton(
+                                        selected = wallMode == isWall,
+                                        onClick = { onWallModeChange(isWall) },
+                                        shape = SegmentedButtonDefaults.itemShape(index, 2),
+                                        modifier = Modifier.heightIn(min = SceneViewTokens.Layout.touchTarget),
+                                        colors = SegmentedButtonDefaults.colors(
+                                            activeContainerColor = accent.copy(alpha = 0.12f),
+                                            activeContentColor = accent,
+                                            activeBorderColor = MaterialTheme.colorScheme.outline,
+                                            inactiveContainerColor = MaterialTheme.colorScheme.surface,
+                                            inactiveBorderColor = MaterialTheme.colorScheme.outline,
+                                        ),
+                                        label = { Text(stringResource(label)) },
+                                    )
+                                }
+                        }
+                        PlacementCarousel(models, armedModel?.id, tileWidth, gutter) { picker.selectedId = it }
+                    }
+                },
+            ) { measurables, constraints ->
+                // Measure the controls at their natural height. The stage takes the remaining
+                // space, with scrolling available when a short window or large text needs it.
+                val controls = measurables.last().measure(constraints.copy(minHeight = 0))
+                val gap = if (armedModel == null) 0 else SceneViewTokens.Space.sm.roundToPx()
+                val stage = if (armedModel == null) null else {
+                    val height = maxOf(minStageHeight.roundToPx(), constraints.minHeight - controls.height - gap)
+                    measurables.first().measure(Constraints.fixed(constraints.maxWidth, height))
                 }
-                PlacementCarousel(models, armedModel?.id, tileWidth, gutter) { picker.selectedId = it }
+                val controlsTop = (stage?.height ?: 0) + gap
+                layout(constraints.maxWidth, maxOf(constraints.minHeight, controlsTop + controls.height)) {
+                    stage?.placeRelative(0, 0)
+                    controls.placeRelative(0, controlsTop)
+                }
             }
         }
     }
@@ -264,6 +283,7 @@ private fun ShowroomModelTile(
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val accent = MaterialTheme.demoAccent
     val shape = RoundedCornerShape(20.dp)
     val selection = stringResource(
         if (selected) R.string.ar_showroom_selected else R.string.ar_showroom_unselected,
@@ -275,7 +295,7 @@ private fun ShowroomModelTile(
             .background(colors.surfaceContainer)
             .border(
                 width = if (selected) 2.dp else SceneViewTokens.Layout.hairlineWidth,
-                color = if (selected) colors.primary else colors.outlineVariant,
+                color = if (selected) accent else colors.outlineVariant,
                 shape = shape,
             )
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
@@ -289,13 +309,13 @@ private fun ShowroomModelTile(
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
                         .size(20.dp)
-                        .background(colors.primary, CircleShape),
+                        .background(accent, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Check,
                         contentDescription = null,
-                        tint = colors.onPrimary,
+                        tint = Color.White,
                         modifier = Modifier.size(14.dp),
                     )
                 }
@@ -341,7 +361,7 @@ private fun PlacementChooserCta(
                     enabled = state == PlacementCtaState.READY,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = ShowroomCobalt,
+                        containerColor = DesignTokens.Light.accent,
                         contentColor = Color.White,
                     ),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
@@ -382,6 +402,3 @@ object PlacementChooserTestTags {
     const val SURFACE_MODES = "placement-chooser-surface-modes"
     const val MODEL_TITLE = "placement-chooser-model-title"
 }
-
-// SceneView's saturated brand cobalt keeps the CTA legible against white in both themes.
-private val ShowroomCobalt = Color(0xFF1346D1)
