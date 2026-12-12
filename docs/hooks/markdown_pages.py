@@ -977,6 +977,15 @@ def on_files(files, config, **kwargs):
     return files
 
 
+def on_nav(nav, config, files, **kwargs):
+    changelog = files.get_file_from_path("changelog.md").page
+    for file in files.documentation_pages():
+        if re.fullmatch(r"changelog/\d+\.\d+\.md", file.src_uri):
+            # MkDocs propagates the current page's active state up its parent chain.
+            file.page.parent = changelog
+    return nav
+
+
 def label_table(content):
     """Attach each column heading; every table of two or more columns stacks on narrow screens."""
     from html import escape, unescape

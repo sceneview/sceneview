@@ -161,6 +161,11 @@ hooks:
 exclude_docs: |
   internal/
 
+# Version pages are reached from the Changelog index. The hook assigns their
+# sidebar parent without adding a row for every release.
+not_in_nav: |
+  changelog/*.md
+
 plugins:
   - search
   - social:
