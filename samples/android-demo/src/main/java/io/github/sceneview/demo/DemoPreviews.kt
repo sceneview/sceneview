@@ -46,7 +46,7 @@ object DemoPreviews {
         "ar-body-tracker" to Preview.Image(R.drawable.preview_ar_body_tracker_light, R.drawable.preview_ar_body_tracker_dark),
         "ar-cloud-anchor" to Preview.Image(R.drawable.preview_ar_cloud_anchor_light, R.drawable.preview_ar_cloud_anchor_dark),
         "ar-depth-occlusion" to Preview.Image(R.drawable.preview_ar_depth_occlusion_light, R.drawable.preview_ar_depth_occlusion_dark),
-        "ar-depth-of-field" to Preview.Image(R.drawable.model_thumb_hd_dyson_hot_cool_fan, cutout = true),
+        "ar-depth-of-field" to Preview.Image(R.drawable.preview_ar_depth_of_field_light, R.drawable.preview_ar_depth_of_field_dark),
         "ar-depth-visualization" to Preview.Image(R.drawable.preview_ar_depth_visualization_light, R.drawable.preview_ar_depth_visualization_dark),
         "ar-face" to Preview.Image(R.drawable.preview_ar_face_light, R.drawable.preview_ar_face_dark),
         "ar-geospatial-anchors" to Preview.Image(R.drawable.preview_ar_geospatial_anchors_light, R.drawable.preview_ar_geospatial_anchors_dark),
