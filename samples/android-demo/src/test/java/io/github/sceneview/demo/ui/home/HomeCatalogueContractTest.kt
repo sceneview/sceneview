@@ -36,12 +36,12 @@ class HomeCatalogueContractTest {
             }
             assertFalse("$path makes the card surface translucent", card.substringBefore("internal fun StatusChip").contains("surfaceContainer.copy(alpha"))
         }
-        assertTrue("AR must share the catalogue row", read("ui/ArViewTab.kt").contains("DemoListRow("))
+        assertTrue("AR must share the catalogue row", read("ui/home/HomeScreen.kt").contains("style = HomeRowStyle.Fused"))
     }
 
     @Test
     fun `no catalogue card carries a freshness badge`() {
-        listOf("ui/home/HomeListRow.kt", "ui/home/DemoMediaCard.kt", "ui/ArViewTab.kt").forEach { path ->
+        listOf("ui/home/HomeListRow.kt", "ui/home/DemoMediaCard.kt", "ui/home/HomeScreen.kt").forEach { path ->
             val card = read(path)
             listOf("FreshnessChip", "DemoFreshness", "freshness =", "AutoAwesome", "samples_chip_new", "samples_chip_updated").forEach {
                 assertFalse("$path renders freshness: $it", card.contains(it))
@@ -52,17 +52,13 @@ class HomeCatalogueContractTest {
     @Test
     fun `Featured opens Samples without a hero or solicitation`() {
         val home = read("ui/home/HomeScreen.kt")
-        val between = home.substringAfter("LazyVerticalGrid(").substringBefore("if (!searching && featuredShelf.isNotEmpty())")
-        assertFalse(between.contains("HomeTeamCard("))
-        assertFalse(between.contains("HomeSupportEntry("))
-        assertFalse(between.contains("WhatsNewRow("))
-        val items = Regex("item\\(key = ([^,]+),").findAll(between).map { it.groupValues[1] }.toList()
-        assertTrue("only the pinned-header spacer may precede Featured: $items", items == listOf("\"header-spacer\""))
         assertFalse(home.contains("HomeFeaturedPager("))
         assertFalse(home.contains("HomeHeroStage("))
-        assertTrue(home.indexOf("HomeSupportEntry(") > home.indexOf("rows.forEach { demo ->"))
-        assertTrue(home.indexOf("HomeTeamCard(") > home.indexOf("rows.forEach { demo ->"))
-        assertTrue(home.indexOf("BrowseOnlineRow(") > home.indexOf("featuredShelf.forEach"))
+        assertFalse(home.contains("HomeRowStyle.Banner"))
+        assertTrue(home.indexOf("HomeSupportEntry(") > home.indexOf("sections.categories.forEach"))
+        assertTrue(home.indexOf("HomeTeamCard(") > home.indexOf("sections.categories.forEach"))
+        assertTrue(home.indexOf("BrowseOnlineRow(") > home.indexOf("sections.featured.forEach"))
+        assertTrue(home.indexOf("sections.labs.forEach") > home.indexOf("HomeSupportEntry("))
         assertFalse(home.contains("AutoAwesome"))
     }
 

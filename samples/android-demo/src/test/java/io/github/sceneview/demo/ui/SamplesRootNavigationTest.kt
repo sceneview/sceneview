@@ -1,0 +1,116 @@
+package io.github.sceneview.demo.ui
+
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
+import androidx.work.WorkManager
+import io.github.sceneview.demo.ALL_DEMOS
+import io.github.sceneview.demo.DeepLinkRouter
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.listedDemos
+import io.github.sceneview.demo.sponsors.SponsorsFeed
+import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import io.github.sceneview.demo.ui.home.HomeTestTags
+import io.github.sceneview.demo.ui.home.SamplesFilter
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w393dp-h851dp-night-440dpi")
+class SamplesRootNavigationTest {
+    @get:Rule val rule = createComposeRule()
+    private lateinit var back: OnBackPressedDispatcher
+
+    @Before fun initialiseWorkManager() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        if (runCatching { WorkManager.getInstance(context) }.isFailure) {
+            WorkManager.initialize(context, Configuration.Builder().build())
+        }
+    }
+
+    @Test fun `three tabs, Home pill, gallery Back and Samples root Back in dark`() = checkNavigation(true)
+
+    @Test @Config(qualifiers = "w393dp-h851dp-notnight-440dpi")
+    fun `three tabs, Home pill, gallery Back and Samples root Back in light`() = checkNavigation(false)
+
+    private fun checkNavigation(dark: Boolean) {
+        showRoot(dark)
+        rule.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+            .and(hasAnyAncestor(hasTestTag("root-tabs")))).assertCountEquals(3)
+        listOf("Home", "Samples", "About").forEach { label ->
+            rule.onNodeWithText(label).assertIsDisplayed()
+        }
+        rule.onNodeWithTag("root-tab-Home").assertIsSelected()
+        rule.onNodeWithTag("home-scene-samples").performClick()
+        rule.onNodeWithTag("root-tab-Samples").assertIsSelected()
+        rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD).assertIsDisplayed()
+        val resources = ApplicationProvider.getApplicationContext<android.content.Context>().resources
+        val count = listedDemos(ALL_DEMOS, xrDevice = false).size
+        rule.onNodeWithTag(HomeTestTags.COUNT).assertIsDisplayed()
+        rule.onNodeWithText(resources.getQuantityString(R.plurals.samples_demo_count, count, count)).assertIsDisplayed()
+        rule.onNodeWithTag(HomeTestTags.GRID).performScrollToNode(hasTestTag(HomeTestTags.ONLINE))
+        rule.onNodeWithTag(HomeTestTags.ONLINE).performClick()
+        rule.onNodeWithContentDescription("Navigate back").assertIsDisplayed()
+        // Both the toolbar and system Back return to the same Samples tab.
+        rule.onNodeWithContentDescription("Navigate back").performClick()
+        rule.onNodeWithTag("root-tab-Samples").assertIsSelected()
+        rule.onNodeWithTag(HomeTestTags.GRID).assertIsDisplayed()
+        rule.onNodeWithTag(HomeTestTags.ONLINE).assertIsDisplayed().performClick()
+        rule.runOnIdle { back.onBackPressed() }
+        rule.onNodeWithTag("root-tab-Samples").assertIsSelected()
+        rule.onNodeWithTag(HomeTestTags.GRID).assertIsDisplayed()
+        rule.onNodeWithTag(HomeTestTags.ONLINE).assertIsDisplayed()
+        rule.runOnIdle { back.onBackPressed() }
+        rule.onNodeWithTag("root-tab-Home").assertIsSelected()
+        rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
+        rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
+    }
+
+    @Test fun `legacy AR targets select Samples with AR without changing demo routes`() {
+        listOf("ar", "ar-view", "ar_view").forEach { id ->
+            val uri = android.net.Uri.parse("sceneview://demo/$id")
+            assertTrue(DeepLinkRouter.isArTabTarget(DeepLinkRouter.extractCandidate(uri)))
+        }
+        ALL_DEMOS.forEach { demo -> assertFalse(DeepLinkRouter.isArTabTarget(demo.id)) }
+        assertFalse(DeepLinkRouter.isArTabTarget(null))
+        showRoot(true, arRequested = true)
+        rule.onNodeWithTag("root-tab-Samples").assertIsSelected()
+        rule.onNodeWithTag(HomeTestTags.filter(SamplesFilter.Ar)).assertIsSelected()
+    }
+
+    private fun showRoot(dark: Boolean, arRequested: Boolean = false) {
+        val feed = MutableStateFlow<SponsorsFeed>(SponsorsFeed.Loaded(emptyList()))
+        rule.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
+                    back = requireNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+                    RootScreen(onDemoClick = {}, onSponsorsClick = {}, sponsorsFeed = feed,
+                        sceneActive = false, arCatalogueRequested = arRequested)
+                }
+            }
+        }
+    }
+}
