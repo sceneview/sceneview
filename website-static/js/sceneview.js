@@ -2293,7 +2293,8 @@
     // ---------------------------------------------------------------
 
     /**
-     * Load a glTF/GLB model from URL. The model it replaces is destroyed.
+     * Load a glTF/GLB model from URL. The previous model and any primitives
+     * added with createBox(), createSphere() or createCylinder() are destroyed.
      * Rejects with an `AbortError` when the viewer is disposed before the model arrives,
      * or when a later `loadModel()` call starts before this one is shown: the newest
      * call always wins, whichever file finishes downloading first.
@@ -2831,18 +2832,7 @@
         this._animator = null;
         this._destroyAsset(previous);
       }
-      // Also remove any primitives added by createBox/Sphere/Cylinder — otherwise
-      // they'd linger on top of the newly loaded model.
-      if (this._primitiveAssets && this._primitiveAssets.length > 0) {
-        var self = this;
-        this._primitiveAssets.forEach(function(pa) {
-          try {
-            pa.getRenderableEntities().forEach(function(e) { self._scene.remove(e); });
-            self._scene.remove(pa.getRoot());
-          } catch (e) { /* ignore */ }
-        });
-        this._primitiveAssets = [];
-      }
+      this._destroyPrimitives();
 
       // The bytes come from loadModel(); a caller of this private method may still
       // have put them in the global Filament.assets map, as it had to before #4366.
@@ -6097,7 +6087,7 @@
     // ---------------------------------------------------------------
 
     /**
-     * Remove all renderable entities (models, primitives) from the scene.
+     * Remove models, primitives and media nodes from the scene and release their assets.
      * Lights and camera are preserved.
      */
     clearScene() {
@@ -6113,17 +6103,7 @@
       this._animator = null;
       this._animationIndex = -1;
       this._animationPauseTime = -1;
-      // Remove manually added primitive assets
-      if (this._primitiveAssets) {
-        var self = this;
-        this._primitiveAssets.forEach(function(pa) {
-          try {
-            pa.getRenderableEntities().forEach(function(e) { self._scene.remove(e); });
-            self._scene.remove(pa.getRoot());
-          } catch (e) { /* ignore */ }
-        });
-        this._primitiveAssets = [];
-      }
+      this._destroyPrimitives();
       // Remove media nodes, with their quad, texture and <video> element
       if (this._mediaNodes && this._mediaNodes.size > 0) {
         var self = this;
@@ -6138,6 +6118,13 @@
         try { this._studioRebuild(false); } catch (e) { console.warn('SceneView: studio staging failed', e); }
       }
       this.requestRender();
+    }
+
+    /** Release the assets added by createBox(), createSphere() and createCylinder(). @private */
+    _destroyPrimitives() {
+      if (!this._primitiveAssets) return;
+      this._primitiveAssets.forEach(asset => this._destroyAsset(asset));
+      this._primitiveAssets.length = 0;
     }
 
     // ---------------------------------------------------------------
