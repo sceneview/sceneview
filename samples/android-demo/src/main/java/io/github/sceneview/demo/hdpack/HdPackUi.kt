@@ -174,7 +174,7 @@ fun HdPackSettingsRow() {
             verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
         ) {
             Text(
-                text = stringResource(R.string.hd_pack_settings_title, size),
+                text = stringResource(R.string.hd_pack_settings_title, size.replace(' ', '\u00A0')),
                 // Same row title as every About row (AboutActionRow): headline, not body.
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,

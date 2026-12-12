@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="hd_pack_settings_title">Scènes HD · %1$s</string>
+    <string name="hd_pack_settings_title">Scènes HD ·\u00A0%1$s</string>
     <string name="hd_pack_settings_ready">Téléchargé</string>
     <string name="hd_pack_settings_waiting_wifi">En attente du Wi-Fi</string>
     <string name="hd_pack_settings_waiting_network">En attente d\'un réseau</string>
     <string name="hd_pack_settings_not_downloaded">Non téléchargé</string>
     <string name="hd_pack_settings_failed">Échec du téléchargement</string>
     <string name="hd_pack_settings_downloading">Téléchargement de %1$d %%</string>
-    <string name="hd_pack_action_download">Téléchargez maintenant</string>
+    <string name="hd_pack_action_download">Télécharger</string>
     <string name="hd_pack_action_remove">Supprimer</string>
     <string name="hd_pack_removed">Scènes HD supprimées · %1$s libéré</string>
     <string name="hd_pack_dialog_title">Télécharger des scènes HD ?</string>
