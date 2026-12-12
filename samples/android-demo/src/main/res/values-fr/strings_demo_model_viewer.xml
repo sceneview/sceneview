@@ -2,6 +2,7 @@
 <resources>
     <string name="demo_model_viewer">Model Viewer</string>
     <string name="demo_model_viewer_screen_title">Model Viewer</string>
+    <string name="home_prism_core_name">SceneView Prism Core</string>
     <string name="demo_model_viewer_subtitle">Explorez un modèle en 3D ou dans votre pièce</string>
     <string name="demo_model_viewer_loading">Chargement du modèle…</string>
     <string name="demo_model_viewer_surprise">Au hasard</string>

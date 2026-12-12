@@ -59,6 +59,8 @@ internal object DemoSubjects {
     private val kitchenAid = DemoSubject("models/kitchenaid_stand_mixer.glb", "KitchenAid Stand Mixer", 0.4f)
     private val smeg = DemoSubject("models/smeg_toaster.glb", "SMEG Toaster", 0.3f)
 
+    // The cube's side, excluding its floating brackets and ring. AR keeps the authored scale.
+    val homeHero = DemoSubject("procedural/sceneview_hero_core.glb", "SceneView Prism Core", 0.25f, environment = showroom)
     val modelViewer = DemoSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", 0.05f, environment = showroom)
     val lighting = DemoSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", 0.05f, environment = studio, presentationYawDegrees = chronograph.presentationYawDegrees)
     val cameraPath = DemoSubject("models/dji_mavic_3_v2.glb", "Mavic 3", 0.35f, environment = rooftop)

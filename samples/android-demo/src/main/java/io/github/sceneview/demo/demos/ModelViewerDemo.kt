@@ -82,6 +82,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.SceneView
 import io.github.sceneview.createDefaultCameraManipulator
 import io.github.sceneview.rememberCameraNode
@@ -121,14 +122,20 @@ import io.github.sceneview.demo.hdpack.hdPackSize
 import io.github.sceneview.demo.hdpack.rememberHdAssetStatus
 import io.github.sceneview.demo.hdpack.rememberHdPackStore
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
+import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.GlassActionPill
 import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import io.github.sceneview.demo.ui.viewer.CatalogueShelf
 import io.github.sceneview.demo.ui.viewer.AnimationBar
 import io.github.sceneview.demo.ui.viewer.humanizeAnimationClipName
+import io.github.sceneview.demo.ui.home.HomePrismCore
+import io.github.sceneview.demo.ui.home.PRISM_ISOMETRIC_PITCH
+import io.github.sceneview.demo.ui.home.PRISM_MAX_FPS
+import io.github.sceneview.demo.ui.home.PrismMaterials
 import io.github.sceneview.demo.ui.home.PublishHomeViewerSheet
 import io.github.sceneview.demo.ui.home.homeAnimateCaption
+import io.github.sceneview.demo.ui.home.prismShowroomPalette
 import io.github.sceneview.demo.ui.viewer.EnvironmentSheet
 import io.github.sceneview.demo.ui.viewer.ModelPickerSheet
 import io.github.sceneview.demo.ui.viewer.ModelThumbnails
@@ -283,7 +290,9 @@ fun ModelViewerDemo(
 /** Saves a bundled viewer model by its picker [BundledViewerModel.key]; unknown keys restore nothing. */
 internal val BundledViewerModelSaver = Saver<BundledViewerModel, String>(
     save = { it.key },
-    restore = { key -> BUNDLED_VIEWER_MODELS.firstOrNull { it.key == key } },
+    restore = { key ->
+        HOME_PRISM_MODEL.takeIf { it.key == key } ?: BUNDLED_VIEWER_MODELS.firstOrNull { it.key == key }
+    },
 )
 
 /** The approved showcase, in picker order. Every model opens offline. */
@@ -515,7 +524,6 @@ private fun SingleModelSection(
     // The viewer owns its view, so the studio showroom can grade it and fog it (ShowroomStage).
     val view = rememberView(engine)
     val showroomDark = showroomIsDark()
-    val showroomPalette = if (showroomDark) SceneViewTokens.Showroom.Dark else SceneViewTokens.Showroom.Light
     val showroom = rememberShowroomStage(engine, view, materialLoader)
     val showroomReflection = rememberShowroomReflection(engine, view)
     var modelSheetOpen by remember { mutableStateOf(false) }
@@ -534,8 +542,10 @@ private fun SingleModelSection(
     // On Fire" (CC0). `studio_warm_2k.hdr` is the grey softbox studio and `studio_2k.hdr` a
     // sunlit living room, so they read "Studio" and "Interior" — the names Material Studio
     // already gives the same two files.
-    val viewerEnvironments = remember(showroomDark) { listOf(
-        ViewerEnvironment(DemoSubjects.modelViewer.environmentPath(showroomDark), R.string.ui_showroom),
+    val showroomPath = if (homeState != null) DemoSubjects.homeHero.environmentPath(showroomDark)
+        else DemoSubjects.modelViewer.environmentPath(showroomDark)
+    val viewerEnvironments = remember(showroomPath) { listOf(
+        ViewerEnvironment(showroomPath, R.string.ui_showroom),
         ViewerEnvironment("environments/chinese_garden_2k.hdr", R.string.ui_chinese_garden),
         ViewerEnvironment("environments/sky_on_fire_2k.hdr", R.string.demo_materials_env_sunset),
         ViewerEnvironment("environments/studio_warm_2k.hdr", R.string.demo_materials_env_studio),
@@ -712,6 +722,25 @@ private fun SingleModelSection(
         bundledModelInstance != null -> bundledModel?.assetPath
         else -> null
     }
+    // Effects follow the asset actually presented, including while a replacement is loading.
+    val prismMaterials = remember(materialLoader) { lazy(LazyThreadSafetyMode.NONE) { PrismMaterials(materialLoader) } }
+    val homePrism = homeState?.takeIf { cameraModelKey == DemoSubjects.homeHero.assetPath }?.let { state ->
+        remember(activeModelInstance) { HomePrismCore(prismMaterials.value, state.prismSeconds) }
+    }
+    val showroomPalette = when {
+        homePrism != null -> prismShowroomPalette(showroomDark)
+        showroomDark -> SceneViewTokens.Showroom.Dark
+        else -> SceneViewTokens.Showroom.Light
+    }
+    val prismMotionEnabled = LocalMotionEnabled.current
+    val prismMoving = homePrism != null && prismMotionEnabled && animationPlaying && homeVisible && homeStagePresented.value
+    if (homePrism != null) {
+        SideEffect {
+            if (prismMaterials.value.applyTheme(showroomDark)) renderInvalidator.requestRender()
+            if (!prismMoving) homePrism.hold(prismMotionEnabled)
+        }
+    }
+    val prismTitle = stringResource(R.string.home_prism_core_name)
     // The opened file leaves `openedFile` when its replacement is on stage, not when it is picked:
     // a Surprise roll takes seconds to download and decode, and the file stays on screen meanwhile
     // under its own title, source chip and AR handoff. A pick records the instance on stage;
@@ -1182,8 +1211,10 @@ private fun SingleModelSection(
             }),
         ) + (if (homeState != null || animationNames.isNotEmpty()) listOf(DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {
             if (homeState != null && !homeStagePresented.value) return@DockItem
-            animationBarOpen = !animationBarOpen; logControl("animate")
-        }, selected = animationBarOpen, enabled = animationNames.isNotEmpty(),
+            if (homePrism != null) animationPlaying = !animationPlaying else animationBarOpen = !animationBarOpen
+            logControl("animate")
+        }, selected = if (homePrism != null) prismMoving else animationBarOpen,
+            enabled = if (homePrism != null) prismMotionEnabled else animationNames.isNotEmpty(),
             caption = if (homeState != null) homeAnimateCaption() else stringResource(R.string.viewer_dock_animate))) else emptyList()) +
             listOf(DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.demo_settings_reset), {
                 if (homeState != null && !homeStagePresented.value) return@DockItem
@@ -1300,7 +1331,8 @@ private fun SingleModelSection(
             // has to ride along too, for AR to label a row the catalogue has no entry for. Set
             // unconditionally: a match against the curated catalogue uses ITS OWN name instead,
             // and this value is consumed once then cleared.
-            DemoSettings.requestedModelDisplayName = openedFile?.displayName ?: selectedModel.displayName
+            DemoSettings.requestedModelDisplayName = openedFile?.displayName
+                ?: if (selectedModel == HOME_PRISM_MODEL) prismTitle else selectedModel.displayName
             // An HD entry goes to AR as the HD file once it is the model on screen.
             // AR always gets the bundled stand-in, HD entries included: HD in AR waits for a
             // real-device proof (same decision on iOS).
@@ -1371,7 +1403,8 @@ private fun SingleModelSection(
                 null
             }
             val restingAspect = sceneFrame?.restingAspect
-            val framing = remember(bounds, maxWidth, maxHeight, topInset, bottomInset, restingAspect) {
+            val isPrism = homePrism != null
+            val framing = remember(bounds, maxWidth, maxHeight, topInset, bottomInset, restingAspect, isPrism) {
                 val extents = bounds?.extents ?: return@remember null
                 viewerHomeFraming(
                     extents = extents,
@@ -1380,6 +1413,7 @@ private fun SingleModelSection(
                     topInset = topInset.value,
                     bottomInset = bottomInset.value,
                     restingAspect = restingAspect,
+                    pitchDegrees = PRISM_ISOMETRIC_PITCH.takeIf { isPrism },
                 )
             }
             // Published for the "Camera distance" slider. A `SideEffect`, not a
@@ -1672,8 +1706,13 @@ private fun SingleModelSection(
                     surfaceType = if (homeState != null) io.github.sceneview.SurfaceType.TextureSurface
                         else io.github.sceneview.SurfaceType.Surface,
                     renderInvalidator = renderInvalidator,
+                    frameRatePolicy = FrameRatePolicy.OnDemand(maxFps = PRISM_MAX_FPS.takeIf { isPrism }),
                     lifecycle = sceneLifecycle,
                     onFrame = stageOnFrame,
+                    onAnimationFrame = if (prismMoving && homePrism != null) { nanos ->
+                        homePrism.frame(nanos)
+                        homeState?.prismSeconds = homePrism.seconds
+                    } else null,
                     engine = engine,
                     modelLoader = modelLoader,
                     materialLoader = materialLoader,
@@ -1767,6 +1806,7 @@ private fun SingleModelSection(
                                 renderableNodes.forEach {
                                     it.setLayerMask(ShowroomReflection.MIRROR_LAYER, ShowroomReflection.MIRROR_LAYER)
                                 }
+                                homePrism?.bind(this)
                             },
                         )
                     }
@@ -2609,9 +2649,10 @@ internal fun viewerHomeFraming(
     topInset: Float,
     bottomInset: Float,
     restingAspect: Float?,
+    pitchDegrees: Float? = null,
 ): DemoMath.ViewerFraming {
     // Low for a car, higher for a watch: the pitch follows the subject's longest side.
-    val pitch = ShowroomMath.pitchDegrees(maxOf(extents.x, extents.y, extents.z))
+    val pitch = pitchDegrees ?: ShowroomMath.pitchDegrees(maxOf(extents.x, extents.y, extents.z))
     return if (restingAspect != null) {
         DemoMath.viewerFraming(
             extentX = extents.x, extentY = extents.y, extentZ = extents.z,

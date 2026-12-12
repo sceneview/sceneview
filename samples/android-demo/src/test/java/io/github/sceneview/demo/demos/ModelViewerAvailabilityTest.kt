@@ -18,7 +18,7 @@ class ModelViewerAvailabilityTest {
 
     @Test
     fun `the selected viewer model survives a save and restore by its key`() {
-        BUNDLED_VIEWER_MODELS.forEach { model ->
+        (BUNDLED_VIEWER_MODELS + HOME_PRISM_MODEL).forEach { model ->
             val saved = with(BundledViewerModelSaver) {
                 androidx.compose.runtime.saveable.SaverScope { true }.save(model)
             }

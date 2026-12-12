@@ -13,6 +13,7 @@
     <string name="demo_model_viewer">Model Viewer</string>
     <!-- The catalogue and the viewer screen share the same name. -->
     <string name="demo_model_viewer_screen_title">Model Viewer</string>
+    <string name="home_prism_core_name">SceneView Prism Core</string>
     <string name="demo_model_viewer_subtitle">Explore a model in 3D or in your room</string>
     <string name="demo_model_viewer_loading">Loading model…</string>
     <string name="demo_model_viewer_surprise">Surprise me</string>

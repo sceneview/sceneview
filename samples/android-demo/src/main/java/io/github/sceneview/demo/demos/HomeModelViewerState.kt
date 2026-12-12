@@ -4,13 +4,19 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import io.github.sceneview.demo.ui.viewer.ViewerEnvironment
 import io.github.sceneview.math.Position
 
+internal val HOME_PRISM_MODEL = BundledViewerModel(
+    assetPath = DemoSubjects.homeHero.assetPath,
+    displayName = DemoSubjects.homeHero.displayName,
+)
+
 /** Activity-owned values only: native resources are released on another tab or demo destination. */
 class HomeModelViewerState {
-    var selectedModel: BundledViewerModel = BUNDLED_VIEWER_MODELS.first()
+    var selectedModel: BundledViewerModel = HOME_PRISM_MODEL
     var environment: ViewerEnvironment? = null
     var intensity = 1f
     var showEnvironment = false
@@ -27,6 +33,7 @@ class HomeModelViewerState {
     var animationPlaying = true
     var selectedAnimation = 0
     var animationProgress = 0f
+    internal var prismSeconds = 0.0
     var streamedFileUrl: String? = null
     var gestureSeen = false
     var arSupported: Boolean? = null

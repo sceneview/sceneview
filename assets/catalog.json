@@ -20,6 +20,27 @@
   },
   "models": [
     {
+      "id": "sceneview_hero_core",
+      "name": "SceneView Prism Core",
+      "source": "procedural",
+      "sourceUrl": "https://github.com/sceneview/sceneview/blob/main/tools/generate-sceneview-hero.py",
+      "author": "SceneView contributors",
+      "license": "Apache-2.0",
+      "licenseUrl": "https://github.com/sceneview/sceneview/blob/main/LICENSE",
+      "formats": {
+        "glb": {
+          "file": "procedural/sceneview_hero_core.glb"
+        }
+      },
+      "usedIn": [
+        "android-demo"
+      ],
+      "tags": [
+        "procedural",
+        "cobalt"
+      ]
+    },
+    {
       "id": "cobalt_butterfly",
       "shippedAs": [
         "cobalt-butterfly-license.txt"

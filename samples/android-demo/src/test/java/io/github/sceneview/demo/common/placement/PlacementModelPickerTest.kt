@@ -1,9 +1,11 @@
 package io.github.sceneview.demo.common.placement
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.ui.viewer.ModelThumbnails
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -71,6 +73,19 @@ class PlacementModelPickerTest {
             catalogue = catalogue,
         )
         assertEquals("phoenix_bird", row?.displayName)
+    }
+
+    @Test
+    fun `the Home Prism uses authored scale for both route forms`() {
+        val prism = DemoSubjects.homeHero
+        assertTrue(BUNDLED_PLACEMENT_MODELS.none { it.assetLocation == prism.assetPath })
+        for (request in listOf(prism.assetPath, prism.id)) {
+            val row = requireNotNull(resolveRequestedExtraPlacementRow(request, catalogue))
+            assertEquals(REQUESTED_MODEL_PLACEMENT_ROW_ID, row.id)
+            assertEquals(prism.assetPath, row.assetLocation)
+            assertEquals(0.25f, row.realWorldSizeMeters, 0f)
+            assertTrue(row.sizeIsMeasured)
+        }
     }
 
     @Test

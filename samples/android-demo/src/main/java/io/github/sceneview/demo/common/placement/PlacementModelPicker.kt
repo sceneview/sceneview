@@ -175,8 +175,7 @@ val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = DemoSubjects.arPicker.map {
  * extension is an implementation detail).
  *
  * [openedSizeMeters] is honoured for a `file://` location only: it is a measurement of the
- * file the viewer had loaded, and must never leak onto a bundled row whose catalogue size —
- * or the default — is the truthful one.
+ * file the viewer had loaded. The Home Prism knows its authored dimensions independently.
  */
 fun resolveRequestedExtraPlacementRow(
     requestedModel: String?,
@@ -191,6 +190,18 @@ fun resolveRequestedExtraPlacementRow(
             model.assetLocation.substringAfterLast('/').substringBeforeLast('.') == location
     }
     if (matchesCatalogue) return null
+    val prism = DemoSubjects.homeHero
+    if (location == prism.assetPath || location == prism.id) {
+        return PlacementModel(
+            id = REQUESTED_MODEL_PLACEMENT_ROW_ID,
+            displayName = requestedDisplayName ?: prism.displayName,
+            assetLocation = prism.assetPath,
+            realWorldSizeMeters = prism.realSizeMetres,
+            // The ring and brackets are wider than 25 cm. Fitting the complete asset into
+            // 25 cm would shrink the cube, so take the existing RealWorld placement path.
+            sizeIsMeasured = true,
+        )
+    }
     val isOpenedFile = location.startsWith("file://")
     val basename = location.substringAfterLast('/')
     val measuredSize = openedSizeMeters?.takeIf { isOpenedFile && it.isFinite() && it > 0f }
