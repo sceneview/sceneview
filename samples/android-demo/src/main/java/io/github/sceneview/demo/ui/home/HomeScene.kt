@@ -92,7 +92,7 @@ internal fun HomeScene(
                         DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {}),
                         DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {},
                             enabled = state.animationNames.isNotEmpty(), caption = homeAnimateCaption()),
-                        DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.demo_settings_reset), {}),
+                        DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.viewer_dock_recenter), {}),
                     ),
                     dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}, enabled = state.arSupported != false && state.selectedModel.assetPath != null, inlineLabel = true),
                 ) { HomeScenePoster(presented = false, frame = state.posterFrame(showroomIsDark())) }

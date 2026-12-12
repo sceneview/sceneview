@@ -45,7 +45,7 @@ class HomeViewerDockTest {
                         DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {}),
                         DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {},
                             caption = homeAnimateCaption()),
-                        DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.demo_settings_reset), {}),
+                        DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.viewer_dock_recenter), {}),
                     ),
                     accent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {},
                         inlineLabel = true),
