@@ -39,6 +39,8 @@ body .masthead { position:sticky; top:0; z-index:30; flex-shrink:0; }
    and use the same header height when scrolling to a content anchor. */
 .md-main__inner { margin-top:0; }
 .md-typeset :target { --md-scroll-margin:var(--docs-masthead-height,3.6rem); }
+/* Material lifts headings 0.2rem past the margin; with a sticky masthead that hides their top edge. */
+.md-typeset :is(h1,h2,h3,h4,h5,h6):target { --md-scroll-offset:0rem; }
 @media (min-width:60em) { .md-sidebar--secondary { padding-block:0; } }
 .md-nav__source, .md-nav--primary .md-nav__title { background:var(--surface); color:var(--text); }
 /* The index and its section are active ancestors on a generated release page. */
