@@ -4,12 +4,10 @@ package io.github.sceneview.demo.demos
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -19,11 +17,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.MeshyVoyage
+import io.github.sceneview.demo.demos.internal.meshyCaptureFrame
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
 
 @Composable
@@ -61,14 +62,11 @@ internal fun MeshyControls(status: String, focus: Int, canFocus: Boolean, onFocu
 
 /** One caption in a centred 9:16 frame, clear of the top 12% and bottom 18% social chrome. */
 @Composable
-internal fun MeshyCaptureCaption(seconds: Float, sinceLanding: Float, cardStart: Float,
-                                modifier: Modifier = Modifier, forceCard: Boolean = false) {
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val width = minOf(maxWidth, maxHeight * (9f / 16f))
-        val height = width * (16f / 9f)
-        val card = forceCard || MeshyVoyage.showCard(sinceLanding, cardStart)
-        Box(Modifier.size(width, height).padding(top = height * 0.12f, bottom = height * 0.18f),
-            contentAlignment = Alignment.BottomCenter) {
+internal fun MeshyCaptureCaption(seconds: Float, sinceLanding: Float, cardStart: Float, forceCard: Boolean) {
+    val card = forceCard || MeshyVoyage.showCard(sinceLanding, cardStart)
+    Layout(
+        modifier = Modifier.fillMaxSize(),
+        content = {
             Surface(shape = CircleShape, color = Color(0x940E1016), contentColor = Color(0xFFF7F5F1),
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))) {
                 Text(stringResource(if (card) R.string.demo_meshy_voyage_credit
@@ -77,6 +75,17 @@ internal fun MeshyCaptureCaption(seconds: Float, sinceLanding: Float, cardStart:
                     style = if (card) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
                     maxLines = 1, textAlign = TextAlign.Center)
             }
+        },
+    ) { measurables, constraints ->
+        // The capture stage fills the edge-to-edge window. Measure and place in its pixels.
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val frame = meshyCaptureFrame(width, height)
+        val caption = measurables.single().measure(
+            Constraints(maxWidth = frame.width, maxHeight = (frame.safeBottom - frame.safeTop).coerceAtLeast(0))
+        )
+        layout(width, height) {
+            caption.place((width - caption.width) / 2, frame.safeBottom - caption.height)
         }
     }
 }

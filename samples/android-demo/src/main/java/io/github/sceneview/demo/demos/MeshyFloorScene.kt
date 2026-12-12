@@ -68,7 +68,7 @@ internal fun MeshyFloorScene(
     models: List<ModelInstance>, glow: MeshyGlow?, sinceLanding: Float,
     landingDuration: Float, waveDuration: Float, capture: Boolean, active: Boolean,
     onFrame: (Long) -> Unit, onPlacement: (Boolean) -> Unit, onRunning: (Boolean) -> Unit,
-    onUnavailable: (Boolean) -> Unit, onPlacementTimeout: () -> Unit,
+    onUnavailable: (Boolean) -> Unit, onPlacementTimeout: () -> Unit, onCameraResumed: () -> Unit,
 ) {
     var anchor by remember { mutableStateOf<Anchor?>(null) }
     var layout by remember { mutableStateOf<MeshyVoyage.FloorLayout?>(null) }
@@ -220,7 +220,11 @@ internal fun MeshyFloorScene(
         onARCoreAvailability = { availability = it; onUnavailable(it != null) },
         arCoreAvailabilityOverlay = { PlacementAvailabilityOverlay(it) },
         onSessionFailed = { sessionFailed = true; cameraTracking = false; onRunning(false); onUnavailable(true) },
-        onSessionResumed = { cameraTracking = false; placement.cameraResumed() },
+        onSessionResumed = {
+            cameraTracking = false
+            placement.cameraResumed()
+            onCameraResumed()
+        },
         onSessionUpdated = { session, frame ->
             latestFrame = frame
             cameraTracking = frame.camera.trackingState == TrackingState.TRACKING

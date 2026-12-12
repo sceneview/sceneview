@@ -4,7 +4,6 @@ package io.github.sceneview.demo.demos
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ViewInAr
@@ -88,7 +87,8 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
     var placedAt by remember { mutableStateOf<Float?>(null) }
     var floorUnavailable by remember { mutableStateOf(false) }
     var placementTimedOut by remember { mutableStateOf(false) }
-    val ar = MeshyVoyage.act(seconds) == MeshyVoyage.Act.Floor
+    val act = MeshyVoyage.act(seconds)
+    val ar = act == MeshyVoyage.Act.Floor
     // Distinct instances, preloaded before the take: switching renderers does not reparse GLBs.
     // Keep ownership outside both scenes, whose node trees may leave independently.
     val orbitStates = key("orbit") {
@@ -117,7 +117,7 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
     val sinceLanding = MeshyVoyage.sinceLanding(seconds, placedAt)
     val cardStart = MeshyVoyage.cardStart(durations.first, durations.second)
     val end = placedAt?.let { it + cardStart + MeshyVoyage.CARD_SECONDS } ?: Float.MAX_VALUE
-    val modelsReady = orbitModels.size == 3 && floorModels.size == 2 && !modelLoader.isLoading
+    val modelsReady = orbitModels.size == 3 && floorModels.size == 2
     val metadataValid = remember(orbitModels, floorModels) {
         (orbitModels + floorModels).all {
             val height = it.model.restPoseBoundingBox.toAabb().extents.y
@@ -131,26 +131,26 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
     val modelFailed = (orbitStates + floorStates).any { it is ModelLoadState.Failed } || !metadataValid
     val orbitFrame = rememberFirstFrameState(engine)
     val floorFrame = rememberFirstFrameState(engine)
-    orbitFrame.holdUntil(modelsReady && glow != null && studioReady, what = "Meshy studio")
-    floorFrame.holdUntil(modelsReady && glow != null, what = "Meshy AR models")
+    orbitFrame.holdUntilModels(modelLoader, modelsReady && metadataValid)
+    orbitFrame.holdUntil(glow != null && studioReady, what = "Meshy studio")
+    floorFrame.holdUntilModels(modelLoader, modelsReady && metadataValid)
+    floorFrame.holdUntil(glow != null, what = "Meshy AR effects")
     val permission = rememberArCameraPermission()
     val warpAlpha = remember { Animatable(1f) }
     val revealFloor = ar && (floorFrame.sceneReady.value || !permission.granted || floorUnavailable || placementTimedOut)
     LaunchedEffect(revealFloor) {
         if (revealFloor) warpAlpha.animateTo(0f, tween(250))
     }
-    // The orbit remains real content while the camera warms; do not replace it with a loading scrim.
-    val firstFrame = if (ar && warpAlpha.value == 0f) floorFrame else orbitFrame
-    // Permission dialogs restore window focus; the AR cut replaces the rendering surface.
-    DemoFullScreenSystemBars(capture, rehideOnFocus = true, reapplyKey = ar to permission.granted)
-    val cover = rememberUpdatedState(
-        (capture && placementTimedOut) || failed || modelFailed || (ar && (!permission.granted || floorUnavailable)) ||
-            (modelsReady && glow != null && firstFrame.sceneReady.value && (ar || studioReady))
+    // The orbit's content-ready frame latches for this attempt. AR readiness only controls the handoff.
+    val orbitReady = orbitFrame.sceneReady.value
+    val cover = rememberUpdatedState(orbitReady || failed || modelFailed)
+    val rehideSystemBars = DemoFullScreenSystemBars(
+        capture, rehideOnFocus = true, reapplyKey = act to permission.granted,
     )
     val issue = rememberUpdatedState(
         if (failed || modelFailed) DemoContentIssue.Failed else null
     )
-    val canAdvance = cover.value && !failed && !modelFailed && !placementTimedOut && playing &&
+    val canAdvance = orbitReady && !failed && !modelFailed && !placementTimedOut && playing &&
         (!ar || (floorRunning && floorFrame.sceneReady.value)) &&
         (!capture || seconds < end)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -184,13 +184,12 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
             DockItem(Icons.Filled.PlayArrow, stringResource(R.string.demo_meshy_voyage_replay), onRetry,
                 caption = stringResource(R.string.demo_meshy_voyage_replay)),
             DockItem(Icons.Filled.ViewInAr, stringResource(R.string.demo_meshy_voyage_place_ar), {
-                if (!ar && modelsReady) { playing = true; seconds = MeshyVoyage.ORBIT_END }
+                if (!ar && orbitReady) { playing = true; seconds = MeshyVoyage.ORBIT_END }
             }, caption = stringResource(R.string.demo_meshy_voyage_place_ar)),
         ),
         bottomOverlay = if (capture) null else ({
             MeshyControls(
-                status = stringResource(if (ar && !placed) R.string.demo_meshy_voyage_find_floor
-                    else MeshyVoyage.act(seconds).titleRes),
+                status = stringResource(if (ar && !placed) R.string.demo_meshy_voyage_find_floor else act.titleRes),
                 focus = if (playing) MeshyVoyage.shotIndex(seconds) else focus,
                 canFocus = !ar && seconds < MeshyVoyage.ORBIT_END,
                 onFocus = { focus = it; playing = false },
@@ -212,6 +211,7 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
                     }, onRunning = { floorRunning = it },
                     onUnavailable = { floorUnavailable = it },
                     onPlacementTimeout = { placementTimedOut = true },
+                    onCameraResumed = rehideSystemBars,
                 )
             }
         }
@@ -225,9 +225,8 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
             )
         }
         if (capture && (placementTimedOut ||
-                (cover.value && !failed && !modelFailed && !floorUnavailable && (!ar || permission.granted)))) {
-            MeshyCaptureCaption(seconds, sinceLanding, cardStart, modifier = Modifier.fillMaxSize(),
-                forceCard = placementTimedOut)
+                (orbitReady && !failed && !modelFailed && !floorUnavailable && (!ar || permission.granted)))) {
+            MeshyCaptureCaption(seconds, sinceLanding, cardStart, forceCard = placementTimedOut)
         }
     }
 }

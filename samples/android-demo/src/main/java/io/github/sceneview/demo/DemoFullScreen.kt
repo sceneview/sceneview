@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -93,56 +94,65 @@ internal fun BoxScope.DemoFullScreenExit(visible: Boolean, onExit: () -> Unit) {
  * Hides the status and navigation bars while [focused] (#4558); a swipe from the edge shows
  * them for a moment. Leaving restores what was there before — a live AR session in the AR
  * tab already hides them, and must not get them back from a demo leaving full screen.
+ * Returns a callback for a demo to reapply the request after a camera session resumes.
  */
 @Composable
 internal fun DemoFullScreenSystemBars(
     focused: Boolean,
     rehideOnFocus: Boolean = false,
     reapplyKey: Any? = Unit,
-) {
-    if (!focused) return
+): () -> Unit {
+    if (!focused) return {}
     val view = LocalView.current
-    DisposableEffect(view, rehideOnFocus) {
-        val activity = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
+    val window = remember(view) {
+        generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
             .filterIsInstance<Activity>()
-            .firstOrNull()
-        val window = activity?.window ?: return@DisposableEffect onDispose {}
-        val controller = WindowCompat.getInsetsController(window, view)
+            .firstOrNull()?.window
+    } ?: return {}
+    val controller = remember(window, view) { WindowCompat.getInsetsController(window, view) }
+    val bars = WindowInsetsCompat.Type.systemBars()
+    val hideBars: () -> Unit = remember(controller) { { controller.hide(bars) } }
+    DisposableEffect(view, controller, rehideOnFocus) {
         val barsWereShown = ViewCompat.getRootWindowInsets(view)
             ?.isVisible(WindowInsetsCompat.Type.statusBars()) != false
         val behavior = controller.systemBarsBehavior
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        controller.hide(WindowInsetsCompat.Type.systemBars())
+        hideBars()
         val observer = view.viewTreeObserver
         val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
-            if (hasFocus) controller.hide(WindowInsetsCompat.Type.systemBars())
+            if (hasFocus) hideBars()
+        }
+        // After permission or ARCore UI, focus and control of the bar insets can return separately.
+        val controlListener = WindowInsetsControllerCompat.OnControllableInsetsChangedListener { _, types ->
+            if ((types and bars) != 0) hideBars()
         }
         // AR startup and permission recovery can restore bars without another focus event.
-        // Check before drawing so a capture never paints that restored status/navigation band.
+        // Reassert immersive mode when the root insets report that a bar is visible.
         val drawListener = ViewTreeObserver.OnPreDrawListener {
             val insets = ViewCompat.getRootWindowInsets(view)
             if (view.hasWindowFocus() && (insets?.isVisible(WindowInsetsCompat.Type.statusBars()) == true ||
                     insets?.isVisible(WindowInsetsCompat.Type.navigationBars()) == true)) {
-                controller.hide(WindowInsetsCompat.Type.systemBars())
+                hideBars()
             }
             true
         }
         if (rehideOnFocus) {
+            controller.addOnControllableInsetsChangedListener(controlListener)
             observer.addOnWindowFocusChangeListener(focusListener)
             observer.addOnPreDrawListener(drawListener)
         }
         onDispose {
-            if (rehideOnFocus && observer.isAlive) {
-                observer.removeOnWindowFocusChangeListener(focusListener)
-                observer.removeOnPreDrawListener(drawListener)
+            if (rehideOnFocus) {
+                controller.removeOnControllableInsetsChangedListener(controlListener)
+                if (observer.isAlive) {
+                    observer.removeOnWindowFocusChangeListener(focusListener)
+                    observer.removeOnPreDrawListener(drawListener)
+                }
             }
             controller.systemBarsBehavior = behavior
-            if (barsWereShown) controller.show(WindowInsetsCompat.Type.systemBars())
+            if (barsWereShown) controller.show(bars)
         }
     }
-    LaunchedEffect(view, reapplyKey) {
-        val activity = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }
-            .filterIsInstance<Activity>().firstOrNull()
-        activity?.window?.let { WindowCompat.getInsetsController(it, view).hide(WindowInsetsCompat.Type.systemBars()) }
-    }
+    LaunchedEffect(controller, reapplyKey) { hideBars() }
+    return hideBars
 }
