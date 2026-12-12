@@ -47,7 +47,7 @@ object DemoPreviews {
         "ar-cloud-anchor" to Preview.Missing("Capture a real hosted Cloud Anchor session: replay leaves the placed model floating without a shadow."),
         "ar-depth-occlusion" to Preview.Missing("Capture a real surface hiding part of the placed model, with occlusion enabled."),
         "ar-depth-of-field" to Preview.Image(R.drawable.model_thumb_hd_dyson_hot_cool_fan, cutout = true),
-        "ar-depth-visualization" to Preview.Image(R.drawable.preview_ar_depth_visualization),
+        "ar-depth-visualization" to Preview.Missing("Capture the real depth overlay on a room with near and far surfaces."),
         "ar-face" to Preview.Missing("Capture the tracked front-camera face mesh."),
         "ar-geospatial-anchors" to Preview.Missing("Capture outdoors on a Geospatial-compatible device; Pixel 4a reports that Geospatial anchors are unsupported."),
         "ar-image" to Preview.Missing("Capture the cobalt butterfly rising from the tracked picture."),

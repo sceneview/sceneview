@@ -1,6 +1,6 @@
 # Demo images — migration inventory and capture handoff
 
-Current catalogue: **48 demos: 35 Image and 13 explicit Missing entries**. Casting inventory updated **2026-12-08** from `demos/internal/DemoSubjects.kt`. The `recapture 08/12, sujet …` markers below are a handoff to the parent session, which will replace cards and home posters from device captures; they do not claim a completed capture. This pass changes no image or asset. Earlier capture dates and verification reports describe historical sessions.
+Current catalogue: **48 demos: 34 Image and 14 explicit Missing entries**. Casting inventory updated **2026-12-08** from `demos/internal/DemoSubjects.kt`. The `recapture 08/12, sujet …` markers below are a handoff to the parent session, which will replace cards and home posters from device captures; they do not claim a completed capture. This pass changes no image or asset. Earlier capture dates and verification reports describe historical sessions.
 
 ## Historical set A captures — 2026-12-04
 
@@ -50,7 +50,7 @@ N is conditional on headline matching; an image being listed does not mean every
 | `ar-cloud-anchor` | A; L in search: `preview_ar_cloud_anchor_light/preview_ar_cloud_anchor_dark` (P:52); H: —; N: same preview (N:103) | Lantern (0.5 m) | Existing no-image state | **missing — real hosted session required; replay floats without a shadow** |
 | `ar-depth-occlusion` | A; L in search: `preview_ar_depth_occlusion_light/preview_ar_depth_occlusion_dark` (P:53); H: —; N: same preview (N:103) | Air Jordan 1 with depth comparison (`DemoSubjects.arPlacement`) | Existing no-image state | **missing — set A capture pending** |
 | `ar-depth-of-field` | A; L in search: `preview_ar_depth_of_field_light/preview_ar_depth_of_field_dark` (P:54); H: —; N: same preview (N:103) | Dyson Hot+Cool fan, subject-focus mode (`demos/ARDepthOfFieldDemo.kt:379`) | `model_thumb_hd_dyson_hot_cool_fan.webp` | — |
-| `ar-depth-visualization` | A; L in search: `preview_ar_depth_visualization_light/preview_ar_depth_visualization_dark` (P:55); H: —; N: same preview (N:103) | Camera depth map, not an illustrated cutaway room (`demos/ARDepthVisualizationDemo.kt`) | neutral card background + existing name | **captured — 2026-12-12, AR replay on the CI emulator (recorded room session, run 48958849211, merge of #5725), one image for both themes, 800 × 640** |
+| `ar-depth-visualization` | A; L in search: `preview_ar_depth_visualization_light/preview_ar_depth_visualization_dark` (P:55); H: —; N: same preview (N:103) | Camera depth map, not an illustrated cutaway room (`demos/ARDepthVisualizationDemo.kt`) | neutral card background + existing name | **missing** |
 | `ar-face` | A; L in search: `preview_ar_face_light/preview_ar_face_dark` (P:56); H: —; N: same preview (N:103) | Front-camera tracked face mesh; no GLB (`demos/ARFaceDemo.kt`) | neutral card background + existing name | **missing** |
 | `ar-geospatial-anchors` | A; L in search: `preview_ar_geospatial_anchors_light/preview_ar_geospatial_anchors_dark` (P:57); H: —; N: same preview (N:103) | Vespa ET3 (1.8 m) in terrain and rooftop modes | Existing no-image state | **missing — Pixel 4a unsupported; compatible device outdoors required** |
 | `ar-image` | A; L: no image (the old car card was removed 08/12); H: —; N: no image | Tracked printed picture with procedural/cobalt-butterfly.glb (`demos/ARImageDemo.kt:503,550`) | neutral card background + existing name | **missing** |
@@ -162,6 +162,7 @@ Each row is an explicit `Preview.Missing`, not a generated substitute. Prefer a 
 | `ar-geospatial-anchors` | Capture outdoors on a compatible device; Pixel 4a reports “This phone doesn't support Geospatial anchors”. | Grounded Vespa ET3 and actual outdoor terrain/rooftop context. |
 | `ar-body-tracker` | Capture the live front-camera pose skeleton over a person. | Whole visible torso/limbs and skeleton together; front camera, consented subject. |
 | `ar-depth-occlusion` | Capture a real surface hiding part of the placed Air Jordan 1 with depth occlusion enabled. | Keep the real foreground edge and the partly hidden virtual model in frame. |
+| `ar-depth-visualization` | Capture the real depth overlay on a room with near and far surfaces. | Near furniture edge and far wall in the same frame; overlay clearly visible. |
 | `ar-face` | Capture the tracked front-camera face mesh. | Face mesh fully in frame, with face/mesh alignment readable. |
 | `ar-image` | Capture the cobalt butterfly rising from the tracked picture. | Printed target and at least one full butterfly above it. |
 | `ar-ml-object-label` | Capture a detected real object with its ML Kit label. | One everyday object and its actual ML Kit label together. |
