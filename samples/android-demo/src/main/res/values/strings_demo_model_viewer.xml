@@ -53,6 +53,7 @@
     <string name="viewer_lighting_show_environment">Show environment</string>
     <string name="viewer_lighting_reset">Reset lighting</string>
     <string name="viewer_dock_animate">Animate</string>
+    <string name="viewer_dock_recenter">Reset</string>
     <string name="viewer_camera_distance">Camera distance</string>
     <string name="viewer_spin_scene">Spin scene</string>
     <string name="viewer_animation_play">Play</string>

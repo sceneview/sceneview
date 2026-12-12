@@ -1186,7 +1186,7 @@ private fun SingleModelSection(
             animationBarOpen = !animationBarOpen; logControl("animate")
         }, selected = animationBarOpen, enabled = animationNames.isNotEmpty(),
             caption = if (homeState != null) homeAnimateCaption() else stringResource(R.string.viewer_dock_animate))) else emptyList()) +
-            listOf(DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.demo_settings_reset), {
+            listOf(DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.viewer_dock_recenter), {
                 if (homeState != null && !homeStagePresented.value) return@DockItem
                 logControl("recenter")
                 roundTripRef.value?.recenter()

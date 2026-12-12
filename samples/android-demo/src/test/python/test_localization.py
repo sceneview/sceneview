@@ -105,6 +105,7 @@ class LocalizationTest(unittest.TestCase):
     def test_english_and_french_are_packaged(self):
         gradle = (MAIN.parents[1] / "build.gradle").read_text()
         self.assertRegex(gradle, r"localeFilters\s*\+=\s*\[\s*'en-rUS',\s*'fr'\s*\]")
+        self.assertRegex(gradle, r"bundle\s*\{\s*language\s*\{\s*enableSplit\s*=\s*false\b")
 
 
 if __name__ == "__main__":
