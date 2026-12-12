@@ -1454,13 +1454,17 @@ html,body{height:auto;min-height:100%;overflow-x:hidden;overflow-y:auto;backgrou
 .site-footer{background:var(--page);}
 }
 }
-/* Sponsor tiers keep the same card width on every row, including a partial last row. */
+/* Sponsor tiers (3+2 balanced grid so tier 5 never stretches across row 2) and supporters wall. */
 body [data-oc-tiers]{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--space-16);align-items:stretch;}
 body [data-oc-tiers]>*{grid-column:span 2;display:flex;flex-direction:column;}
 body [data-oc-tiers]>p{grid-column:1/-1;}
+body [data-oc-tiers]>*:nth-child(4):nth-last-child(2),
+body [data-oc-tiers]>*:nth-child(5):last-child{grid-column:span 3;}
 @media(max-width:1024px){
  body [data-oc-tiers]{grid-template-columns:repeat(2,minmax(0,1fr));}
  body [data-oc-tiers]>*{grid-column:auto;}
+ body [data-oc-tiers]>*:nth-child(4):nth-last-child(2),
+ body [data-oc-tiers]>*:nth-child(5):last-child{grid-column:auto;}
 }
 @media(max-width:640px){body [data-oc-tiers]{grid-template-columns:minmax(0,1fr);}}
 /* A grid that keeps its empty tracks: the last row's supporters stay as wide as the others. */
