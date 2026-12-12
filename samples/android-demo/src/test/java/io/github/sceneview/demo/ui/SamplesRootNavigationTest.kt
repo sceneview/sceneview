@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.ui
 
+import android.content.res.Configuration as AndroidConfiguration
+import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
@@ -10,9 +12,11 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -29,6 +33,7 @@ import io.github.sceneview.demo.sponsors.SponsorsFeed
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.ui.home.HomeTestTags
 import io.github.sceneview.demo.ui.home.SamplesFilter
+import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.*
 import org.junit.Before
@@ -41,7 +46,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w393dp-h851dp-night-440dpi")
 class SamplesRootNavigationTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private lateinit var back: OnBackPressedDispatcher
 
     @Before fun initialiseWorkManager() {
@@ -55,6 +60,43 @@ class SamplesRootNavigationTest {
 
     @Test @Config(qualifiers = "w393dp-h851dp-notnight-440dpi")
     fun `three tabs, Home pill, gallery Back and Samples root Back in light`() = checkNavigation(false)
+
+    @Test
+    @Config(qualifiers = "en-rUS-w393dp-h851dp-night-440dpi")
+    fun `visible Home tabs and About title follow locale changes`() {
+        showRoot(true)
+        rule.onNodeWithTag("root-tab-Home").assertIsSelected().assertTextEquals("Home")
+        rule.onNodeWithTag("root-tab-Samples").assertTextEquals("Samples")
+        rule.onNodeWithTag("root-tab-About").assertTextEquals("About")
+
+        changeLocale(Locale.FRANCE)
+
+        rule.onNodeWithTag("root-tab-Home").assertIsSelected().assertTextEquals("Accueil")
+        rule.onNodeWithTag("root-tab-Samples").assertTextEquals("Démos")
+        rule.onNodeWithTag("root-tab-About").assertTextEquals("À propos")
+        rule.onNodeWithText("Voir en AR").assertIsDisplayed()
+
+        rule.onNodeWithTag("root-tab-About").performClick()
+        val inTopBar = hasAnyAncestor(hasTestTag(ScrollAwareTopBarTestTags.BAR))
+        rule.onNode(inTopBar.and(hasText("À propos"))).assertIsDisplayed()
+
+        changeLocale(Locale.US)
+
+        rule.onNodeWithTag("root-tab-About").assertIsSelected().assertTextEquals("About")
+        rule.onNode(inTopBar.and(hasText("About"))).assertIsDisplayed()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun changeLocale(locale: Locale) {
+        val activity = rule.activity
+        rule.runOnIdle {
+            // Apply and dispatch the configuration to the already displayed composition.
+            val resources = activity.resources
+            val configuration = AndroidConfiguration(resources.configuration).apply { setLocale(locale) }
+            resources.updateConfiguration(configuration, resources.displayMetrics)
+            activity.window.decorView.dispatchConfigurationChanged(configuration)
+        }
+    }
 
     private fun checkNavigation(dark: Boolean) {
         showRoot(dark)
