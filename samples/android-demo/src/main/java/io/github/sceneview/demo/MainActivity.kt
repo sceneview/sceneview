@@ -84,7 +84,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -941,21 +940,20 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
         val currentEntry by navController.currentBackStackEntryAsState()
         val onListScreen = currentEntry?.destination?.route == "list"
 
+        PushPromptHost(
+            navController = navController,
+            onHome = onListScreen,
+            isCatalogueRedirectPending = {
+                activity?.pendingArCatalogueFlow?.value == true ||
+                    activity?.pendingHomeFlow?.value == true
+            },
+        )
+
         // The pending report (metadata + logcat + screenshot), captured the
         // moment the user asks to report — BEFORE the sheet is composed, so
         // the sheet itself is never in the screenshot. Not rememberSaveable:
         // a Bitmap can't ride a config change; the sheet simply closes, and
         // re-opening re-captures in <100 ms.
-        // Returns to Home after a sample, for the notification pre-prompt (telemetry/PushPrompt.kt).
-        var homeReturns by remember { mutableIntStateOf(0) }
-        var lastRoute by remember { mutableStateOf<String?>(null) }
-        val route = currentEntry?.destination?.route
-        LaunchedEffect(route) {
-            if (route == "list" && lastRoute?.startsWith("demo/") == true) homeReturns++
-            lastRoute = route
-        }
-        PushPromptHost(returnedHomeFromSample = homeReturns, onHome = onListScreen)
-
         var bugReport by remember { mutableStateOf<PendingBugReport?>(null) }
         val reportScope = rememberCoroutineScope()
 
