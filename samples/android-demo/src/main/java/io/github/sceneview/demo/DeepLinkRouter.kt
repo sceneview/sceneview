@@ -1,6 +1,7 @@
 package io.github.sceneview.demo
 
 import android.net.Uri
+import io.github.sceneview.demo.demos.internal.MeshyCaptureBand
 
 /**
  * Parses an incoming intent's data URI and returns the demo id to open,
@@ -42,6 +43,8 @@ internal object DeepLinkRouter {
     fun parseCapture(uri: Uri?): Boolean =
         parse(uri) == "meshy-voyage" && captureRequested(uri?.getQueryParameter(QUERY_PARAM_CAPTURE))
 
+    fun parseCaptureFrame(uri: Uri?): MeshyCaptureBand? =
+        if (parseCapture(uri)) MeshyCaptureBand.parse(uri?.getQueryParameter("captureFrame")) else null
 
     /** Custom URL scheme registered in `AndroidManifest.xml`. */
     const val SCHEME_CUSTOM: String = "sceneview"

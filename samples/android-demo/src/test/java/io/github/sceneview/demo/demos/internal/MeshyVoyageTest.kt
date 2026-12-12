@@ -3,6 +3,7 @@ package io.github.sceneview.demo.demos.internal
 import io.github.sceneview.demo.R
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.sqrt
@@ -10,96 +11,58 @@ import kotlin.math.sqrt
 /** No Android or Filament calls: schedule, camera table, captions and metre-scale maths. */
 class MeshyVoyageTest {
     @Test
-    fun `capture fallback requires 2500 ms of tracking rather than wall time`() {
-        var wait = MeshyVoyage.advancePlacementWait(MeshyVoyage.PlacementWait(), 3_000L, false)
-        assertEquals(3_000L, wait.elapsedMillis)
-        assertEquals(0L, wait.trackingMillis)
-        assertFalse(MeshyVoyage.instantPlacementDue(wait, true, false, false, false))
-        wait = MeshyVoyage.advancePlacementWait(wait, 2_499L, true)
-        assertFalse(MeshyVoyage.instantPlacementDue(wait, true, false, true, false))
-        // Tracking interruptions pause the allowance; they do not reset accumulated time.
-        wait = MeshyVoyage.advancePlacementWait(wait, 500L, false)
-        assertEquals(2_499L, wait.trackingMillis)
-        assertFalse(MeshyVoyage.instantPlacementDue(wait, true, false, false, false))
-        wait = MeshyVoyage.advancePlacementWait(wait, 1L, true)
-        assertEquals(6_000L, wait.elapsedMillis)
-        assertEquals(2_500L, wait.trackingMillis)
-        assertTrue(MeshyVoyage.instantPlacementDue(wait, true, false, true, false))
-        assertFalse(MeshyVoyage.instantPlacementDue(wait, true, false, false, false))
+    fun `instant placement waits for 2500 ms of fresh tracking in capture`() {
+        var tracking = MeshyVoyage.trackingMillis(0L, 3_000L, false)
+        assertEquals(0L, tracking)
+        tracking = MeshyVoyage.trackingMillis(tracking, 2_499L, true)
+        assertFalse(MeshyVoyage.instantPlacementDue(tracking))
+        tracking = MeshyVoyage.trackingMillis(tracking, 500L, false)
+        tracking = MeshyVoyage.trackingMillis(tracking, -100L, true)
+        assertEquals(2_499L, tracking)
+        assertFalse(MeshyVoyage.instantPlacementDue(tracking))
+        tracking = MeshyVoyage.trackingMillis(tracking, 1L, true)
+        assertEquals(2_500L, tracking)
+        assertTrue(MeshyVoyage.instantPlacementDue(tracking))
         assertEquals(1.1f, MeshyVoyage.INSTANT_DISTANCE_METERS, 0f)
     }
 
     @Test
-    fun `interactive fallback is immediate on a tracking tap and never automatic`() {
-        val initial = MeshyVoyage.PlacementWait()
-        val late = MeshyVoyage.advancePlacementWait(initial, 30_000L, true)
-        assertTrue(MeshyVoyage.instantPlacementDue(initial, false, true, true, false))
-        assertFalse(MeshyVoyage.instantPlacementDue(initial, false, true, false, false))
-        assertFalse(MeshyVoyage.instantPlacementDue(late, false, false, true, false))
-        // A tap cannot bypass capture mode's tracking allowance.
-        assertFalse(MeshyVoyage.instantPlacementDue(initial, true, true, true, false))
-        assertFalse(MeshyVoyage.placementExpired(late, false, false))
+    fun `warp cuts to the first ready anchored camera or falls back after three seconds`() {
+        val hold = MeshyVoyage.Handoff.Hold
+        val reveal = MeshyVoyage.Handoff.Reveal
+        val fallback = MeshyVoyage.Handoff.Fallback
+        assertEquals(hold, MeshyVoyage.handoff(12.499f, anchoredCameraReady = true))
+        assertEquals(reveal, MeshyVoyage.handoff(12.5f, anchoredCameraReady = true))
+        assertEquals(hold, MeshyVoyage.handoff(12.5f, anchoredCameraReady = false))
+        assertEquals(reveal, MeshyVoyage.handoff(12.7f, anchoredCameraReady = true))
+        assertEquals(hold, MeshyVoyage.handoff(15.499f, anchoredCameraReady = false))
+        assertEquals(fallback, MeshyVoyage.handoff(15.5f, anchoredCameraReady = false))
+        assertEquals(reveal, MeshyVoyage.handoff(15.5f, anchoredCameraReady = true))
     }
 
     @Test
-    fun `capture closes after eight seconds even if tracking or instant hits never arrive`() {
-        for (tracking in listOf(false, true)) {
-            var wait = MeshyVoyage.advancePlacementWait(MeshyVoyage.PlacementWait(), 7_999L, tracking)
-            assertFalse(MeshyVoyage.placementExpired(wait, true, false))
-            wait = MeshyVoyage.advancePlacementWait(wait, 1L, tracking)
-            assertTrue(MeshyVoyage.placementExpired(wait, true, false))
-            wait = MeshyVoyage.advancePlacementWait(wait, 1_000L, tracking)
-            assertTrue(MeshyVoyage.placementExpired(wait, true, false))
-        }
-    }
-
-    @Test
-    fun `an existing anchor disables fallback and timeout for the whole performance`() {
-        val wait = MeshyVoyage.PlacementWait(60_000L, 60_000L)
-        for (capture in listOf(false, true)) for (tracking in listOf(false, true)) {
-            assertFalse(MeshyVoyage.instantPlacementDue(wait, capture, true, tracking, true))
-            assertFalse(MeshyVoyage.placementExpired(wait, capture, true))
-        }
-    }
-
-    @Test
-    fun `placement clock ignores backwards deltas`() {
-        val wait = MeshyVoyage.PlacementWait(3_000L, 2_000L)
-        assertEquals(wait, MeshyVoyage.advancePlacementWait(wait, -100L, true))
-        assertEquals(wait, MeshyVoyage.advancePlacementWait(wait, 0L, false))
-    }
-
-    @Test
-    fun `acts meet at 12 and 16 seconds while the floor has its own schedule`() {
+    fun `orbit and warp meet at 8 and a half and 12 and a half seconds`() {
         assertEquals(MeshyVoyage.Act.Orbit, MeshyVoyage.act(0f))
-        assertEquals(MeshyVoyage.Act.Orbit, MeshyVoyage.act(11.999f))
-        assertEquals(MeshyVoyage.Act.Warp, MeshyVoyage.act(12f))
-        assertEquals(MeshyVoyage.Act.Warp, MeshyVoyage.act(15.999f))
-        assertEquals(MeshyVoyage.Act.Floor, MeshyVoyage.act(16f))
-        assertEquals(MeshyVoyage.Act.Floor, MeshyVoyage.act(35f))
+        assertEquals(MeshyVoyage.Act.Orbit, MeshyVoyage.act(8.499f))
+        assertEquals(MeshyVoyage.Act.Warp, MeshyVoyage.act(8.5f))
+        assertEquals(MeshyVoyage.Act.Warp, MeshyVoyage.act(12.499f))
+        assertEquals(MeshyVoyage.Act.Floor, MeshyVoyage.act(12.5f))
         assertEquals(R.string.demo_meshy_voyage_act_orbit, MeshyVoyage.Act.Orbit.titleRes)
         assertEquals(R.string.demo_meshy_voyage_act_warp, MeshyVoyage.Act.Warp.titleRes)
         assertEquals(R.string.demo_meshy_voyage_act_floor, MeshyVoyage.Act.Floor.titleRes)
-        val card = MeshyVoyage.cardStart(1.8f, 2.4f)
-        assertEquals(12f, card, 0f)
-        assertFalse(MeshyVoyage.showCard(-1f, card))
-        assertFalse(MeshyVoyage.showCard(card - 0.001f, card))
-        assertTrue(MeshyVoyage.showCard(card, card))
-        assertTrue(MeshyVoyage.showCard(card + MeshyVoyage.CARD_SECONDS, card))
-        assertEquals(3f, MeshyVoyage.CARD_SECONDS, 0f)
     }
 
     @Test
-    fun `captions lead their keys and reality caption waits for placement`() {
+    fun `the warp caption only plays over moving stars and AR caption waits for reveal`() {
         assertEquals(R.string.demo_meshy_voyage_caption_generated, MeshyVoyage.captionRes(0f, -1f))
-        assertEquals(R.string.demo_meshy_voyage_caption_generated, MeshyVoyage.captionRes(4.999f, -1f))
-        assertEquals(R.string.demo_meshy_voyage_caption_lit, MeshyVoyage.captionRes(5f, -1f))
-        assertEquals(R.string.demo_meshy_voyage_caption_lit, MeshyVoyage.captionRes(10.999f, -1f))
-        assertEquals(R.string.demo_meshy_voyage_caption_arriving, MeshyVoyage.captionRes(11f, -1f))
-        assertEquals(R.string.demo_meshy_voyage_caption_arriving, MeshyVoyage.captionRes(15.999f, -1f))
-        assertEquals(R.string.demo_meshy_voyage_caption_arriving, MeshyVoyage.captionRes(16f, -1f))
-        assertEquals(R.string.demo_meshy_voyage_caption_arriving, MeshyVoyage.captionRes(100f, -1f))
-        assertEquals(R.string.demo_meshy_voyage_caption_real_scale, MeshyVoyage.captionRes(100f, 0f))
+        assertEquals(R.string.demo_meshy_voyage_caption_generated, MeshyVoyage.captionRes(2.999f, -1f))
+        assertEquals(R.string.demo_meshy_voyage_caption_lit, MeshyVoyage.captionRes(3f, -1f))
+        assertEquals(R.string.demo_meshy_voyage_caption_lit, MeshyVoyage.captionRes(8.499f, -1f))
+        assertEquals(R.string.demo_meshy_voyage_caption_arriving, MeshyVoyage.captionRes(8.5f, -1f))
+        assertEquals(R.string.demo_meshy_voyage_caption_arriving, MeshyVoyage.captionRes(12.499f, -1f))
+        assertNull(MeshyVoyage.captionRes(12.5f, -1f))
+        assertNull(MeshyVoyage.captionRes(15.5f, -1f))
+        assertEquals(R.string.demo_meshy_voyage_caption_real_scale, MeshyVoyage.captionRes(12.5f, 0f))
     }
 
     @Test
@@ -116,17 +79,20 @@ class MeshyVoyageTest {
         assertTrue(shots.last().keys.first().eye[0] > 0f)
         assertTrue(shots.last().keys.last().eye[0] < 0f)
         assertEquals(0, MeshyVoyage.shotIndex(-1f))
-        assertEquals(1, MeshyVoyage.shotIndex(4f))
-        assertEquals(2, MeshyVoyage.shotIndex(12f))
+        assertEquals(1, MeshyVoyage.shotIndex(3f))
+        assertEquals(2, MeshyVoyage.shotIndex(6f))
+        assertEquals(2, MeshyVoyage.shotIndex(12.5f))
     }
 
     @Test
     fun `existing Cosmos evaluator produces finite camera poses across portrait aspects`() {
         val camera = CosmosVoyageCamera()
         for (aspect in listOf(0.40f, 9f / 16f, 1f, 16f / 9f)) {
-            for (shot in MeshyVoyage.shots) {
-                for (frame in 0..240) {
-                    camera.evaluate(shot, frame / 60f, frame / 60f, aspect, false)
+            MeshyVoyage.shots.forEachIndexed { index, shot ->
+                for (frame in 0..(60f * shot.seconds).toInt()) {
+                    val t = frame / 60f
+                    camera.evaluate(shot, t, MeshyVoyage.shotStart(index) + t,
+                        MeshyVoyage.cameraAspect(index, aspect), false)
                     assertTrue(camera.pose.all { it.isFinite() })
                     assertTrue(camera.focal.isFinite() && camera.focal > 0f)
                 }
@@ -137,12 +103,12 @@ class MeshyVoyageTest {
     @Test
     fun `macro subjects stay whole with margin and the wide shot separates all three`() {
         val camera = CosmosVoyageCamera()
-        for (aspect in listOf(0.40f, 0.45f, 9f / 16f, 1f, 16f / 9f)) {
+        for (aspect in listOf(0.40f, 0.45f, MESHY_CAPTURE_ASPECT, 895f / 1591f, 1f, 16f / 9f)) {
             MeshyVoyage.shots.forEachIndexed { index, shot ->
-                for (frame in 0..240) {
+                for (frame in 0..(60f * shot.seconds).toInt()) {
                     val t = frame / 60f
-                    val sceneTime = index * 4f + t
-                    camera.evaluate(shot, t, sceneTime, aspect, false)
+                    val sceneTime = MeshyVoyage.shotStart(index) + t
+                    camera.evaluate(shot, t, sceneTime, MeshyVoyage.cameraAspect(index, aspect), false)
                     if (index == 0) camera.pose[4] += MeshyVoyage.drift(sceneTime)
                     val subjects = if (index < 2) listOf(index) else listOf(0, 1, 2)
                     val bounds = subjects.associateWith { projectedBounds(camera, aspect, it, sceneTime) }
@@ -217,33 +183,27 @@ class MeshyVoyageTest {
     }
 
     @Test
-    fun `landing finishes before three seconds of walking then a full wave and idle`() {
+    fun `landing finishes before a short walk then a full wave and idle`() {
         val landing = 1.8f
         val wave = 2.4f
+        val walk = MeshyVoyage.WALK_SECONDS
         assertEquals("Swim_Idle", MeshyVoyage.animation(-1f, landing, wave))
         assertEquals("Jumping_Down", MeshyVoyage.animation(0f, landing, wave))
         assertEquals("Casual_Walk", MeshyVoyage.animation(landing, landing, wave))
-        assertEquals("Big_Wave_Hello", MeshyVoyage.animation(landing + 3f, landing, wave))
-        assertEquals("Idle", MeshyVoyage.animation(landing + 3f + wave, landing, wave))
+        assertEquals("Big_Wave_Hello", MeshyVoyage.animation(landing + walk, landing, wave))
+        assertEquals("Idle", MeshyVoyage.animation(landing + walk + wave, landing, wave))
         assertEquals(0f, MeshyVoyage.animationTime(0f, landing, wave), 0f)
         assertEquals(0f, MeshyVoyage.animationTime(landing, landing, wave), 0.00001f)
         assertEquals(1f, MeshyVoyage.animationTime(landing + 1f, landing, wave), 0.00001f)
-        assertEquals(0f, MeshyVoyage.animationTime(landing + 3f, landing, wave), 0.00001f)
-        assertEquals(0f, MeshyVoyage.animationTime(landing + 3f + wave, landing, wave), 0.00001f)
+        assertEquals(0f, MeshyVoyage.animationTime(landing + walk, landing, wave), 0.00001f)
+        assertEquals(0f, MeshyVoyage.animationTime(landing + walk + wave, landing, wave), 0.00001f)
         assertEquals(0f, MeshyVoyage.walkDistance(-10f, landing), 0f)
         assertEquals(0f, MeshyVoyage.walkDistance(landing, landing), 0f)
-        assertEquals(0.06f, MeshyVoyage.walkDistance(landing + 1.5f, landing), 0.00001f)
-        assertEquals(0.12f, MeshyVoyage.walkDistance(landing + 3f, landing), 0.00001f)
+        assertEquals(0.06f, MeshyVoyage.walkDistance(landing + walk / 2f, landing), 0.00001f)
+        assertEquals(0.12f, MeshyVoyage.walkDistance(landing + walk, landing), 0.00001f)
         assertEquals(0.12f, MeshyVoyage.walkDistance(100f, landing), 0f)
-        assertFalse(MeshyVoyage.beaconDue(landing + 3f + wave + MeshyVoyage.BEACON_DELAY - 0.01f, landing, wave))
-        assertTrue(MeshyVoyage.beaconDue(landing + 3f + wave + MeshyVoyage.BEACON_DELAY, landing, wave))
-    }
-
-    @Test
-    fun `floor landing targets the middle of the frame above the caption band`() {
-        assertEquals(0.5f, MeshyVoyage.LANDING_SCREEN_X, 0f)
-        assertEquals(0.52f, MeshyVoyage.LANDING_SCREEN_Y, 0f)
-        assertTrue(MeshyVoyage.LANDING_SCREEN_Y < 1f - 0.18f)
+        assertFalse(MeshyVoyage.beaconDue(landing + walk + wave + MeshyVoyage.BEACON_DELAY - 0.01f, landing, wave))
+        assertTrue(MeshyVoyage.beaconDue(landing + walk + wave + MeshyVoyage.BEACON_DELAY, landing, wave))
     }
 
     @Test
@@ -347,67 +307,74 @@ class MeshyVoyageTest {
         }
     }
 
-    /** Anchor-space camera pose captured at placement; +Z backward, +X display-right. */
-    private data class FloorCamera(
-        val eye: FloatArray, val back: FloatArray, val right: FloatArray, val up: FloatArray,
-        val verticalFovDegrees: Float,
-    ) {
-        fun projectedPoint(x: Float, y: Float, z: Float): FloatArray {
-            val delta = floatArrayOf(x - eye[0], y - eye[1], z - eye[2])
-            fun dot(axis: FloatArray) = delta.indices.sumOf { (delta[it] * axis[it]).toDouble() }.toFloat()
-            val depth = -dot(back)
-            assertTrue("point behind placement camera", depth > 0f)
-            val halfHeight = depth * kotlin.math.tan(Math.toRadians(verticalFovDegrees / 2.0)).toFloat()
-            return floatArrayOf(0.5f + dot(right) / (2f * halfHeight * (9f / 16f)),
-                0.5f - dot(up) / (2f * halfHeight))
-        }
-    }
-
     @Test
-    fun `entire walk and beacon keep eight percent portrait margin at the placement camera`() {
-        // Centred capture landing, including the 1.1 m instant fallback and a narrow 60°
-        // vertical lens. Heading is relative to the anchor, so arbitrary anchor yaw is covered.
-        // Envelopes exceed the release GLBs' rest bounds (hero 15.5 x 25 x 6.9 cm,
-        // beacon 17.7 x 30 x 17.7 cm before its 2/3 scale), with gesture headroom.
-        for (heading in -180..180 step 30) for (pitch in listOf(15, 30, 45, 55)) {
-            for (distance in listOf(1.1f, 1.5f, 2f)) for (fov in listOf(60f, 70f, 80f)) {
-                val a = Math.toRadians(heading.toDouble())
-                val p = Math.toRadians(pitch.toDouble())
-                val bx = kotlin.math.sin(a).toFloat()
-                val bz = kotlin.math.cos(a).toFloat()
-                val sp = kotlin.math.sin(p).toFloat()
-                val cp = kotlin.math.cos(p).toFloat()
-                val back = floatArrayOf(bx * cp, sp, bz * cp)
-                val right = floatArrayOf(bz, 0f, -bx)
-                val up = floatArrayOf(-bx * sp, cp, -bz * sp)
-                val captionOffset = (MeshyVoyage.LANDING_SCREEN_Y - 0.5f) * 2f * distance *
-                    kotlin.math.tan(Math.toRadians(fov / 2.0)).toFloat()
-                val camera = FloorCamera(FloatArray(3) { back[it] * distance + up[it] * captionOffset },
-                    back, right, up, fov)
-                val landing = camera.projectedPoint(0f, 0f, 0f)
-                assertEquals(MeshyVoyage.LANDING_SCREEN_X, landing[0], 0.00001f)
-                assertEquals(MeshyVoyage.LANDING_SCREEN_Y, landing[1], 0.00001f)
-                val floor = MeshyVoyage.floorLayout(back[0], back[2], right[0], right[2],
-                    camera.eye[0], camera.eye[2])
-                for (step in 0..30) {
-                    val walk = MeshyVoyage.walkDistance(step / 10f, 0f)
-                    for (subject in 0..1) {
-                        val x = if (subject == 0) floor.walkX * walk else floor.beaconX
-                        val z = if (subject == 0) floor.walkZ * walk else floor.beaconZ
-                        val radius = if (subject == 0) 0.11f else 0.065f
-                        val height = if (subject == 0) 0.28f else MeshyVoyage.BEACON_HEIGHT
-                        for (y in listOf(0f, height)) for (angle in 0 until 360 step 15) {
-                            val r = Math.toRadians(angle.toDouble())
-                            val point = camera.projectedPoint(x + radius * kotlin.math.cos(r).toFloat(), y,
-                                z + radius * kotlin.math.sin(r).toFloat())
-                            val at = "subject=$subject step=$step heading=$heading pitch=$pitch distance=$distance fov=$fov"
-                            assertTrue("horizontal margin: $at", point[0] in 0.08f..0.92f)
-                            assertTrue("vertical clipping: $at", point[1] in 0f..1f)
+    fun `beacon stays inside the default and recording crops on the right of the explorer`() {
+        // Test a native 9:16 screen and both crops on a tall screen. The actual camera
+        // projection is in window pixels, so off-centre crops have asymmetric viewing bounds.
+        val windows = listOf(
+            1920 to meshyCaptureFrame(1080, 1920),
+            2340 to meshyCaptureFrame(1080, 2340),
+            2340 to meshyCaptureFrame(1080, 2340, MeshyCaptureBand(0.045, 0.725)),
+        )
+        for ((height, crop) in windows) for (heading in -180..180 step 30) {
+            for (pitch in listOf(15, 30, 45, 55)) for (distance in listOf(1.1f, 1.5f, 2f)) {
+                for (fov in listOf(60.0, 70.0, 80.0)) {
+                    val width = 1080f
+                    val aspect = width / height
+                    val a = Math.toRadians(heading.toDouble())
+                    val p = Math.toRadians(pitch.toDouble())
+                    val bx = kotlin.math.sin(a).toFloat()
+                    val bz = kotlin.math.cos(a).toFloat()
+                    val sp = kotlin.math.sin(p).toFloat()
+                    val cp = kotlin.math.cos(p).toFloat()
+                    val back = floatArrayOf(bx * cp, sp, bz * cp)
+                    val right = floatArrayOf(bz, 0f, -bx)
+                    val up = floatArrayOf(-bx * sp, cp, -bz * sp)
+                    val slope = kotlin.math.tan(Math.toRadians(fov / 2)).toFloat()
+                    val landingX = crop.x(MeshyVoyage.LANDING_SCREEN_X)
+                    val landingY = crop.y(MeshyVoyage.LANDING_SCREEN_Y)
+                    val offsetX = (0.5f - landingX / width) * 2f * distance * slope * aspect
+                    val offsetY = (landingY / height - 0.5f) * 2f * distance * slope
+                    val eye = FloatArray(3) { back[it] * distance + up[it] * offsetY + right[it] * offsetX }
+                    fun project(x: Float, y: Float, z: Float): Pair<Float, Float> {
+                        val delta = floatArrayOf(x - eye[0], y - eye[1], z - eye[2])
+                        fun dot(axis: FloatArray) = delta.indices.sumOf { (delta[it] * axis[it]).toDouble() }.toFloat()
+                        val halfHeight = -dot(back) * slope
+                        assertTrue(halfHeight > 0f)
+                        return width * (0.5f + dot(right) / (2f * halfHeight * aspect)) to
+                            height * (0.5f - dot(up) / (2f * halfHeight))
+                    }
+                    val landing = project(0f, 0f, 0f)
+                    assertEquals(landingX, landing.first, 0.001f)
+                    assertEquals(landingY, landing.second, 0.001f)
+                    val floor = MeshyVoyage.floorLayout(back[0], back[2], right[0], right[2], eye[0], eye[2], capture = true)
+                    val staged = requireNotNull(MeshyVoyage.captureBeacon(floor, crop, ::project)) {
+                        "No beacon position for $crop heading=$heading pitch=$pitch distance=$distance fov=$fov"
+                    }
+                    val endX = floor.walkX * MeshyVoyage.WALK_METERS
+                    val endZ = floor.walkZ * MeshyVoyage.WALK_METERS
+                    assertEquals(0.30f, kotlin.math.hypot(staged.beaconX - endX, staged.beaconZ - endZ), 0.00001f)
+                    assertTrue(project(endX, 0f, endZ).first < landingX)
+                    assertTrue(project(staged.beaconX, 0f, staged.beaconZ).first > project(endX, 0f, endZ).first)
+                    for (x in listOf(-0.065f, 0.065f)) for (z in listOf(-0.065f, 0.065f)) {
+                        for (y in listOf(0f, MeshyVoyage.BEACON_HEIGHT)) {
+                            val corner = project(staged.beaconX + x, y, staged.beaconZ + z)
+                            assertTrue(corner.first >= crop.x(0.5f))
+                            assertTrue(crop.contains(corner.first, corner.second, 0.08f))
                         }
                     }
                 }
             }
         }
+    }
+
+    @Test
+    fun `the beacon rejects poses where it cannot stay on the right with margin`() {
+        val crop = meshyCaptureFrame(1080, 2340)
+        val floor = MeshyVoyage.floorLayout(0f, 1f, 1f, 0f, 0f, 1f, capture = true)
+        assertNull(MeshyVoyage.captureBeacon(floor, crop) { x, _, _ ->
+            crop.x(0.94f) + x * 700f to crop.y(0.5f)
+        })
     }
 
     @Test
@@ -450,9 +417,17 @@ class MeshyVoyageTest {
         val wave = 5.3333333f
         val beaconAt = landing + MeshyVoyage.WALK_SECONDS + wave + MeshyVoyage.BEACON_DELAY
         val card = MeshyVoyage.cardStart(landing, wave)
-        assertEquals(12f, beaconAt, 0.0001f)
-        assertEquals(13f, card, 0.0001f)
-        assertTrue(card - beaconAt >= MeshyVoyage.BEACON_HOLD_SECONDS - 0.0001f)
+        assertEquals(10.2f, beaconAt, 0.0001f)
+        assertEquals(11.7f, card, 0.0001f)
+        assertEquals(1.5f, card - beaconAt, 0.0001f)
+        assertFalse(MeshyVoyage.showCard(card - 0.001f, card))
+        assertTrue(MeshyVoyage.showCard(card, card))
+        assertEquals(2f, MeshyVoyage.CARD_SECONDS, 0f)
+        assertEquals(0f, MeshyVoyage.closingFade(2f), 0f)
+        assertEquals(0.5f, MeshyVoyage.closingFade(2.175f), 0.0001f)
+        assertEquals(1f, MeshyVoyage.closingFade(2.36f), 0f)
+        val reel = MeshyVoyage.AR_START + card + MeshyVoyage.CARD_SECONDS + MeshyVoyage.CARD_FADE_SECONDS
+        assertEquals(26.55f, reel, 0.0001f)
         assertEquals(listOf("Swim_Idle", "Jumping_Down", "Casual_Walk", "Big_Wave_Hello", "Idle"), MeshyVoyage.animationNames)
     }
 
@@ -460,7 +435,7 @@ class MeshyVoyageTest {
     fun `late placement starts at landing zero and shifts every AR beat including the card`() {
         val landing = 3.2666667f
         val wave = 5.3333333f
-        for (placedAt in listOf(16f, 42f, 180f)) {
+        for (placedAt in listOf(12.5f, 13f, 15.499f)) {
             assertEquals(-1f, MeshyVoyage.sinceLanding(placedAt, null), 0f)
             val start = MeshyVoyage.sinceLanding(placedAt, placedAt)
             assertEquals(0f, start, 0f)
@@ -472,7 +447,7 @@ class MeshyVoyageTest {
             assertFalse(MeshyVoyage.showCard(start, card))
             assertTrue(MeshyVoyage.showCard(MeshyVoyage.sinceLanding(placedAt + card + 0.001f, placedAt), card))
             val end = placedAt + card + MeshyVoyage.CARD_SECONDS
-            assertEquals(card + 3f, MeshyVoyage.sinceLanding(end, placedAt), 0.0001f)
+            assertEquals(card + 2f, MeshyVoyage.sinceLanding(end, placedAt), 0.0001f)
         }
     }
 
@@ -482,7 +457,7 @@ class MeshyVoyageTest {
         val wave = 9f
         val card = MeshyVoyage.cardStart(landing, wave)
         assertEquals("Idle", MeshyVoyage.animation(card, landing, wave))
-        assertTrue(MeshyVoyage.beaconDue(card - MeshyVoyage.BEACON_HOLD_SECONDS, landing, wave))
-        assertTrue(card > MeshyVoyage.MIN_PERFORMANCE_SECONDS)
+        assertTrue(MeshyVoyage.beaconDue(card - MeshyVoyage.BEACON_HOLD_SECONDS + 0.0001f, landing, wave))
+        assertTrue(card > MeshyVoyage.cardStart(3.2666667f, 5.3333333f))
     }
 }

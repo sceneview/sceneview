@@ -271,7 +271,6 @@ class MainActivity : ComponentActivity() {
         // Both go through the DeepLinkRouter clamp, so a non-finite, unparseable, or
         // out-of-range value is dropped to null (default framing) rather than crashing.
         DemoSettings.cameraDistance = resolveCameraDistance(intent)
-        DemoSettings.meshyCapture = resolveMeshyCapture(intent)
         // Optional initial tab for a consolidated (segmented-button) demo. Set from the alias
         // that opened it (`--es demo shape` → Shape tab) or an explicit `--es tab <i>` extra /
         // `?tab=<id|index>` query. Absent / unparseable → null (demo keeps its default tab).
@@ -329,7 +328,6 @@ class MainActivity : ComponentActivity() {
         DemoSettings.arReplayProbe = resolveArReplayProbe(intent)
         DemoSettings.arSessionProbe = QaARSessionProbe.resolve(intent, DemoSettings.arReplayProbe)
         DemoSettings.cameraDistance = resolveCameraDistance(intent)
-        DemoSettings.meshyCapture = resolveMeshyCapture(intent)
         if (BuildConfig.DEBUG) Telemetry.applyDebugConsent(this, intent.getStringExtra("telemetry_consent"))
         applyLaunch(intent)
     }
@@ -380,6 +378,8 @@ class MainActivity : ComponentActivity() {
      * unparseable value resolves to `null` so the demo keeps its default first tab.
      */
     private fun applyLaunch(intent: Intent?) {
+        DemoSettings.meshyCapture = false
+        DemoSettings.meshyCaptureBand = null
         if (PushIntent.from(intent) != null) {
             // A tapped push opens through [pendingPushDemo], resolved by [handleEntry]: only its
             // mode is left to settle, and only once (a recreation hands back the same intent).
@@ -394,6 +394,9 @@ class MainActivity : ComponentActivity() {
             ?: DeepLinkRouter.parseTabParam(intent?.data)
         val launch = DeepLinkRouter.resolveLaunch(pendingDemoId.value, rawId, tabParam)
         pendingDemoId.value = launch.demoId
+        DemoSettings.meshyCapture = resolveMeshyCapture(intent)
+        DemoSettings.meshyCaptureBand = DeepLinkRouter.parseCaptureFrame(intent?.data)
+            .takeIf { DemoSettings.meshyCapture }
         DemoSettings.initialTab = launch.initialTab
         DemoSettings.openRecordAction = launch.openRecord
         // A removed demo's link lands on the home screen, and says why rather than nothing.

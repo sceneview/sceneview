@@ -3,6 +3,7 @@ package io.github.sceneview.demo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.sceneview.demo.demos.internal.MeshyCaptureBand
 
 /**
  * Global demo-app settings that govern "showcase" behaviour vs deterministic "QA" behaviour.
@@ -26,6 +27,7 @@ import androidx.compose.runtime.setValue
 object DemoSettings {
     /** Public Meshy Voyage filming mode; reset from every launch intent. */
     var meshyCapture: Boolean by mutableStateOf(false)
+    internal var meshyCaptureBand: MeshyCaptureBand? by mutableStateOf(null)
 
     /** Optional bundled asset/slug handed from Model Viewer to AR Placement. */
     var requestedModel: String? by mutableStateOf(null)

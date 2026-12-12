@@ -1,6 +1,7 @@
 package io.github.sceneview.demo
 
 import android.net.Uri
+import io.github.sceneview.demo.demos.internal.MeshyCaptureBand
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,6 +30,18 @@ class MeshyCaptureRoutingTest {
         assertFalse(DeepLinkRouter.parseCapture(Uri.parse("sceneview://demo/meshy-voyage")))
         assertFalse(DeepLinkRouter.parseCapture(Uri.parse("https://example.com/open?demo=meshy-voyage&capture=1")))
         assertFalse(DeepLinkRouter.parseCapture(null))
+    }
+
+    @Test
+    fun `frame is scoped to a capture-enabled Meshy URL`() {
+        val query = "captureFrame=0.045-0.725"
+        val expected = MeshyCaptureBand(0.045, 0.725)
+        fun frame(url: String) = DeepLinkRouter.parseCaptureFrame(Uri.parse(url))
+        assertEquals(expected, frame("sceneview://demo/meshy-voyage?capture=1&$query"))
+        assertEquals(expected, frame("https://sceneview.dev/open?demo=meshy-voyage&capture=1&$query"))
+        assertNull(frame("sceneview://demo/meshy-voyage?$query"))
+        assertNull(frame("sceneview://demo/meshy-voyage?capture=1&captureFrame=0.8-0.2"))
+        assertNull(frame("sceneview://demo/cosmos?capture=1&$query"))
     }
 
     @Test

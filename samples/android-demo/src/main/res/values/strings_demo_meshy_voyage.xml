@@ -12,10 +12,10 @@
     <string name="demo_meshy_voyage_act_floor">Live on Your Floor</string>
     <!-- Capture captions share a single-line pill in a portrait 9:16 frame. Keep translations short. -->
     <string name="demo_meshy_voyage_caption_generated">Generated with Meshy API</string>
-    <string name="demo_meshy_voyage_caption_lit">Lit &amp; bloomed in SceneView</string>
-    <string name="demo_meshy_voyage_caption_arriving">Jumping into your room…</string>
-    <string name="demo_meshy_voyage_caption_real_scale">Real scale · 60 fps on Android</string>
-    <!-- Shared by the credit card and the capture end card, including placement timeout. -->
+    <string name="demo_meshy_voyage_caption_lit">Real-time PBR in SceneView</string>
+    <string name="demo_meshy_voyage_caption_arriving">Into your room…</string>
+    <string name="demo_meshy_voyage_caption_real_scale">AR on Android · 60 fps</string>
+    <string name="demo_meshy_voyage_end_card">Meshy API × SceneView</string>
     <string name="demo_meshy_voyage_credit">Meshy API + SceneView · Real-time on Android</string>
     <string name="demo_meshy_voyage_focus_explorer">Explorer</string>
     <string name="demo_meshy_voyage_focus_beacon">Beacon</string>

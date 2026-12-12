@@ -23,9 +23,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.internal.MeshyCaptureFrame
 import io.github.sceneview.demo.demos.internal.MeshyVoyage
-import io.github.sceneview.demo.demos.internal.meshyCaptureFrame
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
+import kotlin.math.roundToInt
 
 @Composable
 internal fun MeshyCreditCard() {
@@ -60,32 +61,27 @@ internal fun MeshyControls(status: String, focus: Int, canFocus: Boolean, onFocu
     }
 }
 
-/** One caption in a centred 9:16 frame, clear of the top 12% and bottom 18% social chrome. */
+/** One caption centred at the capture frame's safe-area height. */
 @Composable
-internal fun MeshyCaptureCaption(seconds: Float, sinceLanding: Float, cardStart: Float, forceCard: Boolean) {
-    val card = forceCard || MeshyVoyage.showCard(sinceLanding, cardStart)
+internal fun MeshyCaptureCaption(frame: MeshyCaptureFrame, caption: Int, card: Boolean) {
     Layout(
         modifier = Modifier.fillMaxSize(),
         content = {
             Surface(shape = CircleShape, color = Color(0x940E1016), contentColor = Color(0xFFF7F5F1),
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))) {
-                Text(stringResource(if (card) R.string.demo_meshy_voyage_credit
-                    else MeshyVoyage.captionRes(seconds, sinceLanding)),
+                Text(stringResource(caption),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                    style = if (card) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelLarge,
+                    style = if (card) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
                     maxLines = 1, textAlign = TextAlign.Center)
             }
         },
     ) { measurables, constraints ->
-        // The capture stage fills the edge-to-edge window. Measure and place in its pixels.
-        val width = constraints.maxWidth
-        val height = constraints.maxHeight
-        val frame = meshyCaptureFrame(width, height)
-        val caption = measurables.single().measure(
-            Constraints(maxWidth = frame.width, maxHeight = (frame.safeBottom - frame.safeTop).coerceAtLeast(0))
-        )
-        layout(width, height) {
-            caption.place((width - caption.width) / 2, frame.safeBottom - caption.height)
+        val caption = measurables.single().measure(Constraints(maxWidth = frame.width, maxHeight = frame.height))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            caption.place(
+                (frame.x(0.5f) - caption.width / 2f).roundToInt(),
+                (frame.y(MeshyVoyage.CAPTION_Y) - caption.height / 2f).roundToInt(),
+            )
         }
     }
 }

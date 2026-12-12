@@ -5,20 +5,24 @@ import io.github.sceneview.demo.R
 
 /** Orbit time and placement-relative performance time; a surface wait consumes no AR content. */
 internal object MeshyVoyage {
-    const val ORBIT_END = 12f
-    const val AR_START = 16f
-    const val MIN_PERFORMANCE_SECONDS = 12f
-    const val CARD_SECONDS = 3f
-    const val BEACON_HOLD_SECONDS = 1f
+    const val ORBIT_END = 8.5f
+    const val WARP_SECONDS = 4f
+    const val AR_START = ORBIT_END + WARP_SECONDS
+    const val WARP_HOLD_SECONDS = 3f
+    const val CARD_SECONDS = 2f
+    const val CARD_FADE_SECONDS = 0.35f
+    const val BEACON_HOLD_SECONDS = 1.5f
     const val INSTANT_PLACEMENT_AFTER_MS = 2_500L
-    const val PLACEMENT_TIMEOUT_MS = 8_000L
     const val INSTANT_DISTANCE_METERS = 1.1f
     const val EXPLORER_HEIGHT = 0.25f
     const val BEACON_HEIGHT = 0.20f
-    const val WALK_SECONDS = 3f
+    const val WALK_SECONDS = 1.2f
     const val WALK_METERS = 0.12f
-    const val LANDING_SCREEN_X = 0.5f
-    const val LANDING_SCREEN_Y = 0.52f
+    const val LANDING_SCREEN_X = 0.55f
+    const val LANDING_SCREEN_Y = 0.62f
+    const val CAPTION_Y = 0.78f
+    const val SUBJECT_MARGIN = 0.08f
+    const val BEACON_RADIUS = 0.065f
     const val BEACON_SIDE_METERS = 0.30f
     const val BEACON_BEHIND_METERS = 0.10f
     const val BEACON_DELAY = 0.4f
@@ -41,45 +45,42 @@ internal object MeshyVoyage {
         else -> Act.Floor
     }
 
-    /** Same caption lead as Cosmos; reality is only advertised after placement. */
     @StringRes
-    fun captionRes(seconds: Float, sinceLanding: Float): Int = when {
-        seconds < 6f - CosmosVoyageCamera.CAPTION_LEAD_SECONDS -> R.string.demo_meshy_voyage_caption_generated
-        seconds < ORBIT_END - CosmosVoyageCamera.CAPTION_LEAD_SECONDS -> R.string.demo_meshy_voyage_caption_lit
-        seconds < AR_START || sinceLanding < 0f -> R.string.demo_meshy_voyage_caption_arriving
-        else -> R.string.demo_meshy_voyage_caption_real_scale
+    fun captionRes(seconds: Float, sinceLanding: Float): Int? = when {
+        seconds < shots.first().seconds -> R.string.demo_meshy_voyage_caption_generated
+        seconds < ORBIT_END -> R.string.demo_meshy_voyage_caption_lit
+        seconds < AR_START -> R.string.demo_meshy_voyage_caption_arriving
+        sinceLanding >= 0f -> R.string.demo_meshy_voyage_caption_real_scale
+        else -> null // A still star field can hold while AR finishes preparing.
     }
+
+    enum class Handoff { Hold, Reveal, Fallback }
+
+    fun handoff(seconds: Float, anchoredCameraReady: Boolean): Handoff = when {
+        seconds < AR_START -> Handoff.Hold
+        anchoredCameraReady -> Handoff.Reveal
+        seconds >= AR_START + WARP_HOLD_SECONDS -> Handoff.Fallback
+        else -> Handoff.Hold
+    }
+
+    fun closingFade(cardElapsed: Float): Float =
+        ((cardElapsed - CARD_SECONDS) / CARD_FADE_SECONDS).coerceIn(0f, 1f)
 
     fun sinceLanding(seconds: Float, placedAt: Float?): Float =
         placedAt?.let { (seconds - it).coerceAtLeast(0f) } ?: -1f
 
     /** Keep the full wave and a readable beacon beat, even if a future asset has longer clips. */
-    fun cardStart(landingDuration: Float, waveDuration: Float): Float = maxOf(
-        MIN_PERFORMANCE_SECONDS,
-        landingDuration + WALK_SECONDS + waveDuration + BEACON_DELAY + BEACON_HOLD_SECONDS,
-    )
+    fun cardStart(landingDuration: Float, waveDuration: Float): Float =
+        beaconStart(landingDuration, waveDuration) + BEACON_HOLD_SECONDS
 
     fun showCard(sinceLanding: Float, cardStart: Float): Boolean = sinceLanding >= cardStart
 
-    /** Foreground wait is independent of the content clock, which stops before landing. */
-    data class PlacementWait(val elapsedMillis: Long = 0L, val trackingMillis: Long = 0L)
+    /** Foreground allowance accumulates only while the camera delivers tracking frames. */
+    fun trackingMillis(previous: Long, deltaMillis: Long, cameraTracking: Boolean): Long =
+        previous + if (cameraTracking) deltaMillis.coerceAtLeast(0L) else 0L
 
-    fun advancePlacementWait(wait: PlacementWait, deltaMillis: Long, cameraTracking: Boolean): PlacementWait {
-        val delta = deltaMillis.coerceAtLeast(0L)
-        return PlacementWait(wait.elapsedMillis + delta,
-            wait.trackingMillis + if (cameraTracking) delta else 0L)
-    }
-
-    /** Consult only after trying the shared usable-plane policy; never replace an anchor. */
-    fun instantPlacementDue(
-        wait: PlacementWait, capture: Boolean, tapped: Boolean,
-        cameraTracking: Boolean, hasAnchor: Boolean,
-    ): Boolean = !hasAnchor && cameraTracking &&
-        (if (capture) wait.trackingMillis >= INSTANT_PLACEMENT_AFTER_MS else tapped)
-
-    /** A camera that never tracks must still let a capture reach its closing card. */
-    fun placementExpired(wait: PlacementWait, capture: Boolean, hasAnchor: Boolean): Boolean =
-        capture && !hasAnchor && wait.elapsedMillis >= PLACEMENT_TIMEOUT_MS
+    fun instantPlacementDue(trackingMillis: Long): Boolean =
+        trackingMillis >= INSTANT_PLACEMENT_AFTER_MS
 
     /** Scale the parent, never the bottom-aligned model's one-time origin offset. */
     fun heightScale(targetMeters: Float, boundsHeight: Float): Float {
@@ -112,14 +113,11 @@ internal object MeshyVoyage {
         val walkX: Float, val walkZ: Float,
         val backX: Float, val backZ: Float,
         val cameraX: Float, val cameraZ: Float,
+        val beaconX: Float, val beaconZ: Float,
     ) {
         // The GLB faces local +Z. Turning the parent leaves its authored foot origin intact.
         val walkYaw: Float get() = yaw(walkX, walkZ)
         fun facingYaw(distance: Float): Float = yaw(cameraX - walkX * distance, cameraZ - walkZ * distance)
-        // Opposite side of the landing mark, 30 cm from the final explorer, plus depth.
-        val beaconX: Float get() = walkX * (WALK_METERS - BEACON_SIDE_METERS) - backX * BEACON_BEHIND_METERS
-        val beaconZ: Float get() = walkZ * (WALK_METERS - BEACON_SIDE_METERS) - backZ * BEACON_BEHIND_METERS
-
         private fun yaw(x: Float, z: Float): Float =
             kotlin.math.atan2(x, z) * 180f / kotlin.math.PI.toFloat()
     }
@@ -127,7 +125,7 @@ internal object MeshyVoyage {
     /** Walk toward the view centre; a centred landing takes only a 12 cm step to screen-right. */
     fun floorLayout(
         backX: Float, backZ: Float, rightX: Float, rightZ: Float,
-        cameraX: Float, cameraZ: Float,
+        cameraX: Float, cameraZ: Float, capture: Boolean = false,
     ): FloorLayout {
         val backLength = kotlin.math.hypot(backX, backZ)
         val rightLength = kotlin.math.hypot(rightX, rightZ)
@@ -146,8 +144,45 @@ internal object MeshyVoyage {
         val handedness = if (bz * rightX - bx * rightZ < 0f) -1f else 1f
         val rx = bz * handedness
         val rz = -bx * handedness
-        val towardCentre = if (cameraX * rx + cameraZ * rz < -0.0001f) -1f else 1f
-        return FloorLayout(rx * towardCentre, rz * towardCentre, bx, bz, cameraX, cameraZ)
+        // The capture ray lands right of centre, so take the short step left before the wave.
+        val towardCentre = if (capture || cameraX * rx + cameraZ * rz < -0.0001f) -1f else 1f
+        val wx = rx * towardCentre
+        val wz = rz * towardCentre
+        return FloorLayout(wx, wz, bx, bz, cameraX, cameraZ,
+            wx * (WALK_METERS - BEACON_SIDE_METERS) - bx * BEACON_BEHIND_METERS,
+            wz * (WALK_METERS - BEACON_SIDE_METERS) - bz * BEACON_BEHIND_METERS)
+    }
+
+    /** Keep the beacon 30 cm from the explorer, swinging farther into the room if needed. */
+    fun captureBeacon(
+        floor: FloorLayout, frame: MeshyCaptureFrame,
+        project: (x: Float, y: Float, z: Float) -> Pair<Float, Float>?,
+    ): FloorLayout? {
+        val x = floor.walkX * WALK_METERS
+        val z = floor.walkZ * WALK_METERS
+        val explorer = project(x, 0f, z) ?: return null
+        for (degrees in 15..80 step 5) {
+            val angle = Math.toRadians(degrees.toDouble())
+            val right = BEACON_SIDE_METERS * kotlin.math.cos(angle).toFloat()
+            val depth = BEACON_SIDE_METERS * kotlin.math.sin(angle).toFloat()
+            val beaconX = x - floor.walkX * right - floor.backX * depth
+            val beaconZ = z - floor.walkZ * right - floor.backZ * depth
+            val centre = project(beaconX, 0f, beaconZ) ?: continue
+            if (centre.first <= explorer.first) continue
+            val fits = beaconCorners.all { (dx, y, dz) ->
+                val corner = project(beaconX + dx, y, beaconZ + dz)
+                corner != null && corner.first >= frame.x(0.5f) &&
+                    frame.contains(corner.first, corner.second, SUBJECT_MARGIN)
+            }
+            if (fits) return floor.copy(beaconX = beaconX, beaconZ = beaconZ)
+        }
+        return null
+    }
+
+    private val beaconCorners = listOf(-BEACON_RADIUS, BEACON_RADIUS).flatMap { x ->
+        listOf(0f, BEACON_HEIGHT).flatMap { y ->
+            listOf(-BEACON_RADIUS, BEACON_RADIUS).map { z -> Triple(x, y, z) }
+        }
     }
 
     fun animation(sinceLanding: Float, landingDuration: Float, waveDuration: Float): String = when {
@@ -158,8 +193,11 @@ internal object MeshyVoyage {
         else -> "Idle"
     }
 
+    private fun beaconStart(landingDuration: Float, waveDuration: Float): Float =
+        landingDuration + WALK_SECONDS + waveDuration + BEACON_DELAY
+
     fun beaconDue(sinceLanding: Float, landingDuration: Float, waveDuration: Float): Boolean =
-        sinceLanding >= landingDuration + WALK_SECONDS + waveDuration + BEACON_DELAY
+        sinceLanding >= beaconStart(landingDuration, waveDuration)
 
     /** Clip-local time follows the content clock, so tracking loss cannot consume a gesture. */
     fun animationTime(sinceLanding: Float, landingDuration: Float, waveDuration: Float): Float = when {
@@ -176,19 +214,34 @@ internal object MeshyVoyage {
     val shots = listOf(
         shot(
             key(0f, -0.40f, 0.20f, 1.25f, EXPLORER_X, 0.13f, 0f, 28f, -4f, R.string.demo_meshy_voyage_caption_generated),
-            key(4f, -0.22f, 0.18f, 1.80f, EXPLORER_X, 0.13f, 0f, 46f, 4f),
+            key(3f, -0.22f, 0.18f, 1.80f, EXPLORER_X, 0.13f, 0f, 46f, 4f),
         ),
         shot(
             key(0f, 0.44f, 0.25f, 1.05f, BEACON_X, 0.15f, BEACON_Z, 28f, 4f, R.string.demo_meshy_voyage_caption_lit),
-            key(4f, 0.20f, 0.23f, 1.50f, BEACON_X, 0.15f, BEACON_Z, 46f, -4f),
+            key(3f, 0.20f, 0.23f, 1.50f, BEACON_X, 0.15f, BEACON_Z, 46f, -4f),
         ),
         shot(
-            key(0f, 0.15f, 0.65f, 3.3f, 0f, 0.13f, -0.25f, 28f, -2f, R.string.demo_meshy_voyage_caption_lit),
-            key(4f, -0.15f, 0.60f, 3.8f, 0f, 0.13f, -0.25f, 32f, 2f),
+            key(0f, 0.09f, 0.47f, 2.06f, 0f, 0.13f, -0.25f, 22f, -2f, R.string.demo_meshy_voyage_caption_lit),
+            key(2.5f, -0.09f, 0.44f, 2.38f, 0f, 0.13f, -0.25f, 25f, 2f),
         ),
     )
 
-    fun shotIndex(seconds: Float): Int = (seconds / 4f).toInt().coerceIn(0, shots.lastIndex)
+    fun shotStart(index: Int): Float = when (index) {
+        0 -> 0f
+        1 -> shots[0].seconds
+        else -> ORBIT_END - shots.last().seconds
+    }
+
+    fun shotIndex(seconds: Float): Int = when {
+        seconds < shotStart(1) -> 0
+        seconds < shotStart(2) -> 1
+        else -> 2
+    }
+
+    /** The closer trio uses the capture aspect as its reference even on narrower windows. */
+    fun cameraAspect(index: Int, aspect: Float): Float =
+        if (index == shots.lastIndex) aspect * (CosmosVoyageCamera.REFERENCE_ASPECT / MESHY_CAPTURE_ASPECT)
+        else aspect
 
     private fun shot(a: VoyageKey, b: VoyageKey) = VoyageShot(CosmosScene.Galaxy, listOf(a, b))
 

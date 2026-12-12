@@ -4,6 +4,7 @@ package io.github.sceneview.demo.demos
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,6 +13,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import com.google.android.filament.Engine
 import com.google.android.filament.LightManager
 import io.github.sceneview.FrameRatePolicy
@@ -19,6 +23,7 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.common.rememberFilmicView
 import io.github.sceneview.demo.demos.internal.CosmosVoyageCamera
+import io.github.sceneview.demo.demos.internal.MeshyCaptureFrame
 import io.github.sceneview.demo.demos.internal.MeshyGlow
 import io.github.sceneview.demo.demos.internal.MeshyGlowNode
 import io.github.sceneview.demo.demos.internal.MeshyVoyage
@@ -44,6 +49,7 @@ internal fun MeshyOrbitScene(
     engine: Engine, modelLoader: ModelLoader, materialLoader: MaterialLoader,
     models: List<ModelInstance>, glow: MeshyGlow?, seconds: Float, focus: Int?,
     onFrame: (Long) -> Unit, onReady: (Boolean) -> Unit, onFailure: () -> Unit,
+    captureFrame: MeshyCaptureFrame?, viewport: IntSize,
     modifier: Modifier = Modifier,
 ) {
     val view = rememberFilmicView(engine)
@@ -65,6 +71,12 @@ internal fun MeshyOrbitScene(
     val warpPose = remember { FloatArray(9) }
     val handles = remember { arrayOfNulls<NodeImpl>(4) }
     val aspect = remember { floatArrayOf(9f / 16f) }
+    val padding = captureFrame?.let { frame ->
+        with(LocalDensity.current) {
+            PaddingValues.Absolute(frame.left.toDp(), frame.top.toDp(),
+                (viewport.width - frame.right).toDp(), (viewport.height - frame.bottom).toDp())
+        }
+    } ?: PaddingValues(0.dp)
     val roverScale = remember(models.getOrNull(2)) {
         models.getOrNull(2)?.let {
             val bounds = it.model.restPoseBoundingBox.toAabb().extents
@@ -85,6 +97,7 @@ internal fun MeshyOrbitScene(
         SceneView(
             modifier = Modifier.fillMaxSize().onSizeChanged { if (it.height > 0) aspect[0] = it.width.toFloat() / it.height },
             engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
+            contentPadding = padding,
             environmentLoader = environmentLoader, environment = environment ?: fallback,
             // Match Cosmos's opaque target. Its additive sprites output alpha=1 even at
             // zero radiance; compositing that alpha over Compose exposes black quad skirts.
@@ -96,14 +109,16 @@ internal fun MeshyOrbitScene(
             onFrame = { nanos ->
                 onFrame(nanos)
                 val index = focus ?: MeshyVoyage.shotIndex(seconds)
-                val t = if (focus != null) 2f else (seconds - index * 4f).coerceIn(0f, 4f)
-                voyage.evaluate(MeshyVoyage.shots[index], t, seconds, aspect[0], false)
+                val shot = MeshyVoyage.shots[index]
+                val t = if (focus != null) shot.seconds / 2f else seconds - MeshyVoyage.shotStart(index)
+                val framingAspect = captureFrame?.let { it.width.toFloat() / it.height } ?: aspect[0]
+                voyage.evaluate(shot, t, seconds, MeshyVoyage.cameraAspect(index, framingAspect), false)
                 if (index == 0) voyage.pose[4] += MeshyVoyage.drift(seconds)
                 if (seconds >= MeshyVoyage.ORBIT_END) {
                     voyage.pose.copyInto(warpPose)
                     val focal = voyage.focal
                     // Exactly Cosmos's focal surge and streak envelope, stretched to four seconds.
-                    voyage.warpAway(warpPose, focal, (seconds - 12f) / 4f)
+                    voyage.warpAway(warpPose, focal, (seconds - MeshyVoyage.ORBIT_END) / MeshyVoyage.WARP_SECONDS)
                 }
                 val p = voyage.pose
                 camera.lookAt(Position(p[0], p[1], p[2]), Position(p[3], p[4], p[5]), Direction(p[6], p[7], p[8]))
@@ -161,7 +176,6 @@ internal fun MeshyOrbitScene(
                 it.levels = 6; it.resolution = 512; it.lensFlare = false
             }
         }
-        // Keep the final streak frame lit. The parent fades this whole layer only once the
-        // camera underneath has rendered, rather than fading to an empty black intermediate.
+        // Hold the final streak frame until the parent can cut to the anchored camera.
     }
 }

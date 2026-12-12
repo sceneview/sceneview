@@ -9,76 +9,45 @@ The catalogue artwork is a **solid dark placeholder**, awaiting an actual device
 
 ## Capture
 
-With a CI-built demo installed and camera permission already granted:
-
-```sh
-adb -s 09291JEC223501 shell am start -W -a android.intent.action.VIEW \
-  -d 'sceneview://demo/meshy-voyage?capture=1' io.github.sceneview.demo
-```
+With a CI-built demo installed and camera permission granted, open
+`sceneview://demo/meshy-voyage?capture=1&captureFrame=0.045-0.725`.
+Use the centred 9:16 crop by omitting `captureFrame`. The two fractions are the
+top and bottom of the edge-to-edge window. On a 1080 × 2340 recording, this link
+uses x 92 to 987 and y 105 to 1696, with exclusive right and bottom edges.
+The orbit camera, landing ray and captions use that same rectangle.
 
 `--ez capture true` also works with the demo's `--es demo meshy-voyage` launcher.
-Use the installed build's application ID if it has a suffix. The capture flag is public,
-not QA-only, and resets on the next launch intent without it. It hides system bars and
-all scaffold chrome. The final card replaces the caption, keeping just one text line.
+The capture mode hides system bars and scaffold chrome. Its captions sit at 78%
+of the crop height.
 
-The camera warms underneath the space scene during the four-second warp. Separate orbit
-and AR model instances are loaded before the take, avoiding glTF parsing at the cut.
-The orbit content clock starts after models, textures, glow geometry and studio IBL
-have loaded. It pauses on backgrounding, at the AR cut while the camera starts / places
-an anchor, and on tracking loss. Placement records its own start instant: the
-landing, walk, wave, ring, beacon and card all use elapsed content time from that instant.
-Searching never consumes the performance. The capture caption stays on
-“Jumping into your room…” until placement, or switches to the end card on placement timeout.
-Bones and translation share this clock, so a tracking interruption consumes neither a clip
-nor the walk. The advertised frame rate is a capture target and must be measured on hardware.
+The orbit has two 3 s macro glides and a 2.5 s wide shot. The four-second warp opens
+the full-window AR camera underneath. Capture tries the ray at 55% of crop width and
+62% of crop height, then nearby rays against the same horizontal plane policy. After
+2.5 s of tracked camera time it can use Instant Placement on the main ray at 1.1 m.
+The first anchor is retained when Instant Placement refines or a plane appears later.
 
-Interactive: the selector focuses a model and pauses the orbit. Voyage restarts the take;
-Place in AR starts the warp. Tap to land, then tap to add the beacon.
-Capture mode uses the shared `findAutoPlacementSurface` / `AutoPlacementState` path:
-centre ray first, then visible tracked plane centres, with the unmodified horizontal,
-polygon, tracking and 0.25–3 m policy. There is no dwell and no placement during the warp.
-Interactive taps first try a horizontal hit satisfying `UsableSurfacePolicy`.
-Only MeshyFloorScene enables ARCore Instant Placement (`LOCAL_Y_UP`). If the shared search
-finds no usable plane after 2.5 s of accumulated TRACKING camera time in capture mode,
-or a tap has no usable plane in interactive mode, it tries `hitTestInstantPlacement` at
-50% of viewport width / 68% of height with an approximate distance of 1.1 m.
-The first successful anchor is retained, including when its InstantPlacementPoint refines
-to FULL_TRACKING or a plane appears later. The shadow and ring remain on the anchor's
-local floor, independent of the explorer's scale and landing animation.
-If no anchor is created within 8 s of foreground AR wait, capture shows and holds the
-closing card anyway, even when the camera never tracks or supplies no frames. One
-`MeshyVoyage` warning records `camera_not_tracking`, `insufficient_tracking_time`, or
-`instant_placement_no_anchor`. This wait clock starts only once the floor is active and
-assets are ready; it excludes the warp and background time. Interactive mode has no timeout.
-The beacon appears 0.4 s after the wave ends. The card starts after at least 12 s of AR
-performance and at least 1 s with the beacon visible, then holds for 3 s. For the release
-clips this means beacon at 12 s, card at 13 s and capture freeze at 16 s after placement
-(about 32 s of content including orbit/warp, plus loading, surface waits and tracking pauses).
-Longer replacement clips extend the AR act automatically. Interactive Idle keeps looping.
-The overflow menu's Demo settings sheet contains the Meshy credit, leaving just the
-two requested actions in the dock.
+The cut waits for a rendered camera image, a tracked anchor and hidden system bars.
+The first landing pose and ring are ready on the cut. If AR takes longer, the final
+stars hold for up to 3 s before the capture closes with the end card. The warp caption
+ends when the stars stop moving.
+
+The explorer walks 12 cm, waves, then the beacon appears 30 cm away on screen-right.
+The placement checks the beacon's projected bounds with an 8% crop margin and checks
+them again at the beacon cue. The final card comes 1.5 s after that cue, holds for
+2 s, and fades to black in 0.35 s. The release clips give a 26.55 s take when the
+camera is ready at the cut. Tracking interruptions pause the performance.
+
+Interactive mode still lets viewers focus a model, restart Voyage, or tap to land
+after Place in AR. A second tap places the beacon. The Demo settings sheet carries
+the Meshy credit.
 
 ## Validation handoff
 
-No Gradle, compiler, emulator or device run was performed for this change, as requested.
-CI should run `MeshyVoyageTest`, `MeshyCaptureRoutingTest` and
-`DemoRegistryIntegrityTest`, plus `DemoPreviewsTest`, with the sample's normal unit-test task.
-Then verify on a shared bench with a distinct package: model release availability,
-animation names and durations, visor / crystal highlights without armor smear,
-chest and headlight sprite alignment, AR foot contact and measured 25 / 20 cm height,
-tracking recovery, offline cached launch, caption safe area and system-bar restoration.
-Replace the placeholder artwork only with a real frame.
-
-Second-device-take correction (Instant Placement fallback):
-
-- Pure `MeshyVoyageTest` covers the 2,499 / 2,500 ms tracking boundary, interrupted
-  tracking accumulation, interactive taps, the 7,999 / 8,000 ms foreground deadline,
-  a camera that never tracks, and suppression of both fallback and timeout after anchoring.
-- CI must run these JVM tests and build the sample; neither is run locally.
-- Replay the bundled 18 s Pixel 9 room on the Pixel 4a: verify the explorer lands without
-  a detected plane, the full landing/walk/wave/beacon sequence plays, the anchor is not
-  replaced by a later plane, and the ring/shadow stay at the local floor. Also verify the
-  end card after 8 s with no tracking, and immediate interactive tap fallback.
+The local checks are source, resource and numerical projection checks. CI builds the
+sample and runs `MeshyVoyageTest`, `MeshyCaptureFrameTest` and
+`MeshyCaptureRoutingTest`. On hardware, check the instant and plane cuts, first camera
+frame, crop and caption, the three-second fallback, beacon placement on the recorded
+floor, fade, and actual frame rate.
 
 HTTP range inspection of the supplied release confirmed the animation order, with
 `Jumping_Down` lasting 3.267 s and `Big_Wave_Hello` 5.333 s. The beacon's mesh bounds
