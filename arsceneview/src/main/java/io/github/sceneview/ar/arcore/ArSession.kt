@@ -114,24 +114,6 @@ class ARSession(
             config.depthMode = Config.DepthMode.DISABLED
         }
 
-        // Flash mode is only available on a subset of devices (and only with a BACK camera config
-        // — front-camera sessions never expose a torch). ARCore throws if a session is configured
-        // with an unsupported FlashMode, so we silently fall back to OFF here, matching the
-        // depthMode auto-fallback above (#1732).
-        //
-        // ARCore doesn't ship an `isFlashModeSupported(FlashMode)` getter (cf. depthMode etc.),
-        // so we test the whole config via `Session.isSupported(config)`. Logic is centralised in
-        // [resolveFlashMode] so it can be exercised without a live Session.
-        config.flashMode = resolveFlashMode(config.flashMode) { mode ->
-            // Temporarily mutate the config to probe support, then restore — `isSupported` is a
-            // read-only check against the native session, so probing is side-effect free.
-            val previous = config.flashMode
-            config.flashMode = mode
-            val supported = isSupported(config)
-            config.flashMode = previous
-            supported
-        }
-
         // Light estimation is not usable with front camera
         if (cameraConfig.facingDirection == CameraConfig.FacingDirection.FRONT
             && config.lightEstimationMode != Config.LightEstimationMode.DISABLED
@@ -143,28 +125,9 @@ class ARSession(
         // session — the outdoor 12-class semantics model has no front-camera training data.
         // ARCore throws `UnsupportedConfigurationException` when a session is configured with
         // `SemanticMode.ENABLED` on a device that lacks the model, so we silently fall back
-        // to DISABLED here, matching the depthMode / flashMode auto-fallbacks above (#1730).
+        // to DISABLED here, as for unsupported depth modes (#1730).
         config.semanticMode = resolveSemanticMode(config.semanticMode) { mode ->
             isSemanticModeSupported(mode)
-        }
-
-        // Environmental HDR is the default light estimation, and the richest: main light
-        // direction and colour, ambient spherical harmonics and a reflection cubemap. A device
-        // that cannot run it would throw `UnsupportedConfigurationException` here and take the
-        // whole session down, so step down to the ambient-intensity estimate (one colour and one
-        // intensity, still following the room) and only then to none. Each mode is probed on a
-        // fresh Config so another feature of the caller's config cannot veto the light.
-        val requestedLight = config.lightEstimationMode
-        config.lightEstimationMode = resolveLightEstimationMode(requestedLight) { mode ->
-            // A probe that throws keeps the requested mode: the behaviour before this gate.
-            runCatching { isSupported(Config(this).setLightEstimationMode(mode)) }.getOrDefault(true)
-        }
-        if (config.lightEstimationMode != requestedLight) {
-            android.util.Log.w(
-                "ARCore",
-                "Light estimation $requestedLight is not supported on this device; " +
-                    "using ${config.lightEstimationMode}"
-            )
         }
 
         hasAugmentedImageDatabase = (config.augmentedImageDatabase?.numImages ?: 0) > 0
@@ -293,25 +256,6 @@ class ARSession(
 }
 
 /**
- * Pure-Kotlin support-gate for [Config.FlashMode] used by [ARSession.configure] (#1732).
- *
- * Returns the requested mode if the session supports it; otherwise [Config.FlashMode.OFF].
- *
- * Extracted so the gate can be unit-tested without an ARCore [Session] instance — the JNI-bound
- * `Session.isFlashModeSupported()` is impossible to mock under pure-JVM tests.
- *
- * @param requested The mode the caller asked for (typically from `Config.flashMode`).
- * @param isSupported Adapter returning `true` if the session supports `requested` (typically
- *   `session::isFlashModeSupported`).
- */
-internal fun resolveFlashMode(
-    requested: Config.FlashMode,
-    isSupported: (Config.FlashMode) -> Boolean
-): Config.FlashMode =
-    if (requested == Config.FlashMode.OFF || isSupported(requested)) requested
-    else Config.FlashMode.OFF
-
-/**
  * Pure-Kotlin support-gate for [Config.SemanticMode] used by [ARSession.configure] (#1730).
  *
  * Returns the requested mode if the session supports it; otherwise [Config.SemanticMode.DISABLED].
@@ -331,31 +275,6 @@ internal fun resolveSemanticMode(
 ): Config.SemanticMode =
     if (requested == Config.SemanticMode.DISABLED || isSupported(requested)) requested
     else Config.SemanticMode.DISABLED
-
-/**
- * Pure-Kotlin support-gate for [Config.LightEstimationMode] used by [ARSession.configure].
- *
- * [Config.LightEstimationMode.ENVIRONMENTAL_HDR] steps down to
- * [Config.LightEstimationMode.AMBIENT_INTENSITY], then to [Config.LightEstimationMode.DISABLED];
- * [Config.LightEstimationMode.AMBIENT_INTENSITY] steps down to `DISABLED` and is never upgraded.
- * `DISABLED` is returned without probing.
- *
- * @param requested The mode the caller asked for (typically from `Config.lightEstimationMode`).
- * @param isSupported Adapter returning `true` if the session supports a mode (typically
- *   `Session.isSupported(Config(session).setLightEstimationMode(mode))`).
- */
-internal fun resolveLightEstimationMode(
-    requested: Config.LightEstimationMode,
-    isSupported: (Config.LightEstimationMode) -> Boolean
-): Config.LightEstimationMode {
-    val ladder = when (requested) {
-        Config.LightEstimationMode.DISABLED -> return requested
-        Config.LightEstimationMode.ENVIRONMENTAL_HDR ->
-            listOf(requested, Config.LightEstimationMode.AMBIENT_INTENSITY)
-        else -> listOf(requested)
-    }
-    return ladder.firstOrNull(isSupported) ?: Config.LightEstimationMode.DISABLED
-}
 
 /**
  * Define the session config used by ARCore
