@@ -525,7 +525,6 @@ private fun SingleModelSection(
     val view = rememberView(engine)
     val showroomDark = showroomIsDark()
     val showroom = rememberShowroomStage(engine, view, materialLoader)
-    val showroomReflection = rememberShowroomReflection(engine, view)
     var modelSheetOpen by remember { mutableStateOf(false) }
     var environmentSheetOpen by remember { mutableStateOf(false) }
     // Height the open Lighting sheet covers from the bottom edge, as it measures itself (#4053).
@@ -736,7 +735,7 @@ private fun SingleModelSection(
     val prismMoving = homePrism != null && prismMotionEnabled && animationPlaying && homeVisible && homeStagePresented.value
     if (homePrism != null) {
         SideEffect {
-            if (prismMaterials.value.applyTheme(showroomDark)) renderInvalidator.requestRender()
+            if (homePrism.applyTheme(showroomDark)) renderInvalidator.requestRender()
             if (!prismMoving) homePrism.hold(prismMotionEnabled)
         }
     }
@@ -1633,25 +1632,32 @@ private fun SingleModelSection(
             val reflectionAllowed = remember(context) {
                 context.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice != true
             }
+            // The prism floats over the soft footprint shadows. A mirror of its bright trim and
+            // seams produces blue spots on the floor and needs a second render when the eye moves.
             val settleLift = fitRadius * 0.02f * (1f - fitProgress.value).coerceAtLeast(0f)
-            val reflectionOn = reflectionAllowed && showroomStaged
-            SideEffect {
-                val pose = if (reflectionOn && bounds != null && footprint != null) {
-                    ShowroomReflection.Pose(
-                        center = modelCenter,
-                        floorY = stageFloorY - ShowroomMath.FLOOR_DROP_RADII * stageRadius,
-                        radius = stageRadius,
-                        halfWidth = footprint.x,
-                        halfDepth = footprint.z,
-                        height = 2f * bounds.halfExtent.y,
-                        yawDegrees = modelYaw + frontYaw,
-                        lift = settleLift,
-                        isDark = showroomDark,
-                    )
-                } else {
-                    null
+            val showroomReflection = if (reflectionAllowed && !isPrism && bounds != null && footprint != null) {
+                val reflection = rememberShowroomReflection(engine, view)
+                SideEffect {
+                    val pose = if (showroomStaged) {
+                        ShowroomReflection.Pose(
+                            center = modelCenter,
+                            floorY = stageFloorY - ShowroomMath.FLOOR_DROP_RADII * stageRadius,
+                            radius = stageRadius,
+                            halfWidth = footprint.x,
+                            halfDepth = footprint.z,
+                            height = 2f * bounds.halfExtent.y,
+                            yawDegrees = modelYaw + frontYaw,
+                            lift = settleLift,
+                            isDark = showroomDark,
+                        )
+                    } else {
+                        null
+                    }
+                    if (reflection.set(showroom.floorMaterial, pose)) renderInvalidator.requestRender()
                 }
-                if (showroomReflection.set(showroom.floorMaterial, pose)) renderInvalidator.requestRender()
+                reflection
+            } else {
+                null
             }
             val stageOnFrame: (Long) -> Unit = remember(
                 onFrame,
@@ -1665,7 +1671,7 @@ private fun SingleModelSection(
                     homeCapture?.onFrame()
                     if (showroom.onFrame(cameraNode.worldPosition)) renderInvalidator.requestRender()
                     // The floor's mirror image follows the eye one frame behind it.
-                    if (showroomReflection.onFrame()) renderInvalidator.requestRender()
+                    if (showroomReflection?.onFrame() == true) renderInvalidator.requestRender()
                 }
             }
             SideEffect {
@@ -1761,8 +1767,8 @@ private fun SingleModelSection(
                             shadowAlpha = fitProgress.value,
                         )
                     }
-                    // The ground grid every viewer shares (#4651), on the floor the model settles onto.
-                    if (bounds != null) {
+                    // The dark Prism showroom lets its soft floor shadow carry the grounding.
+                    if (bounds != null && !(isPrism && showroomDark && showroomStaged)) {
                         ViewerGroundGrid(
                             floorY = stageFloorY,
                             target = modelCenter,
@@ -1801,12 +1807,14 @@ private fun SingleModelSection(
                             // Real-world size of an HD file authored in other units (Apollo 11: cm).
                             // `modelCenter` is already scaled, so the spin pivot stays put.
                             scale = Scale(modelScale),
-                            // The only renderables the floor's mirror view sees (ShowroomReflection).
                             apply = {
-                                renderableNodes.forEach {
-                                    it.setLayerMask(ShowroomReflection.MIRROR_LAYER, ShowroomReflection.MIRROR_LAYER)
+                                // Only the subject renders into the showroom's mirror view.
+                                if (!isPrism) {
+                                    renderableNodes.forEach {
+                                        it.setLayerMask(ShowroomReflection.MIRROR_LAYER, ShowroomReflection.MIRROR_LAYER)
+                                    }
                                 }
-                                homePrism?.bind(this)
+                                homePrism?.bind(this, showroomDark)
                             },
                         )
                     }
@@ -1827,7 +1835,22 @@ private fun SingleModelSection(
                 showroomLit = showroomLit,
                 radius = stageRadius,
                 requestRender = renderInvalidator::requestRender,
+                ambientOcclusion = !isPrism,
             )
+            LaunchedEffect(view, isPrism) {
+                // Give the animated hero room to meet the display cadence when fill rate drops.
+                // The rest of the viewer, including Compose chrome, stays at native resolution.
+                view.dynamicResolutionOptions = view.dynamicResolutionOptions.apply {
+                    enabled = isPrism
+                    if (isPrism) {
+                        homogeneousScaling = true
+                        minScale = 0.8f
+                        maxScale = 1f
+                        quality = com.google.android.filament.View.QualityLevel.MEDIUM
+                    }
+                }
+                renderInvalidator.requestRender()
+            }
             HomeSceneCaptureEffect(homeCapture, sceneLifecycle)
 
             // A Museum & Space scan with no model on the stage yet: its own render (the picker

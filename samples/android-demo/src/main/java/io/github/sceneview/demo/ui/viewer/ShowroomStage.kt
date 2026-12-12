@@ -621,7 +621,7 @@ internal fun ShowroomToneMapping(engine: Engine, view: View, neutral: Boolean, r
 
 /**
  * The showroom's post-processing on [view], applied after the SDK's render-quality preset — so
- * compose it after the `SceneView` call. Ambient occlusion scales with the subject's [radius];
+ * compose it after the `SceneView` call. When enabled, ambient occlusion scales with the subject's [radius];
  * bloom stays off on the white studio, where it only hazes; a grey vignette
  * ([ShowroomMath.vignetteGrey]) lets the studio's corners fall away in both themes. No
  * screen-space reflections: the floor's mirror image is a planar one ([ShowroomReflection]).
@@ -635,10 +635,11 @@ internal fun ShowroomViewOptions(
     showroomLit: Boolean,
     radius: Float,
     requestRender: () -> Unit,
+    ambientOcclusion: Boolean = true,
 ) {
-    LaunchedEffect(view, isDark, staged, showroomLit, radius) {
+    LaunchedEffect(view, isDark, staged, showroomLit, radius, ambientOcclusion) {
         view.ambientOcclusionOptions = view.ambientOcclusionOptions.also {
-            it.enabled = true
+            it.enabled = ambientOcclusion
             it.radius = ShowroomMath.aoRadius(radius)
             it.bilateralThreshold = ShowroomMath.aoBilateralThreshold(radius)
         }

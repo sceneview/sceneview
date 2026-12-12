@@ -32,17 +32,29 @@ internal fun prismShowroomPalette(dark: Boolean): ShowroomPalette =
 
 /** One set of material instances for the viewer, owned by its MaterialLoader. */
 internal class PrismMaterials(loader: MaterialLoader) {
-    private val glass = loader.createMaterial("materials/studio_glass.filamat")
     private val pbr = loader.createMaterial("materials/studio_pbr.filamat")
-    private val shell = loader.createInstance(glass)
-    private val frost = loader.createInstance(glass)
-    private val bevel = loader.createInstance(glass)
     private val titanium = loader.createInstance(pbr)
     private val veins = loader.createInstance(pbr)
     private val chrome = loader.createInstance(pbr)
     private val trim = loader.createInstance(pbr)
     private val ring = loader.createInstance(loader.createMaterial("materials/cosmos_ring.filamat"))
-    private val shellSlots = listOf(shell, frost, bevel)
+    private val darkShellSlots by lazy(LazyThreadSafetyMode.NONE) {
+        // Alpha compositing reveals the core. The studio's Fresnel reflection catches the cyan
+        // bevels as they turn.
+        listOf(
+            loader.clearGlass(0x9CCDEA, alpha = 0.06f, metallic = 0f, roughness = 0.07f, reflectance = 0.35f),
+            loader.clearGlass(0xB9DAF1, alpha = 0.24f, metallic = 0f, roughness = 0.30f, reflectance = 0.55f),
+            loader.clearGlass(0x66D2F4, alpha = 0.40f, metallic = 0.55f, roughness = 0.12f, reflectance = 0.58f),
+        )
+    }
+    private val lightShellSlots by lazy(LazyThreadSafetyMode.NONE) {
+        val glass = loader.createMaterial("materials/studio_glass.filamat")
+        listOf(
+            loader.createInstance(glass).apply { lightGlass(0x4E8EF7, 0.30f, 0.08f, 0.90f) },
+            loader.createInstance(glass).apply { lightGlass(0xA8CAFD, 0.56f, 0.34f, 0.72f) },
+            loader.createInstance(glass).apply { lightGlass(0x286DDD, 0.70f, 0.11f, 0.82f) },
+        )
+    }
     private val bracketSlots = listOf(chrome, trim)
     private var themedDark: Boolean? = null
     private var veinTint = linear(0x38BDF8)
@@ -51,11 +63,7 @@ internal class PrismMaterials(loader: MaterialLoader) {
     fun applyTheme(dark: Boolean): Boolean {
         if (themedDark == dark) return false
         themedDark = dark
-        val ior = if (dark) 1.52f else 1.48f
-        shell.glass(if (dark) 0x2B7FFF else 0x4E8EF7, 0.30f, if (dark) 0.04f else 0.08f, ior, 0.90f)
-        frost.glass(if (dark) 0x88B6F9 else 0xA8CAFD, 0.56f, if (dark) 0.30f else 0.34f, ior, 0.72f)
-        bevel.glass(if (dark) 0x4699FF else 0x286DDD, 0.70f, 0.11f, ior, 0.82f)
-        titanium.metal(if (dark) 0x111827 else 0x1E293B, if (dark) 0.92f else 0.88f, if (dark) 0.22f else 0.24f)
+        titanium.metal(if (dark) 0x465465 else 0x1E293B, if (dark) 0.92f else 0.88f, if (dark) 0.22f else 0.24f)
         chrome.metal(if (dark) 0xB7C7DA else 0xDDE5F0, if (dark) 0.94f else 0.90f, if (dark) 0.16f else 0.18f)
         trim.metal(if (dark) 0x327BEE else 0x245AC8, 0.90f, 0.18f)
         veins.metal(0x11223F, 0f, 0.30f)
@@ -76,11 +84,14 @@ internal class PrismMaterials(loader: MaterialLoader) {
         return true
     }
 
-    fun bind(model: ModelNode) {
+    fun bindShell(shell: ModelNode.RenderableNode, dark: Boolean) {
         // Slot order follows the mesh primitives in tools/generate-sceneview-hero.py.
+        shell.materialInstances = if (dark) darkShellSlots else lightShellSlots
+    }
+
+    fun bind(model: ModelNode) {
         model.renderableNodes.forEach { node ->
             when (node.name) {
-                "OuterGlassCube" -> node.materialInstances = shellSlots
                 "InnerCore" -> node.materialInstance = titanium
                 "InnerCoreVeins" -> node.materialInstance = veins
                 "ArBrackets" -> node.materialInstances = bracketSlots
@@ -97,15 +108,24 @@ internal class PrismMaterials(loader: MaterialLoader) {
         veins.setParameter("emissive", veinTint.x * strength, veinTint.y * strength, veinTint.z * strength)
     }
 
-    private fun MaterialInstance.glass(rgb: Int, alpha: Float, roughness: Float, ior: Float, transmission: Float) {
-        val color = linear(rgb)
-        // Transparent Filament materials use premultiplied color. The shell can transmit
-        // the studio cubemap and still let the opaque core behind it show through.
-        setParameter("color", color.x * alpha, color.y * alpha, color.z * alpha, alpha)
+    private fun MaterialLoader.clearGlass(
+        rgb: Int, alpha: Float, metallic: Float, roughness: Float, reflectance: Float,
+    ): MaterialInstance = createColorInstance(Color.Transparent, metallic, roughness, reflectance).apply {
+        glassTint(rgb, alpha)
+    }
+
+    private fun MaterialInstance.lightGlass(rgb: Int, alpha: Float, roughness: Float, transmission: Float) {
+        glassTint(rgb, alpha)
         setParameter("roughness", roughness)
         setParameter("reflectance", 0.5f)
         setParameter("transmission", transmission)
-        setParameter("ior", ior)
+        setParameter("ior", 1.48f)
+    }
+
+    private fun MaterialInstance.glassTint(rgb: Int, alpha: Float) {
+        val color = linear(rgb)
+        // Filament's transparent blend expects premultiplied linear colour.
+        setParameter("color", color.x * alpha, color.y * alpha, color.z * alpha, alpha)
     }
 
     private fun MaterialInstance.metal(rgb: Int, metallic: Float, roughness: Float) {
@@ -130,12 +150,20 @@ internal class HomePrismCore(private val materials: PrismMaterials, initialSecon
     private var pose: Pose? = null
     val seconds: Double get() = clock.seconds
 
-    fun bind(model: ModelNode) {
+    fun bind(model: ModelNode, dark: Boolean) {
+        materials.applyTheme(dark)
         materials.bind(model)
-        val levitation = model.emptyNodes.firstOrNull { it.name == "Levitation" } ?: return
         val shell = model.renderableNodes.firstOrNull { it.name == "OuterGlassCube" } ?: return
+        materials.bindShell(shell, dark)
+        val levitation = model.emptyNodes.firstOrNull { it.name == "Levitation" } ?: return
         val core = model.renderableNodes.firstOrNull { it.name == "InnerCore" } ?: return
         pose = Pose(model, levitation, shell, core)
+    }
+
+    fun applyTheme(dark: Boolean): Boolean {
+        if (!materials.applyTheme(dark)) return false
+        pose?.applyTheme(dark)
+        return true
     }
 
     fun hold(motionEnabled: Boolean) {
@@ -156,6 +184,10 @@ internal class HomePrismCore(private val materials: PrismMaterials, initialSecon
         private val shellRest = shell.authoredRotation()
         private val coreRest = core.authoredRotation()
         private var shown = Double.NaN
+
+        fun applyTheme(dark: Boolean) {
+            if (!shell.isDestroyed && !model.isModelDestroyed) materials.bindShell(shell, dark)
+        }
 
         fun apply(seconds: Double) {
             if (shown == seconds || levitation.isDestroyed || model.isModelDestroyed) return
