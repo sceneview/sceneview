@@ -9,6 +9,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -171,17 +174,20 @@ class HomeSceneNavigationTest {
         }
     }
 
-    // Keep the real AR launcher, without binding Play Services in Robolectric.
+    // Exercise AR discovery through the Samples filter, without binding Play Services.
     @Test
     @Config(shadows = [TelemetryArCoreShadow::class])
-    fun `Browse catalog opens Samples and AR already has its own catalogue`() {
+    fun `Browse catalog opens Samples and AR is a filter in the same catalogue`() {
         setUp()
         rule.onNodeWithTag("home-rail-browse").performClick()
         rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed()
         rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
         rule.runOnIdle { back.onBackPressed() }
         rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
-        rule.onNodeWithText("AR", substring = false).performClick()
+        rule.onNodeWithTag("root-tab-Samples").performClick()
+        rule.onNodeWithTag(HomeTestTags.FILTERS).performScrollToNode(hasTestTag(HomeTestTags.filter(SamplesFilter.Ar)))
+        rule.onNodeWithTag(HomeTestTags.filter(SamplesFilter.Ar)).performClick()
+        rule.onNodeWithTag(HomeTestTags.filter(SamplesFilter.Ar)).assertIsSelected()
         rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
         rule.onNodeWithTag("root-tabs").assertIsDisplayed()
     }
@@ -200,7 +206,8 @@ class HomeSceneNavigationTest {
     @Test fun `a Featured shortcut returns to Samples then to the scene`() {
         setUp()
         rule.onNodeWithTag("home-scene-samples").performClick()
-        rule.onNodeWithTag(HomeTestTags.featured("cosmos")).performClick()
+        rule.onNodeWithTag(HomeTestTags.GRID).performScrollToNode(hasTestTag(HomeTestTags.row("cosmos")))
+        rule.onNodeWithTag(HomeTestTags.row("cosmos")).performClick()
         rule.onNodeWithText("Opened cosmos").assertIsDisplayed()
         rule.onNodeWithText("Back to Samples").performClick()
         rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed()

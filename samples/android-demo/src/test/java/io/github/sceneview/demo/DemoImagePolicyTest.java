@@ -178,7 +178,7 @@ public class DemoImagePolicyTest {
         String home = Files.readString(PACKAGE.resolve("ui/home/HomeScene.kt"));
         assertTrue(root.contains("HomeScene("));
         assertTrue(home.contains("ModelViewerDemo(onBack = {}, homeState = state, onSamples = onSamples, homeLifecycle = lifecycle)"));
-        assertTrue(root.contains("onSamples = { page = HomePage.Samples }"));
+        assertTrue(root.contains("onSamples = openSamples"));
         assertTrue(root.indexOf("NavigationBar(") < root.indexOf("rootTransition.AnimatedContent"));
         assertFalse(Files.readString(PACKAGE.resolve("MainActivity.kt")).contains("ProvideHomeHeroEngine"));
     }

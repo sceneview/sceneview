@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="samples_home_tab">Home</string>
+    <string name="samples_tab_title">Samples</string>
+    <string name="samples_filter_3d">3D &amp; Shaders</string>
+    <string name="samples_filter_ar">AR &amp; Camera</string>
+    <string name="samples_labs">Labs</string>
+    <plurals name="samples_demo_count">
+        <item quantity="one">%1$d demo</item>
+        <item quantity="other">%1$d demos</item>
+    </plurals>
+    <plurals name="samples_filter_all">
+        <item quantity="one">All (%1$d)</item>
+        <item quantity="other">All (%1$d)</item>
+    </plurals>
+    <plurals name="samples_search_placeholder">
+        <item quantity="one">Search %1$d demo, PBR, AR, models…</item>
+        <item quantity="other">Search %1$d demos, PBR, AR, models…</item>
+    </plurals>
+</resources>
