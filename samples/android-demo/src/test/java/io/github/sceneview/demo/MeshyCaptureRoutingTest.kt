@@ -6,7 +6,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -14,6 +16,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class MeshyCaptureRoutingTest {
+    @get:Rule val temp = TemporaryFolder()
+
     @Test
     fun `capture flag accepts explicit URL and adb values only`() {
         for (value in listOf(true, 1, "1", "true")) assertTrue(DeepLinkRouter.captureRequested(value))
@@ -51,5 +55,19 @@ class MeshyCaptureRoutingTest {
         assertFalse(entry.opensCameraOnEntry)
         // No preview until the reel provides a real capture (DEMO_IMAGES.md handoff).
         assertNull(DemoPreviews.resourceFor(entry.id))
+    }
+
+    @Test
+    fun `private replay accepts staged MP4 files and rejects paths outside the recording directory`() {
+        val files = temp.newFolder("files")
+        val recordings = files.resolve("ar-recordings").apply { mkdir() }
+        val room = recordings.resolve("room.mp4").apply { createNewFile() }
+        files.resolve("other.mp4").createNewFile()
+        recordings.resolve("notes.txt").createNewFile()
+
+        assertEquals(room.canonicalFile, resolveMeshyReplayRecording(room, files))
+        assertNull(resolveMeshyReplayRecording(recordings.resolve("../other.mp4"), files))
+        assertNull(resolveMeshyReplayRecording(recordings.resolve("missing.mp4"), files))
+        assertNull(resolveMeshyReplayRecording(recordings.resolve("notes.txt"), files))
     }
 }

@@ -2,11 +2,13 @@
 
 package io.github.sceneview.demo.demos
 
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
@@ -29,11 +31,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -176,13 +175,12 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
     val waitingForCut = capture && placedAt == null && fallbackAt == null
     val canAdvance = orbitReady && !failed && !modelFailed && playing && !finished &&
         (!ar || waitingForCut || closing || (floorRunning && floorFrame.sceneReady.value))
-    val cameraReady = rememberUpdatedState(
+    val anchoredCameraReady = rememberUpdatedState(
         permission.granted && !floorUnavailable && floorRunning && floorFrame.sceneReady.value
     )
     val closingNow = rememberUpdatedState(closing)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val host = LocalView.current
-    LaunchedEffect(canAdvance, lifecycle, ar, capture, waitingForCut, end) {
+    LaunchedEffect(canAdvance, lifecycle, waitingForCut, end) {
         if (!canAdvance) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             var previous = withFrameNanos { it }
@@ -190,25 +188,24 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
                 withFrameNanos { now ->
                     val elapsed = ((now - previous) / 1e9f).coerceAtLeast(0f)
                     previous = now
-                    if (ar && waitingForCut) {
-                        val insets = ViewCompat.getRootWindowInsets(host)
-                        val barsHidden = host.hasWindowFocus() && insets != null &&
-                            !insets.isVisible(WindowInsetsCompat.Type.statusBars()) &&
-                            !insets.isVisible(WindowInsetsCompat.Type.navigationBars())
-                        when (MeshyVoyage.handoff(seconds, cameraReady.value && barsHidden)) {
+                    val warpEnded = seconds >= MeshyVoyage.AR_START
+                    if (warpEnded && !waitingForCut && !closingNow.value && !anchoredCameraReady.value) {
+                        return@withFrameNanos
+                    }
+                    val limit = if (warpEnded) end else MeshyVoyage.AR_START
+                    // Bound animation steps during the performance. The post-warp hold uses elapsed time.
+                    val step = if ((warpEnded && waitingForCut) || closingNow.value) elapsed
+                        else elapsed.coerceAtMost(0.1f)
+                    seconds = (seconds + step).coerceAtMost(limit)
+                    if (waitingForCut) {
+                        when (MeshyVoyage.handoff(seconds, anchoredCameraReady.value)) {
                             MeshyVoyage.Handoff.Reveal -> placedAt = seconds
                             MeshyVoyage.Handoff.Fallback -> {
                                 Log.w("MeshyVoyage", "AR cut timed out waiting for an anchored camera")
                                 fallbackAt = seconds
                             }
-                            MeshyVoyage.Handoff.Hold -> seconds = (seconds + elapsed)
-                                .coerceAtMost(MeshyVoyage.AR_START + MeshyVoyage.WARP_HOLD_SECONDS)
+                            MeshyVoyage.Handoff.Hold -> Unit
                         }
-                    } else {
-                        val limit = if (ar) end else MeshyVoyage.AR_START
-                        // A rendering hitch must not skip the landing pose or part of the wave.
-                        val step = if (closingNow.value) elapsed else elapsed.coerceAtMost(0.1f)
-                        seconds = (seconds + step).coerceAtMost(limit)
                     }
                 }
                 // Recompose with the reveal/fallback time before ticking the next phase.
@@ -243,40 +240,42 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
             )
         }),
     ) {
-        Box(Modifier.fillMaxSize().onSizeChanged { viewport = it }) {
-            // The camera renders full-window behind the opaque warp, even for an off-centre crop.
-            if (seconds >= MeshyVoyage.ORBIT_END && fallbackAt == null && !finished) {
-                ArCameraStagePermissionGate(permission) {
-                    MeshyFloorScene(
-                        engine, modelLoader, materialLoader, floorModels.takeIf { metadataValid }.orEmpty(), glow,
-                        sinceLanding, durations.first, durations.second, capture, captureFrame,
-                        viewport.width, viewport.height, active = ar, onFrame = floorFrame.onFrame,
-                        onPlacement = {
-                            placed = it
-                            if (!capture) placedAt = if (it) seconds else null
-                        }, onRunning = { floorRunning = it },
-                        onUnavailable = { floorUnavailable = it },
-                        onCameraResumed = rehideSystemBars,
-                    )
-                }
-            }
-            val spaceVisible = if (capture) placedAt == null else !ar || warpAlpha.value > 0f
-            if (spaceVisible && !finished) {
-                MeshyOrbitScene(
-                    engine, modelLoader, materialLoader, orbitModels.takeIf { metadataValid }.orEmpty(), glow,
-                    minOf(seconds, MeshyVoyage.AR_START),
-                    focus.takeUnless { playing }, orbitFrame.onFrame,
-                    onReady = { studioReady = it }, onFailure = { failed = true },
-                    captureFrame = captureFrame, viewport = viewport,
-                    modifier = Modifier.graphicsLayer { alpha = warpAlpha.value },
+        Spacer(Modifier.matchParentSize().onSizeChanged { viewport = it })
+        // Keep the full-size camera TextureView directly beneath the opaque orbit TextureView.
+        // The cut removes the cover, leaving the same AR surface and session in place.
+        if (seconds >= MeshyVoyage.ORBIT_END && fallbackAt == null && !finished) {
+            val warpStartedAtMillis = remember { SystemClock.elapsedRealtime() }
+            ArCameraStagePermissionGate(permission) {
+                MeshyFloorScene(
+                    engine, modelLoader, materialLoader, floorModels.takeIf { metadataValid }.orEmpty(), glow,
+                    sinceLanding, durations.first, durations.second, capture, captureFrame,
+                    viewport.width, viewport.height, allowTapPlacement = ar,
+                    warpStartedAtMillis = warpStartedAtMillis, onRevealFrame = floorFrame.onFrame,
+                    onPlacement = {
+                        placed = it
+                        if (!capture) placedAt = if (it) seconds else null
+                    }, onRunning = { floorRunning = it },
+                    onUnavailable = { floorUnavailable = it },
+                    onCameraResumed = rehideSystemBars,
                 )
             }
-            if (captureFrame != null && orbitReady && !failed && !modelFailed && !finished) {
-                val caption = if (closing) R.string.demo_meshy_voyage_end_card
-                    else MeshyVoyage.captionRes(seconds, sinceLanding)
-                caption?.let { MeshyCaptureCaption(captureFrame, it, closing) }
-            }
-            if (fade > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = fade)))
         }
+        val spaceVisible = if (capture) placedAt == null else !ar || warpAlpha.value > 0f
+        if (spaceVisible && !finished) {
+            MeshyOrbitScene(
+                engine, modelLoader, materialLoader, orbitModels.takeIf { metadataValid }.orEmpty(), glow,
+                minOf(seconds, MeshyVoyage.AR_START),
+                focus.takeUnless { playing }, orbitFrame.onFrame,
+                onReady = { studioReady = it }, onFailure = { failed = true },
+                captureFrame = captureFrame, viewport = viewport,
+                modifier = if (capture) Modifier else Modifier.graphicsLayer { alpha = warpAlpha.value },
+            )
+        }
+        if (captureFrame != null && orbitReady && !failed && !modelFailed && !finished) {
+            val caption = if (closing) R.string.demo_meshy_voyage_end_card
+                else MeshyVoyage.captionRes(seconds, sinceLanding)
+            caption?.let { MeshyCaptureCaption(captureFrame, it, closing) }
+        }
+        if (fade > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = fade)))
     }
 }

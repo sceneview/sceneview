@@ -11,33 +11,40 @@ import kotlin.math.sqrt
 /** No Android or Filament calls: schedule, camera table, captions and metre-scale maths. */
 class MeshyVoyageTest {
     @Test
-    fun `instant placement waits for 2500 ms of fresh tracking in capture`() {
+    fun `instant placement waits for 1000 ms of fresh tracking in capture`() {
         var tracking = MeshyVoyage.trackingMillis(0L, 3_000L, false)
         assertEquals(0L, tracking)
-        tracking = MeshyVoyage.trackingMillis(tracking, 2_499L, true)
+        tracking = MeshyVoyage.trackingMillis(tracking, 999L, true)
         assertFalse(MeshyVoyage.instantPlacementDue(tracking))
         tracking = MeshyVoyage.trackingMillis(tracking, 500L, false)
         tracking = MeshyVoyage.trackingMillis(tracking, -100L, true)
-        assertEquals(2_499L, tracking)
+        assertEquals(999L, tracking)
         assertFalse(MeshyVoyage.instantPlacementDue(tracking))
         tracking = MeshyVoyage.trackingMillis(tracking, 1L, true)
-        assertEquals(2_500L, tracking)
+        assertEquals(1_000L, tracking)
         assertTrue(MeshyVoyage.instantPlacementDue(tracking))
         assertEquals(1.1f, MeshyVoyage.INSTANT_DISTANCE_METERS, 0f)
     }
 
     @Test
-    fun `warp cuts to the first ready anchored camera or falls back after three seconds`() {
+    fun `camera reveal waits for both warp end and a ready anchor`() {
         val hold = MeshyVoyage.Handoff.Hold
         val reveal = MeshyVoyage.Handoff.Reveal
-        val fallback = MeshyVoyage.Handoff.Fallback
+        assertEquals(hold, MeshyVoyage.handoff(8.5f, anchoredCameraReady = false))
         assertEquals(hold, MeshyVoyage.handoff(12.499f, anchoredCameraReady = true))
         assertEquals(reveal, MeshyVoyage.handoff(12.5f, anchoredCameraReady = true))
         assertEquals(hold, MeshyVoyage.handoff(12.5f, anchoredCameraReady = false))
         assertEquals(reveal, MeshyVoyage.handoff(12.7f, anchoredCameraReady = true))
-        assertEquals(hold, MeshyVoyage.handoff(15.499f, anchoredCameraReady = false))
-        assertEquals(fallback, MeshyVoyage.handoff(15.5f, anchoredCameraReady = false))
-        assertEquals(reveal, MeshyVoyage.handoff(15.5f, anchoredCameraReady = true))
+        assertEquals(reveal, MeshyVoyage.handoff(18.499f, anchoredCameraReady = true))
+    }
+
+    @Test
+    fun `fallback deadline is six seconds after the warp ends`() {
+        assertEquals(MeshyVoyage.Handoff.Hold, MeshyVoyage.handoff(14.5f, anchoredCameraReady = false))
+        assertEquals(MeshyVoyage.Handoff.Hold, MeshyVoyage.handoff(18.499f, anchoredCameraReady = false))
+        assertEquals(MeshyVoyage.Handoff.Fallback, MeshyVoyage.handoff(18.5f, anchoredCameraReady = false))
+        assertEquals(MeshyVoyage.Handoff.Reveal, MeshyVoyage.handoff(18.5f, anchoredCameraReady = true))
+        assertEquals(MeshyVoyage.Handoff.Fallback, MeshyVoyage.handoff(18.501f, anchoredCameraReady = true))
     }
 
     @Test
@@ -61,7 +68,7 @@ class MeshyVoyageTest {
         assertEquals(R.string.demo_meshy_voyage_caption_arriving, MeshyVoyage.captionRes(8.5f, -1f))
         assertEquals(R.string.demo_meshy_voyage_caption_arriving, MeshyVoyage.captionRes(12.499f, -1f))
         assertNull(MeshyVoyage.captionRes(12.5f, -1f))
-        assertNull(MeshyVoyage.captionRes(15.5f, -1f))
+        assertNull(MeshyVoyage.captionRes(18.499f, -1f))
         assertEquals(R.string.demo_meshy_voyage_caption_real_scale, MeshyVoyage.captionRes(12.5f, 0f))
     }
 

@@ -20,16 +20,21 @@ The orbit camera, landing ray and captions use that same rectangle.
 The capture mode hides system bars and scaffold chrome. Its captions sit at 78%
 of the crop height.
 
+In a debug build, `--es ar_playback_file <absolute-path>` replays a room recording.
+It accepts the app's external-files path or an MP4 staged in the app's private
+`files/ar-recordings/` directory. The first tracking log identifies replay or live camera.
+
 The orbit has two 3 s macro glides and a 2.5 s wide shot. The four-second warp opens
 the full-window AR camera underneath. Capture tries the ray at 55% of crop width and
 62% of crop height, then nearby rays against the same horizontal plane policy. After
-2.5 s of tracked camera time it can use Instant Placement on the main ray at 1.1 m.
+1 s of tracked camera time it can use Instant Placement on the main ray at 1.1 m.
 The first anchor is retained when Instant Placement refines or a plane appears later.
 
-The cut waits for a rendered camera image, a tracked anchor and hidden system bars.
-The first landing pose and ring are ready on the cut. If AR takes longer, the final
-stars hold for up to 3 s before the capture closes with the end card. The warp caption
-ends when the stars stop moving.
+The cut waits for the warp to end and for the rendered camera and tracked anchor to
+be ready. The first landing pose and ring are ready on the cut. If AR takes longer,
+the final stars hold for up to 6 s after the warp ends before the capture closes with
+the end card. The warp caption ends when the stars stop moving. The `MeshyVoyage`
+log records first camera tracking and anchor creation in seconds since warp start.
 
 The explorer walks 12 cm, waves, then the beacon appears 30 cm away on screen-right.
 The placement checks the beacon's projected bounds with an 8% crop margin and checks
@@ -46,7 +51,7 @@ the Meshy credit.
 The local checks are source, resource and numerical projection checks. CI builds the
 sample and runs `MeshyVoyageTest`, `MeshyCaptureFrameTest` and
 `MeshyCaptureRoutingTest`. On hardware, check the instant and plane cuts, first camera
-frame, crop and caption, the three-second fallback, beacon placement on the recorded
+frame, crop and caption, the six-second fallback, beacon placement on the recorded
 floor, fade, and actual frame rate.
 
 HTTP range inspection of the supplied release confirmed the animation order, with

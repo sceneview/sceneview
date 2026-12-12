@@ -3,6 +3,7 @@ package io.github.sceneview.demo
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.Choreographer
 import androidx.activity.ComponentActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -582,35 +583,32 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Returns `true` if the given path is inside this app's external-files directory
-     * (the only location where AR fixtures legitimately live). Anything else — system
-     * paths, other apps' data, photos, downloads — gets rejected. Without this guard,
-     * any app on the device could craft a deep link with `--es ar_playback_file <path>`
-     * and trick the demo into opening arbitrary files (Logcat would log the path,
-     * leaking it). MP4 parsing itself is safe (ARCore rejects non-datasets), but
-     * defence-in-depth.
-     */
-    /**
-     * The replay probe for this launch: debug builds only, and only for a valid
-     * `--es ar_playback_file` (same app-files confinement as [isWithinAppFilesDir]).
+     * The debug replay probe for a recording in this app's external files, or a staged
+     * private recording during a Meshy capture.
      * `--ez ar_qa_hide_models true` hides every model: the deliberate failure that proves the
      * harness's coverage check fails when nothing is drawn.
      */
     private fun resolveArReplayProbe(intent: Intent?): ARReplayProbe? {
-        if (!BuildConfig.DEBUG) return null
-        val file = intent?.getStringExtra("ar_playback_file")
-            ?.takeIf { isWithinAppFilesDir(it) }
-            ?.let(::File)
-            ?.takeIf { it.isFile }
-            ?: return null
+        if (!BuildConfig.DEBUG || intent == null) return null
+        val path = intent.getStringExtra("ar_playback_file") ?: return null
+        val capture = resolveMeshyCapture(intent)
+        val file = when {
+            isWithinAppFilesDir(path) -> File(path).takeIf { it.isFile }
+            capture -> resolveMeshyReplayRecording(File(path), filesDir)
+            else -> null
+        }
+        if (file == null) {
+            if (capture) Log.w("MeshyVoyage", "Replay recording unavailable, using the live camera")
+            return null
+        }
         return ARReplayProbe(file, hideModels = intent.getBooleanExtra("ar_qa_hide_models", false))
     }
 
-    private fun isWithinAppFilesDir(path: String): Boolean {
-        val base = getExternalFilesDir(null)?.absolutePath ?: return false
-        val canonical = runCatching { java.io.File(path).canonicalPath }.getOrNull() ?: return false
-        return canonical.startsWith(base)
-    }
+    /** Confines files selected by an intent to this app's external-files directory. */
+    private fun isWithinAppFilesDir(path: String): Boolean = runCatching {
+        val base = getExternalFilesDir(null)?.canonicalPath ?: return false
+        File(path).canonicalPath.startsWith(base + File.separator)
+    }.getOrDefault(false)
 
     override fun onResume() {
         super.onResume()
@@ -644,6 +642,14 @@ class MainActivity : ComponentActivity() {
         updateManager.destroy()
     }
 }
+
+/** Debug Meshy captures also accept MP4 fixtures staged by run-as in private app storage. */
+internal fun resolveMeshyReplayRecording(file: File, filesDir: File): File? = runCatching {
+    val recordings = filesDir.canonicalFile.resolve("ar-recordings")
+    file.canonicalFile.takeIf {
+        it.parentFile == recordings && it.extension.equals("mp4", ignoreCase = true) && it.isFile
+    }
+}.getOrNull()
 
 /**
  * Whether the file an activity's intent carries — "Open with SceneView", a model or a scan — has

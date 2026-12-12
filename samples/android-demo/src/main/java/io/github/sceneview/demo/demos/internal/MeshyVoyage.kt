@@ -8,11 +8,12 @@ internal object MeshyVoyage {
     const val ORBIT_END = 8.5f
     const val WARP_SECONDS = 4f
     const val AR_START = ORBIT_END + WARP_SECONDS
-    const val WARP_HOLD_SECONDS = 3f
+    private const val WARP_HOLD_SECONDS = 6f
+    private const val AR_CUT_DEADLINE = AR_START + WARP_HOLD_SECONDS
     const val CARD_SECONDS = 2f
     const val CARD_FADE_SECONDS = 0.35f
     const val BEACON_HOLD_SECONDS = 1.5f
-    const val INSTANT_PLACEMENT_AFTER_MS = 2_500L
+    const val INSTANT_PLACEMENT_AFTER_MS = 1_000L
     const val INSTANT_DISTANCE_METERS = 1.1f
     const val EXPLORER_HEIGHT = 0.25f
     const val BEACON_HEIGHT = 0.20f
@@ -58,8 +59,8 @@ internal object MeshyVoyage {
 
     fun handoff(seconds: Float, anchoredCameraReady: Boolean): Handoff = when {
         seconds < AR_START -> Handoff.Hold
-        anchoredCameraReady -> Handoff.Reveal
-        seconds >= AR_START + WARP_HOLD_SECONDS -> Handoff.Fallback
+        anchoredCameraReady && seconds <= AR_CUT_DEADLINE -> Handoff.Reveal
+        seconds >= AR_CUT_DEADLINE -> Handoff.Fallback
         else -> Handoff.Hold
     }
 
