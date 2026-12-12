@@ -45,10 +45,11 @@ class SamplesCatalogueScreenTest {
         val ids = listOf("cosmos", "ar-placement", "materials", "ar-measure")
         val working = ids.mapIndexed { index, id ->
             ALL_DEMOS.single { it.id == id }.copy(status = DemoStatus.Working,
-                order = index, tags = if (index < 2) setOf("needle") else setOf("other"))
+                order = index, tags = if (index < 3) setOf("needle") else emptySet())
         }
         val labs = DemoStatus.entries.filter { it != DemoStatus.Working }.mapIndexed { index, status ->
-            working[index % working.size].copy(id = "lab-$status", status = status, order = 10 + index)
+            working[index % working.size].copy(id = "lab-$status", status = status,
+                order = 10 + index, tags = emptySet())
         }
         val demos = working + labs
         var filter by mutableStateOf(SamplesFilter.All)
@@ -70,8 +71,11 @@ class SamplesCatalogueScreenTest {
             }
         }
         val resources = ApplicationProvider.getApplicationContext<android.content.Context>().resources
-        rule.onNodeWithTag(HomeTestTags.COUNT)
-            .assertTextEquals(resources.getQuantityString(R.plurals.samples_demo_count, demos.size, demos.size))
+        val count = rule.onNodeWithTag(HomeTestTags.COUNT)
+        val catalogueCount = resources.getQuantityString(R.plurals.samples_demo_count, demos.size, demos.size)
+        val allChip = rule.onNodeWithTag(HomeTestTags.filter(SamplesFilter.All))
+        val allLabel = resources.getQuantityString(R.plurals.samples_filter_all, demos.size, demos.size)
+        count.assertTextEquals(catalogueCount)
         val grid = rule.onNodeWithTag(HomeTestTags.GRID)
         // Validate the lazy item sequence itself: Labs follows every normal group and utility.
         val sections = samplesSections(demos)
@@ -121,6 +125,12 @@ class SamplesCatalogueScreenTest {
                         SamplesFilter.Ar -> demo.isArDemo
                     }
                 }
+                count.assertTextEquals(when {
+                    text.isEmpty() -> catalogueCount
+                    expected.isEmpty() -> resources.getString(R.string.samples_no_results)
+                    else -> resources.getQuantityString(R.plurals.samples_result_count, expected.size, expected.size)
+                })
+                allChip.assertTextEquals(allLabel)
                 expected.forEach { demo ->
                     grid.performScrollToNode(hasTestTag(HomeTestTags.row(demo.id)))
                     rule.onNodeWithTag(HomeTestTags.row(demo.id)).assertIsDisplayed()
@@ -136,6 +146,7 @@ class SamplesCatalogueScreenTest {
         assertTrue(hintComposed)
         rule.runOnIdle { query = "sketchfab"; filter = SamplesFilter.All }
         rule.onNodeWithTag(HomeTestTags.ONLINE).assertIsDisplayed()
+        count.assertTextEquals(resources.getString(R.string.samples_no_results))
         for (choice in listOf(SamplesFilter.ThreeD, SamplesFilter.Ar)) {
             rule.runOnIdle { filter = choice }
             rule.onNodeWithTag(HomeTestTags.ONLINE).assertDoesNotExist()
