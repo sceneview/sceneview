@@ -29,12 +29,17 @@
 
 /* Material retains its search dialog, drawer and generated reference layout. */
 body { background:var(--page); color:var(--text); }
-.masthead { flex-shrink:0; }
+body .masthead { position:sticky; top:0; z-index:30; flex-shrink:0; }
 .masthead .nav-shell { box-sizing:border-box; width:100%; }
 .masthead .theme-button { cursor:pointer; font:var(--web-small); text-decoration:none; }
 .docs-tools .docs-drawer { display:none; margin-left:var(--space-8); }
 .docs-tools .md-search { color:var(--text); }
 .site-footer { box-sizing:border-box; }
+/* Material measures the header for its sticky sidebars. Remove the extra space above the columns
+   and use the same header height when scrolling to a content anchor. */
+.md-main__inner { margin-top:0; }
+.md-typeset :target { --md-scroll-margin:var(--docs-masthead-height,3.6rem); }
+@media (min-width:60em) { .md-sidebar--secondary { padding-block:0; } }
 .md-nav__source, .md-nav--primary .md-nav__title { background:var(--surface); color:var(--text); }
 /* The index and its section are active ancestors on a generated release page. */
 .md-nav--changelog-version .md-nav__item--active > .md-nav__link,
@@ -42,12 +47,15 @@ body { background:var(--page); color:var(--text); }
   color:var(--md-typeset-a-color);
   font-weight:600;
 }
-/* The drawer's source row is a plain link (partials/source.html: no GitHub stats fetch), so it gets the
-   drawer rows' height and inset itself instead of Material's two-line component layout. */
-.md-nav__source { padding:0; }
-.md-nav__source .md-source { display:flex; align-items:center; min-height:var(--size-target); padding:0 var(--space-16); font-size:inherit; font-weight:400; line-height:inherit; color:var(--text); }
+@media (max-width:76.234375em) {
+  .md-nav__source { padding:0; }
+  /* Match .md-nav__link on Material's 20px root scale. */
+  .md-nav--primary .md-nav__source > .md-source {
+    display:flex; align-items:center; padding:.6rem .8rem; font-size:.8rem; font-weight:400; line-height:1.5; color:var(--text);
+  }
+}
 @media (min-width:76.25em) {
-  body .masthead { position:sticky; top:0; z-index:30; }
+  .md-sidebar--primary { padding-block:0; }
   [data-md-toggle="search"]:checked ~ .docs-tools { position:fixed; top:var(--space-16); left:0; right:0; }
   /* The sidebar title scrolls with its list: nothing sticks over the links, so no link is ever cut. */
   .md-nav--primary > .md-nav__title { position:static; background:var(--page); box-shadow:none; padding:var(--space-8) var(--space-12);
@@ -105,8 +113,7 @@ body { background:var(--page); color:var(--text); }
 :root body .md-search-result .md-typeset h1 { font:inherit; letter-spacing:normal; font-size:.8rem; font-weight:400; line-height:1.4; margin:.55rem 0; color:var(--md-default-fg-color); }
 :root body .md-search-result .md-typeset h2 { font:inherit; letter-spacing:normal; font-size:.64rem; font-weight:700; line-height:1.6; margin:.5em 0; }
 @media (max-width:76.234375em) { .docs-tools .docs-drawer { display:inline-flex; } }
-/* The site header (z-index 30) scrolls with the page and sat over the open drawer's top 65 px, hiding its title and
-   each section's back arrow. The open drawer and its overlay now cover it, as Material's own header is covered. */
+/* Keep the open drawer and overlay above the sticky header so the drawer title and back arrows stay visible. */
 @media (max-width:76.234375em) { .md-sidebar--primary { z-index:32; } .md-overlay { z-index:31; } }
 @media (max-width:820px) {
   .masthead .nav-shell { gap:var(--space-8); }
