@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import io.github.sceneview.SceneView
 import io.github.sceneview.material.setBaseColorIndex
+import io.github.sceneview.material.materialOrNull
 import io.github.sceneview.material.setBaseColorMap
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
@@ -39,7 +40,7 @@ fun Discussion501_16536178() {
     // Re-run with another texture whenever you want to swap it
     LaunchedEffect(model, newTexture) {
         model?.materialInstances?.forEach { material ->
-            if (material.material.hasParameter("baseColorMap")) {
+            if (material.materialOrNull?.hasParameter("baseColorMap") == true) {
                 material.setBaseColorIndex(0)       // sample the map with UV set 0
                 material.setBaseColorMap(newTexture)
             }
