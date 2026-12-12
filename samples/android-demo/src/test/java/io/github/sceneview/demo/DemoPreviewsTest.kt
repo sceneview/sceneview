@@ -180,7 +180,8 @@ class DemoPreviewsTest {
 
     @Test
     fun `a demo without a capture leaves the card background visible`() {
-        val demo = ALL_DEMOS.first { it.id == "spatial-answer" }
+        val demo = ALL_DEMOS.first { it.id == "point-and-ask" }
+        assertTrue("pick a demo that is still Missing", DemoPreviews.previews[demo.id] is DemoPreviews.Preview.Missing)
         val observed = CopyOnWriteArrayList<Painter?>()
         composeRule.setContent {
             val painter = demo.previewPainter(dark = false)
