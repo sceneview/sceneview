@@ -5,6 +5,10 @@ import com.google.ar.core.HitResult
 import com.google.ar.core.Plane
 import com.google.ar.core.PointCloud
 import com.google.ar.core.Pose
+import io.github.sceneview.ar.internal.JsonLineFields.appendEscaped
+import io.github.sceneview.ar.internal.JsonLineFields.appendFloat
+import io.github.sceneview.ar.internal.JsonLineFields.integerToken
+import io.github.sceneview.ar.internal.JsonLineFields.stringField
 
 /**
  * JSON-lines wire format shared between the Kotlin and Swift Rerun bridges.
@@ -375,49 +379,11 @@ internal object RerunWireFormat {
         }
     }
 
-    private fun extractStringField(line: String, name: String): String? {
-        val key = "\"$name\":\""
-        val start = line.indexOf(key).takeIf { it >= 0 } ?: return null
-        val from = start + key.length
-        val sb = StringBuilder()
-        var i = from
-        while (i < line.length) {
-            val c = line[i]
-            if (c == '\\' && i + 1 < line.length) {
-                when (val next = line[i + 1]) {
-                    '"', '\\', '/' -> sb.append(next)
-                    'n' -> sb.append('\n')
-                    'r' -> sb.append('\r')
-                    't' -> sb.append('\t')
-                    'u' -> {
-                        if (i + 5 >= line.length) return null
-                        sb.append(line.substring(i + 2, i + 6).toInt(16).toChar())
-                        i += 4
-                    }
-                    else -> sb.append(next)
-                }
-                i += 2
-                continue
-            }
-            if (c == '"') return sb.toString()
-            sb.append(c)
-            i++
-        }
-        return null
-    }
+    private fun extractStringField(line: String, name: String): String? =
+        stringField(line, name, strictUnicode = false)
 
-    private fun extractIntField(line: String, name: String): Int? {
-        val key = "\"$name\":"
-        val start = line.indexOf(key).takeIf { it >= 0 } ?: return null
-        var i = start + key.length
-        // Skip whitespace
-        while (i < line.length && line[i].isWhitespace()) i++
-        val numStart = i
-        if (i < line.length && (line[i] == '-' || line[i] == '+')) i++
-        while (i < line.length && line[i].isDigit()) i++
-        if (numStart == i) return null
-        return line.substring(numStart, i).toIntOrNull()
-    }
+    private fun extractIntField(line: String, name: String): Int? =
+        integerToken(line, name)?.toIntOrNull()
 
     // ── Helpers ────────────────────────────────────────────────────────────
 
@@ -429,38 +395,5 @@ internal object RerunWireFormat {
         append("\",\"entity\":\"")
         appendEscaped(entity)
         append('"')
-    }
-
-    /**
-     * Writes a float as plain JSON number. Non-finite values (NaN/Infinity)
-     * would break the JSON line; we emit `0` instead so the line stays parseable.
-     * The Python sidecar treats tiny outliers as noise so clamping is safe.
-     */
-    private fun StringBuilder.appendFloat(f: Float) {
-        if (!f.isFinite()) {
-            append('0')
-            return
-        }
-        append(f)
-    }
-
-    /**
-     * Minimal JSON string escaper. Entity paths are developer-supplied so
-     * they may legitimately contain `/` — but never a `"` or control char
-     * under our conventions. Still, we escape defensively to avoid a single
-     * rogue id corrupting the wire format.
-     */
-    private fun StringBuilder.appendEscaped(s: String) {
-        for (c in s) {
-            when {
-                c == '"' -> append("\\\"")
-                c == '\\' -> append("\\\\")
-                c == '\n' -> append("\\n")
-                c == '\r' -> append("\\r")
-                c == '\t' -> append("\\t")
-                c.code < 0x20 -> append(String.format("\\u%04x", c.code))
-                else -> append(c)
-            }
-        }
     }
 }
