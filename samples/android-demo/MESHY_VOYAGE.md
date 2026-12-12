@@ -33,7 +33,7 @@ lead-in, the first replay image already satisfies the time requirement.
 At warp end the replay hit-tests at 55% of crop width and 62% of crop height. It
 tries a usable horizontal plane, then Instant Placement at 1.1 m on the same ray.
 The first landing pose and ring are ready on the cut. If the anchored camera is
-still unready at 0.5 s after warp, the capture closes with the end card. The
+still unready at 3 s after warp, the capture closes with the end card. The
 `MeshyVoyage` log gives replay time at orbit start, warp start and reveal, and the
 median and p95 intervals between submitted orbit frames. A reveal past 16 s logs
 a warning.

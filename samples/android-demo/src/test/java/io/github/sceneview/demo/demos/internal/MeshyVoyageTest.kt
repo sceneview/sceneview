@@ -83,9 +83,9 @@ class MeshyVoyageTest {
         val start = MeshyVoyage.AR_START
         assertEquals(MeshyVoyage.Handoff.Hold, MeshyVoyage.handoff(start - 0.001f, true, replayCapture = true))
         assertEquals(MeshyVoyage.Handoff.Hold, MeshyVoyage.handoff(start, false, replayCapture = true))
-        assertEquals(MeshyVoyage.Handoff.Reveal, MeshyVoyage.handoff(start + 0.499f, true, replayCapture = true))
-        assertEquals(MeshyVoyage.Handoff.Fallback, MeshyVoyage.handoff(start + 0.5f, false, replayCapture = true))
-        assertEquals(MeshyVoyage.Handoff.Fallback, MeshyVoyage.handoff(start + 0.5f, true, replayCapture = true))
+        assertEquals(MeshyVoyage.Handoff.Reveal, MeshyVoyage.handoff(start + 2.999f, true, replayCapture = true))
+        assertEquals(MeshyVoyage.Handoff.Fallback, MeshyVoyage.handoff(start + 3f, false, replayCapture = true))
+        assertEquals(MeshyVoyage.Handoff.Fallback, MeshyVoyage.handoff(start + 3f, true, replayCapture = true))
     }
 
     @Test

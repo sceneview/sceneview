@@ -10,7 +10,7 @@ internal object MeshyVoyage {
     const val WARP_SECONDS = 4f
     const val AR_START = ORBIT_END + WARP_SECONDS
     private const val WARP_HOLD_SECONDS = 6f
-    private const val REPLAY_WARP_HOLD_SECONDS = 0.5f
+    private const val REPLAY_WARP_HOLD_SECONDS = 3f // 4a: the anchored frame lands ~0.4 s after the anchor; the edit trims the hold
     private const val REPLAY_TARGET_SECONDS = 11.5f
     const val REPLAY_LATE_SECONDS = 16f
     const val CARD_SECONDS = 2f
