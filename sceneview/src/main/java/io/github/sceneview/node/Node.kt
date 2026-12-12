@@ -1113,11 +1113,11 @@ open class Node protected constructor(
      * destructions: [TransformManager] is a packed-array store that compacts on removal by
      * swapping the last live entity into the removed slot, which silently reindexes that one
      * other live entity's handle (creation only appends/copies in place and never reindexes
-     * an existing entity). [Engine.transformGeneration] is bumped every time any transform
-     * component is destroyed anywhere on this [engine] — including glTF asset teardown via
-     * [io.github.sceneview.loaders.ModelLoader.destroyModel], which bypasses [destroy] entirely
-     * — so comparing the snapshotted generation against the current one on every read detects a
-     * stale handle in O(1) and forces a fresh, correct lookup.
+     * an existing entity). Destroying a transform component on this [engine] increments
+     * [io.github.sceneview.TransformState.generation], including during glTF asset teardown via
+     * [io.github.sceneview.loaders.ModelLoader.destroyModel], which bypasses [destroy].
+     * Comparing the cached generation with the current one on every read detects a stale handle
+     * in O(1) and forces a fresh lookup.
      *
      * The other reindexing path is a transaction commit (gltfio's animator commits one on every
      * `applyAnimation`), which re-sorts the array whenever a destroy or a reparent left a child

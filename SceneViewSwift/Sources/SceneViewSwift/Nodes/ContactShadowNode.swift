@@ -160,10 +160,8 @@ public struct ContactShadowNode: @unchecked Sendable {
         entity.name = "contact-shadow"
         self.entity = entity
         self.plane = plane
-        if #available(iOS 18.0, macOS 15.0, visionOS 2.0, *) {
-            // A decal must not throw a real shadow of its own quad.
-            entity.components.set(DynamicLightShadowComponent(castsShadow: false))
-        }
+        // A decal must not throw a real shadow of its own quad.
+        entity.components.set(DynamicLightShadowComponent(castsShadow: false))
         size = [width, length]
         apply(ContactShadowComponent(
             context: context,

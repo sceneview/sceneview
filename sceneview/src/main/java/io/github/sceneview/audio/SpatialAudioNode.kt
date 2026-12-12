@@ -66,8 +66,7 @@ import io.github.sceneview.math.Position
  * @param autoPlay   Start playback immediately on first composition. Default `true`.
  * @param volume     Base linear gain in `[0f, 1f]` multiplied with the falloff curve.
  *                   Default `1f`.
- * @param pitch      Playback pitch / speed multiplier in `[0.5f, 2f]` (clamped). Default
- *                   `1f`. Requires API 23+ — silently no-op on older devices.
+ * @param pitch      Playback pitch and speed multiplier, clamped to `[0.5f, 2f]`. Defaults to `1f`.
  * @param apply      Imperative configuration on the underlying [AudioController]. Use it
  *                   to capture a reference for play / pause from outside the tree.
  * @param content    Optional child nodes — declared in a [NodeScope] like any other node.
@@ -221,5 +220,5 @@ fun setSpatialAudioListenerPose(
         Position(z = -1f)
     }
     val right = rightFromForwardUp(fwd, up)
-    SpatialAudioEngine.setListenerPose(position, fwd, right)
+    SpatialAudioEngine.setListenerPose(position, right)
 }

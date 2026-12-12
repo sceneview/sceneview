@@ -93,13 +93,13 @@ class SpatialAudioNodeTest {
         SpatialAudioEngine.register(recorder)
         setSpatialAudioListenerPose(
             position = Position(x = 0f),
-            forward = Position(z = -1f),
+            forward = Position(x = 2f),
             up = Position(y = 1f),
         )
         val right = recorder.lastRight!!
-        assertEquals(1f, right.x, 1e-4f)
+        assertEquals(0f, right.x, 1e-4f)
         assertEquals(0f, right.y, 1e-4f)
-        assertEquals(0f, right.z, 1e-4f)
+        assertEquals(1f, right.z, 1e-4f)
     }
 
     // ── SpatialAudioEngine lifecycle ──────────────────────────────────────────────────
@@ -107,7 +107,6 @@ class SpatialAudioNodeTest {
     @Test fun registerPushesCurrentListenerImmediately() {
         SpatialAudioEngine.setListenerPose(
             position = Position(x = 7f),
-            forward = Position(z = -1f),
             right = Position(x = 1f),
         )
         val recorder = RecordingTarget()
@@ -138,7 +137,6 @@ class SpatialAudioNodeTest {
         SpatialAudioEngine.register(b)
         SpatialAudioEngine.setListenerPose(
             position = Position(x = 3f),
-            forward = Position(z = -1f),
             right = Position(x = 1f),
         )
         assertEquals(3f, a.lastPosition!!.x, 1e-4f)
@@ -182,7 +180,6 @@ class SpatialAudioNodeTest {
         SpatialAudioEngine.register(a)
         SpatialAudioEngine.setListenerPose(
             position = Position(x = 100f),
-            forward = Position(z = -1f),
             right = Position(x = 1f),
         )
         SpatialAudioEngine.resetForTest()
@@ -203,17 +200,14 @@ class SpatialAudioNodeTest {
     private class RecordingTarget : AudioListenerTarget {
         var updateCount = 0
         var lastPosition: Position? = null
-        var lastForward: Position? = null
         var lastRight: Position? = null
 
         override fun updateFromListener(
             listenerPosition: Position,
-            listenerForward: Position,
             listenerRight: Position
         ) {
             updateCount++
             lastPosition = listenerPosition
-            lastForward = listenerForward
             lastRight = listenerRight
         }
     }

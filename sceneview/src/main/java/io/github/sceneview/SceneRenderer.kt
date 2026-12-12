@@ -88,13 +88,7 @@ class SceneRenderer(
      */
     @Suppress("DEPRECATION")
     val maxRefreshRate: Float?
-        get() = display?.let { d ->
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                d.supportedModes?.maxOfOrNull { it.refreshRate }
-            } else {
-                d.refreshRate
-            }
-        }
+        get() = display?.supportedModes?.maxOfOrNull { it.refreshRate }
 
     /**
      * The refresh rate the display is running at **right now**, or `null` before attachment.
@@ -520,15 +514,10 @@ class SceneRenderer(
             votableSurfaceRef.set(null)
             votedFrameRate = 0f
             onSurfaceDestroyed?.invoke()
-            // Detach the DisplayHelper (unregisters its display-changed listener) BEFORE
-            // destroying the swap chain and flushAndWait(). Destroying the surface makes an
-            // adaptive-refresh display switch its refresh rate back, posting a display-changed
-            // event onto the main-thread queue; flushAndWait() then blocks the main thread so
-            // that queued event is delivered only after detach() has nulled the DisplayHelper's
-            // renderer, NPEing inside Filament's DisplayHelper.updateDisplayInfo — a race that
-            // is unfixed in the pinned Filament 1.71.5 (google/filament#9352, fixed upstream in
-            // 1.71.6). Unregistering the listener first (as SceneView 2.3.0 did) closes the
-            // window. (#2709)
+            // Surface teardown can trigger a refresh-rate change. Unregister the display listener
+            // before destroying the swap chain and waiting for the engine, so the queued
+            // display-changed event never reaches a detached DisplayHelper (#2709,
+            // google/filament#9352).
             displayHelper?.detach()
             // UiHelper calls this twice when a TextureView leaves: once from
             // onSurfaceTextureDestroyed, then again from detach() when the scene is disposed.
