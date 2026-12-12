@@ -134,10 +134,7 @@
     "links": [
       {
         "name": "Vocable",
-        "url": "https://github.com/willowtreeapps/vocable-android/blob/main/gradle/libs.versions.toml",
-        "logo": "/assets/brand/used-in/vocable-logo.png",
-        "logoWidth": 2048,
-        "logoHeight": 2048
+        "url": "https://github.com/willowtreeapps/vocable-android/blob/main/gradle/libs.versions.toml"
       }
     ]
   },
