@@ -143,11 +143,11 @@ internal data class SnapshotKey(
  * [snapshot], [ModelThumbnailState.Failed] in Compose, a warning under the `ModelSnapshot` tag, and
  * nothing cached — when the model cannot be loaded, when its box is empty or not finite, when its
  * positions are quantized as normalized integers (`KHR_mesh_quantization`, `gltfpack -cc`: gltfio
- * reports their box about 32767 times too large), when the image comes out fully transparent, or
- * when the render times out — the GPU backend executing nothing for 30 s, or a frame it executed
- * never reaching the image. A backend that is merely slow (shader compilation on a cold or loaded
- * emulator) only delays the image. A whole set (ground, sky dome) is framed whole, so its subject comes
- * out tiny: thumbnail single objects.
+ * reports their box about 32767 times too large), when the image comes out fully transparent,
+ * when a GPU fence fails, or when the render times out — the backend fails to catch up within
+ * 30 s, or a frame it executed never reaches the image. A backend that is merely slow (shader
+ * compilation on a cold or loaded emulator) only delays the image. A whole set (ground, sky dome)
+ * is framed whole, so its subject comes out tiny: thumbnail single objects.
  *
  * Its rendering has run in tests on arm64 emulators only. On an x86_64 API 30 emulator with
  * SwiftShader, the test process died once at the first render; the cause is undiagnosed.
@@ -405,7 +405,7 @@ class ModelSnapshot @MainThread constructor(
     private suspend fun render(key: SnapshotKey): SnapshotResult {
         // Its own main-thread turn, never the caller's (a grid's first frame), and nothing queued
         // behind the previous request's GPU work.
-        if (!awaitBackend()) return SnapshotResult.Failed(BACKEND_BEHIND)
+        awaitBackend().failureReason?.let { return SnapshotResult.Failed(it) }
         if (!isAlive) return SnapshotResult.Failed(SNAPSHOT_DESTROYED)
         val modelLoader = sharedModelLoader ?: ownModelLoader ?: run {
             val built = ModelLoader(engine, appContext).also { ownModelLoader = it }
@@ -446,13 +446,17 @@ class ModelSnapshot @MainThread constructor(
             // loader stops the wait before its next updateLoad(). Each pass waits for the backend
             // to take in what the previous one uploaded, so a texture upload never waits for room
             // in a full command stream on the main thread.
-            val texturesReady = withTimeoutOrNull(TEXTURE_TIMEOUT_MS) {
+            val textureWait = withTimeoutOrNull(TEXTURE_TIMEOUT_MS) {
                 while (interruption() == null && modelLoader.isLoading) {
                     modelLoader.updateLoad()
-                    awaitBackend()
+                    val wait = awaitBackend()
+                    if (wait.failureReason != null) return@withTimeoutOrNull wait
                 }
-            } != null
+                FenceAwaitResult.REACHED
+            }
             interruption()?.let { return SnapshotResult.Failed(it) }
+            textureWait?.failureReason?.let { return SnapshotResult.Failed(it) }
+            val texturesReady = textureWait != null
             if (!texturesReady) Log.w(TAG, "${key.fileLocation}: textures still loading after $TEXTURE_TIMEOUT_MS ms")
             // Skinned models: pose the skin once, at rest.
             runCatching { model.instance?.animator?.updateBoneMatrices() }
@@ -549,7 +553,7 @@ class ModelSnapshot @MainThread constructor(
         val target = captureTarget(width, height)
         // The swap chain just made, this model's uploads, an earlier request's frames: executed
         // first, so the timeouts below measure this capture and not a backlog.
-        if (!awaitBackend()) return CapturedFrame(null, BACKEND_BEHIND)
+        awaitBackend().failureReason?.let { return CapturedFrame(null, it) }
         if (!isAlive) return null
         // Frames of an abandoned request may still be on their way: let them land first.
         val drained = withTimeoutOrNull(CAPTURE_TIMEOUT_MS) {
@@ -579,7 +583,7 @@ class ModelSnapshot @MainThread constructor(
                     // seconds on an emulator. That wait is the backend's, never the main thread's,
                     // and it is not counted against the capture timeout below: the frame is
                     // awaited once the backend has executed it.
-                    if (!awaitBackend()) return CapturedFrame(null, BACKEND_BEHIND)
+                    awaitBackend().failureReason?.let { return CapturedFrame(null, it) }
                     if (!isAlive) return null
                     deadline = SystemClock.uptimeMillis() + FRAME_BUDGET_MS
                 } else if (SystemClock.uptimeMillis() > deadline) {
@@ -605,26 +609,20 @@ class ModelSnapshot @MainThread constructor(
     }
 
     /**
-     * Suspends until the backend has executed everything queued so far ([awaitFence]): `false`
-     * when it has not after [BACKEND_TIMEOUT_MS]. Never blocks the main thread: the fence is
-     * polled with a zero timeout, after one flush that sends it to the backend.
+     * Waits for the backend to execute everything queued so far ([awaitFence]). Polls with a zero
+     * timeout after one flush. A fence failure or timeout ends the render with a warning from the
+     * queue. A gone engine is handled by the render's lifetime checks.
      */
     @MainThread
-    private suspend fun awaitBackend(): Boolean = awaitFence(
-        createFence = {
-            if (!engine.isValid) null
-            else runCatching { engine.createFence().also { engine.flush() } }.getOrNull()
-        },
-        isReached = { fence ->
-            !engine.isValid ||
-                runCatching { fence.wait(Fence.Mode.DONT_FLUSH, 0L) }.getOrNull() != Fence.FenceStatus.TIMEOUT_EXPIRED
-        },
-        destroyFence = { fence -> if (engine.isValid) runCatching { engine.destroyFence(fence) } },
+    private suspend fun awaitBackend(): FenceAwaitResult = awaitFence(
+        isEngineValid = { engine.isValid },
+        createFence = { engine.createFence() },
+        flush = { engine.flush() },
+        pollFence = { fence -> fence.wait(Fence.Mode.DONT_FLUSH, 0L) },
+        destroyFence = { fence -> runCatching { engine.destroyFence(fence) } },
         pollMs = FRAME_MS,
         timeoutMs = BACKEND_TIMEOUT_MS,
-    ).also { caughtUp ->
-        if (!caughtUp) Log.w(TAG, "The GPU backend did not catch up within $BACKEND_TIMEOUT_MS ms")
-    }
+    )
 
     @MainThread
     private fun captureTarget(width: Int, height: Int): CaptureTarget {
@@ -785,7 +783,6 @@ class ModelSnapshot @MainThread constructor(
         private const val WARMUP_FRAMES = 1
         private const val TAG = SNAPSHOT_TAG
         private const val LOADER_DESTROYED = SNAPSHOT_LOADER_DESTROYED
-        private const val BACKEND_BEHIND = SNAPSHOT_BACKEND_BEHIND
 
         /**
          * How long the renderer may keep refusing frames. It skips while the GPU is behind, which
@@ -801,7 +798,7 @@ class ModelSnapshot @MainThread constructor(
         /**
          * How long one step may wait for the backend to execute what it queued. A first use of
          * the ubershaders compiles their programs there: seconds on an emulator, more on one
-         * that shares its host with a build. Only a backend stuck for this long fails a request.
+         * that shares its host with a build.
          */
         private const val BACKEND_TIMEOUT_MS = 30_000L
     }
