@@ -13,7 +13,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
@@ -22,6 +27,8 @@ import io.github.sceneview.ar.ARCameraPermissionRecovery
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.ui.ArLauncherScreen
+import io.github.sceneview.demo.ui.AR_LAUNCHER_HINT_TAG
+import io.github.sceneview.demo.ui.home.HomeTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -129,32 +136,46 @@ class ArDemoPermissionGateComposeTest {
     }
 
     @Test
-    fun `launcher leads with settings and keeps a secondary request after an ambiguous answer`() {
-        var requests = 0
+    fun `launcher waits for a demo tap after an ambiguous permission answer`() {
+        var opened: String? = null
         var settingsOpened = 0
-        var sessionsStarted = 0
         composeRule.setContent {
             SceneViewDemoTheme {
                 ArLauncherScreen(
                     availability = ArCoreApk.Availability.SUPPORTED_INSTALLED,
                     cameraGranted = false,
                     cameraRecovery = ARCameraPermissionRecovery.SettingsWithRequest,
-                    onRequestCamera = { requests++ },
                     onOpenSettings = { settingsOpened++ },
-                    onStartArSession = { sessionsStarted++ },
+                    onArDemoClick = { opened = it },
+                )
+            }
+        }
+        composeRule.onNodeWithText(app.getString(R.string.ar_tab_camera_hint)).assertIsDisplayed()
+        composeRule.onNodeWithText(app.getString(R.string.ar_permission_open_settings)).assertDoesNotExist()
+        composeRule.onNodeWithText(app.getString(R.string.ar_permission_allow)).assertDoesNotExist()
+        composeRule.onNodeWithTag(HomeTestTags.row("ar-placement")).performClick()
+        assertEquals("ar-placement", opened)
+        assertEquals(0, settingsOpened)
+    }
+
+    @Test
+    fun `permanently denied camera offers an inline settings link`() {
+        var settingsOpened = 0
+        composeRule.setContent {
+            SceneViewDemoTheme {
+                ArLauncherScreen(
+                    availability = ArCoreApk.Availability.SUPPORTED_INSTALLED,
+                    cameraGranted = false,
+                    cameraRecovery = ARCameraPermissionRecovery.Settings,
+                    onOpenSettings = { settingsOpened++ },
                     onArDemoClick = {},
                 )
             }
         }
-        val settingsButton = composeRule.onNodeWithText(app.getString(R.string.ar_permission_open_settings))
-        val requestButton = composeRule.onNodeWithText(app.getString(R.string.ar_permission_allow))
-        assertTrue(settingsButton.getUnclippedBoundsInRoot().bottom <= requestButton.getUnclippedBoundsInRoot().top)
-        settingsButton.performClick()
+        composeRule.onNodeWithText(app.getString(R.string.ar_tab_camera_hint), substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText(app.getString(R.string.ar_permission_required_title)).assertDoesNotExist()
+        clickStatusLink(app.getString(R.string.ar_permission_open_settings))
         assertEquals(1, settingsOpened)
-        assertEquals(0, requests)
-        requestButton.performClick()
-        assertEquals(1, requests)
-        assertEquals(0, sessionsStarted)
     }
 
     @Test
@@ -166,18 +187,28 @@ class ArDemoPermissionGateComposeTest {
                     availability = ArCoreApk.Availability.UNKNOWN_ERROR,
                     cameraGranted = false,
                     cameraRecovery = ARCameraPermissionRecovery.Request,
-                    onRequestCamera = {},
                     onOpenSettings = {},
-                    onStartArSession = {},
                     onArDemoClick = {},
                     onCheckAgain = { checks++ },
                 )
             }
         }
-        composeRule.onNodeWithText(app.getString(R.string.ar_status_unknown_error)).assertIsDisplayed()
+        composeRule.onNodeWithText(app.getString(R.string.ar_status_unknown_error), substring = true).assertIsDisplayed()
         composeRule.onNodeWithText(app.getString(R.string.ar_cta_grant_camera)).assertDoesNotExist()
-        composeRule.onNodeWithText(app.getString(R.string.ar_check_again)).performClick()
+        clickStatusLink(app.getString(R.string.ar_check_again))
         assertEquals(1, checks)
+    }
+
+    /** Tap the inline annotation, rather than treating the entire hint as a button. */
+    private fun clickStatusLink(label: String) {
+        val layouts = mutableListOf<TextLayoutResult>()
+        val hint = composeRule.onNodeWithTag(AR_LAUNCHER_HINT_TAG)
+        hint.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        val offset = layout.layoutInput.text.text.indexOf(label)
+        assertTrue("Inline link is absent: $label", offset >= 0)
+        val point = layout.getBoundingBox(offset).center
+        hint.performTouchInput { click(point) }
     }
 
     private fun setGate(enabled: Boolean = true) {

@@ -3,9 +3,11 @@ package io.github.sceneview.demo.demos
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -39,11 +42,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.Scene
 import io.github.sceneview.CinematicCameraProfile
@@ -51,25 +63,31 @@ import io.github.sceneview.CinematicHero
 import io.github.sceneview.DimensionMarks
 import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneScope
+import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.placement.extentScaledTo
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.demos.internal.DemoSubjects
+import io.github.sceneview.demo.demos.internal.PRODUCT_PAGE_VISIBLE_FRACTION
+import io.github.sceneview.demo.demos.internal.ProductPageDimensionsFraming
+import io.github.sceneview.demo.demos.internal.productPageDimensionsFraming
 import io.github.sceneview.demo.demos.internal.productPageHeroRadius
-import io.github.sceneview.demo.demos.internal.productPageLabelScale
 import io.github.sceneview.demo.demos.internal.productPageMarkColors
 import io.github.sceneview.demo.demos.internal.productPagePlacement
 import io.github.sceneview.demo.demos.internal.productPageVariantLabel
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.theme.themedStageChrome
+import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Scale
 import io.github.sceneview.model.animationEnvelope
 import io.github.sceneview.model.model
 import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.node.Node
+import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.toAabb
 import kotlinx.coroutines.launch
@@ -89,12 +107,13 @@ fun ProductPageDemo(onBack: () -> Unit) {
     var modelState by remember { mutableStateOf<ModelLoadState?>(null) }
     val instance = (modelState as? ModelLoadState.Ready)?.instance
     val size = remember(instance) { instance?.extentScaledTo(productSubject.realSizeMetres) }
+    val bounds = remember(instance) { instance?.model?.restPoseBoundingBox?.toAabb() }
     val envelope = remember(instance) { instance?.model?.animationEnvelope() }
     val variants = remember(instance) { instance?.materialVariantNames.orEmpty().toList() }
     val motion = LocalMotionEnabled.current
     // Infinity yields zero idle angular speed; scrolling still drives CinematicHero's camera.
-    val profile = remember(motion, showDimensions) {
-        if (motion && !showDimensions) ProductPageProfile
+    val profile = remember(motion) {
+        if (motion) ProductPageProfile
         else ProductPageProfile.copy(secondsPerRevolution = Float.POSITIVE_INFINITY, elevationBobDegrees = 0f)
     }
     val cmFormat = stringResource(R.string.product_page_cm)
@@ -115,22 +134,30 @@ fun ProductPageDemo(onBack: () -> Unit) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).background(MaterialTheme.colorScheme.background)) {
             val heroHeight = minOf(420.dp, maxHeight * 0.6f)
             val aspect = (maxWidth / heroHeight).toDouble()
-            val radius = remember(envelope, aspect, showDimensions) {
-                envelope?.let { productPageHeroRadius(it, aspect, productSubject.realSizeMetres, showDimensions) }
+            val radius = remember(envelope, aspect) {
+                envelope?.let { productPageHeroRadius(it, aspect, productSubject.realSizeMetres) }
                     ?: productSubject.realSizeMetres
             }
-            val labelScale = productPageLabelScale(radius, productSubject.realSizeMetres,
-                heroHeight.value, LocalDensity.current.fontScale)
-            val ground = themedStageChrome().ground
-            // CinematicHero has no animated reframe API; apply the new radius directly.
-            // CinematicHero fades its backdrop and scene into the page painted underneath.
-            CinematicHero(listState = listState, height = heroHeight, profile = profile, contentRadius = radius,
-                backdrop = Brush.verticalGradient(listOf(ground, ground))) {
-                ProductPageHero(
-                    variant = variant, showDimensions = showDimensions, format = centimetres,
-                    labelScale = labelScale,
-                    onLoadState = { modelState = it },
-                )
+            val fontScale = LocalDensity.current.fontScale
+            // Retain the original cool stage ground rather than Atelier's warm surfaceDim.
+            val ground = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f)
+                StageChrome.Media.ground else StageChrome.Light.ground
+            if (showDimensions) {
+                val dimensions = remember(bounds, aspect, heroHeight, fontScale) {
+                    val normalisedSize = bounds?.let(::productPagePlacement)?.size ?: Position(1f, 0.5f, 0.4f)
+                    productPageDimensionsFraming(normalisedSize, aspect, productSubject.realSizeMetres,
+                        heroHeight.value, fontScale)
+                }
+                // CinematicHero has no initial azimuth/target API. A demo-owned SceneView uses
+                // its public camera API to park at three quarters and centre above the fade.
+                ProductPageDimensionsHero(listState, heroHeight, ground, dimensions) {
+                    ProductPageHero(variant, true, centimetres, dimensions.labelScale) { modelState = it }
+                }
+            } else {
+                CinematicHero(listState = listState, height = heroHeight, profile = profile, contentRadius = radius,
+                    backdrop = Brush.verticalGradient(listOf(ground, ground))) {
+                    ProductPageHero(variant, false, centimetres, 1.25f) { modelState = it }
+                }
             }
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
                 // Must stay transparent and first: all hero drags belong to the list.
@@ -162,6 +189,43 @@ fun ProductPageDemo(onBack: () -> Unit) {
     }
 }
 
+/** Parked dimensions share the hero's spacer, fade and scroll parallax, with no idle camera loop. */
+@Composable
+private fun ProductPageDimensionsHero(
+    listState: LazyListState, height: Dp, ground: Color, framing: ProductPageDimensionsFraming,
+    content: @Composable SceneScope.() -> Unit,
+) {
+    val engine = rememberEngine()
+    val camera = rememberCameraNode(engine)
+    SideEffect {
+        // Keep the lens used by the point fit on the actual contentPadding viewport.
+        camera.focalLength = framing.focalLengthMm
+        camera.position = framing.fit.eye
+        camera.lookAt(framing.fit.target, smooth = false)
+    }
+    Box(Modifier.fillMaxSize().clipToBounds().clearAndSetSemantics { }) {
+        Box(Modifier.fillMaxWidth().height(height).graphicsLayer {
+            val info = listState.layoutInfo
+            val spacer = info.visibleItemsInfo.firstOrNull { it.index == 0 }
+            alpha = if (spacer == null) 0f else 1f
+            val top = spacer?.let { (it.offset - info.viewportStartOffset).toFloat() } ?: 0f
+            translationY = top + listState.firstVisibleItemScrollOffset * 0.4f
+            clip = true
+            compositingStrategy = CompositingStrategy.Offscreen
+        }.background(ground).drawWithContent {
+            drawContent()
+            drawRect(Brush.verticalGradient(PRODUCT_PAGE_VISIBLE_FRACTION to Color.Black,
+                1f to Color.Transparent), blendMode = BlendMode.DstIn)
+        }) {
+            SceneView(modifier = Modifier.fillMaxSize(), engine = engine, cameraNode = camera,
+                surfaceType = SurfaceType.TextureSurface, isOpaque = false,
+                cameraManipulator = null, onGestureListener = null, autoCenterContent = false,
+                contentPadding = PaddingValues(bottom = height * (1f - PRODUCT_PAGE_VISIBLE_FRACTION)),
+                content = content)
+        }
+    }
+}
+
 internal fun openProductPageInAr(displayName: String) {
     DemoSettings.openedModelSizeMeters = null
     DemoSettings.openedModelDisplayName = null
@@ -169,7 +233,7 @@ internal fun openProductPageInAr(displayName: String) {
     DemoSettings.requestedRoute = "demo/ar-placement?model=${productSubject.assetPath}"
 }
 
-/** Content uses CinematicHero's own engine and loaders, so no second renderer is allocated. */
+/** Content uses the active hero's engine and loaders; only one scene is composed at a time. */
 @Composable
 private fun SceneScope.ProductPageHero(
     variant: String?, showDimensions: Boolean, format: (Float) -> String, labelScale: Float,
@@ -186,8 +250,7 @@ private fun SceneScope.ProductPageHero(
     val cameraPosition = remember { Position() }
     val facing: () -> Position = remember {
         {
-            // Same attached-view camera lookup as SplatNode; coordinates stay in world space
-            // even when CinematicHero auto-centres the model and marks together.
+            // Same attached-view camera lookup as SplatNode, in world space.
             root?.collisionSystem?.view?.camera?.getPosition(cameraScratch)?.let { eye ->
                 cameraPosition.x = eye[0].toFloat()
                 cameraPosition.y = eye[1].toFloat()
@@ -209,9 +272,8 @@ private fun SceneScope.ProductPageHero(
         }
     }
     if (showDimensions && placement != null) key(labelScale) {
-        // A scene-root sibling re-arms CinematicHero's auto-centre pass when marks appear or
-        // their text size changes. Its union now includes the right-hand tags, rather than
-        // retaining the shoe-only pivot latched before the nested marks were added.
+        // Recreate SDK tags when their geometry scale changes; the parked camera already fits
+        // their union, so this scene keeps the bottom-centred product frame (no auto-centring).
         Node(scale = Scale(productSubject.realSizeMetres)) {
             DimensionMarks(size = placement.size, labels = placement.size * productSubject.realSizeMetres,
                 format = format, labelScale = labelScale, facing = facing,

@@ -36,7 +36,7 @@ class HomeCatalogueContractTest {
             }
             assertFalse("$path makes the card surface translucent", card.substringBefore("internal fun StatusChip").contains("surfaceContainer.copy(alpha"))
         }
-        assertTrue("AR must share the demo card", read("ui/ArViewTab.kt").contains("DemoMediaCard("))
+        assertTrue("AR must share the catalogue row", read("ui/ArViewTab.kt").contains("DemoListRow("))
     }
 
     @Test
