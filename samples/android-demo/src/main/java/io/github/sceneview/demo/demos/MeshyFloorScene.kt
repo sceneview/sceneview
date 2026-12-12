@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -21,6 +22,7 @@ import com.google.android.filament.Engine
 import com.google.android.filament.LightManager
 import com.google.android.filament.Renderer
 import com.google.ar.core.Anchor
+import com.google.ar.core.Camera
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
 import com.google.ar.core.HitResult
@@ -30,10 +32,13 @@ import com.google.ar.core.Pose
 import com.google.ar.core.TrackingState
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.ar.ARCoreAvailability
+import io.github.sceneview.ar.ARDefaultCameraNode
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.UsableSurfacePolicy
 import io.github.sceneview.ar.ViewportProjection
 import io.github.sceneview.ar.arcore.createAnchorOrNull
+import io.github.sceneview.ar.node.ARCameraNode
+import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.ar.rememberAREnvironment
 import io.github.sceneview.ar.rememberHostLifecycle
 import io.github.sceneview.demo.ARCameraInitScrim
@@ -42,7 +47,6 @@ import io.github.sceneview.demo.demos.internal.MeshyCaptureFrame
 import io.github.sceneview.demo.demos.internal.MeshyGlow
 import io.github.sceneview.demo.demos.internal.MeshyGlowNode
 import io.github.sceneview.demo.demos.internal.MeshyVoyage
-import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.math.Direction
@@ -58,6 +62,8 @@ import io.github.sceneview.rememberARView
 import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberRenderer
 import io.github.sceneview.toAabb
+import io.github.sceneview.utils.worldToScreen
+import java.io.File
 import java.util.Locale
 
 /** Camera-only AR stage; usable horizontal planes first, then a persistent instant anchor. */
@@ -66,10 +72,13 @@ internal fun MeshyFloorScene(
     engine: Engine, modelLoader: ModelLoader, materialLoader: MaterialLoader,
     models: List<ModelInstance>, glow: MeshyGlow?, sinceLanding: Float,
     landingDuration: Float, waveDuration: Float, capture: Boolean, captureFrame: MeshyCaptureFrame?,
-    viewportWidth: Int, viewportHeight: Int, allowTapPlacement: Boolean, warpStartedAtMillis: Long,
+    viewportWidth: Int, viewportHeight: Int, warpEnded: Boolean,
+    playback: File?, replayClock: MeshyVoyage.ReplayClock?, onReplayReady: () -> Unit,
+    stageStartedAtMillis: Long,
     onRevealFrame: (Long) -> Unit, onPlacement: (Boolean) -> Unit, onRunning: (Boolean) -> Unit,
     onUnavailable: (Boolean) -> Unit, onCameraResumed: () -> Unit,
 ) {
+    val replayCapture = replayClock != null
     var anchor by remember { mutableStateOf<Anchor?>(null) }
     var layout by remember { mutableStateOf<MeshyVoyage.FloorLayout?>(null) }
     var beaconPlaced by remember { mutableStateOf(false) }
@@ -83,6 +92,9 @@ internal fun MeshyFloorScene(
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val cameraImages = remember { MeshyVoyage.CameraImages() }
     val view = rememberARView(engine)
+    val cameraNode = rememberARCameraNode(engine) {
+        if (replayCapture) MeshyReplayCameraNode(engine) else ARDefaultCameraNode(engine)
+    }
     // Voyage is a showcase: keep neutral reflections and a readable white suit even in an
     // evening room. A fixed IBL and key/fill below affect models, not the camera background.
     val environment = rememberAREnvironment(engine) { indirectLight?.intensity = 25_000f }
@@ -91,8 +103,6 @@ internal fun MeshyFloorScene(
     }
     val renderer = rememberRenderer(engine)
     val renderedFrames = remember(renderer) { Array(3) { Renderer.FrameInfo() } }
-    // Debug builds replay a recorded room (`--es ar_playback_file <path>`) for a phone on a stand.
-    val playback = rememberArPlaybackDataset()
     val explorer = models.getOrNull(0)
     val beacon = models.getOrNull(1)
     val explorerScale = remember(explorer) {
@@ -112,9 +122,15 @@ internal fun MeshyFloorScene(
         }
     }
     val assetsReady = explorer != null && beacon != null && glow != null
-    fun logWarpEvent(event: String) {
-        val seconds = (SystemClock.elapsedRealtime() - warpStartedAtMillis) / 1_000.0
-        Log.i("MeshyVoyage", String.format(Locale.ROOT, "%s at %.3f s since warp start", event, seconds))
+    fun logFloorEvent(event: String) {
+        val replaySeconds = replayClock?.elapsedSeconds
+        val message = if (replaySeconds != null) {
+            String.format(Locale.ROOT, "%s at %.3f s into replay", event, replaySeconds)
+        } else {
+            val seconds = (SystemClock.elapsedRealtime() - stageStartedAtMillis) / 1_000.0
+            String.format(Locale.ROOT, "%s at %.3f s since warp start", event, seconds)
+        }
+        Log.i("MeshyVoyage", message)
     }
 
     fun place(hit: HitResult, frame: Frame): Boolean {
@@ -126,12 +142,12 @@ internal fun MeshyFloorScene(
         val floor = MeshyVoyage.floorLayout(back[0], back[2], right[0], right[2], camera[0], camera[2], capture)
         val staged = if (capture && captureFrame != null) {
             framedBeacon(frame, hit.hitPose, floor, captureFrame, viewportWidth, viewportHeight)
-                ?: return false
+                ?: if (replayCapture) floor else return false
         } else floor
         val placed = hit.createAnchorOrNull() ?: return false
         layout = staged
         anchor = placed
-        logWarpEvent("AR anchor created")
+        logFloorEvent("AR anchor created")
         onPlacement(true)
         return true
     }
@@ -150,19 +166,48 @@ internal fun MeshyFloorScene(
             .firstOrNull()?.let { place(it, frame) } == true
     }.getOrDefault(false)
 
-    fun autoPlace(frame: Frame, crop: MeshyCaptureFrame) {
+    fun autoPlace(frame: Frame, crop: MeshyCaptureFrame, placement: MeshyVoyage.CapturePlacement) {
         val x = crop.x(MeshyVoyage.LANDING_SCREEN_X)
         val y = crop.y(MeshyVoyage.LANDING_SCREEN_Y)
         if (floorHit(frame, x, y)?.let { place(it, frame) } == true) return
-        // Search the parquet near the capture ray. A full-window plane centre can sit on
-        // the door side of the crop or put the beacon outside the recorded image.
-        for ((dx, dy) in NEARBY_FLOOR_RAYS) {
-            val hit = floorHit(frame, crop.x(MeshyVoyage.LANDING_SCREEN_X + dx),
-                crop.y(MeshyVoyage.LANDING_SCREEN_Y + dy))
-            if (hit != null && place(hit, frame)) return
+        if (!replayCapture) {
+            for ((dx, dy) in NEARBY_FLOOR_RAYS) {
+                val hit = floorHit(frame, crop.x(MeshyVoyage.LANDING_SCREEN_X + dx),
+                    crop.y(MeshyVoyage.LANDING_SCREEN_Y + dy))
+                if (hit != null && place(hit, frame)) return
+            }
         }
-        if (MeshyVoyage.instantPlacementDue(trackingMillis)) {
+        if (placement == MeshyVoyage.CapturePlacement.PlaneOrInstant) {
             instantPlacement(frame, x, y)
+        }
+    }
+
+    fun poseExplorer() {
+        if (poseTime < 0f || explorer == null || clipIndex == null) return
+        val animator = explorer.animator
+        val duration = animator.getAnimationDuration(clipIndex).coerceAtLeast(0.1f)
+        val localTime = if (clip == "Idle" || clip == "Casual_Walk") clipTime % duration else minOf(clipTime, duration)
+        animator.applyAnimation(clipIndex, localTime)
+        animator.updateBoneMatrices()
+    }
+
+    fun updateRing() {
+        glow?.ringMaterial?.setParameter("intensity", if (anchor == null) 0f else
+            (1f - (poseTime - landingDuration) / 1.2f).coerceIn(0f, 1f))
+    }
+
+    val onReplayPerformanceFrame by rememberUpdatedState<(Pose) -> Unit> { anchorPose ->
+        poseExplorer()
+        updateRing()
+        val floor = layout
+        if (!beaconPlaced && floor != null && captureFrame != null &&
+            MeshyVoyage.beaconDue(sinceLanding, landingDuration, waveDuration)) {
+            // Project through the rendered camera and anchor poses, which remain valid after EOF.
+            layout = MeshyVoyage.captureBeacon(floor, captureFrame) { x, y, z ->
+                val world = anchorPose.transformPoint(floatArrayOf(x, y, z))
+                view.worldToScreen(Position(world[0], world[1], world[2]))?.let { it.x to it.y }
+            } ?: floor
+            beaconPlaced = true
         }
     }
 
@@ -181,7 +226,7 @@ internal fun MeshyFloorScene(
                 withFrameNanos {
                     val now = SystemClock.uptimeMillis()
                     val tracking = cameraTracking && cameraImages.isFresh(now)
-                    if (capture && anchor == null) {
+                    if (capture && !replayCapture && anchor == null) {
                         trackingMillis = MeshyVoyage.trackingMillis(trackingMillis, now - previous, wasTracking && tracking)
                     }
                     previous = now
@@ -195,7 +240,7 @@ internal fun MeshyFloorScene(
         modifier = Modifier.fillMaxSize(),
         lifecycle = rememberHostLifecycle(), engine = engine, modelLoader = modelLoader,
         materialLoader = materialLoader, view = view, renderer = renderer, surfaceType = SurfaceType.TextureSurface,
-        environment = environment, mainLightNode = null, fillLightNode = null,
+        environment = environment, cameraNode = cameraNode, mainLightNode = null, fillLightNode = null,
         emissiveFollowsLightEstimate = false,
         playbackDataset = playback,
         planeRenderer = !capture && anchor == null,
@@ -212,26 +257,41 @@ internal fun MeshyFloorScene(
             cameraTracking = false
             onCameraResumed()
         },
-        onSessionUpdated = { session, frame ->
-            latestFrame = frame
-            cameraTracking = frame.camera.trackingState == TrackingState.TRACKING
+        onSessionUpdated = frameUpdate@{ session, frame ->
+            val replayStatus = if (replayCapture) session.playbackStatus else null
+            if (replayStatus == PlaybackStatus.NONE || replayStatus == PlaybackStatus.IO_ERROR) {
+                if (!sessionFailed) Log.w("MeshyVoyage", "Replay camera unavailable ($replayStatus)")
+                sessionFailed = true
+                cameraTracking = false
+                onUnavailable(true)
+                return@frameUpdate
+            }
+            if (replayStatus == PlaybackStatus.OK && replayClock != null) {
+                val wasReady = MeshyVoyage.replayOrbitReady(replayClock.elapsedSeconds)
+                replayClock.observe(frame.timestamp)
+                if (!wasReady && MeshyVoyage.replayOrbitReady(replayClock.elapsedSeconds)) onReplayReady()
+            }
+            if (!capture) latestFrame = frame
+            cameraTracking = replayStatus != PlaybackStatus.FINISHED &&
+                frame.camera.trackingState == TrackingState.TRACKING
             if (cameraTracking) {
                 if (!trackingLogged) {
                     trackingLogged = true
                     val source = if (session.playbackStatus == PlaybackStatus.NONE) "live" else "replay"
-                    logWarpEvent("AR camera reached TRACKING ($source)")
+                    logFloorEvent("AR camera reached TRACKING ($source)")
                 }
                 cameraImages.observe(frame.timestamp, SystemClock.uptimeMillis())
             }
             sessionFailed = false
             onUnavailable(false)
-            // Placement uses the live ARCore frame, including while the warp covers the camera.
+            // Hit-test only the current frame. The replay's warm-up never places an anchor.
             if (captureFrame != null && cameraTracking) {
                 val placed = anchor
                 val floor = layout
                 if (placed == null) {
-                    autoPlace(frame, captureFrame)
-                } else if (floor != null && !beaconPlaced && placed.trackingState == TrackingState.TRACKING &&
+                    val placement = MeshyVoyage.capturePlacement(replayCapture, warpEnded, trackingMillis)
+                    if (placement != MeshyVoyage.CapturePlacement.Wait) autoPlace(frame, captureFrame, placement)
+                } else if (!replayCapture && floor != null && !beaconPlaced && placed.trackingState == TrackingState.TRACKING &&
                     MeshyVoyage.beaconDue(sinceLanding, landingDuration, waveDuration)) {
                     // Instant Placement may refine its pose during the performance. Check the
                     // current projection before the beacon first becomes visible.
@@ -241,17 +301,10 @@ internal fun MeshyFloorScene(
                     }
                 }
             }
-            if (cameraTracking && anchor?.trackingState == TrackingState.TRACKING &&
-                poseTime >= 0f && explorer != null && clipIndex != null) {
-                val animator = explorer.animator
-                val duration = animator.getAnimationDuration(clipIndex).coerceAtLeast(0.1f)
-                val localTime = if (clip == "Idle" || clip == "Casual_Walk") clipTime % duration else minOf(clipTime, duration)
-                // AnimationPhysicsDemo's manual posing pattern; one clock drives bones and walk.
-                animator.applyAnimation(clipIndex, localTime)
-                animator.updateBoneMatrices()
+            if (!replayCapture) {
+                if (cameraTracking && anchor?.trackingState == TrackingState.TRACKING) poseExplorer()
+                updateRing()
             }
-            glow?.ringMaterial?.setParameter("intensity", if (anchor == null) 0f else
-                (1f - (poseTime - landingDuration) / 1.2f).coerceIn(0f, 1f))
             // Session updates precede rendering and can run when beginFrame refuses a submit.
             // Only signal readiness after this AR renderer has actually submitted camera frames;
             // FirstFrameState then drains the backend before the warp can be removed.
@@ -262,7 +315,7 @@ internal fun MeshyFloorScene(
             }
         },
         onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, _ ->
-            if (!capture && allowTapPlacement && assetsReady && !modelLoader.isLoading) {
+            if (!capture && warpEnded && assetsReady && !modelLoader.isLoading) {
                 if (anchor != null) beaconPlaced = true
                 else latestFrame?.takeIf { it.camera.trackingState == TrackingState.TRACKING }?.let { frame ->
                     if (floorHit(frame, event.x, event.y)?.let { place(it, frame) } != true &&
@@ -275,9 +328,13 @@ internal fun MeshyFloorScene(
     ) {
         anchor?.let { placed ->
             val floor = layout ?: return@let
-            // AnchorNode updates poses only while TRACKING; retain that pose when PAUSED or
-            // STOPPED (including playback EOF), rather than hiding the whole performance.
-            AnchorNode(anchor = placed, visibleTrackingStates = visibleAnchorStates) {
+            AnchorNode(anchor = placed, visibleTrackingStates = visibleAnchorStates, apply = {
+                if (replayCapture) {
+                    visibleCameraTrackingStates = visibleAnchorStates
+                    // This tick also keeps ARSceneView submitting over its last camera texture.
+                    onFrame = { onReplayPerformanceFrame(pose) }
+                }
+            }) {
                 LightNode(type = LightManager.Type.DIRECTIONAL, intensity = 12_000f,
                     direction = Direction(-floor.backX, -0.6f, -floor.backZ))
                 LightNode(type = LightManager.Type.DIRECTIONAL, intensity = 5_000f,
@@ -317,6 +374,18 @@ internal fun MeshyFloorScene(
         }
     }
     ARCameraInitScrim(initializing = !cameraReady && !sessionFailed, arCoreAvailability = availability)
+}
+
+private class MeshyReplayCameraNode(engine: Engine) : ARCameraNode(engine) {
+    init {
+        setExposure(ARDefaultCameraNode.DEFAULT_APERTURE, ARDefaultCameraNode.DEFAULT_SHUTTER_SPEED,
+            ARDefaultCameraNode.DEFAULT_ISO)
+    }
+
+    override fun onCameraUpdated(camera: Camera) {
+        // ARCore's pose is undefined without tracking. The camera stream keeps its last image.
+        if (camera.trackingState == TrackingState.TRACKING) super.onCameraUpdated(camera)
+    }
 }
 
 private val NEARBY_FLOOR_RAYS = listOf(0.04f to 0f, -0.04f to 0f, 0f to 0.04f, 0f to -0.04f)

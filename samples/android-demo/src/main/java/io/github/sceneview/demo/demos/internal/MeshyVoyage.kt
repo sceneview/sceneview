@@ -2,6 +2,7 @@ package io.github.sceneview.demo.demos.internal
 
 import androidx.annotation.StringRes
 import io.github.sceneview.demo.R
+import kotlin.math.ceil
 
 /** Orbit time and placement-relative performance time; a surface wait consumes no AR content. */
 internal object MeshyVoyage {
@@ -9,7 +10,9 @@ internal object MeshyVoyage {
     const val WARP_SECONDS = 4f
     const val AR_START = ORBIT_END + WARP_SECONDS
     private const val WARP_HOLD_SECONDS = 6f
-    private const val AR_CUT_DEADLINE = AR_START + WARP_HOLD_SECONDS
+    private const val REPLAY_WARP_HOLD_SECONDS = 0.5f
+    private const val REPLAY_TARGET_SECONDS = 11.5f
+    const val REPLAY_LATE_SECONDS = 16f
     const val CARD_SECONDS = 2f
     const val CARD_FADE_SECONDS = 0.35f
     const val BEACON_HOLD_SECONDS = 1.5f
@@ -57,12 +60,68 @@ internal object MeshyVoyage {
 
     enum class Handoff { Hold, Reveal, Fallback }
 
-    fun handoff(seconds: Float, anchoredCameraReady: Boolean): Handoff = when {
-        seconds < AR_START -> Handoff.Hold
-        anchoredCameraReady && seconds <= AR_CUT_DEADLINE -> Handoff.Reveal
-        seconds >= AR_CUT_DEADLINE -> Handoff.Fallback
-        else -> Handoff.Hold
+    fun handoff(seconds: Float, anchoredCameraReady: Boolean, replayCapture: Boolean = false): Handoff {
+        val deadline = AR_START + if (replayCapture) REPLAY_WARP_HOLD_SECONDS else WARP_HOLD_SECONDS
+        return when {
+            seconds < AR_START -> Handoff.Hold
+            replayCapture && seconds >= deadline -> Handoff.Fallback
+            anchoredCameraReady && seconds <= deadline -> Handoff.Reveal
+            seconds >= deadline -> Handoff.Fallback
+            else -> Handoff.Hold
+        }
     }
+
+    fun replayOrbitReady(replaySeconds: Float?, orbitToReveal: Float = AR_START): Boolean =
+        replaySeconds != null && replaySeconds >= (REPLAY_TARGET_SECONDS - orbitToReveal).coerceAtLeast(0f)
+
+    enum class CapturePlacement { Wait, Plane, PlaneOrInstant }
+
+    fun capturePlacement(replayCapture: Boolean, warpEnded: Boolean, trackingMillis: Long): CapturePlacement = when {
+        replayCapture && !warpEnded -> CapturePlacement.Wait
+        replayCapture || instantPlacementDue(trackingMillis) -> CapturePlacement.PlaneOrInstant
+        else -> CapturePlacement.Plane
+    }
+
+    fun floorPerformanceCanAdvance(anchoredCameraReady: Boolean, replayCapture: Boolean, revealed: Boolean): Boolean =
+        anchoredCameraReady || replayCapture && revealed
+
+    /** Use dataset image time, including the frames before tracking, and ignore repeated images. */
+    class ReplayClock {
+        private var firstFrameNanos = 0L
+        private var lastFrameNanos = 0L
+
+        val elapsedSeconds: Float?
+            get() = if (firstFrameNanos == 0L) null else (lastFrameNanos - firstFrameNanos) / 1e9f
+
+        fun observe(timestampNanos: Long) {
+            if (timestampNanos <= lastFrameNanos) return
+            if (firstFrameNanos == 0L) firstFrameNanos = timestampNanos
+            lastFrameNanos = timestampNanos
+        }
+    }
+
+    /** Intervals between orbit frames submitted to Filament, excluding background time. */
+    class OrbitFrameTimes {
+        private val intervals = mutableListOf<Long>()
+        private var previous: Long? = null
+
+        fun observe(frameNanos: Long) {
+            previous?.let { if (frameNanos > it) intervals += frameNanos - it }
+            previous = frameNanos
+        }
+
+        fun resetBaseline() { previous = null }
+
+        fun summary(): OrbitFrameSummary? {
+            if (intervals.isEmpty()) return null
+            val sorted = intervals.sorted()
+            val median = (sorted[(sorted.size - 1) / 2] + sorted[sorted.size / 2]) / 2e6
+            val p95 = sorted[ceil(sorted.size * 0.95).toInt() - 1] / 1e6
+            return OrbitFrameSummary(sorted.size, median, p95)
+        }
+    }
+
+    data class OrbitFrameSummary(val intervals: Int, val medianMillis: Double, val p95Millis: Double)
 
     fun closingFade(cardElapsed: Float): Float =
         ((cardElapsed - CARD_SECONDS) / CARD_FADE_SECONDS).coerceIn(0f, 1f)

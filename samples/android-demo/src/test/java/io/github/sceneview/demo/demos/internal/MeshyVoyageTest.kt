@@ -48,6 +48,71 @@ class MeshyVoyageTest {
     }
 
     @Test
+    fun `replay orbit waits for a real image and the remaining time before the calm view`() {
+        val clock = MeshyVoyage.ReplayClock()
+        clock.observe(0L)
+        assertNull(clock.elapsedSeconds)
+        assertFalse(MeshyVoyage.replayOrbitReady(clock.elapsedSeconds))
+        val firstImage = 94_000_000_000L
+        clock.observe(firstImage)
+        assertEquals(0f, clock.elapsedSeconds!!, 0f)
+        // The current 12.5 s orbit and warp already reach the calm portion from replay zero.
+        assertTrue(MeshyVoyage.replayOrbitReady(clock.elapsedSeconds))
+        assertFalse(MeshyVoyage.replayOrbitReady(clock.elapsedSeconds, orbitToReveal = 10f))
+        clock.observe(firstImage + 1_499_000_000L)
+        assertFalse(MeshyVoyage.replayOrbitReady(clock.elapsedSeconds, orbitToReveal = 10f))
+        clock.observe(firstImage + 1_500_000_000L)
+        clock.observe(firstImage + 1_500_000_000L)
+        clock.observe(firstImage)
+        assertEquals(1.5f, clock.elapsedSeconds!!, 0f)
+        assertTrue(MeshyVoyage.replayOrbitReady(clock.elapsedSeconds, orbitToReveal = 10f))
+        clock.observe(firstImage + 4_000_000_000L)
+        assertTrue(MeshyVoyage.replayOrbitReady(clock.elapsedSeconds))
+    }
+
+    @Test
+    fun `replay uses the cut frame for placement and limits the wait to half a second`() {
+        val wait = MeshyVoyage.CapturePlacement.Wait
+        val plane = MeshyVoyage.CapturePlacement.Plane
+        val instant = MeshyVoyage.CapturePlacement.PlaneOrInstant
+        assertEquals(wait, MeshyVoyage.capturePlacement(replayCapture = true, warpEnded = false, trackingMillis = 8_000L))
+        assertEquals(instant, MeshyVoyage.capturePlacement(replayCapture = true, warpEnded = true, trackingMillis = 0L))
+        assertEquals(plane, MeshyVoyage.capturePlacement(replayCapture = false, warpEnded = false, trackingMillis = 999L))
+        assertEquals(instant, MeshyVoyage.capturePlacement(replayCapture = false, warpEnded = false, trackingMillis = 1_000L))
+
+        val start = MeshyVoyage.AR_START
+        assertEquals(MeshyVoyage.Handoff.Hold, MeshyVoyage.handoff(start - 0.001f, true, replayCapture = true))
+        assertEquals(MeshyVoyage.Handoff.Hold, MeshyVoyage.handoff(start, false, replayCapture = true))
+        assertEquals(MeshyVoyage.Handoff.Reveal, MeshyVoyage.handoff(start + 0.499f, true, replayCapture = true))
+        assertEquals(MeshyVoyage.Handoff.Fallback, MeshyVoyage.handoff(start + 0.5f, false, replayCapture = true))
+        assertEquals(MeshyVoyage.Handoff.Fallback, MeshyVoyage.handoff(start + 0.5f, true, replayCapture = true))
+    }
+
+    @Test
+    fun `only a revealed replay continues its performance after tracking goes away`() {
+        assertFalse(MeshyVoyage.floorPerformanceCanAdvance(false, replayCapture = true, revealed = false))
+        assertTrue(MeshyVoyage.floorPerformanceCanAdvance(true, replayCapture = true, revealed = false))
+        assertTrue(MeshyVoyage.floorPerformanceCanAdvance(false, replayCapture = true, revealed = true))
+        assertFalse(MeshyVoyage.floorPerformanceCanAdvance(false, replayCapture = false, revealed = true))
+        assertTrue(MeshyVoyage.floorPerformanceCanAdvance(true, replayCapture = false, revealed = true))
+    }
+
+    @Test
+    fun `orbit stats include skipped presents and exclude a background gap`() {
+        val frames = MeshyVoyage.OrbitFrameTimes()
+        frames.observe(0L)
+        frames.observe(0L)
+        assertNull(frames.summary())
+        frames.observe(16_000_000L)
+        frames.observe(36_000_000L)
+        frames.resetBaseline()
+        frames.observe(9_000_000_000L)
+        frames.observe(9_012_000_000L)
+        frames.observe(9_052_000_000L)
+        assertEquals(MeshyVoyage.OrbitFrameSummary(4, medianMillis = 18.0, p95Millis = 40.0), frames.summary())
+    }
+
+    @Test
     fun `orbit and warp meet at 8 and a half and 12 and a half seconds`() {
         assertEquals(MeshyVoyage.Act.Orbit, MeshyVoyage.act(0f))
         assertEquals(MeshyVoyage.Act.Orbit, MeshyVoyage.act(8.499f))
@@ -385,7 +450,7 @@ class MeshyVoyageTest {
     }
 
     @Test
-    fun `camera EOF or missing frames pause the clock and a fresh image resumes it`() {
+    fun `camera freshness expires when the camera repeats its last image`() {
         val images = MeshyVoyage.CameraImages()
         assertFalse(images.isFresh(0L))
         images.observe(0L, 0L)

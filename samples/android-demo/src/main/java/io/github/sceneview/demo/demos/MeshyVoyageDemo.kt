@@ -50,6 +50,7 @@ import io.github.sceneview.demo.demos.internal.MeshyAssets
 import io.github.sceneview.demo.demos.internal.MeshyVoyage
 import io.github.sceneview.demo.demos.internal.meshyCaptureFrame
 import io.github.sceneview.demo.demos.internal.rememberMeshyGlow
+import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
@@ -60,6 +61,8 @@ import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.toAabb
 import kotlinx.coroutines.CancellationException
 import java.io.File
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /** Meshy PBR assets travel from a Cosmos studio into a real, metre-scale AR placement. */
 @Composable
@@ -69,14 +72,20 @@ fun MeshyVoyageDemo(onBack: () -> Unit) {
         return
     }
     var attempt by remember { mutableIntStateOf(0) }
-    key(attempt, DemoSettings.meshyCapture, DemoSettings.meshyCaptureBand) {
-        MeshyExperience(onBack, onRetry = { attempt++ })
+    val playback = rememberArPlaybackDataset()
+    key(attempt, DemoSettings.meshyCapture, DemoSettings.meshyCaptureBand, playback) {
+        MeshyExperience(onBack, onRetry = { attempt++ }, playback = playback)
     }
 }
 
 @Composable
-private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
+private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: File?) {
     val capture = DemoSettings.meshyCapture
+    val replayCapture = capture && playback != null
+    val replayClock = remember { if (replayCapture) MeshyVoyage.ReplayClock() else null }
+    var replayReady by remember { mutableStateOf(false) }
+    var orbitStarted by remember { mutableStateOf(false) }
+    val orbitFrameTimes = remember { if (capture) MeshyVoyage.OrbitFrameTimes() else null }
     val context = LocalContext.current
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -163,8 +172,9 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
     LaunchedEffect(revealInteractive) {
         if (revealInteractive) warpAlpha.animateTo(0f, tween(250))
     }
-    // The orbit's content-ready frame latches for this attempt. AR readiness only controls the handoff.
-    val orbitReady = orbitFrame.sceneReady.value
+    // Keep the loading cover over the prepared orbit until the replay reaches its start cue.
+    val orbitReady = orbitFrame.sceneReady.value &&
+        (!replayCapture || replayReady || orbitStarted || !permission.granted || floorUnavailable)
     val cover = rememberUpdatedState(orbitReady || failed || modelFailed)
     val rehideSystemBars = DemoFullScreenSystemBars(
         capture, rehideOnFocus = true, reapplyKey = act to permission.granted,
@@ -173,33 +183,50 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
         if (failed || modelFailed) DemoContentIssue.Failed else null
     )
     val waitingForCut = capture && placedAt == null && fallbackAt == null
-    val canAdvance = orbitReady && !failed && !modelFailed && playing && !finished &&
-        (!ar || waitingForCut || closing || (floorRunning && floorFrame.sceneReady.value))
     val anchoredCameraReady = rememberUpdatedState(
         permission.granted && !floorUnavailable && floorRunning && floorFrame.sceneReady.value
     )
+    val floorCanAdvance = rememberUpdatedState(
+        MeshyVoyage.floorPerformanceCanAdvance(anchoredCameraReady.value, replayCapture, placedAt != null)
+    )
+    val canAdvance = orbitReady && !failed && !modelFailed && playing && !finished &&
+        (!ar || waitingForCut || closing || floorCanAdvance.value)
     val closingNow = rememberUpdatedState(closing)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(canAdvance, lifecycle, waitingForCut, end) {
         if (!canAdvance) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            orbitFrameTimes?.resetBaseline()
             var previous = withFrameNanos { it }
+            if (!orbitStarted) {
+                orbitStarted = true
+                replayClock?.logEvent("Orbit start")
+            }
             while (true) {
                 withFrameNanos { now ->
                     val elapsed = ((now - previous) / 1e9f).coerceAtLeast(0f)
                     previous = now
-                    val warpEnded = seconds >= MeshyVoyage.AR_START
-                    if (warpEnded && !waitingForCut && !closingNow.value && !anchoredCameraReady.value) {
+                    val before = seconds
+                    val warpEnded = before >= MeshyVoyage.AR_START
+                    if (warpEnded && !waitingForCut && !closingNow.value && !floorCanAdvance.value) {
                         return@withFrameNanos
                     }
                     val limit = if (warpEnded) end else MeshyVoyage.AR_START
-                    // Bound animation steps during the performance. The post-warp hold uses elapsed time.
-                    val step = if ((warpEnded && waitingForCut) || closingNow.value) elapsed
-                        else elapsed.coerceAtMost(0.1f)
-                    seconds = (seconds + step).coerceAtMost(limit)
+                    // Replay and its opening shots share the same real-time pace, even on a missed frame.
+                    val useElapsed = (replayCapture && !warpEnded) || (warpEnded && waitingForCut) || closingNow.value
+                    val step = if (useElapsed) elapsed else elapsed.coerceAtMost(0.1f)
+                    seconds = (before + step).coerceAtMost(limit)
+                    if (before < MeshyVoyage.ORBIT_END && seconds >= MeshyVoyage.ORBIT_END) {
+                        replayClock?.logEvent("Warp start")
+                        orbitFrameTimes?.logSummary(replayCapture)
+                    }
                     if (waitingForCut) {
-                        when (MeshyVoyage.handoff(seconds, anchoredCameraReady.value)) {
-                            MeshyVoyage.Handoff.Reveal -> placedAt = seconds
+                        when (MeshyVoyage.handoff(seconds, anchoredCameraReady.value, replayCapture)) {
+                            MeshyVoyage.Handoff.Reveal -> {
+                                placedAt = seconds
+                                val holdMillis = ((seconds - MeshyVoyage.AR_START) * 1_000f).roundToInt()
+                                replayClock?.logEvent("Reveal ($holdMillis ms after warp)", warnIfLate = true)
+                            }
                             MeshyVoyage.Handoff.Fallback -> {
                                 Log.w("MeshyVoyage", "AR cut timed out waiting for an anchored camera")
                                 fallbackAt = seconds
@@ -243,14 +270,15 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
         Spacer(Modifier.matchParentSize().onSizeChanged { viewport = it })
         // Keep the full-size camera TextureView directly beneath the opaque orbit TextureView.
         // The cut removes the cover, leaving the same AR surface and session in place.
-        if (seconds >= MeshyVoyage.ORBIT_END && fallbackAt == null && !finished) {
-            val warpStartedAtMillis = remember { SystemClock.elapsedRealtime() }
+        if ((replayCapture || seconds >= MeshyVoyage.ORBIT_END) && fallbackAt == null && !finished) {
+            val stageStartedAtMillis = remember { SystemClock.elapsedRealtime() }
             ArCameraStagePermissionGate(permission) {
                 MeshyFloorScene(
                     engine, modelLoader, materialLoader, floorModels.takeIf { metadataValid }.orEmpty(), glow,
                     sinceLanding, durations.first, durations.second, capture, captureFrame,
-                    viewport.width, viewport.height, allowTapPlacement = ar,
-                    warpStartedAtMillis = warpStartedAtMillis, onRevealFrame = floorFrame.onFrame,
+                    viewport.width, viewport.height, warpEnded = ar,
+                    playback = playback, replayClock = replayClock, onReplayReady = { replayReady = true },
+                    stageStartedAtMillis = stageStartedAtMillis, onRevealFrame = floorFrame.onFrame,
                     onPlacement = {
                         placed = it
                         if (!capture) placedAt = if (it) seconds else null
@@ -265,7 +293,10 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
             MeshyOrbitScene(
                 engine, modelLoader, materialLoader, orbitModels.takeIf { metadataValid }.orEmpty(), glow,
                 minOf(seconds, MeshyVoyage.AR_START),
-                focus.takeUnless { playing }, orbitFrame.onFrame,
+                focus.takeUnless { playing }, onFrame = { nanos ->
+                    orbitFrame.onFrame(nanos)
+                    if (orbitStarted && seconds < MeshyVoyage.ORBIT_END) orbitFrameTimes?.observe(nanos)
+                },
                 onReady = { studioReady = it }, onFailure = { failed = true },
                 captureFrame = captureFrame, viewport = viewport,
                 modifier = if (capture) Modifier else Modifier.graphicsLayer { alpha = warpAlpha.value },
@@ -277,5 +308,31 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit) {
             caption?.let { MeshyCaptureCaption(captureFrame, it, closing) }
         }
         if (fade > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = fade)))
+    }
+}
+
+private fun MeshyVoyage.ReplayClock.logEvent(event: String, warnIfLate: Boolean = false) {
+    val elapsed = elapsedSeconds
+    if (elapsed == null) {
+        Log.i("MeshyVoyage", "$event before the first replay image")
+        return
+    }
+    val message = String.format(Locale.ROOT, "%s at %.3f s into replay", event, elapsed)
+    if (warnIfLate && elapsed > MeshyVoyage.REPLAY_LATE_SECONDS) {
+        Log.w("MeshyVoyage", "$message (later than ${MeshyVoyage.REPLAY_LATE_SECONDS} s)")
+    } else {
+        Log.i("MeshyVoyage", message)
+    }
+}
+
+private fun MeshyVoyage.OrbitFrameTimes.logSummary(replayCapture: Boolean) {
+    val stats = summary()
+    val source = if (replayCapture) "replay underneath" else "no replay underneath"
+    if (stats == null) {
+        Log.w("MeshyVoyage", "Orbit frame times ($source) unavailable (fewer than two frames)")
+    } else {
+        Log.i("MeshyVoyage", String.format(Locale.ROOT,
+            "Orbit frame times (%s, %d intervals) median=%.2f ms p95=%.2f ms",
+            source, stats.intervals, stats.medianMillis, stats.p95Millis))
     }
 }

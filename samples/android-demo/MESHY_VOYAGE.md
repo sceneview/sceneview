@@ -24,23 +24,32 @@ In a debug build, `--es ar_playback_file <absolute-path>` replays a room recordi
 It accepts the app's external-files path or an MP4 staged in the app's private
 `files/ar-recordings/` directory. The first tracking log identifies replay or live camera.
 
-The orbit has two 3 s macro glides and a 2.5 s wide shot. The four-second warp opens
-the full-window AR camera underneath. Capture tries the ray at 55% of crop width and
-62% of crop height, then nearby rays against the same horizontal plane policy. After
-1 s of tracked camera time it can use Instant Placement on the main ray at 1.1 m.
-The first anchor is retained when Instant Placement refines or a plane appears later.
+The orbit has two 3 s macro glides and a 2.5 s wide shot, followed by a 4 s warp.
+In replay capture, the camera starts behind the loading cover and keeps updating
+under the opaque orbit and warp. The orbit waits for the models and the replay
+position that puts the planned reveal at or after 11.5 s. With the current 12.5 s
+lead-in, the first replay image already satisfies the time requirement.
 
-The cut waits for the warp to end and for the rendered camera and tracked anchor to
-be ready. The first landing pose and ring are ready on the cut. If AR takes longer,
-the final stars hold for up to 6 s after the warp ends before the capture closes with
-the end card. The warp caption ends when the stars stop moving. The `MeshyVoyage`
-log records first camera tracking and anchor creation in seconds since warp start.
+At warp end the replay hit-tests at 55% of crop width and 62% of crop height. It
+tries a usable horizontal plane, then Instant Placement at 1.1 m on the same ray.
+The first landing pose and ring are ready on the cut. If the anchored camera is
+still unready at 0.5 s after warp, the capture closes with the end card. The
+`MeshyVoyage` log gives replay time at orbit start, warp start and reveal, and the
+median and p95 intervals between submitted orbit frames. A reveal past 16 s logs
+a warning.
+
+Live camera capture starts the camera under the warp. It tests the main ray and
+nearby rays, then enables Instant Placement after 1 s of tracked camera time.
+It can hold the final stars for up to 6 s after the warp before falling back to
+the end card. Both capture paths keep their first anchor as tracking refines it.
 
 The explorer walks 12 cm, waves, then the beacon appears 30 cm away on screen-right.
 The placement checks the beacon's projected bounds with an 8% crop margin and checks
 them again at the beacon cue. The final card comes 1.5 s after that cue, holds for
 2 s, and fades to black in 0.35 s. The release clips give a 26.55 s take when the
-camera is ready at the cut. Tracking interruptions pause the performance.
+camera is ready at the cut. The replay performance finishes over the last camera
+image and tracked pose when the dataset ends. Live tracking interruptions pause
+the performance.
 
 Interactive mode still lets viewers focus a model, restart Voyage, or tap to land
 after Place in AR. A second tap places the beacon. The Demo settings sheet carries
@@ -51,8 +60,8 @@ the Meshy credit.
 The local checks are source, resource and numerical projection checks. CI builds the
 sample and runs `MeshyVoyageTest`, `MeshyCaptureFrameTest` and
 `MeshyCaptureRoutingTest`. On hardware, check the instant and plane cuts, first camera
-frame, crop and caption, the six-second fallback, beacon placement on the recorded
-floor, fade, and actual frame rate.
+frame, crop and caption, the replay and live fallback timings, beacon placement on
+the recorded floor, fade, and the orbit frame-time log.
 
 HTTP range inspection of the supplied release confirmed the animation order, with
 `Jumping_Down` lasting 3.267 s and `Big_Wave_Hello` 5.333 s. The beacon's mesh bounds
