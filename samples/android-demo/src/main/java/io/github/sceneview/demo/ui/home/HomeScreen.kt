@@ -179,7 +179,11 @@ fun HomeScreen(
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
             Text(
-                pluralStringResource(R.plurals.samples_demo_count, demos.size, demos.size),
+                when {
+                    !searching -> pluralStringResource(R.plurals.samples_demo_count, demos.size, demos.size)
+                    visible.isEmpty() -> stringResource(R.string.samples_no_results)
+                    else -> pluralStringResource(R.plurals.samples_result_count, visible.size, visible.size)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.testTag(HomeTestTags.COUNT),

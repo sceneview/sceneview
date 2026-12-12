@@ -5,9 +5,14 @@
     <string name="samples_filter_3d">3D &amp; Shaders</string>
     <string name="samples_filter_ar">AR &amp; Camera</string>
     <string name="samples_labs">Labs</string>
+    <string name="samples_no_results">No results</string>
     <plurals name="samples_demo_count">
         <item quantity="one">%1$d demo</item>
         <item quantity="other">%1$d demos</item>
+    </plurals>
+    <plurals name="samples_result_count">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
     </plurals>
     <plurals name="samples_filter_all">
         <item quantity="one">All (%1$d)</item>

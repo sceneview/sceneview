@@ -56,8 +56,10 @@ class ConsentEntryPointsTest {
     @Test
     fun `remaining asks share the session gate without waiting for telemetry consent`() {
         val push = File(app, "telemetry/PushPrompt.kt").readText()
-        assertTrue(push.contains("SessionAsks.pushPromptAllowed()"))
-        assertTrue(push.contains("if (returnedHomeFromSample <= 0) return@LaunchedEffect"))
+        val catalogueReturn = push.substringAfter("if (returned && !catalogueRedirectPending()) {", "")
+            .substringBefore("navController.addOnDestinationChangedListener")
+        assertTrue(catalogueReturn.contains("policy.onReturnedHome(eligible, SessionAsks.pushPromptAllowed())"))
+        assertTrue(catalogueReturn.contains("SessionAsks.onPushPromptShown()"))
         assertFalse(push.contains("consentAllowsPushPrompt"))
         val asks = File(app, "telemetry/SessionAsks.kt").readText()
         assertTrue(asks.contains("!pushPromptShown && !supportShown && !teamCardShown"))
