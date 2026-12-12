@@ -311,9 +311,7 @@ describe("generateWithMeshy", () => {
     [402, "insufficient_credits", "Not enough credits"],
     [404, "api_key_invalid", "Invalid API key"],
   ] as const)("maps create HTTP %i with %s to unauthorized", async (status, code, message) => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(res(apiError(code, message), status));
+    const fetchMock = vi.fn().mockResolvedValue(res(apiError(code, message), status));
     vi.stubGlobal("fetch", fetchMock);
     const result = (await generateWithMeshy({
       apiKey: "k",
