@@ -130,4 +130,28 @@ class CubeGeometryTest {
             }
         }
     }
+
+    @Test
+    fun `offset non-uniform cube keeps the face order, normals, UVs and winding`() {
+        // Pinned from the Android generator before it delegated to generateCube (sceneview-core).
+        val vertices = Cube.getVertices(size = Float3(2f, 4f, 6f), center = Float3(1f, 2f, 3f))
+        // Bottom, first vertex: p0 = center + (-x, -y, +z) half-extents.
+        assertEquals(Float3(0f, 0f, 6f), vertices[0].position)
+        assertEquals(Float3(0f, -1f, 0f), vertices[0].normal)
+        assertEquals(dev.romainguy.kotlin.math.Float2(0f, 1f), vertices[0].uvCoordinate)
+        // Left, first vertex: p7 = center + (-x, +y, -z).
+        assertEquals(Float3(0f, 4f, 0f), vertices[4].position)
+        assertEquals(Float3(-1f, 0f, 0f), vertices[4].normal)
+        // Front, third vertex: p3 = center + (-x, -y, -z).
+        assertEquals(Float3(0f, 0f, 0f), vertices[14].position)
+        assertEquals(Float3(0f, 0f, -1f), vertices[14].normal)
+        assertEquals(dev.romainguy.kotlin.math.Float2(1f, 0f), vertices[14].uvCoordinate)
+        // Top, last vertex: p4 = center + (-x, +y, +z).
+        assertEquals(Float3(0f, 4f, 6f), vertices[23].position)
+        assertEquals(Float3(0f, 1f, 0f), vertices[23].normal)
+        assertEquals(dev.romainguy.kotlin.math.Float2(0f, 0f), vertices[23].uvCoordinate)
+        assertTrue(vertices.all { it.color == null })
+        // Third face (back): two triangles, same winding as before.
+        assertEquals(listOf(11, 9, 8, 11, 10, 9), Cube.INDICES[2])
+    }
 }
