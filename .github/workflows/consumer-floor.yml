@@ -1,0 +1,163 @@
+name: Consumer toolchain floor
+
+# Builds tools/consumer-floor — a stand-alone app on the PUBLISHED artifacts, like a user's
+# project — once per row of the compatibility matrix in README.md and llms.txt. A row that
+# claims "this SceneView builds with this AGP / compileSdk / Kotlin / JVM target" is checked
+# here, and the `expect: fail` row pins down the wall we have not removed yet: when it starts
+# passing, the matrix and this file move together.
+#
+# The `branch` job publishes this checkout's sceneview + arsceneview to mavenLocal and builds
+# the same app at the floor the README announces for the current release, so a dependency
+# bump that raises the floor (a new compileSdk, AGP or Kotlin requirement) fails on its PR.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'sceneview/**'
+      - 'arsceneview/**'
+      - 'sceneview-core/**'
+      - 'gradle/libs.versions.toml'
+      - 'build.gradle'
+      - 'tools/consumer-floor/**'
+      - '.github/workflows/consumer-floor.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: consumer-floor-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  published:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: "4.79.0 · AGP 9.4.1 · compileSdk 37 · Kotlin 2.3.20 · JVM 21"
+            sv: 4.79.0
+            agp: 9.4.1
+            gradle: 9.9.2
+            kotlin: 2.3.20
+            sdk: 37
+            jvm: 21
+            bom: 2026.09.00
+            activity: 1.13.0
+            expect: pass
+          - name: "4.34.0 · AGP 8.9.1 · compileSdk 36 · Kotlin 2.3.20 · JVM 21"
+            sv: 4.34.0
+            agp: 8.9.1
+            gradle: 8.14.3
+            kotlin: 2.3.20
+            sdk: 36
+            jvm: 21
+            bom: 2026.06.01
+            activity: 1.10.1
+            expect: pass
+          - name: "4.18.0 · AGP 8.9.1 · compileSdk 36 · Kotlin 2.2.20 · JVM 21"
+            sv: 4.18.0
+            agp: 8.9.1
+            gradle: 8.14.3
+            kotlin: 2.2.20
+            sdk: 36
+            jvm: 21
+            bom: 2026.05.01
+            activity: 1.10.1
+            expect: pass
+          # An Android Studio new-project template from June 2026. 4.79.0 does not build there
+          # (compileSdk 37 required by Compose 1.12, androidx.core 1.19, Filament 1.76+ and our
+          # own AAR metadata). Flip to `pass` with the release that lowers the floor.
+          - name: "4.79.0 · June 2026 template: AGP 9.2.0 · compileSdk 36 · Kotlin 2.3.20 · JVM 11"
+            sv: 4.79.0
+            agp: 9.2.0
+            gradle: 9.9.2
+            kotlin: 2.3.20
+            sdk: 36
+            jvm: 11
+            bom: 2026.06.01
+            activity: 1.10.1
+            expect: fail
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: ${{ matrix.gradle }}
+          cache-read-only: true
+      # Same Maven Central mirror as every other Gradle job (#5723): this row
+      # met 606 Central 429s on plugin resolution on 2026-12-12.
+      - name: Install the CI Maven mirror
+        run: |
+          mkdir -p "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          cp .github/actions/setup-gradle/ci-maven-mirror.gradle \
+            "${GRADLE_USER_HOME:-$HOME/.gradle}/init.d/sceneview-maven-mirror.gradle"
+      - name: Build the consumer app
+        working-directory: tools/consumer-floor
+        env:
+          EXPECT: ${{ matrix.expect }}
+        run: |
+          extra=""
+          case "${{ matrix.agp }}" in 9.*) extra="-Pandroid.builtInKotlin=false -Pandroid.newDsl=false";; esac
+          set +e
+          # Reruns only on a Maven 429 or an unresolved plugin before any task ran (#5584).
+          bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --stacktrace $extra \
+            -Psv=${{ matrix.sv }} -Pagp=${{ matrix.agp }} -Pkotlin=${{ matrix.kotlin }} \
+            -Psdk=${{ matrix.sdk }} -Pjvm=${{ matrix.jvm }} -Pbom=${{ matrix.bom }} \
+            -Pactivity=${{ matrix.activity }} 2>&1 | tee build.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$EXPECT" = pass ]; then exit "$status"; fi
+          if [ "$status" = 0 ]; then
+            echo "::error::This row was expected to fail and now builds: the floor moved. Update the matrix in README.md and llms.txt, then set expect: pass here."
+            exit 1
+          fi
+          grep -m3 -E "requires libraries and applications that depend on it to compile against version|requires Android Gradle plugin|incompatible version of Kotlin|source must not be null|Cannot inline bytecode" build.log \
+            || { echo "::error::Failed, but not on a toolchain requirement — look at build.log."; exit 1; }
+          echo "Fails on the known toolchain wall, as expected."
+
+  branch:
+    name: This branch · AGP 9.4.1 · compileSdk 37 · Kotlin 2.3.20 · JVM 21
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-gradle
+
+      # The root build signs every publication, mavenLocal included. A throwaway key made
+      # here, used once and never stored, lets that signing run without any repository secret.
+      - name: Make a throwaway signing key
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -p "$GNUPGHOME" && chmod 700 "$GNUPGHOME"
+          gpg --batch --passphrase '' --quick-gen-key "CI throwaway <ci@invalid>" rsa2048 sign 1d
+          {
+            echo "ORG_GRADLE_PROJECT_signingInMemoryKey<<KEY_EOF"
+            gpg --batch --armor --export-secret-keys
+            echo "KEY_EOF"
+          } >> "$GITHUB_ENV"
+
+      # sceneview-core stays at the release this branch is based on (the root VERSION_NAME).
+      - name: Publish this branch's sceneview and arsceneview to mavenLocal
+        run: |
+          base=$(grep '^VERSION_NAME=' gradle.properties | cut -d= -f2)
+          echo "BASE_VERSION=$base" >> "$GITHUB_ENV"
+          bash .github/scripts/retry-on-429.sh ./gradlew :sceneview:publishToMavenLocal :arsceneview:publishToMavenLocal \
+            -PVERSION_NAME=$base-branch -PsigningInMemoryKeyPassword= --no-configuration-cache --stacktrace
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: 9.9.2
+          cache-read-only: true
+
+      - name: Build the consumer app on this branch
+        working-directory: tools/consumer-floor
+        run: |
+          bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --stacktrace -Pandroid.builtInKotlin=false -Pandroid.newDsl=false \
+            -Psv=$BASE_VERSION-branch -Pcore=$BASE_VERSION

@@ -1,0 +1,14 @@
+// A stand-alone app that depends on the PUBLISHED SceneView artifacts, the way a user's project
+// does. Every toolchain number comes from a Gradle property, so one project checks every row of
+// the compatibility matrix in the README and llms.txt (see README.md here).
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+    plugins {
+        id "com.android.application" version "${agp}"
+        id "org.jetbrains.kotlin.android" version "${kotlin}"
+        id "org.jetbrains.kotlin.plugin.compose" version "${kotlin}"
+    }
+}
+dependencyResolutionManagement { repositories { mavenLocal(); google(); mavenCentral() } }
+rootProject.name = "consumer-floor"
+include ":app"
