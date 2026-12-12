@@ -125,7 +125,6 @@ public final class io/github/sceneview/CinematicHeroKt {
 public final class io/github/sceneview/Compat2xCallsKt {
 	public static final fun createKTX1Environment (Lio/github/sceneview/loaders/EnvironmentLoader;Ljava/lang/String;Ljava/lang/String;)Lio/github/sceneview/environment/Environment;
 	public static synthetic fun createKTX1Environment$default (Lio/github/sceneview/loaders/EnvironmentLoader;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lio/github/sceneview/environment/Environment;
-	public static final fun stopAnimation (Lio/github/sceneview/node/ModelNode;)V
 }
 
 public final class io/github/sceneview/Compat2xKt {
@@ -3546,6 +3545,7 @@ public class io/github/sceneview/node/ModelNode : io/github/sceneview/node/Node 
 	public final fun setScreenSpaceContactShadows (Z)V
 	public final fun setShadowCaster (Z)V
 	public final fun setShadowReceiver (Z)V
+	public final fun stopAnimation ()V
 	public final fun stopAnimation (I)V
 	public final fun stopAnimation (Ljava/lang/String;)V
 }
