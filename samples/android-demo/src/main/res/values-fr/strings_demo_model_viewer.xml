@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_model_viewer">Model Viewer</string>
+    <string name="demo_model_viewer_screen_title">Model Viewer</string>
+    <string name="demo_model_viewer_subtitle">Explorez un modèle en 3D ou dans votre pièce</string>
+    <string name="demo_model_viewer_loading">Chargement du modèle…</string>
+    <string name="demo_model_viewer_surprise">Au hasard</string>
+    <string name="demo_model_viewer_surprise_downloading">Téléchargement de %1$s…</string>
+    <string name="demo_model_viewer_surprise_downloading_sized">Téléchargement de %1$s (%2$s)…</string>
+    <string name="demo_model_viewer_surprise_cached">Ouverture de %1$s depuis le cache…</string>
+    <string name="demo_model_viewer_surprise_decoding">Préparation du modèle…</string>
+    <string name="demo_model_viewer_surprise_credit">%1$s · par %2$s · CC-BY 4.0</string>
+    <string name="demo_model_viewer_surprise_hint">Charger un autre modèle au hasard</string>
+    <string name="demo_model_picker_title">Modèles</string>
+    <string name="demo_model_picker_scenes">Scènes</string>
+    <string name="demo_model_picker_models">Modèles simples</string>
+    <string name="demo_model_picker_park_desc">Trois modèles dans une scène</string>
+    <string name="demo_model_desc_phoenix_bird">Ailes animées et plumage éclatant</string>
+    <string name="demo_model_desc_sheen_chair">Tissu capitonné aux reflets doux</string>
+    <string name="demo_model_desc_olive_dish">Olives sous couvercle en verre</string>
+    <string name="demo_model_desc_lantern">Poteau en bois, lanterne en métal</string>
+    <string name="demo_model_desc_toy_car">Peinture automobile et velours</string>
+    <string name="demo_model_desc_ranger">Animations de marche, course et danse</string>
+    <string name="demo_multi_model_title">Scène de parc</string>
+    <string name="demo_multi_model_loading_fetching">Récupération des modèles (%1$d de %2$d)…</string>
+    <string name="demo_multi_model_loading_decoding">Préparation des modèles (%1$d sur %2$d)…</string>
+    <string name="viewer_lighting_title">Éclairage</string>
+    <string name="viewer_lighting_brightness">Luminosité</string>
+    <string name="viewer_lighting_show_environment">Afficher l\'environnement</string>
+    <string name="viewer_lighting_reset">Réinitialiser l\'éclairage</string>
+    <string name="viewer_dock_animate">Animer</string>
+    <string name="viewer_camera_distance">Distance de la caméra</string>
+    <string name="viewer_spin_scene">Faire tourner la scène</string>
+    <string name="viewer_animation_play">Lire</string>
+    <string name="viewer_animation_pause">Pause</string>
+    <string name="viewer_animation_clip_fallback">Animation %1$d</string>
+</resources>

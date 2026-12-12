@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos
+import io.github.sceneview.demo.demos.internal.EnglishDemoStrings
+
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.geometry.Offset
@@ -71,11 +73,11 @@ class RerunLandingMemoryTest {
         val file = File(directory, RerunSessionStore.INFO)
         file.writeText(session.toJson())
         val cache = RerunLandingCache()
-        val first = store.landingSessions(cache, Locale.US).single()
-        assertSame(first, store.landingSessions(cache, Locale.US).single())
-        assertEquals(sessionOrigin(session), first.origin)
+        val first = store.landingSessions(cache, Locale.US, EnglishDemoStrings).single()
+        assertSame(first, store.landingSessions(cache, Locale.US, EnglishDemoStrings).single())
+        assertEquals(sessionOrigin(session, strings = EnglishDemoStrings), first.origin)
         file.writeText(session.copy(title = "Renamed").toJson())
-        val renamed = store.landingSessions(cache, Locale.US).single()
+        val renamed = store.landingSessions(cache, Locale.US, EnglishDemoStrings).single()
         assertNotSame(first, renamed)
         assertEquals("Renamed", renamed.info.title)
     }
@@ -95,7 +97,7 @@ class RerunLandingMemoryTest {
         compose.onNodeWithContentDescription(backLabel).performClick()
         assertEquals(1, backs)
         compose.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_FAB).performClick()
-        compose.onNodeWithText(RERUN_REPLAY_INTRO).assertIsDisplayed()
+        compose.onNodeWithText(io.github.sceneview.demo.demos.internal.EnglishDemoStrings.get(RERUN_REPLAY_INTRO)).assertIsDisplayed()
         compose.onNodeWithTag(DemoScaffoldTestTags.FEEDBACK_ACTION).assertExists()
         compose.onNodeWithTag(DemoScaffoldTestTags.QA_MODE_ACTION).assertExists()
     }
@@ -132,7 +134,7 @@ class RerunLandingMemoryTest {
         File(directory, RerunSessionStore.INFO).writeText(session.toJson())
         val cache = RerunLandingCache()
         val cards = coroutineScope {
-            (0 until 32).map { async(Dispatchers.IO) { cache.load(store, Locale.US).single() } }.awaitAll()
+            (0 until 32).map { async(Dispatchers.IO) { cache.load(store, Locale.US, EnglishDemoStrings).single() } }.awaitAll()
         }
         cards.forEach { assertSame(cards.first(), it) }
     }

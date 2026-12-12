@@ -286,6 +286,8 @@ HIGHLIGHTS = {
     ("4.72.0", "Migration guide: the right 16 KB page-size date"):
         "Migration guide: Google Play requires 16 KB page-size support for updates of apps targeting API 35+ "
         "from February 1, 2027.",
+    ("4.78.0", "Demo app: two tabs that say what they hold, 3D and AR"):
+        "Demo app: 3D and AR demos now have separate tabs.",
 }
 # The site is in American English. Words of the published text change; code spans, link targets,
 # URLs, file names, quoted UI strings ("Replay + analyse") and identifiers (a capital after the first
@@ -310,9 +312,10 @@ US_SPELLING = (
     (re.compile(r"^(\w*?(?:label|cancel|model|travel|level|signal|tunnel|channel|fuel|funnel|dial|pedal))l(ed|ing|er|ers)$"), r"\1\2"),
     (re.compile(r"^artefact(s?)$"), r"artifact\1"),
 )
-# Release dates missing from old headings, as published on GitHub Releases.
+# Release dates from GitHub Releases where old headings omit or misstate them.
 RELEASE_DATES = {
     "4.0.1": "2026-04-13", "4.0.0": "2026-04-12", "4.0.0-rc.1": "2026-04-11",
+    "3.6.0": "2026-03-30",
     "3.3.0": "2026-03-24", "3.1.2": "2026-03-20", "3.1.1": "2026-03-19", "3.0.0": "2026-03-15",
     "2.3.0": "2025-04-19",
 }
@@ -345,6 +348,11 @@ DEMO_SCOPE = re.compile(r"^(?i:demo(?: app)?s?|sample apps?|website|playground|(
 # A minor version whose latest patch does not say what the minor was about.
 MINOR_SUMMARIES = {
     "3.0": "Compose-native rewrite: the entire public API is redesigned around Jetpack Compose.",
+}
+# When the latest patch has no public highlights, describe the changes in the minor line.
+FALLBACK_MINOR_SUMMARIES = {
+    "4.15": "SceneMeshNode adds classified ARCore Streetscape Geometry meshes, alongside iOS camera modes and demo updates.",
+    "4.6": "Unified demo titles and subtitles across Android and iOS, plus fixes for material and environment loader leaks.",
 }
 # Read in CHANGELOG.md, on the category headings and the notes a page publishes.
 BREAKING = re.compile(r"(?im)^### [^\n]*(?<!non-)\bbreaking\b(?! fix)|^- (?:\*\*)?(?:Breaking\b|[^\n]*\(breaking\b)|\bno deprecated overload\b")
@@ -741,12 +749,12 @@ def highlight(bullet, version=None, warn=None):
 
 
 def release_heading(heading):
-    """A release heading keeps its version and date; the batch name after them stays in CHANGELOG.md."""
+    """Publish the version and release date from a changelog heading."""
     version = re.match(r"## (v?\d+\.\d+\.\d+(?:-[\w.]+)?)", heading)
     if not version:
         return without_references(heading)
-    date = re.search(r"\d{4}-\d{2}-\d{2}", heading)
-    date = date[0] if date else RELEASE_DATES.get(version[1].lstrip("v"))
+    written_date = re.search(r"\d{4}-\d{2}-\d{2}", heading)
+    date = RELEASE_DATES.get(version[1].lstrip("v"), written_date[0] if written_date else None)
     return f"## {version[1]}" + (f" — {date}" if date else "")
 
 
@@ -845,6 +853,9 @@ MINOR_NOTICES = {
     "4.68": "Last release for SwiftUI (iOS, macOS, visionOS), Flutter and React Native: "
             "they are [end of life](../end-of-life.md) at 4.68.0.",
 }
+# SceneViewDemo is the app name and occurs in the release history as a bundle or product name.
+DEMO_CLASS = re.compile(r"\b(?!SceneViewDemo\b)[A-Z][A-Za-z0-9]+Demo\b")
+HISTORICAL_DEMO_NAMES = "Demo class and file names refer to the sample code at the time of each release."
 
 
 def front_matter(title, description):
@@ -903,7 +914,7 @@ def changelog_pages(source, warn=None):
                         if b and (DEMO_SCOPE.match(plain(b)) or not re.match(r"[^:]{1,40}:\s", plain(b)))]
             options[minor] = [DEMO_ONLY + " " + brief(example, 140) for example in examples if not example[:1].islower()] + [DEMO_ONLY]
         else:
-            options[minor] = ["Maintenance and stability updates."]
+            options[minor] = [FALLBACK_MINOR_SUMMARIES.get(minor, "Maintenance and stability updates.")]
     # Each index line says something of its own: a summary that an older line already gives goes to the
     # older release, which shipped it first, and the newer line takes its next highlight.
     used, chosen = set(), {}
@@ -931,6 +942,8 @@ def changelog_pages(source, warn=None):
                                           + f"# SceneView {minor}.x\n\n" + intro
                                           + (f"!!! note\n    {MINOR_NOTICES[minor]}\n\n" if minor in MINOR_NOTICES else "")
                                           + (f"!!! note\n    {EXTERNAL_PATCHES[minor][1]}\n\n" if minor in EXTERNAL_PATCHES else "")
+                                          + (f"{HISTORICAL_DEMO_NAMES}\n\n"
+                                             if any(DEMO_CLASS.search(section) for section in sections) else "")
                                           + "\n".join(sections))
         entries.append((minor, f"- [SceneView {minor}.x](changelog/{minor}.md)" + (f" — {date}" if date else "") + f"\n\n    {summary}"))
     known = sorted(tuple(int(n) for n in minor.split(".")) for minor in groups)
@@ -962,6 +975,15 @@ def on_files(files, config, **kwargs):
             files.remove(existing)
         files.append(File.generated(config, name, content=content))
     return files
+
+
+def on_nav(nav, config, files, **kwargs):
+    changelog = files.get_file_from_path("changelog.md").page
+    for file in files.documentation_pages():
+        if re.fullmatch(r"changelog/\d+\.\d+\.md", file.src_uri):
+            # MkDocs propagates the current page's active state up its parent chain.
+            file.page.parent = changelog
+    return nav
 
 
 def label_table(content):

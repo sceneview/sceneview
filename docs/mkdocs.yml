@@ -84,6 +84,7 @@ nav:
     - Android XR: android-xr.md
     - Integrations: integrations.md
     - AR Recording & Playback: ar-recording.md
+    - Text to 3D to AR with Meshy: meshy-text-to-3d-ar.md
     - Performance: performance.md
     - Testing: testing.md
   - Features:
@@ -159,6 +160,11 @@ hooks:
 
 exclude_docs: |
   internal/
+
+# Version pages are reached from the Changelog index. The hook assigns their
+# sidebar parent without adding a row for every release.
+not_in_nav: |
+  changelog/*.md
 
 plugins:
   - search

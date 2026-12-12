@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ask_studio_live">ASK IN AR · EN DIRECT</string>
+    <string name="ask_studio_demo">ASK IN AR · DÉMO HORS LIGNE</string>
+    <string name="ask_studio_clear">Effacer</string>
+    <string name="ask_studio_ready">Votre pièce, expliquée.</string>
+    <string name="ask_studio_answering">Une réponse se dessine.</string>
+    <string name="ask_studio_answer">Voici ce que j’ai trouvé.</string>
+    <string name="ask_studio_paused">Questions en direct suspendues</string>
+    <string name="ask_studio_quota_once">Les réponses en direct ont atteint la limite actuelle. Vos questions reçoivent des réponses hors ligne jusqu\'à la fin du chronomètre.</string>
+    <string name="ask_studio_countdown">Réponses en direct dans %1$s</string>
+    <string name="ask_studio_understood">Compris</string>
+    <string name="ask_studio_intro">Montrez quelque chose dans votre pièce. Posez à voix haute ou tapez une question ci-dessous.</string>
+    <string name="ask_studio_demo_intro">Essayez « À quelle distance est ce mur ? » Cette démo hors ligne répond à quelques questions sur la pièce et les dessine dans votre espace.</string>
+    <string name="ask_studio_speak_hint">Parlez naturellement. Vos mots apparaîtront ici.</string>
+    <string name="ask_studio_speak">Appuyez pour parler</string>
+    <string name="ask_studio_finish">Terminer la question</string>
+    <string name="ask_studio_try">Essayez l\'exemple</string>
+</resources>

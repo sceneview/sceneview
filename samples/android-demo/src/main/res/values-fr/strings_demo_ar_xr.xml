@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_xr_title">Poses de référence (aperçu)</string>
+    <string name="demo_ar_xr_subtitle">Squelette de la main et maillage du visage sur les casques Android XR</string>
+</resources>

@@ -25,8 +25,8 @@ import SceneViewSwift
 /// ### Streaming pipeline (Stage 2, issue #1152)
 ///
 /// Four of the eight planets are streamed via `SketchfabAssetResolver` from the
-/// curated `solar` category of `SampleAssets`. When `SketchfabConfig.apiKey` is
-/// missing (App Store / first-launch / no-network) the resolver returns the
+/// curated `solar` category of `SampleAssets` through the public proxy. When
+/// streaming fails (offline, rate limited), the resolver returns the
 /// bundled fallback (`animated_butterfly.usdz`) so the demo always renders eight
 /// orbiting models — no broken slots.
 struct OrbitalARDemo: View {
@@ -123,7 +123,7 @@ struct OrbitalARDemo: View {
     /// only — the pill's only honest input (#2960).
     @State private var resolvedURLs: [Int: URL] = [:]
 
-    private let hasSketchfabKey: Bool = SketchfabConfig.apiKey != nil
+    private let hasSketchfabKey: Bool = SketchfabConfig.isAvailable
 
     /// Indices of the planets that go through the resolver. The bundled-only
     /// planets load by name and are labelled as themselves, so they have no

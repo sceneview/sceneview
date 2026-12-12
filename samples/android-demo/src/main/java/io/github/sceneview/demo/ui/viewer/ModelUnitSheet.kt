@@ -2,6 +2,8 @@
 
 package io.github.sceneview.demo.ui.viewer
 
+import androidx.compose.ui.res.stringResource
+import io.github.sceneview.demo.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -60,19 +62,18 @@ fun ModelUnitSheet(
             Modifier.fillMaxWidth().padding(SceneViewTokens.Space.md).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
         ) {
-            Text("Looks like meters", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.ui_looks_like_meters), style = MaterialTheme.typography.titleLarge)
             Text(
-                "This file carries no unit, so it opened in millimeters — ${formatSize(loadedExtentMeters)} across. " +
-                    "A mesh this size is usually authored in meters.",
+                stringResource(R.string.ui_this_file_carries_no_unit_so_it_opened_in_millimeters_1_s_across , formatSize(loadedExtentMeters)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Button(
                 onClick = { onOpenAt(suggested) },
                 modifier = Modifier.fillMaxWidth().padding(top = SceneViewTokens.Space.xs),
-            ) { Text("Open at real size (${formatSize(suggestedExtent)})") }
+            ) { Text(stringResource(R.string.ui_open_at_real_size_1_s , formatSize(suggestedExtent))) }
             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                Text("Keep ${formatSize(loadedExtentMeters)}")
+                Text(stringResource(R.string.ui_keep_1_s , formatSize(loadedExtentMeters)))
             }
         }
     }

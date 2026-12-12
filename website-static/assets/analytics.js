@@ -32,13 +32,46 @@
   // legacy `window.doNotTrack` / `navigator.msDoNotTrack`) and Global Privacy Control.
   // When opted out, `gtag` stays a stub that still runs `event_callback` so the /go/*
   // interstitials redirect immediately instead of waiting for their timeout.
+  // A visitor sent on from the old address (sceneview.github.io, see theme.js) carries the
+  // origin of the page that sent them in `sv_from`: it becomes the referrer reported below, and
+  // leaves the address bar before anything reads it, opted out or not. The browser's own
+  // referrer is then the old address, which sent nobody: with no `sv_from`, the visit is direct.
+  var OLD_HOST = 'sceneview.github.io';
+  var referrerHost = '';
+  try { referrerHost = document.referrer ? new URL(document.referrer).hostname : ''; } catch (e) { /* not a URL */ }
+  var cameThroughOldHost = referrerHost === OLD_HOST;
+  var carriedReferrer = '';
+  try {
+    if (/(^\?|&)sv_from=/.test(window.location.search)) {
+      var kept = [], carried = null;
+      window.location.search.slice(1).split('&').forEach(function (part) {
+        if (part.indexOf('sv_from=') === 0) { if (carried === null) carried = part.slice(8); }
+        else if (part) kept.push(part);
+      });
+      window.history.replaceState(window.history.state, '', window.location.pathname + (kept.length ? '?' + kept.join('&') : '') + window.location.hash);
+      // Believed only on arrival from the old address (or with no referrer at all), and only
+      // as a bare origin: scheme, host, and a single slash.
+      if (cameThroughOldHost || !referrerHost) {
+        var value = decodeURIComponent(carried);
+        var from = new URL(value);
+        if (/^(https?|android-app):$/.test(from.protocol) && from.host && !from.username && !from.password &&
+            from.protocol + '//' + from.host + '/' === value) carriedReferrer = value;
+      }
+    }
+  } catch (e) { /* no history, or a value that is not a URL: nothing is carried */ }
+
   var optedOut =
     navigator.doNotTrack === '1' || window.doNotTrack === '1' ||
     navigator.msDoNotTrack === '1' || navigator.globalPrivacyControl === true;
-  if (optedOut) {
+  // On the old address the page is about to leave for sceneview.dev (theme.js), which counts
+  // it: counting it here as well would count it twice.
+  var leaving = window.location.hostname === 'sceneview.github.io' && window.top === window.self;
+  if (optedOut || leaving) {
     window.gtag = function () {
       var params = arguments[2];
-      if (params && typeof params.event_callback === 'function') params.event_callback();
+      // Leaving, the page is already on its way to sceneview.dev, where a /go/* page counts
+      // its visit and moves on: moving on from here as well would race that.
+      if (!leaving && params && typeof params.event_callback === 'function') params.event_callback();
     };
     return;
   }
@@ -47,11 +80,114 @@
   function gtag() { window.dataLayer.push(arguments); }
   window.gtag = gtag;
 
-  // Website counts remain cookieless: never grant analytics or advertising storage.
+  // Cookie-free counting. With analytics storage denied (as from #5456), GA4 receives
+  // cookieless pings but leaves them out of every report unless the property qualifies for
+  // consent modeling, which a site this size never does: from 6 December the site's pages
+  // reported no session at all. So analytics storage is granted, and nothing is stored:
+  // each page draws a random client id that is never written anywhere and is passed to the
+  // tag, the tag's `_ga` cookie writes are dropped, and each of its `_ga` reads gets a fresh
+  // random value (a fixed one makes the tag send nothing, checked in Chrome). Every page view is
+  // counted on its own; GA4's users and sessions then mean page views. Advertising storage
+  // and signals stay denied. The approach is mySociety's (github.com/mysociety/cookieless_ga4).
+  // `client_storage: 'none'` would be simpler, but GA4 ignores it and still sets `_ga`.
+  // Visitors from before 6 December may still hold the tag's two-year `_ga` cookies: they are
+  // hidden from the tag (it would reuse them) and expired, on every domain the tag may have used.
+  function randomId() { return Math.floor(1e9 * Math.random()) + '.' + Math.floor(1e9 * Math.random()); }
+  var jar = typeof Document !== 'undefined' && Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+  var cookieFree = !!(jar && jar.get && jar.set);
+  // A sandboxed frame without allow-same-origin cannot read cookies: analytics storage stays denied.
+  try { if (cookieFree) jar.get.call(document); } catch (e) { cookieFree = false; }
+  if (cookieFree) {
+    var withoutGa = function () {
+      return jar.get.call(document).split(';').filter(function (pair) {
+        return pair.trim() && !/^\s*_ga/.test(pair);
+      }).join(';');
+    };
+    jar.get.call(document).split(';').forEach(function (pair) {
+      var name = pair.split('=')[0].trim();
+      if (!/^_ga/.test(name)) return;
+      var labels = location.hostname.split('.');
+      jar.set.call(document, name + '=; Max-Age=0; path=/');
+      for (var i = 0; i < labels.length - 1; i++) {
+        jar.set.call(document, name + '=; Max-Age=0; path=/; domain=' + labels.slice(i).join('.'));
+      }
+    });
+    Object.defineProperty(document, 'cookie', {
+      configurable: true,
+      get: function () {
+        var cookies = withoutGa();
+        return (cookies.trim() ? cookies + '; ' : '') + '_ga=GA1.1.' + randomId();
+      },
+      set: function (value) {
+        if (!/^\s*_ga/.test(String(value))) jar.set.call(document, value);
+      }
+    });
+  }
+
+  // GA4 also sends a page view when a page changes its address without reloading (the docs'
+  // instant navigation; a theme switch on a page whose address carries `?theme=`), with the
+  // address as it is, and names the page before as the referrer. So its requests are rewritten
+  // on their way out: no page or referrer address in them keeps a query string or fragment,
+  // since viewer `?url=` model links may carry temporary signatures. The deploy's real-browser
+  // test checks it against the live tag.
+  function bare(address) {
+    var cut = address.search(/[?#]/);
+    return cut < 0 ? address : address.slice(0, cut);
+  }
+  // GA4's site search also reads `q` and the like from the real address and sends it as
+  // `view_search_results`; its term goes too (the docs count searches with their own event).
+  function withoutQueries(params) {
+    var cleaned = params.replace(/(^|&)(dl|dr)=([^&\n]*)/g, function (all, lead, key, value) {
+      try { return lead + key + '=' + encodeURIComponent(bare(decodeURIComponent(value))); }
+      catch (e) { return lead + key + '='; }
+    });
+    if (!/(^|&)en=view_search_results(&|$)/.test(cleaned)) return cleaned;
+    return cleaned.replace(/(^|&)ep\.search_term=[^&\n]*/g, '').replace(/^&/, '');
+  }
+  function isHit(url) {
+    return typeof url === 'string' && /^https:\/\/([a-z0-9-]+\.)*(google-analytics\.com|analytics\.google\.com)\/g\/collect/.test(url);
+  }
+  function cleanHit(url) {
+    var query = url.indexOf('?');
+    return query < 0 ? url : url.slice(0, query + 1) + withoutQueries(url.slice(query + 1));
+  }
+  function cleanBody(body) {
+    return typeof body === 'string' ? body.split('\n').map(withoutQueries).join('\n') : body;
+  }
+  if (navigator.sendBeacon) {
+    var beacon = navigator.sendBeacon;
+    navigator.sendBeacon = function (url, data) {
+      if (isHit(url)) return beacon.call(navigator, cleanHit(url), cleanBody(data));
+      return beacon.apply(navigator, arguments);
+    };
+  }
+  // Where neither transport works, the tag falls back to an image request.
+  var imageSrc = typeof HTMLImageElement !== 'undefined' && Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+  if (imageSrc && imageSrc.set) {
+    Object.defineProperty(HTMLImageElement.prototype, 'src', {
+      configurable: true,
+      enumerable: imageSrc.enumerable,
+      get: imageSrc.get,
+      set: function (value) { imageSrc.set.call(this, isHit(value) ? cleanHit(value) : value); }
+    });
+  }
+  if (window.fetch) {
+    var fetchFirst = window.fetch;
+    window.fetch = function (resource, init) {
+      if (isHit(resource)) {
+        if (init && typeof init.body === 'string') init = Object.assign({}, init, {body: cleanBody(init.body)});
+        return fetchFirst.call(window, cleanHit(resource), init);
+      }
+      return fetchFirst.apply(window, arguments);
+    };
+  }
+
   // Queue this before the library loads or any config/event can send measurement.
   // https://developers.google.com/tag-platform/security/guides/consent
+  // Analytics storage is granted only where the cookie guard above is in place; elsewhere it
+  // stays denied, so the tag can never store anything.
   gtag('consent', 'default', {
-    analytics_storage: 'denied',
+    analytics_storage: cookieFree ? 'granted' : 'denied',
     ad_storage: 'denied',
     ad_user_data: 'denied',
     ad_personalization: 'denied'
@@ -66,8 +202,7 @@
 
   // Coarse content grouping so the funnel can be read per surface in GA4 without
   // hand-maintaining a page list.
-  function contentGroup() {
-    var path = window.location.pathname;
+  function contentGroup(path) {
     if (path.indexOf('/go/') === 0) return 'go';
     if (path.indexOf('/preview/') === 0 ||
         path.indexOf('/embed/') === 0 ||
@@ -81,19 +216,43 @@
   // sits ABOVE <title> in every page's <head>, so `document.title` is still empty at this
   // point, and passing it pinned an empty title on every hit (#4552). Left alone, the tag
   // library reads the title itself when it sends the hit, after the document has one.
-  var config = {
-    content_group: contentGroup(),
-    // First-party measurement only — no Google Signals, no ad personalisation. This is
-    // what lets privacy.html say "no advertising features are enabled".
-    allow_google_signals: false,
-    allow_ad_personalization_signals: false
-  };
-  // Strip query strings and fragments across every page so viewer `?url=` model links
-  // (which may carry temporary signatures) or API tokens never leak into analytics hits.
-  config.page_location = window.location.origin + window.location.pathname;
+  //
+  // Each page view's settings: a fresh id that is never stored (see above), and the page's
+  // and the referring page's addresses without query string or fragment, so viewer `?url=`
+  // model links (which may carry temporary signatures) or API tokens never reach analytics.
+  // The tag reads `document.referrer` itself otherwise, query string included.
+  function pageConfig(referrer) {
+    var here = new URL(window.location.href);
+    var page = {
+      content_group: contentGroup(here.pathname),
+      // First-party measurement only — no Google Signals, no ad personalisation. This is
+      // what lets privacy.html say "no advertising features are enabled".
+      allow_google_signals: false,
+      allow_ad_personalization_signals: false,
+      client_id: randomId(),
+      // A `_ga` cookie that got past the guard anyway would last a second.
+      cookie_expires: 1,
+      page_location: here.origin + here.pathname
+    };
+    // Always set: left out or empty, the tag would read `document.referrer` itself, query
+    // string included. An empty one is sent as no referrer, a direct visit (checked in Chrome).
+    page.page_referrer = '';
+    try {
+      if (referrer) {
+        var from = new URL(referrer);
+        // Not `origin`: an app referrer (android-app://package/) has none.
+        page.page_referrer = from.protocol + '//' + from.host + from.pathname;
+      }
+    } catch (e) { /* not a URL: no referrer */ }
+    return page;
+  }
 
   gtag('js', new Date());
-  gtag('config', MEASUREMENT_ID, config);
+  gtag('config', MEASUREMENT_ID, pageConfig(carriedReferrer || (cameThroughOldHost ? '' : document.referrer)));
+  // Pages that change without a load (the docs' instant navigation) are counted by GA4's
+  // enhanced measurement on each history change, checked in Chrome: with this page's id, held
+  // in memory only (privacy.html says so), and the new address, cleaned as above. A second
+  // `config` sends nothing, so there is no per-navigation call here.
 
   function onReady(fn) {
     if (document.readyState === 'loading') {

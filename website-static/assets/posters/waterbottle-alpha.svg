@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Undo the capture's uniform alpha floor: (alpha - 9/255) / (1 - 9/255).
+       Opaque model pixels stay opaque and antialiased edges remain smooth. -->
+  <filter id="clear-background" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feComponentTransfer>
+      <feFuncA type="linear" slope="1.0365853658536586" intercept="-0.036585365853658534"/>
+    </feComponentTransfer>
+  </filter>
+</svg>

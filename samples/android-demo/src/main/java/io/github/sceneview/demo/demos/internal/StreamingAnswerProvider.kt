@@ -57,7 +57,7 @@ internal fun interface StreamingAnswerProvider {
 
 /** Keeps the offline/default answer on exactly the same rendering path as a live answer. */
 internal class ScriptedStreamingAnswerProvider(
-    private val provider: AnswerProvider = ScriptedAnswerProvider,
+    private val provider: AnswerProvider,
     private val wordDelayMillis: Long = 180L,
 ) : StreamingAnswerProvider {
     override fun stream(question: String, context: AskContext): Flow<AnswerChunk> = flow {
@@ -82,7 +82,7 @@ internal class ScriptedStreamingAnswerProvider(
  */
 internal class FallbackStreamingAnswerProvider(
     private val primary: StreamingAnswerProvider,
-    private val fallback: StreamingAnswerProvider = ScriptedStreamingAnswerProvider(),
+    private val fallback: StreamingAnswerProvider,
     private val startupTimeoutMillis: Long = 2_500L,
     private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000L },
 ) : StreamingAnswerProvider {

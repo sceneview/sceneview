@@ -45,7 +45,10 @@ class RerunReplayUnitsTest {
     @Test
     @Config(qualifiers = "fr-rFR")
     fun `camera path reads metres with a decimal comma in French`() {
-        assertEquals("Camera path, 14,2 m, $HINT", cameraPathRow())
+        assertEquals(
+            "Trajectoire de la caméra, 14,2 m, Le trajet du téléphone : les parties les plus vives sont les plus récentes",
+            cameraPathRow(),
+        )
     }
 
     @Test

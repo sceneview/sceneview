@@ -394,15 +394,10 @@ jobs:
 
       - name: Run device-qa.sh (android leg) on emulator
         uses: ReactiveCircus/android-emulator-runner@v2
-        # Inject the demo store secrets so device-qa.sh resolves the keys as
-        # PRESENT and exercises the key-gated `sketchfab` sub-leg (#2343). Without
-        # this the CI leg always resolves them ABSENT → `skipped` → the release
-        # gate flips to a permanent `warn`. Mirrors how app-store.yml / play-store.yml
-        # / build-apks.yml already inject these exact secret names. Read into env
-        # only — never referenced from an `if:` (would expose secrets to the
-        # expression context). The action forwards the step env into its `script:`.
+        # ARCore still needs its store key. Sketchfab requests use the public
+        # proxy without a client token; the legacy key-gated harness may report
+        # its Sketchfab sub-leg as skipped until that harness is migrated.
         env:
-          SKETCHFAB_API_KEY: ${{ secrets.SKETCHFAB_API_KEY }}
           ARCORE_API_KEY: ${{ secrets.ARCORE_API_KEY }}
         with:
           api-level: 33
@@ -505,7 +500,6 @@ jobs:
         # into env only — never referenced from an `if:`. The action forwards the
         # step env into its `script:`.
         env:
-          SKETCHFAB_API_KEY: ${{ secrets.SKETCHFAB_API_KEY }}
           ARCORE_API_KEY: ${{ secrets.ARCORE_API_KEY }}
           # swiftshader_indirect draws no visible pixels: a demo failing only
           # model checks is `skipped` with its reason, not `failed`.
@@ -629,11 +623,8 @@ jobs:
         # the full catalog, keeping costly macOS minutes down (matches the
         # android leg). --ci makes a required-leg skip a failure — but `ios` is
         # ADVISORY in device-qa.sh, so an honest simulator skip is a WARN,
-        # exit 0, and continue-on-error absorbs a hard failure. SKETCHFAB_API_KEY
-        # is injected so the keyed Explore / streamed-USDZ path is exercised
-        # (#2356); read into env only, never referenced from an `if:`.
-        env:
-          SKETCHFAB_API_KEY: ${{ secrets.SKETCHFAB_API_KEY }}
+        # exit 0, and continue-on-error absorbs a hard failure. Sketchfab uses
+        # the public proxy without injecting a client token.
         run: |
           export PATH="$HOME/.maestro/bin:$PATH"
           bash .claude/scripts/device-qa.sh --platform=ios --fast --ci

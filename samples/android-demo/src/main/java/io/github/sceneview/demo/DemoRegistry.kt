@@ -181,10 +181,11 @@ val AR_CATEGORIES: Set<String> = setOf(
 )
 
 /**
- * AR diagnostics and integrations retain their AR routing after moving to Developer tools.
+ * AR diagnostics, integrations and mixed 3D/AR voyages retain their AR routing outside AR sections.
  * Editorial categories must not make their camera-permission gate disappear.
  */
 private val AR_DEMOS_OUTSIDE_AR_SECTIONS: Set<String> = setOf(
+    "meshy-voyage",
     "ar-plane-node",
     "ar-surfaces",
     "ar-depth-visualization",
@@ -213,10 +214,13 @@ val DemoEntry.isArDemo: Boolean
  *    a list of recordings and an empty state that need no camera. Its AR view is gated by
  *    the dollhouse screen itself (#4460).
  *  - `ar-xr` renders reference poses on a phone and never opens the camera.
+ *  - `meshy-voyage` opens in a 3D studio and gates its live AR stage during the warp.
  *
  * Someone who refused the camera must still reach those screens (#4139 review).
  */
 internal val AR_DEMOS_WITHOUT_CAMERA_ON_ENTRY: Set<String> = setOf(
+    // Opens in orbit; its AR stage owns the permission gate at the cut.
+    "meshy-voyage",
     "ar-placement",
     "ar-rerun",
     "ar-splat-room",

@@ -48,7 +48,14 @@
     <string name="demo_multi_model_loading_decoding">Decoding the models (%1$d of %2$d)…</string>
     <!-- Lighting sheet (EnvironmentSheet). "Brightness" rather than "IBL intensity":
          the slider scales the environment light, and the sheet is read by users. -->
+    <string name="viewer_lighting_title">Lighting</string>
     <string name="viewer_lighting_brightness">Brightness</string>
     <string name="viewer_lighting_show_environment">Show environment</string>
     <string name="viewer_lighting_reset">Reset lighting</string>
+    <string name="viewer_dock_animate">Animate</string>
+    <string name="viewer_camera_distance">Camera distance</string>
+    <string name="viewer_spin_scene">Spin scene</string>
+    <string name="viewer_animation_play">Play</string>
+    <string name="viewer_animation_pause">Pause</string>
+    <string name="viewer_animation_clip_fallback">Clip %1$d</string>
 </resources>

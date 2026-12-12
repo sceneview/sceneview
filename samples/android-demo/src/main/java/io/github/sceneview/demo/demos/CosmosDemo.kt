@@ -169,8 +169,9 @@ private const val ONE_FRAME_SECONDS = 1f / 60f
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun CosmosDemo(onBack: () -> Unit) {
+    val captionStrings = io.github.sceneview.demo.common.demoStrings()
     if (LocalInspectionMode.current) {
-        DemoPreviewPlaceholder(title = "Cosmos", onBack = onBack)
+        DemoPreviewPlaceholder(title = stringResource(R.string.demo_cosmos_title), onBack = onBack)
         return
     }
 
@@ -494,7 +495,7 @@ fun CosmosDemo(onBack: () -> Unit) {
         },
         controls = {
             LabeledSlider(
-                label = "Bloom",
+                label = stringResource(R.string.ui_bloom),
                 value = bloom,
                 onValueChange = { bloom = it },
                 valueRange = 0f..1f,
@@ -502,7 +503,7 @@ fun CosmosDemo(onBack: () -> Unit) {
             )
             // The voyage is the dock's Autoplay, not a second switch here.
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-            ToggleRow("Animate", animating) { animating = it }
+            ToggleRow(stringResource(R.string.demo_materials_animate), animating) { animating = it }
         },
     ) {
         SceneView(
@@ -609,11 +610,11 @@ fun CosmosDemo(onBack: () -> Unit) {
                     voyageFocal = voyageCamera.focal
                     voyage.show(voyageCamera.fade, voyageCamera.streaks)
                     // The caption changes with the scene, not a frame after it.
-                    caption = if (ending) {
+                    caption = captionStrings.get(if (ending) {
                         CosmosVoyage.openingCaption(CosmosVoyage.next(current))
                     } else {
                         voyageCamera.caption
-                    }
+                    })
                 } else {
                     val framing = if (current == CosmosScene.Star) {
                         rig.pose(focus, time, aspect)
@@ -645,7 +646,7 @@ fun CosmosDemo(onBack: () -> Unit) {
                         voyageFocal = freeFocal
                         voyage.settle(step)
                     }
-                    caption = landing?.let(CosmosVoyage::openingCaption)
+                    caption = landing?.let { captionStrings.get(CosmosVoyage.openingCaption(it)) }
                 }
                 if (voyageCaption != caption) voyageCaption = caption
                 // Spacetime: the sequence runs once the sheet is built and the cover has lifted,

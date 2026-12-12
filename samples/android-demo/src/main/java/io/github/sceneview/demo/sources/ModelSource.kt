@@ -42,8 +42,8 @@ interface ModelSource {
     val id: ModelSourceId
 
     /**
-     * `true` when the source can be used in the current build. Sketchfab needs
-     * an API key; the CC0 / CC-BY sources are always available. Unavailable
+     * `true` when the source can be used in the current build. Sketchfab uses
+     * the public proxy; CC0 / CC-BY sources are always available. Unavailable
      * sources are hidden from the picker.
      */
     val isAvailable: Boolean

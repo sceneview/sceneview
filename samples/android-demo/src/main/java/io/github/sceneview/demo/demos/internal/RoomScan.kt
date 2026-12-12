@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.Locale
@@ -315,36 +317,35 @@ object ScanArchive {
 
 
 /** Copy of the Record mode, pure so a test holds it to what the brief promised. */
-object ScanCopy {
+class ScanCopy(private val strings: DemoStrings) {
     /** The promise under the Start button, and in the sheet. */
-    const val PRIVACY = "Saved on your phone. Nothing leaves it unless you share it."
+    val PRIVACY: String get() = strings.get(R.string.ui_saved_on_your_phone_nothing_leaves_it_unless_you_share_it)
 
-    const val IDLE_TITLE = "3D Scan"
-    const val IDLE_DETAIL = "Move the phone slowly around a space. $PRIVACY"
-    const val WAITING = "Move slowly to get started."
+    val IDLE_TITLE: String get() = strings.get(R.string.demo_ar_rerun_title)
+    val IDLE_DETAIL: String get() = strings.get(R.string.ui_move_the_phone_slowly_around_a_space_1_s , PRIVACY)
+    val WAITING: String get() = strings.get(R.string.ui_move_slowly_to_get_started)
 
     // The landing (#4627): one name for the feature, "3D Scan", on every surface.
-    const val LANDING_TITLE = "3D Scan"
-    const val LANDING_BODY = "Move around a space and watch it take shape."
+    val LANDING_TITLE: String get() = strings.get(R.string.demo_ar_rerun_title)
+    val LANDING_BODY: String get() = strings.get(R.string.ui_move_around_a_space_and_watch_it_take_shape)
 
     /** The landing's one primary action. */
-    const val RECORD = "Start scanning"
-    const val WATCH_SAMPLE = "See an example"
-    const val OPEN_FILE = "Open scan"
-    const val SESSIONS_TITLE = "Your scans"
-    const val ON_THIS_PHONE = "On this phone"
-    const val SESSIONS_EMPTY_TITLE = "No scans yet"
-    const val SESSIONS_EMPTY = "Scans you make are kept here, on this phone, until you delete them. " +
-        "You can also open a .svscan scan file."
-    const val OPENING_FILE = "Opening scan…"
-    const val DELETE = "Delete"
-    const val DELETE_DETAIL = "It is removed from this phone. Files you already shared are not affected."
-    const val OPEN_FAILED = "This scan could not be opened."
-    const val SAVE_FAILED = "Couldn't save your scan"
-    const val SAVE_FAILED_DETAIL = "Your scan is still here, not saved yet. Try again, or discard it."
-    const val SAVE_AS_FILE = "Save as file"
-    const val SAVING_FILE = "Preparing the file…"
-    const val SAVE_AS_FILE_FAILED = "The file could not be written either. Free up some space, then try again."
+    val RECORD: String get() = strings.get(R.string.ui_start_scanning)
+    val WATCH_SAMPLE: String get() = strings.get(R.string.ui_see_an_example)
+    val OPEN_FILE: String get() = strings.get(R.string.ui_open_scan)
+    val SESSIONS_TITLE: String get() = strings.get(R.string.ui_your_scans)
+    val ON_THIS_PHONE: String get() = strings.get(R.string.ui_on_this_phone)
+    val SESSIONS_EMPTY_TITLE: String get() = strings.get(R.string.ui_no_scans_yet)
+    val SESSIONS_EMPTY: String get() = strings.get(R.string.ui_scans_you_make_are_kept_here_on_this_phone_until_you_delete_them)
+    val OPENING_FILE: String get() = strings.get(R.string.ui_opening_scan)
+    val DELETE: String get() = strings.get(R.string.ar_rec_delete)
+    val DELETE_DETAIL: String get() = strings.get(R.string.ui_it_is_removed_from_this_phone_files_you_already_shared_are_not_af)
+    val OPEN_FAILED: String get() = strings.get(R.string.ui_this_scan_could_not_be_opened)
+    val SAVE_FAILED: String get() = strings.get(R.string.ui_couldn_t_save_your_scan)
+    val SAVE_FAILED_DETAIL: String get() = strings.get(R.string.ui_your_scan_is_still_here_not_saved_yet_try_again_or_discard_it)
+    val SAVE_AS_FILE: String get() = strings.get(R.string.ui_save_as_file)
+    val SAVING_FILE: String get() = strings.get(R.string.ui_preparing_the_file)
+    val SAVE_AS_FILE_FAILED: String get() = strings.get(R.string.ui_the_file_could_not_be_written_either_free_up_some_space_then_try)
 
     /**
      * What the "Couldn't save" card says under its title: why the save failed and what to do,
@@ -357,17 +358,15 @@ object ScanCopy {
         refusal: RescanRefusal? = null,
     ): String = when (failure) {
         ScanSaveFailure.Memory ->
-            "Your phone ran out of memory saving this long scan. It is still here: try again, " +
-                "or save it as a file to keep it."
+            strings.get(R.string.ui_your_phone_ran_out_of_memory_saving_this_long_scan_it_is_still_he)
         ScanSaveFailure.Storage ->
-            "Your phone's storage is full" +
-                (if (scanBytes > 0) ": this scan needs about ${ScanSaveFailure.mb(scanBytes)}" else "") +
-                ". Free up some space, then try again. Your scan is still here."
+            strings.get(R.string.ui_your_phone_s_storage_is_full) +
+                (if (scanBytes > 0) strings.get(R.string.ui_this_scan_needs_about_1_s , ScanSaveFailure.mb(scanBytes)) else "") +
+                strings.get(R.string.ui_free_up_some_space_then_try_again_your_scan_is_still_here)
         ScanSaveFailure.Empty ->
-            "This scan caught no camera path, points or surfaces, so there is nothing to keep. " +
-                "Discard it and scan again."
+            strings.get(R.string.ui_this_scan_caught_no_camera_path_points_or_surfaces_so_there_is_no)
         ScanSaveFailure.Other ->
-            "Something went wrong saving this scan. It is still here: try again, or save it as a file."
+            strings.get(R.string.ui_something_went_wrong_saving_this_scan_it_is_still_here_try_again)
         ScanSaveFailure.Refused -> rescanRefusedDetail(refusal)
         null -> SAVE_FAILED_DETAIL
     }
@@ -389,39 +388,38 @@ object ScanCopy {
      */
     fun rescanRefusedDetail(why: RescanRefusal?): String {
         val reason = when (why) {
-            RescanRefusal.TooLittleOverlap -> "too little of what you scanned before is in it"
-            RescanRefusal.NoFloor -> "it shows no floor to line it up on"
-            RescanRefusal.NoWalls -> "it shows no wall to line it up on"
-            RescanRefusal.Unconstrained -> "it shows too little of the walls around it to hold it in place"
-            RescanRefusal.Ambiguous -> "two places in your scan fit it equally well"
-            RescanRefusal.Contradicts -> "lined up, it would put surfaces where your scan saw open space"
-            RescanRefusal.NoNormals -> "your scan holds no surface directions to line it up on"
-            null -> "it holds no depth points to line up"
+            RescanRefusal.TooLittleOverlap -> strings.get(R.string.ui_too_little_of_what_you_scanned_before_is_in_it)
+            RescanRefusal.NoFloor -> strings.get(R.string.ui_it_shows_no_floor_to_line_it_up_on)
+            RescanRefusal.NoWalls -> strings.get(R.string.ui_it_shows_no_wall_to_line_it_up_on)
+            RescanRefusal.Unconstrained -> strings.get(R.string.ui_it_shows_too_little_of_the_walls_around_it_to_hold_it_in_place)
+            RescanRefusal.Ambiguous -> strings.get(R.string.ui_two_places_in_your_scan_fit_it_equally_well)
+            RescanRefusal.Contradicts -> strings.get(R.string.ui_lined_up_it_would_put_surfaces_where_your_scan_saw_open_space)
+            RescanRefusal.NoNormals -> strings.get(R.string.ui_your_scan_holds_no_surface_directions_to_line_it_up_on)
+            null -> strings.get(R.string.ui_it_holds_no_depth_points_to_line_up)
         }
-        return "This part didn't line up with your scan: $reason. Save it as a separate scan to keep " +
-            "it, or discard it. Your scan stays as it was."
+        return strings.get(R.string.ui_this_part_didn_t_line_up_with_your_scan_1_s_save_it_as_a_separate , reason)
     }
 
-    const val RESCAN_REFUSED_TITLE = "Couldn't line up this part"
-    const val SAVE_SEPARATE = "Save as a separate scan"
+    val RESCAN_REFUSED_TITLE: String get() = strings.get(R.string.ui_couldn_t_line_up_this_part)
+    val SAVE_SEPARATE: String get() = strings.get(R.string.ui_save_as_a_separate_scan)
 
     /** A save that failed after its capture screen was left (#4500): said on the landing. */
-    const val SAVE_FAILED_AWAY = "Couldn't save your last scan."
+    val SAVE_FAILED_AWAY: String get() = strings.get(R.string.ui_couldn_t_save_your_last_scan)
 
     /** `Delete "Room · Sep 28, 2:32 PM"?` */
-    fun deleteTitle(title: String): String = "Delete “$title”?"
+    fun deleteTitle(title: String): String = strings.get(R.string.ui_delete_1_s , title)
 
     /** Why [file] did not open, in the user's words. */
     fun importFailure(failure: RerunImportFailure, file: String): String {
-        val name = "“$file”"
+        val name = strings.get(R.string.ui_1_s_4 , file)
         return when (failure) {
-            is RerunImportFailure.Unsupported -> "$name is not a SceneView scan file or a Rerun recording."
-            is RerunImportFailure.Empty -> "$name holds no camera path, points or surfaces to replay."
+            is RerunImportFailure.Unsupported -> strings.get(R.string.ui_1_s_is_not_a_sceneview_scan_file_or_a_rerun_recording , name)
+            is RerunImportFailure.Empty -> strings.get(R.string.ui_1_s_holds_no_camera_path_points_or_surfaces_to_replay , name)
             is RerunImportFailure.RrdCompressed ->
-                "$name is a compressed Rerun recording. Save it again from Rerun without compression."
+                strings.get(R.string.ui_1_s_is_a_compressed_rerun_recording_save_it_again_from_rerun_with , name)
             is RerunImportFailure.RrdNewerVersion ->
-                "$name comes from a newer version of Rerun than this app can read."
-            is RerunImportFailure.Unreadable -> "$name could not be read. It may be damaged or cut short."
+                strings.get(R.string.ui_1_s_comes_from_a_newer_version_of_rerun_than_this_app_can_read , name)
+            is RerunImportFailure.Unreadable -> strings.get(R.string.ui_1_s_could_not_be_read_it_may_be_damaged_or_cut_short , name)
         }
     }
 
@@ -439,72 +437,72 @@ object ScanCopy {
     ): String {
         val parts = mutableListOf(
             scanPathLength(pathMetres, locale),
-            "${ArDebugFormat.compactCount(points, locale)} ${label(points, "point", "points")}",
+            strings.get(R.string.ui_1_s_2_s_2 , ArDebugFormat.compactCount(points, locale), label(points, strings.get(R.string.ui_point), strings.get(R.string.ui_points_2))),
         )
-        if (photos > 0) parts += "${ArDebugFormat.count(photos, locale)} ${label(photos, "photo", "photos")}"
+        if (photos > 0) parts += strings.get(R.string.ui_1_s_2_s_2 , ArDebugFormat.count(photos, locale), label(photos, strings.get(R.string.ui_photo), strings.get(R.string.ui_photos)))
         if (seconds.isFinite() && seconds > 0f) parts += ArDebugFormat.clock(seconds)
         return parts.joinToString(" · ")
     }
 
-    const val LOADING = "Opening your scan…"
-    const val REPLAY_TITLE = "Your scan"
-    const val SAMPLE_TITLE = "Example scan"
+    val LOADING: String get() = strings.get(R.string.ui_opening_your_scan)
+    val REPLAY_TITLE: String get() = strings.get(R.string.ui_your_scan)
+    val SAMPLE_TITLE: String get() = strings.get(R.string.ui_example_scan)
     /**
      * Said once, briefly, when the photos run out (#4717), and not again: past the limit the
      * scan's points, their colours and its path still record, so nothing is left to warn about.
      * Worded as news, not as a limit hit (#4807): "Photo limit reached" read as a fault.
      */
-    const val FULL = "All photos taken — still scanning"
+    val FULL: String get() = strings.get(R.string.ui_all_photos_taken_still_scanning)
 
     // The capture lifecycle (#4627): Scanning ⇄ Paused, Finish opens a review that Keep scanning
     // leaves for the same capture; only Save scan ends it.
-    const val SCANNING = "Scanning"
-    const val PAUSED = "Paused"
-    const val PAUSE = "Pause"
-    const val RESUME = "Resume"
-    const val FINISH = "Finish"
+    val SCANNING: String get() = strings.get(R.string.ui_scanning)
+    val PAUSED: String get() = strings.get(R.string.demo_animation_physics_paused)
+    val PAUSE: String get() = strings.get(R.string.scan_capture_pause)
+    val RESUME: String get() = strings.get(R.string.scan_capture_resume)
+    val FINISH: String get() = strings.get(R.string.scan_capture_finish_short)
 
     /** The stop shutter's spoken name (#4807): it ends the capture and opens the review. */
-    const val FINISH_SCAN = "Finish scan"
-    const val COACH_SCANNING = "Move slowly sideways"
-    const val COACH_PAUSED = "Nothing is captured while paused."
+    val FINISH_SCAN: String get() = strings.get(R.string.scan_capture_finish)
+    val COACH_SCANNING: String get() = strings.get(R.string.ui_move_slowly_sideways)
+    val COACH_PAUSED: String get() = strings.get(R.string.ui_nothing_is_captured_while_paused)
 
     // ScanCoach's lines (#4631): short, and said only while their cause holds.
-    const val COACH_SLOWER = "Move slower"
-    const val COACH_NOTHING_NEW = "Point at the floor or a wall, 1 to 3 m away"
+    val COACH_SLOWER: String get() = strings.get(R.string.ui_move_slower)
+    val COACH_NOTHING_NEW: String get() = strings.get(R.string.ui_point_at_the_floor_or_a_wall_1_to_3_m_away)
 
     /**
      * Nothing passes the usual confidence on the surface in view, or only relaxed samples do
      * (#4717): a plain wall, a tiled floor, a bright sky. Closer, the sensor has more to read.
      */
-    const val COACH_LOW_TEXTURE = "Move closer — this surface has little texture"
+    val COACH_LOW_TEXTURE: String get() = strings.get(R.string.ui_move_closer_this_surface_has_little_texture)
 
     // The dense map past its budget (#4629): said once while it merges, never as a limit.
-    const val ADJUSTING_DETAIL = "Adjusting detail for a larger space"
-    const val SCAN_FULL = "This scan is full. Save it to keep what you have."
-    const val TRACKING_LOST = "Scan paused. Point at an area you already scanned."
-    const val REVIEW_TITLE = "Review your scan"
-    const val REVIEW_DETAIL = "Keep scanning to add more, or save it on this phone."
-    const val EMPTY_TITLE = "Nothing captured yet"
-    const val EMPTY_DETAIL = "Move the phone slowly around the space, then tap Stop and review again."
-    const val KEEP_SCANNING = "Keep scanning"
-    const val SAVE_SCAN = "Save scan"
-    const val SAVING = "Saving scan…"
-    const val TRY_AGAIN = "Try again"
-    const val DISCARD = "Discard"
-    const val CANCEL = "Cancel"
-    const val LEAVE_TITLE = "Leave this scan?"
-    const val LEAVE_DETAIL = "Save it on this phone, or discard what you captured."
-    const val LEAVE_EMPTY_DETAIL = "Nothing captured yet. Keep scanning, or discard it and leave."
-    const val DISCARD_TITLE = "Discard this scan?"
-    const val DISCARD_DETAIL = "It was never saved, so it can't be recovered."
+    val ADJUSTING_DETAIL: String get() = strings.get(R.string.ui_adjusting_detail_for_a_larger_space)
+    val SCAN_FULL: String get() = strings.get(R.string.ui_this_scan_is_full_save_it_to_keep_what_you_have)
+    val TRACKING_LOST: String get() = strings.get(R.string.ui_scan_paused_point_at_an_area_you_already_scanned)
+    val REVIEW_TITLE: String get() = strings.get(R.string.ui_review_your_scan)
+    val REVIEW_DETAIL: String get() = strings.get(R.string.ui_keep_scanning_to_add_more_or_save_it_on_this_phone)
+    val EMPTY_TITLE: String get() = strings.get(R.string.ui_nothing_captured_yet)
+    val EMPTY_DETAIL: String get() = strings.get(R.string.ui_move_the_phone_slowly_around_the_space_then_tap_stop_and_review_a)
+    val KEEP_SCANNING: String get() = strings.get(R.string.ar_place_handoff_keep_scanning)
+    val SAVE_SCAN: String get() = strings.get(R.string.ui_save_scan)
+    val SAVING: String get() = strings.get(R.string.ui_saving_scan)
+    val TRY_AGAIN: String get() = strings.get(R.string.demo_point_and_ask_action_retry)
+    val DISCARD: String get() = strings.get(R.string.ui_discard)
+    val CANCEL: String get() = strings.get(R.string.hd_pack_dialog_cancel)
+    val LEAVE_TITLE: String get() = strings.get(R.string.ui_leave_this_scan)
+    val LEAVE_DETAIL: String get() = strings.get(R.string.ui_save_it_on_this_phone_or_discard_what_you_captured)
+    val LEAVE_EMPTY_DETAIL: String get() = strings.get(R.string.ui_nothing_captured_yet_keep_scanning_or_discard_it_and_leave)
+    val DISCARD_TITLE: String get() = strings.get(R.string.ui_discard_this_scan)
+    val DISCARD_DETAIL: String get() = strings.get(R.string.ui_it_was_never_saved_so_it_can_t_be_recovered)
 
     /** The top line of the capture: `Scanning · 0:42`, `Paused · 0:42`. */
     fun status(phase: ScanPhase, clock: String): String =
-        "${if (phase == ScanPhase.Scanning) SCANNING else PAUSED} · $clock"
+        strings.get(R.string.demo_ar_rerun_plan_heading , if (phase == ScanPhase.Scanning) SCANNING else PAUSED, clock)
 
     // What the capture is doing, said in one word (#4540 live walls): working, paused, or stuck.
-    const val STUCK = "Stuck"
+    val STUCK: String get() = strings.get(R.string.ui_stuck)
 
     /** The top line of the capture from what it is doing: `Scanning · 0:42`, `Stuck · 0:42`. */
     fun status(activity: ScanActivity, clock: String): String {
@@ -513,41 +511,41 @@ object ScanCopy {
             ScanActivity.Paused -> PAUSED
             ScanActivity.Stuck -> STUCK
         }
-        return "$word · $clock"
+        return strings.get(R.string.demo_ar_rerun_plan_heading , word, clock)
     }
 
     /** The walls recognised so far, beside the points: `No walls yet`, `1 wall`, `3 walls`. */
     fun wallsFound(walls: Int): String =
-        if (walls <= 0) WALLS_NONE else "$walls ${label(walls, "wall", "walls")}"
+        if (walls <= 0) WALLS_NONE else strings.get(R.string.ui_1_s_2_s_2 , walls, label(walls, strings.get(R.string.ui_wall), strings.get(R.string.ui_walls)))
 
-    const val WALLS_NONE = "No walls yet"
+    val WALLS_NONE: String get() = strings.get(R.string.ui_no_walls_yet)
 
     /**
      * A room whose walls close it and whose floor is covered: the scan can end (#4540). It names
-     * the red shutter by its visible label ([CaptureChrome.STOP_AND_REVIEW]).
+     * the red shutter by its visible label ([CaptureCopy.STOP_AND_REVIEW]).
      */
-    const val ROOM_DONE = "Room complete — tap Stop and review"
+    val ROOM_DONE: String get() = strings.get(R.string.ui_room_complete_tap_stop_and_review)
 
     /**
      * Walls closed, floor still hatched on the map ([CaptureChrome.complete]): never "Room
      * complete" over a floor the map says is still to scan.
      */
-    const val FLOOR_LEFT = "Walls done — now walk over the hatched floor"
+    val FLOOR_LEFT: String get() = strings.get(R.string.ui_walls_done_now_walk_over_the_hatched_floor)
 
     /** A depth scan getting no usable depth: the true cause of a count stuck at zero. */
-    const val COACH_NO_DEPTH = "No depth yet — keep the lens clear and move slowly"
+    val COACH_NO_DEPTH: String get() = strings.get(R.string.ui_no_depth_yet_keep_the_lens_clear_and_move_slowly)
 
     /** The same, once the scan has points: depth came, then stopped — never "yet". */
-    const val COACH_DEPTH_LOST = "Depth lost — keep the lens clear and move slowly"
+    val COACH_DEPTH_LOST: String get() = strings.get(R.string.ui_depth_lost_keep_the_lens_clear_and_move_slowly)
 
     /** Standing still with nothing new: the scan waits on the phone. */
-    const val COACH_STILL = "Move the phone to scan more"
+    val COACH_STILL: String get() = strings.get(R.string.ui_move_the_phone_to_scan_more)
 
     /** A wall still missing while nothing new comes: plain walls give ARCore little to hold. */
-    const val COACH_BLANK_WALL = "Plain wall? Get closer, at an angle, with a corner in view"
+    val COACH_BLANK_WALL: String get() = strings.get(R.string.ui_plain_wall_get_closer_at_an_angle_with_a_corner_in_view)
 
     /** Nothing new while a wall is missing, the phone looking at the floor or the ceiling. */
-    const val COACH_FACE_WALLS = "Raise the phone to the walls"
+    val COACH_FACE_WALLS: String get() = strings.get(R.string.ui_raise_the_phone_to_the_walls)
 
     /** Before the first frame tracks: the scan starts by itself, as soon as AR is ready. */
 
@@ -557,10 +555,10 @@ object ScanCopy {
      * 2026-10-22, remark 4); behind the phone, that line is out of view.
      */
     fun turnHint(turn: ScanTurn): String = when (turn) {
-        ScanTurn.Left -> "Turn left — no wall yet at the dashed line"
-        ScanTurn.Right -> "Turn right — no wall yet at the dashed line"
-        ScanTurn.Behind -> "Turn around — no wall seen behind you yet"
-        ScanTurn.Ahead -> "Sweep ahead — no wall yet at the dashed line"
+        ScanTurn.Left -> strings.get(R.string.ui_turn_left_no_wall_yet_at_the_dashed_line)
+        ScanTurn.Right -> strings.get(R.string.ui_turn_right_no_wall_yet_at_the_dashed_line)
+        ScanTurn.Behind -> strings.get(R.string.ui_turn_around_no_wall_seen_behind_you_yet)
+        ScanTurn.Ahead -> strings.get(R.string.ui_sweep_ahead_no_wall_yet_at_the_dashed_line)
     }
 
     /**
@@ -575,42 +573,42 @@ object ScanCopy {
         if (!hint.fix) {
             return when {
                 away == null -> turnHint(hint.turn)
-                hint.turn == ScanTurn.Ahead -> "Walk $away ahead — no wall yet at the dashed line"
-                hint.turn == ScanTurn.Behind -> "Turn around — no wall seen behind you yet, $away away"
-                else -> "${turnWord(hint.turn)} — no wall yet at the dashed line, $away away"
+                hint.turn == ScanTurn.Ahead -> strings.get(R.string.ui_walk_1_s_ahead_no_wall_yet_at_the_dashed_line , away)
+                hint.turn == ScanTurn.Behind -> strings.get(R.string.ui_turn_around_no_wall_seen_behind_you_yet_1_s_away , away)
+                else -> strings.get(R.string.ui_1_s_no_wall_yet_at_the_dashed_line_2_s_away , turnWord(hint.turn), away)
             }
         }
         return when (hint.turn) {
-            ScanTurn.Ahead -> if (away == null) FIX_AHEAD else "Walk $away ahead to the part to fix"
-            ScanTurn.Behind -> "Turn around — the part to fix is behind you" + (away?.let { ", $it away" } ?: "")
-            else -> if (away == null) "${turnWord(hint.turn)} to the part to fix" else "${turnWord(hint.turn)} — the part to fix is $away away"
+            ScanTurn.Ahead -> if (away == null) FIX_AHEAD else strings.get(R.string.ui_walk_1_s_ahead_to_the_part_to_fix , away)
+            ScanTurn.Behind -> strings.get(R.string.ui_turn_around_the_part_to_fix_is_behind_you) + (away?.let { strings.get(R.string.ui_1_s_away , it) } ?: "")
+            else -> if (away == null) strings.get(R.string.ui_1_s_to_the_part_to_fix , turnWord(hint.turn)) else strings.get(R.string.ui_1_s_the_part_to_fix_is_2_s_away , turnWord(hint.turn), away)
         }
     }
 
-    private fun turnWord(turn: ScanTurn) = if (turn == ScanTurn.Left) "Turn left" else "Turn right"
+    private fun turnWord(turn: ScanTurn) = if (turn == ScanTurn.Left) strings.get(R.string.ui_turn_left) else strings.get(R.string.ui_turn_right)
 
     /** At the part to fix, facing it: its amber frame says the rest. */
-    const val FIX_AHEAD = "The part to fix is ahead — fill the amber frame"
+    val FIX_AHEAD: String get() = strings.get(R.string.ui_the_part_to_fix_is_ahead_fill_the_amber_frame)
 
     /**
      * The phone faces a wall drawn only where the scan saw it ([io.github.sceneview.demo.demos.internal.WallExtent]):
      * walking along it is what finishes it (QA 2026-10-22, remark 3).
      */
-    const val WALL_TO_FINISH = "Walk along this wall to finish it"
+    val WALL_TO_FINISH: String get() = strings.get(R.string.ui_walk_along_this_wall_to_finish_it)
 
     /**
      * The gauge, said aloud: `Room 72 % scanned`, the room's scan done so far
      * ([ScanGuide.completion]), named so it is never read as the floor covered (#4734).
      */
-    fun completion(share: Float): String = "Room ${(share.coerceIn(0f, 1f) * PERCENT).toInt()} % scanned"
+    fun completion(share: Float): String = strings.get(R.string.ui_room_1_s_scanned , (share.coerceIn(0f, 1f) * PERCENT).toInt())
 
-    private const val PERCENT = 100
+    private val PERCENT = 100
 
     // The next step of a room's scan, from the walls recognised so far (#4540 live walls).
-    const val WALLS_FIRST = "Point at a wall and sweep along it"
-    const val WALLS_NEXT = "Turn to the next wall"
-    const val WALLS_FOLLOW = "Follow the walls round the room"
-    const val WALLS_CLOSE = "Keep going round, then tap Stop and review"
+    val WALLS_FIRST: String get() = strings.get(R.string.ui_point_at_a_wall_and_sweep_along_it)
+    val WALLS_NEXT: String get() = strings.get(R.string.ui_turn_to_the_next_wall)
+    val WALLS_FOLLOW: String get() = strings.get(R.string.ui_follow_the_walls_round_the_room)
+    val WALLS_CLOSE: String get() = strings.get(R.string.ui_keep_going_round_then_tap_stop_and_review)
 
     /** The guidance line of a room's scan once it can see walls: what to do next, in a few words. */
     fun wallGuide(walls: Int): String = when {
@@ -623,7 +621,7 @@ object ScanCopy {
     /** The capture's one count, from zero and never against a cap: `124,300 points captured`. */
     fun pointsCaptured(points: Int): String {
         val n = points.coerceAtLeast(0)
-        return "${ArDebugFormat.count(n)} ${label(n, "point", "points")} captured"
+        return strings.get(R.string.ui_1_s_2_s_captured , ArDebugFormat.count(n), label(n, strings.get(R.string.ui_point), strings.get(R.string.ui_points_2)))
     }
 
     /**
@@ -631,12 +629,12 @@ object ScanCopy {
      * own count; [SAVING] when it has none to tell.
      */
     fun fusing(points: Int): String =
-        if (points <= 0) SAVING else "Fusing ${figure(points)} ${label(points, "point", "points")}…"
+        if (points <= 0) SAVING else strings.get(R.string.ui_fusing_1_s_2_s , figure(points), label(points, strings.get(R.string.ui_point), strings.get(R.string.ui_points_2)))
 
     /** What the review says about the capture so far: `124,300 points · 42 photos · 0:42`. */
     fun reviewFigures(points: Int, photos: Int, clock: String): String {
-        val parts = mutableListOf("${ArDebugFormat.count(points.coerceAtLeast(0))} ${label(points, "point", "points")}")
-        if (photos > 0) parts += "${ArDebugFormat.count(photos)} ${label(photos, "photo", "photos")}"
+        val parts = mutableListOf(strings.get(R.string.ui_1_s_2_s_2 , ArDebugFormat.count(points.coerceAtLeast(0)), label(points, strings.get(R.string.ui_point), strings.get(R.string.ui_points_2))))
+        if (photos > 0) parts += strings.get(R.string.ui_1_s_2_s_2 , ArDebugFormat.count(photos), label(photos, strings.get(R.string.ui_photo), strings.get(R.string.ui_photos)))
         parts += clock
         return parts.joinToString(" · ")
     }
@@ -690,5 +688,5 @@ object ScanCopy {
     fun figure(value: Int): String =
         if (value < COMPACT_FROM) ArDebugFormat.count(value.coerceAtLeast(0)) else ArDebugFormat.compactCount(value)
 
-    private const val COMPACT_FROM = 10_000
+    private val COMPACT_FROM = 10_000
 }

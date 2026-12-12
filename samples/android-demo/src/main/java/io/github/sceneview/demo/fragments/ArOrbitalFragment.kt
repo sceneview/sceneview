@@ -17,7 +17,7 @@ object ArOrbitalFragment : DemoFragment {
         subtitleRes = R.string.demo_ar_orbital_subtitle,
         category = DemoCategory.PLACE_AR,
         icon = Icons.Filled.Public,
-        order = 20,
+        order = 21,
         addedIn = "4.1.0",
         updatedIn = "4.77.0",
         tags = setOf("orbital ar", "ar", "orbit", "animation", "model", "anchor"),

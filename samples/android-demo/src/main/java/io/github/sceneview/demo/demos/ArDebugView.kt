@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import androidx.compose.ui.res.stringResource
+import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.util.Log
 import androidx.compose.foundation.background
@@ -1365,6 +1367,7 @@ internal fun ArDebugPip(
     modifier: Modifier = Modifier,
     replay: RerunReplayMedia? = null,
 ) {
+    val openViewDescription = stringResource(R.string.ui_open_the_3d_view)
     val shape = RoundedCornerShape(SceneViewTokens.Radius.lg)
     val chrome = LocalStageChrome.current
     Box(
@@ -1390,7 +1393,7 @@ internal fun ArDebugPip(
                 .fillMaxSize()
                 .overMediaEdge(shape, chrome.edgeRing, chrome.edgeHalo)
                 .clickable(role = Role.Button, onClick = onExpand)
-                .semantics { contentDescription = "Open the 3D view" },
+                .semantics { contentDescription = openViewDescription },
         )
         Row(
             modifier = Modifier
@@ -1400,7 +1403,7 @@ internal fun ArDebugPip(
                 .padding(horizontal = Space.sm, vertical = Space.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("3D", style = SceneViewTokens.Type.caption.copy(color = chrome.onCard))
+            Text(stringResource(R.string.demo_mode_3d), style = SceneViewTokens.Type.caption.copy(color = chrome.onCard))
             Spacer(Modifier.width(Space.xs))
             Icon(
                 Icons.Rounded.OpenInFull,
@@ -1433,17 +1436,17 @@ internal fun ArDebugLegend(session: ArDebugSession, modifier: Modifier = Modifie
             val path = ArDebugFormat.distance(stats.pathMetres)
             // The live view keeps one Path chip: its frusta go with it.
             LegendChip(
-                "Path", path, palette.trailNew, session, DebugGroup.Trail, Modifier.weight(1f),
+                stringResource(R.string.ui_path), path, palette.trailNew, session, DebugGroup.Trail, Modifier.weight(1f),
                 linked = DebugGroup.Cameras,
             )
             val points = ArDebugFormat.count(stats.mapPoints)
-            LegendChip("Points", points, palette.livePoint, session, DebugGroup.Points, Modifier.weight(1f))
+            LegendChip(stringResource(R.string.ui_points), points, palette.livePoint, session, DebugGroup.Points, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             val planes = ArDebugFormat.count(stats.planes)
-            LegendChip("Planes", planes, palette.floorOutline, session, DebugGroup.Planes, Modifier.weight(1f))
+            LegendChip(stringResource(R.string.ui_planes), planes, palette.floorOutline, session, DebugGroup.Planes, Modifier.weight(1f))
             val anchors = ArDebugFormat.count(stats.anchors)
-            LegendChip("Anchors", anchors, palette.anchor, session, DebugGroup.Anchors, Modifier.weight(1f))
+            LegendChip(stringResource(R.string.demo_mode_anchors), anchors, palette.anchor, session, DebugGroup.Anchors, Modifier.weight(1f))
         }
     }
 }
@@ -1459,6 +1462,7 @@ private fun LegendChip(
     linked: DebugGroup? = null,
 ) {
     val on = session.isVisible(group)
+    val visibilityDescription = if (on) stringResource(R.string.ui_shown) else stringResource(R.string.ui_hidden)
     val shape = CircleShape
     Row(
         modifier = modifier
@@ -1470,7 +1474,7 @@ private fun LegendChip(
                 session.toggle(group)
                 linked?.let { if (session.isVisible(it) != session.isVisible(group)) session.toggle(it) }
             }
-            .semantics { stateDescription = if (on) "Shown" else "Hidden" }
+            .semantics { stateDescription = visibilityDescription }
             .padding(horizontal = Glass.pillPaddingHorizontal),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1505,6 +1509,7 @@ private fun LegendChip(
  */
 @Composable
 internal fun ArDebugTimelineCard(session: ArDebugSession) {
+    val timelineDescription = stringResource(R.string.ui_session_timeline)
     val stats = session.stats
     val duration = stats.duration
     val time = if (session.live) duration else session.cursor
@@ -1518,7 +1523,7 @@ internal fun ArDebugTimelineCard(session: ArDebugSession) {
                 val playing = session.playing && !session.live
                 Icon(
                     if (playing || session.live) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (playing || session.live) "Pause" else "Play",
+                    contentDescription = if (playing || session.live) stringResource(R.string.scan_capture_pause) else stringResource(R.string.demo_two_d_in_three_d_play),
                     tint = ArOverlay.onScrim,
                 )
             }
@@ -1537,7 +1542,7 @@ internal fun ArDebugTimelineCard(session: ArDebugSession) {
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = Space.sm)
-                    .semantics { contentDescription = "Session timeline" },
+                    .semantics { contentDescription = timelineDescription },
             )
             Text(ArDebugFormat.clock(duration), style = ClockStyle)
             Spacer(Modifier.width(Space.sm))
@@ -1545,9 +1550,9 @@ internal fun ArDebugTimelineCard(session: ArDebugSession) {
         }
         Text(
             text = if (duration > 0f || stats.tracking) {
-                "Drag to orbit · pinch to zoom · double-tap to recenter"
+                stringResource(R.string.ui_drag_to_orbit_pinch_to_zoom_double_tap_to_recenter)
             } else {
-                "Nothing mapped yet — move the phone slowly around the room."
+                stringResource(R.string.ui_nothing_mapped_yet_move_the_phone_slowly_around_the_room)
             },
             style = OnScrimCaption,
             maxLines = 2,
@@ -1578,7 +1583,7 @@ private fun LiveChip(live: Boolean, onClick: () -> Unit) {
         Box(Modifier.size(Space.sm).background(dot, CircleShape))
         Spacer(Modifier.width(Space.xs + Space.xs / 2))
         val label = if (live) ArOverlay.onScrim else ArOverlay.onScrimMuted
-        Text("Live", style = SceneViewTokens.Type.caption.copy(color = label))
+        Text(stringResource(R.string.ui_live), style = SceneViewTokens.Type.caption.copy(color = label))
     }
 }
 

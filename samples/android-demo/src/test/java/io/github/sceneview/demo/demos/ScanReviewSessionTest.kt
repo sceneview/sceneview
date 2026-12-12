@@ -1,4 +1,7 @@
 package io.github.sceneview.demo.demos
+import io.github.sceneview.demo.demos.internal.englishScanReviewCopy
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
@@ -155,13 +158,13 @@ class ScanReviewSessionTest {
                 )
             }
         }
-        composeRule.onNodeWithText(ScanReviewCopy.CHECKING).assertIsDisplayed()
-        composeRule.onNodeWithText(ScanCopy.KEEP_SCANNING).assertIsDisplayed()
+        composeRule.onNodeWithText(englishScanReviewCopy.CHECKING).assertIsDisplayed()
+        composeRule.onNodeWithText(englishScanCopy.KEEP_SCANNING).assertIsDisplayed()
 
         review = ScanReviewResult(zones, 0f, 0f, 0L)
         checking = false
-        composeRule.onNodeWithText(ScanReviewCopy.title(2)).assertIsDisplayed()
-        composeRule.onNodeWithText(ScanReviewCopy.focus(WALL, 0, 2)).assertIsDisplayed()
+        composeRule.onNodeWithText(englishScanReviewCopy.title(2)).assertIsDisplayed()
+        composeRule.onNodeWithText(englishScanReviewCopy.focus(WALL, 0, 2)).assertIsDisplayed()
         composeRule.onNodeWithTag(SCAN_BUILD_ANYWAY_TAG).assertIsDisplayed()
         composeRule.onNodeWithTag(SCAN_NEXT_PART_TAG).assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Fix part 1 of 2, Missing wall").performClick()
@@ -169,12 +172,12 @@ class ScanReviewSessionTest {
 
         // A part set aside is not fixed: still "1 part", and why none is offered.
         review = ScanReviewResult(emptyList(), 0f, 0f, 0L, setAside = 1)
-        composeRule.onNodeWithText(ScanReviewCopy.title(1)).assertIsDisplayed()
-        composeRule.onNodeWithText(ScanReviewCopy.setAside(1)).assertIsDisplayed()
+        composeRule.onNodeWithText(englishScanReviewCopy.title(1)).assertIsDisplayed()
+        composeRule.onNodeWithText(englishScanReviewCopy.setAside(1)).assertIsDisplayed()
 
         review = ScanReviewResult(emptyList(), 0f, 0f, 0L)
-        composeRule.onNodeWithText(ScanReviewCopy.CLEAR_TITLE).assertIsDisplayed()
-        composeRule.onNodeWithText(ScanReviewCopy.CLEAR_DETAIL).assertIsDisplayed()
+        composeRule.onNodeWithText(englishScanReviewCopy.CLEAR_TITLE).assertIsDisplayed()
+        composeRule.onNodeWithText(englishScanReviewCopy.CLEAR_DETAIL).assertIsDisplayed()
     }
 
     private companion object {

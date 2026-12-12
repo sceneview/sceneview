@@ -1,6 +1,6 @@
 # Demo images — migration inventory and capture handoff
 
-Current catalogue: **46 demos: 28 Image and 18 explicit Missing entries**. Casting inventory updated **2026-12-08** from `demos/internal/DemoSubjects.kt`. The `recapture 08/12, sujet …` markers below are a handoff to the parent session, which will replace cards and home posters from device captures; they do not claim a completed capture. This pass changes no image or asset. Earlier capture dates and verification reports describe historical sessions.
+Current catalogue: **48 demos: 31 Image and 17 explicit Missing entries**. Casting inventory updated **2026-12-08** from `demos/internal/DemoSubjects.kt`. The `recapture 08/12, sujet …` markers below are a handoff to the parent session, which will replace cards and home posters from device captures; they do not claim a completed capture. This pass changes no image or asset. Earlier capture dates and verification reports describe historical sessions.
 
 ## Historical set A captures — 2026-12-04
 
@@ -73,6 +73,7 @@ N is conditional on headline matching; an image being listed does not mean every
 | `camera-gestures` | L: `preview_camera_gestures_light/preview_camera_gestures_dark` (P:78); H: —; N: same preview (N:103) | Canon AT-1 (0.15 m) | `preview_camera_gestures_light.webp` / `preview_camera_gestures_dark.webp` | **recapture 08/12, sujet Canon AT-1** |
 | `camera-path` | L: no image (L:99, A:205, N:107 icon fallback); H: —; N: street + Peugeot 2008 collage (N:155) | Mavic 3 (0.35 m) | `preview_camera_path_light.webp` / `preview_camera_path_dark.webp` | **recapture 08/12, sujet Mavic 3** |
 | `contact-shadow-preview` | L: `preview_contact_shadow_preview_light/preview_contact_shadow_preview_dark` (P:79); H: —; N: table + SMEG toaster collage (N:156) | Two Lanterns (0.5 m each) comparing contact shadows, plus the wall clock | `preview_contact_shadow_preview_light.webp` / `preview_contact_shadow_preview_dark.webp` | **recapture 08/12, sujet Lantern** |
+| `meshy-voyage` | L in search: none yet; H: —; N: same entry | Meshy-generated explorer, beacon and rover; orbit then AR landing (`demos/MeshyVoyageDemo.kt`) | Existing no-image state | **missing — capture from the 9:16 reel on the Pixel 4a** |
 | `cosmos` | L: `preview_cosmos_light/preview_cosmos_dark` (P:46); H: same subject, dark preview (H:174); N: same preview (N:103) | Procedural galaxy; automatic voyage unless QA/spacetime mode (`demos/CosmosDemo.kt:179`) | `preview_cosmos_light.webp` / `preview_cosmos_dark.webp` | — |
 | `custom-geometry` | L: `preview_custom_geometry_light/preview_custom_geometry_dark` (P:80); H: —; N: same preview (N:103) | Procedural torus ribbon knot, generated vertices (`demos/CustomGeometryDemo.kt:66`) | `demo_image_custom_geometry.webp` | — |
 | `debug-overlay` | L: `preview_debug_overlay_light/preview_debug_overlay_dark` (P:81); H: —; N: same preview (N:103) | One procedural sphere initially; stress test adds a sphere grid (`demos/DebugOverlayDemo.kt:146`) | `preview_debug_overlay_light.webp` / `preview_debug_overlay_dark.webp` | — |
@@ -86,9 +87,10 @@ N is conditional on headline matching; an image being listed does not mean every
 | `model-viewer` | L: `preview_model_viewer_light/preview_model_viewer_dark` (P:90); X: same preview (X:601); H: live stage (H:169); N: same preview (N:103) | Chronograph Watch (0.05 m) first; bundled picker and twelve-subject Surprise | `preview_model_viewer_light.webp` / `preview_model_viewer_dark.webp` | **recapture 08/12, sujet Chronograph Watch** |
 | `picking-collision` | L: `preview_picking_collision_light/preview_picking_collision_dark` (P:91); H: —; N: same preview (N:103) | Five procedural shapes (three cubes, two spheres) and a live Compose card (`demos/PickingAndCollisionDemo.kt:282,411`) | `demo_image_picking_collision.webp` | — |
 | `point-and-ask` | A; L in search: `preview_point_and_ask_light/preview_point_and_ask_dark` (P:92); H: —; N: same preview (N:103) | Camera question flow; Drop 3D defaults to Canon AT-1 (0.15 m), with KitchenAid Stand Mixer and SMEG Toaster options | Existing no-image state | **missing — set A capture pending** |
+| `product-page` | Canonical preview shared by Samples and search | Materials Variants Shoe (0.3 m) in a scroll-driven product page | `preview_product_page_light.webp` / `preview_product_page_dark.webp` | **captured — 2026-12-11, Pixel 4a (CI APK of `3e52961`, front three-quarter frame of the turntable, 800 × 640)** |
 | `rolling-balls` | L: `preview_rolling_balls_light/preview_rolling_balls_dark` (P:50); H: same subject, dark preview (H:174); N: same preview (N:103) | Procedural wooden board and rubber/glass/steel balls; Rubber selected (`demos/RollingBallsDemo.kt:206`) | `preview_rolling_balls_light.webp` / `preview_rolling_balls_dark.webp` | — |
-| `spatial-answer` | L: no image (L:99, A:205, N:107 icon fallback); H: —; N: app icon/orbit on gradient (N:107) | Procedural desk by default; Antique Ceramic Vase (0.4 m) for asset payloads (`DemoSubjects.spatialAnswer`) | neutral card background + existing name | **missing** |
-| `spatial-audio` | L: `preview_spatial_audio_light/preview_spatial_audio_dark` (P:93); H: —; N: same preview (N:103) | Procedural moving emitter sphere, orbit and translucent wave shells (`demos/SpatialAudioDemo.kt:319`) | neutral card background + existing name | **missing** |
+| `spatial-answer` | L: no image (L:99, A:205, N:107 icon fallback); H: —; N: app icon/orbit on gradient (N:107) | Procedural desk by default; Antique Ceramic Vase (0.4 m) for asset payloads (`DemoSubjects.spatialAnswer`) | neutral card background + existing name | **captured — 2026-12-12, Pixel 4a (CI APK of `d02c4620d66`, default state, 800 × 640)** |
+| `spatial-audio` | L: `preview_spatial_audio_light/preview_spatial_audio_dark` (P:93); H: —; N: same preview (N:103) | Procedural moving emitter sphere, orbit and translucent wave shells (`demos/SpatialAudioDemo.kt:319`) | neutral card background + existing name | **captured — 2026-12-12, Pixel 4a (CI APK of `d02c4620d66`, default state, 800 × 640)** |
 | `splat-preview` | L: `preview_splat_preview_light/preview_splat_preview_dark` (P:94); H: same subject, dark preview (H:174); N: same preview (N:103) | Niantic raccoon_family.spz, cropped to the stump (`demos/SplatPreviewDemo.kt:56`) | `preview_splat_preview_light.webp` / `preview_splat_preview_dark.webp` | — |
 | `two-d-in-three-d` | L: `preview_two_d_in_three_d_light/preview_two_d_in_three_d_dark` (P:95); H: —; N: same preview (N:103) | Procedural rocket, selectable parts and live Compose panels (`demos/TwoDInThreeDDemo.kt:141`) | `preview_two_d_in_three_d_light.webp` / `preview_two_d_in_three_d_dark.webp` | — |
 
@@ -154,6 +156,7 @@ Each row is an explicit `Preview.Missing`, not a generated substitute. Prefer a 
 
 | Demo | State to capture | Framing |
 |---|---|---|
+| `meshy-voyage` | Capture the explorer landing on a real floor after the warp, with the beacon glowing beside it. | Grounded 25 cm explorer and 20 cm beacon, real floor, contact shadows. |
 | `ar-cloud-anchor` | Capture a real hosted Cloud Anchor session with Lantern. | Grounded Lantern, real surface and contact shadow. |
 | `ar-image-stabilization` | Capture Air Jordan 1 on a real floor with stabilization comparison. | Grounded shoe, real floor and contact shadow. |
 | `ar-geospatial-anchors` | Capture outdoors on a compatible device; Pixel 4a reports “This phone doesn't support Geospatial anchors”. | Grounded Vespa ET3 and actual outdoor terrain/rooftop context. |
@@ -170,8 +173,6 @@ Each row is an explicit `Preview.Missing`, not a generated substitute. Prefer a 
 | `ar-scene-semantics` | Capture the semantic overlay and legend in a real outdoor scene. | Outdoor ground/building/sky boundaries with real semantic overlay and legend. |
 | `ar-xr` | Capture the default static reference hand skeleton on the phone. | Full reference hand and every fingertip; default Hands mode, no fake room backdrop. |
 | `point-and-ask` | Capture a real camera question and its supported on-device answer; Drop 3D defaults to Canon AT-1. | Supported phone after a real question, object and answer visible; do not capture only the unavailable dialog. |
-| `spatial-answer` | Capture the default 80 by 40 cm desk, 75 cm high, with dimensions. | Full default desk and all three readable dimensions, centred with margin. |
-| `spatial-audio` | Capture the procedural emitter sphere, orbit and sound-wave shells. | Emitter, orbit and at least one wave shell fully in view, after the first stable frame. |
 
 ## Remaining sofa references — set A audit
 
@@ -240,30 +241,13 @@ See [MODEL_SET_A_REVIEW.md](MODEL_SET_A_REVIEW.md) for the screen mapping, each 
 
 ## Park scene availability
 
-The Models sheet offers Park only when `SketchfabConfig.apiKey != null`; its sole
-preview is `model_picker_park_streamed.webp`. Keyless builds have no Scenes header
-or scene cards. Keyed builds retain the existing bundled `SampleAssets` fallbacks
-for offline or rate-limited streaming.
+The Models sheet offers Park in every build through the public Sketchfab proxy;
+its sole preview is `model_picker_park_streamed.webp`. The app needs no Sketchfab
+API token. The `multi-model` alias and explicit viewer tab 1 open Multi; a normal
+catalogue launch opens Single. Existing bundled `SampleAssets` remain the fallback
+when streaming fails, including offline or rate-limited requests.
 
-| Entry path | Keyless behavior |
-| --- | --- |
-| `multi-model` deep link or `demo` extra, `model-viewer?tab=1`, `--es tab 1` | `MainActivity.applyLaunch` / `DeepLinkRouter` settle the pending tab; `ModelViewerDemo` consumes it against Single-only modes and opens Single. |
-| Debug `DemoHostActivity` with the same alias/tab extras | Its pending tab reaches the same guarded viewer. |
-| Catalogue, search, Featured and Explore sample carousel | The registered `model-viewer` fragment opens the guarded viewer, normally Single. |
-| Home scene | `homeState` forces Single and supplies no scenes to the picker. |
-| Models sheet and section changes | Both picker callers use available scenes; the mode-change callback rejects Multi without a key. |
-| Activity recreation / state restoration | Viewer mode uses `remember`, not `rememberSaveable`; re-entry resolves the mode through the same key gate. |
-
-The historical scene-card instructions in `tools/demo-previews/README.md` still
-describe a keyless capture. That file is outside this change's permitted scope
-and needs a separate documentation correction. No device action or new capture
-was performed for this change.
-
-Validation for this change: targeted `:samples:android-demo:testDebugUnitTest`,
-`BUILD SUCCESSFUL in 26s`; **144 tests, 0 failures, 0 errors, 0 skipped**. This includes
-`DemoImagePolicyTest` (12), `DemoPreviewsTest` (9), `MissingDemoMediaTest` (3),
-`ModelViewerAvailabilityTest` (5), all existing `ui.viewer` tests (43),
-`DeepLinkRouterTest` (60) and `DemoModeHostTest` (12). The demo and test sources
-compiled. Gradle's binary test results needed an isolated `/private/tmp` directory
-after deletion of its default result directory failed. No device or visual
-verification was performed; `local.properties` was not read.
+The preview represents the streamed scene. Check the asset-source indicator when
+capturing Park: a proxy failure can still produce a fully rendered bundled scene
+with different models. See `tools/sketchfab-proxy/README.md` for deployment and
+`tools/demo-previews/README.md` for the historical capture inventory.

@@ -13,6 +13,10 @@ inputs:
     description: JDK distribution (temurin, zulu, etc.)
     required: false
     default: temurin
+  cache-write:
+    description: Allow the designated CI cache writer to save on a hosted main push
+    required: false
+    default: "false"
 
 runs:
   using: composite
@@ -35,8 +39,8 @@ runs:
     # not by workflow and job. The 2026-10-19 audit found 12 job-specific
     # copies using 10.94 GB against the repo's 10 GB limit; one shared key lets
     # jobs that build the same graph reuse one entry instead.
-    # Only `main` writes. PRs, tags, other branches and self-hosted runners
-    # restore that shared entry without creating another copy.
+    # Only ci.yml's build job opts in, on hosted pushes to main. Every other
+    # caller restores only. A downstream job purges the key if the writer fails.
     #
     # A self-hosted runner never writes (#3469). Its Gradle User Home is the
     # machine's own `~/.gradle`, which the action refuses to restore into
@@ -58,7 +62,7 @@ runs:
       uses: gradle/actions/setup-gradle@v6
       with:
         cache-provider: basic
-        cache-read-only: ${{ github.ref != 'refs/heads/main' || runner.environment == 'self-hosted' }}
+        cache-read-only: ${{ inputs.cache-write != 'true' || github.event_name != 'push' || github.ref != 'refs/heads/main' || runner.environment == 'self-hosted' }}
 
     # Job environment only: no user-home properties file, including on the
     # shared self-hosted Mac. Defaults and Gradle 9.9.3 source links are in
@@ -69,8 +73,8 @@ runs:
         printf 'GRADLE_OPTS=%s -Dorg.gradle.internal.repository.max.tentatives=5 -Dorg.gradle.internal.repository.initial.backoff=2000 -Dorg.gradle.internal.http.connectionTimeout=60000 -Dorg.gradle.internal.http.socketTimeout=60000\n' \
           "${GRADLE_OPTS:-}" >> "$GITHUB_ENV"
 
-    # Capture evidence for intermittent Maven failures without changing cache behavior.
-    - name: Install dependency resolution diagnostics
+    # Hosted CI only; settings.gradle and self-hosted user homes stay unchanged.
+    - name: Install CI repository mirror and diagnostics
       if: runner.environment != 'self-hosted'
       shell: bash
       env:
@@ -80,6 +84,8 @@ runs:
         mkdir -p "$gradle_home/init.d"
         cp "$DIAGNOSTICS_ACTION_PATH/dependency-resolution-diagnostics.groovy" \
           "$gradle_home/init.d/sceneview-dependency-resolution.gradle"
+        cp "$DIAGNOSTICS_ACTION_PATH/ci-maven-mirror.gradle" \
+          "$gradle_home/init.d/sceneview-maven-mirror.gradle"
 
     # Verify the checked-in gradle-wrapper.jar matches the SHA of a known-good
     # Gradle distribution. A malicious PR can otherwise sneak a tampered

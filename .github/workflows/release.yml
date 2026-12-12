@@ -301,6 +301,9 @@ jobs:
             echo "::error::Dokka HTML missing — expected $SCENEVIEW_HTML/index.html and $ARSCENEVIEW_HTML/index.html"
             exit 1
           fi
+          # Site links in the API header; never blocks a release if Dokka markup changes.
+          python3 tools/add-dokka-navigation.py "$SCENEVIEW_HTML" "$ARSCENEVIEW_HTML" \
+            || echo "::warning::Dokka site navigation not applied; the API reference ships without it"
           for slot in "$VERSION" latest; do
             mkdir -p "aggregated-dokka/$slot/sceneview" "aggregated-dokka/$slot/arsceneview"
             cp -r "$SCENEVIEW_HTML/." "aggregated-dokka/$slot/sceneview/"

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_contact_shadow_preview_title">Ombres de contact</string>
+    <string name="demo_contact_shadow_preview_subtitle">Comparez des objets avec et sans ombre de contact</string>
+    <string name="contact_shadow_toggle">Ombres de contact</string>
+    <string name="contact_shadow_motion_toggle">Mouvement de rebond</string>
+    <string name="contact_shadow_dock_shadows">Ombres</string>
+    <string name="contact_shadow_intensity_label">Intensité des ombres</string>
+    <string name="contact_shadow_wall_verdict_wall">Une ombre douce derrière l\'horloge montre où elle rencontre le mur.</string>
+    <string name="contact_shadow_wall_verdict_floor">Une ombre plus large et plus sombre adaptée aux objets au sol.</string>
+    <string name="contact_shadow_wall_verdict_tabletop">Une ombre compacte adaptée aux objets posés sur une table.</string>
+    <string name="contact_shadow_label_grounded">Ombre</string>
+    <string name="contact_shadow_label_floating">Pas d\'ombre</string>
+    <string name="contact_shadow_peek_on">Posé ou en suspension</string>
+    <string name="contact_shadow_peek_off">Ombres désactivées — le contact avec le sol n’est plus visible</string>
+</resources>

@@ -278,7 +278,7 @@ struct ModelViewerDemo: View {
     /// Sketchfab uid of the streamed model on stage, so a roll never repeats it.
     @State private var streamedUid: String?
 
-    private let hasSketchfabKey: Bool = SketchfabConfig.apiKey != nil
+    private let hasSketchfabKey: Bool = SketchfabConfig.isAvailable
 
     /// HD pack: the stage shows a bundled stand-in while the selected model's
     /// HD file is not on disk; ``pendingHDID`` names that file, and the stage
