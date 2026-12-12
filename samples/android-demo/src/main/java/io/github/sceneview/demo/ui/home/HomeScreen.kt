@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.contextmenu.data.TextContextMenuKeys
+import androidx.compose.foundation.text.contextmenu.modifier.filterTextContextMenuComponents
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.MoreVert
@@ -43,11 +45,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDataType
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -136,11 +140,11 @@ fun HomeScreen(
         title = stringResource(R.string.home_browse_title),
         subtitle = stringResource(R.string.home_browse_subtitle),
         category = "online models",
-        categoryLabel = stringResource(R.string.samples_filter_online),
+        categoryLabel = "",
         tags = setOf("online", "models", "sketchfab", "meshy", "cloud"),
         order = 0,
     )
-    val showGallery = (filter == SamplesFilter.All || filter == SamplesFilter.Online) &&
+    val showGallery = filter == SamplesFilter.All &&
         filterDemos(listOf(galleryEntry), query).isNotEmpty()
     val currentOnSearchSettled by rememberUpdatedState(onSearchSettled)
     val currentVisibleCount by rememberUpdatedState(visible.size)
@@ -197,7 +201,6 @@ fun HomeScreen(
                             SamplesFilter.All -> pluralStringResource(R.plurals.samples_filter_all, demos.size, demos.size)
                             SamplesFilter.ThreeD -> stringResource(R.string.samples_filter_3d)
                             SamplesFilter.Ar -> stringResource(R.string.samples_filter_ar)
-                            SamplesFilter.Online -> stringResource(R.string.samples_filter_online)
                         })
                     },
                     modifier = Modifier.testTag(HomeTestTags.filter(choice)),
@@ -321,7 +324,10 @@ private fun SearchRow(query: String, onQueryChange: (String) -> Unit, count: Int
         value = query,
         onValueChange = onQueryChange,
         modifier = Modifier.fillMaxWidth().padding(horizontal = SceneViewTokens.Home.contentPadding)
-            .testTag(HomeTestTags.SEARCH_FIELD),
+            .testTag(HomeTestTags.SEARCH_FIELD)
+            // Search queries do not need autofill, including the floating toolbar action.
+            .semantics { contentDataType = ContentDataType.None }
+            .filterTextContextMenuComponents { it.key !== TextContextMenuKeys.AutofillKey },
         placeholder = {
             Text(pluralStringResource(R.plurals.samples_search_placeholder, count, count),
                 style = MaterialTheme.typography.bodyMedium)

@@ -9,6 +9,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -37,8 +38,8 @@ class SamplesCatalogueScreenTest {
 
     @Test fun `unified list, filters with search and Labs last in dark`() = checkCatalogue(true)
 
-    @Test @Config(qualifiers = "w393dp-h851dp-notnight-440dpi")
-    fun `unified list, filters with search and Labs last in light`() = checkCatalogue(false)
+    @Test @Config(qualifiers = "fr-w393dp-h851dp-notnight-440dpi")
+    fun `unified list, filters with search and Labs last in French in light`() = checkCatalogue(false)
 
     private fun checkCatalogue(dark: Boolean) {
         val ids = listOf("cosmos", "ar-placement", "materials", "ar-measure")
@@ -97,11 +98,13 @@ class SamplesCatalogueScreenTest {
         rule.onNodeWithTag(HomeTestTags.filter(SamplesFilter.All)).assertIsSelected()
         assertFalse(hintComposed)
 
-        for (choice in SamplesFilter.entries) {
-            // Online is horizontally off screen on the Pixel 4a; scroll the chip row to it.
-            rule.onNodeWithTag(HomeTestTags.FILTERS).performScrollToNode(hasTestTag(HomeTestTags.filter(choice)))
-            rule.onNodeWithTag(HomeTestTags.filter(choice)).performClick()
-            rule.onNodeWithTag(HomeTestTags.filter(choice)).assertIsSelected()
+        val filterRowBounds = rule.onNodeWithTag(HomeTestTags.FILTERS).getUnclippedBoundsInRoot()
+        for (choice in listOf(SamplesFilter.All, SamplesFilter.ThreeD, SamplesFilter.Ar)) {
+            val chip = rule.onNodeWithTag(HomeTestTags.filter(choice)).assertIsDisplayed()
+            val chipBounds = chip.getUnclippedBoundsInRoot()
+            assertTrue("$choice chip fits without scrolling",
+                chipBounds.left >= filterRowBounds.left && chipBounds.right <= filterRowBounds.right)
+            chip.performClick().assertIsSelected()
             for (text in listOf("", "needle", "needle no-match")) {
                 rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD).performTextClearance()
                 if (text.isNotEmpty()) rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD).performTextInput(text)
@@ -116,7 +119,6 @@ class SamplesCatalogueScreenTest {
                         SamplesFilter.All -> true
                         SamplesFilter.ThreeD -> !demo.isArDemo
                         SamplesFilter.Ar -> demo.isArDemo
-                        SamplesFilter.Online -> false
                     }
                 }
                 expected.forEach { demo ->
@@ -126,17 +128,18 @@ class SamplesCatalogueScreenTest {
                 (demos - expected.toSet()).forEach { demo ->
                     rule.onNodeWithTag(HomeTestTags.row(demo.id)).assertDoesNotExist()
                 }
-                if (choice == SamplesFilter.Online && text.isEmpty()) {
-                    rule.onNodeWithTag(HomeTestTags.ONLINE).assertIsDisplayed()
-                }
-                if (text.isNotEmpty() || choice in listOf(SamplesFilter.Ar, SamplesFilter.ThreeD)) {
+                if (text.isNotEmpty() || choice != SamplesFilter.All) {
                     rule.onNodeWithTag(HomeTestTags.ONLINE).assertDoesNotExist()
                 }
             }
         }
         assertTrue(hintComposed)
-        rule.runOnIdle { query = "sketchfab"; filter = SamplesFilter.Online }
+        rule.runOnIdle { query = "sketchfab"; filter = SamplesFilter.All }
         rule.onNodeWithTag(HomeTestTags.ONLINE).assertIsDisplayed()
+        for (choice in listOf(SamplesFilter.ThreeD, SamplesFilter.Ar)) {
+            rule.runOnIdle { filter = choice }
+            rule.onNodeWithTag(HomeTestTags.ONLINE).assertDoesNotExist()
+        }
         rule.runOnIdle { query = ""; filter = SamplesFilter.Ar }
         grid.performScrollToNode(hasTestTag(HomeTestTags.row("ar-placement")))
         rule.onNodeWithTag(HomeTestTags.row("ar-placement")).performClick()

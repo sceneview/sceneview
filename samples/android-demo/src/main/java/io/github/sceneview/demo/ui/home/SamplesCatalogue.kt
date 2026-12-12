@@ -7,19 +7,14 @@ import io.github.sceneview.demo.isArDemo
 
 /** Single-select filters intersect with the localized, multi-word search. */
 enum class SamplesFilter {
-    All, ThreeD, Ar, Online;
+    All, ThreeD, Ar;
 
     fun includes(demo: DemoEntry): Boolean = when (this) {
         All -> true
         ThreeD -> !demo.isArDemo
         Ar -> demo.isArDemo
-        Online -> demo.category.lowercase() in ONLINE_MODEL_CATEGORIES
     }
 }
-
-// The registry has no network-use flag. Use its online-model categories when present;
-// today's six categories contain none, so Online currently offers only the gallery.
-private val ONLINE_MODEL_CATEGORIES = setOf("online models", "online 3d models")
 
 internal data class SamplesSections(
     val featured: List<DemoEntry>,

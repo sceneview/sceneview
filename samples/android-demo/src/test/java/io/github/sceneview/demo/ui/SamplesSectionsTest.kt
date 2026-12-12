@@ -58,13 +58,10 @@ class SamplesSectionsTest {
                         SamplesFilter.All -> true
                         SamplesFilter.Ar -> demo.isArDemo
                         SamplesFilter.ThreeD -> !demo.isArDemo
-                        SamplesFilter.Online -> false // No current online-model registry category.
                     }
                 }.sortedBy { it.order }
                 assertEquals("$filter / $query", expected, result)
             }
         }
-        val onlineModel = demos.first().copy(id = "online-fixture", category = "Online models")
-        assertTrue(SamplesFilter.Online.includes(onlineModel))
     }
 }

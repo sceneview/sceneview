@@ -4,7 +4,6 @@
     <string name="samples_tab_title">Samples</string>
     <string name="samples_filter_3d">3D &amp; Shaders</string>
     <string name="samples_filter_ar">AR &amp; Camera</string>
-    <string name="samples_filter_online">Online</string>
     <string name="samples_labs">Labs</string>
     <plurals name="samples_demo_count">
         <item quantity="one">%1$d demo</item>
