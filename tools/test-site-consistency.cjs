@@ -567,7 +567,13 @@ test('demo cards show captures of what they open, and generated illustrations on
   // and the page says they are illustrations, not screenshots.
   const titles = Object.fromEntries([...read('website-static/open/index.html').split('const DEMO_TITLES = {')[1].split('};')[0].matchAll(/'([^']+)':\s*'([^']*)'/g)].map(m => [m[1], m[2]]));
   const appCards = [...demos.matchAll(/<a class="bento-card__link" href="\/open\/\?demo=([\w-]+)"><img[^>]*src="\/assets\/demos\/app\/([\w-]+)\.webp"[\s\S]*?<h3>([^<]+)<\/h3>/g)];
-  assert.ok(appCards.length >= 20, 'the Android demo app section lists its demos');
+  assert.ok(appCards.length >= 19, 'the Android demo app section lists its demos');
+  // Object labels is Point & Ask's fallback, not a card in the app (ListedDemos.kt): no card here either.
+  assert.ok(!appCards.some(([, id]) => id === 'ar-ml-object-label'), 'no card for a fallback-only demo');
+  // The section opens the page, and its cards carry no pill: the group titles already say AR or 3D.
+  const androidSection = demos.split('id="android-app"')[1].split('</section>')[0];
+  assert.ok(demos.indexOf('id="android-app"') < demos.indexOf('id="browser-tools"'), 'the Android demos come first');
+  assert.doesNotMatch(androidSection, /bento-tag/);
   for (const [, id, file, h3] of appCards) {
     assert.equal(file, id);
     // The site writes US English; the app titles one card in British spelling (Recognise).
@@ -608,6 +614,21 @@ test('home cards that open an Android demo name it and say where it opens', () =
     if (card.includes('/assets/demos/app/')) assert.match(card, /alt="[^"]*an illustration of the [^"]+ demo/, id);
   }
   assert.match(home, /href="\/open\/\?demo=ar-rerun">Open 3D Scan on Android</);
+  // Six demo tiles beside "Try 3D and AR on Android", none repeating a card of the build section.
+  const androidDemo = home.split('id="android-demo"')[1].split('</section>')[0];
+  const tiles = [...androidDemo.matchAll(/<a href="\/open\/\?demo=([\w-]+)"><img src="\/assets\/demos\/app\/([\w-]+)\.webp"[^>]*alt="[^"]*: an illustration of the [^"]+ demo"><span>([^<]+)<\/span>/g)];
+  assert.equal(tiles.length, 6);
+  for (const [, id, file, label] of tiles) {
+    assert.equal(file, id);
+    assert.ok(!cards.some(m => m[1] === id), `${id} is already in the build section`);
+    assert.equal(label, titles[id].replace(/\bRecognise\b/, 'Recognize'), id);
+  }
+  assert.match(androidDemo, /Illustrations of demos in the Android app · <a href="\/demos\/#android-app">/);
+  assert.doesNotMatch(home, /60,000-star Cosmos|Contact Shadows/);
+  // On /open/?demo=<id> the illustration says what it is, and the desktop panel points to every demo.
+  const open = read('website-static/open/index.html');
+  assert.match(open, /<figcaption>Illustration of what this demo does in the Android app\.<\/figcaption>/);
+  assert.match(open.split('id="content-desktop"')[1].split('id="content-viewer"')[0], /href="\/demos\/#android-app">All Android demos</);
   // Every image in the section is a capture of its destination, or a generated illustration of
   // the Android demo it opens that says so (2026-12-13); never an old generated still.
   assert.doesNotMatch(build, /demos-v4\/thumb-|Illustration of|cosmos-galaxy/);

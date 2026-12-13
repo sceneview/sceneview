@@ -63,7 +63,10 @@
       <p>Opens at real scale in the SceneView app on Android</p>
     </section>
 
-    <img id="demo-illustration" class="app-shot demo-illustration" width="800" height="640" decoding="async" alt="" hidden>
+    <figure id="demo-figure" class="demo-figure" hidden>
+      <img id="demo-illustration" class="app-shot demo-illustration" width="800" height="640" decoding="async" alt="">
+      <figcaption>Illustration of what this demo does in the Android app.</figcaption>
+    </figure>
 
     <div id="content-mobile" class="platform-detected">
       <h1 id="mobile-title">Open in SceneView demo</h1>
@@ -84,7 +87,7 @@
         <p class="qr-hint" id="qr-url"></p>
       </div>
       <div class="actions">
-        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">3D Scan demo</a>
+        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/demos/#android-app">All Android demos</a>
       </div>
     </div>
 
@@ -237,7 +240,7 @@
       const pic = document.getElementById('demo-illustration');
       pic.src = '/assets/demos/app/' + demoId + '.webp';
       pic.alt = DEMO_ILLUSTRATIONS[demoId];
-      pic.hidden = false;
+      document.getElementById('demo-figure').hidden = false;
     }
     // A demo's page does not offer a button back to the same demo ("3D Scan demo" on ?demo=ar-rerun).
     if (demoId) document.querySelectorAll('.actions a[href^="/open/?demo="]').forEach(a => {
