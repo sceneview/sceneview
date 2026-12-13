@@ -102,7 +102,7 @@
     <string name="ui_your_device_doesn_t_support_the_arcore_depth_api_try_a_pixel_4_de">Your device doesn\'t support the ARCore Depth API. Try a Pixel 4+ / depth-capable phone.</string>
     <string name="ui_each_pixel_of_the_camera_feed_is_color_coded_by_arcore_s_12_class">Each pixel of the camera feed is color-coded by ARCore\'s 12-class outdoor scene model. Slide to blend.</string>
     <string name="ui_your_device_doesn_t_have_the_arcore_scene_semantics_model_see_arc">Your device doesn\'t have the ARCore Scene Semantics model — see ARCore docs for the supported device list.</string>
-    <string name="ui_fill_the_screen_with_a_poster_a_book_cover_or_a_photo_and_tap_sna">Fill the screen with a poster, a book cover or a photo and tap Snap. Butterflies fly out of it, now and every time you look at it again. No picture at hand? Show this code on another screen.</string>
+    <string name="ui_fill_the_screen_with_a_poster_a_book_cover_or_a_photo_and_tap_sna">Fill the screen with a poster, a book cover or a photo and tap Snap. The butterflies now leave the picture and fly around you. No picture at hand? Show this code on another screen.</string>
     <string name="ui_raw_depth_samples_are_colored_by_distance_red_0_3_m_blue_5_m_drag">Raw depth samples are colored by distance (red = 0.3 m, blue = 5 m). Drag the slider right to drop low-confidence samples — the noise should fall away at object edges first.</string>
     <string name="ui_your_device_doesn_t_support_arcore_raw_depth_try_a_pixel_4_depth">Your device doesn\'t support ARCore raw depth. Try a Pixel 4+ / depth-capable phone.</string>
     <string name="ui_x_2f_y_2f_z_2f">X %1$.2f   Y %2$.2f   Z %3$.2f</string>
