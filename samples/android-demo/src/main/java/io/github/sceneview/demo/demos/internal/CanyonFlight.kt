@@ -26,9 +26,9 @@ internal class CanyonTerrain(private val seed: Int = 1729) {
         val erosion = noise(x * 0.24f, z * 0.24f)
         val grain = noise(x * 0.9f, z * 0.9f)
         val distance = radius - riverRadius(angle) + erosion * 0.85f
-        val wall = smoothstep(2.4f, 6.4f, abs(distance))
-        val shelves = 0.55f * smoothstep(3.1f, 3.8f, abs(distance)) +
-            0.7f * smoothstep(5f, 5.55f, abs(distance))
+        val wall = canyonSmoothstep(2.4f, 6.4f, abs(distance))
+        val shelves = 0.55f * canyonSmoothstep(3.1f, 3.8f, abs(distance)) +
+            0.7f * canyonSmoothstep(5f, 5.55f, abs(distance))
         val rim = if (distance < 0f) 6.7f else 8.3f
         val relief = 2.4f * noise(x * 0.13f, z * 0.13f) + 1.15f * erosion + 0.48f * grain
         return 0.23f * erosion + 0.12f * grain + wall * (rim + relief) + shelves
@@ -54,8 +54,8 @@ internal class CanyonTerrain(private val seed: Int = 1729) {
     private fun noise(x: Float, z: Float): Float {
         val i = floor(x).toInt()
         val j = floor(z).toInt()
-        val u = smoothstep(0f, 1f, x - i)
-        val v = smoothstep(0f, 1f, z - j)
+        val u = canyonSmoothstep(0f, 1f, x - i)
+        val v = canyonSmoothstep(0f, 1f, z - j)
         return mix(mix(hash(i, j), hash(i + 1, j), u), mix(hash(i, j + 1), hash(i + 1, j + 1), u), v)
     }
 
@@ -136,7 +136,7 @@ internal class CanyonFlight(terrain: CanyonTerrain) : CameraTimeline {
             position, position + direction - UP * 0.10f, bankedUp(direction, bank * 1.65f),
         )
         val speed = length(after - before) / 0.36f
-        val focalLength = 21.5 - 2.5 * smoothstep(7f, 16f, speed)
+        val focalLength = 21.5 - 2.5 * canyonSmoothstep(7f, 16f, speed)
         return CanyonFlightFrame(camera, drone, focalLength, bank)
     }
 
@@ -164,7 +164,7 @@ internal data class CanyonFlightFrame(
     val bank: Float,
 )
 
-internal fun smoothstep(from: Float, to: Float, value: Float): Float {
+internal fun canyonSmoothstep(from: Float, to: Float, value: Float): Float {
     val t = ((value - from) / (to - from)).coerceIn(0f, 1f)
     return t * t * (3f - 2f * t)
 }

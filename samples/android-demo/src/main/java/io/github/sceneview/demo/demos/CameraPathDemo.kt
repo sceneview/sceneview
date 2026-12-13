@@ -315,8 +315,8 @@ private class CanyonRoute(private val flight: CanyonFlight, createMaterial: () -
         }
 
         fun update(lead: Float, marker: Boolean) {
-            val alpha = smoothstep(-0.85f, 0.15f, lead) * (1f - smoothstep(3f, 5f, lead))
-            val mist = smoothstep(0.35f, 2.8f, lead)
+            val alpha = canyonSmoothstep(-0.85f, 0.15f, lead) * (1f - canyonSmoothstep(3f, 5f, lead))
+            val mist = canyonSmoothstep(0.35f, 2.8f, lead)
             if (alpha == lastAlpha && (alpha == 0f || mist == lastMist)) return
             lastAlpha = alpha
             lastMist = mist
