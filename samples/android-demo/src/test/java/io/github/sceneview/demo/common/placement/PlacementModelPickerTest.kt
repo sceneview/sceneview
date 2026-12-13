@@ -65,6 +65,17 @@ class PlacementModelPickerTest {
     }
 
     @Test
+    fun `Explorer is handed off at human scale`() {
+        val row = requireNotNull(resolveRequestedExtraPlacementRow(
+            requestedModel = "models/meshy-voyage-explorer-animated.glb",
+            openedSizeMeters = 0.06f,
+        ))
+        assertEquals("Explorer", row.displayName)
+        assertEquals("models/meshy-voyage-explorer-animated.glb", row.assetLocation)
+        assertEquals(1.8f, row.realWorldSizeMeters, 0f)
+    }
+
+    @Test
     fun `an uncatalogued model with no viewer-supplied name derives one from the file stem`() {
         val row = resolveRequestedExtraPlacementRow(
             requestedModel = "models/phoenix_bird.glb",

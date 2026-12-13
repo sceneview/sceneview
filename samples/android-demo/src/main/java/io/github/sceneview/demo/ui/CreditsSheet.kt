@@ -72,6 +72,9 @@ fun CreditsSheet(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val openUrl: (String) -> Unit = { url -> context.openAboutLink(url) }
 
+    val explorerCredits = remember(context) {
+        bundledModelCredits(context.assets.open("model-attribution/explorer.md").bufferedReader().use { it.readText() })
+    }
     val bundledCredits = remember(context) {
         bundledModelCredits(context.assets.open("CREDITS.md").bufferedReader().use { it.readText() })
     }
@@ -128,6 +131,10 @@ fun CreditsSheet(onDismiss: () -> Unit) {
                 }
             }
 
+            items(explorerCredits, key = { "bundled-${it.path}" }) { credit ->
+                CreditsRow(title = credit.title, subtitle = "${credit.author} (${credit.license})",
+                    onOpen = { openUrl(credit.source) })
+            }
             items(bundledCredits, key = { "bundled-${it.path}" }) { credit ->
                 CreditsRow(title = credit.title, subtitle = "${credit.author} · ${credit.license}",
                     onOpen = { openUrl(credit.source) })

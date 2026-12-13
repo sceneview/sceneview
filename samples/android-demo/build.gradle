@@ -802,6 +802,28 @@ abstract class BundleChangelogAsset extends DefaultTask {
                 : source.replaceFirst(/(?m)^## Unreleased[ \t]*$/, "## Unreleased\n${java.util.regex.Matcher.quoteReplacement(body)}")
     }
 }
+
+abstract class BundleExplorerAsset extends DefaultTask {
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getFetchScript()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @javax.inject.Inject
+    abstract org.gradle.process.ExecOperations getExecOperations()
+
+    @TaskAction
+    void bundle() {
+        def script = fetchScript.get().asFile
+        def directory = outputDir.get().asFile
+        execOperations.exec {
+            commandLine "python3", script, directory
+        }
+    }
+}
+
 androidComponents {
     onVariants(selector().all()) { variant ->
         def bundleChangelogAsset = tasks.register(
@@ -819,6 +841,15 @@ androidComponents {
             it.manifest.set(rootProject.file("assets/hd-pack/android.json"))
         }
         variant.sources.assets.addGeneratedSourceDirectory(bundleHdPackManifest) { it.outputDir }
+        // Explorer is pinned to the original Meshy Voyage release in the app-local fetcher.
+        // AGP packages its verified bytes at models/ for the offline viewer in every variant.
+        def bundleExplorerAsset = tasks.register(
+                "bundle${variant.name.capitalize()}ExplorerAsset", BundleExplorerAsset) {
+            it.description = "Fetches and bundles the verified Explorer GLB."
+            it.group = "build"
+            it.fetchScript.set(file("scripts/fetch-explorer.py"))
+        }
+        variant.sources.assets.addGeneratedSourceDirectory(bundleExplorerAsset) { it.outputDir }
     }
 }
 

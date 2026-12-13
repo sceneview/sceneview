@@ -206,6 +206,7 @@ import com.google.android.filament.View
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.animation.core.Animatable
+import io.github.sceneview.model.animationEnvelope
 import io.github.sceneview.model.restPoseBoundingBox
 
 /**
@@ -216,7 +217,7 @@ import io.github.sceneview.model.restPoseBoundingBox
  * Each sub-mode showcases one facet of loading + displaying glTF models:
  *
  * - **Single Model** (default) — the canonical full-screen 3D model viewer:
- *   Chronograph Watch by default, auto-fit hero orbit and offline "Surprise me" picks. (The original `model-viewer` demo — the flagship example.)
+ *   Explorer by default, auto-fit hero orbit and offline "Surprise me" picks. (The original `model-viewer` demo — the flagship example.)
  * - **Multi-Model** — a themed "Park" scene composed from three streamed glTF
  *   assets with per-model visibility chips and a spin toggle. (Formerly
  *   `multi-model`.)
@@ -288,24 +289,27 @@ internal val BundledViewerModelSaver = Saver<BundledViewerModel, String>(
 )
 
 /** The approved showcase, in picker order. Every model opens offline. */
-internal val BUNDLED_VIEWER_MODELS = listOf(
-    bundledSubject(DemoSubjects.modelViewer.assetPath, DemoSubjects.modelViewer.displayName, R.string.demo_model_desc_watch),
+internal val BUNDLED_VIEWER_MODELS = (listOf(
+    bundledSubject(
+        DemoSubjects.modelViewer.assetPath,
+        DemoSubjects.modelViewer.displayName,
+        R.string.demo_model_desc_explorer,
+        // The GLB's rest-pose height is 0.25 units.
+        scale = DemoSubjects.modelViewer.realSizeMetres / 0.25f,
+    ),
+    bundledSubject(DemoSubjects.chronograph.assetPath, DemoSubjects.chronograph.displayName, R.string.demo_model_desc_watch),
     bundledSubject("models/khronos_car_concept.glb", "Car Concept", R.string.demo_model_desc_car_concept),
     bundledSubject("models/khronos_sunglasses.glb", "Sunglasses", R.string.demo_model_desc_sunglasses),
     bundledSubject("models/khronos_materials_variants_shoe.glb", "Materials Variants Shoe", R.string.demo_model_desc_shoe),
     bundledSubject("models/khronos_diffuse_transmission_plant.glb", "Diffuse Transmission Plant", R.string.demo_model_desc_plant),
     bundledSubject("models/phoenix_bird.glb", "Phoenix", R.string.demo_model_desc_phoenix),
-) + DemoSubjects.surprise.filter { subject ->
-    subject.assetPath !in setOf(
-        DemoSubjects.modelViewer.assetPath, "models/khronos_sunglasses.glb",
-        "models/khronos_materials_variants_shoe.glb", "models/khronos_diffuse_transmission_plant.glb",
-        "models/phoenix_bird.glb",
-    )
-}.map { bundledSubject(it.assetPath, it.displayName, R.string.demo_model_desc_bundled) }
+) + DemoSubjects.surprise.map {
+    bundledSubject(it.assetPath, it.displayName, R.string.demo_model_desc_bundled)
+}).distinctBy { it.assetPath }
 
 /**
  * The picker list without the Car Concept: only this screen's picker still offers the car, so the
- * thumbnail grid (and its preview card) opens on the watch and the other catalogue pieces.
+ * thumbnail grid opens on Explorer and the other catalogue pieces.
  */
 internal val CATALOGUE_MODELS_WITHOUT_CAR = BUNDLED_VIEWER_MODELS.filterNot { it.assetPath == "models/khronos_car_concept.glb" }
 
@@ -317,11 +321,13 @@ private fun bundledSubject(
     assetPath: String,
     title: String,
     @StringRes description: Int,
+    scale: Float = 1f,
 ) = BundledViewerModel(
     assetPath = assetPath,
     displayName = title,
     description = description,
     frontYaw = CATALOGUE_FRONT_YAW,
+    scale = scale,
 )
 
 /** Bundled subjects open three-quarter like their picker thumbnails. */
@@ -372,6 +378,8 @@ private fun defaultClipIndex(animator: com.google.android.filament.gltfio.Animat
     (0 until animator.animationCount).firstOrNull {
         animator.getAnimationName(it).substringAfterLast('|').equals("Idle", ignoreCase = true)
     } ?: 0
+
+private const val EXPLORER_OPENING_CLIP = 0
 
 /**
  * The resting framing the camera is actually aimed with — the live [DemoMath.ViewerFraming],
@@ -652,7 +660,7 @@ private fun SingleModelSection(
         // The file loaded as nothing, or as a box with no size: the previous model stays up.
     }
     val streamedModelInstance = streamedModel?.instance
-    // The selected bundled model (the leather armchair at launch). Loaded
+    // The selected bundled model (Explorer at launch). Loaded
     // eagerly so the first frame after launch shows the hero shot.
     // A Museum & Space entry has no bundled stand-in: nothing to load until its HD file is in.
     // Called unconditionally, for the reason above (#1464): a null path is a value, not a
@@ -760,7 +768,11 @@ private fun SingleModelSection(
     LaunchedEffect(activeModelInstance, animationSelection) {
         if (!stageShowsSelection || lastAnimationReset == animationSelection) return@LaunchedEffect
         lastAnimationReset = animationSelection
-        selectedAnimation = activeModelInstance?.animator?.let(::defaultClipIndex) ?: 0
+        selectedAnimation = if (streamedModelInstance == null && selectedModel.assetPath == DemoSubjects.modelViewer.assetPath) {
+            EXPLORER_OPENING_CLIP
+        } else {
+            activeModelInstance?.animator?.let(::defaultClipIndex) ?: 0
+        }
         animationProgress = 0f
         animationPlaying = streamedModelInstance != null || selectedModel.autoplayAnimations
     }
@@ -809,8 +821,11 @@ private fun SingleModelSection(
         }
     }
     val stagePresented = activeModelInstance != null && activeModelInstance === presentedInstance
-    LaunchedEffect(activeModelInstance, selectedAnimation, animationPlaying, homeVisible, homeStagePresented.value) {
-        if (!homeVisible) return@LaunchedEffect
+    val animationReady = !stageShowsSelection || lastAnimationReset == animationSelection
+    LaunchedEffect(
+        activeModelInstance, selectedAnimation, animationPlaying, animationReady, homeVisible, homeStagePresented.value,
+    ) {
+        if (!homeVisible || !animationReady) return@LaunchedEffect
         val animator = activeModelInstance?.animator ?: return@LaunchedEffect
         // gltfio's Animator has no bounds check: querying a clip on a model
         // without animations is a native null dereference, not an exception.
@@ -871,29 +886,32 @@ private fun SingleModelSection(
     // Metres per model unit of the instance on screen: an HD file authored in centimetres (the
     // Apollo 11 scans) is shown at its real size, a bundled one by its entry's `scale`.
     val modelScale = hdAssetOnStage?.scale ?: stageOwner?.scale ?: 1f
-    val bounds = remember(activeModelInstance, modelScale, frontYaw) {
+    val explorerOnStage = stageOwner?.assetPath == DemoSubjects.modelViewer.assetPath
+    val restBounds = remember(activeModelInstance) {
         val instance = activeModelInstance ?: return@remember null
         runCatching { instance.model.restPoseBoundingBox.toAabb() }.getOrNull()?.takeUnless { it.isEmpty }
-            ?.let { box ->
-                val half = box.halfExtent * modelScale
-                val yawRadians = Math.toRadians(frontYaw.toDouble())
-                val cos = kotlin.math.abs(kotlin.math.cos(yawRadians)).toFloat()
-                val sin = kotlin.math.abs(kotlin.math.sin(yawRadians)).toFloat()
-                Aabb(
-                    box.center * modelScale,
-                    Position(cos * half.x + sin * half.z, half.y, sin * half.x + cos * half.z),
-                )
-            }
+    }
+    val bounds = remember(activeModelInstance, modelScale, frontYaw, explorerOnStage) {
+        // Frame the entire opening loop and rest pose with one stable orbit.
+        val openingBounds = activeModelInstance?.takeIf { explorerOnStage }?.let { instance ->
+            runCatching { instance.model.animationEnvelope(EXPLORER_OPENING_CLIP).bounds.toAabb() }
+                .getOrNull()?.takeUnless { it.isEmpty }
+        }
+        val box = openingBounds ?: restBounds ?: return@remember null
+        val half = box.halfExtent * modelScale
+        val yawRadians = Math.toRadians(frontYaw.toDouble())
+        val cos = kotlin.math.abs(kotlin.math.cos(yawRadians)).toFloat()
+        val sin = kotlin.math.abs(kotlin.math.sin(yawRadians)).toFloat()
+        Aabb(
+            box.center * modelScale,
+            Position(cos * half.x + sin * half.z, half.y, sin * half.x + cos * half.z),
+        )
     }
     val modelCenter = bounds?.center ?: Position(0f, 0f, 0f)
     // The showroom under the subject: its floor at the box's base, its contact shadows on the
     // UNTURNED footprint (the shadow quads turn with the model), every size in its radius.
-    val footprint = remember(activeModelInstance, modelScale) {
-        val instance = activeModelInstance ?: return@remember null
-        runCatching { instance.model.restPoseBoundingBox.toAabb() }.getOrNull()?.takeUnless { it.isEmpty }
-            ?.let { it.halfExtent * modelScale }
-    }
-    val stageFloorY = bounds?.let { it.center.y - it.halfExtent.y } ?: 0f
+    val footprint = restBounds?.let { it.halfExtent * modelScale }
+    val stageFloorY = restBounds?.let { (it.center.y - it.halfExtent.y) * modelScale } ?: 0f
     val stageRadius = bounds?.let { length(it.halfExtent) } ?: 1f
     // Live auto-fit distance, written by the scene block (which knows the chrome insets) so the
     // "Camera distance" slider below can display it. 1.4 m until the bounds are measurable.

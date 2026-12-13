@@ -88,7 +88,7 @@ class DemoSubjectsTest(unittest.TestCase):
         self.assertIn("DemoSubjects.lighting.environmentPath()", lighting)
         self.assertIn("DemoSubjects.lighting.environment?.alternate", lighting)
 
-    def test_home_uses_the_watch_and_its_bounds_in_the_showroom(self):
+    def test_home_uses_the_viewer_subject_and_its_bounds_in_the_showroom(self):
         source = (SOURCES / "ui/home/HomeHeroScene.kt").read_text()
         for expression in [
             "HOME_HERO_MODEL: String = DemoSubjects.modelViewer.assetPath",
@@ -102,7 +102,7 @@ class DemoSubjectsTest(unittest.TestCase):
         for obsolete in ["NightSet", "NightLamps", "nightCameraPose", "scaleToUnits = 4.5f"]:
             self.assertNotIn(obsolete, source)
 
-    def test_default_poster_follows_the_selected_watch(self):
+    def test_default_poster_follows_the_selected_bundled_subject(self):
         source = (SOURCES / "demos/HomeModelViewerState.kt").read_text()
         self.assertIn("selectedModel: BundledViewerModel = BUNDLED_VIEWER_MODELS.first()", source)
         self.assertIn("selectedModel, streamedFileUrl, environment", source)
@@ -110,7 +110,7 @@ class DemoSubjectsTest(unittest.TestCase):
 
     def test_screen_casting_and_physical_dimensions(self):
         expected = {
-            "modelViewer": ("khronos_chronograph_watch", .05),
+            "modelViewer": ("meshy-voyage-explorer-animated", 1.8),
             "lighting": ("khronos_chronograph_watch", .05),
             "cameraPath": ("dji_mavic_3_v2", .35),
             "cameraGestures": ("canon_at1", .15),
@@ -140,6 +140,15 @@ class DemoSubjectsTest(unittest.TestCase):
         credits = (APP / "src/main/assets/CREDITS.md").read_text()
         for path, label, size in subjects().values():
             with self.subTest(subject=label):
+                if label == "Explorer":
+                    attribution = (APP / "src/main/assets/model-attribution/explorer.md").read_text()
+                    fetcher = (APP / "scripts/fetch-explorer.py").read_text()
+                    self.assertIn(f'ASSET = "{path}"', fetcher)
+                    self.assertIn(f"`{path}`", attribution)
+                    self.assertIn("generated with Meshy for SceneView", attribution)
+                    self.assertIn("Apache-2.0", attribution)
+                    self.assertGreater(size, 0)
+                    continue
                 row = ENTRIES[Path(path).name]
                 self.assertTrue(row["source"])
                 self.assertTrue(row["license"])

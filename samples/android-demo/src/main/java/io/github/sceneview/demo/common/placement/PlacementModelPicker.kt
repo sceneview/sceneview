@@ -193,15 +193,17 @@ fun resolveRequestedExtraPlacementRow(
     if (matchesCatalogue) return null
     val isOpenedFile = location.startsWith("file://")
     val basename = location.substringAfterLast('/')
+    val viewerHero = DemoSubjects.modelViewer.takeIf { location == it.assetPath || location == it.id }
     val measuredSize = openedSizeMeters?.takeIf { isOpenedFile && it.isFinite() && it > 0f }
     return PlacementModel(
         id = if (isOpenedFile) OPENED_FILE_PLACEMENT_ROW_ID else REQUESTED_MODEL_PLACEMENT_ROW_ID,
         displayName = (if (isOpenedFile) openedDisplayName else null)
             ?: requestedDisplayName
+            ?: viewerHero?.displayName
             ?: (if (isOpenedFile) basename else basename.substringBeforeLast('.'))
                 .ifBlank { "Your file" },
-        assetLocation = location,
-        realWorldSizeMeters = measuredSize ?: PlacementModel.DEFAULT_REAL_WORLD_SIZE_METERS,
+        assetLocation = viewerHero?.assetPath ?: location,
+        realWorldSizeMeters = measuredSize ?: viewerHero?.realSizeMetres ?: PlacementModel.DEFAULT_REAL_WORLD_SIZE_METERS,
         sizeIsMeasured = measuredSize != null,
     )
 }

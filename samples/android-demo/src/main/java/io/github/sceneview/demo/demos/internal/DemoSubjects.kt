@@ -44,7 +44,7 @@ internal object DemoSubjects {
         alternate = "environments/outdoor_cloudy_2k.hdr",
     )
     private val garden = DemoEnvironment("environments/chinese_garden_2k.hdr")
-    private val chronograph = DemoSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", 0.05f, presentationYawDegrees = -30f)
+    val chronograph = DemoSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", 0.05f, presentationYawDegrees = -30f)
     private val mavic = DemoSubject("models/dji_mavic_3_v2.glb", "Mavic 3", 0.35f)
     private val airJordan = DemoSubject("models/air_jordan_1.glb", "Air Jordan 1", 0.3f)
     private val iridescentDish = DemoSubject("models/khronos_iridescent_dish.glb", "Iridescent Dish", 0.3f)
@@ -59,7 +59,7 @@ internal object DemoSubjects {
     private val kitchenAid = DemoSubject("models/kitchenaid_stand_mixer.glb", "KitchenAid Stand Mixer", 0.4f)
     private val smeg = DemoSubject("models/smeg_toaster.glb", "SMEG Toaster", 0.3f)
 
-    val modelViewer = DemoSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", 0.05f, environment = showroom)
+    val modelViewer = DemoSubject("models/meshy-voyage-explorer-animated.glb", "Explorer", 1.8f, environment = showroom)
     val lighting = DemoSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", 0.05f, environment = studio, presentationYawDegrees = chronograph.presentationYawDegrees)
     val cameraPath = DemoSubject("models/dji_mavic_3_v2.glb", "Mavic 3", 0.35f, environment = rooftop)
     val cameraGestures = DemoSubject("models/canon_at1.glb", "Canon AT-1", 0.15f, environment = showroom)
