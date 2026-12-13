@@ -1634,7 +1634,6 @@ body[data-sheet-scene-lab] .row dd{min-width:0;}
  body[data-sheet-open] main:has(#demo-figure:not([hidden])):has(#content-desktop.show){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:var(--space-48);align-items:start;}
  body[data-sheet-open] main:has(#content-desktop.show) #demo-figure:not([hidden]){grid-column:1;grid-row:1;width:100%;margin:0;}
  body[data-sheet-open] main:has(#demo-figure:not([hidden])) #content-desktop.show{grid-column:2;grid-row:1;}
- body[data-sheet-open] main:has(#demo-figure:not([hidden])) #content-desktop .qr-section{margin-top:var(--space-24);}
 }
 /* Home: six demo tiles beside "Try 3D and AR on Android", stacked under the text on a phone. */
 .android-demo-tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-12);}
