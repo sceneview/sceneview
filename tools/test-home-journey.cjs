@@ -345,7 +345,9 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.doesNotMatch(home, /data-ar-compare|ar-compare-after/);
   assert.match(home, /scan-kitchen-dark\.mp4/);
   assert.match(home, /scan-terrace-dark\.mp4/);
-  assert.match(home, /android-cosmos\.webp/);
+  // Cosmos left the home page on 2026-12-13 (the maintainer no longer wants it shown).
+  assert.doesNotMatch(home, /android-cosmos\.webp|demo=cosmos/);
+  assert.match(home, /assets\/demos\/app\/ar-image\.webp/);
   assert.match(home, /id="mcp-pick"/);
   assert.match(home, /verified-logos-wall/);
   assert.match(home, /id="fund"/);
