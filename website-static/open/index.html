@@ -63,6 +63,8 @@
       <p>Opens at real scale in the SceneView app on Android</p>
     </section>
 
+    <img id="demo-illustration" class="app-shot demo-illustration" width="800" height="640" decoding="async" alt="" hidden>
+
     <div id="content-mobile" class="platform-detected">
       <h1 id="mobile-title">Open in SceneView demo</h1>
       <p>If the app didn't open automatically, install it and try again.</p>
@@ -203,13 +205,40 @@
       'ar-terrain': 'Location anchors',
       'ar-rooftop': 'Location anchors',
       'ar-image-stabilization': 'Camera stabilization',
+      // Cards with a generated illustration on /demos/ (2026-12-13).
+      'ar-depth-visualization': 'Depth map',
+      'ar-scene-semantics': 'Recognise outdoor surfaces',
+      'ar-body-tracker': 'Squat coach',
+      'ar-xr': 'Reference poses (preview)',
+      'point-and-ask': 'Point & Ask',
+      'ar-people-occlusion': 'People hide objects',
+      'ar-geospatial-anchors': 'Location anchors',
+      'ar-depth-of-field': 'Portrait focus',
+      'ar-plane-node': 'Surface lifecycle',
+      'ar-point-cloud': 'Feature points',
+      'ar-raw-depth-point-cloud': 'Depth points',
+      'ask-ar': 'Ask in AR',
+      'camera-path': 'Camera paths',
+      'custom-geometry': 'Custom geometry',
+      'matter': 'Matter',
+      'rolling-balls': 'Rolling balls',
+      'spatial-audio': 'Spatial audio',
+      'picking-collision': 'Select objects',
     };
     const ALLOWED_DEMOS = new Set(Object.keys(DEMO_TITLES));
+    // Generated illustration of what the demo does (/demos/ shows the same pictures).
+    const DEMO_ILLUSTRATIONS = {"ar-image": "Butterflies lifting off a printed photo card", "ar-face": "A selfie wearing a cobalt and gold mask fitted to the face mesh", "ar-placement": "A sneaker pair placed on the floor with its placement ring", "ar-rerun": "A living room, half photo, half the 3D mesh the scan rebuilds", "ar-depth-visualization": "A living room tinted by distance, red near to blue far", "ar-scene-semantics": "A street split into sky, building, tree, road, sidewalk and person", "ar-body-tracker": "A full-body pose skeleton with head and hands", "ar-xr": "An open hand traced by its 21 tracking points", "ar-ml-object-label": "Cup, plant and laptop, each boxed and labeled with its score", "point-and-ask": "A film camera with its on-device answer: Film camera, 1970s", "ar-depth-occlusion": "A design lounge chair half hidden by a table leg and a plant", "ar-people-occlusion": "A passer-by's legs hiding part of an orange armchair", "ar-geospatial-anchors": "A scooter on a rooftop terrace, pinned to a real-world location", "ar-cloud-anchor": "A brass lantern on the floor, its shared anchor ring under it", "ar-image-stabilization": "A robot held steady: anchor ring, floor grid, ghosts of the shake", "ar-depth-of-field": "A bladeless fan sharp against a blurred room", "ar-plane-node": "Floor points and one cube per detected surface", "ar-point-cloud": "Feature points clinging to a living room", "ar-raw-depth-point-cloud": "A room rebuilt as a colored depth point cloud", "ask-ar": "A handwritten answer floating in the room: About 1 m away", "camera-path": "A drone following a glowing camera path through a canyon", "custom-geometry": "A torus knot built vertex by vertex, half surface, half wireframe", "matter": "Lead shot pressed into a memory-foam block", "rolling-balls": "Rubber, glass and steel balls on an oak board", "lines-paths": "A glowing loop through eight control points and its ground track", "spatial-answer": "A desk with real-scale dimension lines and a ceramic vase", "spatial-audio": "A glowing emitter on its orbit, sound waves rippling out", "picking-collision": "Cubes and spheres, the picked cube outlined", "debug-overlay": "A grid of glossy spheres with a few wireframe bounds"};
 
     // ─── Resolve demo id ─────────────────────────────────────────────────
     const params = new URLSearchParams(location.search);
     const demoParam = (params.get('demo') || '').trim().toLowerCase();
     const demoId = ALLOWED_DEMOS.has(demoParam) ? demoParam : null;
+    if (demoId && DEMO_ILLUSTRATIONS[demoId] && !params.get('url') && !params.get('model')) {
+      const pic = document.getElementById('demo-illustration');
+      pic.src = '/assets/demos/app/' + demoId + '.webp';
+      pic.alt = DEMO_ILLUSTRATIONS[demoId];
+      pic.hidden = false;
+    }
     // A demo's page does not offer a button back to the same demo ("3D Scan demo" on ?demo=ar-rerun).
     if (demoId) document.querySelectorAll('.actions a[href^="/open/?demo="]').forEach(a => {
       if (DEMO_TITLES[new URL(a.href).searchParams.get('demo')] === DEMO_TITLES[demoId]) a.hidden = true;

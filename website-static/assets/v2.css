@@ -1624,3 +1624,7 @@ body[data-sheet-scene-lab] .row dd{min-width:0;}
  body[data-sheet-open] main{max-width:var(--grid);}
  body[data-sheet-open] .actions{flex-direction:row;flex-wrap:wrap;}
 }
+/* Generated illustrations of the Android demo app (5:4, subject in the central 80 %). */
+.bento-card .app-shot--illustration{aspect-ratio:5/4;}
+.demo-group-title{max-width:var(--grid);margin:var(--space-24) auto var(--space-12);}
+.demo-illustration{width:min(100%,520px);height:auto;aspect-ratio:5/4;object-fit:cover;padding:0;margin:0 auto var(--space-24);}

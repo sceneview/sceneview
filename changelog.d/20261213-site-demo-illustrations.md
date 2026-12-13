@@ -1,0 +1,2 @@
+<!-- category: Added -->
+- **Website: the Android demo app on sceneview.dev.** `/demos/` gains an "In the Android demo app" section: 29 demos, each with a generated illustration of what it does, its title and line from the app, and a link that opens it on an Android phone. The page says the pictures are illustrations, not screenshots. The home page shows "Bring a picture to life" instead of Cosmos, `/open/?demo=<id>` shows the demo's illustration and knows 18 more demos, and `/demos/` has its own share card.
