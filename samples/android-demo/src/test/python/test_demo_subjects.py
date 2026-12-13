@@ -62,7 +62,7 @@ class DemoSubjectsTest(unittest.TestCase):
 
     def test_every_registered_environment_is_already_bundled(self):
         paths = set(re.findall(r'"(environments/[^"\n]+)"', REGISTRY.read_text()))
-        self.assertEqual(8, len(paths))
+        self.assertEqual(7, len(paths))
         manifest_paths = {
             row["path"].removeprefix("samples/android-demo/src/main/assets/")
             for row in MANIFEST["files"] if row["scope"] == "android"
@@ -87,6 +87,13 @@ class DemoSubjectsTest(unittest.TestCase):
         lighting = (SOURCES / "demos/internal/LightingStage.kt").read_text()
         self.assertIn("DemoSubjects.lighting.environmentPath()", lighting)
         self.assertIn("DemoSubjects.lighting.environment?.alternate", lighting)
+
+    def test_camera_path_uses_the_sunset_hdr_for_the_sky_and_lighting(self):
+        registry = REGISTRY.read_text()
+        self.assertIn('val sunset = DemoEnvironment("environments/sky_on_fire_2k.hdr")', registry)
+        self.assertRegex(registry, r'val cameraPath = DemoSubject\([^\n]+environment = sunset\)')
+        source = (SOURCES / "demos/CameraPathDemo.kt").read_text()
+        self.assertIn('rememberHDREnvironment(environmentLoader, DemoSubjects.cameraPath.environmentPath())', source)
 
     def test_home_uses_the_watch_and_its_bounds_in_the_showroom(self):
         source = (SOURCES / "ui/home/HomeHeroScene.kt").read_text()

@@ -1,8 +1,7 @@
-@file:OptIn(ExperimentalSceneViewApi::class)
+@file:OptIn(io.github.sceneview.ExperimentalSceneViewApi::class)
 
 package io.github.sceneview.demo.demos
 
-import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,197 +16,171 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import io.github.sceneview.Aabb
-import io.github.sceneview.ExperimentalSceneViewApi
+import com.google.android.filament.MaterialInstance
+import com.google.android.filament.RenderableManager.PrimitiveType
+import dev.romainguy.kotlin.math.Quaternion
+import dev.romainguy.kotlin.math.inverse
 import io.github.sceneview.FrameRatePolicy
+import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
-import io.github.sceneview.camera.CameraPathInterpolation
 import io.github.sceneview.camera.CameraPathPlayer
-import io.github.sceneview.camera.CameraPoseKeyframe
-import io.github.sceneview.camera.CameraShot
-import io.github.sceneview.camera.toPose
-import io.github.sceneview.fitDistanceForBounds
-import io.github.sceneview.node.ContactShadowContext
-import com.google.android.filament.LightManager
-import io.github.sceneview.camera.CameraPosePath
+import io.github.sceneview.camera.CameraPose
 import io.github.sceneview.camera.applyPose
 import io.github.sceneview.camera.rememberCameraPathPlayer
 import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.common.StageSkyFog
-import io.github.sceneview.demo.common.rememberModelDemoEnvironment
-import io.github.sceneview.demo.common.rememberStageSkybox
-import io.github.sceneview.demo.common.themedStageSky
+import io.github.sceneview.demo.demos.internal.CanyonFlight
+import io.github.sceneview.demo.demos.internal.CanyonMesh
+import io.github.sceneview.demo.demos.internal.CanyonTerrain
+import io.github.sceneview.demo.demos.internal.DemoSubjects
+import io.github.sceneview.demo.demos.internal.buildCanyonMeshes
+import io.github.sceneview.demo.demos.internal.canyonBandColors
+import io.github.sceneview.demo.demos.internal.smoothstep
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.GlassIconButton
 import io.github.sceneview.demo.ui.GlassSurface
-import io.github.sceneview.material.setColor
+import io.github.sceneview.environment.rememberHDREnvironment
+import io.github.sceneview.geometries.Geometry
+import io.github.sceneview.geometries.Tube
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
-import io.github.sceneview.math.Size
-import io.github.sceneview.model.model
+import io.github.sceneview.math.Transform
+import io.github.sceneview.math.colorOf
+import io.github.sceneview.math.toLinearSpace
+import io.github.sceneview.node.ModelNode
+import io.github.sceneview.node.Node
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
-import io.github.sceneview.rememberView
-import io.github.sceneview.toAabb
-import io.github.sceneview.verticalFovDegreesForFocalLength
+import io.github.sceneview.safeDestroyGeometry
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import java.util.Locale
-import io.github.sceneview.model.restPoseBoundingBox
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * **Camera path** — a keyframed camera move played round a hero subject, the way a product
- * film turns round what it sells.
- *
- * The subject is a mid-century lounge chair (Poly Haven, CC0): plywood shell, leather, a swivel base,
- * a silhouette that changes with every angle. It replaced the Khronos Toy Car on its red cloth
- * (2026 walkthrough: "2/10, the basic car"), and before it the Peugeot 2008 (trademark, #5247)
- * and the Khronos Fox.
- *
- * The move is [cinematicHeroPath]: a low three-quarter opening, a push in at hero height, a crane
- * up round the side, a high pass behind and a descent back to the opening — one seamless loop,
- * every distance derived from the subject's measured bounding box and the camera's real field of
- * view ([fitDistanceForBounds]). A [CameraPathPlayer] owns the playhead; the scene's `onFrame`
- * advances it by the time between frames and writes the pose to the camera. The timeline bar
- * plays, pauses and scrubs the same playhead, so a scrubbed frame and a played frame at the same
- * time are the same pose.
- *
- * Studio lighting: the studio HDR for ambient and reflections, a warm key from the front left, a
- * cool rim from behind, and a procedural contact shadow that seats the chair on the floor.
- *
- * The move waits for its subject. Until the chair is loaded and drawn
- * ([io.github.sceneview.demo.FirstFrameState.sceneReady]) the demo's loading cover stays up, the
- * playhead holds at `0` and the timeline is disabled; the clock starts from `0` once the subject
- * is on screen, so the first lap is never an empty stage.
- *
- * The camera manipulator is off (`cameraManipulator = null`): the path owns the camera, and a
- * manipulator would overwrite the scripted pose on the next frame.
- *
- * In QA mode the move starts paused at its first keyframe, so a capture is deterministic.
+ * A drone races through a procedural sandstone canyon while a banked chase camera follows.
+ * The cobalt guide connects the Catmull–Rom keyframes. [CameraPathPlayer] drives the drone,
+ * camera and guide from one playhead, so playback, scrubbing and the paused QA frame agree.
  */
 @Composable
 fun CameraPathDemo(onBack: () -> Unit) {
     if (LocalInspectionMode.current) {
-        DemoPreviewPlaceholder(
-            title = stringResource(R.string.demo_camera_path_title),
-            onBack = onBack,
-        )
+        DemoPreviewPlaceholder(title = stringResource(R.string.demo_camera_path_title), onBack = onBack)
         return
     }
 
     val engine = rememberEngine()
-    val view = rememberView(engine)
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
-    val cameraNode = rememberCameraNode(engine)
     val instance = rememberModelInstance(modelLoader, CAMERA_PATH_SUBJECT_ASSET)
-    val renderInvalidator = rememberRenderInvalidator()
-
-    val sky = themedStageSky()
-    val skybox = rememberStageSkybox(engine, sky, renderInvalidator::requestRender)
-    StageSkyFog(view, sky, renderInvalidator::requestRender)
-    val firstFrame = rememberFirstFrameState(engine)
-    firstFrame.holdUntilModels(modelLoader, instancesLoaded = instance != null)
-    val baseEnvironment = rememberModelDemoEnvironment(
-        environmentLoader, firstFrame, DemoSubjects.cameraPath.environmentPath(),
-    )
-    val environment = remember(baseEnvironment, skybox) { baseEnvironment.copy(skybox = skybox) }
-
-    val floorMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(sky.floor, metallic = 0f, roughness = FLOOR_ROUGHNESS)
+    val sunset = rememberHDREnvironment(environmentLoader, DemoSubjects.cameraPath.environmentPath())
+    val fallback = rememberEnvironment(environmentLoader)
+    val sun = rememberMainLightNode(engine) {
+        lightDirection = Direction(-0.74f, -0.37f, 0.56f)
+        color = colorOf(1f, 0.78f, 0.58f)
+        intensity = 72_000f
+        isShadowCaster = true
     }
-    LaunchedEffect(floorMaterial, sky.floor) {
-        floorMaterial.setColor(sky.floor)
+    LaunchedEffect(sun) {
+        sun.updateShadowOptions {
+            mapSize = 1024
+            shadowCascades = 1
+            shadowFar = 45f
+        }
+    }
+
+    val terrain = remember { CanyonTerrain() }
+    val canyon by produceState<List<CanyonMesh>?>(null, terrain) {
+        value = withContext(Dispatchers.Default) { buildCanyonMeshes(terrain) }
+    }
+    val flight = remember(terrain) { CanyonFlight(terrain) }
+    val opening = remember(flight) { flight.sample(0f) }
+    val cameraNode = rememberCameraNode(engine) {
+        near = 0.08f
+        far = 125f
+        focalLength = opening.focalLength
+        applyPose(opening.camera)
+    }
+    val route = remember(flight, materialLoader) {
+        CanyonRoute(flight) { materialLoader.createUnlitColorInstance(Color(0xFF1346D1).copy(alpha = 0.5f)) }
+    }
+    val rig = remember(instance) { FlightRig() }
+    val player = rememberCameraPathPlayer(flight, autoPlay = false)
+    val renderInvalidator = rememberRenderInvalidator()
+    fun applyFlightTime(seconds: Float, pose: CameraPose) {
+        if (seconds == rig.lastTime) return
+        rig.lastTime = seconds
+        val frame = flight.sample(seconds)
+        cameraNode.applyPose(pose)
+        cameraNode.focalLength = frame.focalLength
+        rig.drone?.transform = frame.drone.transform()
+        rig.spinPropellers(seconds)
+        route.update(seconds)
         renderInvalidator.requestRender()
     }
 
-    // The subject's world bounds: grounded on y = 0, centred on the vertical axis, and scaled so
-    // its largest side is SUBJECT_UNITS — the glTF box scaled by that same factor.
-    val bounds = remember(instance) {
-        val extents = instance?.let { runCatching { it.model.restPoseBoundingBox.toAabb() }.getOrNull() }
-            ?.takeUnless { it.isEmpty }?.extents
-        val largest = extents?.let { maxOf(it.x, it.y, it.z) } ?: 0f
-        val size = if (extents != null && largest > 0f) {
-            extents * (SUBJECT_UNITS / largest)
-        } else {
-            Position(SUBJECT_UNITS * FALLBACK_DEPTH, SUBJECT_UNITS, SUBJECT_UNITS * FALLBACK_DEPTH)
-        }
-        Aabb(center = Position(0f, size.y / 2f, 0f), halfExtent = size / 2f)
-    }
-    // The 3D view's own aspect, not the screen's: the orbit is framed for the viewport the camera
-    // renders into. Until the view is laid out, a phone-portrait guess.
-    var viewSize by remember { mutableStateOf(IntSize.Zero) }
-    val aspect = remember(viewSize) {
-        if (viewSize.width > 0 && viewSize.height > 0) {
-            viewSize.width.toDouble() / viewSize.height
-        } else {
-            FALLBACK_ASPECT
-        }
-    }
-    // Remembered on its inputs: a timeline rebuilt on every composition would redo the spline.
-    val path = remember(bounds, aspect) {
-        cinematicHeroPath(
-            bounds = bounds,
-            // The default camera's 28 mm lens, the projection rememberCameraNode sets up.
-            verticalFovDegrees = verticalFovDegreesForFocalLength(LENS_FOCAL_LENGTH_MM),
-            aspect = aspect,
-        )
-    }
-    // Not autoPlay: a player that starts on composition runs its clock while the subject is still
-    // loading, and the first lap plays round an empty stage.
-    val player = rememberCameraPathPlayer(path, autoPlay = false)
-    // Place the camera before the first frame: `onFrame` only fires once a frame was presented.
-    LaunchedEffect(path) { cameraNode.applyPose(player.pose) }
-    // The clock starts from 0 once the subject is loaded and drawn. QA mode stays paused at the
-    // first keyframe, so a capture is deterministic.
+    val firstFrame = rememberFirstFrameState(engine)
+    firstFrame.holdUntil(landed = sunset != null)
+    firstFrame.holdUntil(landed = canyon != null, what = "canyon")
+    firstFrame.holdUntilModels(modelLoader, instancesLoaded = instance != null)
     val sceneReady by firstFrame.sceneReady
     LaunchedEffect(player) {
         snapshotFlow { firstFrame.sceneReady.value }.first { it }
         if (!DemoSettings.qaMode) player.restart()
     }
+    LaunchedEffect(player, rig) {
+        // A paused scrub can move the camera even when the render loop has parked.
+        snapshotFlow { player.seconds.takeUnless { player.isPlaying } }
+            .filterNotNull()
+            .collect { seconds -> applyFlightTime(seconds, flight.poseAt(seconds)) }
+    }
 
     DemoScaffold(
         title = stringResource(R.string.demo_camera_path_title),
         onBack = onBack,
-        // The cover lifts on the subject, not on the first frame: the move is round it, and
-        // lifting before it lands showed the camera circling an empty floor.
         firstFrameRendered = firstFrame.sceneReady,
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
-        // Pressed before the subject is in, the ready effect still starts the clock again from 0.
-        onReset = { player.restart() },
+        onReset = { if (sceneReady) player.restart() },
         themedStage = true,
         bottomOverlay = {
             CameraPathTimeline(
                 player = player,
                 enabled = sceneReady,
                 modifier = Modifier
-                    // The timeline goes with the dock: one small gutter above it.
                     .offset(y = (dockGap - SceneViewTokens.Space.sm).coerceAtLeast(0.dp))
                     .padding(horizontal = SceneViewTokens.Space.md)
                     .widthIn(max = SceneViewTokens.ArOverlay.maxWidth)
@@ -217,76 +190,206 @@ fun CameraPathDemo(onBack: () -> Unit) {
         },
     ) {
         SceneView(
-            modifier = Modifier
-                .fillMaxSize()
-                .onSizeChanged { viewSize = it },
+            modifier = Modifier.fillMaxSize(),
             engine = engine,
-            view = view,
             modelLoader = modelLoader,
             materialLoader = materialLoader,
             environmentLoader = environmentLoader,
-            environment = environment,
+            environment = sunset ?: fallback,
+            mainLightNode = sun,
+            fillLightNode = null,
             renderInvalidator = renderInvalidator,
-            // Every vsync: the path moves the camera on its own, with nothing the library sees.
-            frameRatePolicy = FrameRatePolicy.Continuous(),
-            // The orbit is computed from the subject's own bounds; re-centring would move it.
+            frameRatePolicy = if (player.isPlaying || !sceneReady) {
+                FrameRatePolicy.Continuous()
+            } else {
+                FrameRatePolicy.OnDemand()
+            },
             autoCenterContent = false,
             cameraNode = cameraNode,
-            // The path owns the camera; a manipulator would overwrite the scripted pose.
             cameraManipulator = null,
             onFrame = { frameTimeNanos ->
-                cameraNode.applyPose(player.advanceFrame(frameTimeNanos))
+                if (player.isPlaying) {
+                    val pose = player.advanceFrame(frameTimeNanos)
+                    applyFlightTime(player.seconds, pose)
+                }
                 firstFrame.onFrame(frameTimeNanos)
             },
         ) {
-            PlaneNode(
-                size = Size(x = FLOOR_SIZE, y = 0f, z = FLOOR_SIZE),
-                normal = Direction(y = 1f),
-                materialInstance = floorMaterial,
-            )
-            // Studio rig. Neither light casts a shadow map: the contact shadow below grounds
-            // the subject at every angle, with none of a shadow map's acne on a moving camera.
-            LightNode(
-                type = LightManager.Type.DIRECTIONAL,
-                apply = {
-                    intensity(KEY_LUX)
-                    color(1.0f, 0.95f, 0.88f)
-                    direction(-0.55f, -0.75f, -0.45f)
-                    castShadows(false)
-                },
-            )
-            LightNode(
-                type = LightManager.Type.DIRECTIONAL,
-                apply = {
-                    intensity(RIM_LUX)
-                    color(0.82f, 0.88f, 1.0f)
-                    direction(0.35f, -0.35f, 0.85f)
-                    castShadows(false)
-                },
-            )
-            ContactShadow(
-                size = Size(
-                    x = bounds.halfExtent.x * 2f * SHADOW_SPREAD,
-                    y = 0f,
-                    z = bounds.halfExtent.z * 2f * SHADOW_SPREAD,
-                ),
-                context = ContactShadowContext.Floor,
-                position = Position(y = SHADOW_LIFT),
-            )
+            canyon?.forEach { mesh ->
+                key(mesh.band) { Sandstone(mesh) }
+            }
+            route.Draw(this)
             instance?.let {
-                ModelNode(
-                    modelInstance = it,
-                    scaleToUnits = SUBJECT_UNITS,
-                    centerOrigin = Position(y = -1f),
-                    autoAnimate = false,
-                )
+                ModelNode(modelInstance = it, autoAnimate = false, apply = {
+                    rig.attach(this)
+                    transform = opening.drone.transform()
+                    isShadowCaster = true
+                })
             }
         }
     }
 }
 
+@Composable
+private fun SceneScope.Sandstone(mesh: CanyonMesh) {
+    val geometry = remember(engine, mesh) {
+        Geometry.Builder().vertices(mesh.vertices).indices(mesh.indices).build(engine)
+    }
+    val material = remember(materialLoader, mesh.band) {
+        materialLoader.createColorInstance(Color(canyonBandColors[mesh.band]), metallic = 0f, roughness = 0.94f)
+    }
+    DisposableEffect(engine, geometry) { onDispose { engine.safeDestroyGeometry(geometry) } }
+    MeshNode(
+        primitiveType = PrimitiveType.TRIANGLES,
+        vertexBuffer = geometry.vertexBuffer,
+        indexBuffer = geometry.indexBuffer,
+        boundingBox = geometry.boundingBox,
+        materialInstance = material,
+        apply = { isShadowCaster = true },
+    )
+}
+
+private class CanyonRoute(private val flight: CanyonFlight, createMaterial: () -> MaterialInstance) {
+    private val sections = List(SECTION_COUNT) { index ->
+        val start = flight.durationSeconds * index / SECTION_COUNT
+        val end = flight.durationSeconds * (index + 1) / SECTION_COUNT
+        Section(
+            points = List(9) { flight.positionAt(start + (end - start) * it / 8) + GUIDE_OFFSET },
+            light = RouteLight((start + end) / 2f, createMaterial()),
+        )
+    }
+    private val markers = flight.keyframes.mapIndexed { index, point ->
+        Marker(point + GUIDE_OFFSET, RouteLight(index * flight.keyframeSeconds, createMaterial()))
+    }
+
+    init { update(0f) }
+
+    fun update(seconds: Float) {
+        sections.forEach { it.light.update(flight.leadTime(seconds, it.light.time), marker = false) }
+        markers.forEach { it.light.update(flight.leadTime(seconds, it.light.time), marker = true) }
+    }
+
+    @Composable
+    fun Draw(scope: SceneScope) = with(scope) {
+        sections.forEach { section ->
+            TubeNode(
+                points = section.points,
+                radius = 0.033f,
+                radialSegments = 6,
+                capStyle = Tube.CapStyle.None,
+                materialInstance = section.light.material,
+                apply = {
+                    isShadowCaster = false
+                    isShadowReceiver = false
+                    section.light.attach(this)
+                },
+            )
+        }
+        markers.forEach { marker ->
+            SphereNode(
+                position = marker.point,
+                radius = 0.105f,
+                stacks = 6,
+                slices = 8,
+                materialInstance = marker.light.material,
+                apply = {
+                    isShadowCaster = false
+                    isShadowReceiver = false
+                    marker.light.attach(this)
+                },
+            )
+        }
+    }
+
+    private data class Section(val points: List<Position>, val light: RouteLight)
+    private data class Marker(val point: Position, val light: RouteLight)
+
+    private class RouteLight(val time: Float, val material: MaterialInstance) {
+        private var node: Node? = null
+        private var lastAlpha = -1f
+        private var lastMist = -1f
+
+        fun attach(node: Node) {
+            this.node = node
+            node.isVisible = lastAlpha > 0f
+        }
+
+        fun update(lead: Float, marker: Boolean) {
+            val alpha = smoothstep(-0.85f, 0.15f, lead) * (1f - smoothstep(3f, 5f, lead))
+            val mist = smoothstep(0.35f, 2.8f, lead)
+            if (alpha == lastAlpha && (alpha == 0f || mist == lastMist)) return
+            lastAlpha = alpha
+            lastMist = mist
+            node?.isVisible = alpha > 0f
+            if (alpha == 0f) return
+            val radiance = (if (marker) 2.7f else 2f) * (1f - mist * 0.4f)
+            val color = COBALT * (1f - mist) + LIGHT_COBALT * mist
+            // Linear, self-lit HDR values feed the existing bloom pass. The transparent
+            // material premultiplies the alpha, so a passed stretch fades into the rock.
+            material.setParameter("color", color.x * radiance, color.y * radiance, color.z * radiance, alpha)
+        }
+    }
+
+    private companion object {
+        const val SECTION_COUNT = 48
+        val GUIDE_OFFSET = Position(y = -0.27f)
+        val COBALT = colorOf(0xFF1346D1.toInt()).toLinearSpace()
+        val LIGHT_COBALT = colorOf(0xFF7D9BFF.toInt()).toLinearSpace()
+    }
+}
+
+/** The Mavic glTF has two named blade meshes per rotor, with origins at the blades' centres. */
+private class FlightRig {
+    var drone: ModelNode? = null
+        private set
+    var lastTime = Float.NaN
+    private var propellers = emptyList<Propeller>()
+
+    fun attach(model: ModelNode) {
+        drone = model
+        lastTime = Float.NaN
+        val nodes = model.nodes.associateBy { it.name }
+        propellers = listOf(
+            "Object_88" to "Object_91", "Object_117" to "Object_120",
+            "Object_152" to "Object_155", "Object_172" to "Object_178",
+        ).mapIndexedNotNull { index, (first, second) ->
+            val a = nodes[first] ?: return@mapIndexedNotNull null
+            val b = nodes[second] ?: return@mapIndexedNotNull null
+            val hub = (a.worldPosition + b.worldPosition) / 2f
+            val aParent = a.parent ?: return@mapIndexedNotNull null
+            val bParent = b.parent ?: return@mapIndexedNotNull null
+            // Conjugate the hub rotation into each blade's original parent space once.
+            // No reparenting or hierarchy reads are needed during the flight.
+            val blades = listOf(a to aParent, b to bParent).map { (node, parent) ->
+                val parentToWorld = parent.worldTransform
+                Blade(
+                    node,
+                    inverse(parentToWorld) * Transform(position = hub),
+                    Transform(position = hub * -1f) * parentToWorld * node.transform,
+                )
+            }
+            Propeller(blades, if (index < 2) 1f else -1f)
+        }
+    }
+
+    fun spinPropellers(seconds: Float) {
+        val halfAngle = ((seconds * 17f) % 1f) * PI.toFloat()
+        propellers.forEach { propeller ->
+            val spin = Transform(quaternion = Quaternion(0f, propeller.direction * sin(halfAngle), 0f, cos(halfAngle)))
+            propeller.blades.forEach { blade -> blade.node.transform = blade.toHub * spin * blade.fromHub }
+        }
+    }
+
+    private data class Propeller(val blades: List<Blade>, val direction: Float)
+    private data class Blade(val node: Node, val toHub: Transform, val fromHub: Transform)
+}
+
+internal val CAMERA_PATH_SUBJECT_ASSET = DemoSubjects.cameraPath.assetPath
+private const val SECONDS_PER_MINUTE = 60
+private const val TABULAR_FIGURES = "tnum"
+
 /**
- * Play / pause, a scrubber and a clock, on one glass bar. Not [enabled] while the subject is
+ * Play / pause, a scrubber and a clock, on one glass bar. Not [enabled] while the scene is
  * loading: the bar dims and takes no input.
  */
 @Composable
@@ -346,7 +449,7 @@ private fun CameraPathTimeline(
                     .semantics { contentDescription = timelineLabel },
             )
             Text(
-                text = stringResource(R.string.ui_1_s_2_s , formatClock(player.seconds), formatClock(duration)),
+                text = stringResource(R.string.ui_1_s_2_s, formatClock(player.seconds), formatClock(duration)),
                 style = SceneViewTokens.Type.caption.copy(fontFeatureSettings = TABULAR_FIGURES),
                 color = if (enabled) chrome.onGlass else chrome.onGlassMuted,
                 modifier = Modifier.padding(end = SceneViewTokens.Space.sm),
@@ -360,98 +463,3 @@ internal fun formatClock(seconds: Float): String {
     val whole = if (seconds.isFinite() && seconds > 0f) seconds.toInt() else 0
     return String.format(Locale.US, "%d:%02d", whole / SECONDS_PER_MINUTE, whole % SECONDS_PER_MINUTE)
 }
-
-/**
- * The move round [bounds]: five beats on one seamless, looping Catmull-Rom spline, always
- * looking at the subject's centre. Each beat is an azimuth, an elevation and a distance as a
- * multiple of the fitted distance — the one at which the whole box stays in frame at every
- * azimuth — so the push in is the only moment the subject fills more than the frame.
- *
- * Pure apart from the library's maths, so the loop's seam and its framing are unit-tested.
- */
-internal fun cinematicHeroPath(
-    bounds: Aabb,
-    verticalFovDegrees: Double,
-    aspect: Double,
-    durationSeconds: Float = HERO_PATH_SECONDS,
-): CameraPosePath {
-    val fit = fitDistanceForBounds(
-        bounds = bounds,
-        verticalFovDegrees = verticalFovDegrees,
-        aspect = aspect,
-        elevationDegrees = HERO_FIT_ELEVATION_DEGREES,
-    ).takeIf { it.isFinite() && it > 0f } ?: 1f
-    // The spline runs through positions, so a wide arc between two beats would cut its chord and
-    // swoop in on the subject: each authored segment is split into steps of at most
-    // HERO_MAX_ARC_STEP_DEGREES, in equal time, so the camera stays on the orbit between beats.
-    val segmentSeconds = durationSeconds / (HERO_BEATS.size - 1)
-    val samples = buildList {
-        HERO_BEATS.zipWithNext().forEachIndexed { segment, (from, to) ->
-            val arc = kotlin.math.abs(to.azimuthDegrees - from.azimuthDegrees)
-            val steps = kotlin.math.ceil(arc / HERO_MAX_ARC_STEP_DEGREES).toInt().coerceAtLeast(1)
-            for (step in 0 until steps) {
-                val f = step.toFloat() / steps
-                add(lerpBeat(from, to, f) to segmentSeconds * (segment + f))
-            }
-        }
-        add(HERO_BEATS.last() to durationSeconds)
-    }
-    val keyframes = samples.map { (beat, seconds) ->
-        CameraPoseKeyframe(
-            CameraShot(
-                target = bounds.center,
-                azimuthDegrees = beat.azimuthDegrees,
-                elevationDegrees = beat.elevationDegrees,
-                distance = fit * beat.distanceScale,
-            ).toPose(),
-            seconds,
-        )
-    }
-    return CameraPosePath(
-        keyframes = keyframes,
-        interpolation = CameraPathInterpolation.CatmullRom,
-        lookAt = bounds.center,
-        loop = true,
-    )
-}
-
-private fun lerpBeat(a: HeroBeat, b: HeroBeat, f: Float) = HeroBeat(
-    azimuthDegrees = a.azimuthDegrees + (b.azimuthDegrees - a.azimuthDegrees) * f,
-    elevationDegrees = a.elevationDegrees + (b.elevationDegrees - a.elevationDegrees) * f,
-    distanceScale = a.distanceScale + (b.distanceScale - a.distanceScale) * f,
-)
-
-private const val HERO_MAX_ARC_STEP_DEGREES = 20f
-
-/** One beat of [cinematicHeroPath]: where the camera is, round the subject. */
-internal data class HeroBeat(val azimuthDegrees: Float, val elevationDegrees: Float, val distanceScale: Float)
-
-/**
- * Low three-quarter opening → push in at hero height → crane up round the side → high pass
- * behind → back down to the opening. The last beat is the first one a full turn on, so the loop
- * has no seam.
- */
-internal val HERO_BEATS = listOf(
-    HeroBeat(azimuthDegrees = -35f, elevationDegrees = 8f, distanceScale = 1.05f),
-    HeroBeat(azimuthDegrees = 25f, elevationDegrees = 4f, distanceScale = 0.86f),
-    HeroBeat(azimuthDegrees = 110f, elevationDegrees = 24f, distanceScale = 1.0f),
-    HeroBeat(azimuthDegrees = 200f, elevationDegrees = 34f, distanceScale = 1.15f),
-    HeroBeat(azimuthDegrees = 325f, elevationDegrees = 8f, distanceScale = 1.05f),
-)
-
-/** The bundled drone; the cinematic path fits its loaded bounds. */
-internal val CAMERA_PATH_SUBJECT_ASSET = DemoSubjects.cameraPath.assetPath
-private const val SUBJECT_UNITS = 1f
-private const val FALLBACK_DEPTH = 0.6f
-private const val FALLBACK_ASPECT = 0.47
-private const val LENS_FOCAL_LENGTH_MM = 28.0
-internal const val HERO_PATH_SECONDS = 20f
-private const val HERO_FIT_ELEVATION_DEGREES = 20.0
-private const val KEY_LUX = 70_000f
-private const val RIM_LUX = 45_000f
-private const val SHADOW_SPREAD = 1.5f
-private const val SHADOW_LIFT = 0.002f
-private const val FLOOR_SIZE = 40f
-private const val FLOOR_ROUGHNESS = 0.62f
-private const val SECONDS_PER_MINUTE = 60
-private const val TABULAR_FIGURES = "tnum"
