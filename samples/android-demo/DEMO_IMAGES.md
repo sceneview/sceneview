@@ -150,6 +150,19 @@ Source for five pairs: **Pixel 4a**, debug build `io.github.sceneview.demo.retou
 - **`ar-orbital`, `ar-surfaces`, `ar-placement`:** recaptured because the 2026-12-04 pictures showed an office chair (wheel base, armrest) in the room. Same subjects: four butterflies; the detected-floor dots and reticle; the Car Concept on the floor.
 - The replay still has no contact shadow under a placed model; Cloud Anchor and Camera stabilization use the generated cards below for that reason.
 
+## AI-generated cards, second wave (2026-12-13)
+
+Owner feedback on the first waves: the same process everywhere, with the remarks below. Same rules (real subject of the demo, app palette, light and dark use the same picture).
+
+| Demo | Source | Subject |
+|---|---|---|
+| `cosmos` | generated 2026-12-13 | A spiral galaxy with one bright foreground star, documentary style |
+| `animation-physics` | generated 2026-12-13 | The phoenix in flight against a dark studio gradient |
+| `camera-path` | generated 2026-12-13 | A drone racing through a red-rock canyon along a glowing cobalt spline |
+| `ar-face` | generated 2026-12-13 | A selfie wearing a translucent cobalt geometric AR mask |
+| `contact-shadow-preview` | generated 2026-12-13 | Two identical vases: floating without a shadow, grounded with one |
+| `model-thumbnails` | generated 2026-12-13 | A 2×2 contact sheet of studio product renders on a desk |
+
 ## AI-generated 3D cards (2026-12-12)
 
 Eight 3D demos showed a flat procedural capture or a small cutout. Each card keeps the demo's real subject (same shapes, materials and idea) restaged as a studio hero shot in the app palette (`#1346D1`, `#7D9BFF`, ink `#1B1A17`, paper `#F2EFE8`). Light and dark use the same picture.
@@ -158,7 +171,7 @@ Eight 3D demos showed a flat procedural capture or a small cutout. Each card kee
 |---|---|---|
 | `debug-overlay` | generated 2026-12-12 | Grid of glossy spheres with a few wireframe bounds |
 | `lines-paths` | generated 2026-12-12 | Glowing loop through eight control points, marker and dashed ground track (no longer a cutout) |
-| `matter` | generated 2026-12-12 | Memory-foam block dented by a steel ball |
+| `matter` | generated 2026-12-13 | Memory-foam block with lead shot pellets pressed into it |
 | `picking-collision` | generated 2026-12-12 | Three cubes and two spheres, the picked cube outlined (no longer a cutout) |
 | `rolling-balls` | generated 2026-12-12 | Oak board with rubber, glass and steel balls |
 | `spatial-answer` | generated 2026-12-12 | Desk with real-scale dimension lines and a ceramic vase |
@@ -187,7 +200,7 @@ Twelve AR demos had no card, and six more showed a replay capture with an office
 | `ar-plane-node` | generated 2026-12-12 | Floor dots and three cobalt cube markers, one per plane |
 | `ar-point-cloud` | generated 2026-12-12 | Feature points clinging to a living room |
 | `ar-raw-depth-point-cloud` | generated 2026-12-12 | Room reconstructed as a coloured depth point cloud |
-| `ar-rerun` | generated 2026-12-12 | Scanned room as a floating dollhouse with a camera path |
+| `ar-rerun` | generated 2026-12-13 | A living room half real, half reconstructed as a cobalt wireframe mesh by the scan sweep |
 | `ar-depth-of-field` | generated 2026-12-12 | Bladeless fan sharp against a blurred room (no longer a cutout) |
 
 ## Missing images — real-phone capture handoff
