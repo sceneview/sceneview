@@ -54,7 +54,7 @@ import io.github.sceneview.demo.demos.internal.CanyonTerrain
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.demos.internal.buildCanyonMeshes
 import io.github.sceneview.demo.demos.internal.canyonBandColors
-import io.github.sceneview.demo.demos.internal.smoothstep
+import io.github.sceneview.demo.demos.internal.canyonSmoothstep
 import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
