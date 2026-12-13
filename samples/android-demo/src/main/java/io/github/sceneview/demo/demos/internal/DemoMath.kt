@@ -4,6 +4,7 @@ import io.github.sceneview.math.Rotation
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -126,6 +127,56 @@ internal object DemoMath {
         val targetOffset = Triple(0f, shift * cosP, -shift * sinP)
         val eyeOffset = Triple(0f, targetOffset.second + distance * sinP, targetOffset.third + distance * cosP)
         return ViewerFraming(distance, targetOffset, eyeOffset)
+    }
+
+    /**
+     * Frames the Explorer's Idle envelope from any yaw at the showroom pitch. The upright span
+     * sets the shot size, then the cylinder swept by the X/Z footprint guards the band and sides.
+     * [halfWidth] and [halfDepth] refer to the unrotated envelope.
+     */
+    fun explorerFraming(
+        halfWidth: Float,
+        halfHeight: Float,
+        halfDepth: Float,
+        viewportWidth: Float,
+        viewportHeight: Float,
+        topInset: Float,
+        bottomInset: Float,
+        verticalFovDegrees: Double,
+        pitchDegrees: Float,
+    ): ViewerFraming {
+        val height = viewportHeight.coerceAtLeast(1f)
+        val bandFraction = ((height - topInset - bottomInset) / height).coerceIn(0.25f, 1f)
+        val halfTan = tan(Math.toRadians(verticalFovDegrees) / 2.0).toFloat()
+        val bandCenterSlope = (bottomInset - topInset) / height * halfTan
+        val pitch = Math.toRadians(pitchDegrees.toDouble())
+        val cosPitch = cos(pitch).toFloat()
+        val sinPitch = sin(pitch).toFloat()
+        val orbitRadius = hypot(halfWidth, halfDepth)
+        val horizontalSlope = halfTan * viewportWidth.coerceAtLeast(0.001f) / height * 0.98f
+
+        // Multiply each projected edge inequality by its perspective depth. The extreme over
+        // the swept cylinder is then the sum of the vertical and radial support distances.
+        fun bandDistance(fill: Float, radius: Float): Float {
+            val slope = halfTan * bandFraction * fill
+            fun edge(sign: Float): Float {
+                val y = sign * (cosPitch + bandCenterSlope * sinPitch) + slope * sinPitch
+                val z = sign * (-sinPitch + bandCenterSlope * cosPitch) + slope * cosPitch
+                return (abs(y) * halfHeight + abs(z) * radius) / slope
+            }
+            return max(edge(1f), edge(-1f))
+        }
+
+        val widthDistance = halfHeight * abs(sinPitch) + orbitRadius * hypot(1f / horizontalSlope, cosPitch)
+        val distance = maxOf(
+            bandDistance(fill = 0.58f, radius = 0f),
+            bandDistance(fill = 0.94f, radius = orbitRadius),
+            widthDistance,
+        ).coerceIn(MIN_VIEWER_DISTANCE, MAX_VIEWER_DISTANCE)
+        val shift = -bandCenterSlope * distance
+        val target = Triple(0f, shift * cosPitch, -shift * sinPitch)
+        val eye = Triple(0f, target.second + distance * sinPitch, target.third + distance * cosPitch)
+        return ViewerFraming(distance, target, eye)
     }
 
     /**

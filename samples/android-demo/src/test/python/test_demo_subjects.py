@@ -140,15 +140,6 @@ class DemoSubjectsTest(unittest.TestCase):
         credits = (APP / "src/main/assets/CREDITS.md").read_text()
         for path, label, size in subjects().values():
             with self.subTest(subject=label):
-                if label == "Explorer":
-                    attribution = (APP / "src/main/assets/model-attribution/explorer.md").read_text()
-                    fetcher = (APP / "scripts/fetch-explorer.py").read_text()
-                    self.assertIn(f'ASSET = "{path}"', fetcher)
-                    self.assertIn(f"`{path}`", attribution)
-                    self.assertIn("generated with Meshy for SceneView", attribution)
-                    self.assertIn("Apache-2.0", attribution)
-                    self.assertGreater(size, 0)
-                    continue
                 row = ENTRIES[Path(path).name]
                 self.assertTrue(row["source"])
                 self.assertTrue(row["license"])

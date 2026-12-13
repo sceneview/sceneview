@@ -103,6 +103,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
 import io.github.sceneview.demo.DockItem
+import io.github.sceneview.demo.LocalDemoBottomChromeCover
 import io.github.sceneview.demo.SETTINGS_FAB_RESERVED_SPACE
 import io.github.sceneview.demo.common.CatalogueProducts
 import io.github.sceneview.demo.common.rememberFileModelInstance
@@ -296,6 +297,7 @@ internal val BUNDLED_VIEWER_MODELS = (listOf(
         R.string.demo_model_desc_explorer,
         // The GLB's rest-pose height is 0.25 units.
         scale = DemoSubjects.modelViewer.realSizeMetres / 0.25f,
+        frontYaw = EXPLORER_FRONT_YAW,
     ),
     bundledSubject(DemoSubjects.chronograph.assetPath, DemoSubjects.chronograph.displayName, R.string.demo_model_desc_watch),
     bundledSubject("models/khronos_car_concept.glb", "Car Concept", R.string.demo_model_desc_car_concept),
@@ -322,16 +324,21 @@ private fun bundledSubject(
     title: String,
     @StringRes description: Int,
     scale: Float = 1f,
+    frontYaw: Float = CATALOGUE_FRONT_YAW,
 ) = BundledViewerModel(
     assetPath = assetPath,
     displayName = title,
     description = description,
-    frontYaw = CATALOGUE_FRONT_YAW,
+    frontYaw = frontYaw,
     scale = scale,
 )
 
 /** Bundled subjects open three-quarter like their picker thumbnails. */
 private const val CATALOGUE_FRONT_YAW = -30f
+
+// Idle starts with the visor facing +Z and the torso already twisted ~19° toward -X.
+// Turning toward +X keeps the visor at three-quarter and brings the chest into view.
+internal const val EXPLORER_FRONT_YAW = 30f
 
 private val ALL_VIEWER_MODELS = BUNDLED_VIEWER_MODELS
 
@@ -894,13 +901,15 @@ private fun SingleModelSection(
         val instance = activeModelInstance ?: return@remember null
         runCatching { instance.model.restPoseBoundingBox.toAabb() }.getOrNull()?.takeUnless { it.isEmpty }
     }
-    val bounds = remember(activeModelInstance, modelScale, frontYaw, explorerOnStage) {
+    val explorerEnvelope = remember(activeModelInstance, restBounds, explorerOnStage) {
         // Frame the entire opening loop and rest pose with one stable orbit.
-        val openingBounds = activeModelInstance?.takeIf { explorerOnStage }?.let { instance ->
-            runCatching { instance.model.animationEnvelope(EXPLORER_OPENING_CLIP).bounds.toAabb() }
+        activeModelInstance?.takeIf { explorerOnStage }?.let { instance ->
+            runCatching { instance.model.animationEnvelope(EXPLORER_OPENING_CLIP, samples = 120).bounds.toAabb() }
                 .getOrNull()?.takeUnless { it.isEmpty }
-        }
-        val box = openingBounds ?: restBounds ?: return@remember null
+        } ?: restBounds?.takeIf { explorerOnStage }
+    }
+    val bounds = remember(activeModelInstance, restBounds, explorerEnvelope, modelScale, frontYaw) {
+        val box = explorerEnvelope ?: restBounds ?: return@remember null
         val half = box.halfExtent * modelScale
         val yawRadians = Math.toRadians(frontYaw.toDouble())
         val cos = kotlin.math.abs(kotlin.math.cos(yawRadians)).toFloat()
@@ -1074,7 +1083,7 @@ private fun SingleModelSection(
     }
     LaunchedEffect(bounds, recenterGeneration, modelPresented, DemoSettings.qaMode) {
         if (bounds == null) return@LaunchedEffect
-        if (homeState != null) {
+        if (homeState != null || explorerOnStage) {
             entranceProgress.snapTo(1f)
             fitProgress.snapTo(1f)
             entranceOwner.set(bounds)
@@ -1368,11 +1377,16 @@ private fun SingleModelSection(
         // Full screen (#4558): no dock to keep the model above, and no sheet — the model takes the
         // whole window, and gets its band back on the way out.
         val fullScreen = LocalDemoFullScreen.current
+        val dockCover = if (explorerOnStage) {
+            maxOf(SETTINGS_FAB_RESERVED_SPACE, LocalDemoBottomChromeCover.current)
+        } else {
+            SETTINGS_FAB_RESERVED_SPACE
+        }
         val bottomInset = if (fullScreen) {
             WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         } else {
             maxOf(
-                SETTINGS_FAB_RESERVED_SPACE + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                dockCover + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
                 sheetCover,
             )
         }
@@ -1393,8 +1407,20 @@ private fun SingleModelSection(
                 null
             }
             val restingAspect = sceneFrame?.restingAspect
-            val framing = remember(bounds, maxWidth, maxHeight, topInset, bottomInset, restingAspect) {
+            val framing = remember(bounds, explorerEnvelope, modelScale, maxWidth, maxHeight, topInset, bottomInset, restingAspect) {
                 val extents = bounds?.extents ?: return@remember null
+                explorerEnvelope?.let { envelope ->
+                    val half = envelope.halfExtent * modelScale
+                    return@remember DemoMath.explorerFraming(
+                        halfWidth = half.x, halfHeight = half.y, halfDepth = half.z,
+                        viewportWidth = restingAspect ?: maxWidth.value,
+                        viewportHeight = if (restingAspect == null) maxHeight.value else 1f,
+                        topInset = if (restingAspect == null) topInset.value else 0f,
+                        bottomInset = if (restingAspect == null) bottomInset.value else 0f,
+                        verticalFovDegrees = verticalFovDegreesForFocalLength(VIEWER_FOCAL_LENGTH_MM),
+                        pitchDegrees = ShowroomMath.pitchDegrees(2f * maxOf(half.x, half.y, half.z)),
+                    )
+                }
                 viewerHomeFraming(
                     extents = extents,
                     viewportWidth = maxWidth.value,
@@ -1454,6 +1480,7 @@ private fun SingleModelSection(
             // through providers now, so a settling inset or a zoom change moves the distance and
             // nothing else.
             val liveFraming = androidx.compose.runtime.rememberUpdatedState(framing)
+            val liveExplorer = androidx.compose.runtime.rememberUpdatedState(explorerOnStage)
             // Read by providers the manipulator captured at creation: everything it touches is
             // remembered or a state read, never this composition's `framing`.
             val aimFraming = { easedFraming.current(framingBlend.value) ?: liveFraming.value }
@@ -1494,7 +1521,8 @@ private fun SingleModelSection(
                     },
                     target = livePivot,
                     progress = {
-                        if (homeState != null) 1f
+                        // Hold the Explorer's catalogue view from the very first frame.
+                        if (homeState != null || liveExplorer.value) 1f
                         else if (entranceOwner.get() === manipulatorContent.get()) entranceProgress.value else 0f
                     },
                     fitDistance = { liveFraming.value?.distance ?: 1.4f },
@@ -1621,7 +1649,7 @@ private fun SingleModelSection(
             val reflectionAllowed = remember(context) {
                 context.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice != true
             }
-            val settleLift = fitRadius * 0.02f * (1f - fitProgress.value).coerceAtLeast(0f)
+            val settleLift = if (explorerOnStage) 0f else fitRadius * 0.02f * (1f - fitProgress.value).coerceAtLeast(0f)
             val reflectionOn = reflectionAllowed && showroomStaged
             SideEffect {
                 val pose = if (reflectionOn && bounds != null && footprint != null) {
@@ -1764,8 +1792,7 @@ private fun SingleModelSection(
                         // that pairing: the pivot no longer cancelled out, so the whole model swam off
                         // its centre as it spun — at a glance this read as the environment orbiting
                         // rather than a clean model-only spin.
-                        // A bundled asset authored facing -Z turns to face the camera first (#3828);
-                        // a streamed or opened file is shown as authored.
+                        // Bundled subjects have an authored opening yaw.
                         val yaw = modelYaw + frontYaw
                         val (rx, rz) = DemoMath.rotateAroundCentre(modelCenter.x, modelCenter.z, yaw)
                         ModelNode(

@@ -10,6 +10,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.tan
 
 /**
@@ -93,6 +95,56 @@ class ViewerHomeFramingTest {
         val underTheDock = framing(restingAspect = null, bottomInset = 120f)
         val underASheet = framing(restingAspect = null, bottomInset = 300f)
         assertTrue(underASheet.distance > underTheDock.distance)
+    }
+
+    @Test
+    fun `Explorer Idle fills the phone band and fits at every yaw`() {
+        // Metres at the bundled 1.8 m scale, from the pinned GLB's 120-pose Idle envelope.
+        val halfWidth = 0.55687f
+        val halfHeight = 0.90150f
+        val halfDepth = 0.71949f
+        val width = 393f
+        val height = 852f
+        val topInset = 88f
+        val bottomInset = 180f // Dock and Surprise me pill.
+        val fov = verticalFovDegreesForFocalLength(VIEWER_FOCAL_LENGTH_MM)
+        val pitch = ShowroomMath.pitchDegrees(2f * halfHeight)
+        val frame = DemoMath.explorerFraming(
+            halfWidth, halfHeight, halfDepth, width, height, topInset, bottomInset, fov, pitch,
+        )
+        val lens = tan(Math.toRadians(fov) / 2.0).toFloat()
+        val radians = Math.toRadians(pitch.toDouble())
+        val cosPitch = cos(radians).toFloat()
+        val sinPitch = sin(radians).toFloat()
+
+        fun project(x: Float, y: Float, z: Float, yaw: Float): Pair<Float, Float> {
+            val (turnedX, turnedZ) = DemoMath.rotateAroundCentre(x, z, yaw)
+            val dy = y - frame.eyeOffset.second
+            val dz = turnedZ - frame.eyeOffset.third
+            val depth = -(dy * sinPitch + dz * cosPitch)
+            val focalPixels = height / (2f * lens)
+            return (width / 2f + focalPixels * turnedX / depth) to
+                (height / 2f - focalPixels * (dy * cosPitch - dz * sinPitch) / depth)
+        }
+
+        // Project the upper and lower silhouette vertices of the first Idle pose, relative to
+        // the envelope centre. The clearance test below separately uses the whole envelope.
+        val (_, helmet) = project(-0.02511f, 0.82649f, 0.20300f, EXPLORER_FRONT_YAW)
+        val (_, sole) = project(0.04766f, -0.88812f, 0.46740f, EXPLORER_FRONT_YAW)
+        val fill = (sole - helmet) / (height - topInset - bottomInset)
+        assertTrue("Explorer opening fill = $fill", fill in 0.55f..0.62f)
+
+        for (yaw in 0 until 360) {
+            for (x in listOf(-halfWidth, halfWidth)) {
+                for (y in listOf(-halfHeight, halfHeight)) {
+                    for (z in listOf(-halfDepth, halfDepth)) {
+                        val (px, py) = project(x, y, z, yaw.toFloat())
+                        assertTrue("Idle envelope at yaw $yaw projects to ($px, $py)",
+                            px in 0f..width && py in topInset..(height - bottomInset))
+                    }
+                }
+            }
+        }
     }
 
     @Test
