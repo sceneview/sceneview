@@ -171,12 +171,12 @@ internal class StreetscapeSessionState<S, G> : DemoSessionState() {
     }
 }
 
-/** Feature demos must also forget the placement adapter's anchor and cached planes. */
+/** Feature demos must also forget the placement adapter's anchor and shadow receiver. */
 internal class FeaturePlacementSessionState<P, T> : DemoSessionState() {
     var placement by mutableStateOf<P?>(null)
-    var planes by mutableStateOf<List<T>>(emptyList())
+    var shadowPlane by mutableStateOf<T?>(null)
     override fun clear() {
         placement = null
-        planes = emptyList()
+        shadowPlane = null
     }
 }

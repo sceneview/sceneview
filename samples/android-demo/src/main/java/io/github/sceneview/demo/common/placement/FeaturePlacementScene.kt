@@ -21,9 +21,8 @@ import java.io.File
 /** App adapter for feature sessions that need configuration hooks unavailable on AutoPlacementScene.
  * The SDK still owns candidate validation, state transitions and manipulation; no tap places content.
  *
- * [groundShadows] mounts a [ShadowReceiverPlane][ARSceneScope.ShadowReceiverPlane] on every
- * tracked plane once the object stands, as `AutoPlacementScene`'s flag of the same name does. Off,
- * the object's contact shadow alone grounds it (#4957).
+ * [groundShadows] catches cast shadows on the object's supporting plane. Models with a
+ * procedural contact shadow disable this receiver (#4957).
  */
 @Composable
 internal fun FeaturePlacementScene(
@@ -52,7 +51,7 @@ internal fun FeaturePlacementScene(
     var viewport by remember { mutableStateOf(IntSize.Zero) }
     val sessionState = remember(state) { FeaturePlacementSessionState<AutoPlacementResult, Plane>() }
     var placement by sessionState::placement
-    var planes by sessionState::planes
+    var shadowPlane by sessionState::shadowPlane
     val ready by rememberUpdatedState(assetReady)
     LaunchedEffect(state, assetReady) {
         if (assetReady) state.requestPlacement() else state.withdrawRequest()
@@ -62,6 +61,7 @@ internal fun FeaturePlacementScene(
         if (!state.hasPlacement) {
             placement?.anchor?.detach()
             placement = null
+            shadowPlane = null
         }
     }
     DisposableEffect(state) {
@@ -104,10 +104,9 @@ internal fun FeaturePlacementScene(
                 placement?.anchor?.detach()
                 placement = null
             }
-            val tracked = session.getAllTrackables(Plane::class.java)
-                .filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null }
-            if (tracked != planes) planes = tracked
             val candidate = if (ready && state.wantsSurface) {
+                val tracked = session.getAllTrackables(Plane::class.java)
+                    .filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null }
                 findAutoPlacementSurface(frame, tracked, viewport.width, viewport.height)
             } else null
             val effect = state.onFrame(
@@ -115,22 +114,36 @@ internal fun FeaturePlacementScene(
                     candidate != null, placement?.anchor?.trackingState?.let { it == TrackingState.TRACKING }),
                 commit = { candidate?.createAnchor()?.let { placement = it; true } ?: false },
             )
+            shadowPlane = selectGroundShadowPlane(
+                groundShadows = groundShadows,
+                phase = state.phase,
+                supportingPlane = placement?.planeOrNull,
+                subsumedBy = { it.subsumedBy },
+                isTracking = { it.trackingState == TrackingState.TRACKING },
+            )
             if (effect == FrameEffect.PLACE) placement?.let(onPlaced)
         },
     ) {
         // Reset may replace an anchor in a single frame; recreate the whole node subtree
         // so remembered model nodes attach to the new pivot, as in AutoPlacementScene.
         key(placement) { content(placement) }
-        if (catchesGroundShadows(groundShadows, state.phase)) {
-            planes.forEach { plane -> key(plane) { ShadowReceiverPlane(plane = plane) } }
+        if (groundShadows) {
+            shadowPlane?.let { plane -> key(plane) { ShadowReceiverPlane(plane = plane) } }
         }
     }
 }
 
-/**
- * Whether [FeaturePlacementScene] mounts its plane-wide shadow catchers: only with [groundShadows]
- * on, and only while the object stands or is being moved. Pure, pinned in
- * `FeaturePlacementGroundShadowsTest`.
- */
-internal fun catchesGroundShadows(groundShadows: Boolean, phase: PlacementPhase): Boolean =
-    groundShadows && (phase == PlacementPhase.PLACED || phase == PlacementPhase.ADJUSTING)
+/** Follow ARCore's subsumption chain so only the current supporting plane catches a shadow. */
+internal fun <T : Any> selectGroundShadowPlane(
+    groundShadows: Boolean,
+    phase: PlacementPhase,
+    supportingPlane: T?,
+    subsumedBy: (T) -> T?,
+    isTracking: (T) -> Boolean,
+): T? {
+    if (!groundShadows || (phase != PlacementPhase.PLACED && phase != PlacementPhase.ADJUSTING)) {
+        return null
+    }
+    val plane = supportingPlane ?: return null
+    return generateSequence(plane, subsumedBy).last().takeIf(isTracking)
+}

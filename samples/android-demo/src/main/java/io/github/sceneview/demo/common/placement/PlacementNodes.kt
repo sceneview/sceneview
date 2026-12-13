@@ -11,6 +11,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import com.google.ar.core.Plane
 import com.google.ar.core.Pose
 import com.google.ar.core.TrackingState
+import io.github.sceneview.NodeScope
 import io.github.sceneview.SceneScope
 import io.github.sceneview.ar.AutoPlacementModel
 import io.github.sceneview.ar.PlacementSize
@@ -98,6 +99,7 @@ internal fun ARSceneScope.PlacedModelNode(
  * @param applyContent imperative configuration for the **model** node, applied after its
  *   role's flags so a caller can add a custom `onScale` or capture the node, but late
  *   enough that overriding `isRotationEditable` here would be visible as exactly that.
+ * @param content children that follow the model's fit and pinch scale in its authored frame.
  */
 @Composable
 internal fun SceneScope.PivotedModelNode(
@@ -113,6 +115,7 @@ internal fun SceneScope.PivotedModelNode(
     isVisible: Boolean = true,
     applyPivot: NodeImpl.() -> Unit = {},
     applyContent: ModelNodeImpl.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null,
 ) {
     val pivotRole = PlacementHierarchy.pivot()
     val contentRole = PlacementHierarchy.content(assetRotation)
@@ -143,6 +146,7 @@ internal fun SceneScope.PivotedModelNode(
                 isScaleEditable = contentRole.isScaleEditable
                 applyContent()
             },
+            content = content,
         )
     }
 }

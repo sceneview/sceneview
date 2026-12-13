@@ -235,7 +235,8 @@ fun TapToPlaceArSession(
             surfaceType = qaCameraBackdropSurfaceType(),
             cameraStream = if (qaBackdrop) null else cameraStream,
             playbackDataset = playbackDataset,
-            // §2.6 — no plane fill, no reticle. The object itself is the only feedback.
+            // §2.6 — no plane fill or reticle. AutoPlacementModel supplies the single
+            // bounds-sized contact shadow, independent of how many surfaces ARCore sees.
             planeRenderer = false,
             // Upward-facing surfaces only (§2.3); walls use the separate vertical policy.
             planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
@@ -385,10 +386,6 @@ fun TapToPlaceArSession(
                     )
                 }
             }
-
-            // AutoPlacementModel already draws a bounds-sized contact shadow. Plane-wide
-            // receivers also catch the long shadow of a low ARCore-estimated key light,
-            // exposing dark rectangles across the room. Keep the contact shadow alone.
 
             extraSceneContent?.invoke(this)
         }
