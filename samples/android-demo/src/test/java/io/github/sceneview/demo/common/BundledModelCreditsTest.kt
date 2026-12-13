@@ -12,8 +12,7 @@ class BundledModelCreditsTest {
     fun `visible credits include every bundled screen subject`() {
         val file = listOf(File("src/main/assets/CREDITS.md"), File("samples/android-demo/src/main/assets/CREDITS.md"))
             .first { it.isFile }
-        val explorerFile = file.resolveSibling("model-attribution/explorer.md")
-        val rows = bundledModelCredits(file.readText()) + bundledModelCredits(explorerFile.readText())
+        val rows = bundledModelCredits(file.readText())
         val subjects = listOf(
             DemoSubjects.modelViewer, DemoSubjects.lighting, DemoSubjects.cameraPath,
             DemoSubjects.cameraGestures, DemoSubjects.contactShadows, DemoSubjects.secondaryCamera,

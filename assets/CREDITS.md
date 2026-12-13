@@ -12,7 +12,7 @@ Source of truth: [`assets/catalog.json`](catalog.json). This file is generated
 by [`.claude/scripts/generate-credits.py`](../.claude/scripts/generate-credits.py).
 Re-run the script after any catalog edit to keep both files in sync.
 
-Total models: **149** (plus 6 pending metadata, 9 pending license review).
+Total models: **150** (plus 6 pending metadata, 9 pending license review).
 
 ---
 
@@ -178,6 +178,10 @@ Total models: **149** (plus 6 pending metadata, 9 pending license review).
 ## Procedural
 
 - **[Cobalt butterfly](https://github.com/sceneview/sceneview/blob/main/tools/generate-cobalt-butterfly.py)** by SceneView contributors — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+
+## Meshy
+
+- **[Explorer](https://github.com/sceneview/sceneview-meshy-ar/releases/tag/guide-media-2026-12)** by SceneView (generated with Meshy) — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0)
 
 ## Threejs
 
