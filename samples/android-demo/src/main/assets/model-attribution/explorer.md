@@ -1,1 +1,1 @@
-- `models/meshy-voyage-explorer-animated.glb` — **[Explorer](https://github.com/sceneview/sceneview-meshy-ar/releases/tag/guide-media-2026-12)** by generated with Meshy for SceneView — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0)
+- `models/meshy-voyage-explorer-animated.glb` — **[Explorer](https://github.com/sceneview/sceneview-meshy-ar/releases/tag/guide-media-2026-12)** generated with Meshy for SceneView — [Apache-2.0](https://www.apache.org/licenses/LICENSE-2.0)

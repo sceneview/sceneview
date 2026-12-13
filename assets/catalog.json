@@ -4659,6 +4659,35 @@
         "showcase"
       ],
       "note": "Eric Chadwick: materials and animation. Original asset: Rico Cilliers, © 2021, CC0 (Poly Haven potted_plant_02)."
+    },
+    {
+      "id": "meshy_voyage_explorer",
+      "name": "Explorer",
+      "source": "meshy",
+      "sourceUrl": "https://github.com/sceneview/sceneview-meshy-ar/releases/tag/guide-media-2026-12",
+      "author": "SceneView (generated with Meshy)",
+      "license": "Apache-2.0",
+      "shippedAs": [
+        "meshy-voyage-explorer-animated.glb"
+      ],
+      "formats": {
+        "glb": {
+          "file": "models/glb/meshy-voyage-explorer-animated.glb",
+          "size": "11.3MB"
+        }
+      },
+      "tags": [
+        "character",
+        "animated",
+        "astronaut",
+        "ai-generated",
+        "meshy"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0,
+      "cameraDistance": 3.0
     }
   ],
   "environments": [

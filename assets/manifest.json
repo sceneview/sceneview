@@ -304,6 +304,15 @@
       "author": "MelissaVerdonck"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/meshy-voyage-explorer-animated.glb",
+      "scope": "android",
+      "sha256": "608fd51456124c1ae9ab4cc3a5b103ba73dba798391d0eaf1e0e84e9b7fb77ab",
+      "size": 11840980,
+      "source": "https://github.com/sceneview/sceneview-meshy-ar/releases/tag/guide-media-2026-12",
+      "license": "Apache-2.0",
+      "author": "SceneView (generated with Meshy)"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/moto_helmet_v2.glb",
       "scope": "android",
       "sha256": "ea4612976f74423ae7ddfa4d584ba29f62e64a7363f4baaee7d63dfdf02d8be4",

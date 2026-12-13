@@ -379,7 +379,10 @@ private fun defaultClipIndex(animator: com.google.android.filament.gltfio.Animat
         animator.getAnimationName(it).substringAfterLast('|').equals("Idle", ignoreCase = true)
     } ?: 0
 
-private const val EXPLORER_OPENING_CLIP = 0
+// Clips in the pinned GLB (sha 608fd514…): 0 Swim_Idle, 1 Jumping_Down, 2 Casual_Walk,
+// 3 Big_Wave_Hello, 4 Idle. Swim_Idle floats (it is the one Meshy Voyage uses in orbit);
+// on the showroom floor the explorer stands, so it opens on Idle.
+private const val EXPLORER_OPENING_CLIP = 4
 
 /**
  * The resting framing the camera is actually aimed with — the live [DemoMath.ViewerFraming],
