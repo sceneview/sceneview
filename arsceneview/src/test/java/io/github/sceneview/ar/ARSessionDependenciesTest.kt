@@ -110,6 +110,10 @@ class ARSessionDependenciesTest {
         detached.clear()
         anchorStates.clear()
         anchorPoses.clear()
+        worldAnchors.clear()
+        trackableAnchors.clear()
+        updatedAnchors = emptyList()
+        instantState = TrackingState.TRACKING
         instantMethod = InstantPlacementPoint.TrackingMethod.SCREENSPACE_WITH_APPROXIMATE_DISTANCE
         anchorDetachFailure = null
         nextNativeHandle = 1L
@@ -417,39 +421,135 @@ class ARSessionDependenciesTest {
     }
 
     @Test
-    fun `automatic placement follows the held world pose through a pause then refines the same anchor`() {
+    fun `an instant point that already has depth gets a world anchor immediately`() {
         arCore.resume(context, null)
         val session = arCore.session!!
         val point = sessionObject(InstantPlacementPoint::class.java, session)
-        val anchor = nativeObject(Anchor::class.java, session)
+        instantMethod = InstantPlacementPoint.TrackingMethod.FULL_TRACKING
+        val world = nativeObject(Anchor::class.java, session)
+        trackableAnchors[point] = nativeObject(Anchor::class.java, session)
+        worldAnchors.addLast(world)
+
+        val result = checkNotNull(AutoPlacementCandidate(point, Pose.IDENTITY, null).createAnchor(session))
+
+        assertSame(world, result.anchor)
+        assertNull(result.pendingPoint)
+        result.releaseAnchor()
+        assertEquals(listOf(world), detached)
+    }
+
+    @Test
+    fun `panning away through instant resolution and back never loses the object`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val point = sessionObject(InstantPlacementPoint::class.java, session)
         val held = nativeObject(Anchor::class.java, session)
-        val result = AutoPlacementResult(anchor, point, Pose.IDENTITY, null).apply {
-            instantPlacement = InstantPlacement(anchor, point, held)
+        val resolved = nativeObject(Anchor::class.java, session)
+        val tied = nativeObject(Anchor::class.java, session)
+        trackableAnchors[point] = tied
+        worldAnchors.addLast(held)
+        worldAnchors.addLast(resolved)
+        val state = AutoPlacementState().apply { requestPlacement() }
+        state.onFrame(FrameInput(0L, true, false))
+        lateinit var result: AutoPlacementResult
+        val effect = state.onFrame(FrameInput(600L, true, false), estimatedAvailable = true, anchorPaused = false) {
+            result = checkNotNull(AutoPlacementCandidate(point, Pose.IDENTITY, null).createAnchor(session))
+            PlacementAttempt.APPROXIMATE
         }
-        val node = automaticAnchorNode(result).also { nodes += it }
-        // The instant pose moves with the camera. Only the held anchor's origin correction applies.
-        anchorPoses[anchor] = Pose.makeTranslation(1f, 0f, 0f)
-        node.update(session, frame(session, 100_000_000L))
-        assertEquals(0f, node.pose.tx(), 1e-5f)
-        anchorStates[anchor] = TrackingState.PAUSED
+        assertEquals(FrameEffect.PLACE, effect)
+        assertSame(held, result.anchor)
+        val node = AutomaticAnchorNode(engine, result, state) {}.also { nodes += it }
+        result.relocate = node::recenter
+
+        fun tick(ms: Long) {
+            node.update(session, frame(session, ms * 1_000_000L))
+            result.resolveEstimate(session, state) { null } // No plane in view.
+            val tracking = result.anchor.trackingState
+            state.onFrame(
+                FrameInput(ms, true, false, tracking == TrackingState.TRACKING),
+                estimatedAvailable = false, anchorPaused = tracking == TrackingState.PAUSED,
+            ) { error("Resolution must not place a second object") }
+            assertEquals("Frame $ms", PlacementPhase.PLACED, state.phase)
+            assertSame(result.anchor, node.anchor)
+        }
+
+        // The point leaves view. A world-origin correction still moves the held pose.
+        instantState = TrackingState.PAUSED
+        anchorStates[tied] = TrackingState.PAUSED
         anchorPoses[held] = Pose.makeTranslation(0.2f, 0f, 0f)
-        node.update(session, frame(session, 200_000_000L))
+        updatedAnchors = listOf(held)
+        tick(700L)
+        updatedAnchors = emptyList()
+        tick(1_500L)
         assertEquals(0.2f, node.pose.tx(), 1e-5f)
-        assertSame(anchor, node.anchor)
+        assertFalse(state.isSettled)
         assertTrue(detached.isEmpty())
 
-        anchorStates[anchor] = TrackingState.TRACKING
+        // One valid depth sample while facing away, then the point pauses again mid-blend.
+        instantState = TrackingState.TRACKING
+        anchorStates[tied] = TrackingState.TRACKING
         instantMethod = InstantPlacementPoint.TrackingMethod.FULL_TRACKING
-        node.update(session, frame(session, 300_000_000L))
+        tick(3_000L)
+        assertTrue(state.isSettled)
+        assertSame(resolved, result.anchor)
+        assertNotSame(tied, result.anchor)
+        assertNull(result.pendingPoint)
+        assertEquals(1f, result.pose.tx(), 1e-5f)
+        assertEquals(listOf(held), detached)
+        instantState = TrackingState.PAUSED
+        anchorStates[tied] = TrackingState.PAUSED
+        tick(3_010L)
         assertEquals(0.2f, node.pose.tx(), 1e-5f)
-        node.update(session, frame(session, 450_000_000L))
-        assertEquals(0.6f, node.pose.tx(), 1e-5f)
-        assertTrue(detached.isEmpty())
-        node.update(session, frame(session, 600_000_000L))
-        assertEquals(1f, node.pose.tx(), 1e-5f)
-        assertSame(anchor, node.anchor)
-        assertSame(anchor, result.anchor)
-        assertSame(held, detached.single())
+        // A second origin correction shifts both ends of the blend by 0.1 m.
+        anchorPoses[resolved] = Pose.makeTranslation(1.1f, 0f, 0f)
+        tick(3_160L)
+        assertEquals(0.7f, node.pose.tx(), 1e-5f)
+        tick(3_310L)
+        assertEquals(1.1f, node.pose.tx(), 1e-5f)
+        tick(4_000L)
+        tick(14_500L)
+        instantState = TrackingState.TRACKING
+        anchorStates[tied] = TrackingState.TRACKING
+        tick(15_000L)
+        assertSame(resolved, result.anchor)
+        assertEquals(1.1f, node.pose.tx(), 1e-5f)
+        assertEquals(1, state.placementsCreated)
+        assertEquals(listOf(held), detached)
+    }
+
+    @Test
+    fun `a plane under the held pose can resolve a paused point without a model node`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val point = sessionObject(InstantPlacementPoint::class.java, session)
+        val held = nativeObject(Anchor::class.java, session)
+        worldAnchors.addLast(held)
+        val result = checkNotNull(AutoPlacementCandidate(point, Pose.IDENTITY, null).createAnchor(session))
+        val state = AutoPlacementState()
+        val plane = nativeObject(Plane::class.java, session)
+        val resolved = nativeObject(Anchor::class.java, session)
+        trackableAnchors[plane] = resolved
+        instantState = TrackingState.PAUSED
+        val target = AutoPlacementCandidate(plane, Pose.makeTranslation(0f, -0.1f, 0f), null)
+
+        // A refused anchor must not settle or detach the estimate.
+        anchorStates[resolved] = TrackingState.PAUSED
+        result.resolveEstimate(session, state) { target }
+        assertSame(held, result.anchor)
+        assertSame(point, result.pendingPoint)
+        assertFalse(state.isSettled)
+        assertEquals(listOf(resolved), detached)
+
+        val retry = nativeObject(Anchor::class.java, session)
+        trackableAnchors[plane] = retry
+        result.resolveEstimate(session, state) { target }
+        result.resolveEstimate(session, state) { error("A plane already owns this placement") }
+        assertSame(plane, result.planeOrNull)
+        assertSame(retry, result.anchor)
+        assertTrue(state.isSettled)
+        assertFalse(state.isEstimated)
+        result.releaseAnchor()
+        assertEquals(listOf(resolved, held, retry), detached)
     }
 
     @Test
@@ -822,18 +922,11 @@ class ARSessionDependenciesTest {
         val anchor = nativeObject(Anchor::class.java, session)
         val node = if (automatic) {
             val result = AutoPlacementResult(anchor, nativeObject(Plane::class.java, session), Pose.IDENTITY, null)
-            automaticAnchorNode(result)
+            AutomaticAnchorNode(engine, result, AutoPlacementState()) {}
         } else {
             AnchorNode(engine, anchor)
         }
         return node.also { nodes += it }
-    }
-
-    private fun automaticAnchorNode(result: AutoPlacementResult): AnchorNode {
-        val constructor = Class.forName("io.github.sceneview.ar.AutomaticAnchorNode")
-            .declaredConstructors.single().apply { isAccessible = true }
-        val invalidMove: (Boolean) -> Unit = {}
-        return constructor.newInstance(engine, result, AutoPlacementState(), invalidMove) as AnchorNode
     }
 
     private fun frame(session: ARSession, timestamp: Long): Frame =
@@ -867,6 +960,8 @@ class ARSessionDependenciesTest {
         @Suppress("FunctionName", "UNUSED_PARAMETER")
         @Implementation
         protected fun __constructor__(context: Context, features: Set<Session.Feature>) = Unit
+        @Implementation protected fun createAnchor(pose: Pose): Anchor =
+            worldAnchors.removeFirst().also { anchorPoses[it] = pose }
         @Implementation protected fun resume() = Unit
         @Suppress("UNUSED_PARAMETER")
         @Implementation protected fun setDisplayGeometry(rotation: Int, width: Int, height: Int) = Unit
@@ -889,7 +984,7 @@ class ARSessionDependenciesTest {
         @RealObject private lateinit var real: Frame
         @Implementation protected fun getTimestamp(): Long = open(real) { timestamps.getValue(real) }
         @Implementation protected fun getCamera(): Camera = open(real) { cameras.getValue(real) }
-        @Implementation protected fun getUpdatedAnchors(): Collection<Anchor> = open(real) { emptyList() }
+        @Implementation protected fun getUpdatedAnchors(): Collection<Anchor> = open(real) { updatedAnchors }
         @Suppress("UNUSED_PARAMETER")
         @Implementation protected fun <T> getUpdatedTrackables(type: Class<T>): Collection<T> =
             open(real) { emptyList() }
@@ -917,6 +1012,11 @@ class ARSessionDependenciesTest {
     @Implements(InstantPlacementPoint::class)
     class NativeInstantPoint : NativeTrackable() {
         @RealObject private lateinit var real: InstantPlacementPoint
+        @Implementation override fun getTrackingState(): TrackingState = open(real) { instantState }
+        @Implementation protected fun getPose(): Pose = open(real) {
+            check(instantState == TrackingState.TRACKING)
+            Pose.makeTranslation(1f, 0f, 0f)
+        }
         @Implementation protected fun getTrackingMethod(): InstantPlacementPoint.TrackingMethod =
             open(real) { instantMethod }
     }
@@ -924,12 +1024,17 @@ class ARSessionDependenciesTest {
     @Implements(Plane::class)
     class NativePlane : NativeTrackable() {
         @RealObject private lateinit var real: Plane
+        @Suppress("UNUSED_PARAMETER")
+        @Implementation protected fun isPoseInPolygon(pose: Pose): Boolean = open(real) { true }
         @Implementation protected fun getSubsumedBy(): Plane? = open(real) { null }
     }
 
     @Implements(className = "com.google.ar.core.TrackableBase", isInAndroidSdk = false)
     open class NativeTrackable {
         @RealObject private lateinit var real: Any
+        @Implementation protected fun createAnchor(pose: Pose): Anchor = open(real) {
+            trackableAnchors.getValue(real).also { anchorPoses[it] = pose }
+        }
         @Implementation protected open fun getTrackingState(): TrackingState = open(real) {
             if (real is AugmentedFace) nativeFaceReads++
             TrackingState.TRACKING
@@ -984,6 +1089,10 @@ class ARSessionDependenciesTest {
         val detached = mutableListOf<Anchor>()
         val anchorStates = IdentityHashMap<Anchor, TrackingState>()
         val anchorPoses = IdentityHashMap<Anchor, Pose>()
+        val worldAnchors = ArrayDeque<Anchor>()
+        val trackableAnchors = IdentityHashMap<Any, Anchor>()
+        var updatedAnchors: Collection<Anchor> = emptyList()
+        var instantState = TrackingState.TRACKING
         var instantMethod = InstantPlacementPoint.TrackingMethod.SCREENSPACE_WITH_APPROXIMATE_DISTANCE
         var anchorDetachFailure: Exception? = null
         var nextFrame: Frame? = null
