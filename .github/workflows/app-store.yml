@@ -4,14 +4,16 @@ name: Deploy iOS App to App Store
 # extra iOS demo build Thomas asked for after the deprecation (4.69.7).
 # - workflow_dispatch only: no tag or push trigger, so no release ever
 #   uploads to App Store Connect by itself again.
-# - iOS only, and no App Review submission: the build lands in App Store
-#   Connect (TestFlight processing) and is submitted by hand.
+# - `platform` picks the app, `ios` by default. The iOS build lands in App
+#   Store Connect (TestFlight processing) and is submitted by hand. The Mac
+#   build can also be submitted for review: `macos_submit_version`.
 # - `source_ref` picks what is archived (a release tag); the workflow file
 #   itself runs from the default branch.
 #
 # Secrets used: IOS_BUILD_CERTIFICATE_BASE64, IOS_BUILD_CERTIFICATE_PASSWORD,
 # IOS_PROVISIONING_PROFILE_BASE64, APP_STORE_CONNECT_KEY_ID / _ISSUER_ID /
-# _API_KEY, optional DEMO_GOOGLE_SERVICE_INFO_PLIST_BASE64.
+# _API_KEY, optional DEMO_GOOGLE_SERVICE_INFO_PLIST_BASE64; for macOS also
+# MACOS_INSTALLER_CERT_BASE64 / _PASSWORD and MACOS_PROVISIONING_PROFILE_BASE64.
 
 on:
   workflow_dispatch:
@@ -19,6 +21,17 @@ on:
       source_ref:
         description: "Tag or commit to archive (for example v4.69.7)"
         required: true
+        type: string
+      platform:
+        description: "Which app to build and upload"
+        required: false
+        default: ios
+        type: choice
+        options: [ios, macos]
+      macos_submit_version:
+        description: "macOS only: versionString to submit for App Review after the upload (for example 4.69.9). Empty = upload only."
+        required: false
+        default: ""
         type: string
 
 concurrency:
@@ -100,7 +113,7 @@ jobs:
   deploy-ios:
     name: Build & Upload iOS to TestFlight
     needs: check
-    if: needs.check.outputs.ios_ready == 'true'
+    if: needs.check.outputs.ios_ready == 'true' && inputs.platform != 'macos'
     # The xcode-27 image (actions/runner-images#15397): an upload built with
     # the iOS 26 SDK draws ITMS-90725 and is refused from April 2027.
     runs-on: xcode-27
@@ -310,6 +323,246 @@ jobs:
             -authenticationKeyPath ~/.private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8 \
             -authenticationKeyID $APP_STORE_CONNECT_API_KEY_ID \
             -authenticationKeyIssuerID $APP_STORE_CONNECT_API_ISSUER_ID
+
+      - name: Clean up keychain and keys
+        if: always()
+        run: |
+          security delete-keychain $RUNNER_TEMP/app-signing.keychain-db 2>/dev/null || true
+          rm -rf ~/.private_keys 2>/dev/null || true
+
+  # macOS leg, restored from 66eafe6059 (before #5009) and used for 4.69.9.
+  # Manual only (`platform: macos`). The app reaches Sketchfab through the
+  # Worker proxy since #5515, so no SKETCHFAB_API_KEY is passed, and two checks
+  # fail the run if the source or the archived app still carries one.
+  deploy-macos:
+    name: Build & Upload macOS to App Store
+    needs: check
+    if: needs.check.outputs.macos_ready == 'true' && inputs.platform == 'macos'
+    runs-on: macos-15
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: samples/ios-demo
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.source_ref }}
+      - name: Fetch binary assets (ios)
+        uses: ./.github/actions/fetch-assets
+        with:
+          scopes: ios
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer 2>/dev/null \
+            || sudo xcode-select -s /Applications/Xcode_26.2.app/Contents/Developer 2>/dev/null \
+            || sudo xcode-select -s /Applications/Xcode_26.1.1.app/Contents/Developer 2>/dev/null \
+            || sudo xcode-select -s /Applications/Xcode_26.0.1.app/Contents/Developer 2>/dev/null \
+            || sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          echo "Using Xcode: $(xcode-select -p)"
+          xcodebuild -version
+
+      - name: Check that no Sketchfab token is wired into the app
+        working-directory: ${{ github.workspace }}
+        run: |
+          if grep -rn 'SKETCHFAB_API_KEY' samples/ios-demo/SceneViewDemo samples/ios-demo/SceneViewDemo.xcodeproj/project.pbxproj; then
+            echo "::error::samples/ios-demo still references SKETCHFAB_API_KEY: this source predates #5515."
+            exit 1
+          fi
+          echo "No Sketchfab token reference in the app (#5515)."
+
+      - name: Install the Apple certificates and provisioning profile
+        env:
+          # Two certs (#2252): "Apple Distribution" signs the .app (shared with
+          # iOS), "3rd Party Mac Developer Installer" signs the .pkg.
+          APP_CERT_BASE64: ${{ secrets.IOS_BUILD_CERTIFICATE_BASE64 }}
+          APP_CERT_PASSWORD: ${{ secrets.IOS_BUILD_CERTIFICATE_PASSWORD }}
+          INSTALLER_CERT_BASE64: ${{ secrets.MACOS_INSTALLER_CERT_BASE64 }}
+          INSTALLER_CERT_PASSWORD: ${{ secrets.MACOS_INSTALLER_CERT_PASSWORD }}
+          BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.MACOS_PROVISIONING_PROFILE_BASE64 }}
+          KEYCHAIN_PASSWORD: ${{ github.run_id }}_${{ github.run_attempt }}
+        run: |
+          APP_CERT_PATH=$RUNNER_TEMP/app_certificate.p12
+          INSTALLER_CERT_PATH=$RUNNER_TEMP/installer_certificate.p12
+          PROFILE_PATH=$RUNNER_TEMP/build_pp.provisionprofile
+          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
+
+          echo -n "$APP_CERT_BASE64" | base64 --decode -o $APP_CERT_PATH
+          echo -n "$INSTALLER_CERT_BASE64" | base64 --decode -o $INSTALLER_CERT_PATH
+          echo -n "$BUILD_PROVISION_PROFILE_BASE64" | base64 --decode -o $PROFILE_PATH
+
+          if ! openssl pkcs12 -in "$APP_CERT_PATH" -passin "pass:$APP_CERT_PASSWORD" -nokeys -noout 2>/dev/null; then
+            echo "::error::Apple Distribution P12 password verification failed."
+            exit 1
+          fi
+          if ! openssl pkcs12 -in "$INSTALLER_CERT_PATH" -passin "pass:$INSTALLER_CERT_PASSWORD" -nokeys -noout 2>/dev/null; then
+            echo "::error::Mac Installer P12 password verification failed."
+            exit 1
+          fi
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+          security set-keychain-settings -lut 21600 $KEYCHAIN_PATH
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+          security import $APP_CERT_PATH       -P "$APP_CERT_PASSWORD"       -A -t cert -f pkcs12 -k $KEYCHAIN_PATH
+          security import $INSTALLER_CERT_PATH -P "$INSTALLER_CERT_PASSWORD" -A -t cert -f pkcs12 -k $KEYCHAIN_PATH
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
+          security list-keychain -d user -s $KEYCHAIN_PATH
+          security find-identity -v $KEYCHAIN_PATH
+
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c "Print UUID" /dev/stdin <<< $(/usr/bin/security cms -D -i $PROFILE_PATH))
+          cp $PROFILE_PATH ~/Library/MobileDevice/Provisioning\ Profiles/$PROFILE_UUID.provisionprofile
+          echo "PROVISIONING_PROFILE_UUID=$PROFILE_UUID" >> $GITHUB_ENV
+
+      - name: Stage App Store Connect API key
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY }}
+        run: |
+          mkdir -p ~/.private_keys
+          echo "$APP_STORE_CONNECT_API_KEY" > ~/.private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8
+          chmod 600 ~/.private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8
+
+      - name: Cache Swift Package dependencies
+        uses: actions/cache@v6
+        with:
+          path: samples/ios-demo/SourcePackages
+          key: spm-macos-${{ runner.os }}-${{ hashFiles('samples/ios-demo/Package.resolved', 'samples/ios-demo/SceneViewDemo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: spm-macos-${{ runner.os }}-
+
+      - name: Resolve Swift Package dependencies
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -scheme SceneViewDemo \
+            -project SceneViewDemo.xcodeproj \
+            -clonedSourcePackagesDirPath SourcePackages
+
+      - name: Stage Firebase config
+        env:
+          DEMO_GOOGLE_SERVICE_INFO_PLIST_BASE64: ${{ secrets.DEMO_GOOGLE_SERVICE_INFO_PLIST_BASE64 }}
+        run: |
+          if [ -z "${DEMO_GOOGLE_SERVICE_INFO_PLIST_BASE64// }" ]; then
+            echo "::warning::DEMO_GOOGLE_SERVICE_INFO_PLIST_BASE64 is not set: archiving macOS without Firebase (no analytics, Crashlytics or push)."
+            echo "SV_ALLOW_MISSING_FIREBASE=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          PLIST="$RUNNER_TEMP/GoogleService-Info.plist"
+          printf '%s' "$DEMO_GOOGLE_SERVICE_INFO_PLIST_BASE64" | base64 --decode > "$PLIST"
+          plutil -lint "$PLIST" >/dev/null
+          BUNDLE=$(/usr/libexec/PlistBuddy -c "Print :BUNDLE_ID" "$PLIST")
+          if [ "$BUNDLE" != "io.github.sceneview.demo" ]; then
+            echo "::error::DEMO_GOOGLE_SERVICE_INFO_PLIST_BASE64 is for bundle '$BUNDLE', expected io.github.sceneview.demo."
+            exit 1
+          fi
+          echo "SV_GOOGLE_SERVICE_INFO_PLIST=$PLIST" >> "$GITHUB_ENV"
+
+      - name: Build archive
+        env:
+          BUILD_NUMBER: ${{ needs.check.outputs.build_number }}
+        run: |
+          echo "Archiving with CFBundleVersion (CURRENT_PROJECT_VERSION) = $BUILD_NUMBER"
+          echo "ASC_EXPECTED_BUILD=$BUILD_NUMBER" >> "$GITHUB_ENV"
+          xcodebuild archive \
+            -project SceneViewDemo.xcodeproj \
+            -scheme SceneViewDemo \
+            -destination 'generic/platform=macOS' \
+            -archivePath $RUNNER_TEMP/SceneViewDemo-macOS.xcarchive \
+            -clonedSourcePackagesDirPath SourcePackages \
+            -skipPackagePluginValidation \
+            -skipMacroValidation \
+            -allowProvisioningUpdates \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" \
+            DEVELOPMENT_TEAM=5G3DZ3TH45 \
+            SV_MACOS_PROFILE="$PROVISIONING_PROFILE_UUID" \
+            ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS=NO \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            SV_GOOGLE_SERVICE_INFO_PLIST="${SV_GOOGLE_SERVICE_INFO_PLIST:-}" \
+            SV_ALLOW_MISSING_FIREBASE="${SV_ALLOW_MISSING_FIREBASE:-0}"
+
+      - name: Check the archived app carries no Sketchfab token
+        run: |
+          APP=$(find "$RUNNER_TEMP/SceneViewDemo-macOS.xcarchive/Products" -maxdepth 3 -name '*.app' | head -1)
+          echo "App: $APP"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Contents/Info.plist"
+          if /usr/libexec/PlistBuddy -c "Print :SketchfabAPIKey" "$APP/Contents/Info.plist" 2>/dev/null; then
+            echo "::error::Info.plist still has a SketchfabAPIKey entry."
+            exit 1
+          fi
+          if grep -rIl 'SKETCHFAB_API_KEY' "$APP/Contents/Info.plist"; then
+            echo "::error::Info.plist mentions SKETCHFAB_API_KEY."
+            exit 1
+          fi
+          echo "No Sketchfab key in Info.plist."
+
+      - name: Upload dSYMs to Crashlytics
+        if: env.SV_GOOGLE_SERVICE_INFO_PLIST != ''
+        continue-on-error: true
+        run: |
+          TOOL=SourcePackages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols
+          DSYMS="$RUNNER_TEMP/SceneViewDemo-macOS.xcarchive/dSYMs"
+          if [ ! -x "$TOOL" ] || [ ! -d "$DSYMS" ]; then
+            echo "::warning::Crashlytics upload-symbols or dSYMs missing, skipped."
+            exit 0
+          fi
+          "$TOOL" -gsp "$SV_GOOGLE_SERVICE_INFO_PLIST" -p mac "$DSYMS"
+
+      - name: Export and upload to App Store Connect
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          cat > $RUNNER_TEMP/ExportOptions-macOS.plist << PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>destination</key>
+            <string>upload</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>5G3DZ3TH45</string>
+            <key>installerSigningCertificate</key>
+            <string>3rd Party Mac Developer Installer</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>io.github.sceneview.demo</key>
+              <string>$PROVISIONING_PROFILE_UUID</string>
+            </dict>
+          </dict>
+          </plist>
+          PLIST
+
+          xcodebuild -exportArchive \
+            -archivePath $RUNNER_TEMP/SceneViewDemo-macOS.xcarchive \
+            -exportOptionsPlist $RUNNER_TEMP/ExportOptions-macOS.plist \
+            -exportPath $RUNNER_TEMP/export-macos \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath ~/.private_keys/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8 \
+            -authenticationKeyID $APP_STORE_CONNECT_API_KEY_ID \
+            -authenticationKeyIssuerID $APP_STORE_CONNECT_API_ISSUER_ID
+
+      - name: Submit macOS build for App Review
+        # Same program as every earlier Mac submission. ASC_PLATFORM=MAC_OS
+        # scopes every lookup to the macOS records and writes only whatsNew
+        # (release_notes_macos.txt).
+        if: inputs.macos_submit_version != ''
+        env:
+          ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          ASC_VERSION_STRING: ${{ inputs.macos_submit_version }}
+          ASC_PLATFORM: MAC_OS
+        run: |
+          python3 -m venv $RUNNER_TEMP/asc-venv
+          $RUNNER_TEMP/asc-venv/bin/pip install -r "$GITHUB_WORKSPACE/.github/workflows/requirements/app-store.txt" --quiet
+          echo "Waiting 120s for Apple to process the build..."
+          sleep 120
+          $RUNNER_TEMP/asc-venv/bin/python3 "$GITHUB_WORKSPACE/.github/scripts/app_store_submit.py"
 
       - name: Clean up keychain and keys
         if: always()
