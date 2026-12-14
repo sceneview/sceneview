@@ -167,6 +167,12 @@ import java.util.concurrent.atomic.AtomicReference
 internal val PLAYBACK_DATASET_URI_ALLOWED_SCHEMES: Set<String> = setOf("content", "file")
 
 /**
+ * The node a gesture begun on empty space edits ([GestureDetector.emptySpaceEditTarget]);
+ * `AutoPlacementScene` provides the placed object. `null` everywhere else.
+ */
+internal val LocalEmptySpaceEditTarget = staticCompositionLocalOf<(() -> Node?)?> { null }
+
+/**
  * Returns true if [uri] is acceptable as a `playbackDatasetUri` (#1845).
  *
  * Extracted as a top-level pure function from the `require` inside [ARSceneView] so it can
@@ -174,12 +180,6 @@ internal val PLAYBACK_DATASET_URI_ALLOWED_SCHEMES: Set<String> = setOf("content"
  * (no playback requested); a non-null URI must carry a [PLAYBACK_DATASET_URI_ALLOWED_SCHEMES]
  * scheme.
  */
-/**
- * The node a gesture begun on empty space edits ([GestureDetector.emptySpaceEditTarget]);
- * `AutoPlacementScene` provides the placed object. `null` everywhere else.
- */
-internal val LocalEmptySpaceEditTarget = staticCompositionLocalOf<(() -> Node?)?> { null }
-
 internal fun isAllowedPlaybackDatasetUri(uri: android.net.Uri?): Boolean =
     uri == null || uri.scheme in PLAYBACK_DATASET_URI_ALLOWED_SCHEMES
 

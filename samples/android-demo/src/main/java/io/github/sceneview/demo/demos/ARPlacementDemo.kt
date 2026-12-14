@@ -37,11 +37,11 @@ import io.github.sceneview.demo.common.placement.PlacementModel
 import io.github.sceneview.demo.common.placement.PlacementModelSource
 import io.github.sceneview.demo.common.placement.PlacementBackAction
 import io.github.sceneview.demo.common.placement.TapToPlaceExperience
+import io.github.sceneview.demo.common.placement.TapToPlaceState
 import io.github.sceneview.demo.common.placement.armed
 import io.github.sceneview.demo.common.placement.placementBackAction
 import io.github.sceneview.demo.common.placement.rememberPlacementFlowState
 import io.github.sceneview.demo.common.placement.rememberPlacementPickerState
-import io.github.sceneview.demo.common.placement.rememberTapToPlaceState
 import io.github.sceneview.demo.common.placement.placementRow
 import io.github.sceneview.demo.sketchfab.AssetSourceProbe
 import io.github.sceneview.demo.sketchfab.SampleAssets
@@ -103,7 +103,7 @@ import java.util.concurrent.ConcurrentHashMap
  *    own thumbnail is known — a row with no picture yet stays out of the carousel rather than
  *    showing a placeholder tile.
  *  - **The asset-source chip**, reporting where the *armed* row's bytes came from (#2953).
- *  - **The QA tracking-failure shim** ([ForceTrackingFailureMenu], #1881).
+ *  - **The QA override for the coaching reason** ([ForceTrackingFailureMenu], #1881).
  *
  * Model resolution happens in [TapToPlaceExperience], which offers the armed row to the
  * session with a generation ticket — the #2476 invariant, with a single call site.
@@ -121,10 +121,10 @@ internal fun ARPlacementDemo(onBack: () -> Unit, handoff: PlacementHandoff? = nu
     // demo reads it for Reset placement; the session writes it on every frame. Keyed on
     // `sessionKey` so the camera-error card's *Try again* can recreate the ARCore session.
     var sessionKey by remember { mutableStateOf(0) }
-    val state = key(sessionKey) {
-        // Furniture on a floor keeps sliding past the detected plane, at floor height, instead
-        // of stopping at the polygon's edge. The SDK keeps this off by default (#5262).
-        rememberTapToPlaceState().also { it.controller.allowsOffPolygonFloorDrag = true }
+    val state = remember(sessionKey) {
+        // Let furniture slide beyond the detected floor. If ARCore sees only a low table,
+        // it can look like the floor and the object can slide past its edge at table height.
+        TapToPlaceState().apply { controller.allowsOffPolygonFloorDrag = true }
     }
 
     // A handoff can name a curated model, another bundled asset or a local file.
@@ -334,8 +334,7 @@ internal fun ARPlacementDemo(onBack: () -> Unit, handoff: PlacementHandoff? = nu
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(top = SceneViewTokens.Space.sm),
                 )
-                // The QA tracking-failure shim: a debug affordance for a failure you can only
-                // stage while a session is running (#1881). It drives the tracking-lost state.
+                // Override the reason shown by coaching during a real tracking loss (#1881).
                 ForceTrackingFailureMenu()
             },
         ) {

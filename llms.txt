@@ -2007,6 +2007,7 @@ lands (1 s after a gesture ends). The footprint ring shows 1.5 s after landing a
 selected; `state.guide.dimensions` says when to draw dimension marks (3 s after landing,
 while selected, while moved; always with `state.alwaysShowsDimensions = true`).
 `state.showsPlaneGuide = false` never shows the surfaces (#5209).
+By default, drag, twist and pinch can start anywhere in `AutoPlacementScene`. Double-tap anywhere to toggle between 100% and the last resized scale.
 
 ```kotlin
 import io.github.sceneview.ar.*
