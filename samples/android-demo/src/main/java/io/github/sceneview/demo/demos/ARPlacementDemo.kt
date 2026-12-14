@@ -128,7 +128,11 @@ fun ARPlacementDemo(onBack: () -> Unit, modelHandoff: Boolean = false) {
     // demo reads it for Reset placement; the session writes it on every frame. Keyed on
     // `sessionKey` so the camera-error card's *Try again* can recreate the ARCore session.
     var sessionKey by remember { mutableStateOf(0) }
-    val state = key(sessionKey) { rememberTapToPlaceState() }
+    val state = key(sessionKey) {
+        // Furniture on a floor keeps sliding past the detected plane, at floor height, instead
+        // of stopping at the polygon's edge. The SDK keeps this off by default (#5262).
+        rememberTapToPlaceState().also { it.controller.allowsOffPolygonFloorDrag = true }
+    }
 
     // Canonical picker selection, shared with the AR View tab's implementation and with the
     // in-AR sheet — one selection, two surfaces, so they cannot disagree.
