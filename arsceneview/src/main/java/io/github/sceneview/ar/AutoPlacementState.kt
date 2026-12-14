@@ -134,6 +134,7 @@ class AutoPlacementState {
     internal fun onPlacementAnchor(source: PlacementSource, settled: Boolean) {
         isEstimated = source == PlacementSource.ESTIMATED
         isSettled = settled
+        recoveringSince = null
     }
 
     /** Current multiplier of the selected preview/authored base size. */
@@ -548,7 +549,6 @@ class AutoPlacementState {
         placedAtMillis = 0L
         searchStartedAt = null
         restartTrackedSearch()
-        recoveringSince = null
         phaseBeforeLoss = PlacementPhase.SCANNING
         hasCameraFrame = false
         phase = PlacementPhase.INITIALIZING
@@ -569,7 +569,6 @@ class AutoPlacementState {
         hasPlacement = false
         onPlacementAnchor(PlacementSource.SURFACE, settled = false)
         placementRequested = true
-        recoveringSince = null
         searchStartedAt = nowMillis
         restartTrackedSearch()
         placedAtMillis = 0L
@@ -608,7 +607,8 @@ class AutoPlacementState {
 
     /** The anchor factory must succeed before the request is consumed. Called on the render thread. */
     fun onFrame(input: FrameInput, commit: () -> Boolean = { true }): FrameEffect =
-        onFrame(input, estimatedAvailable = false, anchorSettled = null) {
+        // Custom adapters already decide when to report loss through their boolean input.
+        onFrame(input, estimatedAvailable = false, anchorSettled = null, anchorPaused = false) {
             // Custom adapters own their anchor creation and can decline a frame for any reason.
             if (commit()) PlacementAttempt.SETTLED else PlacementAttempt.UNAVAILABLE
         }
@@ -617,6 +617,7 @@ class AutoPlacementState {
         input: FrameInput,
         estimatedAvailable: Boolean,
         anchorSettled: Boolean?,
+        anchorPaused: Boolean,
         commit: (PlacementSource) -> PlacementAttempt,
     ): FrameEffect = when {
         dismissed || phase == PlacementPhase.CAMERA_ERROR -> FrameEffect.NONE
@@ -630,7 +631,7 @@ class AutoPlacementState {
             when {
                 hasPlacement -> {
                     if (anchorSettled == true && input.anchorTracking == true) isSettled = true
-                    followAnchor(input)
+                    followAnchor(input, anchorPaused)
                 }
                 !placementRequested -> idle()
                 else -> tryPlacement(input, estimatedAvailable, commit)
@@ -656,18 +657,25 @@ class AutoPlacementState {
     }
 
     /** An object stands: mirror its anchor's tracking, never create a second one. */
-    private fun followAnchor(input: FrameInput): FrameEffect {
+    private fun followAnchor(input: FrameInput, anchorPaused: Boolean): FrameEffect {
         when {
-            input.anchorTracking != false -> {
+            // An unresolved instant point can pause while the independent world anchor
+            // still holds the object. Only STOPPED is a loss before depth resolves.
+            input.anchorTracking != false || (anchorPaused && isEstimated && !isSettled) -> {
                 recoveringSince = null
                 phase = if (isAdjusting) PlacementPhase.ADJUSTING else PlacementPhase.PLACED
             }
             phase == PlacementPhase.RECOVERY_FAILED -> Unit
             else -> {
+                val since = recoveringSince ?: input.nowMillis.also { recoveringSince = it }
+                val elapsed = input.nowMillis - since
+                if (anchorPaused && elapsed < ANCHOR_PAUSE_GRACE_MS && phase != PlacementPhase.RECOVERING) {
+                    phase = if (isAdjusting) PlacementPhase.ADJUSTING else PlacementPhase.PLACED
+                    return FrameEffect.NONE
+                }
                 adjustmentCount = 0
                 isAdjusting = false
-                val since = recoveringSince ?: input.nowMillis.also { recoveringSince = it }
-                phase = if (input.nowMillis - since >= RECOVERY_TIMEOUT_MS) {
+                phase = if (elapsed >= RECOVERY_TIMEOUT_MS) {
                     PlacementPhase.RECOVERY_FAILED
                 } else {
                     PlacementPhase.RECOVERING
@@ -749,6 +757,9 @@ class AutoPlacementState {
 
         /** Scanning without a usable surface for this long shows the help card (§2.2). */
         const val NO_SURFACE_TIMEOUT_MS = 10_000L
+
+        /** Keep a resolved placement visible through brief tracking interruptions. */
+        internal const val ANCHOR_PAUSE_GRACE_MS = 500L
 
         /** A paused anchor that has not re-tracked for this long is declared lost (§2.2). */
         const val RECOVERY_TIMEOUT_MS = 10_000L

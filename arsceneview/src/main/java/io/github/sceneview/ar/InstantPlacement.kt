@@ -9,7 +9,7 @@ import io.github.sceneview.ar.node.InstantPlacementPose
 internal class InstantPlacement(
     val anchor: Anchor,
     val point: InstantPlacementPoint,
-    heldAnchor: Anchor,
+    val heldAnchor: Anchor,
 ) {
     val refinement = InstantPlacementPose(heldAnchor::getPose, heldAnchor::detach)
 }
