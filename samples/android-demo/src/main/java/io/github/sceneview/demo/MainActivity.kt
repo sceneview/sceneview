@@ -3,6 +3,7 @@ package io.github.sceneview.demo
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.Choreographer
 import androidx.activity.ComponentActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -47,8 +48,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import io.github.sceneview.demo.common.ArDemoPermissionGate
 import io.github.sceneview.demo.common.ProvideStatusBarIcons
 import io.github.sceneview.demo.fragments.GeneratedDemos
-import io.github.sceneview.demo.support.SupportBilling
+import io.github.sceneview.demo.support.LocalSupportPreview
+import io.github.sceneview.demo.support.PlayDonationState
 import io.github.sceneview.demo.support.SupportPrompt
+import io.github.sceneview.demo.support.liveBilling
+import io.github.sceneview.demo.support.supportPreview
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.LocalMotionEnabled
@@ -62,6 +66,8 @@ import io.github.sceneview.demo.telemetry.PushPromptHost
 import io.github.sceneview.demo.telemetry.SampleTelemetry
 import io.github.sceneview.demo.telemetry.Telemetry
 import io.github.sceneview.demo.ui.RootScreen
+import io.github.sceneview.demo.sponsors.SponsorsScreen
+import io.github.sceneview.demo.sponsors.rememberSponsorsFeed
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import io.github.sceneview.sample.common.update.InAppUpdateManager
 import io.github.sceneview.sample.common.update.QaAppUpdateManager
@@ -78,7 +84,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -119,6 +124,12 @@ class MainActivity : ComponentActivity() {
     private val pendingDemoId = MutableStateFlow<String?>(null)
     val pendingDemoIdFlow: StateFlow<String?> get() = pendingDemoId.asStateFlow()
 
+    /** A retired AR-tab link opens the unified catalogue without opening a camera. */
+    private val pendingArCatalogue = MutableStateFlow(false)
+    val pendingArCatalogueFlow: StateFlow<Boolean> get() = pendingArCatalogue.asStateFlow()
+    fun consumePendingArCatalogue() { pendingArCatalogue.value = false }
+
+
     /**
      * A model file another app asked this one to open through `ACTION_VIEW`, or an `ACTION_SEND`
      * from a share sheet (#3482).
@@ -130,6 +141,14 @@ class MainActivity : ComponentActivity() {
      */
     private val pendingOpenedModel = MutableStateFlow<OpenedModel?>(null)
     val pendingOpenedModelFlow: StateFlow<OpenedModel?> get() = pendingOpenedModel.asStateFlow()
+
+    /** Whether the file this activity's intent carries has reached the UI already ([OpenedFileDelivery]). */
+    private var openedDelivery = OpenedFileDelivery()
+
+    /** The [OpenedFileDelivery.ticket] of the staging that published [pendingOpenedModel]. */
+    private var pendingOpenedTicket = 0
+
+    private var donationPreview by mutableStateOf<PlayDonationState?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before super.onCreate: swaps the launch theme (Theme.SceneViewDemo.Starting) for
@@ -167,10 +186,7 @@ class MainActivity : ComponentActivity() {
             TeamCard.resetForQa()
         }
         if (savedInstanceState == null) TeamCard.onSessionStart()
-        SupportBilling.connect(this)
-        // `--es support_qa prompt|ready|unavailable|thanks|pending` (debug builds only): show the interstitial
-        // now, optionally in its after-purchase state, so captures need no real purchase.
-        if (BuildConfig.DEBUG && savedInstanceState == null) applySupportQa(intent?.getStringExtra("support_qa"))
+        configureDonations(intent, showQaPrompt = savedInstanceState == null)
         // Debug builds only: pinches and double taps played from `adb shell am broadcast` (QaGestures).
         QaGestures.install(this)
         // Usage statistics + push (demo app only). A no-op in a build without a Firebase config,
@@ -225,7 +241,11 @@ class MainActivity : ComponentActivity() {
         // Recents hands back the same intent, which must not log `push_opened` or navigate again.
         if (savedInstanceState == null && !launchedFromHistory(intent)) handleEntry(intent)
         // "Open with SceneView": a supported model file handed over by another app (#3482).
-        stageOpenedModel(intent)
+        // A recreated activity gets the same intent back: a file already handed to the UI is not
+        // copied, swept and navigated to a second time; one whose staging the recreation cut
+        // short is staged again.
+        openedDelivery = OpenedFileDelivery.restore(savedInstanceState)
+        if (openedDelivery.consumed) redeliverUnreadScan(intent) else stageOpenedModel(intent)
         // QA mode ingress: `--ez qa_mode true` freezes auto-rotation / orbit / animations
         // so screenshot tests get a deterministic frame. Same setting reachable via the
         // long-press gesture on the demo title bar (see DemoScaffold). Off by default.
@@ -269,7 +289,10 @@ class MainActivity : ComponentActivity() {
                 ProvideStatusBarIcons {
                     // Debug AR QA: one replay/fault probe for every ARSceneView of every demo.
                     // Null, so no effect at all, for a normal launch.
-                    CompositionLocalProvider(LocalARSessionProbe provides DemoSettings.arSessionProbe) {
+                    CompositionLocalProvider(
+                        LocalARSessionProbe provides DemoSettings.arSessionProbe,
+                        LocalSupportPreview provides donationPreview,
+                    ) {
                         SceneViewDemoApp(activity = this)
                     }
                 }
@@ -282,6 +305,11 @@ class MainActivity : ComponentActivity() {
         // Replace the activity intent so subsequent re-creations see the new
         // deep link, not the original launcher intent.
         setIntent(intent)
+        if (BuildConfig.DEBUG && (donationPreview != null || intent.hasExtra("support_qa"))) {
+            configureDonations(intent, showQaPrompt = true)
+        }
+        // A new intent is a new delivery, the same file opened a second time included.
+        openedDelivery.rearm()
         // `--es push_qa` reaches a debug activity already on top here (singleTop), not onCreate.
         if (BuildConfig.DEBUG) intent.getStringExtra("push_qa")?.let { DemoPushNotifier.postQa(this, sample = it) }
         // The demo on screen may take it in place (Ask in AR's next question): no navigation
@@ -308,6 +336,16 @@ class MainActivity : ComponentActivity() {
         DemoSettings.cameraDistance = resolveCameraDistance(intent)
         if (BuildConfig.DEBUG) Telemetry.applyDebugConsent(this, intent.getStringExtra("telemetry_consent"))
         applyLaunch(intent)
+    }
+
+    /** A debug launch can show a fixed Play sheet on any install, including after recreation. */
+    private fun configureDonations(intent: Intent?, showQaPrompt: Boolean) {
+        val qa = if (BuildConfig.DEBUG) intent?.getStringExtra("support_qa") else null
+        val preview = supportPreview(qa)
+        if (donationPreview != null && preview == null) SupportPrompt.dismiss()
+        donationPreview = preview
+        (application as DemoApplication).donationMode.liveBilling(preview)?.connect(this)
+        if (showQaPrompt && (qa == "prompt" || preview != null)) SupportPrompt.forceShow()
     }
 
     /**
@@ -346,6 +384,8 @@ class MainActivity : ComponentActivity() {
      * unparseable value resolves to `null` so the demo keeps its default first tab.
      */
     private fun applyLaunch(intent: Intent?) {
+        DemoSettings.meshyCapture = false
+        DemoSettings.meshyCaptureBand = null
         if (PushIntent.from(intent) != null) {
             // A tapped push opens through [pendingPushDemo], resolved by [handleEntry]: only its
             // mode is left to settle, and only once (a recreation hands back the same intent).
@@ -356,10 +396,18 @@ class MainActivity : ComponentActivity() {
         }
         val rawId = intent?.getStringExtra("demo")
             ?: intent?.data?.let(DeepLinkRouter::extractCandidate)
+        if (DeepLinkRouter.isArTabTarget(rawId)) {
+            pendingDemoId.value = null
+            pendingArCatalogue.value = true
+            return
+        }
         val tabParam = intent?.getStringExtra(DeepLinkRouter.QUERY_PARAM_TAB)
             ?: DeepLinkRouter.parseTabParam(intent?.data)
         val launch = DeepLinkRouter.resolveLaunch(pendingDemoId.value, rawId, tabParam)
         pendingDemoId.value = launch.demoId
+        DemoSettings.meshyCapture = resolveMeshyCapture(intent)
+        DemoSettings.meshyCaptureBand = DeepLinkRouter.parseCaptureFrame(intent?.data)
+            .takeIf { DemoSettings.meshyCapture }
         DemoSettings.initialTab = launch.initialTab
         DemoSettings.openRecordAction = launch.openRecord
         // A removed demo's link lands on the home screen, and says why rather than nothing.
@@ -373,6 +421,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         Telemetry.nextEntryId = launch.demoId?.let { it to (rawId ?: it) }
+    }
+
+    /** Public filming mode is limited to this route and reset for every new launch. */
+    private fun resolveMeshyCapture(intent: Intent?): Boolean {
+        if (intent == null || pendingDemoId.value != "meshy-voyage") return false
+        @Suppress("DEPRECATION")
+        val extra = intent.extras?.get(DeepLinkRouter.QUERY_PARAM_CAPTURE)
+        return DeepLinkRouter.captureRequested(extra) || DeepLinkRouter.parseCapture(intent.data)
     }
 
     /**
@@ -417,6 +473,9 @@ class MainActivity : ComponentActivity() {
     private fun stageOpenedModel(intent: Intent?) {
         val uri = OpenedModelIntent.modelUri(intent) ?: return
         val mimeType = intent?.type
+        // Consumed only once the file is with the UI, or known not to be one: an activity
+        // recreated while the copy is still running stages it again instead of losing it.
+        val ticket = openedDelivery.ticket
         lifecycleScope.launch {
             // A SceneView scan file (`.svscan`) or a Rerun recording (`.rrd`) is a session, not a
             // model: the Rerun demo opens it, keeps it under "Your sessions" and replays it.
@@ -426,6 +485,7 @@ class MainActivity : ComponentActivity() {
             if (isScan) {
                 io.github.sceneview.demo.demos.RerunInbox.post(this@MainActivity, uri)
                 pendingDemoId.value = DeepLinkRouter.validate(io.github.sceneview.demo.demos.RerunInbox.DEMO_ID)
+                openedDelivery.consume(ticket)
                 return@launch
             }
             val opened = withContext(Dispatchers.IO) {
@@ -439,14 +499,33 @@ class MainActivity : ComponentActivity() {
                     getString(R.string.open_model_failed),
                     android.widget.Toast.LENGTH_LONG
                 ).show()
+                openedDelivery.consume(ticket)
                 return@launch
             }
             withContext(Dispatchers.IO) {
                 OpenedModelIntent.sweep(this@MainActivity, opened.file())
             }
             DemoSettings.openedModelSizeMeters = null
+            pendingOpenedTicket = ticket
             pendingOpenedModel.value = opened
         }
+    }
+
+    /**
+     * A scan file posted to the 3D Scan of the activity this one replaces, and not read yet: the
+     * inbox hands a file to one activity only, so it is posted again, to this one. Nothing is
+     * read or copied here.
+     */
+    private fun redeliverUnreadScan(intent: Intent?) {
+        val uri = OpenedModelIntent.modelUri(intent) ?: return
+        if (DemoSettings.rerunInbox?.uri != uri) return
+        io.github.sceneview.demo.demos.RerunInbox.post(this, uri)
+        pendingDemoId.value = DeepLinkRouter.validate(io.github.sceneview.demo.demos.RerunInbox.DEMO_ID)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        openedDelivery.save(outState)
     }
 
     private fun launchedFromHistory(intent: Intent?): Boolean =
@@ -506,6 +585,7 @@ class MainActivity : ComponentActivity() {
 
     fun consumePendingOpenedModel() {
         pendingOpenedModel.value = null
+        openedDelivery.consume(pendingOpenedTicket)
     }
 
     fun consumePendingDemo() {
@@ -513,35 +593,32 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Returns `true` if the given path is inside this app's external-files directory
-     * (the only location where AR fixtures legitimately live). Anything else — system
-     * paths, other apps' data, photos, downloads — gets rejected. Without this guard,
-     * any app on the device could craft a deep link with `--es ar_playback_file <path>`
-     * and trick the demo into opening arbitrary files (Logcat would log the path,
-     * leaking it). MP4 parsing itself is safe (ARCore rejects non-datasets), but
-     * defence-in-depth.
-     */
-    /**
-     * The replay probe for this launch: debug builds only, and only for a valid
-     * `--es ar_playback_file` (same app-files confinement as [isWithinAppFilesDir]).
+     * The debug replay probe for a recording in this app's external files, or a staged
+     * private recording during a Meshy capture.
      * `--ez ar_qa_hide_models true` hides every model: the deliberate failure that proves the
      * harness's coverage check fails when nothing is drawn.
      */
     private fun resolveArReplayProbe(intent: Intent?): ARReplayProbe? {
-        if (!BuildConfig.DEBUG) return null
-        val file = intent?.getStringExtra("ar_playback_file")
-            ?.takeIf { isWithinAppFilesDir(it) }
-            ?.let(::File)
-            ?.takeIf { it.isFile }
-            ?: return null
+        if (!BuildConfig.DEBUG || intent == null) return null
+        val path = intent.getStringExtra("ar_playback_file") ?: return null
+        val capture = resolveMeshyCapture(intent)
+        val file = when {
+            isWithinAppFilesDir(path) -> File(path).takeIf { it.isFile }
+            capture -> resolveMeshyReplayRecording(File(path), filesDir)
+            else -> null
+        }
+        if (file == null) {
+            if (capture) Log.w("MeshyVoyage", "Replay recording unavailable, using the live camera")
+            return null
+        }
         return ARReplayProbe(file, hideModels = intent.getBooleanExtra("ar_qa_hide_models", false))
     }
 
-    private fun isWithinAppFilesDir(path: String): Boolean {
-        val base = getExternalFilesDir(null)?.absolutePath ?: return false
-        val canonical = runCatching { java.io.File(path).canonicalPath }.getOrNull() ?: return false
-        return canonical.startsWith(base)
-    }
+    /** Confines files selected by an intent to this app's external-files directory. */
+    private fun isWithinAppFilesDir(path: String): Boolean = runCatching {
+        val base = getExternalFilesDir(null)?.canonicalPath ?: return false
+        File(path).canonicalPath.startsWith(base + File.separator)
+    }.getOrDefault(false)
 
     override fun onResume() {
         super.onResume()
@@ -576,10 +653,64 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Debug Meshy captures also accept MP4 fixtures staged by run-as in private app storage. */
+internal fun resolveMeshyReplayRecording(file: File, filesDir: File): File? = runCatching {
+    val recordings = filesDir.canonicalFile.resolve("ar-recordings")
+    file.canonicalFile.takeIf {
+        it.parentFile == recordings && it.extension.equals("mp4", ignoreCase = true) && it.isFile
+    }
+}.getOrNull()
+
+/**
+ * Whether the file an activity's intent carries — "Open with SceneView", a model or a scan — has
+ * been handed to the UI. A recreated activity is given the same intent again, and staging it a
+ * second time copied the file again, swept the cache, forgot the size measured for AR and
+ * navigated back to the viewer over whatever was on screen.
+ *
+ * [consumed] travels in the activity's saved state. It is set when the hand-over is complete,
+ * not when it starts, so a staging cut short by the recreation runs again; and [rearm] makes a
+ * real `onNewIntent` a new delivery, the same file opened a second time included.
+ */
+internal class OpenedFileDelivery(consumed: Boolean = false) {
+    var consumed: Boolean = consumed
+        private set
+
+    /** Names the delivery in force: a staging keeps the one it started under. */
+    var ticket: Int = 0
+        private set
+
+    /** A new intent arrived: its file has not been handed over, whatever the last one's was. */
+    fun rearm() {
+        ticket++
+        consumed = false
+    }
+
+    /**
+     * The staging started under [ticket] handed its file over (or found none to hand). A staging
+     * a newer intent has overtaken changes nothing: that intent's file is still on its way.
+     */
+    fun consume(ticket: Int) {
+        if (ticket == this.ticket) consumed = true
+    }
+
+    fun save(outState: Bundle) {
+        outState.putBoolean(KEY_CONSUMED, consumed)
+    }
+
+    companion object {
+        private const val KEY_CONSUMED = "opened_file_delivery_consumed"
+
+        /** The delivery as [savedInstanceState] left it; not consumed on a first creation. */
+        fun restore(savedInstanceState: Bundle?): OpenedFileDelivery =
+            OpenedFileDelivery(consumed = savedInstanceState?.getBoolean(KEY_CONSUMED, false) == true)
+    }
+}
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun SceneViewDemoApp(activity: MainActivity? = null) {
     val navController = rememberNavController()
+    val sponsorsFeed = rememberSponsorsFeed()
     val homeSceneState = remember { HomeModelViewerState() }
     // One read, at the root, of "is this device/session allowed to animate" — the
     // system animator scale, QA mode and inspection mode all answer it. Everything
@@ -599,6 +730,13 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
     // consume the pending id so a config change doesn't replay it.
     val pendingId by (activity?.pendingDemoIdFlow?.collectAsState()
         ?: remember { MutableStateFlow<String?>(null) }.collectAsState())
+    val pendingArCatalogue by (activity?.pendingArCatalogueFlow?.collectAsState()
+        ?: remember { MutableStateFlow(false) }.collectAsState())
+    LaunchedEffect(pendingArCatalogue) {
+        if (pendingArCatalogue && !navController.popBackStack("list", inclusive = false)) {
+            navController.navigate("list") { launchSingleTop = true }
+        }
+    }
     // "Open with SceneView" (#3482). Staging is async, so this always arrives after the first
     // composition — never as a NavHost start destination. The Model Viewer is the target because
     // it is the app's flagship viewer: framing, lighting, animation and the View-in-AR handoff are
@@ -717,7 +855,7 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
             }
         ) {
             composable("list") {
-                // Three-tab root (Showcase / AR View / About). Demo deep links
+                // Three-tab root (Home / Samples / About). Demo deep links
                 // (`adb am start ... --es demo <id>`) never land here — they
                 // navigate straight to "demo/<id>" (see the pending-demo
                 // handling above). The Play update snackbar lives in RootScreen's
@@ -732,15 +870,27 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 }
                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
                     RootScreen(
+                        arCatalogueRequested = pendingArCatalogue,
+                        onArCatalogueConsumed = { activity?.consumePendingArCatalogue() },
+                        sponsorsFeed = sponsorsFeed,
                         homeSceneState = homeSceneState,
                         sceneActive = transition.targetState == EnterExitState.Visible,
                         onDemoClick = { id ->
                             Telemetry.nextEntryId = id to id
                             navController.navigate("demo/$id")
                         },
+                        onSponsorsClick = { navController.navigate("sponsors") { launchSingleTop = true } },
                         updatePrompt = activity?.updatePrompt,
                     )
                 }
+            }
+            composable("sponsors") { entry ->
+                SponsorsScreen(
+                    feed = sponsorsFeed,
+                    onBack = {
+                        if (navController.currentBackStackEntry == entry) navController.popBackStack()
+                    },
+                )
             }
             composable(
                 route = "demo/{id}?model={model}&answer={answer}",
@@ -790,21 +940,20 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
         val currentEntry by navController.currentBackStackEntryAsState()
         val onListScreen = currentEntry?.destination?.route == "list"
 
+        PushPromptHost(
+            navController = navController,
+            onHome = onListScreen,
+            isCatalogueRedirectPending = {
+                activity?.pendingArCatalogueFlow?.value == true ||
+                    activity?.pendingHomeFlow?.value == true
+            },
+        )
+
         // The pending report (metadata + logcat + screenshot), captured the
         // moment the user asks to report — BEFORE the sheet is composed, so
         // the sheet itself is never in the screenshot. Not rememberSaveable:
         // a Bitmap can't ride a config change; the sheet simply closes, and
         // re-opening re-captures in <100 ms.
-        // Returns to Home after a sample, for the notification pre-prompt (telemetry/PushPrompt.kt).
-        var homeReturns by remember { mutableIntStateOf(0) }
-        var lastRoute by remember { mutableStateOf<String?>(null) }
-        val route = currentEntry?.destination?.route
-        LaunchedEffect(route) {
-            if (route == "list" && lastRoute?.startsWith("demo/") == true) homeReturns++
-            lastRoute = route
-        }
-        PushPromptHost(returnedHomeFromSample = homeReturns, onHome = onListScreen)
-
         var bugReport by remember { mutableStateOf<PendingBugReport?>(null) }
         val reportScope = rememberCoroutineScope()
 
@@ -1012,37 +1161,6 @@ fun PlaceholderDemo(id: String, onBack: () -> Unit) {
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-        }
-    }
-}
-
-/** Debug QA ingress for the Support sheet — see the `support_qa` extra in [MainActivity.onCreate]. */
-private fun applySupportQa(value: String?) {
-    SupportBilling.qaPrices = null
-    SupportBilling.qaUnavailable = false
-    SupportBilling.clearOutcome()
-    when (value) {
-        "prompt" -> SupportPrompt.forceShow()
-        "ready" -> {
-            SupportBilling.qaPrices = mapOf(
-                "support_tiny" to "$0.99",
-                "support_small" to "$2.99",
-                "support_medium" to "$9.99",
-                "support_large" to "$24.99",
-            )
-            SupportPrompt.forceShow()
-        }
-        "unavailable" -> {
-            SupportBilling.qaUnavailable = true
-            SupportPrompt.forceShow()
-        }
-        "thanks" -> {
-            SupportPrompt.forceShow()
-            SupportBilling.forceOutcome(SupportBilling.Outcome.Thanks)
-        }
-        "pending" -> {
-            SupportPrompt.forceShow()
-            SupportBilling.forceOutcome(SupportBilling.Outcome.Pending)
         }
     }
 }

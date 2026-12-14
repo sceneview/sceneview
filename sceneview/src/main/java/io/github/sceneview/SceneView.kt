@@ -125,7 +125,7 @@ import io.github.sceneview.node.setEnvironmentLight
  * ```
  *
  * ### AR variant
- * For AR use [io.github.sceneview.ar.ARScene] from the `arsceneview` module.
+ * For AR use [io.github.sceneview.ar.ARSceneView] from the `arsceneview` module.
  *
  * @param modifier              Modifier for the underlying surface.
  * @param surfaceType           [SurfaceType.Surface] (SurfaceView, renders behind Compose layers,
@@ -1757,7 +1757,7 @@ fun rememberView(engine: Engine, creator: () -> View = { createView(engine) }) =
     remember(engine, creator).releaseOnExit { engine.destroyViewAndSdkGrading(it) }
 
 /**
- * Creates and remembers a Filament [View] tuned for AR (used as the default in `ARScene`).
+ * Creates and remembers a Filament [View] tuned for AR (used as the default in `ARSceneView`).
  *
  * Uses [createARView] instead of [createView] — the AR view keeps bloom and ambient occlusion off
  * so the camera background is not tinted, while still applying the Filmic tone mapper that the

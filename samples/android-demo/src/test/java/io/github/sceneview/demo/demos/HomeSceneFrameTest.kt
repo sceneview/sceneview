@@ -44,7 +44,7 @@ class HomeSceneFrameTest {
 
     @Test fun `a changed environment or intensity invalidates the saved pixels`() {
         rendered()
-        state.environment = ViewerEnvironment("environments/sky_on_fire_2k.hdr", "Sunset")
+        state.environment = ViewerEnvironment("environments/sky_on_fire_2k.hdr", io.github.sceneview.demo.R.string.demo_materials_env_sunset)
         assertNull(state.posterFrame(dark = false))
         rendered()
         state.intensity = 0.5f

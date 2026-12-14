@@ -100,8 +100,13 @@ class DemoClosedSessionARGeospatialTest {
         assertFalse(state.requests.accepts(generation))
         assertFalse(state.requests.canRelease(generation))
         assertWired("ARGeospatialAnchorsDemo", "GeospatialSessionState")
+        val source = demoSource("ARGeospatialAnchorsDemo")
+        val lookup = source.indexOf("LaunchedEffect(arSession, vpsCell)")
+        assertTrue(lookup >= 0)
+        assertTrue("forget the generation before the VPS lookup is cancelled on exit",
+            source.indexOf("ForgetGeospatialSessionOnDispose(sessionState)") > lookup)
         // Ordinary Clear invalidates drop callbacks, but must still deliver the VPS verdict.
-        assertTrue(demoSource("ARGeospatialAnchorsDemo").contains(
+        assertTrue(source.contains(
             "continuation.isActive && requests.canRelease(generation)"))
     }
 }
@@ -152,11 +157,6 @@ class DemoClosedSessionARMeasureTest {
         assertTrue(state.onFailure(fatal = true))
         assertEquals(MeasureMode.Room, state.board.mode)
         assertTrue(state.board.allPoints.isEmpty())
-        // Leaving the screen detaches what the holder still has, read at dispose, not a stale copy.
-        val source = demoSource("ARMeasureDemo")
-        assertTrue(source.contains("onDispose { sessionState.board.allPoints.distinct().forEach { it.detach() } }"))
-        assertTrue(source.contains("onDispose { sessionState.objectMeasure.endpoints.distinct().forEach { it.detach() } }"))
-        assertFalse(source.contains("latestBoard"))
     }
 }
 

@@ -275,6 +275,165 @@ class NodeWorldTransformDriftTest {
         }
     }
 
+    // ── 4. worldScale setter and scale conversions: a scale is not a point ──────
+
+    /**
+     * A parent that is only translated must not change what `worldScale = …` produces. The
+     * conversion used to multiply the scale as a point (`w = 1`), so the parent's translation
+     * was added to it: a parent at `x = 1` turned a requested `(2, 2, 2)` into `(1, 2, 2)`.
+     */
+    @Test
+    fun worldScaleSetter_ignoresParentTranslation() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val parent = Node(engine)
+            val child = Node(engine)
+            parent.position = Position(1f, 0f, 0f)
+            parent.addChildNode(child)
+
+            child.worldScale = Scale(2f, 2f, 2f)
+
+            assertScale("local scale under a translated parent", Scale(2f, 2f, 2f), child.scale)
+            assertScale("world scale read back", Scale(2f, 2f, 2f), child.worldScale)
+
+            child.destroy()
+            parent.destroy()
+        }
+    }
+
+    /**
+     * Parent scaled `(2, 3, 1)`, child turned 90° about Z: the child's X axis lies along the
+     * parent's Y. Dividing by the parent's scale alone read back `(3, 1.333, 2)`; the division
+     * has to happen in the child's rotated basis, giving a local scale of `(2/3, 1, 2)`.
+     */
+    @Test
+    fun worldScaleSetter_dividesInTheChildRotatedBasis() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val parent = Node(engine)
+            val child = Node(engine)
+            parent.scale = Scale(2f, 3f, 1f)
+            child.quaternion = Quaternion.fromAxisAngle(Float3(0f, 0f, 1f), 90f)
+            parent.addChildNode(child)
+
+            child.worldScale = Scale(2f, 2f, 2f)
+
+            assertScale("local scale in the rotated basis", Scale(2f / 3f, 1f, 2f), child.scale)
+            assertScale("world scale read back", Scale(2f, 2f, 2f), child.worldScale)
+
+            child.destroy()
+            parent.destroy()
+        }
+    }
+
+    /** `child.worldScale = target` then `child.worldScale` returns `target`, parent moved, turned and scaled. */
+    @Test
+    fun worldScaleSetter_roundTrips_underTransformedParent() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val parent = Node(engine)
+            val child = Node(engine)
+            parent.transform = io.github.sceneview.math.Transform(
+                position = Position(1f, 2f, 3f),
+                quaternion = Quaternion.fromAxisAngle(Float3(0f, 1f, 0f), 30f),
+                scale = Scale(2f, 3f, 0.5f),
+            )
+            child.position = Position(0f, 1f, -2f)
+            child.quaternion = Quaternion.fromAxisAngle(Float3(1f, 0f, 0f), 40f)
+            parent.addChildNode(child)
+
+            val target = Scale(2f, 0.5f, 3f)
+            child.worldScale = target
+            assertScale("world scale round trip", target, child.worldScale)
+
+            // A second write from another starting scale lands on the same value.
+            child.worldScale = Scale(1f, 1f, 1f)
+            assertScale("world scale round trip, second write", Scale(1f, 1f, 1f), child.worldScale)
+
+            child.destroy()
+            parent.destroy()
+        }
+    }
+
+    /** Same round trip through a chain of two transformed ancestors. */
+    @Test
+    fun worldScaleSetter_roundTrips_underTwoParents() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val grandParent = Node(engine)
+            val parent = Node(engine)
+            val child = Node(engine)
+            grandParent.transform = io.github.sceneview.math.Transform(
+                position = Position(1f, 2f, 3f),
+                quaternion = Quaternion.fromAxisAngle(Float3(0f, 1f, 0f), 30f),
+                scale = Scale(2f, 3f, 1f),
+            )
+            parent.transform = io.github.sceneview.math.Transform(
+                position = Position(4f, 0f, -1f),
+                quaternion = Quaternion.fromAxisAngle(Float3(1f, 0f, 0f), 45f),
+                scale = Scale(1f, 0.5f, 2f),
+            )
+            child.position = Position(0f, 1f, 0f)
+            child.quaternion = Quaternion.fromAxisAngle(Float3(0f, 0f, 1f), 60f)
+            grandParent.addChildNode(parent)
+            parent.addChildNode(child)
+
+            val target = Scale(2f, 0.5f, 3f)
+            child.worldScale = target
+            assertScale("world scale round trip under two parents", target, child.worldScale)
+
+            child.destroy()
+            parent.destroy()
+            grandParent.destroy()
+        }
+    }
+
+    /**
+     * `getLocalScale` / `getWorldScale` take no child rotation: they are the component-wise
+     * quotient and product with the node's world scale, whatever its position and rotation.
+     */
+    @Test
+    fun scaleConversions_areComponentWise() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val node = Node(engine)
+            node.transform = io.github.sceneview.math.Transform(
+                position = Position(1f, 2f, 3f),
+                quaternion = Quaternion.fromAxisAngle(Float3(0f, 1f, 0f), 30f),
+                scale = Scale(2f, 4f, 0.5f),
+            )
+
+            assertScale("getLocalScale", Scale(1f, 0.5f, 4f), node.getLocalScale(Scale(2f, 2f, 2f)))
+            assertScale("getWorldScale", Scale(2f, 4f, 0.5f), node.getWorldScale(Scale(1f, 1f, 1f)))
+            assertScale(
+                "getWorldScale(getLocalScale(s)) == s",
+                Scale(3f, 1f, 2f),
+                node.getWorldScale(node.getLocalScale(Scale(3f, 1f, 2f))),
+            )
+
+            node.destroy()
+        }
+    }
+
+    /** An axis the parent collapses has no solution: the local scale stays finite and unchanged there. */
+    @Test
+    fun worldScaleSetter_keepsLocalScale_onAxisCollapsedByParent() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val parent = Node(engine)
+            val child = Node(engine)
+            parent.scale = Scale(0f, 1f, 2f)
+            parent.addChildNode(child)
+
+            child.worldScale = Scale(2f, 2f, 2f)
+
+            assertScale("local scale under a collapsed axis", Scale(1f, 2f, 1f), child.scale)
+
+            child.destroy()
+            parent.destroy()
+        }
+    }
+
+    private fun assertScale(message: String, expected: Scale, actual: Scale) {
+        assertEquals("$message (x) — got $actual", expected.x, actual.x, 1e-5f)
+        assertEquals("$message (y) — got $actual", expected.y, actual.y, 1e-5f)
+        assertEquals("$message (z) — got $actual", expected.z, actual.z, 1e-5f)
+    }
+
     private fun assertNoStale(step: String, expectedX: Float, actualX: Float) {
         if (abs(actualX - expectedX) >= 1e-5f) {
             throw AssertionError(

@@ -48,7 +48,7 @@ internal val WHATS_NEW_USER_COPY: Map<String, String?> = mapOf(
         "the top during the idle orbit with a softer front bevel" to
         "Smoother foam presses, brighter gel and a brushed steel reflection in Matter",
     "Raw depth dots are drawn in one batch per colour band" to "The raw depth view runs more smoothly",
-    "Keep SceneView shipping" to "Support SceneView with a tip from Home, the menu or About",
+    "Keep SceneView shipping" to "Donate to SceneView from Home, the menu or About",
     "Google Play release notes are written for users" to null,
     "Useful feedback reports" to "Bug reports and feature requests are clearer to write",
     "AR demos no longer touch a closed camera session after a failure, preventing crashes" to

@@ -244,8 +244,8 @@ class ContinuousCameraManipulator(
             abs(ln(offset.distanceScale.coerceAtLeast(MIN_DISTANCE))) > STEP_ZOOM
     }
 
-    /** Nothing on screen to be continuous with any more. */
-    private fun forget() {
+    /** Discard the retained picture when another controller owns the visible handover. */
+    internal fun forget() {
         settlingFrames = 0
         shown = null
         shownFraming = null

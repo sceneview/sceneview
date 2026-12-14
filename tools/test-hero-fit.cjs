@@ -87,3 +87,33 @@ test('the rover animation envelope fits at every orbit angle on phone and deskto
     }
   }
 });
+
+// The playground opens on the phoenix: its flight is framed on every pose it reaches.
+const phoenixEnvelope = JSON.parse(readFileSync('website-static/assets/phoenix-bounds.json'));
+test('phoenix framing envelope belongs to the deployed model and covers every animation clip', () => {
+  const bytes = readFileSync(require('node:path').join(process.env.SITE_ASSET_ROOT || '.', phoenixEnvelope.source));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), phoenixEnvelope.sha256);
+  const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString());
+  assert.equal(phoenixEnvelope.clips.length, gltf.animations.length);
+  assert.ok(phoenixEnvelope.clips.every(clip => clip.samples >= Math.ceil(clip.duration * 120)));
+  assert.equal(phoenixEnvelope.sampleRate, 120);
+  // The default model stays light: the page opened on an 8 MB dragon before.
+  assert.ok(bytes.length < 2 * 1024 * 1024, `${bytes.length} bytes`);
+});
+test('the phoenix animation envelope fits at every orbit angle on phone and desktop', () => {
+  for (const aspect of [342/440, 390/440, 908/436, 1440/900]) {
+    const camera = fit(phoenixEnvelope, aspect);
+    const tangent = Math.tan(camera.fov * Math.PI / 360);
+    for (let yaw = 0; yaw < 360; yaw++) {
+      const a = yaw * Math.PI / 180;
+      for (let corner=0; corner<8; corner++) {
+        const x=(corner&1 ? phoenixEnvelope.max[0] : phoenixEnvelope.min[0])-camera.target[0];
+        const y=(corner&2 ? phoenixEnvelope.max[1] : phoenixEnvelope.min[1])-camera.target[1];
+        const z=(corner&4 ? phoenixEnvelope.max[2] : phoenixEnvelope.min[2])-camera.target[2];
+        const depth=camera.radius-Math.sin(a)*x-Math.cos(a)*z;
+        assert.ok(Math.abs((Math.cos(a)*x-Math.sin(a)*z)/(depth*tangent*aspect))<=.880001);
+        assert.ok(Math.abs(y/(depth*tangent))<=.880001);
+      }
+    }
+  }
+});

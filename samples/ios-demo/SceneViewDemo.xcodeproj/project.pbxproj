@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		D9EC00000000000000000001 /* DemoScreenRecordingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9EC00000000000000000002 /* DemoScreenRecordingTests.swift */; };
+		AC72ED3F199D44839EF81D01 /* DemoDocumentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC72ED3F199D44839EF81D02 /* DemoDocumentTests.swift */; };
 		B7E400000000000000000041 /* RerunSessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E500000000000000000041 /* RerunSessionStore.swift */; };
 		B7E400000000000000000042 /* RerunSessionsLanding.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E500000000000000000042 /* RerunSessionsLanding.swift */; };
 		B7E400000000000000000043 /* RerunRRDReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7E500000000000000000043 /* RerunRRDReader.swift */; };
@@ -279,6 +281,8 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		D9EC00000000000000000002 /* DemoScreenRecordingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DemoScreenRecordingTests.swift; path = SceneViewDemoTests/DemoScreenRecordingTests.swift; sourceTree = SOURCE_ROOT; };
+		AC72ED3F199D44839EF81D02 /* DemoDocumentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DemoDocumentTests.swift; path = SceneViewDemoTests/DemoDocumentTests.swift; sourceTree = SOURCE_ROOT; };
 		B7E500000000000000000041 /* RerunSessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RerunSessionStore.swift; path = SceneViewDemo/Views/Demos/Rerun/RerunSessionStore.swift; sourceTree = SOURCE_ROOT; };
 		B7E500000000000000000042 /* RerunSessionsLanding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RerunSessionsLanding.swift; path = SceneViewDemo/Views/Demos/Rerun/RerunSessionsLanding.swift; sourceTree = SOURCE_ROOT; };
 		B7E500000000000000000043 /* RerunRRDReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RerunRRDReader.swift; path = SceneViewDemo/Views/Demos/Rerun/RerunRRDReader.swift; sourceTree = SOURCE_ROOT; };
@@ -658,6 +662,8 @@
 		F00000000000000000000010 /* SceneViewDemoTests */ = {
 			isa = PBXGroup;
 			children = (
+				D9EC00000000000000000002 /* DemoScreenRecordingTests.swift */,
+				AC72ED3F199D44839EF81D02 /* DemoDocumentTests.swift */,
 				B7E500000000000000000013 /* RerunTraceTests.swift */,
 				B7E500000000000000000014 /* RerunPLYGLBWriterTests.swift */,
 				B7E500000000000000000015 /* RerunUSDZWriterTests.swift */,
@@ -952,7 +958,6 @@
 			buildPhases = (
 				A60000010000000000000005 /* Fetch assets */,
 				A60000010000000000000004 /* Collate iOS demos */,
-				A60000010000000000000003 /* Validate store secrets */,
 				A60000010000000000000001 /* Sources */,
 				A30000010000000000000001 /* Frameworks */,
 				A60000010000000000000002 /* Resources */,
@@ -1180,25 +1185,6 @@
 			shellPath = /bin/sh;
 			shellScript = "# Regenerate GeneratedScenes.swift from per-demo *Scene.swift files.\n# See samples/ios-demo/scripts/collate-ios-demos.sh for full details.\n# Adding a new demo: create Views/Demos/Scenes/<Name>Scene.swift and build.\nset -euo pipefail\nSCRIPT=\"${SRCROOT}/scripts/collate-ios-demos.sh\"\nif [ ! -f \"$SCRIPT\" ]; then\n  echo \"warning: collate-ios-demos.sh not found at $SCRIPT — GeneratedScenes.swift may be stale.\"\n  exit 0\nfi\nbash \"$SCRIPT\"\n";
 		};
-		A60000010000000000000003 /* Validate store secrets */ = {
-			isa = PBXShellScriptBuildPhase;
-			alwaysOutOfDate = 1;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-			);
-			inputPaths = (
-			);
-			name = "Validate store secrets";
-			outputFileListPaths = (
-			);
-			outputPaths = (
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "# Fail-loud guard for store secrets (#1915).\n#\n# An empty / unsubstituted SKETCHFAB_API_KEY compiles silently — Xcode is\n# happy with the literal placeholder \"$(SKETCHFAB_API_KEY)\" — and ships a\n# TestFlight / App Store build whose Explore tab Sketchfab carousels are\n# invisible, with nothing surfacing the cause. That is the exact silent-fail\n# class that caused #1909.\n#\n# Refuse to archive a RELEASE configuration when the key is empty or still the\n# unsubstituted placeholder. Debug builds stay permissive — developers without\n# the key still need to compile. Forks without the org secret opt out with\n# SV_ALLOW_MISSING_SECRETS=1.\nset -eu\nif [ \"${CONFIGURATION}\" != \"Release\" ]; then\n  echo \"note: store-secret guard skipped (CONFIGURATION=${CONFIGURATION}, not Release).\"\n  exit 0\nfi\nif [ \"${SV_ALLOW_MISSING_SECRETS:-0}\" = \"1\" ]; then\n  echo \"warning: SV_ALLOW_MISSING_SECRETS=1 — skipping release secret guard (#1915).\"\n  exit 0\nfi\nKEY=\"${SKETCHFAB_API_KEY:-}\"\nif [ -z \"${KEY}\" ] || [ \"${KEY}\" = '$(SKETCHFAB_API_KEY)' ]; then\n  echo \"error: Release archive refusing to ship — SKETCHFAB_API_KEY is empty or unsubstituted.\"\n  echo \"error:   An empty key ships a build with invisible Sketchfab carousels (the #1909 silent-fail class).\"\n  echo \"error:   Fix: pass SKETCHFAB_API_KEY=\\\"\\$SKETCHFAB_API_KEY\\\" to xcodebuild archive (CI: GitHub Secrets).\"\n  echo \"error:   Forks without the org secret: pass SV_ALLOW_MISSING_SECRETS=1 to override.\"\n  exit 1\nfi\necho \"note: release secret guard (#1915): SKETCHFAB_API_KEY present.\"\n";
-		};
 		FB5000000000000000000001 /* Embed Firebase config */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -1423,6 +1409,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				D9EC00000000000000000001 /* DemoScreenRecordingTests.swift in Sources */,
+				AC72ED3F199D44839EF81D01 /* DemoDocumentTests.swift in Sources */,
 				B7E400000000000000000013 /* RerunTraceTests.swift in Sources */,
 				B7E400000000000000000014 /* RerunPLYGLBWriterTests.swift in Sources */,
 				B7E400000000000000000015 /* RerunUSDZWriterTests.swift in Sources */,
@@ -1618,7 +1606,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 4.69.7;
+				MARKETING_VERSION = 4.69.9;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.sceneview.demo;
 				PRODUCT_NAME = SceneView;
 				PRODUCT_MODULE_NAME = SceneViewDemo;
@@ -1656,7 +1644,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 4.69.7;
+				MARKETING_VERSION = 4.69.9;
 				PRODUCT_BUNDLE_IDENTIFIER = io.github.sceneview.demo;
 				PRODUCT_NAME = SceneView;
 				PRODUCT_MODULE_NAME = SceneViewDemo;

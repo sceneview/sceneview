@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
 import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -700,43 +702,38 @@ data class DollhouseArControl(
 data class DollhouseScaleToggle(val label: String, val selected: Boolean)
 
 /** The dollhouse screen's words, in one place (English, like the rest of the Rerun demo). */
-object DollhouseCopy {
-    const val OPENING = "Opening your room…"
-    const val OPEN_FAILED = "This room could not be opened. Scan it again, or pick another scan."
+class DollhouseCopy(private val strings: DemoStrings) {
+    val OPENING: String get() = strings.get(R.string.ui_opening_your_room)
+    val OPEN_FAILED: String get() = strings.get(R.string.ui_this_room_could_not_be_opened_scan_it_again_or_pick_another_scan)
 
-    const val NO_SURFACES_TITLE = "This recording has no surfaces yet — record again"
-    const val NO_SURFACES_BODY = "It kept the path you walked and its photos, but no floor, wall or " +
-        "table, so there is no room to stand on your table. Scan your room again, moving slowly " +
-        "past the floor and the walls."
-    const val OTHER_RECORDINGS = "Or stand another recording"
-    const val ON_THE_TABLE = "On the table"
-    const val ON_THE_FLOOR = "On the floor"
-    const val CHANGE_RECORDING = "Change recording"
-    const val NO_SURFACES = "No surfaces"
-    const val RESET_HOLD = "Room removed. Point at a table — it stands where you aim."
+    val NO_SURFACES_TITLE: String get() = strings.get(R.string.ui_this_recording_has_no_surfaces_yet_record_again)
+    val NO_SURFACES_BODY: String get() = strings.get(R.string.ui_it_kept_the_path_you_walked_and_its_photos_but_no_floor_wall_or_t)
+    val OTHER_RECORDINGS: String get() = strings.get(R.string.ui_or_stand_another_recording)
+    val ON_THE_TABLE: String get() = strings.get(R.string.ui_on_the_table)
+    val ON_THE_FLOOR: String get() = strings.get(R.string.ui_on_the_floor)
+    val CHANGE_RECORDING: String get() = strings.get(R.string.ui_change_recording)
+    val NO_SURFACES: String get() = strings.get(R.string.ui_no_surfaces)
+    val RESET_HOLD: String get() = strings.get(R.string.ui_room_removed_point_at_a_table_it_stands_where_you_aim)
 
-    const val EMPTY_TITLE = "No room recorded yet"
-    const val EMPTY_BODY = "Scan your room with 3D Scan, and it stands on your table as a " +
-        "miniature you can walk around."
-    const val RECORD = "Start scanning"
+    val EMPTY_TITLE: String get() = strings.get(R.string.ui_no_room_recorded_yet)
+    val EMPTY_BODY: String get() = strings.get(R.string.ui_scan_your_room_with_3d_scan_and_it_stands_on_your_table_as_a_mini)
+    val RECORD: String get() = strings.get(R.string.ui_start_scanning)
 
-    const val REAL_SIZE = "Real size"
-    const val RESET = "Reset"
-    const val VIEW_3D = "3D"
-    const val VIEW_AR = "AR"
-    const val VIEW_3D_LABEL = "Show in 3D"
-    const val VIEW_AR_LABEL = "Show on a table in AR"
+    val REAL_SIZE: String get() = strings.get(R.string.ui_real_size)
+    val RESET: String get() = strings.get(R.string.demo_rolling_balls_reset)
+    val VIEW_3D: String get() = "3D"
+    val VIEW_AR: String get() = strings.get(R.string.demo_mode_ar)
+    val VIEW_3D_LABEL: String get() = strings.get(R.string.ar_place_show_in_3d)
+    val VIEW_AR_LABEL: String get() = strings.get(R.string.ui_show_on_a_table_in_ar)
 
-    const val NO_AR = "AR isn't available on this device, so your room is shown in 3D."
-    const val PLACE_HINT = "Point at a table. Your room stands on it as a miniature."
-    const val GESTURE_HINT = "Drag to move · twist to turn · pinch to resize"
+    val NO_AR: String get() = strings.get(R.string.ui_ar_isn_t_available_on_this_device_so_your_room_is_shown_in_3d)
+    val PLACE_HINT: String get() = strings.get(R.string.ui_point_at_a_table_your_room_stands_on_it_as_a_miniature)
+    val GESTURE_HINT: String get() = strings.get(R.string.ui_drag_to_move_twist_to_turn_pinch_to_resize)
 
-    const val INTRO = "Your own room, recorded with the 3D Scan demo, cut open and stood on a table " +
-        "as a miniature, in the colours your phone saw. " +
-        "Drag it, twist it, pinch it — or switch to Real size and stand inside it."
+    val INTRO: String get() = strings.get(R.string.ui_your_own_room_recorded_with_the_3d_scan_demo_cut_open_and_stood_o)
 
     /** The settings switch that draws the path the phone walked; off, so the room shows first. */
-    const val SHOW_PATH = "Show the path you walked"
+    val SHOW_PATH: String get() = strings.get(R.string.ui_show_the_path_you_walked)
 
     /**
      * What a miniature's scale is called: `Scale 1:40`. A bare `1:40` after a scan's title and
@@ -744,7 +741,7 @@ object DollhouseCopy {
      */
     fun scale(fit: DollhouseFit): String = scale(fit.denominator)
 
-    private fun scale(denominator: Int): String = "Scale 1:$denominator"
+    private fun scale(denominator: Int): String = strings.get(R.string.ui_scale_1_1_s , denominator)
 
     /**
      * The scale the room stands at now, pinch included (#4731): `Scale 1:7` for a 1:16 miniature
@@ -755,7 +752,7 @@ object DollhouseCopy {
 
     /** `Room · Sep 28, 2:32 PM · Scale 1:20`, the scale following the pinch. */
     fun peek(title: String, fit: DollhouseFit, realSize: Boolean, scaleFactor: Float = 1f): String =
-        "$title · ${scaleAt(DollhouseScale.absolute(fit, realSize, scaleFactor))}"
+        strings.get(R.string.demo_ar_rerun_plan_heading , title, scaleAt(DollhouseScale.absolute(fit, realSize, scaleFactor)))
 
     /** What the recording's chip says of where the room stands; `null` says nothing. */
     fun place(place: DollhousePlace?): String? = when (place) {
@@ -780,8 +777,8 @@ object DollhouseCopy {
     fun surfaces(planes: Int, points: Int): String {
         if (planes <= 0 && points < RoomDollhouse.MIN_ROOM_POINTS) return NO_SURFACES
         val parts = buildList {
-            if (planes > 0) add(if (planes == 1) "1 surface" else "$planes surfaces")
-            if (points > 0) add(if (points == 1) "1 point" else String.format(Locale.US, "%,d points", points))
+            if (planes > 0) add(if (planes == 1) strings.get(R.string.ui_1_surface) else strings.get(R.string.ui_1_s_surfaces , planes))
+            if (points > 0) add(if (points == 1) strings.get(R.string.ui_1_point) else String.format(Locale.US, strings.get(R.string.ui_d_points), points))
         }
         return parts.joinToString(" · ")
     }
@@ -793,10 +790,10 @@ object DollhouseCopy {
      */
     fun size(fit: DollhouseFit, realSize: Boolean, scaleFactor: Float = 1f): String {
         val absolute = DollhouseScale.absolute(fit, realSize, scaleFactor)
-        if (DollhouseScale.isReal(absolute)) return "$REAL_SIZE · the room at its own size"
+        if (DollhouseScale.isReal(absolute)) return strings.get(R.string.ui_1_s_the_room_at_its_own_size , REAL_SIZE)
         val w = Math.round(fit.width * absolute * 100f).coerceAtLeast(1)
         val d = Math.round(fit.depth * absolute * 100f).coerceAtLeast(1)
-        return "${scaleAt(absolute)} · $w × $d cm"
+        return strings.get(R.string.ui_1_s_2_s_3_s_cm , scaleAt(absolute), w, d)
     }
 
     /**

@@ -12,3 +12,5 @@
 .web-demo__canvas-wrap>.scene-poster{position:absolute;inset:0;height:100%;width:100%;object-fit:contain;pointer-events:none}
 .web-demo__canvas-wrap>canvas{position:absolute;inset:0}
 .scene-live>#demoLoading{display:none}
+/* Nothing loads while a scene waits to be scrolled to: its still stays in view. */
+.scene-waiting>#demoLoading{display:none}

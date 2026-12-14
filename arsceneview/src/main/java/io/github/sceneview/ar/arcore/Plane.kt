@@ -181,7 +181,7 @@ internal fun pointInPolygon2D(x: Float, z: Float, polygon: FloatArray): Boolean 
  *     )
  *     planes.forEach { plane ->
  *         PlaneNode(plane = plane) {
- *             ModelNode(modelInstance = rememberModelInstance(modelLoader, "marker.glb"))
+ *             rememberModelInstance(modelLoader, "marker.glb")?.let { ModelNode(modelInstance = it) }
  *         }
  *     }
  * }

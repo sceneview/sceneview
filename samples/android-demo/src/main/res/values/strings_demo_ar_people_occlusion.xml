@@ -7,11 +7,11 @@
 <resources>
     <string name="demo_ar_people_occlusion_title">People hide objects</string>
     <string name="demo_ar_people_occlusion_subtitle">A person walking in front hides the model</string>
-    <string name="ar_people_comparison">Have someone walk between your phone and the concept car: wherever ARCore sees a person, the concept car is hidden. It needs a phone with ARCore Scene Semantics and Depth. Scene Semantics is trained on outdoor scenes, so indoors, or with only a hand in view, it often finds nobody and the concept car stays in front.</string>
+    <string name="ar_people_comparison">Have someone walk between your phone and the model: wherever ARCore sees a person, the model is hidden. It needs a phone with ARCore Scene Semantics and Depth. Scene Semantics is trained on outdoor scenes, so indoors, or with only a hand in view, it often finds nobody and the model stays in front.</string>
     <string name="ar_people_requirement">People Occlusion needs ARCore Scene Semantics and the Depth API, and this phone does not offer both. Depth Occlusion works on more phones.</string>
     <!-- Live status over the camera (#4649): what the occlusion is doing right now. -->
-    <string name="ar_people_status_off">Occlusion off: the concept car draws over everyone</string>
+    <string name="ar_people_status_off">Occlusion off: the model draws over everyone</string>
     <string name="ar_people_status_starting">Starting people detection…</string>
-    <string name="ar_people_status_searching">No person in view. Ask someone to step in front of the concept car</string>
-    <string name="ar_people_status_detected">Person detected: they hide the concept car where they stand in front of it</string>
+    <string name="ar_people_status_searching">No person in view. Ask someone to step in front of the model</string>
+    <string name="ar_people_status_detected">Person detected: they hide the model where they stand in front of it</string>
 </resources>

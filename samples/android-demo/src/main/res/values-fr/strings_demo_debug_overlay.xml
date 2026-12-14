@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_debug_overlay_title">Test de performances</string>
+    <string name="demo_debug_overlay_subtitle">Trouvez le budget de nœud pour un rendu 3D fluide sur votre appareil</string>
+    <string name="demo_debug_overlay_nodes_target">Nœuds : %1$d / %2$d</string>
+    <string name="demo_debug_overlay_spawning">Ajout de sphères : %1$d / %2$d…</string>
+    <string name="demo_debug_overlay_aborted">Test de résistance arrêté à la limite de l\'appareil. Choisissez un préréglage à récupérer.</string>
+    <string name="demo_debug_overlay_preset">%1$d</string>
+    <string name="demo_debug_overlay_reset">Réinitialiser</string>
+    <string name="demo_debug_overlay_stop">Arrêter le test de résistance</string>
+    <string name="demo_debug_overlay_start">Test de contrainte (1 → %1$d)</string>
+    <string name="demo_debug_overlay_fps">Fréquence d\'images : %1$.1f fps · cible 60</string>
+    <string name="demo_debug_overlay_frame">Temps de trame : %1$.1f ms · objectif ≤ 16,7</string>
+    <string name="demo_debug_overlay_fps_idle">Fréquence d\'images : inactif · rendu à la demande</string>
+    <string name="demo_debug_overlay_frame_idle">Durée d’image : — · scène au repos</string>
+    <string name="demo_debug_overlay_nodes">Sphères affichées : %1$d · moins coûteux</string>
+    <string name="demo_debug_overlay_triangles">Triangles estimés : %1$s · moins coûteux</string>
+    <string name="demo_debug_overlay_sparkline">Historique FPS → maintenant · ligne de référence : 60 ips</string>
+    <string name="demo_debug_overlay_explainer">Ce test mesure la livraison des trames à mesure que des sphères sont ajoutées. La première baisse soutenue en dessous de 55 ips marque la limite pratique de cette exécution par rapport à un objectif de 60 ips.</string>
+    <string name="demo_debug_overlay_prompt">Démarrez le test de résistance pour trouver le budget de nœuds à 60 ips de cet appareil.</string>
+    <string name="demo_debug_overlay_measuring">Test de %1$d nœuds — recherche d’une baisse durable sous 55 ips…</string>
+    <string name="demo_debug_overlay_no_threshold">Aucune baisse durable sous 55 ips jusqu’à %1$d nœuds.</string>
+    <string name="demo_debug_overlay_threshold">Première baisse durable sous 55 ips : environ %1$d nœuds pendant ce test.</string>
+</resources>

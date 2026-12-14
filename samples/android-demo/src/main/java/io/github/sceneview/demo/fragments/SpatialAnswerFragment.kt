@@ -16,7 +16,7 @@ object SpatialAnswerFragment : DemoFragment {
         subtitleRes = R.string.demo_spatial_answer_subtitle,
         category = DemoCategory.PLACE_AR,
         icon = Icons.Filled.ViewInAr,
-        order = 23,
+        order = 24,
         addedIn = "4.70.0",
         updatedIn = "4.77.0",
         tags = setOf("spatial", "dimensions", "assistant", "box", "ar"),

@@ -1,7 +1,7 @@
 // :snippets-check — compile-only guard for the AI-first doc snippets (#2759).
 //
 // Its generated source set comes from the ```kotlin blocks of `llms.txt`,
-// `README.md`, the Android quickstart, `agents/sceneview/SKILL.md`,
+// `README.md`, the Android quickstart, AR recipes, Android XR guide, `agents/sceneview/SKILL.md`,
 // `agents/sceneview/references/*.md`, `agents/cursor/sceneview.mdc`, and
 // `agents/AGENTS-snippet.md`.
 // A second, hand-written source set keeps representative cold LLM answers compiling
@@ -59,7 +59,7 @@ kotlin {
 }
 
 tasks.register('generateDocSnippets', Exec) {
-    description = 'Extract Kotlin blocks from llms.txt, README, quickstart and agent references into compilable sources'
+    description = 'Extract Kotlin blocks from llms.txt, README, Android guides and agent references into compilable sources'
     group = 'verification'
     workingDir = rootDir
     commandLine 'node', 'tools/extract-doc-snippets.js', '--out', "$buildDir/generated/snippets"
@@ -67,6 +67,13 @@ tasks.register('generateDocSnippets', Exec) {
         "$rootDir/llms.txt",
         "$rootDir/README.md",
         "$rootDir/docs/docs/quickstart.md",
+        "$rootDir/docs/docs/recipes/tap-to-place-ar-compose.md",
+        "$rootDir/docs/docs/recipes/ar-plane-detection-compose.md",
+        "$rootDir/docs/docs/recipes/arcore-geospatial-compose.md",
+        "$rootDir/docs/docs/recipes/ar-furniture-placement-compose.md",
+        "$rootDir/docs/docs/recipes/ar-product-viewer-unity-or-native.md",
+        "$rootDir/docs/docs/compose-multiplatform.md",
+        "$rootDir/docs/docs/android-xr.md",
         "$rootDir/agents/sceneview/SKILL.md",
         "$rootDir/agents/sceneview/references/cheatsheet.md",
         "$rootDir/agents/sceneview/references/migration.md",
@@ -106,4 +113,6 @@ dependencies {
     // exactly the "add androidx.xr yourself" integration, so the guard needs
     // the same compile classpath the documented user has.
     compileOnly libs.androidx.xr.arcore
+    compileOnly libs.androidx.xr.scenecore
+    compileOnly libs.androidx.xr.compose
 }

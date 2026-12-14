@@ -134,8 +134,25 @@ final class ModelNodeTests: XCTestCase {
 
     func testPlayAnimationAtIndexOutOfBoundsDoesNotCrash() {
         let node = ModelNode(ModelEntity())
-        // Should be a no-op, not crash
-        node.playAnimation(at: 99)
+        for index in [Int.min, -1, node.animationCount, 99, Int.max] {
+            node.playAnimation(at: index)
+        }
+        XCTAssertEqual(node.animationCount, 0)
+    }
+
+    func testInvalidAnimationIndicesOnAnimatedEntityAreNoOps() throws {
+        let animation = try AnimationResource.generate(with: FromToByAnimation<Transform>(
+            name: "Move", from: .identity,
+            to: Transform(translation: SIMD3<Float>(1, 0, 0)), bindTarget: .transform
+        ))
+        let entity = ModelEntity()
+        entity.components.set(AnimationLibraryComponent(animations: ["Move": animation]))
+        let node = ModelNode(entity)
+        XCTAssertEqual(node.animationCount, 1)
+        for index in [Int.min, -1, node.animationCount, Int.max] {
+            node.playAnimation(at: index)
+        }
+        XCTAssertEqual(node.animationNames, ["Move"])
     }
 
     // MARK: - Material properties

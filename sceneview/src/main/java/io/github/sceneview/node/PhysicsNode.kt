@@ -243,22 +243,26 @@ class PhysicsBody(
  * Usage inside a `SceneView { }` block:
  * ```kotlin
  * SceneView(...) {
- *     val sphereNode = remember(engine) { SphereNode(engine, radius = 0.15f) }
- *     PhysicsNode(
- *         node = sphereNode,
- *         restitution = 0.7f,
- *         linearVelocity = Position(x = 0.5f, y = 2f, z = 0f)
- *     )
+ *     var sphereNode by remember { mutableStateOf<io.github.sceneview.node.SphereNode?>(null) }
+ *     SphereNode(radius = 0.15f, apply = { sphereNode = this })
+ *     sphereNode?.let { node ->
+ *         PhysicsNode(
+ *             node = node,
+ *             restitution = 0.7f,
+ *             linearVelocity = Position(x = 0.5f, y = 2f, z = 0f)
+ *         )
+ *     }
  * }
  * ```
  *
- * In AR (`ARSceneView { }`), pair it with a depth collider to bounce off the real world:
+ * In AR (`ARSceneView { }`), pair it with a depth collider to bounce off the real world (qualify
+ * `io.github.sceneview.node.PhysicsNode` inside `ARSceneScope` so `floorProvider` is in scope):
  * ```kotlin
  * ARSceneView(
  *     sessionConfiguration = { _, config -> config.depthMode = Config.DepthMode.AUTOMATIC }
  * ) {
  *     val depthCollider = rememberDepthCollider(refreshIntervalMs = 200L)
- *     PhysicsNode(
+ *     io.github.sceneview.node.PhysicsNode(
  *         node = ballNode,
  *         restitution = 0.7f,
  *         radius = 0.05f,

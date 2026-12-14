@@ -6,6 +6,8 @@
 
 package io.github.sceneview.demo.common.placement
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -137,15 +140,13 @@ data class PlacementModel(
     }
 }
 
-/** Approved showcase models; the concept car is a one-metre maquette, not full size. */
-val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = listOf(
-    PlacementModel(id = "khronos_car_concept", displayName = "Car Concept", assetLocation = "models/khronos_car_concept.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
-    PlacementModel(id = "khronos_sunglasses", displayName = "Sunglasses", assetLocation = "models/khronos_sunglasses.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
-    PlacementModel(id = "khronos_materials_variants_shoe", displayName = "Materials Variants Shoe", assetLocation = "models/khronos_materials_variants_shoe.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
-    PlacementModel(id = "khronos_diffuse_transmission_plant", displayName = "Diffuse Transmission Plant", assetLocation = "models/khronos_diffuse_transmission_plant.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
-    PlacementModel(id = "khronos_chronograph_watch", displayName = "Chronograph Watch", assetLocation = "models/khronos_chronograph_watch.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
-    PlacementModel(id = "phoenix_bird", displayName = "Phoenix", assetLocation = "models/phoenix_bird.glb", realWorldSizeMeters = 1f, sizeIsMeasured = false),
-)
+/** Offline subjects with estimated physical dimensions; Vespa opens the picker. */
+val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = DemoSubjects.arPicker.map { subject ->
+    PlacementModel(
+        id = subject.id, displayName = subject.displayName, assetLocation = subject.assetPath,
+        realWorldSizeMeters = subject.realSizeMetres, sizeIsMeasured = false,
+    )
+}
 
 /**
  * Resolves the Model Viewer's "View in AR" handoff (#3493) — and "Open with SceneView"'s
@@ -369,6 +370,13 @@ internal fun placementThumbnailResFor(model: PlacementModel): Int? =
         .takeIf { model.source == PlacementModelSource.Bundled && !it.startsWith("file://") }
         ?.let { ModelThumbnails.resourceFor(it.substringAfterLast('/').substringBeforeLast('.')) }
 
+/** Display-only compensation for extra whitespace in a bundled picker thumbnail. */
+internal fun placementThumbnailScaleFor(assetSlug: String): Float =
+    when (assetSlug) {
+        "dji_mavic_3_v2" -> 1.6f
+        else -> 1f
+    }
+
 /** Only this row's bundled asset may be rendered; a streamed fallback pictures another model. */
 internal fun placementThumbnailAssetFor(model: PlacementModel): String? =
     model.assetLocation.takeIf {
@@ -421,6 +429,7 @@ internal fun PlacementModelCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(PICKER_CARD_MEDIA_HEIGHT)
+                    .clip(RoundedCornerShape(SceneViewTokens.Radius.sm))
                     .background(
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                         shape = RoundedCornerShape(SceneViewTokens.Radius.sm),
@@ -456,14 +465,30 @@ internal fun PlacementModelCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(PICKER_CARD_MEDIA_HEIGHT)
-                            .clip(RoundedCornerShape(SceneViewTokens.Radius.sm)),
+                            .graphicsLayer {
+                                val scale = placementThumbnailScaleFor(
+                                    model.assetLocation.substringAfterLast('/').substringBeforeLast('.'),
+                                )
+                                scaleX = scale
+                                scaleY = scale
+                            },
                     )
                 } else if (rendered is ModelThumbnailState.Ready) {
+                    // The Mavic has no bundled picture: its live snapshot needs the same scale.
                     Image(
                         bitmap = rendered.bitmap,
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().height(PICKER_CARD_MEDIA_HEIGHT),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(PICKER_CARD_MEDIA_HEIGHT)
+                            .graphicsLayer {
+                                val scale = placementThumbnailScaleFor(
+                                    model.assetLocation.substringAfterLast('/').substringBeforeLast('.'),
+                                )
+                                scaleX = scale
+                                scaleY = scale
+                            },
                     )
                 } else {
                     PlacementGlyph()

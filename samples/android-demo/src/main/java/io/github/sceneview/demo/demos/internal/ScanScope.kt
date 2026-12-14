@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
+
 /*
  * What a 3D Scan captures (#4647): one object, one room, or a whole home scanned room by room in
  * one session. The choice is asked first, remembered, and every part of the capture that depends
@@ -175,43 +178,44 @@ data class HomeScan(val rooms: List<HomeRoom> = emptyList(), val id: Int = 0) {
 data class HomeRoom(val number: Int, val id: String?, val title: String, val survey: RoomSurvey?)
 
 /** The words of the scope choice and of each scope's capture, pure so a test holds them. */
-object ScanScopeCopy {
-    const val CHOOSER_TITLE = "What are you scanning?"
-    const val CHOOSER_BODY = "The guidance and the 3D result are set for what you pick."
+class ScanScopeCopy(private val strings: DemoStrings) {
+    private val scanCopy get() = ScanCopy(strings)
+
+    val CHOOSER_TITLE: String get() = strings.get(R.string.ui_what_are_you_scanning)
+    val CHOOSER_BODY: String get() = strings.get(R.string.ui_the_guidance_and_the_3d_result_are_set_for_what_you_pick)
 
     fun title(scope: ScanScope): String = when (scope) {
-        ScanScope.Object -> "An object"
-        ScanScope.Space -> "A cupboard or shelf"
-        ScanScope.Room -> "A room"
-        ScanScope.Home -> "A whole home"
-        ScanScope.Area -> "An outdoor area"
+        ScanScope.Object -> strings.get(R.string.ui_an_object)
+        ScanScope.Space -> strings.get(R.string.ui_a_cupboard_or_shelf)
+        ScanScope.Room -> strings.get(R.string.ui_a_room)
+        ScanScope.Home -> strings.get(R.string.ui_a_whole_home)
+        ScanScope.Area -> strings.get(R.string.ui_an_outdoor_area)
     }
 
     fun detail(scope: ScanScope): String = when (scope) {
-        ScanScope.Object -> "One item, from 30 cm to 1.5 m away."
-        ScanScope.Space -> "Its inside, to see what fits in it."
-        ScanScope.Room -> "Floor, walls and the details inside."
-        ScanScope.Home -> "Add rooms one at a time."
-        ScanScope.Area -> "A garden, a yard or a terrace."
+        ScanScope.Object -> strings.get(R.string.ui_one_item_from_30_cm_to_1_5_m_away)
+        ScanScope.Space -> strings.get(R.string.ui_its_inside_to_see_what_fits_in_it)
+        ScanScope.Room -> strings.get(R.string.ui_floor_walls_and_the_details_inside)
+        ScanScope.Home -> strings.get(R.string.ui_add_rooms_one_at_a_time)
+        ScanScope.Area -> strings.get(R.string.ui_a_garden_a_yard_or_a_terrace)
     }
 
     /** How the scan goes, and what it gives: what a tradesperson needs to know before starting. */
     fun how(scope: ScanScope): String = when (scope) {
-        ScanScope.Object -> "Walk around it at arm's length. Anything further than 1.5 m is left out."
-        ScanScope.Space -> "Stand in front of its opening and film the inside. You get its inside measurements and the biggest box " +
-            "that fits. A niche, a gap or a car boot works too."
-        ScanScope.Room -> "Walk along the walls. You get a 3D model and a floor plan with measurements."
-        ScanScope.Home -> "Finish a room, then start the next. You get a plan of each room and the total."
-        ScanScope.Area -> "Walk slowly across it. You get a 3D model and a map of the ground."
+        ScanScope.Object -> strings.get(R.string.ui_walk_around_it_at_arm_s_length_anything_further_than_1_5_m_is_lef)
+        ScanScope.Space -> strings.get(R.string.ui_stand_in_front_of_its_opening_and_film_the_inside_you_get_its_ins)
+        ScanScope.Room -> strings.get(R.string.ui_walk_along_the_walls_you_get_a_3d_model_and_a_floor_plan_with_mea)
+        ScanScope.Home -> strings.get(R.string.ui_finish_a_room_then_start_the_next_you_get_a_plan_of_each_room_and)
+        ScanScope.Area -> strings.get(R.string.ui_walk_slowly_across_it_you_get_a_3d_model_and_a_map_of_the_ground)
     }
 
     /** The chooser's primary action. */
     fun start(scope: ScanScope): String = when (scope) {
-        ScanScope.Object -> "Scan an object"
-        ScanScope.Space -> "Scan a cupboard or shelf"
-        ScanScope.Room -> "Scan a room"
-        ScanScope.Home -> "Scan your home"
-        ScanScope.Area -> "Scan an area"
+        ScanScope.Object -> strings.get(R.string.ui_scan_an_object)
+        ScanScope.Space -> strings.get(R.string.ui_scan_a_cupboard_or_shelf)
+        ScanScope.Room -> strings.get(R.string.ui_scan_a_room)
+        ScanScope.Home -> strings.get(R.string.ui_scan_your_home)
+        ScanScope.Area -> strings.get(R.string.ui_scan_an_area)
     }
 
     /**
@@ -219,34 +223,34 @@ object ScanScopeCopy {
      * called what it was chosen as: "Space" names nothing a first scan knows.
      */
     fun label(scope: ScanScope, roomNumber: Int): String = when (scope) {
-        ScanScope.Object -> "Object"
-        ScanScope.Space -> "Cupboard or shelf"
-        ScanScope.Room -> "Room"
-        ScanScope.Home -> "Room $roomNumber"
-        ScanScope.Area -> "Area"
+        ScanScope.Object -> strings.get(R.string.demo_ar_measure_mode_object)
+        ScanScope.Space -> strings.get(R.string.ui_cupboard_or_shelf)
+        ScanScope.Room -> strings.get(R.string.demo_ar_measure_mode_room)
+        ScanScope.Home -> strings.get(R.string.ui_room_1_s , roomNumber)
+        ScanScope.Area -> strings.get(R.string.ui_area)
     }
 
     /** The name a capture is kept under: `Object · Oct 19, 3:12 PM`, `Room 2 · Oct 19, 3:12 PM`, `Area · …`. */
-    fun sessionTitle(scope: ScanScope, roomNumber: Int, date: String): String = "${label(scope, roomNumber)} · $date"
+    fun sessionTitle(scope: ScanScope, roomNumber: Int, date: String): String = strings.get(R.string.demo_ar_rerun_plan_heading , label(scope, roomNumber), date)
 
     /** The coaching line while nothing else needs saying. */
     fun scanning(scope: ScanScope): String = when (scope) {
-        ScanScope.Object -> "Circle the object slowly, at arm's length"
-        ScanScope.Space -> "Film the inside slowly: the back, the sides, the bottom and the top"
-        ScanScope.Room, ScanScope.Home -> "Walk slowly along the walls, with some floor in view"
-        ScanScope.Area -> "Walk slowly, with the ground in view"
+        ScanScope.Object -> strings.get(R.string.ui_circle_the_object_slowly_at_arm_s_length)
+        ScanScope.Space -> strings.get(R.string.ui_film_the_inside_slowly_the_back_the_sides_the_bottom_and_the_top)
+        ScanScope.Room, ScanScope.Home -> strings.get(R.string.ui_walk_slowly_along_the_walls_with_some_floor_in_view)
+        ScanScope.Area -> strings.get(R.string.ui_walk_slowly_with_the_ground_in_view)
     }
 
     /** The coaching line when the last seconds added nothing. */
     fun nothingNew(scope: ScanScope): String = when (scope) {
-        ScanScope.Object -> "Point at the object, 30 cm to 1.5 m away"
-        ScanScope.Space -> "Point inside it, 30 cm to 1.5 m away"
-        ScanScope.Room, ScanScope.Home -> ScanCopy.COACH_NOTHING_NEW
-        ScanScope.Area -> "Point at the ground or what stands on it, 1 to 3 m away"
+        ScanScope.Object -> strings.get(R.string.ui_point_at_the_object_30_cm_to_1_5_m_away)
+        ScanScope.Space -> strings.get(R.string.ui_point_inside_it_30_cm_to_1_5_m_away)
+        ScanScope.Room, ScanScope.Home -> scanCopy.COACH_NOTHING_NEW
+        ScanScope.Area -> strings.get(R.string.ui_point_at_the_ground_or_what_stands_on_it_1_to_3_m_away)
     }
 
     /**
-     * The capture's coaching [line] ([ScanCopy.coaching]) in [scope]'s words: its two guidance
+     * The capture's coaching [line] ([scanCopy.coaching]) in [scope]'s words: its two guidance
      * lines follow what is scanned, and a home paused before room [nextRoom] says how to get there.
      * A room's scan given the [walls] it recognised guides from wall to wall instead: [done] once
      * they close the room, else the [guide]'s turn and distance to the next gap ([ScanGuide.cue]),
@@ -271,46 +275,45 @@ object ScanScopeCopy {
         val found = walls ?: -1
         val rooms = found >= 0 && scope.hasFloorPlan
         return when {
-            nextRoom != null && nextRoom > 1 && line == ScanCopy.COACH_PAUSED -> between(nextRoom - 1, nextRoom)
+            nextRoom != null && nextRoom > 1 && line == scanCopy.COACH_PAUSED -> between(nextRoom - 1, nextRoom)
             // Fix now leads to its part, whatever the walls say (the room may be closed already).
-            line == ScanCopy.COACH_SCANNING && guide?.fix == true -> ScanCopy.guideHint(guide)
+            line == scanCopy.COACH_SCANNING && guide?.fix == true -> scanCopy.guideHint(guide)
             // Walls closed over a floor the map still hatches: the floor is what is left (QA-11).
-            rooms && done && line in DONE_OVER -> if (floorLeft) ScanCopy.FLOOR_LEFT else ScanCopy.ROOM_DONE
-            line == ScanCopy.COACH_SCANNING && rooms && wallToFinish -> ScanCopy.WALL_TO_FINISH
-            line == ScanCopy.COACH_SCANNING && rooms && guide != null && found >= 1 -> ScanCopy.guideHint(guide)
-            line == ScanCopy.COACH_SCANNING && rooms -> ScanCopy.wallGuide(found)
-            line == ScanCopy.COACH_SCANNING -> scanning(scope)
-            line == ScanCopy.COACH_NOTHING_NEW && rooms && found < ScanGuide.ROOM_WALLS ->
-                if (facingWall) ScanCopy.COACH_BLANK_WALL else ScanCopy.COACH_FACE_WALLS
-            line == ScanCopy.COACH_NOTHING_NEW -> nothingNew(scope)
+            rooms && done && line in DONE_OVER -> if (floorLeft) scanCopy.FLOOR_LEFT else scanCopy.ROOM_DONE
+            line == scanCopy.COACH_SCANNING && rooms && wallToFinish -> scanCopy.WALL_TO_FINISH
+            line == scanCopy.COACH_SCANNING && rooms && guide != null && found >= 1 -> scanCopy.guideHint(guide)
+            line == scanCopy.COACH_SCANNING && rooms -> scanCopy.wallGuide(found)
+            line == scanCopy.COACH_SCANNING -> scanning(scope)
+            line == scanCopy.COACH_NOTHING_NEW && rooms && found < ScanGuide.ROOM_WALLS ->
+                if (facingWall) scanCopy.COACH_BLANK_WALL else scanCopy.COACH_FACE_WALLS
+            line == scanCopy.COACH_NOTHING_NEW -> nothingNew(scope)
             else -> line
         }
     }
 
     /** The lines a complete room speaks over: nothing is wrong, there is just nothing left to add. */
-    private val DONE_OVER = setOf(ScanCopy.COACH_SCANNING, ScanCopy.COACH_STILL, ScanCopy.COACH_NOTHING_NEW)
+    private val DONE_OVER = setOf(scanCopy.COACH_SCANNING, scanCopy.COACH_STILL, scanCopy.COACH_NOTHING_NEW)
 
     // Whole home (#4647): the room's review, the pause between rooms, and the summary.
-    const val NEXT_ROOM = "Next room"
-    const val SAVE_AND_FINISH = "Save and finish"
-    const val FINISH_HOME = "Finish"
-    const val START_ROOM = "Start"
-    const val HOME_TITLE = "Your home"
-    const val SCAN_ANOTHER_ROOM = "Scan another room"
-    const val OPEN_PLAN = "Open plan"
-    const val MEASURING = "Measuring…"
+    val NEXT_ROOM: String get() = strings.get(R.string.scan_capture_next_room)
+    val SAVE_AND_FINISH: String get() = strings.get(R.string.ui_save_and_finish)
+    val FINISH_HOME: String get() = strings.get(R.string.scan_capture_finish_short)
+    val START_ROOM: String get() = strings.get(R.string.ui_start)
+    val HOME_TITLE: String get() = strings.get(R.string.ui_your_home)
+    val SCAN_ANOTHER_ROOM: String get() = strings.get(R.string.ui_scan_another_room)
+    val OPEN_PLAN: String get() = strings.get(R.string.ui_open_plan)
+    val MEASURING: String get() = strings.get(R.string.ui_measuring)
 
     /** `Review Room 2`. */
-    fun reviewTitle(roomNumber: Int): String = "Review Room $roomNumber"
+    fun reviewTitle(roomNumber: Int): String = strings.get(R.string.ui_review_room_1_s , roomNumber)
 
-    const val REVIEW_DETAIL =
-        "Save this room and go on to the next one, or save and finish to see the plan of every room."
-    const val EMPTY_DETAIL = "Scan this room, or finish with the rooms already saved."
+    val REVIEW_DETAIL: String get() = strings.get(R.string.ui_save_this_room_and_go_on_to_the_next_one_or_save_and_finish_to_se)
+    val EMPTY_DETAIL: String get() = strings.get(R.string.ui_scan_this_room_or_finish_with_the_rooms_already_saved)
 
     /** Between two rooms: the capture waits, paused, while the phone is carried to the next one. */
     fun between(saved: Int, next: Int): String =
-        "Room $saved saved. Walk to Room $next, then tap Start. Nothing is captured on the way."
+        strings.get(R.string.ui_room_1_s_saved_walk_to_room_2_s_then_tap_start_nothing_is_capture , saved, next)
 
     /** `2 rooms` under the summary's title. */
-    fun roomCount(count: Int): String = "$count ${ScanCopy.label(count, "room", "rooms")}"
+    fun roomCount(count: Int): String = strings.get(R.string.ui_1_s_2_s_2 , count, scanCopy.label(count, strings.get(R.string.ui_room), strings.get(R.string.ui_rooms)))
 }

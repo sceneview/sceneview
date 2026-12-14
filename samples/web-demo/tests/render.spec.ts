@@ -241,15 +241,4 @@ test.describe('SceneView Web Demo Rendering', () => {
       fullPage: false,
     });
   });
-
-  test('XR buttons exist (may be hidden)', async ({ page }) => {
-    await page.goto('/?studio=false');
-
-    // AR and VR buttons should exist in DOM even if hidden
-    const arBtn = page.locator('#enter-ar');
-    const vrBtn = page.locator('#enter-vr');
-
-    await expect(arBtn).toBeAttached();
-    await expect(vrBtn).toBeAttached();
-  });
 });

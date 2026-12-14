@@ -35,7 +35,7 @@ All code generated or suggested by this Service is provided for **informational 
 
 IN NO EVENT SHALL THOMAS GORISSE, SCENEVIEW, OR ANY CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL, OR EXEMPLARY DAMAGES (INCLUDING BUT NOT LIMITED TO PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES, LOSS OF USE, DATA, OR PROFITS, OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SERVICE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-**Maximum liability:** In no event shall the total aggregate liability exceed the amount paid by you to Thomas Gorisse for the Service in the twelve (12) months preceding the claim, or EUR 0 (zero) if no payment was made.
+**Maximum liability:** The Service is free. To the extent permitted by applicable law, the total aggregate liability of Thomas Gorisse, SceneView and its contributors is limited to EUR 0 (zero).
 
 ## 6. Not Professional Advice
 

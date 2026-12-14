@@ -245,6 +245,11 @@ public object CollaborativeWireFormat {
     /**
      * Parses one JSON-lines string into a [CollaborativeMessage].
      *
+     * Never throws, whatever the line holds: it comes from an untrusted peer.
+     * A vector component that is not a finite number (`NaN`, `Infinity`, an
+     * overflowing exponent) and a malformed `\uXXXX` escape both drop the
+     * whole message.
+     *
      * Returns `null` for blank lines or for any line we don't recognise —
      * callers should silently ignore those and keep reading, so a future
      * message-type addition never crashes an older peer. Hand-parsed (no JSON
@@ -256,10 +261,7 @@ public object CollaborativeWireFormat {
         val type = stringField(trimmed, "type") ?: return null
         val peer = stringField(trimmed, "peer") ?: return null
         return when (type) {
-            TYPE_HELLO -> CollaborativeMessage.Hello(
-                peerId = peer,
-                displayName = stringField(trimmed, "name") ?: peer,
-            )
+            TYPE_HELLO -> parseHello(trimmed, peer)
             TYPE_BYE -> CollaborativeMessage.Bye(peerId = peer)
             TYPE_ANCHOR -> parseAnchor(trimmed, peer)
             TYPE_POSE -> parsePose(trimmed, peer)
@@ -269,13 +271,25 @@ public object CollaborativeWireFormat {
         }
     }
 
+    private fun parseHello(line: String, peer: String): CollaborativeMessage? {
+        // No name at all falls back to the peer id. A name that is there but
+        // unreadable (a malformed escape, no closing quote) is a bad line.
+        val name = if (hasField(line, "name")) {
+            stringField(line, "name") ?: return null
+        } else {
+            peer
+        }
+        return CollaborativeMessage.Hello(peerId = peer, displayName = name)
+    }
+
     private fun parseAnchor(line: String, peer: String): CollaborativeMessage? {
         val id = stringField(line, "id") ?: return null
-        return CollaborativeMessage.SharedAnchor(
-            peerId = peer,
-            cloudAnchorId = id,
-            name = stringField(line, "name") ?: id,
-        )
+        val name = if (hasField(line, "name")) {
+            stringField(line, "name") ?: return null
+        } else {
+            id
+        }
+        return CollaborativeMessage.SharedAnchor(peerId = peer, cloudAnchorId = id, name = name)
     }
 
     private fun parsePose(line: String, peer: String): CollaborativeMessage? {
@@ -397,8 +411,10 @@ public object CollaborativeWireFormat {
                     'r' -> sb.append('\r')
                     't' -> sb.append('\t')
                     'u' -> {
-                        if (i + 5 >= line.length) return null
-                        sb.append(line.substring(i + 2, i + 6).toInt(16).toChar())
+                        // Four hex digits or nothing: the line comes from
+                        // an untrusted peer, so a short or non-hex escape
+                        // drops the message instead of throwing.
+                        sb.append(unicodeEscape(line, i + 2) ?: return null)
                         i += 4
                     }
                     else -> sb.append(next)
@@ -411,6 +427,21 @@ public object CollaborativeWireFormat {
             i++
         }
         return null
+    }
+
+    /**
+     * Decodes the four hex digits of a `\uXXXX` escape starting at [from], or
+     * `null` if the line ends first or any of the four is not a hex digit.
+     */
+    private fun unicodeEscape(line: String, from: Int): Char? {
+        if (from < 0 || from + 4 > line.length) return null
+        var code = 0
+        for (k in from until from + 4) {
+            val digit = Character.digit(line[k], 16)
+            if (digit < 0) return null
+            code = code * 16 + digit
+        }
+        return code.toChar()
     }
 
     /** `true` if the line carries a field called [name], whatever its value. */
@@ -466,7 +497,10 @@ public object CollaborativeWireFormat {
         if (parts.size > MAX_VEC_COMPONENTS) return null
         val out = FloatArray(parts.size)
         for (i in parts.indices) {
-            out[i] = parts[i].trim().toFloatOrNull() ?: return null
+            // `toFloatOrNull` reads "NaN" and "Infinity", and overflows a
+            // value like 1e40 to infinity. A non-finite pose or scale would
+            // poison every transform built from it: drop the whole message.
+            out[i] = parts[i].trim().toFloatOrNull()?.takeIf { it.isFinite() } ?: return null
         }
         return out
     }

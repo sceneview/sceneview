@@ -137,8 +137,7 @@ export { expect };
  * The injection is best-effort: if IWER fails to load (e.g. CI sandbox blocked
  * the install or the package was hoisted to a node_modules path that
  * `require.resolve` can't find), the helper logs a warning and the test
- * continues — the DOM-presence assertions on `#enter-ar` / `#enter-vr` still
- * run, mirroring the soft-skip pattern of `screencast`.
+ * continues, mirroring the soft-skip pattern of `screencast`.
  *
  * Best-effort caveat (parity with the Android record/replay docs in
  * `arsceneview/`): IWER is not a real headset. It validates wire-level WebXR
@@ -225,9 +224,8 @@ export interface XrSessionRun {
  *
  * What it does, inside the page context:
  *  1. Confirms IWER mocked `navigator.xr` and the mode is supported.
- *  2. Calls `navigator.xr.requestSession(mode, ...)` — exactly what the demo's
- *     `#enter-ar` / `#enter-vr` handler does (`requiredFeatures: ['hit-test']`
- *     for AR) — and waits for it to resolve.
+ *  2. Calls `navigator.xr.requestSession(mode, ...)` — with the usual options
+ *     (`requiredFeatures: ['hit-test']` for AR) — and waits for it to resolve.
  *  3. Pumps a handful of `session.requestAnimationFrame` callbacks so the
  *     session's XR frame loop actually runs (catches a frame-loop throw).
  *  4. Nudges the emulated device pose / first controller so input plumbing is
@@ -278,7 +276,7 @@ export async function driveWebXrSession(
       return result;
     }
 
-    // Same option shape the demo's #enter-ar handler uses.
+    // The usual immersive-ar option shape.
     const opts = sessionMode === 'immersive-ar'
       ? { requiredFeatures: ['hit-test'] }
       : {};
@@ -298,7 +296,7 @@ export async function driveWebXrSession(
     // The session's frame loop only pumps once a baseLayer is attached via
     // `updateRenderState` — IWER's XRSession bails its device-frame callback
     // while `renderState.baseLayer === null`. A real WebXR app wires its own
-    // GL context here; the demo's #enter-ar handler does not, so this helper
+    // GL context here; the demo has no XR renderer, so this helper
     // attaches a throwaway `XRWebGLLayer` over an offscreen WebGL context so
     // the frame loop runs and `requestAnimationFrame` callbacks actually fire.
     try {

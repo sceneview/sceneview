@@ -360,6 +360,14 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tail -300 || true
 
+      # The `tail -300` above drops the first failures of a full run, so the
+      # log said "1 failure" without naming it (#5510). Read the names and
+      # messages from the result bundle instead. Still non-blocking: each one
+      # becomes a warning annotation and a line of the job summary.
+      - name: List failing UI tests
+        if: always()
+        run: python3 .github/scripts/xcresult_failures.py samples/ios-demo/TestResults.xcresult "iOS UI tests"
+
       - name: Extract screenshot PNGs from xcresult
         if: always()
         working-directory: samples/ios-demo

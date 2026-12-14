@@ -54,10 +54,10 @@ class PreparePlayGateTest {
     }
 
     @Test
-    fun `cancelPendingPlay clears a deferred play request`() {
+    fun `cancelPlay clears a deferred play request`() {
         val gate = PreparePlayGate()
         gate.requestPlay()
-        gate.cancelPendingPlay()
+        gate.cancelPlay()
         assertFalse(
             "pause()/stop() before prepared must cancel the deferred play",
             gate.markPrepared()
@@ -65,10 +65,10 @@ class PreparePlayGateTest {
     }
 
     @Test
-    fun `cancelPendingPlay does not affect the prepared flag`() {
+    fun `cancelPlay does not affect the prepared flag`() {
         val gate = PreparePlayGate()
         gate.markPrepared()
-        gate.cancelPendingPlay()
+        gate.cancelPlay()
         assertTrue(gate.isPrepared)
     }
 

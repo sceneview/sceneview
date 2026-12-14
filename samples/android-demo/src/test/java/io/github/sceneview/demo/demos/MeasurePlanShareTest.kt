@@ -118,7 +118,7 @@ class MeasurePlanShareTest {
     @Test
     fun `French plan's shared text names its door on its wall and the net wall area (#4783)`() {
         val lines = sharedText().lines()
-        assertTrue(lines.toString(), "Door · Wall B: 0,90 m × 2,10 m" in lines)
-        assertTrue(lines.toString(), "Net wall area: 33,1 m²" in lines)
+        assertTrue(lines.toString(), "Porte · Mur B: 0,90 m × 2,10 m" in lines)
+        assertTrue(lines.toString(), "Surface nette des murs: 33,1 m²" in lines)
     }
 }

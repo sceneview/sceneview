@@ -13,10 +13,12 @@ import kotlin.js.Promise
  * Entry point for the SceneView Web library.
  *
  * Registers the SceneView API on `window.sceneview` so it can be used
- * from plain JavaScript after loading via `<script>` tag.
+ * from plain JavaScript after loading via `<script>` tag. Filament.js is not
+ * bundled: its script must come first.
  *
  * Usage:
  * ```html
+ * <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
  * <script src="sceneview-web.js"></script>
  * <script>
  *   sceneview.createViewer("canvas").then(sv => sv.loadModel("model.glb"));
@@ -46,7 +48,10 @@ fun main() {
     // plain JS callsites match the Kotlin / Swift APIs 1:1.
     api["haptic"] = io.github.sceneview.web.haptic.SceneViewHaptic()
 
-    js("window")["sceneview"] = api
+    // `globalThis`, not `window`: in a page they are the same object, but the npm entry
+    // point (`npm/index.js`) also loads this bundle where there is no `window` — Node, a
+    // bundler's server-side pass — and re-exports this registry as named exports.
+    js("globalThis")["sceneview"] = api
 
     console.log("SceneView Web v$SCENEVIEW_VERSION loaded")
 }
@@ -75,18 +80,24 @@ fun jsCreateViewerFull(
     return createViewerImpl(canvasId, autoRotate, cameraControls, cameraX, cameraY, cameraZ, fov, lightIntensity)
 }
 
-fun jsModelViewer(canvasId: String, modelUrl: String): Promise<SceneViewJS> {
-    return createViewerImpl(canvasId, autoRotate = true, cameraControls = true).then { viewer ->
-        viewer.loadModel(modelUrl)
-        viewer
-    }
-}
+/**
+ * Resolves with the viewer once its initial model and resources have loaded.
+ * A failed model load rejects with the same error as `loadModel`. Its `viewer` can retry or be disposed.
+ */
+fun jsModelViewer(canvasId: String, modelUrl: String): Promise<SceneViewJS> =
+    jsModelViewerAutoRotate(canvasId, modelUrl, autoRotate = true)
 
+/** Like [jsModelViewer], with explicit auto-rotation. */
 fun jsModelViewerAutoRotate(canvasId: String, modelUrl: String, autoRotate: Boolean): Promise<SceneViewJS> {
     return createViewerImpl(canvasId, autoRotate = autoRotate, cameraControls = true).then { viewer ->
-        viewer.loadModel(modelUrl)
-        viewer
-    }
+        viewer.loadModel(modelUrl).then(
+            onFulfilled = { viewer },
+            onRejected = { error ->
+                error.asDynamic().viewer = viewer
+                throw error
+            },
+        )
+    }.unsafeCast<Promise<SceneViewJS>>() // JavaScript then adopts the load promise.
 }
 
 /**
@@ -94,6 +105,7 @@ fun jsModelViewerAutoRotate(canvasId: String, modelUrl: String, autoRotate: Bool
  *
  * Accepts an `ArrayBuffer` or any `ArrayBufferView` (`Uint8Array`, the `Int8Array` a
  * `File.arrayBuffer()` gives you once viewed, …). Returns `false` for anything else, never throws.
+ * Detection only checks for the model part. [jsThreeMfToGlb] also checks its uncompressed size.
  */
 fun jsIsThreeMf(bytes: dynamic): Boolean =
     asArrayBuffer(bytes)?.let { ThreeMfConverter.isThreeMf(it) } ?: false
@@ -102,9 +114,9 @@ fun jsIsThreeMf(bytes: dynamic): Boolean =
  * Converts a 3MF to a self-contained GLB — metres, Y-up, flat-shaded, one material per 3MF colour
  * — and returns it as a `Uint8Array` (#3482).
  *
- * Accepts an `ArrayBuffer` or any `ArrayBufferView`. **Throws** when [bytes] is not a readable 3MF,
- * so a caller can tell "not a 3MF" from "a broken 3MF"; use [jsIsThreeMf] first to branch without
- * an exception.
+ * Accepts an `ArrayBuffer` or any `ArrayBufferView`. Throws for an unreadable 3MF or a model
+ * part larger than 128 MiB after decompression, regardless of the downloaded archive size.
+ * Handle conversion errors even if [jsIsThreeMf] returned `true`. It only detects the model part.
  */
 fun jsThreeMfToGlb(bytes: dynamic): Uint8Array {
     val buffer = asArrayBuffer(bytes)
