@@ -32,6 +32,7 @@ import io.github.sceneview.demo.common.placement.BUNDLED_PLACEMENT_MODELS
 import io.github.sceneview.demo.common.placement.PlacementChooserScreen
 import io.github.sceneview.demo.common.placement.OPENED_FILE_PLACEMENT_ROW_ID
 import io.github.sceneview.demo.common.placement.PlacementFlowPhase
+import io.github.sceneview.demo.common.placement.PlacementHandoff
 import io.github.sceneview.demo.common.placement.PlacementModel
 import io.github.sceneview.demo.common.placement.PlacementModelSource
 import io.github.sceneview.demo.common.placement.PlacementBackAction
@@ -41,7 +42,7 @@ import io.github.sceneview.demo.common.placement.placementBackAction
 import io.github.sceneview.demo.common.placement.rememberPlacementFlowState
 import io.github.sceneview.demo.common.placement.rememberPlacementPickerState
 import io.github.sceneview.demo.common.placement.rememberTapToPlaceState
-import io.github.sceneview.demo.common.placement.resolveRequestedExtraPlacementRow
+import io.github.sceneview.demo.common.placement.placementRow
 import io.github.sceneview.demo.sketchfab.AssetSourceProbe
 import io.github.sceneview.demo.sketchfab.SampleAssets
 import io.github.sceneview.demo.sketchfab.SketchfabAssetResolver
@@ -108,13 +109,10 @@ import java.util.concurrent.ConcurrentHashMap
  * session with a generation ticket — the #2476 invariant, with a single call site.
  */
 @Composable
-fun ARPlacementDemo(onBack: () -> Unit, modelHandoff: Boolean = false) {
+internal fun ARPlacementDemo(onBack: () -> Unit, handoff: PlacementHandoff? = null) {
     val context = LocalContext.current
     val sampleId = io.github.sceneview.demo.telemetry.LocalSampleId.current
 
-    // Phase holder. Saveable, so a rotation in the camera does not dump the user back onto
-    // the chooser.
-    val flow = rememberPlacementFlowState(PlacementFlowPhase.CHOOSING)
     var wallMode by androidx.compose.runtime.saveable.rememberSaveable {
         mutableStateOf(DemoSettings.consumeInitialTab() == 1)
     }
@@ -129,53 +127,24 @@ fun ARPlacementDemo(onBack: () -> Unit, modelHandoff: Boolean = false) {
         rememberTapToPlaceState().also { it.controller.allowsOffPolygonFloorDrag = true }
     }
 
-    // Canonical picker selection, shared with the AR View tab's implementation and with the
-    // in-AR sheet — one selection, two surfaces, so they cannot disagree.
-    //
-    // The Model Viewer's "View in AR" handoff passes the model it was showing as the `model`
-    // route argument (an asset path or its bare file stem); when it names a bundled row that
-    // row is armed instead of the catalogue's first. The handoff arrives having already
-    // answered "what are we placing?", so it skips the chooser and opens the camera — which
-    // is the same contract, reached from a different door.
-    val requestedModel = remember { DemoSettings.requestedModel.also { DemoSettings.requestedModel = null } }
-    val requestedDisplayName = remember(requestedModel) {
-        DemoSettings.requestedModelDisplayName.also { DemoSettings.requestedModelDisplayName = null }
-    }
-    val firstTry = modelHandoff || requestedModel != null
-
-    // The handoff must win even when the model it names is outside the curated catalogue —
-    // notably the Model Viewer's Damaged Helmet, deliberately left out of
-    // [BUNDLED_PLACEMENT_MODELS] by #2023 ("a helmet hovering over a floor reads as a test
-    // payload"). That curation is a rule about what the CHOOSER offers a fresh visitor, not
-    // a veto over an explicit "take me to AR with THIS model" request (#3493) — before this,
-    // an uncatalogued model silently produced no [requestedRow] below, so [flow.enterAr]
-    // never fired and the user landed on the picker instead of the camera.
-    //
-    // "Open with SceneView" (#3482) is the special case of this: the handoff may name a file
-    // the user opened rather than any bundled asset — a `file://` path staged by
-    // `OpenedModelIntent`. Both cases become a row of its own, first in the picker; the opened
-    // file additionally carries the real-world size the viewer measured on the loaded model —
-    // the whole point for a 3MF, which carries true manufacturing size, so a 60 mm print has
-    // to arrive in the room as 60 mm rather than as the catalogue's default.
-    val requestedExtraRow = remember(requestedModel) {
-        resolveRequestedExtraPlacementRow(
-            requestedModel = requestedModel,
-            requestedDisplayName = requestedDisplayName,
-            openedDisplayName = DemoSettings.openedModelDisplayName,
-            openedSizeMeters = DemoSettings.openedModelSizeMeters,
-        )
-    }
-    val requestedRow = remember(requestedModel) {
-        requestedExtraRow ?: BUNDLED_PLACEMENT_MODELS.firstOrNull { model ->
-            model.assetLocation == requestedModel ||
-                model.assetLocation.substringAfterLast('/').substringBeforeLast('.') == requestedModel
+    // A handoff can name a curated model, another bundled asset or a local file.
+    // Replace a matching row in place so re-arming it keeps its original colourway.
+    val firstTry = handoff != null
+    val requestedRow = remember(handoff) { handoff?.placementRow() }
+    val bundledModels = remember(requestedRow) {
+        when {
+            requestedRow == null -> BUNDLED_PLACEMENT_MODELS
+            BUNDLED_PLACEMENT_MODELS.none { it.id == requestedRow.id } ->
+                listOf(requestedRow) + BUNDLED_PLACEMENT_MODELS
+            else -> BUNDLED_PLACEMENT_MODELS.map { if (it.id == requestedRow.id) requestedRow else it }
         }
     }
-    // Only a handoff preselects a row. A null choice lets Floor and Wall use their own defaults.
+    // A resolved handoff goes straight to the camera. Otherwise the showroom opens
+    // without an explicit choice so Floor and Wall can each show their own default.
+    val flow = rememberPlacementFlowState(
+        if (requestedRow != null) PlacementFlowPhase.PLACING else PlacementFlowPhase.CHOOSING,
+    )
     val picker = rememberPlacementPickerState(requestedRow?.id)
-    LaunchedEffect(requestedRow) {
-        if (requestedRow != null) flow.enterAr()
-    }
 
     // ARCore availability, for the chooser's CTA. Resolved here rather than inside the
     // chooser so the probe is not restarted every time the user swaps a model.
@@ -230,15 +199,13 @@ fun ARPlacementDemo(onBack: () -> Unit, modelHandoff: Boolean = false) {
         value = StreamedPlacementThumbnails.resolve(SketchfabService.getInstance(context), placementSlugs)
     }
 
-    // The catalogue the picker offers. A streamed row that has not landed yet carries its
-    // OWN bundled fallback as `assetLocation` (never null), so a tap during the download
-    // places that slug's stand-in rather than nothing — and the row is flagged `pending`
-    // so the bar and the card both say "Streaming …" instead of lying about it.
+    // Pending rows wait for resolution. The resolver can itself return a staged
+    // substitute when offline, so mark that file even after the download finishes.
     val models: List<PlacementModel> = remember(
         placementSlugs,
         armedSlug,
         armedFile,
-        requestedExtraRow,
+        bundledModels,
         streamedThumbnails,
     ) {
         // A streamed row joins the catalogue once its own picture is known (or it is the armed
@@ -247,7 +214,7 @@ fun ARPlacementDemo(onBack: () -> Unit, modelHandoff: Boolean = false) {
         val shownSlugs = placementSlugs.filter { slug ->
             streamedThumbnails[slug.uid] != null || slug.uid == armedSlug?.uid
         }
-        listOfNotNull(requestedExtraRow) + BUNDLED_PLACEMENT_MODELS + shownSlugs.map { slug ->
+        bundledModels + shownSlugs.map { slug ->
             val isArmed = slug.uid == armedSlug?.uid
             PlacementModel(
                 id = streamedModelId(slug),
@@ -265,6 +232,7 @@ fun ARPlacementDemo(onBack: () -> Unit, modelHandoff: Boolean = false) {
                 realWorldSizeMeters = slug.scaleToUnits * 2f,
                 source = PlacementModelSource.Streamed,
                 pending = isArmed && armedFile == null,
+                usesStandIn = isArmed && armedFile != null && SketchfabAssetResolver.isBundledFallback(armedFile),
                 thumbnailUrl = streamedThumbnails[slug.uid],
             )
         }
@@ -279,10 +247,8 @@ fun ARPlacementDemo(onBack: () -> Unit, modelHandoff: Boolean = false) {
     // tap actually places. `loaded` is the FILE here, not a parsed `ModelInstance`: a tap
     // places whatever `armedFile` holds, so that is the moment the chip has something true
     // to say. See [AssetSourceProbe].
-    val assetSource = if (requestedExtraRow?.id == OPENED_FILE_PLACEMENT_ROW_ID &&
-        picker.selectedId == requestedExtraRow.id
-    ) {
-        // The user's own file: neither bundled nor streamed. No chip rather than a wrong one.
+    val assetSource = if (picker.selectedId == OPENED_FILE_PLACEMENT_ROW_ID) {
+        // A local file may be opened or cached. No chip rather than a wrong one.
         null
     } else if (armedSlug == null) {
         AssetSourceState.Bundled

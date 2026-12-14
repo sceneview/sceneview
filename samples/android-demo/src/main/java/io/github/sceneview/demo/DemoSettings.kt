@@ -3,6 +3,7 @@ package io.github.sceneview.demo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.sceneview.demo.common.placement.PlacementHandoff
 import io.github.sceneview.demo.demos.internal.MeshyCaptureBand
 
 /**
@@ -85,6 +86,49 @@ object DemoSettings {
      * the asset path itself.
      */
     var requestedModelDisplayName: String? by mutableStateOf(null)
+
+    /** Original glTF variant name for the pending model handoff, if selected in 3D. */
+    internal var requestedModelVariant: String? by mutableStateOf(null)
+
+    private var requestedStandIn = false
+    private var requestedFitSizeMeters: Float? = null
+
+    internal fun requestPlacement(handoff: PlacementHandoff) {
+        requestedModelDisplayName = handoff.displayName
+        requestedModelVariant = handoff.materialVariant
+        openedModelDisplayName = handoff.openedDisplayName
+        openedModelSizeMeters = handoff.openedSizeMeters
+        requestedStandIn = handoff.usesStandIn
+        requestedFitSizeMeters = handoff.fitSizeMeters
+        // Navigation decodes the query. Preserve escapes inside an already encoded file URI.
+        val argument = if (handoff.location.startsWith("file://")) {
+            java.net.URLEncoder.encode(handoff.location, "UTF-8").replace("+", "%20")
+        } else handoff.location
+        requestedRoute = "demo/ar-placement?model=$argument"
+    }
+
+    internal fun consumePlacementHandoff(): PlacementHandoff? {
+        val handoff = requestedModel?.let {
+            PlacementHandoff(
+                location = it,
+                displayName = requestedModelDisplayName,
+                materialVariant = requestedModelVariant,
+                openedDisplayName = openedModelDisplayName,
+                openedSizeMeters = openedModelSizeMeters,
+                usesStandIn = requestedStandIn,
+                fitSizeMeters = requestedFitSizeMeters,
+            )
+        }
+        requestedModel = null
+        requestedModelDisplayName = null
+        requestedModelVariant = null
+        openedModelDisplayName = null
+        openedModelSizeMeters = null
+        requestedStandIn = false
+        requestedFitSizeMeters = null
+        return handoff
+    }
+
     /**
      * `true` = deterministic mode (no auto-orbit, no idle camera drift, no implicit
      * motion). `false` = full "wow" showcase mode. Default `false`.

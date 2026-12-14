@@ -54,7 +54,6 @@ import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.verticalFovDegreesForFocalLength
@@ -136,11 +135,9 @@ private fun LivePlacementShowroom(
     }
     val fallback = rememberEnvironment(environmentLoader, isOpaque = false)
 
-    // A pending download carries another object's fallback path. Keep its own thumbnail up
-    // until the real file arrives, then key the model helper to clear the old instance promptly.
-    val instance = if (model.pending) null else key(model.id, model.assetLocation) {
-        (rememberModelLoadState(modelLoader, model.assetLocation) as? ModelLoadState.Ready)?.instance
-    }
+    val load = rememberPlacementModelLoadState(modelLoader, model)
+    val instance = (load as? ModelLoadState.Ready)?.instance
+    LaunchedEffect(instance) { renderInvalidator.requestRender() }
     val extent = remember(instance) { instance?.extentScaledTo(SHOWROOM_MODEL_SIZE) }
     val modelRotation = DemoMath.placementRotationFor(model.assetLocation)
     val ringRadius = extent?.takeUnless { wallMode }?.let { maxOf(it.x, it.z) * 0.55f + 0.045f }

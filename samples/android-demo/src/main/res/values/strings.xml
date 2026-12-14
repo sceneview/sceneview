@@ -402,7 +402,7 @@
     <string name="ar_showroom_place_cd">Place %1$s in augmented reality</string>
     <string name="ar_showroom_selected">Selected</string>
     <string name="ar_showroom_unselected">Not selected</string>
-    <string name="ar_showroom_model_size">%1$s · %2$s</string>
+    <string name="ar_placement_stand_in">Showing a substitute model</string>
     <string name="ar_showroom_size_centimeters">%1$d cm</string>
     <string name="ar_showroom_size_meters">%1$.2f m</string>
     <string name="demo_ar_session_failed">AR could not start. Return to the catalog and reopen this demo to try again.</string>

@@ -5,7 +5,48 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+
+/** The incoming model and appearance, captured once for the lifetime of the AR demo. */
+internal data class PlacementHandoff(
+    val location: String,
+    val displayName: String?,
+    val materialVariant: String? = null,
+    val openedDisplayName: String? = null,
+    val openedSizeMeters: Float? = null,
+    val usesStandIn: Boolean = false,
+    val fitSizeMeters: Float? = null,
+) {
+    companion object {
+        val Saver: Saver<PlacementHandoff?, Any> = listSaver(
+            save = { handoff ->
+                if (handoff == null) emptyList() else listOf(
+                    handoff.location,
+                    handoff.displayName,
+                    handoff.materialVariant,
+                    handoff.openedDisplayName,
+                    handoff.openedSizeMeters,
+                    handoff.usesStandIn,
+                    handoff.fitSizeMeters,
+                )
+            },
+            // No handoff saves an empty list: restore it as "no handoff", never index into it.
+            restore = {
+                if (it.isEmpty()) null else PlacementHandoff(
+                    location = it[0] as String,
+                    displayName = it[1] as String?,
+                    materialVariant = it[2] as String?,
+                    openedDisplayName = it[3] as String?,
+                    openedSizeMeters = it[4] as Float?,
+                    usesStandIn = it.getOrNull(5) == true,
+                    fitSizeMeters = it.getOrNull(6) as Float?,
+                )
+            },
+        )
+    }
+}
 
 /**
  * The decision layer of the **one** AR placement flow

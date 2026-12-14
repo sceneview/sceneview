@@ -25,8 +25,11 @@ import io.github.sceneview.demo.common.placement.PlacementActionCard
 import io.github.sceneview.demo.common.placement.PlacementCard
 import io.github.sceneview.demo.common.placement.PlacementModel
 import io.github.sceneview.demo.common.placement.PlacementPreviewSheet
+import io.github.sceneview.demo.common.placement.PlacementStatusPill
 import io.github.sceneview.demo.common.placement.ShowroomModelTitle
+import io.github.sceneview.demo.common.placement.placementTitle
 import io.github.sceneview.demo.common.placement.extentScaledTo
+import io.github.sceneview.demo.common.placement.rememberPlacementModelLoadState
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -40,7 +43,6 @@ import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
-import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
 import kotlinx.coroutines.delay
 import java.io.File
@@ -76,11 +78,7 @@ private fun WallPlacementExperience(
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val state = rememberAutoPlacementState()
-    val modelLoad = if (model != null && !model.pending) {
-        rememberModelLoadState(modelLoader, model.assetLocation)
-    } else {
-        null
-    }
+    val modelLoad = rememberPlacementModelLoadState(modelLoader, model)
     val instance = (modelLoad as? ModelLoadState.Ready)?.instance
     val assetReady = model == null || instance != null
     val scaleLabel = if (model?.sizeIsMeasured == true) {
@@ -193,6 +191,12 @@ private fun WallPlacementExperience(
                 }
             }
             DemoStatusBanner(text, tone = DemoStatusTone.Guidance)
+            if (model != null) {
+                PlacementStatusPill(
+                    model,
+                    visible = card == null && assetReady && state.phase != PlacementPhase.CAMERA_ERROR,
+                )
+            }
             PlacementActionCard(card, { show3D = assetReady },
                 { state.keepScanning(SystemClock.uptimeMillis()) }, ::reset, onRestart,
                 surface = PlacementSurface.WALL)
@@ -242,10 +246,10 @@ private fun WallPlacementExperience(
             WallTvPreviewSheet(engine, modelLoader, materialLoader, onDismiss = { show3D = false })
         } else {
             // Each scene owns a different instance; the AR anchor still owns its model's entities.
-            val previewInstance =
-                (rememberModelLoadState(modelLoader, model.assetLocation) as? ModelLoadState.Ready)?.instance
+            val previewLoad = rememberPlacementModelLoadState(modelLoader, model)
+            val previewInstance = (previewLoad as? ModelLoadState.Ready)?.instance
             PlacementPreviewSheet(
-                title = model.displayName,
+                title = placementTitle(model),
                 subjectExtent = remember(previewInstance) { previewInstance?.extentScaledTo(1f) },
                 engine = engine,
                 modelLoader = modelLoader,
