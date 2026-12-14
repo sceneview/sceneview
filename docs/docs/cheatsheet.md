@@ -110,13 +110,17 @@ Android options.
 
 `AutoPlacementScene` places one object per request once the asset and camera tracking are ready.
 It looks for upward-facing floors or tables (`SURFACE`) by default. After 600 ms of tracked
-search without a usable surface, it tries an estimated floor and eases to the refined pose.
+search without a usable surface, it places the model on an estimated floor about 1.3 m below
+the camera and eases onto a plane or a refined depth result.
 Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call `state.recenter()`
 to move a placed object in front of the camera on a tracked or estimated floor.
 
-`AutoPlacementModel` accepts gestures anywhere on screen. On detected planes, drags stay
-inside the polygons by default. The lowest plane can still be a table before ARCore sees
-the floor. If your app knows the support is a floor, set `state.allowsOffPolygonFloorDrag = true`.
+`AutoPlacementModel` accepts gestures anywhere on screen. Double tap anywhere to toggle between
+100% and the last resized scale. On detected planes, drags stay
+inside the polygons by default. An estimated floor has no polygon and allows dragging up
+to 5 m from the camera even with `state.allowsOffPolygonFloorDrag` off. The lowest plane can
+still be a table before ARCore sees the floor. If your app knows the support is a floor,
+set `state.allowsOffPolygonFloorDrag = true`.
 The object can then slide past the edges at the same height, up to 5 m from the camera,
 when it sits on the lowest tracked plane at least 1 m below the camera.
 
@@ -147,12 +151,18 @@ fun ARPlacementScreen() {
         state = state,
         engine = engine,
         modelLoader = modelLoader,
-        onPlaced = { result -> /* result.anchor, result.planeOrNull, result.pose */ },
     ) { placement ->
         instance?.let { AutoPlacementModel(placement, state, it) }
     }
 }
 ```
+
+Use `result.planeOrNull` for the current ARCore plane. `result.plane` throws if there is no
+plane, including during estimated `SURFACE` placement. `result.anchor` and `result.planeOrNull`
+can change on resolution, drag and `state.recenter()`. `onPlaced` fires once per placement, so
+keep the result and re-read these properties at the point of use. `state.isEstimated` indicates
+that the placement still uses an estimated floor, including after refinement onto a world
+anchor. `state.isSettled` reports whether the placement has resolved.
 
 `AutoPlacementModel` keeps the model in contact with the surface as it rotates and scales.
 By default, `scaleToUnits` is `null` and the model keeps its authored dimensions in meters

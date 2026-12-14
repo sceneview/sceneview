@@ -532,10 +532,8 @@ if (availability.isSupported) { /* show AR */ }
 
 Use \`AutoPlacementScene\` with \`AutoPlacementModel\`. It places the asset at its authored size
 (\`scaleToUnits = null\`, **Actual size**; a model longer than 10 m first shows fitted into 1 m)
-and takes gestures anywhere on screen. A drag stays on detected planes unless the host knows
-the support is a floor and sets \`state.allowsOffPolygonFloorDrag = true\`. The horizontal flow
-tries the estimated floor after 600 ms of tracked search if a detected surface is still
-unavailable. Set \`state.estimatedFallbackMillis = null\` to wait for a detected surface, or
+and takes gestures anywhere on screen. On detected planes, drags stay inside the polygons by default. If your app knows the support is a floor, set \`state.allowsOffPolygonFloorDrag = true\` to let the model slide past the edges, up to 5 m from the camera. An estimated floor has no polygon and allows dragging up to 5 m from the camera even with the flag off.
+After 600 ms of tracked search without a usable surface, the \`SURFACE\` flow places the model on an estimated floor about 1.3 m below the camera and eases onto a plane or a refined depth result. Set \`state.estimatedFallbackMillis = null\` to wait for a detected surface, or
 call \`state.recenter()\` to bring a placed object back in front of the camera.
 Use \`surface = PlacementSurface.WALL\` for walls.
 

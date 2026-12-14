@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: SceneView
   source: https://github.com/sceneview/sceneview
-  last-updated: '2026-11-23'
+  last-updated: '2026-12-16'
   keywords:
   - sceneview
   - 3d
@@ -218,10 +218,8 @@ fun ModelViewerDemo() {
 ```
 
 Use `AutoPlacementScene` and `AutoPlacementModel` to place a model in AR. The model places itself
-at its authored size and takes gestures anywhere on screen. A drag stays on detected planes
-unless the host knows the support is a floor and sets `state.allowsOffPolygonFloorDrag = true`.
-After 600 ms of tracked search without a usable surface, the horizontal flow tries an estimated
-floor and eases to the refined pose. Set `state.estimatedFallbackMillis = null` to wait for a
+at its authored size and takes gestures anywhere on screen. On detected planes, drags stay inside the polygons by default. If your app knows the support is a floor, set `state.allowsOffPolygonFloorDrag = true` to let the model slide past the edges, up to 5 m from the camera. An estimated floor has no polygon and allows dragging up to 5 m from the camera even with the flag off.
+After 600 ms of tracked search without a usable surface, the `SURFACE` flow places the model on an estimated floor about 1.3 m below the camera and eases onto a plane or a refined depth result. Set `state.estimatedFallbackMillis = null` to wait for a
 detected surface. Call `state.recenter()` to move the object back in front of the camera.
 
 Use `surface = PlacementSurface.WALL` for walls. The

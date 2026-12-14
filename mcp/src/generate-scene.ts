@@ -423,9 +423,15 @@ function parseDescription(description: string): {
   isDark: boolean;
   hasText: boolean;
   isAnimated: boolean;
+  hasCustomLight: boolean;
+  scaleToUnits: number | undefined;
 } {
   const lower = description.toLowerCase();
   const objects: { mapping: ObjectMapping; count: number }[] = [];
+  const requestedScale =
+    lower.match(/\bscaletounits\s*=\s*(\d*\.?\d+)f?\b(?!\.\d)/) ??
+    lower.match(/\bfit\s+(?:it\s+)?(?:into|within)\s+(\d*\.?\d+)\s*(?:m|meters?|metres?)\b/);
+  const scaleToUnits = Number(requestedScale?.[1]);
 
   // Parse quantity + object patterns
   for (const mapping of OBJECT_MAPPINGS) {
@@ -486,6 +492,8 @@ function parseDescription(description: string): {
     isDark: DARK_KEYWORDS.some((k) => lower.includes(k)),
     hasText: TEXT_KEYWORDS.some((k) => lower.includes(k)),
     isAnimated: ANIMATED_KEYWORDS.some((k) => lower.includes(k)),
+    hasCustomLight: LIGHT_KEYWORDS.some((k) => new RegExp(`\\b${k}\\b`).test(lower)),
+    scaleToUnits: Number.isFinite(scaleToUnits) && scaleToUnits > 0 ? scaleToUnits : undefined,
   };
 }
 
@@ -534,7 +542,9 @@ export function generateScene(description: string): GeneratedScene {
           nodeType: "ModelNode",
           properties: {
             modelPath: `models/${obj.mapping.keywords[0]}.glb`,
-            scaleToUnits: String(obj.mapping.defaultScale),
+            ...(parsed.scaleToUnits === undefined
+              ? {}
+              : { scaleToUnits: String(parsed.scaleToUnits) }),
             position: `Position(${pos[0].toFixed(1)}f, ${pos[1].toFixed(1)}f, ${pos[2].toFixed(1)}f)`,
           },
           comment: obj.mapping.comment,
@@ -571,8 +581,8 @@ export function generateScene(description: string): GeneratedScene {
     });
   }
 
-  // Add light
-  if (!parsed.isDark) {
+  // AR uses ARCore light estimation unless the description asks for custom lighting.
+  if ((!parsed.isAR || parsed.hasCustomLight || parsed.isOutdoor) && !parsed.isDark) {
     elements.push({
       type: "light",
       nodeType: "LightNode",
@@ -583,7 +593,7 @@ export function generateScene(description: string): GeneratedScene {
       },
       comment: parsed.isOutdoor ? "Sunlight" : "Main directional light",
     });
-  } else {
+  } else if (parsed.isDark) {
     elements.push({
       type: "light",
       nodeType: "LightNode",
@@ -659,7 +669,9 @@ export function generateScene(description: string): GeneratedScene {
     if (hasGeometry) lines.push("import androidx.compose.runtime.remember");
     lines.push("import androidx.compose.ui.Modifier");
     if (hasGeometry) lines.push("import androidx.compose.ui.graphics.Color");
-    lines.push("import com.google.android.filament.LightManager");
+    if (elements.some((e) => e.type === "light")) {
+      lines.push("import com.google.android.filament.LightManager");
+    }
     lines.push(
       autoPlaceModel
         ? "import io.github.sceneview.ar.AutoPlacementModel"
@@ -761,17 +773,19 @@ export function generateScene(description: string): GeneratedScene {
     switch (elem.type) {
       case "model": {
         const varName = uniqueModels.get(elem.properties.modelPath)!;
+        const scaleToUnits = elem.properties.scaleToUnits;
+        const scaleArgument = scaleToUnits ? `, scaleToUnits = ${scaleToUnits}f` : "";
         lines.push(`${indent}${varName}?.let { instance ->`);
         if (autoPlaceModel) {
           lines.push(
-            `${indent}    AutoPlacementModel(placement, placementState, instance, scaleToUnits = ${elem.properties.scaleToUnits}f)`
+            `${indent}    AutoPlacementModel(placement, placementState, instance${scaleArgument})`
           );
           lines.push(`${indent}}`);
           break;
         }
         lines.push(`${indent}    ModelNode(`);
         lines.push(`${indent}        modelInstance = instance,`);
-        lines.push(`${indent}        scaleToUnits = ${elem.properties.scaleToUnits}f,`);
+        if (scaleToUnits) lines.push(`${indent}        scaleToUnits = ${scaleToUnits}f,`);
         if (elem.properties.position !== "Position(0.0f, 0.0f, 0.0f)") {
           lines.push(`${indent}        position = ${elem.properties.position},`);
         }

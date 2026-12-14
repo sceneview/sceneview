@@ -95,7 +95,7 @@ fun ARPlacementScreen() {
 }
 ```
 
-It places the model automatically at its authored size and accepts gestures anywhere on screen. A drag stays on detected planes unless the support is known to be a floor: then `state.allowsOffPolygonFloorDrag = true` lets it slide past plane edges, up to 5 m. After 600 ms of tracked search without a usable surface, the horizontal flow tries an estimated floor and eases to the refined pose. Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call `state.recenter()` to move the object back in front of the camera.
+It places the model automatically at its authored size and accepts gestures anywhere on screen. On detected planes, drags stay inside the polygons by default. If your app knows the support is a floor, set `state.allowsOffPolygonFloorDrag = true` to let the model slide past the edges, up to 5 m from the camera. An estimated floor has no polygon and allows dragging up to 5 m from the camera even with the flag off. After 600 ms of tracked search without a usable surface, the `SURFACE` flow places the model on an estimated floor about 1.3 m below the camera and eases onto a plane or a refined depth result. Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call `state.recenter()` to move the object back in front of the camera.
 
 For a wall, set `surface = PlacementSurface.WALL`. Review any manual mount height, seam
 callbacks and `PlacementController`-based actions when migrating, since automatic placement

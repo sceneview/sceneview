@@ -44,8 +44,6 @@ import io.github.sceneview.utils.SurfaceMirrorer
 import java.io.File
 
 /**
- * Manual-placement API. For automatic placement use [AutoPlacementScene].
- *
  * Legacy tap-to-place AR scene for products that place several objects by tap.
  * Use [AutoPlacementScene] for automatic placement. See the
  * [migration guide](https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
@@ -166,8 +164,8 @@ import java.io.File
  *                              all placements or read the live anchor list.
  */
 @Deprecated(
-    message = "Use AutoPlacementScene: it places the object itself at its authored size " +
-        "and takes gestures anywhere on screen. See the migration guide.",
+    message = "Use AutoPlacementScene for automatic placement. " +
+        "See https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene.",
     level = DeprecationLevel.WARNING,
 )
 @Composable

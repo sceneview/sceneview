@@ -13,7 +13,7 @@ does not become a headset renderer by placing it in an XR layout.
 | Host | Content reuse | Tracking |
 |---|---|---|
 | Mobile `SceneView` | Calls the shared `SceneScope` function | Orbit camera |
-| Mobile `PlacementScene` | Calls it inside `AnchorNode` | Phone ARCore |
+| Legacy mobile `PlacementScene` | Calls it inside `AnchorNode` | Phone ARCore |
 | XR inspection preview in `SceneView` | Calls it at a mapped hand position | Host-owned Jetpack XR session |
 
 The bridge below is an **experimental Filament viewport preview**. It does not
@@ -24,7 +24,9 @@ entities. It has not been tested on a headset.
 
 Use `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")`, which includes
 3D. Follow the [Android setup](../quickstart.md) for the toolchain and AR
-manifest. Put a GLB at `app/src/main/assets/models/model.glb`.
+manifest. Put a GLB at `app/src/main/assets/models/model.glb`. The AR host below uses the
+legacy `PlacementScene` for tap-to-place. See the [placement migration guide](../migration.md#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene)
+for automatic placement.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -55,6 +57,7 @@ fun MobileModelInspection(modelPath: String = "models/model.glb") {
     }
 }
 
+@Suppress("DEPRECATION")
 @Composable
 fun MobileArInspection(modelPath: String = "models/model.glb") {
     PlacementScene(

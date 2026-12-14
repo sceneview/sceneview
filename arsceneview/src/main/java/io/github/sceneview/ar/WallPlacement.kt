@@ -457,8 +457,8 @@ internal fun isWallPlacementHit(
  *                             [PlacementController] (clear placements / read the anchor list).
  */
 @Deprecated(
-    message = "Use AutoPlacementScene: it places the object itself at its authored size " +
-        "and takes gestures anywhere on screen. See the migration guide.",
+    message = "Use AutoPlacementScene with surface = PlacementSurface.WALL for automatic placement. " +
+        "See https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene.",
     level = DeprecationLevel.WARNING,
 )
 @Composable

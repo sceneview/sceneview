@@ -7,7 +7,7 @@ description: "Place a GLB at real size with SceneView {{ sceneview_version }}, t
 
 ## Answer
 
-Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` and use `PlacementScene` to place a piece of furniture on a detected surface.
+Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` and use `AutoPlacementScene` to place a piece of furniture automatically.
 A GLB authored in meters appears at real size when you omit `scaleToUnits`.
 Use `ARSceneView` for a Compose catalog where users can choose, arrange and remove several pieces in the same room.
 The 2.x `ARScene` composable became `ARSceneView` in 4.x.
@@ -17,36 +17,36 @@ The 2.x `ARScene` composable became `ARSceneView` in 4.x.
 
 ## Place a chair at real size
 
-Move the phone until the reticle locks onto the floor, then tap where the chair should stand. `instantPlacement = false` waits for a tracked plane. The anchor follows that spot as ARCore refines its estimate, and `centerOrigin` aligns the bottom of the chair with the surface.
+Point the phone toward the floor. Once the chair is loaded and the camera is tracking, `AutoPlacementScene` places it on a usable surface or starts with an estimated floor after 600 ms. `AutoPlacementModel` aligns the bottom of the chair with the surface. Disable resizing to keep the chair at catalog size while users drag or rotate it.
 
 ```kotlin
 package com.example.furniture
 
 import androidx.compose.runtime.Composable
-import com.google.ar.core.Config
-import io.github.sceneview.ar.PlacementScene
-import io.github.sceneview.math.Position
+import androidx.compose.runtime.remember
+import io.github.sceneview.ar.AutoPlacementModel
+import io.github.sceneview.ar.AutoPlacementScene
+import io.github.sceneview.ar.AutoPlacementState
+import io.github.sceneview.ar.PlacementSize
+import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun PlaceChair() {
-    PlacementScene(
-        planeFindingMode = Config.PlaneFindingMode.HORIZONTAL,
-        instantPlacement = false,
-        groundShadows = true,
-        onPlaced = { anchor ->
-            AnchorNode(anchor = anchor) {
-                rememberModelInstance(modelLoader, "models/chair.glb")?.let { chair ->
-                    ModelNode(
-                        modelInstance = chair,
-                        centerOrigin = Position(0f, -1f, 0f),
-                        isEditable = true,
-                        apply = { isScaleEditable = false },
-                    )
-                }
-            }
-        },
-    )
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    val chair = rememberModelInstance(modelLoader, "models/chair.glb")
+    val state = remember { AutoPlacementState().apply { allowsScaling = false } }
+
+    AutoPlacementScene(
+        assetReady = chair != null,
+        state = state,
+        engine = engine,
+        modelLoader = modelLoader,
+    ) { placement ->
+        chair?.let { AutoPlacementModel(placement, state, it, size = PlacementSize.RealWorld) }
+    }
 }
 ```
 
@@ -61,7 +61,7 @@ fun PlaceChair() {
 
 ### Contact shadows
 
-`groundShadows = true` is the default in `PlacementScene`. While the plane grid is visible, its receiver catches the chair's shadow. When the grid fades after placement, SceneView adds a `ShadowReceiverPlaneNode` to each detected plane. Its invisible quad follows the plane's pose and extents and darkens the camera image only where the virtual chair casts a shadow.
+`groundShadows = true` is the default in `AutoPlacementScene`. After placement, SceneView adds a shadow receiver to each detected plane. The receiver follows the plane's pose and extents and darkens the camera image where the virtual chair casts a shadow.
 
 !!! info "Custom ARSceneView shadows"
     In a custom `ARSceneView`, keep the grid's receiver, or set `planeRenderer = false` and declare `ShadowReceiverPlane(plane = plane)` for each tracked plane. Use one receiver per plane. Shadows need a shadow-casting directional light, which `ARSceneView` drives with ARCore's `ENVIRONMENTAL_HDR` light estimation by default. You can change `config.lightEstimationMode` in `sessionConfiguration`.

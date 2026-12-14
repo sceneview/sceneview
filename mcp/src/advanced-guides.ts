@@ -371,10 +371,10 @@ fun CustomGestureScreen() {
 
 ## 3. Automatic Placement in AR
 
-\`AutoPlacementScene\` places the loaded model at its authored size on the first usable surface,
-or on an estimated floor after 600 ms of tracked search. \`AutoPlacementModel\` handles dragging,
-pinching and twisting anywhere on screen; a drag stays on detected planes unless
-\`state.allowsOffPolygonFloorDrag = true\`. \`state.recenter()\` brings the model back in front of
+\`AutoPlacementScene\` places the loaded model at its authored size. After 600 ms of tracked search without a usable surface, the \`SURFACE\` flow places the model on an estimated floor about 1.3 m below the camera and eases onto a plane or a refined depth result.
+Set \`state.estimatedFallbackMillis = null\` to wait for a detected surface.
+\`AutoPlacementModel\` handles dragging, pinching and twisting anywhere on screen.
+On detected planes, drags stay inside the polygons by default. If your app knows the support is a floor, set \`state.allowsOffPolygonFloorDrag = true\` to let the model slide past the edges, up to 5 m from the camera. An estimated floor has no polygon and allows dragging up to 5 m from the camera even with the flag off. \`state.recenter()\` brings the model back in front of
 the camera.
 
 \`\`\`kotlin

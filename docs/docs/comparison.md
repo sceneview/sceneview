@@ -25,11 +25,15 @@ An honest comparison for developers evaluating 3D and AR options.
 
 === "SceneView"
 
+    This tap-to-place example uses the legacy `PlacementScene`. For automatic placement,
+    see the [placement migration guide](migration.md#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
+
     ```kotlin
     // build.gradle
     implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 
     // One composable
+    @Suppress("DEPRECATION")
     @Composable
     fun TapToPlaceScreen() {
         val engine = rememberEngine()

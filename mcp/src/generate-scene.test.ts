@@ -9,6 +9,7 @@ describe("generateScene", () => {
     expect(result.code).toContain("rememberEngine()");
     expect(result.code).toContain("CubeNode("); // table
     expect(result.code).toContain("models/chair.glb"); // chairs are ModelNode
+    expect(result.code).not.toContain("scaleToUnits");
     expect(result.elements.length).toBeGreaterThanOrEqual(3); // table + 2 chairs + light + ground
     expect(result.isAR).toBe(false);
   });
@@ -17,10 +18,26 @@ describe("generateScene", () => {
     const result = generateScene("AR scene with a chair placed in real world");
     expect(result.code).toContain("AutoPlacementScene(");
     expect(result.code).toContain("state = placementState");
-    expect(result.code).toContain("AutoPlacementModel(placement, placementState, instance,");
+    expect(result.code).toContain("AutoPlacementModel(placement, placementState, instance)");
+    expect(result.code).not.toContain("LightManager");
     expect(result.isAR).toBe(true);
     expect(result.dependencies[0]).toContain("arsceneview");
     expect(result.notes.join("\n")).toContain('get_sample("ar-model-viewer")');
+  });
+
+  it("fits AR models to an explicitly requested size", () => {
+    const single = generateScene("AR scene with a chair, fit it into 0.3 m").code;
+    expect(single).toContain(
+      "AutoPlacementModel(placement, placementState, instance, scaleToUnits = 0.3f)"
+    );
+    const group = generateScene("AR scene with two chairs, scaleToUnits = 0.3f").code;
+    expect(group.match(/scaleToUnits = 0\.3f/g)).toHaveLength(2);
+  });
+
+  it("imports LightManager when AR code emits a custom light", () => {
+    const code = generateScene("dark AR scene with a chair").code;
+    expect(code).toContain("import com.google.android.filament.LightManager\n");
+    expect(code).toContain("type = LightManager.Type.POINT");
   });
 
   it("waits for the model to load before asking to place it", () => {
@@ -46,6 +63,7 @@ describe("generateScene", () => {
     expect(code).toContain("AutoPlacementNode(placement, placementState) {");
     expect(code).toContain("SphereNode(");
     expect(code).toContain("ModelNode(");
+    expect(code).not.toContain("scaleToUnits");
   });
 
   it("includes light in every scene", () => {

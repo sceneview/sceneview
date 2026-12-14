@@ -72,7 +72,7 @@ are:
 
 ## Place a model in AR
 
-Use `AutoPlacementScene` with `AutoPlacementModel`. It places the model automatically at its authored size and accepts gestures anywhere on screen. A drag stays on detected planes unless the host knows the support is a floor and sets `state.allowsOffPolygonFloorDrag = true`.
+Use `AutoPlacementScene` with `AutoPlacementModel`. It places the model automatically at its authored size and accepts gestures anywhere on screen. On detected planes, drags stay inside the polygons by default. If your app knows the support is a floor, set `state.allowsOffPolygonFloorDrag = true` to let the model slide past the edges, up to 5 m from the camera. An estimated floor has no polygon and allows dragging up to 5 m from the camera even with the flag off.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -104,7 +104,7 @@ fun ARPlacementScreen() {
 }
 ```
 
-Put the GLB in `src/main/assets/models/`. After 600 ms of tracked search without a usable surface, the horizontal flow tries an estimated floor and eases to the refined pose. Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call `state.recenter()` to move the object back in front of the camera.
+Put the GLB in `src/main/assets/models/`. After 600 ms of tracked search without a usable surface, the `SURFACE` flow places the model on an estimated floor about 1.3 m below the camera and eases onto a plane or a refined depth result. Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call `state.recenter()` to move the object back in front of the camera.
 Set `surface = PlacementSurface.WALL` for wall placement. For a host toolbar or bottom sheet,
 pass its occupied space as `coachingContentPadding` to keep built-in cards clear of it.
 
