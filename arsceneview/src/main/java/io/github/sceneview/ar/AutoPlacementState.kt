@@ -327,12 +327,10 @@ class AutoPlacementState {
     }
 
     /**
-     * The double-tap on the placed object: selects it, then animates it back to exactly
+     * A double tap anywhere in [AutoPlacementScene] selects the placed object and returns it to
      * 100 % if it was resized — or, already at 100 %, back to the size the user had pinched
      * it to before (a toggle, not a one-way reset). Never resized, it plays the 100 %
      * rebound so the tap is acknowledged. While [allowsScaling] is `false` it only selects.
-     * Wire it to `onDoubleTap` when the tapped node is the placed model;
-     * [AutoPlacementScene] already does.
      */
     fun toggleBaseScale() {
         if (!hasPlacement || (phase != PlacementPhase.PLACED && phase != PlacementPhase.ADJUSTING)) return

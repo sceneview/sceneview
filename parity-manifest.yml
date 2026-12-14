@@ -17,9 +17,8 @@
 # way (#3405 — folded into `ar-placement`; the Android deep link still resolves
 # through `DeepLinkRouter.DEMO_ID_ALIASES`). Slice 5 also removes the redundant
 # iOS automatic-placement entries: `ar-placement` is its sole placement route.
-# `placement-scene` kept its row until Android samples step 0 folded that
-# SDK-wrapper card into `ar-placement` too (its One call mode); its row is
-# dropped the same way.
+# Android samples step 0 folded `placement-scene` into `ar-placement` and
+# dropped its row the same way.
 #
 # `iosStatus` is a mechanically-checked CURRENT-STATE fact, not an aspiration:
 #   - working:      the id is a member of iOS's `DemoDeepLinkRegistry.allowedIds`
@@ -84,7 +83,7 @@
 # (Android samples step 0, 51 -> 43 rows: five android-only ids retired into the cards that
 #  absorbed them — `placement-scene`, `ar-collaborative`, `video-recording`,
 #  `ar-hand-tracking`, `ar-xr-face` — DROPPED per the ledger rule; +1 android-only `ar-xr`.
-#  Four working ids retired the same way and DROPPED: `ar-pose` (Free pose mode of
+#  Four working ids retired the same way and DROPPED: `ar-pose` (alias of
 #  `ar-placement`), `ar-record-playback` (Session MP4 mode of `ar-rerun`),
 #  `double-pendulum` (Pendulum mode of `rolling-balls`) and `secondary-camera` (PiP mode
 #  of `camera-gestures`); on iOS the first three are aliases of those same cards, and the
@@ -96,7 +95,7 @@
 # (android-only -> working: `contact-shadow-preview` — procedural contact-shadow quads.)
 # (android-only -> working: `secondary-camera` — two SceneViews over one shared state, cloned helmet.)
 # The duplicate iOS one-call placement row was removed by explicit product decision;
-# Android keeps that SDK-wrapper screen as the One call mode of `ar-placement` (step 0).
+# Android routes the former One call link to the Floor chooser in `ar-placement`.
 # Historical recounts below retain their measurement dates.
 # Every tally in this file lives HERE and in the per-section banners below.
 # Do NOT append a new "and now it is X/Y" paragraph when a port lands: that is
@@ -576,21 +575,17 @@ demos:
       - samples/ios-demo/SceneViewDemo/Views/Demos/ARPoseDemo.swift
       - samples/ios-demo/SceneViewDemo/Views/Demos/ARLightingDemo.swift
     contract: >-
-      Floor | Wall | Quick place. Floor and Wall: pick a model on a still
-      pre-AR chooser (4 bundled rows, plus the streamed rows whose thumbnail is
-      known); the camera then auto-places it on the first surface (TV on the
-      first wall), bottom-aligned with a contact shadow; drag/twist/pinch; dock
-      has Models and Reset. Quick place: the same floor flow as a single
-      `AutoPlacementScene` call. Free pose (the former `ar-pose` card): a 0.3 m
-      lantern 1 m ahead, RGB axes gizmo, X/Y/Z offset sliders, live coordinate
-      pill — deep link only (`?tab=free-pose`), no longer in the pill.
+      Choose Floor or Wall and preview a model in 3D before opening the camera.
+      Floor uses `AutoPlacementScene` with full-screen gestures and dragging beyond
+      the detected floor polygon. Wall places the model on a vertical surface.
+      The camera has no mode switch. The old `ar-pose` and `placement-scene` links
+      and the `free-pose` and `one-call` tabs all open the chooser on Floor.
     parity: diverges
     evidence: >-
       Core matches (AutoPlacementScene.swift:29-33,
       ARPlacementController.swift:215-220). No chooser, 2-model Menu
-      (ARPlacementExperience.swift:112-115,339). One card since step 0:
-      Place | Wall | Free pose | Light modes (ArPlacementScene.swift:31-40);
-      Light is the former ar-lighting screen, not a light-estimation toggle
+      (ARPlacementExperience.swift:112-115,339). iOS retains Place, Wall,
+      Free pose and Light (ArPlacementScene.swift:32-43).
   - id: ar-plane-node
     androidStatus: Working
     iosStatus: working

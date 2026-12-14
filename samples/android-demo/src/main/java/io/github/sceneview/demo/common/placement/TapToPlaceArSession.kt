@@ -114,6 +114,13 @@ import io.github.sceneview.rememberModelLoader
 import kotlinx.coroutines.delay
 import java.io.File
 
+/** Space for the title and dock around the SDK's availability and permission cards. */
+@Composable
+internal fun placementCoachingPadding() = PaddingValues(
+    top = LocalDemoChromeTopInset.current,
+    bottom = LocalDemoChromeBottomInset.current,
+)
+
 /**
  * The single canonical placement AR session
  * ([#2482](https://github.com/sceneview/sceneview/issues/2482) Option A), now **automatic**:
@@ -234,7 +241,7 @@ fun TapToPlaceArSession(
             // shadow of a low ARCore-estimated key light and draw dark rectangles across the
             // room (#5367).
             groundShadows = false,
-            coachingContentPadding = PaddingValues(bottom = LocalDemoChromeBottomInset.current),
+            coachingContentPadding = placementCoachingPadding(),
             playbackDataset = playbackDataset,
             cameraStream = if (qaBackdrop) null else cameraStream,
             surfaceType = qaCameraBackdropSurfaceType(),
@@ -249,6 +256,7 @@ fun TapToPlaceArSession(
                 state.cameraReady = true
                 // ar_tracking_ready: the camera's own state.
                 funnel.frameTracked(frame.camera.trackingState)
+                // The SDK drives placement from real tracking. QA overrides only the coaching reason.
                 val tracking = frame.camera.trackingState == TrackingState.TRACKING
                 if (state.isTracking != tracking) state.isTracking = tracking
                 // How long the search has run, for the calmer first try's help card (#5455).
@@ -262,9 +270,8 @@ fun TapToPlaceArSession(
                 state.trackingFailureReason = reason
                 funnel.trackingFailureChanged(reason)
             },
-            onPlaced = { placement ->
+            onPlaced = {
                 val spec = state.spec ?: return@AutoPlacementScene
-                state.placed = PlacedModel(id = state.nextId++, placement = placement, spec = spec)
                 // Opens the one-shot "drag / pinch / twist" window. The placement haptic comes
                 // from ARHapticFeedback.
                 state.lastPlacedAtMillis = SystemClock.uptimeMillis()
@@ -275,7 +282,8 @@ fun TapToPlaceArSession(
             val spec = state.spec
             if (spec != null) {
                 PlacedModelNode(
-                    placed = PlacedModel(id = 0, placement = placement, spec = spec),
+                    placement = placement,
+                    spec = spec,
                     modelInstance = state.modelInstance,
                     controller = controller,
                     onScaleChanged = { percent, isRealWorldSize, _ ->
@@ -310,7 +318,8 @@ fun TapToPlaceArSession(
  * this composable only renders them, from the bottom edge up: the read-out, then the
  * card and the coaching banner, with the model identity nearest the dock.
  *
- * Reads [ForcedTrackingFailure.override] so the #1881 QA shim drives both surfaces.
+ * [ForcedTrackingFailure.override] supplies a reason for guidance and low-light copy only.
+ * The controller still decides when tracking is lost.
  */
 @Composable
 fun BoxScope.TapToPlaceStatusOverlays(
@@ -746,8 +755,7 @@ internal fun PlacementActionCard(
                     verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
                 ) {
                     if (secondary != null && onSecondary != null && !hasPrimary) {
-                        // The card's only way forward (Quick place has no 3D fallback): a bare
-                        // text label read as a caption on the scrim, not as the button it is.
+                        // With no 3D fallback, give the only available action a filled button.
                         Button(
                             onClick = onSecondary,
                             shape = buttonShape,

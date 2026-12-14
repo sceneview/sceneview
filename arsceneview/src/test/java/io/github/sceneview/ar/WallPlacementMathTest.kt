@@ -1,5 +1,8 @@
 package io.github.sceneview.ar
 
+import com.google.ar.core.Plane
+import com.google.ar.core.Pose
+import com.google.ar.core.TrackingState
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Quaternion
 import dev.romainguy.kotlin.math.dot
@@ -86,6 +89,34 @@ class WallPlacementMathTest {
         assertFalse(AutoPlacementState().allowsOffPolygonFloorDrag)
         assertFalse(canDragOffPolygon(false, objectY = 0.4f, floorY = 0.4f, cameraY = 1.5f))
         assertTrue(canDragOffPolygon(true, objectY = 0.4f, floorY = 0.4f, cameraY = 1.5f))
+    }
+
+    @Test
+    fun `an off-polygon move still rejects a plane merged before release`() {
+        val floor = object : Plane() {
+            var parent: Plane? = null
+            override fun getTrackingState() = TrackingState.TRACKING
+            override fun getSubsumedBy(): Plane? = parent
+        }
+        val move = AutoPlacementCandidate(floor, Pose.IDENTITY, kind = null, offPolygonFloor = true)
+        assertTrue(move.accepts(move.pose))
+        floor.parent = object : Plane() {}
+        assertFalse(move.accepts(move.pose))
+    }
+
+    @Test
+    fun `a floor drag keeps its range when the user crouches before release`() {
+        val state = AutoPlacementState()
+        state.onFloor(0f)
+        state.onCamera(1.5f)
+        assertEquals(3f, DragRange(state, isWall = false).distanceLimit(0f), eps)
+        state.allowsOffPolygonFloorDrag = true
+        assertEquals(3f, DragRange(state, isWall = true).distanceLimit(0f), eps)
+        val drag = DragRange(state, isWall = false)
+        state.onCamera(0.7f)
+        assertEquals(5f, drag.distanceLimit(0f), eps)
+        assertEquals(3f, drag.distanceLimit(0.75f), eps)
+        assertEquals(3f, DragRange(state, isWall = false).distanceLimit(0f), eps)
     }
 
     @Test
