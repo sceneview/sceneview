@@ -27,6 +27,7 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -199,7 +200,8 @@ class PlacementChooserBoundaryTest {
     fun armedTileIsVisibleOnEntryAndExposesItsSelection() {
         renderChooser(models = BUNDLED_PLACEMENT_MODELS + streamedModel, initialId = streamedModel.id)
 
-        composeRule.onNodeWithText(streamedModel.displayName)
+        composeRule.onNodeWithTag(PlacementChooserTestTags.MODEL_TITLE).assertTextEquals(streamedModel.displayName)
+        composeRule.onNodeWithContentDescription(streamedModel.displayName)
             .assertIsDisplayed()
             .assertIsSelected()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
