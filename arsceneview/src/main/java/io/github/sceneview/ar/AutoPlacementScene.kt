@@ -60,11 +60,12 @@ private const val NO_PLANE_MESSAGE = "This placement has no ARCore plane. Read p
  * A placement and the ARCore identity of what it stands on. For a floor, a table or a wall
  * ARCore has grown a plane on, that is the [plane]. A plain painted wall often has no plane at
  * all (#4070): the placement then rides a depth hit or the tracked floor it was inferred from,
- * and [planeOrNull] is `null`. An estimated placement holds an [InstantPlacementPoint].
+ * and [planeOrNull] is `null`. An estimated placement uses a world anchor. Its [anchor]
+ * changes when depth resolves or a plane is found under the object.
  */
 class AutoPlacementResult internal constructor(
     anchor: Anchor,
-    trackable: Trackable,
+    trackable: Trackable?,
     pose: Pose,
     kind: WallHitKind?,
 ) {
@@ -81,12 +82,14 @@ class AutoPlacementResult internal constructor(
         }
 
     private var isAnchorReleased = false
+    internal var pendingPoint: InstantPlacementPoint? = null
     internal var instantPlacement: InstantPlacement? by mutableStateOf(null)
     internal var relocate: ((AutoPlacementResult) -> Unit)? = null
 
     internal fun releaseAnchor() {
         if (isAnchorReleased) return
         isAnchorReleased = true
+        pendingPoint = null
         try {
             instantPlacement?.refinement?.close()
         } finally {
@@ -96,20 +99,51 @@ class AutoPlacementResult internal constructor(
     var pose: Pose = pose
         internal set
 
-    /** What holds the anchor: a plane, a depth point, the floor under a seam wall, or an instant point. */
-    internal var trackable: Trackable = trackable
+    /** A world anchor has no supporting trackable, even while a point estimates its depth. */
+    internal var trackable: Trackable? = trackable
 
     /** How the wall holds, `null` for a floor or table placement. */
     internal var kind: WallHitKind? = kind
 
     internal val isWall: Boolean get() = kind != null
 
-    internal fun replaceAnchor(next: AutoPlacementResult) {
+    internal fun replaceAnchor(next: AutoPlacementResult, state: AutoPlacementState) {
         anchor = next.anchor
         trackable = next.trackable
         kind = next.kind
         pose = next.pose
+        pendingPoint = next.pendingPoint
         instantPlacement = next.instantPlacement
+        state.onPlacementAnchor(next.source, settled = pendingPoint == null)
+    }
+
+    internal fun relocateTo(next: AutoPlacementResult, state: AutoPlacementState) {
+        val move = relocate
+        if (move != null) {
+            move(next)
+        } else {
+            releaseAnchor()
+            replaceAnchor(next, state)
+        }
+    }
+
+    /** Resolve once, even without an AutoPlacementModel. A failed allocation keeps the estimate. */
+    internal fun resolveEstimate(
+        session: Session,
+        state: AutoPlacementState,
+        planeUnder: (Pose) -> AutoPlacementCandidate?,
+    ) {
+        val point = pendingPoint ?: return
+        if (isAnchorReleased || state.isAdjusting || anchor.trackingState != TrackingState.TRACKING) return
+        val held = anchor.pose
+        val target = if (point.trackingState == TrackingState.TRACKING && isSettledOn(point)) {
+            AutoPlacementCandidate(null, Pose(point.pose.translation, held.rotationQuaternion), null)
+        } else {
+            planeUnder(held) ?: return
+        }
+        val next = target.createAnchor(session) ?: return
+        next.instantPlacement = InstantPlacement.resolved(next.anchor, held)
+        relocateTo(next, state)
     }
 
     /**
@@ -128,7 +162,7 @@ class AutoPlacementResult internal constructor(
 
 /** A validated, oriented surface candidate. Creating its anchor can still fail. */
 class AutoPlacementCandidate internal constructor(
-    internal val trackable: Trackable,
+    internal val trackable: Trackable?,
     val pose: Pose,
     internal val kind: WallHitKind?,
     /**
@@ -162,15 +196,15 @@ class AutoPlacementCandidate internal constructor(
 
     private fun anchorCandidate(session: Session?): AutoPlacementResult? {
         if (!accepts(pose)) return null
-        val anchor = trackable.createAnchor(pose)
+        // A point supplies depth only. Its tracking can pause as soon as the user pans away.
+        val point = trackable as? InstantPlacementPoint
+        val support = if (point == null) trackable else null
+        val anchor = support?.createAnchor(pose) ?: session?.createAnchor(pose) ?: return null
         var keepAnchor = false
         try {
             if (anchor.trackingState != TrackingState.TRACKING) return null
-            val result = AutoPlacementResult(anchor, trackable, pose, kind)
-            if (session != null && trackable is InstantPlacementPoint && !isSettledOn(trackable)) {
-                // Keep the estimated floor pose stable while ARCore resolves depth.
-                result.instantPlacement = InstantPlacement(anchor, trackable, session.createAnchor(pose))
-            }
+            val result = AutoPlacementResult(anchor, support, pose, kind)
+            result.pendingPoint = point?.takeUnless { isSettledOn(it) }
             keepAnchor = true
             return result
         } finally {
@@ -181,9 +215,10 @@ class AutoPlacementCandidate internal constructor(
     /**
      * Whether [target] is still a valid spot on this candidate's surface: inside the polygon for
      * a floor, up to [UsableSurfacePolicy.WALL_POLYGON_TOLERANCE_M] outside it for a wall plane,
-     * anywhere on an inferred wall or an instant-placement point (which have no polygon).
+     * anywhere on an inferred wall or estimated floor (which have no polygon).
      */
     internal fun accepts(target: Pose): Boolean {
+        if (trackable == null) return true
         if (trackable.trackingState != TrackingState.TRACKING) return false
         val plane = trackable as? Plane
         return when (kind) {
@@ -199,7 +234,7 @@ class AutoPlacementCandidate internal constructor(
 
 private fun Plane.wallKindOrNull(): WallHitKind? = if (type == Plane.Type.VERTICAL) WallHitKind.PLANE else null
 
-private fun planeOf(trackable: Trackable, kind: WallHitKind?): Plane? = when (kind) {
+private fun planeOf(trackable: Trackable?, kind: WallHitKind?): Plane? = when (kind) {
     null, WallHitKind.PLANE, WallHitKind.EXTENDED_PLANE -> trackable as? Plane
     WallHitKind.DEPTH_POINT, WallHitKind.FLOOR_SEAM -> null
 }
@@ -252,14 +287,7 @@ private fun findAutoPlacementSurface(
     when (surface) {
         PlacementSurface.WALL -> wallRayCandidate(hits, camera, risesAboveFurniture)?.let { return it }
         PlacementSurface.SURFACE -> {
-            val hit = hits.firstOrNull { hit ->
-                val plane = hit.trackable as? Plane
-                plane != null && plane.subsumedBy == null && acceptsPlane(plane) && UsableSurfacePolicy.accept(
-                    surface, plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING,
-                    plane.type == Plane.Type.VERTICAL, plane.trackingState == TrackingState.TRACKING,
-                    plane.isPoseInPolygon(hit.hitPose), hit.distance,
-                )
-            }
+            val hit = hits.firstOrNull { it.isUsableSurfaceHit(acceptsPlane) }
             if (hit != null) return AutoPlacementCandidate(hit.trackable as Plane, hit.hitPose)
         }
     }
@@ -405,6 +433,25 @@ internal fun autoPlacementDepthMode(surface: PlacementSurface): Config.DepthMode
 private fun facingPose(point: Position, eye: Position): Pose {
     val yaw = Rotation(y = PlacementMath.yawToward(point, eye)).toQuaternion()
     return Pose(floatArrayOf(point.x, point.y, point.z), floatArrayOf(yaw.x, yaw.y, yaw.z, yaw.w))
+}
+
+private fun HitResult.isUsableSurfaceHit(acceptsPlane: (Plane) -> Boolean = { true }): Boolean {
+    val plane = trackable as? Plane ?: return false
+    return plane.subsumedBy == null && acceptsPlane(plane) && UsableSurfacePolicy.accept(
+        plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING, plane.trackingState == TrackingState.TRACKING,
+        plane.isPoseInPolygon(hitPose), distance,
+    )
+}
+
+/** Re-test the object's pixel. A centre hit after a pan could be on an unrelated surface. */
+private fun planeUnderEstimate(frame: Frame, viewport: IntSize, held: Pose): AutoPlacementCandidate? {
+    if (viewport.width <= 0 || viewport.height <= 0) return null
+    val camera = frame.camera
+    val pixel = PlacementMath.projectToScreen(
+        held.position, viewport.width, viewport.height, camera.viewTransform, camera.getProjectionTransform(0.1f, 100f),
+    ) ?: return null
+    val hit = frame.hitTest(pixel.x, pixel.y).firstOrNull { it.isUsableSurfaceHit() } ?: return null
+    return AutoPlacementCandidate(hit.trackable, Pose(hit.hitPose.translation, held.rotationQuaternion), null)
 }
 
 private fun floorCandidate(
@@ -690,14 +737,18 @@ fun AutoPlacementScene(
                         findAutoPlacementSurface(frame, tracked, viewport.width, viewport.height, surface)
                     } else null
                     val now = SystemClock.uptimeMillis()
+                    if (tracking && placement?.pendingPoint != null) {
+                        arSessionGuarded("AutoPlacement resolve estimate", Unit) {
+                            placement?.resolveEstimate(session, state) { held ->
+                                if (tracked.isEmpty()) null else planeUnderEstimate(frame, viewport, held)
+                            }
+                        }
+                    }
                     val anchorState = placement?.anchor?.trackingState
                     val effect = state.onFrame(
                         FrameInput(now, tracking, candidate != null, anchorState?.let { it == TrackingState.TRACKING }),
                         anchorPaused = anchorState == TrackingState.PAUSED,
                         estimatedAvailable = searching && surface == PlacementSurface.SURFACE,
-                        anchorSettled = arSessionGuarded("AutoPlacement tracking method", null) {
-                            placement?.takeIf { tracking }?.let { isSettledOn(it.trackable) }
-                        },
                         commit = { source ->
                             val target = when (source) {
                                 PlacementSource.SURFACE -> candidate
@@ -706,21 +757,14 @@ fun AutoPlacementScene(
                             if (target == null) return@onFrame PlacementAttempt.UNAVAILABLE
                             val next = target.createAnchor(session) ?: return@onFrame PlacementAttempt.FAILED
                             placement = next
-                            if (next.instantPlacement == null) PlacementAttempt.SETTLED else PlacementAttempt.APPROXIMATE
+                            if (next.pendingPoint == null) PlacementAttempt.SETTLED else PlacementAttempt.APPROXIMATE
                         },
                     )
                     recenter.onFrame(now, ready = effect != FrameEffect.PLACE && state.phase == PlacementPhase.PLACED) {
                         val previous = placement?.takeUnless { it.isWall } ?: return@onFrame false
                         val next = floorCandidate(frame, tracked, viewport, preferPlane = true)?.createAnchor(session)
                             ?: return@onFrame false
-                        val relocate = previous.relocate
-                        if (relocate != null) {
-                            relocate(next)
-                        } else {
-                            previous.releaseAnchor()
-                            previous.replaceAnchor(next)
-                            state.onPlacementAnchor(next.source, settled = next.instantPlacement == null)
-                        }
+                        previous.relocateTo(next, state)
                         true
                     }
                     if (effect == FrameEffect.PLACE) placement?.let { placedCallback?.invoke(it) }
@@ -1734,10 +1778,10 @@ internal const val FLOOR_BELOW_CAMERA_M = 1.0f
 internal const val MAX_DRAG_DISTANCE_M = 5f
 
 private val AutoPlacementResult.source: PlacementSource
-    get() = if (trackable is InstantPlacementPoint) PlacementSource.ESTIMATED else PlacementSource.SURFACE
+    get() = if (trackable == null) PlacementSource.ESTIMATED else PlacementSource.SURFACE
 
 /** Keeps the logical anchor alive while dragging; only a valid finished move replaces it. */
-private class AutomaticAnchorNode(
+internal class AutomaticAnchorNode(
     engine: Engine,
     private val placement: AutoPlacementResult,
     private val state: AutoPlacementState,
@@ -1845,7 +1889,7 @@ private class AutomaticAnchorNode(
                 // ends at its edge: an object never floats past it.
                 ?: slideAlongWall(e, offPolygonFloor = true)
                     ?.takeIf {
-                        it.trackable is InstantPlacementPoint || canDragOffPolygon(
+                        it.trackable == null || canDragOffPolygon(
                             state.allowsOffPolygonFloorDrag, pose.ty(), state.floorHeight, state.cameraHeight,
                         )
                     }
@@ -1873,7 +1917,7 @@ private class AutomaticAnchorNode(
         }
         if (!dragging) return
         val target = pending?.pose
-        val origin = restingPose()
+        val origin = anchor.pose
         val travel = if (target == null) 0f else ViewportProjection.distance(
             target.tx(), target.ty(), target.tz(), origin.tx(), origin.ty(), origin.tz(),
         )
@@ -1893,7 +1937,7 @@ private class AutomaticAnchorNode(
             DragEnd.REVERT -> {
                 pending = null
                 interruptedMove = false
-                if (trackingState == TrackingState.TRACKING) pose = restingPose()
+                if (trackingState == TrackingState.TRACKING) pose = anchor.pose
             }
         }
         dragging = false
@@ -1973,7 +2017,7 @@ private class AutomaticAnchorNode(
 
     /** A floor drag reaches [MAX_DRAG_DISTANCE_M]; a wall or a table keeps the placement range. */
     private fun dragDistanceLimit(target: Pose) =
-        if (!placement.isWall && (placement.trackable is InstantPlacementPoint || canDragOffPolygon(
+        if (!placement.isWall && (placement.trackable == null || canDragOffPolygon(
                 state.allowsOffPolygonFloorDrag, target.ty(), state.floorHeight, state.cameraHeight,
             ))
         ) {
@@ -2005,13 +2049,10 @@ private class AutomaticAnchorNode(
         return true
     }
 
-    private fun restingPose(): Pose = instantPlacement?.refinement?.heldPose ?: anchor.pose
-
     private fun adopt(next: AutoPlacementResult) {
         anchor = next.anchor
         instantPlacement = next.instantPlacement
-        placement.replaceAnchor(next)
-        state.onPlacementAnchor(next.source, settled = next.instantPlacement == null)
+        placement.replaceAnchor(next, state)
     }
 
     override fun update(session: Session, frame: Frame) {
@@ -2031,12 +2072,6 @@ private class AutomaticAnchorNode(
             updateAnchorPose = false
             super.update(session, frame)
             updateAnchorPose = followAnchor
-            // The world origin can still shift while the instant anchor is paused.
-            // Follow only the independent anchor until refinement can start.
-            if (anchorState == TrackingState.PAUSED && followAnchor && !state.isSettled) {
-                val held = instantPlacement?.heldAnchor
-                if (held?.trackingState == TrackingState.TRACKING) pose = held.pose
-            }
             return
         }
         super.update(session, frame)
@@ -2054,7 +2089,7 @@ private class AutomaticAnchorNode(
                 interruptedMove = false
                 pending = null
                 updateAnchorPose = true
-                pose = restingPose()
+                pose = anchor.pose
             }
         }
     }
