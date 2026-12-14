@@ -36,6 +36,7 @@ import io.github.sceneview.demo.common.placement.OPENED_FILE_PLACEMENT_ROW_ID
 import io.github.sceneview.demo.common.placement.PlacementFlowPhase
 import io.github.sceneview.demo.common.placement.PlacementModel
 import io.github.sceneview.demo.common.placement.PlacementModelSource
+import io.github.sceneview.demo.common.placement.PlacementPhase
 import io.github.sceneview.demo.common.placement.PlacementBackAction
 import io.github.sceneview.demo.common.placement.TapToPlaceExperience
 import io.github.sceneview.demo.common.placement.armed
@@ -44,6 +45,7 @@ import io.github.sceneview.demo.common.placement.rememberPlacementFlowState
 import io.github.sceneview.demo.common.placement.rememberPlacementPickerState
 import io.github.sceneview.demo.common.placement.rememberTapToPlaceState
 import io.github.sceneview.demo.common.placement.resolveRequestedExtraPlacementRow
+import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.sketchfab.AssetSourceProbe
 import io.github.sceneview.demo.sketchfab.SampleAssets
 import io.github.sceneview.demo.sketchfab.SketchfabAssetResolver
@@ -361,6 +363,9 @@ fun ARPlacementDemo(onBack: () -> Unit, modelHandoff: Boolean = false) {
             assetSource = assetSource,
             onModels = picker::openSheet,
             onReset = { state.resetPlacement() },
+            canRecenter = state.controller.phase == PlacementPhase.PLACED ||
+                state.controller.phase == PlacementPhase.ADJUSTING,
+            onRecenter = { state.controller.recenter() },
             controls = {
                 Text(
                     text = stringResource(R.string.ar_placement_teaches),
@@ -409,6 +414,8 @@ internal fun ARPlacementScaffold(
     assetSource: AssetSourceState?,
     onModels: () -> Unit,
     onReset: () -> Unit,
+    canRecenter: Boolean,
+    onRecenter: () -> Unit,
     controls: @Composable ColumnScope.() -> Unit,
     scene: @Composable BoxScope.() -> Unit,
 ) {
@@ -437,6 +444,7 @@ internal fun ARPlacementScaffold(
                 onClick = onReset,
                 enabled = hasPlacement,
             ) else null,
+            if (hasPlacement) recenterDockItem(onRecenter).copy(enabled = canRecenter) else null,
         ),
         scene = scene,
     )
