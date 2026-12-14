@@ -159,7 +159,7 @@ onnxruntime = "1.32.0"
 
 # Publishing & Docs
 mavenPublish = "0.37.0"
-dokka = "2.3.0"
+dokka = "2.3.1"
 
 # Public-API surface tracking (#2723)
 # Kotlin binary-compatibility-validator — dumps the public ABI of the
