@@ -110,21 +110,27 @@ class AutoPlacementFallbackTest {
     }
 
     @Test
-    fun `a moving camera can pause an estimate past the recovery timeout before refinement`() {
+    fun `a paused estimate gets one timeout of grace before normal recovery`() {
         state.requestPlacement()
         frame(0L)
         assertEquals(FrameEffect.PLACE, frame(600L))
         frame(650L, anchor = TrackingState.TRACKING)
         assertEquals(PlacementPhase.PLACED, state.phase)
-        for (now in listOf(700L, 1_500L, 11_000L)) {
+        val deadline = 700L + AutoPlacementState.RECOVERY_TIMEOUT_MS
+        for (now in listOf(700L, 1_500L, deadline - 1)) {
             assertEquals(FrameEffect.NONE, frame(now, anchor = TrackingState.PAUSED))
             assertEquals(PlacementPhase.PLACED, state.phase)
             assertFalse(state.isSettled)
         }
-        frame(11_100L, anchor = TrackingState.TRACKING)
+        frame(deadline, anchor = TrackingState.PAUSED)
+        assertEquals(PlacementPhase.RECOVERING, state.phase)
+        val failedAt = deadline + AutoPlacementState.RECOVERY_TIMEOUT_MS
+        frame(failedAt, anchor = TrackingState.PAUSED)
+        assertEquals(PlacementPhase.RECOVERY_FAILED, state.phase)
+        frame(failedAt + 100L, anchor = TrackingState.TRACKING)
         assertEquals(PlacementPhase.PLACED, state.phase)
         state.onPlacementAnchor(PlacementSource.ESTIMATED, settled = true)
-        frame(11_200L, anchor = TrackingState.TRACKING)
+        frame(failedAt + 200L, anchor = TrackingState.TRACKING)
         assertEquals(PlacementPhase.PLACED, state.phase)
         assertTrue(state.isSettled)
         assertEquals(listOf(PlacementSource.ESTIMATED), attempts)

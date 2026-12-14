@@ -653,23 +653,29 @@ class AutoPlacementState {
 
     /** An object stands: mirror its anchor's tracking, never create a second one. */
     private fun followAnchor(input: FrameInput, anchorPaused: Boolean): FrameEffect {
+        val since = recoveringSince ?: input.nowMillis
+        val timedOut = input.nowMillis - since >= RECOVERY_TIMEOUT_MS
+        val activePhase = if (isAdjusting) PlacementPhase.ADJUSTING else PlacementPhase.PLACED
         when {
-            // Tolerate a temporary pause of the held world anchor while estimating.
-            // Once resolved, the same recovery rules apply to every placement.
-            input.anchorTracking != false || (anchorPaused && isEstimated && !isSettled) -> {
+            input.anchorTracking != false -> {
                 recoveringSince = null
-                phase = if (isAdjusting) PlacementPhase.ADJUSTING else PlacementPhase.PLACED
+                phase = activePhase
             }
             phase == PlacementPhase.RECOVERY_FAILED -> Unit
+            phase == PlacementPhase.RECOVERING -> {
+                recoveringSince = since
+                if (timedOut) phase = PlacementPhase.RECOVERY_FAILED
+            }
+            // Give an unresolved world anchor one pause interval before normal recovery.
+            anchorPaused && isEstimated && !isSettled && !timedOut -> {
+                recoveringSince = since
+                phase = activePhase
+            }
             else -> {
                 adjustmentCount = 0
                 isAdjusting = false
-                val since = recoveringSince ?: input.nowMillis.also { recoveringSince = it }
-                phase = if (input.nowMillis - since >= RECOVERY_TIMEOUT_MS) {
-                    PlacementPhase.RECOVERY_FAILED
-                } else {
-                    PlacementPhase.RECOVERING
-                }
+                recoveringSince = input.nowMillis
+                phase = PlacementPhase.RECOVERING
             }
         }
         return FrameEffect.NONE
@@ -748,7 +754,7 @@ class AutoPlacementState {
         /** Scanning without a usable surface for this long shows the help card (§2.2). */
         const val NO_SURFACE_TIMEOUT_MS = 10_000L
 
-        /** A paused anchor that has not re-tracked for this long is declared lost (§2.2). */
+        /** Recovery deadline, also the grace period before recovery for a paused estimate. */
         const val RECOVERY_TIMEOUT_MS = 10_000L
     }
 }

@@ -28,6 +28,12 @@ class PlacementFeelTest {
     }
 
     @Test
+    fun `recenter keeps the resolved height until a tracked floor is available`() {
+        assertEquals(0.3f, PlacementMath.estimateFloorHeight(1f, null, resolvedHeight = 0.3f), 1e-6f)
+        assertEquals(0.1f, PlacementMath.estimateFloorHeight(1.5f, 0.1f, resolvedHeight = 0.3f), 1e-6f)
+    }
+
+    @Test
     fun `the floor point is kept between the near share and the placement distance`() {
         val eye = Float3(0f, 1.5f, 0f)
         fun floorPoint(direction: Float3) =
