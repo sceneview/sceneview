@@ -315,8 +315,10 @@ class ARCore(
     /** This session as [CameraArbiter] sees it. */
     private val cameraClient = object : CameraClient {
         override val isRunning: Boolean get() = session?.isResumed == true
-        // A hand-back from another scene must not restart a camera whose host paused.
-        override val canRun: Boolean get() = isHostResumed && session?.isClosed == false
+        // A hand-back from another scene must not restart a camera whose host pause is still
+        // deferred (#4493). A session started outside a host resume can still run.
+        override val canRun: Boolean
+            get() = session?.let { !it.isClosed && it.pendingHostPause == null } == true
         override var isWaitingForCamera: Boolean
             get() = isCameraInUseByAnotherSession
             set(value) { isCameraInUseByAnotherSession = value }
