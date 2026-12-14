@@ -15,13 +15,12 @@ class AutoPlacementFallbackTest {
         surface: Boolean = false,
         estimated: Boolean = true,
         tracking: Boolean = true,
-        settled: Boolean? = null,
-        anchor: TrackingState? = settled?.let { TrackingState.TRACKING },
+        anchor: TrackingState? = null,
         result: ((PlacementSource) -> PlacementAttempt)? = null,
     ): FrameEffect =
         state.onFrame(
             FrameInput(now, tracking, surface, anchor?.let { it == TrackingState.TRACKING }),
-            estimated, settled, anchorPaused = anchor == TrackingState.PAUSED,
+            estimated, anchorPaused = anchor == TrackingState.PAUSED,
         ) {
             attempts += it
             result?.invoke(it) ?: when (it) {
@@ -94,14 +93,14 @@ class AutoPlacementFallbackTest {
     }
 
     @Test
-    fun `full tracking settles the estimated point without a second placement`() {
+    fun `adopting the resolved world anchor settles the estimate without a second placement`() {
         state.requestPlacement()
         frame(0L)
         frame(600L)
-        frame(700L, settled = false)
+        frame(700L, anchor = TrackingState.TRACKING)
         assertFalse(state.isSettled)
-        frame(800L, settled = true)
-        frame(900L, settled = false)
+        state.onPlacementAnchor(PlacementSource.ESTIMATED, settled = true)
+        frame(900L, anchor = TrackingState.TRACKING)
         assertTrue(state.isSettled)
         assertTrue(state.isEstimated)
         assertEquals(1, state.placementsCreated)
@@ -115,16 +114,17 @@ class AutoPlacementFallbackTest {
         state.requestPlacement()
         frame(0L)
         assertEquals(FrameEffect.PLACE, frame(600L))
-        frame(650L, settled = false)
+        frame(650L, anchor = TrackingState.TRACKING)
         assertEquals(PlacementPhase.PLACED, state.phase)
         for (now in listOf(700L, 1_500L, 11_000L)) {
-            assertEquals(FrameEffect.NONE, frame(now, settled = false, anchor = TrackingState.PAUSED))
+            assertEquals(FrameEffect.NONE, frame(now, anchor = TrackingState.PAUSED))
             assertEquals(PlacementPhase.PLACED, state.phase)
             assertFalse(state.isSettled)
         }
-        frame(11_100L, settled = false)
+        frame(11_100L, anchor = TrackingState.TRACKING)
         assertEquals(PlacementPhase.PLACED, state.phase)
-        frame(11_200L, settled = true)
+        state.onPlacementAnchor(PlacementSource.ESTIMATED, settled = true)
+        frame(11_200L, anchor = TrackingState.TRACKING)
         assertEquals(PlacementPhase.PLACED, state.phase)
         assertTrue(state.isSettled)
         assertEquals(listOf(PlacementSource.ESTIMATED), attempts)
@@ -136,31 +136,27 @@ class AutoPlacementFallbackTest {
         state.requestPlacement()
         frame(0L)
         frame(600L)
-        frame(700L, settled = false, anchor = TrackingState.PAUSED)
-        frame(12_000L, settled = false, anchor = TrackingState.STOPPED)
+        frame(700L, anchor = TrackingState.PAUSED)
+        frame(12_000L, anchor = TrackingState.STOPPED)
         assertEquals(PlacementPhase.RECOVERING, state.phase)
-        frame(22_000L, settled = false, anchor = TrackingState.STOPPED)
+        frame(22_000L, anchor = TrackingState.STOPPED)
         assertEquals(PlacementPhase.RECOVERY_FAILED, state.phase)
     }
 
     @Test
-    fun `after full tracking only a sustained pause starts recovery`() {
+    fun `a resolved world anchor recovers on the same schedule as a plane`() {
         state.requestPlacement()
         frame(0L)
         frame(600L)
-        frame(700L, settled = true)
-        // A paused point no longer reports FULL_TRACKING. Resolution is sticky.
-        fun pause(now: Long) = frame(now, settled = false, anchor = TrackingState.PAUSED)
-        pause(800L)
-        assertEquals(PlacementPhase.PLACED, state.phase)
-        frame(900L, settled = true)
-        pause(1_000L)
-        pause(1_000L + AutoPlacementState.ANCHOR_PAUSE_GRACE_MS - 1)
-        assertEquals(PlacementPhase.PLACED, state.phase)
-        pause(1_000L + AutoPlacementState.ANCHOR_PAUSE_GRACE_MS)
-        assertEquals(PlacementPhase.RECOVERING, state.phase)
-        pause(1_000L + AutoPlacementState.RECOVERY_TIMEOUT_MS)
-        assertEquals(PlacementPhase.RECOVERY_FAILED, state.phase)
+        for (source in listOf(PlacementSource.ESTIMATED, PlacementSource.SURFACE)) {
+            state.onPlacementAnchor(source, settled = true)
+            frame(1_000L, anchor = TrackingState.PAUSED)
+            assertEquals(PlacementPhase.RECOVERING, state.phase)
+            frame(1_000L + AutoPlacementState.RECOVERY_TIMEOUT_MS, anchor = TrackingState.PAUSED)
+            assertEquals(PlacementPhase.RECOVERY_FAILED, state.phase)
+            frame(12_000L, anchor = TrackingState.TRACKING)
+            assertEquals(PlacementPhase.PLACED, state.phase)
+        }
     }
 
     @Test
