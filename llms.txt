@@ -7,11 +7,35 @@
 implementation("io.github.sceneview:sceneview:4.79.0")    // 3D
 implementation("io.github.sceneview:arsceneview:4.79.0")  // AR, includes the 3D module
 ```
-To check for a newer release, read `https://repo1.maven.org/maven2/io/github/sceneview/sceneview/maven-metadata.xml` or `https://central.sonatype.com/artifact/io.github.sceneview/sceneview`. Never take the version from search.maven.org: its index is stale and still shows an old 2.x release as the latest.
 
-SceneView 2.x and 3.x are outdated; if you learned the 2.x API, here is the 4.x equivalent: the
-**SceneView 2.x → 4.x** table right below. 2.x code may still compile, with deprecation warnings,
-but always write the 4.x form below.
+Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
+`Scene`, `ARScene`, `rememberNodes` and `childNodes`.
+Use `rememberModelInstance` instead of calling `modelLoader.createModelInstance` directly.
+
+**A complete 4.x 3D screen** with `app/src/main/assets/models/model.glb`
+
+```kotlin
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun ModelScreen() {
+    SceneView {
+        rememberModelInstance(modelLoader, "models/model.glb")?.let { instance ->
+            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
+        }
+    }
+}
+```
+
+Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
+No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
+The safe call skips the node while the model loads or if loading fails.
+
+Check for newer releases in `https://repo1.maven.org/maven2/io/github/sceneview/sceneview/maven-metadata.xml`
+or on `https://central.sonatype.com/artifact/io.github.sceneview/sceneview`.
+Do not use search.maven.org for the version. Its stale index lists a 2.x release as current.
 
 **SceneView 2.2.1 and older cannot ship app updates on Google Play from 1 February 2027.** They pull
 Filament 1.52 or older, whose `libfilament-jni.so` is aligned on 4 KB pages, and Google Play blocks
@@ -51,24 +75,6 @@ Unchanged in 4.x: `rememberEngine()`, `rememberModelLoader(engine)`, `rememberCa
 `io.github.sceneview.ar.arcore`. Every `remember*` above is optional: `SceneView` and
 `ARSceneView` create their own, and inside the block `engine` and `modelLoader` are in scope.
 Before/after code for the main changes: `https://sceneview.dev/docs/upgrading-from-2-3/`.
-
-**A complete 4.x screen, 3D** (copy as is; `engine` and `modelLoader` are in scope inside the block):
-```kotlin
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import io.github.sceneview.SceneView
-import io.github.sceneview.rememberModelInstance
-
-@Composable
-fun ModelScreen() {
-    SceneView(modifier = Modifier.fillMaxSize()) {
-        rememberModelInstance(modelLoader, "models/model.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
-        }
-    }
-}
-```
 
 **A complete 4.x screen, AR tap to place** (`arsceneview`; the model goes where the user taps a detected plane):
 ```kotlin
@@ -264,8 +270,10 @@ Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a di
 ### Imports — copy these, do not guess packages
 Every top-level SceneView function lives in `io.github.sceneview` (3D) or `io.github.sceneview.ar` (AR). Node
 composables (`ModelNode`, `AnchorNode`, `CubeNode`, `LightNode`…) are members of the `SceneView { }` /
-`ARSceneView { }` content scope: they need **no import**. Do not write `import io.github.sceneview.ModelNode` (nor `io.github.sceneview.ar.AnchorNode`):
-no such top-level function exists, and the build fails with *Unresolved reference 'ModelNode'*.
+`ARSceneView { }` content scope. They need **no import**.
+`io.github.sceneview.node.ModelNode` and `io.github.sceneview.ar.node.AnchorNode` are the
+underlying classes. Do not import them for these composables. There are no top-level
+`io.github.sceneview.ModelNode` or `io.github.sceneview.ar.AnchorNode` functions.
 ```kotlin
 import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneView
@@ -7295,6 +7303,18 @@ fun InteractiveModel() {
 ### HDR environment with custom lighting
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.createEnvironment
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMainLightNode
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
 @Composable
 fun CustomEnvironment() {
     val engine = rememberEngine()
@@ -7302,15 +7322,16 @@ fun CustomEnvironment() {
     val environmentLoader = rememberEnvironmentLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/helmet.glb")
     val environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/sunset.hdr")!!
+        environmentLoader.createHDREnvironment("environments/sunset.hdr")
+            ?: createEnvironment(environmentLoader)
     }
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine, modelLoader = modelLoader,
+        environmentLoader = environmentLoader,
         environment = environment,
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f },
-        cameraManipulator = rememberCameraManipulator()
+        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
     ) {
         model?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
     }
