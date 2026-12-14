@@ -210,10 +210,6 @@ internal fun cameraTimestampToHold(
     playbackStatus: PlaybackStatus?,
 ): Long = if (playbackStatus == null || playbackStatus == PlaybackStatus.FINISHED) 0L else boundCameraTimestamp
 
-// Match SceneRenderer's surface detach ceiling. Never wait indefinitely for a busy backend
-// on the lifecycle thread (#3799).
-private const val CAMERA_PAUSE_WAIT_NANOS = 1_000_000_000L
-
 /**
  * Gates GPU submissions to the surface (#3108, #4493, #5137).
  *
@@ -235,32 +231,10 @@ internal class ARFramePresentGate(private val nanoTime: () -> Long = System::nan
     private var viewportWidth = 0
     private var viewportHeight = 0
 
-    fun onHostPaused(boundCameraTimestamp: Long) {
+    /** Even finished playback (no timestamp to hold) may have a last draw in flight. */
+    fun onHostPaused(boundCameraTimestamp: Long): Boolean {
         pausedCameraTimestamp = if (hasPresentedCameraImage) boundCameraTimestamp else 0L
-    }
-
-    /**
-     * Called after parking the render loop. endFrame queues the draw on Filament's backend.
-     * Session.pause can invalidate the external textures registered with setCameraTextureNames.
-     * Finish submitted draws first or a late black buffer can replace the one we are holding
-     * (#4493). Even a finished recording can have a final draw in flight.
-     *
-     * Returns false if the backend could not confirm completion within the pause budget.
-     */
-    fun pauseForHost(
-        timestampToHold: Long,
-        sessionIsResumed: Boolean,
-        flushAndWait: (Long) -> Boolean,
-        pauseSession: () -> Unit,
-    ): Boolean {
-        onHostPaused(timestampToHold)
-        try {
-            if (!sessionIsResumed || !hasPresentedCameraImage) return true
-            return flushAndWait(CAMERA_PAUSE_WAIT_NANOS)
-        } finally {
-            // Always release the camera, including on timeout or a backend error.
-            pauseSession()
-        }
+        return hasPresentedCameraImage
     }
 
     fun onHostResumed(sessionIsResumed: Boolean) {
@@ -528,7 +502,10 @@ internal class ChangeGate<T>(initial: T) {
  *                                 `NavHost` with transitions, pass [rememberHostLifecycle] so the
  *                                 camera stays live while the screen animates out instead of
  *                                 freezing on its last image. Once this lifecycle pauses, the
- *                                 last presented image stays on screen. After a successful
+ *                                 last presented image stays on screen. The camera can stay
+ *                                 active for up to two seconds while submitted draws finish.
+ *                                 Stopping releases it immediately. Resuming before that pause
+ *                                 cancels it without a session pause/resume pair. After a successful
  *                                 resume, the same viewport can keep it for up to two seconds
  *                                 while it waits to draw a fresh camera image. While another
  *                                 `ARSceneView` holds the camera, nodes keep ticking but nothing
@@ -1459,22 +1436,18 @@ fun ARSceneView(
                 val playbackStatus = if (boundTimestamp != 0L && session != null) {
                     readUnlessClosed<PlaybackStatus?>(session.isClosed, null) { session.playbackStatus }
                 } else null
-                val drained = framePresentGate.pauseForHost(
-                    timestampToHold = cameraTimestampToHold(boundTimestamp, playbackStatus),
-                    sessionIsResumed = session?.isResumed == true,
-                    flushAndWait = { timeout ->
-                        val start = System.nanoTime()
-                        // Filament forbids flushAndWait while its render thread is paused.
-                        val finished = !currentEngine.isPaused && currentEngine.flushAndWait(timeout)
-                        val waitMs = (System.nanoTime() - start) / 1_000_000L
-                        android.util.Log.d("SceneView", "AR camera before pause drained=$finished waitMs=$waitMs")
-                        finished
-                    },
-                    pauseSession = arCore::pause,
+                val hasCameraDraw = framePresentGate.onHostPaused(
+                    cameraTimestampToHold(boundTimestamp, playbackStatus)
                 )
-                if (!drained) {
-                    android.util.Log.w("SceneView", "Could not confirm camera draw completion before AR pause (#4493)")
-                }
+                arCore.pauseForHost(if (hasCameraDraw) FilamentCameraDrawDrain(currentEngine) else null)
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                arCore.session?.pendingHostPause?.force("stop")
+            }
+
+            override fun onDestroy(owner: LifecycleOwner) {
+                arCore.session?.pendingHostPause?.force("destroy")
             }
         }
         lifecycle.addObserver(observer)
@@ -1485,7 +1458,7 @@ fun ARSceneView(
             // Before `destroy()`: a late permission answer, or a permission state the host
             // kept, must not start a session for a scene that is gone (#4452).
             arCore.detachHost()
-            arCore.destroy()
+            arCore.destroy() // Forces any pending pause before detaching the session.
         }
     }
 
