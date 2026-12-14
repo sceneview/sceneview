@@ -28,8 +28,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
  *
  * So the demo flow is two phases, and the phase is the state:
  *
- *  - [PlacementFlowPhase.CHOOSING] — a **themed, still** screen (no camera, no ARCore, no
- *    Filament): pick the model, read what the demo teaches. This
+ *  - [PlacementFlowPhase.CHOOSING] — preview a model in the live 3D showroom and choose
+ *    a surface before opening the camera or starting ARCore. This
  *    is also the only half of the flow that renders on the emulator, where ARCore has no
  *    camera HAL ([#2754](https://github.com/sceneview/sceneview/issues/2754)) — which is
  *    why the picker is a screen and not a sheet: a sheet over a black viewport is not a

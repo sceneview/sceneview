@@ -1,5 +1,6 @@
 package io.github.sceneview.ar
 
+import com.google.ar.core.TrackingState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,9 +16,13 @@ class AutoPlacementFallbackTest {
         estimated: Boolean = true,
         tracking: Boolean = true,
         settled: Boolean? = null,
+        anchor: TrackingState? = settled?.let { TrackingState.TRACKING },
         result: ((PlacementSource) -> PlacementAttempt)? = null,
     ): FrameEffect =
-        state.onFrame(FrameInput(now, tracking, surface, anchorTracking = settled?.let { true }), estimated, settled) {
+        state.onFrame(
+            FrameInput(now, tracking, surface, anchor?.let { it == TrackingState.TRACKING }),
+            estimated, settled, anchorPaused = anchor == TrackingState.PAUSED,
+        ) {
             attempts += it
             result?.invoke(it) ?: when (it) {
                 PlacementSource.SURFACE -> PlacementAttempt.SETTLED
@@ -103,6 +108,59 @@ class AutoPlacementFallbackTest {
         state.resetPlacement(1_000L)
         assertFalse(state.isEstimated)
         assertFalse(state.isSettled)
+    }
+
+    @Test
+    fun `a moving camera can pause an estimate past the recovery timeout before refinement`() {
+        state.requestPlacement()
+        frame(0L)
+        assertEquals(FrameEffect.PLACE, frame(600L))
+        frame(650L, settled = false)
+        assertEquals(PlacementPhase.PLACED, state.phase)
+        for (now in listOf(700L, 1_500L, 11_000L)) {
+            assertEquals(FrameEffect.NONE, frame(now, settled = false, anchor = TrackingState.PAUSED))
+            assertEquals(PlacementPhase.PLACED, state.phase)
+            assertFalse(state.isSettled)
+        }
+        frame(11_100L, settled = false)
+        assertEquals(PlacementPhase.PLACED, state.phase)
+        frame(11_200L, settled = true)
+        assertEquals(PlacementPhase.PLACED, state.phase)
+        assertTrue(state.isSettled)
+        assertEquals(listOf(PlacementSource.ESTIMATED), attempts)
+        assertEquals(1, state.placementsCreated)
+    }
+
+    @Test
+    fun `a stopped estimate starts recovery immediately even before refinement`() {
+        state.requestPlacement()
+        frame(0L)
+        frame(600L)
+        frame(700L, settled = false, anchor = TrackingState.PAUSED)
+        frame(12_000L, settled = false, anchor = TrackingState.STOPPED)
+        assertEquals(PlacementPhase.RECOVERING, state.phase)
+        frame(22_000L, settled = false, anchor = TrackingState.STOPPED)
+        assertEquals(PlacementPhase.RECOVERY_FAILED, state.phase)
+    }
+
+    @Test
+    fun `after full tracking only a sustained pause starts recovery`() {
+        state.requestPlacement()
+        frame(0L)
+        frame(600L)
+        frame(700L, settled = true)
+        // A paused point no longer reports FULL_TRACKING. Resolution is sticky.
+        fun pause(now: Long) = frame(now, settled = false, anchor = TrackingState.PAUSED)
+        pause(800L)
+        assertEquals(PlacementPhase.PLACED, state.phase)
+        frame(900L, settled = true)
+        pause(1_000L)
+        pause(1_000L + AutoPlacementState.ANCHOR_PAUSE_GRACE_MS - 1)
+        assertEquals(PlacementPhase.PLACED, state.phase)
+        pause(1_000L + AutoPlacementState.ANCHOR_PAUSE_GRACE_MS)
+        assertEquals(PlacementPhase.RECOVERING, state.phase)
+        pause(1_000L + AutoPlacementState.RECOVERY_TIMEOUT_MS)
+        assertEquals(PlacementPhase.RECOVERY_FAILED, state.phase)
     }
 
     @Test

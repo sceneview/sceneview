@@ -14,8 +14,8 @@ import io.github.sceneview.demo.demos.ARPlacementDemo
  * Append-only fragment for the `ar-placement` demo. See [DemoFragment].
  *
  * One screen, one placement: pick a model, open the camera, and the SDK's `AutoPlacementScene`
- * stands it on the floor (or, with the chooser's Floor | Wall toggle, a TV on the wall). There
- * is no mode pill. Quick place (One call) and Free pose were the same placement written three
+ * places it on the floor or wall selected in the showroom. There is no mode pill.
+ * Quick place (One call) and Free pose were the same placement written three
  * ways (#5262); their links (`ar-pose`, `placement-scene`, `?tab=free-pose`, `?tab=one-call`)
  * open this screen.
  */

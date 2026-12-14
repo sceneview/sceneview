@@ -14,6 +14,7 @@ import io.github.sceneview.demo.AssetSourceState
 import io.github.sceneview.demo.DEMO_MODE_PILL_TAG
 import io.github.sceneview.demo.common.placement.BUNDLED_PLACEMENT_MODELS
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +29,8 @@ import org.robolectric.annotation.GraphicsMode
 class ARPlacementDemoTest {
     @get:Rule val composeRule = createComposeRule()
     private var hasPlacement by mutableStateOf(false)
+    private var canRecenter by mutableStateOf(false)
+    private var recenterRequests = 0
     private val subject = BUNDLED_PLACEMENT_MODELS.first()
 
     @Test
@@ -46,6 +49,19 @@ class ARPlacementDemoTest {
         composeRule.runOnIdle { hasPlacement = true }
         composeRule.onNodeWithText("Reset").assertIsDisplayed().assertIsEnabled().performClick()
         composeRule.onNodeWithText("Reset").assertDoesNotExist()
+    }
+
+    @Test
+    fun recenter_requiresTracking_andKeepsThePlacement() {
+        show(modelHandoff = false)
+        composeRule.onNodeWithText("Recenter").assertDoesNotExist()
+        composeRule.runOnIdle { hasPlacement = true }
+        composeRule.onNodeWithText("Recenter").assertIsNotEnabled()
+        composeRule.runOnIdle { canRecenter = true }
+        composeRule.onNodeWithText("Recenter").assertIsDisplayed().assertIsEnabled().performClick()
+        composeRule.runOnIdle { assertEquals(1, recenterRequests) }
+        composeRule.onNodeWithText("Reset").assertIsEnabled().performClick()
+        composeRule.onNodeWithText("Recenter").assertDoesNotExist()
     }
 
     @Test
@@ -70,6 +86,8 @@ class ARPlacementDemoTest {
                     assetSource = AssetSourceState.Bundled,
                     onModels = {},
                     onReset = { hasPlacement = false },
+                    canRecenter = canRecenter,
+                    onRecenter = { recenterRequests++ },
                     controls = {},
                     scene = {},
                 )

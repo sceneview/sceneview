@@ -140,7 +140,7 @@ data class PlacementModel(
     }
 }
 
-/** Offline subjects with estimated physical dimensions; Vespa opens the picker. */
+/** Offline subjects with estimated physical dimensions, in Floor catalogue order. */
 val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = DemoSubjects.arPicker.map { subject ->
     PlacementModel(
         id = subject.id, displayName = subject.displayName, assetLocation = subject.assetPath,
@@ -229,14 +229,10 @@ const val REQUESTED_MODEL_PLACEMENT_ROW_ID: String = "requested-model"
  */
 @Stable
 class PlacementPickerState internal constructor(
-    private val selectedIdState: MutableState<String>,
+    selectedIdState: MutableState<String?>,
 ) {
-    /** Id of the armed row — what the NEXT tap places. Read at tap time, never captured. */
-    var selectedId: String
-        get() = selectedIdState.value
-        set(value) {
-            selectedIdState.value = value
-        }
+    /** A handoff or a deliberate pick, including a tap on the current surface's default. */
+    var selectedId: String? by selectedIdState
 
     /** Whether the picker sheet is open. */
     var isSheetOpen: Boolean by mutableStateOf(false)
@@ -256,18 +252,25 @@ class PlacementPickerState internal constructor(
  * or a process death does not silently re-arm the first model behind the user's back.
  */
 @Composable
-fun rememberPlacementPickerState(initialSelectedId: String): PlacementPickerState {
+fun rememberPlacementPickerState(initialSelectedId: String? = null): PlacementPickerState {
     val selectedId = rememberSaveable { mutableStateOf(initialSelectedId) }
     return remember { PlacementPickerState(selectedId) }
 }
 
-/**
- * The armed row, or the first row when the saved selection is not in this catalogue (an id
- * can outlive a catalogue edit across a process death). Never throws, and never returns a
- * row the user cannot see in the sheet.
- */
-fun List<PlacementModel>.armed(picker: PlacementPickerState): PlacementModel? =
-    firstOrNull { it.id == picker.selectedId } ?: firstOrNull()
+fun List<PlacementModel>.armed(picker: PlacementPickerState, wallMode: Boolean = false): PlacementModel? =
+    placementForSurface(picker.selectedId, wallMode)
+
+/** Resolve against this surface's catalogue without saving a default over the user's choice. */
+internal fun List<PlacementModel>.placementForSurface(selectedId: String?, wallMode: Boolean): PlacementModel? {
+    firstOrNull { it.id == selectedId }?.let { return it }
+    if (wallMode) {
+        // A streamed row may borrow the lantern's path until its own file arrives.
+        firstOrNull {
+            it.source == PlacementModelSource.Bundled && it.assetLocation == DemoSubjects.arWallPlacement.assetPath
+        }?.let { return it }
+    }
+    return firstOrNull()
+}
 
 /**
  * The name the picker and the status pill agree on — "Streaming X…" while X is downloading.
@@ -301,6 +304,7 @@ fun PlacementModelPickerSheet(
 ) {
     if (!picker.isSheetOpen) return
 
+    val armedId = models.armed(picker)?.id
     val snapshot = rememberPlacementSnapshot(models)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -337,7 +341,7 @@ fun PlacementModelPickerSheet(
                     PlacementModelCard(
                         model = model,
                         snapshot = snapshot,
-                        selected = model.id == picker.selectedId,
+                        selected = model.id == armedId,
                         onClick = {
                             picker.selectedId = model.id
                             scope.launch {

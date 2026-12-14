@@ -690,9 +690,10 @@ fun AutoPlacementScene(
                         findAutoPlacementSurface(frame, tracked, viewport.width, viewport.height, surface)
                     } else null
                     val now = SystemClock.uptimeMillis()
+                    val anchorState = placement?.anchor?.trackingState
                     val effect = state.onFrame(
-                        FrameInput(now, tracking,
-                            candidate != null, placement?.anchor?.trackingState?.let { it == TrackingState.TRACKING }),
+                        FrameInput(now, tracking, candidate != null, anchorState?.let { it == TrackingState.TRACKING }),
+                        anchorPaused = anchorState == TrackingState.PAUSED,
                         estimatedAvailable = searching && surface == PlacementSurface.SURFACE,
                         anchorSettled = arSessionGuarded("AutoPlacement tracking method", null) {
                             placement?.takeIf { tracking }?.let { isSettledOn(it.trackable) }
@@ -2014,9 +2015,8 @@ private class AutomaticAnchorNode(
     }
 
     override fun update(session: Session, frame: Frame) {
-        val tracking = frame.camera.trackingState == TrackingState.TRACKING &&
-            trackingState == TrackingState.TRACKING
-        if (!tracking) {
+        val anchorState = if (frame.camera.trackingState == TrackingState.TRACKING) trackingState else null
+        if (anchorState != TrackingState.TRACKING) {
             if (!updateAnchorPose) {
                 // Freeze the last valid drag pose without replacing the logical anchor.
                 interruptedMove = pending != null
@@ -2031,6 +2031,12 @@ private class AutomaticAnchorNode(
             updateAnchorPose = false
             super.update(session, frame)
             updateAnchorPose = followAnchor
+            // The world origin can still shift while the instant anchor is paused.
+            // Follow only the independent anchor until refinement can start.
+            if (anchorState == TrackingState.PAUSED && followAnchor && !state.isSettled) {
+                val held = instantPlacement?.heldAnchor
+                if (held?.trackingState == TrackingState.TRACKING) pose = held.pose
+            }
             return
         }
         super.update(session, frame)

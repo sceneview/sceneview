@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.google.android.filament.Engine
 import com.google.ar.core.TrackingFailureReason
+import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneScope
 import io.github.sceneview.ar.*
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
@@ -22,7 +23,11 @@ import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.placement.PLACEMENT_GESTURE_HINT_MS
 import io.github.sceneview.demo.common.placement.PlacementActionCard
 import io.github.sceneview.demo.common.placement.PlacementCard
+import io.github.sceneview.demo.common.placement.PlacementModel
 import io.github.sceneview.demo.common.placement.PlacementPreviewSheet
+import io.github.sceneview.demo.common.placement.ShowroomModelTitle
+import io.github.sceneview.demo.common.placement.extentScaledTo
+import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.ar.ARHapticFeedback
@@ -35,6 +40,7 @@ import io.github.sceneview.math.Scale
 import io.github.sceneview.math.Size
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.rememberModelLoader
 import kotlinx.coroutines.delay
 import java.io.File
@@ -42,19 +48,46 @@ import java.io.File
 /** One TV, automatically placed on the first usable wall. The SDK owns all placement decisions. */
 @Composable
 fun WallPlacementDemo(onBack: () -> Unit, playbackDataset: File? = rememberArPlaybackDataset()) {
+    RestartableWallPlacement(onBack, playbackDataset, model = null)
+}
+
+@Composable
+internal fun WallPlacementForModel(model: PlacementModel, onBack: () -> Unit) {
+    RestartableWallPlacement(onBack, rememberArPlaybackDataset(), model)
+}
+
+@Composable
+private fun RestartableWallPlacement(onBack: () -> Unit, playbackDataset: File?, model: PlacementModel?) {
     var sessionKey by remember { mutableIntStateOf(0) }
     key(sessionKey) {
-        WallPlacementExperience(onBack, playbackDataset, onRestart = { sessionKey++ })
+        WallPlacementExperience(onBack, playbackDataset, model, onRestart = { sessionKey++ })
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WallPlacementExperience(onBack: () -> Unit, playbackDataset: File?, onRestart: () -> Unit) {
+private fun WallPlacementExperience(
+    onBack: () -> Unit,
+    playbackDataset: File?,
+    model: PlacementModel?,
+    onRestart: () -> Unit,
+) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val state = rememberAutoPlacementState()
+    val modelLoad = if (model != null && !model.pending) {
+        rememberModelLoadState(modelLoader, model.assetLocation)
+    } else {
+        null
+    }
+    val instance = (modelLoad as? ModelLoadState.Ready)?.instance
+    val assetReady = model == null || instance != null
+    val scaleLabel = if (model?.sizeIsMeasured == true) {
+        R.string.ar_scale_actual_size_percent
+    } else {
+        R.string.ar_scale_preview_size
+    }
     var availability by remember { mutableStateOf<ARCoreAvailability?>(null) }
     var trackingFailure by remember { mutableStateOf<TrackingFailureReason?>(null) }
     // The scene draws the wall coaching card itself, and the card now says why no wall has
@@ -101,15 +134,21 @@ private fun WallPlacementExperience(onBack: () -> Unit, playbackDataset: File?, 
     }
     DemoScaffold(
         monitorArMotionSensors = true,
-        title = stringResource(R.string.wall_title),
+        title = stringResource(if (model == null) R.string.wall_title else R.string.demo_ar_placement_title),
         onBack = onBack,
         controls = {
-            Text(stringResource(R.string.wall_preview_size), style = MaterialTheme.typography.bodyMedium)
-            Text(stringResource(R.string.ar_scale_preview_size, (state.scaleFactor * 100).toInt()))
+            if (model == null) {
+                Text(stringResource(R.string.wall_preview_size), style = MaterialTheme.typography.bodyMedium)
+            } else {
+                ShowroomModelTitle(model)
+            }
+            Text(stringResource(scaleLabel, (state.scaleFactor * 100).toInt()))
             TextButton(onClick = ::reset, enabled = state.hasPlacement) {
                 Text(stringResource(R.string.wall_reset))
             }
-            TextButton(onClick = { show3D = true }) { Text(stringResource(R.string.ar_place_show_in_3d)) }
+            TextButton(onClick = { show3D = true }, enabled = assetReady) {
+                Text(stringResource(R.string.ar_place_show_in_3d))
+            }
             if (state.hasPlacement && state.isSelected) {
                 val enabled = state.phase == PlacementPhase.PLACED
                 // Sheet-only accessibility alternatives; never a default D-pad over the camera.
@@ -128,6 +167,8 @@ private fun WallPlacementExperience(onBack: () -> Unit, playbackDataset: File?, 
         },
         bottomOverlay = {
             val text = when {
+                modelLoad is ModelLoadState.Failed -> stringResource(R.string.ar_place_model_failed)
+                !assetReady -> stringResource(R.string.ar_place_loading_model)
                 card != null -> null
                 // One voice at a time: the coaching card names the reason and its fix itself.
                 guidance.isCoaching -> null
@@ -145,21 +186,21 @@ private fun WallPlacementExperience(onBack: () -> Unit, playbackDataset: File?, 
                     PlacementPhase.PLACED -> if (showHint) stringResource(R.string.ar_place_gesture_hint) else null
                     PlacementPhase.ADJUSTING ->
                         stringResource(
-                            R.string.ar_scale_preview_size,
+                            scaleLabel,
                             (state.scaleFactor * 100).toInt(),
                         )
                     else -> null
                 }
             }
             DemoStatusBanner(text, tone = DemoStatusTone.Guidance)
-            PlacementActionCard(card, { show3D = true },
+            PlacementActionCard(card, { show3D = assetReady },
                 { state.keepScanning(SystemClock.uptimeMillis()) }, ::reset, onRestart,
                 surface = PlacementSurface.WALL)
         },
     ) {
         AutoPlacementScene(
             coaching = !LocalMotionSensorSilent.current,
-            assetReady = true,
+            assetReady = assetReady,
             modifier = Modifier.fillMaxSize(),
             state = state,
             lifecycle = rememberHostLifecycle(),
@@ -174,16 +215,56 @@ private fun WallPlacementExperience(onBack: () -> Unit, playbackDataset: File?, 
             onARCoreAvailability = { availability = it },
             onTrackingFailureChanged = { trackingFailure = it },
         ) { placement ->
-            AutoPlacementNode(placement, state,
-                onInvalidMove = { invalidMove = it },
-            ) { opacity -> WallTV(opacity) }
+            if (model == null) {
+                AutoPlacementNode(placement, state,
+                    onInvalidMove = { invalidMove = it },
+                ) { opacity -> WallTV(opacity) }
+            } else if (instance != null) {
+                AutoPlacementModel(
+                    placement = placement,
+                    state = state,
+                    modelInstance = instance,
+                    size = if (model.sizeIsMeasured) {
+                        PlacementSize.RealWorld
+                    } else {
+                        PlacementSize.FitInto(model.realWorldSizeMeters)
+                    },
+                    assetRotation = DemoMath.placementRotationFor(model.assetLocation),
+                    onInvalidMove = { invalidMove = it },
+                )
+            }
         }
         // Keyed on the first camera frame, not on INITIALIZING: untracked start-up frames
         // already show the camera, and the coaching overlay speaks over them.
         ARCameraInitScrim(state.phase == PlacementPhase.INITIALIZING && !state.hasCameraFrame, availability)
     }
     if (show3D) {
-        WallTvPreviewSheet(engine, modelLoader, materialLoader, onDismiss = { show3D = false })
+        if (model == null) {
+            WallTvPreviewSheet(engine, modelLoader, materialLoader, onDismiss = { show3D = false })
+        } else {
+            // Each scene owns a different instance; the AR anchor still owns its model's entities.
+            val previewInstance =
+                (rememberModelLoadState(modelLoader, model.assetLocation) as? ModelLoadState.Ready)?.instance
+            PlacementPreviewSheet(
+                title = model.displayName,
+                subjectExtent = remember(previewInstance) { previewInstance?.extentScaledTo(1f) },
+                engine = engine,
+                modelLoader = modelLoader,
+                materialLoader = materialLoader,
+                onDismiss = { show3D = false },
+            ) {
+                previewInstance?.let {
+                    Node(rotation = DemoMath.placementRotationFor(model.assetLocation)) {
+                        ModelNode(
+                            modelInstance = it,
+                            scaleToUnits = 1f,
+                            centerOrigin = Position(0f),
+                            autoAnimate = false,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

@@ -25,6 +25,7 @@ import com.google.ar.core.Earth
 import com.google.ar.core.Frame
 import com.google.ar.core.GeospatialPose
 import com.google.ar.core.HitResult
+import com.google.ar.core.InstantPlacementPoint
 import com.google.ar.core.Plane
 import com.google.ar.core.Pose
 import com.google.ar.core.RecordingStatus
@@ -82,6 +83,7 @@ import java.nio.ShortBuffer
         ARSessionDependenciesTest.NativeFrame::class,
         ARSessionDependenciesTest.NativeCamera::class,
         ARSessionDependenciesTest.NativeAnchor::class,
+        ARSessionDependenciesTest.NativeInstantPoint::class,
         ARSessionDependenciesTest.NativePlane::class,
         ARSessionDependenciesTest.NativeAugmentedFace::class,
         ARSessionDependenciesTest.NativeEarth::class,
@@ -106,6 +108,9 @@ class ARSessionDependenciesTest {
         cameras.clear()
         timestamps.clear()
         detached.clear()
+        anchorStates.clear()
+        anchorPoses.clear()
+        instantMethod = InstantPlacementPoint.TrackingMethod.SCREENSPACE_WITH_APPROXIMATE_DISTANCE
         anchorDetachFailure = null
         nextNativeHandle = 1L
         reportedPlanes.clear()
@@ -409,6 +414,42 @@ class ARSessionDependenciesTest {
         node.releaseSessionAnchor()
         assertEquals(listOf(TrackingState.STOPPED), changes)
         assertEquals(listOf(node.anchor), detached)
+    }
+
+    @Test
+    fun `automatic placement follows the held world pose through a pause then refines the same anchor`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val point = sessionObject(InstantPlacementPoint::class.java, session)
+        val anchor = nativeObject(Anchor::class.java, session)
+        val held = nativeObject(Anchor::class.java, session)
+        val result = AutoPlacementResult(anchor, point, Pose.IDENTITY, null).apply {
+            instantPlacement = InstantPlacement(anchor, point, held)
+        }
+        val node = automaticAnchorNode(result).also { nodes += it }
+        // The instant pose moves with the camera. Only the held anchor's origin correction applies.
+        anchorPoses[anchor] = Pose.makeTranslation(1f, 0f, 0f)
+        node.update(session, frame(session, 100_000_000L))
+        assertEquals(0f, node.pose.tx(), 1e-5f)
+        anchorStates[anchor] = TrackingState.PAUSED
+        anchorPoses[held] = Pose.makeTranslation(0.2f, 0f, 0f)
+        node.update(session, frame(session, 200_000_000L))
+        assertEquals(0.2f, node.pose.tx(), 1e-5f)
+        assertSame(anchor, node.anchor)
+        assertTrue(detached.isEmpty())
+
+        anchorStates[anchor] = TrackingState.TRACKING
+        instantMethod = InstantPlacementPoint.TrackingMethod.FULL_TRACKING
+        node.update(session, frame(session, 300_000_000L))
+        assertEquals(0.2f, node.pose.tx(), 1e-5f)
+        node.update(session, frame(session, 450_000_000L))
+        assertEquals(0.6f, node.pose.tx(), 1e-5f)
+        assertTrue(detached.isEmpty())
+        node.update(session, frame(session, 600_000_000L))
+        assertEquals(1f, node.pose.tx(), 1e-5f)
+        assertSame(anchor, node.anchor)
+        assertSame(anchor, result.anchor)
+        assertSame(held, detached.single())
     }
 
     @Test
@@ -781,14 +822,18 @@ class ARSessionDependenciesTest {
         val anchor = nativeObject(Anchor::class.java, session)
         val node = if (automatic) {
             val result = AutoPlacementResult(anchor, nativeObject(Plane::class.java, session), Pose.IDENTITY, null)
-            val constructor = Class.forName("io.github.sceneview.ar.AutomaticAnchorNode")
-                .declaredConstructors.single().apply { isAccessible = true }
-            val invalidMove: (Boolean) -> Unit = {}
-            constructor.newInstance(engine, result, AutoPlacementState(), invalidMove) as AnchorNode
+            automaticAnchorNode(result)
         } else {
             AnchorNode(engine, anchor)
         }
         return node.also { nodes += it }
+    }
+
+    private fun automaticAnchorNode(result: AutoPlacementResult): AnchorNode {
+        val constructor = Class.forName("io.github.sceneview.ar.AutomaticAnchorNode")
+            .declaredConstructors.single().apply { isAccessible = true }
+        val invalidMove: (Boolean) -> Unit = {}
+        return constructor.newInstance(engine, result, AutoPlacementState(), invalidMove) as AnchorNode
     }
 
     private fun frame(session: ARSession, timestamp: Long): Frame =
@@ -859,12 +904,21 @@ class ARSessionDependenciesTest {
     @Implements(Anchor::class)
     class NativeAnchor {
         @RealObject private lateinit var real: Anchor
-        @Implementation protected fun getPose(): Pose = open(real) { Pose.IDENTITY }
-        @Implementation protected fun getTrackingState(): TrackingState = open(real) { TrackingState.TRACKING }
+        @Implementation protected fun getPose(): Pose = open(real) { anchorPoses[real] ?: Pose.IDENTITY }
+        @Implementation protected fun getTrackingState(): TrackingState = open(real) {
+            anchorStates[real] ?: TrackingState.TRACKING
+        }
         @Implementation protected fun detach() = open(real) {
             detached += real
             anchorDetachFailure?.let { throw it }
         }
+    }
+
+    @Implements(InstantPlacementPoint::class)
+    class NativeInstantPoint : NativeTrackable() {
+        @RealObject private lateinit var real: InstantPlacementPoint
+        @Implementation protected fun getTrackingMethod(): InstantPlacementPoint.TrackingMethod =
+            open(real) { instantMethod }
     }
 
     @Implements(Plane::class)
@@ -928,6 +982,9 @@ class ARSessionDependenciesTest {
         val cameras = IdentityHashMap<Frame, Camera>()
         val timestamps = IdentityHashMap<Frame, Long>()
         val detached = mutableListOf<Anchor>()
+        val anchorStates = IdentityHashMap<Anchor, TrackingState>()
+        val anchorPoses = IdentityHashMap<Anchor, Pose>()
+        var instantMethod = InstantPlacementPoint.TrackingMethod.SCREENSPACE_WITH_APPROXIMATE_DISTANCE
         var anchorDetachFailure: Exception? = null
         var nextFrame: Frame? = null
         var updateFailure: Exception? = null
