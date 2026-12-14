@@ -1,9 +1,14 @@
 # Placement-bearing demos
 
 Depth occlusion, people occlusion, image stabilization, iOS recording and Android
-local Cloud Anchor setup use the same automatic placement policy as AR Placement.
-A loaded subject receives the first usable horizontal plane; empty-space taps do
-not place anything. Reset arms a new placement without restarting the camera.
+local Cloud Anchor setup place the loaded subject automatically. Empty-space
+taps do not place anything. Reset arms a new placement without restarting the camera.
+
+On Android, AR Placement, image stabilization and local Cloud Anchor setup prefer
+a usable horizontal plane. After 600 ms of tracked search without one, they can
+show the subject on an estimated floor and refine its pose as ARCore resolves it.
+Depth and people occlusion always wait for a detected surface because real
+geometry can hide the entire subject at an estimated pose.
 
 Android feature sessions run on the SDK's `AutoPlacementScene` itself, through its
 ARCore hooks (`cameraStream`, `sessionConfiguration`, `onSessionCreated`,
@@ -11,8 +16,8 @@ ARCore hooks (`cameraStream`, `sessionConfiguration`, `onSessionCreated`,
 in `sceneContent`. There is no app-side copy of the placement policy.
 iOS feature sessions use `ARPlacementExperience` and `ARPlacementController`.
 
-Both occlusion comparisons use the bundled Damaged Helmet with a 0.3 m longest
-axis preview, grounded after the same authored-axis correction. The toggle changes
+Both Android occlusion comparisons use the AR Placement subject with a 0.3 m
+longest axis, grounded after the same authored-axis correction. The toggle changes
 renderer options/materials while perception, session, anchor, scale and rotation
 remain in place. Capability checks run before exposing comparison controls.
 Android checks its ARCore session; iOS routes pass through `ARExperienceContainer`.
@@ -24,8 +29,9 @@ and response to fast movement cannot be described as identical. Unsupported
 features are explained honestly. No substitute geometry or simulated camera is
 used to demonstrate them.
 
-Host, Resolve and Record require explicit actions. Moving a locally hosted Cloud
-Anchor invalidates its former code and any upload in flight. Cloud codes share
+Host, Resolve and Record require explicit actions. Host stays disabled until the
+local pose settles and the room is mapped well enough. Scene gestures are blocked
+during upload and while the hosted code is available. Cloud codes share
 anchor localization, not local model scale or pivot rotation; the resolving device
 starts with the default lantern appearance. iOS records screen video, not an AR
 session that can be replayed for tracking.

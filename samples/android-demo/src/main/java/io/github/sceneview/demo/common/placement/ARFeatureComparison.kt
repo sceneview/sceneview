@@ -61,6 +61,10 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
     val materialLoader = rememberMaterialLoader(engine)
     val stream = rememberARCameraStream(materialLoader)
     val state = rememberAutoPlacementState()
+    // Occlusion can hide the entire subject behind real geometry on an estimated floor.
+    if (feature == PlacementFeature.DEPTH || feature == PlacementFeature.PEOPLE) {
+        SideEffect { state.estimatedFallbackMillis = null }
+    }
     val control = remember { FeatureComparisonControl(feature != PlacementFeature.STABILIZATION) }
     val haptic = rememberHapticFeedback()
     val playback = rememberArPlaybackDataset()

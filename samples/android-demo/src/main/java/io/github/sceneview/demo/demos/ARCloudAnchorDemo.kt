@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -243,7 +244,8 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
         // too, or the screen would offer to place an anchor while the pill says the room
         // is too dark to see.
         tracking = isTracking && effectiveTrackingFailure == null,
-        anchorPlaced = localPlacement != null || resolvedAnchor != null,
+        // Resolving an estimated pose can replace its anchor. Keep Host disabled until then.
+        anchorPlaced = localPlacement != null && placementState.isSettled,
         roomQuality = roomQuality,
         host = hostTask,
         resolve = resolveTask,
@@ -338,7 +340,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     }
 
     val onHost = onHost@{
-        if (!liveState.allows(CloudAnchorAction.Host)) return@onHost
+        if (!placementState.isSettled || !liveState.allows(CloudAnchorAction.Host)) return@onHost
         val anchor = localPlacement?.anchor ?: return@onHost
         val session = arSession ?: return@onHost
         if (anchor.trackingState != TrackingState.TRACKING) return@onHost
@@ -603,7 +605,8 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
                     // The raw per-frame estimate is noisy (#3834): `advancedBy` keeps the
                     // best reading seen since the last reset, so the meter never appears to
                     // lose progress. `clearHostedPlacement` resets it for a new anchor.
-                    if (isTracking && localPlacement?.anchor?.trackingState == TrackingState.TRACKING &&
+                    if (isTracking && placementState.isSettled &&
+                        localPlacement?.anchor?.trackingState == TrackingState.TRACKING &&
                         hostTask == CloudAnchorTask.Idle) {
                         runCatching {
                             session.estimateFeatureMapQualityForHosting(frame.camera.pose)
@@ -634,12 +637,23 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
                 }
             }
 
-            if (forcedScenario != null) {
-                // A pinned QA state (#3421) shows its flow over a fixed room. The scene stays
-                // composed underneath, so clearing the pin returns to a live, armed placement.
-                Box(Modifier.fillMaxSize().background(Color.Black))
-                QaCameraBackdrop(seed = "ar-cloud-anchor")
-            } else {
+            // A drag would replace the anchor behind the upload, shared code or pinned QA room.
+            if (forcedScenario != null || hostTask == CloudAnchorTask.Running ||
+                hostTask is CloudAnchorTask.Succeeded
+            ) {
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(if (forcedScenario != null) Color.Black else Color.Transparent)
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) awaitPointerEvent().changes.forEach { it.consume() }
+                            }
+                        },
+                ) {
+                    if (forcedScenario != null) QaCameraBackdrop(seed = "ar-cloud-anchor")
+                }
+            }
+            if (forcedScenario == null) {
                 // Cover the still-black AR viewport until the first camera frame (#2484);
                 // reads the ARCore verdict so it never covers the SDK's own card (#3341).
                 ARCameraInitScrim(
