@@ -148,6 +148,7 @@ open class DepthMeshNode(
     private var ownedIndexBuffer: IndexBuffer = indexBuffer
 
     private val meshUploads = ArMeshUploads<Pair<DepthMeshGeometry, Transform>>(
+        label = "DepthMeshNode",
         maxStreams = 2,
         targetAlive = { !isDestroyed && engine.isValid },
         onDeferredUpload = { requestRender() },

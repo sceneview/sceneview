@@ -141,6 +141,7 @@ class PlaneVisualizer(
 
     private var isDestroyed = false
     private val meshUploads = ArMeshUploads<PlaneMesh>(
+        label = "PlaneVisualizer",
         maxStreams = 2,
         targetAlive = { !isDestroyed && engine.isValid },
         onDeferredUpload = { SceneRenderInvalidators.requestRender(scene) },

@@ -108,6 +108,12 @@ open class StreetscapeGeometryNode(
         syncMesh()
     }
 
+    override fun destroy() {
+        if (isDestroyed) return
+        meshRenderable.discardPending()
+        super.destroy()
+    }
+
     /** The class-specific trackable refresh — gated behind [constructed] (#2624). */
     private fun applyTrackableState() {
         if (streetscapeGeometry.trackingState == TrackingState.TRACKING) {

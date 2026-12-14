@@ -22,6 +22,7 @@ import java.nio.ShortBuffer
  * that thread too, where the gate can issue the next upload.
  */
 internal class ArMeshUploads<T : Any>(
+    label: String,
     maxStreams: Int,
     private val targetAlive: () -> Boolean,
     onDeferredUpload: () -> Unit,
@@ -32,6 +33,7 @@ internal class ArMeshUploads<T : Any>(
         var failure: Exception? = null
     }
 
+    private var failureLogged = false
     private val gate = LatestWinsUploadGate<Submission<T>>(
         merge = { _, next -> next },
         canUpload = { targetAlive() },
@@ -39,13 +41,15 @@ internal class ArMeshUploads<T : Any>(
             val batch = ArMeshUpload(maxStreams, onReleased)
             try {
                 upload(submission.value, batch)
+                failureLogged = false
             } catch (failure: Exception) {
                 // A failed rebuild may already have handed off some streams. Keep those
                 // in flight until released, even when reporting the error to the caller.
                 if (submission.submitting) {
                     submission.failure = failure
-                } else {
-                    Log.e("SceneView", "Deferred AR mesh upload failed", failure)
+                } else if (!failureLogged) {
+                    Log.e("SceneView", "Deferred AR mesh upload failed for $label", failure)
+                    failureLogged = true
                 }
             } finally {
                 batch.finish()
@@ -78,12 +82,14 @@ internal class ArMeshUpload(private var unusedSlots: Int, onReleased: () -> Unit
         unusedSlots--
     }
 
-    fun vertices(engine: Engine, target: VertexBuffer, slot: Int, data: Buffer, bytes: Int = 0) {
-        stream { target.setBufferAt(engine, slot, data, 0, bytes, releaseHandler, it) }
+    /** [count] is in elements of [data]. Zero uses all remaining elements. */
+    fun vertices(engine: Engine, target: VertexBuffer, slot: Int, data: Buffer, count: Int = 0) {
+        stream { target.setBufferAt(engine, slot, data, 0, count, releaseHandler, it) }
     }
 
-    fun indices(engine: Engine, target: IndexBuffer, data: Buffer, bytes: Int = 0) {
-        stream { target.setBuffer(engine, data, 0, bytes, releaseHandler, it) }
+    /** [count] is in elements of [data]. Zero uses all remaining elements. */
+    fun indices(engine: Engine, target: IndexBuffer, data: Buffer, count: Int = 0) {
+        stream { target.setBuffer(engine, data, 0, count, releaseHandler, it) }
     }
 
     // Empty meshes and partial failures may have submitted fewer streams than reserved.

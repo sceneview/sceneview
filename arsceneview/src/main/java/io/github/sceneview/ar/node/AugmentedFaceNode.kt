@@ -112,8 +112,7 @@ open class AugmentedFaceNode(
      * two cheek bones.
      *
      * Z+ is forward out of the nose, Y+ is upwards, and X+ is towards the left.
-     * The units are in meters. While tracking, this pose advances with the mesh upload from the
-     * same ARCore frame.
+     * The units are in meters. While tracking, this pose updates even when a mesh upload waits.
      *
      * Use [regionNodes] to retrieve poses of specific regions of the face.
      */
@@ -146,14 +145,12 @@ open class AugmentedFaceNode(
     private data class FaceMesh(
         val positions: FloatBuffer,
         val normals: FloatBuffer?,
-        val centerPose: Pose,
-        val noseTipPose: Pose,
-        val foreheadLeftPose: Pose,
-        val foreheadRightPose: Pose,
     )
 
     private var meshTopology: FaceTopology? = null
+    private var lastMeshTimestamp: Long? = null
     private val meshUploads = ArMeshUploads<FaceMesh>(
+        label = "AugmentedFaceNode",
         maxStreams = 4,
         targetAlive = { !isDestroyed && engine.isValid },
         onDeferredUpload = { requestRender() },
@@ -166,7 +163,7 @@ open class AugmentedFaceNode(
      *
      * Defines face regions to query the pose for. Left and right are defined relative to the person
      * that the mesh belongs to. To retrieve the center pose use [AugmentedFace.getCenterPose].
-     * While tracking, the region poses advance with the mesh upload from the same ARCore frame.
+     * While tracking, the region poses update independently of mesh uploads.
      */
     val regionNodes = RegionType.values().associateWith {
         PoseNode(engine).apply { parent = this@AugmentedFaceNode }
@@ -229,9 +226,24 @@ open class AugmentedFaceNode(
         // augmentedFace reference is retained for API compatibility, but is no longer usable.
         val augmentedFace = trackable
         if (augmentedFace == null || augmentedFace.trackingState != TrackingState.TRACKING) {
+            lastMeshTimestamp = null
             meshUploads.discardPending()
             return
         }
+
+        // Vertices are relative to the center pose. Move the current mesh and attachments
+        // immediately, even when Filament is still consuming the previous buffers.
+        val centerPose = augmentedFace.centerPose
+        val regionPoses: Map<RegionType, Pose> =
+            RegionType.values().associateWith(augmentedFace::getRegionPose)
+        centerNode.pose = centerPose
+        for ((region, pose) in regionPoses) regionNodes.getValue(region).pose = pose
+
+        // A pose callback can invalidate the session before we read the mesh.
+        if (isDestroyed || trackable !== augmentedFace) return
+        // The constructor has no frame yet. Only deduplicate timestamped submissions.
+        val timestamp = frame?.timestamp
+        if (timestamp != null && timestamp == lastMeshTimestamp) return
 
         // Guard: buffers are not yet populated in the very first TRACKING frame.
         // Building Filament buffers with size 0 triggers a native abort.
@@ -251,12 +263,9 @@ open class AugmentedFaceNode(
             FaceMesh(
                 positions = vertices.copyForMeshUpload(),
                 normals = if (computeTangents) augmentedFace.meshNormals.copyForMeshUpload() else null,
-                centerPose = augmentedFace.centerPose,
-                noseTipPose = augmentedFace.getRegionPose(RegionType.NOSE_TIP),
-                foreheadLeftPose = augmentedFace.getRegionPose(RegionType.FOREHEAD_LEFT),
-                foreheadRightPose = augmentedFace.getRegionPose(RegionType.FOREHEAD_RIGHT),
             )
         )
+        lastMeshTimestamp = timestamp
     }
 
     private fun uploadFaceMesh(mesh: FaceMesh, upload: ArMeshUpload) {
@@ -274,10 +283,6 @@ open class AugmentedFaceNode(
             upload.vertices(engine, existing.vertexBuffer, 0, mesh.positions)
             if (tangents != null) upload.vertices(engine, existing.vertexBuffer, 1, tangents)
         }
-        centerNode.pose = mesh.centerPose
-        regionNodes.getValue(RegionType.NOSE_TIP).pose = mesh.noseTipPose
-        regionNodes.getValue(RegionType.FOREHEAD_LEFT).pose = mesh.foreheadLeftPose
-        regionNodes.getValue(RegionType.FOREHEAD_RIGHT).pose = mesh.foreheadRightPose
     }
 
     private fun createFaceMeshNode(

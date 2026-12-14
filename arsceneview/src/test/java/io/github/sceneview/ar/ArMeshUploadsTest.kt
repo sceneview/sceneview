@@ -30,6 +30,7 @@ class ArMeshUploadsTest {
             val releases = ArrayDeque<Runnable>()
             var renderRequests = 0
             val uploads = ArMeshUploads<Mesh>(
+                label = path,
                 maxStreams = initialStreams,
                 targetAlive = { true },
                 onDeferredUpload = { renderRequests++ },
@@ -68,6 +69,7 @@ class ArMeshUploadsTest {
         lateinit var release: Runnable
         val failure = IllegalStateException("Buffer submission failed")
         val uploads = ArMeshUploads<Int>(
+            label = "ArMeshUploadsTest",
             maxStreams = 2,
             targetAlive = { true },
             onDeferredUpload = {},
@@ -98,6 +100,7 @@ class ArMeshUploadsTest {
         var alive = true
         var renderRequests = 0
         val uploads = ArMeshUploads<Int>(
+            label = "ArMeshUploadsTest",
             maxStreams = 1,
             targetAlive = { alive },
             onDeferredUpload = { renderRequests++ },
@@ -153,6 +156,7 @@ class ArMeshUploadsTest {
         val sourceRoot = File(sourcePath).takeIf { it.isDirectory }
             ?: File("arsceneview/$sourcePath")
         val directUpload = Regex("""\b(?:setBufferAt|setBuffer|setIndices)\s*\(""")
+        val comments = Regex("""/\*[\s\S]*?\*/|//[^\n]*""")
         for (path in listOf(
             "node/DepthMeshNode.kt",
             "node/PointCloudNode.kt",
@@ -160,7 +164,7 @@ class ArMeshUploadsTest {
             "node/AugmentedFaceNode.kt",
             "node/StreetscapeMeshRenderable.kt",
         )) {
-            val source = File(sourceRoot, path).readText()
+            val source = File(sourceRoot, path).readText().replace(comments, " ")
             val allowedCall = if (path == "PlaneVisualizer.kt") {
                 // This constant tangent stream is uploaded only in the constructor and never
                 // rewritten. Only the recurring position and index uploads need back-pressure.

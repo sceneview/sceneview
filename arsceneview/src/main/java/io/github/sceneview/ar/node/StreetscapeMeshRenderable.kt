@@ -1,5 +1,6 @@
 package io.github.sceneview.ar.node
 
+import android.util.Log
 import com.google.android.filament.Engine
 import com.google.android.filament.IndexBuffer
 import com.google.android.filament.MaterialInstance
@@ -39,9 +40,10 @@ internal class StreetscapeMeshRenderable(
     var meshNode: MeshNode? = null
         private set
 
-    // Counts of the mesh the current [meshNode] was built from. -1 forces the first sync to build.
-    private var builtVertexCount = -1
-    private var builtIndexCount = -1
+    // Retry a failed build only when ARCore reports different counts.
+    private var attemptedVertexCount = -1
+    private var attemptedIndexCount = -1
+    private var buildFailed = false
 
     private data class Mesh(
         val vertexCount: Int,
@@ -51,6 +53,7 @@ internal class StreetscapeMeshRenderable(
     )
 
     private val meshUploads = ArMeshUploads<Mesh>(
+        label = "StreetscapeGeometryNode",
         maxStreams = 4,
         targetAlive = { !parent.isDestroyed && engine.isValid },
         onDeferredUpload = { parent.requestRender() },
@@ -74,10 +77,10 @@ internal class StreetscapeMeshRenderable(
         indexList: () -> IntBuffer,
     ): Boolean {
         if (parent.isDestroyed) return false
-        val matchesBuiltCounts = vertexCount == builtVertexCount && indexCount == builtIndexCount
+        val sameCounts = vertexCount == attemptedVertexCount && indexCount == attemptedIndexCount
         // The latest mesh can return to the displayed counts with different vertices.
         // Preserve that state when replacing a pending rebuild.
-        if (matchesBuiltCounts && !meshUploads.hasPending) return false
+        if (sameCounts && !meshUploads.hasPending) return false
         val renderable = isStreetscapeMeshRenderable(vertexCount, indexCount)
         meshUploads.submit(
             Mesh(
@@ -86,15 +89,23 @@ internal class StreetscapeMeshRenderable(
                 indices = if (renderable) indexList().copyForMeshUpload() else null,
             )
         )
-        return !matchesBuiltCounts && builtVertexCount == vertexCount && builtIndexCount == indexCount
+        return !sameCounts && !buildFailed &&
+            attemptedVertexCount == vertexCount && attemptedIndexCount == indexCount
     }
 
     private fun rebuild(mesh: Mesh, upload: ArMeshUpload) {
-        val replacement = build(mesh, upload)
+        attemptedVertexCount = mesh.vertexCount
+        attemptedIndexCount = mesh.indexCount
+        val replacement = try {
+            build(mesh, upload)
+        } catch (failure: Exception) {
+            if (!buildFailed) Log.e("SceneView", "StreetscapeGeometryNode mesh build failed", failure)
+            buildFailed = true
+            return
+        }
+        buildFailed = false
         meshNode?.destroy()
         meshNode = replacement
-        builtVertexCount = mesh.vertexCount
-        builtIndexCount = mesh.indexCount
     }
 
     /**

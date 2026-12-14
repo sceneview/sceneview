@@ -2619,6 +2619,7 @@ public class io/github/sceneview/ar/node/StreetscapeGeometryNode : io/github/sce
 	public static final field $stable I
 	public fun <init> (Lcom/google/android/filament/Engine;Lcom/google/ar/core/StreetscapeGeometry;Lcom/google/android/filament/MaterialInstance;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;)V
 	public synthetic fun <init> (Lcom/google/android/filament/Engine;Lcom/google/ar/core/StreetscapeGeometry;Lcom/google/android/filament/MaterialInstance;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun destroy ()V
 	public final fun getMeshNode ()Lio/github/sceneview/node/MeshNode;
 	public final fun getQuality ()Lcom/google/ar/core/StreetscapeGeometry$Quality;
 	public final fun getStreetscapeGeometry ()Lcom/google/ar/core/StreetscapeGeometry;

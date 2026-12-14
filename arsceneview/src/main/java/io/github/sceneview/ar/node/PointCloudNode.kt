@@ -133,6 +133,7 @@ open class PointCloudNode(
     private var ownedIndexBuffer: IndexBuffer = indexBuffer
 
     private val meshUploads = ArMeshUploads<FloatArray>(
+        label = "PointCloudNode",
         maxStreams = 2,
         targetAlive = { !isDestroyed && engine.isValid },
         onDeferredUpload = { requestRender() },
