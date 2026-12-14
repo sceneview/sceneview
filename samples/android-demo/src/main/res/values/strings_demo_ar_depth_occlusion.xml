@@ -7,7 +7,7 @@
 <resources>
     <string name="demo_ar_depth_occlusion_title">Objects hide objects</string>
     <string name="demo_ar_depth_occlusion_subtitle">Real surfaces hide virtual content</string>
-    <string name="ar_depth_comparison">Real objects in front of the helmet hide it when occlusion is on.</string>
+    <string name="ar_depth_comparison">Real objects in front of the model hide it when occlusion is on.</string>
     <string name="ar_depth_requirement">Requires ARCore Depth API.</string>
     <string name="ar_comparison_unavailable">This feature isn’t available on this device.</string>
     <string name="ar_comparison_failed">Couldn’t change the effect. Try again.</string>

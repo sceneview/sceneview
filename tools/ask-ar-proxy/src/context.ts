@@ -1,5 +1,7 @@
 import type { ContentBlockParam, ImageBlockParam } from "@anthropic-ai/sdk/resources/messages";
 
+import { checkJpeg } from "./jpeg";
+
 export interface RoomContext {
   distanceAheadMeters?: number;
   surface?: { kind: string; widthMeters?: number; heightMeters?: number };
@@ -61,6 +63,7 @@ export function parseContext(value: unknown): RoomContext {
     if (image.data.length > 400 * 1024) throw new Error("Image base64 exceeds 400 KB");
     if (!image.data.length || image.data.length % 4 !== 0 ||
         !/^[A-Za-z0-9+/]+={0,2}$/.test(image.data)) throw new Error("Invalid image base64");
+    checkJpeg(image.data);
     context.image = { mediaType: "image/jpeg", data: image.data };
   }
   return context;

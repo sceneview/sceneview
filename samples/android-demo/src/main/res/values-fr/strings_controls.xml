@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="replay_layer_path">Trajectoire de la caméra</string>
+    <string name="replay_layer_path_hint">Le trajet du téléphone : les parties les plus vives sont les plus récentes</string>
+    <string name="replay_layer_photos">Photos de la caméra</string>
+    <string name="replay_layer_photos_hint">Une photo tous les quelques pas, à son emplacement de capture</string>
+    <string name="replay_layer_planes">Plans</string>
+    <string name="replay_layer_planes_hint">Sols en bleu, murs en lilas</string>
+    <string name="replay_layer_points">Points</string>
+    <string name="replay_layer_points_hint">Tout ce que la caméra a vu</string>
+    <string name="geospatial_unavailable">Ce téléphone ne prend pas en charge les ancres Geospatial.</string>
+    <string name="geospatial_failed">Impossible de démarrer Geospatial sur ce téléphone.</string>
+    <string name="geospatial_terrain_explainer">Les ancres de terrain sont placées sur le sol extérieur décrit par Google, à une latitude et une longitude, sans détection de plans. Dehors, placez une ancre puis éloignez-vous : elle reste à cet endroit.</string>
+    <string name="geospatial_rooftop_explainer">Les ancres de toiture se posent sur le bâtiment à ces coordonnées, ou au sol si Google ne connaît aucun bâtiment à cet endroit. Visez un bâtiment de l’autre côté de la rue, puis placez l’ancre.</string>
+    <string name="ar_plane_move_slowly">Déplacez lentement le téléphone pour scanner une surface…</string>
+</resources>

@@ -71,7 +71,7 @@ class SketchfabService {
   /// `FormatException: Unexpected end of input`, leaving Flutter demo's
   /// Sketchfab browse silently empty. Mirrors the Android #2191 fix.
   static const _userAgent =
-      'SceneViewDemo/4.15.2 (Flutter; Android/iOS; +https://sceneview.github.io)';
+      'SceneViewDemo/4.15.2 (Flutter; Android/iOS; +https://sceneview.dev)';
 
   static const _defaultHeaders = <String, String>{
     'User-Agent': _userAgent,

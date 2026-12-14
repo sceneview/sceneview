@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 /**
  * The collection flags Firebase saved must be gone before a start that must not collect, whatever
  * the consent version: an install that collected outside the zone, then moved inside it with push
- * on, would otherwise start Firebase collecting before the consent sheet.
+ * on, would otherwise start Firebase collecting without an explicit opt-in.
  */
 @RunWith(RobolectricTestRunner::class)
 class FirebaseLeftoversTest {

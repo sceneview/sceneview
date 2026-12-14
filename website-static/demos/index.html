@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://opencollective.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; base-uri 'self'; object-src 'none'">
+<script src="/assets/analytics.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Demos — SceneView</title>
+<meta name="description" content="Try the SceneView Android demo app (face effects, depth, 3D scan, object labels, physics and more), plus the browser tools: Open a model, Web demo (Alpha) and the AR session viewer.">
+<link rel="canonical" href="https://sceneview.dev/demos/">
+<meta property="og:title" content="Demos — SceneView">
+<meta property="og:description" content="Try the SceneView Android demo app (face effects, depth, 3D scan, object labels, physics and more), plus the browser tools: Open a model, Web demo (Alpha) and the AR session viewer.">
+<meta property="og:image" content="https://sceneview.dev/assets/demos/og-demos.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg">
+<meta name="author" content="SceneView">
+<meta name="robots" content="index, follow">
+<link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Reference for AI">
+<link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Compact API Overview">
+<meta name="ai-ready" content="true">
+<meta name="mcp-server" content="npx -y sceneview-mcp">
+<meta name="llms-txt" content="https://sceneview.dev/llms.txt">
+<meta property="og:site_name" content="SceneView">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://sceneview.dev/demos/">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SceneView demos: four illustrations of Android AR demos, image tracking, face effects, 3D scan and depth map">
+<meta name="twitter:title" content="Demos — SceneView">
+<meta name="twitter:description" content="Try the SceneView Android demo app (face effects, depth, 3D scan, object labels, physics and more), plus the browser tools: Open a model, Web demo (Alpha) and the AR session viewer.">
+<meta name="twitter:image" content="https://sceneview.dev/assets/demos/og-demos.jpg">
+<meta name="twitter:image:alt" content="SceneView demos: four illustrations of Android AR demos, image tracking, face effects, 3D scan and depth map">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/v2.css?v=5.7">
+<script src="/assets/v2.js?v=5.7" defer></script><script src="/assets/site-data.js?v=5.7" defer></script></head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+<div class="nav-shell">
+<a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
+<nav aria-label="Main navigation">
+<a href="/">Home</a>
+<a href="/demos/" aria-current="page">Demos</a>
+<a href="/docs/">Docs</a>
+<a href="/production.html">Production</a>
+<a href="/sponsors.html">Sponsors</a></nav>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
+<main id="main">
+<section class="page-intro">
+<div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Android First · Essential Browser Tools</span></div>
+<h1>Demos</h1>
+<p>Explore the SceneView demo app on Android, inspect any GLB, glTF or 3MF model URL, or try the optional SceneView Web sample (Alpha).</p>
+</section>
+<section class="section" id="android-app" aria-labelledby="android-app-title">
+<div class="section-head"><h2 id="android-app-title">In the Android demo app</h2>
+<p class="lead">Every card opens its demo in the SceneView demo app on an Android phone. The pictures are illustrations of what each demo does, not screenshots.</p></div>
+<h3 class="demo-group-title" id="android-app-ar">Augmented reality</h3>
+<div class="bento-grid demo-illustrations" aria-labelledby="android-app-ar">
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-image"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-image.webp" width="800" height="640" decoding="async" alt="Butterflies lifting off a printed photo card"><div class="bento-card__body"><h3>Bring a picture to life</h3><p>Snap a poster or a book cover: butterflies fly out of it, every time.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-face"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-face.webp" width="800" height="640" decoding="async" alt="A selfie wearing a cobalt and gold mask fitted to the face mesh"><div class="bento-card__body"><h3>Face effects</h3><p>Face mesh tracking with 3D overlays.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-placement"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-placement.webp" width="800" height="640" decoding="async" alt="A sneaker pair placed on the floor with its placement ring"><div class="bento-card__body"><h3>Place a model</h3><p>Place objects on a floor or mount a TV on a wall.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-rerun"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-rerun.webp" width="800" height="640" loading="lazy" decoding="async" alt="A living room, half photo, half the 3D mesh the scan rebuilds"><div class="bento-card__body"><h3>3D Scan</h3><p>Move around a space and watch it take shape in 3D.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-depth-visualization"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-depth-visualization.webp" width="800" height="640" loading="lazy" decoding="async" alt="A living room tinted by distance, red near to blue far"><div class="bento-card__body"><h3>Depth map</h3><p>False-color depth map blended with camera.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-scene-semantics"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-scene-semantics.webp" width="800" height="640" loading="lazy" decoding="async" alt="A street split into sky, building, tree, road, sidewalk and person"><div class="bento-card__body"><h3>Recognize outdoor surfaces</h3><p>Recognize parts of the outdoor scene.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-body-tracker"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-body-tracker.webp" width="800" height="640" loading="lazy" decoding="async" alt="A full-body pose skeleton with head and hands"><div class="bento-card__body"><h3>Squat coach</h3><p>Counts your squats out loud and tells you when to go lower.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-xr"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-xr.webp" width="800" height="640" loading="lazy" decoding="async" alt="An open hand traced by its 21 tracking points"><div class="bento-card__body"><h3>Reference poses (preview)</h3><p>Hand skeleton and face mesh on Android XR headsets.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=point-and-ask"><img class="app-shot app-shot--illustration" src="/assets/demos/app/point-and-ask.webp" width="800" height="640" loading="lazy" decoding="async" alt="A film camera with its on-device answer: Film camera, 1970s"><div class="bento-card__body"><h3>Point &amp; Ask</h3><p>On-device Gemini Nano explains the AR scene.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-depth-occlusion"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-depth-occlusion.webp" width="800" height="640" loading="lazy" decoding="async" alt="A design lounge chair half hidden by a table leg and a plant"><div class="bento-card__body"><h3>Objects hide objects</h3><p>Real surfaces hide virtual content.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-people-occlusion"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-people-occlusion.webp" width="800" height="640" loading="lazy" decoding="async" alt="A passer-by&#x27;s legs hiding part of an orange armchair"><div class="bento-card__body"><h3>People hide objects</h3><p>A person walking in front hides the model.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-geospatial-anchors"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-geospatial-anchors.webp" width="800" height="640" loading="lazy" decoding="async" alt="A scooter on a rooftop terrace, pinned to a real-world location"><div class="bento-card__body"><h3>Location anchors</h3><p>Place objects at outdoor locations.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-cloud-anchor"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-cloud-anchor.webp" width="800" height="640" loading="lazy" decoding="async" alt="A brass lantern on the floor, its shared anchor ring under it"><div class="bento-card__body"><h3>Shared anchors</h3><p>Persistent anchors shared across devices.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-image-stabilization"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-image-stabilization.webp" width="800" height="640" loading="lazy" decoding="async" alt="A robot held steady: anchor ring, floor grid, ghosts of the shake"><div class="bento-card__body"><h3>Camera stabilization</h3><p>Steadies the camera feed. The difference is subtle.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-depth-of-field"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-depth-of-field.webp" width="800" height="640" loading="lazy" decoding="async" alt="A bladeless fan sharp against a blurred room"><div class="bento-card__body"><h3>Portrait focus</h3><p>Keep the desktop fan sharp, blur the room behind it.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-plane-node"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-plane-node.webp" width="800" height="640" loading="lazy" decoding="async" alt="Floor points and one cube per detected surface"><div class="bento-card__body"><h3>Surface lifecycle</h3><p>Watch surfaces appear and update.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-point-cloud"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-point-cloud.webp" width="800" height="640" loading="lazy" decoding="async" alt="Feature points clinging to a living room"><div class="bento-card__body"><h3>Feature points</h3><p>See the points your camera tracks.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ar-raw-depth-point-cloud"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ar-raw-depth-point-cloud.webp" width="800" height="640" loading="lazy" decoding="async" alt="A room rebuilt as a colored depth point cloud"><div class="bento-card__body"><h3>Depth points</h3><p>Explore the shape of your surroundings.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=ask-ar"><img class="app-shot app-shot--illustration" src="/assets/demos/app/ask-ar.webp" width="800" height="640" loading="lazy" decoding="async" alt="A handwritten answer floating in the room: About 1 m away"><div class="bento-card__body"><h3>Ask in AR</h3><p>Ask out loud, and the answer writes itself in the room.</p></div></a></article>
+</div>
+<h3 class="demo-group-title" id="android-app-3d">3D</h3>
+<div class="bento-grid demo-illustrations" aria-labelledby="android-app-3d">
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=camera-path"><img class="app-shot app-shot--illustration" src="/assets/demos/app/camera-path.webp" width="800" height="640" loading="lazy" decoding="async" alt="A drone following a glowing camera path through a canyon"><div class="bento-card__body"><h3>Camera paths</h3><p>Play, pause and scrub a cinematic camera move.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=custom-geometry"><img class="app-shot app-shot--illustration" src="/assets/demos/app/custom-geometry.webp" width="800" height="640" loading="lazy" decoding="async" alt="A torus knot built vertex by vertex, half surface, half wireframe"><div class="bento-card__body"><h3>Custom geometry</h3><p>A knot generated vertex by vertex.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=matter"><img class="app-shot app-shot--illustration" src="/assets/demos/app/matter.webp" width="800" height="640" loading="lazy" decoding="async" alt="Lead shot pressed into a memory-foam block"><div class="bento-card__body"><h3>Matter</h3><p>Six surfaces. Touch, press and explore their character.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=rolling-balls"><img class="app-shot app-shot--illustration" src="/assets/demos/app/rolling-balls.webp" width="800" height="640" loading="lazy" decoding="async" alt="Rubber, glass and steel balls on an oak board"><div class="bento-card__body"><h3>Rolling balls</h3><p>Tilt a wooden board and send the balls rolling.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=lines-paths"><img class="app-shot app-shot--illustration" src="/assets/demos/app/lines-paths.webp" width="800" height="640" loading="lazy" decoding="async" alt="A glowing loop through eight control points and its ground track"><div class="bento-card__body"><h3>Lines &amp; curves</h3><p>Follow animated curves and paths.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=spatial-answer"><img class="app-shot app-shot--illustration" src="/assets/demos/app/spatial-answer.webp" width="800" height="640" loading="lazy" decoding="async" alt="A desk with real-scale dimension lines and a ceramic vase"><div class="bento-card__body"><h3>Spatial answer</h3><p>From dimensions to a 3D answer, then real-scale AR.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=spatial-audio"><img class="app-shot app-shot--illustration" src="/assets/demos/app/spatial-audio.webp" width="800" height="640" loading="lazy" decoding="async" alt="A glowing emitter on its orbit, sound waves rippling out"><div class="bento-card__body"><h3>Spatial audio</h3><p>Positional sound that pans as you orbit.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=picking-collision"><img class="app-shot app-shot--illustration" src="/assets/demos/app/picking-collision.webp" width="800" height="640" loading="lazy" decoding="async" alt="Cubes and spheres, the picked cube outlined"><div class="bento-card__body"><h3>Select objects</h3><p>Tap objects to select and inspect them.</p></div></a></article>
+<article class="card bento-card"><a class="bento-card__link" href="/open/?demo=debug-overlay"><img class="app-shot app-shot--illustration" src="/assets/demos/app/debug-overlay.webp" width="800" height="640" loading="lazy" decoding="async" alt="A grid of glossy spheres with a few wireframe bounds"><div class="bento-card__body"><h3>Performance test</h3><p>Find the node budget for smooth 3D rendering on your device.</p></div></a></article>
+</div>
+<div class="actions"><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Get the SceneView demo on Google Play</a></div>
+</section>
+
+<section class="section" id="browser-tools" aria-labelledby="browser-tools-title">
+<div class="section-head"><h2 id="browser-tools-title">Browser tools &amp; Showcase</h2>
+<p class="lead">No phone needed: open a model, try the web sample, browse the sample apps, or replay a recorded AR session.</p></div>
+<div class="app-grid demo-grid">
+<article class="card"><a href="/showcase.html"><img class="app-shot demo-shot" src="/assets/demos/capture-showcase.webp" width="1200" height="750" decoding="async" alt="The Showcase page: the Android demo and the web demo sample apps"><h3>Showcase</h3></a><p>The SceneView sample apps for Android on Google Play and the web, with captures and source.</p></article>
+<article class="card"><a href="/view.html"><img class="app-shot demo-shot demo-shot--low" src="/assets/demos/capture-open-model.webp" width="1200" height="675" decoding="async" alt="The Tesla Model 3 sample model opened in 3D from the Open a model page"><h3>Open a model</h3></a><p>Paste the link to a GLB, glTF or 3MF file, or pick a sample model, and view it in 3D.</p></article>
+<article class="card"><a href="/web-demo/"><img class="app-shot demo-shot" src="/assets/demos/capture-web-demo.webp" width="1200" height="750" decoding="async" alt="The web demo as it opens: its Models catalog and a KitchenAid stand mixer in the photo studio"><h3>Web demo</h3></a><p>Optional Filament.js web sample: models, geometry, lights, animation, text, environments, physics and audio. Alpha.</p></article>
+</div>
+<div class="app-grid demo-grid">
+<article class="card demo-tool">
+<svg class="demo-tool__visual" viewBox="0 0 64 64" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="9" width="54" height="38" rx="4"/><path d="m27 20 15 8-15 8Z"/><path d="M22 56h20M32 47v9"/></svg>
+<div><a href="/rerun/"><h3>AR session viewer</h3></a><p>Replay a recorded SceneView AR debug session from a file link. Powered by Rerun.</p><a class="btn btn--secondary" href="/rerun/">Open session viewer</a></div>
+</article>
+
+</div></section>
+</main>
+
+<footer class="site-footer">
+<div class="footer-top">
+<a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<div class="footer-links">
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/web-demo/">Web demo</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+<div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
+</div></div>
+<div class="footer-bottom"><span>Open source · Apache 2.0</span>
+<div>
+<a href="/privacy.html">Privacy</a>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer></body></html>

@@ -1,6 +1,7 @@
 package io.github.sceneview.demo
 
 import android.net.Uri
+import io.github.sceneview.demo.demos.internal.MeshyCaptureBand
 
 /**
  * Parses an incoming intent's data URI and returns the demo id to open,
@@ -12,10 +13,10 @@ import android.net.Uri
  *    AndroidManifest, no store verification needed). The id is the
  *    last path segment.
  *
- * 2. **Verified App-Links** (future) — `https://sceneview.github.io/open?demo=<id>`.
- *    Pulled from the `demo` query parameter. Will become live once
- *    `/.well-known/assetlinks.json` ships on github.io with the
- *    published Play Store keystore SHA-256.
+ * 2. **Verified App-Links** — `https://sceneview.dev/open?demo=<id>`.
+ *    Pulled from the `demo` query parameter, verified against
+ *    `https://sceneview.dev/.well-known/assetlinks.json`. Links on the
+ *    former host `sceneview.github.io` are still parsed ([HOST_HTTPS_LEGACY]).
  *
  * The id must match an entry in [registry] (defaults to [ALL_DEMOS]) —
  * we don't blindly navigate to user-provided strings, both because the
@@ -30,14 +31,44 @@ import android.net.Uri
  */
 internal object DeepLinkRouter {
 
+    /** Legacy AR-tab targets now select Samples with its AR filter; demo ids stay intact. */
+    fun isArTabTarget(rawId: String?): Boolean = rawId in setOf("ar", "ar-view", "ar_view")
+
+    /** Public filming flag: only the Meshy Voyage route consumes it. */
+    const val QUERY_PARAM_CAPTURE = "capture"
+
+    /** Accept adb Boolean / integer extras and URL strings without a truthy fallback. */
+    fun captureRequested(value: Any?): Boolean = when (value) {
+        true, 1, "1", "true" -> true
+        else -> false
+    }
+
+    fun parseCapture(uri: Uri?): Boolean =
+        parse(uri) == "meshy-voyage" && captureRequested(uri?.getQueryParameter(QUERY_PARAM_CAPTURE))
+
+    fun parseCaptureFrame(uri: Uri?): MeshyCaptureBand? =
+        if (parseCapture(uri)) MeshyCaptureBand.parse(uri?.getQueryParameter("captureFrame")) else null
+
     /** Custom URL scheme registered in `AndroidManifest.xml`. */
     const val SCHEME_CUSTOM: String = "sceneview"
 
     /** Custom URL host. Only `demo` is supported today. */
     const val HOST_CUSTOM: String = "demo"
 
-    /** Hostname for verified App-Links (future). */
-    const val HOST_HTTPS: String = "sceneview.github.io"
+    /** Hostname for verified App-Links: the site that serves `/.well-known/assetlinks.json`. */
+    const val HOST_HTTPS: String = "sceneview.dev"
+
+    /**
+     * The site's previous host. It now answers 301 to [HOST_HTTPS], so it can no longer be
+     * verified (Android does not follow redirects for `assetlinks.json`) and the manifest no
+     * longer declares it, so the system never routes it here: an old link goes through the
+     * website's `/open` fallback page. Parsing it stays for explicit intents (adb, QA).
+     */
+    const val HOST_HTTPS_LEGACY: String = "sceneview.github.io"
+
+    /** True for [HOST_HTTPS] and [HOST_HTTPS_LEGACY], case-insensitive. */
+    fun isAppLinkHost(host: String?): Boolean =
+        host.equals(HOST_HTTPS, ignoreCase = true) || host.equals(HOST_HTTPS_LEGACY, ignoreCase = true)
 
     /** Path prefix on the App-Links host. */
     const val PATH_HTTPS: String = "/open"
@@ -577,7 +608,7 @@ internal object DeepLinkRouter {
                 data.lastPathSegment?.takeIf { it.isNotBlank() }
             }
             "https", "http" -> {
-                if (!data.host.equals(HOST_HTTPS, ignoreCase = true)) return null
+                if (!isAppLinkHost(data.host)) return null
                 if (data.path?.startsWith(PATH_HTTPS) != true) return null
                 data.getQueryParameter(QUERY_PARAM)?.takeIf { it.isNotBlank() }
             }

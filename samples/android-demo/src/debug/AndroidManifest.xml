@@ -37,6 +37,12 @@
             android:name=".PlacementPreviewQaActivity"
             android:exported="true"
             android:theme="@style/Theme.SceneViewDemo" />
+        <!-- Debug-only visual QA of DimensionMarks from a side angle (the width tag must stay
+             out of the box). See DimensionMarksQaActivity.kt. -->
+        <activity
+            android:name=".DimensionMarksQaActivity"
+            android:exported="true"
+            android:theme="@style/Theme.SceneViewDemo" />
         <!-- Debug-only visual QA of the AR mesh overlay colours over a replayed camera image,
              no ARCore session needed (#4623). See ArOverlayColourQaActivity.kt. -->
         <activity

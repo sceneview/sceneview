@@ -19,10 +19,8 @@ import io.github.sceneview.web.bindings.float3
  * light entity under this node's pivot — so moving/rotating the node moves the
  * light, exactly like Android `LightNode` owning its light entity.
  *
- * **Ownership (slice-2b semantics):** the light component + entity are owned by
- * the `SceneView` light tracker, not by this node — [destroy] frees the node's
- * own pivot entity but NOT the light (freed by `SceneView.destroy()`, which
- * destroys the light component before the entity, the #1700 order).
+ * [destroy] frees this node's pivot. The `SceneView` light tracker owns the
+ * light entity and releases its components during `SceneView.destroy()`.
  *
  * The runtime mutators ([intensity] / [color] / [direction] / [position]) push
  * straight through the Filament `LightManager` *instance* bindings
@@ -82,25 +80,32 @@ class LightNode internal constructor(
         get() = _intensity
         set(value) {
             _intensity = value
-            if (!isDestroyed) controller?.setIntensity(value)
+            updateLight { setIntensity(value) }
         }
 
     /** Linear RGB colour (each channel typically `0.0..1.0`). */
     fun color(r: Double, g: Double, b: Double) {
         _colorR = r; _colorG = g; _colorB = b
-        if (!isDestroyed) controller?.setColor(r, g, b)
+        updateLight { setColor(r, g, b) }
     }
 
     /** Direction the light points, for `DIRECTIONAL` / `SPOT` lights. */
     fun direction(x: Double, y: Double, z: Double) {
         _directionX = x; _directionY = y; _directionZ = z
-        if (!isDestroyed) controller?.setDirection(x, y, z)
+        updateLight { setDirection(x, y, z) }
     }
 
     /** Light position, for `POINT` / `SPOT` lights. */
     fun position(x: Double, y: Double, z: Double) {
         _positionX = x; _positionY = y; _positionZ = z
-        if (!isDestroyed) controller?.setPosition(x, y, z)
+        updateLight { setPosition(x, y, z) }
+    }
+
+    private inline fun updateLight(change: LightController.() -> Unit) {
+        if (isDestroyed) return
+        val light = controller ?: return
+        light.change()
+        onInvalidate?.invoke()
     }
 
     /**

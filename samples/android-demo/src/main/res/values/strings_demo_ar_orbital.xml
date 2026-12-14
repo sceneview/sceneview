@@ -6,5 +6,17 @@
      this file or `strings.xml` — see #1870. -->
 <resources>
     <string name="demo_ar_orbital_title">Catch the flyers</string>
-    <string name="demo_ar_orbital_subtitle">Catch four flyers circling you in AR</string>
+    <string name="demo_ar_orbital_subtitle">A pocket butterfly garden. Catch all four.</string>
+    <string name="flyer_collection">%1$d / %2$d collected</string>
+    <string name="flyer_score">%1$d pts</string>
+    <string name="flyer_complete">Beautiful catch.</string>
+    <string name="flyer_instruction">Tap a butterfly to catch it</string>
+    <string name="flyer_tracking">Move your phone slowly to wake the garden</string>
+    <string name="flyer_result">Four butterflies in %1$.1f s. Best this visit: %2$d pts.</string>
+    <string name="flyer_catch">Catch nearest</string>
+    <string name="flyer_again">Fly again</string>
+    <string name="flyer_recall">Bring them here</string>
+    <string name="flyer_loading">The butterflies are on their way…</string>
+    <string name="flyer_load_failed">The butterflies could not load. Try growing the garden again.</string>
+    <string name="flyer_retry">Try again</string>
 </resources>

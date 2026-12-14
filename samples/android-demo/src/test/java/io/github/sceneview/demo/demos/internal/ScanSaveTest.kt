@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
+
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -100,12 +103,12 @@ class ScanSaveTest {
 
     @Test
     fun `the card says why and what to do, and offers a file only when one can keep the scan`() {
-        assertEquals(ScanCopy.SAVE_FAILED_DETAIL, ScanCopy.saveFailedDetail(null))
-        assertTrue(ScanCopy.saveFailedDetail(ScanSaveFailure.Memory).contains("ran out of memory"))
-        assertTrue(ScanCopy.saveFailedDetail(ScanSaveFailure.Memory).contains("save it as a file"))
-        val storage = ScanCopy.saveFailedDetail(ScanSaveFailure.Storage, scanBytes = 85L * 1024 * 1024)
+        assertEquals(englishScanCopy.SAVE_FAILED_DETAIL, englishScanCopy.saveFailedDetail(null))
+        assertTrue(englishScanCopy.saveFailedDetail(ScanSaveFailure.Memory).contains("ran out of memory"))
+        assertTrue(englishScanCopy.saveFailedDetail(ScanSaveFailure.Memory).contains("save it as a file"))
+        val storage = englishScanCopy.saveFailedDetail(ScanSaveFailure.Storage, scanBytes = 85L * 1024 * 1024)
         assertTrue(storage, storage.contains("storage is full") && storage.contains("85.0 MB"))
-        assertTrue(ScanCopy.saveFailedDetail(ScanSaveFailure.Empty).contains("nothing to keep"))
+        assertTrue(englishScanCopy.saveFailedDetail(ScanSaveFailure.Empty).contains("nothing to keep"))
         assertTrue(ScanSaveFailure.Memory.offersFile)
         assertTrue(ScanSaveFailure.Other.offersFile)
         assertFalse(ScanSaveFailure.Storage.offersFile)
@@ -115,20 +118,20 @@ class ScanSaveTest {
 
     @Test
     fun `a part that did not line up says why, and offers a separate scan instead of Try again`() {
-        assertEquals("Couldn't line up this part", ScanCopy.saveFailedTitle(ScanSaveFailure.Refused))
-        assertEquals("Save as a separate scan", ScanCopy.saveFailedAction(ScanSaveFailure.Refused))
-        assertEquals(ScanCopy.SAVE_FAILED, ScanCopy.saveFailedTitle(ScanSaveFailure.Memory))
-        assertEquals(ScanCopy.TRY_AGAIN, ScanCopy.saveFailedAction(ScanSaveFailure.Memory))
-        assertEquals(ScanCopy.TRY_AGAIN, ScanCopy.saveFailedAction(null))
+        assertEquals("Couldn't line up this part", englishScanCopy.saveFailedTitle(ScanSaveFailure.Refused))
+        assertEquals("Save as a separate scan", englishScanCopy.saveFailedAction(ScanSaveFailure.Refused))
+        assertEquals(englishScanCopy.SAVE_FAILED, englishScanCopy.saveFailedTitle(ScanSaveFailure.Memory))
+        assertEquals(englishScanCopy.TRY_AGAIN, englishScanCopy.saveFailedAction(ScanSaveFailure.Memory))
+        assertEquals(englishScanCopy.TRY_AGAIN, englishScanCopy.saveFailedAction(null))
         assertEquals(
             "This part didn't line up with your scan: too little of what you scanned before is in it. " +
                 "Save it as a separate scan to keep it, or discard it. Your scan stays as it was.",
-            ScanCopy.saveFailedDetail(ScanSaveFailure.Refused, refusal = RescanRefusal.TooLittleOverlap),
+            englishScanCopy.saveFailedDetail(ScanSaveFailure.Refused, refusal = RescanRefusal.TooLittleOverlap),
         )
         // Every refusal, and a re-scan with no depth points, has a reason of its own.
-        val reasons = (RescanRefusal.entries + null).map(ScanCopy::rescanRefusedDetail)
+        val reasons = (RescanRefusal.entries + null).map(englishScanCopy::rescanRefusedDetail)
         assertEquals(reasons.size, reasons.toSet().size)
-        assertTrue(ScanCopy.rescanRefusedDetail(null).contains("no depth points"))
+        assertTrue(englishScanCopy.rescanRefusedDetail(null).contains("no depth points"))
     }
 
     @Test

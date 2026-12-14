@@ -69,9 +69,10 @@ class ModelViewerAppLinkTest {
     @Test
     fun `the listing points at the viewer package`() {
         assertEquals("com.gorisse.thomas.arcamera", ModelViewerAppLink.PACKAGE)
-        assertEquals("market://details?id=com.gorisse.thomas.arcamera", ModelViewerAppLink.MARKET_URL)
+        val referrer = "referrer=utm_source%3Dsceneview_demo%26utm_medium%3Dgallery_viewer%26utm_campaign%3Dget_app"
+        assertEquals("market://details?id=com.gorisse.thomas.arcamera&$referrer", ModelViewerAppLink.MARKET_URL)
         assertEquals(
-            "https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera",
+            "https://play.google.com/store/apps/details?id=com.gorisse.thomas.arcamera&$referrer",
             ModelViewerAppLink.PLAY_WEB_URL,
         )
     }

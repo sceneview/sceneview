@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.76.0)
+  Source of truth: /llms.txt  (SceneView 4.79.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — Recipes & Sample Index
 
 > Copy-paste recipes and the full demo/sample catalog.
-> Auto-generated from `llms.txt` (SceneView 4.76.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.79.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Recipes — "I want to..."
 
@@ -667,7 +667,9 @@ When no existing asset fits, generate one. The `sceneview-mcp` server's `generat
 creates a GLB from a text prompt or a source image (BYOK). `provider: "trellis"` = Microsoft TRELLIS.2
 on Runware (set `RUNWARE_API_KEY`, ~$0.01–0.03 per model); `provider: "tripo"` = Tripo AI (set
 `TRIPO_API_KEY`; `quality: "fast"` = P1 low-poly AR-ready ~25–30 s, `quality: "hd"` = H3.1 quad
-topology up to ~100 s). Without `provider`, whichever key is configured is used (Tripo first). Full flow: generate → download → `rememberModelInstance` → place in AR.
+topology up to ~100 s); `provider: "meshy"` = Meshy (set `MESHY_API_KEY`; `fast` = Meshy 6 Lite,
+`hd` = Meshy 7.1, PBR textures, 15/30 Meshy credits per model). Without `provider`, whichever key is
+configured is used (Tripo, then Runware, then Meshy). Full flow: generate → download → `rememberModelInstance` → place in AR.
 
 ```
 1. MCP: generate_3d_model({ prompt: "a low-poly cactus in a striped pot" })
@@ -891,8 +893,8 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 ### Models & cameras
 
 - `model-viewer` — Model Viewer. Explore a model in 3D or in your room.
-- `animation-physics` — Character animation. Play character animations under cinematic camera shots.
-- `camera-path` — Camera paths. Play, pause and scrub a keyframed camera orbit.
+- `animation-physics` — Product animation. Explore a moving product from every angle.
+- `camera-path` — Camera paths. Play, pause and scrub a cinematic camera move.
 - `camera-gestures` — Camera & object controls. Orbit with inertia, fly to a subject, named views.
 - `picking-collision` — Select objects. Tap objects to select and inspect them.
 - `splat-preview` — Photographic 3D. Explore a photographic capture made of Gaussian splats.
@@ -918,9 +920,9 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 ### Place in AR
 
 - `ar-placement` — Place a model. Place objects on a floor or mount a TV on a wall.
-- `ar-orbital` — Catch the flyers. Catch four flyers circling you in AR.
-- `ar-pool` — Pool in your garden. A real-size pool dug into your lawn.
-- `ar-image` — Track an image. Detect and track reference images.
+- `ar-orbital` — Catch the flyers. A pocket butterfly garden. Catch all four..
+- `ar-pool` — Pool in your garden. Configure an in-ground pool at 1:1 or 1:10 tabletop scale.
+- `ar-image` — Bring a picture to life. Snap a poster or a book cover: butterflies fly out of it, every time.
 - `spatial-answer` — Spatial answer. From dimensions to a 3D answer, then real-scale AR.
 - `ask-ar` — Ask in AR. Ask out loud, and the answer writes itself in the room.
 
@@ -935,7 +937,7 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 - `ar-body-tracker` — Squat coach. Counts your squats out loud and tells you when to go lower.
 - `point-and-ask` — Point & Ask. On-device Gemini Nano explains the AR scene.
 - `ar-scene-semantics` — Recognise outdoor surfaces. Recognize parts of the outdoor scene.
-- `ar-depth-of-field` — Portrait focus. Keep the toy car sharp, blur the room behind it.
+- `ar-depth-of-field` — Portrait focus. Keep the desktop fan sharp, blur the room behind it.
 
 ### Developer tools
 
@@ -946,7 +948,7 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 - `ar-depth-visualization` — Depth map. False-color depth map blended with camera.
 - `ar-point-cloud` — Feature points. See the points your camera tracks.
 - `ar-raw-depth-point-cloud` — Depth points. Explore the shape of your surroundings.
-- `ar-image-stabilization` — Camera stabilisation. Steadies the camera feed. The difference is subtle.
+- `ar-image-stabilization` — Camera stabilization. Steadies the camera feed. The difference is subtle.
 - `ar-cloud-anchor` — Shared anchors. Persistent anchors shared across devices.
 - `ar-geospatial-anchors` — Location anchors. Place objects at outdoor locations.
 - `ar-ml-object-label` — Object labels. Recognize objects and label them in space.

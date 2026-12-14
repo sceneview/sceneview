@@ -1,0 +1,23 @@
+{
+  "source": "samples/web-demo/site/models/animated_dragon.glb",
+  "sha256": "5f67fa70517cb0de57f559deb7e6f30bf37aad6cff88e59118c5889841d175cc",
+  "sampleRate": 120,
+  "paddingPerSide": 0.025,
+  "clips": [
+    {
+      "name": "Flying",
+      "duration": 13.133333206176758,
+      "samples": 1944
+    }
+  ],
+  "min": [
+    -3.15562478723811,
+    -0.12329358129920803,
+    -3.3284025562915622
+  ],
+  "max": [
+    3.1555753200484986,
+    5.027434180409681,
+    2.65474779992877
+  ]
+}

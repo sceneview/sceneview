@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import com.google.android.filament.LightManager
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager.PrimitiveType
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoPreviewPlaceholder
@@ -90,7 +92,7 @@ import java.util.Locale
  *
  * Rebuilt from scratch for [#3423](https://github.com/sceneview/sceneview/issues/3423). The
  * demo it replaces composed built-in `SphereNode`s and `CylinderNode`s into a molecule and
- * extruded 2D polygons through `ShapeNode` — two built-in node types, no custom vertex
+ * drew flat 2D polygons through `ShapeNode` — two built-in node types, no custom vertex
  * anywhere, which is the one thing its name promised. The retired `custom-mesh` and `shape`
  * deep links still resolve here through
  * [io.github.sceneview.demo.DeepLinkRouter.DEMO_ID_ALIASES].
@@ -100,7 +102,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
     // Inspection mode (Android Studio @Preview pane, Robolectric tests): bypass the
     // Filament-backed body BEFORE any rememberEngine() call — LayoutLib ships no .so files.
     if (LocalInspectionMode.current) {
-        DemoPreviewPlaceholder(title = "Custom Geometry", onBack = onBack)
+        DemoPreviewPlaceholder(title = stringResource(R.string.demo_custom_geometry_title), onBack = onBack)
         return
     }
 
@@ -174,6 +176,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
     }
 
     val firstFrame = rememberFirstFrameState(engine)
+    val recenter = rememberCameraRecenter()
 
     DemoScaffold(
         title = stringResource(R.string.demo_custom_geometry_title),
@@ -196,7 +199,8 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
                 label = WIREFRAME_LABEL,
                 onClick = { wireframe = !wireframe },
                 selected = wireframe,
-            )
+            ),
+            recenterDockItem(recenter),
         ),
         controls = {
             CustomGeometryControls(
@@ -229,6 +233,8 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
                     DemoSettings.cameraDistance ?: TorusKnot.CAMERA_DISTANCE
                 ),
                 targetPosition = Position(0f, 0f, TorusKnot.TARGET_Z),
+                // Recenter rebuilds it at that home; `SceneView` glides back there.
+                key = recenter.generation,
             ),
         ) {
             // Warm key from the upper front-left. The v4.1.0 SceneView defaults already add
@@ -350,16 +356,16 @@ internal fun CustomGeometryControls(
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
 
     LabeledSlider(
-        label = "Segments",
+        label = stringResource(R.string.ui_segments),
         value = segments,
         onValueChange = onSegmentsChange,
         valueRange = TorusKnot.MIN_SEGMENTS.toFloat()..TorusKnot.MAX_SEGMENTS.toFloat(),
         steps = TorusKnot.segmentSliderSteps,
-        valueText = "$segmentCount rings",
+        valueText = stringResource(R.string.ui_1_s_rings , segmentCount),
     )
 
     LabeledSlider(
-        label = "Twist",
+        label = stringResource(R.string.ui_twist),
         value = twistTurns,
         onValueChange = onTwistChange,
         valueRange = 0f..TorusKnot.MAX_TWIST_TURNS,
@@ -369,7 +375,7 @@ internal fun CustomGeometryControls(
     )
 
     LabeledSlider(
-        label = "Ripple",
+        label = stringResource(R.string.ui_ripple),
         value = ripple,
         onValueChange = onRippleChange,
         valueRange = 0f..TorusKnot.MAX_RIPPLE,
@@ -386,7 +392,7 @@ private fun meshCountsLabel(segments: Int): String = String.format(
 )
 
 /** Content description of the dock's wireframe toggle — also its UI-test handle. */
-internal const val WIREFRAME_LABEL = "Wireframe"
+internal val WIREFRAME_LABEL: String @Composable get() = stringResource(R.string.ui_wireframe)
 
 /** Fixed tilt about X, in degrees, so the knot never reads as a flat rosette. */
 private const val KNOT_TILT_DEGREES = 24f

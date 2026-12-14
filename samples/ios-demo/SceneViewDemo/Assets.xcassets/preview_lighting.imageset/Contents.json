@@ -3,16 +3,6 @@
     {
       "filename": "preview_lighting.jpg",
       "idiom": "universal"
-    },
-    {
-      "filename": "preview_lighting_dark.jpg",
-      "idiom": "universal",
-      "appearances": [
-        {
-          "appearance": "luminosity",
-          "value": "dark"
-        }
-      ]
     }
   ],
   "info": {

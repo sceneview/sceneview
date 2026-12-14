@@ -60,7 +60,7 @@ object Telemetry {
     var firebaseStarted: Boolean = false
         private set
 
-    /** Whether this install must be asked first ([ConsentRegion]), or the debug extra said "ask". */
+    /** Whether collection requires an explicit opt-in ([ConsentRegion]), or the debug extra said "ask". */
     @Volatile
     private var consentZone: Boolean = true
 
@@ -68,9 +68,9 @@ object Telemetry {
     @Volatile
     private var collecting: Boolean = false
 
-    /** Set by the debug `telemetry_consent=ask` extra: the sheet shows even without a config. */
+    /** Set by the debug `telemetry_consent=ask` extra: collection requires an opt-in anywhere. */
     @Volatile
-    private var forceAsk: Boolean = false
+    private var forceConsentZone: Boolean = false
 
     /** Every screen's single entry point. */
     val analytics: DemoAnalytics = GatedDemoAnalytics(
@@ -101,21 +101,6 @@ object Telemetry {
     var notificationsEnabled by mutableStateOf(false)
         private set
 
-    /** The consent sheet is owed: [ConsentHost] shows it over Home. */
-    var consentPending by mutableStateOf(false)
-        private set
-
-    /** The consent was answered in this process: the push pre-prompt waits for a later session. */
-    @Volatile
-    private var consentAnsweredThisSession: Boolean = false
-
-    /**
-     * The consent sheet is owed, or was answered in this process: an ask already happened in this
-     * session ([SessionAsks]), so the team card waits for a later one.
-     */
-    val consentAskedThisSession: Boolean
-        get() = consentPending || consentAnsweredThisSession
-
     /** Push on and off; null until Firebase started. */
     @Volatile
     private var push: PushSwitch? = null
@@ -127,7 +112,7 @@ object Telemetry {
         val app = context.applicationContext
         val p = TelemetryPrefs(app)
         migrateConsent(app, p)
-        consentZone = forceAsk || ConsentRegion.requiresConsent(ConsentSignals.read(app))
+        consentZone = forceConsentZone || ConsentRegion.requiresConsent(ConsentSignals.read(app))
         firebaseAvailable = runCatching { FirebaseOptions.fromResource(app) != null }.getOrDefault(false)
         notificationsEnabled = p.notificationsEnabled
         refreshConsent(p)
@@ -167,21 +152,6 @@ object Telemetry {
         return requireNotNull(prefs)
     }
 
-    /**
-     * Whether the push pre-prompt may show: the consent is settled, and was not answered in this
-     * session — one question per session, never a second sheet right after the first.
-     */
-    fun consentAllowsPushPrompt(): Boolean {
-        val p = prefs ?: return false
-        return TelemetryConsent.pushPromptAllowed(p.consentState, consentZone, consentAnsweredThisSession)
-    }
-
-    /** The consent sheet: "Share" or "Don't share"; dismissing it counts as "Don't share". */
-    fun answerConsent(context: Context, granted: Boolean) {
-        consentAnsweredThisSession = true
-        setAnalyticsEnabled(context, granted)
-    }
-
     /** About → "Share usage statistics": gives or withdraws the consent. */
     fun setAnalyticsEnabled(context: Context, enabled: Boolean) {
         ensureInit(context)
@@ -212,8 +182,8 @@ object Telemetry {
 
     /**
      * Debug builds only: `adb shell am start ... --es telemetry_consent granted|denied|ask`.
-     * Automation passes `denied` so no capture or test run ever shows the sheet or sends data;
-     * `ask` forgets the answer and shows the sheet wherever the device is. Applied before
+     * Automation passes `denied` so no capture or test run sends data; `ask` forgets the answer
+     * and treats the device as in the consent zone, without showing a prompt. Applied before
      * [ensureInit] on a cold start, so Firebase never starts on a value about to change.
      */
     fun applyDebugConsent(context: Context, value: String?) {
@@ -227,7 +197,8 @@ object Telemetry {
                 DebugConsent.Denied -> TelemetryConsent.record(seed, granted = false, now = System.currentTimeMillis())
                 DebugConsent.Ask -> {
                     seed.consentState = ConsentState.Unknown
-                    forceAsk = true
+                    seed.consentAt = 0L
+                    forceConsentZone = true
                 }
             }
             ensureInit(context)
@@ -239,9 +210,8 @@ object Telemetry {
             DebugConsent.Ask -> {
                 val p = prefs ?: return
                 val wasCollecting = collecting
-                forceAsk = true
+                forceConsentZone = true
                 consentZone = true
-                consentAnsweredThisSession = false
                 p.consentState = ConsentState.Unknown
                 p.consentAt = 0L
                 refreshConsent(p)
@@ -325,7 +295,6 @@ object Telemetry {
         val allowed = TelemetryConsent.collectionAllowed(store.consentState, consentZone)
         collecting = allowed
         analyticsEnabled = allowed
-        consentPending = TelemetryConsent.mustAsk(store.consentState, consentZone) && (firebaseAvailable || forceAsk)
     }
 
     /**

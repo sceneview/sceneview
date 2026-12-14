@@ -1,0 +1,2 @@
+<!-- category: Added -->
+- **AI coding agent install pack.** Added the per-tool setup guide (`docs/docs/ai-agents.md`) linked from `README.md` and `llms.txt`, a user-project Cursor rule (`agents/cursor/sceneview.mdc`), a drop-in `AGENTS.md` snippet (`agents/AGENTS-snippet.md`), Gemini CLI extension context wiring (`gemini-extension.json`), version-sync tracking for `.claude-plugin/plugin.json` and the new rule files, and `:snippets-check` extraction for `SKILL.md`, `sceneview.mdc`, and `AGENTS-snippet.md`.

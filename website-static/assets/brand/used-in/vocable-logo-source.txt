@@ -1,0 +1,4 @@
+Vocable app icon
+Source: https://raw.githubusercontent.com/willowtreeapps/vocable-android/main/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+Project: https://github.com/willowtreeapps/vocable-android
+Used solely to identify the app, without endorsement.

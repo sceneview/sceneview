@@ -3,6 +3,7 @@ package io.github.sceneview.demo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.sceneview.demo.demos.internal.MeshyCaptureBand
 
 /**
  * Global demo-app settings that govern "showcase" behaviour vs deterministic "QA" behaviour.
@@ -24,6 +25,10 @@ import androidx.compose.runtime.setValue
  * ```
  */
 object DemoSettings {
+    /** Public Meshy Voyage filming mode; reset from every launch intent. */
+    var meshyCapture: Boolean by mutableStateOf(false)
+    internal var meshyCaptureBand: MeshyCaptureBand? by mutableStateOf(null)
+
     /** Optional bundled asset/slug handed from Model Viewer to AR Placement. */
     var requestedModel: String? by mutableStateOf(null)
 
@@ -91,6 +96,9 @@ object DemoSettings {
      * other motion still, so a capture can record it (`--ez qa_motion true`). Debug builds only.
      */
     var qaMotion: Boolean by mutableStateOf(false)
+
+    /** Debug-only clean home capture; keeps the measured chrome bands and system bars. */
+    var qaCleanHomeFrame: Boolean by mutableStateOf(false)
 
     /**
      * QA-only synthetic camera backdrop for the AR demos (#3308). `null` (default) follows
@@ -185,6 +193,9 @@ object DemoSettings {
      * each new launch intent, so one demo's measures never leak into the next.
      */
     var arReplayProbe: io.github.sceneview.ar.replay.ARReplayProbe? by mutableStateOf(null)
+
+    /** Root AR probe for this launch: replay alone, or a debug-only QA wrapper around it. */
+    var arSessionProbe: io.github.sceneview.ar.replay.ARSessionProbe? by mutableStateOf(null)
 
     /**
      * Monotonic count of ARCore session frames the AR Record & Playback demo has

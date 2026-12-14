@@ -5,11 +5,9 @@ import dev.romainguy.kotlin.math.Float3
 /**
  * Where a model's bytes come from.
  *
- * **Format support is not uniform, and this is the one place it bites.** Android and
- * desktop read glTF and GLB and cannot read `usdz`; iOS is the mirror image — RealityKit
- * reads `usdz` and `reality` and cannot read glTF at all. There is no format every
- * platform accepts, so a cross-platform app ships both and picks per platform, or
- * converts with `tools/convert-usdz.sh`.
+ * Android and desktop load glTF 2.0 (`.gltf` and `.glb`) through Filament. The iOS
+ * host loads those formats through SceneViewSwift's own importer and uses RealityKit
+ * for USD and `.reality`. A self-contained GLB can be shared across all three targets.
  *
  * **A failed load is not visible on screen.** Whatever the cause — an unsupported
  * format, a malformed file, an HTTP error, a size-capped download — the viewport keeps
@@ -28,6 +26,10 @@ public sealed interface ModelSource {
      * JVM classpath on desktop. Use the same relative path on all three and place the
      * file in each platform's asset location — or use a Compose Multiplatform resource
      * and pass the bytes through [Bytes] instead.
+     *
+     * A multi-file model works: a `.gltf` finds the `.bin` and textures it references
+     * by relative URI next to itself, in the same asset location — on desktop, on the
+     * classpath, so they load from the application JAR like the `.gltf` does.
      *
      * The path must be **relative and scheme-less**, and that is checked here for the
      * same reason [Url]'s http/https rule is: a bundled-file type whose string can name

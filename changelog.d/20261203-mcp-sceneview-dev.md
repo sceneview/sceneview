@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **`sceneview-mcp` 4.5.2: the 3D widget loads again since the website moved to sceneview.dev.** The widget fetched SceneView.js and Filament.js from `sceneview.github.io`, which now redirects to `sceneview.dev`, a host its Content-Security-Policy did not allow. The widget, its CSP, sample model URLs, docs links and `show_in_space` links now use `sceneview.dev`; a model URL or `show_in_space` link on the former host is still read, from `sceneview.dev`.

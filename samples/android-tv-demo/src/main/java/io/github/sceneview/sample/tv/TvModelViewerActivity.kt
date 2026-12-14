@@ -120,8 +120,6 @@ internal data class ModelEntry(
 internal val models = listOf(
     ModelEntry("Phoenix Bird", "models/phoenix_bird.glb", "NORBERTO-3D · CC BY 4.0", R.drawable.model_thumb_phoenix_bird),
     ModelEntry("Toy Car", "models/khronos_toy_car.glb", "Guido Odendahl · CC0", R.drawable.model_thumb_khronos_toy_car),
-    ModelEntry("Sheen Chair", "models/khronos_sheen_chair.glb", "Wayfair · CC0", R.drawable.model_thumb_khronos_sheen_chair),
-    ModelEntry("Velvet Sofa", "models/khronos_glam_velvet_sofa.glb", "Wayfair · CC BY 4.0", R.drawable.model_thumb_khronos_glam_velvet_sofa),
     ModelEntry("Lantern", "models/khronos_lantern.glb", "Microsoft · CC0", R.drawable.model_thumb_khronos_lantern),
     ModelEntry("Iridescent Dish", "models/khronos_iridescent_dish.glb", "Wayfair · CC BY 4.0", R.drawable.model_thumb_khronos_iridescent_dish),
     ModelEntry("Fox", "models/khronos_fox.glb", "PixelMannen, tomkranis · CC BY 4.0", R.drawable.model_thumb_khronos_fox),

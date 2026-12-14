@@ -17,9 +17,10 @@ object ArImageFragment : DemoFragment {
         subtitleRes = R.string.demo_ar_image_subtitle,
         category = DemoCategory.PLACE_AR,
         icon = Icons.Filled.Image,
-        order = 22,
+        order = 23,
         addedIn = "4.0.0",
-        tags = setOf("image tracking", "ar", "image", "tracking", "augmented-image", "marker"),
+        updatedIn = "4.78.0",
+        tags = setOf("image tracking", "ar", "image", "tracking", "augmented-image", "marker", "picture", "photo", "poster", "butterfly", "living picture"),
     )
 
     @Composable

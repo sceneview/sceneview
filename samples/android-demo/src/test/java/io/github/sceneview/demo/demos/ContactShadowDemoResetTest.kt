@@ -18,6 +18,13 @@ import org.junit.Test
  */
 class ContactShadowDemoResetTest {
 
+    @Test
+    fun entry_keeps_the_shadow_car_on_the_floor() {
+        val state = ContactShadowDemoState()
+        assertFalse(state.motionEnabled)
+        assertEquals(0L, state.bounceElapsedNanos)
+    }
+
     private fun afterUserSession() = ContactShadowDemoState().apply {
         // The user orbited — the camera is somewhere other than home. Nothing in the state
         // tracks the orbit itself: a drag moves the manipulator, and only a new one goes home.
@@ -70,5 +77,23 @@ class ContactShadowDemoResetTest {
         assertEquals(fresh.intensityFactor, state.intensityFactor, 0f)
         assertEquals(fresh.wallContext, state.wallContext)
         assertEquals(0L, state.bounceElapsedNanos)
+    }
+
+    @Test
+    fun recenter_sends_the_camera_home_and_keeps_every_setting() {
+        val state = afterUserSession()
+        val before = state.cameraHomeGeneration
+        val shadows = state.shadowsEnabled
+        val intensity = state.intensityFactor
+        val context = state.wallContext
+        val motion = state.motionEnabled
+
+        state.recenter()
+
+        assertEquals(before + 1, state.cameraHomeGeneration)
+        assertEquals(shadows, state.shadowsEnabled)
+        assertEquals(intensity, state.intensityFactor, 0f)
+        assertEquals(context, state.wallContext)
+        assertEquals(motion, state.motionEnabled)
     }
 }

@@ -44,8 +44,10 @@ class WhatsNewSinceState internal constructor(
      * would open blank and fill a frame later.
      */
     val isLoaded: Boolean = true,
+    /** Loaded source for restoring the opened sheet after its unseen entries are acknowledged. */
+    val sections: List<WhatsNewSection> = unseen,
 ) {
-    /** Drives the top-bar badge. */
+    /** Drives the About tab badge. */
     val hasUnseen: Boolean get() = unseen.isNotEmpty()
 
     /**
@@ -128,7 +130,7 @@ fun rememberWhatsNewSince(): WhatsNewSinceState {
     }
 
     val unseen = remember(sections, seen) { unseenSections(sections, seen) }
-    return remember(unseen, seen) {
+    return remember(unseen, seen, sections) {
         WhatsNewSinceState(
             unseen = unseen,
             seenVersion = seen?.baseVersion,
@@ -148,6 +150,19 @@ fun rememberWhatsNewSince(): WhatsNewSinceState {
             },
             // The marker is written with the sections, so a marker means both are in.
             isLoaded = seen != null,
+            sections = sections,
         )
+    }
+}
+
+/** Restores an opened sheet by id after acknowledgement, retaining newest-first deduplication. */
+internal fun whatsNewSheetSections(
+    sections: List<WhatsNewSection>,
+    entryIds: Set<String>,
+): List<WhatsNewSection> {
+    val emitted = mutableSetOf<String>()
+    return sections.mapNotNull { section ->
+        val entries = section.entries.filter { it.id in entryIds && emitted.add(it.id) }
+        if (entries.isEmpty()) null else section.copy(entries = entries)
     }
 }

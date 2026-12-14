@@ -70,9 +70,20 @@ enum class PlacementBackAction {
     LEAVE_DEMO,
 }
 
-/** Pure back-ladder rung. See [PlacementBackAction]. */
-fun placementBackAction(phase: PlacementFlowPhase): PlacementBackAction = when (phase) {
-    PlacementFlowPhase.PLACING -> PlacementBackAction.RETURN_TO_CHOOSER
+/**
+ * Pure back-ladder rung. See [PlacementBackAction].
+ *
+ * [handoff] is true when the camera was opened by another screen's "View in AR" (or "Open
+ * with SceneView") with the model already chosen. The user never saw the chooser on that
+ * path, so Back returns to the screen they came from — the viewer — rather than to a
+ * chooser they never opened (#5572).
+ */
+fun placementBackAction(
+    phase: PlacementFlowPhase,
+    handoff: Boolean = false,
+): PlacementBackAction = when (phase) {
+    PlacementFlowPhase.PLACING ->
+        if (handoff) PlacementBackAction.LEAVE_DEMO else PlacementBackAction.RETURN_TO_CHOOSER
     PlacementFlowPhase.CHOOSING -> PlacementBackAction.LEAVE_DEMO
 }
 
@@ -147,8 +158,8 @@ fun rememberPlacementFlowState(
 }
 
 /**
- * What the Place mode of the `ar-placement` card keeps while the user is in one of its other
- * modes, Free pose or One call (#4531).
+ * What the Floor and Wall modes of the `ar-placement` card keep while the user is in another
+ * of its modes — Quick place, or the other surface (#4531).
  *
  * `DemoModeHost` disposes a mode's demo when another one is selected, so before this the
  * Place demo came back as if opened for the first time: on the chooser, with the catalogue's
@@ -164,6 +175,7 @@ class PlaceModeMemory(
     modelId: String? = null,
     wallMode: Boolean = false,
     visitedOtherMode: Boolean = false,
+    surfacePhase: PlacementFlowPhase? = null,
 ) {
     /** The picker row the Place demo had armed, `null` until it has been shown once. */
     var modelId: String? by mutableStateOf(modelId)
@@ -174,17 +186,25 @@ class PlaceModeMemory(
     /** Whether the user has been in another mode of the card since it opened. */
     var visitedOtherMode: Boolean by mutableStateOf(visitedOtherMode)
 
+    /**
+     * The phase Floor or Wall was last on, `null` until one has been shown. A switch between
+     * the two surfaces keeps it — the chooser's Floor | Wall toggle is the card's mode pill, so
+     * flipping it must not throw the user into the camera.
+     */
+    var surfacePhase: PlacementFlowPhase? by mutableStateOf(surfacePhase)
+
     /** The phase the Place demo opens on: the camera when the user is switching back to it. */
-    fun openingPhase(): PlacementFlowPhase = placeModeOpeningPhase(visitedOtherMode)
+    fun openingPhase(): PlacementFlowPhase = surfacePhase ?: placeModeOpeningPhase(visitedOtherMode)
 
     companion object {
         val Saver: Saver<PlaceModeMemory, Any> = listSaver(
-            save = { listOf(it.modelId, it.wallMode, it.visitedOtherMode) },
+            save = { listOf(it.modelId, it.wallMode, it.visitedOtherMode, it.surfacePhase?.name) },
             restore = {
                 PlaceModeMemory(
                     modelId = it[0] as String?,
                     wallMode = it[1] as Boolean,
                     visitedOtherMode = it[2] as Boolean,
+                    surfacePhase = (it.getOrNull(3) as String?)?.let(PlacementFlowPhase::valueOf),
                 )
             },
         )

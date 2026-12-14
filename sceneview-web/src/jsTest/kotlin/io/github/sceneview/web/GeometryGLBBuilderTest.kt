@@ -1,6 +1,8 @@
 package io.github.sceneview.web
 
 import io.github.sceneview.web.nodes.GeometryConfig
+import io.github.sceneview.web.nodes.localCollisionShape
+import io.github.sceneview.collision.Box
 import org.khronos.webgl.ArrayBuffer
 import org.khronos.webgl.DataView
 import kotlin.test.Test
@@ -290,4 +292,54 @@ class GeometryGLBBuilderTest {
             assertEquals(0, idxCount % 3, "a triangle list must have an index count divisible by 3")
         }
     }
+    @Test
+    fun planeTwoByFiveMeshAndColliderCoincideInXZWithUpwardWinding() {
+        // Same config as addPlaneNode(2, 5). Native generatePlane stays unchanged.
+        val config = GeometryConfig().apply { plane(); size(2.0, 1.0, 5.0) }
+        val glb = GeometryGLBBuilder.buildGLB(config)
+        val parsed = parse(glb)
+        val json = JSON.parse<dynamic>(parsed.json)
+        val view = DataView(glb)
+        val binStart = 20 + parsed.jsonChunkLength + 8
+        fun offset(accessor: Int): Int {
+            val bufferView = (json.accessors[accessor].bufferView as Number).toInt()
+            return binStart + (json.bufferViews[bufferView].byteOffset as Number).toInt()
+        }
+        val positions = (0 until 4).map { vertex ->
+            FloatArray(3) { axis -> view.getFloat32(offset(0) + (vertex * 3 + axis) * 4, true) }
+        }
+        val collider = config.localCollisionShape() as Box
+        val center = collider.getCenter()
+        val size = collider.getSize()
+        for (axis in listOf(0, 2)) {
+            val c = if (axis == 0) center.x else center.z
+            val extent = if (axis == 0) size.x else size.z
+            val meshMin = positions.minOf { it[axis] }
+            val meshMax = positions.maxOf { it[axis] }
+            assertEquals(c - extent / 2f, meshMin, 1e-6f)
+            assertEquals(c + extent / 2f, meshMax, 1e-6f)
+            assertEquals(meshMin, (json.accessors[0].min[axis] as Number).toFloat())
+            assertEquals(meshMax, (json.accessors[0].max[axis] as Number).toFloat())
+        }
+        assertEquals(2f, size.x)
+        assertEquals(5f, size.z)
+        assertEquals(0f, center.y)
+        positions.forEach { assertEquals(0f, it[1]) }
+        assertTrue(size.y in 0f..0.01f, "only the picking box has a small thickness")
+        for (vertex in 0 until 4) {
+            val normal = FloatArray(3) { axis -> view.getFloat32(offset(1) + (vertex * 3 + axis) * 4, true) }
+            assertEquals(listOf(0f, 1f, 0f), normal.toList())
+        }
+        for (triangle in 0 until 2) {
+            val p = (0 until 3).map { corner ->
+                positions[view.getUint16(offset(2) + (triangle * 3 + corner) * 2, true).toInt()]
+            }
+            val ax = p[1][0] - p[0][0]
+            val az = p[1][2] - p[0][2]
+            val bx = p[2][0] - p[0][0]
+            val bz = p[2][2] - p[0][2]
+            assertTrue(az * bx - ax * bz > 0f, "triangle winding must face +Y like its normal")
+        }
+    }
+
 }

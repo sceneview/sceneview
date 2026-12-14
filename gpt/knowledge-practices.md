@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.76.0)
+  Source of truth: /llms.txt  (SceneView 4.79.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — Best Practices & Troubleshooting
 
 > Threading, performance, error handling, debugging, recording, and media.
-> Auto-generated from `llms.txt` (SceneView 4.76.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.79.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Render Quality
 
@@ -73,7 +73,8 @@ The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and 
 - **Lights**: 1 directional + IBL covers most cases. Max 2-3 additional point/spot lights.
 - **Post-processing**: Bloom ~1ms, SSAO ~2-3ms. Disable SSAO on low-end devices.
 - **Compose**: use `remember` for Position/Rotation/Scale — no allocations in composition body.
-- **Engine**: create one `rememberEngine()` at app level, share across all scenes.
+- **Engine (Android)**: default `rememberEngine()` calls already share one engine per process,
+  retained between screens. Hoist loaders or other resources only when they should also be shared.
 - **Startup**: call `EngineWarmUp.start()` (any thread) a little before a 3D screen — or in `Application.onCreate()` when the first screen is 3D — and the first `rememberEngine()` / `rememberModelLoader()` no longer load Filament's native libraries, create the shared EGL context or build gltfio's Basis Universal transcoder tables inside their composition: the warm-up does all three on a background thread, and `rememberEngine()` only builds the `Engine`, which Filament ties to the main thread. **Opt-in** — nothing starts it on its own. Without code, list `io.github.sceneview.EngineWarmUpInitializer` under `androidx.startup.InitializationProvider` in the app manifest. A prepared context no engine takes within 5 s is released. Started at app startup it competes with the app's own startup (Pixel 10 Pro XL: 3D first frame 194 → 151 ms, time to first frame 134 → 149 ms), so when the 3D screen is not the first one, start it after the first frame instead. `rememberModelLoader(engine)` is cheap too: gltfio's material provider is built by the loader's first model. Keep model creation out of a screen's first frame with `rememberModelInstance` or the `suspend` `loadModelInstance` / `loadInstancedModel` instead of `createModel*` / `createInstancedModel` in `remember { }`.
 - **AR**: disable `planeRenderer` after object placement to reduce overdraw.
 - **Rerun bridge**: adds ~0.5ms when active. Gate with `BuildConfig.DEBUG`.
@@ -274,7 +275,7 @@ Stream an ARCore or ARKit session to the [Rerun](https://rerun.io) viewer for sc
 ### Two modes
 
 - **Live (default)** — sidecar spawns the Rerun viewer, you debug interactively.
-- **Save & share** — sidecar writes a `.rrd` file. Drop it onto https://sceneview.github.io/rerun/ to view in-place, or host it at an https address that allows cross-origin requests (CORS) and open `https://sceneview.github.io/rerun/?url=<encoded>` to share with remote teammates — step 4 of *Save & share flow* below says which hosts do. Lets you attach a fully-replayable session to a bug report.
+- **Save & share** — sidecar writes a `.rrd` file. Drop it onto https://sceneview.dev/rerun/ to view in-place, or host it at an https address that allows cross-origin requests (CORS) and open `https://sceneview.dev/rerun/?url=<encoded>` to share with remote teammates — step 4 of *Save & share flow* below says which hosts do. Lets you attach a fully-replayable session to a bug report.
 
 The Android demo's 3D Scan screen (`ar-rerun`) also draws the session **on the phone, with no computer**: a second `SceneView` on the same `Engine` (`SurfaceType.TextureSurface`, `isOpaque = true`, a custom `CameraGestureDetector.CameraManipulator`) shows the camera trail, the live frustum, the feature-point map, the planes and the anchors from a free orbit camera, with a timeline to scrub the session. It is demo code, not SDK API — `samples/android-demo/.../demos/ArDebugView.kt` is the pattern to copy for a second 3D view over an `ARSceneView`.
 
@@ -290,7 +291,7 @@ Its export sheet also writes a recorded session to a `.rrd` with no sidecar and 
                                                                               │
                                                                        upload to R2/etc
                                                                               │
-                                                              https://sceneview.github.io/rerun/
+                                                              https://sceneview.dev/rerun/
 ```
 
 Same wire format on Android and iOS. A single sidecar handles both platforms.
@@ -299,8 +300,8 @@ Same wire format on Android and iOS. A single sidecar handles both platforms.
 
 1. Run sidecar in save mode: `python rerun-bridge.py --save`
 2. In the app, tap **Save & Share** while streaming. The bridge sends a `{"type":"control","cmd":"save_now"}` line; the sidecar flushes a `.rrd` and replies with `{"type":"control","ack":"saved","path":"…","events":N}`.
-3. Open https://sceneview.github.io/rerun/ — when no session is loaded the page shows a drop-zone (drag the `.rrd` onto it to render in-place) and a QR code that opens the 3D Scan demo (`ar-rerun`) on a phone for users who don't have one to start from.
-4. To share with a remote teammate, host the `.rrd` at a public https address and send them `https://sceneview.github.io/rerun/?url=<encoded-public-url>`. The page downloads the file from the visitor's browser, so the link has to end in `.rrd` and its host has to allow cross-origin requests (CORS). A file in a public GitHub repository does, through its `raw.githubusercontent.com` link, and so does GitHub Pages; a GitHub release asset does not: GitHub sends no CORS header for it (checked 2026-10-13). A Cloudflare R2 or S3 bucket does once it has a CORS rule that allows `https://sceneview.github.io`. When the page cannot read the file, it says so on screen, with the likely causes.
+3. Open https://sceneview.dev/rerun/ — when no session is loaded the page shows a drop-zone (drag the `.rrd` onto it to render in-place) and a QR code that opens the 3D Scan demo (`ar-rerun`) on a phone for users who don't have one to start from.
+4. To share with a remote teammate, host the `.rrd` at a public https address and send them `https://sceneview.dev/rerun/?url=<encoded-public-url>`. The page downloads the file from the visitor's browser, so the link has to end in `.rrd` and its host has to allow cross-origin requests (CORS). A file in a public GitHub repository does, through its `raw.githubusercontent.com` link, and so does GitHub Pages; a GitHub release asset does not: GitHub sends no CORS header for it (checked 2026-10-13). A Cloudflare R2 or S3 bucket does once it has a CORS rule that allows `https://sceneview.dev`. When the page cannot read the file, it says so on screen, with the likely causes.
 
 The Kotlin API surface for step 2:
 

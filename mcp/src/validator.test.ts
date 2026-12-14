@@ -471,9 +471,14 @@ describe("migration/old-api", () => {
 describe("api/scene-missing-engine", () => {
   const RULE = "api/scene-missing-engine";
 
-  it("fires when SceneView() has no engine nearby", () => {
+  it("does NOT fire on SceneView with its default engine", () => {
     const code = `SceneView(modifier = Modifier.fillMaxSize()) { }`;
-    expect(hasRule(code, RULE)).toBe(true);
+    expect(hasRule(code, RULE)).toBe(false);
+  });
+
+  it("does NOT fire on ARSceneView with its default engine", () => {
+    const code = `ARSceneView(modifier = Modifier.fillMaxSize()) { }`;
+    expect(hasRule(code, RULE)).toBe(false);
   });
 
   it("does NOT fire when engine is provided", () => {

@@ -73,21 +73,12 @@ import java.util.Locale
 private const val TAG = "ModelThumbnailsDemo"
 
 /**
- * The models the demo ships, as a library would list them: one thumbnail each, per angle. The
- * night circuit is left out: it is a whole set, with quantized positions (see [ModelSnapshot]).
+ * The models the demo ships, as a furniture retailer's library would list them: one thumbnail
+ * each, per angle. Real catalogue pieces only (2026-11-29 asset bar): the Khronos samples, the
+ * Quaternius Ranger, the Shiba and the motorcycle helmet left the grid, and no entry carries a
+ * third-party mark (#5247). The Car Concept stays in the Model Viewer picker only.
  */
-private val THUMBNAIL_MODELS = listOf(
-    "models/phoenix_bird.glb" to "Phoenix Bird",
-    "models/moto_helmet_v2.glb" to "Motorcycle Helmet",
-    "models/khronos_glam_velvet_sofa.glb" to "Velvet Sofa",
-    "models/khronos_sheen_chair.glb" to "Sheen Chair",
-    "models/khronos_iridescent_dish.glb" to "Olive Dish",
-    "models/khronos_lantern.glb" to "Lantern",
-    "models/khronos_toy_car.glb" to "Toy Car",
-    "models/quaternius_ranger.glb" to "Ranger",
-    "models/khronos_fox.glb" to "Fox",
-    "models/shiba.glb" to "Shiba",
-)
+private val THUMBNAIL_MODELS = CATALOGUE_MODELS_WITHOUT_CAR.map { requireNotNull(it.assetPath) to it.displayName }
 
 /** The two angles of the grid: the default three-quarter view, and the same turned around. */
 private val FROM_BEHIND = ModelSnapshotOptions(yawDegrees = 210f)
@@ -99,7 +90,7 @@ private val THUMBNAIL_SIZE = 160.dp
  * Model thumbnails: a library grid whose pictures come from [ModelSnapshot], rendered off screen
  * one after the other on the screen's engine — no `SceneView` on this screen at all.
  *
- * All eighteen cells ask at once; the snapshot queues them and renders one model at a time. Each
+ * Every cell asks at once; the snapshot queues them and renders one model at a time. Each
  * costs the main thread what loading that model into a scene costs, so the grid drops frames while
  * it fills: the status line reports the total, the time per thumbnail and the longest UI frame
  * seen meanwhile. A cell whose model cannot be thumbnailed shows a broken-image icon.

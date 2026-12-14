@@ -88,10 +88,10 @@ object OpenedModelIntent {
                 ?: IntentCompat.getStream(intent)
             else -> null
         } ?: return null
-        // A `sceneview://demo/<id>` or `https://sceneview.github.io/open?...` VIEW intent is a
+        // A `sceneview://demo/<id>` or `https://sceneview.dev/open?...` VIEW intent is a
         // deep link, not a file — DeepLinkRouter owns those.
         if (uri.scheme == DeepLinkRouter.SCHEME_CUSTOM) return null
-        if (uri.host.equals(DeepLinkRouter.HOST_HTTPS, ignoreCase = true)) return null
+        if (DeepLinkRouter.isAppLinkHost(uri.host)) return null
         return uri
     }
 

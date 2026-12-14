@@ -2,11 +2,13 @@
 
 package io.github.sceneview.demo.ui
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,7 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
-import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled._3dRotation
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Code
@@ -40,7 +41,7 @@ import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.PlayCircleOutline
-import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -56,13 +57,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -71,15 +72,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.material3.TopAppBarDefaults
@@ -89,6 +92,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.snap
@@ -101,15 +106,21 @@ import androidx.compose.animation.togetherWith
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.rememberListedDemos
 import io.github.sceneview.demo.BuildConfig
+import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.cleanHomeFrameOverlay
+import io.github.sceneview.demo.resolveQaCleanHomeFrame
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.hdpack.HdPackSettingsRow
 import io.github.sceneview.demo.hdpack.rememberHdPackStore
 import io.github.sceneview.demo.feedback.CurrentRootScreen
+import io.github.sceneview.demo.sponsors.SponsorsFeed
+import io.github.sceneview.demo.sponsors.shouldShowSponsorsEntry
+import io.github.sceneview.demo.support.AutomaticSupportPrompt
 import io.github.sceneview.demo.support.SupportPrompt
 import io.github.sceneview.demo.support.SupportSheet
 import io.github.sceneview.demo.support.SupportSheetMode
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 import io.github.sceneview.demo.telemetry.AnalyticsEvent
 import io.github.sceneview.demo.telemetry.NotificationsSettingsRow
 import io.github.sceneview.demo.telemetry.OpenSource
@@ -128,43 +139,64 @@ import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.ui.explore.ExploreTabScreen
 import io.github.sceneview.demo.whatsnew.rememberReturningSheetState
 import io.github.sceneview.demo.ui.home.HomeScreen
+import io.github.sceneview.demo.ui.home.HomeScene
+import io.github.sceneview.demo.ui.home.SamplesFilter
+import io.github.sceneview.demo.ui.home.HomeChromeState
+import io.github.sceneview.demo.ui.home.HomeDemoRail
+import io.github.sceneview.demo.ui.home.homeBottomChromeVisible
+import io.github.sceneview.demo.ui.home.homeDemoCatalogue
+import io.github.sceneview.demo.demos.HomeModelViewerState
+import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.sceneview.demo.whatsnew.WhatsNewSinceSheet
 import io.github.sceneview.demo.whatsnew.rememberWhatsNewSince
+import io.github.sceneview.demo.whatsnew.WhatsNewRelease
+import io.github.sceneview.demo.whatsnew.WhatsNewSheet
+import io.github.sceneview.demo.whatsnew.loadWhatsNew
+import io.github.sceneview.demo.whatsnew.baseVersionOf
+import io.github.sceneview.demo.whatsnew.whatsNewSheetSections
 import io.github.sceneview.demo.update.UpdatePromptHost
 import io.github.sceneview.sample.common.update.UpdatePromptController
 
 /**
- * Top-level UI scaffold. Hosts the three primary tabs (Showcase, AR View,
- * About) under a single M3 [NavigationBar]. The Showcase tab — the home grid
- * in [HomeScreen] — is the landing experience; the online model gallery
- * ([ExploreTabScreen]) is reached from its closing "Browse online models"
- * card rather than from a tab of its own.
- *
- * Home filter state (selected category + search query) and the gallery
- * open/closed flag are hoisted here and `rememberSaveable`d so a tab switch,
- * rotation or process death lands the user back where they were.
- *
- * Routing back into the existing per-demo screens is delegated to the
- * caller via [onDemoClick] — this composable does not own the NavHost so
- * deep-link replay (`sceneview://demo/<id>`) keeps working unchanged.
+ * Home keeps the live viewer parked below the Samples and About tabs. The online gallery
+ * is pushed above Samples, with seekable Back and retained catalogue scroll/search.
+ * Demo routes remain owned by the NavHost, including deep links and notifications.
  */
 @Composable
-fun RootScreen(
+internal fun RootScreen(
     onDemoClick: (String) -> Unit,
+    onSponsorsClick: () -> Unit,
+    sponsorsFeed: StateFlow<SponsorsFeed>,
     updatePrompt: UpdatePromptController? = null,
+    homeSceneState: HomeModelViewerState = remember { HomeModelViewerState() },
+    sceneActive: Boolean = true,
+    arCatalogueRequested: Boolean = false,
+    onArCatalogueConsumed: () -> Unit = {},
 ) {
-    var selectedTab by rememberSaveable { mutableStateOf(RootTab.Showcase) }
-    // Tracks whether the AR View tab is in a live camera session. When `true`
-    // the bottom NavigationBar is hidden so the AR camera goes truly
-    // fullscreen — pre-#2238 the nav bar always stayed visible and ate ~90 px
-    // of the live camera viewport. ArViewTabContent invokes the setter
-    // whenever its internal `sessionStarted` flag flips (start / exit / back
-    // gesture). The flag is intentionally NOT rememberSaveable: a config
-    // change or process death should land the user back on the launcher
-    // screen with the nav bar visible, not on an orphaned immersive shell.
-    var arSessionActive by remember { mutableStateOf(false) }
+    var selectedTab by rememberSaveable { mutableStateOf(RootTab.Home) }
     var query by rememberSaveable { mutableStateOf("") }
-    var galleryOpen by rememberSaveable { mutableStateOf(false) }
+    var filter by rememberSaveable { mutableStateOf(SamplesFilter.All) }
+    var page by rememberSaveable { mutableStateOf(HomePage.Catalogue) }
+    val homeVisible = selectedTab == RootTab.Home
+    val homeChrome = remember { HomeChromeState() }
+    val listedDemos = rememberListedDemos()
+    val homeCatalogue = remember(listedDemos) { homeDemoCatalogue(listedDemos) }
+    val galleryOpen = page == HomePage.Gallery
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val openSamples: () -> Unit = {
+        page = HomePage.Catalogue
+        selectedTab = RootTab.Samples
+    }
+    LaunchedEffect(arCatalogueRequested) {
+        if (arCatalogueRequested) {
+            filter = SamplesFilter.Ar
+            openSamples()
+            onArCatalogueConsumed()
+        }
+    }
     var supportEntry by rememberSaveable { mutableStateOf<SupportSheetMode?>(null) }
     supportEntry?.let { mode ->
         LaunchedEffect(mode) {
@@ -178,21 +210,19 @@ fun RootScreen(
     // selection lives here as local state, while the NavController the reporter
     // can see has a single "list" destination covering all three tabs — so
     // without this every report filed from the tab host was screen-less.
-    // The two sub-states matter as much as the tab: "Explore gallery" and a
-    // live AR session are the screens a bug is actually filed against.
     val reportScreenLabel = when {
-        selectedTab == RootTab.Showcase && galleryOpen -> "Explore gallery"
-        selectedTab == RootTab.ArView && arSessionActive -> "AR View tab · session active"
+        selectedTab == RootTab.Samples && galleryOpen -> "Explore gallery"
         else -> selectedTab.reportLabel
     }
-    // Manual screen_view for the tab host: one Activity hosts every screen, so the automatic
-    // report would only ever say MainActivity. Re-logged when Home comes back from a sample.
     val analyticsScreen = when {
-        selectedTab == RootTab.Showcase && galleryOpen -> "explore"
+        selectedTab == RootTab.Samples && galleryOpen -> "explore"
         else -> selectedTab.analyticsName
     }
     LaunchedEffect(analyticsScreen) {
-        Telemetry.analytics.log(AnalyticsEvent.ScreenView(analyticsScreen, SCREEN_CLASS_TAB))
+        Telemetry.analytics.log(AnalyticsEvent.ScreenView(
+            analyticsScreen,
+            SCREEN_CLASS_TAB,
+        ))
     }
     DisposableEffect(reportScreenLabel) {
         CurrentRootScreen.label = reportScreenLabel
@@ -200,14 +230,57 @@ fun RootScreen(
         onDispose { CurrentRootScreen.label = null }
     }
 
-    // Updates are available from the home action without interrupting app launch.
+    // About owns the update entry and its badge; opening acknowledges the pending build.
     val whatsNewSince = rememberWhatsNewSince()
     // Back from a sample opened in the sheet lands on the sheet again, not on a bare Home.
     val whatsNewSinceSheet = rememberReturningSheetState(contentReady = whatsNewSince.isLoaded)
+    // Keep the opened list after acknowledgement, including a trip into a demo and back.
+    var openedEntryIds by rememberSaveable { mutableStateOf(arrayListOf<String>()) }
+    var openedSeenVersion by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val inspectionMode = LocalInspectionMode.current
+    val releases by produceState<List<WhatsNewRelease>?>(initialValue = null) {
+        value = if (inspectionMode) emptyList() else withContext(Dispatchers.IO) {
+            loadWhatsNew(context.assets)
+        }
+    }
+    val releaseSheet = rememberReturningSheetState(contentReady = releases != null)
+    var whatsNewRequested by rememberSaveable { mutableStateOf(false) }
+    val openWhatsNew: () -> Unit = { whatsNewRequested = true }
+    // A very early tap waits for the assets instead of opening an empty sheet.
+    LaunchedEffect(whatsNewRequested, whatsNewSince.isLoaded, releases != null) {
+        if (whatsNewRequested && whatsNewSince.isLoaded && releases != null) {
+            whatsNewRequested = false
+            if (whatsNewSince.hasUnseen) {
+                openedEntryIds = ArrayList(whatsNewSince.unseen.flatMap { it.entries }.map { it.id })
+                openedSeenVersion = whatsNewSince.seenVersion
+                whatsNewSinceSheet.open()
+                whatsNewSince.markSeen()
+            } else {
+                releaseSheet.open()
+            }
+        }
+    }
+    if (releaseSheet.isShown) {
+        val demos = rememberListedDemos()
+        WhatsNewSheet(
+            releases = releases.orEmpty(),
+            inReviewDemos = remember(demos) {
+                val fresh = io.github.sceneview.demo.freshDemos(demos, BuildConfig.VERSION_NAME)
+                fresh + demos.filter { it.status == io.github.sceneview.demo.DemoStatus.InReview && it !in fresh }
+            },
+            onDemoClick = { id ->
+                releaseSheet.leaveForSample()
+                Telemetry.nextOpenSource = OpenSource.Other
+                onDemoClick(id)
+            },
+            onDismiss = { releaseSheet.dismiss() },
+        )
+    }
     if (whatsNewSinceSheet.isShown) {
         WhatsNewSinceSheet(
-            sections = whatsNewSince.unseen,
-            seenVersion = whatsNewSince.seenVersion,
+            sections = whatsNewSheetSections(whatsNewSince.sections, openedEntryIds.toSet()),
+            seenVersion = openedSeenVersion,
             onDemoClick = { id ->
                 whatsNewSinceSheet.leaveForSample()
                 Telemetry.nextOpenSource = OpenSource.Other
@@ -221,52 +294,34 @@ fun RootScreen(
         )
     }
 
-    // Only while the gallery is actually on screen. `galleryOpen` is rememberSaveable and
-    // survives a tab switch, so an unconditional handler let Back close the *hidden* gallery
-    // from AR View or About — the visible screen's own back behaviour never ran.
-    //
-    // Predictive: the Home <-> gallery cross-fade runs on a seekable transition, and the back
-    // gesture seeks it under the finger, so the gallery thins out over the Home it returns
-    // to while the finger travels. Released, the rest plays and the gallery closes;
-    // cancelled, it settles back. Tab switches drive the same state with `animateTo`.
-    val rootState = remember { SeekableTransitionState(selectedTab to galleryOpen) }
-    LaunchedEffect(selectedTab, galleryOpen) { rootState.animateTo(selectedTab to galleryOpen) }
+    // Back from the gallery reveals Samples; any non-start tab returns to Home.
+    // The same seekable transition powers both predictive Back and tab switches.
+    val rootState = remember { SeekableTransitionState(selectedTab to page) }
+    LaunchedEffect(selectedTab, page) { rootState.animateTo(selectedTab to page) }
     val settleScope = rememberCoroutineScope()
-    PredictiveBackHandler(enabled = selectedTab == RootTab.Showcase && galleryOpen) { events ->
+    PredictiveBackHandler(enabled = selectedTab != RootTab.Home) { events ->
+        val previous = selectedTab to page
+        val destination = previous.rootBack()
         try {
             events.collect { event ->
-                rootState.seekTo(fraction = event.progress, targetState = RootTab.Showcase to false)
+                rootState.seekTo(fraction = event.progress, targetState = destination)
             }
-            galleryOpen = false
+            selectedTab = destination.first
+            page = destination.second
         } catch (cancelled: CancellationException) {
-            settleScope.launch { rootState.animateTo(RootTab.Showcase to true) }
+            settleScope.launch { rootState.animateTo(previous) }
             throw cancelled
         }
     }
     val rootTransition = rememberTransition(rootState, label = "root-tab")
 
-    // Support SceneView, the moderated interstitial (support/SupportPrompt.kt): it may follow a
-    // moment of value once the user is back here — never on the AR View tab, never over a
-    // live AR session or another sheet. The short wait lets the screen settle first, so the
-    // sheet does not ride in on the back transition from the sample.
+    // A support prompt may follow a value moment, outside AR browsing and other sheets.
     // Nor in a session where the team card or the notification pre-prompt already asked: one ask
     // per session (telemetry/SessionAsks.kt).
-    val canAskForSupport = selectedTab != RootTab.ArView && !arSessionActive &&
+    val canAskForSupport = !(selectedTab == RootTab.Samples && filter == SamplesFilter.Ar) &&
         !whatsNewSinceSheet.isShown && supportEntry == null && !SessionAsks.teamCardShown &&
         !SessionAsks.pushPromptShown
-    LaunchedEffect(canAskForSupport, SupportPrompt.valueMoment, SupportPrompt.isShown) {
-        if (!canAskForSupport || SupportPrompt.isShown || !SupportPrompt.valueMoment) return@LaunchedEffect
-        delay(SUPPORT_PROMPT_SETTLE_MILLIS)
-        SupportPrompt.maybeShow(canShow = true)
-    }
-    if (SupportPrompt.isShown && canAskForSupport) {
-        LaunchedEffect(Unit) { SessionAsks.onSupportShown() }
-        SupportSheet(
-            mode = SupportSheetMode.Prompt,
-            onDismiss = SupportPrompt::dismiss,
-            onOptOut = SupportPrompt::optOut,
-        )
-    }
+    AutomaticSupportPrompt(canShow = canAskForSupport)
 
     // Fade-through specs, hoisted: `transitionSpec` is not a composable scope, so it
     // cannot ask `LocalMotionEnabled` itself.
@@ -284,19 +339,15 @@ fun RootScreen(
     val tabEnterSpec = remember(motionEnabled) {
         if (motionEnabled) {
             tween<Float>(
-                durationMillis = SceneViewTokens.Duration.mediumMillis - TAB_FADE_OUT_MILLIS,
-                delayMillis = TAB_FADE_OUT_MILLIS,
+                durationMillis = SceneViewTokens.Duration.mediumMillis - TAB_ENTER_DELAY_MILLIS,
+                delayMillis = TAB_ENTER_DELAY_MILLIS,
                 easing = SceneViewTokens.Ease.expressive,
             )
         } else {
             snap()
         }
     }
-    // Home and the gallery cross-fade instead (#4622). The gallery is a page of the
-    // Showcase tab, not a peer tab, and the fade-through left a beat where neither
-    // page was drawn: the frame that tears the home's 3D hero down landed in it and
-    // held an empty surface on screen. Cross-fading, the gallery is already opaque
-    // when the home leaves.
+    // Cross-fade pages above the parked scene, including the gallery above Samples.
     val galleryFadeSpec = remember(motionEnabled) {
         if (motionEnabled) {
             tween<Float>(
@@ -308,56 +359,63 @@ fun RootScreen(
         }
     }
 
-    // Play in-app update: one snackbar that goes "Update available" · Update → "Waiting for
-    // Google Play…" → "Downloading update… 42 %" → "Update ready" · Restart (#3947). It sits
-    // in the Scaffold's snackbar slot, which Scaffold places above the bottom navigation;
-    // it is withdrawn during a live AR session, where the bottom of the screen holds the AR
-    // controls, and comes back when the session ends.
     Scaffold(
-        // A live AR session is immersive: the status bar is hidden, but the display cutout
-        // stays in the default content insets, so the scaffold padded the session down by
-        // 136 px and the window background showed through as a band across the top — white
-        // in light theme (#3991). The session's own DemoScaffold applies `safeDrawing` to its
-        // chrome, so the camera can run edge to edge.
-        contentWindowInsets = if (arSessionActive) {
-            WindowInsets(0, 0, 0, 0)
-        } else {
-            ScaffoldDefaults.contentWindowInsets
-        },
+        contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
         snackbarHost = {
             if (updatePrompt != null) {
                 UpdatePromptHost(
                     controller = updatePrompt,
-                    enabled = !arSessionActive,
+                    enabled = true,
                     modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
                 )
             }
         },
         bottomBar = {
-            // Conditional rendering rather than just `visible = !arSessionActive`
-            // because the bottomBar slot reserves layout space when present —
-            // hiding it via Modifier.alpha or visibility would still steal ~90 px
-            // from the live AR camera viewport (#2238).
-            if (!arSessionActive) {
-                NavigationBar {
-                    RootTab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            selected = selectedTab == tab,
-                            onClick = { selectedTab = tab },
-                            // The badge rides the Showcase tab so a list left
-                            // pending stays visible from every tab, not only
-                            // from the one that hosts its entry point.
-                            icon = {
-                                if (tab == RootTab.Showcase && whatsNewSince.hasUnseen) {
-                                    BadgedBox(badge = { Badge() }) {
+            // Fade both home discovery surfaces together, then release their layout space.
+            // The rail is outside SceneView's bounds, so horizontal drags cannot orbit it.
+            AnimatedVisibility(
+                visible = homeBottomChromeVisible(
+                    homeVisible, homeChrome.viewerSheetOpen, homeChrome.settingsSheetOpen,
+                ),
+                enter = fadeIn(if (motionEnabled) tween(150) else snap()),
+                exit = fadeOut(if (motionEnabled) tween(150) else snap()),
+            ) {
+                Column {
+                    if (homeVisible) {
+                        HomeDemoRail(
+                            catalogue = homeCatalogue,
+                            onDemoClick = { id ->
+                                Telemetry.nextOpenSource = OpenSource.HomeRail
+                                onDemoClick(id)
+                            },
+                            onSamples = openSamples,
+                            modifier = Modifier.cleanHomeFrameOverlay(resolveQaCleanHomeFrame(DemoSettings.qaCleanHomeFrame)),
+                        )
+                    }
+                    NavigationBar(modifier = Modifier.testTag("root-tabs")) {
+                        RootTab.entries.forEach { tab ->
+                            NavigationBarItem(
+                                modifier = Modifier.testTag("root-tab-${tab.name}"),
+                                selected = selectedTab == tab,
+                                onClick = { selectedTab = tab },
+                                // The existing unseen rule now points to About's update entry.
+                                icon = {
+                                    if (tab == RootTab.About && whatsNewSince.hasUnseen) {
+                                        BadgedBox(badge = {
+                                            Badge(
+                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.testTag("about-updates-badge"),
+                                            )
+                                        }) {
+                                            Icon(tab.icon, contentDescription = null)
+                                        }
+                                    } else {
                                         Icon(tab.icon, contentDescription = null)
                                     }
-                                } else {
-                                    Icon(tab.icon, contentDescription = null)
-                                }
-                            },
-                            label = { Text(stringResource(tab.labelRes)) },
-                        )
+                                },
+                                label = { Text(stringResource(tab.labelRes)) },
+                            )
+                        }
                     }
                 }
             }
@@ -365,7 +423,7 @@ fun RootScreen(
     ) { padding ->
         // Edge to edge at the top: the status-bar band is the tab's own. About draws its
         // top bar under it (transparent at rest, `surface-container` once content scrolls
-        // beneath); Home and AR View keep it as padding, as they always had. The bottom
+        // beneath); Samples keeps it as padding, as they always had. The bottom
         // stays the Scaffold's — the navigation bar's height, which already includes the
         // system navigation bar, so nothing below pads for it a second time.
         val layoutDirection = LocalLayoutDirection.current
@@ -379,6 +437,15 @@ fun RootScreen(
                     bottom = padding.calculateBottomPadding(),
                 ),
         ) {
+            // Hidden tabs keep the same scene mounted. HomeScene uses `visible` to park
+            // its lifecycle at CREATED, pausing rendering without disposing the viewer.
+            HomeScene(
+                state = homeSceneState,
+                active = sceneActive && lifecycleState == Lifecycle.State.RESUMED && !inspectionMode,
+                visible = homeVisible,
+                onSamples = openSamples,
+                chromeState = homeChrome,
+            )
             // AnimatedContent disposes the screen it leaves, and every `rememberSaveable`
             // in it — the home list's scroll position among them: back from "Browse
             // online models" or from another tab, the Home always reopened on its hero.
@@ -387,8 +454,10 @@ fun RootScreen(
             val screenStates = rememberSaveableStateHolder()
             rootTransition.AnimatedContent(
                 transitionSpec = {
-                    if (initialState.first == targetState.first) {
-                        // Home ↔ gallery, inside the Showcase tab: cross-fade.
+                    if (initialState.first == targetState.first ||
+                        initialState.first == RootTab.Home ||
+                        targetState.first == RootTab.Home) {
+                        // Home ↔ tabs and Samples ↔ gallery: cross-fade.
                         fadeIn(galleryFadeSpec) togetherWith
                             fadeOut(galleryFadeSpec) using SizeTransform(clip = false)
                     } else {
@@ -396,7 +465,7 @@ fun RootScreen(
                         // incoming one arrives, both shrinking a touch towards the page.
                         // Not a shared axis — these are peers, and a sideways slide would
                         // claim a direction the bottom bar does not have. Nothing overlaps
-                        // at full opacity, so the AR tab is never seen through the
+                        // at full opacity, so one tab is never seen through the
                         // catalogue on its way in.
                         (
                             fadeIn(tabEnterSpec) +
@@ -407,13 +476,21 @@ fun RootScreen(
                             ) using SizeTransform(clip = false)
                     }
                 },
-            ) { (tab, gallery) ->
-            screenStates.SaveableStateProvider("${tab.name}-$gallery") {
-            Box(Modifier.padding(top = if (tab == RootTab.About) 0.dp else statusBand)) {
+            ) { (tab, homePage) ->
+            screenStates.SaveableStateProvider("${tab.name}-$homePage") {
+            Box(
+                Modifier.fillMaxSize()
+                    .then(if (tab == RootTab.Home) Modifier
+                        else Modifier.background(MaterialTheme.colorScheme.surface))
+                    .padding(top = if (tab == RootTab.About || tab == RootTab.Home) 0.dp else statusBand),
+            ) {
             when (tab) {
-                RootTab.Showcase -> if (gallery) {
+                RootTab.Home -> {
+                    // The scene is below this page transition, so Samples cannot dispose it.
+                }
+                RootTab.Samples -> if (homePage == HomePage.Gallery) {
                     ExploreTabScreen(
-                        onBack = { galleryOpen = false },
+                        onBack = { page = HomePage.Catalogue },
                         enterSettled = transition.currentState == EnterExitState.Visible,
                         curatedSamples = curatedSamplesForExplore(),
                         onSampleClick = { sample ->
@@ -425,11 +502,13 @@ fun RootScreen(
                     // "Your team ships SceneView?" (teamcard/TeamCard.kt): decided each time
                     // Home comes back, so the 3rd sample closed can bring it in.
                     LaunchedEffect(Unit) {
-                        TeamCard.onHome(consentAskedThisSession = Telemetry.consentAskedThisSession)
+                        TeamCard.onHome()
                     }
                     val teamCardContext = LocalContext.current
                     HomeScreen(
-                        demos = rememberListedDemos(),
+                        demos = listedDemos,
+                        filter = filter,
+                        onFilterChange = { filter = it },
                         query = query,
                         onQueryChange = {
                             if (it.isBlank()) Telemetry.search.cleared(SearchSurface.Samples)
@@ -441,26 +520,20 @@ fun RootScreen(
                             Telemetry.nextOpenSource = if (query.isBlank()) OpenSource.Home else OpenSource.Search
                             onDemoClick(id)
                         },
-                        onBrowseOnlineClick = { galleryOpen = true },
+                        onBrowseOnlineClick = { page = HomePage.Gallery },
                         onSupportClick = { supportEntry = SupportSheetMode.Home },
                         onMenuSupportClick = { supportEntry = SupportSheetMode.Menu },
-                        hasUnseenWhatsNew = whatsNewSince.hasUnseen,
-                        onWhatsNewSinceClick = { whatsNewSinceSheet.open() },
                         showTeamCard = TeamCard.homeVisible,
                         onTeamCardMail = { TeamCard.mail(teamCardContext, TeamCardSurface.Home) },
                         onTeamCardDismiss = TeamCard::dismiss,
                     )
                 }
-                RootTab.ArView -> ArViewTabContent(
-                    onDemoClick = { id ->
-                        Telemetry.nextOpenSource = OpenSource.Other
-                        onDemoClick(id)
-                    },
-                    onSessionActiveChange = { arSessionActive = it },
-                )
                 RootTab.About -> AboutTabContent(
+                    sponsorsFeed = sponsorsFeed.collectAsStateWithLifecycle().value,
                     statusBand = statusBand,
                     onSupportClick = { supportEntry = SupportSheetMode.About },
+                    onSponsorsClick = onSponsorsClick,
+                    onWhatsNewClick = openWhatsNew,
                 )
             }
             }
@@ -483,8 +556,26 @@ fun RootScreen(
  */
 private const val TAB_FADE_OUT_MILLIS = SceneViewTokens.Motion.fadeThroughOutMillis
 
+/**
+ * When the incoming tab starts fading in: halfway through the outgoing fade, not after it.
+ * Back to back, both halves sat near zero alpha for ~85 ms (measured frame by frame) and the
+ * light window ground flashed between a light tab and the Showcase's dark hero. Overlapping
+ * the low-alpha tails keeps a drawn frame on screen; neither tab is ever seen at full opacity
+ * through the other.
+ */
+private const val TAB_ENTER_DELAY_MILLIS = TAB_FADE_OUT_MILLIS / 2
+
 /** Scale a fading tab starts from / ends at — a hint of depth, never a zoom. */
 private const val TAB_FADE_THROUGH_SCALE = 0.96f
+
+internal enum class HomePage { Catalogue, Gallery }
+
+internal fun Pair<RootTab, HomePage>.rootBack(): Pair<RootTab, HomePage> =
+    if (first == RootTab.Samples && second == HomePage.Gallery) {
+        RootTab.Samples to HomePage.Catalogue
+    } else {
+        RootTab.Home to second
+    }
 
 enum class RootTab(
     @StringRes val labelRes: Int,
@@ -493,8 +584,8 @@ enum class RootTab(
     /** `screen_view.screen_name` — shared with the iOS demo. */
     val analyticsName: String,
 ) {
-    Showcase(R.string.tab_showcase, Icons.Filled.GridView, "Showcase tab", "home"),
-    ArView(R.string.tab_ar_view, Icons.Filled.ViewInAr, "AR View tab", "ar_view"),
+    Home(R.string.samples_home_tab, Icons.Filled._3dRotation, "Home tab", "home"),
+    Samples(R.string.samples_tab_title, Icons.Filled.GridView, "Samples tab", "samples"),
     About(R.string.tab_about, Icons.Filled.Info, "About tab", "about"),
 }
 
@@ -520,6 +611,17 @@ private fun curatedSamplesForExplore(): List<DemoEntry> {
     return ids.mapNotNull { id -> ALL_DEMOS.firstOrNull { it.id == id } }
 }
 
+internal fun Context.openAboutLink(url: String) {
+    logOutboundLink(url)
+    runCatching {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url).normalizeScheme()))
+    }.onFailure {
+        android.widget.Toast.makeText(
+            this, getString(R.string.about_no_browser, url), android.widget.Toast.LENGTH_LONG,
+        ).show()
+    }
+}
+
 /**
  * About tab.
  *
@@ -536,23 +638,15 @@ private fun curatedSamplesForExplore(): List<DemoEntry> {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AboutTabContent(onSupportClick: () -> Unit, statusBand: Dp = 0.dp) {
+internal fun AboutTabContent(
+    sponsorsFeed: SponsorsFeed,
+    onSupportClick: () -> Unit,
+    onSponsorsClick: () -> Unit,
+    onWhatsNewClick: () -> Unit,
+    statusBand: Dp = 0.dp,
+) {
     val context = LocalContext.current
-    val noBrowserMessage = stringResource(R.string.about_no_browser)
-    val openLink: (String) -> Unit = { url ->
-        logOutboundLink(url)
-        // Devices without a browser (Android Go, stripped AOSP, uninstalled Chrome)
-        // throw ActivityNotFoundException → the app crashes. #1208
-        runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        }.onFailure {
-            android.widget.Toast.makeText(
-                context,
-                noBrowserMessage.format(url),
-                android.widget.Toast.LENGTH_LONG,
-            ).show()
-        }
-    }
+    val openLink = context::openAboutLink
     // The Play Store app first — it opens on the listing with no chooser — then the same
     // listing through `openLink`, which carries the no-browser fallback. Logged once either
     // way, as a `store` outbound link like every other one on this screen.
@@ -599,7 +693,27 @@ private fun AboutTabContent(onSupportClick: () -> Unit, statusBand: Dp = 0.dp) {
         verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xl),
     ) {
         AboutIdentity()
-        AboutSupportCard(onSupportInApp = onSupportClick)
+        AboutActionRow(
+            title = stringResource(
+                R.string.about_whats_new_version,
+                baseVersionOf(BuildConfig.VERSION_NAME).split('.').take(2).joinToString("."),
+            ),
+            subtitle = stringResource(R.string.whats_new_card_subtitle_fallback),
+            external = false,
+            outlined = true,
+            onClick = onWhatsNewClick,
+            modifier = Modifier.testTag("about-whats-new"),
+        )
+        AboutSupportCard(onSupportClick)
+        // The Play build sells donations in-app. Show this entry only to credit existing sponsors.
+        if (shouldShowSponsorsEntry(sponsorsFeed)) {
+            AboutActionRow(
+                icon = Icons.Outlined.Groups,
+                title = stringResource(R.string.sponsors_title),
+                external = false,
+                onClick = onSponsorsClick,
+            )
+        }
         AboutGroup(title = stringResource(R.string.about_group_more_apps)) {
             MORE_APPS.forEachIndexed { index, app ->
                 if (index > 0) AboutRowDivider(startInset = SceneViewTokens.About.appDividerInset)
@@ -610,13 +724,13 @@ private fun AboutTabContent(onSupportClick: () -> Unit, statusBand: Dp = 0.dp) {
             AboutActionRow(
                 icon = Icons.Outlined.MenuBook,
                 title = stringResource(R.string.about_card_docs_title),
-                onClick = { openLink("https://sceneview.github.io") },
+                onClick = { openLink("https://sceneview.dev") },
             )
             AboutRowDivider()
             AboutActionRow(
                 icon = Icons.Outlined.PlayCircleOutline,
                 title = stringResource(R.string.about_card_playground_title),
-                onClick = { openLink("https://sceneview.github.io/playground.html") },
+                onClick = { openLink("https://sceneview.dev/playground.html") },
             )
             AboutRowDivider()
             AboutActionRow(
@@ -650,6 +764,12 @@ private fun AboutTabContent(onSupportClick: () -> Unit, statusBand: Dp = 0.dp) {
                 UsageStatisticsSettingsRow()
                 AboutRowDivider()
                 NotificationsSettingsRow()
+                AboutRowDivider()
+                AboutActionRow(
+                    icon = Icons.Outlined.Description,
+                    title = stringResource(R.string.consent_privacy_policy),
+                    onClick = { openLink("https://sceneview.dev/privacy.html") },
+                )
             }
         }
         // "Your team ships SceneView?": permanent, under Privacy & notifications, in every build.
@@ -730,7 +850,7 @@ private fun AboutIdentity() {
             // Version only. The licence has its own row in the Legal group; naming it
             // twice on one screen is the redundancy this redesign removes.
             text = stringResource(R.string.about_identity_version, BuildConfig.VERSION_NAME),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
@@ -742,17 +862,8 @@ private fun AboutIdentity() {
     }
 }
 
-/**
- * The one emphasised surface on the screen (#3565).
- *
- * One button, into the Support sheet: three amounts, one tap each into Google Play, the
- * fastest way to give from a phone. Google Play's policy keeps external donation links away
- * from an in-app purchase, so Open Collective appears only inside the sheet, and only when
- * Play can't take the gift. No urgency copy and nothing about revenue: the card states what
- * funding buys and stops.
- */
 @Composable
-private fun AboutSupportCard(onSupportInApp: () -> Unit) {
+private fun AboutSupportCard(onSupportClick: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(SceneViewTokens.Radius.lg),
@@ -785,20 +896,22 @@ private fun AboutSupportCard(onSupportInApp: () -> Unit) {
             }
             Text(
                 text = stringResource(R.string.about_support_description),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
             )
             Button(
-                onClick = onSupportInApp,
+                onClick = onSupportClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = SceneViewTokens.Layout.touchTarget),
                 shape = RoundedCornerShape(SceneViewTokens.Radius.md),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ),
             ) {
                 Text(
-                    text = stringResource(R.string.about_support_in_app),
+                    text = stringResource(R.string.support_sheet_title),
                     style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -849,15 +962,27 @@ private fun AboutRowDivider(startInset: Dp = SceneViewTokens.About.dividerInset)
  * chevron stays inside it (the feedback flow, the credits sheet).
  */
 @Composable
-private fun AboutActionRow(
-    icon: ImageVector,
+internal fun AboutActionRow(
     title: String,
+    icon: ImageVector? = null,
+    subtitle: String? = null,
     external: Boolean = true,
+    outlined: Boolean = false,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val shape = RoundedCornerShape(SceneViewTokens.Radius.md)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .then(
+                if (outlined) Modifier.clip(shape).border(
+                    SceneViewTokens.Home.cardOutlineWidth,
+                    MaterialTheme.colorScheme.outline,
+                    shape,
+                ) else Modifier,
+            )
+            .semantics(mergeDescendants = true) {}
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = SceneViewTokens.Layout.touchTarget)
             .padding(
@@ -867,20 +992,24 @@ private fun AboutActionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md),
     ) {
-        Icon(
+        if (icon != null) Icon(
             imageVector = icon,
-            // Decorative: the row merges its children, so the title below is already
-            // the accessible name. A description here would read it twice.
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.size(SceneViewTokens.About.rowIcon),
         )
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (subtitle != null) Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Icon(
             imageVector = if (external) {
                 Icons.AutoMirrored.Outlined.OpenInNew
@@ -978,12 +1107,12 @@ private fun AboutAppRow(app: MoreApp, onClick: () -> Unit) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = stringResource(app.name),
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
                 text = stringResource(app.description),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -995,6 +1124,3 @@ private fun AboutAppRow(app: MoreApp, onClick: () -> Unit) {
         )
     }
 }
-
-/** How long the tab host settles before the Support interstitial may rise. */
-private const val SUPPORT_PROMPT_SETTLE_MILLIS = 900L

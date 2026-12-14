@@ -80,7 +80,7 @@ Assets live in `samples/android-demo/distribution/play-store/en-US/graphics/` an
 ```html
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<meta property="og:image" content="https://sceneview.github.io/og-image.png">
+<meta property="og:image" content="https://sceneview.dev/og-image.png">
 ```
 
 ---
@@ -117,7 +117,6 @@ Assets live in `samples/android-demo/distribution/play-store/en-US/graphics/` an
 ### Colour and type
 
 Not repeated here: the M3 role table and the system font in [`DESIGN.md`](../DESIGN.md).
-The logo files still use gradients and are due to be flattened (`DESIGN.md` § *Logo*).
 
 ### Export instructions
 

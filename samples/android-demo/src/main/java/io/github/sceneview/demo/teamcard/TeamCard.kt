@@ -59,9 +59,9 @@ object TeamCard {
     }
 
     /** Home is on screen: shows the card if [TeamCardPolicy] says so, and logs it the first time. */
-    fun onHome(consentAskedThisSession: Boolean) {
+    fun onHome() {
         val p = policy ?: return
-        val decision = p.onHome(SessionAsks.otherThanTeamCard(consentAskedThisSession))
+        val decision = p.onHome(SessionAsks.otherThanTeamCard())
         if (decision == TeamCardPolicy.Decision.ShowFirst) {
             SessionAsks.onTeamCardShown()
             Telemetry.analytics.log(AnalyticsEvent.TeamCard(TeamCardAction.Shown, TeamCardSurface.Home))

@@ -234,17 +234,6 @@ object SampleAssets {
             tags = listOf("nature", "tree"),
         ),
         SketchfabSlug(
-            uid = "378cd6e6f505493aa8e22f68db1cabec",
-            displayName = "Simple Park Bench",
-            author = "Planetrix23",
-            licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_sheen_chair.glb",
-            scaleToUnits = 0.70f,
-            hasBakedAnimation = false,
-            category = "park",
-            tags = listOf("furniture", "outdoor"),
-        ),
-        SketchfabSlug(
             uid = "6881aa1e84b047d79860fa9297e05e22",
             displayName = "Street Lamp",
             author = "bez_glaza",
@@ -284,20 +273,9 @@ object SampleAssets {
         // here, with `khronos_lantern.glb` claimed by three slugs and
         // `khronos_damaged_helmet.glb` by two.
         //
-        // The demo now bundles nine GLBs (#3324 added the Khronos velvet sofa,
-        // sheen chair and iridescent dish for the picker), so the mapping is no
-        // longer a bijection with no slack — and two of the three silhouette-only
-        // stand-ins #2960 complained about could finally be repointed at
-        // something that RESEMBLES the streamed model rather than merely
-        // differing from its neighbours: "Coffee Mug" → the dish, "Wooden End
-        // Table" → the chair. Distinctness is still the hard guarantee (pinned by
-        // `SampleAssetsTest`); resemblance is now true for four of six. The two
-        // that remain shape-class-only are "Potted Monstera" (`shiba`, a compact
-        // ground mass) and "Picture Frame" (`quaternius_ranger`, the upright
-        // silhouette) — neither has a plausible bundled counterpart, and adding
-        // one for its own sake would be binary the APK does not need. #2960
-        // tracks the same mismatch class on the iOS registry, which is untouched
-        // here (it bundles USDZs, not these GLBs).
+        // These legacy offline fallbacks predate the approved six-model set A picker;
+        // they do not describe its current bundled models. Their distinctness is pinned
+        // by SampleAssetsTest; migrating this registry is a separate pending task.
         SketchfabSlug(
             uid = "5f5ccee1514c440887c072fae8e0d699",
             displayName = "Coffee Mug",
@@ -341,21 +319,7 @@ object SampleAssets {
         ),
         // Furniture trio — table / floor lamp / picture frame — make the
         // picker feel like a tiny IKEA showroom for the AR-placement demos.
-        SketchfabSlug(
-            uid = "7fab655234e84e0ea6a3ada36ece2ad1",
-            displayName = "Wooden End Table",
-            author = "mozillareality",
-            licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            // Furniture for furniture (#3324). Was `khronos_fox.glb` — a four-legged
-            // animal standing in for a four-legged table, which is the #2960 semantic
-            // gap in its purest form. The Khronos Sheen Chair is now bundled, so the
-            // keyless stand-in for a piece of furniture is a piece of furniture.
-            fallbackBundledPath = "models/khronos_sheen_chair.glb",
-            scaleToUnits = 0.60f,
-            hasBakedAnimation = false,
-            category = "ar_placement",
-            tags = listOf("furniture"),
-        ),
+
         SketchfabSlug(
             uid = "ca1cf1c435ec4012b9b6d5128333ad83",
             displayName = "Floor Lamp",
@@ -456,17 +420,7 @@ object SampleAssets {
             category = "materials",
             tags = listOf("transmission", "glass"),
         ),
-        SketchfabSlug(
-            uid = "a54b2ac109d146fb80cfc37c9da26cfb",
-            displayName = "Cushioned Sofa",
-            author = "klava88",
-            licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_glam_velvet_sofa.glb",
-            scaleToUnits = 0.90f,
-            hasBakedAnimation = false,
-            category = "materials",
-            tags = listOf("sheen", "fabric"),
-        ),
+
     )
 
     /** Lookup by Sketchfab uid (the primary key). */

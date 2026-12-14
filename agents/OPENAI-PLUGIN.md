@@ -29,15 +29,13 @@ source by `.claude/scripts/check-sceneview-skill.sh`, and a second copy under
 1. **Skills-only** — zero infrastructure, self-serve, no domain verification. The three
    `SKILL.md` files carry the API contract (`llms.txt` link), recipes, migration guide and
    demo references. Submit this first.
-2. **Skills + MCP** — adds the 32 tools and the inline 3D viewer. Requires a public
-   production URL serving `sceneview-mcp --http`, domain verification and a CSP
-   declaration. The hosted gateway was deleted on 2026-08-31, so this shape waits for an
-   explicit hosting decision; nothing in the package assumes one.
+2. **Skills + MCP** — adds the MCP tools and the inline 3D viewer. The server is hosted at
+   `https://mcp.sceneview.dev/mcp`; the anonymous endpoint omits four tools (see
+   [`mcp/README.md`](../mcp/README.md)). Requires domain verification and a CSP
+   declaration.
 
 Both shapes are compliant with the directory's monetization rule (no selling or promoting
-subscriptions inside the plugin): the plugin contains no purchase or subscription flow. The
-remote surface omits the three tools that need your own third-party credentials, because a
-shared anonymous endpoint cannot hold them. The skills link to Apache-2.0 sources.
+subscriptions inside the plugin): the plugin contains no purchase or subscription flow. The skills link to Apache-2.0 sources.
 
 ## Listing copy (English, as submitted)
 
@@ -46,9 +44,9 @@ shared anonymous endpoint cannot hold them. The skills link to Apache-2.0 source
 - **Long description:** see `interface.longDescription` in the manifest — keep the two in
   sync by editing the manifest, this file only mirrors it.
 - **Category:** Developer Tools · **Capabilities:** Read
-- **Website:** <https://sceneview.github.io> · **Support:**
+- **Website:** <https://sceneview.dev> · **Support:**
   <https://github.com/sceneview/sceneview/issues>
-- **Privacy policy:** <https://sceneview.github.io/privacy> · **Terms:**
+- **Privacy policy:** <https://sceneview.dev/privacy> · **Terms:**
   <https://github.com/sceneview/sceneview/blob/main/mcp/TERMS.md>
 - **Logo:** `branding/exports/logo/logo-512.png` (512 px PNG, the manifest's `logo`);
   **composer icon:** `website-static/favicon-192.png`. One screenshot of the 3D widget
@@ -71,7 +69,7 @@ shared anonymous endpoint cannot hold them. The skills link to Apache-2.0 source
 
 | # | Prompt | Expected behaviour | Result shape |
 |---|---|---|---|
-| P1 | "Load `models/helmet.glb` in a Compose screen with SceneView" | Skill `sceneview` triggers; code uses `SceneView { }`, `rememberEngine`, `rememberModelLoader`, `rememberModelInstance`; dependency `io.github.sceneview:sceneview:4.76.0` | Kotlin snippet that compiles against the declared Maven dependency |
+| P1 | "Load `models/helmet.glb` in a Compose screen with SceneView" | Skill `sceneview` triggers; code uses `SceneView { }`, `rememberEngine`, `rememberModelLoader`, `rememberModelInstance`; dependency `io.github.sceneview:sceneview:4.79.0` | Kotlin snippet that compiles against the declared Maven dependency |
 | P2 | "Place that model on a detected plane when I tap" | `ARSceneView { }` with plane detection and a hit-test on tap; dependency `arsceneview` | Kotlin snippet |
 | P3 | "Same thing on iOS with SwiftUI" | Skill `sceneview-ios`; `SceneView { }` / `ARSceneView { }` from SceneViewSwift, SPM last release `4.68.0` (end of life) | Swift snippet |
 | P4 | "Show me `https://…/moto_helmet_v2.glb` in 3D" (MCP shape only) | Tool `view_3d_model` is called; the widget renders the model inline; text names the URL | `structuredContent.modelUrl` + widget |

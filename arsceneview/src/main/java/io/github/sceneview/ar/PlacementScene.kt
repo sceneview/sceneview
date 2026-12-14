@@ -32,12 +32,15 @@ import com.google.ar.core.Plane
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
+import io.github.sceneview.capture.SceneRecorder
+import io.github.sceneview.capture.rememberSceneRecorder
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
+import io.github.sceneview.utils.SurfaceMirrorer
 import java.io.File
 
 /**
@@ -53,14 +56,15 @@ import java.io.File
  * AR code from `llms.txt` — gets correct, complete tap-to-place behaviour in one call:
  *
  * ```kotlin
- * PlacementScene { anchor ->
- *     AnchorNode(anchor = anchor) {
- *         ModelNode(
- *             modelInstance = rememberModelInstance(modelLoader, "models/helmet.glb"),
- *             scaleToUnits = 0.3f
- *         )
+ * PlacementScene(
+ *     onPlaced = { anchor ->
+ *         AnchorNode(anchor = anchor) {
+ *             rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+ *                 ModelNode(modelInstance = instance, scaleToUnits = 0.3f)
+ *             }
+ *         }
  *     }
- * }
+ * )
  * ```
  *
  * What it wires for you:
@@ -144,6 +148,9 @@ import java.io.File
  *                              (live camera).
  * @param sessionConfiguration  Escape-hatch ARCore [Config] callback, forwarded verbatim to
  *                              [ARSceneView]. Runs after the typed params above.
+ * @param surfaceMirrorer       Mirrors every rendered frame — camera feed and virtual content —
+ *                              for recording with a [SceneRecorder] from [rememberSceneRecorder].
+ *                              Default `null`; costs nothing until recording starts.
  * @param coachingBottomClearance Room to leave between the coaching card and the bottom of the
  *                              safe area, forwarded to [ARCoachingOverlay]. The card already
  *                              clears the system bars on its own; this is what **your** own
@@ -180,6 +187,7 @@ fun PlacementScene(
     groundShadows: Boolean = true,
     playbackDataset: File? = null,
     sessionConfiguration: ((session: com.google.ar.core.Session, Config) -> Unit)? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null,
     // Appended at the end of the optional block rather than next to `coaching`, where it
     // reads better, so that every existing positional slot keeps its index: a caller that
     // passes `groundShadows` or `playbackDataset` positionally still compiles unchanged.
@@ -243,6 +251,7 @@ fun PlacementScene(
                 Config.InstantPlacementMode.DISABLED
             },
             sessionConfiguration = sessionConfiguration,
+            surfaceMirrorer = surfaceMirrorer,
             onSessionCreated = { created ->
                 (created as? io.github.sceneview.ar.arcore.ARSession)?.onClosing {
                     latestFrame = null
@@ -383,6 +392,53 @@ fun PlacementScene(
         }
     }
 }
+
+/** Binary-compatibility shim for the pre-`surfaceMirrorer` descriptor. */
+@Deprecated(
+    "Binary-compatibility overload. Use the overload that takes `surfaceMirrorer`.",
+    level = DeprecationLevel.HIDDEN,
+)
+@Composable
+fun PlacementScene(
+    modifier: Modifier = Modifier,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    planeRenderer: Boolean = true,
+    planeFindingMode: Config.PlaneFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
+    instantPlacement: Boolean = true,
+    showReticle: Boolean = true,
+    reticleColor: Color = RETICLE_TINT,
+    reticleStyle: PlacementReticleStyle = PlacementReticleStyle.RING,
+    fadePlaneOnFirstPlacement: Boolean = true,
+    coaching: Boolean = false,
+    groundShadows: Boolean = true,
+    playbackDataset: File? = null,
+    sessionConfiguration: ((session: com.google.ar.core.Session, Config) -> Unit)? = null,
+    coachingBottomClearance: Dp = GUIDE_BOTTOM_CLEARANCE,
+    onPlaced: @Composable ARSceneScope.(anchor: Anchor) -> Unit,
+    content: (@Composable ARSceneScope.(controller: PlacementController) -> Unit)? = null,
+) = PlacementScene(
+    modifier = modifier,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    planeRenderer = planeRenderer,
+    planeFindingMode = planeFindingMode,
+    instantPlacement = instantPlacement,
+    showReticle = showReticle,
+    reticleColor = reticleColor,
+    reticleStyle = reticleStyle,
+    fadePlaneOnFirstPlacement = fadePlaneOnFirstPlacement,
+    coaching = coaching,
+    groundShadows = groundShadows,
+    playbackDataset = playbackDataset,
+    sessionConfiguration = sessionConfiguration,
+    surfaceMirrorer = null,
+    coachingBottomClearance = coachingBottomClearance,
+    onPlaced = onPlaced,
+    content = content,
+)
 
 /**
  * Whether [PlacementScene] renders the plane-detection grid — and, crucially, the plane

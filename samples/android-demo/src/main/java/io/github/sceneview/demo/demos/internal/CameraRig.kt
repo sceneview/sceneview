@@ -106,6 +106,8 @@ enum class CameraView(
  *                      the content extent the per-subject auto-fit distance is computed from.
  * @property yawDegrees Resting yaw, so each subject presents its best side to the Hero angle
  *                      instead of all three facing the same way like stock on a shelf.
+ * @property heightRatio Height over [extent]: 1 for a subject whose height is its longest side,
+ *                      less for a wide one (a sofa), so a focus aims at the middle of its height.
  */
 enum class RigSubject(
     val label: String,
@@ -114,38 +116,16 @@ enum class RigSubject(
     val groundZ: Float,
     val extent: Float,
     val yawDegrees: Float,
+    val heightRatio: Float = 1f,
 ) {
-    Helmet(
-        label = "Motorcycle Helmet",
-        assetPath = "models/moto_helmet_v2.glb",
+    Vespa(
+        label = DemoSubjects.cameraGestures.displayName,
+        assetPath = DemoSubjects.cameraGestures.assetPath,
         groundX = 0f,
         groundZ = 0f,
-        extent = 0.58f,
-        yawDegrees = -22f,
-    ),
-    // No subject on this stage may carry a third-party trademark: its catalog card and any
-    // store capture of it show them all (#5247). That ruled out the Nike sneaker and the
-    // Canon film camera the stage used to hold.
-    ToyCar(
-        label = "Toy Car",
-        assetPath = "models/khronos_toy_car.glb",
-        groundX = 0.44f,
-        groundZ = -0.27f,
-        // Long and low, the car on a draped cloth wider than itself: at the helmet's extent the
-        // car would be a speck on the cloth. The three subjects are matched by visual mass, not
-        // by bounding-box extent.
-        extent = 0.74f,
-        yawDegrees = 38f,
-    ),
-    Lantern(
-        label = "Lantern",
-        assetPath = "models/khronos_lantern.glb",
-        groundX = -0.44f,
-        groundZ = 0.27f,
-        // Tall and thin, the counterweight to the long car: its height is its extent, so it
-        // needs a larger one than the round helmet to read as more than a stick.
-        extent = 0.66f,
-        yawDegrees = -34f,
+        extent = 1f,
+        yawDegrees = 150f,
+        heightRatio = 1f,
     ),
 }
 
@@ -209,41 +189,31 @@ object CameraRig {
     /** Duration of a preset / focus flight — `motion-entrance` from `DESIGN.md`. */
     const val FLIGHT_MILLIS: Int = 700
 
-    /** Centre of the three-subject stage — the pivot the Recenter action returns to. */
-    val SCENE_TARGET: Position = Position(0f, 0.34f, 0.02f)
+    /** Pivot of the single-subject stage, restored by the Recenter action. */
+    val SCENE_TARGET get() = focusTarget(RigSubject.entries.first())
 
-    /**
-     * World-space extents of the whole stage, feeding its auto-fit distance.
-     *
-     * The three subjects are spread along the **Hero camera's own right vector**, not along
-     * world X and not along its view direction. Spreading them in depth stacks them up the
-     * portrait frame, which is what a tall screen wants — but it also puts one subject in front
-     * of another and the composition reads as a pile. Spreading them across the view instead
-     * keeps all three legible and un-occluded at the resting framing, and the modest depth
-     * stagger that comes with it is what stops them looking like stock on a shelf.
-     */
-    const val SCENE_EXTENT_X: Float = 1.46f
-    const val SCENE_EXTENT_Y: Float = 0.86f
-    const val SCENE_EXTENT_Z: Float = 1.12f
+    /** Conservative stage bounds for a one-metre subject, independent of its proportions. */
+    const val SCENE_EXTENT_X: Float = 1f
+    const val SCENE_EXTENT_Y: Float = 1f
+    const val SCENE_EXTENT_Z: Float = 1f
 
-    /**
-     * Fraction of the binding axis the whole stage is framed to fill.
-     *
-     * Above 1 on purpose. The auto-fit is azimuth-invariant, so it frames the stage's bounding
-     * **sphere** — the guarantee that nothing clips as the camera swings broadside. A flat
-     * triangle of three subjects standing on a floor fills perhaps two-thirds of that sphere, so
-     * fitting the sphere to the frame leaves the content itself small in the middle of it, with
-     * the slack showing as empty floor. Per-subject fits keep the stock fill: a single subject
-     * roughly *is* its bounding sphere, and there the default already frames it.
-     */
-    const val STAGE_FILL: Float = 1.24f
+    /** Fraction of the binding axis filled by the stage, with margin around the loaded subject. */
+    const val STAGE_FILL: Float = 0.82f
 
     /**
      * Where the camera aims when [subject] has focus: the middle of the subject's own height, not
      * the spot it stands on. Framing an object from its feet puts it in the top half of the frame.
      */
     fun focusTarget(subject: RigSubject): Position =
-        Position(subject.groundX, subject.extent * 0.46f, subject.groundZ)
+        focusTarget(subject, standsAt = Position(subject.groundX, 0f, subject.groundZ))
+
+    /**
+     * [focusTarget] for [subject] standing at [standsAt] — the spot on the floor its node is at
+     * now. Move mode drags a subject off its authored spot, and a camera that recentred on the
+     * authored one framed the empty floor it had left.
+     */
+    fun focusTarget(subject: RigSubject, standsAt: Position, height: Float = subject.extent * subject.heightRatio): Position =
+        Position(standsAt.x, standsAt.y + height * 0.46f, standsAt.z)
 
     /** Eye position for [pose] — the single conversion from spherical to world space. */
     fun eye(pose: OrbitPose): Position {

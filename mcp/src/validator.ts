@@ -693,31 +693,6 @@ const RULES: Rule[] = [
     },
   },
 
-  // ─── Scene missing engine param ───────────────────────────────────────────
-  {
-    id: "api/scene-missing-engine",
-    severity: "error",
-    check(code, lines) {
-      const issues: ValidationIssue[] = [];
-      // SceneView( or ARSceneView( without engine = somewhere nearby
-      const sceneCallLines = findLines(lines, /\b(AR)?SceneView\s*\(/);
-      sceneCallLines.forEach((line) => {
-        // Look at the next 10 lines for engine =
-        const block = lines.slice(line - 1, line + 10).join("\n");
-        if (!block.includes("engine")) {
-          issues.push({
-            severity: "error",
-            rule: "api/scene-missing-engine",
-            message:
-              "`SceneView` / `ARSceneView` requires an `engine` parameter. Create one with `val engine = rememberEngine()` and pass it: `SceneView(engine = engine, …)`.",
-            line,
-          });
-        }
-      });
-      return issues;
-    },
-  },
-
   // ─── Symbol existence (#2760) — backed by the generated .api index ────────
   //
   // These rules answer "does this API actually exist?", the #1 failure mode

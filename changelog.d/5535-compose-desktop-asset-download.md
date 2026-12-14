@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- `sceneview-compose` on desktop: `ModelSource.Asset` now loads a multi-file `.gltf`. The `.bin` and the textures it references by relative URI are read from the classpath, next to the `.gltf` — from the application JAR too — where the model used to fail to load because only the JSON reached the renderer. A `ModelSource.Url` download now stops when the model is replaced or the viewer leaves: the connection is closed at once, where a slow or endless response used to be read to its end (up to 64 MB) for a model nobody would display. Same on Android.

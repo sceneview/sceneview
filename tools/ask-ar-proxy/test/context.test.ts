@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker, { type Env } from "../src/index";
 import { type EdgeLocation } from "../src/weather";
@@ -9,8 +10,11 @@ vi.mock("@anthropic-ai/sdk", () => ({
 }));
 const env: Env = {
   ANTHROPIC_API_KEY: "<set with wrangler secret put>", ASK_CLIENT_TAG: "test",
+  ASK_BUDGET: { prepare: () => ({ first: async () => ({ last_day: new Date().toISOString().slice(0, 10) }) }) },
   ASK_RATE_LIMITER: { limit: async () => ({ success: true }) },
 };
+const jpeg = readFileSync(new URL("./fixtures/pixel.jpg", import.meta.url));
+const imageData = jpeg.toString("base64");
 const location: EdgeLocation = { latitude: "48.8566", longitude: "2.3522", city: "Paris", country: "FR" };
 const network = vi.fn();
 const cache = { match: vi.fn(), put: vi.fn() };
@@ -113,14 +117,45 @@ describe("real room facts", () => {
   });
 
   it("places the SDK image block before question text and excludes base64 from facts", async () => {
-    await ask("What is visible?", { image: { mediaType: "image/jpeg", data: "/9j/2Q==" } });
-    expect(content()[0]).toEqual({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: "/9j/2Q==" } });
+    await ask("What is visible?", { image: { mediaType: "image/jpeg", data: imageData } });
+    expect(content()[0]).toEqual({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: imageData } });
     expect(content()[1].type).toBe("text");
     expect(facts()).not.toHaveProperty("image");
   });
 
   it("accepts an image larger than the old body limit", async () => {
-    expect((await ask("What is visible?", { image: { mediaType: "image/jpeg", data: "AAAA".repeat(20_000) } })).status).toBe(200);
+    // A legal JPEG comment segment can carry up to 65,533 payload bytes.
+    const data = Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xfe, 0xff, 0xff]),
+      Buffer.alloc(65533), jpeg.subarray(2)]).toString("base64");
+    expect((await ask("What is visible?", { image: { mediaType: "image/jpeg", data } })).status).toBe(200);
+    expect(mock.stream).toHaveBeenCalledOnce();
+  });
+
+  it.each([[768, 768, 200], [769, 1, 400], [1, 769, 400], [0, 1, 400]])(
+    "checks JPEG frame dimensions %i × %i", async (width, height, expected) => {
+      const bytes = Buffer.from(jpeg);
+      const sof = bytes.indexOf(Buffer.from([0xff, 0xc0]));
+      bytes.writeUInt16BE(height, sof + 5);
+      bytes.writeUInt16BE(width, sof + 7);
+      const response = await ask("Hello", { image: { mediaType: "image/jpeg", data: bytes.toString("base64") } });
+      expect(response.status).toBe(expected);
+      expect(mock.stream).toHaveBeenCalledTimes(expected === 200 ? 1 : 0);
+    },
+  );
+
+  it.each([
+    Buffer.from("not a JPEG"), jpeg.subarray(0, -2), Buffer.concat([jpeg, jpeg]),
+    Buffer.concat([jpeg.subarray(0, -2), Buffer.from([0xff, 0xdc, 0, 4, 0xff, 0xff]), jpeg.subarray(-2)]),
+    Buffer.concat([jpeg.subarray(0, -2), jpeg.subarray(jpeg.indexOf(Buffer.from([0xff, 0xc0])))]),
+  ])("rejects malformed or ambiguous JPEG framing", async (bytes) => {
+    expect((await ask("Hello", { image: { mediaType: "image/jpeg", data: bytes.toString("base64") } })).status).toBe(400);
+    expect(mock.stream).not.toHaveBeenCalled();
+  });
+
+  it("caps all model text including UTF-8 edge facts", async () => {
+    const response = await worker.fetch(request("Hi", {}, { city: "🌍".repeat(1024) }), env);
+    expect(response.status).toBe(400);
+    expect(mock.stream).not.toHaveBeenCalled();
   });
 
   it("rejects an oversized image with a clear SSE error", async () => {
@@ -149,7 +184,7 @@ describe("real room facts", () => {
       vi.spyOn(console, method as "log").mockImplementation(() => {}));
     network.mockRejectedValue(new Error("48.8566 2.3522 private location"));
     mock.stream.mockImplementation(() => { throw new Error("private image question"); });
-    await ask("Weather with private question", { image: { mediaType: "image/jpeg", data: "/9j/2Q==" } });
+    await ask("Weather with private question", { image: { mediaType: "image/jpeg", data: imageData } });
     logs.forEach((log) => expect(log).not.toHaveBeenCalled());
   });
 });

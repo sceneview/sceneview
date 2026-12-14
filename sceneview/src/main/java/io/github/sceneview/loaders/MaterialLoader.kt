@@ -1,6 +1,7 @@
 package io.github.sceneview.loaders
 
 import android.content.Context
+import android.util.Log
 import androidx.annotation.MainThread
 import com.google.android.filament.Engine
 import com.google.android.filament.Material
@@ -31,14 +32,17 @@ import io.github.sceneview.safeDestroyMaterialInstance
 import io.github.sceneview.texture.TextureSampler2D
 import io.github.sceneview.utils.loadFileBuffer
 import io.github.sceneview.utils.readBuffer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.nio.Buffer
 
 private const val kMaterialsAssetFolder = "materials"
+private const val TAG = "MaterialLoader"
 
 /**
  * A Filament Material defines the visual appearance of an object.
@@ -225,6 +229,13 @@ class MaterialLoader(
      * `renderableManager.setMaterialInstanceAt(...)`) run on the correct thread —
      * Filament asserts on JNI thread mismatch.
      *
+     * A load that fails reports `null` to [onResult] and is logged: a missing file, a network
+     * error, or a `.filamat` Filament refuses (compiled for another Filament version, for
+     * instance). Left to escape, the exception reached the thread's uncaught-exception handler (a
+     * crash on Android) and cancelled the scope, so every later `loadMaterialAsync` on this loader
+     * did nothing at all. A load cancelled meanwhile, by its [Job] or by [destroy], does not call
+     * [onResult].
+     *
      * @param fileLocation the .filamat file location:
      * - A relative asset file location *materials/mymaterial.filamat*
      * - An Android resource from the res folder *context.getResourceUri(R.raw.mymaterial)*
@@ -233,12 +244,17 @@ class MaterialLoader(
      *
      * @see loadMaterial
      */
-    fun loadMaterialAsync(fileLocation: String, onResult: (Material?) -> Unit) =
+    fun loadMaterialAsync(fileLocation: String, onResult: (Material?) -> Unit): Job =
         coroutineScope.launch {
-            val material = loadMaterial(fileLocation)
-            withContext(Dispatchers.Main) {
-                onResult(material)
+            val material = try {
+                loadMaterial(fileLocation)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not load $fileLocation", error)
+                null
             }
+            withContext(Dispatchers.Main) { onResult(material) }
         }
 
     fun createInstance(material: Material): MaterialInstance {
@@ -490,7 +506,7 @@ class MaterialLoader(
      * material pre-distorts its palette by the inverse of the view's tone mapper: PBR Neutral
      * ([io.github.sceneview.createView], the default here) or Filmic
      * ([io.github.sceneview.createARView]). A node carrying the instance picks the right one when
-     * it is added to a `Scene` or `ARScene`; an instance drawn some other way keeps PBR Neutral.
+     * it is added to a `SceneView` or `ARSceneView`; an instance drawn some other way keeps PBR Neutral.
      * Read back, every channel lands within 6 8-bit steps of its documented colour, and a
      * channel darker than `0x30` within 16 (in an AR view `VEHICLE`'s and `WATER`'s red would
      * need a negative value the colour buffer cannot hold).
@@ -667,8 +683,8 @@ class MaterialLoader(
      * Destroys this loader and cancels its coroutine scope.
      *
      * Cancelling the scope stops any in-flight [loadMaterialAsync] job so it cannot touch a
-     * destroyed [Engine] after disposal (#933). Wired to `rememberMaterialLoader`'s
-     * `DisposableEffect.onDispose`, so launched jobs never outlive the owning composition.
+     * destroyed [Engine] after disposal (#933). `rememberMaterialLoader` releases the loader
+     * when its composition is forgotten or abandoned.
      */
     fun destroy() {
         if (isDestroyed) return

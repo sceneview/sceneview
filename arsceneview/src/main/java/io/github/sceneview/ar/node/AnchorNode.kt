@@ -199,6 +199,17 @@ open class AnchorNode(
         }
     }
 
+    /** Invalidates this node's reference without detaching an anchor owned by another node. */
+    internal fun forgetSessionAnchor() {
+        if (isAnchorSessionClosed) return
+        isAnchorSessionClosed = true
+        awaitsReleaseAnchor = false
+        isMoving = false
+        instantPlacement = null
+        trackingState = TrackingState.STOPPED
+        updateVisibility()
+    }
+
     override fun onMoveBegin(detector: MoveGestureDetector, e: MotionEvent): Boolean {
         super.onMoveBegin(detector, e)
 

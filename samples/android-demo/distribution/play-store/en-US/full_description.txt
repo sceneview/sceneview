@@ -1,6 +1,6 @@
 See what the SceneView SDK can do, on your own phone, before you write a line of code.
 
-SceneView is an open-source 3D and augmented reality SDK for Jetpack Compose, SwiftUI and the web, built on ARCore on Android. This app is its demo: more than 40 screens, each one a sample of a feature you can put in your own app. The source of every screen is on GitHub, and the SDK call at its heart is often only a few lines long.
+SceneView is an open-source 3D and augmented reality SDK for Android, built on Jetpack Compose and ARCore, with a web package to try it in a browser. This app is its demo: more than 40 screens, each one a sample of a feature you can put in your own app. The source of every screen is on GitHub, and the SDK call at its heart is often only a few lines long.
 
 START HERE
 
@@ -23,7 +23,7 @@ Every screen follows your phone's light or dark theme.
 
 FOR DEVELOPERS
 
-A 3D model on screen is one composable, and AR placement is one call. Find the screen that looks like what you want to build, find its code on GitHub, and copy it into your project. The SDK, the samples and this app are open source: SceneView has more than 1,300 stars on GitHub, and over 500 public repositories declare it as a dependency.
+A 3D model on screen is one composable, and AR placement is one call. Find the screen that looks like what you want to build, find its code on GitHub, and copy it into your project. The SDK, the samples and this app are open source: SceneView has more than 1,400 stars on GitHub.
 
 github.com/sceneview/sceneview
 

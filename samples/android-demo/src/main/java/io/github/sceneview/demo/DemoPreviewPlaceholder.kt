@@ -2,6 +2,7 @@
 
 package io.github.sceneview.demo
 
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
@@ -59,7 +59,7 @@ fun DemoPreviewPlaceholder(
                 title = { Text(title) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.scan_capture_back))
                     }
                 },
             )
@@ -85,11 +85,9 @@ fun DemoPreviewPlaceholder(
                 modifier = Modifier.padding(24.dp),
             ) {
                 Text(
-                    text = "🧊  Preview placeholder",
+                    text = stringResource(R.string.ui_preview_placeholder),
                     color = Color(0xFFE0E7FF),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                    ),
+                    style = MaterialTheme.typography.titleMedium,
                 )
                 Text(
                     text = bodyHint,

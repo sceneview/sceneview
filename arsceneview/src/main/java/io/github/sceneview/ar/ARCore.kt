@@ -200,8 +200,11 @@ class ARCore(
 
     /** Updates only the native session, outside the host's per-frame callbacks. */
     @MainThread
-    internal fun updateSessionOrNull(): Frame? = try {
-        session?.updateOrNull()
+    internal fun updateSessionOrNull(beforeUpdate: () -> Unit = {}): Frame? = try {
+        session?.let {
+            beforeUpdate()
+            it.updateOrNull()
+        }
     } catch (exception: FatalException) {
         // A fatal native session cannot recover on the next frame (#4501). Close it before
         // notifying the host, so even a throwing callback cannot leave the retry loop running.

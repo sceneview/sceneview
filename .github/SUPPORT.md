@@ -4,7 +4,7 @@
 
 | Resource | Link |
 |----------|------|
-| **Website** | [sceneview.github.io](https://sceneview.github.io) |
+| **Website** | [sceneview.dev](https://sceneview.dev) |
 | **GitHub README** | [README](https://github.com/sceneview/sceneview#readme) |
 | **Samples** | [samples/](https://github.com/sceneview/sceneview/tree/main/samples) |
 | **API Reference** | [llms.txt](https://github.com/sceneview/sceneview/blob/main/llms.txt) |

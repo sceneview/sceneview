@@ -118,9 +118,19 @@ internal object GeometryGLBBuilder {
             GeometryType.PLANE -> generatePlane(
                 size = Float2(
                     config.sizeX.toFloat(),
-                    config.sizeY.toFloat()
+                    config.sizeZ.toFloat()
                 )
-            )
+            ).let { plane ->
+                // The shared generator is XY and is also used by native targets.
+                // Rotate its positions -90 degrees about X for the web XZ plane;
+                // the existing winding then faces +Y, matching the normals.
+                plane.copy(vertices = plane.vertices.map { vertex ->
+                    vertex.copy(
+                        position = Float3(vertex.position.x, 0f, -vertex.position.y),
+                        normal = Float3(0f, 1f, 0f),
+                    )
+                })
+            }
         }
     }
 

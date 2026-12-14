@@ -37,7 +37,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.demos.internal.RerunStoredSession
@@ -199,7 +198,7 @@ internal fun RerunShareSheet(session: RerunStoredSession, onDismiss: () -> Unit)
                     Icon(Icons.Outlined.Share, contentDescription = null)
                     Text(
                         text = stringResource(R.string.scan_share),
-                        style = Type.body.copy(fontWeight = FontWeight.SemiBold),
+                        style = Type.label,
                         modifier = Modifier.padding(start = Space.sm),
                     )
                 }
@@ -211,7 +210,7 @@ internal fun RerunShareSheet(session: RerunStoredSession, onDismiss: () -> Unit)
                 ) {
                     Text(
                         text = stringResource(R.string.scan_close),
-                        style = Type.body.copy(fontWeight = FontWeight.SemiBold),
+                        style = Type.label,
                     )
                 }
             }

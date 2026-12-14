@@ -51,4 +51,4 @@ jobs:
 
       - name: Test
         working-directory: tools/ask-ar-proxy
-        run: npx vitest run
+        run: npx vitest run --maxWorkers=2

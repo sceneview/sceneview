@@ -305,7 +305,7 @@ extract_refs() {
 #   const val CDN = "https://github.com/sceneview/sceneview/releases/download/assets-v1"
 # Uses sed because bash ${var/pat/repl} breaks when replacement contains '/'.
 CDN_BASE="https://github.com/sceneview/sceneview/releases/download/assets-v1"
-# sceneview-web Main.kt uses an absolute https://sceneview.github.io/assets/... prefix
+# sceneview-web Main.kt uses an absolute https://sceneview.dev/assets/... prefix
 # which we leave as-is (no substitution needed).
 expand_cdn() {
     printf "%s" "$1" | sed \

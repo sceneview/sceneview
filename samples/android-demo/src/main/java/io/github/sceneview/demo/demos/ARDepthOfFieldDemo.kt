@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -38,10 +39,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import com.google.ar.core.Config
+import com.google.ar.core.Anchor
+import com.google.ar.core.Plane
 import com.google.ar.core.Frame
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.arcore.firstByTypeOrNull
+import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.demo.demos.internal.PortraitSessionState
 import io.github.sceneview.ar.createARCameraStream
 import io.github.sceneview.ar.postprocessing.ARDepthOfFieldOptions
@@ -76,7 +81,7 @@ import java.util.Locale
 
 /**
  * Portrait focus (`ar-depth-of-field`, #4649) — a phone camera's portrait mode in AR: the
- * toy car stays sharp while the room behind it blurs with its real distance, and an
+ * desktop fan stays sharp while the room behind it blurs with its real distance, and an
  * Original | Portrait switch compares the two.
  *
  * The blur is Filament's native depth-of-field post-pass fed by ARCore environment depth:
@@ -85,11 +90,11 @@ import java.util.Locale
  * camera background blurs by its distance from the focus plane with no extra render pass (#1716).
  *
  * Focus works like the camera app:
- *  - **Subject** (default): the focus distance follows the toy car every tracked frame — the
- *    distance from the lens to the toy car, not ARCore's depth under it, which is the floor
+ *  - **Subject** (default): the focus distance follows the desktop fan every tracked frame — the
+ *    distance from the lens to the desktop fan, not ARCore's depth under it, which is the floor
  *    behind a virtual object. Walk around it and it stays sharp.
  *  - **Point**: tap the room and the focus moves to the real depth of that pixel
- *    ([Frame.depthFocusDistance]); tap the toy car to come back.
+ *    ([Frame.depthFocusDistance]); tap the desktop fan to come back.
  *
  * The rules live in [PortraitFocus], tested on the JVM.
  */
@@ -105,19 +110,22 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
     // `--es ar_playback_file <path>` (#1576). `null` for every normal launch.
     val arPlaybackDataset = rememberArPlaybackDataset()
 
-    // A tabletop subject seen three-quarter, long enough front to back for the focus to travel
-    // along it: the Khronos Toy Car (CC0) on its draped cloth. It replaced the Nike Air Jordan 1,
-    // a third-party trademark on the demo's own screen (#5247).
+    // A real desktop fan, placed on the desk before the portrait comparison begins.
     val subject = rememberBundledSubject(modelLoader, SUBJECT_ASSET, SUBJECT_SIZE_METRES)
 
     var portrait by remember { mutableStateOf(true) }
     var target by remember { mutableStateOf<PortraitFocusTarget>(PortraitFocusTarget.Subject) }
     var subjectDistance by remember { mutableStateOf<Float?>(null) }
+    var subjectAnchor by remember { mutableStateOf<Anchor?>(null) }
+    DisposableEffect(subjectAnchor) {
+        val owned = subjectAnchor
+        onDispose { runCatching { owned?.detach() } }
+    }
     // Filament's stock cinematic strength (cocScale identity). 2x crushed out-of-focus regions
     // into black bands (#2480); the slider still goes to 6x for a stronger blur.
     var blurStrength by remember { mutableFloatStateOf(1.0f) }
     var depthSupported by remember { mutableStateOf<Boolean?>(null) }
-    // Until the first tracked frame, the distance the toy car is placed at.
+    // Use the default lens distance until the fan has been placed on the desk.
     val appliedFocus = PortraitFocus.focusDistance(target, subjectDistance) ?: DEFAULT_FOCUS_METRES
 
     // Latest Frame for tap-to-focus. The depth API requires the Frame from the same update tick.
@@ -214,6 +222,7 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
                     if (sessionState.onFailure(fatal = true)) {
                         subjectDistance = null
                         ringAt = null
+                        subjectAnchor = null
                     }
                 },
                 onARCoreAvailability = { arSessionUnavailable = it != null },
@@ -224,7 +233,7 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
                 playbackDataset = arPlaybackDataset,
                 view = view,
                 cameraNode = cameraNode,
-                planeRenderer = false,
+                planeRenderer = subjectAnchor == null,
                 sessionConfiguration = { session: Session, config: Config ->
                     config.planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
                     config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
@@ -243,9 +252,11 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
                 onSessionUpdated = { _, frame: Frame ->
                     latestFrame = frame
                     if (frame.camera.trackingState == TrackingState.TRACKING) {
-                        val measured = PortraitFocus.distance(frame.camera.pose.translation, SUBJECT_POSITION)
-                        val next = PortraitFocus.follow(subjectDistance, measured)
-                        if (next != subjectDistance) subjectDistance = next
+                        subjectAnchor?.takeIf { it.trackingState == TrackingState.TRACKING }?.let { anchor ->
+                            val measured = PortraitFocus.distance(frame.camera.pose.translation, anchor.pose.translation)
+                            val next = PortraitFocus.follow(subjectDistance, measured)
+                            if (next != subjectDistance) subjectDistance = next
+                        }
                     }
                 },
                 onGestureListener = rememberOnGestureListener(
@@ -254,8 +265,14 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
                         if (frame.camera.trackingState != TrackingState.TRACKING) {
                             return@rememberOnGestureListener
                         }
+                        if (subjectAnchor == null) {
+                            subjectAnchor = frame.hitTest(event.x, event.y)
+                                .firstByTypeOrNull(planeTypes = setOf(Plane.Type.HORIZONTAL_UPWARD_FACING))
+                                ?.createAnchorOrNull()
+                            return@rememberOnGestureListener
+                        }
                         if (node != null) {
-                            // The toy car is the only node: back to following it.
+                            // The desktop fan is the only node: back to following it.
                             target = PortraitFocusTarget.Subject
                         } else {
                             frame.depthFocusDistance(event.x, event.y)?.let { d ->
@@ -267,15 +284,17 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
                     },
                 ),
             ) {
-                // Placement-free, 1 m ahead of the session's first pose and a little below eye
-                // level: a stable subject against the real room. Placement has its own demos.
-                subject.instance?.let { instance ->
-                    ModelNode(
-                        modelInstance = instance,
-                        scaleToUnits = subject.realSizeMetres,
-                        position = Position(SUBJECT_POSITION[0], SUBJECT_POSITION[1], SUBJECT_POSITION[2]),
-                        rotation = Rotation(y = SUBJECT_YAW_DEGREES),
-                    )
+                subjectAnchor?.let { anchor ->
+                    AnchorNode(anchor = anchor) {
+                        subject.instance?.let { instance ->
+                            ModelNode(
+                                modelInstance = instance,
+                                scaleToUnits = subject.realSizeMetres,
+                                centerOrigin = Position(y = -1f),
+                                rotation = Rotation(y = SUBJECT_YAW_DEGREES),
+                            )
+                        }
+                    }
                 }
             }
             ringAt?.let { FocusRing(it, ringTap, onFinished = { ringAt = null }) }
@@ -346,7 +365,7 @@ internal fun FocusRing(at: Offset, tap: Int, onFinished: () -> Unit) {
     }
 }
 
-/** Focus before the toy car's distance is known: the distance it is placed at. */
+/** Focus before the desktop fan's distance is known: the distance it is placed at. */
 private const val DEFAULT_FOCUS_METRES = 1.0f
 
 /** Strongest blur the slider offers (circle-of-confusion scale). */
@@ -356,17 +375,11 @@ private const val MAX_BLUR = 6f
 internal const val FOCUS_RING_HOLD_MS = 600
 internal const val FOCUS_RING_FADE_MS = 400
 
-/**
- * The toy car's world position (x, y, z): 1 m ahead of the session's first pose (the world
- * origin, looking down -Z) and 0.3 m below it — a hand-held phone over a table-top.
- */
-private val SUBJECT_POSITION = floatArrayOf(0f, -0.3f, -1.0f)
+/** Dyson Hot+Cool desktop fan (Mr. Max, CC-BY 4.0). */
+private const val SUBJECT_ASSET = "models/dyson_hot_cool_fan.glb"
 
-/** The subject: the Khronos Toy Car (CC0), no badge and no lettering (#5247). */
-private const val SUBJECT_ASSET = "models/khronos_toy_car.glb"
-
-/** The toy car's longest side, cloth included: a model car on a table. */
-private const val SUBJECT_SIZE_METRES = 0.32f
+/** The desktop fan's height: a desktop fan. */
+private const val SUBJECT_SIZE_METRES = 0.60f
 
 /** The catalogue's three-quarter turn (the Model Viewer's `CATALOGUE_FRONT_YAW`). */
 private const val SUBJECT_YAW_DEGREES = -30f

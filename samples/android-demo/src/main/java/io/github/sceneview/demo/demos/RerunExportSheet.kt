@@ -69,7 +69,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.FileProvider
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
@@ -240,7 +239,7 @@ internal fun RerunExportSheet(
                         Icon(Icons.Rounded.Download, contentDescription = null)
                         Text(
                             text = stringResource(R.string.scan_export_save),
-                            style = Type.body.copy(fontWeight = FontWeight.SemiBold),
+                            style = Type.label,
                             modifier = Modifier.padding(start = Space.sm),
                         )
                     }
@@ -254,7 +253,7 @@ internal fun RerunExportSheet(
                         Icon(Icons.Outlined.Share, contentDescription = null)
                         Text(
                             text = stringResource(R.string.scan_export_share),
-                            style = Type.body.copy(fontWeight = FontWeight.SemiBold),
+                            style = Type.label,
                             modifier = Modifier.padding(start = Space.sm),
                         )
                     }
@@ -339,7 +338,7 @@ private fun ModelRow(thumbnail: ImageBitmap?, size: Long?, state: Prepared?, onR
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(
                 text = stringResource(R.string.scan_export_model),
-                style = Type.body.copy(fontWeight = FontWeight.SemiBold),
+                style = Type.card,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             val format = stringResource(R.string.scan_export_model_format)
@@ -403,7 +402,7 @@ private fun MoreHeader(expanded: Boolean, onToggle: () -> Unit) {
     ) {
         Text(
             text = stringResource(R.string.scan_export_more),
-            style = Type.body.copy(fontWeight = FontWeight.SemiBold),
+            style = Type.card,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
@@ -440,7 +439,7 @@ private fun FloorPlanRow(offer: PlanOffer, onClick: () -> Unit) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.xs)) {
             Text(
                 text = stringResource(R.string.demo_ar_rerun_plan_export_title),
-                style = Type.body.copy(fontWeight = FontWeight.SemiBold),
+                style = Type.card,
                 color = ink,
             )
             Text(

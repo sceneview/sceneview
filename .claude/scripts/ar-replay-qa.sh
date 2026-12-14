@@ -324,6 +324,9 @@ fi
 EXTRA_ARGS=()
 [[ -n "$DEMOS" ]] && EXTRA_ARGS+=(-e ar_demos "$DEMOS")
 [[ "$HIDE_MODELS" -eq 1 ]] && EXTRA_ARGS+=(-e ar_hide_models true)
+# AR_FINAL_HOLD_MS: each demo keeps replaying that long after grading, then its last image is
+# saved as ar-replay/<key>-final.png (the image that shows whether the model is really drawn).
+[[ -n "${AR_FINAL_HOLD_MS:-}" ]] && EXTRA_ARGS+=(-e ar_final_hold_ms "$AR_FINAL_HOLD_MS")
 
 echo "[ar-replay-qa] running ARReplayHarnessTest in $SHARD_COUNT shard(s)…"
 shard=0
@@ -465,10 +468,25 @@ for pid in planned:
                       "reason": reason}
 
 demos = [by_id[k] for k in sorted(by_id)]
-passed = sum(1 for d in demos if d.get("verdict") in ("replayed", "alive"))
+
+# AR_MODEL_CHECKS_ADVISORY=1: the emulator's GPU mode draws no visible pixels
+# (`-gpu swiftshader_indirect`) and loads models late, so a model check failing
+# there says nothing about the product. A demo whose ONLY failing checks are
+# model checks is reported `skipped` with that reason; ARCore failures (frames,
+# plane, anchor) and crashes stay what they are. Set by the CI legs that run in
+# that mode (device-qa.yml `ar`, ar-emulator.yml swiftshader leg), never on a phone.
+MODEL_CHECKS = {"MODEL_COVERAGE", "MODEL_BRIGHTNESS"}
+if os.environ.get("AR_MODEL_CHECKS_ADVISORY") == "1":
+    for d in demos:
+        failing = {c.get("check") for c in d.get("checks", []) if not c.get("passed")}
+        if d.get("verdict") == "failed" and failing and failing <= MODEL_CHECKS:
+            d["verdict"] = "skipped"
+            d["reason"] = ("model checks need a GPU mode that renders (-gpu guest); "
+                           "ARCore checks passed (AR_MODEL_CHECKS_ADVISORY)")
+passed = sum(1 for d in demos if d.get("verdict") in ("replayed", "flaky-retried", "alive"))
 skipped = sum(1 for d in demos if d.get("verdict") == "skipped")
 failed = sum(1 for d in demos if d.get("verdict") in ("crashed", "failed"))
-replayed = sum(1 for d in demos if d.get("verdict") == "replayed")
+replayed = sum(1 for d in demos if d.get("verdict") in ("replayed", "flaky-retried"))
 env_skips = sum(1 for d in demos
                 if d.get("verdict") == "skipped"
                 and d.get("reason") in (ENV_REASON, IN_FLIGHT_REASON))
@@ -478,6 +496,7 @@ merged = {
     "recording": recording,
     "passed": passed,
     "replayed": replayed,
+    "flakyRetried": sum(bool(d.get("attempts")) for d in demos),
     "skipped": skipped,
     "failed": failed,
     "total": len(demos),

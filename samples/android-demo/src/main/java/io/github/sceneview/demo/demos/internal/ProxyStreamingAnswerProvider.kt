@@ -87,7 +87,10 @@ internal class ProxyStreamingAnswerProvider(
             withContext(Dispatchers.IO) {
                 call.executeAsync().use { response ->
                     if (!response.isSuccessful) {
-                        send(AnswerChunk.Failed("Ask proxy returned HTTP ${response.code}"))
+                        send(AnswerChunk.Failed(
+                            "Ask proxy returned HTTP ${response.code}",
+                            retryAfterSeconds = askRetryAfterSeconds(response.header("Retry-After"), System.currentTimeMillis()),
+                        ))
                     } else if (response.header("Content-Type")?.substringBefore(';')?.trim() != "text/event-stream") {
                         send(AnswerChunk.Failed("Ask proxy did not return an event stream"))
                     } else {

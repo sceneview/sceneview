@@ -42,7 +42,7 @@
 
 ## Built on SceneView SDK
 
-- Android: `io.github.sceneview:sceneview:4.53.0` (Jetpack Compose + Filament)
+- Android: `io.github.sceneview:sceneview:<VERSION_NAME>` (Jetpack Compose + Filament; generated from the repository's `gradle.properties`)
 - iOS: SceneViewSwift via SPM (SwiftUI + RealityKit)
 - Web: `sceneview-web` (Kotlin/JS + Filament.js)
 
@@ -50,4 +50,4 @@
 
 - npm: https://www.npmjs.com/package/automotive-3d-mcp
 - GitHub: https://github.com/sceneview/sceneview
-- SceneView: https://sceneview.github.io
+- SceneView: https://sceneview.dev

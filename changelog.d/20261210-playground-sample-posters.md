@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Website: a playground sample's poster now matches its scene.** While a picked sample loaded, its poster was a small square thumbnail stretched to cover the stage: on a desktop, the rover came up twice its size, blurred and cut off, then jumped to a smaller model. Every sample now waits on the scene's own first frame, whole and at the scene's size, in either theme. The scene starts from that same frame, and the credit names the picked sample at once, so the stage no longer changes height when the scene appears.

@@ -86,6 +86,18 @@ data class MeasureBoard<P>(
             }
         }
 
+    /**
+     * Whether figure [index] is drawn: only the mode on screen shows its figures, labels and
+     * readout. The others stay on the board — undo, the plan and sharing still see them — but
+     * a mode switch takes them out of the camera view instead of leaving their labels piled onto
+     * the next mode's (2026 walkthrough, 03:24: a Room's "Wall 6 · 0 cm" left in Distance).
+     */
+    fun isOnScreen(index: Int): Boolean = figures.getOrNull(index)?.mode == mode
+
+    /** The figure the readout card reads: the last one of the mode on screen, `null` for none. */
+    val readoutIndex: Int?
+        get() = figures.indexOfLast { it.mode == mode }.takeIf { it >= 0 }
+
     /** Every anchored point on the board, for cleanup. */
     val allPoints: List<P> get() = figures.flatMap { it.points }
 

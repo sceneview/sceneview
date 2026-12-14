@@ -390,10 +390,35 @@ internal fun demoAppHeadline(headline: String): String? {
 fun List<WhatsNewSection>.forDemoApp(): List<WhatsNewSection> = map { section ->
     section.copy(
         entries = section.entries.mapNotNull { entry ->
-            demoAppHeadline(entry.text)?.let { entry.copy(text = it) }
+            demoAppHeadline(entry.text)
+                ?.let(::withoutIssueReferences)
+                ?.let(::userFacingCopy)
+                ?.let { entry.copy(text = it) }
         },
     )
 }
+
+/**
+ * `(#5274, part of #4951)` once its links are flattened: any parenthesised group that cites an
+ * issue or PR number. [ISSUE_LINK_GROUP] only catches groups made of nothing but links.
+ */
+private val ISSUE_CITATION_GROUP = Regex("""\s*\([^()]*#\d+[^()]*\)""")
+
+/** A bare `#1234` left in running text. */
+private val BARE_ISSUE_NUMBER = Regex("""\s*#\d+\b""")
+
+/**
+ * The headline without the issue and PR numbers authors cite for reviewers. A store user
+ * read "The unused Damaged Helmet preview images are gone (#5274, part of #4951)" in the
+ * app. Display only: the entry's id is still the hash of its full text.
+ */
+internal fun withoutIssueReferences(headline: String): String =
+    headline
+        .replace(ISSUE_CITATION_GROUP, "")
+        .replace(BARE_ISSUE_NUMBER, "")
+        .trim()
+        .trimEnd('.', ':')
+        .trim()
 
 /**
  * Stable identity for a changelog entry, derived from its text alone.

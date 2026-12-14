@@ -15,7 +15,7 @@ Kotlin/JS source or `llms.txt` — do not improvise.
 
 ```html
 <canvas id="viewer" style="width:100%;height:100vh;display:block"></canvas>
-<script src="https://sceneview.github.io/js/filament/filament.js"></script>
+<script src="https://sceneview.dev/js/filament/filament.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js"></script>
 ```
 
@@ -143,7 +143,7 @@ SceneView.create(canvas, configure = {
     noEnvironment()
     cameraControls(true)
     autoRotate(true)
-})
+}) { sceneView -> sceneView.startRendering() }
 ```
 
 ### `SceneView` instance methods (Kotlin/JS)

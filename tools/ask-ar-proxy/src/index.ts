@@ -1,10 +1,12 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { reserveCall, type BudgetDatabase } from "./budget";
 import { parseContext, record, userContent, type RoomContext } from "./context";
 import { weatherFacts, type EdgeLocation } from "./weather";
 
 export interface Env {
   ANTHROPIC_API_KEY: string;
   ASK_CLIENT_TAG: string;
+  ASK_BUDGET: BudgetDatabase;
   ASK_RATE_LIMITER: {
     limit(options: { key: string }): Promise<{ success: boolean }>;
   };
@@ -121,6 +123,12 @@ export default {
       ...(cf?.country ? { country: cf.country } : {}),
       ...(weather ? { weather } : {}),
     };
+    const content = userContent(question, context, serverFacts);
+    let textBytes = encoder.encode(system).length;
+    for (const block of content) {
+      if (block.type === "text") textBytes += encoder.encode(block.text).length;
+    }
+    if (textBytes > 4096) return failure("Question and room facts exceed the text budget", 400);
     const abort = new AbortController();
     const onAbort = () => abort.abort();
     request.signal.addEventListener("abort", onAbort, { once: true });
@@ -130,9 +138,29 @@ export default {
     async function* answer(): AsyncGenerator<Uint8Array> {
       let stream: ReturnType<Anthropic["messages"]["stream"]> | undefined;
       try {
+        const budget = await reserveCall(env.ASK_BUDGET);
+        if (typeof budget === "string") {
+          // `code` is the stable field clients branch on; `error` stays human text.
+          yield frame(budget === "exhausted"
+            ? { error: "Live question limit reached. Please try again later.", code: "budget_exhausted" }
+            : { error: "Live question budget unavailable.", code: "budget_unavailable" });
+          return;
+        }
+        if (abort.signal.aborted) return;
+        let dispatched = false;
         const client = new Anthropic({
           apiKey: env.ANTHROPIC_API_KEY,
           maxRetries: 0,
+          // Enforce one dispatch on the charged UTC day, even if SDK work is delayed.
+          fetch: (url, init) => {
+            if (dispatched || new Date().toISOString().slice(0, 10) !== budget.day) {
+              throw new Error("Reservation expired or already used");
+            }
+            dispatched = true;
+            // Workers rejects `redirect: "error"`; "manual" returns a redirect, never followed, to the
+            // SDK as a failed response.
+            return fetch(url, { ...init, redirect: "manual" });
+          },
           timeout: 15_000,
           logLevel: "off",
         });
@@ -142,7 +170,7 @@ export default {
           output_config: { effort: "low" },
           thinking: { type: "disabled" },
           system,
-          messages: [{ role: "user", content: userContent(question, context, serverFacts) }],
+          messages: [{ role: "user", content }],
         }, { signal: abort.signal });
         let text = "";
         for await (const event of stream) {

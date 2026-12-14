@@ -2,7 +2,6 @@ import Foundation
 
 /// Errors surfaced by `SketchfabService`.
 enum SketchfabError: Error, LocalizedError {
-    case missingApiKey
     case requestFailed(statusCode: Int)
     case invalidResponse
     case downloadFailed
@@ -15,8 +14,6 @@ enum SketchfabError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .missingApiKey:
-            return "SKETCHFAB_API_KEY environment variable is not set."
         case .requestFailed(let statusCode):
             return "Sketchfab request failed with HTTP \(statusCode)."
         case .invalidResponse:
@@ -36,7 +33,7 @@ enum SketchfabError: Error, LocalizedError {
 /// Thread-safe client for the Sketchfab Data API v3.
 ///
 /// Responsibilities:
-/// - Build authenticated `URLRequest`s against `SketchfabConfig.baseURL`.
+/// - Build credential-free proxy `URLRequest`s against `SketchfabConfig.baseURL`.
 /// - Decode JSON via `SketchfabModels.swift`.
 /// - Stream binary downloads to an on-disk LRU cache under `Caches/sketchfab/`.
 ///
@@ -210,12 +207,10 @@ actor SketchfabService {
     }
 
     private func get<T: Decodable>(path: String, queryItems: [URLQueryItem]) async throws -> T {
-        guard let apiKey = SketchfabConfig.apiKey else { throw SketchfabError.missingApiKey }
         guard let url = buildURL(path: path, queryItems: queryItems) else {
             throw SketchfabError.invalidResponse
         }
         var request = URLRequest(url: url)
-        request.setValue("Token \(apiKey)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
 
         let (data, response) = try await session.data(for: request)

@@ -10,8 +10,7 @@ import android.util.Log
  * Those builds called `setAnalyticsCollectionEnabled(true)`, `setCrashlyticsCollectionEnabled(true)`
  * and `setConsent(analytics_storage = GRANTED)`. The SDKs persist those calls, and a value set
  * through the API beats the manifest default. Left in place, the first start after the upgrade
- * (the push exception starts Firebase at launch) would collect and send before the consent sheet
- * is answered: Analytics would queue `app_update` and `session_start`, Crashlytics would upload
+ * (the push exception starts Firebase at launch) would collect and send without an explicit opt-in: Analytics would queue `app_update` and `session_start`, Crashlytics would upload
  * the crash reports cached by the old build.
  *
  * This build persists them too, whenever collection is allowed outside the zone without an

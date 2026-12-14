@@ -12,13 +12,15 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 /**
  * SceneView Demo Theme — Material 3 Expressive
  *
  * Color system from the SceneView design system (source: #005bc1).
- * Typography: M3 Expressive scale with Inter-weight equivalents.
+ * Typography: the generated eight-style scale in the platform face.
  * Shapes: M3 Expressive with DESIGN.md radius tokens (8/12/16/24/28dp).
  * Motion: Expressive spring animations.
  *
@@ -38,7 +40,9 @@ import androidx.compose.ui.platform.LocalContext
  * legitimate choice for a consumer app, just not for this one.
  */
 
-private val LightColors = lightColorScheme(
+private const val USE_ATELIER = true
+
+private val LegacyLightColors = lightColorScheme(
     primary = md_theme_light_primary,
     onPrimary = md_theme_light_onPrimary,
     primaryContainer = md_theme_light_primaryContainer,
@@ -91,7 +95,7 @@ private val LightColors = lightColorScheme(
     inverseOnSurface = md_theme_light_inverseOnSurface,
 )
 
-private val DarkColors = darkColorScheme(
+private val LegacyDarkColors = darkColorScheme(
     primary = md_theme_dark_primary,
     onPrimary = md_theme_dark_onPrimary,
     primaryContainer = md_theme_dark_primaryContainer,
@@ -130,6 +134,87 @@ private val DarkColors = darkColorScheme(
     inverseOnSurface = md_theme_dark_inverseOnSurface,
 )
 
+private val AtelierLightColors = lightColorScheme(
+    primary = Atelier.Ink,
+    onPrimary = Signature.SceneView.paper,
+    primaryContainer = Atelier.SurfaceHigh,
+    onPrimaryContainer = Atelier.Ink,
+    inversePrimary = Signature.SceneView.accent,
+    secondary = Signature.SceneView.accentText,
+    onSecondary = Color.White,
+    // Ink on the cobalt tint (#1B1A17 on #DDE4FF, 13.7:1): container bodies (the Support card)
+    // read as text, not as a paragraph of signature blue. The tint stays an indicator.
+    secondaryContainer = Color(0xFFDDE4FF),
+    onSecondaryContainer = Atelier.Ink,
+    tertiary = Signature.SceneView.accent,
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFDDE4FF),
+    onTertiaryContainer = Atelier.Ink,
+    error = md_theme_light_error,
+    onError = md_theme_light_onError,
+    errorContainer = md_theme_light_errorContainer,
+    onErrorContainer = md_theme_light_onErrorContainer,
+    background = Signature.SceneView.paper,
+    onBackground = Atelier.Ink,
+    surface = Signature.SceneView.paper, // the page: same tone as background (DemoBackgroundRoleTest); cards use surfaceContainer*
+    onSurface = Atelier.Ink,
+    surfaceVariant = Atelier.SurfaceHigh,
+    onSurfaceVariant = Atelier.Muted,
+    surfaceTint = Atelier.Ink,
+    surfaceDim = Atelier.SurfaceHigh,
+    surfaceBright = Color.White,
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Atelier.Surface,
+    surfaceContainer = Color(0xFFF2F0EB),
+    surfaceContainerHigh = Color(0xFFEBE8E1),
+    surfaceContainerHighest = Atelier.SurfaceHigh,
+    outline = Atelier.HairlineStrong,
+    outlineVariant = Atelier.Hairline,
+    inverseSurface = Atelier.Ink,
+    inverseOnSurface = Atelier.InkText,
+    scrim = Color.Black,
+)
+
+private val AtelierDarkColors = darkColorScheme(
+    primary = Atelier.InkText,
+    onPrimary = Atelier.Ink,
+    primaryContainer = Atelier.InkHairline,
+    onPrimaryContainer = Atelier.InkText,
+    inversePrimary = Signature.SceneView.accent,
+    // #9DB4FF on #1B1A17 is 8.62:1 (WCAG AA, including normal text).
+    secondary = Color(0xFF9DB4FF),
+    onSecondary = Atelier.Ink,
+    secondaryContainer = Color(0xFF28365A),
+    onSecondaryContainer = Color(0xFFDDE4FF),
+    tertiary = Color(0xFF9DB4FF),
+    onTertiary = Atelier.Ink,
+    tertiaryContainer = Color(0xFF28365A),
+    onTertiaryContainer = Color(0xFFDDE4FF),
+    error = md_theme_dark_error,
+    onError = md_theme_dark_onError,
+    errorContainer = md_theme_dark_errorContainer,
+    onErrorContainer = md_theme_dark_onErrorContainer,
+    background = Atelier.Ink,
+    onBackground = Atelier.InkText,
+    surface = Atelier.Ink, // the page: same tone as background; cards use surfaceContainer*
+    onSurface = Atelier.InkText,
+    surfaceVariant = Atelier.InkHairline,
+    onSurfaceVariant = Atelier.InkMuted,
+    surfaceTint = Atelier.InkText,
+    surfaceDim = Atelier.Ink,
+    surfaceBright = Atelier.InkHairline,
+    surfaceContainerLowest = Atelier.Ink,
+    surfaceContainerLow = Color(0xFF211F1B),
+    surfaceContainer = Atelier.InkSurface,
+    surfaceContainerHigh = Color(0xFF302E28),
+    surfaceContainerHighest = Atelier.InkHairline,
+    outline = Atelier.InkMuted,
+    outlineVariant = Atelier.InkHairline,
+    inverseSurface = Atelier.Surface,
+    inverseOnSurface = Atelier.Ink,
+    scrim = Color.Black,
+)
+
 @Composable
 fun SceneViewDemoTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -141,15 +226,20 @@ fun SceneViewDemoTheme(
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        darkTheme -> DarkColors
-        else -> LightColors
+        darkTheme -> if (USE_ATELIER) AtelierDarkColors else LegacyDarkColors
+        else -> if (USE_ATELIER) AtelierLightColors else LegacyLightColors
     }
 
-    MaterialExpressiveTheme(
-        colorScheme = colorScheme,
-        typography = SceneViewTypography,
-        shapes = SceneViewShapes,
-        motionScheme = MotionScheme.expressive(),
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalSignature provides Signature.SceneView,
+        LocalAtelierMono provides AtelierMono,
+    ) {
+        MaterialExpressiveTheme(
+            colorScheme = colorScheme,
+            typography = SceneViewTypography,
+            shapes = SceneViewShapes,
+            motionScheme = MotionScheme.expressive(),
+            content = content,
+        )
+    }
 }

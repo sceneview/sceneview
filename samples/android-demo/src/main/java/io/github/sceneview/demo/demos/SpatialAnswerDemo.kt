@@ -1,6 +1,8 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.content.Intent
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.material.icons.filled.Share
 import androidx.activity.compose.BackHandler
@@ -16,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import com.google.ar.core.Config
 import io.github.sceneview.SceneScope
 import io.github.sceneview.SceneView
@@ -27,6 +28,10 @@ import io.github.sceneview.ar.arcore.position
 import io.github.sceneview.ar.node.AnchorNode as ARAnchorNode
 import io.github.sceneview.createDefaultCameraManipulator
 import io.github.sceneview.demo.R
+import io.github.sceneview.node.ContactShadowContext
+import androidx.compose.material.icons.filled.DataObject
+import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.demos.internal.spatial.*
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.math.Position
@@ -59,6 +64,12 @@ fun SpatialAnswerDemo(onBack: () -> Unit, initialAnswer: String? = null) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.spatial_back))
             }
         }, actions = {
+            // The payload is a developer view, so it lives behind an icon rather than in the
+            // answer itself (2026 walkthrough: "no developer copy on the screen").
+            IconButton(enabled = result is SpatialResult.Success, onClick = { expanded = !expanded }) {
+                Icon(Icons.Filled.DataObject,
+                    stringResource(if (expanded) R.string.spatial_hide_json else R.string.spatial_show_json))
+            }
             val spec = (result as? SpatialResult.Success)?.spec
             IconButton(enabled = spec != null, onClick = {
                 spec?.let {
@@ -88,18 +99,14 @@ fun SpatialAnswerDemo(onBack: () -> Unit, initialAnswer: String? = null) {
             when (val current = result) {
                 is SpatialResult.Error -> Text(spatialErrorMessage(current.reason), color = MaterialTheme.colorScheme.error)
                 is SpatialResult.Success -> {
-                    TextButton(onClick = { expanded = !expanded }) {
-                        Text(stringResource(if (expanded) R.string.spatial_hide_json else R.string.spatial_show_json))
-                    }
-                    if (expanded) {
-                        Text(SpatialPayload.encode(current.spec), fontFamily = FontFamily.Monospace,
-                            style = MaterialTheme.typography.bodySmall)
-                    }
                     key(current.spec) { SpatialAnswer(current.spec, Modifier.fillMaxWidth()) }
+                    if (expanded) {
+                        Text(SpatialPayload.encode(current.spec),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
-            Text(stringResource(R.string.spatial_footnote), style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -127,16 +134,23 @@ fun SpatialAnswer(
     var inAR by rememberSaveable(spec) { mutableStateOf(false) }
     fun returnToCard() { inAR = false; onEvent(SpatialAnswerEvent.ReturnedToCard) }
     // The viewport stays outside a scrolling SurfaceView: Texture supports card clipping and scrolling.
+    val locale = LocalConfiguration.current.locales[0]
     Card(modifier) {
         Column(Modifier.padding(SceneViewTokens.Space.md), verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
-            Text(spec.label, style = MaterialTheme.typography.titleLarge)
-            SpatialViewport(spec, Modifier.fillMaxWidth().aspectRatio(1.25f), ar = false, onEvent = onEvent)
+            Text(spec.label.replaceFirstChar { it.titlecase(locale) },
+                style = MaterialTheme.typography.titleLarge)
             Text(stringResource(when (spec.dimensionSource) {
                 DimensionSource.USER -> R.string.spatial_source_user
                 DimensionSource.ESTIMATED -> R.string.spatial_source_estimated
                 DimensionSource.MEASURED -> R.string.spatial_source_measured
-            }), style = MaterialTheme.typography.bodyMedium)
-            Button(onClick = { inAR = true; onEvent(SpatialAnswerEvent.OpenedAR) }, modifier = Modifier.fillMaxWidth()) {
+            }), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SpatialViewport(spec, Modifier.fillMaxWidth().aspectRatio(1f), ar = false, onEvent = onEvent)
+            Button(
+                onClick = { inAR = true; onEvent(SpatialAnswerEvent.OpenedAR) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            ) {
+                Icon(Icons.Filled.ViewInAr, contentDescription = null)
+                Spacer(Modifier.width(SceneViewTokens.Space.sm))
                 Text(stringResource(R.string.spatial_view_ar))
             }
         }
@@ -180,13 +194,19 @@ private fun SpatialViewport(spec: SpatialAnswerSpec, modifier: Modifier, ar: Boo
     val instance = asset?.let { rememberModelInstance(loader, SpatialAssets.paths.getValue(it.assetId)) }
     val size = when (val subject = spec.subject) {
         is SpatialObject.Box -> Size(subject.sizeM[0], subject.sizeM[1], subject.sizeM[2])
-        is SpatialObject.Asset -> instance?.asset?.restPoseBoundingBox?.halfExtent?.let { Size(it[0] * 2, it[1] * 2, it[2] * 2) }
+        is SpatialObject.Asset -> instance?.asset?.restPoseBoundingBox?.halfExtent?.let { maxOf(it[0], it[1], it[2]).let { longest -> Size(it[0] / longest * DemoSubjects.spatialAnswer.realSizeMetres, it[1] / longest * DemoSubjects.spatialAnswer.realSizeMetres, it[2] / longest * DemoSubjects.spatialAnswer.realSizeMetres) } }
     }
     val colors = MaterialTheme.colorScheme
     // MaterialLoader owns these instances; all creation occurs in composition on the main thread.
-    val fill = remember(materials, colors.primary, ar) { materials.createColorInstance(colors.primary.copy(alpha = if (ar) 0.16f else 0.65f)) }
+    // A matte, warm-white silhouette reads as "an object of this size" — the old saturated
+    // primary cube read as a debug volume. In AR it stays a light, see-through ghost.
+    val fill = remember(materials, ar) {
+        materials.createColorInstance(
+            if (ar) SILHOUETTE_COLOR.copy(alpha = 0.35f) else SILHOUETTE_COLOR,
+            metallic = 0f, roughness = 0.55f, reflectance = 0.3f,
+        )
+    }
     val edge = remember(materials, colors.primary) { materials.createUnlitColorInstance(colors.primary) }
-    val ground = remember(materials, colors.surfaceContainerHighest) { materials.createColorInstance(colors.surfaceContainerHighest) }
     if (ar) {
         var placement by remember { mutableStateOf<PlacementController?>(null) }
         Box(modifier) {
@@ -201,7 +221,7 @@ private fun SpatialViewport(spec: SpatialAnswerSpec, modifier: Modifier, ar: Boo
                         var node by remember(anchor) { mutableStateOf<ARAnchorNode?>(null) }
                         AnchorNode(anchor, apply = { node = this }) {
                             if (size != null) DimensionedObject(size, instance, fill, edge,
-                                { node?.frame?.camera?.pose?.position ?: Position(z = 1f) }, ar = true)
+                                { node?.frame?.camera?.pose?.position ?: Position(z = 1f) }, ar = true, label = spec.label)
                         }
                     }
                 },
@@ -214,18 +234,22 @@ private fun SpatialViewport(spec: SpatialAnswerSpec, modifier: Modifier, ar: Boo
         }
     } else {
         val dimensions = size ?: Size(1f)
-        val radius = maxOf(dimensions.x, dimensions.y, dimensions.z) * 1.7f
+        val radius = maxOf(dimensions.x, dimensions.y, dimensions.z) * 1.9f
         val camera = rememberCameraNode(engine)
+        // A three-quarter view from slightly above, so the three dimension lines never cross.
         val manipulator = remember(radius) {
-            createDefaultCameraManipulator(eyePosition = Position(radius, radius * 0.8f, radius),
-                targetPosition = Position(y = dimensions.y / 2))
+            createDefaultCameraManipulator(eyePosition = Position(radius * 0.95f, radius * 0.7f, radius * 1.15f),
+                targetPosition = Position(y = dimensions.y * 0.42f))
         }
         SceneView(modifier = modifier, surfaceType = SurfaceType.TextureSurface, engine = engine,
             modelLoader = loader, materialLoader = materials, cameraNode = camera,
             cameraManipulator = manipulator, autoCenterContent = false, isOpaque = false) {
-            PlaneNode(size = Size(maxOf(dimensions.x, dimensions.z) * 1.4f),
-                normal = Position(y = 1f), materialInstance = ground, position = Position(y = -0.002f))
-            if (size != null) DimensionedObject(size, instance, fill, edge, { camera.worldPosition }, ar = false)
+            // The object stands on the card, grounded by a soft contact shadow — no floor slab.
+            ContactShadow(
+                size = Size(x = dimensions.x * 1.6f, y = 0f, z = dimensions.z * 1.6f),
+                context = ContactShadowContext.Floor,
+            )
+            if (size != null) DimensionedObject(size, instance, fill, edge, { camera.worldPosition }, ar = false, label = spec.label)
         }
         if (asset != null && instance == null) Text(stringResource(R.string.spatial_asset_loading))
     }
@@ -235,32 +259,51 @@ private fun SpatialViewport(spec: SpatialAnswerSpec, modifier: Modifier, ar: Boo
 private fun SceneScope.DimensionedObject(
     size: Size, instance: ModelInstance?, fill: com.google.android.filament.MaterialInstance,
     edge: com.google.android.filament.MaterialInstance, camera: (() -> Position)?, ar: Boolean,
+    label: String,
 ) {
     val colors = MaterialTheme.colorScheme
     val w = size.x; val h = size.y; val d = size.z
     val annotationScale = maxOf(w, h, d)
     if (instance != null) {
-        ModelNode(instance, autoAnimate = false, centerOrigin = Position(0f, -1f, 0f),
+        ModelNode(instance, scaleToUnits = DemoSubjects.spatialAnswer.realSizeMetres, autoAnimate = false, centerOrigin = Position(0f, -1f, 0f),
             apply = { if (ar) materialInstances = materialInstances.map { slots -> slots.map { fill } } })
     } else {
-        CubeNode(size = size, center = Position(y = h / 2), materialInstance = fill)
+        // The object's own silhouette at the given size, not a bounding cube.
+        silhouetteParts(spatialSilhouetteOf(label), w, h, d).forEach { part ->
+            CubeNode(size = part.size, center = part.center, materialInstance = fill)
+        }
     }
-    val corners = listOf(
-        Position(-w/2, 0f, -d/2), Position(w/2, 0f, -d/2), Position(w/2, 0f, d/2), Position(-w/2, 0f, d/2),
-        Position(-w/2, h, -d/2), Position(w/2, h, -d/2), Position(w/2, h, d/2), Position(-w/2, h, d/2),
-    )
-    val edges = listOf(0 to 1, 1 to 2, 2 to 3, 3 to 0, 4 to 5, 5 to 6, 6 to 7, 7 to 4, 0 to 4, 1 to 5, 2 to 6, 3 to 7)
-    edges.forEach { (a, b) -> TubeNode(points = listOf(corners[a], corners[b]), radius = annotationScale * 0.003f, materialInstance = edge) }
+    // Architectural dimension lines: offset outside the object, with end ticks, so they read
+    // as measurements rather than as the object's edges.
+    val gap = annotationScale * 0.07f
+    val tick = annotationScale * 0.035f
+    val r = annotationScale * 0.0035f
+    @Composable
+    fun line(a: Position, b: Position, tickAxis: Position) {
+        TubeNode(points = listOf(a, b), radius = r, materialInstance = edge)
+        listOf(a, b).forEach { end ->
+            TubeNode(points = listOf(end - tickAxis * tick, end + tickAxis * tick), radius = r, materialInstance = edge)
+        }
+    }
+    // Width, along the front at floor level; depth, along the right side; height, front-left.
+    line(Position(-w/2, 0f, d/2 + gap), Position(w/2, 0f, d/2 + gap), Position(z = 1f))
+    line(Position(w/2 + gap, 0f, d/2), Position(w/2 + gap, 0f, -d/2), Position(x = 1f))
+    line(Position(-w/2 - gap, 0f, d/2), Position(-w/2 - gap, h, d/2), Position(x = 1f))
     val labels = listOf(
-        w to Position(0f, h + annotationScale * 0.08f, d/2),
-        h to Position(-w/2 - annotationScale * 0.22f, h/2, d/2),
-        d to Position(w/2 + annotationScale * 0.22f, annotationScale * 0.07f, 0f),
+        w to Position(0f, annotationScale * 0.06f, d/2 + gap * 2.2f),
+        d to Position(w/2 + gap * 2.6f, annotationScale * 0.06f, 0f),
+        h to Position(-w/2 - gap * 3.2f, h/2, d/2),
     )
     labels.forEach { (value, position) ->
-        TextNode(text = dimensionLabel(value), position = position, widthMeters = annotationScale * 0.40f, heightMeters = annotationScale * 0.13f,
-            textColor = colors.onSurface.toArgb(), backgroundColor = colors.surface.toArgb(), cameraPositionProvider = camera)
+        // 4:1 like TextNode's 512×128 bitmap, with a font that fills it: legible at card size.
+        TextNode(text = dimensionLabel(value), fontSize = 84f, position = position,
+            widthMeters = annotationScale * 0.32f, heightMeters = annotationScale * 0.08f,
+            textColor = colors.onPrimary.toArgb(), backgroundColor = colors.primary.toArgb(), cameraPositionProvider = camera)
     }
 }
+
+/** Warm, matte off-white: the silhouette reads as a material, in light and dark themes alike. */
+private val SILHOUETTE_COLOR = androidx.compose.ui.graphics.Color(0xFFE9E4DA)
 
 private fun dimensionLabel(metres: Float): String {
     val cm = metres * 100

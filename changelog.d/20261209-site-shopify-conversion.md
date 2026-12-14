@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Website (`/shopify/`): merchant conversion redesign with live 3D preview, 1:1 AR QR, free Shopify tools, and 24-hour concierge offer.** Preserves `noindex, nofollow`, v1 App Store review plans (`$0` / `$49` / `$19`), and `App navigation`, while adding a gated interactive product showcase (`Armchair`, `Velvet Sofa`, `Accent Chair`) with mobile 1:1 AR QR handoff, direct entry cards to `/shopify/check/` and `/shopify/flat/`, and a zero-storage free preview request form (`mailto:hello@sceneview.dev`).

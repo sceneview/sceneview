@@ -95,7 +95,7 @@ data class RerunExportScene(
      */
     data class Plane(val id: Int, val kind: String, val polygon: List<Vec3>, val texture: PlaneTexture?)
 
-    /** A placed anchor; [modelName] is the bundled model placed on it (`"shiba"`), `null` for none. */
+    /** A placed anchor; [modelName] is the bundled model placed on it (`"polyhaven_metal_stool_02"`), `null` for none. */
     data class Anchor(val id: Int, val position: Vec3, val orientation: Quat, val modelName: String?)
 }
 

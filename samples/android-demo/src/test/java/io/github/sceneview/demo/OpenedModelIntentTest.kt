@@ -2,7 +2,11 @@ package io.github.sceneview.demo
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Bundle
+import androidx.compose.runtime.saveable.SaverScope
 import io.github.sceneview.core.threemf.ThreeMfUnit
+import io.github.sceneview.demo.demos.ModelUnitSaver
+import io.github.sceneview.demo.demos.OpenedModelSaver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -62,7 +66,7 @@ class OpenedModelIntentTest {
         )
         assertNull(
             OpenedModelIntent.modelUri(
-                Intent(Intent.ACTION_VIEW, Uri.parse("https://sceneview.github.io/open?demo=ar-placement"))
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://sceneview.dev/open?demo=ar-placement"))
             )
         )
     }
@@ -327,6 +331,79 @@ class OpenedModelIntentTest {
             buffer.putShort(0)
         }
         return buffer.array()
+    }
+
+    // ── The delivery across an activity recreation ───────────────────────────
+
+    @Test
+    fun `a file handed to the viewer is not staged again by a recreated activity`() {
+        val delivery = OpenedFileDelivery.restore(null)
+        assertFalse(delivery.consumed)
+        delivery.consume(delivery.ticket)
+
+        val recreated = OpenedFileDelivery.restore(Bundle().also(delivery::save))
+        assertTrue(recreated.consumed)
+    }
+
+    @Test
+    fun `a staging the recreation cut short runs again`() {
+        // Saved while the copy was still running: nothing was handed over.
+        val delivery = OpenedFileDelivery.restore(null)
+
+        assertFalse(OpenedFileDelivery.restore(Bundle().also(delivery::save)).consumed)
+    }
+
+    @Test
+    fun `a second explicit open is a new delivery`() {
+        val delivery = OpenedFileDelivery.restore(null)
+        delivery.consume(delivery.ticket)
+
+        delivery.rearm()
+        assertFalse(delivery.consumed)
+        // And it survives a recreation that lands before its own hand-over.
+        assertFalse(OpenedFileDelivery.restore(Bundle().also(delivery::save)).consumed)
+
+        delivery.consume(delivery.ticket)
+        assertTrue(OpenedFileDelivery.restore(Bundle().also(delivery::save)).consumed)
+    }
+
+    @Test
+    fun `a staging a newer intent overtook does not consume that intent's delivery`() {
+        val delivery = OpenedFileDelivery.restore(null)
+        val first = delivery.ticket
+        delivery.rearm()
+
+        delivery.consume(first)
+        assertFalse(delivery.consumed)
+    }
+
+    // ── The viewer's opened file across a restore ────────────────────────────
+
+    @Test
+    fun `the opened file and its unit come back with the viewer's saved state`() {
+        val staged = temporaryFolder.newFile("opened-model-centimeter.glb").apply { writeBytes(byteArrayOf(1)) }
+        val opened = OpenedModel(location = Uri.fromFile(staged).toString(), displayName = "bracket.stl")
+
+        val saved = with(OpenedModelSaver) { SaverScope { true }.save(opened) }!!
+        assertEquals(opened, OpenedModelSaver.restore(saved))
+
+        val unit = with(ModelUnitSaver) { SaverScope { true }.save(ThreeMfUnit.CENTIMETER) }!!
+        assertEquals(ThreeMfUnit.CENTIMETER, ModelUnitSaver.restore(unit))
+    }
+
+    @Test
+    fun `a viewer showing no opened file saves none`() {
+        assertNull(with(OpenedModelSaver) { SaverScope { true }.save(null) })
+    }
+
+    @Test
+    fun `an opened file whose staged copy is gone is not restored`() {
+        val staged = temporaryFolder.newFile("opened-model").apply { writeBytes(byteArrayOf(1)) }
+        val opened = OpenedModel(location = Uri.fromFile(staged).toString(), displayName = "bracket.stl")
+        val saved = with(OpenedModelSaver) { SaverScope { true }.save(opened) }!!
+
+        staged.delete()
+        assertNull(OpenedModelSaver.restore(saved))
     }
 
     /** A minimal but genuine 3MF package: an OPC ZIP holding a `3D/3dmodel.model` part. */

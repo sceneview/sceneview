@@ -13,15 +13,15 @@ often need to rewrite.
 | `Scene { … }` | `SceneView { … }` |
 | `ArScene { … }` | `ARSceneView { … }` |
 
-Artifacts unchanged: `io.github.sceneview:sceneview:4.76.0` for 3D-only,
-`io.github.sceneview:arsceneview:4.76.0` for AR.
+Artifacts unchanged: `io.github.sceneview:sceneview:4.79.0` for 3D-only,
+`io.github.sceneview:arsceneview:4.79.0` for AR.
 
 ## Model loading
 
 | Old (3.x) | New (4.x) |
 | --- | --- |
 | `modelLoader.createModel("model.glb")` (sync, blocks) | `rememberModelInstance(modelLoader, "model.glb")` (Composable, **nullable while loading**) |
-| `modelLoader.createModelInstance(model)` | `rememberModelInstance(modelLoader, instance)` |
+| `modelLoader.createModelInstance("models/model.glb")` | `rememberModelInstance(modelLoader, "models/model.glb")` |
 
 **Always handle the null:** the first recomposition pass returns `null`.
 

@@ -1,6 +1,6 @@
 # SceneView
 
-> **End of life:** SceneViewSwift 4.68.0 (November 2026) is the last release. The App Store app's last build is 4.69.7. This sample is kept for existing apps and is no longer maintained. See [DEPRECATION.md](../../DEPRECATION.md).
+> **End of life:** SceneViewSwift 4.68.0 (November 2026) is the last release. The App Store app's last build is 4.69.9. This sample is kept for existing apps and is no longer maintained. See [DEPRECATION.md](../../DEPRECATION.md).
 
 SwiftUI app for iOS and macOS — browse 3D models, view them in augmented reality, save favorites, and share screenshots.
 
@@ -42,16 +42,16 @@ xcrun simctl openurl booted sceneview://demo/model-viewer
 This is what the `.claude/scripts/ios-device-qa.sh` capture flow (parallel to
 the Android one) uses to script through every demo for screenshot automation.
 
-### Universal Link (works on device once App-Links verification ships)
+### Universal Link
 
-`https://sceneview.github.io/open?demo=<id>` resolves to the same registry
-once the App-Links / `apple-app-site-association` file is signed and
-deployed. From mobile Safari today the URL opens the SwiftUI app router
-in-browser (`sceneview.github.io/open/index.html` redirects to the App Store
+`https://sceneview.dev/open?demo=<id>` resolves to the same registry,
+verified against `https://sceneview.dev/.well-known/apple-app-site-association`
+(`applinks:sceneview.dev` in both entitlements). From mobile Safari the URL opens the SwiftUI app router
+in-browser (`sceneview.dev/open/index.html` redirects to the App Store
 listing if the app isn't installed); from the simulator:
 
 ```bash
-xcrun simctl openurl booted "https://sceneview.github.io/open?demo=ar-rerun"
+xcrun simctl openurl booted "https://sceneview.dev/open?demo=ar-rerun"
 ```
 
 ## Requirements

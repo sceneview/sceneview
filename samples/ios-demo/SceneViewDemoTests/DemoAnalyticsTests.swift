@@ -265,6 +265,7 @@ final class DemoAnalyticsTests: XCTestCase {
         XCTAssertEqual(OutboundTarget.classify(URL(string: "https://github.com/sceneview/sceneview")!), .github)
         XCTAssertEqual(OutboundTarget.classify(URL(string: "https://apps.apple.com/app/id6475390374")!), .store)
         XCTAssertEqual(OutboundTarget.classify(URL(string: "itms-apps://itunes.apple.com/app/id1")!), .store)
+        XCTAssertEqual(OutboundTarget.classify(URL(string: "https://sceneview.dev/docs")!), .docs)
         XCTAssertEqual(OutboundTarget.classify(URL(string: "https://sceneview.github.io/docs")!), .docs)
         XCTAssertEqual(OutboundTarget.classify(URL(string: "https://sketchfab.com/3d-models/x")!), .other)
     }

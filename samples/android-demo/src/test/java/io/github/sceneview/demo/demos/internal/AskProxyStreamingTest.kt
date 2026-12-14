@@ -17,6 +17,16 @@ import org.junit.Test
 import java.util.concurrent.TimeUnit
 
 class AskProxyStreamingTest {
+    @Test fun `rate limit carries Retry-After to the screen`() = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            server.enqueue(MockResponse.Builder().code(429).addHeader("Retry-After", "1800").build())
+            val chunks = ProxyStreamingAnswerProvider(server.url("/").toString(), "test-client")
+                .stream("Hello", AskContext()).toList()
+            assertEquals(listOf(AnswerChunk.Failed("Ask proxy returned HTTP 429", retryAfterSeconds = 1800)), chunks)
+        }
+    }
+
     @Test fun `posts context and client tag and parses an event stream`() = runBlocking {
         MockWebServer().use { server ->
             server.start()

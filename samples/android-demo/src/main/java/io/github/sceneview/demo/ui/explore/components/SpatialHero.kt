@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.sources.GalleryModel
@@ -78,7 +77,6 @@ fun SpatialHero(model: GalleryModel, onViewIn3D: () -> Unit, modifier: Modifier 
             Text(
                 text = model.name,
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
                 color = Color.White,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

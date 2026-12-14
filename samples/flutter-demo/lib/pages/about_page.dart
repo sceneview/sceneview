@@ -168,7 +168,7 @@ class AboutPage extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.web),
                   title: const Text('Website'),
-                  subtitle: const Text('sceneview.github.io'),
+                  subtitle: const Text('sceneview.dev'),
                 ),
                 ListTile(
                   leading: const Icon(Icons.article),
@@ -182,7 +182,7 @@ class AboutPage extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.description),
                   title: const Text('API Documentation'),
-                  subtitle: const Text('sceneview.github.io/docs'),
+                  subtitle: const Text('sceneview.dev/docs'),
                 ),
               ],
             ),

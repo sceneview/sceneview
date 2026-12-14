@@ -320,7 +320,7 @@ class _EnvironmentDemoState extends State<_EnvironmentDemo> {
 
   // Motorcycle Helmet by sayedgamal655, CC-BY 4.0.
   static const _helmetUrl =
-      'https://sceneview.github.io/models/platforms/moto_helmet_v2.glb';
+      'https://sceneview.dev/models/platforms/moto_helmet_v2.glb';
 
   /// Two visually distinct HDRs (bright studio ↔ dark rooftop night), so the
   /// toggle is unmistakable on a device and drives the keyed-swap path (#2361).
@@ -433,7 +433,7 @@ class _CameraModesDemoState extends State<_CameraModesDemo> {
 
   // Motorcycle Helmet by sayedgamal655, CC-BY 4.0.
   static const _helmetUrl =
-      'https://sceneview.github.io/models/platforms/moto_helmet_v2.glb';
+      'https://sceneview.dev/models/platforms/moto_helmet_v2.glb';
 
   static const _modes = [
     (CameraControlMode.orbit, 'Orbit'),

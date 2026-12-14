@@ -1,0 +1,180 @@
+# Require "iOS unit tests verdict" in branch protection.
+name: iOS unit tests
+
+# The unit tests of the iOS demo (`SceneViewDemoTests`) and of the
+# SceneViewSwift package stopped running in CI when #5009 retired ios.yml with
+# the iOS deprecation. iOS demo fixes kept landing with tests that no workflow
+# compiled; render-tests.yml runs only the UI tests, and never on a PR (#3216).
+# This brings back the cheap half of ios.yml: logic tests on the PRs that touch
+# the iOS sources, no screenshots, no device build.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Same rule as ci.yml (#3873): a PR's new commit cancels its stale run, a push
+# to main never cancels another.
+concurrency:
+  group: ios-unit-${{ github.event_name == 'push' && github.sha || github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect changed paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      # The PR file-list API stops at 3,000 files: past that, run the suite
+      # rather than trust a possibly truncated "no iOS change".
+      ios: ${{ steps.filter.outputs.ios == 'true' || github.event.pull_request.changed_files > 3000 }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name != 'pull_request'
+        with:
+          filter: blob:none
+          sparse-checkout: .github
+      - uses: dorny/paths-filter@v4
+        id: filter
+        with:
+          base: ${{ (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'main' }}
+          filters: |
+            ios:
+              - 'SceneViewSwift/**'
+              - 'samples/ios-demo/**'
+              - '.github/workflows/ios-unit-tests.yml'
+              - '.github/scripts/xcresult_failures.py'
+              - '.github/scripts/test_xcresult_failures.py'
+
+  ios-unit:
+    name: iOS unit tests (demo + SceneViewSwift)
+    needs: changes
+    # A manual run always tests, even if path detection failed.
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (needs.changes.result == 'success' && needs.changes.outputs.ios == 'true')) }}
+    runs-on: macos-15
+    timeout-minutes: 35
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Test the xcresult failure reader
+        run: python3 -m unittest discover -s .github/scripts -p 'test_xcresult_failures.py' -v
+
+      - name: Fetch binary assets (ios)
+        uses: ./.github/actions/fetch-assets
+        with:
+          scopes: ios
+
+      # Same Xcode preference list as the retired ios.yml.
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer 2>/dev/null \
+            || sudo xcode-select -s /Applications/Xcode_26.2.app/Contents/Developer 2>/dev/null \
+            || sudo xcode-select -s /Applications/Xcode_26.1.1.app/Contents/Developer 2>/dev/null \
+            || sudo xcode-select -s /Applications/Xcode_26.0.1.app/Contents/Developer 2>/dev/null \
+            || sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          echo "Using Xcode: $(xcode-select -p)"
+          xcodebuild -version
+
+      # Both suites run on a simulator: many SceneViewSwift tests are
+      # `#if os(iOS)` and never compile under `swift test` on the macOS host,
+      # and the demo's test target is hosted by the app.
+      # Resolved by UDID after CoreSimulator is ready (#3174); the assignment
+      # form is load-bearing, see render-tests.yml.
+      - name: Resolve an iOS Simulator destination
+        run: |
+          set -euo pipefail
+          . .claude/scripts/lib/ios-simulator.sh
+          IOS_DEST="$(ios_simulator_destination)"
+          printf 'IOS_DEST=%s\n' "$IOS_DEST" >> "$GITHUB_ENV"
+
+      - name: SceneViewSwift tests (iOS Simulator)
+        working-directory: SceneViewSwift
+        shell: bash
+        run: |
+          xcodebuild test \
+            -scheme SceneViewSwift-Package \
+            -destination "$IOS_DEST" \
+            -resultBundlePath PackageTests.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            > package-tests.log 2>&1 && status=0 || status=$?
+          grep -E "^Test Suite '.*' (passed|failed)|error:|Executed [0-9]+ tests|\*\* TEST" package-tests.log || true
+          tail -20 package-tests.log
+          exit "$status"
+
+      - name: List failing SceneViewSwift tests
+        if: always()
+        run: python3 .github/scripts/xcresult_failures.py SceneViewSwift/PackageTests.xcresult "SceneViewSwift tests"
+
+      - name: Cache iOS demo Swift Package dependencies
+        uses: actions/cache@v6
+        with:
+          path: samples/ios-demo/SourcePackages
+          key: spm-${{ runner.os }}-demo-${{ hashFiles('samples/ios-demo/Package.resolved', 'samples/ios-demo/SceneViewDemo.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: |
+            spm-${{ runner.os }}-demo-
+
+      - name: Resolve iOS demo dependencies
+        working-directory: samples/ios-demo
+        run: |
+          xcodebuild -resolvePackageDependencies \
+            -project SceneViewDemo.xcodeproj \
+            -scheme SceneViewDemo \
+            -clonedSourcePackagesDirPath SourcePackages
+
+      # Also the check that every demo source is registered in the pbxproj:
+      # the app is built to host the tests (#1044).
+      - name: Demo unit tests (SceneViewDemoTests)
+        working-directory: samples/ios-demo
+        shell: bash
+        run: |
+          xcodebuild test \
+            -project SceneViewDemo.xcodeproj \
+            -scheme SceneViewDemo \
+            -only-testing:SceneViewDemoTests \
+            -destination "$IOS_DEST" \
+            -clonedSourcePackagesDirPath SourcePackages \
+            -skipPackagePluginValidation \
+            -resultBundlePath DemoTests.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            > demo-tests.log 2>&1 && status=0 || status=$?
+          grep -E "^Test Suite '.*' (passed|failed)|error:|Executed [0-9]+ tests|\*\* TEST" demo-tests.log || true
+          tail -20 demo-tests.log
+          exit "$status"
+
+      - name: List failing demo unit tests
+        if: always()
+        run: python3 .github/scripts/xcresult_failures.py samples/ios-demo/DemoTests.xcresult "iOS demo unit tests"
+
+  ios-unit-verdict:
+    name: iOS unit tests verdict
+    needs: [changes, ios-unit]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check path detection and iOS test results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          IOS: ${{ needs.changes.outputs.ios }}
+          TESTS: ${{ needs.ios-unit.result }}
+        run: |
+          if [[ "$CHANGES" != success && "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
+            echo "::error::Detect changed paths concluded '$CHANGES'."
+            exit 1
+          fi
+          if [[ "$TESTS" == success ]]; then
+            echo "iOS unit tests passed."
+          elif [[ "$TESTS" == skipped && "$IOS" == false && "$GITHUB_EVENT_NAME" != workflow_dispatch ]]; then
+            echo "iOS unit tests skipped because no iOS path changed."
+          else
+            echo "::error::iOS unit tests concluded '$TESTS' (ios='$IOS', event='$GITHUB_EVENT_NAME')."
+            exit 1
+          fi

@@ -1,7 +1,7 @@
 package io.github.sceneview.demo.demos
 
-import android.Manifest
-import android.content.pm.PackageManager
+import io.github.sceneview.demo.common.demoStrings
+
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -38,7 +38,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.google.ar.core.Config
 import com.google.ar.core.Earth
 import com.google.ar.core.Frame
@@ -71,6 +72,8 @@ import io.github.sceneview.demo.common.rememberIsLocationEnabled
 import io.github.sceneview.demo.common.rememberIsNetworkAvailable
 import io.github.sceneview.demo.common.toCloudServiceStatus
 import io.github.sceneview.demo.common.trackingFailureMessage
+import io.github.sceneview.demo.demos.internal.GeospatialLocationPermission
+import io.github.sceneview.demo.demos.internal.LocationAccess
 import io.github.sceneview.demo.demos.internal.SceneGeometryWait
 import io.github.sceneview.demo.demos.internal.StreetscapeSessionState
 import io.github.sceneview.demo.demos.internal.VpsCoverage
@@ -132,8 +135,10 @@ private const val VPS_RETRY_DELAY_MS = 30_000L
 fun ARStreetscapeDemo(onBack: () -> Unit) = GeospatialPermissionGate(
     title = stringResource(R.string.demo_ar_geospatial_anchors_title),
     deniedReason = stringResource(R.string.demo_ar_scene_mesh_streetscape_denied),
+    approximateReason = stringResource(R.string.demo_ar_scene_mesh_streetscape_approximate),
     onBack = onBack,
 ) {
+    val sessionStrings = demoStrings()
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
@@ -232,13 +237,13 @@ fun ARStreetscapeDemo(onBack: () -> Unit) = GeospatialPermissionGate(
                 playbackDataset = arPlaybackDataset,
                 planeRenderer = false,
                 sessionConfiguration = { session, config ->
-                    configureStreetscapeGeometry(TAG, session, config, state)
+                    configureStreetscapeGeometry(TAG, session, config, state, sessionStrings)
                 },
                 onSessionFailed = { exception ->
                     Log.e(TAG, "AR session failed", exception)
                     // Map to friendly copy (#2349) — never surface the raw
                     // "FatalException" class name to the user.
-                    state.sessionError = friendlyArSessionError(exception)
+                    state.sessionError = friendlyArSessionError(exception, sessionStrings)
                 },
                 onSessionFailure = { failure -> state.onSessionFailure(failure) },
                 onARCoreAvailability = {
@@ -565,7 +570,7 @@ private fun DemoBottomOverlayScope.SceneGeometryStatusBanner(
     // Earth states that are neither `ENABLED` nor one of the shared Cloud failures: an
     // outdated Google Play Services for AR, an internal error. They used to leave this
     // screen on "Looking for…" and then on the outdoor hint, as if the place were at fault.
-    val earthError = earthErrorMessage(state.earthState?.name)
+    val earthError = earthErrorMessage(state.earthState?.name, demoStrings())
     // ForcedTrackingFailure.override shadows the real ARCore-reported reason when a
     // developer has picked one in the debug menu (#1881). Read it here so flipping the
     // override re-renders the overlay immediately.
@@ -655,6 +660,7 @@ private fun configureStreetscapeGeometry(
     session: Session,
     config: Config,
     state: SceneGeometryState,
+    strings: io.github.sceneview.demo.common.DemoStrings,
 ) {
     val geospatialOk = runCatching {
         session.isGeospatialModeSupported(Config.GeospatialMode.ENABLED)
@@ -663,7 +669,7 @@ private fun configureStreetscapeGeometry(
         false
     }
     if (!geospatialOk) {
-        state.geospatialUnavailable = "Scene geometry isn't available here"
+        state.geospatialUnavailable = strings.get(R.string.geometry_unavailable)
         Log.w(tag, "Geospatial mode unsupported — running plain AR session")
         config.planeFindingMode = Config.PlaneFindingMode.DISABLED
         return
@@ -677,7 +683,7 @@ private fun configureStreetscapeGeometry(
         // then fails at configure() time with an IllegalStateException. Surface a readable
         // message instead of a hard crash.
         Log.w(tag, "Geospatial config failed — falling back", error)
-        state.geospatialUnavailable = "Scene geometry couldn't start"
+        state.geospatialUnavailable = strings.get(R.string.geometry_failed)
         config.geospatialMode = Config.GeospatialMode.DISABLED
         config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.DISABLED
         config.planeFindingMode = Config.PlaneFindingMode.DISABLED
@@ -699,35 +705,37 @@ private fun configureStreetscapeGeometry(
  * still lives at that mode's own call site — the gate hoists nothing.
  */
 @Composable
-private fun GeospatialPermissionGate(
+internal fun GeospatialPermissionGate(
     title: String,
     deniedReason: String,
+    approximateReason: String,
     onBack: () -> Unit,
     granted: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
 
-    var fineLocationGranted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(
-                context, Manifest.permission.ACCESS_FINE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
-        )
+    fun readAccess() = GeospatialLocationPermission.readAccess(context)
+    var access by remember { mutableStateOf(readAccess()) }
+    var requestPending by remember { mutableStateOf(!access.opensScene) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        access = readAccess()
     }
-    var permissionsResolved by remember { mutableStateOf(fineLocationGranted) }
-    var permissionDeniedMessage by remember { mutableStateOf<String?>(null) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
+        contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
-        fineLocationGranted = result
-        permissionDeniedMessage = deniedReason.takeUnless { result }
-        permissionsResolved = true
+        // Only the precise location opens the scene. "Approximate" is an answer too: it gets
+        // its own message, and the same Retry / Open Settings pair as a refusal.
+        access = GeospatialLocationPermission.answer(result, ::readAccess)
+        requestPending = false
     }
 
+    // Approximate and precise in one request: asked alone, the precise location is ignored
+    // on some releases of Android 12.
     LaunchedEffect(Unit) {
-        if (!fineLocationGranted) {
-            permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (!access.opensScene) {
+            permissionLauncher.launch(GeospatialLocationPermission.REQUEST)
         }
     }
 
@@ -735,7 +743,12 @@ private fun GeospatialPermissionGate(
     // *not* composed in this branch, which keeps it from racing our own permission
     // request. QA finding 2026-05-11: the gate used to show only the error text, so the
     // user was stuck with no way out except Back.
-    if (!permissionsResolved || !fineLocationGranted) {
+    if (!access.opensScene) {
+        val permissionDeniedMessage = when {
+            requestPending -> null
+            access == LocationAccess.ApproximateOnly -> approximateReason
+            else -> deniedReason
+        }
         DemoScaffold(title = title, onBack = onBack) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(
@@ -766,9 +779,8 @@ private fun GeospatialPermissionGate(
                                 // when the user hits "Don't allow" but changes their mind
                                 // without going to Settings — Android re-prompts up to
                                 // twice before silent denial.
-                                permissionDeniedMessage = null
-                                permissionsResolved = false
-                                permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                                requestPending = true
+                                permissionLauncher.launch(GeospatialLocationPermission.REQUEST)
                             }) { Text(stringResource(R.string.demo_ar_scene_mesh_retry)) }
                             Button(onClick = {
                                 // Open Settings: deep-link to the app's permission page so

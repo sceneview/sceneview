@@ -1,0 +1,14 @@
+/* Existing page rules, isolated in the shared stylesheet. */
+@scope (:root:has(body[data-sheet-go-sponsor])) {
+*{margin:0;padding:0;box-sizing:border-box;}*::before{margin:0;padding:0;box-sizing:border-box;}*::after{margin:0;padding:0;box-sizing:border-box;}
+:root{color-scheme:dark light;}
+body{font:var(--web-body);background:var(--page);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center;}
+body::before{content:"";position:fixed;top:-40%;left:50%;transform:translateX(-50%);width:800px;height:800px;background:var(--surface);pointer-events:none;}
+.page{position:relative;z-index:1;text-align:left;padding:var(--space-32);max-width:480px;}
+.icon{font:var(--web-body);margin-bottom:var(--space-16);}
+h1{margin-bottom:var(--space-8);}
+.desc{color:var(--text-dim);margin-bottom:var(--space-24);font:var(--web-body);}
+.note{color:var(--hairline);font:var(--web-small);margin-top:var(--space-16);}
+.fallback{margin-top:var(--space-32);color:var(--text-dim);font:var(--web-body);}
+.fallback a{color:var(--text);text-decoration:underline;}
+}

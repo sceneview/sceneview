@@ -22,12 +22,12 @@ class SpatialLinkTest {
     }
 
     @Test fun boxAndAssetRoundTrip() {
-        for (spec in listOf(desk, desk.copy(subject = SpatialObject.Asset("wishbone-chair")))) {
+        for (spec in listOf(desk, desk.copy(subject = SpatialObject.Asset("antique-ceramic-vase")))) {
             val encoded = SpatialLink.encode(spec)
             assertTrue(encoded.matches(Regex("[A-Za-z0-9_-]+")))
             assertEquals(SpatialResult.Success(spec), SpatialLink.decode(encoded))
             assertEquals("sceneview://demo/spatial-answer?answer=$encoded", SpatialLink.customUri(spec))
-            assertEquals("https://sceneview.github.io/open?demo=spatial-answer&answer=$encoded", SpatialLink.httpsUri(spec))
+            assertEquals("https://sceneview.dev/open?demo=spatial-answer&answer=$encoded", SpatialLink.httpsUri(spec))
         }
     }
     @Test fun malformedBase64AndJson() {

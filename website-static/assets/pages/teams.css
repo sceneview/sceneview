@@ -1,0 +1,30 @@
+/* Page layout; typography and colour roles come from v2.css. */
+.teams-contact {
+display: grid; grid-template-columns: 1fr 1fr; gap:8%; align-items: start;
+}
+.teams-contact>* {
+min-width: 0;
+}
+.teams-form label {
+display: block; font-size: .875rem; margin:var(--space-16) 0 var(--space-8);
+}
+.teams-form label:first-child {
+margin-top:0;
+}
+.teams-form textarea {
+width: 100%; min-width: 0; background: var(--surface); color: var(--text); border: 1px solid var(--outline); border-radius: var(--radius-card); padding:var(--space-12) var(--space-12); font: inherit; font-size: .875rem; resize: vertical;
+}
+.teams-form textarea:focus-visible {
+outline: 2px solid var(--accent); outline-offset: 5px;
+}
+.docs-links p .text-link{
+font-size: inherit;
+}.teams-contact p .text-link {
+font-size: inherit;
+}
+@media(max-width:700px) {
+.teams-contact {
+grid-template-columns: 1fr; gap:var(--space-32);
+}
+
+}

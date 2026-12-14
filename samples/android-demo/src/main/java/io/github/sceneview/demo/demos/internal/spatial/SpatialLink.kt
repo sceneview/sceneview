@@ -36,5 +36,5 @@ object SpatialLink {
 
     fun customUri(spec: SpatialAnswerSpec) = "sceneview://demo/spatial-answer?answer=${encode(spec)}"
     fun httpsUri(spec: SpatialAnswerSpec) =
-        "https://sceneview.github.io/open?demo=spatial-answer&answer=${encode(spec)}"
+        "https://sceneview.dev/open?demo=spatial-answer&answer=${encode(spec)}"
 }

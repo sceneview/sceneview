@@ -73,6 +73,19 @@ fi
 # android_cli_screenrecord_*, which take no adb-binary parameter) — resolves
 # through this shell function instead of PATH.
 adb() { "$ADB" "$@"; }
+# `adb` can block for good on a hung or vanished emulator. timeout(1) cannot run
+# the function above, hence "$ADB"; gtimeout, else unbounded, as for the build.
+adb_bounded() {
+  local secs="$1"
+  shift
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$secs" "$ADB" "$@"
+  elif command -v gtimeout >/dev/null 2>&1; then
+    gtimeout "$secs" "$ADB" "$@"
+  else
+    "$ADB" "$@"
+  fi
+}
 
 # The debug APK installs as its own app next to the Play Store one
 # (`applicationIdSuffix ".qa"`), so this never touches a store install. Only the
@@ -338,15 +351,36 @@ maestro_run "$FLOW_FILE" || MAESTRO_RC=$?
 # One-shot retry on an emulator-transport drop ("device offline" — the CI
 # emulator going unstable mid-flow, #1643). A transport drop is intermittent;
 # one retry rescues a flaky run without masking a genuine demo failure (a real
-# crash fails again the same way). Only retried for offline/transport errors.
-if [[ "$MAESTRO_RC" -ne 0 ]]; then
+# crash fails again the same way). Only retried for offline/transport errors,
+# never after an expired flow budget (124): the step has no time left for it.
+RETRIED=""
+if [[ "$MAESTRO_RC" -ne 0 && "$MAESTRO_RC" -ne 124 ]]; then
   if adb get-state >/dev/null 2>&1; then
     echo "[qa] device still online — Maestro failure is genuine, not retrying." >&2
   else
     echo "[qa] device offline after flow — emulator transport dropped; one retry..." >&2
-    adb wait-for-device 2>/dev/null || true
-    MAESTRO_RC=0
-    maestro_run "$FLOW_FILE" || MAESTRO_RC=$?
+    # Bounded: a dead emulator process never comes back, and a bare
+    # `adb wait-for-device` then blocks until the step timeout (#4155: 17 min,
+    # ending in a bare exit 124 that hid this message).
+    for _ in $(seq 1 30); do
+      adb get-state >/dev/null 2>&1 && break
+      sleep 2
+    done
+    if adb get-state >/dev/null 2>&1; then
+      # "device" comes back before Android does: wait for the boot to finish.
+      booted=""
+      for _ in $(seq 1 60); do
+        booted="$(adb_bounded 10 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r\n' || true)"
+        [[ "$booted" == "1" ]] && break
+        sleep 2
+      done
+      [[ "$booted" == "1" ]] || echo "[qa] boot still not complete, retrying anyway." >&2
+      RETRIED=" (after 1 retry: the emulator dropped)"
+      MAESTRO_RC=0
+      maestro_run "$FLOW_FILE" || MAESTRO_RC=$?
+    else
+      echo "[qa] device did not come back in 60 s: the emulator is gone, not retrying." >&2
+    fi
   fi
 fi
 
@@ -368,7 +402,15 @@ fi
 # but a backgrounded native crash or an ANR can leave the process technically
 # alive — so we also grep logcat. This complements (does not replace) the
 # orchestrator runner's sweep (umbrella slice #1566).
-CRASHES="$(adb logcat -d 2>/dev/null | grep -E "FATAL EXCEPTION|ANR in ${PACKAGE}" || true)"
+# Without a device `adb logcat` waits for one until the step timeout (#4155).
+CRASHES=""
+if adb get-state >/dev/null 2>&1; then
+  CRASHES="$(adb_bounded 60 logcat -d 2>/dev/null | grep -E "FATAL EXCEPTION|ANR in ${PACKAGE}" || true)"
+else
+  echo "[qa] no device left: logcat cannot be checked." >&2
+  # Never a pass without the sweep.
+  [[ "$MAESTRO_RC" -ne 0 ]] || MAESTRO_RC=1
+fi
 if [[ -n "$CRASHES" ]]; then
   echo "[qa] CRASH/ANR detected in logcat:" >&2
   echo "$CRASHES" | tail -20 >&2
@@ -376,7 +418,11 @@ if [[ -n "$CRASHES" ]]; then
 fi
 
 if [[ "$MAESTRO_RC" -eq 0 ]]; then
-  echo "[qa] PASS — $FLOW flow completed, no crash/ANR detected."
+  echo "[qa] PASS — $FLOW flow completed, no crash/ANR detected${RETRIED}."
+  # A pass on retry must not read like a clean one.
+  if [[ -n "$RETRIED" && -n "${GITHUB_ACTIONS:-}" ]]; then
+    echo "::warning::Android QA passed only on the retry: the emulator dropped during the first attempt (#4155)."
+  fi
 elif [[ "$MAESTRO_RC" -eq 124 ]]; then
   # A budget that expired is NOT a demo failure, and saying `FAIL` for both
   # made the two indistinguishable in every report downstream (#3141). The

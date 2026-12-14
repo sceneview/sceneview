@@ -21,9 +21,16 @@ object ModelViewerAppLink {
     /** The viewer's application id — the `viewer` flavour of `ar-model-viewer-android`. */
     const val PACKAGE = "com.gorisse.thomas.arcamera"
 
-    /** Its Play listing, in the Play Store app, then on the web. */
-    const val MARKET_URL = "market://details?id=$PACKAGE"
-    const val PLAY_WEB_URL = "https://play.google.com/store/apps/details?id=$PACKAGE"
+    /**
+     * Install attribution for Play Console's acquisition report: an install that comes from
+     * this demo shows up as `utm_source=sceneview_demo`, apart from Play search and Explore.
+     * URL-encoded once, as Play expects in the `referrer` parameter.
+     */
+    const val REFERRER = "utm_source%3Dsceneview_demo%26utm_medium%3Dgallery_viewer%26utm_campaign%3Dget_app"
+
+    /** Its Play listing, in the Play Store app, then on the web, both carrying [REFERRER]. */
+    const val MARKET_URL = "market://details?id=$PACKAGE&referrer=$REFERRER"
+    const val PLAY_WEB_URL = "https://play.google.com/store/apps/details?id=$PACKAGE&referrer=$REFERRER"
 
     /** A Sketchfab uid: 32 lowercase hex characters. */
     private val SKETCHFAB_UID = Regex("^[0-9a-f]{32}$")

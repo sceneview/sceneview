@@ -252,6 +252,15 @@ class CameraRigTest {
     }
 
     @Test
+    fun `the single Canon AT-1 stands at the stage origin at studio scale`() {
+        val car = RigSubject.entries.single()
+        assertEquals("models/canon_at1.glb", car.assetPath)
+        assertEquals(0f, car.groundX, 0f)
+        assertEquals(0f, car.groundZ, 0f)
+        assertEquals(1f, car.extent, 0f)
+    }
+
+    @Test
     fun `every subject has its own resting yaw`() {
         // All three facing the same way reads as stock on a shelf rather than a composition.
         val yaws = RigSubject.entries.map { it.yawDegrees }
@@ -328,5 +337,27 @@ class CameraRigTest {
     fun `the sensitivity slider brackets its own neutral position`() {
         assertTrue(CameraRig.MIN_SENSITIVITY < CameraRig.DEFAULT_SENSITIVITY)
         assertTrue(CameraRig.DEFAULT_SENSITIVITY < CameraRig.MAX_SENSITIVITY)
+    }
+
+    @Test
+    fun `a subject moved off its spot is framed where it stands now`() {
+        RigSubject.entries.forEach { subject ->
+            val authored = CameraRig.focusTarget(subject)
+            val moved = CameraRig.focusTarget(subject, standsAt = Position(1.2f, 0f, -0.7f))
+            assertEquals(1.2f, moved.x, 1e-6f)
+            assertEquals(-0.7f, moved.z, 1e-6f)
+            // Same aim height above the floor: only the spot changed.
+            assertEquals(authored.y, moved.y, 1e-6f)
+        }
+    }
+
+    @Test
+    fun `the authored spot gives the authored focus target`() {
+        RigSubject.entries.forEach { subject ->
+            assertEquals(
+                CameraRig.focusTarget(subject),
+                CameraRig.focusTarget(subject, standsAt = Position(subject.groundX, 0f, subject.groundZ)),
+            )
+        }
     }
 }

@@ -274,6 +274,19 @@ class HomeHeroFlightTest {
     }
 
     @Test
+    fun `the live stage starts lit, like the still it replaces`() {
+        val first = levels(NightCues.IGNITED)
+        for ((name, level) in listOf(
+            "garage" to first.garage, "windows" to first.windows, "city" to first.city,
+            "seats" to first.seats, "led" to first.led, "flood" to first.flood,
+            "headlights" to first.headlights,
+        )) {
+            assertEquals(name, 1f, level, 1e-4f)
+        }
+        assertTrue(NightCues.IGNITED < 2f)
+    }
+
+    @Test
     fun `the gantry is lit as the lap opens, dark, then one column a second, out at seven`() {
         assertTrue(levels(0.5f).startColumns.all { it == 1f })
         assertTrue(levels(1.0f).startColumns.all { it == 0f })

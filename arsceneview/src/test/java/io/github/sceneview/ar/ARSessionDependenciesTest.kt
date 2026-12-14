@@ -149,6 +149,22 @@ class ARSessionDependenciesTest {
     }
 
     @Test
+    fun `an injected fatal update takes the real destroy publish and callback path`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val published = mutableListOf<ARCoreAvailability?>()
+        arCore.onARCoreAvailability = { published += it }
+        val failure = FatalException("QA forced an ARCore session update failure")
+
+        assertNull(arCore.updateSessionOrNull { throw failure })
+
+        assertTrue(session.isClosed)
+        assertEquals(ARCoreAvailability.SessionFailed, arCore.arCoreAvailability)
+        assertEquals(listOf(ARCoreAvailability.SessionFailed), published)
+        assertEquals(listOf(failure), failures)
+    }
+
+    @Test
     fun `a valid frame then fatal update then retry and exit never read a closed session`() {
         arCore.resume(context, null)
         val firstSession = arCore.session!!

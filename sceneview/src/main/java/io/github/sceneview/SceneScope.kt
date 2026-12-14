@@ -388,7 +388,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      *     apply = {
      *         intensity(50_000f)
      *         falloff(10f)
-     *         spotLightCone(innerAngle = 0.1f, outerAngle = 0.5f)
+     *         spotLightCone(0.1f, 0.5f)
      *     }
      * )
      * ```
@@ -1277,8 +1277,11 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * ```
      *
      * @param bitmap                 The bitmap texture to display.
-     * @param widthMeters            Quad width in meters (`null` derives from bitmap aspect ratio).
-     * @param heightMeters           Quad height in meters (`null` derives from bitmap aspect ratio).
+     * @param widthMeters            Quad width in meters. If it is the only dimension supplied,
+     *                               the height is derived from the bitmap aspect ratio.
+     * @param heightMeters           Quad height in meters. If it is the only dimension supplied,
+     *                               the width is derived from the bitmap aspect ratio. When both
+     *                               dimensions are `null`, the width/height vector has unit length.
      * @param position               Local position.
      * @param cameraPositionProvider The camera world position to face, read every frame; `null`
      *                               (default) leaves the orientation alone. Follows recomposition:
@@ -2168,7 +2171,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     // ── ShapeNode ──────────────────────────────────────────────────────────────────────────────────
 
     /**
-     * A node that renders a 2D polygon extruded into 3D space using triangulated geometry.
+     * A node that renders a 2D polygon as a flat, triangulated mesh placed in 3D space. The mesh
+     * has no thickness: the outline is not extruded into a solid.
      *
      * Useful for rendering custom shapes like floor plans, map overlays, or UI elements generated
      * from 2D polygon paths.
@@ -2192,7 +2196,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param polygonPath      Ordered 2D vertices of the polygon outline (at least 3).
      * @param polygonHoles     Indices into [polygonPath] marking the start of each hole.
      * @param delaunayPoints   Extra interior points for better triangulation quality.
-     * @param normal           Facing direction of the shape. Default up (+Y).
+     * @param normal           Shading normal assigned to every vertex. Default +Z. It does not rotate
+     *                         the mesh, which always lies in the local XY plane: use [rotation].
      * @param uvScale          UV texture coordinate scale.
      * @param color            Optional vertex colour.
      * @param materialInstance The material instance to apply.
@@ -2273,17 +2278,21 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * ```kotlin
      * SceneView {
      *     val mat = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
-     *     SphereNode(radius = 0.15f, materialInstance = mat, position = Position(0f, 3f, -2f)) {
-     *         // This sphere will fall and bounce:
-     *     }
-     *     // Or use a remembered node reference:
-     *     val sphereNode = remember(engine) { SphereNode(engine, radius = 0.15f) }
-     *     PhysicsNode(
-     *         node = sphereNode,
-     *         restitution = 0.7f,
-     *         linearVelocity = Position(x = 0.5f, y = 2f, z = 0f),
-     *         radius = 0.15f
+     *     var sphereNode by remember { mutableStateOf<io.github.sceneview.node.SphereNode?>(null) }
+     *     SphereNode(
+     *         radius = 0.15f,
+     *         materialInstance = mat,
+     *         position = Position(0f, 3f, -2f),
+     *         apply = { sphereNode = this }
      *     )
+     *     sphereNode?.let { node ->
+     *         PhysicsNode(
+     *             node = node,
+     *             restitution = 0.7f,
+     *             linearVelocity = Position(x = 0.5f, y = 2f, z = 0f),
+     *             radius = 0.15f
+     *         )
+     *     }
      * }
      * ```
      *

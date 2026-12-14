@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Website v5.3 cache busting, stronger scroll transform & direct production link:** Added `?v=5.3` query versioning to homepage stylesheet and scripts so returning visitors never hit a mixed 4-hour CDN cache (`v2.css` / `home-interactive.js`), removed competing float animation on the hero 3D backdrop in favor of stronger `--scroll-p` perspective zoom/tilt, and linked the hero production card directly to `/production.html`.

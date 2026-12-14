@@ -280,22 +280,22 @@ fun GlassActionPill(
                 NarrationProgressRing(
                     progress = progress,
                     modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
-                    color = SceneViewTokens.Glass.onGlass,
+                    color = LocalStageChrome.current.onGlass,
                     // The track is the `over-media-edge` ring: the same white that outlines every
                     // element over media, so the unfilled arc reads without a new colour.
-                    trackColor = SceneViewTokens.Glass.edgeRing,
+                    trackColor = LocalStageChrome.current.edgeRing,
                 )
             } else if (loading) {
                 LoadingIndicator(
                     modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
-                    color = SceneViewTokens.Glass.onGlass,
+                    color = LocalStageChrome.current.onGlass,
                 )
             } else {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(SceneViewTokens.Layout.dockIconSize),
-                    tint = SceneViewTokens.Glass.onGlass,
+                    tint = LocalStageChrome.current.onGlass,
                 )
             }
         }
@@ -306,14 +306,14 @@ fun GlassActionPill(
                 // Takes only the width it needs, and gives it up first when the pill is too narrow.
                 modifier = Modifier.weight(1f, fill = false),
                 style = MaterialTheme.typography.labelLarge,
-                color = SceneViewTokens.Glass.onGlass,
+                color = LocalStageChrome.current.onGlass,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = stringResource(R.string.glass_pill_subject_separator),
                 style = MaterialTheme.typography.labelLarge,
-                color = SceneViewTokens.Glass.onGlass,
+                color = LocalStageChrome.current.onGlass,
                 maxLines = 1,
             )
         }
@@ -321,7 +321,7 @@ fun GlassActionPill(
         NarrationText(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = SceneViewTokens.Glass.onGlass,
+            color = LocalStageChrome.current.onGlass,
             maxLines = 1,
         )
     }

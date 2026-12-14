@@ -107,16 +107,6 @@ export const COMMON_ISSUES: CommonIssue[] = [
     category: "ar",
   },
   {
-    id: "scene-missing-engine",
-    title: "SceneView composable crashes — missing engine parameter",
-    symptom: "Compilation error or runtime crash because `SceneView(...)` doesn't have an engine.",
-    cause:
-      "In SceneView 3.0, the engine is explicit. `SceneView()` requires `engine = rememberEngine()`.",
-    solution:
-      "Add `val engine = rememberEngine()` and pass it: `SceneView(engine = engine, modifier = Modifier.fillMaxSize())`.",
-    category: "api-misuse",
-  },
-  {
     id: "multiple-engines-oom",
     title: "Out of memory with multiple Engine instances",
     symptom:

@@ -879,7 +879,7 @@ app.get("/", (c) => {
       the SceneView developer experience.
     </p>
     <div class="links">
-      <a class="primary" href="https://sceneview.github.io">SceneView</a>
+      <a class="primary" href="https://sceneview.dev">SceneView</a>
       <a class="secondary" href="/health">Health check</a>
     </div>
     <hr class="divider" />

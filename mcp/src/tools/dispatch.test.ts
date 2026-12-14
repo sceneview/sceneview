@@ -112,16 +112,20 @@ describe("tools library — dispatchTool", () => {
     // Ensure the BYOK env var is absent so no network is attempted.
     const originalKey = process.env.TRIPO_API_KEY;
     const originalRunware = process.env.RUNWARE_API_KEY;
+    const originalMeshy = process.env.MESHY_API_KEY;
     delete process.env.TRIPO_API_KEY;
     delete process.env.RUNWARE_API_KEY;
+    delete process.env.MESHY_API_KEY;
     try {
       const result = await dispatchTool("generate_3d_model", { prompt: "a low-poly chair" });
       expect(result.isError).toBe(true);
       expect(result.content[0]?.text).toContain("TRIPO_API_KEY");
       expect(result.content[0]?.text).toContain("platform.tripo3d.ai/api-keys");
       expect(result.content[0]?.text).toContain("RUNWARE_API_KEY");
+      expect(result.content[0]?.text).toContain("MESHY_API_KEY");
     } finally {
       if (originalRunware !== undefined) process.env.RUNWARE_API_KEY = originalRunware;
+      if (originalMeshy !== undefined) process.env.MESHY_API_KEY = originalMeshy;
       if (originalKey === undefined) {
         delete process.env.TRIPO_API_KEY;
       } else {

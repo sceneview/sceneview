@@ -12,7 +12,7 @@ struct ConsentSheet: View {
     let onShare: () -> Void
     let onDecline: () -> Void
 
-    static let privacyPolicyURL = URL(string: "https://sceneview.github.io/privacy.html")!
+    static let privacyPolicyURL = URL(string: "https://sceneview.dev/privacy.html")!
 
     @State private var contentHeight: CGFloat = 380
 

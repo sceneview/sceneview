@@ -25,6 +25,29 @@ class PlaceModeMemoryTest {
     }
 
     @Test
+    fun `flipping Floor and Wall on the chooser stays on the chooser`() {
+        // The chooser's Floor | Wall toggle is the card's mode pill: the switch must not
+        // throw the user into the camera.
+        val memory = PlaceModeMemory(surfacePhase = PlacementFlowPhase.CHOOSING)
+        assertEquals(PlacementFlowPhase.CHOOSING, memory.openingPhase())
+    }
+
+    @Test
+    fun `switching surface in the camera keeps the camera`() {
+        val memory = PlaceModeMemory(visitedOtherMode = true, surfacePhase = PlacementFlowPhase.PLACING)
+        assertEquals(PlacementFlowPhase.PLACING, memory.openingPhase())
+    }
+
+    @Test
+    fun `the surface phase survives a configuration change`() {
+        val saver = PlaceModeMemory.Saver
+        val saved = with(saver) {
+            SaverScope { true }.save(PlaceModeMemory(surfacePhase = PlacementFlowPhase.PLACING))
+        }
+        assertEquals(PlacementFlowPhase.PLACING, saver.restore(saved!!)!!.surfacePhase)
+    }
+
+    @Test
     fun `the model Place had armed is armed again after the switch`() {
         assertEquals("chair", placeModeArmedId(handoffId = null, rememberedId = "chair", defaultId = "first"))
     }

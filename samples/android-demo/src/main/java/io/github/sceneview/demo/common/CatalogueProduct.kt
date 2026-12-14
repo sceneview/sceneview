@@ -25,7 +25,7 @@ import io.github.sceneview.demo.ui.GlassActionPill
 import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.model.ModelInstance
 import io.github.sceneview.model.restPoseBoundingBox
-import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.demo.common.rememberShowcaseModelInstance as rememberModelInstance
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -53,8 +53,8 @@ object CatalogueProducts {
      * that places one opens it at once instead of downloading the same bytes again.
      */
     val BUNDLED: Set<String> = setOf(
-        "peugeot-2008", "vespa-et3", "rivet-aiden-armchair", "rivet-sloane-sofa",
-        "rivet-arc-floor-lamp", "wishbone-chair", SMEG_TOASTER, KITCHENAID_STAND_MIXER,
+        "peugeot-2008", "vespa-et3",
+        SMEG_TOASTER, KITCHENAID_STAND_MIXER,
         AIR_JORDAN_1, "canon-at1",
     )
 

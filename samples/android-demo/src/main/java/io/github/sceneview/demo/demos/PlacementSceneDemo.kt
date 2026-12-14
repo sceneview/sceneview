@@ -36,28 +36,28 @@ import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.LocalDemoChromeBottomWidth
 import io.github.sceneview.demo.isDemoCompactHeight
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.common.placement.PlacementActionCard
+import io.github.sceneview.demo.common.placement.PlacementCard
 import io.github.sceneview.demo.common.placement.coachStackSlot
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.common.rememberBundledSubject
 import io.github.sceneview.demo.demos.internal.DemoMath
+import io.github.sceneview.demo.common.rememberBundledSubject
 import io.github.sceneview.demo.common.qaStateOverridesAllowed
 import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelLoader
 
 /**
- * The additive automatic-placement convenience API, placing a real object at its real size:
- * the bundled motorcycle helmet (about 30 cm), on a table or on the floor. It replaced the
- * KitchenAid stand mixer, whose lettering put a third-party trademark on the demo's own screen
- * (#5247).
+ * The automatic-placement convenience API puts a Rivet Aiden armchair on the floor
+ * at its real 93 cm size, so the user can judge whether it fits in the room.
  */
 @Composable
 fun PlacementSceneDemo(onBack: () -> Unit) {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val product = rememberBundledSubject(modelLoader, DemoMath.HELMET_ASSET, HELMET_SIZE_METRES)
+    val product = rememberBundledSubject(modelLoader, QUICK_PLACE_ASSET, QUICK_PLACE_SIZE_METRES)
     val state = rememberAutoPlacementState()
     // AutoPlacementScene draws the coaching card itself (coaching = true, the default); this
     // only tells the demo when to keep its own pill quiet, from the same tracking reason.
@@ -78,28 +78,33 @@ fun PlacementSceneDemo(onBack: () -> Unit) {
             {
                 // Until the product is in, its pill names it and narrates the download.
                 CatalogueProductPill(product)
+                // No surface after 10 s, or a lost placement, is a decision: the same card as
+                // Floor and Wall (why, what to try, one action), not a bare status line that left
+                // the visitor with "No surface found." and the retry hidden in Settings.
+                val card = quickPlaceCard(state.phase)
                 val message = when {
+                    card != null -> null
                     product.instance == null -> if (product.needsPill) null else R.string.ar_place_loading_model
                     state.phase == PlacementPhase.SCANNING -> R.string.ar_place_move_slowly
-                    state.phase == PlacementPhase.NO_SURFACE -> R.string.ar_place_no_surface_title
                     state.phase == PlacementPhase.TRACKING_LOST -> R.string.ar_place_tracking_paused
                     state.phase == PlacementPhase.RECOVERING -> R.string.ar_place_finding_placement
-                    state.phase == PlacementPhase.RECOVERY_FAILED -> R.string.ar_place_recovery_failed_title
                     state.phase == PlacementPhase.CAMERA_ERROR -> R.string.ar_place_camera_error_title
                     else -> null
                 }
                 DemoStatusBanner(text = message?.let { stringResource(it) }, tone = DemoStatusTone.Guidance)
+                PlacementActionCard(
+                    card = card,
+                    onViewIn3D = null,
+                    onKeepScanning = { state.keepScanning(SystemClock.uptimeMillis()) },
+                    onScanAgain = { state.resetPlacement(SystemClock.uptimeMillis()) },
+                    onRestartSession = null,
+                )
             }
         },
         controls = {
             Text(stringResource(R.string.ar_place_real_size))
             TextButton(onClick = { state.resetPlacement(SystemClock.uptimeMillis()) }) {
                 Text(stringResource(R.string.ar_dock_reset_label))
-            }
-            if (state.phase == PlacementPhase.NO_SURFACE) {
-                TextButton(onClick = { state.keepScanning(SystemClock.uptimeMillis()) }) {
-                    Text(stringResource(R.string.ar_place_keep_scanning))
-                }
             }
         },
     ) {
@@ -114,6 +119,8 @@ fun PlacementSceneDemo(onBack: () -> Unit) {
                 return@BoxWithConstraints
             }
             AutoPlacementScene(
+                // Contact shadow only: estimated low lights must not shade entire AR planes.
+                groundShadows = false,
                 coaching = !LocalMotionSensorSilent.current,
                 assetReady = product.instance != null,
                 modifier = Modifier.fillMaxSize(),
@@ -127,8 +134,7 @@ fun PlacementSceneDemo(onBack: () -> Unit) {
                 onTrackingFailureChanged = { trackingFailure = it },
             ) { placement ->
                 product.instance?.let {
-                    // Its own real size (about 30 cm), so it reads as a helmet next to the
-                    // user's own table or floor.
+                    // The one-metre car maquette, matching the other AR demos.
                     AutoPlacementModel(placement, state, it, scaleToUnits = product.realSizeMetres)
                 }
             }
@@ -167,6 +173,17 @@ internal fun autoPlacementGuidancePadding(bandWidth: Dp, recoveryCardShown: Bool
     )
 }
 
+/**
+ * Quick place's help card: no surface after [io.github.sceneview.ar.AutoPlacementState.NO_SURFACE_TIMEOUT_MS],
+ * or a placement that could not be recovered. A camera error is not here: the SDK's own
+ * recovery card explains it ([autoPlacementRecoveryCardShown]).
+ */
+internal fun quickPlaceCard(phase: PlacementPhase): PlacementCard? = when (phase) {
+    PlacementPhase.NO_SURFACE -> PlacementCard.NO_SURFACE
+    PlacementPhase.RECOVERY_FAILED -> PlacementCard.RECOVERY_FAILED
+    else -> null
+}
+
 /** The SDK can explain a refused camera before a session exists. */
 internal fun autoPlacementRecoveryCardShown(
     cameraDenied: Boolean,
@@ -174,5 +191,8 @@ internal fun autoPlacementRecoveryCardShown(
     phase: PlacementPhase,
 ): Boolean = cameraDenied || availability != null || phase == PlacementPhase.CAMERA_ERROR
 
-/** The motorcycle helmet's real height: an open-face helmet is about 30 cm. */
-private const val HELMET_SIZE_METRES = 0.30f
+/** Quick place's real-size subject, shared with the placement catalogue. */
+internal val QUICK_PLACE_ASSET = DemoMath.PLACEMENT_SUBJECT_ASSET
+
+/** The subject's physical longest side. */
+private val QUICK_PLACE_SIZE_METRES = DemoMath.PLACEMENT_SUBJECT_SIZE_METRES

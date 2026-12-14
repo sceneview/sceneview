@@ -35,6 +35,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.google.android.filament.LightManager
+import io.github.sceneview.demo.recenterDockItem
+import io.github.sceneview.demo.rememberCameraRecenter
+import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.SceneView
 import io.github.sceneview.audio.AudioFalloff
 import io.github.sceneview.audio.AudioListener
@@ -118,9 +121,10 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
     // frame all the way round.
     val cameraNode = rememberCameraNode(engine) {
         focalLength = 16.0
-        position = Position(0f, 0.55f, 1.9f)
+        position = SPATIAL_AUDIO_CAMERA_HOME
         lookAt(Position(0f, 0f, 0f))
     }
+    val recenter = rememberCameraRecenter()
 
     val audioSource = rememberAudioSource("audio/bell.wav")
 
@@ -172,6 +176,7 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
         title = stringResource(R.string.demo_spatial_audio_title),
         onBack = onBack,
         firstFrameRendered = firstFrame.rendered,
+        dock = listOf(recenterDockItem(recenter)),
         topOverlay = {
             SpatialAudioLegend(
                 distanceMeters = listenerDistanceMeters,
@@ -214,9 +219,14 @@ fun SpatialAudioDemo(onBack: () -> Unit) {
             engine = engine,
             materialLoader = materialLoader,
             cameraNode = cameraNode,
-            // The default manipulator starts from `cameraNode` without being keyed on its live
-            // position: passing `cameraNode.worldPosition` here would rebuild it on every
-            // recomposition once the user has orbited.
+            // The camera home, not `cameraNode.worldPosition`: that is the live eye, and keyed
+            // on it the manipulator would be rebuilt on every recomposition once the user has
+            // orbited. Recenter rebuilds it at the home; `SceneView` glides back there.
+            cameraManipulator = rememberCameraManipulator(
+                orbitHomePosition = SPATIAL_AUDIO_CAMERA_HOME,
+                targetPosition = Position(0f, 0f, 0f),
+                key = recenter.generation,
+            ),
             onFrame = { nanos ->
                 firstFrame.onFrame(nanos)
                 // Drive the audio listener pose from the camera every frame —
@@ -492,3 +502,6 @@ private val LEGEND_MAX_WIDTH = 320.dp
 private val LEGEND_SWATCH_SIZE = 12.dp
 private val LEGEND_METER_HEIGHT = 4.dp
 private const val LEGEND_TRACK_ALPHA = 0.32f
+
+/** Where the camera — the listener — starts, 1.9 m out and a little above the orbit plane. */
+private val SPATIAL_AUDIO_CAMERA_HOME = Position(0f, 0.55f, 1.9f)

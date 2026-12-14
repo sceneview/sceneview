@@ -36,6 +36,19 @@ adb install -r samples/android-demo/build/outputs/apk/debug/android-demo-debug.a
 adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.MainActivity
 ```
 
+For a clean home-scene poster capture on a debug build:
+
+```bash
+adb shell am start -S -n io.github.sceneview.demo.qa/io.github.sceneview.demo.MainActivity --ez qa_clean_home_frame true --es telemetry_consent denied
+```
+
+`qa_clean_home_frame` hides Samples, overflow, the gesture hint and the entire home dock
+without changing their measured camera clearances or the 3D viewport bounds. The status bar
+and root tabs stay visible. The poster stays until the textured scene has actually been
+presented, then disappears immediately. This extra is independent of `qa_mode`, is ignored
+in release builds, and resets to false on the next intent that omits it. Use the installed
+debug package id if it was built with a custom `demoApplicationIdSuffix`.
+
 A debug build is a **separate app** that installs next to the Play Store one instead of
 replacing it: application id `io.github.sceneview.demo.qa`, version `<version>-qa`,
 launcher label **SV QA** and an icon with an amber **QA** badge (themed icon included). Uninstall it with
@@ -43,16 +56,18 @@ launcher label **SV QA** and an icon with an amber **QA** badge (themed icon inc
 application id changes — classes keep the `io.github.sceneview.demo` namespace, so an
 activity is always spelled in full after the `/` (`<id>/.MainActivity` would look for
 `io.github.sceneview.demo.qa.MainActivity`). Two consequences of the distinct id: the
-verified `https://sceneview.github.io/open` App Link stays bound to the store app (the
+verified `https://sceneview.dev/open` App Link stays bound to the store app (the
 `sceneview://demo` scheme reaches both, through the chooser), and a cloud API key
 restricted to the store package and signing certificate does not cover the QA build
 (add `io.github.sceneview.demo.qa` + your debug SHA-1, see
 [ARCORE_CLOUD_SETUP.md](ARCORE_CLOUD_SETUP.md)).
 
 `-PdemoPlainDebug=true` builds the debug variant as the plain public demo instead —
-`io.github.sceneview.demo`, label "SceneView", store icon. `build-apks.yml` passes it for
-the APK attached to GitHub Releases, which is the one `tools/try-demo.sh --download` and
-the [Try page](../../docs/docs/try.md) install; nothing else should need it.
+`io.github.sceneview.demo`, label "SceneView", store icon.
+
+The APK attached to GitHub Releases (what `tools/try-demo.sh --download` and the
+[Try page](../../docs/docs/try.md) install) is a release build: `build-apks.yml` runs
+`assembleRelease -PdemoGithubApk=true`.
 
 > ⚠️ **Not `android run`.** Google's `android` CLI has a measured install
 > no-op: it prints `App loaded:` / `Debuggable: true`, then rejects an activity

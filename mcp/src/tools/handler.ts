@@ -44,12 +44,7 @@ import {
   MODEL_OPTIMIZATION_GUIDE,
   WEB_RENDERING_GUIDE,
 } from "../extra-guides.js";
-import {
-  formatGenerateResult,
-  type GenerateProvider,
-  type GenerateQuality,
-  generateModel,
-} from "../generate-model.js";
+import { runGenerate3dModel } from "../generate-model-tool.js";
 import { formatGeneratedScene, generateScene } from "../generate-scene.js";
 import { LLMS_TXT } from "../generated/llms-txt.js";
 import { IOS_NODE_TYPE_COUNT, LATEST_SCENEVIEW_RELEASE } from "../generated/version.js";
@@ -68,7 +63,7 @@ import { getSample, SAMPLE_IDS, SAMPLES } from "../samples.js";
 import { formatSearchResults, searchModels } from "../search-models.js";
 import { buildSpatialAnswerSpec, spatialAnswerUrl } from "../spatial-answer-link.js";
 import { formatValidationReport, validateCode } from "../validator.js";
-import { WIDGET_3D_VIEWER_URI } from "../widgets.js";
+import { WIDGET_3D_VIEWER_URI, WIDGET_SHOW_IN_SPACE_URI } from "../widgets.js";
 import type { DispatchContext, ToolResult, ToolTextContent } from "./types.js";
 
 // ─── Legal disclaimer (identical to index.ts 4.0.0) ─────────────────────
@@ -90,6 +85,15 @@ export const API_DOCS = LLMS_TXT;
 /** Parsed node-reference sections, shared across `get_node_reference` calls. */
 const NODE_SECTIONS = parseNodeSections(API_DOCS);
 
+/**
+ * True when the caller is the local user of a stdio process, so the server's
+ * disk is their own. A remote surface or an authenticated multi-user front end
+ * must never read its host's files on a caller's behalf.
+ */
+function canReadLocalDisk(ctx: DispatchContext): boolean {
+  return ctx.extras?.surface !== "remote" && !ctx.userId && !ctx.apiKeyId;
+}
+
 // ─── Public dispatch entrypoint ──────────────────────────────────────────────
 
 /**
@@ -103,13 +107,15 @@ const NODE_SECTIONS = parseNodeSections(API_DOCS);
  * @param toolName  MCP tool name, e.g. `"get_sample"`.
  * @param args      Arguments bag from the MCP client. `undefined` and
  *                  `null` are both tolerated.
- * @param _ctx      Optional context (user, request id). Currently
- *                  unused by any handler, reserved for future tool wiring.
+ * @param ctx       Optional context (user, request id, `extras.surface`).
+ *                  `generate_3d_model` reads it to refuse `save_to_path`
+ *                  on the shared remote surface, and `analyze_project`
+ *                  to refuse scanning the host's disk there.
  */
 export async function dispatchTool(
   toolName: string,
   args: Record<string, unknown> | undefined,
-  _ctx: DispatchContext = {}
+  ctx: DispatchContext = {}
 ): Promise<ToolResult> {
   switch (toolName) {
     // ── get_sample ────────────────────────────────────────────────────────────
@@ -593,7 +599,7 @@ export async function dispatchTool(
               `                directional()`,
               `                intensity(100_000.0)`,
               `            }`,
-              `            model("https://sceneview.github.io/models/platforms/moto_helmet_v2.glb") // Motorcycle Helmet by sayedgamal655, CC-BY 4.0`,
+              `            model("https://sceneview.dev/models/platforms/moto_helmet_v2.glb") // Motorcycle Helmet by sayedgamal655, CC-BY 4.0`,
               `            autoRotate()`,
               `        },`,
               `        onReady = { sceneView ->`,
@@ -949,21 +955,32 @@ export async function dispatchTool(
 
     // ── generate_3d_model ────────────────────────────────────────────────────
     case "generate_3d_model": {
-      const genResult = await generateModel({
-        prompt: args?.prompt as string | undefined,
-        imageUrl: args?.imageUrl as string | undefined,
-        quality: args?.quality as GenerateQuality | undefined,
-        provider: args?.provider as GenerateProvider | undefined,
-      });
-      const genText = formatGenerateResult(genResult);
-      return {
-        content: withDisclaimer([{ type: "text", text: genText }]),
-        isError: genResult.ok ? undefined : true,
-      };
+      const genResult = await runGenerate3dModel(args, ctx);
+      return { ...genResult, content: withDisclaimer(genResult.content) };
     }
 
     // ── analyze_project ───────────────────────────────────────────────────────
     case "analyze_project": {
+      // The scan reads the disk of the machine this process runs on. On a
+      // shared remote surface that is the host, not the caller's project:
+      // refuse before resolving anything, `path` given or not. The remote
+      // server already withholds the tool (`surfaces.ts`); this guard keeps
+      // the dispatcher safe for any other front end that calls it directly.
+      if (!canReadLocalDisk(ctx)) {
+        return {
+          content: [
+            {
+              type: "text",
+              text:
+                "`analyze_project` is not available on this remote server: it scans a " +
+                "project directory on the machine the server runs on, which here is the " +
+                "host, not your computer. Run the package locally (`npx sceneview-mcp`) " +
+                "to analyze your project. It is free.",
+            },
+          ],
+          isError: true,
+        };
+      }
       const rawPath = args?.path;
       const analyzePath = typeof rawPath === "string" && rawPath.length > 0 ? rawPath : undefined;
       try {
@@ -1046,7 +1063,14 @@ export async function dispatchTool(
               text: `${spec.label}: ${sizeCm.join(" × ")} cm — ${url}\nOpens at real scale in the SceneView app on Android; without the app, the page shows the size.`,
             },
           ],
-          structuredContent: { url, label: spec.label, sizeCm, placement: spec.placement },
+          structuredContent: {
+            url,
+            label: spec.label,
+            sizeCm,
+            placement: spec.placement,
+            dimensionSource: spec.dimensionSource,
+          },
+          _meta: { ui: { resourceUri: WIDGET_SHOW_IN_SPACE_URI } },
         };
       } catch (error) {
         return {

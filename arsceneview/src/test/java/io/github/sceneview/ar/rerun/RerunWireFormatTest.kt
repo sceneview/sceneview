@@ -226,13 +226,13 @@ class RerunWireFormatTest {
             "{\"type\":\"control\",\"ack\":\"saved\"," +
                 "\"path\":\"/home/dev/.sceneview/recordings/2026-05-06.rrd\"," +
                 "\"events\":1234," +
-                "\"viewerUrl\":\"https://sceneview.github.io/rerun/?url=https%3A%2F%2Fexample.com%2Fa.rrd\"}",
+                "\"viewerUrl\":\"https://sceneview.dev/rerun/?url=https%3A%2F%2Fexample.com%2Fa.rrd\"}",
         )!!
         assertTrue(ack.success)
         assertEquals("/home/dev/.sceneview/recordings/2026-05-06.rrd", ack.path)
         assertEquals(1234, ack.events)
         assertEquals(
-            "https://sceneview.github.io/rerun/?url=https%3A%2F%2Fexample.com%2Fa.rrd",
+            "https://sceneview.dev/rerun/?url=https%3A%2F%2Fexample.com%2Fa.rrd",
             ack.viewerUrl,
         )
         assertEquals(null, ack.reason)

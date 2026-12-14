@@ -3,7 +3,7 @@
 > **Archived.** `interior-design-3d-mcp` is deprecated on npm and no longer maintained. For SceneView
 > code generation, use [`sceneview-mcp`](../../README.md) instead.
 
-**Interior Design 3D MCP — give any AI assistant everything it needs to build room planners, AR furniture placement, material switchers, lighting designers, and virtual room tours with [SceneView](https://sceneview.github.io) on Android.**
+**Interior Design 3D MCP — give any AI assistant everything it needs to build room planners, AR furniture placement, material switchers, lighting designers, and virtual room tours with [SceneView](https://sceneview.dev) on Android.**
 
 Tools return Kotlin code written against SceneView's Compose APIs (`rememberModelInstance`, `ModelNode`, `ARSceneView`, `LightNode` with its `type` and the named `apply` parameter). The 3D and AR lighting templates target SceneView 4.69.4; the other templates target 4.53.0.
 
@@ -84,11 +84,11 @@ result. See [Filament's lighting model](https://google.github.io/filament/main/f
 
 ## Built on SceneView
 
-[SceneView](https://sceneview.github.io) is an open-source 3D & AR SDK for Android (Jetpack Compose + Filament) and iOS (SwiftUI + RealityKit).
+[SceneView](https://sceneview.dev) is an open-source 3D & AR SDK for Android (Jetpack Compose + Filament) and iOS (SwiftUI + RealityKit).
 
 ## Links
 
-- SceneView: https://sceneview.github.io
+- SceneView: https://sceneview.dev
 - GitHub: https://github.com/sceneview/sceneview
 - MCP Registry: https://registry.modelcontextprotocol.io
 

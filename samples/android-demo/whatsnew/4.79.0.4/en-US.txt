@@ -1,0 +1,7 @@
+- The home screen opens on the car scene.
+- New showcase models across the demos, with real captures in the catalogue.
+- Demos come first on the home screen, without badges.
+- A calmer first AR try from View in AR.
+- Coming back to the 3D tab keeps your view, without a jump.
+- One system font on every screen.
+- Links from sceneview.dev can open in the app.

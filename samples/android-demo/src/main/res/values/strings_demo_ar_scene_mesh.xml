@@ -39,6 +39,7 @@
          mounted at all. -->
     <string name="demo_ar_scene_mesh_requesting_permissions">Requesting permissions…</string>
     <string name="demo_ar_scene_mesh_streetscape_denied">Location permission denied — Streetscape Geometry needs ACCESS_FINE_LOCATION</string>
+    <string name="demo_ar_scene_mesh_streetscape_approximate">Approximate location isn\'t enough — Streetscape Geometry needs your precise location</string>
     <string name="demo_ar_scene_mesh_retry">Retry</string>
 
     <!-- Classification legend, shown with the colour switch on. -->

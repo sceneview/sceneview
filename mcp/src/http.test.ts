@@ -128,14 +128,14 @@ describe("POST /mcp — Streamable HTTP, stateless", () => {
     const body = await rpc("tools/call", {
       name: "view_3d_model",
       arguments: {
-        modelUrl: "https://sceneview.github.io/models/Astronaut.glb",
+        modelUrl: "https://sceneview.dev/models/Astronaut.glb",
         title: "Astronaut",
       },
     });
     expect(body.error).toBeUndefined();
     expect(body.result?.isError).toBeFalsy();
     expect(body.result?.structuredContent).toEqual({
-      modelUrl: "https://sceneview.github.io/models/Astronaut.glb",
+      modelUrl: "https://sceneview.dev/models/Astronaut.glb",
       title: "Astronaut",
       autoRotate: true,
       ar: true,
@@ -158,7 +158,7 @@ describe("POST /mcp — Streamable HTTP, stateless", () => {
       label: "Desk",
       sizeCm: [80, 75, 40],
       placement: "floor",
-      url: expect.stringContaining("https://sceneview.github.io/open?demo=spatial-answer&answer="),
+      url: expect.stringContaining("https://sceneview.dev/open?demo=spatial-answer&answer="),
     });
   });
 
@@ -178,7 +178,7 @@ describe("POST /mcp — Streamable HTTP, stateless", () => {
     expect(body.result?.isError).toBe(true);
     const content = body.result?.content as Array<{ type: string; text: string }>;
     expect(content[0]?.text).toContain("generate_scene");
-    expect(content[0]?.text).toContain("not available on this remote server");
+    expect(content[0]?.text).toContain("not served by this remote endpoint");
     expect(content[0]?.text).toContain("npx sceneview-mcp");
     // Says it is free, never points at a price.
     expect(content[0]?.text).toContain("free");
@@ -194,7 +194,7 @@ describe("POST /mcp — Streamable HTTP, stateless", () => {
     expect(content[0]?.text).toBe("Unknown tool: no_such_tool");
   });
 
-  it("resources/list includes the widget after the four historical resources", async () => {
+  it("resources/list includes both widgets after the four historical resources", async () => {
     const body = await rpc("resources/list");
     const resources = body.result?.resources as Array<{ uri: string; mimeType: string }>;
     expect(resources.map((r) => r.uri)).toEqual([
@@ -203,6 +203,7 @@ describe("POST /mcp — Streamable HTTP, stateless", () => {
       "examples://demo-with-settings",
       "examples://sketchfab-streaming",
       "ui://widget/3d-viewer.html",
+      "ui://widget/show-in-space.html",
     ]);
   });
 
@@ -219,9 +220,11 @@ describe("POST /mcp — Streamable HTTP, stateless", () => {
     expect(contents[0]?.uri).toBe("ui://widget/3d-viewer.html");
     expect(contents[0]?.mimeType).toBe("text/html;profile=mcp-app");
     expect(contents[0]?.text).toContain("<!DOCTYPE html>");
-    expect(contents[0]?.text).toContain("SceneView.modelViewer(");
+    expect(contents[0]?.text).toContain("window.SceneView : window.SceneViewFallback");
+    expect(contents[0]?.text).toContain("factory.create(");
+    expect(contents[0]?.text).toContain("instance.loadModel(url)");
     expect(contents[0]?._meta?.ui?.prefersBorder).toBe(true);
-    expect(contents[0]?._meta?.ui?.csp?.resourceDomains).toEqual(["https://sceneview.github.io"]);
+    expect(contents[0]?._meta?.ui?.csp?.resourceDomains).toEqual(["https://sceneview.dev"]);
     expect(contents[0]?._meta?.ui?.csp?.connectDomains).toContain("https://media.sketchfab.com");
   });
 

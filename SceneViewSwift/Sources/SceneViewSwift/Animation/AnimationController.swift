@@ -126,7 +126,7 @@ public final class AnimationController: @unchecked Sendable {
         loop: Bool = true,
         transitionDuration: TimeInterval = 0.2
     ) -> Bool {
-        guard index < entity.availableAnimations.count else { return false }
+        guard entity.availableAnimations.indices.contains(index) else { return false }
         let animation = entity.availableAnimations[index]
         let name = animation.name ?? "Animation_\(index)"
 

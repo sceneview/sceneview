@@ -49,6 +49,30 @@ class WhatsNewSinceTest {
     private fun sections() = parseChangelogSections(changelog, maxReleases = 10)
 
     @Test
+    fun `a first launch has no unseen entries to badge`() {
+        assertTrue(unseenSections(sections(), seen = null).isEmpty())
+    }
+
+    @Test
+    fun `opening acknowledges the badge while its saved entry ids keep the sheet content`() {
+        val all = sections()
+        val before = WhatsNewSeen(300, "4.29.0", emptySet())
+        val shown = unseenSections(all, before)
+        val ids = shown.flatMap { it.entries }.map { it.id }.toSet()
+        val after = WhatsNewSeen(320, "4.31.0", unreleasedEntryIds(all))
+        assertTrue("the badge is cleared", unseenSections(all, after).isEmpty())
+        assertEquals("back from a demo restores the opened list", shown, whatsNewSheetSections(all, ids))
+    }
+
+    @Test
+    fun `restoring the opened list drops unknown ids and duplicate entries`() {
+        val all = sections()
+        val shown = all.first()
+        val ids = shown.entries.map { it.id }.toSet() + "unknown"
+        assertEquals(listOf(shown), whatsNewSheetSections(all + all, ids))
+    }
+
+    @Test
     fun `unreleased fragments parse as a version-less section`() {
         val unreleased = sections().first()
         assertTrue("the unreleased block must lead the list", unreleased.isUnreleased)

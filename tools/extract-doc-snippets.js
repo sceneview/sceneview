@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Extract the ```kotlin snippets embedded in the AI-first doc surfaces
- * (`llms.txt`, `README.md`, the Android quickstart and agent references) into
+ * (`llms.txt`, `README.md`, Android guides and agent references) into
  * per-snippet Kotlin source files that `:snippets-check` compiles in CI.
  *
  * WHY THIS EXISTS (issue #2759)
@@ -78,9 +78,19 @@ const SOURCES = [
   { slug: "llms", path: "llms.txt" },
   { slug: "readme", path: "README.md" },
   { slug: "quickstart", path: "docs/docs/quickstart.md" },
+  { slug: "taptoplace", path: "docs/docs/recipes/tap-to-place-ar-compose.md" },
+  { slug: "planes", path: "docs/docs/recipes/ar-plane-detection-compose.md" },
+  { slug: "geospatial", path: "docs/docs/recipes/arcore-geospatial-compose.md" },
+  { slug: "furniture", path: "docs/docs/recipes/ar-furniture-placement-compose.md" },
+  { slug: "productviewer", path: "docs/docs/recipes/ar-product-viewer-unity-or-native.md" },
+  { slug: "cmp", path: "docs/docs/compose-multiplatform.md" },
+  { slug: "androidxr", path: "docs/docs/android-xr.md" },
+  { slug: "skill", path: "agents/sceneview/SKILL.md" },
   { slug: "cheatsheet", path: "agents/sceneview/references/cheatsheet.md" },
   { slug: "migration", path: "agents/sceneview/references/migration.md" },
   { slug: "recipes", path: "agents/sceneview/references/recipes.md" },
+  { slug: "cursorrule", path: "agents/cursor/sceneview.mdc" },
+  { slug: "agentssnippet", path: "agents/AGENTS-snippet.md" },
 ];
 
 // ─── Preamble imports ───────────────────────────────────────────────────────
@@ -221,7 +231,7 @@ const TOP_LEVEL_RE =
 
 // Heuristic for Gradle DSL blocks mistagged ```kotlin.
 const GRADLE_RE =
-  /^\s*(dependencies\s*\{|plugins\s*\{|android\s*\{|kotlin\s*\{|import\s+org\.jetbrains\.kotlin\.gradle\b|implementation\s*\(|api\s*\(|classpath\s*\()/m;
+  /^\s*(dependencies\s*\{|plugins\s*\{|android\s*\{|kotlin\s*\{|import\s+org\.jetbrains\.kotlin\.gradle\b|implementation\s*\(|api\s*\(|classpath\s*\(|dependencyResolutionManagement\s*\{|pluginManagement\s*\{)/m;
 
 // ─── Fence parsing ──────────────────────────────────────────────────────────
 
@@ -245,7 +255,14 @@ function parseKotlinBlocks(text) {
   let buf = [];
   let sectionPlatform = "android"; // platform of the enclosing ## section
   let platform = "android"; // effective platform (a ### sub-heading can override)
-  for (let i = 0; i < lines.length; i++) {
+  let i = 0;
+  // Skip YAML frontmatter (used by SKILL.md and Cursor .mdc rules) while keeping
+  // 1-indexed line numbers accurate for provenance.
+  if (lines[0] !== undefined && lines[0].trim() === "---") {
+    const closeIdx = lines.findIndex((l, idx) => idx > 0 && l.trim() === "---");
+    if (closeIdx !== -1) i = closeIdx + 1;
+  }
+  for (; i < lines.length; i++) {
     const line = lines[i];
     if (!inBlock && line.startsWith("## ") && !line.startsWith("### ")) {
       const hit = NON_ANDROID_SECTIONS.find((s) => line.startsWith(s.prefix));

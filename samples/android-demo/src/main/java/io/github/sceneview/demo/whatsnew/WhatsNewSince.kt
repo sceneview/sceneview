@@ -13,12 +13,10 @@ import android.content.Context
  * which is the wrong axis: it is the same for everybody and it says nothing
  * about what **this** install has already been through.
  *
- * **Why the marker is explicit.** It is set by a button, never by looking. A
- * sheet that marks itself read on dismissal loses the list the first time it is
- * swiped away by accident — and this list is not decorative, it is the test
- * plan. Dismissing the sheet leaves the marker untouched and the content comes
- * back behind a badge in the top bar, quietly, instead of re-opening a modal on
- * every resume.
+ * **When the marker advances.** Opening About's update sheet marks the pending build
+ * seen and clears its navigation badge. The host saves the opened entry ids separately,
+ * so visiting a sample and returning still restores the same list. The existing Got it
+ * action also acknowledges the build.
  *
  * **Why the marker is a build, not a timestamp.** The app versions as
  * `4.31.0-main.<commit>`, so `versionName` changes on every build that ships,
@@ -126,7 +124,7 @@ object WhatsNewSeenStore {
     private const val KEY_VERSION_NAME = "seen_version_name"
     private const val KEY_ENTRY_IDS = "seen_entry_ids"
 
-    /** The last explicitly acknowledged build, or `null` on a fresh install. */
+    /** The last seen build, or `null` on a fresh install. */
     fun seen(context: Context): WhatsNewSeen? {
         val prefs = prefs(context)
         val versionName = prefs.getString(KEY_VERSION_NAME, null) ?: return null

@@ -232,10 +232,9 @@ fun RollingBallsTableDemo(onBack: () -> Unit) {
                     }
                 }
 
-                // The tray's five rubber colours (coral, azure, amber, mint, orchid), one per
-                // ball in turn, so a "Drop 5" row reads as the same handful of sweets the
-                // Balls mode rolls on its board.
-                val ballMaterials = TrayStage.RUBBER_COLORS.map { colour ->
+                // Rolling Balls owns this five-colour studio palette; Finger Drawing keeps the
+                // shared coral / azure / amber / mint / orchid paint palette.
+                val ballMaterials = TrayStage.ROLLING_RUBBER_COLORS.map { colour ->
                     rememberMaterialInstance(
                         materialLoader,
                         color = colour,

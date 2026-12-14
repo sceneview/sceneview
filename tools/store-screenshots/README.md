@@ -32,7 +32,7 @@ kinds:
 | *(default)* | caption band + the capture as a card |
 | `split` | caption band + the `snippet` code panel + the frame that code renders |
 | `ar` | the app's real AR chrome, lifted off a black-surface capture, over a generated room |
-| `banner` | Play feature graphic: promise left, art right (still drawn on the retired `gradient-hero` — to flatten, see Colours) |
+| `banner` | Play feature graphic: promise left, art right (drawn on the `gradient-hero` background) |
 
 `kind: ar` exists because an AR frame cannot be captured on hardware without a
 camera, and a generated room photo alone shows no app. `merge_ar` composites the
@@ -49,12 +49,12 @@ Play graphics README for the full recipe and for what is deliberately absent
 
 Only the DESIGN.md role table, dark column: `surface` `#11131A`,
 `surface-container` `#1D2026`, `on-surface` `#E1E2EB`, `on-surface-variant`
-`#C2C6D5`, `primary` `#ADC6FF`. No gradient, no shadowed card (DESIGN.md
-§ *Forbidden*).
+`#C2C6D5`, `primary` `#ADC6FF`. Gradients and shadows are allowed when they serve
+the frame; captions must stay legible at thumbnail size.
 
 Follow-up: `compose.py` still hard-codes the retired values (`#0d1117`,
-`#161B22`, the `syntax-*` set and the `gradient-hero` banner) and its rounded
-card. Migrating it is a code change outside the DESIGN.md rewrite.
+`#161B22`, the `syntax-*` set). Migrating them is a code change outside the DESIGN.md
+rewrite.
 
 ## `raw/` is not committed
 

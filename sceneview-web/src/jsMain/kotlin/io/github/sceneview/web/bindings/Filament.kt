@@ -335,11 +335,8 @@ external class LightManager {
 
     fun hasComponent(entity: Entity): Boolean
     fun getInstance(entity: Entity): dynamic // LightManager$Instance
-    /**
-     * Destroy the light component attached to [entity]. The component is a
-     * separately-managed native allocation — `Engine.destroyEntity` alone
-     * leaks it (#1700). Call this before destroying the entity.
-     */
+    /** Use [Engine.destroyEntity] to release the entity's light and transform components. */
+    @Deprecated("Filament.js 1.52.3 has no LightManager.destroy binding. Use Engine.destroyEntity.")
     fun destroy(entity: Entity)
     fun setPosition(instance: dynamic, value: dynamic) // float3
     fun getPosition(instance: dynamic): dynamic

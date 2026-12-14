@@ -29,6 +29,8 @@ kotlinMath = "1.8.0"
 # at runtime. See arsceneview/docs/JETPACK-XR-INTEGRATION.md for the
 # integration approach and slicing plan (issue #1738).
 jetpackXrArCore = "1.1.0-alpha02"
+jetpackXrSceneCore = "1.0.0"
+jetpackXrCompose = "1.0.0-rc01"
 
 # Filament 1.77.3 — must match the material-binary version (MATERIAL_VERSION 77)
 # of the .filamat files committed under sceneview/src/main/assets/materials/ and
@@ -97,7 +99,7 @@ filamentWebsite = "1.72.1"
 # built-in materials (0.10.0 ships Filament 1.80.1, MATERIAL_VERSION 80; 0.9.0 was 1.79.0 / 79).
 # Used only by sceneview-compose desktopMain, which loads no SceneView .filamat: a bump
 # that changes MATERIAL_VERSION needs no blob here, only a desktop-demo run.
-filamentKmp = "0.10.0"
+filamentKmp = "0.11.0"
 arCore = "1.57.0"
 
 # Networking
@@ -107,7 +109,6 @@ kotlinxSerialization = "1.13.0"
 
 # UI
 googleMaterial = "1.14.0"
-media3 = "1.11.1"
 
 # TV
 tvFoundation = "1.0.0"
@@ -150,7 +151,7 @@ mediapipeTasksVision = "0.10.26"
 # OpenCL/OpenGL accelerator that 2.1.5 bundled). 2.2.x gave `litert` and `litert-api` the same
 # namespace, which failed AGP 9's app manifest merge; `:samples:android-demo:processDebugMainManifest`
 # is the proof for any bump. `litert-gpu` must stay declared or `Backend.Gpu` loses its accelerator.
-litert = "2.3.2"
+litert = "2.4.1"
 # ONNX Runtime (MIT) — JVM tests only: the desktop artifact runs YOLOX-Tiny's ONNX export, which the
 # demo's LiteRT model was converted from, in the tests that judge the detector on photos and on real
 # scans. Not in any app: the Android artifact started a telemetry provider at every launch.
@@ -177,7 +178,7 @@ androidxTestRunner = "1.7.0"
 androidxTestRules = "1.7.0"
 androidxTestExtJunit = "1.3.0"
 androidxTestUiAutomator = "2.4.1"
-robolectric = "4.17"
+robolectric = "4.18.1"
 
 # Code Quality
 # detekt 2.0.0-alpha.0 (Sep 2025) is the first release built against Kotlin 2.x
@@ -188,7 +189,7 @@ robolectric = "4.17"
 # IMPORTANT: detekt 2.x uses NEW plugin id "dev.detekt" + NEW artifact
 # coordinates "dev.detekt:detekt-gradle-plugin" (renamed from
 # io.gitlab.arturbosch.detekt).
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.7"
 
 [libraries]
 # AndroidX Core
@@ -237,6 +238,8 @@ arcore = { group = "com.google.ar", name = "core", version.ref = "arCore" }
 # this themselves; arsceneview/ wires it as compileOnly so non-XR apps don't
 # pull it. See arsceneview/docs/JETPACK-XR-INTEGRATION.md (#1738).
 androidx-xr-arcore = { group = "androidx.xr.arcore", name = "arcore", version.ref = "jetpackXrArCore" }
+androidx-xr-scenecore = { group = "androidx.xr.scenecore", name = "scenecore", version.ref = "jetpackXrSceneCore" }
+androidx-xr-compose = { group = "androidx.xr.compose", name = "compose", version.ref = "jetpackXrCompose" }
 
 # Fuel (HTTP client)
 fuel = { group = "com.github.kittinunf.fuel", name = "fuel", version.ref = "fuel" }
@@ -257,10 +260,6 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 
 # Material
 google-material = { group = "com.google.android.material", name = "material", version.ref = "googleMaterial" }
-
-# Media
-androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
-androidx-media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
 
 # TV
 androidx-tv-foundation = { group = "androidx.tv", name = "tv-foundation", version.ref = "tvFoundation" }
@@ -302,15 +301,6 @@ androidx-test-rules = { group = "androidx.test", name = "rules", version.ref = "
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
 androidx-test-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "androidxTestUiAutomator" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
-
-# Gradle Plugins (for buildSrc / build-logic compileOnly)
-kotlin-gradlePlugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
-android-gradlePlugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
-publish-gradlePlugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "mavenPublish" }
-
-# Code Quality
-# detekt 2.x uses dev.detekt:detekt-gradle-plugin (renamed from io.gitlab.arturbosch.detekt:detekt-gradle-plugin).
-detekt-gradlePlugin = { group = "dev.detekt", name = "detekt-gradle-plugin", version.ref = "detekt" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -176,6 +176,7 @@ class DemoAnalyticsTest {
     fun `outbound links are classified by host`() {
         assertEquals(LinkTarget.GitHub, LinkTarget.of("https://github.com/sceneview/sceneview"))
         assertEquals(LinkTarget.GitHub, LinkTarget.of("https://gist.github.com/x"))
+        assertEquals(LinkTarget.Docs, LinkTarget.of("https://sceneview.dev/playground.html"))
         assertEquals(LinkTarget.Docs, LinkTarget.of("https://sceneview.github.io/playground.html"))
         assertEquals(LinkTarget.Store, LinkTarget.of("market://details?id=com.google.android.aicore"))
         assertEquals(LinkTarget.Store, LinkTarget.of("https://play.google.com/store/apps/details?id=x"))

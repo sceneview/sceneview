@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.os.SystemClock
 import android.view.MotionEvent
 import android.widget.Toast
@@ -86,6 +87,7 @@ import io.github.sceneview.demo.demos.internal.takeQualityOf
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.math.Position
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
 import kotlinx.coroutines.Dispatchers
@@ -104,8 +106,8 @@ import java.time.LocalDateTime
  * ARCore's `Session.startRecording` writes an ordinary MP4: the camera video any player can
  * show, plus the motion-sensor and camera data ARCore reads back so that
  * `ARSceneView(playbackDataset = file)` replays the session 1:1 without holding the phone up.
- * This demo also writes a track of its own into the same file — where you placed each fox —
- * which is something ARCore offers beyond ARKit, and reads it back on replay to put the foxes
+ * This demo also writes a track of its own into the same file — where you placed each shoe —
+ * which is something ARCore offers beyond ARKit, and reads it back on replay to put the shoes
  * back where they were.
  *
  * Two steps in the dock, like a camera app:
@@ -123,6 +125,7 @@ import java.time.LocalDateTime
  */
 @Composable
 fun ARRecordPlaybackDemo(onBack: () -> Unit) {
+    val recordingStrings = io.github.sceneview.demo.common.demoStrings()
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -277,8 +280,8 @@ fun ARRecordPlaybackDemo(onBack: () -> Unit) {
     val showsCamera = step == RecordingStep.Record || replaying
     val qaReplayPreview = replayFile == null && step == RecordingStep.Recordings &&
         (qa == RecordingQaState.Replaying || qa == RecordingQaState.ReplayFinished)
-    val replayTitle = replayFile?.let { formatRecordingTitle(recordingTitleOf(it.name), today) }
-        ?: formatRecordingTitle(recordingTitleOf("bundled-pixel9-sample.mp4"), today)
+    val replayTitle = replayFile?.let { formatRecordingTitle(recordingStrings, recordingTitleOf(it.name), today) }
+        ?: formatRecordingTitle(recordingStrings, recordingTitleOf("bundled-pixel9-sample.mp4"), today)
 
     DemoScaffold(
         monitorArMotionSensors = showsCamera && !replaying,
@@ -337,9 +340,9 @@ fun ARRecordPlaybackDemo(onBack: () -> Unit) {
                         elapsedMillis = if (preview) QA_REPLAY_ELAPSED_MILLIS else take.replayElapsedMillis,
                         durationMillis = if (preview) QA_DURATION_MILLIS else replayDurationMillis,
                         stats = if (preview) {
-                            liveCaptureStats(212, 1.1f, 2, 2, placementsLabel = RESTORED_LABEL)
+                            liveCaptureStats(recordingStrings, 212, 1.1f, 2, 2, placementsLabel = RESTORED_LABEL)
                         } else {
-                            liveCaptureStats(
+                            liveCaptureStats(recordingStrings,
                                 interpretation.frameCount,
                                 interpretation.trajectoryLengthMeters,
                                 interpretation.planeCount,
@@ -359,7 +362,7 @@ fun ARRecordPlaybackDemo(onBack: () -> Unit) {
                     val restored = if (replayFinished) take.restoredCount else 2
                     ReplayReportCard(
                         title = replayTitle,
-                        stats = liveCaptureStats(
+                        stats = liveCaptureStats(recordingStrings,
                             interpretation.frameCount,
                             interpretation.trajectoryLengthMeters,
                             interpretation.planeCount,
@@ -367,8 +370,8 @@ fun ARRecordPlaybackDemo(onBack: () -> Unit) {
                             placementsLabel = RESTORED_LABEL,
                         ),
                         quality = takeQualityOf(interpretation.trackedFrameCount, interpretation.frameCount),
-                        qualityLine = takeQualityLine(interpretation.trackedFrameCount, interpretation.frameCount),
-                        lostReasons = lostReasonLines(
+                        qualityLine = takeQualityLine(recordingStrings, interpretation.trackedFrameCount, interpretation.frameCount),
+                        lostReasons = lostReasonLines(recordingStrings,
                             interpretation.failureReasonFrameCounts.mapKeys { it.key.name },
                             interpretation.frameCount,
                         ),
@@ -429,6 +432,7 @@ private fun DemoBottomOverlayScope.RecordStepBottom(
     onShare: (File) -> Unit,
     onCloseSaved: () -> Unit,
 ) {
+    val recordingStrings = io.github.sceneview.demo.common.demoStrings()
     val recorderState = take.recorder.state
     val failed = recorderState == ARRecorder.State.ERROR || recorderState == ARRecorder.State.IO_ERROR
     val forced = ForcedTrackingFailure.override
@@ -440,9 +444,9 @@ private fun DemoBottomOverlayScope.RecordStepBottom(
         }
         SavedTakeCard(
             thumbnail = thumbnail,
-            summary = savedTakeSummary(lastSaved.durationMillis, lastSaved.file.length(), lastSaved.placements),
+            summary = savedTakeSummary(recordingStrings, lastSaved.durationMillis, lastSaved.file.length(), lastSaved.placements),
             quality = takeQualityOf(lastSaved.trackedFrames, lastSaved.frames),
-            qualityLine = takeQualityLine(lastSaved.trackedFrames, lastSaved.frames),
+            qualityLine = takeQualityLine(recordingStrings, lastSaved.trackedFrames, lastSaved.frames),
             onReplay = { onReplay(lastSaved.file) },
             onShare = { onShare(lastSaved.file) },
             onClose = onCloseSaved,
@@ -453,7 +457,7 @@ private fun DemoBottomOverlayScope.RecordStepBottom(
     if (!isRecording) {
         when {
             failed -> DemoStatusBanner(
-                text = recorderErrorLine(storageFailed = recorderState == ARRecorder.State.IO_ERROR),
+                text = recorderErrorLine(recordingStrings, storageFailed = recorderState == ARRecorder.State.IO_ERROR),
                 tone = DemoStatusTone.Blocked,
             )
             !tracking && take.cameraReady -> {
@@ -465,7 +469,7 @@ private fun DemoBottomOverlayScope.RecordStepBottom(
                 )
             }
             tracking -> DemoStatusBanner(
-                text = readyToRecordLine(take.anchors.size),
+                text = readyToRecordLine(recordingStrings, take.anchors.size),
                 tone = DemoStatusTone.Guidance,
             )
         }
@@ -496,11 +500,12 @@ private fun liveCaptureView(
     sizeBytes: Long,
     lostForMillis: Long,
 ): LiveCaptureView {
+    val recordingStrings = io.github.sceneview.demo.common.demoStrings()
     if (qa == RecordingQaState.Recording && take.recorder.state != ARRecorder.State.RECORDING) {
         return LiveCaptureView(
             elapsedMillis = 42_000,
             sizeBytes = 38_400_000,
-            stats = liveCaptureStats(1_204, 2.3f, 3, 2),
+            stats = liveCaptureStats(recordingStrings, 1_204, 2.3f, 3, 2),
             guidance = null,
             mayNotReplay = false,
         )
@@ -516,7 +521,7 @@ private fun liveCaptureView(
     return LiveCaptureView(
         elapsedMillis = elapsedMillis,
         sizeBytes = sizeBytes,
-        stats = liveCaptureStats(
+        stats = liveCaptureStats(recordingStrings,
             interpretation.frameCount,
             interpretation.trajectoryLengthMeters,
             interpretation.planeCount,
@@ -527,7 +532,7 @@ private fun liveCaptureView(
     )
 }
 
-/** The live or replayed AR scene: camera, surfaces, and a fox on every placement. */
+/** The live or replayed AR scene: camera, surfaces, and a shoe on every placement. */
 @Composable
 private fun TakeScene(
     take: TakeState,
@@ -582,11 +587,11 @@ private fun TakeScene(
             ),
         ) {
             take.anchors.forEach { anchor ->
-                // One model instance per fox: a Filament instance can only hang off one node.
+                // One model instance per placed subject: a Filament instance can only hang off one node.
                 key(anchor) {
-                    val fox = rememberModelInstance(modelLoader, FOX_ASSET)
+                    val subject = rememberModelInstance(modelLoader, RECORDING_SUBJECT_ASSET)
                     AnchorNode(anchor = anchor) {
-                        fox?.let { ModelNode(modelInstance = it, scaleToUnits = FOX_SIZE_METERS) }
+                        subject?.let { ModelNode(modelInstance = it, scaleToUnits = DemoSubjects.arRecordPlayback.realSizeMetres, centerOrigin = Position(y = -1f)) }
                     }
                 }
             }
@@ -766,8 +771,7 @@ private fun RecordingQaState?.opensOnRecordings(): Boolean = when (this) {
     else -> false
 }
 
-private const val FOX_ASSET = "models/khronos_fox.glb"
-private const val FOX_SIZE_METERS = 0.3f
+private val RECORDING_SUBJECT_ASSET = DemoSubjects.arRecordPlayback.assetPath
 private const val MAX_PLACE_DISTANCE = 5.0f
 private const val NANOS_PER_MILLI = 1_000_000L
 private const val REPLAY_CLOCK_STEP_MILLIS = 100L

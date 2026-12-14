@@ -12,7 +12,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from play_store_notes import release_notes  # noqa: E402
+from play_store_notes import release_notes, translated_notes  # noqa: E402
 
 
 SCRIPT = Path(__file__).with_name("play_store_notes.py")
@@ -52,6 +52,20 @@ class PlayStoreNotesTest(unittest.TestCase):
                     "Brighter steel.\nSmoother switching.",
                 )
 
+    def test_translations_next_to_the_curated_file_are_written_per_locale(self):
+        self.curated("Smoother Home.")
+        (self.source.parent / "fr-FR.txt").write_text("  Accueil plus fluide.\n", encoding="utf-8")
+        (self.source.parent / "notes.txt").write_text("not a locale", encoding="utf-8")
+        self.assertEqual(translated_notes(self.root, "4.69.7"), {"fr-FR": "Accueil plus fluide."})
+        self.run_script("4.69.7")
+        self.assertEqual((self.root / "whatsnew/whatsnew-en-US").read_text(), "Smoother Home.")
+        self.assertEqual((self.root / "whatsnew/whatsnew-fr-FR").read_text(), "Accueil plus fluide.")
+        self.assertFalse((self.root / "whatsnew/whatsnew-notes").exists())
+
+    def test_changelog_fallback_has_no_translations(self):
+        self.changelog("## v4.69.7\n- SDK internals.\n")
+        self.assertEqual(translated_notes(self.root, "4.69.7"), {})
+
     def test_snapshots_use_only_their_base_versions_notes(self):
         self.curated("Smoother material changes.")
         for version in ("4.69.7-abcd1234", "4.69.7-rc-1"):
@@ -59,6 +73,25 @@ class PlayStoreNotesTest(unittest.TestCase):
                 self.assertEqual(release_notes(self.root, version), "Smoother material changes.")
         self.changelog("## v4.69.8\n- Newer release.\n")
         self.assertEqual(release_notes(self.root, "4.69.8"), "- Newer release.")
+
+    def test_four_part_weekly_notes_precedence(self):
+        self.curated("SDK release copy.")
+        self.changelog("## v4.69.7\n- Legacy SDK copy.\n")
+        weekly = self.source.parent.parent / "4.69.7.1/en-US.txt"
+        unreleased = self.source.parent.parent / "unreleased/en-US.txt"
+        self.assertEqual(release_notes(self.root, "4.69.7.1"), "SDK release copy.")
+        unreleased.parent.mkdir()
+        unreleased.write_text("Weekly changes.")
+        self.assertEqual(release_notes(self.root, "4.69.7.1"), "Weekly changes.")
+        weekly.parent.mkdir()
+        weekly.write_text("Specific weekly copy.")
+        result = self.run_script("4.69.7.1")
+        self.assertIn(f"Play Store notes source: {weekly}", result.stdout)
+        self.assertEqual((self.root / "whatsnew/whatsnew-en-US").read_text(), "Specific weekly copy.")
+        weekly.unlink()
+        unreleased.unlink()
+        self.source.unlink()
+        self.assertEqual(release_notes(self.root, "4.69.7.1"), "- Legacy SDK copy.")
 
     def test_missing_curated_file_uses_only_exact_changelog_section(self):
         self.changelog(

@@ -425,11 +425,12 @@ class DemoInteractionTest {
         tapByDesc("Overcast"); screenshot("01b_lighting_image_overcast")
         tapByDesc("Studio"); screenshot("01c_lighting_image_studio")
         // Rotating turns the lighting only, so the control is live only once the
-        // painted sky is hidden — the dock's Sky item is what hides it.
-        tap("Sky")
+        // painted sky is hidden — the Image rig's Sky switch is what hides it (the dock's slot
+        // went to Recenter).
+        tap(context.getString(R.string.demo_lighting_sky))
         dragSlider("Environment rotation", fraction = 0.35f)
         screenshot("01d_lighting_image_rotated")
-        tap("Sky")
+        tap(context.getString(R.string.demo_lighting_sky))
 
         // ── Studio rig — key angle, intensity, colour, fill and rim ───────────
         tap("Studio")
@@ -821,7 +822,8 @@ class DemoInteractionTest {
         tap("Hero"); screenshot("60f_cameraGestures_view_hero")
 
         // Dock: Move hands the same gestures to the focused object instead of the camera,
-        // Cinematic hands the camera to the turntable, Recenter returns to the whole stage.
+        // Cinematic hands the camera to the turntable, Recenter flies back to the hero shot of
+        // whatever has focus.
         tap(context.getString(R.string.camera_gestures_action_move))
         screenshot("60g_cameraGestures_move_mode")
         orbit(pixels = 200); screenshot("60h_cameraGestures_object_dragged")
@@ -843,7 +845,7 @@ class DemoInteractionTest {
         screenshot("61b_cameraGestures_inertia_off")
 
         device.pressBack()
-        tap(context.getString(R.string.camera_gestures_action_recenter))
+        tap(context.getString(R.string.demo_recenter))
         screenshot("61c_cameraGestures_recentered")
     }
 

@@ -18,9 +18,9 @@ SceneViewSwift (iOS, macOS, visionOS), Flutter and React Native are end of life 
 ## Android dependencies
 ```kotlin
 // 3D only
-implementation("io.github.sceneview:sceneview:4.76.0")
+implementation("io.github.sceneview:sceneview:4.79.0")
 // AR (includes 3D)
-implementation("io.github.sceneview:arsceneview:4.76.0")
+implementation("io.github.sceneview:arsceneview:4.79.0")
 ```
 
 ## Critical rules
@@ -120,4 +120,4 @@ StreetscapeGeometryNode, TerrainAnchorNode, TrackableNode
 ## Full API reference
 See llms.txt at the repo root for complete API documentation.
 GitHub: https://github.com/sceneview/sceneview
-Website: https://sceneview.github.io
+Website: https://sceneview.dev

@@ -59,7 +59,19 @@ internal object HersheyFont {
         '‘', '’', 'ʼ' -> '\''
         '“', '”' -> '"'
         '–', '—', '−' -> '-'
-        ' ' -> ' '
+        ' ', ' ' -> ' '
+        'à', 'â', 'ä' -> 'a'
+        'À', 'Â', 'Ä' -> 'A'
+        'é', 'è', 'ê', 'ë' -> 'e'
+        'É', 'È', 'Ê', 'Ë' -> 'E'
+        'î', 'ï' -> 'i'
+        'Î', 'Ï' -> 'I'
+        'ô', 'ö' -> 'o'
+        'Ô', 'Ö' -> 'O'
+        'ù', 'û', 'ü' -> 'u'
+        'Ù', 'Û', 'Ü' -> 'U'
+        'ç' -> 'c'
+        'Ç' -> 'C'
         else -> c
     }
 
@@ -243,7 +255,9 @@ internal object HandwritingLayout {
     }
 
     /** Words with their emphasis flags, the `*` markers taken out. */
-    internal data class Word(val text: String, val emphasised: BooleanArray)
+    internal data class Word(val text: String, val emphasised: BooleanArray) {
+        override fun toString(): String = "Word(textLength=${text.length})"
+    }
 
     fun parse(text: String): List<Word> {
         var emphasised = false

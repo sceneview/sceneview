@@ -1,0 +1,235 @@
+name: AR on the emulator
+
+# ARCore session replay on a GitHub-hosted x86_64 emulator (KVM), graded by
+# ARReplayHarnessTest. The goal is an AR test bench that needs no phone: the
+# job is green only when ARCore really replayed the recorded session (frames,
+# a tracked plane and an anchor), never on `skipped`.
+#
+# Google's emulator recipe (developers.google.com/ar/develop/java/emulator):
+# x86/x86_64 image, API 27+, back camera `virtualscene`, and the
+# `Google_Play_Services_for_AR_*_x86_for_emulator.apk`. device-qa.yml's `ar`
+# leg booted its AVD without a back camera, so ARCore 1.57 failed session
+# creation on "Unknown camera ID 0" and every demo replayed 0 frames.
+#
+# Every AR demo of the android-demo replays (.claude/scripts/ar-demo-ids.py
+# reads them from the demo registry), split into shards that run in parallel.
+# Each demo is graded on its own checks, and its last image goes into the
+# shard's contact-sheet.png. ci.yml calls this workflow on every PR that
+# touches arsceneview or an AR sample, with `-gpu guest` only: that is the
+# mode that draws the camera feed and the models, so the model checks and the
+# board mean something. The weekly run adds swiftshader_indirect.
+
+on:
+  push:
+    branches: ['ci/ar-emulator**']
+  # Weekly: the bench must stay green on the current ARCore and emulator.
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      demos:
+        description: Demo ids to replay (comma-separated; empty = every AR demo)
+        default: ''
+      gpus:
+        description: JSON list of emulator GPU modes
+        default: '["guest"]'
+  workflow_call:
+    inputs:
+      demos:
+        description: Demo ids to replay (comma-separated; empty = every AR demo)
+        type: string
+        default: ''
+      gpus:
+        description: JSON list of emulator GPU modes
+        type: string
+        default: '["guest"]'
+      bench-smoke:
+        description: Also prove the reusable bench (ar-emulator-bench.yml)
+        type: boolean
+        default: false
+
+# Called from ci.yml, `github.workflow` is the caller's name, so the PR's
+# replay and a manual run of this workflow never cancel each other.
+concurrency:
+  group: ar-emulator-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build demo + harness APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test replay summary and verdict reporting
+        run: python3 -m unittest discover -s tools -p 'test_ar_replay_reporting.py' -v
+      # Five shards of five or six demos: each boots its own emulator (~3 min)
+      # and replays its demos at about one frame a second under `guest`.
+      - name: Plan the shards
+        id: plan
+        env:
+          DEMOS: ${{ inputs.demos }}
+        run: |
+          set -euo pipefail
+          if [ -n "$DEMOS" ]; then
+            shards=$(python3 -c 'import json,sys; print(json.dumps([{"shard": "1/1", "demos": sys.argv[1]}]))' "$DEMOS")
+          else
+            shards=$(python3 .claude/scripts/ar-demo-ids.py --shards 5)
+          fi
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+          echo "$shards" | python3 -m json.tool
+      - name: Fetch binary assets (android)
+        uses: ./.github/actions/fetch-assets
+        with:
+          scopes: android
+      - uses: ./.github/actions/setup-gradle
+      - name: Assemble
+        run: ./gradlew :samples:android-demo:assembleDebug :samples:android-demo:assembleDebugAndroidTest --console=plain
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ar-emulator-apks
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            samples/android-demo/build/outputs/apk/debug/android-demo-debug.apk
+            samples/android-demo/build/outputs/apk/androidTest/debug/android-demo-debug-androidTest.apk
+
+  replay:
+    name: Replay (API ${{ matrix.api }}, ${{ matrix.gpu }}, ${{ matrix.plan.shard }})
+    needs: build
+    runs-on: ubuntu-latest
+    # Six demos at 420 s each (ar-emulator-ci.sh) plus emulator boot and capture.
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        # API 34+ x86_64 images number the cameras 1 and 10 (no id 0), which
+        # ARCore cannot open, the same topology as the arm64 images (#2754).
+        # API 33 replays too, but ar-depth-occlusion found no plane there in
+        # two runs; API 30 passed every run.
+        # swiftshader_indirect: stable harness verdicts, no visible pixels.
+        # guest: the camera feed and the models render (visual proof), slower.
+        api: [30]
+        gpu: ${{ fromJSON(github.event_name == 'schedule' && '["swiftshader_indirect","guest"]' || inputs.gpus || '["guest"]') }}
+        plan: ${{ fromJSON(needs.build.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: |
+            .claude
+            samples/android-demo/src/debug/assets/ar-recordings
+      - uses: actions/download-artifact@v7
+        with:
+          name: ar-emulator-apks
+          path: apks-raw
+      - name: Flatten APKs
+        run: mkdir -p apks && find apks-raw -name '*.apk' -exec cp {} apks/ \; && ls -l apks
+      # Pillow for contact-sheet.png: the runner's system Python refuses pip installs (PEP 668),
+      # so the board was missing on the first runs.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Pillow for the contact sheet
+        run: python3 -m pip install --quiet pillow
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      # An infrastructure failure (AVD that never boots, camera or ARCore not
+      # ready, APK install, lost adb connection) is not an AR verdict: the
+      # replay is retried once, and if it fails the same way again the shard
+      # reports "not measured" (a warning), never red. Only a real AR verdict
+      # (crashed, failed check, nothing replayed on a ready emulator) is red.
+      # ar-emulator-ci.sh writes which one it was to ar-emulator-out/verdict.txt.
+      - name: Emulator + ARCore replay
+        id: run1
+        continue-on-error: true
+        uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          APK_DIR: apks
+          AR_MATRIX_LABEL: api-${{ matrix.api }}-${{ matrix.gpu }}-${{ matrix.plan.shard }}
+          # The fixed visual controls (ar-depth-occlusion, ar-pool) once, on the
+          # first guest shard; every demo's last image is on its shard's board.
+          # Under swiftshader_indirect a model-only failure is `skipped` with its reason.
+          AR_CONTROLS: ${{ matrix.gpu == 'guest' && startsWith(matrix.plan.shard, '1/') && '1' || '0' }}
+          AR_MODEL_CHECKS_ADVISORY: ${{ matrix.gpu == 'guest' && '0' || '1' }}
+          # sideload-arcore.sh asks the GitHub API for the latest ARCore release.
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -camera-back virtualscene -camera-front emulated -no-snapshot -noaudio -no-boot-anim -memory 6144
+          disable-animations: true
+          script: bash .claude/scripts/ar-emulator-ci.sh ar-emulator-out "${{ matrix.plan.demos }}"
+      - name: Outcome of the first attempt
+        id: kind1
+        run: |
+          kind=$(cat ar-emulator-out/verdict.txt 2>/dev/null || echo infra)
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+          echo "first attempt: $kind"
+          if [ "$kind" = infra ]; then mv ar-emulator-out ar-emulator-out-attempt1 2>/dev/null || true; fi
+      - name: Emulator + ARCore replay (retry after an infrastructure failure)
+        id: run2
+        if: steps.kind1.outputs.kind == 'infra'
+        continue-on-error: true
+        uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          APK_DIR: apks
+          AR_MATRIX_LABEL: api-${{ matrix.api }}-${{ matrix.gpu }}-${{ matrix.plan.shard }}
+          # The fixed visual controls (ar-depth-occlusion, ar-pool) once, on the
+          # first guest shard; every demo's last image is on its shard's board.
+          # Under swiftshader_indirect a model-only failure is `skipped` with its reason.
+          AR_CONTROLS: ${{ matrix.gpu == 'guest' && startsWith(matrix.plan.shard, '1/') && '1' || '0' }}
+          AR_MODEL_CHECKS_ADVISORY: ${{ matrix.gpu == 'guest' && '0' || '1' }}
+          # sideload-arcore.sh asks the GitHub API for the latest ARCore release.
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -camera-back virtualscene -camera-front emulated -no-snapshot -noaudio -no-boot-anim -memory 6144
+          disable-animations: true
+          script: bash .claude/scripts/ar-emulator-ci.sh ar-emulator-out "${{ matrix.plan.demos }}"
+      - name: AR verdict
+        run: |
+          kind=$(cat ar-emulator-out/verdict.txt 2>/dev/null || echo infra)
+          case "$kind" in
+            pass) echo "AR replay: pass" ;;
+            fail) echo "::error::AR replay failed a real check — see the job summary and contact-sheet.png"; exit 1 ;;
+            *)
+              msg="AR bench not measured: infrastructure failure twice (emulator, camera, ARCore or adb). Not an AR verdict; the weekly run re-checks."
+              echo "::warning::$msg"
+              echo "### $msg" >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
+      - name: Upload captures, video and verdict
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ar-emulator-api${{ matrix.api }}-${{ matrix.gpu }}-shard${{ strategy.job-index }}
+          retention-days: 14
+          path: |
+            ar-emulator-out/
+            ar-emulator-out-attempt1/
+          if-no-files-found: ignore
+
+  # The reusable bench, called the way ARMV or Will It Fit call it, so it is
+  # proven end to end on every run of this workflow.
+  bench-smoke:
+    name: Reusable bench (smoke)
+    needs: build
+    if: github.event_name != 'pull_request' || inputs.bench-smoke
+    uses: ./.github/workflows/ar-emulator-bench.yml
+    with:
+      apk-artifact: ar-emulator-apks
+      artifact-name: ar-emulator-bench-smoke
+      sceneview-ref: ${{ github.sha }}
+      command: bash .claude/scripts/ar-emulator-bench-smoke.sh

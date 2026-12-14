@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.common.placement
 
 import io.github.sceneview.ar.rememberHostLifecycle
+import io.github.sceneview.demo.ar.onCameraStartupTimeout
 import io.github.sceneview.demo.telemetry.AR_VIEW_SAMPLE_ID
 import io.github.sceneview.demo.telemetry.ArFunnelLog
 import io.github.sceneview.demo.telemetry.LocalSampleId
@@ -69,7 +70,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -183,11 +183,6 @@ fun TapToPlaceArSession(
     // centre (§2.3), which needs the measured size — a zero viewport searches nothing.
     var viewportSize by remember { mutableStateOf(IntSize.Zero) }
 
-    // Planes currently tracked — one invisible ShadowReceiverPlane each, so the placed
-    // object grounds with a real contact shadow (#2241 PR 5). Always on: the plane grid
-    // and its own receiver are gone (§2.6), so there is never a second coplanar receiver.
-    var trackedPlanes by remember { mutableStateOf<List<Plane>>(emptyList()) }
-
     // §2.8: the SDK's semantic AR haptics — placement, selection, the 100 % detent,
     // scale limits, an off-surface drag, tracking loss and recovery. Opt-in, one line.
     ARHapticFeedback(state.controller)
@@ -264,13 +259,9 @@ fun TapToPlaceArSession(
                     ForcedTrackingFailure.override == null
                 if (state.isTracking != tracking) state.isTracking = tracking
 
-                // Exclude subsumed (merged) planes — ARCore can keep a subsumed plane in
-                // TRACKING with a non-null `subsumedBy`; a ShadowReceiverPlane on it
-                // double-darkens the multiplicative shadow and z-fights the quad it was
-                // merged into. Change-only write (60 Hz path).
+                // Search only active planes; merged planes no longer own a surface.
                 val tracked = session.getAllTrackables(Plane::class.java)
                     .filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null }
-                if (trackedPlanes != tracked) trackedPlanes = tracked
 
                 val controller = state.controller
                 // Search only while a placement is owed: nothing is hit-tested once the
@@ -321,6 +312,10 @@ fun TapToPlaceArSession(
                     }
                     FrameEffect.NONE -> Unit
                 }
+                val searching = controller.wantsSurface && tracking &&
+                    (controller.phase == PlacementPhase.SCANNING || controller.phase == PlacementPhase.NO_SURFACE)
+                if (!searching) state.searchStartedAtMillis = null
+                else if (state.searchStartedAtMillis == null) state.searchStartedAtMillis = now
                 if (state.phase != controller.phase) state.phase = controller.phase
             },
             onARCoreAvailability = { state.arCoreAvailability = it },
@@ -391,15 +386,9 @@ fun TapToPlaceArSession(
                 }
             }
 
-            // Contact-shadow catcher per tracked plane (#2241 PR 5). The mesh renders
-            // nothing by itself (shadow_receiver.filamat, shadowMultiplier).
-            val grounded = state.phase == PlacementPhase.PLACED ||
-                state.phase == PlacementPhase.ADJUSTING
-            trackedPlanes.filter { grounded }.forEach { plane ->
-                key(plane) {
-                    ShadowReceiverPlane(plane = plane)
-                }
-            }
+            // AutoPlacementModel already draws a bounds-sized contact shadow. Plane-wide
+            // receivers also catch the long shadow of a low ARCore-estimated key light,
+            // exposing dark rectangles across the room. Keep the contact shadow alone.
 
             extraSceneContent?.invoke(this)
         }
@@ -433,6 +422,7 @@ fun BoxScope.TapToPlaceStatusOverlays(
     onViewIn3D: (() -> Unit)? = null,
     onRestartSession: (() -> Unit)? = null,
     onResetScale: () -> Unit = { state.controller.scaleTo(1f) },
+    modelHandoff: Boolean = false,
 ) {
     // The one-shot "Drag to move. Pinch to resize. Twist to turn." window opened by the
     // placement. Keyed on the placement timestamp, so a re-placement restarts it rather
@@ -471,12 +461,24 @@ fun BoxScope.TapToPlaceStatusOverlays(
     // has no affordance at all unless this one speaks. Leaving INITIALIZING cancels the
     // timer; an ARCore-unsupported device keeps the SDK's own explanation instead.
     val initializing = state.phase == PlacementPhase.INITIALIZING
-    LaunchedEffect(initializing, state.arCoreAvailability) {
+    val replaying = rememberArPlaybackDataset() != null
+    LaunchedEffect(initializing, state.arCoreAvailability, replaying) {
         if (!initializing || state.arCoreAvailability != null) return@LaunchedEffect
         delay(PLACEMENT_STARTUP_STALL_MS)
-        state.controller.cameraFailed()
+        state.controller.onCameraStartupTimeout(replaying = replaying)
         state.phase = state.controller.phase
     }
+
+    var searchElapsedMillis by remember(state.searchStartedAtMillis) { mutableStateOf(0L) }
+    LaunchedEffect(modelHandoff, state.searchStartedAtMillis) {
+        val started = state.searchStartedAtMillis ?: return@LaunchedEffect
+        if (!modelHandoff) return@LaunchedEffect
+        delay((MODEL_HANDOFF_SEARCH_PATIENCE_MS - (SystemClock.uptimeMillis() - started)).coerceAtLeast(0L))
+        searchElapsedMillis = MODEL_HANDOFF_SEARCH_PATIENCE_MS
+    }
+    val card = placementCard(state.phase, state.motionSensorSilent, modelHandoff, searchElapsedMillis)
+    val handoffSearching = modelHandoff && !state.motionSensorSilent && card == null &&
+        (state.phase == PlacementPhase.SCANNING || state.phase == PlacementPhase.NO_SURFACE)
 
     val trackingFailure = ForcedTrackingFailure.override ?: state.trackingFailureReason
     val lowLight = trackingFailure == TrackingFailureReason.INSUFFICIENT_LIGHT
@@ -492,20 +494,22 @@ fun BoxScope.TapToPlaceStatusOverlays(
     } else {
         ArGuidanceCue.NONE
     }
-    ARCoachingOverlay(
-        guidance = guidance,
-        cue = coachingCue,
-        // The overlay keeps its own 16 dp gutter off the safe area; the dock is ours to declare.
-        contentPadding = PaddingValues(bottom = LocalDemoChromeBottomInset.current),
-    )
+    // The handoff search pill owns guidance until placement or a recovery card takes over.
+    if (!handoffSearching) {
+        ARCoachingOverlay(
+            guidance = guidance,
+            cue = coachingCue,
+            // The overlay keeps its own 16 dp gutter off the safe area; the dock is ours to declare.
+            contentPadding = PaddingValues(bottom = LocalDemoChromeBottomInset.current),
+        )
+    }
     val coaching = placementCoaching(
         phase = state.phase,
         gestureHintVisible = gestureHintVisible,
         dragOffSurface = state.dragOffSurface,
         lowLight = lowLight,
-        coachingActive = coachingCue != ArGuidanceCue.NONE,
+        coachingActive = !handoffSearching && coachingCue != ArGuidanceCue.NONE,
     )
-    val card = placementCard(state.phase, state.motionSensorSilent)
 
     // ── The one bottom anchor ─────────────────────────────────────────────────────────
     //
@@ -567,6 +571,7 @@ fun BoxScope.TapToPlaceStatusOverlays(
                 onViewIn3D = onViewIn3D,
                 onRestartSession = onRestartSession,
                 onResetScale = onResetScale,
+                handoffSearching = handoffSearching,
             )
         }
     }
@@ -581,6 +586,7 @@ private fun ColumnScope.CoachStackContent(
     onViewIn3D: (() -> Unit)?,
     onRestartSession: (() -> Unit)?,
     onResetScale: () -> Unit,
+    handoffSearching: Boolean,
 ) {
     // Live resize read-out — on screen while two fingers are on the model, and for a
     // short window after (#3830) so there is something to tap back to 100 %.
@@ -617,6 +623,7 @@ private fun ColumnScope.CoachStackContent(
         text = when {
             state.modelLoading -> stringResource(R.string.ar_place_loading_model)
             state.modelError -> stringResource(R.string.ar_place_model_failed)
+            handoffSearching -> stringResource(R.string.ar_place_handoff_scanning)
             else -> coachingText(coaching)
         },
         tone = coachingTone(coaching),
@@ -752,6 +759,15 @@ internal fun PlacementActionCard(
                 onSecondary = onKeepScanning
             }
 
+            PlacementCard.STILL_LOOKING_FOR_FLOOR -> {
+                title = stringResource(R.string.ar_place_handoff_no_floor_title)
+                detail = stringResource(R.string.ar_place_handoff_no_floor_detail)
+                primary = stringResource(R.string.ar_place_handoff_keep_scanning)
+                onPrimary = onKeepScanning
+                secondary = stringResource(R.string.ar_place_handoff_view_in_3d)
+                onSecondary = onViewIn3D
+            }
+
             PlacementCard.RECOVERY_FAILED -> {
                 title = stringResource(R.string.ar_place_recovery_failed_title)
                 detail = null
@@ -808,8 +824,7 @@ internal fun PlacementActionCard(
             ) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
+                    style = MaterialTheme.typography.titleMedium,
                     color = SceneViewTokens.ArOverlay.onScrim,
                 )
                 if (detail != null) {
@@ -830,7 +845,23 @@ internal fun PlacementActionCard(
                     horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm, Alignment.End),
                     verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.xs),
                 ) {
-                    if (secondary != null && onSecondary != null) {
+                    if (secondary != null && onSecondary != null && !hasPrimary) {
+                        // The card's only way forward (Quick place has no 3D fallback): a bare
+                        // text label read as a caption on the scrim, not as the button it is.
+                        Button(
+                            onClick = onSecondary,
+                            shape = buttonShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
+                            modifier = Modifier
+                                .heightIn(min = SceneViewTokens.Layout.touchTarget)
+                                .testTag(PlacementTestTags.PLACEMENT_CARD_SECONDARY),
+                        ) {
+                            Text(secondary, style = MaterialTheme.typography.labelLarge)
+                        }
+                    } else if (secondary != null && onSecondary != null) {
                         TextButton(
                             onClick = onSecondary,
                             shape = buttonShape,
@@ -967,9 +998,6 @@ private fun PlacementScaleReadout(
                     vertical = SceneViewTokens.Space.sm,
                 ),
                 style = MaterialTheme.typography.labelLarge,
-                // The detent is worth a weight change: it is the value the gesture will
-                // pull back to, and the only one that means anything physical.
-                fontWeight = if (lastWasRealWorldSize) FontWeight.Bold else FontWeight.Medium,
             )
         }
     }

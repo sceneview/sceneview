@@ -125,15 +125,15 @@ internal class RerunReplayMedia(
     /** Photo [path] from the archive, `null` when the manifest does not index it. */
     fun decode(path: String, options: BitmapFactory.Options? = null): Bitmap? {
         val span = manifest.media[path] ?: return null
-        if (span.offset + span.length > archive.size) return null
-        return BitmapFactory.decodeByteArray(archive, span.offset, span.length, options)
+        return span.decodeIn(archive) { bytes, offset, length ->
+            BitmapFactory.decodeByteArray(bytes, offset, length, options)
+        }
     }
 
     /** Photo [path]'s encoded bytes, as the archive holds them; `null` when it does not. */
     fun bytesOf(path: String): ByteArray? {
         val span = manifest.media[path] ?: return null
-        if (span.offset + span.length > archive.size) return null
-        return archive.copyOfRange(span.offset, span.offset + span.length)
+        return span.bytesIn(archive)
     }
 }
 
@@ -177,8 +177,8 @@ internal class ReplayDenseLayer(
         fun of(manifest: ReplayManifest, archive: ByteArray): ReplayDenseLayer? {
             val dense = manifest.dense ?: return null
             val span = manifest.media[dense.path] ?: return null
-            if (span.offset + span.length > archive.size) return null
-            val cloud = SvpcCodec.decode(archive, span.offset, span.length)?.takeIf { it.count > 0 } ?: return null
+            val cloud = span.decodeIn(archive) { bytes, offset, length -> SvpcCodec.decode(bytes, offset, length) }
+                ?.takeIf { it.count > 0 } ?: return null
             return of(cloud, dense.voxelM)
         }
 

@@ -1,0 +1,2 @@
+<!-- category: Docs -->
+- **Website, docs and `llms.txt` read in American English.** British spellings in the public prose become US (`color`, `behavior`, `center`, `meter`, `gray`, `catalog`, `license`, `canceled`, `-ize`), and British words become their US equivalents (an empty apartment, a real estate agent, elevators and car trunks). Code, identifiers, URLs, quoted app labels and model credits are unchanged. A site test now refuses the most common British forms in the visible text of the site, the docs, `/docs/contributing/` and `/llms.txt`.

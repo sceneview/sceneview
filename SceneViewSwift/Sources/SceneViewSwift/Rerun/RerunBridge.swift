@@ -57,7 +57,7 @@ public final class RerunBridge: ObservableObject {
     ///
     /// `viewerUrl` is optional and only populated when a public HTTPS recording
     /// address is known. The bundled sidecar saves locally and leaves it `nil`.
-    /// Drop the `.rrd` onto https://sceneview.github.io/rerun/ to inspect it,
+    /// Drop the `.rrd` onto https://sceneview.dev/rerun/ to inspect it,
     /// or host it at a public HTTPS address ending in `.rrd` with cross-origin
     /// requests (CORS) allowed, then share a viewer link to that address.
     public struct ShareResult: Equatable {
@@ -68,15 +68,44 @@ public final class RerunBridge: ObservableObject {
         public let reason: String?
     }
 
-    private let host: String
-    private let port: UInt16
-    private let rateHz: Int
-
     /// NWConnection runs its own queue internally, but every `send` must be
     /// called from a consistent queue — we use this private one.
-    private let queue = DispatchQueue(label: "io.github.sceneview.rerun-bridge", qos: .utility)
+    private let queue: DispatchQueue
+    private let makeConnection: () -> RerunConnection?
+    private let scheduleAckTimeout: (DispatchWorkItem) -> Void
 
-    private var connection: NWConnection?
+    /// Each socket owns its inbox, listeners and deadlines. Callbacks carry only its ID,
+    /// so Network.framework retaining an old completion cannot affect a later socket.
+    private final class Generation {
+        let id = UUID()
+        let connection: RerunConnection
+        var inbox = Data()
+        var listeners: [PendingAck] = []
+        var reading = false
+
+        init(_ connection: RerunConnection) { self.connection = connection }
+
+        func close(reason: String) {
+            connection.stateUpdateHandler = nil
+            connection.cancel()
+            inbox.removeAll()
+            let pending = listeners
+            listeners.removeAll()
+            for listener in pending {
+                listener.timeout.cancel()
+                listener.callback(ShareResult(success: false, path: nil, viewerUrl: nil,
+                                              events: 0, reason: reason))
+            }
+        }
+    }
+
+    private struct PendingAck {
+        let id: UUID
+        let timeout: DispatchWorkItem
+        let callback: (ShareResult) -> Void
+    }
+
+    private var generation: Generation?
     private var lastEmitNanos: Int64 = 0
     private var _enabled: Bool = true
     private let minIntervalNanos: Int64
@@ -96,15 +125,6 @@ public final class RerunBridge: ObservableObject {
     /// either a pending publish or triggers a fresh one.
     private var eventCountPublishPending: Bool = false
 
-    /// Buffer holding partial JSON-lines received from the sidecar. The
-    /// bridge does not pretend to be a generic JSON router — it only looks
-    /// for control acknowledgments (e.g. `saved` after `save_now`).
-    private var ackInbox: Data = Data()
-
-    /// One-shot listeners waiting for the next ``RerunWireFormat/ControlAck``.
-    /// Each is removed after firing so a stale callback never re-triggers.
-    private var ackListeners: [(ShareResult) -> Void] = []
-
     /// Total number of events successfully enqueued this session. Published
     /// so a SwiftUI view can bind an overlay to it.
     @Published public private(set) var eventCount: Int = 0
@@ -119,10 +139,34 @@ public final class RerunBridge: ObservableObject {
         port: UInt16 = RerunBridge.defaultPort,
         rateHz: Int = RerunBridge.defaultRateHz
     ) {
-        self.host = host
-        self.port = port
-        self.rateHz = rateHz
+        let queue = DispatchQueue(label: "io.github.sceneview.rerun-bridge", qos: .utility)
+        self.queue = queue
         self.minIntervalNanos = rateHz <= 0 ? 0 : Int64(1_000_000_000 / rateHz)
+        self.makeConnection = {
+            guard let nwPort = NWEndpoint.Port(rawValue: port) else { return nil }
+            return RerunTCPConnection(NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp))
+        }
+        self.scheduleAckTimeout = { work in
+            queue.asyncAfter(deadline: .now() + 30, execute: work)
+        }
+    }
+
+    /// Internal transport and clock injection; tests exercise the production lifecycle.
+    internal init(
+        rateHz: Int = RerunBridge.defaultRateHz,
+        queue: DispatchQueue,
+        makeConnection: @escaping () -> RerunConnection?,
+        scheduleAckTimeout: @escaping (DispatchWorkItem) -> Void
+    ) {
+        self.queue = queue
+        self.makeConnection = makeConnection
+        self.scheduleAckTimeout = scheduleAckTimeout
+        self.minIntervalNanos = rateHz <= 0 ? 0 : Int64(1_000_000_000 / rateHz)
+    }
+
+    deinit {
+        let previous = generation
+        queue.async { previous?.close(reason: "bridge has been deallocated") }
     }
 
     // MARK: - Connection lifecycle
@@ -140,39 +184,62 @@ public final class RerunBridge: ObservableObject {
     public func connect() {
         queue.async { [weak self] in
             guard let self = self else { return }
-            if let existing = self.connection,
-               existing.state == .ready || existing.state == .preparing {
-                return
-            }
-            guard let nwPort = NWEndpoint.Port(rawValue: self.port) else { return }
-            let nwHost = NWEndpoint.Host(self.host)
-            let conn = NWConnection(host: nwHost, port: nwPort, using: .tcp)
-            conn.stateUpdateHandler = { [weak self] state in
-                switch state {
-                case .ready:
-                    self?.startReadLoop()
-                    DispatchQueue.main.async { self?.isConnected = true }
-                case .failed(let err):
-                    NSLog("[RerunBridge] failed: \(err.localizedDescription)")
-                    DispatchQueue.main.async { self?.isConnected = false }
-                case .cancelled:
-                    NSLog("[RerunBridge] cancelled")
-                    DispatchQueue.main.async { self?.isConnected = false }
+            // A waiting socket is still connecting: only terminal states may be replaced.
+            if let current = self.generation {
+                switch current.connection.state {
+                case .failed, .cancelled:
+                    self.closeGeneration(current.id, reason: "connection replaced")
                 default:
-                    break
+                    return
                 }
             }
-            conn.start(queue: self.queue)
-            self.connection = conn
+            guard let connection = self.makeConnection() else { return }
+            let current = Generation(connection)
+            let id = current.id
+            self.generation = current
+            connection.stateUpdateHandler = { [weak self] state in
+                self?.queue.async { [weak self] in
+                    guard let self, let current = self.generation, current.id == id else { return }
+                    switch state {
+                    case .ready:
+                        if !current.reading {
+                            current.reading = true
+                            self.startReadLoop(id)
+                        }
+                        self.publishConnected(true)
+                    case .waiting:
+                        self.publishConnected(false)
+                    case .failed(let error):
+                        self.closeGeneration(id, reason: "connection failed: \(error.localizedDescription)")
+                    case .cancelled:
+                        self.closeGeneration(id, reason: "connection cancelled")
+                    default:
+                        break
+                    }
+                }
+            }
+            connection.start(queue: self.queue)
         }
     }
 
-    /// Cancel the connection. Safe to call multiple times.
+    /// Cancel the connection and fail all pending share requests. Safe to call multiple times.
     public func disconnect() {
         queue.async { [weak self] in
-            self?.connection?.cancel()
-            self?.connection = nil
+            guard let self, let id = self.generation?.id else { return }
+            self.closeGeneration(id, reason: "bridge disconnected")
         }
+    }
+
+    /// All terminal paths converge here on the serial I/O queue, before callbacks run.
+    private func closeGeneration(_ id: UUID, reason: String) {
+        guard let current = generation, current.id == id else { return }
+        generation = nil
+        publishConnected(false)
+        current.close(reason: reason)
+    }
+
+    private func publishConnected(_ connected: Bool) {
+        DispatchQueue.main.async { [weak self] in self?.isConnected = connected }
     }
 
     /// Toggle the bridge at runtime. When `false`, every `log*` call is a
@@ -270,6 +337,8 @@ public final class RerunBridge: ObservableObject {
     /// `callback` fires on the bridge's I/O queue — marshal to the main
     /// queue (e.g. via `DispatchQueue.main.async`) before touching UI state.
     ///
+    /// Pending requests fail on disconnect, socket failure, or after 30 seconds without
+    /// an acknowledgment. A timeout closes the socket to preserve reply ordering.
     /// Mirrors `RerunBridge.requestSaveAndShare` in the Kotlin bridge.
     public func requestSaveAndShare(_ callback: @escaping (ShareResult) -> Void) {
         queue.async { [weak self] in
@@ -278,81 +347,67 @@ public final class RerunBridge: ObservableObject {
                                      reason: "bridge has been deallocated"))
                 return
             }
-            guard let conn = self.connection,
-                  conn.state == .ready || conn.state == .preparing else {
+            guard let current = self.generation,
+                  current.connection.state == .ready || current.connection.state == .preparing else {
                 callback(ShareResult(success: false, path: nil, viewerUrl: nil, events: 0,
                                      reason: "bridge not connected — call connect() first"))
                 return
             }
-            // One-shot listener; the read loop pops it when the next ack arrives.
-            self.ackListeners.append(callback)
-            let line = RerunWireFormat.controlSaveNow()
-            conn.send(content: Data(line.utf8), completion: .contentProcessed { error in
-                if let error = error {
-                    NSLog("[RerunBridge] control write failed: \(error.localizedDescription)")
-                    self.queue.async {
-                        // Pop the listener we just added — a write failure
-                        // means the sidecar will never reply on this socket.
-                        if let i = self.ackListeners.firstIndex(where: { _ in true }) {
-                            let cb = self.ackListeners.remove(at: i)
-                            cb(ShareResult(success: false, path: nil, viewerUrl: nil, events: 0,
-                                           reason: "control write failed: \(error.localizedDescription)"))
-                        }
-                    }
+            let generationID = current.id
+            let requestID = UUID()
+            let timeout = DispatchWorkItem { [weak self] in
+                guard let self, let active = self.generation, active.id == generationID,
+                      active.listeners.contains(where: { $0.id == requestID }) else { return }
+                // ACKs have no request ID. Keeping this socket after a timeout could
+                // deliver its late reply to the next request, so close the whole generation.
+                self.closeGeneration(generationID, reason: "save acknowledgment timed out")
+            }
+            current.listeners.append(PendingAck(id: requestID, timeout: timeout, callback: callback))
+            self.scheduleAckTimeout(timeout)
+            current.connection.send(Data(RerunWireFormat.controlSaveNow().utf8)) { [weak self] error in
+                self?.queue.async { [weak self] in
+                    guard let error else { return }
+                    self?.closeGeneration(generationID,
+                                          reason: "control write failed: \(error.localizedDescription)")
                 }
-            })
+            }
         }
     }
 
     // MARK: - Read loop (for control acks)
-    //
-    // The Python sidecar replies to control commands by writing a single
-    // JSON-lines string back on the same socket. We don't try to be a
-    // general-purpose receive router — this loop only fires registered
-    // ``ackListeners`` when it parses a known acknowledgment.
 
-    private func startReadLoop() {
-        guard let conn = connection else { return }
-        conn.receive(minimumIncompleteLength: 1, maximumLength: 65536) { [weak self] data, _, isComplete, error in
-            guard let self = self else { return }
-            if let data = data, !data.isEmpty {
-                self.ackInbox.append(data)
-                self.drainAckInbox()
-            }
-            if let error = error {
-                NSLog("[RerunBridge] read failed: \(error.localizedDescription)")
-                return
-            }
-            if !isComplete {
-                self.startReadLoop()
+    private func startReadLoop(_ id: UUID) {
+        guard let current = generation, current.id == id else { return }
+        current.connection.receive { [weak self] data, isComplete, error in
+            self?.queue.async { [weak self] in
+                guard let self, let current = self.generation, current.id == id else { return }
+                if let data, !data.isEmpty {
+                    current.inbox.append(data)
+                    self.drainAckInbox(current)
+                }
+                if let error {
+                    self.closeGeneration(id, reason: "read failed: \(error.localizedDescription)")
+                } else if isComplete {
+                    self.closeGeneration(id, reason: "sidecar closed the connection")
+                } else {
+                    self.startReadLoop(id)
+                }
             }
         }
     }
 
-    /// Splits ``ackInbox`` on newline, parses each line as a control ack,
-    /// and fires + removes the next-in-line listener. Lines that aren't
-    /// acks are silently dropped (the sidecar shouldn't be sending them
-    /// today, but ignoring them is forward-compatible).
-    private func drainAckInbox() {
-        while let nl = ackInbox.firstIndex(of: 0x0A) {
-            let lineData = ackInbox.subdata(in: ackInbox.startIndex..<nl)
-            ackInbox.removeSubrange(ackInbox.startIndex...nl)
+    /// ACKs and listeners share FIFO order within one connection only.
+    private func drainAckInbox(_ current: Generation) {
+        while let nl = current.inbox.firstIndex(of: 0x0A) {
+            let lineData = current.inbox.subdata(in: current.inbox.startIndex..<nl)
+            current.inbox.removeSubrange(current.inbox.startIndex...nl)
             guard let line = String(data: lineData, encoding: .utf8),
-                  !line.isEmpty,
-                  let ack = RerunWireFormat.parseControlAck(line) else {
-                continue
-            }
-            let result = ShareResult(
-                success: ack.success,
-                path: ack.path,
-                viewerUrl: ack.viewerUrl,
-                events: ack.events,
-                reason: ack.reason
-            )
-            if !ackListeners.isEmpty {
-                let cb = ackListeners.removeFirst()
-                cb(result)
-            }
+                  let ack = RerunWireFormat.parseControlAck(line),
+                  !current.listeners.isEmpty else { continue }
+            let listener = current.listeners.removeFirst()
+            listener.timeout.cancel()
+            listener.callback(ShareResult(success: ack.success, path: ack.path,
+                                          viewerUrl: ack.viewerUrl, events: ack.events, reason: ack.reason))
         }
     }
 
@@ -372,23 +427,20 @@ public final class RerunBridge: ObservableObject {
     /// bridge's private queue so we never hit NWConnection from two threads.
     private func send(_ line: String) {
         queue.async { [weak self] in
-            guard let self = self, let conn = self.connection else { return }
-            guard conn.state == .ready || conn.state == .preparing else { return }
-            let data = Data(line.utf8)
-            conn.send(
-                content: data,
-                completion: .contentProcessed { [weak self] error in
-                    // `contentProcessed` fires on the connection's queue,
-                    // which is `self.queue` (see `conn.start(queue:)`), so
-                    // touching `sentCount` here needs no extra hop.
-                    if let error = error {
-                        NSLog("[RerunBridge] send failed: \(error.localizedDescription)")
-                        return
+            guard let self, let current = self.generation else { return }
+            let connection = current.connection
+            guard connection.state == .ready || connection.state == .preparing else { return }
+            let id = current.id
+            connection.send(Data(line.utf8)) { [weak self] error in
+                self?.queue.async { [weak self] in
+                    guard let self, self.generation?.id == id else { return }
+                    if let error {
+                        self.closeGeneration(id, reason: "send failed: \(error.localizedDescription)")
+                    } else {
+                        self.recordSent()
                     }
-                    guard let self = self else { return }
-                    self.recordSent()
                 }
-            )
+            }
         }
     }
 
@@ -446,6 +498,36 @@ public final class RerunBridge: ObservableObject {
         queue.async { [weak self] in
             guard let self = self else { return }
             for _ in 0..<count { self.recordSent() }
+        }
+    }
+}
+
+/// Internal seam around Network.framework; callbacks are serialized again by the bridge.
+internal protocol RerunConnection: AnyObject {
+    var state: NWConnection.State { get }
+    var stateUpdateHandler: ((NWConnection.State) -> Void)? { get set }
+    func start(queue: DispatchQueue)
+    func cancel()
+    func send(_ data: Data, completion: @escaping (NWError?) -> Void)
+    func receive(completion: @escaping (Data?, Bool, NWError?) -> Void)
+}
+
+private final class RerunTCPConnection: RerunConnection {
+    private let connection: NWConnection
+    init(_ connection: NWConnection) { self.connection = connection }
+    var state: NWConnection.State { connection.state }
+    var stateUpdateHandler: ((NWConnection.State) -> Void)? {
+        get { connection.stateUpdateHandler }
+        set { connection.stateUpdateHandler = newValue }
+    }
+    func start(queue: DispatchQueue) { connection.start(queue: queue) }
+    func cancel() { connection.cancel() }
+    func send(_ data: Data, completion: @escaping (NWError?) -> Void) {
+        connection.send(content: data, completion: .contentProcessed(completion))
+    }
+    func receive(completion: @escaping (Data?, Bool, NWError?) -> Void) {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, done, error in
+            completion(data, done, error)
         }
     }
 }

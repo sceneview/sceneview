@@ -47,7 +47,19 @@ object SplatParser {
      *
      * @throws SplatParseException on a non-SPZ input, an unsupported version, or truncation.
      */
-    fun fromSpz(bytes: ByteArray): SplatCloud = wrap("SPZ") { SpzParser.parse(bytes) }
+    fun fromSpz(bytes: ByteArray): SplatCloud = fromSpz(bytes, SpzParser.DEFAULT_MAX_DECODED_BYTES)
+
+    /**
+     * [fromSpz] with an explicit memory budget. SPZ is compressed, so a small file can declare a
+     * huge cloud: a file whose decode would allocate more than [maxDecodedBytes] (decompressed
+     * streams plus the decoded arrays, on top of [bytes] itself) is refused with a
+     * [SplatParseException] *before* the allocation, instead of exhausting the heap. The
+     * one-argument overload uses 1 GiB; pass a budget sized to your heap on constrained targets.
+     *
+     * @throws SplatParseException as [fromSpz], and when the decode would exceed [maxDecodedBytes].
+     */
+    fun fromSpz(bytes: ByteArray, maxDecodedBytes: Long): SplatCloud =
+        wrap("SPZ") { SpzParser.parse(bytes, maxDecodedBytes) }
 
     /**
      * Parse a splat file of unknown type, sniffing the format from its leading bytes:
@@ -57,10 +69,19 @@ object SplatParser {
      *
      * @throws SplatParseException if the format is not recognized, or parsing fails.
      */
-    fun parse(bytes: ByteArray): SplatCloud = when {
+    fun parse(bytes: ByteArray): SplatCloud = parse(bytes, SpzParser.DEFAULT_MAX_DECODED_BYTES)
+
+    /**
+     * [parse] with an explicit memory budget for the compressed SPZ formats: see the two-argument
+     * [fromSpz]. PLY is not compressed, so its decode is proportional to the size of [bytes] and
+     * the budget does not apply to it.
+     *
+     * @throws SplatParseException as [parse], and when an SPZ decode would exceed [maxDecodedBytes].
+     */
+    fun parse(bytes: ByteArray, maxDecodedBytes: Long): SplatCloud = when {
         looksLikePly(bytes) -> fromPly(bytes)
-        looksLikeGzip(bytes) -> fromSpz(bytes)
-        looksLikeNgsp(bytes) -> fromSpz(bytes)
+        looksLikeGzip(bytes) -> fromSpz(bytes, maxDecodedBytes)
+        looksLikeNgsp(bytes) -> fromSpz(bytes, maxDecodedBytes)
         else -> splatError(
             "Unrecognized splat format: not PLY (\"ply\") and not SPZ (gzip magic 0x1F8B or \"NGSP\")"
         )

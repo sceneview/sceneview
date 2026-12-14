@@ -1,6 +1,6 @@
 # Privacy Policy — sceneview-mcp
 
-**Last updated:** April 8, 2026
+**Last updated:** November 30, 2026
 
 ## Summary
 
@@ -14,7 +14,7 @@ Service is free: there is no account, no subscription and no billing.
 - **No personal data collected** — We do not collect names, email addresses, IP addresses, or any other personally identifiable information.
 - **No cookies** — The Service does not use cookies of any kind.
 - **No behavioral tracking** — No fingerprinting or cross-session tracking.
-- **No request logging** — Tool arguments, results, and prompt content are never logged or transmitted.
+- **No request logging** — Tool arguments, results, and prompt content are never logged, and never transmitted to SceneView. The one exception to "never transmitted" is `generate_3d_model`, which sends your prompt or image URL to the generation provider you chose — see "Third-Party Services" below.
 - **Anonymous telemetry** — sceneview-mcp sends an anonymous, opt-out telemetry ping on the MCP handshake and on each tool call. See the "Telemetry" section below for what's collected and how to opt out.
 
 ### Telemetry
@@ -76,9 +76,12 @@ Telemetry is also automatically skipped when `CI=true` is set (continuous-integr
 | Service | Purpose | Data Sent |
 |---|---|---|
 | **GitHub public API** | Fetch open issues for `sceneview://known-issues` | None (public API, no auth) |
+| **Tripo AI**, **Runware** (TRELLIS.2) or **Meshy** — only the one selected | Generate a 3D model for `generate_3d_model` | Your text prompt or image URL, the quality tier, and your own API key for that provider |
 
 - GitHub API results are cached in-memory for 10 minutes
 - The cache is discarded when the process ends
+- `generate_3d_model` contacts a generation provider only when you call it with that provider's key set (`TRIPO_API_KEY`, `RUNWARE_API_KEY` or `MESHY_API_KEY`). The request goes from the MCP server process straight to that provider, never through SceneView, and only to the one provider used for that call.
+- What the provider does with your prompt, image and generated model is governed by its own privacy policy and terms, under your account with it.
 
 ### GDPR Compliance
 

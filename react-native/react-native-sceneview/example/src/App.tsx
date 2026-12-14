@@ -30,7 +30,7 @@ const MODELS: ModelEntry[] = [
     // Motorcycle Helmet by sayedgamal655, CC-BY 4.0.
     label: "Motorcycle Helmet",
     node: {
-      src: "https://sceneview.github.io/models/platforms/moto_helmet_v2.glb",
+      src: "https://sceneview.dev/models/platforms/moto_helmet_v2.glb",
       position: [0, 0, -2],
       scale: [1, 1, 1],
     },

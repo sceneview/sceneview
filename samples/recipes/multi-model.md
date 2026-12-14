@@ -80,7 +80,7 @@ SceneView { root in
 
 ```html
 <canvas id="canvas" style="width:100%;height:100vh"></canvas>
-<script src="https://sceneview.github.io/js/filament/filament.js"></script>
+<script src="https://sceneview.dev/js/filament/filament.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.18.0/sceneview-web.js"></script>
 <script>
   // Load several models into one viewer sequentially

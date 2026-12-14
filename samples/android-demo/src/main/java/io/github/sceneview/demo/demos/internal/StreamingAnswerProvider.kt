@@ -12,9 +12,30 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 internal sealed interface AnswerChunk {
-    data class Text(val delta: String) : AnswerChunk
-    data class Done(val doodle: Doodle, val emphasis: String) : AnswerChunk
-    data class Failed(val reason: String) : AnswerChunk
+    data class Text(val delta: String) : AnswerChunk {
+        override fun toString(): String = "Text(deltaLength=${delta.length})"
+    }
+
+    data class Done(val doodle: Doodle, val emphasis: String) : AnswerChunk {
+        override fun toString(): String = "Done(doodle=$doodle, emphasisLength=${emphasis.length})"
+    }
+
+    /**
+     * @param code The proxy's stable machine code, when it sends one: [BUDGET_EXHAUSTED] or
+     *             [BUDGET_UNAVAILABLE] once the shared daily or monthly ceiling is hit.
+     * @param retryAfterSeconds How long the proxy asks the phone to wait (a 429), when it says.
+     */
+    data class Failed(val reason: String, val code: String? = null, val retryAfterSeconds: Long? = null) : AnswerChunk {
+        /** The live service is out of questions for now; the offline answer still plays. */
+        val budget: Boolean get() = code == BUDGET_EXHAUSTED || code == BUDGET_UNAVAILABLE
+
+        override fun toString(): String = "Failed(code=$code)"
+
+        companion object {
+            const val BUDGET_EXHAUSTED = "budget_exhausted"
+            const val BUDGET_UNAVAILABLE = "budget_unavailable"
+        }
+    }
 }
 
 internal fun interface StreamingAnswerProvider {
@@ -36,7 +57,7 @@ internal fun interface StreamingAnswerProvider {
 
 /** Keeps the offline/default answer on exactly the same rendering path as a live answer. */
 internal class ScriptedStreamingAnswerProvider(
-    private val provider: AnswerProvider = ScriptedAnswerProvider,
+    private val provider: AnswerProvider,
     private val wordDelayMillis: Long = 180L,
 ) : StreamingAnswerProvider {
     override fun stream(question: String, context: AskContext): Flow<AnswerChunk> = flow {
@@ -61,7 +82,7 @@ internal class ScriptedStreamingAnswerProvider(
  */
 internal class FallbackStreamingAnswerProvider(
     private val primary: StreamingAnswerProvider,
-    private val fallback: StreamingAnswerProvider = ScriptedStreamingAnswerProvider(),
+    private val fallback: StreamingAnswerProvider,
     private val startupTimeoutMillis: Long = 2_500L,
     private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000L },
 ) : StreamingAnswerProvider {
@@ -120,7 +141,8 @@ internal class FallbackStreamingAnswerProvider(
                         }
                         is AnswerChunk.Failed -> {
                             emit(chunk)
-                            useFallback = !hasText || (started?.let { nowMillis() - it } ?: 0L) <= startupTimeoutMillis
+                            useFallback = !isAskQuotaFailure(chunk.reason) &&
+                                (!hasText || (started?.let { nowMillis() - it } ?: 0L) <= startupTimeoutMillis)
                             break
                         }
                     }

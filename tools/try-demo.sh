@@ -42,7 +42,7 @@ RESET='\033[0m'
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 DEMO_MODULE=":samples:android-demo"
 # Two ids, one per mode. `--download` installs the GitHub Release APK, which
-# build-apks.yml builds with `-PdemoPlainDebug=true`: the plain public demo,
+# build-apks.yml builds as a release APK: the plain public demo,
 # DEMO_PKG. A local build is a debug build without that flag, which installs as
 # its own app next to the Play Store one (`applicationIdSuffix ".qa"`):
 # DEMO_DEBUG_PKG. Either way the activity class keeps the demo namespace, so it

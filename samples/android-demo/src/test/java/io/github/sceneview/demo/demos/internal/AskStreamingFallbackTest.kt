@@ -18,6 +18,19 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AskStreamingFallbackTest {
+    @Test fun `quota failure stays terminal and preserves its retry delay without a scripted answer`() = runTest {
+        var fallbackCalled = false
+        val quota = AnswerChunk.Failed("Ask proxy returned HTTP 429", retryAfterSeconds = 3600)
+        val primary = StreamingAnswerProvider { _, _ -> flow { emit(quota) } }
+        val fallback = StreamingAnswerProvider { _, _ ->
+            fallbackCalled = true
+            flow { emit(AnswerChunk.Text("This must not be written")) }
+        }
+        val chunks = FallbackStreamingAnswerProvider(primary, fallback).stream("Hello", AskContext()).toList()
+        assertEquals(listOf(quota), chunks)
+        assertFalse(fallbackCalled)
+    }
+
     private val context = AskContext()
     private val fallback = StreamingAnswerProvider { _, _ -> flow {
         emit(AnswerChunk.Text("Script. "))
@@ -129,5 +142,21 @@ class AskStreamingFallbackTest {
         assertEquals(null, failure)
         assertTrue(drewBeforeDone)
         assertTrue(finalTime >= finalInk!!.totalSeconds)
+    }
+
+    @Test fun `a spent budget is reported and the offline answer still plays`() = runTest {
+        val spent = AnswerChunk.Failed("Live question limit reached.", AnswerChunk.Failed.BUDGET_EXHAUSTED)
+        val primary = StreamingAnswerProvider { _, _ -> flow { emit(spent) } }
+        val provider = FallbackStreamingAnswerProvider(primary, fallback, nowMillis = { testScheduler.currentTime })
+        assertEquals(listOf(spent, AnswerChunk.Text("Script. "), AnswerChunk.Done(Doodle.None, "")),
+            provider.stream("Hello", context).toList())
+        val seen = mutableListOf<AnswerChunk.Failed>()
+        val failure = playAskStream(provider, "Hello", context, onFrame = { _, _ -> }, nextFrameNanos = {
+            delay(16)
+            testScheduler.currentTime * 1_000_000L
+        }, onFailure = { seen += it })
+        assertEquals(null, failure)
+        assertEquals(listOf(spent), seen)
+        assertTrue(seen.single().budget)
     }
 }

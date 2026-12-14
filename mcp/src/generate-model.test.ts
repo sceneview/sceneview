@@ -53,12 +53,15 @@ const POLL_SUCCESS = {
 
 let originalKey: string | undefined;
 let originalRunwareKey: string | undefined;
+let originalMeshyKey: string | undefined;
 
 beforeEach(() => {
   originalKey = process.env[API_KEY_ENV];
   originalRunwareKey = process.env.RUNWARE_API_KEY;
+  originalMeshyKey = process.env.MESHY_API_KEY;
   delete process.env[API_KEY_ENV];
   delete process.env.RUNWARE_API_KEY;
+  delete process.env.MESHY_API_KEY;
 });
 
 afterEach(() => {
@@ -73,6 +76,11 @@ afterEach(() => {
     delete process.env.RUNWARE_API_KEY;
   } else {
     process.env.RUNWARE_API_KEY = originalRunwareKey;
+  }
+  if (originalMeshyKey === undefined) {
+    delete process.env.MESHY_API_KEY;
+  } else {
+    process.env.MESHY_API_KEY = originalMeshyKey;
   }
 });
 

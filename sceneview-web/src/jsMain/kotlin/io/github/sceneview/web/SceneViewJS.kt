@@ -71,8 +71,10 @@ class SceneViewJS {
     }
 
     /**
-     * Load a glTF/GLB model from a URL.
-     * Returns a Promise that resolves with the URL when loaded.
+     * Load a glTF, GLB or 3MF model from a URL. For 3MF, the web loader accepts an
+     * uncompressed model part of up to 128 MiB, regardless of the downloaded archive size.
+     * Returns a Promise that resolves with the URL when loaded, or rejects on
+     * fetch/parse/resource failure, replacement or viewer disposal.
      */
     @JsName("loadModel")
     fun loadModel(url: String): Promise<String> {
@@ -82,7 +84,7 @@ class SceneViewJS {
                 // `onLoaded` is named: `loadModel` now has trailing `autoAnimate`
                 // / `scale` params (#2432), so a trailing-lambda would bind to the
                 // wrong parameter.
-                sv.loadModel(url, onLoaded = { resolve(url) })
+                sv.loadModelInternal(url, onLoaded = { resolve(url) }, onError = { reject(it) })
             } catch (e: Throwable) {
                 reject(e)
             }
@@ -167,6 +169,12 @@ class SceneViewJS {
         _sceneView?.startRendering()
     }
 
+    /** Request a repaint on the next render-loop tick. Repeated requests coalesce. */
+    @JsName("requestRender")
+    fun requestRender() {
+        _sceneView?.requestRender()
+    }
+
     /**
      * Stop the render loop.
      */
@@ -225,12 +233,7 @@ class SceneViewJS {
      */
     @JsName("setAutoCenterContent")
     fun setAutoCenterContent(enabled: Boolean) {
-        _sceneView?.let {
-            it.autoCenterContent = enabled
-            // Toggling the framing policy may change what the next frame shows —
-            // repaint so an idle scene reflects it (#2332).
-            it.requestRender()
-        }
+        _sceneView?.autoCenterContent = enabled
     }
 
     // --- Node scene-graph (#2024 slice 3 / P4) -----------------------------
@@ -258,7 +261,8 @@ class SceneViewJS {
     /**
      * Loads a glTF/GLB model and returns a Promise that resolves with a
      * [NodeHandle] once the model has finished loading — the JS mirror of
-     * `SceneView.addModelNode(url)`. Rejects if the viewer is uninitialised.
+     * `SceneView.addModelNode(url)`. Rejects on load failure, node destruction,
+     * viewer disposal, or if the viewer is uninitialised.
      *
      * Resolving on load (rather than immediately) keeps the JS contract simple:
      * the handle is usable the moment the caller gets it, with its content
@@ -280,7 +284,11 @@ class SceneViewJS {
                 // pivot; it is assigned synchronously (before any async load can
                 // complete), so `pivot` is always non-null when `onLoaded` runs.
                 var pivot: io.github.sceneview.web.nodes.ModelNode? = null
-                pivot = sv.addModelNode(url, onLoaded = { resolve(handleFor(pivot!!)) })
+                pivot = sv.addModelNodeInternal(
+                    url,
+                    onLoaded = { resolve(handleFor(pivot!!)) },
+                    onError = { reject(it) },
+                )
             } catch (e: Throwable) {
                 reject(e)
             }
@@ -419,4 +427,4 @@ class SceneViewJS {
  * Gradle `buildConfig` plugin, so this literal is the single source of truth for the JS surface.
  * Bump it together with every other version location (see CLAUDE.md "Version Location Map").
  */
-const val SCENEVIEW_VERSION = "4.76.0"
+const val SCENEVIEW_VERSION = "4.79.0"

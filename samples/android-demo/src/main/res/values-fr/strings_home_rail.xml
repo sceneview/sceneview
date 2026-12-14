@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="home_all_demos">
+        <item quantity="one">La %d démo ›</item>
+        <item quantity="other">Les %d démos ›</item>
+    </plurals>
+    <plurals name="home_rail_explore">
+        <item quantity="one">%d DÉMO À EXPLORER</item>
+        <item quantity="other">%d DÉMOS À EXPLORER</item>
+    </plurals>
+    <plurals name="home_rail_more">
+        <item quantity="one">+%d autre démo ›</item>
+        <item quantity="other">+%d autres démos ›</item>
+    </plurals>
+    <string name="home_rail_browse">Tout le catalogue ›</string>
+    <string name="home_rail_cosmos_subtitle">60 000 étoiles et saut</string>
+    <string name="home_rail_materials_subtitle">Métal et verre PBR</string>
+    <string name="home_rail_physics_subtitle">Corps et impulsions</string>
+    <string name="home_rail_ai_subtitle">Du texte ou d’une photo à la 3D</string>
+    <string name="home_rail_lighting_subtitle">Studio HDR et IBL</string>
+    <string name="home_dock_anim">Anim.</string>
+</resources>

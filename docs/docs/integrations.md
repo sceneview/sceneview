@@ -1,3 +1,7 @@
+---
+description: "Use SceneView with the rest of your Android app stack: Compose Navigation, Material 3, ViewModel, Hilt, ARCore cloud features (Cloud Anchors, Geospatial, Streetscape) and Room."
+---
+
 # Integrations
 
 How to use SceneView with the rest of your Android app stack.
@@ -38,8 +42,7 @@ fun ProductViewerScreen(productId: String) {
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator()
+        modelLoader = modelLoader
     ) {
         model?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }
     }
@@ -47,7 +50,7 @@ fun ProductViewerScreen(productId: String) {
 ```
 
 !!! tip "Engine lifecycle"
-    Each `rememberEngine()` call creates a new Filament engine. If you navigate between multiple 3D screens frequently, consider sharing the engine via a ViewModel or CompositionLocal to avoid repeated initialization.
+    With default factories, `rememberEngine()` acquires a process-wide shared Filament engine and keeps it alive across screen transitions (only passing a custom `eglContextCreator` or `engineCreator` creates a separate engine). Use a `CompositionLocal` if you want to share a custom engine or loaders across destinations.
 
 ### Shared engine across destinations
 
@@ -91,8 +94,7 @@ fun ProductCard(product: Product) {
         Column {
             // 3D viewer as the card hero
             SceneView(
-                modifier = Modifier.fillMaxWidth().height(250.dp),
-                cameraManipulator = rememberCameraManipulator()
+                modifier = Modifier.fillMaxWidth().height(250.dp)
             ) {
                 rememberModelInstance(modelLoader, product.modelPath)?.let {
                     ModelNode(modelInstance = it, scaleToUnits = 1.0f)
@@ -113,6 +115,8 @@ fun ProductCard(product: Product) {
 ```
 
 ### Bottom sheet with AR
+
+Put a Material 3 modal bottom sheet over the AR scene for settings or a model picker:
 
 ```kotlin
 @OptIn(ExperimentalMaterial3Api::class)
@@ -171,19 +175,19 @@ class SceneViewModel : ViewModel() {
 
 @Composable
 fun SceneScreen(viewModel: SceneViewModel = viewModel()) {
-    val model = rememberModelInstance(modelLoader, "models/${viewModel.selectedModel}.glb")
-
     SceneView(modifier = Modifier.fillMaxSize()) {
+        val model = rememberModelInstance(modelLoader, "models/${viewModel.selectedModel}.glb")
         model?.let {
             ModelNode(
                 modelInstance = it,
                 scaleToUnits = 1.0f,
-                autoAnimate = viewModel.isAnimating
+                autoAnimate = false,
+                animationName = if (viewModel.isAnimating) "Walk" else null
             )
         }
         LightNode(
             type = LightManager.Type.SUN,
-            apply = { intensity(viewModel.lightIntensity) }
+            intensity = viewModel.lightIntensity
         )
     }
 }
@@ -198,8 +202,11 @@ Inject model paths, environment configurations, or feature flags.
 ```kotlin
 @HiltViewModel
 class ProductViewModel @Inject constructor(
+    savedStateHandle: SavedStateHandle,
     private val productRepository: ProductRepository
 ) : ViewModel() {
+    // The navigation argument of the product screen
+    private val productId: String = checkNotNull(savedStateHandle["productId"])
     val product = productRepository.getProduct(productId)
     val modelUrl get() = product.value?.modelUrl
 }
@@ -229,7 +236,7 @@ ARCore Cloud backend. You need:
 1. **ARCore API enabled** at <https://console.cloud.google.com/apis/library/arcore.googleapis.com>
 2. **Billing on** for the project (Geospatial endpoints are paid; free tier is generous for dev)
 3. **A restricted API key** (Android apps → your package + signing SHA-1)
-4. **`ACCESS_FINE_LOCATION` runtime permission** before `Session.configure(GeospatialMode.ENABLED)`
+4. **`ACCESS_FINE_LOCATION` runtime permission** before enabling `Config.GeospatialMode.ENABLED` (via `ARSceneView(geospatialMode = Config.GeospatialMode.ENABLED)` or `Session.configure(config)`)
    (it throws `FineLocationPermissionNotGrantedException` otherwise)
 
 Wire the key into `AndroidManifest.xml`:
@@ -260,7 +267,7 @@ android.defaultConfig {
 ```
 
 Step-by-step Cloud Console setup (project, billing, API enable, key restrictions):
-[`samples/android-demo/ARCORE_CLOUD_SETUP.md`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/ARCORE_CLOUD_SETUP.md).
+[ARCore Cloud setup](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/ARCORE_CLOUD_SETUP.md).
 
 > Plain plane-finding, hit-testing, face mesh, image detection, and AR camera streaming do
 > NOT need the API key. Only the three modes above hit the Cloud backend.
@@ -290,23 +297,33 @@ interface AnchorDao {
 }
 
 // In your AR composable
-ARSceneView(...) {
-    CloudAnchorNode(
-        anchor = localAnchor,
-        onHosted = { cloudId, state ->
-            if (state == CloudAnchorState.SUCCESS && cloudId != null) {
-                scope.launch {
-                    anchorDao.save(SavedAnchor(
-                        id = UUID.randomUUID().toString(),
-                        cloudAnchorId = cloudId,
-                        label = "My anchor",
-                        timestamp = System.currentTimeMillis()
-                    ))
+var arSession by remember { mutableStateOf<Session?>(null) }
+
+ARSceneView(
+    cloudAnchorMode = Config.CloudAnchorMode.ENABLED,
+    onSessionCreated = { arSession = it },
+    // ...
+) {
+    val session = arSession
+    if (session != null) {
+        CloudAnchorNode(
+            anchor = localAnchor,
+            onHosted = { cloudId, state ->
+                if (state == CloudAnchorState.SUCCESS && cloudId != null) {
+                    scope.launch {
+                        anchorDao.save(SavedAnchor(
+                            id = UUID.randomUUID().toString(),
+                            cloudAnchorId = cloudId,
+                            label = "My anchor",
+                            timestamp = System.currentTimeMillis()
+                        ))
+                    }
                 }
-            }
+            },
+            apply = { host(session) }
+        ) {
+            model?.let { ModelNode(modelInstance = it) }
         }
-    ) {
-        ModelNode(modelInstance = model!!)
     }
 }
 ```
