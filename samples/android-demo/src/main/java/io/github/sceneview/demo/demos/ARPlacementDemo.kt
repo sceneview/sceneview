@@ -22,8 +22,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.google.ar.core.ArCoreApk
 import io.github.sceneview.demo.AssetSourceState
-import io.github.sceneview.demo.DemoModePill
-import io.github.sceneview.demo.LocalDemoModeSwitch
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
@@ -36,6 +34,7 @@ import io.github.sceneview.demo.common.placement.OPENED_FILE_PLACEMENT_ROW_ID
 import io.github.sceneview.demo.common.placement.PlacementFlowPhase
 import io.github.sceneview.demo.common.placement.PlacementModel
 import io.github.sceneview.demo.common.placement.PlacementModelSource
+import io.github.sceneview.demo.common.placement.PlacementPhase
 import io.github.sceneview.demo.common.placement.PlacementBackAction
 import io.github.sceneview.demo.common.placement.TapToPlaceExperience
 import io.github.sceneview.demo.common.placement.armed
@@ -44,6 +43,7 @@ import io.github.sceneview.demo.common.placement.rememberPlacementFlowState
 import io.github.sceneview.demo.common.placement.rememberPlacementPickerState
 import io.github.sceneview.demo.common.placement.rememberTapToPlaceState
 import io.github.sceneview.demo.common.placement.resolveRequestedExtraPlacementRow
+import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.sketchfab.AssetSourceProbe
 import io.github.sceneview.demo.sketchfab.SampleAssets
 import io.github.sceneview.demo.sketchfab.SketchfabAssetResolver
@@ -72,7 +72,7 @@ import java.util.concurrent.ConcurrentHashMap
  * objets en AR différents… il faut juste qu'il puisse avoir un input avant pour savoir quel
  * modèle."* Three things, in order of how much they mattered:
  *
- * 1. **An input up front.** You now choose the model on a still, themed screen
+ * 1. **An input up front.** You now choose the model in a live 3D showroom
  *    ([PlacementChooserScreen]) and *then* open the camera. Before this, every placement
  *    surface in the app dropped you into a viewfinder and asked afterwards, through a sheet
  *    floated over a camera that was still converging its first plane.
@@ -90,10 +90,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * ## The two phases
  *
- * [PlacementFlowPhase.CHOOSING] renders no AR at all — no ARCore session, no Filament
- * viewport. That is what makes the front half of this demo reviewable on `emulator-5554`,
- * where ARCore has no camera HAL
- * ([#2754](https://github.com/sceneview/sceneview/issues/2754)).
+ * [PlacementFlowPhase.CHOOSING] previews the model in 3D without starting an ARCore session.
  * [PlacementFlowPhase.PLACING] is the camera, entered with a subject already chosen — the
  * rule AR Model Viewer ("Will It Fit") arrived at independently and wrote down.
  *
@@ -102,9 +99,9 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * ## What this file still contributes over the AR View tab
  *
- *  - **A richer catalogue** — the four bundled models of [BUNDLED_PLACEMENT_MODELS] plus the
+ *  - **A richer catalogue** — the bundled models of [BUNDLED_PLACEMENT_MODELS] plus the
  *    streamed CC-BY Sketchfab rows of `SampleAssets.byCategory["ar_placement"]` (#1152) whose
- *    own thumbnail is known — a row with no picture yet stays out of the grid rather than
+ *    own thumbnail is known — a row with no picture yet stays out of the carousel rather than
  *    showing a placeholder tile.
  *  - **The asset-source chip**, reporting where the *armed* row's bytes came from (#2953).
  *  - **The QA tracking-failure shim** ([ForceTrackingFailureMenu], #1881).
@@ -128,7 +125,11 @@ fun ARPlacementDemo(onBack: () -> Unit, modelHandoff: Boolean = false) {
     // demo reads it for Reset placement; the session writes it on every frame. Keyed on
     // `sessionKey` so the camera-error card's *Try again* can recreate the ARCore session.
     var sessionKey by remember { mutableStateOf(0) }
-    val state = key(sessionKey) { rememberTapToPlaceState() }
+    val state = key(sessionKey) {
+        // Furniture on a floor keeps sliding past the detected plane, at floor height, instead
+        // of stopping at the polygon's edge. The SDK keeps this off by default (#5262).
+        rememberTapToPlaceState().also { it.controller.allowsOffPolygonFloorDrag = true }
+    }
 
     // Canonical picker selection, shared with the AR View tab's implementation and with the
     // in-AR sheet — one selection, two surfaces, so they cannot disagree.
@@ -144,7 +145,7 @@ fun ARPlacementDemo(onBack: () -> Unit, modelHandoff: Boolean = false) {
     }
     val firstTry = modelHandoff || requestedModel != null
 
-    // The handoff must win even when the model it names is not one of the curated six —
+    // The handoff must win even when the model it names is outside the curated catalogue —
     // notably the Model Viewer's Damaged Helmet, deliberately left out of
     // [BUNDLED_PLACEMENT_MODELS] by #2023 ("a helmet hovering over a floor reads as a test
     // payload"). That curation is a rule about what the CHOOSER offers a fresh visitor, not
@@ -172,7 +173,8 @@ fun ARPlacementDemo(onBack: () -> Unit, modelHandoff: Boolean = false) {
                 model.assetLocation.substringAfterLast('/').substringBeforeLast('.') == requestedModel
         }
     }
-    val picker = rememberPlacementPickerState(requestedRow?.id ?: BUNDLED_PLACEMENT_MODELS.first().id)
+    // Only a handoff preselects a row. A null choice lets Floor and Wall use their own defaults.
+    val picker = rememberPlacementPickerState(requestedRow?.id)
     LaunchedEffect(requestedRow) {
         if (requestedRow != null) flow.enterAr()
     }
@@ -241,7 +243,7 @@ fun ARPlacementDemo(onBack: () -> Unit, modelHandoff: Boolean = false) {
         requestedExtraRow,
         streamedThumbnails,
     ) {
-        // A streamed row joins the grid once its own picture is known (or it is the armed
+        // A streamed row joins the catalogue once its own picture is known (or it is the armed
         // one): a tile with a placeholder glyph and a "Streamed" caption read as a hole in the
         // catalogue (2026 walkthrough), and offline or keyless the bundled rows suffice.
         val shownSlugs = placementSlugs.filter { slug ->
@@ -342,10 +344,7 @@ fun ARPlacementDemo(onBack: () -> Unit, modelHandoff: Boolean = false) {
         onBack = onBackPressed,
     ) {
         if (wallMode) {
-            WallPlacementDemo(
-                onBack = onBackPressed,
-                playbackDataset = io.github.sceneview.demo.rememberArPlaybackDataset(),
-            )
+            models.armed(picker, wallMode = true)?.let { WallPlacementForModel(it, onBackPressed) }
             return@ArDemoPermissionGate
         }
 
@@ -361,6 +360,9 @@ fun ARPlacementDemo(onBack: () -> Unit, modelHandoff: Boolean = false) {
             assetSource = assetSource,
             onModels = picker::openSheet,
             onReset = { state.resetPlacement() },
+            canRecenter = state.controller.phase == PlacementPhase.PLACED ||
+                state.controller.phase == PlacementPhase.ADJUSTING,
+            onRecenter = { state.controller.recenter() },
             controls = {
                 Text(
                     text = stringResource(R.string.ar_placement_teaches),
@@ -409,20 +411,18 @@ internal fun ARPlacementScaffold(
     assetSource: AssetSourceState?,
     onModels: () -> Unit,
     onReset: () -> Unit,
+    canRecenter: Boolean,
+    onRecenter: () -> Unit,
     controls: @Composable ColumnScope.() -> Unit,
     scene: @Composable BoxScope.() -> Unit,
 ) {
-    val modeSwitch = LocalDemoModeSwitch.current
     DemoScaffold(
         title = if (modelHandoff && model != null) model.displayName
             else stringResource(R.string.demo_ar_placement_title),
         onBack = onBack,
         assetSource = assetSource.takeUnless { modelHandoff },
-        modeSwitch = modeSwitch.takeUnless { modelHandoff },
-        controls = {
-            if (modelHandoff && modeSwitch != null) DemoModePill(modeSwitch)
-            controls()
-        },
+        modeSwitch = null,
+        controls = controls,
         dock = listOfNotNull(
             DockItem(
                 icon = Icons.Filled.Category,
@@ -437,6 +437,7 @@ internal fun ARPlacementScaffold(
                 onClick = onReset,
                 enabled = hasPlacement,
             ) else null,
+            if (hasPlacement) recenterDockItem(onRecenter).copy(enabled = canRecenter) else null,
         ),
         scene = scene,
     )

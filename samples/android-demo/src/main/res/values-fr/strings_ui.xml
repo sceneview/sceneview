@@ -35,7 +35,6 @@
     <string name="ui_confidence_1_s_255_2_s_points">Confiance ≥ %1$s / 255 · Points %2$s</string>
     <string name="ui_computing_raw_depth_move_slowly_across_a_textured_scene">Calcul de la profondeur brute : déplacez-vous lentement sur une scène texturée</string>
     <string name="ui_1_s_2">"  · %1$s"</string>
-    <string name="ui_position_controls">Contrôles de position</string>
     <string name="ui_the_camera_frame_recorded_at_this_moment">Image de la caméra enregistrée à cet instant</string>
     <string name="ui_1_s_3">%1$s.</string>
     <string name="ui_1_s_events_recorded">%1$s événements enregistrés.</string>
@@ -67,9 +66,6 @@
     <string name="ui_ripple">Ondulation</string>
     <string name="ui_points">points</string>
     <string name="ui_stroke">Épaisseur du trait</string>
-    <string name="ui_x">X</string>
-    <string name="ui_y">Y</string>
-    <string name="ui_z">Z</string>
     <string name="ui_terrain_anchors">Ancrages de terrain</string>
     <string name="ui_rooftop_anchors">Ancrages de toiture</string>
     <string name="ui_clear_all_anchors">Effacer toutes les ancres</string>
@@ -106,7 +102,6 @@
     <string name="ui_fill_the_screen_with_a_poster_a_book_cover_or_a_photo_and_tap_sna">Cadrez une affiche, une couverture de livre ou une photo en plein écran, puis appuyez sur Prendre cette photo. Des papillons s’envolent, maintenant et chaque fois que vous regardez à nouveau cette image. Pas de photo sous la main ? Affichez ce code sur un autre écran.</string>
     <string name="ui_raw_depth_samples_are_colored_by_distance_red_0_3_m_blue_5_m_drag">Les points de profondeur sont colorés selon leur distance (rouge : 0,3 m, bleu : 5 m). Déplacez le curseur vers la droite pour retirer les points peu fiables. Le bruit diminue d’abord aux bords des objets.</string>
     <string name="ui_your_device_doesn_t_support_arcore_raw_depth_try_a_pixel_4_depth">Votre appareil ne prend pas en charge la profondeur brute ARCore. Essayez un téléphone Pixel 4+/compatible avec la profondeur.</string>
-    <string name="ui_x_2f_y_2f_z_2f">X %1$.2f Y %2$.2f Z %3$.2f</string>
     <string name="ui_to_view_drop_the_rrd_file_onto_sceneview_dev_rerun_n_nto_share_ho">Pour afficher : déposez le fichier .rrd sur sceneview.dev/rerun/.\n\nPour partager : hébergez le fichier sur une adresse HTTPS publique se terminant par .rrd, avec des requêtes d\'origine croisée (CORS) autorisées. Envoyez ensuite https://sceneview.dev/rerun/?url=&lt;encoded-public-url&gt; en utilisant cette adresse.</string>
     <string name="ui_tap_a_shape_to_light_it_up_the_tap_is_a_ray_cast_through_the_libr">Appuyez sur une forme pour l’éclairer : le système de collision détecte votre appui dans la scène. Appuyez sur l’une des faces de la carte flottante pour interagir avec son interface Compose.</string>
     <string name="ui_couldn_t_load_model">Impossible de charger le modèle</string>
