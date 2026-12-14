@@ -37,6 +37,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.DesignTokens
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
