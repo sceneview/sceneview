@@ -2011,11 +2011,13 @@ surface, it tries an estimated floor and eases to the refined pose. Set
 to move a placed object in front of the camera on a tracked or estimated floor. It returns
 `true` if queued and `false` for a wall, without a placement, or while tracking is unavailable.
 
-`AutoPlacementModel` accepts gestures anywhere on screen. On detected planes, drags stay
-inside the polygons by default. The lowest plane can still be a table before ARCore sees
+`AutoPlacementModel` accepts gestures anywhere on screen; a double tap anywhere toggles between
+100% and the last resized scale. On detected planes, drags stay inside the polygons by default.
+An estimated floor has no polygon and allows dragging up to 5 m away. The lowest plane can still be a table before ARCore sees
 the floor. If your app knows the support is a floor, set `state.allowsOffPolygonFloorDrag = true`.
 The object can then slide past the edges at the same height, up to 5 m from the camera,
-when it sits on the lowest tracked plane at least 1 m below the camera.
+when it sits on the lowest tracked plane at least 1 m below the camera and that plane is
+still tracking and not subsumed.
 
 The surface guide shows during search and manipulation, then fades after 0.8 s
 for placement or 1 s after a gesture. The footprint ring shows for 1.5 s after landing and

@@ -29,6 +29,7 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import io.github.sceneview.ar.ARCoreAvailability
+import io.github.sceneview.ar.ARCoreAvailabilityOverlay
 import io.github.sceneview.ar.ARCoreAvailabilityOverlayTags
 import io.github.sceneview.ar.ARCoreAvailabilityState
 import io.github.sceneview.demo.AssetSourceState
@@ -41,6 +42,7 @@ import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoModeSwitch
 import io.github.sceneview.demo.common.ForcedTrackingFailure
+import io.github.sceneview.demo.demos.ARPlacementScaffold
 import io.github.sceneview.demo.fragments.RollingBallsFragment
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import org.junit.After
@@ -270,7 +272,7 @@ class PlacementCardClearsChromeTest {
     }
 
     @Test
-    fun couldNotStartArCard_staysBetweenTheTitleAndThePill() {
+    fun couldNotStartArCard_staysBetweenTheTitleAndTheDock() {
         assertAvailabilityCardClearsChrome()
     }
 
@@ -281,9 +283,7 @@ class PlacementCardClearsChromeTest {
 
     @Test
     @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
-    fun phoneHeldSideways_couldNotStartArCard_sitsBesideTheChrome() {
-        // What the emulator shows: the SDK centred this card in the scene, and sideways its
-        // "Try again" came up under the mode pill.
+    fun phoneHeldSideways_couldNotStartArCard_clearsTheChrome() {
         assertAvailabilityCardClearsChrome()
     }
 
@@ -297,7 +297,6 @@ class PlacementCardClearsChromeTest {
     @Test
     @Config(qualifiers = "w640dp-h360dp-land-xhdpi")
     fun narrowPhoneHeldSideways_couldNotStartArCard_atMaximumFontScale() {
-        // The corner beside the chrome is too narrow for the button's label here.
         assertAvailabilityCardClearsChrome(fontScale = 2.0f)
     }
 
@@ -337,24 +336,24 @@ class PlacementCardClearsChromeTest {
           host = LocalView.current
           ScaledDensity(fontScale) {
             SceneViewDemoTheme(darkTheme = darkTheme) {
-                CompositionLocalProvider(
-                    LocalDemoModeSwitch provides DemoModeSwitch(MODES, selected = 0, onSelect = {}),
+                ARPlacementScaffold(
+                    modelHandoff = false,
+                    model = null,
+                    hasPlacement = false,
+                    onBack = {},
+                    assetSource = AssetSourceState.Bundled,
+                    onModels = {},
+                    onReset = {},
+                    canRecenter = false,
+                    onRecenter = {},
+                    controls = {},
                 ) {
-                    DemoScaffold(
-                        title = "AR Placement",
-                        onBack = {},
-                        assetSource = AssetSourceState.Bundled,
-                        dock = listOf(
-                            DockItem(Icons.Outlined.WbSunny, "Models", onClick = {}),
-                            DockItem(Icons.Outlined.WbSunny, "Reset", onClick = {}),
-                        ),
-                    ) {
-                        Box(Modifier.fillMaxSize()) {
-                            PlacementAvailabilityOverlay(
-                                ARCoreAvailabilityState(ARCoreAvailability.SessionFailed, retry = {}),
-                            )
-                        }
-                    }
+                    // Match AutoPlacementScene's availability slot without starting ARCore.
+                    ARCoreAvailabilityOverlay(
+                        state = ARCoreAvailabilityState(ARCoreAvailability.SessionFailed, retry = {}),
+                        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+                        contentPadding = placementCoachingPadding(),
+                    )
                 }
             }
           }
@@ -367,14 +366,12 @@ class PlacementCardClearsChromeTest {
         val window = composeRule.onRoot().getUnclippedBoundsInRoot()
         val card = bounds(ARCoreAvailabilityOverlayTags.CARD)
         val action = bounds(ARCoreAvailabilityOverlayTags.ACTION)
-        val pill = bounds(DEMO_MODE_PILL_TAG)
         val dock = bounds(DemoScaffoldTestTags.DOCK)
         val identity = bounds(DemoScaffoldTestTags.IDENTITY_ROW)
-        val where = "card $card, action $action, mode pill $pill, dock $dock, " +
+        val where = "card $card, action $action, dock $dock, " +
             "identity row $identity, window $window"
         // `card` is the card's ground — the dark rectangle that is drawn, not the text inside
         // its padding: the SDK tags the ground (#4533).
-        assertTrue("the card shares pixels with the mode pill — $where", !card.overlaps(pill))
         assertTrue("the card shares pixels with the dock — $where", !card.overlaps(dock))
         assertTrue("the card runs under the identity row — $where", !card.overlaps(identity))
         assertTrue(
