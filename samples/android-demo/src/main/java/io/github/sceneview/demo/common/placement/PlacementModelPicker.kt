@@ -129,6 +129,12 @@ data class PlacementModel(
      * never the picture of its bundled fallback, which is a different model (#3987).
      */
     val thumbnailUrl: String? = null,
+    /** glTF variant from the 3D handoff, retained when the row is re-armed. */
+    val materialVariant: String? = null,
+    /** Only the substitute row carries the notice, including after Reset or a mode switch. */
+    val usesStandIn: Boolean = false,
+    /** A framing fallback has no physical meaning, even if a catalogue estimate happens to equal it. */
+    val sizeIsFallback: Boolean = !sizeIsMeasured && realWorldSizeMeters == DEFAULT_REAL_WORLD_SIZE_METERS,
 ) {
     companion object {
         /**
@@ -144,7 +150,7 @@ data class PlacementModel(
 val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = DemoSubjects.arPicker.map { subject ->
     PlacementModel(
         id = subject.id, displayName = subject.displayName, assetLocation = subject.assetPath,
-        realWorldSizeMeters = subject.realSizeMetres, sizeIsMeasured = false,
+        realWorldSizeMeters = subject.realSizeMetres, sizeIsFallback = false,
     )
 }
 
@@ -203,6 +209,23 @@ fun resolveRequestedExtraPlacementRow(
         assetLocation = location,
         realWorldSizeMeters = measuredSize ?: PlacementModel.DEFAULT_REAL_WORLD_SIZE_METERS,
         sizeIsMeasured = measuredSize != null,
+    )
+}
+
+/** Resolve once, keeping the incoming appearance and file metadata local to the requested row. */
+internal fun PlacementHandoff.placementRow(
+    catalogue: List<PlacementModel> = BUNDLED_PLACEMENT_MODELS,
+): PlacementModel? {
+    val row = resolveRequestedExtraPlacementRow(
+        location, catalogue, displayName, openedDisplayName, openedSizeMeters,
+    ) ?: catalogue.firstOrNull {
+        it.assetLocation == location || it.assetLocation.substringAfterLast('/').substringBeforeLast('.') == location
+    } ?: return null
+    return row.copy(
+        materialVariant = materialVariant,
+        usesStandIn = usesStandIn,
+        realWorldSizeMeters = fitSizeMeters ?: row.realWorldSizeMeters,
+        sizeIsFallback = row.sizeIsFallback && fitSizeMeters == null,
     )
 }
 

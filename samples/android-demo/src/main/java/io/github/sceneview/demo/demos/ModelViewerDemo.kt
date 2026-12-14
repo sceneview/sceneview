@@ -107,6 +107,7 @@ import io.github.sceneview.demo.SETTINGS_FAB_RESERVED_SPACE
 import io.github.sceneview.demo.common.CatalogueProducts
 import io.github.sceneview.demo.common.rememberFileModelInstance
 import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.common.placement.PlacementHandoff
 import io.github.sceneview.demo.LoadingScrim
 import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.ModelLoadFailure
@@ -279,6 +280,43 @@ fun ModelViewerDemo(
         ModelViewerMode.Single -> SingleModelSection(onBack, mode, onModeChange, selectedModel, homeState, onSamples, homeLifecycle) { selectedModel = it }
         ModelViewerMode.Multi -> MultiModelSection(onBack, mode, onModeChange, openModel)
     }
+}
+
+/** Shared by Home and the standalone viewer. Only hand off the file behind the presented frame. */
+internal fun viewerPlacementHandoff(
+    selected: BundledViewerModel,
+    presentedLocation: String?,
+    opened: OpenedModel? = null,
+    hdLocation: String? = null,
+    longestSideMeters: Float? = null,
+): PlacementHandoff? {
+    val location = presentedLocation ?: return null
+    if (opened != null) {
+        if (opened.location != location) return null
+        return PlacementHandoff(
+            location, opened.displayName,
+            openedDisplayName = opened.displayName,
+            openedSizeMeters = opened.arMeasuredSizeMeters(location, longestSideMeters),
+        )
+    }
+    if (hdLocation != null && hdLocation != location) return null
+    if (location.startsWith("file://")) {
+        // Bounds include the manifest's metres-per-unit conversion. Fit to that
+        // length instead of interpreting a centimetre-authored scan as metres.
+        return PlacementHandoff(
+            location, selected.displayName,
+            usesStandIn = SketchfabAssetResolver.isBundledFallback(File(location.removePrefix("file://"))),
+            fitSizeMeters = longestSideMeters?.takeIf { it.isFinite() && it > 0f },
+        )
+    }
+    if (location != selected.assetPath) return null
+    val standIn = selected.hdAssetId != null
+    val name = if (standIn) {
+        BUNDLED_VIEWER_MODELS.firstOrNull { it.assetPath == location && it.hdAssetId == null }?.displayName
+    } else {
+        selected.displayName
+    }
+    return PlacementHandoff(location, name, usesStandIn = standIn)
 }
 
 /** Saves a bundled viewer model by its picker [BundledViewerModel.key]; unknown keys restore nothing. */
@@ -572,12 +610,6 @@ private fun SingleModelSection(
         }
     }
 
-    // Source of truth for the currently-viewed model:
-    //  - null            → render the bundled hero helmet (default state).
-    //  - non-null URL    → render the streamed Sketchfab GLB.
-    // Restored via remember (savedStateRegistry would survive config change
-    // but we want the helmet back on every cold start so screenshots / Play
-    // Store store-page assets stay deterministic).
     // "Open with SceneView" — a `.3mf` / `.glb` / `.gltf` / `.stl` / `.obj` / `.ply` file,
     // already staged into the cache as a `file://` path by `OpenedModelIntent`. It rides the
     // same override the Sketchfab stream uses (`rememberModelInstance` resolves a `file://`
@@ -595,7 +627,9 @@ private fun SingleModelSection(
     // stages its intent's file again when it is recreated, so a restored viewer — on screen, or
     // under the AR screen it handed the file to — has to find its file and that answer itself.
     var openedFile by rememberSaveable(stateSaver = OpenedModelSaver) { mutableStateOf(openedModel) }
-    var streamedFileUrl by remember { mutableStateOf(homeState?.streamedFileUrl ?: openedFile?.location) }
+    var streamedFileUrl by rememberSaveable(stateSaver = ViewerStreamSaver) {
+        mutableStateOf(homeState?.streamedFileUrl ?: openedFile?.location)
+    }
     // Set by a pick while the opened file is shown: the instance that was on stage at that moment.
     var openedFileLeavingInstance by remember { mutableStateOf<LeavingStage?>(null) }
     // Scale question for a unit-less file (#3543). STL / OBJ / PLY record no unit, so the loader
@@ -893,6 +927,20 @@ private fun SingleModelSection(
         runCatching { instance.model.restPoseBoundingBox.toAabb() }.getOrNull()?.takeUnless { it.isEmpty }
             ?.let { it.halfExtent * modelScale }
     }
+    // Wait for the first frame of the selected file. A ready HD file may still be
+    // decoding behind its stand-in, and a previous pick can still be on screen.
+    val presentedLocation = cameraModelKey?.takeIf { stageShowsSelection && stagePresented }
+    val readyHdLocation = hdFileLocation?.takeUnless { hdLoadFailed }
+    val placement = remember(selectedModel, presentedLocation, openedFile, readyHdLocation, footprint) {
+        viewerPlacementHandoff(
+            selected = selectedModel,
+            presentedLocation = presentedLocation,
+            opened = openedFile,
+            hdLocation = readyHdLocation,
+            longestSideMeters = footprint?.let { 2f * maxOf(it.x, it.y, it.z) },
+        )
+    }
+
     val stageFloorY = bounds?.let { it.center.y - it.halfExtent.y } ?: 0f
     val stageRadius = bounds?.let { length(it.halfExtent) } ?: 1f
     // Live auto-fit distance, written by the scene block (which knows the chrome insets) so the
@@ -1278,45 +1326,15 @@ private fun SingleModelSection(
             }
         },
         dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {
-            if (homeState != null && (!homeStagePresented.value || arSupported != true ||
-                    !stageShowsSelection || !stagePresented)) return@DockItem
+            val handoff = placement ?: return@DockItem
+            if (arSupported != true || (homeState != null && !homeStagePresented.value)) return@DockItem
             logControl("view_in_ar")
-            // An opened file goes to AR as itself, at the size it actually is. That measurement
-            // is the point for a 3MF: the format carries true manufacturing size, so a 60 mm
-            // print must arrive in the room as 60 mm, not as the catalogue's default 30 cm.
-            // The size is claimed only for the very file AR is handed: `bounds` measure the
-            // instance on stage, and a mismatch would place one file at another's size.
-            DemoSettings.openedModelSizeMeters = openedFile?.arMeasuredSizeMeters(
-                presentedLocation = streamedModel?.location,
-                // `Aabb.extents` is already the FULL size (halfExtent * 2), so the longest
-                // dimension is the object's real length — no second doubling.
-                longestSideMeters = bounds?.extents?.let { maxOf(it.x, it.y, it.z) },
-            )
-            // The staged file is called `opened-model` on disk, so AR cannot recover the user's
-            // file name from the location it is handed. Carry it across explicitly.
-            DemoSettings.openedModelDisplayName = openedFile?.displayName
-            // #3493 — whatever the viewer is showing must be what AR opens on, never a picker.
-            // `selectedModel.assetPath` covers every bundled row, including ones the AR
-            // placement catalogue itself doesn't curate (the Phoenix Bird, cf. #2023) — its name
-            // has to ride along too, for AR to label a row the catalogue has no entry for. Set
-            // unconditionally: a match against the curated catalogue uses ITS OWN name instead,
-            // and this value is consumed once then cleared.
-            DemoSettings.requestedModelDisplayName = openedFile?.displayName ?: selectedModel.displayName
-            // An HD entry goes to AR as the HD file once it is the model on screen.
-            // AR always gets the bundled stand-in, HD entries included: HD in AR waits for a
-            // real-device proof (same decision on iOS).
-            val model = openedFile?.location ?: selectedModel.assetPath ?: return@DockItem
             if (homeState != null) {
                 io.github.sceneview.demo.telemetry.Telemetry.nextOpenSource = io.github.sceneview.demo.telemetry.OpenSource.HomeScene
             }
-            DemoSettings.requestedRoute = "demo/ar-placement?model=$model"
-            // A Museum & Space scan has no bundled stand-in to take to AR (HD in AR waits for a
-            // real-device proof), so the action is off rather than opening another model.
-            // It is also off while a pick is still loading behind the previous model (#4171):
-            // the screen shows one model, the action would open another.
-        }, enabled = (if (homeState != null) arSupported != false
-            else arSupported == true && stageShowsSelection && stagePresented) &&
-            (openedFile != null || selectedModel.assetPath != null), inlineLabel = homeState != null),
+            DemoSettings.requestPlacement(handoff)
+        }, enabled = if (homeState != null) arSupported != false else arSupported == true && placement != null,
+            inlineLabel = homeState != null),
         chromeToggleOnTap = homeState == null,
         qaCleanHomeFrame = homeState != null && DemoSettings.qaCleanHomeFrame,
         // The Lighting sheet is opaque (`surfaceContainer`) with no dimming scrim; on Home, Settings
@@ -2672,6 +2690,16 @@ internal val OpenedModelSaver: Saver<OpenedModel?, ArrayList<String>> = Saver(
         saved.takeIf { it.size == 2 }
             ?.let { OpenedModel(location = it[0], displayName = it[1]) }
             ?.takeIf { it.file()?.isFile == true }
+    },
+)
+
+/** Keep cached selections on Back, without restoring an evicted file over the viewer. */
+internal val ViewerStreamSaver = Saver<String?, String>(
+    save = { it },
+    restore = { location ->
+        location.takeIf {
+            !it.startsWith("file://") || android.net.Uri.parse(it).path?.let { path -> File(path).isFile } == true
+        }
     },
 )
 

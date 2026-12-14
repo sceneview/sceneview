@@ -3,11 +3,14 @@ package io.github.sceneview.demo.fragments
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import io.github.sceneview.demo.DemoCategory
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.placement.PlacementHandoff
 import io.github.sceneview.demo.demos.ARPlacementDemo
 
 /**
@@ -39,8 +42,10 @@ object ArPlacementFragment : DemoFragment {
 
     @Composable
     override fun Screen(onBack: () -> Unit) {
-        // Decided once: a View in AR handoff opens on its camera, even after a recreation.
-        val modelHandoff = rememberSaveable { DemoSettings.requestedModel != null }
-        ARPlacementDemo(onBack = onBack, modelHandoff = modelHandoff)
+        // Consume once and retain the model and its colourway across recreation.
+        val handoff by rememberSaveable(stateSaver = PlacementHandoff.Saver) {
+            mutableStateOf(DemoSettings.consumePlacementHandoff())
+        }
+        ARPlacementDemo(onBack = onBack, handoff = handoff)
     }
 }
