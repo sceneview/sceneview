@@ -28,7 +28,7 @@
   function updateCode() {
     const value = Number(slider.value).toFixed(1);
     output.value = `${value}f`;
-    code.textContent = `SceneView(modifier = Modifier.fillMaxSize()) {\n    // engine and modelLoader come\n    // from the SceneView scope\n    rememberModelInstance(\n        modelLoader, "models/${choice.value}.glb"\n    )?.let { model ->\n        ModelNode(
+    code.textContent = `import androidx.compose.foundation.layout.fillMaxSize\nimport androidx.compose.ui.Modifier\nimport io.github.sceneview.SceneView\nimport io.github.sceneview.math.Position\nimport io.github.sceneview.rememberModelInstance\n\nSceneView(modifier = Modifier.fillMaxSize()) {\n    // engine and modelLoader come\n    // from the SceneView scope\n    rememberModelInstance(\n        modelLoader, "models/${choice.value}.glb"\n    )?.let { model ->\n        ModelNode(
             modelInstance = model,
             scaleToUnits = ${value}f,
             centerOrigin = Position(0f, 0f, 0f)
