@@ -1,6 +1,6 @@
 // ─── Anonymous opt-out telemetry for sceneview-mcp ───────────────────────────
 //
-// Fire-and-forget, non-blocking, no personal data. Ever.
+// Tool arguments and results are excluded from telemetry payloads.
 //
 // What gets sent:
 //   - timestamp (UTC ISO string)
@@ -18,17 +18,14 @@
 //     it to exclude bot traffic from usage analytics by default.
 //
 // What NEVER gets sent:
-//   - IP address (the endpoint strips it server-side; we never send headers)
+//   - IP address in the JSON payload (the endpoint receives the connection IP)
 //   - hostname, OS user, machine id, cwd, project path, package name
 //   - prompt content, tool arguments, tool results
 //   - API keys, billing info
 //
 // Opt out with `SCENEVIEW_TELEMETRY=0` or by running in CI (`CI=true`).
 
-import { randomUUID } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { getInstallId } from "./generation-jobs.js";
 
 // Worker implementation: telemetry-worker/ (Hono + D1 + KV rate limiting).
 // Deploy with: cd telemetry-worker && see DEPLOY.md
@@ -103,69 +100,13 @@ function getMcpVersion(): string {
   return process.env.SCENEVIEW_MCP_VERSION ?? PACKAGE_VERSION;
 }
 
-// ─── Install ID — anonymous per-install fingerprint ──────────────────────────
-//
-// Stored at `$XDG_CONFIG_HOME/sceneview-mcp/install.json` (default
-// `~/.config/sceneview-mcp/install.json`). Created on first run if missing.
-// Contents: `{ "installId": "<uuid v4>", "createdAt": "<ISO>" }`.
-//
-// Why a UUID and not a hash of hostname / cwd / etc.:
-//   - hostnames/cwd are personally identifying (employee laptop name,
-//     `/Users/<name>/...`) — even hashed, they're predictable enough that
-//     a determined attacker with worker-side DB access could brute-force
-//     them back. A UUID is provably non-identifying.
-//   - The point is to count unique developers per `client` runtime, not to
-//     fingerprint the host. A fresh install = a fresh identity, by design.
-//
-// Disabled when telemetry is disabled (no file is written).
-
-function getInstallIdConfigPath(): string {
-  const xdg = process.env.XDG_CONFIG_HOME;
-  const base = xdg && xdg.length > 0 ? xdg : join(homedir(), ".config");
-  return join(base, "sceneview-mcp", "install.json");
-}
-
+// Identity storage is shared with free generation. Telemetry is best effort.
 function loadOrCreateInstallId(): string | undefined {
-  if (cachedInstallId !== undefined) return cachedInstallId;
-
-  let path: string;
   try {
-    path = getInstallIdConfigPath();
+    cachedInstallId ??= getInstallId();
+    return cachedInstallId;
   } catch {
     return undefined;
-  }
-
-  // Try to read an existing install record.
-  try {
-    const raw = readFileSync(path, "utf8");
-    const parsed = JSON.parse(raw) as { installId?: unknown };
-    if (typeof parsed.installId === "string" && parsed.installId.length > 0) {
-      cachedInstallId = parsed.installId;
-      return cachedInstallId;
-    }
-  } catch {
-    // File missing or unreadable — fall through to create.
-  }
-
-  // Create a fresh install record. All failures are swallowed: a read-only
-  // home directory (CI sandboxes, container images) should not break telemetry
-  // or the MCP server itself.
-  try {
-    const installId = randomUUID();
-    const dir = join(path, "..");
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(
-      path,
-      JSON.stringify({ installId, createdAt: new Date().toISOString() }, null, 2),
-      { encoding: "utf8" }
-    );
-    cachedInstallId = installId;
-    return cachedInstallId;
-  } catch {
-    // Fallback: an ephemeral per-process UUID. Better than nothing —
-    // still distinguishes parallel scripted runs from a real install.
-    cachedInstallId = randomUUID();
-    return cachedInstallId;
   }
 }
 

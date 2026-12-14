@@ -60,7 +60,7 @@ You agree that:
 The Service is free. Every tool is free, there is no subscription, no account
 and no SceneView API key. The optional `SKETCHFAB_API_KEY`, `TRIPO_API_KEY`, `RUNWARE_API_KEY` and `MESHY_API_KEY`
 are your own third-party accounts, billed to you by those third parties under
-their own terms.
+their own terms. SceneView’s maintainer pays for admitted free-tier generations. A separate generation can use another free allowance or incur another provider charge. A confirmed submission refusal incurs no charge for that step. An earlier accepted step may already have been billed.
 
 ## 10. Service Availability
 
@@ -71,20 +71,16 @@ Thomas Gorisse reserves the right to:
 
 ## 11. Data and Privacy
 
-See [PRIVACY.md](./PRIVACY.md) for our privacy policy. In summary: we collect no personal data.
+Generation sends the input to the selected service, and the local package keeps a recovery record. The free service processes the installation identifier and network address. [Data flows, retention and telemetry settings](./PRIVACY.md).
 
 ## 12. Governing Law
 
 These Terms are governed by the laws of **France**. Any disputes shall be subject to the exclusive jurisdiction of the courts of **Nantes, France** (Tribunal judiciaire de Nantes).
 
-## 13. GDPR Compliance
-
-The Service does not process personal data.
-
-## 14. Severability
+## 13. Severability
 
 If any provision of these Terms is found unenforceable, the remaining provisions shall continue in full force and effect.
 
-## 15. Contact
+## 14. Contact
 
 Thomas Gorisse — [https://github.com/sceneview/sceneview](https://github.com/sceneview/sceneview)

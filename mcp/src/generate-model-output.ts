@@ -12,6 +12,7 @@
  * costs provider credits.
  */
 
+import { randomUUID } from "node:crypto";
 import * as path from "node:path";
 import {
   type Bounds,
@@ -176,11 +177,12 @@ export function normalizeGlbScale(
 
 /** Provider GLBs are a few MB; refuse anything absurd. */
 export const MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024;
-const DOWNLOAD_TIMEOUT_MS = 60_000;
+const DOWNLOAD_TIMEOUT_MS = 10_000;
 
 /** Download a provider GLB (https only, bounded size and time). */
 export async function downloadGlb(
-  url: string
+  url: string,
+  maxBytes = MAX_DOWNLOAD_BYTES
 ): Promise<{ ok: true; glb: Uint8Array } | { ok: false; message: string }> {
   if (!/^https:\/\//i.test(url)) {
     return {
@@ -188,28 +190,38 @@ export async function downloadGlb(
       message: "The provider returned a non-https model URL; not downloading it.",
     };
   }
-  let response: Response;
   try {
-    response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+    const response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+    if (!response.ok) {
+      return {
+        ok: false,
+        message: `Downloading the generated GLB failed (HTTP ${response.status}).`,
+      };
+    }
+    const declared = Number(response.headers.get("content-length") ?? 0);
+    if (declared > maxBytes) {
+      await response.body?.cancel();
+      return { ok: false, message: `The generated GLB is larger than ${maxBytes} bytes.` };
+    }
+    if (!response.body) return { ok: false, message: "The GLB response has no body." };
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let length = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.length;
+      if (length > maxBytes) {
+        await reader.cancel();
+        return { ok: false, message: `The generated GLB is larger than ${maxBytes} bytes.` };
+      }
+      chunks.push(value);
+    }
+    return { ok: true, glb: Buffer.concat(chunks, length) };
   } catch (err) {
     const cause = err instanceof Error ? err.message : String(err);
     return { ok: false, message: `Could not download the generated GLB (${cause}).` };
   }
-  if (!response.ok) {
-    return {
-      ok: false,
-      message: `Downloading the generated GLB failed (HTTP ${response.status}).`,
-    };
-  }
-  const declared = Number(response.headers?.get?.("content-length") ?? 0);
-  if (declared > MAX_DOWNLOAD_BYTES) {
-    return { ok: false, message: `The generated GLB is larger than ${MAX_DOWNLOAD_BYTES} bytes.` };
-  }
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.length > MAX_DOWNLOAD_BYTES) {
-    return { ok: false, message: `The generated GLB is larger than ${MAX_DOWNLOAD_BYTES} bytes.` };
-  }
-  return { ok: true, glb: bytes };
 }
 
 // ─── save_to_path ───────────────────────────────────────────────────────────
@@ -271,7 +283,7 @@ export async function checkSavePath(raw: unknown, overwrite: boolean): Promise<S
     if (!overwrite) {
       return {
         ok: false,
-        message: `${target} already exists. Pass \`overwrite: true\` to replace it, or choose another path.`,
+        message: `${target} already exists. If a prior save was interrupted, check the file or omit save_to_path to retrieve that job. Pass \`overwrite: true\` to replace it, or choose another path.`,
       };
     }
   } catch (err) {
@@ -292,17 +304,22 @@ export async function writeGlbFile(
   overwrite: boolean
 ): Promise<{ ok: true; bytes: number } | { ok: false; message: string }> {
   const fs = await import("node:fs/promises");
+  const temp = path.join(path.dirname(target), `.sceneview-${randomUUID()}.tmp`);
   try {
-    await fs.writeFile(target, glb, { flag: overwrite ? "w" : "wx" });
+    await fs.writeFile(temp, glb, { flag: "wx", mode: 0o600 });
+    if (overwrite) await fs.rename(temp, target);
+    else await fs.link(temp, target);
     return { ok: true, bytes: glb.length };
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
     if (code === "EEXIST") {
       return {
         ok: false,
-        message: `${target} already exists. Pass \`overwrite: true\` to replace it.`,
+        message: `${target} already exists. If a prior save was interrupted, check the file or omit save_to_path to retrieve that job. Pass \`overwrite: true\` to replace it.`,
       };
     }
     return { ok: false, message: `Could not write ${target}: ${(err as Error).message}` };
+  } finally {
+    await fs.rm(temp, { force: true }).catch(() => {});
   }
 }

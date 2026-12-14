@@ -1,29 +1,12 @@
-/**
- * TRELLIS.2 on Runware — the low-cost provider behind `generate_3d_model`.
- *
- * TRELLIS.2 (Microsoft, MIT-licensed weights) is image→3D only, so text→3D
- * runs in two Runware tasks:
- *   1. `imageInference` with FLUX.1 [schnell] (`runware:100@1`) renders a
- *      single, centred object on a plain background from the prompt;
- *   2. `3dInference` with `microsoft:trellis-2@4b` turns that image (or the
- *      caller's own image) into a textured GLB.
- * Runware bills by compute time — a TRELLIS.2 run costs from ~$0.008 (512³)
- * to a few US cents (Runware model page, November 2026). The reported `cost`
- * is surfaced to the user.
- *
- * API contract (runware.ai/docs/models-api, November 2026):
- *   POST https://api.runware.ai/v1, `Authorization: Bearer <key>`, body = an
- *   array of task objects. Responses are `{ data: [...] }` or
- *   `{ errors: [...] }`. An async task is polled with
- *   `{ taskType: "getResponse", taskUUID }`, whose rows carry
- *   `status: processing | success | error`.
- *
- * BYOK like the Tripo path: users bring their own `RUNWARE_API_KEY`
- * (my.runware.ai/keys). SceneView never ships, proxies or pays for a key.
- */
-
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { GenerateModelError, GenerateModelResult, GenerateQuality } from "./generate-model.js";
+import {
+  claimStep,
+  type GenerationJob,
+  readStep,
+  releaseRefusedStep,
+  saveStep,
+} from "./generation-jobs.js";
 
 export const RUNWARE_ENDPOINT = "https://api.runware.ai/v1";
 export const RUNWARE_KEYS_URL = "https://my.runware.ai/keys";
@@ -35,16 +18,16 @@ const CONCEPT_SUFFIX =
   "single object, centered, full view, plain white background, soft studio lighting, no text";
 
 export const TRELLIS_TIERS = {
-  fast: { resolution: 1024, label: "fast (TRELLIS.2 1024³ on Runware)", timeoutMs: 180_000 },
-  hd: { resolution: 1536, label: "hd (TRELLIS.2 1536³ on Runware)", timeoutMs: 300_000 },
+  fast: { resolution: 1024, label: "fast (TRELLIS.2 1024³ on Runware)" },
+  hd: { resolution: 1536, label: "hd (TRELLIS.2 1536³ on Runware)" },
 } as const;
 
 export const TRELLIS_LICENSE =
-  "Generated with your own Runware API key — TRELLIS.2 weights are MIT-licensed (Microsoft) and usage follows Runware's terms (https://runware.ai/terms). No author attribution is required.";
+  "Generated with your own Runware API key — TRELLIS.2 weights are MIT-licensed (Microsoft) and usage follows Runware's terms (https://runware.ai/terms).";
 
 export const TRELLIS_ATTRIBUTION = "TRELLIS.2 (Microsoft) via Runware (https://runware.ai)";
 
-const DEFAULT_POLL_INTERVAL_MS = 2_000;
+const POLL_AFTER_MS = 5000;
 
 interface RunwareRow {
   taskType?: string;
@@ -57,6 +40,7 @@ interface RunwareRow {
 }
 
 interface RunwareError {
+  taskType?: string;
   code?: string;
   message?: string;
   taskUUID?: string;
@@ -66,16 +50,6 @@ interface RunwareEnvelope {
   data?: RunwareRow[];
   errors?: RunwareError[];
   error?: RunwareError | string;
-}
-
-type Post = { ok: true; body: RunwareEnvelope } | { ok: false; error: GenerateModelError };
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function fail(code: GenerateModelError["code"], message: string): GenerateModelError {
-  return { ok: false, code, message };
 }
 
 /** Build the TRELLIS.2 `3dInference` task. Exported for tests. */
@@ -91,7 +65,7 @@ export function buildTrellisTask(
     deliveryMethod: "async",
     includeCost: true,
     outputFormat: "GLB",
-    settings: { resolution: TRELLIS_TIERS[quality].resolution, textureSize: 2048, remesh: true },
+    settings: { resolution: TRELLIS_TIERS[quality].resolution, remesh: true },
     inputs: { image: imageUrl },
   };
 }
@@ -100,9 +74,10 @@ export function buildTrellisTask(
 export function buildConceptTask(taskUUID: string, prompt: string): Record<string, unknown> {
   return {
     taskType: "imageInference",
+    deliveryMethod: "async",
     taskUUID,
     model: CONCEPT_IMAGE_MODEL,
-    positivePrompt: `${prompt}, ${CONCEPT_SUFFIX}`,
+    positivePrompt: `${prompt.trim()}, ${CONCEPT_SUFFIX}`,
     width: 1024,
     height: 1024,
     numberResults: 1,
@@ -110,20 +85,153 @@ export function buildConceptTask(taskUUID: string, prompt: string): Record<strin
   };
 }
 
-function errorText(envelope: RunwareEnvelope): string | null {
-  const first = envelope.errors?.[0];
-  if (first) return [first.code, first.message].filter(Boolean).join(": ") || "unknown error";
-  if (typeof envelope.error === "string") return envelope.error;
-  if (envelope.error) {
-    return (
-      [envelope.error.code, envelope.error.message].filter(Boolean).join(": ") || "unknown error"
-    );
-  }
-  return null;
+type Phase = "concept" | "model";
+interface Intent {
+  taskUUID: string;
+  // Only the concept claim has a fingerprint. Status reads accept any key.
+  keyFingerprint?: string;
+}
+interface Asset extends Intent {
+  url: string;
+  cost?: number;
+}
+type StepResult = { ok: true; asset: Asset } | GenerateModelError;
+
+function costOf(row?: RunwareRow): number | undefined {
+  return typeof row?.cost === "number" && Number.isFinite(row.cost) && row.cost >= 0
+    ? row.cost
+    : undefined;
 }
 
-async function post(apiKey: string, tasks: unknown[]): Promise<Post> {
+// Only classify a refusal from the submission itself. A getResponse error
+// describes the lookup, even if the HTTP status and provider code match.
+const refusalReasons: Record<string, GenerateModelError["code"]> = {
+  invalidapikey: "unauthorized",
+  unauthorized: "unauthorized",
+  insufficientcredits: "unavailable",
+  insufficientbalance: "unavailable",
+  paymentrequired: "unavailable",
+  ratelimit: "rate_limited",
+  ratelimitexceeded: "rate_limited",
+  toomanyrequests: "rate_limited",
+  quotaexceeded: "rate_limited",
+  invalidimage: "invalid_input",
+  invalidinput: "invalid_input",
+  invalidparameter: "invalid_input",
+};
+function runwareRefusal(
+  status: number,
+  body: RunwareEnvelope | null,
+  taskUUID: string,
+  taskType: unknown
+): string | undefined {
+  if (
+    !body ||
+    typeof body !== "object" ||
+    Array.isArray(body) ||
+    Object.keys(body).some((k) => !["data", "error", "errors"].includes(k)) ||
+    (body.data !== undefined && (!Array.isArray(body.data) || body.data.length)) ||
+    (body.errors !== undefined && !Array.isArray(body.errors))
+  )
+    return;
+  const errors: (RunwareError | string)[] = [...(body.errors ?? [])];
+  if (body.error !== undefined) errors.push(body.error);
+  let firstReason: string | undefined;
+  for (const diagnostic of errors) {
+    const error = typeof diagnostic === "string" ? { code: diagnostic } : diagnostic;
+    if (
+      !error ||
+      typeof error !== "object" ||
+      typeof error.code !== "string" ||
+      (error.message !== undefined &&
+        (typeof error.message !== "string" ||
+          /\b(?:accepted|charged|billed|processing|completed|succeeded)\b/i.test(error.message))) ||
+      Object.keys(error).some(
+        (k) =>
+          !["code", "message", "taskUUID", "taskType", "parameter", "documentation"].includes(k)
+      ) ||
+      (error.taskUUID !== undefined && error.taskUUID !== taskUUID) ||
+      (error.taskType !== undefined && error.taskType !== taskType)
+    )
+      return;
+    const reason = error.code.toLowerCase().replace(/[ _-]/g, "");
+    if (!Object.hasOwn(refusalReasons, reason)) return;
+    const code = refusalReasons[reason];
+    if (
+      !(
+        status === 200 ||
+        status === 400 ||
+        (code === "invalid_input" && status === 422) ||
+        (code === "unauthorized" && [401, 403].includes(status)) ||
+        (code === "unavailable" && [402, 403].includes(status)) ||
+        (code === "rate_limited" && status === 429)
+      )
+    )
+      return;
+    firstReason ??= reason;
+  }
+  return firstReason;
+}
+
+async function advanceStep(
+  job: GenerationJob,
+  apiKey: string,
+  phase: Phase,
+  source: string
+): Promise<StepResult> {
+  const marker = `runware-${phase}-dispatch`;
+  let intent = readStep<Intent>(job, marker);
+  let submit = false;
+  if (!intent) {
+    let keyFingerprint: string | undefined;
+    if (job.prompt !== undefined) {
+      keyFingerprint = createHash("sha256")
+        .update(job.jobId)
+        .update("\0")
+        .update(apiKey)
+        .digest("hex");
+      if (
+        phase === "model" &&
+        readStep<Intent>(job, "runware-concept-dispatch")?.keyFingerprint !== keyFingerprint
+      ) {
+        return {
+          ok: false,
+          code: "unauthorized",
+          message:
+            "The Runware key changed after the concept was requested. Restore the original key to authorize the model step. This call did not submit a model.",
+        };
+      }
+    }
+    intent = { taskUUID: randomUUID(), ...(phase === "concept" && { keyFingerprint }) };
+    submit = claimStep(job, marker, intent);
+    if (!submit) intent = readStep<Intent>(job, marker);
+    if (!intent)
+      return {
+        ok: false,
+        code: "pending",
+        message: "A concurrent submission was refused. Resume this job to retry the step.",
+      };
+  }
+  const { taskUUID } = intent;
+  // A second caller can race the submission. A missing UUID at Runware is
+  // ambiguous until the first caller's request has actually arrived.
+  const task = !submit
+    ? { taskType: "getResponse", taskUUID }
+    : phase === "concept"
+      ? buildConceptTask(taskUUID, source)
+      : buildTrellisTask(taskUUID, source, job.quality);
   let response: Response;
+  let body: RunwareEnvelope | null;
+  let observedCost = readStep<{ cost: number }>(job, `runware-${phase}-cost`)?.cost;
+  const problem = (
+    message: string,
+    code: GenerateModelError["code"] = "pending"
+  ): GenerateModelError => ({
+    ok: false,
+    code,
+    pollAfterMs: POLL_AFTER_MS,
+    message: `Runware ${phase} task ${taskUUID}. ${message} ${observedCost === undefined ? "This step may have been billed." : `Last reported charge for this step: US$${observedCost}.`} Resume to request getResponse for this UUID with the same account. Check task and billing history at https://my.runware.ai.`,
+  });
   try {
     response = await fetch(RUNWARE_ENDPOINT, {
       method: "POST",
@@ -132,165 +240,165 @@ async function post(apiKey: string, tasks: unknown[]): Promise<Post> {
         "Content-Type": "application/json",
         Accept: "application/json",
       },
-      body: JSON.stringify(tasks),
+      redirect: "error",
+      signal: AbortSignal.timeout(8_000),
+      body: JSON.stringify([task]),
     });
-  } catch (err) {
-    const cause = err instanceof Error ? err.message : String(err);
+    body = await response.json().catch(() => null);
+  } catch {
+    return problem("The response was lost or unreadable.");
+  }
+
+  const refused =
+    submit &&
+    observedCost === undefined &&
+    runwareRefusal(response.status, body, taskUUID, task.taskType);
+  if (refused) {
+    releaseRefusedStep(job, marker);
     return {
       ok: false,
-      error: fail(
-        "network",
-        `Could not reach Runware (${cause}). Check your internet connection and try again.`
-      ),
+      code: refusalReasons[refused],
+      message: `Runware refused the ${phase} submission (${refused}, HTTP ${response.status}). Nothing was charged for this step. Correct the cause and retry.`,
     };
   }
-  if (response.status === 401 || response.status === 403) {
+  const row =
+    Array.isArray(body?.data) && body.data.find((candidate) => candidate?.taskUUID === taskUUID);
+  if (!response.ok) {
+    return problem(
+      `HTTP ${response.status}.`,
+      response.status === 401 || response.status === 403 ? "unauthorized" : "pending"
+    );
+  }
+  if (!row) {
+    const error =
+      Array.isArray(body?.errors) &&
+      body.errors.find((candidate) => candidate?.taskUUID === taskUUID);
+    if (error && error.code === "inferenceFailed") {
+      const charge =
+        observedCost === undefined
+          ? "Check the charge in your account."
+          : `Last reported charge: US$${observedCost}.`;
+      return {
+        ok: false,
+        code: "task_failed",
+        message: `Runware ${phase} task ${taskUUID} failed with inferenceFailed. ${charge} Check https://my.runware.ai for details.`,
+      };
+    }
+    // A lookup can report "not found" or an account error. Neither proves a
+    // definitive generation failure or makes another submission safe.
+    return problem(
+      error
+        ? `Runware reported ${error.code ?? "a task error"}.`
+        : "No matching result is available yet."
+    );
+  }
+  if (
+    body?.error ||
+    body?.errors?.length ||
+    (row.taskType &&
+      row.taskType !== task.taskType &&
+      row.taskType !== (phase === "concept" ? "imageInference" : "3dInference"))
+  )
+    return problem("The provider returned contradictory task information.");
+  const cost = costOf(row);
+  if (cost !== undefined && observedCost !== cost) {
+    observedCost = cost;
+    // Keep the latest reported charge even if a later status read is lost.
+    // A storage error must not hide an otherwise available asset URL.
+    try {
+      saveStep(job, `runware-${phase}-cost`, { cost });
+    } catch {
+      /* report the amount from this response */
+    }
+  }
+  if (["error", "failed", "cancelled"].includes(row.status ?? "")) {
+    const charge =
+      observedCost === undefined
+        ? "Runware may have charged this step. Check the charge in your account."
+        : `The provider reported US$${observedCost} for this step.`;
     return {
       ok: false,
-      error: fail(
-        "unauthorized",
-        `Runware rejected the API key (HTTP ${response.status}). Double-check it at ${RUNWARE_KEYS_URL}, or create a new one.`
-      ),
+      code: "task_failed",
+      message: `Runware ${phase} task ${taskUUID} ended with status "${row.status}". ${charge} Check https://my.runware.ai for details.`,
     };
   }
-  if (response.status === 429) {
-    return {
-      ok: false,
-      error: fail(
-        "rate_limited",
-        "Runware rate limit reached (HTTP 429). Wait a minute and retry."
-      ),
-    };
-  }
-  let body: RunwareEnvelope;
-  try {
-    body = (await response.json()) as RunwareEnvelope;
-  } catch (err) {
-    const cause = err instanceof Error ? err.message : String(err);
-    return { ok: false, error: fail("bad_response", `Runware returned invalid JSON: ${cause}`) };
-  }
-  if (!response.ok && !body.data) {
-    const detail = errorText(body);
-    return {
-      ok: false,
-      error: fail(
-        "bad_response",
-        `Runware returned HTTP ${response.status}${detail ? `: ${detail}` : ""}`
-      ),
-    };
-  }
-  return { ok: true, body };
+  const url =
+    phase === "concept"
+      ? row.imageURL
+      : Array.isArray(row.outputs?.files) &&
+        row.outputs.files.find((file) => typeof file?.url === "string")?.url;
+  if (typeof url === "string" && url)
+    return { ok: true, asset: { taskUUID, url, cost: observedCost } };
+  const progress = typeof row.progress === "number" ? ` (${row.progress}%)` : "";
+  return problem(`Status ${row.status ?? "submitted"}${progress}.`);
 }
 
-/**
- * Generate a GLB with TRELLIS.2 on Runware. Inputs are already validated by
- * `generateModel`; exactly one of `prompt` / `imageUrl` is set.
- */
-export async function generateWithTrellis(options: {
-  apiKey: string;
-  prompt?: string;
-  imageUrl?: string;
-  quality: GenerateQuality;
-  pollIntervalMs?: number;
-  timeoutMs?: number;
-  newUuid?: () => string;
-}): Promise<GenerateModelResult> {
-  const newUuid = options.newUuid ?? randomUUID;
-  const tier = TRELLIS_TIERS[options.quality];
-  let costUsd = 0;
-  let sawCost = false;
-
-  // ── 1. Text→3D: render a concept image first ──────────────────────────────
-  let sourceImage = options.imageUrl ?? "";
-  if (options.prompt !== undefined) {
-    const imageTask = buildConceptTask(newUuid(), options.prompt);
-    const imageCall = await post(options.apiKey, [imageTask]);
-    if (!imageCall.ok) return imageCall.error;
-    const detail = errorText(imageCall.body);
-    const row = imageCall.body.data?.find((r) => typeof r.imageURL === "string");
-    if (!row?.imageURL) {
-      return fail(
-        "task_failed",
-        `Runware could not render the concept image${detail ? ` (${detail})` : ""}. Try rephrasing the prompt.`
-      );
-    }
-    sourceImage = row.imageURL;
-    if (typeof row.cost === "number") {
-      costUsd += row.cost;
-      sawCost = true;
-    }
-  }
-
-  // ── 2. Submit the TRELLIS.2 task (async) ──────────────────────────────────
-  const taskUUID = newUuid();
-  const submit = await post(options.apiKey, [
-    buildTrellisTask(taskUUID, sourceImage, options.quality),
-  ]);
-  if (!submit.ok) return submit.error;
-  const submitError = errorText(submit.body);
-  if (submitError && !submit.body.data?.length) {
-    return fail("bad_response", `Runware rejected the 3D task: ${submitError}`);
-  }
-
-  // ── 3. Poll getResponse until success / error / deadline ──────────────────
-  const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
-  const timeoutMs = options.timeoutMs ?? tier.timeoutMs;
-  const deadline = Date.now() + timeoutMs;
-  let lastProgress = 0;
-
-  for (;;) {
-    const poll = await post(options.apiKey, [{ taskType: "getResponse", taskUUID }]);
-    if (!poll.ok) {
-      // A key that stops working is final; other hiccups are retried until the deadline.
-      if (poll.error.code === "unauthorized") return poll.error;
-    } else {
-      const failed = poll.body.errors?.find((e) => !e.taskUUID || e.taskUUID === taskUUID);
-      if (failed) {
-        return fail(
-          "task_failed",
-          `Runware task ${taskUUID} failed${failed.message ? `: ${failed.message}` : ""}. Try a clearer prompt or source image and generate again.`
-        );
-      }
-      const row = poll.body.data?.find((r) => r.taskUUID === taskUUID) ?? poll.body.data?.[0];
-      if (typeof row?.progress === "number") lastProgress = row.progress;
-      const modelUrl = row?.outputs?.files?.find((f) => typeof f.url === "string")?.url;
-      if (row && (row.status === "success" || modelUrl)) {
-        if (!modelUrl) {
-          return fail(
-            "bad_response",
-            `Runware task ${taskUUID} succeeded but returned no GLB URL.`
-          );
-        }
-        if (typeof row.cost === "number") {
-          costUsd += row.cost;
-          sawCost = true;
-        }
+/** One bounded request per invocation, with a separate recorded UUID for each billable phase. */
+export async function resumeRunwareJob(
+  job: GenerationJob,
+  apiKey: string
+): Promise<GenerateModelResult> {
+  let concept: Asset | undefined;
+  if (job.prompt !== undefined) {
+    concept = readStep<Asset>(job, "runware-concept");
+    if (!concept) {
+      const result = await advanceStep(job, apiKey, "concept", job.prompt);
+      if (!result.ok) return result;
+      concept = result.asset;
+      const message = `Runware produced concept ${concept.taskUUID}: ${concept.url}. ${concept.cost === undefined ? "The provider did not report the concept charge." : `Reported concept charge: US$${concept.cost}.`}`;
+      try {
+        saveStep(job, "runware-concept", concept);
+      } catch {
         return {
-          ok: true,
-          model: {
-            taskId: taskUUID,
-            modelUrl,
-            previewImageUrl: options.prompt !== undefined ? sourceImage : "",
-            quality: options.quality,
-            modelVersion: TRELLIS_MODEL,
-            mode: options.prompt !== undefined ? "text" : "image",
-            input: options.prompt ?? sourceImage,
-            creditsConsumed: null,
-            costUsd: sawCost ? Math.round(costUsd * 10_000) / 10_000 : null,
-            provider: "trellis",
-            license: TRELLIS_LICENSE,
-            attribution: TRELLIS_ATTRIBUTION,
-          },
+          ok: false,
+          code: "unavailable",
+          message: `${message} The concept receipt could not be saved. Resume to retrieve the same UUID. The model has not been submitted by this call.`,
         };
       }
+      return {
+        ok: false,
+        code: "pending",
+        pollAfterMs: 0,
+        message: `${message} Resume this job to continue the model step.`,
+      };
     }
-
-    if (Date.now() >= deadline) {
-      return fail(
-        "timeout",
-        `Runware task ${taskUUID} did not finish within ${Math.round(timeoutMs / 1000)}s (progress ${lastProgress}%). The generation may still complete and be billed — retry later.`
-      );
-    }
-    await sleep(pollIntervalMs);
   }
+
+  const source = concept?.url ?? job.imageUrl;
+  if (!source)
+    return {
+      ok: false,
+      code: "invalid_input",
+      message: "The local Runware job has no source image.",
+    };
+  const result = await advanceStep(job, apiKey, "model", source);
+  if (!result.ok) {
+    if (concept)
+      result.message += ` Concept ${concept.taskUUID}: ${concept.url}. ${concept.cost === undefined ? "Concept charge unreported." : `Reported concept charge: US$${concept.cost}.`}`;
+    return result;
+  }
+
+  const { asset } = result;
+  const knownCosts = [concept?.cost, asset.cost].filter((n): n is number => n !== undefined);
+  return {
+    ok: true,
+    model: {
+      taskId: asset.taskUUID,
+      modelUrl: asset.url,
+      previewImageUrl: concept?.url ?? "",
+      quality: job.quality,
+      modelVersion: TRELLIS_MODEL,
+      mode: job.prompt !== undefined ? "text" : "image",
+      input: job.prompt ?? source,
+      creditsConsumed: null,
+      costUsd: knownCosts.length ? Number(knownCosts.reduce((a, b) => a + b, 0).toFixed(10)) : null,
+      retrievalNote:
+        knownCosts.length < (concept ? 2 : 1)
+          ? "Runware did not report every charge. Check the original account's billing history."
+          : undefined,
+      provider: "trellis",
+      license: TRELLIS_LICENSE,
+      attribution: TRELLIS_ATTRIBUTION,
+    },
+  };
 }

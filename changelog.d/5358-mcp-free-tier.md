@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Resume a generated 3D model after an interrupted MCP call.** The local `generate_3d_model` tool saves requests before submission and reuses the saved job on retry. The limited free service returns download and open-model links until seven days after admission. Confirmed admission and provider refusals can be retried with the original input. Uncertain paid requests keep their recovery record, and the tool explains how a new request ID can incur another charge. The hosted MCP surface accepts only parametric generation.

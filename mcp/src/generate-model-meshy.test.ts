@@ -6,7 +6,7 @@ import {
   formatGenerateResult,
   type GenerateModelError,
   type GenerateModelSuccess,
-  generateModel,
+  missingKeyError,
 } from "./generate-model.js";
 import {
   buildMeshyImageBody,
@@ -69,21 +69,40 @@ function bodyOf(call: unknown[]): Record<string, unknown> {
 
 const KEYS = ["TRIPO_API_KEY", "RUNWARE_API_KEY", "MESHY_API_KEY"] as const;
 let saved: Record<string, string | undefined> = {};
+let configDir: string;
 beforeEach(() => {
   saved = {};
   for (const k of KEYS) {
     saved[k] = process.env[k];
     delete process.env[k];
   }
+  // generate_3d_model journals every AI request: keep it out of the real config.
+  configDir = mkdtempSync(path.join(tmpdir(), "sv-meshy-config-"));
+  vi.stubEnv("XDG_CONFIG_HOME", configDir);
+  vi.stubEnv("SCENEVIEW_FREE_GENERATION", "0");
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.useRealTimers();
   for (const k of KEYS) {
     if (saved[k] === undefined) delete process.env[k];
     else process.env[k] = saved[k];
   }
+  rmSync(configDir, { recursive: true, force: true });
 });
+
+function text(r: Awaited<ReturnType<typeof runGenerate3dModel>>): string {
+  return r.content.map((c) => ("text" in c ? c.text : "")).join("\n");
+}
+
+function structured(r: Awaited<ReturnType<typeof runGenerate3dModel>>): Record<string, unknown> {
+  return (r.structuredContent ?? {}) as Record<string, unknown>;
+}
+
+function posts(fetchMock: ReturnType<typeof vi.fn>): unknown[][] {
+  return fetchMock.mock.calls.filter((call) => init(call).method === "POST");
+}
 
 describe("Meshy task bodies", () => {
   it("text→3D is one textured call, without the retired preview/refine mode", () => {
@@ -363,7 +382,7 @@ describe("generateWithMeshy", () => {
   });
 });
 
-describe("generateModel — Meshy routing", () => {
+describe("generate_3d_model — Meshy routing", () => {
   it("picks Meshy when only MESHY_API_KEY is set", async () => {
     process.env.MESHY_API_KEY = "msy_k";
     const fetchMock = vi
@@ -371,12 +390,11 @@ describe("generateModel — Meshy routing", () => {
       .mockResolvedValueOnce(res(created("img-1"), 202))
       .mockResolvedValueOnce(res(succeeded("img-1")));
     vi.stubGlobal("fetch", fetchMock);
-    const result = await generateModel({
-      imageUrl: "https://example.com/c.jpg",
-      pollIntervalMs: 0,
-    });
-    expect((result as GenerateModelSuccess).model.provider).toBe("meshy");
+    const r = await runGenerate3dModel({ imageUrl: "https://example.com/c.jpg" });
+    expect(r.isError).toBeUndefined();
+    expect(structured(r)).toMatchObject({ mode: "meshy", status: "succeeded", taskId: "img-1" });
     expect(fetchMock.mock.calls[0][0]).toBe(IMAGE_URL);
+    expect(fetchMock.mock.calls[1][0]).toBe(`${TASKS_URL}/img-1`);
   });
 
   it("keeps Tripo, then TRELLIS.2, ahead of Meshy when no provider is given", async () => {
@@ -385,13 +403,19 @@ describe("generateModel — Meshy routing", () => {
     process.env.TRIPO_API_KEY = "tk";
     const fetchMock = vi.fn().mockResolvedValue(res({ message: "stop" }, 500));
     vi.stubGlobal("fetch", fetchMock);
-    await generateModel({ prompt: "a robot", pollIntervalMs: 0 });
+    await runGenerate3dModel({ prompt: "a robot" });
     expect(String(fetchMock.mock.calls[0][0])).toContain("tripo3d.ai");
 
+    // The provider is pinned per input, so each step uses a new prompt.
     delete process.env.TRIPO_API_KEY;
     fetchMock.mockClear();
-    await generateModel({ prompt: "a robot", pollIntervalMs: 0, timeoutMs: 0 });
+    await runGenerate3dModel({ prompt: "a second robot" });
     expect(String(fetchMock.mock.calls[0][0])).toContain("runware.ai");
+
+    delete process.env.RUNWARE_API_KEY;
+    fetchMock.mockClear();
+    await runGenerate3dModel({ prompt: "a third robot" });
+    expect(fetchMock.mock.calls[0][0]).toBe(TEXT_URL);
   });
 
   it('provider "meshy" overrides the other keys', async () => {
@@ -399,7 +423,7 @@ describe("generateModel — Meshy routing", () => {
     process.env.MESHY_API_KEY = "msy_k";
     const fetchMock = vi.fn().mockResolvedValue(res({}, 429));
     vi.stubGlobal("fetch", fetchMock);
-    await generateModel({ prompt: "a robot", provider: "meshy" });
+    await runGenerate3dModel({ prompt: "a robot", provider: "meshy" });
     expect(fetchMock.mock.calls[0][0]).toBe(TEXT_URL);
   });
 
@@ -408,13 +432,10 @@ describe("generateModel — Meshy routing", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     for (const length of [900, 1100]) {
-      const result = (await generateModel({
-        prompt: "x".repeat(length),
-        provider: "meshy",
-      })) as GenerateModelError;
-      expect(result.code).toBe("invalid_input");
-      expect(result.message).toContain("Meshy accepts at most 800");
-      expect(result.message).not.toContain("Tripo");
+      const r = await runGenerate3dModel({ prompt: "x".repeat(length), provider: "meshy" });
+      expect(r.isError).toBe(true);
+      expect(text(r)).toContain("Meshy's 800-character limit");
+      expect(text(r)).not.toContain("Tripo");
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -423,22 +444,21 @@ describe("generateModel — Meshy routing", () => {
     process.env.TRIPO_API_KEY = "tk";
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    const result = await generateModel({ prompt: "a robot", provider: "meshy" });
-    const error = result as GenerateModelError;
-    expect(error.code).toBe("missing_key");
-    expect(error.message).toContain("MESHY_API_KEY");
-    expect(error.message).toContain("meshy.ai/developers/keys");
+    const r = await runGenerate3dModel({ prompt: "a robot", provider: "meshy" });
+    expect(r.isError).toBe(true);
+    expect(text(r)).toContain("MESHY_API_KEY");
+    expect(text(r)).toContain("meshy.ai/developers/keys");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("lists Meshy in the no-key guidance", async () => {
-    const result = await generateModel({ prompt: "a robot" });
-    expect((result as GenerateModelError).message).toContain("MESHY_API_KEY");
+    const r = await runGenerate3dModel({ prompt: "a robot" });
+    expect(r.isError).toBe(true);
+    expect(text(r)).toContain("MESHY_API_KEY");
   });
 
-  it("names each provider's own variable when no provider is chosen", async () => {
-    const result = await generateModel({ prompt: "a robot" });
-    const message = (result as GenerateModelError).message;
+  it("names each provider's own variable when no provider is chosen", () => {
+    const message = missingKeyError().message;
     expect(message).toContain("RUNWARE_API_KEY for a Runware key");
     expect(message).toContain("TRIPO_API_KEY for a Tripo key");
     expect(message).toContain("MESHY_API_KEY for a Meshy key");
@@ -453,12 +473,106 @@ describe("generateModel — Meshy routing", () => {
       ["trellis", "RUNWARE_API_KEY", ["TRIPO_API_KEY", "MESHY_API_KEY"]],
       ["meshy", "MESHY_API_KEY", ["TRIPO_API_KEY", "RUNWARE_API_KEY"]],
     ] as const) {
-      const result = await generateModel({ prompt: "a robot", provider });
-      const message = (result as GenerateModelError).message;
+      const r = await runGenerate3dModel({ prompt: "a robot", provider });
+      const message = text(r);
       expect(message).toContain(`Set the ${env} environment variable`);
       expect(message).toContain(`"env": { "${env}": "YOUR_KEY_HERE" }`);
       for (const other of others) expect(message).not.toContain(other);
     }
+  });
+});
+
+describe("generate_3d_model — Meshy job journal", () => {
+  it("returns a pending job, then resumes it by jobId without a second create", async () => {
+    process.env.MESHY_API_KEY = "msy_k";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(res(created("task-1"), 202))
+      .mockResolvedValueOnce(
+        res({ id: "task-1", status: "IN_PROGRESS", progress: 40 }, 200, { "Retry-After": "3" })
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const first = await runGenerate3dModel({ prompt: "a robot", provider: "meshy" });
+    expect(first.isError).toBeUndefined();
+    expect(structured(first)).toMatchObject({
+      mode: "meshy",
+      status: "pending",
+      pollAfterMs: 3000,
+    });
+    expect(text(first)).toContain("40%");
+    const jobId = structured(first).jobId as string;
+    expect(jobId).toMatch(/^mf-/);
+
+    fetchMock.mockReset().mockResolvedValueOnce(res(succeeded("task-1")));
+    const second = await runGenerate3dModel({ jobId });
+    expect(second.isError).toBeUndefined();
+    expect(structured(second)).toMatchObject({ jobId, status: "succeeded", modelUrl: GLB_URL });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${TASKS_URL}/task-1`);
+  });
+
+  it("never sends a second create after a lost reply", async () => {
+    process.env.MESHY_API_KEY = "msy_k";
+    const fetchMock = vi.fn().mockRejectedValue(new Error("socket hang up"));
+    vi.stubGlobal("fetch", fetchMock);
+    const first = await runGenerate3dModel({ prompt: "a robot", provider: "meshy" });
+    expect(first.isError).toBe(true);
+    expect(text(first)).toContain("may already have consumed Meshy credits");
+
+    const again = await runGenerate3dModel({ prompt: "a robot", provider: "meshy" });
+    expect(again.isError).toBe(true);
+    expect(text(again)).toContain("in flight");
+    expect(posts(fetchMock)).toHaveLength(1);
+  });
+
+  it("releases the create after an explicit Meshy refusal, so the same call can retry", async () => {
+    process.env.MESHY_API_KEY = "msy_k";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        res(apiError("insufficient_credits", "Not enough credits.", "payment_required"), 402)
+      )
+      .mockResolvedValueOnce(res(created("task-2"), 202))
+      .mockResolvedValueOnce(res(succeeded("task-2")));
+    vi.stubGlobal("fetch", fetchMock);
+    const refused = await runGenerate3dModel({ prompt: "a robot", provider: "meshy" });
+    expect(refused.isError).toBe(true);
+    expect(text(refused)).toContain("insufficient_credits");
+    expect(text(refused)).toContain("Nothing was charged");
+
+    const retried = await runGenerate3dModel({ prompt: "a robot", provider: "meshy" });
+    expect(structured(retried)).toMatchObject({ status: "succeeded", taskId: "task-2" });
+    expect(posts(fetchMock)).toHaveLength(2);
+  });
+
+  it("keeps the create claimed after a server error", async () => {
+    process.env.MESHY_API_KEY = "msy_k";
+    const fetchMock = vi.fn().mockResolvedValue(res({ message: "boom" }, 502));
+    vi.stubGlobal("fetch", fetchMock);
+    await runGenerate3dModel({ prompt: "a robot", provider: "meshy" });
+    const again = await runGenerate3dModel({ prompt: "a robot", provider: "meshy" });
+    expect(again.isError).toBe(true);
+    expect(text(again)).toContain("HTTP 502");
+    expect(posts(fetchMock)).toHaveLength(1);
+  });
+
+  it("reports a FAILED task with Meshy's reason", async () => {
+    process.env.MESHY_API_KEY = "msy_k";
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(res(created("task-3"), 202))
+      .mockResolvedValueOnce(
+        res({
+          id: "task-3",
+          status: "FAILED",
+          task_error: { type: "server_error", message: "GPU lost" },
+        })
+      );
+    vi.stubGlobal("fetch", fetchMock);
+    const r = await runGenerate3dModel({ prompt: "a robot", provider: "meshy" });
+    expect(r.isError).toBe(true);
+    expect(structured(r)).toMatchObject({ status: "task_failed" });
+    expect(text(r)).toContain("GPU lost");
   });
 });
 
@@ -476,15 +590,9 @@ describe("generate_3d_model — Meshy output through the tool", () => {
     const glb = built.glb;
     const fetchMock = vi
       .fn()
-      // Retry-After: 0 lets the first poll run at once.
       .mockResolvedValueOnce(res(created("img-1"), 202, { "Retry-After": "0" }))
       .mockResolvedValueOnce(res(succeeded("img-1")))
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        headers: new Headers({ "content-length": String(glb.length) }),
-        arrayBuffer: async () => glb.slice().buffer,
-      } as unknown as Response);
+      .mockResolvedValueOnce(new Response(glb.slice().buffer));
     vi.stubGlobal("fetch", fetchMock);
 
     const target = path.join(dir, "chair.glb");

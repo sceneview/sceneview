@@ -51,7 +51,8 @@
     "!dist/generate-environment.js",
     "!dist/generate-gesture.js",
     "!dist/generate-physics.js",
-    "README.md"
+    "README.md",
+    "PRIVACY.md"
   ],
   "engines": {
     "node": ">=18"

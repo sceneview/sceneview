@@ -34,8 +34,7 @@ function logStartupBanner(): void {
   if (process.env.SCENEVIEW_MCP_QUIET === "1") return;
   const lines = [
     `[sceneview-mcp] v${PACKAGE_VERSION}`,
-    `[sceneview-mcp] Every tool is free. No account, no API key, no telemetry ` +
-      `you cannot turn off (SCENEVIEW_TELEMETRY=0).`,
+    "[sceneview-mcp] No SceneView account required. BYOK generation bills your provider account. Disable usage telemetry with SCENEVIEW_TELEMETRY=0.",
   ];
   for (const line of lines) process.stderr.write(`${line}\n`);
 }
@@ -47,7 +46,10 @@ if (process.argv.includes("--http")) {
   await startHttpServer();
 } else {
   logStartupBanner();
-  const server = createSceneViewServer({ surface: "stdio" });
+  // Hosted stdio-to-HTTP bridges use the same restrictions as the native HTTP transport.
+  const server = createSceneViewServer({
+    surface: process.argv.includes("--remote-stdio") ? "remote-stdio" : "stdio",
+  });
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }
