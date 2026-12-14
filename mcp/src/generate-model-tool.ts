@@ -182,7 +182,7 @@ export async function runGenerate3dModel(
     errorResult(
       `${baseText}\n\n### ⚠️ Post-processing failed\n\n${why}\nThe model was generated: download it from the URL above before it expires.`
     );
-  const downloaded = await downloadGlb(genResult.model.modelUrl);
+  const downloaded = await downloadGlb(genResult.model.modelUrl, genResult.deadline);
   if (!downloaded.ok) return failAfterGeneration(downloaded.message);
   const normalized = normalizeGlbScale(downloaded.glb, targetSize);
   if (!normalized.ok) return failAfterGeneration(normalized.message);

@@ -68,6 +68,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.useRealTimers();
   if (tripo === undefined) delete process.env.TRIPO_API_KEY;
   else process.env.TRIPO_API_KEY = tripo;
   if (runware === undefined) delete process.env.RUNWARE_API_KEY;
@@ -196,18 +197,20 @@ describe("generateWithTrellis", () => {
   });
 
   it("times out when the task never finishes", async () => {
+    vi.useFakeTimers();
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValueOnce(rw(SUBMIT_OK)).mockResolvedValue(rw(POLL_RUNNING))
     );
-    const result = await generateWithTrellis({
+    const pending = generateWithTrellis({
       apiKey: "k",
       imageUrl: "https://example.com/c.jpg",
       quality: "fast",
-      pollIntervalMs: 0,
-      timeoutMs: 0,
+      timeoutMs: 1_000,
       newUuid: () => "uuid-2",
     });
+    await vi.advanceTimersByTimeAsync(1_000);
+    const result = await pending;
     expect((result as GenerateModelError).code).toBe("timeout");
     expect((result as GenerateModelError).message).toContain("40%");
   });

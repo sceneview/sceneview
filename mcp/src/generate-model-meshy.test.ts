@@ -78,6 +78,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   for (const k of KEYS) {
     if (saved[k] === undefined) delete process.env[k];
@@ -209,6 +210,32 @@ describe("generateWithMeshy", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("waits at least one second after Retry-After: 0 on create and subsequent polls", async () => {
+    vi.useFakeTimers();
+    const headers = { "Retry-After": "0" };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(res(created("img-1"), 202, headers))
+      .mockResolvedValueOnce(res({ status: "IN_PROGRESS" }, 200, headers))
+      .mockResolvedValueOnce(res({ code: "rate_limit_exceeded" }, 429, headers))
+      .mockResolvedValueOnce(res(succeeded("img-1")));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const pending = generateWithMeshy({
+      apiKey: "k",
+      prompt: "a chair",
+      quality: "fast",
+      pollIntervalMs: 0,
+    });
+    for (let calls = 1; calls <= 3; calls++) {
+      await vi.advanceTimersByTimeAsync(999);
+      expect(fetchMock).toHaveBeenCalledTimes(calls);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchMock).toHaveBeenCalledTimes(calls + 1);
+    }
+    expect((await pending).ok).toBe(true);
+  });
+
   it("surfaces task_error on a FAILED task and says when a retry can help", async () => {
     const run = async (taskError: Record<string, unknown>) => {
       vi.stubGlobal(
@@ -267,6 +294,18 @@ describe("generateWithMeshy", () => {
     expect(fast.message).toContain("Wait 3s and retry");
   });
 
+  it("treats a 404 api_key_invalid at creation as unauthorized", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(res(apiError("api_key_invalid", "Bad key"), 404));
+    vi.stubGlobal("fetch", fetchMock);
+    const result = await generateWithMeshy({ apiKey: "k", prompt: "a cup", quality: "fast" });
+    expect(result).toMatchObject({
+      ok: false,
+      code: "unauthorized",
+      message: expect.stringContaining("HTTP 404 api_key_invalid: Bad key"),
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("returns a refused create at once, with the code and message", async () => {
     const fetchMock = vi
       .fn()
@@ -310,6 +349,7 @@ describe("generateWithMeshy", () => {
   });
 
   it("retries 429, 5xx and network errors while polling, then times out with the last progress", async () => {
+    vi.useFakeTimers();
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(res(created("img-1"), 202))
@@ -318,17 +358,19 @@ describe("generateWithMeshy", () => {
       .mockRejectedValueOnce(new Error("socket hang up"))
       .mockResolvedValue(res({ id: "img-1", status: "IN_PROGRESS", progress: 70 }));
     vi.stubGlobal("fetch", fetchMock);
-    const result = (await generateWithMeshy({
+    const pending = generateWithMeshy({
       apiKey: "k",
       imageUrl: "https://example.com/c.jpg",
       quality: "fast",
-      pollIntervalMs: 0,
-      timeoutMs: 20,
-    })) as GenerateModelError;
+      pollIntervalMs: 1_000,
+      timeoutMs: 5_000,
+    });
+    await vi.advanceTimersByTimeAsync(5_000);
+    const result = (await pending) as GenerateModelError;
     expect(result.code).toBe("timeout");
     expect(result.message).toContain("70%");
     expect(result.message).toContain(`${TASKS_URL}/img-1`);
-    expect(fetchMock.mock.calls.length).toBeGreaterThan(4);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 
   it("refuses a prompt over Meshy's 800-character limit before any request", async () => {
@@ -390,7 +432,7 @@ describe("generateModel — Meshy routing", () => {
 
     delete process.env.TRIPO_API_KEY;
     fetchMock.mockClear();
-    await generateModel({ prompt: "a robot", pollIntervalMs: 0, timeoutMs: 0 });
+    await generateModel({ prompt: "a robot", pollIntervalMs: 0 });
     expect(String(fetchMock.mock.calls[0][0])).toContain("runware.ai");
   });
 
@@ -469,6 +511,31 @@ describe("generate_3d_model — Meshy output through the tool", () => {
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
+  it("uses the remaining deadline for GLB downloads and handles a body read timeout", async () => {
+    process.env.MESHY_API_KEY = "msy_k";
+    vi.useFakeTimers();
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(res(created("img-1"), 202, { "Retry-After": "299" }))
+      .mockResolvedValueOnce(res(succeeded("img-1")))
+      .mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: async () => {
+          throw new DOMException("Aborted", "AbortError");
+        },
+      });
+    vi.stubGlobal("fetch", fetchMock);
+    const pending = runGenerate3dModel({ prompt: "a chair", targetSize: { heightMeters: 1 } });
+    await vi.advanceTimersByTimeAsync(299_000);
+    const result = await pending;
+    expect(timeout).toHaveBeenLastCalledWith(1_000);
+    expect(init(fetchMock.mock.calls[2]).signal).toBe(timeout.mock.results.at(-1)?.value);
+    expect(result.isError).toBe(true);
+    expect(result.content[0].text).toMatch(/timed out/i);
+    expect(result.content[0].text).toContain(GLB_URL);
+  });
+
   it("downloads the GLB without forwarding the Meshy key, then saves it", async () => {
     process.env.MESHY_API_KEY = "msy_secret";
     const built = buildParametricGlb({ parts: [{ shape: "box", size: [1, 1, 1] }] } as never);
@@ -476,7 +543,6 @@ describe("generate_3d_model — Meshy output through the tool", () => {
     const glb = built.glb;
     const fetchMock = vi
       .fn()
-      // Retry-After: 0 lets the first poll run at once.
       .mockResolvedValueOnce(res(created("img-1"), 202, { "Retry-After": "0" }))
       .mockResolvedValueOnce(res(succeeded("img-1")))
       .mockResolvedValueOnce({

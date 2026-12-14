@@ -24,6 +24,12 @@
 
 import { randomUUID } from "node:crypto";
 import type { GenerateModelError, GenerateModelResult, GenerateQuality } from "./generate-model.js";
+import {
+  isRequestTimeout,
+  requestSignal,
+  requestTimeout,
+  waitForPoll,
+} from "./generate-model-deadline.js";
 
 export const RUNWARE_ENDPOINT = "https://api.runware.ai/v1";
 export const RUNWARE_KEYS_URL = "https://my.runware.ai/keys";
@@ -69,10 +75,6 @@ interface RunwareEnvelope {
 }
 
 type Post = { ok: true; body: RunwareEnvelope } | { ok: false; error: GenerateModelError };
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
 
 function fail(code: GenerateModelError["code"], message: string): GenerateModelError {
   return { ok: false, code, message };
@@ -122,10 +124,13 @@ function errorText(envelope: RunwareEnvelope): string | null {
   return null;
 }
 
-async function post(apiKey: string, tasks: unknown[]): Promise<Post> {
+async function post(apiKey: string, tasks: unknown[], deadline: number): Promise<Post> {
+  const signal = requestSignal(deadline);
+  if (!signal) return { ok: false, error: requestTimeout("Runware") };
   let response: Response;
   try {
     response = await fetch(RUNWARE_ENDPOINT, {
+      signal,
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
@@ -135,6 +140,7 @@ async function post(apiKey: string, tasks: unknown[]): Promise<Post> {
       body: JSON.stringify(tasks),
     });
   } catch (err) {
+    if (isRequestTimeout(signal, err)) return { ok: false, error: requestTimeout("Runware") };
     const cause = err instanceof Error ? err.message : String(err);
     return {
       ok: false,
@@ -166,6 +172,7 @@ async function post(apiKey: string, tasks: unknown[]): Promise<Post> {
   try {
     body = (await response.json()) as RunwareEnvelope;
   } catch (err) {
+    if (isRequestTimeout(signal, err)) return { ok: false, error: requestTimeout("Runware") };
     const cause = err instanceof Error ? err.message : String(err);
     return { ok: false, error: fail("bad_response", `Runware returned invalid JSON: ${cause}`) };
   }
@@ -197,6 +204,8 @@ export async function generateWithTrellis(options: {
 }): Promise<GenerateModelResult> {
   const newUuid = options.newUuid ?? randomUUID;
   const tier = TRELLIS_TIERS[options.quality];
+  const timeoutMs = options.timeoutMs ?? tier.timeoutMs;
+  const deadline = Date.now() + timeoutMs;
   let costUsd = 0;
   let sawCost = false;
 
@@ -204,7 +213,7 @@ export async function generateWithTrellis(options: {
   let sourceImage = options.imageUrl ?? "";
   if (options.prompt !== undefined) {
     const imageTask = buildConceptTask(newUuid(), options.prompt);
-    const imageCall = await post(options.apiKey, [imageTask]);
+    const imageCall = await post(options.apiKey, [imageTask], deadline);
     if (!imageCall.ok) return imageCall.error;
     const detail = errorText(imageCall.body);
     const row = imageCall.body.data?.find((r) => typeof r.imageURL === "string");
@@ -223,9 +232,11 @@ export async function generateWithTrellis(options: {
 
   // ── 2. Submit the TRELLIS.2 task (async) ──────────────────────────────────
   const taskUUID = newUuid();
-  const submit = await post(options.apiKey, [
-    buildTrellisTask(taskUUID, sourceImage, options.quality),
-  ]);
+  const submit = await post(
+    options.apiKey,
+    [buildTrellisTask(taskUUID, sourceImage, options.quality)],
+    deadline
+  );
   if (!submit.ok) return submit.error;
   const submitError = errorText(submit.body);
   if (submitError && !submit.body.data?.length) {
@@ -234,13 +245,12 @@ export async function generateWithTrellis(options: {
 
   // ── 3. Poll getResponse until success / error / deadline ──────────────────
   const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
-  const timeoutMs = options.timeoutMs ?? tier.timeoutMs;
-  const deadline = Date.now() + timeoutMs;
   let lastProgress = 0;
 
   for (;;) {
-    const poll = await post(options.apiKey, [{ taskType: "getResponse", taskUUID }]);
+    const poll = await post(options.apiKey, [{ taskType: "getResponse", taskUUID }], deadline);
     if (!poll.ok) {
+      if (poll.error.code === "timeout") break;
       // A key that stops working is final; other hiccups are retried until the deadline.
       if (poll.error.code === "unauthorized") return poll.error;
     } else {
@@ -267,6 +277,7 @@ export async function generateWithTrellis(options: {
         }
         return {
           ok: true,
+          deadline,
           model: {
             taskId: taskUUID,
             modelUrl,
@@ -285,12 +296,10 @@ export async function generateWithTrellis(options: {
       }
     }
 
-    if (Date.now() >= deadline) {
-      return fail(
-        "timeout",
-        `Runware task ${taskUUID} did not finish within ${Math.round(timeoutMs / 1000)}s (progress ${lastProgress}%). The generation may still complete and be billed — retry later.`
-      );
-    }
-    await sleep(pollIntervalMs);
+    await waitForPoll(pollIntervalMs, deadline);
   }
+  return fail(
+    "timeout",
+    `Runware task ${taskUUID} did not finish within ${Math.round(timeoutMs / 1000)}s (progress ${lastProgress}%). The generation may still complete and be billed — retry later.`
+  );
 }

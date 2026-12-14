@@ -51,6 +51,12 @@
  * render a clear message without crashing the server.
  */
 
+import {
+  isRequestTimeout,
+  requestSignal,
+  requestTimeout,
+  waitForPoll,
+} from "./generate-model-deadline.js";
 import { generateWithMeshy, MESHY_KEYS_URL, MESHY_TIERS } from "./generate-model-meshy.js";
 import { generateWithTrellis, RUNWARE_KEYS_URL, TRELLIS_TIERS } from "./generate-model-runware.js";
 
@@ -138,6 +144,8 @@ export interface GeneratedModel {
 
 export interface GenerateModelSuccess {
   ok: true;
+  /** Absolute deadline shared with the optional GLB download. */
+  deadline: number;
   model: GeneratedModel;
 }
 
@@ -273,10 +281,6 @@ function imageTypeFromUrl(url: string): string {
 
 function isHttpUrl(value: string): boolean {
   return /^https?:\/\//i.test(value.trim());
-}
-
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /**
@@ -446,14 +450,20 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
     quality,
   });
 
+  const timeoutMs = options.timeoutMs ?? tier.timeoutMs;
+  const deadline = Date.now() + timeoutMs;
+  const submitSignal = requestSignal(deadline);
+  if (!submitSignal) return requestTimeout("Tripo");
   let submitResponse: Response;
   try {
     submitResponse = await fetch(TRIPO_TASK_ENDPOINT, {
+      signal: submitSignal,
       method: "POST",
       headers,
       body: JSON.stringify(body),
     });
   } catch (err) {
+    if (isRequestTimeout(submitSignal, err)) return requestTimeout("Tripo");
     const cause = err instanceof Error ? err.message : String(err);
     return {
       ok: false,
@@ -470,6 +480,7 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
   try {
     submitPayload = (await submitResponse.json()) as TripoEnvelope<TripoSubmitData>;
   } catch (err) {
+    if (isRequestTimeout(submitSignal, err)) return requestTimeout("Tripo");
     const cause = err instanceof Error ? err.message : String(err);
     return {
       ok: false,
@@ -498,16 +509,17 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
 
   // ── 2. Poll until the task finalizes (bounded) ─────────────────────────────
   const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
-  const timeoutMs = options.timeoutMs ?? tier.timeoutMs;
-  const deadline = Date.now() + timeoutMs;
   let lastStatus = "queued";
   let lastProgress = 0;
 
   for (;;) {
+    const signal = requestSignal(deadline);
+    if (!signal) break;
     let pollResponse: Response;
     try {
-      pollResponse = await fetch(`${TRIPO_TASK_ENDPOINT}/${taskId}`, { headers });
+      pollResponse = await fetch(`${TRIPO_TASK_ENDPOINT}/${taskId}`, { headers, signal });
     } catch (err) {
+      if (isRequestTimeout(signal, err)) break;
       const cause = err instanceof Error ? err.message : String(err);
       return {
         ok: false,
@@ -526,7 +538,8 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
       let pollPayload: TripoEnvelope<TripoTaskData> | undefined;
       try {
         pollPayload = (await pollResponse.json()) as TripoEnvelope<TripoTaskData>;
-      } catch {
+      } catch (err) {
+        if (isRequestTimeout(signal, err)) break;
         pollPayload = undefined;
       }
 
@@ -548,6 +561,7 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
           }
           return {
             ok: true,
+            deadline,
             model: {
               taskId,
               modelUrl,
@@ -582,21 +596,18 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
       }
     }
 
-    if (Date.now() >= deadline) {
-      return {
-        ok: false,
-        code: "timeout",
-        message: [
-          `Tripo task ${taskId} did not finish within ${Math.round(timeoutMs / 1000)}s`,
-          `(last status: "${lastStatus}", progress ${lastProgress}%).`,
-          "The generation may still complete on Tripo's side — credits may be consumed.",
-          "Retry, or check the task on https://platform.tripo3d.ai.",
-        ].join(" "),
-      };
-    }
-
-    await sleep(pollIntervalMs);
+    await waitForPoll(pollIntervalMs, deadline);
   }
+  return {
+    ok: false,
+    code: "timeout",
+    message: [
+      `Tripo task ${taskId} did not finish within ${Math.round(timeoutMs / 1000)}s`,
+      `(last status: "${lastStatus}", progress ${lastProgress}%).`,
+      "The generation may still complete on Tripo's side — credits may be consumed.",
+      "Retry, or check the task on https://platform.tripo3d.ai.",
+    ].join(" "),
+  };
 }
 
 /**
@@ -604,7 +615,9 @@ export async function generateModel(options: GenerateModelOptions): Promise<Gene
  * dispatcher returns to the client. Kept here (not in handler.ts) so unit
  * tests can verify formatting without touching the dispatch layer.
  */
-export function formatGenerateResult(result: GenerateModelResult): string {
+export function formatGenerateResult(
+  result: GenerateModelError | Pick<GenerateModelSuccess, "ok" | "model">
+): string {
   if (!result.ok) {
     return result.message;
   }

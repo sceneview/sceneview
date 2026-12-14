@@ -13,6 +13,7 @@
  */
 
 import * as path from "node:path";
+import { isRequestTimeout, requestSignal } from "./generate-model-deadline.js";
 import {
   type Bounds,
   type Dimensions,
@@ -180,36 +181,46 @@ const DOWNLOAD_TIMEOUT_MS = 60_000;
 
 /** Download a provider GLB (https only, bounded size and time). */
 export async function downloadGlb(
-  url: string
-): Promise<{ ok: true; glb: Uint8Array } | { ok: false; message: string }> {
+  url: string,
+  deadline = Date.now() + DOWNLOAD_TIMEOUT_MS
+): Promise<{ ok: true; glb: Uint8Array } | { ok: false; code?: "timeout"; message: string }> {
   if (!/^https:\/\//i.test(url)) {
     return {
       ok: false,
       message: "The provider returned a non-https model URL; not downloading it.",
     };
   }
-  let response: Response;
+  const signal = requestSignal(deadline, DOWNLOAD_TIMEOUT_MS);
+  const timedOut = { ok: false, code: "timeout", message: "The GLB download timed out." } as const;
+  if (!signal) return timedOut;
   try {
-    response = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+    const response = await fetch(url, { signal });
+    if (!response.ok) {
+      return {
+        ok: false,
+        message: `Downloading the generated GLB failed (HTTP ${response.status}).`,
+      };
+    }
+    const declared = Number(response.headers?.get?.("content-length") ?? 0);
+    if (declared > MAX_DOWNLOAD_BYTES) {
+      return {
+        ok: false,
+        message: `The generated GLB is larger than ${MAX_DOWNLOAD_BYTES} bytes.`,
+      };
+    }
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length > MAX_DOWNLOAD_BYTES) {
+      return {
+        ok: false,
+        message: `The generated GLB is larger than ${MAX_DOWNLOAD_BYTES} bytes.`,
+      };
+    }
+    return { ok: true, glb: bytes };
   } catch (err) {
+    if (isRequestTimeout(signal, err)) return timedOut;
     const cause = err instanceof Error ? err.message : String(err);
     return { ok: false, message: `Could not download the generated GLB (${cause}).` };
   }
-  if (!response.ok) {
-    return {
-      ok: false,
-      message: `Downloading the generated GLB failed (HTTP ${response.status}).`,
-    };
-  }
-  const declared = Number(response.headers?.get?.("content-length") ?? 0);
-  if (declared > MAX_DOWNLOAD_BYTES) {
-    return { ok: false, message: `The generated GLB is larger than ${MAX_DOWNLOAD_BYTES} bytes.` };
-  }
-  const bytes = new Uint8Array(await response.arrayBuffer());
-  if (bytes.length > MAX_DOWNLOAD_BYTES) {
-    return { ok: false, message: `The generated GLB is larger than ${MAX_DOWNLOAD_BYTES} bytes.` };
-  }
-  return { ok: true, glb: bytes };
 }
 
 // ─── save_to_path ───────────────────────────────────────────────────────────
