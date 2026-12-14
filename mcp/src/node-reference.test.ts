@@ -1,20 +1,6 @@
-import { readFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { LLMS_TXT } from "./generated/llms-txt.js";
 import { findNodeSection, listNodeTypes, parseNodeSections } from "./node-reference.js";
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
-// Load the real llms.txt (copied alongside the compiled output or at repo root during dev)
-let LLMS_TXT: string;
-try {
-  // Running from dist/ (after build): llms.txt is one level up
-  LLMS_TXT = readFileSync(resolve(__dirname, "../llms.txt"), "utf-8");
-} catch {
-  // Running via tsx from src/ in dev: llms.txt is two levels up (repo root)
-  LLMS_TXT = readFileSync(resolve(__dirname, "../../llms.txt"), "utf-8");
-}
 
 const SECTIONS = parseNodeSections(LLMS_TXT);
 

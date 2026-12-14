@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
 import java.net.URI
 import java.net.URLDecoder
 
@@ -38,10 +40,10 @@ data class RerunSaveActionUx(
  *    reason inline in the label so the greyed-out CTA is never a mystery;
  *  - otherwise the sidecar is live ⇒ enabled, normal label.
  */
-fun rerunSaveActionUx(sharing: Boolean, isConnected: Boolean): RerunSaveActionUx = when {
-    sharing -> RerunSaveActionUx(label = "Saving on your computer…", enabled = false)
-    !isConnected -> RerunSaveActionUx(label = "Connect a computer to save", enabled = false)
-    else -> RerunSaveActionUx(label = "Save & Share recording", enabled = true)
+fun rerunSaveActionUx(strings: DemoStrings, sharing: Boolean, isConnected: Boolean): RerunSaveActionUx = when {
+    sharing -> RerunSaveActionUx(label = strings.get(R.string.ui_saving_on_your_computer), enabled = false)
+    !isConnected -> RerunSaveActionUx(label = strings.get(R.string.ui_connect_a_computer_to_save), enabled = false)
+    else -> RerunSaveActionUx(label = strings.get(R.string.ui_save_share_recording), enabled = true)
 }
 
 /** Only offer viewer links backed by HTTPS recordings, including with older sidecars. */
@@ -70,21 +72,18 @@ internal fun rerunShareableViewerUrl(viewerUrl: String?): String? = runCatching 
  *
  * @return A user-facing sentence — never a bare bridge reason string.
  */
-fun rerunSaveFailureMessage(reason: String?): String {
+fun rerunSaveFailureMessage(strings: DemoStrings, reason: String?): String {
     val r = reason.orEmpty()
     return when {
         // Sidecar is reachable but running in live mode (not started with --save),
         // so it can't flush a .rrd. This branch is the only reachable failure once
         // the CTA is gated on connection state.
         r.contains("live mode", ignoreCase = true) || r.contains("--save", ignoreCase = true) ->
-            "The recorder on your computer was started without --save, so it can't write " +
-                "a file. Restart rerun-bridge.py with --save, then try again."
+            strings.get(R.string.ui_the_recorder_on_your_computer_was_started_without_save_so_it_can)
 
         // Everything else — not connected, socket write failed, unknown — collapses to
         // the setup explanation. Never surfaces the bridge's internal reason string.
         else ->
-            "The phone lost its connection to the recorder on your computer. Plug it in " +
-                "over USB, run adb reverse tcp:9876 tcp:9876 and start rerun-bridge.py " +
-                "--save, then try again. Wireless debugging can't reach it."
+            strings.get(R.string.ui_the_phone_lost_its_connection_to_the_recorder_on_your_computer_pl)
     }
 }

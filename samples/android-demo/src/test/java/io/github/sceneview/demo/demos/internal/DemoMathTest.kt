@@ -565,7 +565,7 @@ class DemoMathTest {
         // streamed file:// URI. glTF is +Y up: a placement may turn a model, never tip it.
         val bundled = bundledModel("models").listFiles { file -> file.extension == "glb" }!!
             .map { "models/${it.name}" }
-        assertTrue("the concept car must be among $bundled", DemoMath.CAR_ASSET in bundled)
+        assertTrue("the Vespa must be among $bundled", DemoMath.PLACEMENT_SUBJECT_ASSET in bundled)
         for (path in bundled + "file:///data/user/0/app/cache/streamed.glb") {
             val rotation = Quaternion.fromEuler(DemoMath.placementRotationFor(path))
             assertEquals("$path tilt", 0f, PlacementRotation.tiltDegrees(rotation), 1e-4f)
@@ -573,14 +573,14 @@ class DemoMathTest {
     }
 
     @Test
-    fun `the concept car stands in AR the way the Model Viewer shows it`() {
+    fun `the Vespa stands in AR the way the Model Viewer shows it`() {
         // Whatever up-axis conversion the file carries in its node rotations, gltfio applies it
-        // on load, which is why the Model Viewer — no correction at all — shows the concept car
+        // on load, which is why the Model Viewer — no correction at all — shows the Vespa
         // upright. The AR placement must keep exactly those axes.
-        val root = glbRootRotation(bundledModel(DemoMath.CAR_ASSET))
+        val root = glbRootRotation(bundledModel(DemoMath.PLACEMENT_SUBJECT_ASSET))
         val viewer = root
-        val ar = Quaternion.fromEuler(DemoMath.placementRotationFor(DemoMath.CAR_ASSET)) * root
-        assertSameAxes("concept car AR vs viewer", viewer, ar)
+        val ar = Quaternion.fromEuler(DemoMath.placementRotationFor(DemoMath.PLACEMENT_SUBJECT_ASSET)) * root
+        assertSameAxes("Vespa AR vs viewer", viewer, ar)
 
         // The regression (#3735): the #1477 correction undid that conversion and tipped the
         // helmet's up axis a full 90° — on its back, visor to the ceiling, in AR only.
@@ -778,30 +778,20 @@ class DemoMathTest {
     }
 
     @Test
-    fun `floatHoverY car and label clear the hopping car and stay below the wall clock`() {
-        // Use the same tight mesh bounds and grounding calculation as the rendered car.
-        val min = io.github.sceneview.demo.demos.CONTACT_CAR_BOUNDS_MIN
-        val max = io.github.sceneview.demo.demos.CONTACT_CAR_BOUNDS_MAX
-        val car = io.github.sceneview.demo.demos.contactShadowGrounding(
-            center = (min + max) / 2f,
-            halfExtent = (max - min) / 2f,
-            sizeMeters = io.github.sceneview.demo.demos.STOOL_SIZE_METERS,
-        )
-        assertEquals(0.125f, car.height, 0.001f)
-        val hoppingPeakTop = car.height + DemoMath.CONTACT_BOUNCE_MAX_HEIGHT_METERS
-        val floatingLowestBottom = floatCenter - floatBob - car.height / 2f
-        val floatingHighestTop = floatCenter + floatBob + car.height / 2f
-        assertTrue("the floating car must clear even the hopping car's peak roof",
-            floatingLowestBottom > hoppingPeakTop + eps)
+    fun `floatHoverY lantern stays above the floor and its label stays below the wall clock`() {
+        val height = io.github.sceneview.demo.demos.SUBJECT_HEIGHT_METERS
+        val floorClearance = io.github.sceneview.demo.demos.SUBJECT_FLOAT_BASE_METERS
+        val center = height / 2f + floorClearance
+        val floatingLowestBottom = center - floatBob - height / 2f
+        val floatingHighestTop = center + floatBob + height / 2f
+        assertTrue("the floating subject never touches the floor", floatingLowestBottom > eps)
 
         val labelGap = io.github.sceneview.demo.demos.CONTACT_LABEL_GAP_METERS
         val labelHalfHeight = io.github.sceneview.demo.demos.CONTACT_LABEL_HEIGHT_METERS / 2f
-        assertEquals(0.20f, labelGap, eps)
-        assertTrue("the label's bottom must clear the actual roof", labelGap > labelHalfHeight)
-        val floatingLabelTop = floatingHighestTop + labelGap + labelHalfHeight
+        assertTrue("the label's bottom clears the subject", labelGap > labelHalfHeight)
         val clockBottom = io.github.sceneview.demo.demos.FRAME_CENTER_Y_METERS -
             io.github.sceneview.demo.demos.FRAME_HEIGHT_METERS / 2f
-        assertTrue("the car must stay below the clock", floatingHighestTop < clockBottom - eps)
-        assertTrue("the label must stay below the clock too", floatingLabelTop < clockBottom - eps)
+        assertTrue("the label stays below the clock", floatingHighestTop + labelGap + labelHalfHeight < clockBottom - eps)
     }
+
 }

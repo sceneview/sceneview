@@ -16,9 +16,9 @@ import io.github.sceneview.web.bindings.FilamentAsset
  * the same PBR material system as models — and then re-parents the
  * generated asset's root entity under this node.
  *
- * Ownership matches [ModelNode]: the generated [FilamentAsset] belongs to
- * the `SceneView` asset tracker; [destroy] frees only the node's own pivot
- * entity.
+ * Ownership matches [ModelNode]: each node owns its generated [FilamentAsset].
+ * The scene tracker detaches it on [destroy] and defers native destruction
+ * until its resource loader has stopped.
  */
 open class GeometryNode internal constructor(
     backend: NodeBackend,
@@ -28,9 +28,20 @@ open class GeometryNode internal constructor(
     constructor(engine: Engine, entity: Entity = EntityManager.get().create()) :
         this(FilamentNodeBackend(engine, entity))
 
-    /** The generated gltfio asset, `null` only if the geometry build failed. */
+    /** The generated gltfio asset, `null` if building failed or the node was destroyed. */
     var asset: FilamentAsset? = null
         internal set
+
+    internal var onReleaseAsset: (() -> Unit)? = null
+
+    override fun destroy() {
+        if (isDestroyed) return
+        asset = null
+        collisionShape = null
+        onReleaseAsset?.invoke()
+        onReleaseAsset = null
+        super.destroy()
+    }
 }
 
 /**

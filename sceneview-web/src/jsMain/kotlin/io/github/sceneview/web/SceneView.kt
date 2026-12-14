@@ -21,6 +21,7 @@ import kotlinx.browser.window
 import org.khronos.webgl.ArrayBuffer
 import org.khronos.webgl.Uint8Array
 import org.w3c.dom.HTMLCanvasElement
+import kotlin.coroutines.cancellation.CancellationException
 
 /**
  * SceneView for Web -- Filament.js based 3D viewer.
@@ -46,7 +47,7 @@ import org.w3c.dom.HTMLCanvasElement
  * }
  * ```
  */
-class SceneView private constructor(
+class SceneView internal constructor(
     val canvas: HTMLCanvasElement,
     val engine: Engine,
     val renderer: Renderer,
@@ -98,14 +99,12 @@ class SceneView private constructor(
     private val renderLoopRef: (Double) -> Unit = ::renderLoop
 
     /**
-     * Mark the scene dirty so the render loop submits at least one more GPU
-     * frame (plus a short settle tail). Call from any mutation that changes what
-     * the next frame should look like but does not itself move the camera or run
-     * an animation — a new light, a background-color change, a resize, or a
-     * freshly loaded/streamed asset. Cheap and idempotent, so callers never
-     * debounce. Delegates to [RenderGate.requestRender].
+     * Request a repaint on the next tick of the running render loop. Call this after
+     * changing Filament state directly, for example after `camera.setExposure(...)`
+     * or a change to [view]. Repeated requests before the next tick coalesce.
+     * If rendering is stopped, the request takes effect on [startRendering].
      */
-    internal fun requestRender() {
+    fun requestRender() {
         renderGate.requestRender()
     }
 
@@ -114,7 +113,11 @@ class SceneView private constructor(
     private var assetKeySeq = 0
 
     private val models = mutableListOf<LoadedModel>()
+    /** Flat assets whose resource uploads have completed and whose bounds are readable. */
+    private val flatModels = mutableListOf<LoadedModel>()
     private var assetLoader: AssetLoader? = null
+    // Includes initial fetch/transcode work, before an asset or resource job exists.
+    private val modelLoadCancellations = mutableMapOf<Any, (Throwable) -> Unit>()
     private val lightEntities = mutableListOf<Entity>()
 
     /**
@@ -165,18 +168,30 @@ class SceneView private constructor(
         engine.destroySkybox(it)
     }
 
+    /** Resource jobs also retain assets detached while loading. */
+    private val resourceLoads = mutableMapOf<FilamentAsset, ModelResourceLoad>()
+
     /**
-     * Single owner of every gltfio [FilamentAsset] live in the scene — both
-     * URL-loaded models ([loadModel], keyed by URL) and procedural geometry
-     * ([addGeometry], keyed by a synthetic id). Destroying a replaced asset
-     * before adopting its successor stops the #1597 GPU leak (a 2nd `loadModel`
-     * of the same URL previously orphaned the prior asset), and [release] tears
+     * Single owner of every gltfio [FilamentAsset] live in the scene: URL-loaded
+     * models ([loadModel], keyed by URL), model nodes (keyed by node), and
+     * procedural geometry ([addGeometry], keyed by node or a synthetic id). Destroying
+     * a replaced asset once its resource loader stops prevents both the #1597
+     * GPU leak and native access to freed assets. Releasing the tracker tears
      * down everything still held at [destroy] time. Mirrors the
      * [indirectLight] / [skybox] leak-free-swap pattern of #1496.
      */
     private val loadedAssets = AssetResourceTracker<FilamentAsset> { asset ->
+        models.removeAll { model ->
+            (model.asset == asset).also { if (it) model.superseded = true }
+        }
+        if (flatModels.removeAll { it.asset == asset }) autoCenterGate.reset()
         scene.removeEntities(asset.getEntities())
-        assetLoader?.destroyAsset(asset)
+        val job = resourceLoads[asset]
+        if (job != null) {
+            job.release { assetLoader?.destroyAsset(asset) }
+        } else {
+            assetLoader?.destroyAsset(asset)
+        }
     }
 
     /**
@@ -193,6 +208,11 @@ class SceneView private constructor(
      * Android sibling #1051. Closes #1052.
      */
     var autoCenterContent: Boolean = true
+        set(value) {
+            if (value && !field) contentRoot?.let(::adoptFlatRoots)
+            field = value
+            requestRender()
+        }
 
     /**
      * Union-diagonal-stability gate for [refreshContentCentering]: re-frames
@@ -234,6 +254,7 @@ class SceneView private constructor(
     private class LoadedModel(
         val asset: FilamentAsset,
         val animator: Animator?,
+        val nodeOwned: Boolean,
         var animationTime: Double = 0.0,
         /**
          * When `true` (the Android `ModelNode` default) the render loop plays
@@ -263,9 +284,10 @@ class SceneView private constructor(
         var loaded: Boolean = false
 
         /**
-         * `true` once this model's [asset] has been destroyed — either
+         * `true` once this model has been removed from rendering — either
          * replaced by a 2nd `loadModel` of the same URL, or torn down by
-         * [destroy]. Set the instant the asset is freed so the still-pending
+         * [destroy]. Native destruction waits for resource loading to stop.
+         * Set immediately so the still-pending
          * `loadResources(onDone=...)` callback can detect it: a stale `onDone`
          * for a superseded model must become a safe no-op and never touch the
          * freed `FilamentAsset` (`releaseSourceData()`), never flip [loaded],
@@ -279,25 +301,43 @@ class SceneView private constructor(
         /**
          * `true` once this asset's root entity has been re-parented under the
          * shared [contentRoot] pivot (#2024 slice 3 / P4 root-node centering) —
-         * done once per model, the first frame the centering pass touches it.
+         * done as soon as both the asset and the pivot exist.
          * After that the model no longer carries a per-asset `baseTransform`
          * offset: the single `contentRoot` node translation centres the whole
          * union, exactly like the iOS `contentRoot` Entity. Nodes created
          * through the node factories (`addModelNode`/…) already own their asset
          * root under a pivot, so those are excluded from the flat-content
-         * centering pass via [LoadedModel.nodeOwned].
+         * centering pass.
          */
-        var adoptedByContentRoot: Boolean = false
+        private var adoptedByContentRoot: Boolean = false
 
-        /**
-         * `true` when this model's asset root is owned by a scene-graph node
-         * pivot (`addModelNode`/`addGeometryNode`/typed factories) rather than
-         * being flat world-space content. The flat-content centering pass
-         * ([refreshContentCentering]) skips node-owned assets — their framing is
-         * the caller's responsibility through the node transform. Flat
-         * `loadModel` / `addGeometry` content stays `false` and is centred.
-         */
-        var nodeOwned: Boolean = false
+        fun adoptFlatRoot(pivot: Node) {
+            if (nodeOwned || adoptedByContentRoot) return
+            try {
+                pivot.adoptChildEntity(asset.getRoot())
+                adoptedByContentRoot = true
+            } catch (e: Throwable) {
+                console.error("SceneView: failed to adopt a model under the content root", e)
+            }
+        }
+    }
+
+    private fun registerModel(model: LoadedModel) {
+        models.add(model)
+        if (autoCenterContent) contentRoot?.let(model::adoptFlatRoot)
+    }
+
+    private fun adoptFlatRoots(pivot: Node) {
+        // Streaming roots can inherit the pivot before their bounds are readable.
+        for (model in models) model.adoptFlatRoot(pivot)
+    }
+
+    private fun markModelLoaded(model: LoadedModel) {
+        model.loaded = true
+        if (!model.nodeOwned) {
+            flatModels.add(model)
+            autoCenterGate.reset()
+        }
     }
 
     /** Orbit camera controller -- initialized when cameraControls is enabled. */
@@ -582,6 +622,8 @@ class SceneView private constructor(
 
     /**
      * Load a glTF/GLB — or a **3MF** (`.3mf`) — model from a URL and add it to the scene.
+     * On the web, a 3MF model part may occupy up to 128 MiB after decompression,
+     * regardless of the downloaded archive size.
      *
      * This performs the full loading pipeline:
      * 1. Fetch the .glb/.gltf/.3mf file as an ArrayBuffer
@@ -591,6 +633,9 @@ class SceneView private constructor(
      * 3. Add all renderable entities to the scene
      * 4. Call loadResources() to fetch external textures/buffers
      * 5. Release source data to free memory
+     *
+     * Loading the same URL again replaces the previous direct load. Use
+     * [addModelNode] for independent instances of the same model.
      *
      * @param url URL to the .glb, .gltf or .3mf file — including a `blob:` URL, which is how a
      *   file the user dropped on the page is loaded
@@ -632,9 +677,16 @@ class SceneView private constructor(
         onLoaded: ((FilamentAsset) -> Unit)? = null,
         autoAnimate: Boolean = true,
         scale: Float = 1f,
-        nodeOwned: Boolean = false,
+        modelNode: ModelNode? = null,
         onAssetCreated: ((FilamentAsset) -> Unit)? = null,
+        onError: ((Throwable) -> Unit)? = null,
     ) {
+        if (destroyed) {
+            onError?.invoke(CancellationException("SceneView has been destroyed"))
+            return
+        }
+        val assetKey: Any = modelNode ?: url
+        modelLoadCancellations[assetKey]?.invoke(CancellationException("Model load replaced: $url"))
         val loader = assetLoader ?: engine.createAssetLoader().also { assetLoader = it }
 
         // Derive the base path for resolving relative resource URIs
@@ -646,15 +698,25 @@ class SceneView private constructor(
         // error) so the count can never under- or over-shoot.
         pendingLoads++
         var loadSettled = false
-        fun settleLoad() {
-            if (!loadSettled) {
-                loadSettled = true
-                pendingLoads--
-                requestRender()
+        var createdAsset: FilamentAsset? = null
+        fun settleLoad(error: Throwable? = null): Boolean {
+            if (loadSettled) return false
+            loadSettled = true
+            modelLoadCancellations.remove(assetKey)
+            pendingLoads--
+            requestRender()
+            if (error != null) onError?.invoke(error)
+            return true
+        }
+        modelLoadCancellations[assetKey] = { error ->
+            createdAsset?.let { asset ->
+                if (loadedAssets.current(assetKey) == asset) loadedAssets.release(assetKey)
             }
+            settleLoad(error)
         }
 
         window.fetch(url).then { response ->
+            if (!response.ok) error("Failed to fetch model from $url (HTTP ${response.status})")
             response.arrayBuffer()
         }.then { buffer ->
             // #1597 (Tier-2): if destroy() ran while this initial GLB fetch was
@@ -665,12 +727,12 @@ class SceneView private constructor(
             // this initial continuation. Mirrors loadEnvironment's KTX guard
             // (#2687) — same `destroyed` flag, checked before the first engine
             // call.
-            if (destroyed) {
+            if (loadSettled || destroyed || modelNode?.isDestroyed == true) {
                 console.log(
                     "SceneView: dropped stale model load for $url " +
-                        "(SceneView destroyed before fetch resolved)",
+                        "(SceneView or ModelNode destroyed before fetch resolved)",
                 )
-                settleLoad()
+                settleLoad(CancellationException("Model load cancelled: $url"))
                 return@then null
             }
             // #3482: a `.3mf` — what ChatGPT emits for a printable model, and what every slicer
@@ -688,12 +750,12 @@ class SceneView private constructor(
             val modelBytes = transcoded.unsafeCast<ArrayBuffer?>() ?: return@then
             // destroy() can also land DURING the async WebP transcode — same use-after-free
             // hazard as the fetch above, so the guard is repeated on this continuation.
-            if (destroyed) {
+            if (loadSettled || destroyed || modelNode?.isDestroyed == true) {
                 console.log(
                     "SceneView: dropped stale model load for $url " +
-                        "(SceneView destroyed during WebP transcode)",
+                        "(SceneView or ModelNode destroyed during WebP transcode)",
                 )
-                settleLoad()
+                settleLoad(CancellationException("Model load cancelled: $url"))
                 return@then
             }
             // Filament.js gltfio `createAsset` expects a typed-array VIEW
@@ -702,22 +764,11 @@ class SceneView private constructor(
             // hand-authored sceneview.js does after `response.arrayBuffer()`.
             val asset = loader.createAsset(Uint8Array(modelBytes))
             if (asset != null) {
-                // #1597: a 2nd loadModel of the same URL must release the prior
-                // asset for this logical model before adopting the replacement,
-                // otherwise the previous FilamentAsset leaks on the GPU. The
-                // tracker's destroyer also removes the old entities from the
-                // scene. Drop the stale LoadedModel from `models` here too so
-                // the render loop / auto-center pass never touch a freed asset.
-                //
-                // #1597 (Tier-2): the prior model's `loadResources` may still
-                // be in flight — flag it `superseded` so its pending `onDone`
-                // becomes a no-op instead of touching the asset we destroy
-                // below via `replaceWith` (use-after-free on the WASM heap).
-                loadedAssets.current(url)?.let { prior ->
-                    models.removeAll { stale ->
-                        (stale.asset == prior).also { if (it) stale.superseded = true }
-                    }
-                }
+                createdAsset = asset
+                // Adopt before any subsequent setup can fail. The tracker removes
+                // the prior render state immediately and defers native destruction
+                // while that asset's resource loader still uses it.
+                loadedAssets.replaceWith(assetKey, asset)
 
                 // Add all entities to the scene so they become visible
                 val entities = asset.getEntities()
@@ -739,64 +790,63 @@ class SceneView private constructor(
                 requestRender()
 
                 val loadedModel = LoadedModel(
-                    asset, assetAnimatorOrNull(asset), autoAnimate = autoAnimate, scale = scale,
-                ).apply { this.nodeOwned = nodeOwned }
-                models.add(loadedModel)
-                loadedAssets.replaceWith(url, asset)
-
-                // A new model changes the content bounds, so the auto-center pass
-                // must re-frame. The #1391-style diagonal-stability gate already
-                // re-frames on every union growth (so a deferred async model is
-                // covered even without this call — that is the #1540 fix), but an
-                // explicit reset still handles content *replacement*: a shrinking
-                // union would otherwise look "stable" and never re-frame.
-                autoCenterGate.reset()
+                    asset, assetAnimatorOrNull(asset), nodeOwned = modelNode != null,
+                    autoAnimate = autoAnimate, scale = scale,
+                )
+                registerModel(loadedModel)
 
                 // Load external resources (textures, buffers) referenced by the glTF.
                 // This is REQUIRED for models to render with correct materials.
-                asset.loadResources(
+                val job = createModelResourceLoad(
+                    engine, asset, basePath,
                     onDone = {
-                        // #1597 (Tier-2): if a 2nd loadModel of this URL — or
-                        // destroy() — replaced/freed `asset` before its
-                        // resources finished, this callback is stale. Bail out
-                        // before touching the freed FilamentAsset: no
-                        // releaseSourceData() on a dead handle, no `loaded`
-                        // flip, no gate reset, no onLoaded for a model that is
-                        // no longer in the scene.
-                        if (loadedModel.superseded) {
-                            console.log(
-                                "SceneView: dropped stale loadResources for $url " +
-                                    "(asset superseded before resources finished)",
-                            )
-                            settleLoad()
-                            return@loadResources
+                        resourceLoads.remove(asset)
+                        try {
+                            // The loader has stopped and any deferred destruction
+                            // has run. A removed model must never touch its asset.
+                            if (!loadedModel.superseded) {
+                                asset.releaseSourceData()
+                                markModelLoaded(loadedModel)
+                                console.log("SceneView: Model loaded from $url (${entities.size} entities)")
+                                if (settleLoad()) onLoaded?.invoke(asset)
+                            } else {
+                                settleLoad(CancellationException("Model load cancelled: $url"))
+                            }
+                        } catch (error: Throwable) {
+                            if (loadedAssets.current(assetKey) == asset) loadedAssets.release(assetKey)
+                            settleLoad(error)
                         }
-                        // Release the source glTF data now that resources are loaded
-                        asset.releaseSourceData()
-                        // #1597: only now is getBoundingBox() readable — mark the
-                        // model loaded so the auto-center pass starts including it.
-                        loadedModel.loaded = true
-                        // The model just became framable — re-arm the gate so the
-                        // auto-center pass re-frames on this freshly readable box.
-                        autoCenterGate.reset()
-                        console.log("SceneView: Model loaded from $url (${entities.size} entities)")
-                        onLoaded?.invoke(asset)
-                        // Resources are uploaded — request a repaint and let the
-                        // gate's settle tail flush the final texture uploads (#2332).
-                        settleLoad()
                     },
-                    onFetched = null,
-                    basePath = basePath,
-                    asyncInterval = null
+                    onError = { error ->
+                        resourceLoads.remove(asset)
+                        // Only release this load's slot; a replacement may already
+                        // own the key. Removed assets were freed by the job itself.
+                        if (loadedAssets.current(assetKey) == asset) loadedAssets.release(assetKey)
+                        if (!destroyed) console.error("SceneView: Error loading resources from $url", error)
+                        settleLoad(Throwable("Error loading model resources from $url: $error"))
+                    },
                 )
+                resourceLoads[asset] = job
+                job.start()
             } else {
-                console.error("SceneView: AssetLoader failed to parse model from $url")
-                settleLoad()
+                val error = IllegalArgumentException("AssetLoader failed to parse model from $url")
+                console.error("SceneView: ${error.message}")
+                settleLoad(error)
             }
         }.catch { error ->
+            createdAsset?.let { asset ->
+                if (loadedAssets.current(assetKey) == asset) loadedAssets.release(assetKey)
+            }
             console.error("SceneView: Error fetching model from $url", error)
-            settleLoad()
+            settleLoad(error)
         }
+    }
+
+    /** Release node-owned model/geometry content; native destruction waits for its loader. */
+    internal fun releaseModelAsset(node: Node) {
+        modelLoadCancellations[node]?.invoke(CancellationException("Model node destroyed"))
+        loadedAssets.release(node)
+        requestRender()
     }
 
     /**
@@ -934,12 +984,6 @@ class SceneView private constructor(
     }
 
     /**
-     * Add a light to the scene using the Filament LightManager Builder API.
-     *
-     * The Filament.js LightManager.Builder is accessed via:
-     *   Filament.LightManager.Builder(type).intensity(n).direction([x,y,z]).build(engine, entity)
-     */
-    /**
      * Adds a [node] to the retained node tree (#2024).
      *
      * @param node The node to add.
@@ -952,23 +996,18 @@ class SceneView private constructor(
         // Wire the repaint hook on the whole subtree so per-frame animation
         // (Node.smoothTransform, SplatNode re-sorts) keeps the on-demand
         // render gate alive (#2024 P5b).
-        node.propagateInvalidate { requestRender() }
+        node.propagateInvalidate(renderGate::requestRender)
         requestRender()
     }
 
     /**
      * Removes a [node] (and its whole subtree) from the node tree.
      *
-     * Removal only detaches — it does **not** free the nodes' Filament
-     * entities, so a removed node can be re-added. Call [Node.destroy] to
-     * release a node's engine resources for good (the Android
-     * `removeNode` vs `destroy` split).
+     * Filament content stays in the scene and transform changes still repaint it.
+     * Re-add the node to resume graph updates, or call [Node.destroy] to free it.
      */
     fun removeNode(node: Node) {
         sceneGraph.removeNode(node)
-        // Release the repaint hook on the whole subtree — a detached node must
-        // not fire spurious renders nor pin this view through the closure.
-        node.propagateInvalidate(null)
         requestRender()
     }
 
@@ -1147,7 +1186,14 @@ class SceneView private constructor(
      *   `null` if the geometry build failed. Callers that don't need the
      *   handle can keep ignoring it — the return is additive (#2024 slice 2).
      */
-    fun addGeometry(config: GeometryConfig, nodeOwned: Boolean = false): FilamentAsset? {
+    fun addGeometry(config: GeometryConfig, nodeOwned: Boolean = false): FilamentAsset? =
+        addGeometryInternal(config, nodeOwned)
+
+    internal fun addGeometryInternal(
+        config: GeometryConfig,
+        nodeOwned: Boolean,
+        assetKey: Any = "geometry#${assetKeySeq++}",
+    ): FilamentAsset? {
         val glbBuffer = GeometryGLBBuilder.buildGLB(config)
         val loader = assetLoader ?: engine.createAssetLoader().also { assetLoader = it }
 
@@ -1159,64 +1205,62 @@ class SceneView private constructor(
             if (!geomSettled) { geomSettled = true; pendingLoads--; requestRender() }
         }
 
+        var createdAsset: FilamentAsset? = null
         try {
             // Uint8Array view, not the raw ArrayBuffer `buildGLB` returns —
             // gltfio's createAsset throws an embind BindingError on a bare
             // ArrayBuffer (see loadModel).
             val asset = loader.createAsset(Uint8Array(glbBuffer))
             if (asset != null) {
+                createdAsset = asset
+                loadedAssets.replaceWith(assetKey, asset)
                 val entities = asset.getEntities()
                 scene.addEntities(entities)
 
-                val loadedModel = LoadedModel(asset, assetAnimatorOrNull(asset))
-                    .apply { this.nodeOwned = nodeOwned }
-                models.add(loadedModel)
-                // Track for leak-free teardown (#1597). Geometry has no logical
-                // URL identity, so synthesise a unique key — each primitive is
-                // a distinct asset, never a replacement.
-                loadedAssets.replaceWith("geometry#${assetKeySeq++}", asset)
-
-                // Re-arm the auto-center pass — a new primitive grows the union
-                // bounds. The diagonal-stability gate also re-frames on its own
-                // (#1540), but resetting keeps geometry added after a latched
-                // pass consistent with `loadModel`.
-                autoCenterGate.reset()
-
+                val loadedModel = LoadedModel(asset, assetAnimatorOrNull(asset), nodeOwned)
+                registerModel(loadedModel)
                 // Finalize the asset — loadResources uploads vertex/index buffers to GPU.
                 // Even for self-contained GLBs (no external resources), this step is required.
-                asset.loadResources(
+                val job = createModelResourceLoad(
+                    engine, asset, "",
                     onDone = {
-                        // #1597 (Tier-2): destroy() can free this geometry
-                        // asset before its buffers finish uploading — guard
-                        // the stale callback so it never touches a dead
-                        // FilamentAsset. (Geometry has a unique key so it is
-                        // never replaced, but teardown still races it.)
-                        if (loadedModel.superseded) {
+                        resourceLoads.remove(asset)
+                        try {
+                            if (!loadedModel.superseded) {
+                                asset.releaseSourceData()
+                                markModelLoaded(loadedModel)
+                            }
+                        } finally {
                             settleGeometry()
-                            return@loadResources
                         }
-                        asset.releaseSourceData()
-                        // #1597: getBoundingBox() is only readable post-load —
-                        // mark loaded so the auto-center pass includes it.
-                        loadedModel.loaded = true
-                        autoCenterGate.reset()
-                        // Buffers uploaded — repaint + flush via the settle tail (#2332).
+                    },
+                    onError = { error ->
+                        resourceLoads.remove(asset)
+                        if (loadedAssets.current(assetKey) == asset) loadedAssets.release(assetKey)
+                        (assetKey as? GeometryNode)?.let { node ->
+                            node.asset = null
+                            node.collisionShape = null
+                        }
+                        if (!destroyed) console.error("SceneView: Error loading geometry resources", error)
                         settleGeometry()
                     },
-                    onFetched = null,
-                    basePath = "",
-                    asyncInterval = null
                 )
+                resourceLoads[asset] = job
+                job.start()
                 // The scene graph just changed — paint it (#2332).
                 requestRender()
                 console.log("SceneView: Geometry '${config.geometryType.name.lowercase()}' added")
-                return asset
+                // A synchronous resource-loader failure already released the asset.
+                return asset.takeIf { loadedAssets.current(assetKey) == it }
             } else {
                 console.error("SceneView: Failed to create geometry asset for ${config.geometryType}")
                 settleGeometry()
                 return null
             }
         } catch (e: Throwable) {
+            createdAsset?.let { asset ->
+                if (loadedAssets.current(assetKey) == asset) loadedAssets.release(assetKey)
+            }
             console.error("SceneView: Error creating geometry ${config.geometryType}", e)
             settleGeometry()
             return null
@@ -1248,21 +1292,8 @@ class SceneView private constructor(
         requestRender()
     }
 
-    /**
-     * Read every *fully loaded* asset's asset-space AABB as
-     * [ContentCentering.Aabb]s.
-     *
-     * `getBoundingBox()` reports a degenerate/wrong box until `loadResources()`
-     * has populated the renderables, so a model whose [LoadedModel.loaded] flag
-     * is still `false` is excluded entirely — this is the #1597 fix: the
-     * auto-center pass must never frame the scene on a not-yet-loaded model's
-     * unreadable diagonal. The defensive `try/catch` stays as a second guard.
-     * Shared by [fitToModels] and [refreshContentCentering] so the union-AABB
-     * read happens exactly once per call site instead of being duplicated.
-     */
-    private fun contentBoxes(
-        source: List<LoadedModel> = models,
-    ): List<ContentCentering.Aabb> = source.mapNotNull { model ->
+    /** Asset-space bounds of the flat models ready for automatic centering. */
+    private fun contentBoxes(): List<ContentCentering.Aabb> = flatModels.mapNotNull { model ->
         // #2432: `getBoundingBox()` is asset-space (unscaled). Scale the box
         // by the model's uniform `scale` so the centring offset and
         // auto-dolly use the box the geometry actually renders at — the root
@@ -1409,21 +1440,16 @@ class SceneView private constructor(
      * Content created through the node factories (`addModelNode` /
      * `addGeometryNode` / typed primitives) already owns its asset root under
      * its own scene-graph pivot; its framing is the caller's responsibility
-     * through the node transform, so those models ([LoadedModel.nodeOwned]) are
+     * through the node transform, so those models are
      * skipped here. Only flat `loadModel` / `addGeometry` world-space content is
      * centred — the exact set the pre-slice-3 pass touched.
      */
-    private fun refreshContentCentering() {
-        if (!autoCenterGate.shouldRun(autoCenterContent, models.isNotEmpty())) return
-
-        // Only flat (non-node-owned) content is auto-centred through the shared
-        // content-root pivot — node-owned assets are framed via their own pivot.
-        val flatModels = models.filter { !it.nodeOwned }
-        if (flatModels.isEmpty()) return
+    private fun refreshContentCentering(): Boolean {
+        if (!autoCenterGate.shouldRun(autoCenterContent, flatModels.isNotEmpty())) return false
 
         // Single union-AABB read, shared with the dolly fit below (#1540 de-dup).
-        val union = ContentCentering.union(contentBoxes(flatModels))
-        val offset = ContentCentering.centeringOffset(union) ?: return
+        val union = ContentCentering.union(contentBoxes())
+        val offset = ContentCentering.centeringOffset(union) ?: return false
 
         // Skip frames where the union diagonal has not moved since the last
         // framed pass — the scene is already settled and the gate will latch.
@@ -1431,7 +1457,7 @@ class SceneView private constructor(
         val diagonal = ContentCentering.diagonal(union)
         if (!autoCenterGate.shouldFrame(diagonal)) {
             autoCenterGate.recordFraming(diagonal)
-            return
+            return true
         }
 
         // Re-parent every flat asset root under the single content-root pivot
@@ -1450,15 +1476,7 @@ class SceneView private constructor(
             contentRoot = it
             addNode(it)
         }
-        for (model in flatModels) {
-            if (model.adoptedByContentRoot) continue
-            try {
-                root.adoptChildEntity(model.asset.getRoot())
-                model.adoptedByContentRoot = true
-            } catch (e: Throwable) {
-                console.error("SceneView: failed to adopt a model under the content root", e)
-            }
-        }
+        adoptFlatRoots(root)
         // The offset is the translation that centres the union on the origin;
         // set it directly as the pivot's position (the pivot starts at origin,
         // so this is absolute, and re-runs on a grown union simply overwrite it —
@@ -1486,6 +1504,7 @@ class SceneView private constructor(
             "SceneView: auto-centered content (offset ${offset[0]}, ${offset[1]}, " +
                 "${offset[2]}, diagonal $diagonal)",
         )
+        return true
     }
 
     /**
@@ -1549,10 +1568,14 @@ class SceneView private constructor(
 
     /** Clean up all Filament resources. */
     fun destroy() {
+        if (destroyed) return
         // #1597 (Tier-2): flag FIRST so any async callback still in flight
         // (loadEnvironment's KTX fetches) bails out instead of calling into
         // the freed engine/scene below.
         destroyed = true
+        modelLoadCancellations.values.toList().forEach {
+            it(CancellationException("SceneView destroyed"))
+        }
         stopRendering()
         cameraController?.dispose()
 
@@ -1566,11 +1589,10 @@ class SceneView private constructor(
         sceneGraph.rootNodes.toList().forEach { sceneGraph.removeNode(it) }
         graphNodes.forEach { (it as? Node)?.destroy() }
 
-        // #1597 (Tier-2): mark every model superseded BEFORE releasing its
-        // asset so any in-flight loadResources callback that fires after
-        // teardown is a no-op instead of a use-after-free on a freed
-        // FilamentAsset.
+        // Stop every loader/timer before freeing the asset loader or engine.
+        // This includes jobs for nodes already removed from loadedAssets.
         models.forEach { it.superseded = true }
+        resourceLoads.values.toList().forEach { it.cancel() }
 
         // Destroy every loaded gltfio asset (#1597). The tracker is the single
         // owner of all live FilamentAssets — URL models and geometry alike —
@@ -1581,15 +1603,8 @@ class SceneView private constructor(
         assetLoader?.delete()
         models.clear()
 
-        // Destroy light entities. The LightManager component is a separately
-        // managed native allocation — destroying the entity alone leaks it
-        // (#1700), mirroring the Android LightNode.destroy() teardown. Destroy
-        // the component first, then the entity.
-        val lightManager = engine.getLightManager()
-        lightEntities.forEach { entity ->
-            if (lightManager.hasComponent(entity)) lightManager.destroy(entity)
-            engine.destroyEntity(entity)
-        }
+        // Filament.js destroyEntity releases all attached components, including the light.
+        lightEntities.forEach { entity -> engine.destroyEntity(entity) }
         lightEntities.clear()
 
         // Destroy the environment GPU resources — IBL + skybox (issue #1496).
@@ -1651,12 +1666,8 @@ class SceneView private constructor(
             }
         }
 
-        // The auto-center pass runs (and may move content) on any frame where it
-        // is enabled, has content, and has not yet latched. Capture that *before*
-        // running it so the final, latching reframe still counts as activity and
-        // paints. No-op once centered / disabled. Port of iOS #1026 (#1052).
-        val autoCenterActive = autoCenterContent && models.isNotEmpty() && !autoCenterGate.didCenter
-        refreshContentCentering()
+        // A final framing pass still paints on the tick that latches the gate.
+        val autoCenterActive = refreshContentCentering()
 
         // Track animation time. Resolved BEFORE the camera update, which needs
         // the same step: driving the orbit camera off the frame count instead
@@ -1672,9 +1683,7 @@ class SceneView private constructor(
         // Fan the frame tick out through the retained node tree (#2024) so
         // Node.onFrame overrides can animate. The empty-graph guard keeps the
         // idle rAF tick as lean as #2332 left it — a scene with no nodes pays
-        // one list-isEmpty check. Node mutations that change pixels must call
-        // requestRender() themselves (nodes carry no renderables in slice 1,
-        // so a transform write alone never dirties the frame).
+        // one list-isEmpty check. Transform writes invalidate through the node hook.
         if (sceneGraph.rootNodes.isNotEmpty()) {
             sceneGraph.dispatchFrame(deltaSeconds.toFloat())
         }

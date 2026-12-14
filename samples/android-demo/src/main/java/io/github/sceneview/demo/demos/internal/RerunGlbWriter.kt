@@ -20,8 +20,8 @@ package io.github.sceneview.demo.demos.internal
  * Coordinates stay in the session's world space: metres, Y up, as glTF expects.
  */
 object RerunGlbWriter {
-    /** Largest side of a placed model, in metres — the viewer's `scaleToUnits = 0.3f`. */
-    const val PLACED_MODEL_SIZE = 0.3f
+    /** Physical longest dimension of the anchor subject, shared with the export adapter. */
+    val PLACED_MODEL_SIZE = DemoSubjects.rerun.realSizeMetres
 
     /**
      * Extensions a merged model may use: their index references are re-based on merge. A model

@@ -21,7 +21,7 @@ SceneView(modifier = Modifier.fillMaxSize()) {
 SceneView brings its own engine and model loader. Step 4 creates them itself, so one engine can serve the whole screen.
 Check the requirements below, then follow Steps 1 to 5.
 
-![The Khronos Toy Car rendered by SceneView](/assets/home/vp-car.webp){ width="480" height="384" }
+![The Khronos Toy Car rendered by SceneView](/assets/home/vp-car.webp){ width="480" height="240" }
 
 *The Toy Car from Step 3, rendered by Filament, the engine behind SceneView (captured from the browser preview).*
 
@@ -41,12 +41,12 @@ SceneView {{ sceneview_version }} sets these floors on the app that depends on i
 |---|---|---|
 | `compileSdk` | **37** | The published AARs declare `minCompileSdk=37`; `checkDebugAarMetadata` fails below it. |
 | `minSdk` | **24** or higher | The SDK's own `minSdk`. |
-| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.0. |
+| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.2. |
 | Kotlin | **2.3** or newer | SceneView is compiled with Kotlin 2.4.21; a 2.3 compiler reads its metadata, 2.2 refuses it. |
 | JVM target (Java and Kotlin) | **21** | SceneView and its `kotlin-math` dependency ship Java 21 bytecode with public `inline` functions. Any `Position`/`Float3` arithmetic inlines them, and Kotlin refuses to inline JVM 21 bytecode into a lower target. |
 | JDK | **21** or newer | Needed to compile Java at target 21. JVM unit tests that load SceneView classes also need a JDK 21 runtime. |
 
-**Older toolchain?** If the app cannot move to compileSdk 37 / AGP 9 yet (AGP 8.x, compileSdk 36, Kotlin 2.2, JVM target 17), use SceneView **4.18.0**: the newest release that builds there (checked 2026-11-12 with a Compose viewer and an ARCore tap-to-place screen; the API above is the same). Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation. The floor comes from Filament 1.76+ and Compose 1.12, which themselves declare `minCompileSdk=37`.
+**Older toolchain?** On compileSdk 36 with AGP 8.9+, use SceneView **4.34.0** (Kotlin 2.3) or **4.18.0** (Kotlin 2.2), still with JVM target 21; both build the screens on this page, checked in CI by `consumer-floor.yml`. On Kotlin 2.1 or older, move Kotlin first. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned.
 
 In the app module's `build.gradle.kts`:
 
@@ -146,7 +146,8 @@ class MainActivity : ComponentActivity() {
             SceneView(
                 modifier = Modifier.fillMaxSize(),
                 engine = engine,
-                modelLoader = modelLoader
+                modelLoader = modelLoader,
+                environmentLoader = environmentLoader
             ) {
                 rememberModelInstance(modelLoader, "models/toy_car.glb")
                     ?.let { instance ->
@@ -230,7 +231,7 @@ fun ModelScreenWithLoading() {
 2. After a brief loading moment, you will see the Toy Car rendered in your viewport.
 3. **Drag** to orbit around the model, **pinch** to zoom, and **two-finger drag** to pan.
 
-That is a production-quality, physically-based 3D viewer in under 30 lines of code.
+That is a complete physically-based 3D viewer in one short file.
 
 ---
 
@@ -297,4 +298,4 @@ camera features to the app.
 - **Need a custom 3D model?** — See the [Blender pipeline](recipes/blender-pipeline.md) for authoring a model in Blender and exporting `.glb` for SceneView.
 - **Explore the samples** — The [samples page](samples.md) covers model animation, camera manipulation, cloud anchors, and more.
 - **Browse the API** — Read [`llms.txt`](https://github.com/sceneview/sceneview/blob/main/llms.txt) — the AI-first machine-readable reference covering every composable, node type, and loader.
-- **Building for Apple platforms?** — See the [Apple Quickstart](/docs/end-of-life/) for iOS, macOS, and visionOS setup with SwiftUI and RealityKit.
+- **Building for Apple platforms?** — The SwiftUI package is end of life. See [End of life](end-of-life.md) for RealityKit and Quick Look alternatives.

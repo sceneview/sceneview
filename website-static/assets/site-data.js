@@ -1,11 +1,15 @@
 // Navigation stays available without third-party API requests.
 (() => {
+  let searchOpener;
   document.addEventListener('click', event => {
     const docsButton = event.target.closest('[data-docs-toggle]');
     if (docsButton) {
       const toggle = document.getElementById(docsButton.dataset.docsToggle);
       if (toggle) { toggle.checked = !toggle.checked; toggle.dispatchEvent(new Event('change', { bubbles: true })); }
-      if (toggle?.checked && toggle.id === '__search') document.querySelector('[data-md-component="search-query"]')?.focus();
+      if (toggle?.checked && toggle.id === '__search') {
+        searchOpener = docsButton;
+        document.querySelector('[data-md-component="search-query"]')?.focus();
+      }
       return;
     }
     const button = event.target.closest('.nav-toggle');
@@ -14,6 +18,29 @@
     button.setAttribute('aria-expanded', String(open));
     button.setAttribute('aria-label', open ? 'Close main navigation' : 'Open main navigation');
     button.closest('.nav-shell').classList.toggle('menu-open', open);
+  });
+  // Escape closes search first, then navigation, and returns focus to the opening button.
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const search = document.getElementById('__search');
+    if (search?.checked) {
+      search.checked = false;
+      search.dispatchEvent(new Event('change', { bubbles: true }));
+      searchOpener?.focus();
+      return;
+    }
+    const menu = document.querySelector('.nav-toggle[aria-expanded="true"]');
+    if (menu) {
+      menu.click();
+      menu.focus();
+      return;
+    }
+    const drawer = document.getElementById('__drawer');
+    if (drawer?.checked) {
+      drawer.checked = false;
+      drawer.dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelector('[data-docs-toggle="__drawer"]')?.focus();
+    }
   });
 })();
 
@@ -34,6 +61,12 @@
     }
   }
 })();
+(() => {
+  for (const el of document.querySelectorAll('[data-github-stars]')) {
+    if (el.textContent.includes('{{')) el.textContent = '1.4k';
+  }
+})();
+
 (async () => {
   const containers = [...document.querySelectorAll('[data-apps], [data-built-apps]')];
   if (!containers.length) return;
@@ -58,20 +91,32 @@
           }
           row.append(...shots, title, description, link); return row;
         }
-        const logos = document.createElement('div'); logos.className = 'app-logo';
+        let logos;
         const destinations = document.createElement('div'); destinations.className = 'app-destinations';
         for (const item of app.links) {
-          const image = document.createElement('img'); image.src = item.logo; image.alt = item.name; image.loading = 'lazy';
-          logos.append(image);
+          if (item.logo?.endsWith('.svg')) {
+            if (!logos) {
+              logos = document.createElement('div'); logos.className = 'app-logo';
+              row.append(logos);
+            }
+            const image = document.createElement('img'); image.src = item.logo; image.width = item.logoWidth; image.height = item.logoHeight; image.alt = item.name; image.loading = 'lazy';
+            logos.append(image);
+          }
           const link = document.createElement('a'); link.href = item.url;
-          link.textContent = app.evidence.startsWith('Google Play') ? `${item.name} on Google Play` : `${item.name} dependency source`;
+          link.textContent = /^https:\/\/play\.google\.com\//.test(item.url) ? `${item.name} on Google Play` : app.evidence.startsWith('Public conference') ? `${item.name} conference talk` : `${item.name} dependency source`;
           destinations.append(link);
+          if (item.check) {
+            // What was checked, in which build and when: the claim can be repeated by anyone.
+            const check = document.createElement('small'); check.className = 'app-check'; check.textContent = item.check;
+            destinations.append(check);
+          }
         }
         const title = document.createElement('h3'); title.textContent = app.name;
         const evidence = document.createElement('p'); evidence.className = 'note'; evidence.textContent = app.evidence;
-        row.append(logos, title, evidence, destinations); return row;
+        row.append(title, evidence, destinations);
+        return row;
       });
       container.replaceChildren(...rows);
     }
-  } catch {} // The source-record link is the static fallback.
+  } catch {} // The cards written in the page stay as they are.
 })();

@@ -11,7 +11,7 @@ Android is Stable; Android TV, web and desktop are Alpha.
 ## Step 1 — Export from Blender
 
 Choose **File → Export → glTF 2.0**, then **glTF Binary (.glb)** to keep textures in one file.
-Bake displacement into a normal map before export. Check material colours, scale and animations in the exported model.
+Bake displacement into a normal map before export. Check material colors, scale and animations in the exported model.
 
 ## Step 2 — Load on Android
 

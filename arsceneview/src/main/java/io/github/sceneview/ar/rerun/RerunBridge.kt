@@ -62,7 +62,8 @@ import java.util.concurrent.CopyOnWriteArrayList
  * val bridge = RerunBridge(host = "127.0.0.1", port = 9876, rateHz = 10)
  * bridge.connect()
  * try {
- *     arSession.onFrame { frame -> bridge.logFrame(session, frame) }
+ *     // In your AR frame callback (e.g. ARSceneView(onSessionUpdated = { session, frame -> ... })):
+ *     bridge.logFrame(session, frame)
  * } finally {
  *     bridge.disconnect()
  * }

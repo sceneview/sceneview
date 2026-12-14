@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ar_error_location">La position précise est nécessaire. Autorisez-la dans les paramètres, puis réessayez.</string>
+    <string name="ar_error_unsupported">Cette fonction AR est indisponible sur ce téléphone. Essayez plutôt AR Placement.</string>
+    <string name="ar_error_camera">Caméra indisponible. Fermez les autres applications qui l’utilisent, puis réessayez.</string>
+    <string name="ar_error_permission">L’AR nécessite l’accès à la caméra. Autorisez-le dans les paramètres, puis réessayez.</string>
+    <string name="ar_error_start">Impossible de démarrer l’AR. Fermez les autres applications qui utilisent la caméra, puis rouvrez cet écran.</string>
+    <string name="geometry_unavailable">La géométrie des bâtiments est indisponible ici</string>
+    <string name="geometry_failed">Impossible de démarrer la géométrie des bâtiments</string>
+    <string name="rerun_stream_intro">Transmet les données de la caméra à Rerun sur votre ordinateur pour les parcourir image par image.</string>
+    <string name="rerun_scan_intro">Commencer le scan conserve la trajectoire de la caméra, les photos, les surfaces et les points, puis affiche l’espace en 3D. Voir un exemple ouvre une pièce scannée de la même façon. Vos scans restent sur ce téléphone jusqu’à leur partage ou leur suppression.</string>
+    <string name="scan_export_dock">Exporter et partager cet espace</string>
+    <string name="measure_surface_missing">Surface introuvable ici. Déplacez lentement le téléphone sur le côté, puis visez à nouveau le bord de l’objet.</string>
+</resources>

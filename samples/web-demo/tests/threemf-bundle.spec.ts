@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test, expect, sampleCanvas, assertCanvasContextAlive } from './helpers';
 
@@ -46,6 +46,52 @@ test.describe('SceneView Kotlin/JS bundle — 3MF (#3482)', () => {
       'run `bash .claude/scripts/web-bundle-smoke.sh` (builds ' +
       ':sceneview-web:jsBrowserProductionWebpack and stages the artifacts).',
   );
+
+  for (const helper of ['modelViewer', 'modelViewerAutoRotate'] as const) {
+    test(`${helper} can retry on the same viewer after an oversized 3MF`, async ({ page }) => {
+      const valid = readFileSync(join(__dirname, '../site/models/two-colour-cube.3mf'));
+      const oversized = Buffer.from(valid);
+      // Only the declared size changes. Detection succeeds without inflating a large fixture.
+      const record = oversized.lastIndexOf('3D/3dmodel.model') - 46;
+      expect(oversized.readUInt32LE(record)).toBe(0x02014b50);
+      oversized.writeUInt32LE(128 * 1024 * 1024 + 1, record + 24);
+
+      const pageErrors: string[] = [];
+      page.on('pageerror', error => pageErrors.push(error.message));
+      await page.route('**/factory.html', route => route.fulfill({
+        contentType: 'text/html',
+        body: '<canvas id="canvas"></canvas><script src="./filament.js"></script><script src="./sceneview-web.js"></script>',
+      }));
+      let requests = 0;
+      await page.route('**/print.3mf', route => route.fulfill({
+        contentType: 'application/octet-stream',
+        body: ++requests === 1 ? oversized : valid,
+      }));
+
+      await page.goto('/kotlin-bundle/factory.html');
+      const result = await page.evaluate(async method => {
+        const api = (window as any).sceneview;
+        const url = 'print.3mf';
+        try {
+          if (method === 'modelViewer') await api.modelViewer('canvas', url);
+          else await api.modelViewerAutoRotate('canvas', url, false);
+        } catch (error: any) {
+          const viewer = error.viewer;
+          if (!viewer) throw error;
+          try {
+            return { message: error.message, loaded: await viewer.loadModel(url) };
+          } finally {
+            viewer.dispose();
+          }
+        }
+        throw new Error('The oversized 3MF unexpectedly loaded');
+      }, helper);
+      expect(result.message).toMatch(/134217728-byte limit/);
+      expect(result.loaded).toBe('print.3mf');
+      expect(requests).toBe(2);
+      expect(pageErrors).toEqual([]);
+    });
+  }
 
   test('loadModel() takes a .3mf URL, converts it, and renders it', async ({ page }) => {
     const pageErrors: string[] = [];

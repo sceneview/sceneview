@@ -193,10 +193,12 @@ enum RerunScanFile {
         ])
     }
 
-    static func capture(from data: Data) throws -> RerunCapturePack {
+    static func capture(from data: Data, maxTotalBytes: Int = 256 * 1_024 * 1_024) throws -> RerunCapturePack {
         let files: [(path: String, data: Data)]
         do {
-            files = try RerunUSDZWriter.Archive.read(data, model: "scan")
+            files = try RerunUSDZWriter.Archive.read(data, model: "scan", retaining: [
+                RerunCapturePack.manifestFileName, RerunCapturePack.logFileName, RerunCapturePack.mediaFileName,
+            ], maxTotalBytes: maxTotalBytes)
         } catch {
             throw Failure.notAScan
         }

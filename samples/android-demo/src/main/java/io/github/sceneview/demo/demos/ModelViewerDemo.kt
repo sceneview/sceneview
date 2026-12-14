@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -59,6 +61,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.toMutableStateList
@@ -69,6 +73,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -121,11 +126,15 @@ import io.github.sceneview.demo.ui.GlassActionPill
 import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import io.github.sceneview.demo.ui.viewer.CatalogueShelf
 import io.github.sceneview.demo.ui.viewer.AnimationBar
+import io.github.sceneview.demo.ui.viewer.humanizeAnimationClipName
+import io.github.sceneview.demo.ui.home.PublishHomeViewerSheet
+import io.github.sceneview.demo.ui.home.homeAnimateCaption
 import io.github.sceneview.demo.ui.viewer.EnvironmentSheet
 import io.github.sceneview.demo.ui.viewer.ModelPickerSheet
 import io.github.sceneview.demo.ui.viewer.ModelThumbnails
 import io.github.sceneview.demo.ui.viewer.ViewerScene
 import io.github.sceneview.demo.ui.viewer.ModelUnitSheet
+import io.github.sceneview.demo.OpenedModel
 import io.github.sceneview.demo.OpenedModelIntent
 import io.github.sceneview.core.threemf.ModelUnitGuess
 import io.github.sceneview.core.threemf.ThreeMfUnit
@@ -193,6 +202,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import java.io.File
 import com.google.ar.core.ArCoreApk
+import com.google.android.filament.View
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.animation.core.Animatable
@@ -206,7 +216,7 @@ import io.github.sceneview.model.restPoseBoundingBox
  * Each sub-mode showcases one facet of loading + displaying glTF models:
  *
  * - **Single Model** (default) — the canonical full-screen 3D model viewer:
- *   Car Concept by default, auto-fit hero orbit and offline "Surprise me" picks. (The original `model-viewer` demo — the flagship example.)
+ *   Chronograph Watch by default, auto-fit hero orbit and offline "Surprise me" picks. (The original `model-viewer` demo — the flagship example.)
  * - **Multi-Model** — a themed "Park" scene composed from three streamed glTF
  *   assets with per-model visibility chips and a spin toggle. (Formerly
  *   `multi-model`.)
@@ -255,7 +265,11 @@ fun ModelViewerDemo(
     // sheet opened from the Park can open a model directly (#3828) — it used to
     // offer only the Damaged Helmet there — and coming back from a scene finds the model the
     // user left rather than the default.
-    var selectedModel by remember { mutableStateOf(homeState?.selectedModel ?: BUNDLED_VIEWER_MODELS.first()) }
+    // Saveable by key so the standalone viewer (no [homeState]) still shows the user's model
+    // when they come back from View in AR, whose screen replaced this one (#5572).
+    var selectedModel by rememberSaveable(stateSaver = BundledViewerModelSaver) {
+        mutableStateOf(homeState?.selectedModel ?: BUNDLED_VIEWER_MODELS.first())
+    }
     SideEffect { homeState?.selectedModel = selectedModel }
     val openModel: (BundledViewerModel) -> Unit = {
         selectedModel = it
@@ -267,21 +281,39 @@ fun ModelViewerDemo(
     }
 }
 
-/** The approved showcase, in picker order. Every model opens offline. */
-internal val BUNDLED_VIEWER_MODELS = listOf(
-    bundledFurniture("models/khronos_car_concept.glb", "Car Concept", R.string.demo_model_desc_car_concept),
-    bundledFurniture("models/khronos_sunglasses.glb", "Sunglasses", R.string.demo_model_desc_sunglasses),
-    bundledFurniture("models/khronos_materials_variants_shoe.glb", "Materials Variants Shoe", R.string.demo_model_desc_shoe),
-    bundledFurniture("models/khronos_diffuse_transmission_plant.glb", "Diffuse Transmission Plant", R.string.demo_model_desc_plant),
-    bundledFurniture("models/khronos_chronograph_watch.glb", "Chronograph Watch", R.string.demo_model_desc_watch),
-    bundledFurniture("models/phoenix_bird.glb", "Phoenix", R.string.demo_model_desc_phoenix),
+/** Saves a bundled viewer model by its picker [BundledViewerModel.key]; unknown keys restore nothing. */
+internal val BundledViewerModelSaver = Saver<BundledViewerModel, String>(
+    save = { it.key },
+    restore = { key -> BUNDLED_VIEWER_MODELS.firstOrNull { it.key == key } },
 )
 
+/** The approved showcase, in picker order. Every model opens offline. */
+internal val BUNDLED_VIEWER_MODELS = listOf(
+    bundledSubject(DemoSubjects.modelViewer.assetPath, DemoSubjects.modelViewer.displayName, R.string.demo_model_desc_watch),
+    bundledSubject("models/khronos_car_concept.glb", "Car Concept", R.string.demo_model_desc_car_concept),
+    bundledSubject("models/khronos_sunglasses.glb", "Sunglasses", R.string.demo_model_desc_sunglasses),
+    bundledSubject("models/khronos_materials_variants_shoe.glb", "Materials Variants Shoe", R.string.demo_model_desc_shoe),
+    bundledSubject("models/khronos_diffuse_transmission_plant.glb", "Diffuse Transmission Plant", R.string.demo_model_desc_plant),
+    bundledSubject("models/phoenix_bird.glb", "Phoenix", R.string.demo_model_desc_phoenix),
+) + DemoSubjects.surprise.filter { subject ->
+    subject.assetPath !in setOf(
+        DemoSubjects.modelViewer.assetPath, "models/khronos_sunglasses.glb",
+        "models/khronos_materials_variants_shoe.glb", "models/khronos_diffuse_transmission_plant.glb",
+        "models/phoenix_bird.glb",
+    )
+}.map { bundledSubject(it.assetPath, it.displayName, R.string.demo_model_desc_bundled) }
+
 /**
- * A Poly Haven piece (CC0) bundled for the demos' own scenes: authored in metres and facing +Z,
- * opened three-quarter like a catalogue product.
+ * The picker list without the Car Concept: only this screen's picker still offers the car, so the
+ * thumbnail grid (and its preview card) opens on the watch and the other catalogue pieces.
  */
-private fun bundledFurniture(
+internal val CATALOGUE_MODELS_WITHOUT_CAR = BUNDLED_VIEWER_MODELS.filterNot { it.assetPath == "models/khronos_car_concept.glb" }
+
+/**
+ * An offline subject opened three-quarter like a catalogue product.
+ * Attribution is resolved from the selected asset path by the bundled credits reader.
+ */
+private fun bundledSubject(
     assetPath: String,
     title: String,
     @StringRes description: Int,
@@ -292,134 +324,10 @@ private fun bundledFurniture(
     frontYaw = CATALOGUE_FRONT_YAW,
 )
 
-/**
- * A catalogue product that ships in the APK ([CatalogueProducts.BUNDLED]): its bundled file,
- * opened three-quarter like an [hdOnly] entry, with the HD pack's render of the same bytes as
- * its card. No `hdAssetId` — the APK's copy IS the HD file, there is nothing to download.
- */
-private fun bundledProduct(
-    id: String,
-    title: String,
-    @StringRes description: Int,
-) = BundledViewerModel(
-    assetPath = requireNotNull(CatalogueProducts.bundledAssetPath(id)) { "$id is not bundled" },
-    displayName = title,
-    description = description,
-    frontYaw = CATALOGUE_FRONT_YAW,
-    thumbnailStem = "hd_" + id.replace('-', '_'),
-)
-
-/**
- * A model that only exists in the HD pack: no bundled file, its card render as thumbnail
- * (`model_thumb_hd_<id with underscores>`) until the download lands.
- *
- * Catalogue products open three-quarter, as their cards show them, like the mammoth: the
- * framing then fits the footprint of the TURNED box. Head-on, a 4.69 m car was framed on its
- * 1.9 m width and its length ran off both screen edges as soon as it turned.
- *
- * [facesMinusZ] marks a file authored facing -Z, like the Soldier: the viewer's +Z camera saw
- * its back — the MINI's tail lights, the phones' and the tablet's camera side. The web viewer
- * surveyed every catalogue file and turns the same five by 180° (#4575).
- */
-private fun hdOnly(
-    id: String,
-    title: String,
-    @StringRes description: Int,
-    facesMinusZ: Boolean = false,
-) = BundledViewerModel(
-    assetPath = null,
-    displayName = title,
-    description = description,
-    frontYaw = if (facesMinusZ) CATALOGUE_FRONT_YAW + 180f else CATALOGUE_FRONT_YAW,
-    hdAssetId = id,
-    thumbnailStem = "hd_" + id.replace('-', '_'),
-)
-
-/** The catalogue's opening turn, the mammoth's and the rover's (see [hdOnly]). */
+/** Bundled subjects open three-quarter like their picker thumbnails. */
 private const val CATALOGUE_FRONT_YAW = -30f
 
-/**
- * The Models sheet's "Museum & Space" shelf (2026-09-29): museum scans from the HD pack,
- * downloaded after install, shown at their real size. Names and ids are shared with the iOS demo.
- *
- * None has a bundled stand-in — the APK ships nothing close to a space capsule or a mammoth, and
- * a helmet in their place would read as the wrong model. Until the file is in, the stage shows the
- * card's own render (made from the same GLB) under the download pill.
- */
-private val MUSEUM_VIEWER_MODELS = listOf(
-    BundledViewerModel(
-        assetPath = null,
-        displayName = "Apollo 11 Command Module",
-        description = R.string.demo_model_desc_apollo11_exterior,
-        hdAssetId = "apollo11-exterior",
-        thumbnailStem = "hd_apollo11_exterior",
-    ),
-    BundledViewerModel(
-        assetPath = null,
-        displayName = "Apollo 11 Interior",
-        description = R.string.demo_model_desc_apollo11_interior,
-        hdAssetId = "apollo11-interior",
-        thumbnailStem = "hd_apollo11_interior",
-    ),
-    BundledViewerModel(
-        assetPath = null,
-        displayName = "Woolly Mammoth",
-        description = R.string.demo_model_desc_woolly_mammoth,
-        // Head-on, the tusks hide the skeleton: it opens three-quarter, as its card shows it.
-        frontYaw = -30f,
-        hdAssetId = "woolly-mammoth",
-        thumbnailStem = "hd_woolly_mammoth",
-    ),
-    // 23 mechanism clips (arm, mast, wheels…): a rig, not a performance. It opens still, and
-    // three-quarter like the mammoth — head-on it is a wall of wheels.
-    BundledViewerModel(
-        assetPath = null,
-        displayName = "Perseverance Rover",
-        description = R.string.demo_model_desc_perseverance,
-        frontYaw = -30f,
-        hdAssetId = "perseverance",
-        thumbnailStem = "hd_perseverance",
-        autoplayAnimations = false,
-    ),
-    // Real-product catalogue (#4560): museum pieces and one sci-fi drone, at real size.
-        hdOnly(
-            "bell-x1", "Bell X-1 (1947)",
-            R.string.demo_model_desc_hd_bell_x1,
-        ),
-        hdOnly(
-            "triceratops-skeleton", "Triceratops skeleton",
-            R.string.demo_model_desc_hd_triceratops_skeleton,
-        ),
-        hdOnly(
-            "fangyi-bronze", "Fangyi bronze vessel",
-            R.string.demo_model_desc_hd_fangyi_bronze,
-        ),
-        hdOnly(
-            "citroen-h-van", "Citroën H-style van",
-            R.string.demo_model_desc_hd_citroen_h_van,
-            facesMinusZ = true,
-        ),
-        hdOnly(
-            "mech-drone", "Mech drone (sci-fi)",
-            R.string.demo_model_desc_hd_mech_drone,
-        ),
-)
-
-/**
- * The Models sheet's real-product shelves (#4560): everyday objects people actually own —
- * furniture, cars, bikes, appliances, tech, sneakers — each at its real size, one shelf per
- * category, everyday first. Like Museum & Space they come from the HD pack, one download per
- * model on its pill's tap: 60 files and ~230 MB is not something the APK can carry. The same
- * GLBs back the website's catalogue on `/view` (`assets/catalog.json`). The ten products the APK
- * does carry ([CatalogueProducts.BUNDLED]) are in the bundled list instead, not here: every card
- * on these shelves downloads before it opens.
- */
-private val CATALOGUE_SHELVES = emptyList<CatalogueShelf>()
-
-private val HD_STUDIO_MODELS = emptyList<BundledViewerModel>()
-
-/** Every entry of the Models sheet: bundled, the product shelves and Museum & Space. */
-private val ALL_VIEWER_MODELS = BUNDLED_VIEWER_MODELS + HD_STUDIO_MODELS
+private val ALL_VIEWER_MODELS = BUNDLED_VIEWER_MODELS
 
 /** The section a scene card of the Models sheet opens. */
 private fun ViewerScene.mode(): ModelViewerMode = when (this) {
@@ -504,6 +412,8 @@ private class EasedFraming {
         }
     }
 
+    fun isEasing(blend: Float): Boolean = from != null && (holding || blend < 1f)
+
     /** The ease has started from `0`: stop holding the captured pose. */
     fun release() {
         holding = false
@@ -526,14 +436,13 @@ private class EasedFraming {
     }
 }
 
-internal enum class ModelViewerMode(val label: String, val analyticsMode: String) {
-    Single("Single Model", "single_model"),
-    Multi("Multi-Model", "multi_model");
+internal enum class ModelViewerMode(@StringRes val label: Int, val analyticsMode: String) {
+    Single(R.string.ui_single_model, "single_model"),
+    Multi(R.string.ui_multi_model, "multi_model");
 
     companion object {
-        /** Keep launch-tab indices stable; a keyless Park request falls back to Single. */
-        fun available(apiKey: String? = SketchfabConfig.apiKey): List<ModelViewerMode> =
-            if (apiKey == null) listOf(Single) else entries
+        /** Keep launch-tab indices stable. All scenes are available through the proxy. */
+        fun available(): List<ModelViewerMode> = entries
     }
 }
 
@@ -549,7 +458,7 @@ private fun ModeSelector(
                 selected = m == current,
                 onClick = { onModeChange(m) },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                label = { Text(m.label) },
+                label = { Text(stringResource(m.label)) },
             )
         }
     }
@@ -627,14 +536,14 @@ private fun SingleModelSection(
     // sunlit living room, so they read "Studio" and "Interior" — the names Material Studio
     // already gives the same two files.
     val viewerEnvironments = remember(showroomDark) { listOf(
-        ViewerEnvironment(ShowroomMath.hdrPath(showroomDark), "Showroom"),
-        ViewerEnvironment("environments/chinese_garden_2k.hdr", "Chinese Garden"),
-        ViewerEnvironment("environments/sky_on_fire_2k.hdr", "Sunset"),
-        ViewerEnvironment("environments/studio_warm_2k.hdr", "Studio"),
-        ViewerEnvironment("environments/studio_2k.hdr", "Interior"),
-        ViewerEnvironment("environments/outdoor_cloudy_2k.hdr", "Outdoor Cloudy"),
-        ViewerEnvironment("environments/night_sky_2k.hdr", "Night Sky"),
-        ViewerEnvironment("environments/rooftop_night_2k.hdr", "Rooftop Night"),
+        ViewerEnvironment(DemoSubjects.modelViewer.environmentPath(showroomDark), R.string.ui_showroom),
+        ViewerEnvironment("environments/chinese_garden_2k.hdr", R.string.ui_chinese_garden),
+        ViewerEnvironment("environments/sky_on_fire_2k.hdr", R.string.demo_materials_env_sunset),
+        ViewerEnvironment("environments/studio_warm_2k.hdr", R.string.demo_materials_env_studio),
+        ViewerEnvironment("environments/studio_2k.hdr", R.string.demo_materials_env_interior),
+        ViewerEnvironment("environments/outdoor_cloudy_2k.hdr", R.string.ui_outdoor_cloudy),
+        ViewerEnvironment("environments/night_sky_2k.hdr", R.string.ui_night_sky),
+        ViewerEnvironment("environments/rooftop_night_2k.hdr", R.string.ui_rooftop_night),
     ) }
     // The lighting the user picked in the sheet; `null` = the showroom of the current theme.
     var userEnvironment by remember { mutableStateOf(homeState?.environment) }
@@ -644,7 +553,7 @@ private fun SingleModelSection(
     // Set once the scene block below creates the live manipulator, so the Recenter action —
     // declared here, ahead of that block in source order — can still reach it and capture the
     // pose actually on screen before the flight resets (#3622).
-    val cameraManipulatorRef = remember { mutableStateOf<EntranceCameraManipulator?>(null) }
+    val roundTripRef = remember { mutableStateOf<io.github.sceneview.demo.ui.viewer.ViewerDoubleTapCamera?>(null) }
     var spinScene by remember { mutableStateOf(homeState?.spin ?: false) }
     var animationBarOpen by remember { mutableStateOf(false) }
     var animationPlaying by remember { mutableStateOf(homeState?.animationPlaying ?: true) }
@@ -678,20 +587,23 @@ private fun SingleModelSection(
     val openedModel = remember {
         if (homeState != null) null else DemoSettings.openedModel.also { DemoSettings.openedModel = null }
     }
-    var streamedFileUrl by remember { mutableStateOf(homeState?.streamedFileUrl ?: openedModel?.location) }
     // The opened file while it is the model on stage. `openedModel` is the one-shot handoff and
     // never changes; this drops to null once a pick from the sheet or a Surprise roll has put its
     // replacement on stage, so the title, the source chip and the AR handoff follow the model
     // actually shown.
-    var openedFile by remember { mutableStateOf(openedModel) }
+    // Saved with the navigation entry, with the unit it was read at below: the activity no longer
+    // stages its intent's file again when it is recreated, so a restored viewer — on screen, or
+    // under the AR screen it handed the file to — has to find its file and that answer itself.
+    var openedFile by rememberSaveable(stateSaver = OpenedModelSaver) { mutableStateOf(openedModel) }
+    var streamedFileUrl by remember { mutableStateOf(homeState?.streamedFileUrl ?: openedFile?.location) }
     // Set by a pick while the opened file is shown: the instance that was on stage at that moment.
     var openedFileLeavingInstance by remember { mutableStateOf<LeavingStage?>(null) }
     // Scale question for a unit-less file (#3543). STL / OBJ / PLY record no unit, so the loader
     // reads them in millimetres; `loadedUnit` is the reading currently on screen, and taking the
     // offer re-converts the same staged bytes at the other one.
-    var loadedUnit by remember { mutableStateOf(ThreeMfUnit.Default) }
+    var loadedUnit by rememberSaveable(stateSaver = ModelUnitSaver) { mutableStateOf(ThreeMfUnit.Default) }
     var unitSheetOpen by remember { mutableStateOf(false) }
-    var unitAnswered by remember { mutableStateOf(openedModel == null) }
+    var unitAnswered by rememberSaveable { mutableStateOf(openedModel == null) }
     SideEffect {
         homeState?.streamedFileUrl = streamedFileUrl
     }
@@ -706,6 +618,7 @@ private fun SingleModelSection(
     }
 
     val context = LocalContext.current
+    val resources = LocalResources.current
     val arSupported by produceState<Boolean?>(initialValue = homeState?.arSupported, context) {
         var availability = ArCoreApk.getInstance().checkAvailability(context)
         repeat(20) {
@@ -792,6 +705,14 @@ private fun SingleModelSection(
     // helmet whenever the streamed instance is null (no Surprise tap yet,
     // streamed load still in flight, or streamed load failed).
     val activeModelInstance = streamedModelInstance ?: hdModel?.instance ?: bundledModelInstance
+    // Use the loaded asset's identity: the selection can already name the next model.
+    // Asset keys survive disposal/reloading of native instances on a tab round trip.
+    val cameraModelKey = when {
+        streamedModelInstance != null -> streamedModel?.location
+        hdModel?.instance != null -> hdModel.location
+        bundledModelInstance != null -> bundledModel?.assetPath
+        else -> null
+    }
     // The opened file leaves `openedFile` when its replacement is on stage, not when it is picked:
     // a Surprise roll takes seconds to download and decode, and the file stays on screen meanwhile
     // under its own title, source chip and AR handoff. A pick records the instance on stage;
@@ -878,7 +799,11 @@ private fun SingleModelSection(
             presentedInstance = staged
             val animator = staged.animator
             animationNames = (0 until animator.animationCount).map {
-                animator.getAnimationName(it).takeIf(String::isNotBlank) ?: "Clip ${it + 1}"
+                humanizeAnimationClipName(
+                    animator.getAnimationName(it),
+                    it,
+                    fallback = resources.getString(R.string.viewer_animation_clip_fallback, it + 1),
+                )
             }
             homeState?.animationNames = animationNames
         }
@@ -976,11 +901,11 @@ private fun SingleModelSection(
     // Settle drop — the model rises the last few centimetres into its resting pose.
     // Driven, with the camera entrance below, by one effect gated on the first frame
     // that actually shows the model.
-    val fitProgress = remember { Animatable(if (homeState != null) 1f else 0f) }
+    val fitProgress = remember { Animatable(homeState?.fitProgress ?: if (homeState != null) 1f else 0f) }
     // Camera entrance (#3406). One tween on `ease-expressive`: the camera starts wide,
     // swung off-axis and lifted, and flies to the resting framing while the model settles
     // under it. See [EntranceCameraManipulator] for the geometry.
-    val entranceProgress = remember { Animatable(if (homeState != null) 1f else 0f) }
+    val entranceProgress = remember { Animatable(homeState?.entranceProgress ?: if (homeState != null) 1f else 0f) }
     // Which content `entranceProgress` currently belongs to (the `bounds` instance the entrance
     // effect last claimed it for). A manipulator rebuilt for a new model reads `0f` until the
     // effect below claims the progress for it: before, it read the PREVIOUS model's `1f` for the
@@ -1128,7 +1053,14 @@ private fun SingleModelSection(
     }
     LaunchedEffect(bounds, recenterGeneration, modelPresented, DemoSettings.qaMode) {
         if (bounds == null) return@LaunchedEffect
-        if (homeState != null || DemoSettings.qaMode) {
+        if (homeState != null) {
+            entranceProgress.snapTo(1f)
+            fitProgress.snapTo(1f)
+            entranceOwner.set(bounds)
+            renderInvalidator.requestRender()
+            return@LaunchedEffect
+        }
+        if (DemoSettings.qaMode) {
             entranceProgress.snapTo(1f)
             fitProgress.snapTo(1f)
             entranceOwner.set(bounds)
@@ -1154,6 +1086,7 @@ private fun SingleModelSection(
     }
     // Back closes transient chrome before leaving the demo.
     val anySheetOpen = animationBarOpen || modelSheetOpen || environmentSheetOpen
+    if (homeState != null) PublishHomeViewerSheet(modelSheetOpen || environmentSheetOpen || unitSheetOpen)
     // #3822 — swapping to a bundled model (e.g. "Soldier") from the Models sheet is not a
     // navigation the back stack knows about either: it is the same screen with different
     // content. Without this, back from a swapped-in model skipped straight past the demo's
@@ -1175,7 +1108,7 @@ private fun SingleModelSection(
         }
     }
 
-    // Draw from the six offline showcase models in shuffle-bag order, avoiding the current model.
+    // Draw from the offline showcase models in shuffle-bag order, avoiding the current model.
     val rollSurprise: () -> Unit = {
         streamedFileUrl = null
         if (openedFile != null) openedFileLeavingInstance = LeavingStage(activeModelInstance)
@@ -1203,7 +1136,7 @@ private fun SingleModelSection(
         onSamples = onSamples,
         modeSwitch = if (homeState != null) null else io.github.sceneview.demo.LocalDemoModeSwitch.current,
         // A demo keeps its existing loading cover. The home scene uses the supplied full-frame
-        // car poster inside the scene slot, gated by the textured model's backend presentation.
+        // model poster inside the scene slot, gated by the textured model's backend presentation.
         loadingLabel = stringResource(R.string.demo_model_viewer_loading),
         controls = {
             // Camera-distance slider — makes zoom discoverable without a pinch
@@ -1221,7 +1154,7 @@ private fun SingleModelSection(
             val clampedSliderDistance = (sliderDistance ?: autoFitRadius)
                 .coerceIn(autoFitRadius * VIEWER_MIN_ZOOM_FACTOR, autoFitRadius * VIEWER_MAX_ZOOM_FACTOR)
             LabeledSlider(
-                label = "Camera distance",
+                label = stringResource(R.string.viewer_camera_distance),
                 value = clampedSliderDistance,
                 onValueChange = {
                     setDistance(it)
@@ -1232,52 +1165,33 @@ private fun SingleModelSection(
                     renderInvalidator.requestRender()
                 },
                 valueRange = (autoFitRadius * VIEWER_MIN_ZOOM_FACTOR)..(autoFitRadius * VIEWER_MAX_ZOOM_FACTOR),
-                valueText = "%.2f m".format(Locale.US, clampedSliderDistance),
+                valueText = "%.1f×".format(Locale.US, clampedSliderDistance / autoFitRadius.coerceAtLeast(0.001f)),
             )
             Row(Modifier.fillMaxWidth().toggleable(spinScene) { spinScene = it }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Spin scene")
+                Text(stringResource(R.string.viewer_spin_scene))
                 Switch(spinScene, null)
             }
         },
-        // Dock order reads left to right as the questions a viewer answers: *what* am I
-        // looking at, *under what light*, *does it move*, and *put it back where it was*
-        // (#3402). Every icon changed with it. `ViewInAr` outlined was "Models" while
-        // `ViewInAr` filled was the AR accent right beside it — the same cube twice, which
-        // is what made the row unreadable; `Category` (three solids) says "pick a model"
-        // and leaves the cube to mean AR. `CenterFocusStrong`'s reticle read as a zoom or
-        // a camera-focus control, so Recenter is `RestartAlt` — an action, not a viewfinder.
-        // Animate is `PlayCircle`, iOS's `play.circle`: the same action wears the same glyph.
         dock = listOf(
-            DockItem(Icons.Outlined.Category, "Models", {
+            DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {
                 if (homeState != null && !homeStagePresented.value) return@DockItem
                 modelSheetOpen = true; logControl("models")
             }),
-            DockItem(Icons.Outlined.WbSunny, if (homeState != null) stringResource(R.string.home_scene_light) else "Lighting", {
+            DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {
                 if (homeState != null && !homeStagePresented.value) return@DockItem
                 environmentSheetOpen = true; logControl("lighting")
             }),
-        ) + (if (animationNames.isNotEmpty()) listOf(DockItem(Icons.Outlined.PlayCircle, "Animate", {
+        ) + (if (homeState != null || animationNames.isNotEmpty()) listOf(DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {
             if (homeState != null && !homeStagePresented.value) return@DockItem
             animationBarOpen = !animationBarOpen; logControl("animate")
-        }, selected = animationBarOpen)) else emptyList()) +
-            listOf(DockItem(Icons.Outlined.RestartAlt, if (homeState != null) stringResource(R.string.demo_settings_reset) else "Recenter", {
+        }, selected = animationBarOpen, enabled = animationNames.isNotEmpty(),
+            caption = if (homeState != null) homeAnimateCaption() else stringResource(R.string.viewer_dock_animate))) else emptyList()) +
+            listOf(DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.viewer_dock_recenter), {
                 if (homeState != null && !homeStagePresented.value) return@DockItem
                 logControl("recenter")
-                // Capture the pose actually on screen — post-orbit, pre-reset — before anything
-                // moves, so the flight below starts from there instead of snapping to the
-                // cold-open's synthetic swung-off-axis pose (#3622). The camera then holds that
-                // pose until the flight actually starts — a frame or more later, or only once the
-                // model being loaded is measured — instead of showing the resting pose meanwhile.
-                // QA mode lands at once, as every flight there does.
-                cameraManipulatorRef.value?.beginRecenterFlight(holdUntilFlight = !DemoSettings.qaMode)
-                // Recenter drops the zoom override too (#3403) — the camera returning to its
-                // framed home pose while keeping a 4x zoom is not "recentred".
-                setDistance(null)
+                roundTripRef.value?.recenter()
                 recenterGeneration++
-                // #3821 — the flight is read through `EntranceCameraManipulator.getTransform()`
-                // off `entranceProgress` and `fallback`, neither of which the `OnDemand` render
-                // loop's bookkeeping tracks on its own (same class of bug as #3718). Without this
-                // the tap had no visible effect until some unrelated gesture forced a frame.
+                // The controller's flight starts outside composition; wake the on-demand loop.
                 renderInvalidator.requestRender()
             })),
         // The animation bar is always composed when the model has clips, so it can slide
@@ -1405,10 +1319,10 @@ private fun SingleModelSection(
             (openedFile != null || selectedModel.assetPath != null), inlineLabel = homeState != null),
         chromeToggleOnTap = homeState == null,
         qaCleanHomeFrame = homeState != null && DemoSettings.qaCleanHomeFrame,
-        // The Lighting sheet is glass (#3827): the dock would show through it.
+        // The Lighting sheet is opaque (`surfaceContainer`) with no dimming scrim; on Home, Settings
+        // is also opaque so the bottom navigation bar (`3D | AR | About`) cannot bleed behind it.
         dockHidden = environmentSheetOpen,
-        // The showroom follows the theme — a white studio in light, a charcoal one in dark — so
-        // the glass over it does too.
+        opaqueSheet = homeState != null,
         themedStage = true,
     ) {
         // The scene fills the viewport edge to edge; the chrome floats over it. Framing
@@ -1534,13 +1448,8 @@ private fun SingleModelSection(
                 if (f == null) c
                 else Position(c.x, c.y + f.targetOffset.second, c.z + f.targetOffset.third)
             }
-            // Started over on the content alone (#3403 / #3404, see above) — NOT `recenterGeneration`.
-            // Rebuilding on every recenter tap used to be how the flight got a fresh start, but a
-            // fresh instance has no [EntranceCameraManipulator.flightStartEye] captured, so it fell
-            // through to the cold-open's synthetic swung-off-axis geometry instead of the pose the
-            // user had actually orbited to (#3622). `beginRecenterFlight` now does that job on the
-            // SAME instance, from the dock's onClick above, before `recenterGeneration` even changes.
-            //
+            // The controller owns Recenter. Only a new subject restarts this authored source;
+            // its captured eye is held until the entrance effect starts its progress at zero.
             // ONE instance for the screen, started over for each model rather than rebuilt: since
             // #3932 `SceneView` glides the camera from the pose on screen to a NEW manipulator's
             // pose over 0.6 s. A manipulator rebuilt per model therefore framed the next model
@@ -1564,13 +1473,10 @@ private fun SingleModelSection(
                     },
                     target = livePivot,
                     progress = {
-                        if (homeState != null) 1f else if (entranceOwner.get() === manipulatorContent.get()) entranceProgress.value else 0f
+                        if (homeState != null) 1f
+                        else if (entranceOwner.get() === manipulatorContent.get()) entranceProgress.value else 0f
                     },
                     fitDistance = { liveFraming.value?.distance ?: 1.4f },
-                    distanceOverride = { if (homeState != null) homeDistance else DemoSettings.cameraDistance },
-                    // A pinch publishes its distance to the SAME state the slider writes, so the
-                    // two controls agree and the readout follows the gesture.
-                    onDistanceChange = { setDistance(it) },
                     // The web viewer's floor: the eye stays 2 % of the subject's size above it.
                     minEyeHeight = { liveEyeFloor.value },
                     // ...and looks down at it by a few degrees at least: lower, the lit floor
@@ -1578,6 +1484,36 @@ private fun SingleModelSection(
                     minEyeElevationDegrees = ShowroomMath.MIN_EYE_ELEVATION_DEGREES,
                 )
             }
+            val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
+                screen = if (homeState == null) "model-viewer" else "model-viewer-home",
+                source = cameraManipulator,
+                homeEye = { aimFraming()?.let { f ->
+                    Position(modelCenter.x, modelCenter.y + f.eyeOffset.second, modelCenter.z + f.eyeOffset.third)
+                } ?: Position(modelCenter.x, modelCenter.y, modelCenter.z + 1.4f) },
+                homeTarget = livePivot,
+                key = activeModelInstance,
+                contentReady = activeModelInstance != null && framing != null,
+                modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance,
+                framingAlreadyEased = easedFraming.isEasing(framingBlend.value),
+                onAuthoredEntrance = { eye -> io.github.sceneview.demo.ui.viewer.seedViewerEntrance(cameraManipulator, eye) },
+                modelCenter = modelCenter,
+                distanceOverride = sliderDistance,
+                minZoomFactor = VIEWER_MIN_ZOOM_FACTOR,
+                maxZoomFactor = VIEWER_MAX_ZOOM_FACTOR,
+                onDistanceChange = { value ->
+                    val latest = if (homeState != null) homeDistance else DemoSettings.cameraDistance
+                    if (latest == sliderDistance) setDistance(value)
+                },
+                onInteraction = { spinScene = false },
+                constrainEye = { eye, target ->
+                    val pitched = io.github.sceneview.demo.clampOrbitEyePitch(eye, target)
+                    liveEyeFloor.value?.let { floor ->
+                        io.github.sceneview.demo.clampOrbitEyeHeight(
+                            pitched, target, floor, ShowroomMath.MIN_EYE_ELEVATION_DEGREES,
+                        )
+                    } ?: pitched
+                },
+            )
             // A new model on stage: what a rebuilt manipulator used to start from — no orbit, no
             // captured flight, the content it frames. Applied with the node, so the first frame
             // that draws the model is aimed for it.
@@ -1593,18 +1529,30 @@ private fun SingleModelSection(
                     }
                     manipulatorInstance.set(activeModelInstance)
                     manipulatorContent.set(bounds)
-                    cameraManipulator.startOver()
-                    if (activeModelInstance != null && !restoredOrbit[0]) {
-                        homeState?.eye?.let(cameraManipulator::restoreEye)
+                    io.github.sceneview.demo.ui.viewer.seedViewerEntrance(cameraManipulator, roundTripRef.value?.snapshot()?.shown?.position)
+                    if (shouldRestoreViewerOrbit(cameraModelKey, restoredOrbit[0], homeState?.cameraSnapshotModelKey)) {
+                        homeState?.eye?.let { eye ->
+                            entranceOwner.set(bounds)
+                            homeState.cameraSnapshot?.let(roundTripCamera::restore)
+                                ?: roundTripCamera.restorePose(eye, homeState.pivot ?: livePivot())
+                        }
                         restoredOrbit[0] = true
                     }
                 }
-                cameraManipulatorRef.value = cameraManipulator
+                roundTripRef.value = roundTripCamera
             }
             val liveInstance = androidx.compose.runtime.rememberUpdatedState(activeModelInstance)
+            val liveCameraModelKey = androidx.compose.runtime.rememberUpdatedState(cameraModelKey)
             androidx.compose.runtime.DisposableEffect(cameraManipulator) {
                 onDispose {
-                    if (liveInstance.value != null) homeState?.eye = cameraManipulator.getTransform().position
+                    if (liveInstance.value != null && homeState != null) {
+                        homeState.entranceProgress = entranceProgress.value
+                        homeState.fitProgress = fitProgress.value
+                        homeState.cameraSnapshot = roundTripCamera.snapshot()
+                        homeState.cameraSnapshotModelKey = liveCameraModelKey.value
+                        homeState.eye = roundTripCamera.snapshot().shown?.position
+                        homeState.pivot = roundTripCamera.currentTarget()
+                    }
                 }
             }
             // #3543 — the near plane moves with the subject. The library default is 1 cm, which
@@ -1739,8 +1687,9 @@ private fun SingleModelSection(
                     autoCenterContent = false,
                     contentPadding = sceneFrame?.contentPadding ?: NoContentPadding,
                     cameraNode = cameraNode,
-                    cameraManipulator = cameraManipulator,
-                    onTouchEvent = { event, _ ->
+                    cameraManipulator = roundTripCamera,
+                    onTouchEvent = { event, hit ->
+                        roundTripCamera.touch(event, hit)
                         if (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
                             event.actionMasked == android.view.MotionEvent.ACTION_CANCEL
                         ) homeCapture?.onGestureEnd()
@@ -1840,6 +1789,15 @@ private fun SingleModelSection(
                 radius = stageRadius,
                 requestRender = renderInvalidator::requestRender,
             )
+            if (homeState != null) {
+                // Even the watch's seconds hand redraws the entire showroom. Let Filament
+                // scale its internal targets under load, then redraw at native size on pause.
+                val hasClips = animationNames.isNotEmpty()
+                LaunchedEffect(view, hasClips, animationPlaying, spinScene) {
+                    view.dynamicResolutionOptions = homeResolutionOptions(hasClips, animationPlaying, spinScene)
+                    renderInvalidator.requestRender()
+                }
+            }
             HomeSceneCaptureEffect(homeCapture, sceneLifecycle)
 
             // A Museum & Space scan with no model on the stage yet: its own render (the picker
@@ -1879,6 +1837,13 @@ private fun SingleModelSection(
             HdPackPerfProbe.start(it.key)
             if (openedFile != null) openedFileLeavingInstance = LeavingStage(activeModelInstance)
             homeState?.eye = null
+            homeState?.cameraSnapshot = null
+            homeState?.cameraSnapshotModelKey = null
+            homeState?.entranceProgress = null
+            homeState?.fitProgress = null
+            if (it.key != selectedModel.key || streamedFileUrl != null || openedFile != null) {
+                roundTripRef.value?.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance)
+            }
             onSelectModel(it); streamedFileUrl = null; modelSheetOpen = false
             // A catalogue entry with no stand-in is only its card's still render until its file is
             // in: nothing a pinch or "Spin scene" can move. Fetch it on Wi-Fi now, not on a pill
@@ -2272,7 +2237,7 @@ private fun MultiModelSection(
     // — [AssetSourceProbe] owns that rule and explains why. The evidence that earned it
     // came from THIS section: on the QA emulator (2026-07-28, key configured) all four
     // slots staged out of `cache/sketchfab/fallback/`, the download endpoint answering
-    // 429, and this section's first cut read `SketchfabConfig.apiKey == null` and
+    // 429, and this section's first cut inferred the origin from key configuration and
     // labelled that exact scene "Streamed (cached)" (#2933).
     //
     // `allLoaded` watches the INSTANCES while the probe's fallback branch watches the
@@ -2288,7 +2253,7 @@ private fun MultiModelSection(
     } else {
         AssetSourceProbe.ofAll(
             resolvedFiles = files,
-            hasApiKey = SketchfabConfig.apiKey != null,
+            hasApiKey = SketchfabConfig.isAvailable,
             loaded = allLoaded,
         )
     }
@@ -2303,9 +2268,9 @@ private fun MultiModelSection(
         assetSource = assetSource,
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
-        dock = listOf(DockItem(Icons.Outlined.Category, "Models", { modelSheetOpen = true })),
+        dock = listOf(DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), { modelSheetOpen = true })),
         controls = {
-            Text("Visibility", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ui_visibility), style = MaterialTheme.typography.labelLarge)
             // Labels come from the resolved slug's curated-English `displayName`
             // (the registry's own name), never from a hardcoded noun — the
             // registry decides what stands in each slot, so it decides the label
@@ -2323,7 +2288,7 @@ private fun MultiModelSection(
                         // handle. DemoMathTest asserts every PARK_SLOTS uid resolves, so
                         // this branch is unreachable from THIS repo's registry; it is
                         // there for a build that edits SampleAssets without the tests.
-                        label = { Text(slug?.displayName ?: "Model ${index + 1}") },
+                        label = { Text(slug?.displayName ?: stringResource(R.string.ui_model_1_s , index + 1)) },
                     )
                 }
             }
@@ -2339,7 +2304,7 @@ private fun MultiModelSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Spin scene", style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.viewer_spin_scene), style = MaterialTheme.typography.bodyMedium)
                 Switch(checked = spinScene, onCheckedChange = null)
             }
         },
@@ -2380,6 +2345,14 @@ private fun MultiModelSection(
                 )
             }
             val cameraManipulator = rememberContinuousCameraManipulator().driving(parkManipulator)
+            val roundTripCamera = io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap(
+                screen = "model-viewer-park",
+                source = cameraManipulator,
+                homeEye = { parkView.eye },
+                homeTarget = { parkView.target },
+                key = Unit,
+                modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance,
+            )
             SceneView(
                 modifier = Modifier.fillMaxSize(),
                 onFrame = firstFrame.onFrame,
@@ -2394,7 +2367,11 @@ private fun MultiModelSection(
                 // models around the origin below, so the composition no longer depends on that
                 // race, and the camera can be aimed at a centre that is known before load.
                 autoCenterContent = false,
-                cameraManipulator = cameraManipulator,
+                cameraManipulator = roundTripCamera,
+                onTouchEvent = { event, hit ->
+                    if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) spinScene = false
+                    roundTripCamera.touch(event, hit)
+                },
             ) {
                 // Grove arrangement, centred on the world origin: the hero model at the back of
                 // the formation, the two smaller ones in a front row, every one of them
@@ -2616,6 +2593,16 @@ private fun OverflowChipRow(content: @Composable RowScope.() -> Unit) {
     }
 }
 
+/** Use the same scale range as Feel. Autoplay can be set even on a model with no clips. */
+internal fun homeResolutionOptions(hasClips: Boolean, playing: Boolean, spinning: Boolean) =
+    View.DynamicResolutionOptions().apply {
+        enabled = spinning || (hasClips && playing)
+        homogeneousScaling = true
+        minScale = 0.67f
+        maxScale = 1f
+        quality = View.QualityLevel.MEDIUM
+    }
+
 /**
  * What covers the viewer's scene on a phone held sideways: the scaffold's [chrome], and the
  * Lighting sheet where it is taller than the dock — a sheet the scaffold does not know about.
@@ -2669,3 +2656,27 @@ internal fun viewerHomeFraming(
  * default bulged a car's bonnet towards the lens.
  */
 internal const val VIEWER_FOCAL_LENGTH_MM = 40.0
+
+/** Whether the newly composed instance should restore the saved tab orbit. */
+internal fun shouldRestoreViewerOrbit(modelKey: Any?, restored: Boolean, snapshotModelKey: Any?): Boolean =
+    modelKey != null && !restored && modelKey == snapshotModelKey
+
+/**
+ * The opened file on stage, kept with the viewer's navigation entry: where its staged copy is and
+ * the name it came with. Restored only while that copy is still in the cache — a cache cleared
+ * behind a killed process brings the bundled model back, not a viewer that cannot load.
+ */
+internal val OpenedModelSaver: Saver<OpenedModel?, ArrayList<String>> = Saver(
+    save = { opened -> opened?.let { arrayListOf(it.location, it.displayName) } },
+    restore = { saved ->
+        saved.takeIf { it.size == 2 }
+            ?.let { OpenedModel(location = it[0], displayName = it[1]) }
+            ?.takeIf { it.file()?.isFile == true }
+    },
+)
+
+/** The unit an opened STL, OBJ or PLY is read at, kept with the viewer's navigation entry. */
+internal val ModelUnitSaver: Saver<ThreeMfUnit, String> = Saver(
+    save = { it.id },
+    restore = { id -> ThreeMfUnit.entries.firstOrNull { it.id == id } ?: ThreeMfUnit.Default },
+)

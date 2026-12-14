@@ -15,6 +15,10 @@ Embed interactive 3D models on any website — like a YouTube embed, but for 3D.
 ></iframe>
 ```
 
+For a chrome-less, viewport-sized iframe without the attribution footer, use
+[`/preview/embed.html?model=URL_TO_GLB`](https://sceneview.dev/preview/embed.html?model=https%3A%2F%2Fraw.githubusercontent.com%2FKhronosGroup%2FglTF-Sample-Assets%2Fmain%2FModels%2FWaterBottle%2FglTF-Binary%2FWaterBottle.glb)
+as the snippet’s `src`. It follows the page theme (`?theme=light` or `?theme=dark`).
+
 ## URL Format
 
 ```
@@ -29,9 +33,7 @@ The `model` parameter is **required** and must be a publicly accessible URL to a
 |--------------|----------|--------------------------------------------------|
 | `model`      | required | URL to a `.glb` or `.gltf` 3D model              |
 | `autorotate` | `true`   | Auto-rotate the model (`true` / `false`)          |
-| `ar`         | `false`  | Enable AR button on supported devices             |
-| `bg`         | `1a1a2e` | Background color as hex (with or without `#`)     |
-| `poster`     | —        | URL to a poster image shown while loading         |
+| `bg`         | page     | Background color as 3- or 6-digit hex (`ff0000` or `f00`; a raw `#` would start the URL fragment, so write `%23f00` if you need it) for the page, the frame and the 3D; text switches to the light or dark theme to stay readable unless `theme` is set |
 | `nofooter`   | —        | Hide the "Powered by SceneView" footer if present |
 
 ## Examples
@@ -54,17 +56,7 @@ The `model` parameter is **required** and must be a publicly accessible URL to a
 ></iframe>
 ```
 
-### With AR enabled
-
-```html
-<iframe
-  src="https://sceneview.dev/embed?model=https://example.com/chair.glb&ar=true"
-  width="100%" height="500" frameborder="0"
-  allow="xr-spatial-tracking"
-></iframe>
-```
-
-### Dark transparent background
+### Black background
 
 ```html
 <iframe

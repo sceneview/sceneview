@@ -22,7 +22,7 @@ class SupportPromptMomentTest {
     fun `closing an AR sample keeps the placement headline`() {
         SupportPrompt.onArPlacement()
         SupportPrompt.onSampleUsed(SupportPrompt.VALUE_MOMENT_MIN_SECONDS)
-        SupportPrompt.maybeShow(canShow = true)
+        SupportPrompt.maybeShow(canShow = true, play = null)
         assertEquals(SupportMoment.ArPlacement, SupportPrompt.moment)
     }
 
@@ -31,13 +31,13 @@ class SupportPromptMomentTest {
         SupportPrompt.onArPlacement()
         SupportPrompt.clearValueMoment()
         assertFalse(SupportPrompt.valueMoment)
-        assertFalse(SupportPrompt.maybeShow(canShow = true))
+        assertFalse(SupportPrompt.maybeShow(canShow = true, play = null))
     }
 
     @Test
     fun `a subsequent sample uses the open source headline`() {
         SupportPrompt.onArPlacement()
-        SupportPrompt.maybeShow(canShow = true)
+        SupportPrompt.maybeShow(canShow = true, play = null)
         SupportPrompt.dismiss()
         SupportPrompt.onSampleUsed(SupportPrompt.VALUE_MOMENT_MIN_SECONDS)
         assertEquals(SupportMoment.Sample, SupportPrompt.moment)

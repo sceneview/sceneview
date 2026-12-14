@@ -9,6 +9,7 @@ import io.github.sceneview.demo.demos.internal.ReplayLens
 import io.github.sceneview.demo.theme.DebugPalette
 import io.github.sceneview.demo.theme.SceneViewTokens.DebugView
 import io.github.sceneview.demo.theme.StageChrome
+import io.github.sceneview.demo.demos.internal.EnglishDemoStrings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -68,7 +69,7 @@ class RerunReplayControlsTest {
         val groups = RerunReplayControls.layers.map { it.group }
         assertEquals(listOf(DebugGroup.Trail, DebugGroup.Cameras, DebugGroup.Planes, DebugGroup.Points), groups)
         assertFalse(DebugGroup.Anchors in groups)
-        RerunReplayControls.layers.forEach { assertTrue(it.label, it.hint.isNotBlank()) }
+        RerunReplayControls.layers.forEach { assertTrue(EnglishDemoStrings.get(it.label), EnglishDemoStrings.get(it.hint).isNotBlank()) }
     }
 
     @Test

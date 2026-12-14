@@ -1,6 +1,6 @@
 ---
 title: Supported Platforms — SceneView 3D & AR SDK
-description: "Maintained: Android (Compose), web, and Compose Multiplatform desktop. SwiftUI, Flutter and React Native are end of life at 4.68.0; documentation remains available."
+description: "Maintained: Android (Compose, Stable), Android TV, web and Compose Multiplatform desktop (Alpha). SwiftUI, Flutter and React Native are end of life at 4.68.0; documentation remains available."
 ---
 
 # Supported Platforms
@@ -8,7 +8,7 @@ description: "Maintained: Android (Compose), web, and Compose Multiplatform desk
 Android (Jetpack Compose), Android TV, web, and Compose Multiplatform desktop are maintained. Android is Stable; Android TV, web and desktop are Alpha.
 
 
-SceneView uses **native renderers per platform** for the best performance and tooling on each target. Shared logic (math, collision, geometry, animations) lives in `sceneview-core` via Kotlin Multiplatform.
+SceneView renders with **Filament** on every maintained target (Filament.js on the web). Shared logic (math, collision, geometry, animations) lives in `sceneview-core` via Kotlin Multiplatform.
 
 ---
 
@@ -18,9 +18,9 @@ SceneView uses **native renderers per platform** for the best performance and to
 |---|---|---|---|---|
 | **Android** | Filament | Jetpack Compose | `sceneview` / `arsceneview` | Stable |
 | **Web** | Filament.js (WASM) | Kotlin/JS | `sceneview-web` | Alpha |
-| **Desktop** | Filament via `SceneViewer` (filament-kmp) | Compose Desktop | `sceneview-compose` | Alpha (JDK 21+) |
 | **Android TV** | Filament | Compose TV | `sceneview` | Alpha |
-| **Compose Multiplatform** | Filament | Compose Multiplatform | `sceneview-compose` | Alpha (Android and Desktop viewer) |
+| **Android XR** | Filament + ARCore for Jetpack XR | Jetpack Compose | `arsceneview` (`io.github.sceneview.ar.xr`) | Preview, opt-in: [hand and face tracking](android-xr.md), outside the supported platforms |
+| **Compose Multiplatform / desktop (JVM)** | Filament | Compose Multiplatform | `sceneview-compose` | Alpha (JDK 21+ on desktop) |
 | **iOS, macOS, visionOS, Flutter, React Native** | RealityKit / Filament | SwiftUI, Flutter, React Native | — | [End of life](end-of-life.md): 4.68.0 is the last release |
 
 !!! note "Compose Multiplatform is a façade, not a platform"
@@ -49,12 +49,12 @@ The primary platform. SceneView wraps Google Filament (PBR rendering) and ARCore
 
 ## Web
 
-SceneView Web uses **Filament.js** -- the same Filament rendering engine as Android, compiled to WebAssembly for browsers (WebGL2).
+SceneView Web uses **Filament.js** — the same Filament rendering engine as Android, compiled to WebAssembly for browsers (WebGL2).
 
-- **Rendering**: Same PBR quality as Android
-- **WebXR**: the Kotlin/JS package provides AR/VR session APIs. The web demo offers experimental Enter AR / Enter VR controls on supported browsers and devices; embedded orbit viewers do not expose session controls.
+- **Rendering**: Filament PBR; the web runtime pins an older Filament.js release than Android, so results can differ
+- **WebXR**: not in the published `sceneview-web` npm package yet, and the web demo has no AR or VR mode.
 - **Format**: glTF 2.0 / GLB (same as Android)
-- **Install**: `npm install sceneview-web`
+- **Install**: two script tags, Filament.js then the `sceneview-web` browser bundle (both on jsDelivr)
 
 [:octicons-arrow-right-24: Web Quickstart](quickstart-web.md)
 
@@ -72,18 +72,17 @@ offscreen render, pipelined `readPixels`, then a Skia image in the Compose tree.
 - **Requirements**: JDK 21+, no JVM flag (filament-kmp's JNI binding needs 17; the
   `kotlin-math` dependency ships JDK 21 bytecode)
 - **Install**: `implementation("io.github.sceneview:sceneview-compose:{{ sceneview_version }}")`
-- **Sample**: `samples/desktop-demo/` — run it with `./gradlew :samples:desktop-demo:run`
+- **Sample**: [`samples/desktop-demo/`](https://github.com/sceneview/sceneview/tree/main/samples/desktop-demo) — run it with `./gradlew :samples:desktop-demo:run`
 
-[:octicons-arrow-right-24: Compose Multiplatform](compose-multiplatform.md) ·
-[Desktop setup and sample](compose-multiplatform.md)
+[:octicons-arrow-right-24: Desktop Quickstart](compose-multiplatform.md)
 
 ---
 
 ## Android TV
 
-SceneView works on Android TV using the same Filament renderer as mobile. The `SceneView { }` composable renders identically -- only the input handling differs (D-pad instead of touch).
+SceneView works on Android TV using the same Filament renderer as mobile. The `SceneView { }` composable renders identically — only the input handling differs (D-pad instead of touch).
 
-- **Input**: D-pad controls (orbit, zoom, model cycling)
+- **Input**: D-pad, wired by your app with Compose key events; the TV sample maps it to orbit, zoom and model cycling
 - **UI**: Lean-back 10-foot interface
 - **Install**: Same `sceneview` dependency as mobile
 
@@ -101,6 +100,6 @@ sceneview-core (Kotlin Multiplatform)
   └─ Desktop: Filament → Compose Multiplatform viewer
 ```
 
-**Key decision:** KMP shares **logic** (math, collision, geometry, animations), not **rendering**. Each platform uses its native renderer for the best performance, tooling, and platform integration.
+**Key decision:** KMP shares **logic** (math, collision, geometry, animations), not **rendering**. Each platform drives Filament through its own binding (Filament.js on the web) and its own UI toolkit.
 
 [:octicons-arrow-right-24: Full Architecture Guide](architecture.md)

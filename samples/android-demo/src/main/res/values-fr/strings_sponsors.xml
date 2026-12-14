@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sponsors_title">Sponsors</string>
+    <string name="sponsors_unavailable">La liste des sponsors n\'est pas disponible pour le moment.</string>
+    <string name="sponsors_gold">Or</string>
+    <string name="sponsors_silver">Argent</string>
+</resources>

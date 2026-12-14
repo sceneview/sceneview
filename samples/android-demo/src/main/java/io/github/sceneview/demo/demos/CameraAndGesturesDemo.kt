@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.placement.extentScaledTo
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,6 +43,7 @@ import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.StageSkyFog
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
+import io.github.sceneview.demo.ui.viewer.showroomIsDark
 import io.github.sceneview.demo.common.rememberStageSkybox
 import io.github.sceneview.demo.common.themedStageSky
 import io.github.sceneview.demo.demos.internal.CameraRig
@@ -175,7 +178,10 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
     // And for the subjects: all three are loaded up front so a swap is instant, and the rig
     // frames nothing until they are in (#4459).
     firstFrame.holdUntilModels(modelLoader, instancesLoaded = allLoaded)
-    val baseEnvironment = rememberModelDemoEnvironment(environmentLoader, firstFrame)
+    val baseEnvironment = rememberModelDemoEnvironment(
+        environmentLoader, firstFrame, DemoSubjects.cameraGestures.environmentPath(showroomIsDark()),
+        requestRender = renderInvalidator::requestRender,
+    )
     val environment = remember(baseEnvironment, skybox) { baseEnvironment.copy(skybox = skybox) }
 
     // The floor is what makes a camera move legible: orbit swings its perspective lines, pan
@@ -196,51 +202,26 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
 
     // Auto-fit distance per focus, from the demo's real viewport aspect (#3426). Computed once
     // each, not tuned by hand, so a preset's `distanceScale` means the same thing on every device.
+    val subjectExtents = instances.mapValues { (subject, instance) ->
+        remember(instance) { instance?.extentScaledTo(subject.extent) ?: Size(subject.extent) }
+    }
+    val stageHeight = subjectExtents.values.maxOf { it.y }
+    val stageWidth = subjectExtents.values.maxOf { maxOf(it.x, it.z) }
+    val sceneTarget = Position(0f, stageHeight * 0.46f, 0f)
     val sceneFit = rememberFitOrbitRadius(
-        extentX = CameraRig.SCENE_EXTENT_X,
-        extentY = CameraRig.SCENE_EXTENT_Y,
-        extentZ = CameraRig.SCENE_EXTENT_Z,
+        extentX = stageWidth, extentY = stageHeight, extentZ = stageWidth,
         elevationDegrees = CameraView.Hero.elevationDegrees,
         fill = CameraRig.STAGE_FILL,
     )
     val subjectFits = RigSubject.entries.associateWith { subject ->
+        val extent = subjectExtents.getValue(subject)
+        // Square footprint contains the subject at every resting yaw and during a turn.
+        val footprint = maxOf(extent.x, extent.z)
         rememberFitOrbitRadius(
-            extentX = subject.extent,
-            extentY = subject.extent,
-            extentZ = subject.extent,
+            extentX = footprint, extentY = extent.y, extentZ = footprint,
             elevationDegrees = CameraView.Hero.elevationDegrees,
         )
     }
-    val focusTarget = focus?.let { CameraRig.focusTarget(it) } ?: CameraRig.SCENE_TARGET
-    val focusFit = focus?.let { subjectFits.getValue(it) } ?: sceneFit
-
-    // Read through refs so the rig never has to be rebuilt: a new manipulator instance would drop
-    // the pose, and the whole point of this screen is that the camera is continuous.
-    val fitRef = rememberUpdatedState(focusFit)
-    val sensitivityRef = rememberUpdatedState(sensitivity)
-    val inertiaRef = rememberUpdatedState(inertia)
-
-    val rig = remember {
-        StudioCameraManipulator(
-            initialPose = CameraRig.poseFor(
-                view = CameraView.Hero,
-                focusTarget = CameraRig.SCENE_TARGET,
-                fitDistance = sceneFit,
-            ),
-            fitDistance = { fitRef.value },
-            sensitivity = { sensitivityRef.value },
-            inertiaEnabled = { inertiaRef.value },
-            requestRender = renderInvalidator::requestRender,
-        )
-    }
-
-    // In QA mode the turntable and the coast are both suppressed by construction (the dock item
-    // starts off), so the only thing that could move the camera between two captures is a flight —
-    // and a flight lands on a deterministic pose. That is what keeps this screen's golden stable.
-    LaunchedEffect(cinematic) { rig.cinematic = cinematic && !DemoSettings.qaMode }
-
-    val readout = rememberRigReadout(rig)
-
     // Node → subject, so a tap that lands on one of a model's renderable children still resolves
     // to the subject it belongs to. A plain map, not snapshot state: it is written from the node
     // factory during composition and only ever read from a gesture callback.
@@ -253,6 +234,52 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
     fun standingSpot(subject: RigSubject): Position? =
         subjectNodes.entries.firstOrNull { it.value == subject }?.key?.worldPosition
 
+    fun focusTarget() = focus?.let {
+        CameraRig.focusTarget(it, standingSpot(it) ?: Position(it.groundX, 0f, it.groundZ), subjectExtents.getValue(it).y)
+    } ?: sceneTarget
+    val focusFit = focus?.let { subjectFits.getValue(it) } ?: sceneFit
+
+    // Read through refs so the rig never has to be rebuilt: a new manipulator instance would drop
+    // the pose, and the whole point of this screen is that the camera is continuous.
+    val fitRef = rememberUpdatedState(focusFit)
+    val sensitivityRef = rememberUpdatedState(sensitivity)
+    val inertiaRef = rememberUpdatedState(inertia)
+    val homeRef = rememberUpdatedState { CameraRig.poseFor(CameraView.Hero, focusTarget(), focusFit) }
+
+    val rig = remember {
+        StudioCameraManipulator(
+            initialPose = CameraRig.poseFor(
+                view = CameraView.Hero,
+                focusTarget = sceneTarget,
+                fitDistance = sceneFit,
+            ),
+            fitDistance = { fitRef.value },
+            sensitivity = { sensitivityRef.value },
+            inertiaEnabled = { inertiaRef.value },
+            requestRender = renderInvalidator::requestRender,
+            onHomeRequested = { camera ->
+                selectedView = CameraView.Hero
+                camera.flyTo(homeRef.value(),
+                    durationMillis = if (android.animation.ValueAnimator.areAnimatorsEnabled()) 450 else 0)
+            },
+        )
+    }
+
+    // The first composition only has fallback bounds. Reframe once the loaded shape is known.
+    LaunchedEffect(allLoaded, sceneFit) {
+        if (allLoaded) rig.flyTo(
+            CameraRig.poseFor(CameraView.Hero, sceneTarget, sceneFit), durationMillis = 1,
+        )
+    }
+
+    // In QA mode the turntable and the coast are both suppressed by construction (the dock item
+    // starts off), so the only thing that could move the camera between two captures is a flight —
+    // and a flight lands on a deterministic pose. That is what keeps this screen's golden stable.
+    LaunchedEffect(cinematic) { rig.cinematic = cinematic && !DemoSettings.qaMode }
+
+    val readout = rememberRigReadout(rig)
+
+    val tapHit = remember { arrayOfNulls<Position>(1) }
     /** Flies to [target]'s [view], keeping the chips and the HUD in step with the camera. */
     val flyTo: (RigSubject?, CameraView) -> Unit = { subject, cameraView ->
         focus = subject
@@ -261,8 +288,11 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
             CameraRig.poseFor(
                 view = cameraView,
                 focusTarget = subject?.let { s ->
-                    standingSpot(s)?.let { CameraRig.focusTarget(s, standsAt = it) } ?: CameraRig.focusTarget(s)
-                } ?: CameraRig.SCENE_TARGET,
+                    CameraRig.focusTarget(
+                        s, standsAt = standingSpot(s) ?: Position(s.groundX, 0f, s.groundZ),
+                        height = subjectExtents.getValue(s).y,
+                    )
+                } ?: sceneTarget,
                 fitDistance = subject?.let { subjectFits.getValue(it) } ?: sceneFit,
                 awayFrom = rig.pose.azimuthDegrees,
             )
@@ -282,7 +312,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
     // Move mode needs something to move: focusing the stage as a whole leaves it with no subject,
     // so the first subject takes focus rather than the toggle silently doing nothing.
     LaunchedEffect(moveMode) {
-        if (moveMode && focus == null) flyTo(RigSubject.Car, CameraView.Hero)
+        if (moveMode && focus == null) flyTo(RigSubject.Vespa, CameraView.Hero)
     }
 
     val resetAll = {
@@ -400,18 +430,35 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                 // per-subject focus targets would then point at nothing.
                 autoCenterContent = false,
                 cameraManipulator = rig,
+                onTouchEvent = { event, hit ->
+                    if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+                        cinematic = false
+                        rig.cinematic = false
+                        rig.stopInertia()
+                        tapHit[0] = hit?.takeIf { subjectOf(it.nodeOrNull, subjectNodes) != null }?.getPoint()?.let {
+                            Position(it.x, it.y, it.z)
+                        }
+                    }
+                    false
+                },
                 onGestureListener = rememberOnGestureListener(
                     onSingleTapConfirmed = { _, node ->
                         // A tap that lands on a subject flies to it; a tap on the floor or the
                         // sky is not an accident to punish — it leaves the camera alone.
                         subjectOf(node, subjectNodes)?.let { flyTo(it, CameraView.Hero) }
                     },
-                    // This screen deliberately keeps its own meaning for the double-tap: back
-                    // to the whole stage. The SDK's built-in double-tap zoom (#3608) still runs
-                    // first — `onDoubleTapCamera` is dispatched before `listener.onDoubleTap` —
-                    // and this flight then supersedes it, which is exactly the priority a
-                    // consumer callback is supposed to have.
-                    onDoubleTap = { _, _ -> flyTo(null, CameraView.Hero) },
+                    onDoubleTap = { _, _ ->
+                        val home = CameraRig.poseFor(CameraView.Hero, focusTarget(), focusFit)
+                        val before = rig.pose.distance
+                        selectedView = CameraView.Hero
+                        val close = rig.doubleTap(home, tapHit[0],
+                            durationMillis = if (android.animation.ValueAnimator.areAnimatorsEnabled()) 450 else 0)
+                        val accepted = rig.flightDestination ?: rig.pose
+                        io.github.sceneview.demo.ui.viewer.traceDoubleTap(
+                            "camera-gestures", close, before,
+                            accepted.distance, accepted.target,
+                        )
+                    },
                 ),
             ) {
                 PlaneNode(

@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import io.github.sceneview.demo.common.placement.ArmchairPreviewSheet
-import io.github.sceneview.demo.demos.FloorLampPreviewSheet
+import io.github.sceneview.demo.common.placement.PlacementSubjectPreviewSheet
+import io.github.sceneview.demo.demos.CloudAnchorSubjectPreviewSheet
 import io.github.sceneview.demo.demos.WallTvPreviewSheet
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.rememberEngine
@@ -51,8 +51,8 @@ class PlacementPreviewQaActivity : ComponentActivity() {
                     )
                 }
                 when (subject) {
-                    SUBJECT_HELMET -> ArmchairPreviewSheet(engine, modelLoader, materialLoader, ::finish)
-                    SUBJECT_LANTERN -> FloorLampPreviewSheet(engine, modelLoader, materialLoader, ::finish)
+                    SUBJECT_PLACEMENT -> PlacementSubjectPreviewSheet(engine, modelLoader, materialLoader, ::finish)
+                    SUBJECT_CLOUD_ANCHOR -> CloudAnchorSubjectPreviewSheet(engine, modelLoader, materialLoader, ::finish)
                     else -> WallTvPreviewSheet(engine, modelLoader, materialLoader, ::finish)
                 }
             }
@@ -62,7 +62,7 @@ class PlacementPreviewQaActivity : ComponentActivity() {
     private companion object {
         const val EXTRA_SUBJECT = "subject"
         const val SUBJECT_TV = "tv"
-        const val SUBJECT_HELMET = "helmet"
-        const val SUBJECT_LANTERN = "lantern"
+        const val SUBJECT_PLACEMENT = "helmet"
+        const val SUBJECT_CLOUD_ANCHOR = "lantern"
     }
 }

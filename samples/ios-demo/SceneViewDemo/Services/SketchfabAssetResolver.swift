@@ -34,10 +34,6 @@ actor SketchfabAssetResolver {
     /// constant churn can't silently fill half a gigabyte of user storage.
     static let maxCacheBytes: Int64 = 250 * 1024 * 1024
 
-    /// Permissible bounding-sphere radius window, in metres.
-    static let minBoundsRadiusMeters: Float = 0.05
-    static let maxBoundsRadiusMeters: Float = 5.0
-
     /// Cache subdirectory the bundled fallbacks are staged into, directly under
     /// the streamed-download root. Both paths hand back a `URL`, so this
     /// directory name is the only thing that distinguishes them — see
@@ -117,10 +113,6 @@ actor SketchfabAssetResolver {
             throw Error.unknown(uid: slug.uid)
         }
 
-        if SketchfabConfig.apiKey == nil {
-            return try fallbackBundle(for: slug)
-        }
-
         // Try the network path with exponential backoff on transient errors.
         for attempt in 0..<Self.maxRetries {
             do {
@@ -139,8 +131,6 @@ actor SketchfabAssetResolver {
                 // Non-retryable 4xx — fall back immediately.
                 return try fallbackBundle(for: slug)
             } catch SketchfabError.modelNotFound, SketchfabError.invalidResponse {
-                return try fallbackBundle(for: slug)
-            } catch SketchfabError.missingApiKey {
                 return try fallbackBundle(for: slug)
             } catch SketchfabError.downloadFailed {
                 let backoff = Self.initialRetryDelaySeconds * pow(2.0, Double(attempt))

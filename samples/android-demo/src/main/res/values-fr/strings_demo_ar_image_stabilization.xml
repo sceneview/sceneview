@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_image_stabilization_title">Stabilisation de la caméra</string>
+    <string name="demo_ar_image_stabilization_subtitle">Stabilise le flux de la caméra. La différence est subtile</string>
+    <string name="ar_eis_comparison">La stabilisation électronique de l\'image atténue les petits tremblements de main dans le flux de la caméra ; le modèle reste ancré dans tous les cas. La différence est subtile : marchez avec le téléphone à bout de bras, puis comparez avec la stabilisation activée et désactivée.</string>
+    <string name="ar_eis_requirement">Ce téléphone n\'offre pas de stabilisation d\'image électronique ARCore.</string>
+    <string name="ar_eis_turn_off">Désactiver la stabilisation</string>
+    <string name="ar_eis_turn_on">Activer la stabilisation</string>
+</resources>

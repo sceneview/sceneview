@@ -20,8 +20,8 @@ class SketchfabSource(private val service: SketchfabService) : ModelSource {
 
     override val id: ModelSourceId = ModelSourceId.SKETCHFAB
 
-    /** Sketchfab needs an API key; without one the chip is hidden from the picker. */
-    override val isAvailable: Boolean get() = SketchfabConfig.apiKey != null
+    /** The public proxy makes Sketchfab available without client credentials. */
+    override val isAvailable: Boolean get() = SketchfabConfig.isAvailable
 
     override val feedKinds: List<FeedKind> =
         listOf(FeedKind.TRENDING, FeedKind.STAFF_PICKS, FeedKind.RECENTLY_ADDED)
@@ -46,6 +46,13 @@ class SketchfabSource(private val service: SketchfabService) : ModelSource {
         model: GalleryModel,
         onProgress: ((Long, Long) -> Unit)?,
     ): File = service.downloadModel(model.id, onProgress)
+
+    override fun invalidateDownload(model: GalleryModel) {
+        val root = service.cacheRoot()
+        val file = File(root, "${model.id}.glb")
+        require(file.parentFile == root)
+        file.deleteGalleryCacheEntry()
+    }
 
     companion object {
         /** Process-wide instance over the shared [SketchfabService] singleton. */

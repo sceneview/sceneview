@@ -17,10 +17,12 @@ import {
  *
  * Scope of THIS spec:
  *  - Inject IWER's UMD bundle via `installIwer(page)` (see `helpers.ts`).
- *  - Click `#enter-ar` / `#enter-vr` and assert the click does NOT throw,
- *    does NOT lose the WebGL context, and does NOT emit a real page error.
+ *  - The demo itself has no WebXR entry point today: Scene Viewer is down on
+ *    Google's side (google/model-viewer#5210) and the page has no XR renderer,
+ *    so its "View in your space" / "Enter VR" buttons were removed. These tests
+ *    keep the IWER harness working for when the demo gets one.
  *  - Drive a FULL WebXR session programmatically with `driveWebXrSession()`:
- *    request the session (same option shape the demo uses), pump XR animation
+ *    request the session (the usual immersive-ar option shape), pump XR animation
  *    frames, nudge the emulated device pose / controllers, end the session.
  *
  * Why no recorded fixture: IWER's `XRDevice` is a *programmable* emulator —
@@ -40,73 +42,6 @@ import {
  */
 
 test.describe('Web Demo — WebXR (IWER)', () => {
-
-  test('IWER runtime installs and enter-ar click does not crash the page', async ({ page }) => {
-    // 1. Inject the IWER UMD bundle + boot a Quest 3 emulated device. The
-    //    helper is best-effort: if iwer is not installed (CI sandbox), or its
-    //    UMD shape changed, the install is skipped — the rest of the test
-    //    still runs and asserts the existing DOM contract.
-    const iwer = await installIwer(page);
-
-    const diag = captureDiagnostics(page);
-    await page.goto('/?studio=false');
-    await waitForEngineReady(page);
-
-    // 2. The AR/VR buttons must be in the DOM regardless of IWER state.
-    const enterAr = page.locator('#enter-ar');
-    const enterVr = page.locator('#enter-vr');
-    await expect(enterAr).toBeAttached();
-    await expect(enterVr).toBeAttached();
-
-    // 3. If IWER took, `navigator.xr.isSessionSupported('immersive-ar')` now
-    //    resolves true under the Quest 3 profile and the demo's `setupXR()`
-    //    flips the buttons to `display: inline-block`. We don't hard-assert
-    //    visibility — the demo's CSS may keep the button visually hidden on
-    //    a desktop layout even when XR is supported — but we DO confirm the
-    //    shim installed inside the page.
-    if (iwer.injected) {
-      const installed = await page.evaluate(() => (globalThis as any).__IWER_INSTALLED__ === true);
-      if (!installed) {
-        console.warn(
-          '[webxr] IWER bundle injected but __IWER_INSTALLED__ flag missing — ' +
-          'install path failed silently in the page context. Continuing with click test.',
-        );
-      } else {
-        // The shim should have mocked navigator.xr.
-        const hasXr = await page.evaluate(() => 'xr' in navigator && navigator.xr !== undefined);
-        expect(hasXr, 'IWER should mock navigator.xr').toBe(true);
-      }
-    } else {
-      console.warn(`[webxr] IWER not injected: ${iwer.error} — running DOM-only checks`);
-    }
-
-    // 4. Click the AR button. Under IWER, requestSession('immersive-ar')
-    //    resolves to a mock XRSession; under a no-IWER fallback the click
-    //    handler's catch branch fires an `alert(...)` — Playwright accepts
-    //    the alert automatically. Either path must not throw an uncaught
-    //    exception nor lose the WebGL context.
-    page.on('dialog', (d) => d.dismiss().catch(() => {}));
-    await enterAr.click({ force: true });
-
-    // Give the runtime a beat to either start the mock session or reject.
-    await page.waitForTimeout(500);
-
-    // 5. WebGL context-loss check — a real regression looks like Filament's
-    //    canvas going inert. We sample the demo's well-known canvas element
-    //    and confirm a context still resolves (the contextlost event would
-    //    blow this away under a real failure).
-    const ctxAlive = await page.evaluate(() => {
-      const c = document.getElementById('scene-canvas') as HTMLCanvasElement | null;
-      if (!c) return false;
-      const gl = c.getContext('webgl2') || c.getContext('webgl');
-      return !!gl && !(gl as WebGLRenderingContext).isContextLost();
-    });
-    expect(ctxAlive, 'WebGL context must survive the AR-button click').toBe(true);
-
-    // 6. No unhandled errors / no script-level console errors. Network noise
-    //    is filtered by captureDiagnostics (Sketchfab 401s etc.).
-    expectNoPageErrors(diag, 'WebXR scaffold — enter-ar click');
-  });
 
   test('IWER drives a full immersive-ar session — request, frame loop, end', async ({ page }) => {
     // 1. Inject IWER + boot the emulated Quest 3 device before any page script.

@@ -275,13 +275,16 @@ fun rememberViewerOpeningMove(
         OpeningMoveCameraManipulator(inner, target = { liveTarget.value }, progress = { progress.value })
     }
     val qaMode = DemoSettings.qaMode
+    LaunchedEffect(move, subject) {
+        move.startOver()
+        progress.snapTo(0f)
+    }
     LaunchedEffect(move, subject, ready, qaMode) {
         if (qaMode) {
             progress.snapTo(1f)
             return@LaunchedEffect
         }
-        move.startOver()
-        progress.snapTo(0f)
+        // Readiness must not rewind the pose already shown by the loading stage.
         if (!ready) return@LaunchedEffect
         // The frame that shows the subject is followed by the ones its upload drops; starting
         // inside them would spend the move behind a frozen picture.

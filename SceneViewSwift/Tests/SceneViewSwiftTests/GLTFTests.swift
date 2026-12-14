@@ -121,6 +121,97 @@ final class GLTFTests: XCTestCase {
         XCTAssertEqual(p.textureCoordinates, [SIMD2(0, 1), SIMD2(1, 1), SIMD2(0, 0)])
     }
 
+    private func sparseIndexTriangle(
+        componentType: Int = 5125, dense: Data? = nil,
+        targets: Data = Data([0, 1, 2]), values: Data
+    ) -> (builder: GLTFBuilder, accessor: Int) {
+        var b = GLTFBuilder.triangle()
+        var fields: [String: Any] = ["componentType": componentType, "count": 3, "type": "SCALAR"]
+        if let dense { fields["bufferView"] = b.view(dense) }
+        let targetView = b.view(targets)
+        let valueView = b.view(values)
+        fields["sparse"] = [
+            "count": targets.count,
+            "indices": ["bufferView": targetView, "componentType": 5121],
+            "values": ["bufferView": valueView],
+        ]
+        let accessor = b.accessor(fields)
+        b.json["meshes"] = [["primitives": [["attributes": ["POSITION": 0], "indices": accessor]]]]
+        return (b, accessor)
+    }
+
+    private func uint32Bytes(_ values: [UInt32]) -> Data {
+        var data = Data()
+        for value in values {
+            withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
+        }
+        return data
+    }
+
+    func testSparseIndicesPreserveTriangleForEveryUnsignedType() throws {
+        let cases: [(Int, Data, Data, Data)] = [
+            (5121, Data([0, 1, 2]), Data([0, 1, 0]), Data([2])),
+            (5123, Data([0, 0, 1, 0, 2, 0]), Data([0, 0, 1, 0, 0, 0]), Data([2, 0])),
+            (5125, uint32Bytes([0, 1, 2]), uint32Bytes([0, 1, 0]), uint32Bytes([2])),
+        ]
+        for (type, full, base, patch) in cases {
+            for dense in [false, true] {
+                let fixture = sparseIndexTriangle(
+                    componentType: type, dense: dense ? base : nil,
+                    targets: dense ? Data([2]) : Data([0, 1, 2]),
+                    values: dense ? patch : full
+                )
+                let primitive = try XCTUnwrap(try scene(fixture.builder).meshes.first?.primitives.first)
+                XCTAssertEqual(primitive.indices, [0, 1, 2])
+            }
+        }
+    }
+
+    func testSparseUInt32IndicesKeepAllBitsAndOutOfRangeVerticesThrow() throws {
+        // 2^24 + 1 used to round down; UInt32.max rounded up to 2^32 and trapped.
+        for value in [UInt32(3), 16_777_217, .max] {
+            for dense in [false, true] {
+                let fixture = sparseIndexTriangle(
+                    dense: dense ? uint32Bytes([0, 1, 2]) : nil,
+                    targets: Data([2]), values: uint32Bytes([value])
+                )
+                let document = try GLTFDocument.read(data: fixture.builder.glb(), baseURL: nil)
+                XCTAssertEqual(
+                    try GLTFAccessorReader(document: document).indices(fixture.accessor),
+                    dense ? [0, 1, value] : [0, 0, value]
+                )
+                assertMalformed(fixture.builder)
+            }
+        }
+    }
+
+    func testSparseIndicesKeepDenseBaseAboveFloatPrecision() throws {
+        let value: UInt32 = 16_777_217
+        let fixture = sparseIndexTriangle(
+            dense: uint32Bytes([value, 1, 0]), targets: Data([2]), values: uint32Bytes([2])
+        )
+        let document = try GLTFDocument.read(data: fixture.builder.glb(), baseURL: nil)
+        XCTAssertEqual(
+            try GLTFAccessorReader(document: document).indices(fixture.accessor), [value, 1, 2]
+        )
+        assertMalformed(fixture.builder)
+    }
+
+    func testSparseIndicesRejectFloatAndSignedComponentTypes() {
+        for value in [Float(0.5), -1, 4_294_967_296, .infinity, .nan] {
+            assertMalformed(sparseIndexTriangle(
+                componentType: 5126, targets: Data([2]), values: GLTFBuilder.bytes([value])
+            ).builder)
+        }
+        assertMalformed(sparseIndexTriangle(
+            componentType: 5122, targets: Data([2]), values: Data([255, 255])
+        ).builder)
+    }
+
+    func testSparseIndexTargetOutsideAccessorThrows() {
+        assertMalformed(sparseIndexTriangle(targets: Data([3]), values: uint32Bytes([2])).builder)
+    }
+
     func testAccessorThatOverrunsItsBufferThrows() throws {
         var b = GLTFBuilder.triangle()
         b.json["meshes"] = [["primitives": [["attributes": ["POSITION": b.accessor([

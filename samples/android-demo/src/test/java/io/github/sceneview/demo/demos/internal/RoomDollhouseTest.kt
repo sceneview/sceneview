@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos.internal
+import io.github.sceneview.demo.demos.internal.englishDollhouseCopy
+
 
 import io.github.sceneview.ar.AutoPlacementState
 import io.github.sceneview.ar.FrameEffect
@@ -328,24 +330,24 @@ class RoomDollhouseTest {
     @Test
     fun `the copy names the scale and the size`() {
         val fit = DollhouseFit(0f, 0f, 0f, width = 4f, height = 2.5f, depth = 3f, denominator = 12)
-        assertEquals("Room · Scale 1:12", DollhouseCopy.peek("Room", fit, realSize = false))
-        assertEquals("Room · Real size", DollhouseCopy.peek("Room", fit, realSize = true))
+        assertEquals("Room · Scale 1:12", englishDollhouseCopy.peek("Room", fit, realSize = false))
+        assertEquals("Room · Real size", englishDollhouseCopy.peek("Room", fit, realSize = true))
         // Where it stands is the chip's to say: "on the table" was wrong on the floor (#4731).
-        assertEquals("Scale 1:12 · 33 × 25 cm", DollhouseCopy.size(fit, realSize = false))
+        assertEquals("Scale 1:12 · 33 × 25 cm", englishDollhouseCopy.size(fit, realSize = false))
     }
 
     /** The scale label followed nothing: a 1:16 room pinched to 1:7 still read 1:16 (#4731). */
     @Test
     fun `the scale label and the size follow the pinch`() {
         val fit = DollhouseFit(0f, 0f, 0f, width = 4f, height = 2.5f, depth = 3f, denominator = 16)
-        assertEquals("Room · Scale 1:16", DollhouseCopy.peek("Room", fit, realSize = false, scaleFactor = 1f))
-        assertEquals("Room · Scale 1:8", DollhouseCopy.peek("Room", fit, realSize = false, scaleFactor = 2f))
-        assertEquals("Scale 1:8 · 50 × 38 cm", DollhouseCopy.size(fit, realSize = false, scaleFactor = 2f))
+        assertEquals("Room · Scale 1:16", englishDollhouseCopy.peek("Room", fit, realSize = false, scaleFactor = 1f))
+        assertEquals("Room · Scale 1:8", englishDollhouseCopy.peek("Room", fit, realSize = false, scaleFactor = 2f))
+        assertEquals("Scale 1:8 · 50 × 38 cm", englishDollhouseCopy.size(fit, realSize = false, scaleFactor = 2f))
         // Pinched all the way up, the miniature is the room at its own size.
-        assertEquals("Room · Real size", DollhouseCopy.peek("Room", fit, realSize = false, scaleFactor = 16f))
+        assertEquals("Room · Real size", englishDollhouseCopy.peek("Room", fit, realSize = false, scaleFactor = 16f))
         // Real size pinched to half reads as a scale too, not as "Real size".
-        assertEquals("Room · Scale 1:2", DollhouseCopy.peek("Room", fit, realSize = true, scaleFactor = 0.5f))
-        assertEquals("Scale 1:2 · 200 × 150 cm", DollhouseCopy.size(fit, realSize = true, scaleFactor = 0.5f))
+        assertEquals("Room · Scale 1:2", englishDollhouseCopy.peek("Room", fit, realSize = true, scaleFactor = 0.5f))
+        assertEquals("Scale 1:2 · 200 × 150 cm", englishDollhouseCopy.size(fit, realSize = true, scaleFactor = 0.5f))
     }
 
     /** Only Real size could be resized; 1:16 stopped at 400 %, 1:4 (#4731). */
@@ -409,24 +411,24 @@ class RoomDollhouseTest {
         assertEquals(DollhousePlace.Floor, place(realSize = true, absolute = 0.5f))
         // A miniature pinched all the way up in table mode stays where it stands.
         assertEquals(DollhousePlace.Table, place(absolute = 1f, restY = -0.56f))
-        assertEquals("On the floor", DollhouseCopy.place(DollhousePlace.Floor))
-        assertEquals("On the table", DollhouseCopy.place(DollhousePlace.Table))
-        assertEquals("Real size", DollhouseCopy.place(DollhousePlace.RealSize))
-        assertNull(DollhouseCopy.place(null))
+        assertEquals("On the floor", englishDollhouseCopy.place(DollhousePlace.Floor))
+        assertEquals("On the table", englishDollhouseCopy.place(DollhousePlace.Table))
+        assertEquals("Real size", englishDollhouseCopy.place(DollhousePlace.RealSize))
+        assertNull(englishDollhouseCopy.place(null))
     }
 
     @Test
     fun `the lit scale toggle and the pill above the dock name the same scale`() {
         val fit = DollhouseFit(0f, 0f, 0f, width = 4f, height = 2.5f, depth = 3f, denominator = 12)
         for (realSize in listOf(false, true)) {
-            val toggle = DollhouseCopy.scaleToggle(realSize)
+            val toggle = englishDollhouseCopy.scaleToggle(realSize)
             // One name whatever the state: a toggle, lit when on, like every dock toggle.
-            assertEquals(DollhouseCopy.REAL_SIZE, toggle.label)
+            assertEquals(englishDollhouseCopy.REAL_SIZE, toggle.label)
             assertEquals(realSize, toggle.selected)
             // Lit exactly when the pill says real size; unlit, the pill names the miniature's scale.
-            assertEquals(toggle.selected, DollhouseCopy.peek("Room", fit, realSize).endsWith(toggle.label))
+            assertEquals(toggle.selected, englishDollhouseCopy.peek("Room", fit, realSize).endsWith(toggle.label))
         }
-        assertEquals("Room · Scale 1:12", DollhouseCopy.peek("Room", fit, DollhouseCopy.scaleToggle(false).selected))
+        assertEquals("Room · Scale 1:12", englishDollhouseCopy.peek("Room", fit, englishDollhouseCopy.scaleToggle(false).selected))
     }
 
     @Test
@@ -467,12 +469,12 @@ class RoomDollhouseTest {
     @Test
     fun `a pinch reads as the scale the room now stands at`() {
         val fit = DollhouseFit(0f, 0f, 0f, width = 4f, height = 2.5f, depth = 3f, denominator = 12)
-        assertEquals("Scale 1:12", DollhouseCopy.pinched(fit, 1f, realSize = false))
-        assertEquals("Scale 1:6", DollhouseCopy.pinched(fit, 2f, realSize = false))
-        assertEquals("Scale 1:48", DollhouseCopy.pinched(fit, 0.25f, realSize = false))
-        assertEquals("Scale 1:2", DollhouseCopy.pinched(fit, 0.5f, realSize = true))
-        assertEquals("Real size", DollhouseCopy.pinched(fit, 1f, realSize = true))
-        assertEquals("Real size", DollhouseCopy.pinched(fit, 12f, realSize = false))
+        assertEquals("Scale 1:12", englishDollhouseCopy.pinched(fit, 1f, realSize = false))
+        assertEquals("Scale 1:6", englishDollhouseCopy.pinched(fit, 2f, realSize = false))
+        assertEquals("Scale 1:48", englishDollhouseCopy.pinched(fit, 0.25f, realSize = false))
+        assertEquals("Scale 1:2", englishDollhouseCopy.pinched(fit, 0.5f, realSize = true))
+        assertEquals("Real size", englishDollhouseCopy.pinched(fit, 1f, realSize = true))
+        assertEquals("Real size", englishDollhouseCopy.pinched(fit, 12f, realSize = false))
     }
 
     @Test
@@ -532,9 +534,9 @@ class RoomDollhouseTest {
 
     @Test
     fun `each recording says how many surfaces it kept`() {
-        assertEquals("No surfaces", DollhouseCopy.surfaces(planes = 0, points = 12))
-        assertEquals("3 surfaces · 1,240 points", DollhouseCopy.surfaces(planes = 3, points = 1240))
-        assertEquals("1 surface · 40 points", DollhouseCopy.surfaces(planes = 1, points = 40))
+        assertEquals("No surfaces", englishDollhouseCopy.surfaces(planes = 0, points = 12))
+        assertEquals("3 surfaces · 1,240 points", englishDollhouseCopy.surfaces(planes = 3, points = 1240))
+        assertEquals("1 surface · 40 points", englishDollhouseCopy.surfaces(planes = 1, points = 40))
     }
 
     // ─── Reset, and coming back to AR ────────────────────────────────────────────────────────
@@ -771,7 +773,7 @@ class RoomDollhouseTest {
     @Test
     fun `a miniature's scale never reads as a duration`() {
         val fit = DollhouseFit(0f, 0f, 0f, 4f, 2.5f, 3f, denominator = 40)
-        val peek = DollhouseCopy.peek("Room · Oct 19, 11:58 AM", fit, realSize = false)
+        val peek = englishDollhouseCopy.peek("Room · Oct 19, 11:58 AM", fit, realSize = false)
         assertEquals("Room · Oct 19, 11:58 AM · Scale 1:40", peek)
         assertFalse(peek, Regex("· \\d+:\\d+$").containsMatchIn(peek))
     }

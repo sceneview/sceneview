@@ -68,16 +68,23 @@ nav:
     - Model Formats: formats.md
     - Recipes:
       - Overview: recipes.md
+      - Tap to place in AR: recipes/tap-to-place-ar-compose.md
+      - ARCore plane detection: recipes/ar-plane-detection-compose.md
+      - Geospatial anchors: recipes/arcore-geospatial-compose.md
+      - AR furniture placement: recipes/ar-furniture-placement-compose.md
+      - AR product viewer (Unity or native): recipes/ar-product-viewer-unity-or-native.md
       - Android mobile and Jetpack XR bridge: recipes/android-mobile-jetpack-xr-bridge.md
       - Blender asset pipeline: recipes/blender-pipeline.md
       - Measure your AR funnel: recipes/measure-ar-funnel.md
     - FAQ: faq.md
     - Troubleshooting: troubleshooting.md
+    - AR button on Android (Scene Viewer): web-ar-android.md
   - Guides:
     - Architecture: architecture.md
     - Android XR: android-xr.md
     - Integrations: integrations.md
     - AR Recording & Playback: ar-recording.md
+    - Text to 3D to AR with Meshy: meshy-text-to-3d-ar.md
     - Performance: performance.md
     - Testing: testing.md
   - Features:
@@ -89,13 +96,13 @@ nav:
     - codelabs/index.md
     - 3D with Compose: codelabs/codelab-3d-compose.md
     - AR with Compose: codelabs/codelab-ar-compose.md
-    - Dynamic Sky: codelabs/guide-dynamic-sky.md
-    - Lines & Text: codelabs/guide-lines-text.md
-    - Physics: codelabs/guide-physics.md
-    - Reflection Probes: codelabs/guide-reflection-probes.md
+    - Physics simulation: codelabs/guide-physics.md
+    - Dynamic sky and fog: codelabs/guide-dynamic-sky.md
+    - Reflection probes: codelabs/guide-reflection-probes.md
+    - Lines, paths, and text labels: codelabs/guide-lines-text.md
   - API:
-    - API (3D — sceneview): https://github.com/sceneview/sceneview/tree/main/sceneview
-    - API (AR — arsceneview): https://github.com/sceneview/sceneview/tree/main/arsceneview
+    - API (3D — sceneview): https://sceneview.dev/api/sceneview/latest/sceneview/
+    - API (AR — arsceneview): https://sceneview.dev/api/sceneview/latest/arsceneview/
     - llms.txt (AI-first reference): https://sceneview.dev/llms.txt
   - Samples:
     - Samples: samples.md
@@ -109,10 +116,10 @@ nav:
     - End of life: end-of-life.md
 
 # ONE `extra:` mapping — never two. YAML is last-key-wins: this file used to declare
-# `extra:` twice (analytics + feedback here, social/generator/version further down), so
-# the second mapping silently replaced the first and MkDocs Material rendered the docs
-# site with NO `gtag/js` at all and no "Was this page helpful?" widget. The deployed
-# sceneview.dev/docs/ had 0 instrumented pages out of 82. Add new keys HERE.
+# `extra:` twice, so the second mapping silently replaced the first. Add new keys HERE.
+# Material's analytics integration template is overridden by
+# `overrides/partials/integrations/analytics/google.html` to load `/assets/analytics.js`
+# so Do Not Track and Global Privacy Control block GA4 while keeping feedback & instant nav.
 extra:
   # The header logo leads back to the site's home, as the home page's own logo does: the
   # docs had no way back to sceneview.dev but the browser's back button.
@@ -148,13 +155,23 @@ extra:
 
 hooks:
   - hooks/markdown_pages.py
+  # ?v=<deployed commit> on extra.css and the site's CSS/JS, as tools/prepare-site.py does for the site.
+  - hooks/asset_versions.py
 
 exclude_docs: |
   internal/
 
+# Version pages are reached from the Changelog index. The hook assigns their
+# sidebar parent without adding a row for every release.
+not_in_nav: |
+  changelog/*.md
+
 plugins:
   - search
-  - social
+  - social:
+      cards_layout_options:
+        background_color: "#03050C"
+        color: "#F4F5F8"
 
 markdown_extensions:
   - admonition

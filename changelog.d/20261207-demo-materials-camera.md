@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Demo › Materials: the camera stays where you put it.** A tap on a sphere flies onto it and Inspect opens on that one sphere under the same orbiting camera, instead of cutting to the fixed side-by-side Compare camera, which took no gestures (Compare is still one tap away on the dock). A drag or a pinch now stops the automatic sweep or orbit and keeps your framing, rather than easing back to the authored path 3 to 4 seconds later; Animate gives the camera back.

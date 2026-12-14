@@ -18,7 +18,7 @@ does not become a headset renderer by placing it in an XR layout.
 
 The bridge below is an **experimental Filament viewport preview**. It does not
 implement stereoscopic rendering, headset camera alignment or native SceneCore
-entities. Its API was inspected in 4.76.0; it has not been verified on a headset.
+entities. It has not been tested on a headset.
 
 ## Shared content and mobile hosts
 
@@ -144,12 +144,11 @@ XR adapter only after the XR host has established a valid session. Keeping
 `Hand` signatures in the XR module avoids loading optional types in a phone-only
 APK.
 
-The tree also provides `SceneScope.XrHandNode` for joint-node geometry, but its
+SceneView also provides `SceneScope.XrHandNode` for joint-node geometry, but its
 root is not automatically a palm anchor. Its wrapper updates on recomposition;
 the host must drive those updates. The explicit position adapter above avoids
 assuming that nesting a model under the hand root attaches it to the palm.
 
-Sources: [XrFeatures.kt](https://github.com/sceneview/sceneview/blob/v4.76.0/arsceneview/src/main/java/io/github/sceneview/ar/xr/XrFeatures.kt),
-[XrHandNode.kt](https://github.com/sceneview/sceneview/blob/v4.76.0/arsceneview/src/main/java/io/github/sceneview/ar/xr/XrHandNode.kt)
-and [XrHandSkeleton.kt](https://github.com/sceneview/sceneview/blob/v4.76.0/arsceneview/src/main/java/io/github/sceneview/ar/xr/XrHandSkeleton.kt).
-All snippets were verified by source inspection at 4.76.0; none were compiled or run on a device.
+Sources: [XrFeatures.kt](https://github.com/sceneview/sceneview/blob/main/arsceneview/src/main/java/io/github/sceneview/ar/xr/XrFeatures.kt),
+[XrHandNode.kt](https://github.com/sceneview/sceneview/blob/main/arsceneview/src/main/java/io/github/sceneview/ar/xr/XrHandNode.kt)
+and [XrHandSkeleton.kt](https://github.com/sceneview/sceneview/blob/main/arsceneview/src/main/java/io/github/sceneview/ar/xr/XrHandSkeleton.kt).

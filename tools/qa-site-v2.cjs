@@ -93,19 +93,6 @@ async function main() {
       if (name==='playground') report.sceneLayout = await checkSceneLayout(page);
       await page.screenshot({path:path.join(output,key+'.png')});
       await page.screenshot({path:path.join(output,key+'-full.png'),fullPage:true});
-      if (name==='home' && width===1440 && theme==='dark') {
-        report.relight = [];
-        await page.locator('.light-chapter').scrollIntoViewIfNeeded();
-        // The car moves between four real places (HDRI lights + plates), back to the rooftop.
-        for (const preset of ['seafront','garden','studio','rooftop']) {
-          const button = page.locator(`[data-relight] button[data-environment="${preset}"]`);
-          await button.click();
-          await page.waitForFunction(preset=>document.querySelector(`[data-relight] button[data-environment="${preset}"]`).getAttribute('aria-pressed')==='true',preset);
-          await page.waitForTimeout(400);
-          await page.screenshot({path:path.join(output,`${key}-relight-${preset}.png`)});
-          report.relight.push(preset);
-        }
-      }
       if (name==='playground') {
         await page.setViewportSize({width:width===390?1440:390,height:height===844?900:844});
         await page.waitForTimeout(200);

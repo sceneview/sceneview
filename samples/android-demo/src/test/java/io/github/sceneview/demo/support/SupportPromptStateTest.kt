@@ -31,25 +31,25 @@ class SupportPromptStateTest {
     fun `onSessionStart counts cold starts up to the third`() {
         sessions(2)
         valueMoment()
-        assertFalse(SupportPrompt.maybeShow(canShow = true, now = now))
+        assertFalse(SupportPrompt.maybeShow(canShow = true, play = null, now = now))
         assertTrue("the moment waits for the third session", SupportPrompt.valueMoment)
 
         sessions(1)
-        assertTrue(SupportPrompt.maybeShow(canShow = true, now = now))
+        assertTrue(SupportPrompt.maybeShow(canShow = true, play = null, now = now))
     }
 
     @Test
     fun `a short sample is not a moment of value`() {
         sessions(3)
         SupportPrompt.onSampleUsed(VALUE_MOMENT_MIN_SECONDS - 1)
-        assertFalse(SupportPrompt.maybeShow(canShow = true, now = now))
+        assertFalse(SupportPrompt.maybeShow(canShow = true, play = null, now = now))
     }
 
     @Test
     fun `maybeShow consumes the moment and shows`() {
         sessions(3)
         SupportPrompt.onArPlacement()
-        assertTrue(SupportPrompt.maybeShow(canShow = true, now = now))
+        assertTrue(SupportPrompt.maybeShow(canShow = true, play = null, now = now))
         assertTrue(SupportPrompt.isShown)
         assertFalse("the moment is spent once shown", SupportPrompt.valueMoment)
     }
@@ -58,31 +58,49 @@ class SupportPromptStateTest {
     fun `maybeShow keeps the moment while the caller can't show`() {
         sessions(3)
         valueMoment()
-        assertFalse(SupportPrompt.maybeShow(canShow = false, now = now))
+        assertFalse(SupportPrompt.maybeShow(canShow = false, play = null, now = now))
         assertFalse(SupportPrompt.isShown)
         assertTrue(SupportPrompt.valueMoment)
+    }
+
+    @Test
+    fun `a Play ask waits for a priced offer without spending the moment or starting the cooldown`() {
+        sessions(SupportPrompt.MIN_SESSIONS)
+        valueMoment()
+        val ready = PlayDonationState(SupportBilling.Availability.Ready, mapOf("support_small" to "$2.99"))
+        for (play in listOf(
+            ready.copy(availability = SupportBilling.Availability.Connecting),
+            ready.copy(availability = SupportBilling.Availability.Unavailable),
+            ready.copy(prices = emptyMap()),
+            ready.copy(prices = mapOf("support_small" to " ")),
+        )) {
+            assertFalse(SupportPrompt.maybeShow(canShow = true, play = play, now = now))
+            assertFalse(SupportPrompt.isShown)
+            assertTrue(SupportPrompt.valueMoment)
+        }
+        assertTrue(SupportPrompt.maybeShow(canShow = true, play = ready, now = now))
     }
 
     @Test
     fun `maybeShow records the date, so the next ask waits fourteen days`() {
         sessions(3)
         valueMoment()
-        assertTrue(SupportPrompt.maybeShow(canShow = true, now = now))
+        assertTrue(SupportPrompt.maybeShow(canShow = true, play = null, now = now))
         SupportPrompt.dismiss()
 
         valueMoment()
-        assertFalse(SupportPrompt.maybeShow(canShow = true, now = now + MIN_INTERVAL_MILLIS - 1))
-        assertTrue(SupportPrompt.maybeShow(canShow = true, now = now + MIN_INTERVAL_MILLIS))
+        assertFalse(SupportPrompt.maybeShow(canShow = true, play = null, now = now + MIN_INTERVAL_MILLIS - 1))
+        assertTrue(SupportPrompt.maybeShow(canShow = true, play = null, now = now + MIN_INTERVAL_MILLIS))
     }
 
     @Test
     fun `optOut is stored`() {
         sessions(3)
         valueMoment()
-        assertTrue(SupportPrompt.maybeShow(canShow = true, now = now))
+        assertTrue(SupportPrompt.maybeShow(canShow = true, play = null, now = now))
         SupportPrompt.optOut()
 
         valueMoment()
-        assertFalse(SupportPrompt.maybeShow(canShow = true, now = now + 10 * MIN_INTERVAL_MILLIS))
+        assertFalse(SupportPrompt.maybeShow(canShow = true, play = null, now = now + 10 * MIN_INTERVAL_MILLIS))
     }
 }

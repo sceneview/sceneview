@@ -14,6 +14,14 @@
 # found a live instance: `sceneview.haptic` was registered on the namespace
 # but absent from the `.d.ts`.
 #
+# Keep `sceneview-web/sceneview-web.d.ts` in sync with
+# `sceneview-web/src/jsMain/kotlin/io/github/sceneview/web/Main.kt` (the
+# `api[...]` registry on `window.sceneview`) and `SceneViewJS.kt` (registered
+# as `SceneViewer`). Kotlin/JS 2.x emits no `.d.ts` for plain `@JsExport`
+# classes, and the surface is small and stable, so the declarations stay
+# hand-written (#946). The notes live here rather than in the `.d.ts` header
+# because that file ships to npm users.
+#
 # Why not generate the `.d.ts` (Kotlin `generateTypeScriptDefinitions()`)?
 # The published surface is NOT the `@JsExport` surface: `Main.kt#main()`
 # builds the `sceneview` global namespace dynamically

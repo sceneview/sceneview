@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import io.github.sceneview.demo.demos.internal.ScanActivity
 import io.github.sceneview.demo.demos.internal.ScanCoach
@@ -17,7 +19,7 @@ class ScanHudStuckTest {
 
     @Test
     fun `with points rising the top line says stuck exactly when the coaching line says why`() {
-        val stuckLines = setOf(ScanCopy.COACH_NOTHING_NEW, ScanCopy.COACH_LOW_TEXTURE, ScanCopy.COACH_NO_DEPTH)
+        val stuckLines = setOf(englishScanCopy.COACH_NOTHING_NEW, englishScanCopy.COACH_LOW_TEXTURE, englishScanCopy.COACH_NO_DEPTH)
         // (coach, low texture, no depth): the coverage finding nothing new, a blank surface, no depth.
         val causes = listOf(
             Triple(ScanCoach.Line.NothingNew, false, false),
@@ -29,7 +31,7 @@ class ScanHudStuckTest {
                 ScanPhase.Scanning, false, coach,
                 lowTexture = lowTexture, depthStarved = depthStarved, pointsRising = true,
             )
-            val line = ScanCopy.coaching(
+            val line = englishScanCopy.coaching(
                 ScanPhase.Scanning, false, false,
                 coach = coach, lowTexture = lowTexture, depthStarved = depthStarved, pointsRising = true,
             )

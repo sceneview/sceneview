@@ -146,14 +146,17 @@ describe("getPlatformSetup", () => {
 
   // The desktop guide invented an API. It showed `DesktopScene`, `WireframeCube`,
   // `WireframeSphere` and `Float3` — none of which exist anywhere in the repo —
-  // and leaked a TypeScript `import` into a Kotlin block. The only public entry
-  // point is `WireframeCubeViewer()` in samples/desktop-demo. A fabricated symbol
-  // in a setup guide is worse than a missing guide: it compiles in the reader's
-  // head and fails in their IDE.
+  // and leaked a TypeScript `import` into a Kotlin block. Later it sent readers to
+  // a wireframe Canvas in samples/desktop-demo, while the published
+  // `io.github.sceneview:sceneview-compose` renders `SceneViewer` through Filament
+  // on desktop. A fabricated symbol in a setup guide is worse than a missing
+  // guide: it compiles in the reader's head and fails in their IDE.
   it("keeps the Desktop guide to symbols that actually exist", () => {
     const result = getPlatformSetup("desktop", "3d");
-    expect(result).toContain("WireframeCubeViewer()");
-    for (const fabricated of ["DesktopScene", "WireframeCube(", "WireframeSphere", "Float3"]) {
+    expect(result).toContain("io.github.sceneview:sceneview-compose:");
+    expect(result).toContain("SceneViewer(");
+    expect(result).toContain("ModelSource.Asset(");
+    for (const fabricated of ["DesktopScene", "WireframeCube", "WireframeSphere", "Float3"]) {
       expect(result).not.toContain(fabricated);
     }
     // No TypeScript in a Kotlin guide.

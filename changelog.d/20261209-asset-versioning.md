@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **Website: a returning visitor no longer gets the previous deploy's stylesheets or scripts.** Every local CSS and JS URL on sceneview.dev, in its pages, its stylesheet `@import`s, the scripts that load other scripts, the docs and the web demo, now ends in `?v=` and the deployed commit, set at deploy time, so a new page fetches the CSS and JS it was deployed with instead of the previous deploy's copies, cached for up to 4 hours.

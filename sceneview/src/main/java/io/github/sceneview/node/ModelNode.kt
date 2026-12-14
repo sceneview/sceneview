@@ -38,8 +38,8 @@ import kotlin.math.abs
 /**
  * Create the ModelNode from a loaded model instance.
  *
- * Use your own single [MaterialLoader] instance to load your
- * gltF form different .glTF/.glb resource locations.
+ * Use your own single [ModelLoader] instance to load your
+ * glTF from different .glTF/.glb resource locations.
  *
  * @see ModelLoader
  */
@@ -538,7 +538,7 @@ open class ModelNode(
      * @see Animator.getAnimationCount
      */
     fun playAnimation(animationIndex: Int, speed: Float = 1f, loop: Boolean = true) {
-        if (animationIndex < animationCount) {
+        if (animationIndex in 0 until animationCount) {
             playingAnimations[animationIndex] = PlayingAnimation(speed = speed, loop = loop)
         }
     }
@@ -561,7 +561,7 @@ open class ModelNode(
      * @see playAnimation
      */
     fun setAnimationSpeed(animationIndex: Int, speed: Float) {
-        if (animationIndex < animationCount) {
+        if (animationIndex in 0 until animationCount) {
             playingAnimations[animationIndex]?.speed = speed
         }
     }
@@ -581,7 +581,10 @@ open class ModelNode(
      * @param animationIndex Zero-based index for the animation to stop.
      */
     fun stopAnimation(animationIndex: Int) {
-        playingAnimations.remove(animationIndex)
+        // Stopping from composition disposal must stay safe after the model was destroyed.
+        if (!isModelDestroyed && animationIndex in 0 until animationCount) {
+            playingAnimations.remove(animationIndex)
+        }
     }
 
     /**

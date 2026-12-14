@@ -59,8 +59,7 @@ internal object RerunShareCopy {
             .toSet()
         val (media, spans) = ScanArchive.pack(
             parsed.media.filterKeys { it in kept }.mapNotNull { (path, span) ->
-                if (span.offset + span.length > capture.media.size) return@mapNotNull null
-                path to capture.media.copyOfRange(span.offset, span.offset + span.length)
+                span.bytesIn(capture.media)?.let { path to it }
             },
         )
         // Rewritten on the parsed tree, so a key this version does not know survives the share.

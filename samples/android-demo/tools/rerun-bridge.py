@@ -69,6 +69,7 @@ import sys
 from collections import deque
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote, urlsplit
 
 import numpy as np
 import rerun as rr
@@ -313,10 +314,15 @@ def _timestamp_filename() -> str:
 
 def _print_save_instructions() -> None:
     """Explain local viewing and sharing without inventing a hosted address."""
-    print(f"[rerun-bridge] view locally -> drop the .rrd file on {SHARE_BASE_URL}", flush=True)
+    # Keep URI delimiters and existing percent escapes when encoding the viewer URL.
+    viewer_url = quote(SHARE_BASE_URL, safe=":/?#[]@!$&'()*+,;=%")
+    viewer = urlsplit(viewer_url)
+    query = f"{viewer.query}&" if viewer.query else ""
+    share_url = viewer._replace(query=query + "url=<encoded-public-url>").geturl()
+    print(f"[rerun-bridge] view locally -> drop the .rrd file on {viewer_url}", flush=True)
     print(
         f"[rerun-bridge] to share -> host the file at a public HTTPS address ending in .rrd "
-        f"with CORS enabled, then share {SHARE_BASE_URL}?url=<encoded-public-url>",
+        f"with CORS enabled, then share {share_url}",
         flush=True,
     )
 

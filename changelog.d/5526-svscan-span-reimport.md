@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- Android demo: a `.svscan` whose manifest declares a photo range outside its media archive — two large bounds whose sum overflows included — is now rejected before any decode or copy, in the replay, the dense cloud, the thumbnail and the share copy. A file opened with "Open with SceneView" is no longer copied and navigated to a second time when the activity is recreated; the viewer keeps its opened file and the unit chosen for it across the recreation and on the way back from AR.

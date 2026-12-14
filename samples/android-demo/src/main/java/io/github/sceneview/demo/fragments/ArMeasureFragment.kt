@@ -18,7 +18,7 @@ object ArMeasureFragment : DemoFragment {
         subtitleRes = R.string.demo_ar_measure_subtitle,
         category = DemoCategory.UNDERSTAND,
         icon = Icons.Filled.Straighten,
-        order = 27,
+        order = 28,
         addedIn = "4.29.0",
         updatedIn = "4.77.0",
         tags = setOf("measure", "ar", "measure", "distance", "wall", "room", "area", "hit-test", "ruler"),

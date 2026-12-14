@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sample_update_available">Update available</string>
+    <string name="sample_update_action">Update</string>
+    <string name="sample_update_waiting">Waiting for Google Play…</string>
+    <string name="sample_update_downloading">Downloading update…</string>
+    <string name="sample_update_ready">Update ready</string>
+    <string name="sample_update_restart">Restart</string>
+    <string name="sample_update_failed">Update failed</string>
+    <string name="sample_update_open_store">Open Play Store</string>
+    <string name="sample_update_dismiss">Dismiss</string>
+    <string name="cloud_room_quality_description">Room mapping %1$s, %2$d of %3$d</string>
+    <string name="geospatial_accuracy_description">Location accuracy, %1$d of %2$d</string>
+    <string name="credits_object_recognition">Object recognition</string>
+    <string name="cloud_share_code">Share anchor code</string>
+    <string name="recording_share_subject">AR recording — SceneView</string>
+    <string name="recording_share_description">An AR recording made with SceneView. Watch it in a video app or replay it in AR with SceneView.</string>
+    <string name="recording_share_chooser">Share AR recording</string>
+    <string name="measure_share_dimensions">Share object dimensions</string>
+    <string name="measure_share_failed">Could not share the JSON file. Try again.</string>
+    <string name="measure_depth_unavailable">Depth unavailable. Enter the dimension with Edit mm.</string>
+    <string name="measure_capture_failed">Could not capture that point. Hold still and try again.</string>
+</resources>

@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -80,6 +81,7 @@ import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import io.github.sceneview.demo.demos.internal.LiveStat
 import io.github.sceneview.demo.demos.internal.TakeQuality
 import io.github.sceneview.demo.demos.internal.formatClock
@@ -204,7 +206,7 @@ internal fun LiveCaptureCard(
             Text(text = formatClock(elapsedMillis), style = OnScrimTitle)
             if (sizeBytes > 0L) {
                 Text(
-                    text = "  ·  ${formatFileSize(sizeBytes)}",
+                    text = stringResource(R.string.ui_1_s_2 , formatFileSize(sizeBytes)),
                     style = OnScrimCaption,
                 )
             }
@@ -504,6 +506,7 @@ internal fun RecordingsGallery(
     onDelete: (File) -> Unit,
     onRecord: () -> Unit,
 ) {
+    val recordingStrings = io.github.sceneview.demo.common.demoStrings()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + LocalDemoChromeTopInset.current
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
         LocalDemoChromeBottomInset.current + Space.md
@@ -552,7 +555,7 @@ internal fun RecordingsGallery(
                 RecordingRow(
                     file = file,
                     library = library,
-                    title = formatRecordingTitle(recordingTitleOf(file.name), today),
+                    title = formatRecordingTitle(recordingStrings, recordingTitleOf(file.name), today),
                     isNew = file.name == newestName,
                     onReplay = { onReplay(file) },
                     onShare = { onShare(file) },
@@ -575,6 +578,7 @@ private fun RecordingRow(
     onSaveToDownloads: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val recordingStrings = io.github.sceneview.demo.common.demoStrings()
     val details by produceState(library.cached(file), file.absolutePath, file.lastModified()) {
         value = library.details(file)
     }
@@ -631,7 +635,7 @@ private fun RecordingRow(
             Text(lengthAndSize, style = SceneViewTokens.Type.caption.copy(color = ArOverlay.onScrimMuted))
             if (d != null) {
                 Text(
-                    text = recordingContentsLine(d.contents, d.placementCount),
+                    text = recordingContentsLine(recordingStrings, d.contents, d.placementCount),
                     style = SceneViewTokens.Type.caption.copy(color = ArOverlay.onScrimMuted),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -750,7 +754,10 @@ internal fun RecordingKeepsSection() {
         )
         KeepsItem(R.string.ar_rec_keeps_video_title, R.string.ar_rec_keeps_video_body)
         KeepsItem(R.string.ar_rec_keeps_motion_title, R.string.ar_rec_keeps_motion_body)
-        KeepsItem(R.string.ar_rec_keeps_placements_title, R.string.ar_rec_keeps_placements_body)
+        KeepsItem(
+            R.string.ar_rec_keeps_placements_title, R.string.ar_rec_keeps_placements_body,
+            DemoSubjects.arRecordPlayback.displayName,
+        )
         Text(
             text = stringResource(R.string.ar_rec_keeps_rebuilt),
             style = MaterialTheme.typography.bodySmall,
@@ -760,7 +767,7 @@ internal fun RecordingKeepsSection() {
 }
 
 @Composable
-private fun KeepsItem(title: Int, body: Int) {
+private fun KeepsItem(title: Int, body: Int, vararg bodyArgs: Any) {
     Row(verticalAlignment = Alignment.Top) {
         Box(
             modifier = Modifier
@@ -772,7 +779,7 @@ private fun KeepsItem(title: Int, body: Int) {
         Column(modifier = Modifier.semantics(mergeDescendants = true) {}) {
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
             Text(
-                stringResource(body),
+                stringResource(body, *bodyArgs),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

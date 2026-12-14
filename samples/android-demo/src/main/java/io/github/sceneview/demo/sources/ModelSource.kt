@@ -42,8 +42,8 @@ interface ModelSource {
     val id: ModelSourceId
 
     /**
-     * `true` when the source can be used in the current build. Sketchfab needs
-     * an API key; the CC0 / CC-BY sources are always available. Unavailable
+     * `true` when the source can be used in the current build. Sketchfab uses
+     * the public proxy; CC0 / CC-BY sources are always available. Unavailable
      * sources are hidden from the picker.
      */
     val isAvailable: Boolean
@@ -87,6 +87,13 @@ interface ModelSource {
         model: GalleryModel,
         onProgress: ((bytesRead: Long, totalBytes: Long) -> Unit)? = null,
     ): File
+
+    /** Remove the model's cached files when retrying a download the viewer could not decode. */
+    fun invalidateDownload(model: GalleryModel)
+}
+
+internal fun File.deleteGalleryCacheEntry() {
+    if (exists() && !deleteRecursively()) throw IOException("Could not clear the gallery cache entry")
 }
 
 /**

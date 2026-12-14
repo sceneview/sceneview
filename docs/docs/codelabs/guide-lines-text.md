@@ -1,3 +1,7 @@
+---
+description: "Draw 3D lines and polylines with LineNode and PathNode, and add camera-facing labels with TextNode in SceneView."
+---
+
 # Advanced guide: Lines, paths, and text labels
 
 **Time:** ~15 minutes
@@ -14,7 +18,7 @@ Since 3.2.0, SceneView provides three geometry primitives for annotation and vis
 
 - **`LineNode`** — a single line segment between two points
 - **`PathNode`** — a polyline through multiple points (open or closed)
-- **`TextNode`** — a camera-facing text label rendered as a billboard
+- **`TextNode`** — a text label rendered on a quad that faces the camera when given a `cameraPositionProvider`
 
 ---
 
@@ -24,14 +28,10 @@ Since 3.2.0, SceneView provides three geometry primitives for annotation and vis
 
 ```kotlin
 SceneView(engine = engine, modelLoader = modelLoader) {
-    val line = remember(engine) {
-        LineNode(
-            engine = engine,
-            start = Position(x = -1f, y = 0f, z = 0f),
-            end = Position(x = 1f, y = 1f, z = 0f)
-        )
-    }
-    Node(node = line)
+    LineNode(
+        start = Position(x = -1f, y = 0f, z = 0f),
+        end = Position(x = 1f, y = 1f, z = 0f)
+    )
 }
 ```
 
@@ -50,26 +50,27 @@ val points = remember {
 }
 
 SceneView(engine = engine, modelLoader = modelLoader) {
-    val path = remember(engine, points) {
-        PathNode(engine = engine, points = points)
-    }
-    Node(node = path)
+    PathNode(points = points)
 }
 ```
 
 ### Closed path (polygon)
 
 ```kotlin
-val triangle = listOf(
-    Position(0f, 1f, 0f),
-    Position(-1f, -0.5f, 0f),
-    Position(1f, -0.5f, 0f)
-)
+val triangle = remember {
+    listOf(
+        Position(0f, 1f, 0f),
+        Position(-1f, -0.5f, 0f),
+        Position(1f, -0.5f, 0f)
+    )
+}
 
-val closedPath = remember(engine) {
-    PathNode(engine = engine, points = triangle, closed = true)
+SceneView(engine = engine, modelLoader = modelLoader) {
+    PathNode(points = triangle, closed = true)
 }
 ```
+
+`LineNode` and `PathNode` render 1-pixel `LINES` primitives; use `TubeNode` when you need a stroke with a real-world width.
 
 ---
 
@@ -100,13 +101,18 @@ SceneView(
 }
 ```
 
+A label off the view axis that must stay a rectangle (a card beside the model) should not face
+the eye, which shows it as a parallelogram: see
+[What "facing the camera" means](../nodes.md#what-facing-the-camera-means) for the
+screen-parallel form.
+
 ### Parameters
 
 | Parameter | Effect |
 |---|---|
 | `text` | The string to display |
 | `fontSize` | Font size in pixels for the bitmap texture |
-| `textColor` | ARGB text colour |
+| `textColor` | ARGB text color |
 | `backgroundColor` | ARGB background fill |
 | `typeface` | `android.graphics.Typeface` of the text (default `Typeface.DEFAULT_BOLD`) |
 | `widthMeters` / `heightMeters` | Size of the quad in world space (read once, at creation) |
@@ -137,10 +143,10 @@ A common pattern is annotating a 3D scene with measurement lines and labels:
 ```kotlin
 SceneView(engine = engine, modelLoader = modelLoader, cameraNode = cameraNode) {
     // Measurement line
-    val measureLine = remember(engine) {
-        LineNode(engine, start = Position(-1f, 0f, 0f), end = Position(1f, 0f, 0f))
-    }
-    Node(node = measureLine)
+    LineNode(
+        start = Position(-1f, 0f, 0f),
+        end = Position(1f, 0f, 0f)
+    )
 
     // Label at midpoint
     TextNode(
@@ -158,5 +164,5 @@ SceneView(engine = engine, modelLoader = modelLoader, cameraNode = cameraNode) {
 
 ## What's next
 
-- See the `line-path` sample for animated sine/Lissajous curves with parameter sliders
-- See the `text-labels` sample for an interactive solar system with label cycling
+- See the `lines-paths` demo ([`LinesPathsDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/LinesPathsDemo.kt)) in `samples/android-demo` for polyline, rounded, and spline routes rendered with `TubeNode`
+- See the `two-d-in-three-d` demo ([`TwoDInThreeDDemo.kt`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/src/main/java/io/github/sceneview/demo/demos/TwoDInThreeDDemo.kt)) and the [text labels recipe](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md) for interactive text labels and billboards

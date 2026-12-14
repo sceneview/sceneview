@@ -49,6 +49,23 @@ final class RerunUSDZWriterTests: XCTestCase {
         XCTAssertTrue(layer.contains("string title = \"Living \\\"room\\\"\""), "title is escaped")
     }
 
+    func testFiniteUSDANumberBeyondScaledInt64RoundTrips() throws {
+        var scene = Self.scene()
+        let values: [Float] = [1e30, -1e30, .greatestFiniteMagnitude]
+        for value in values {
+            scene.anchors = [.init(id: 1, position: SIMD3(value, 0, 0),
+                                   orientation: simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), modelName: nil)]
+            let files = try RerunUSDZWriter.Archive.read(RerunUSDZWriter.data(for: scene), model: "scene")
+            let layer = String(decoding: try XCTUnwrap(files.first?.data), as: UTF8.self)
+            let line = try XCTUnwrap(layer.components(separatedBy: "\n").first { $0.contains("float3 xformOp:translate =") })
+            let tuple = try XCTUnwrap(line.split(separator: "(").last)
+            let first = try XCTUnwrap(tuple.split(separator: ",").first)
+            let parsed = try XCTUnwrap(Float(first.trimmingCharacters(in: .whitespaces)))
+            XCTAssertTrue(parsed.isFinite)
+            XCTAssertEqual(parsed, value)
+        }
+    }
+
     // MARK: - Prims
 
     func testPrimsFollowTheWireEntities() throws {

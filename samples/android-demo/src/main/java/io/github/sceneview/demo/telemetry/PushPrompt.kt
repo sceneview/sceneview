@@ -22,30 +22,37 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
+import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.theme.SceneViewTokens
 
 /**
- * Hosts the notification pre-prompt over the tab host. [returnedHomeFromSample] is bumped by
- * the NavController observer each time Home comes back after a sample; every bump counts
- * toward the prompt ([PushPromptPolicy]), and the sheet shows once the policy says so — on
- * Home only ([onHome]), never over a sample.
+ * Hosts the notification pre-prompt over the tab host. A return counts when navigation
+ * reveals the same tab-host entry that was directly underneath a catalogue demo.
  */
 @Composable
-fun PushPromptHost(returnedHomeFromSample: Int, onHome: Boolean) {
+fun PushPromptHost(
+    navController: NavController,
+    onHome: Boolean,
+    isCatalogueRedirectPending: () -> Boolean,
+) {
     val context = LocalContext.current
     val policy = remember { PushPromptPolicy(Telemetry.promptStore(context)) }
+    val catalogueRedirectPending by rememberUpdatedState(isCatalogueRedirectPending)
     var showing by rememberSaveable { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -58,25 +65,38 @@ fun PushPromptHost(returnedHomeFromSample: Int, onHome: Boolean) {
         if (granted) Telemetry.acceptPush(context) else Telemetry.refreshUserProperties(context)
     }
 
-    LaunchedEffect(returnedHomeFromSample) {
-        // 0 is the launch: never a reason to show the sheet (it would open over the Home hero).
-        if (returnedHomeFromSample <= 0) return@LaunchedEffect
-        // Push is opt-in: offered while it is off. Below Android 13 there is no permission to
-        // ask, so the sheet's "Notify me" is the opt-in, pointless if the system blocks posting.
-        val eligible = Telemetry.firebaseAvailable &&
-            !Telemetry.notificationsEnabled &&
-            (
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ||
-                    Telemetry.systemAllowsNotifications(context)
-                )
-        // One ask per session: the return still counts when another ask already appeared.
-        // An unanswered telemetry setting never blocks notifications.
-        if (!showing && policy.onReturnedHome(eligible, SessionAsks.pushPromptAllowed())) {
-            policy.onShown()
-            SessionAsks.onPushPromptShown()
-            Telemetry.analytics.log(AnalyticsEvent.PushPromptShown)
-            showing = true
+    DisposableEffect(navController, policy) {
+        var returnTarget: NavBackStackEntry? = null
+        val listener = NavController.OnDestinationChangedListener { controller, destination, _ ->
+            val entry = controller.currentBackStackEntry ?: return@OnDestinationChangedListener
+            val returned = entry === returnTarget
+            // Consume the target before evaluating the prompt. An initial callback, a
+            // repeated callback on the list, or an activity resume cannot replay a return.
+            returnTarget = null
+            if (destination.route?.startsWith("demo/") == true) {
+                val demoId = entry.arguments?.getString("id")
+                if (demoId != null && ALL_DEMOS.any { it.id == demoId }) {
+                    policy.onDemoOpened(demoId)
+                    returnTarget = controller.previousBackStackEntry
+                        ?.takeIf { it.destination.route == "list" }
+                }
+            }
+            if (returned && !catalogueRedirectPending()) {
+                // Below Android 13 the sheet is the opt-in if the system allows posting.
+                val eligible = !showing && Telemetry.firebaseAvailable &&
+                    !Telemetry.notificationsEnabled &&
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU ||
+                        Telemetry.systemAllowsNotifications(context))
+                if (policy.onReturnedHome(eligible, SessionAsks.pushPromptAllowed())) {
+                    policy.onShown()
+                    SessionAsks.onPushPromptShown()
+                    Telemetry.analytics.log(AnalyticsEvent.PushPromptShown)
+                    showing = true
+                }
+            }
         }
+        navController.addOnDestinationChangedListener(listener)
+        onDispose { navController.removeOnDestinationChangedListener(listener) }
     }
 
     if (showing && onHome) {

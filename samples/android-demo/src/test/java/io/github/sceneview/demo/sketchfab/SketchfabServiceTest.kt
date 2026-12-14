@@ -10,6 +10,7 @@ import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
@@ -22,9 +23,8 @@ import kotlin.system.measureTimeMillis
  * Pure-JVM tests for [SketchfabService] — Robolectric is the cheapest path
  * to a real [android.content.Context] without spinning up a device.
  *
- * The tests are offline-only: they exercise URL construction and the
- * `MissingApiKey` guard. Live network round-trips against api.sketchfab.com
- * belong in a separate integration suite gated behind `SKETCHFAB_API_KEY`.
+ * Offline-only: URL construction, proxy requests, retry and cooperative cancellation
+ * use MockWebServer. No client credentials or real Sketchfab calls are needed.
  */
 @RunWith(RobolectricTestRunner::class)
 class SketchfabServiceTest {
@@ -35,9 +35,9 @@ class SketchfabServiceTest {
 
     @Test
     fun `buildUrl produces the documented download endpoint`() {
-        val url = service.buildUrl("models/abc123/download") {}
+        val url = service.buildUrl("models/0123456789abcdef0123456789abcdef/download") {}
         assertEquals(
-            "https://api.sketchfab.com/v3/models/abc123/download",
+            "${SketchfabConfig.SKETCHFAB_PROXY_BASE_URL}models/0123456789abcdef0123456789abcdef/download",
             url.toString(),
         )
     }
@@ -52,7 +52,7 @@ class SketchfabServiceTest {
         }
         val str = url.toString()
         assertTrue("expected scheme/host prefix, got $str",
-            str.startsWith("https://api.sketchfab.com/v3/search?"))
+            str.startsWith("${SketchfabConfig.SKETCHFAB_PROXY_BASE_URL}search?"))
         assertTrue("missing type param: $str", str.contains("type=models"))
         assertTrue("missing q param: $str", str.contains("q=car"))
         assertTrue("missing downloadable param: $str", str.contains("downloadable=true"))
@@ -68,7 +68,7 @@ class SketchfabServiceTest {
      * Verifies that the Json parser the service uses round-trips a payload
      * containing Polish / Czech / Greek / CJK names without substitution.
      * This guards the schema layer; the wire-level UTF-8 enforcement is the
-     * `readString(Charsets.UTF_8)` call in `authenticatedGet` itself.
+     * `readString(Charsets.UTF_8)` call in `proxyGet` itself.
      */
     @Test
     fun `decodes non-ascii model names without substitution`() {
@@ -156,11 +156,10 @@ class SketchfabServiceTest {
                     .build(),
             )
             // Direct construction (not getInstance) so the test instance points
-            // at the local server with a fake token — no global state touched.
+            // at a local proxy double — no global state touched.
             val cancellableService = SketchfabService(
                 ApplicationProvider.getApplicationContext(),
                 baseUrl = server.url("/v3/").toString(),
-                apiKeyProvider = { "test-token" },
             )
             runBlocking {
                 var outcome: Throwable? = null
@@ -174,6 +173,7 @@ class SketchfabServiceTest {
                     server.takeRequest(5, TimeUnit.SECONDS)
                 }
                 assertNotNull("search request never reached the mock server", received)
+                assertNull("proxy calls must never carry a token", received!!.headers["Authorization"])
                 // 5 s bound: generous CI headroom (Robolectric under runner
                 // contention), still an order of magnitude under the 10 s the
                 // pre-fix blocking execute() stalled for.
@@ -225,7 +225,6 @@ class SketchfabServiceTest {
             val retryingService = SketchfabService(
                 ApplicationProvider.getApplicationContext(),
                 baseUrl = server.url("/v3/").toString(),
-                apiKeyProvider = { "test-token" },
             )
             val results = runBlocking { retryingService.search("chair") }
             assertEquals(emptyList<SketchfabModel>(), results)
@@ -244,7 +243,7 @@ class SketchfabServiceTest {
             server.enqueue(
                 MockResponse.Builder().code(200).body(
                     """
-                    {"uid":"mug1","name":"Coffee Mug","viewerUrl":"https://sketchfab.com/m/mug1",
+                    {"uid":"abcdef0123456789abcdef0123456789","name":"Coffee Mug","viewerUrl":"https://sketchfab.com/m/abcdef0123456789abcdef0123456789",
                      "thumbnails":{"images":[
                        {"url":"https://cdn/1920.jpg","width":1920,"height":1080},
                        {"url":"https://cdn/100.jpg","width":100,"height":56},
@@ -257,10 +256,9 @@ class SketchfabServiceTest {
             val modelService = SketchfabService(
                 ApplicationProvider.getApplicationContext(),
                 baseUrl = server.url("/v3/").toString(),
-                apiKeyProvider = { "test-token" },
             )
-            val model = runBlocking { modelService.model("mug1") }
-            assertEquals("/v3/models/mug1", server.takeRequest().url.encodedPath)
+            val model = runBlocking { modelService.model("abcdef0123456789abcdef0123456789") }
+            assertEquals("/v3/models/abcdef0123456789abcdef0123456789", server.takeRequest().url.encodedPath)
             assertEquals("https://cdn/256.jpg", model.thumbnailUrl(minWidth = 256))
             // Nothing wide enough: the largest render rather than none.
             assertEquals("https://cdn/1920.jpg", model.thumbnailUrl(minWidth = 4096))
@@ -276,7 +274,6 @@ class SketchfabServiceTest {
             val failingService = SketchfabService(
                 ApplicationProvider.getApplicationContext(),
                 baseUrl = server.url("/v3/").toString(),
-                apiKeyProvider = { "test-token" },
             )
             @Suppress("SwallowedException") // expected exception in a negative test
             try {
@@ -290,22 +287,41 @@ class SketchfabServiceTest {
     }
 
     @Test
-    fun `search throws MissingApiKey when key is absent`() {
-        // BuildConfig.SKETCHFAB_API_KEY is empty in unit tests (no env var,
-        // no local.properties value injected) so SketchfabConfig.apiKey
-        // resolves to null. The service must surface that as a typed error
-        // rather than firing an unauthenticated request.
-        if (SketchfabConfig.apiKey != null) {
-            // Developer machine has the env var exported — skip rather than
-            // make a real network call from a unit test.
-            return
+    fun `search works without a client key and sends only public proxy headers`() {
+        MockWebServer().use { server ->
+            server.start()
+            server.enqueue(MockResponse.Builder().code(200).body("""{"results":[]}""").build())
+            val proxyService = SketchfabService(
+                ApplicationProvider.getApplicationContext(),
+                baseUrl = server.url("/v3/").toString(),
+            )
+            assertEquals(emptyList<SketchfabModel>(), runBlocking { proxyService.search("car", limit = 5) })
+            val request = server.takeRequest()
+            assertEquals("/v3/search", request.url.encodedPath)
+            assertNull(request.headers["Authorization"])
+            assertEquals("application/json", request.headers["Accept"])
+            assertEquals(SketchfabConfig.USER_AGENT, request.headers["User-Agent"])
         }
-        @Suppress("SwallowedException") // expected exception in a negative test — no action needed on catch
-        try {
-            runBlocking { service.search("car", limit = 5) }
-            fail("expected MissingApiKey, got success")
-        } catch (e: SketchfabService.SketchfabError.MissingApiKey) {
-            // expected
+    }
+
+    @Test
+    fun `download resolution returns the signed CDN URL without client credentials`() {
+        MockWebServer().use { server ->
+            server.start()
+            server.enqueue(MockResponse.Builder().code(200).body(
+                """{"glb":{"url":"https://cdn.invalid/model.glb?signed=fixture","size":100,"expires":60}}""",
+            ).build())
+            val proxyService = SketchfabService(
+                ApplicationProvider.getApplicationContext(),
+                baseUrl = server.url("/v3/").toString(),
+            )
+            assertEquals(
+                "https://cdn.invalid/model.glb?signed=fixture",
+                runBlocking { proxyService.downloadUrl("0123456789abcdef0123456789abcdef") },
+            )
+            val request = server.takeRequest()
+            assertEquals("/v3/models/0123456789abcdef0123456789abcdef/download", request.url.encodedPath)
+            assertNull(request.headers["Authorization"])
         }
     }
 }

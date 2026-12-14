@@ -102,6 +102,7 @@ open class Node internal constructor(
     private var _position: Position = Position()
     private var _quaternion: Quaternion = Quaternion()
     private var _scale: Scale = Scale(1.0f)
+    private var _childNodes = setOf<Node>()
 
     init {
         // Align the Filament-side matrix with the Kotlin state from birth, so
@@ -306,10 +307,9 @@ open class Node internal constructor(
             // catchable exception. Symmetric to the [applyLocalTransform] guard.
             if (!isDestroyed) {
                 backend.setParent((value as Node?)?.backend)
+                invalidateWorldTransform()
             }
         }
-
-    private var _childNodes = setOf<SceneNode>()
 
     final override val childNodes: Set<SceneNode> get() = _childNodes
 
@@ -374,10 +374,6 @@ open class Node internal constructor(
         _quaternion = result.state.quaternion
         _scale = result.state.scale
         applyLocalTransform()
-        // Keep the on-demand render gate (#2332) alive for the whole
-        // animation — without this an idle scene would render one frame and
-        // freeze mid-interpolation.
-        onInvalidate?.invoke()
         if (result.arrived) smoothTransform = null
     }
 
@@ -396,23 +392,33 @@ open class Node internal constructor(
         childNodes.toList().forEach { it.destroy() }
         parent = null
         backend.destroy()
+        onInvalidate?.invoke()
+        onInvalidate = null
     }
 
     // --- Internals --------------------------------------------------------------
 
     /**
-     * Repaint hook — wired by `SceneView.addNode` (and inherited from the
-     * parent on attach), cleared by `SceneView.removeNode`, so per-frame
-     * animation ([smoothTransform], `SplatNode` re-sorts) keeps the
-     * on-demand render gate (#2332) alive. `null` while the node is not part
-     * of a `SceneView`'s graph.
+     * Wired by `SceneView.addNode` and inherited from the parent on attach.
+     * Kept until [destroy] because Filament content can stay visible after
+     * graph removal. The callback retains only the scene's render gate.
      */
     internal var onInvalidate: (() -> Unit)? = null
 
-    /** Wires (or, with `null`, clears) [onInvalidate] on this whole subtree. */
-    internal fun propagateInvalidate(hook: (() -> Unit)?) {
+    /** Wires [onInvalidate] on this whole subtree. */
+    internal fun propagateInvalidate(hook: () -> Unit) {
         onInvalidate = hook
-        _childNodes.forEach { (it as? Node)?.propagateInvalidate(hook) }
+        _childNodes.forEach { it.propagateInvalidate(hook) }
+    }
+
+    private fun invalidateWorldTransform(): Boolean {
+        val hook = onInvalidate
+        if (hook != null) {
+            hook()
+            return true
+        }
+        // An unregistered pivot can move visible descendants. One repaint covers them all.
+        return _childNodes.any { it.invalidateWorldTransform() }
     }
 
     private val parentNode: Node? get() = parent as Node?
@@ -440,5 +446,6 @@ open class Node internal constructor(
     private fun applyLocalTransform() {
         if (isDestroyed) return
         backend.setLocalTransform(Transform(_position, _quaternion, _scale))
+        invalidateWorldTransform()
     }
 }
