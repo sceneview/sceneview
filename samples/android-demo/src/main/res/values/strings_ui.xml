@@ -34,7 +34,6 @@
     <string name="ui_confidence_1_s_255_2_s_points">Confidence ≥ %1$s / 255 · %2$s points</string>
     <string name="ui_computing_raw_depth_move_slowly_across_a_textured_scene">Computing raw depth — move slowly across a textured scene</string>
     <string name="ui_1_s_2">"  ·  %1$s"</string>
-    <string name="ui_position_controls">Position Controls</string>
     <string name="ui_the_camera_frame_recorded_at_this_moment">The camera frame recorded at this moment</string>
     <string name="ui_1_s_3">%1$s.</string>
     <string name="ui_1_s_events_recorded">%1$s events recorded.</string>
@@ -66,9 +65,6 @@
     <string name="ui_ripple">Ripple</string>
     <string name="ui_points">Points</string>
     <string name="ui_stroke">Stroke</string>
-    <string name="ui_x">X</string>
-    <string name="ui_y">Y</string>
-    <string name="ui_z">Z</string>
     <string name="ui_terrain_anchors">Terrain anchors</string>
     <string name="ui_rooftop_anchors">Rooftop anchors</string>
     <string name="ui_clear_all_anchors">Clear all anchors</string>
@@ -105,7 +101,6 @@
     <string name="ui_fill_the_screen_with_a_poster_a_book_cover_or_a_photo_and_tap_sna">Fill the screen with a poster, a book cover or a photo and tap Snap. Butterflies fly out of it, now and every time you look at it again. No picture at hand? Show this code on another screen.</string>
     <string name="ui_raw_depth_samples_are_colored_by_distance_red_0_3_m_blue_5_m_drag">Raw depth samples are colored by distance (red = 0.3 m, blue = 5 m). Drag the slider right to drop low-confidence samples — the noise should fall away at object edges first.</string>
     <string name="ui_your_device_doesn_t_support_arcore_raw_depth_try_a_pixel_4_depth">Your device doesn\'t support ARCore raw depth. Try a Pixel 4+ / depth-capable phone.</string>
-    <string name="ui_x_2f_y_2f_z_2f">X %1$.2f   Y %2$.2f   Z %3$.2f</string>
     <string name="ui_to_view_drop_the_rrd_file_onto_sceneview_dev_rerun_n_nto_share_ho">To view: drop the .rrd file onto sceneview.dev/rerun/.\n\nTo share: host the file at a public HTTPS address ending in .rrd, with cross-origin requests (CORS) allowed. Then send https://sceneview.dev/rerun/?url=&lt;encoded-public-url&gt; using that address.</string>
     <string name="ui_tap_a_shape_to_light_it_up_the_tap_is_a_ray_cast_through_the_libr">Tap a shape to light it up: the tap is a ray cast through the library\'s CollisionSystem. Tap the floating card — either face — and the touch is forwarded into the real Compose tree rendered on it.</string>
     <string name="ui_couldn_t_load_model">Couldn\'t load model</string>
