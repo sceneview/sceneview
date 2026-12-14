@@ -41,7 +41,7 @@ import io.github.sceneview.demo.common.placement.PlacementModelSource
 import io.github.sceneview.demo.common.placement.PlacementBackAction
 import io.github.sceneview.demo.common.placement.TapToPlaceExperience
 import io.github.sceneview.demo.common.placement.armed
-import io.github.sceneview.demo.common.placement.placeModeArmedId
+import io.github.sceneview.demo.common.placement.placeModeChoiceId
 import io.github.sceneview.demo.common.placement.placementBackAction
 import io.github.sceneview.demo.common.placement.rememberPlacementFlowState
 import io.github.sceneview.demo.common.placement.rememberPlacementPickerState
@@ -188,10 +188,9 @@ fun ARPlacementDemo(
         }
     }
     val picker = rememberPlacementPickerState(
-        placeModeArmedId(
+        placeModeChoiceId(
             handoffId = requestedRow?.id,
             rememberedId = placeMemory?.modelId,
-            defaultId = BUNDLED_PLACEMENT_MODELS.first().id,
         ),
     )
     SideEffect {
@@ -267,7 +266,7 @@ fun ARPlacementDemo(
         requestedExtraRow,
         streamedThumbnails,
     ) {
-        // A streamed row joins the grid once its own picture is known (or it is the armed
+        // A streamed row joins the catalogue once its own picture is known (or it is the armed
         // one): a tile with a placeholder glyph and a "Streamed" caption read as a hole in the
         // catalogue (2026 walkthrough), and offline or keyless the bundled rows suffice.
         val shownSlugs = placementSlugs.filter { slug ->
@@ -373,10 +372,7 @@ fun ARPlacementDemo(
         onBack = onBackPressed,
     ) {
         if (wallMode) {
-            WallPlacementDemo(
-                onBack = onBackPressed,
-                playbackDataset = io.github.sceneview.demo.rememberArPlaybackDataset(),
-            )
+            models.armed(picker, wallMode = true)?.let { WallPlacementForModel(it, onBackPressed) }
             return@ArDemoPermissionGate
         }
 

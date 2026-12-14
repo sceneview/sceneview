@@ -177,7 +177,7 @@ class PlaceModeMemory(
     visitedOtherMode: Boolean = false,
     surfacePhase: PlacementFlowPhase? = null,
 ) {
-    /** The picker row the Place demo had armed, `null` until it has been shown once. */
+    /** Explicit choice only. A null id lets each surface show its own default. */
     var modelId: String? by mutableStateOf(modelId)
 
     /** The surface the Place demo was on: the floor, or the wall (`?tab=wall`). */
@@ -218,6 +218,6 @@ class PlaceModeMemory(
 fun placeModeOpeningPhase(visitedOtherMode: Boolean): PlacementFlowPhase =
     if (visitedOtherMode) PlacementFlowPhase.PLACING else PlacementFlowPhase.CHOOSING
 
-/** The row the Place demo arms: a handoff first, then what it had before a mode switch. */
-fun placeModeArmedId(handoffId: String?, rememberedId: String?, defaultId: String): String =
-    handoffId ?: rememberedId ?: defaultId
+/** A viewer handoff takes precedence over a previous tile choice. */
+internal fun placeModeChoiceId(handoffId: String?, rememberedId: String?): String? =
+    handoffId ?: rememberedId
