@@ -207,7 +207,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 - [Performance](https://sceneview.dev/docs/performance/): frame budget, quality levels, what costs what
 - [Testing](https://sceneview.dev/docs/testing/): testing a scene without a device
 - [Integrations](https://sceneview.dev/docs/integrations/): Sketchfab, Rerun.io and other outside pieces
-- [Comparison with alternatives](https://sceneview.dev/docs/comparison/): Sceneform, Unity, Filament, model-viewer
+- [Sourced December 2026 comparison](https://sceneview.dev/docs/comparison/#by-the-numbers-as-of-december-2026) covering Sceneform, Filament, ARCore, Unity as a Library, and Rajawali.
 - [Samples](https://sceneview.dev/docs/samples/): the demo apps and what each one shows
 - [Community](https://sceneview.dev/docs/community/): where to ask
 - [SceneView for teams](https://sceneview.dev/teams.html): for a company whose app ships SceneView — upgrades from 2.x, blocking crash fixes and custom 3D/AR features done with the maintainers, scoped and quoted per request, invoiced by Open Source Collective; contact hello@sceneview.dev

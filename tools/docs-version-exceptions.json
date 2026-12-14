@@ -1709,6 +1709,55 @@
   },
   {
     "file": "docs/docs/comparison.md",
+    "line": 23,
+    "version": "1.2.1970",
+    "reason": "Rajawali release in the dated upstream comparison.",
+    "context": "| **Rajawali** | Latest GitHub release [1.2.1970 on February 2, 2021][rajawali-release]. [Last push April 13, 2023. GitHub reports 190 open issues.](https://api.github.com/repos/Rajawali/Rajawali) |"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 25,
+    "version": "4.79.0",
+    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
+    "context": "| **SceneView 4.79.0 AAR downloads** | [`sceneview`, 4,341,689 bytes][sceneview-aar] and [`arsceneview`, 1,851,561 bytes][arsceneview-aar]. Sizes are Maven Central\u2019s `Content-Length` for each AAR, excluding transitive dependencies. |"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 32,
+    "version": "1.2.1970",
+    "reason": "Rajawali release in the dated upstream comparison.",
+    "context": "[rajawali-release]: https://github.com/Rajawali/Rajawali/releases/tag/1.2.1970"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 33,
+    "version": "4.79.0",
+    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
+    "context": "[sceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/sceneview/4.79.0/sceneview-4.79.0.aar"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 33,
+    "version": "4.79.0",
+    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
+    "context": "[sceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/sceneview/4.79.0/sceneview-4.79.0.aar"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 34,
+    "version": "4.79.0",
+    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
+    "context": "[arsceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/arsceneview/4.79.0/arsceneview-4.79.0.aar"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 34,
+    "version": "4.79.0",
+    "reason": "Fixed SceneView release measured for the December 2026 AAR size snapshot.",
+    "context": "[arsceneview-aar]: https://repo.maven.apache.org/maven2/io/github/sceneview/arsceneview/4.79.0/arsceneview-4.79.0.aar"
+  },
+  {
+    "file": "docs/docs/comparison.md",
     "line": 87,
     "version": "1.17.1",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
