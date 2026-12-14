@@ -1,9 +1,26 @@
-// Filament.js is loaded from CDN via <script> tag before sceneview-web.js.
-// Tell webpack to treat 'filament' as an external that resolves to the global 'Filament' object.
-// This avoids bundling the Emscripten WASM loader (which needs runtime WASM fetch)
-// and instead uses the CDN-hosted version that knows its own WASM URL.
+// Filament.js is never bundled: it is an Emscripten module that fetches its own
+// `filament.wasm` at runtime, so it stays an external and the consumer supplies it.
+//
+// How the external is reached depends on how the bundle is loaded, and the
+// production bundle is a UMD library, so each branch gets its own request:
+//   - <script> tag: the global `Filament`, defined by a `filament.js` <script>
+//     placed BEFORE `sceneview-web.js` (see README.md, "JavaScript API").
+//   - CommonJS / AMD (a bundler, Node — the `npm install sceneview-web` path):
+//     the `filament` npm package, which the published package.json depends on at
+//     the version pinned in build.gradle.kts (npm/assemble-package.sh).
+// A plain string here made the CommonJS branch `require("Filament")` — a module
+// that does not exist — so `import "sceneview-web"` could not even load.
+//
+// The Karma test bundle is not a library (no UMD wrapper): there the external
+// can only be the global, which karma.config.d/filament-stub.js defines.
+var sceneviewOutput = config.output || {};
+var sceneviewIsUmd =
+    sceneviewOutput.libraryTarget === "umd" ||
+    (sceneviewOutput.library && sceneviewOutput.library.type === "umd");
 config.externals = Object.assign(config.externals || {}, {
-    "filament": "Filament"
+    "filament": sceneviewIsUmd
+        ? { commonjs: "filament", commonjs2: "filament", amd: "filament", root: "Filament" }
+        : "Filament"
 });
 
 // Also provide Node.js polyfill fallbacks (in case any transitive dep references them)

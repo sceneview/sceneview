@@ -56,6 +56,13 @@ class WhatsNewUserCopyTest {
     }
 
     @Test
+    fun `the gallery decode fix from 5527 appears in Whats new and the SDK audio entry stays out`() {
+        val entries = parseChangelogSections(bundledMarkdown, maxReleases = Int.MAX_VALUE)
+            .forDemoApp().flatMap { it.entries }.filter { it.issueNumber == 5527 }
+        assertEquals(listOf("A gallery model that cannot be decoded shows the error card"), entries.map { it.text })
+    }
+
+    @Test
     fun `every user line matches a headline of the bundled changelog`() {
         // A key that drifted from its changelog headline would silently stop applying.
         val headlines = parseChangelogSections(bundledMarkdown, WHATS_NEW_MAX_SINCE_RELEASES)

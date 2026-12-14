@@ -19,11 +19,12 @@ class CollaborativePieceTest {
     }
 
     @Test
-    fun `old peer keys resolve to the one-metre concept car`() {
+    fun `old peer keys resolve to the Phoenix`() {
         for (key in listOf("sofa", "armchair", "lamp", "stool", "car")) {
-            assertEquals(CollaborativePiece.Car, CollaborativePiece.fromKey(key))
+            assertEquals(CollaborativePiece.Phoenix, CollaborativePiece.fromKey(key))
         }
-        assertEquals(1f, CollaborativePiece.Car.extentMeters, 0f)
+        // The shared piece follows the casting registry (the Lantern, 0.5 m, since 07/12).
+        assertEquals(0.5f, CollaborativePiece.Phoenix.extentMeters, 0f)
     }
 
     @Test

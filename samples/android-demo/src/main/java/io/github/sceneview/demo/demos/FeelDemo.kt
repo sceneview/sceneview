@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -902,7 +903,7 @@ private fun FeelControls(
                         FeelMaterial.Marble, FeelMaterial.BrushedSteel -> R.string.demo_feel_rigid_response
                     }
                     Text(
-                        "${stringResource(response, depthMm)} · ${materialSpec(selected)}",
+                        stringResource(R.string.demo_ar_rerun_plan_heading , stringResource(response, depthMm), materialSpec(selected)),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )

@@ -416,14 +416,16 @@ internal fun isWallPlacementHit(
  * [wallAnchorPose]:
  *
  * ```kotlin
- * WallPlacementScene(mountHeight = 1.2f) { anchor ->
- *     AnchorNode(anchor = anchor) {
- *         ModelNode(
- *             modelInstance = rememberModelInstance(modelLoader, "models/tv.glb"),
- *             scaleToUnits = 1.4f
- *         )
+ * WallPlacementScene(
+ *     mountHeight = 1.2f,
+ *     onPlaced = { anchor ->
+ *         AnchorNode(anchor = anchor) {
+ *             rememberModelInstance(modelLoader, "models/tv.glb")?.let { instance ->
+ *                 ModelNode(modelInstance = instance, scaleToUnits = 1.4f)
+ *             }
+ *         }
  *     }
- * }
+ * )
  * ```
  *
  * **Scope of this first increment ([#2740](https://github.com/sceneview/sceneview/issues/2740)):**

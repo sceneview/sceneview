@@ -33,6 +33,25 @@ class InflateTest {
     }
 
     @Test
+    fun capacityGrowthSaturatesWithoutAllocatingTheBuffer() {
+        val capacity = 1 shl 30
+        assertEquals(Int.MAX_VALUE, Inflate.nextCapacity(capacity, capacity, 1, Int.MAX_VALUE))
+        assertEquals(19, Inflate.nextCapacity(16, 15, 3, 19))
+        assertFailsWith<SplatParseException> {
+            Inflate.nextCapacity(Int.MAX_VALUE, Int.MAX_VALUE - 1, 2, Int.MAX_VALUE)
+        }
+    }
+
+    @Test
+    fun rawDeflateHonoursZeroAndExactOutputBudgets() {
+        val empty = gzipStored(ByteArray(0))
+        assertEquals(0, Inflate.raw(empty, 10, empty.size - 8, maxOutput = 0).size)
+        val file = gzipStored(byteArrayOf(42))
+        assertEquals(42, Inflate.raw(file, 10, file.size - 8, maxOutput = 1).single().toInt())
+        assertFailsWith<SplatParseException> { Inflate.raw(file, 10, file.size - 8, maxOutput = 0) }
+    }
+
+    @Test
     fun roundTripsStoredBlocks() {
         val payload = ByteArray(1000) { ((it * 31 + 7) and 0xFF).toByte() }
         val gz = gzipStored(payload)

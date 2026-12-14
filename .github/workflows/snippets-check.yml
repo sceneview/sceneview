@@ -47,6 +47,7 @@ on:
       - 'tools/snippets-check/**'
       - '.github/workflows/snippets-check.yml'
       - '.github/actions/setup-gradle/**'
+      - '.github/scripts/retry-on-429.sh'
   push:
     branches: [main]
     paths:
@@ -58,6 +59,7 @@ on:
       - 'tools/snippets-check/**'
       - '.github/workflows/snippets-check.yml'
       - '.github/actions/setup-gradle/**'
+      - '.github/scripts/retry-on-429.sh'
   workflow_dispatch:
 
 # PR-number key, like ci.yml: a new commit on the same PR cancels the stale
@@ -80,4 +82,5 @@ jobs:
       - uses: ./.github/actions/setup-gradle
 
       - name: Compile doc snippets against the library API
-        run: ./gradlew :snippets-check:compileDebugKotlin --stacktrace
+        # Reruns only on a Maven 429 or an unresolved plugin before any task ran (#5584).
+        run: bash .github/scripts/retry-on-429.sh ./gradlew :snippets-check:compileDebugKotlin --stacktrace

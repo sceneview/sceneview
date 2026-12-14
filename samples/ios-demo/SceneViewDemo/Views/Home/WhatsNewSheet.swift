@@ -54,6 +54,8 @@ struct WhatsNewSheet: View {
 /// the list. The stack's own ground is cleared so the sheet keeps its
 /// material (or its Liquid Glass on iOS 26) behind the bar and the list.
 private struct SheetNavigation<Content: View>: View {
+    @Environment(\.dismiss) private var dismiss
+
     let title: String
     @ViewBuilder let content: () -> Content
 
@@ -63,6 +65,17 @@ private struct SheetNavigation<Content: View>: View {
                 .navigationTitle(title)
                 .navigationBarTitleLarge()
                 .navigationContainerBackgroundClear()
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button {
+                            dismiss()
+                        } label: {
+                            Label("Close", systemImage: "xmark")
+                        }
+                        .accessibilityLabel("Close What's new")
+                        .accessibilityIdentifier("whats-new-close")
+                    }
+                }
         }
     }
 }
@@ -79,7 +92,7 @@ enum WhatsNewSheetPhase: Equatable {
     case reopenOnReturn
 
     mutating func open() { self = .open }
-    /// A plain dismissal: swipe down or the scrim.
+    /// A plain dismissal: close button, swipe down or the scrim.
     mutating func dismiss() { if self == .open { self = .closed } }
     mutating func leaveForSample() { self = .reopenOnReturn }
     /// The demo opened from the sheet has closed.

@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **/embed/ honors `?bg=`, and a failed model says so once.** The color reached only the page around the frame: the frame waiting for View in 3D, the loading panel and the 3D background kept the site color. They all take it now, and the text switches to the light or dark theme to stay readable. A model that fails to load shows one clear message instead of two or three on top of each other, on /embed/ and /preview/. In very small iframes the footer stays on one line and the no-model help scrolls instead of running under the footer.

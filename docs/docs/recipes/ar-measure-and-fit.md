@@ -1,7 +1,7 @@
 ---
-redirect: /docs/codelabs/codelab-ar-compose/#step-5-place-a-model
+redirect: /docs/recipes/#tap-to-place-on-a-plane
 ---
 
 # AR distance and clearance
 
-AR placement and hit testing are covered in Step 5 of the AR Compose codelab; use world-space hit positions to calculate distances. Continue to [the guide](/docs/codelabs/codelab-ar-compose/#step-5-place-a-model).
+Tap-to-place shows how to hit-test a plane; the distance between two placements is the length between their hit poses. Continue to [the recipe](/docs/recipes/#tap-to-place-on-a-plane).

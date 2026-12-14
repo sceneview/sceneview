@@ -29,15 +29,13 @@ source by `.claude/scripts/check-sceneview-skill.sh`, and a second copy under
 1. **Skills-only** — zero infrastructure, self-serve, no domain verification. The three
    `SKILL.md` files carry the API contract (`llms.txt` link), recipes, migration guide and
    demo references. Submit this first.
-2. **Skills + MCP** — adds the 32 tools and the inline 3D viewer. Requires a public
-   production URL serving `sceneview-mcp --http`, domain verification and a CSP
-   declaration. The hosted gateway was deleted on 2026-08-31, so this shape waits for an
-   explicit hosting decision; nothing in the package assumes one.
+2. **Skills + MCP** — adds the MCP tools and the inline 3D viewer. The server is hosted at
+   `https://mcp.sceneview.dev/mcp`; the anonymous endpoint omits four tools (see
+   [`mcp/README.md`](../mcp/README.md)). Requires domain verification and a CSP
+   declaration.
 
 Both shapes are compliant with the directory's monetization rule (no selling or promoting
-subscriptions inside the plugin): the plugin contains no purchase or subscription flow. The
-remote surface omits the three tools that need your own third-party credentials, because a
-shared anonymous endpoint cannot hold them. The skills link to Apache-2.0 sources.
+subscriptions inside the plugin): the plugin contains no purchase or subscription flow. The skills link to Apache-2.0 sources.
 
 ## Listing copy (English, as submitted)
 

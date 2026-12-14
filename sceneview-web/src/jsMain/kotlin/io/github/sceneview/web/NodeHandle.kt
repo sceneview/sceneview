@@ -3,6 +3,7 @@ package io.github.sceneview.web
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Scale
+import io.github.sceneview.rendering.SceneNode
 import io.github.sceneview.web.nodes.ModelNode
 import io.github.sceneview.web.nodes.Node
 import io.github.sceneview.web.nodes.centerOrigin
@@ -168,8 +169,17 @@ class NodeHandle internal constructor(
      */
     @JsName("destroy")
     fun destroy() {
+        if (node.isDestroyed) return
+        // Graph removal detaches every descendant, emptying childNodes. Retain
+        // the subtree first so subtype destructors (including SplatNode) run.
+        val subtree = mutableListOf<SceneNode>()
+        fun snapshot(current: SceneNode) {
+            current.childNodes.toList().forEach { snapshot(it) }
+            subtree += current
+        }
+        snapshot(node)
         viewer.removeNodeInternal(node)
-        node.destroy()
+        subtree.forEach { it.destroy() }
         viewer.requestRender()
     }
 }

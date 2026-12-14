@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.util.Log
 import android.widget.Toast
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -242,20 +243,14 @@ object SupportBilling : PurchasesUpdatedListener {
         outcome = null
     }
 
-    /** Debug QA (`--es support_qa thanks`): the thank-you state, without a purchase. */
-    internal fun forceOutcome(value: Outcome) {
-        outcome = value
+    internal val playState by derivedStateOf {
+        PlayDonationState(
+            availability = availability,
+            prices = prices.mapValues { (_, details) -> details.oneTimePurchaseOfferDetails?.formattedPrice },
+            outcome = outcome,
+            inFlight = inFlight,
+        )
     }
-
-    /**
-     * Debug QA (`--es support_qa ready`): sample prices shown as if Play had answered, so the
-     * purchase layout can be captured on a build Play has no products for. A tap still goes
-     * through [buy], which finds no product and does nothing.
-     */
-    internal var qaPrices: Map<String, String>? = null
-
-    /** Debug QA (`--es support_qa unavailable`), independent of Play's connection. */
-    internal var qaUnavailable: Boolean = false
 
     private const val CONNECT_ATTEMPTS = 3
     private const val FIRST_RETRY_MILLIS = 1_000L

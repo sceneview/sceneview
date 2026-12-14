@@ -31,12 +31,6 @@ internal class SupportPromptAnalyticsSession(
         storeOpened = true
     }
 
-    /** An outbound contribution action carries the same source as the Play sheet. */
-    fun openCollective() {
-        if (!shown || closed) return
-        close(SupportResult.OpenCollective)
-    }
-
     /** An explicit answer wins over an earlier visit to the Play sheet. */
     fun close(result: SupportResult? = null) {
         if (!shown || closed) return

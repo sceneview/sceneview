@@ -98,6 +98,59 @@ final class RerunSessionStoreTests: XCTestCase {
 
     // MARK: Scan file
 
+    private var tinyScan: RerunCapturePack {
+        .init(manifest: Data([1]), log: Data([2, 3]), media: Data([4, 5, 6]))
+    }
+
+    private var tinyScanFiles: [(path: String, data: Data)] {
+        [(RerunCapturePack.manifestFileName, tinyScan.manifest),
+         (RerunCapturePack.logFileName, tinyScan.log),
+         (RerunCapturePack.mediaFileName, tinyScan.media)]
+    }
+
+    func testScanArchiveBudgetAppliesBeforeMaterializationAndSkipsExtraPayloads() throws {
+        let standard = RerunScanFile.data(for: tinyScan)
+        XCTAssertEqual(try RerunScanFile.capture(from: standard, maxTotalBytes: 6), tinyScan)
+        XCTAssertThrowsError(try RerunScanFile.capture(from: standard, maxTotalBytes: 5))
+
+        let extended = RerunUSDZWriter.Archive.write(tinyScanFiles + [("unused.bin", Data(count: 64))])
+        let paths = Set(tinyScanFiles.map(\.path))
+        let descriptors = try RerunUSDZWriter.Archive.descriptors(extended, model: "scan", retaining: paths, maxTotalBytes: 6)
+        // Materialization only receives these ranges: none of unused.bin's bytes is copied.
+        XCTAssertEqual(descriptors.map(\.path), tinyScanFiles.map(\.path))
+        XCTAssertEqual(descriptors.reduce(0) { $0 + $1.range.count }, 6)
+        XCTAssertEqual(try RerunScanFile.capture(from: extended, maxTotalBytes: 6), tinyScan)
+        // Generic USDZ reading still keeps all resources and budgets their combined sizes.
+        XCTAssertEqual(try RerunUSDZWriter.Archive.read(extended, model: "model").count, 4)
+        XCTAssertThrowsError(try RerunUSDZWriter.Archive.read(extended, model: "model", maxTotalBytes: 6))
+    }
+
+    func testScanArchiveRequiresExactlyOneOfEachRecorderFile() {
+        for file in tinyScanFiles {
+            let duplicate = RerunUSDZWriter.Archive.write(tinyScanFiles + [file])
+            XCTAssertThrowsError(try RerunScanFile.capture(from: duplicate, maxTotalBytes: 100)) {
+                XCTAssertEqual($0 as? RerunScanFile.Failure, .notAScan)
+            }
+            let missing = RerunUSDZWriter.Archive.write(tinyScanFiles.filter { $0.path != file.path })
+            XCTAssertThrowsError(try RerunScanFile.capture(from: missing))
+        }
+    }
+
+    func testArchiveRejectsOverlappingDescriptorsBeforeAnyPayloadIsMaterialized() throws {
+        var zip = RerunScanFile.data(for: tinyScan)
+        func word(_ at: Int) -> Int {
+            (0..<4).reduce(0) { $0 | Int(zip[at + $1]) << (8 * $1) }
+        }
+        let central = word(zip.count - 22 + 16)
+        let second = central + 46 + RerunCapturePack.manifestFileName.utf8.count
+        let firstLocal = word(central + 42)
+        // Point the second central entry at the first entry's payload, with its own size.
+        for byte in 0..<4 { zip[second + 42 + byte] = UInt8((firstLocal >> (8 * byte)) & 0xFF) }
+        // Even the descriptor-only phase fails: payload materialization cannot begin.
+        XCTAssertThrowsError(try RerunUSDZWriter.Archive.descriptors(zip, model: "scan", maxTotalBytes: 100))
+        XCTAssertThrowsError(try RerunScanFile.capture(from: zip, maxTotalBytes: 100))
+    }
+
     func testScanFileRoundTripsAndImportsAsASession() throws {
         let store = RerunSessionStore(root: root)
         let capture = try showcaseCapture()

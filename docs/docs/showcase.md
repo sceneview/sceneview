@@ -1,3 +1,7 @@
+---
+description: "Why SceneView for 3D and AR on Android: composable nodes, Filament rendering, ARCore integration and AI tooling, with the code for a model viewer and AR placement."
+---
+
 # Why SceneView
 
 SceneView is an open-source Compose-native 3D and AR library for Kotlin.
@@ -52,7 +56,7 @@ IO-to-main-thread transition automatically. You never think about it.
 
 ### Gesture handling built in
 
-`ModelNode` supports pinch-to-scale, drag-to-rotate, and two-finger-rotate out of the box.
+`ModelNode` supports pinch-to-scale and two-finger-rotate when `isEditable = true` (plus drag-to-move with `apply = { isPositionEditable = true }`).
 The camera orbits on drag, zooms on pinch and pans with two fingers by default, with no code.
 Pass `cameraManipulator = rememberCameraManipulator(…)` only to change its settings, or `null` to turn it off.
 
@@ -65,8 +69,8 @@ visionOS), Flutter and React Native are end of life at 4.68.0, with no new relea
 ### AI-assisted development
 
 SceneView ships with an MCP server (`sceneview-mcp`) and a machine-readable `llms.txt` API
-reference. Whichever assistant you use, it has the current API — no hallucinated
-methods, no outdated patterns.
+reference. Assistants that use them work from the current API, and the server's
+`validate_code` tool flags outdated patterns before you run the code.
 
 ---
 
@@ -89,14 +93,13 @@ methods, no outdated patterns.
 
 ## Production rendering — Google Filament
 
-Built on [Filament](https://github.com/google/filament), the same physically-based
-rendering engine used inside Google Search and Google Play Store.
+Built on [Filament](https://github.com/google/filament), Google's open-source
+physically-based rendering engine.
 
 - Physically-based rendering (PBR) with metallic/roughness workflow
 - HDR environment lighting (IBL) from `.hdr` and `.ktx` files
 - Dynamic shadows, reflections, ambient occlusion
 - Post-processing: bloom, depth-of-field, SSAO, fog
-- 60fps on mid-range devices
 
 ---
 
@@ -140,7 +143,7 @@ ARSceneView(
 
 ## Real-world use cases
 
-### E-commerce: product viewer in 10 lines
+### E-commerce: a product viewer
 
 Replace a static `Image()` with a `SceneView {}` on your product detail page:
 
@@ -172,7 +175,7 @@ by standard Compose sliders, buttons, and state.
 ### Data visualization
 
 3D bar charts, globes, network graphs. The data is Compose `State` — update it and
-the visualization reacts instantly.
+the visualization updates with it.
 
 ### Social & communication
 
@@ -181,16 +184,14 @@ attach 3D objects to landmarks. Front-camera AR.
 
 ---
 
-## The numbers
+## At a glance
 
 | Metric | Value |
 |---|---|
-| **Node types** | Composable scene nodes |
-| **Rendering** | Google Filament — PBR, 60fps mobile |
-| **AR backend** | ARCore — latest features |
+| **Rendering** | Google Filament — PBR |
+| **AR backend** | ARCore |
 | **Platforms** | Android (stable); Android TV, web and desktop (alpha) |
 | **Setup** | 1 Gradle line, 0 XML |
 | **Model viewer** | 6 lines of Kotlin (above) |
-| **AR placement** | ~15 lines of Kotlin |
-| **APK size impact** | ~5 MB |
+| **AR placement** | About 20 lines of Kotlin (above) |
 | **License** | Apache 2.0 |

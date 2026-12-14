@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
@@ -38,21 +40,14 @@ object LightingStage {
 
     // ── Geometry ─────────────────────────────────────────────────────────────────────────────
 
-    /** Graphite clearcoat shows the changes to each light rig. */
-    const val HERO_MODEL: String = "models/khronos_car_concept.glb"
-    const val HERO_YAW_DEGREES: Float = 150f
+    /** The casting registry supplies the subject for every light rig. */
+    val HERO_MODEL: String = DemoSubjects.lighting.assetPath
+    // GLB Glass Face / Watch Face lie on +Z; share Variants' dial-facing presentation.
+    val HERO_YAW_DEGREES: Float = DemoSubjects.lighting.presentationYawDegrees
     const val HERO_UNITS: Float = 1f
 
-    /** Where the hero's base stands: on the floor, 1 mm above [FLOOR_TOP]'s slab top. */
-    const val HERO_BASE_Y: Float = -(HERO_UNITS / 2f)
-
-    /**
-     * Top surface of the floor. The hero is normalised to [HERO_UNITS] and stands base-down at
-     * [HERO_BASE_Y] = `-HERO_UNITS / 2`; the floor is 1 mm below that: the feet rest on it
-     * without their soles z-fighting the slab. It was 1 cm, which at the chair's 0.5 / 1.06
-     * scale is 2 cm of real air under each foot, visible at the low orbit (#5363 review).
-     */
-    const val FLOOR_TOP: Float = -(HERO_UNITS / 2f) - 0.001f
+    /** Fixed rig floor. The loaded hero's bounds determine its centre, 1 mm above this face. */
+    const val FLOOR_TOP: Float = -0.501f
 
     /** Floor slab thickness. Thin, but a solid so it casts and receives like anything else. */
     const val FLOOR_THICKNESS: Float = 0.04f
@@ -145,8 +140,6 @@ object LightingStage {
      * a 4 m ground would push the camera so far back the helmet became a speck.
      */
     const val SUBJECT_EXTENT_X: Float = (PROBE_OFFSET_X + PROBE_RADIUS) * 2f
-    const val SUBJECT_EXTENT_Y: Float = HERO_UNITS
-    const val SUBJECT_EXTENT_Z: Float = HERO_UNITS
 
     /**
      * Camera elevation above the stage centre.
@@ -187,7 +180,7 @@ object LightingStage {
      * [io.github.sceneview.demo.rememberHeroOrbitCameraManipulator]'s user-drag clamp (#3794).
      *
      * The clamp's own default (`179°`) only keeps the eye off the orbit pole, which does nothing
-     * here: [FLOOR_TOP] sits only `[HERO_UNITS] / 2` below the orbit target, so an upward drag
+     * here: [FLOOR_TOP] sits close below the bounds-derived orbit target, so an upward drag
      * reached it at a polar angle barely past 90° — nowhere near the pole. Below that angle the
      * camera looked at the floor slab from underneath: an unbroken grey-blue fill with the
      * helmet, the floor and the sky all gone (#3794's captures).
@@ -197,14 +190,14 @@ object LightingStage {
      * because the idle orbit also lifts the eye by [orbitHeight], and a drag starting from that
      * pose keeps its distance to the pivot, not its height.
      */
-    fun maxOrbitPolarDegrees(radius: Float): Float {
+    fun maxOrbitPolarDegrees(radius: Float, targetY: Float = 0f): Float {
         val sphereDistance = radius / cos(ORBIT_ELEVATION_DEGREES.toRadians())
         // A non-positive or non-finite radius has no orbit sphere to clamp against; fall back to
         // the clamp's own default rather than dividing by it.
         if (!sphereDistance.isFinite() || sphereDistance <= 0f) {
             return io.github.sceneview.demo.DEFAULT_MAX_ORBIT_POLAR_DEGREES
         }
-        val minEyeY = FLOOR_TOP + ORBIT_FLOOR_CLEARANCE
+        val minEyeY = FLOOR_TOP + ORBIT_FLOOR_CLEARANCE - targetY
         val cosPolar = (minEyeY / sphereDistance).coerceIn(-1f, 1f)
         return Math.toDegrees(acos(cosPolar).toDouble()).toFloat()
     }
@@ -213,7 +206,8 @@ object LightingStage {
     const val ORBIT_DURATION_MILLIS: Int = 26_000
 
     /** Yaw the idle orbit freezes at in QA mode, so captures are comparable run to run. */
-    const val STATIC_YAW: Float = 32f
+    // With the subject at -30 degrees, +Z gives the QA shot a 30-degree view of the dial.
+    const val STATIC_YAW: Float = 0f
 
     // ── Three-point rig ──────────────────────────────────────────────────────────────────────
 
@@ -296,7 +290,7 @@ object LightingStage {
      */
     data class EnvironmentOption(
         val id: String,
-        val label: String,
+        @androidx.annotation.StringRes val label: Int,
         val file: String,
         val swatchTop: Color,
         val swatchBottom: Color,
@@ -306,35 +300,35 @@ object LightingStage {
     val environments: List<EnvironmentOption> = listOf(
         EnvironmentOption(
             id = "studio",
-            label = "Studio",
-            file = "environments/studio_2k.hdr",
+            label = R.string.demo_materials_env_studio,
+            file = DemoSubjects.lighting.environmentPath(),
             swatchTop = Color(0xFFF2EFE8),
             swatchBottom = Color(0xFF6E6A63),
         ),
         EnvironmentOption(
             id = "studio-warm",
-            label = "Warm studio",
-            file = "environments/studio_warm_2k.hdr",
+            label = R.string.ui_warm_studio,
+            file = requireNotNull(DemoSubjects.lighting.environment?.alternate),
             swatchTop = Color(0xFFFFE7C2),
             swatchBottom = Color(0xFF4A3B2C),
         ),
         EnvironmentOption(
             id = "cloudy",
-            label = "Overcast",
+            label = R.string.ui_overcast,
             file = "environments/outdoor_cloudy_2k.hdr",
             swatchTop = Color(0xFFD6DEE8),
             swatchBottom = Color(0xFF7C8794),
         ),
         EnvironmentOption(
             id = "garden",
-            label = "Garden",
+            label = R.string.ui_garden,
             file = "environments/chinese_garden_2k.hdr",
             swatchTop = Color(0xFFBFD4C4),
             swatchBottom = Color(0xFF4A5A46),
         ),
         EnvironmentOption(
             id = "sunset",
-            label = "Sunset",
+            label = R.string.demo_materials_env_sunset,
             // A real sunset (#4052). `sunset_2k.hdr` is an overcast seascape despite its name.
             file = "environments/sky_on_fire_2k.hdr",
             swatchTop = Color(0xFFFFB874),
@@ -342,22 +336,23 @@ object LightingStage {
         ),
         EnvironmentOption(
             id = "rooftop-night",
-            label = "Rooftop",
+            label = R.string.ui_rooftop,
             file = "environments/rooftop_night_2k.hdr",
             swatchTop = Color(0xFF3C4A6B),
             swatchBottom = Color(0xFF14171F),
         ),
         EnvironmentOption(
             id = "night-sky",
-            label = "Night sky",
+            label = R.string.ui_night_sky_2,
             file = "environments/night_sky_2k.hdr",
             swatchTop = Color(0xFF1B2340),
             swatchBottom = Color(0xFF0B0F16),
         ),
     )
 
-    /** The environment both demos open on — neutral, bright, and flattering to a metal helmet. */
-    val defaultEnvironment: EnvironmentOption get() = environments.first()
+    /** The casting registry supplies the opening light; all swatches remain selectable. */
+    val defaultEnvironment: EnvironmentOption
+        get() = environments.first { it.file == DemoSubjects.lighting.environmentPath() }
 
     /**
      * The tone the far floor fades into under the photograph [file], when that photograph is
@@ -388,14 +383,14 @@ object LightingStage {
     }
 
     /** Short name of the period an hour falls in — the Sun rig's live readout. */
-    fun periodLabel(hour: Float): String = when {
-        hour < NIGHT_END_HOUR -> "Night"
-        hour < GOLDEN_MORNING_END_HOUR -> "Sunrise"
-        hour < 11f -> "Morning"
-        hour < 14f -> "Midday"
-        hour < GOLDEN_EVENING_START_HOUR -> "Afternoon"
-        hour < NIGHT_START_HOUR -> "Golden hour"
-        else -> "Night"
+    fun periodLabel(hour: Float, strings: DemoStrings): String = when {
+        hour < NIGHT_END_HOUR -> strings.get(R.string.demo_materials_env_night)
+        hour < GOLDEN_MORNING_END_HOUR -> strings.get(R.string.ui_sunrise)
+        hour < 11f -> strings.get(R.string.ui_morning)
+        hour < 14f -> strings.get(R.string.ui_midday)
+        hour < GOLDEN_EVENING_START_HOUR -> strings.get(R.string.ui_afternoon)
+        hour < NIGHT_START_HOUR -> strings.get(R.string.ui_golden_hour)
+        else -> strings.get(R.string.demo_materials_env_night)
     }
 
     /**
@@ -521,7 +516,7 @@ object LightingStage {
 
     /** A key-light colour, as both the UI swatch and the linear RGB Filament is given. */
     data class LightColor(
-        val label: String,
+        @androidx.annotation.StringRes val label: Int,
         val swatch: Color,
         val r: Float,
         val g: Float,
@@ -534,21 +529,21 @@ object LightingStage {
      * a linear colour, and the swatch beside it is the sRGB the user sees.
      */
     val keyColors: List<LightColor> = listOf(
-        LightColor("Neutral", Color(0xFFFFF6E8), 1f, 0.97f, 0.92f),
-        LightColor("Tungsten", Color(0xFFFFC169), 1f, 0.78f, 0.45f),
-        LightColor("Daylight", Color(0xFFCFE0FF), 0.72f, 0.83f, 1f),
-        LightColor("Magenta", Color(0xFFFF8FD0), 1f, 0.48f, 0.78f),
+        LightColor(R.string.ui_neutral, Color(0xFFFFF6E8), 1f, 0.97f, 0.92f),
+        LightColor(R.string.ui_tungsten, Color(0xFFFFC169), 1f, 0.78f, 0.45f),
+        LightColor(R.string.ui_daylight, Color(0xFFCFE0FF), 0.72f, 0.83f, 1f),
+        LightColor(R.string.ui_magenta, Color(0xFFFF8FD0), 1f, 0.48f, 0.78f),
     )
 
     // ── Fog presets ──────────────────────────────────────────────────────────────────────────
 
     /** A fog colour preset for the Frame section. */
-    data class FogColor(val label: String, val color: Color)
+    data class FogColor(@androidx.annotation.StringRes val label: Int, val color: Color)
 
     val fogColors: List<FogColor> = listOf(
-        FogColor("Mist", Color(0xFFCCDDFF)),
-        FogColor("Warm haze", Color(0xFFFFDDAA)),
-        FogColor("Smoke", Color(0xFF8A8F98)),
+        FogColor(R.string.ui_mist, Color(0xFFCCDDFF)),
+        FogColor(R.string.ui_warm_haze, Color(0xFFFFDDAA)),
+        FogColor(R.string.ui_smoke, Color(0xFF8A8F98)),
     )
 
     // ── Intensities ──────────────────────────────────────────────────────────────────────────

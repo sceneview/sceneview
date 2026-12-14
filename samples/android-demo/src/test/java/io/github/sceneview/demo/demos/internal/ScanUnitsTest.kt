@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos.internal
+import io.github.sceneview.demo.demos.internal.englishScanAreaCopy
+
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -72,8 +74,8 @@ class ScanUnitsTest {
     @Test
     fun `floor covered in metres rounds as the live map does`() {
         listOf(0.375f, 7.5f, 9.97f, 38.2f).forEach { m2 ->
-            assertEquals(ScanAreaCopy.area(m2), scanFloorArea(m2, Locale.UK))
-            assertEquals(ScanAreaCopy.area(m2).replace('.', ','), scanFloorArea(m2, Locale.FRANCE))
+            assertEquals(englishScanAreaCopy.area(m2), scanFloorArea(m2, Locale.UK))
+            assertEquals(englishScanAreaCopy.area(m2).replace('.', ','), scanFloorArea(m2, Locale.FRANCE))
         }
     }
 

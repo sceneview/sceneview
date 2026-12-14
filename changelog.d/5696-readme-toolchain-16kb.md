@@ -1,0 +1,2 @@
+<!-- category: Docs -->
+- **A toolchain matrix, up front, instead of one fallback.** README, `llms.txt` and the quickstart now say which release builds on which toolchain: the current release on compileSdk 37 / AGP 9.4+ / Kotlin 2.3+, `4.34.0` on compileSdk 36 / AGP 8.9+ / Kotlin 2.3, `4.18.0` on Kotlin 2.2, JVM target 21 everywhere. They also list the three build errors that mean "pick another row", the opaque Kotlin `source must not be null` crash first. Every row is built in CI (#5698). 2.2.1 and older are not a fallback: not 16 KB aligned.

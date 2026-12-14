@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import android.content.Context
 import android.graphics.Bitmap
@@ -305,7 +307,7 @@ class RescanGuideTest {
         assertArrayEquals(bedroom.log, kept.log)
         assertArrayEquals(bedroom.media, kept.media)
         assertTrue(kept.open() != null)
-        assertTrue(ScanCopy.rescanRefusedDetail(first.why).startsWith("This part didn't line up with your scan: "))
+        assertTrue(englishScanCopy.rescanRefusedDetail(first.why).startsWith("This part didn't line up with your scan: "))
     }
 
     @Test
@@ -338,10 +340,10 @@ class RescanGuideTest {
             }
         }
         step()
-        composeRule.onNodeWithText(ScanCopy.RESCAN_REFUSED_TITLE).assertExists()
-        composeRule.onNodeWithText(ScanCopy.rescanRefusedDetail(why)).assertExists()
-        composeRule.onNodeWithText(ScanCopy.TRY_AGAIN).assertDoesNotExist()
-        composeRule.onNodeWithTag(SCAN_SAVE_RETRY_TAG).assertTextEquals(ScanCopy.SAVE_SEPARATE).performClick()
+        composeRule.onNodeWithText(englishScanCopy.RESCAN_REFUSED_TITLE).assertExists()
+        composeRule.onNodeWithText(englishScanCopy.rescanRefusedDetail(why)).assertExists()
+        composeRule.onNodeWithText(englishScanCopy.TRY_AGAIN).assertDoesNotExist()
+        composeRule.onNodeWithTag(SCAN_SAVE_RETRY_TAG).assertTextEquals(englishScanCopy.SAVE_SEPARATE).performClick()
         assertEquals(1, separate)
         save(composeRule.onRoot().captureToImage().asAndroidBitmap(), "rescan-refused-card-${if (dark) "dark" else "light"}")
     }

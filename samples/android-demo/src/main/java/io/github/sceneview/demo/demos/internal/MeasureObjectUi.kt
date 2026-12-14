@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import androidx.compose.ui.res.stringResource
+import io.github.sceneview.demo.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -28,7 +30,11 @@ import androidx.compose.ui.unit.dp
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-internal const val OBJECT_MEASURE_UNCERTAINTY = "Beta · approximate — accuracy not calibrated"
+private fun ObjectDimension.label(strings: io.github.sceneview.demo.common.DemoStrings): String = strings.get(when (this) {
+    ObjectDimension.Length -> R.string.object_dimension_length
+    ObjectDimension.Width -> R.string.object_dimension_width
+    ObjectDimension.Height -> R.string.object_dimension_height
+})
 
 internal fun objectMeasureNumber(value: ObjectMeasureValue?): String = value?.let {
     BigDecimal.valueOf(it.millimeters).setScale(1, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
@@ -37,11 +43,11 @@ internal fun objectMeasureNumber(value: ObjectMeasureValue?): String = value?.le
 internal fun objectMeasureChip(axis: ObjectDimension, value: ObjectMeasureValue?): String =
     "${axis.symbol}: ${objectMeasureNumber(value)}" + if (value != null) " mm" else ""
 
-internal fun objectMeasureStatus(axis: ObjectDimension, value: ObjectMeasureValue): String =
-    "${axis.name} " + when (value.provenance) {
-        ObjectMeasureProvenance.Manual -> "entered manually"
-        ObjectMeasureProvenance.Measured -> "captured"
-    } + ". Continue, correct or repeat."
+internal fun objectMeasureStatus(strings: io.github.sceneview.demo.common.DemoStrings, axis: ObjectDimension, value: ObjectMeasureValue): String =
+    strings.get(when (value.provenance) {
+        ObjectMeasureProvenance.Manual -> R.string.object_dimension_manual
+        ObjectMeasureProvenance.Measured -> R.string.object_dimension_measured
+    }, axis.label(strings))
 
 internal fun objectMeasureInputError(input: String, edited: Boolean): Boolean =
     edited && parseObjectMillimeters(input) == null
@@ -53,6 +59,7 @@ internal fun <P> MeasureObjectCard(
     message: String?,
     onChange: (ObjectMeasure<P>) -> Unit,
 ) {
+    val strings = io.github.sceneview.demo.common.demoStrings()
     var editing by remember { mutableStateOf<ObjectDimension?>(null) }
     val maxCardHeight = if (measure.stage == ObjectMeasureStage.Review) 280.dp else
         (LocalConfiguration.current.screenHeightDp / 2 - 120).coerceIn(96, 280).dp
@@ -67,19 +74,19 @@ internal fun <P> MeasureObjectCard(
         ) {
             Text(
                 when (measure.stage) {
-                    ObjectMeasureStage.Prepare -> "Prepare object measurement"
-                    ObjectMeasureStage.Capture -> "Capture ${measure.selected.name.lowercase()} · ${measure.selected.ordinal + 1} of 3"
-                    ObjectMeasureStage.Review -> "Review · L × W × H"
+                    ObjectMeasureStage.Prepare -> stringResource(R.string.ui_prepare_object_measurement)
+                    ObjectMeasureStage.Capture -> stringResource(R.string.ui_capture_1_s_2_s_of_3 , measure.selected.label(strings).lowercase(), measure.selected.ordinal + 1)
+                    ObjectMeasureStage.Review -> stringResource(R.string.ui_review_l_w_h)
                 },
                 style = MaterialTheme.typography.titleMedium,
             )
-            Text(OBJECT_MEASURE_UNCERTAINTY, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.object_measure_uncertainty), style = MaterialTheme.typography.bodySmall)
             message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             when (measure.stage) {
                 ObjectMeasureStage.Prepare -> {
-                    Text("Hold the phone 50–60 cm from the object and move slightly sideways. Keep the object still.")
-                    Text("Aim at two ends of each dimension on the object. Change your viewpoint for height; avoid the table and cables.", style = MaterialTheme.typography.bodySmall)
-                    if (!depthSupported) Text("Depth is not available yet. You can enter dimensions manually.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.ui_hold_the_phone_50_60_cm_from_the_object_and_move_slightly_sideway))
+                    Text(stringResource(R.string.ui_aim_at_two_ends_of_each_dimension_on_the_object_change_your_viewp), style = MaterialTheme.typography.bodySmall)
+                    if (!depthSupported) Text(stringResource(R.string.ui_depth_is_not_available_yet_you_can_enter_dimensions_manually), style = MaterialTheme.typography.bodySmall)
                 }
                 ObjectMeasureStage.Capture -> {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -91,14 +98,14 @@ internal fun <P> MeasureObjectCard(
                     }
                     val dimension = measure.dimension()
                     Text(
-                        if (dimension.value != null) objectMeasureStatus(measure.selected, dimension.value)
-                        else "Aim at endpoint ${dimension.endpoints.size + 1} of 2 on the object, then tap Capture.",
+                        if (dimension.value != null) objectMeasureStatus(strings, measure.selected, dimension.value)
+                        else stringResource(R.string.ui_aim_at_endpoint_1_s_of_2_on_the_object_then_tap_capture , dimension.endpoints.size + 1),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Row {
-                        TextButton(onClick = { onChange(measure.undo()) }, enabled = dimension.endpoints.isNotEmpty() || dimension.value != null) { Text("Undo") }
-                        TextButton(onClick = { onChange(measure.repeat(measure.selected)) }) { Text("Repeat") }
-                        TextButton(onClick = { editing = measure.selected }) { Text("Edit mm") }
+                        TextButton(onClick = { onChange(measure.undo()) }, enabled = dimension.endpoints.isNotEmpty() || dimension.value != null) { Text(stringResource(R.string.demo_ar_measure_action_undo)) }
+                        TextButton(onClick = { onChange(measure.repeat(measure.selected)) }) { Text(stringResource(R.string.ui_repeat)) }
+                        TextButton(onClick = { editing = measure.selected }) { Text(stringResource(R.string.ui_edit_mm)) }
                     }
                 }
                 ObjectMeasureStage.Review -> {
@@ -110,9 +117,9 @@ internal fun <P> MeasureObjectCard(
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             val value = measure.dimension(axis).value
                             TextButton(onClick = { editing = axis }, modifier = Modifier.weight(1f)) {
-                                Text("${axis.name}: ${objectMeasureNumber(value)} mm" + if (value?.provenance == ObjectMeasureProvenance.Manual) " · manual" else "", color = MaterialTheme.colorScheme.onSurface)
+                                Text(stringResource(R.string.ui_1_s_2_s_mm , axis.label(strings), objectMeasureNumber(value)) + if (value?.provenance == ObjectMeasureProvenance.Manual) stringResource(R.string.ui_manual) else "", color = MaterialTheme.colorScheme.onSurface)
                             }
-                            TextButton(onClick = { onChange(measure.repeat(axis)) }) { Text("Repeat") }
+                            TextButton(onClick = { onChange(measure.repeat(axis)) }) { Text(stringResource(R.string.ui_repeat)) }
                         }
                     }
                 }
@@ -126,20 +133,20 @@ internal fun <P> MeasureObjectCard(
         val inputError = objectMeasureInputError(input, edited)
         AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text("${axis.name} in millimeters") },
+            title = { Text(stringResource(R.string.ui_1_s_in_millimeters , axis.label(strings))) },
             text = {
                 OutlinedTextField(
                     value = input, onValueChange = { input = it; edited = true }, singleLine = true,
-                    label = { Text("Millimeters") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    label = { Text(stringResource(R.string.ui_millimeters)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = inputError,
-                    supportingText = { Text(if (inputError) "Enter a number above 0." else "Saved as manual.") },
+                    supportingText = { Text(if (inputError) stringResource(R.string.ui_enter_a_number_above_0) else stringResource(R.string.ui_saved_as_manual)) },
                 )
             },
             confirmButton = { TextButton(enabled = parsed != null, onClick = {
                 parsed?.let { onChange(measure.correct(axis, it)) }
                 editing = null
-            }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { editing = null }) { Text("Cancel") } },
+            }) { Text(stringResource(R.string.scan_result_rename_save)) } },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.hd_pack_dialog_cancel)) } },
         )
     }
 }
@@ -154,11 +161,11 @@ internal fun <P> MeasureObjectButton(measure: ObjectMeasure<P>, onChange: (Objec
         }
     }, modifier = Modifier.padding(top = 12.dp)) {
         Text(when (measure.stage) {
-            ObjectMeasureStage.Prepare -> "Start capture"
+            ObjectMeasureStage.Prepare -> stringResource(R.string.ui_start_capture)
             ObjectMeasureStage.Capture -> if (measure.dimension().value != null) {
-                if (measure.complete) "Review dimensions" else "Next dimension"
-            } else "Capture endpoint ${measure.dimension().endpoints.size + 1}"
-            ObjectMeasureStage.Review -> "New object"
+                if (measure.complete) stringResource(R.string.ui_review_dimensions) else stringResource(R.string.ui_next_dimension)
+            } else stringResource(R.string.ui_capture_endpoint_1_s , measure.dimension().endpoints.size + 1)
+            ObjectMeasureStage.Review -> stringResource(R.string.ui_new_object)
         })
     }
 }

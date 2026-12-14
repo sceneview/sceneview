@@ -275,7 +275,7 @@ Stream an ARCore or ARKit session to the [Rerun](https://rerun.io) viewer for sc
 ### Two modes
 
 - **Live (default)** — sidecar spawns the Rerun viewer, you debug interactively.
-- **Save & share** — sidecar writes a `.rrd` file. Drop it onto https://sceneview.github.io/rerun/ to view in-place, or host it at an https address that allows cross-origin requests (CORS) and open `https://sceneview.github.io/rerun/?url=<encoded>` to share with remote teammates — step 4 of *Save & share flow* below says which hosts do. Lets you attach a fully-replayable session to a bug report.
+- **Save & share** — sidecar writes a `.rrd` file. Drop it onto https://sceneview.dev/rerun/ to view in-place, or host it at an https address that allows cross-origin requests (CORS) and open `https://sceneview.dev/rerun/?url=<encoded>` to share with remote teammates — step 4 of *Save & share flow* below says which hosts do. Lets you attach a fully-replayable session to a bug report.
 
 The Android demo's 3D Scan screen (`ar-rerun`) also draws the session **on the phone, with no computer**: a second `SceneView` on the same `Engine` (`SurfaceType.TextureSurface`, `isOpaque = true`, a custom `CameraGestureDetector.CameraManipulator`) shows the camera trail, the live frustum, the feature-point map, the planes and the anchors from a free orbit camera, with a timeline to scrub the session. It is demo code, not SDK API — `samples/android-demo/.../demos/ArDebugView.kt` is the pattern to copy for a second 3D view over an `ARSceneView`.
 
@@ -291,7 +291,7 @@ Its export sheet also writes a recorded session to a `.rrd` with no sidecar and 
                                                                               │
                                                                        upload to R2/etc
                                                                               │
-                                                              https://sceneview.github.io/rerun/
+                                                              https://sceneview.dev/rerun/
 ```
 
 Same wire format on Android and iOS. A single sidecar handles both platforms.
@@ -300,8 +300,8 @@ Same wire format on Android and iOS. A single sidecar handles both platforms.
 
 1. Run sidecar in save mode: `python rerun-bridge.py --save`
 2. In the app, tap **Save & Share** while streaming. The bridge sends a `{"type":"control","cmd":"save_now"}` line; the sidecar flushes a `.rrd` and replies with `{"type":"control","ack":"saved","path":"…","events":N}`.
-3. Open https://sceneview.github.io/rerun/ — when no session is loaded the page shows a drop-zone (drag the `.rrd` onto it to render in-place) and a QR code that opens the 3D Scan demo (`ar-rerun`) on a phone for users who don't have one to start from.
-4. To share with a remote teammate, host the `.rrd` at a public https address and send them `https://sceneview.github.io/rerun/?url=<encoded-public-url>`. The page downloads the file from the visitor's browser, so the link has to end in `.rrd` and its host has to allow cross-origin requests (CORS). A file in a public GitHub repository does, through its `raw.githubusercontent.com` link, and so does GitHub Pages; a GitHub release asset does not: GitHub sends no CORS header for it (checked 2026-10-13). A Cloudflare R2 or S3 bucket does once it has a CORS rule that allows `https://sceneview.github.io`. When the page cannot read the file, it says so on screen, with the likely causes.
+3. Open https://sceneview.dev/rerun/ — when no session is loaded the page shows a drop-zone (drag the `.rrd` onto it to render in-place) and a QR code that opens the 3D Scan demo (`ar-rerun`) on a phone for users who don't have one to start from.
+4. To share with a remote teammate, host the `.rrd` at a public https address and send them `https://sceneview.dev/rerun/?url=<encoded-public-url>`. The page downloads the file from the visitor's browser, so the link has to end in `.rrd` and its host has to allow cross-origin requests (CORS). A file in a public GitHub repository does, through its `raw.githubusercontent.com` link, and so does GitHub Pages; a GitHub release asset does not: GitHub sends no CORS header for it (checked 2026-10-13). A Cloudflare R2 or S3 bucket does once it has a CORS rule that allows `https://sceneview.dev`. When the page cannot read the file, it says so on screen, with the likely causes.
 
 The Kotlin API surface for step 2:
 

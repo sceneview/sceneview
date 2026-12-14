@@ -70,6 +70,14 @@ final class RerunPLYGLBWriterTests: XCTestCase {
 
     // MARK: GLB container
 
+    func testGLBRejectsNonfiniteJSONWithAnExportError() {
+        var scene = Self.scene()
+        scene.keyframes[0].time = .infinity
+        XCTAssertThrowsError(try RerunGLBWriter.data(for: scene)) {
+            XCTAssertEqual($0 as? RerunGLBWriter.Failure, .invalidJSON)
+        }
+    }
+
     func testGLBContainerIsWellFormed() throws {
         let data = try RerunGLBWriter.data(for: Self.scene())
         XCTAssertEqual(Self.word(data, 0), 0x4654_6C67)

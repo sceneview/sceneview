@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import android.graphics.Bitmap
 import android.os.Handler
 import android.util.Log
@@ -794,7 +795,7 @@ internal fun MeasureListSheet(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    "${i + 1}",
+                                    stringResource(R.string.demo_ar_collaborative_stool , i + 1),
                                     style = Type.label.copy(fontFeatureSettings = "tnum"),
                                     color = MeasureInk.text,
                                 )

@@ -49,8 +49,32 @@ final class AnimationControllerTests: XCTestCase {
 
     func testPlayByIndexReturnsFalseWhenOutOfBounds() {
         let controller = AnimationController(entity: ModelEntity())
-        let result = controller.play(at: 0)
-        XCTAssertFalse(result)
+        for index in [Int.min, -1, controller.animationCount, Int.max] {
+            XCTAssertFalse(controller.play(at: index))
+            XCTAssertEqual(controller.state, .idle)
+        }
+    }
+
+    func testInvalidIndicesPreserveCurrentPlaybackState() throws {
+        let animation = try AnimationResource.generate(with: FromToByAnimation<Transform>(
+            name: "Move", from: .identity,
+            to: Transform(translation: SIMD3<Float>(1, 0, 0)), bindTarget: .transform
+        ))
+        let entity = ModelEntity()
+        entity.components.set(AnimationLibraryComponent(animations: ["Move": animation]))
+        let controller = AnimationController(entity: entity)
+        XCTAssertEqual(controller.animationCount, 1)
+        XCTAssertTrue(controller.play(at: 0))
+        controller.pause()
+        var stateChanges = 0
+        controller.onStateChanged { _ in stateChanges += 1 }
+
+        for index in [Int.min, -1, controller.animationCount, Int.max] {
+            XCTAssertFalse(controller.play(at: index))
+            XCTAssertEqual(controller.state, .paused(name: "Move"))
+        }
+        XCTAssertEqual(stateChanges, 0)
+        controller.stop()
     }
 
     // MARK: - Stop

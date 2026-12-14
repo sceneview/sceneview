@@ -4,7 +4,6 @@ import io.github.sceneview.math.Transform
 import io.github.sceneview.math.copyColumnsInto
 import io.github.sceneview.web.bindings.Engine
 import io.github.sceneview.web.bindings.Entity
-import io.github.sceneview.web.bindings.EntityManager
 
 /**
  * Engine-side backing of a [Node] — the thin seam between the pure-Kotlin
@@ -107,9 +106,10 @@ internal class FilamentNodeBackend(
      * NEVER be given a transform component, or its instance stops being 0.
      */
     private fun nullParentInstance(): dynamic =
-        transformManager.getInstance(detachSentinel ?: EntityManager.get().create().also {
-            detachSentinel = it
-        })
+        transformManager.getInstance(detachSentinel ?: js("Filament.EntityManager.get().create()")
+            .unsafeCast<Entity>().also {
+                detachSentinel = it
+            })
 
     private companion object {
         /** Shared across all backends — entity ids are engine-global. */

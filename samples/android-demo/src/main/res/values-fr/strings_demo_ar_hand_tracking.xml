@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_hand_tracking_title">Suivi des mains (Jetpack XR)</string>
+    <string name="demo_ar_hand_tracking_xr_required">Appareil Jetpack XR requis pour le suivi des mains en direct</string>
+    <string name="demo_ar_hand_tracking_xr_available">Casque détecté · pose de référence affichée</string>
+    <string name="demo_ar_hand_tracking_reference_note">Main de référence immobile. Sur un casque compatible, ces articulations suivent vos doigts.</string>
+</resources>

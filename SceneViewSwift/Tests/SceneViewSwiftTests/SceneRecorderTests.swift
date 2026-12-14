@@ -64,6 +64,157 @@ final class SceneRecorderTests: XCTestCase {
 
     // MARK: - Video
 
+    func testADirectoryDestinationIsRefusedWithoutRemovingItsContents() throws {
+        let previous = Data("previous capture".utf8)
+        let existing = file("previous.mp4")
+        try previous.write(to: existing)
+        let recorder = SceneRecorder()
+        recorder.attach(SyntheticSource(width: 320, height: 240))
+
+        // No trailing slash: the filesystem check must detect the existing directory too.
+        let destination = URL(fileURLWithPath: directory.path, isDirectory: false)
+        XCTAssertFalse(recorder.startRecording(to: destination))
+        XCTAssertEqual(recorder.lastError as? SceneRecorderError,
+                       .writeFailed("The MP4 destination must be a file URL, not a directory: \(destination.path)"))
+        XCTAssertFalse(recorder.isRecording)
+        XCTAssertEqual(try Data(contentsOf: existing), previous)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["previous.mp4"])
+    }
+
+    func testANewDirectoryURLIsRefusedWithoutCreatingIt() {
+        let destination = directory.appendingPathComponent("captures", isDirectory: true)
+        let recorder = SceneRecorder()
+        recorder.attach(SyntheticSource(width: 320, height: 240))
+
+        XCTAssertFalse(recorder.startRecording(to: destination))
+        XCTAssertNotNil(recorder.lastError as? SceneRecorderError)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+    }
+
+    func testARecordingWithoutFramesPreservesThePreviousFile() async throws {
+        let destination = file("previous.mp4")
+        let previous = Data("previous capture".utf8)
+        try previous.write(to: destination)
+        let recorder = SceneRecorder()
+        let source = SyntheticSource(width: 320, height: 240)
+        source.deliversFrames = false
+        recorder.attach(source)
+
+        XCTAssertTrue(recorder.startRecording(to: destination))
+        XCTAssertEqual(try Data(contentsOf: destination), previous, "starting must leave the old clip intact")
+        let recording = await recorder.stopRecording()
+
+        XCTAssertNil(recording)
+        XCTAssertEqual(recorder.lastError as? SceneRecorderError, .noFrames)
+        XCTAssertEqual(try Data(contentsOf: destination), previous)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["previous.mp4"])
+    }
+
+    func testASuccessfulRecordingReplacesThePreviousFileOnlyWhenFinished() async throws {
+        let destination = file("previous.mp4")
+        let previous = Data("previous capture".utf8)
+        try previous.write(to: destination)
+        let recorder = SceneRecorder()
+        let frames = Counter()
+        recorder.overlay = CaptureOverlay { _, size in frames.increment(size) }
+        recorder.attach(SyntheticSource(width: 320, height: 240))
+
+        XCTAssertTrue(recorder.startRecording(to: destination))
+        await waitUntil { frames.count >= 3 }
+        XCTAssertGreaterThanOrEqual(frames.count, 3)
+        XCTAssertEqual(try Data(contentsOf: destination), previous, "encoding must leave the old clip intact")
+        let result = await recorder.stopRecording()
+        let recording = try XCTUnwrap(result)
+
+        XCTAssertEqual(recording.url, destination)
+        XCTAssertNotEqual(try Data(contentsOf: destination), previous)
+        let tracks = try await AVURLAsset(url: destination).loadTracks(withMediaType: .video)
+        XCTAssertEqual(tracks.count, 1, "the replacement must be a finalized playable MP4")
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["previous.mp4"])
+    }
+
+    func testARecordingWithoutFramesRemovesItsStagingDirectoryAndSidecars() async throws {
+        let destination = file("previous.mp4")
+        let previous = Data("previous capture".utf8)
+        try previous.write(to: destination)
+        let writer = try VideoFileWriter(url: destination, size: VideoSize(width: 320, height: 240),
+                                         settings: VideoSettings(), overlay: nil)
+        let staging = writer.temporaryURL.deletingLastPathComponent()
+        XCTAssertNotEqual(staging.standardizedFileURL, directory.standardizedFileURL)
+        // Also cover sidecars left behind by AVAssetWriter versions that do not clean them.
+        let sidecar = URL(fileURLWithPath: writer.temporaryURL.path + ".sb-regression")
+        try Data("writer sidecar".utf8).write(to: sidecar)
+
+        let duration = await writer.finish()
+
+        XCTAssertNil(duration)
+        XCTAssertNil(writer.failure)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staging.path))
+        XCTAssertEqual(try Data(contentsOf: destination), previous)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["previous.mp4"])
+    }
+
+    func testAFailedPublicationPreservesThePreviousFile() async throws {
+        let destination = file("previous.mp4")
+        let previous = Data("previous capture".utf8)
+        try previous.write(to: destination)
+        let frames = Counter()
+        let publications = Counter()
+        let writer = try VideoFileWriter(url: destination, size: VideoSize(width: 320, height: 240),
+                                         settings: VideoSettings(),
+                                         overlay: CaptureOverlay { _, size in frames.increment(size) },
+                                         publish: { temporary, destination in
+            publications.increment(.zero)
+            // Remove the exact MP4 after finalization, immediately before the real rename.
+            // Removing a guessed sibling earlier can select an AVAssetWriter .sb-* file,
+            // and the encoder can recreate files while finishing.
+            XCTAssertGreaterThan(try Data(contentsOf: temporary).count, previous.count)
+            XCTAssertEqual(try Data(contentsOf: destination), previous)
+            try FileManager.default.removeItem(at: temporary)
+            try VideoFileWriter.publishAtomically(temporary, destination)
+        })
+        let staging = writer.temporaryURL.deletingLastPathComponent()
+        let source = SyntheticSource(width: 320, height: 240)
+        source.startStreaming(into: writer)
+        await waitUntil { frames.count >= 3 }
+        XCTAssertGreaterThanOrEqual(frames.count, 3)
+        source.stopStreaming()
+        let duration = await writer.finish()
+
+        XCTAssertEqual(publications.count, 1, "the failure must happen at publication, after encoding")
+        XCTAssertNil(duration)
+        let error = try XCTUnwrap(writer.failure as NSError?)
+        XCTAssertEqual(error.domain, NSPOSIXErrorDomain)
+        XCTAssertEqual(error.code, Int(POSIXError.Code.ENOENT.rawValue))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staging.path))
+        XCTAssertEqual(try Data(contentsOf: destination), previous)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["previous.mp4"])
+    }
+
+    func testADirectoryCreatedDuringRecordingIsPreservedAtPublication() async throws {
+        let destination = file("video.mp4")
+        let recorder = SceneRecorder()
+        let frames = Counter()
+        recorder.overlay = CaptureOverlay { _, size in frames.increment(size) }
+        recorder.attach(SyntheticSource(width: 320, height: 240))
+        XCTAssertTrue(recorder.startRecording(to: destination))
+        await waitUntil { frames.count >= 3 }
+        XCTAssertGreaterThanOrEqual(frames.count, 3)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: false)
+        let existing = destination.appendingPathComponent("previous.mp4")
+        let previous = Data("previous capture".utf8)
+        try previous.write(to: existing)
+
+        let result = await recorder.stopRecording()
+
+        XCTAssertNil(result)
+        guard let error = recorder.lastError as? SceneRecorderError, case .writeFailed = error else {
+            return XCTFail("A failed publication must report a write error")
+        }
+        XCTAssertEqual(try Data(contentsOf: existing), previous)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["video.mp4"])
+    }
+
     func testRecordsAnMP4AtTheChosenSizeFromRenderedFrames() async throws {
         let recorder = SceneRecorder()
         let source = SyntheticSource(width: 1179, height: 2556)

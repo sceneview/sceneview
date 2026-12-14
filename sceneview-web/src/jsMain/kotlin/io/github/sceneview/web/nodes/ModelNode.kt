@@ -18,17 +18,13 @@ import io.github.sceneview.web.bindings.FilamentAsset
  * so moving/rotating/scaling the node moves the whole model — Android's
  * `ModelNode` adopting `modelInstance.root`, verbatim.
  *
- * Loading is asynchronous: [asset] is `null` until the model's glTF parse
- * completes (the web analog of `rememberModelInstance`'s null-while-loading
+ * Loading is asynchronous: [asset] is `null` until the model's resources finish
+ * loading (the web analog of `rememberModelInstance`'s null-while-loading
  * contract). The node itself is usable immediately — transforms set while
  * loading apply to the pivot and are inherited by the model when it lands.
  *
- * **Ownership (slice-2 semantics, revisited in P4):** the [FilamentAsset] is
- * owned by the `SceneView` asset tracker, not by this node — [destroy] frees
- * the node's own pivot entity but NOT the asset (use `SceneView.destroy()`
- * or a same-URL reload, #1597, for that). Two `addModelNode` calls with the
- * same URL share the pipeline's per-URL replacement identity: the second
- * load supersedes and frees the first node's asset content.
+ * Each node owns a distinct [FilamentAsset], even when URLs match. The
+ * `SceneView` tracker releases that asset on [destroy] or scene teardown.
  */
 class ModelNode internal constructor(
     backend: NodeBackend,
@@ -44,6 +40,18 @@ class ModelNode internal constructor(
      */
     var asset: FilamentAsset? = null
         internal set
+
+    /** Scene-owned release hook, also used before async resources finish loading. */
+    internal var onReleaseAsset: (() -> Unit)? = null
+
+    override fun destroy() {
+        if (isDestroyed) return
+        asset = null
+        collisionShape = null
+        onReleaseAsset?.invoke()
+        onReleaseAsset = null
+        super.destroy()
+    }
 }
 
 /**

@@ -7,21 +7,48 @@ package io.github.sceneview.demo
 import android.content.Intent
 import com.google.ar.core.Frame
 import com.google.ar.core.Session
+import io.github.sceneview.ar.replay.ARReplayProbe
 import io.github.sceneview.ar.replay.ARSessionProbe
 import io.github.sceneview.ar.replay.ARSessionUpdateFailureProbe
 import io.github.sceneview.node.Node
 
-/** Parses and installs debug-only AR session fault injection for device QA. */
+/** Installs the debug-only replay observer and optional session fault injection for device QA. */
 internal object QaARSessionProbe {
     private const val EXTRA_FATAL_AFTER_FRAMES = "qa_fatal_after_frames"
 
     fun resolve(intent: Intent?, delegate: ARSessionProbe?): ARSessionProbe? {
+        val probe = if (delegate is ARReplayProbe) ReplayCameraProbe(delegate) else delegate
         val frames = intent
             ?.takeIf { it.hasExtra(EXTRA_FATAL_AFTER_FRAMES) }
             ?.getIntExtra(EXTRA_FATAL_AFTER_FRAMES, -1)
             ?.takeIf { it >= 0 }
-            ?: return delegate
-        return FatalSessionFailureProbe(delegate, FailOnceAfterUpdatedFrames(frames))
+            ?: return probe
+        return FatalSessionFailureProbe(probe, FailOnceAfterUpdatedFrames(frames))
+    }
+}
+
+/** Counts new camera frames delivered to the scene. The screenshot confirms presentation. */
+internal class ReplayCameraProbe(val replay: ARReplayProbe) : ARSessionProbe {
+    override val playbackDataset get() = replay.playbackDataset
+
+    @Volatile
+    var freshFrames: Int = 0
+        private set
+    private var lastTimestamp = 0L
+    private var lastSession: Session? = null
+
+    override fun onSessionFrame(session: Session, frame: Frame, nodes: List<Node>) {
+        if (session !== lastSession) {
+            lastSession = session
+            lastTimestamp = 0L
+            freshFrames = 0
+        }
+        val timestamp = frame.timestamp
+        if (timestamp != 0L && timestamp != lastTimestamp) {
+            lastTimestamp = timestamp
+            freshFrames++
+        }
+        replay.onSessionFrame(session, frame, nodes)
     }
 }
 

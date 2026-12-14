@@ -64,6 +64,7 @@ class StudioCameraManipulator(
     private val sensitivity: () -> Float = { CameraRig.DEFAULT_SENSITIVITY },
     private val inertiaEnabled: () -> Boolean = { true },
     private val requestRender: () -> Unit = {},
+    private val onHomeRequested: (StudioCameraManipulator) -> Unit = {},
 ) : CameraGestureDetector.CameraManipulator {
 
     /**
@@ -79,8 +80,25 @@ class StudioCameraManipulator(
     var gesture: RigGesture? = null
         private set
 
+    /** Shared pose-based round trip; presets, pinch and sliders need no separate zoom flag. */
+    internal fun doubleTap(home: OrbitPose, hit: Position?, durationMillis: Int): Boolean {
+        val close = io.github.sceneview.demo.ui.viewer.shouldCloseUp(
+            pose.distance, home.distance, dev.romainguy.kotlin.math.length(pose.target - home.target),
+        )
+        val target = hit ?: home.target
+        val destination = if (close) CameraRig.poseOf(target + (CameraRig.eye(pose) - target) * 0.5f, target) else home
+        flyTo(destination, durationMillis = durationMillis)
+        return close
+    }
+
+    /** The screen's double-tap listener handles close-ups; SDK two-finger taps request home. */
+    override fun doubleTapZoom(x: Int, y: Int, zoomIn: Boolean) {
+        if (!zoomIn) onHomeRequested(this)
+    }
+
     /** `true` while a preset / focus flight is playing. */
     val isFlying: Boolean get() = flightTo != null
+    internal val flightDestination: OrbitPose? get() = flightTo
 
     /** Turntable switch. Enabling it restarts the eased ramp from rest. */
     var cinematic: Boolean = false
@@ -139,6 +157,12 @@ class StudioCameraManipulator(
      */
     fun flyTo(destination: OrbitPose, durationMillis: Int = CameraRig.FLIGHT_MILLIS) {
         stopCoast()
+        if (durationMillis <= 0) {
+            cancelFlight()
+            pose = CameraRig.clamp(destination, fitDistance())
+            requestRender()
+            return
+        }
         flightFrom = pose
         flightTo = CameraRig.clamp(destination, fitDistance())
         flightSeconds = 0f
@@ -171,6 +195,11 @@ class StudioCameraManipulator(
             up = Float3(0f, 1f, 0f),
         )
     )
+
+    override fun stopInertia() {
+        cinematic = false
+        stopCoast()
+    }
 
     override fun grabBegin(x: Int, y: Int, strafe: Boolean) {
         cancelFlight()

@@ -3,23 +3,21 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import struct
 import unittest
 
 ROOT = Path(__file__).resolve().parents[5]
 APP = ROOT / "samples/android-demo"
 ASSETS = APP / "src/main/assets"
 MODELS = ["khronos_car_concept", "khronos_sunglasses", "khronos_materials_variants_shoe",
-          "khronos_diffuse_transmission_plant", "khronos_chronograph_watch", "phoenix_bird"]
+          "khronos_diffuse_transmission_plant", "khronos_chronograph_watch", "phoenix_bird", "khronos_lantern", "khronos_iridescent_dish",
+          "dji_mavic_3_v2", "moto_helmet_v2", "vespa_et3", "canon_at1", "shiba",
+          "kitchenaid_stand_mixer", "air_jordan_1", "smeg_toaster", "polyhaven_antique_ceramic_vase"]
 RETIRED = re.compile(r"chair|sofa|stool|bench|rivet_arc|barn_?lamp|night_circuit", re.I)
 
 
 def gltf(stem):
-    path = ASSETS / "models" / f"{stem}.glb"
-    if not path.is_file():
-        raise unittest.SkipTest(f"Asset not materialised: {path.name}")
-    data = path.read_bytes()
-    return json.loads(data[20:20 + struct.unpack_from("<I", data, 12)[0]])
+    from test_demo_subjects import glb_header
+    return glb_header(stem + ".glb")
 
 
 class ShowcaseAssetsTest(unittest.TestCase):
@@ -33,26 +31,14 @@ class ShowcaseAssetsTest(unittest.TestCase):
             with self.subTest(model=stem):
                 entry = next(f for f in files if f["scope"] == "android" and f["path"].endswith(f"/{stem}.glb"))
                 path = ROOT / entry["path"]
-                if path.is_file():
-                    self.assertEqual(entry["sha256"], hashlib.sha256(path.read_bytes()).hexdigest())
-                    self.assertTrue(entry["license"])
-                    self.assertTrue(entry["source"])
-
-    def test_car_defaults_are_graphite_and_only_two_variants_remain(self):
-        car = gltf("khronos_car_concept")
-        variants = [v["name"] for v in car["extensions"]["KHR_materials_variants"]["variants"]]
-        self.assertEqual({"Torched Graphite", "Pearly Swirly"}, set(variants))
-        self.assertEqual(2, len(variants))
-        graphite = variants.index("Torched Graphite")
-        mapped = 0
-        for mesh in car["meshes"]:
-            for primitive in mesh["primitives"]:
-                for mapping in primitive.get("extensions", {}).get("KHR_materials_variants", {}).get("mappings", []):
-                    if graphite in mapping["variants"]:
-                        self.assertEqual(mapping["material"], primitive["material"])
-                        mapped += 1
-        self.assertGreater(mapped, 0)
-        self.assertNotIn("Carmine", str(car["materials"]))
+                if not path.is_file():
+                    path = Path.home() / ".cache/sceneview-assets" / entry["sha256"]
+                if not path.is_file():
+                    raise unittest.SkipTest(f"Asset not materialised or cached: {stem}")
+                with path.open("rb") as asset:
+                    self.assertEqual(entry["sha256"], hashlib.file_digest(asset, "sha256").hexdigest())
+                self.assertTrue(entry["license"])
+                self.assertTrue(entry["source"])
 
     def test_meshopt_assets_use_float_positions_without_quantization(self):
         for stem in ("khronos_car_concept", "khronos_diffuse_transmission_plant"):

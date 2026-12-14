@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_meshy_voyage_title">Meshy Voyage</string>
+    <string name="demo_meshy_voyage_subtitle">From orbit to your floor, with Meshy models at real scale</string>
+    <string name="demo_meshy_voyage_loading">Preparing Meshy Voyage…</string>
+    <string name="demo_meshy_voyage_controls">Models generated with the Meshy API (meshy.ai).</string>
+    <string name="demo_meshy_voyage_replay">Voyage</string>
+    <string name="demo_meshy_voyage_place_ar">Place in AR</string>
+    <string name="demo_meshy_voyage_find_floor">Find a floor · tap to land</string>
+    <string name="demo_meshy_voyage_act_orbit">Forged in Orbit</string>
+    <string name="demo_meshy_voyage_act_warp">Warp to Reality</string>
+    <string name="demo_meshy_voyage_act_floor">Live on Your Floor</string>
+    <!-- Capture captions share a single-line pill in a portrait 9:16 frame. Keep translations short. -->
+    <string name="demo_meshy_voyage_caption_generated">Generated with Meshy API</string>
+    <string name="demo_meshy_voyage_caption_lit">Real-time PBR in SceneView</string>
+    <string name="demo_meshy_voyage_caption_arriving">Into your room…</string>
+    <string name="demo_meshy_voyage_caption_real_scale">Real-scale AR on Android</string>
+    <string name="demo_meshy_voyage_end_card">Meshy API × SceneView</string>
+    <string name="demo_meshy_voyage_credit">Meshy API + SceneView · Real-time on Android</string>
+    <string name="demo_meshy_voyage_focus_explorer">Explorer</string>
+    <string name="demo_meshy_voyage_focus_beacon">Beacon</string>
+    <string name="demo_meshy_voyage_focus_rover">Rover</string>
+</resources>

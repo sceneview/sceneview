@@ -2,15 +2,8 @@ package io.github.sceneview.demo.demos.internal
 
 import kotlin.random.Random
 
-/** The six approved offline showcase assets. No Sketchfab registry or download is needed. */
-internal val SURPRISE_POOL: List<String> = listOf(
-    "models/khronos_car_concept.glb",
-    "models/khronos_sunglasses.glb",
-    "models/khronos_materials_variants_shoe.glb",
-    "models/khronos_diffuse_transmission_plant.glb",
-    "models/khronos_chronograph_watch.glb",
-    "models/phoenix_bird.glb",
-)
+/** Offline shuffle-bag casting, shared with the viewer's selectable models. */
+internal val SURPRISE_POOL: List<String> = DemoSubjects.surprise.map { it.assetPath }
 
 /**
  * A shuffle bag over [items]: every entry comes up once before any comes up again, and the
