@@ -51,6 +51,7 @@ class ProductPageTest {
     @Test
     fun `colour and dimensions controls retain their selection and AR invokes the handoff`() {
         var arOpens = 0
+        var arVariant: String? = null
         var appliedVariant: String? = null
         compose.setContent {
             var selected by remember { mutableStateOf("beach") }
@@ -62,7 +63,10 @@ class ProductPageTest {
                         appliedVariant = it
                     },
                         dimensions, { dimensions = it }, "30 cm", ready = true, loadFailed = false,
-                        onViewInAr = { arOpens++ })
+                        onViewInAr = {
+                            arOpens++
+                            arVariant = it
+                        })
                 }
             }
         }
@@ -74,7 +78,10 @@ class ProductPageTest {
         compose.onNodeWithContentDescription("Show dimensions").performScrollTo().assertIsOff()
             .performClick().assertIsOn().performClick().assertIsOff()
         compose.onNodeWithText("See it in your room").performScrollTo().assertIsEnabled().performClick()
-        compose.runOnIdle { assertEquals(1, arOpens) }
+        compose.runOnIdle {
+            assertEquals(1, arOpens)
+            assertEquals("street", arVariant)
+        }
     }
 
     @Test
@@ -93,24 +100,50 @@ class ProductPageTest {
     }
 
     @Test
-    fun `AR receives the bundled sneaker without a previous opened file name or size`() {
+    fun `AR receives the bundled sneaker and each colourway once without previous file metadata`() {
         val route = DemoSettings.requestedRoute
         val openedSize = DemoSettings.openedModelSizeMeters
         val openedName = DemoSettings.openedModelDisplayName
+        val requestedModel = DemoSettings.requestedModel
         val requestedName = DemoSettings.requestedModelDisplayName
+        val requestedVariant = DemoSettings.requestedModelVariant
+        val asset = "models/khronos_materials_variants_shoe.glb"
+        val shoe = "Materials Variants Shoe"
+        val expectedRoute = "demo/ar-placement?model=$asset"
         try {
-            DemoSettings.openedModelSizeMeters = 12f
-            DemoSettings.openedModelDisplayName = "Previous print"
-            openProductPageInAr("Materials Variants Shoe")
-            assertEquals("demo/ar-placement?model=models/khronos_materials_variants_shoe.glb", DemoSettings.requestedRoute)
-            assertEquals("Materials Variants Shoe", DemoSettings.requestedModelDisplayName)
-            assertNull(DemoSettings.openedModelSizeMeters)
-            assertNull(DemoSettings.openedModelDisplayName)
+            for (variant in listOf("beach", "street", "midnight", null)) {
+                DemoSettings.openedModelSizeMeters = 12f
+                DemoSettings.openedModelDisplayName = "Previous print"
+                DemoSettings.requestedModelVariant = "Previous variant"
+                openProductPageInAr(shoe, variant)
+
+                assertEquals(expectedRoute, DemoSettings.requestedRoute)
+                assertEquals(shoe, DemoSettings.requestedModelDisplayName)
+                assertEquals(variant, DemoSettings.requestedModelVariant)
+                assertNull(DemoSettings.openedModelSizeMeters)
+                assertNull(DemoSettings.openedModelDisplayName)
+                // Navigation supplies the model query argument to the receiving demo.
+                DemoSettings.requestedModel = requireNotNull(DemoSettings.requestedRoute).substringAfter("?model=")
+
+                val handoff = requireNotNull(DemoSettings.consumePlacementHandoff())
+                assertEquals(asset, handoff.location)
+                assertEquals(shoe, handoff.displayName)
+                assertEquals(variant, handoff.materialVariant)
+                assertNull(handoff.openedSizeMeters)
+                assertNull(handoff.openedDisplayName)
+                assertNull(DemoSettings.requestedModelVariant)
+                assertNull(DemoSettings.consumePlacementHandoff())
+
+                DemoSettings.requestedModel = "models/phoenix_bird.glb"
+                assertNull(requireNotNull(DemoSettings.consumePlacementHandoff()).materialVariant)
+            }
         } finally {
             DemoSettings.requestedRoute = route
             DemoSettings.openedModelSizeMeters = openedSize
             DemoSettings.openedModelDisplayName = openedName
+            DemoSettings.requestedModel = requestedModel
             DemoSettings.requestedModelDisplayName = requestedName
+            DemoSettings.requestedModelVariant = requestedVariant
         }
     }
 }
