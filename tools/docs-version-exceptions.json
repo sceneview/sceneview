@@ -662,14 +662,14 @@
     "line": 32,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at the latest 4.x: the version is in the [Quickstart](quickstart.md) |"
+    "context": "| `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at {{ sceneview_version }} (see [older toolchains](quickstart.md#requirements)) |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
     "line": 32,
     "version": "2.3.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at the latest 4.x: the version is in the [Quickstart](quickstart.md) |"
+    "context": "| `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at {{ sceneview_version }} (see [older toolchains](quickstart.md#requirements)) |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
