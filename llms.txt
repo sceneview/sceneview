@@ -2000,16 +2000,18 @@ ARCore's refined pose. Set `state.estimatedFallbackMillis = null` to wait for a 
 `state.recenter()` moves the placed object back in front of the camera on a tracked or estimated floor.
 It uses normal camera tracking, upward-facing horizontal surfaces (`SURFACE`)
 or vertical planes (`WALL`), a center ray followed by visible polygon-validated plane
-centers, and a 0.25–3 m placement range. By default every surface drag stays inside detected
-plane polygons: the lowest plane can still be a table before ARCore sees the floor. A host that
-knows the support is a floor can set `state.allowsOffPolygonFloorDrag = true`; a drag that leaves
-every detected plane then keeps sliding at the object's height, up to 5 m away. No reticle: the
-detected surfaces show
+centers, and a 0.25–3 m placement range. An estimated floor has no polygon and allows dragging
+up to 5 m away. On detected horizontal planes, drags stay inside polygons by default because
+the lowest plane can still be a table before ARCore sees the floor. A host that knows the
+support is a floor can set `state.allowsOffPolygonFloorDrag = true` to keep sliding at the
+object's height up to 5 m away while the floor plane is tracking and has not been subsumed.
+There is no reticle. The detected surfaces show
 while the object looks for one and while it is dragged or turned, and fade 0.8 s after it
 lands (1 s after a gesture ends). The footprint ring shows 1.5 s after landing and while
 selected; `state.guide.dimensions` says when to draw dimension marks (3 s after landing,
 while selected, while moved; always with `state.alwaysShowsDimensions = true`).
 `state.showsPlaneGuide = false` never shows the surfaces (#5209).
+By default, drag, twist and pinch can start anywhere in `AutoPlacementScene`. Double-tap anywhere to toggle between 100% and the last resized scale.
 
 ```kotlin
 import io.github.sceneview.ar.*

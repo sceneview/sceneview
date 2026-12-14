@@ -342,9 +342,8 @@ val LocalDemoChromeTopInset = androidx.compose.runtime.compositionLocalOf { 0.dp
  * The chrome is the dock band and, when there is one, everything the scaffold stacks above
  * it: the mode pill of a consolidated card, the Record pill, the demo's own `bottomOverlay`.
  * The scaffold draws all of it **after** the scene slot, so whatever the scene parks lower
- * than this is drawn behind it — the "No surface found" card sat under the
- * Place / Free pose / One call pill, its buttons out of reach, for as long as this value
- * only knew about the dock (#4509, #4503). See [demoChromeBottomInset].
+ * than this is drawn behind it. Counting only the dock left the "No surface found" card's
+ * buttons behind the mode pill (#4509, #4503). See [demoChromeBottomInset].
  *
  * The value is measured, not a token: the dock's height is `Layout.dockHeight` today,
  * but a chip that wraps at 200 % text makes the band taller, and a constant would not

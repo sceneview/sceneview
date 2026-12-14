@@ -175,7 +175,7 @@ class AutoPlacementCandidate internal constructor(
     /**
      * A floor drag that left every tracked polygon: the object slides on the horizontal plane at
      * its own height (model-viewer's WebXR drag, ARMV's `floorUnder`), anchored to the floor plane
-     * it stood on. Only a drag produces it; the first placement still needs a polygon.
+     * it stood on. This exception applies only to moves after placement.
      */
     internal val offPolygonFloor: Boolean = false,
 ) {
@@ -221,9 +221,9 @@ class AutoPlacementCandidate internal constructor(
     }
 
     /**
-     * Whether [target] is still a valid spot on this candidate's surface: inside the polygon for
-     * a floor, up to [UsableSurfacePolicy.WALL_POLYGON_TOLERANCE_M] outside it for a wall plane,
-     * anywhere on an inferred wall or estimated floor (which have no polygon).
+     * A tracked floor needs a live, unsubsumed plane even when [offPolygonFloor] waives the
+     * polygon check. Wall planes allow [UsableSurfacePolicy.WALL_POLYGON_TOLERANCE_M] beyond
+     * the edge. An estimated floor or inferred wall has no polygon.
      */
     internal fun accepts(target: Pose): Boolean {
         if (trackable == null) return true
@@ -231,7 +231,7 @@ class AutoPlacementCandidate internal constructor(
         val plane = trackable as? Plane
         return when (kind) {
             null -> trackable is InstantPlacementPoint ||
-                plane != null && (offPolygonFloor || plane.subsumedBy == null && plane.isPoseInPolygon(target))
+                plane != null && plane.subsumedBy == null && (offPolygonFloor || plane.isPoseInPolygon(target))
             WallHitKind.PLANE, WallHitKind.EXTENDED_PLANE -> plane != null && plane.subsumedBy == null &&
                 (plane.isPoseInPolygon(target) ||
                     plane.outsidePolygonDistance(target) <= UsableSurfacePolicy.WALL_POLYGON_TOLERANCE_M)
@@ -1790,6 +1790,21 @@ internal const val MAX_DRAG_DISTANCE_M = 5f
 private val AutoPlacementResult.source: PlacementSource
     get() = if (trackable == null) PlacementSource.ESTIMATED else PlacementSource.SURFACE
 
+/**
+ * Freeze the height test for one drag, including a commit after tracking recovers. Crouching
+ * cannot shorten the range mid-gesture. A move onto another surface still uses its own height.
+ */
+internal class DragRange(state: AutoPlacementState, isWall: Boolean) {
+    private val allowed = !isWall && state.allowsOffPolygonFloorDrag
+    private val floorY = state.floorHeight
+    private val cameraY = state.cameraHeight
+
+    fun allowsOffPolygon(y: Float) = canDragOffPolygon(allowed, y, floorY, cameraY)
+
+    fun distanceLimit(y: Float) =
+        if (allowsOffPolygon(y)) MAX_DRAG_DISTANCE_M else UsableSurfacePolicy.MAX_DISTANCE_M
+}
+
 /** Keeps the logical anchor alive while dragging; only a valid finished move replaces it. */
 internal class AutomaticAnchorNode(
     engine: Engine,
@@ -1808,6 +1823,9 @@ internal class AutomaticAnchorNode(
 
     /** When this drag began, `MotionEvent.eventTime`. */
     private var dragStartMs = 0L
+
+    private var dragRange = DragRange(state, placement.isWall)
+
     init {
         isEditable = true
         instantPlacement = placement.instantPlacement
@@ -1846,11 +1864,11 @@ internal class AutomaticAnchorNode(
         val tangent = pose.rotateVector(floatArrayOf(x, 0f, if (placement.isWall) -y else y))
         val target = translated(pose, tangent)
         // Same floor policy as a drag: on the floor it may leave the polygon and reach 5 m.
-        val onFloor = !placement.isWall && canDragOffPolygon(
-            state.allowsOffPolygonFloorDrag, target.ty(), state.floorHeight, state.cameraHeight,
+        dragRange = DragRange(state, placement.isWall)
+        val candidate = AutoPlacementCandidate(
+            placement.trackable, target, placement.kind, dragRange.allowsOffPolygon(target.ty()),
         )
-        val candidate = AutoPlacementCandidate(placement.trackable, target, placement.kind, onFloor)
-        if (!candidate.accepts(target) || !visiblePlacementPoint(frame, target, dragDistanceLimit(target))) {
+        if (!candidate.accepts(target) || !visiblePlacementPoint(frame, target, dragDistanceLimit(candidate))) {
             invalidMove(true)
             return false
         }
@@ -1866,6 +1884,7 @@ internal class AutomaticAnchorNode(
         if (!state.beginAdjustment()) return false
         dragging = true
         dragStartMs = e.eventTime
+        dragRange = DragRange(state, placement.isWall)
         offset = floatArrayOf(grab.x, grab.y, grab.z)
         pending = null
         interruptedMove = false
@@ -1892,21 +1911,17 @@ internal class AutomaticAnchorNode(
                 val plane = it.trackable as? Plane
                 plane != null && plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING && plane.subsumedBy == null &&
                     plane.trackingState == TrackingState.TRACKING && plane.isPoseInPolygon(it.hitPose) &&
-                    it.distance in UsableSurfacePolicy.MIN_DISTANCE_M..MAX_DRAG_DISTANCE_M
+                    it.distance in UsableSurfacePolicy.MIN_DISTANCE_M..dragDistanceLimit(it.hitPose)
             }.map { hitCandidate(frame, it, null, (it.trackable as Plane).centerPose.getTransformedAxis(1, 1f)) }
-                .firstOrNull { it.accepts(it.pose) && visiblePlacementPoint(frame, it.pose, dragDistanceLimit(it.pose)) }
-                // Off every tracked polygon: keep sliding on the floor at the object's height
-                // instead of refusing the move (model-viewer's WebXR drag, ARMV). A table top
-                // ends at its edge: an object never floats past it.
+                .firstOrNull {
+                    it.accepts(it.pose) && visiblePlacementPoint(frame, it.pose, dragDistanceLimit(it))
+                }
+                // An estimated floor has no polygon. A tracked support must still qualify as a floor.
                 ?: slideAlongWall(e, offPolygonFloor = true)
-                    ?.takeIf {
-                        it.trackable == null || canDragOffPolygon(
-                            state.allowsOffPolygonFloorDrag, pose.ty(), state.floorHeight, state.cameraHeight,
-                        )
-                    }
+                    ?.takeIf { it.trackable == null || dragRange.allowsOffPolygon(pose.ty()) }
         }
         if (candidate == null || !candidate.accepts(candidate.pose) ||
-            !visiblePlacementPoint(frame, candidate.pose, dragDistanceLimit(candidate.pose))
+            !visiblePlacementPoint(frame, candidate.pose, dragDistanceLimit(candidate))
         ) {
             invalidMove(true)
             return false
@@ -2026,16 +2041,11 @@ internal class AutomaticAnchorNode(
         )
     }
 
-    /** A floor drag reaches [MAX_DRAG_DISTANCE_M]; a wall or a table keeps the placement range. */
-    private fun dragDistanceLimit(target: Pose) =
-        if (!placement.isWall && (placement.trackable == null || canDragOffPolygon(
-                state.allowsOffPolygonFloorDrag, target.ty(), state.floorHeight, state.cameraHeight,
-            ))
-        ) {
-            MAX_DRAG_DISTANCE_M
-        } else {
-            UsableSurfacePolicy.MAX_DISTANCE_M
-        }
+    /** A tracked hit uses its own height, even when the drag began on an estimated floor. */
+    private fun dragDistanceLimit(target: Pose) = dragRange.distanceLimit(target.ty())
+
+    private fun dragDistanceLimit(candidate: AutoPlacementCandidate) =
+        if (candidate.trackable == null && !placement.isWall) MAX_DRAG_DISTANCE_M else dragDistanceLimit(candidate.pose)
 
     private fun isTracking(frame: Frame) =
         frame.camera.trackingState == TrackingState.TRACKING &&
@@ -2051,7 +2061,7 @@ internal class AutomaticAnchorNode(
         val candidate = pending ?: return false
         val frame = frame ?: return false
         if (trackingState != TrackingState.TRACKING ||
-            !visiblePlacementPoint(frame, candidate.pose, dragDistanceLimit(candidate.pose))
+            !visiblePlacementPoint(frame, candidate.pose, dragDistanceLimit(candidate))
         ) return false
         val next = candidate.createAnchor(session) ?: return false
         // A world move keeps the guessed height, but the old point measures the old location.
