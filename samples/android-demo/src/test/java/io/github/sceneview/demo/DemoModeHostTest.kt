@@ -33,7 +33,6 @@ class DemoModeHostTest {
 
     @Test
     fun `a tab the host does not own stays for the default mode's own demo`() {
-        // ar-placement: launch tab 1 is the wall placement inside the Place mode.
         DemoSettings.initialTab = 1
         assertEquals(0, initialHostMode(mapOf(2 to 1), defaultModeReadsTab = true, modeCount = 2))
         assertEquals(1, DemoSettings.initialTab)

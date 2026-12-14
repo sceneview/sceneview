@@ -34,15 +34,14 @@ import io.github.sceneview.ar.ARCoreAvailabilityState
 import io.github.sceneview.demo.AssetSourceState
 import io.github.sceneview.demo.DemoBottomOverlayScope
 import io.github.sceneview.demo.DEMO_MODE_PILL_TAG
-import io.github.sceneview.demo.DemoMode
 import io.github.sceneview.demo.DemoModeSwitch
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoModeSwitch
-import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.ForcedTrackingFailure
+import io.github.sceneview.demo.fragments.RollingBallsFragment
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -55,10 +54,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The placement screen's cards never share pixels with the scaffold's bottom chrome — the
- * dock and the Place / Free pose / One call pill above it — measured on the real screen: the
- * real [DemoScaffold], inside a mode switch, with the real [TapToPlaceStatusOverlays] in its
- * scene slot.
+ * [TapToPlaceStatusOverlays] must clear the dock even when [DemoScaffold] draws a
+ * three-way mode pill above it. The fixture uses a card that still has three modes.
  *
  * ## The regression this pins (#4509, #4503)
  *
@@ -569,11 +566,6 @@ class PlacementCardClearsChromeTest {
         const val PROBE = "chrome-inset-probe"
         const val OVERLAY = "demo-bottom-overlay-content"
 
-        /** The three modes `ArPlacementFragment` hosts, with their real labels. */
-        val MODES = listOf(
-            DemoMode("place", R.string.demo_mode_floor),
-            DemoMode("wall", R.string.demo_mode_wall),
-            DemoMode("one-call", R.string.demo_mode_quick_place),
-        )
+        val MODES = RollingBallsFragment.modes
     }
 }
