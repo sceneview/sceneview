@@ -13,7 +13,7 @@ import java.io.File
  * screen now runs on `AutoPlacementScene`, which mounts those catchers unless
  * `groundShadows = false` (#5262).
  */
-class FeaturePlacementGroundShadowsTest {
+class ARFeatureComparisonGroundShadowsTest {
 
     @Test
     fun `the feature comparisons mount no plane-wide shadow catcher`() {
@@ -23,7 +23,7 @@ class FeaturePlacementGroundShadowsTest {
         assertTrue(source.contains("groundShadows = false"))
         assertFalse(source.contains("ShadowReceiverPlane("))
         assertFalse(
-            "The car keeps the soft contact shadow that grounds it",
+            "The subject keeps the soft contact shadow that grounds it",
             source.contains("showsContactShadow = false"),
         )
     }

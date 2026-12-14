@@ -19,10 +19,12 @@ There are two independent wall-clock races in the original bench:
 
 Placement itself is automatic, without a dwell or a simulated placement tap:
 
-- Depth/people/stabilization: `ARFeatureComparison` loads its model, then
-  `FeaturePlacementScene` requests placement when the asset and capability are ready.
-- Placement: the harness waits for the chooser CTA to disappear;
-  `TapToPlaceArSession` commits the loaded model on the first usable surface.
+- In `ARFeatureComparison`, `AutoPlacementScene` requests placement once the
+  model is loaded and support is confirmed. Depth and people occlusion wait for
+  a detected surface. Stabilization can use an estimated floor after 600 ms of
+  tracked search without a usable plane.
+- For AR Placement, the harness waits for the chooser CTA to disappear.
+  `TapToPlaceArSession` uses the same estimated fallback as stabilization.
 - Dollhouse (`ar-splat-room`): the harness seeds a temporary saved scan;
   `RoomDollhouseScreen` builds it asynchronously and uses `AutoPlacementScene`.
   Its reset hold is zero on initial entry.
