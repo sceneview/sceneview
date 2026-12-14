@@ -59,6 +59,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
@@ -90,7 +91,7 @@ fun PlacementChooserScreen(
     wallMode: Boolean = false,
     onWallModeChange: (Boolean) -> Unit = {},
 ) {
-    val armedModel = models.armed(picker)
+    val armedModel = models.armed(picker, wallMode)
     val ctaState = placementCtaState(arSupported = arSupported, hasArmedModel = armedModel != null)
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val accent = MaterialTheme.demoAccent
@@ -133,7 +134,9 @@ fun PlacementChooserScreen(
         },
     ) { contentPadding ->
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val minStageHeight = maxHeight * 0.37f
+            // Let the preview shrink before the carousel scrolls behind the pinned CTA.
+            val minStageHeight = 80.dp
+            val verticalPadding = if (maxHeight <= 640.dp) SceneViewTokens.Space.sm else SceneViewTokens.Space.md
             // Leave room for three gaps and a quarter of the next tile at the trailing edge.
             val gutter = 10.dp
             val tileWidth = ((maxWidth - SceneViewTokens.Space.md - gutter * 3) / 3.25f)
@@ -144,7 +147,7 @@ fun PlacementChooserScreen(
                     .fillMaxSize()
                     .padding(contentPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(vertical = SceneViewTokens.Space.md),
+                    .padding(vertical = verticalPadding),
                 content = {
                     if (armedModel != null) {
                         PlacementShowroom(
@@ -169,11 +172,16 @@ fun PlacementChooserScreen(
                             listOf(R.string.ar_placement_floor, R.string.ar_placement_wall)
                                 .forEachIndexed { index, label ->
                                     val isWall = index == 1
+                                    val description = stringResource(
+                                        if (isWall) R.string.ar_showroom_wall_cd else R.string.ar_showroom_floor_cd,
+                                    )
                                     SegmentedButton(
                                         selected = wallMode == isWall,
                                         onClick = { onWallModeChange(isWall) },
                                         shape = SegmentedButtonDefaults.itemShape(index, 2),
-                                        modifier = Modifier.heightIn(min = SceneViewTokens.Layout.touchTarget),
+                                        modifier = Modifier
+                                            .heightIn(min = SceneViewTokens.Layout.touchTarget)
+                                            .semantics { contentDescription = description },
                                         colors = SegmentedButtonDefaults.colors(
                                             activeContainerColor = accent.copy(alpha = 0.12f),
                                             activeContentColor = accent,
@@ -185,7 +193,9 @@ fun PlacementChooserScreen(
                                     )
                                 }
                         }
-                        PlacementCarousel(models, armedModel?.id, tileWidth, gutter) { picker.selectedId = it }
+                        PlacementCarousel(models, armedModel?.id, wallMode, tileWidth, gutter) {
+                            picker.selectedId = it
+                        }
                     }
                 },
             ) { measurables, constraints ->
@@ -243,16 +253,16 @@ internal fun ShowroomModelTitle(model: PlacementModel, modifier: Modifier = Modi
 private fun PlacementCarousel(
     models: List<PlacementModel>,
     selectedId: String?,
+    wallMode: Boolean,
     tileWidth: Dp,
     gutter: Dp,
     onSelected: (String) -> Unit,
 ) {
     val selectedIndex = models.indexOfFirst { it.id == selectedId }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex.coerceAtLeast(0))
-    // The catalogue can arrive after the chooser. Keep the armed row in view on entry even
-    // when the first non-empty catalogue arrives later, without scrolling on every tile tap.
-    var positionedOnEntry by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(selectedIndex) {
+    // Reveal the surface default even if the catalogue arrives late. Taps keep the row still.
+    var positionedOnEntry by rememberSaveable(wallMode) { mutableStateOf(false) }
+    LaunchedEffect(wallMode, selectedIndex) {
         if (!positionedOnEntry && selectedIndex >= 0) {
             listState.scrollToItem(selectedIndex)
             positionedOnEntry = true
@@ -285,6 +295,7 @@ private fun ShowroomModelTile(
     val colors = MaterialTheme.colorScheme
     val accent = MaterialTheme.demoAccent
     val shape = RoundedCornerShape(20.dp)
+    val description = placementModelLabel(model)
     val selection = stringResource(
         if (selected) R.string.ar_showroom_selected else R.string.ar_showroom_unselected,
     )
@@ -299,7 +310,10 @@ private fun ShowroomModelTile(
                 shape = shape,
             )
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .semantics { stateDescription = selection },
+            .semantics {
+                contentDescription = description
+                stateDescription = selection
+            },
     ) {
         Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
             ShowroomThumbnail(model, Modifier.fillMaxSize().padding(6.dp))
@@ -324,9 +338,14 @@ private fun ShowroomModelTile(
         Text(
             text = model.displayName,
             style = MaterialTheme.typography.labelLarge,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            minLines = 2,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SceneViewTokens.Space.xs)
+                .padding(bottom = SceneViewTokens.Space.md),
         )
     }
 }
@@ -346,6 +365,16 @@ private fun PlacementChooserCta(
     modelName: String?,
     onEnterAr: () -> Unit,
 ) {
+    val label = if (modelName != null) {
+        stringResource(R.string.ar_placement_cta_named, modelName)
+    } else {
+        stringResource(R.string.ar_placement_cta)
+    }
+    val description = if (modelName != null) {
+        stringResource(R.string.ar_showroom_place_cd, modelName)
+    } else {
+        label
+    }
     Surface(color = MaterialTheme.colorScheme.surface) {
         Column(modifier = Modifier.fillMaxWidth()) {
             ChooserDivider(PlacementChooserTestTags.CTA_BAR_EDGE)
@@ -364,14 +393,13 @@ private fun PlacementChooserCta(
                         containerColor = DesignTokens.Light.accent,
                         contentColor = Color.White,
                     ),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .semantics { contentDescription = description },
                 ) {
                     Text(
-                        text = if (modelName != null) {
-                            stringResource(R.string.ar_placement_cta_named, modelName)
-                        } else {
-                            stringResource(R.string.ar_placement_cta)
-                        },
+                        text = label,
                         textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.labelLarge,
                     )

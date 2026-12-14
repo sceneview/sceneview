@@ -264,6 +264,9 @@
     <string name="ar_placement_floor">Sol</string>
     <string name="ar_placement_wall">Mur</string>
     <string name="ar_showroom_info">À propos de cette démo de placement</string>
+    <string name="ar_showroom_floor_cd">Placer au sol</string>
+    <string name="ar_showroom_wall_cd">Placer sur un mur</string>
+    <string name="ar_showroom_place_cd">Placer %1$s en réalité augmentée</string>
     <string name="ar_showroom_selected">Sélectionné</string>
     <string name="ar_showroom_unselected">Non sélectionné</string>
     <string name="ar_showroom_model_size">%1$s · %2$s</string>

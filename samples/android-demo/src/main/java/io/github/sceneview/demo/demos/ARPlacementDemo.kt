@@ -41,7 +41,7 @@ import io.github.sceneview.demo.common.placement.PlacementModelSource
 import io.github.sceneview.demo.common.placement.PlacementBackAction
 import io.github.sceneview.demo.common.placement.TapToPlaceExperience
 import io.github.sceneview.demo.common.placement.armed
-import io.github.sceneview.demo.common.placement.placeModeArmedId
+import io.github.sceneview.demo.common.placement.placeModeChoiceId
 import io.github.sceneview.demo.common.placement.placementBackAction
 import io.github.sceneview.demo.common.placement.rememberPlacementFlowState
 import io.github.sceneview.demo.common.placement.rememberPlacementPickerState
@@ -188,10 +188,9 @@ fun ARPlacementDemo(
         }
     }
     val picker = rememberPlacementPickerState(
-        placeModeArmedId(
+        placeModeChoiceId(
             handoffId = requestedRow?.id,
             rememberedId = placeMemory?.modelId,
-            defaultId = BUNDLED_PLACEMENT_MODELS.first().id,
         ),
     )
     SideEffect {
@@ -373,7 +372,7 @@ fun ARPlacementDemo(
         onBack = onBackPressed,
     ) {
         if (wallMode) {
-            models.armed(picker)?.let { WallPlacementForModel(it, onBackPressed) }
+            models.armed(picker, wallMode = true)?.let { WallPlacementForModel(it, onBackPressed) }
             return@ArDemoPermissionGate
         }
 

@@ -8,16 +8,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -26,11 +32,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.DesignTokens
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -79,10 +91,65 @@ class PlacementChooserBoundaryTest {
         assertTrue(controls.bottom <= catalogue.top)
         val gap = ctaEdge.top - catalogue.bottom
         assertTrue(gap in (SceneViewTokens.Space.md - 1.dp)..(SceneViewTokens.Space.md + 1.dp))
-        composeRule.onNodeWithText("Floor").assertIsSelected()
-        composeRule.onNodeWithText("Wall").performClick().assertIsSelected()
-        composeRule.onNodeWithTag(PlacementChooserTestTags.CATALOGUE).assertIsDisplayed()
+        composeRule.onNodeWithText("Floor").assertIsSelected().assertContentDescriptionEquals("Place on the floor")
+        composeRule.onNodeWithText("Wall").assertContentDescriptionEquals("Place on a wall")
+            .performClick().assertIsSelected()
+        composeRule.onNodeWithText("Lantern").assertIsDisplayed().assertIsSelected()
+        composeRule.onNodeWithText("Place Lantern in AR").assertIsDisplayed()
+            .assertContentDescriptionEquals("Place Lantern in augmented reality")
+        composeRule.onNodeWithText("Floor").performClick()
+        composeRule.onNodeWithText("Air Jordan 1").assertIsDisplayed().assertIsSelected()
         composeRule.onNodeWithText("Place Air Jordan 1 in AR").assertIsDisplayed()
+    }
+
+    @Test
+    fun tappingTheDefaultTileMakesItAnExplicitChoice() {
+        renderChooser()
+        composeRule.onNodeWithText("Air Jordan 1").assertIsSelected().performClick()
+        composeRule.onNodeWithText("Wall").performClick()
+        composeRule.onNodeWithText("Air Jordan 1").assertIsSelected()
+        composeRule.onNodeWithText("Place Air Jordan 1 in AR").assertIsDisplayed()
+    }
+
+    @Test
+    fun longNamesUseTwoCentredLinesAndShortTilesReserveTheSameHeight() {
+        renderChooser()
+        val shortTile = composeRule.onNodeWithText("Mavic 3").getUnclippedBoundsInRoot()
+        for (name in listOf("Chronograph Watch", "Iridescent Dish")) {
+            val model = BUNDLED_PLACEMENT_MODELS.single { it.displayName == name }
+            composeRule.onNodeWithTag(PlacementChooserTestTags.CATALOGUE).performScrollToKey(model.id)
+            val tile = composeRule.onNodeWithText(name).assertIsDisplayed().assertContentDescriptionEquals(name)
+            assertEquals(shortTile.height, tile.getUnclippedBoundsInRoot().height)
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule.onNodeWithText(name, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertEquals(TextAlign.Center, layout.layoutInput.style.textAlign)
+            assertEquals(2, layout.lineCount)
+            assertFalse(layout.isLineEllipsized(1))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rFR-w360dp-h640dp-xhdpi")
+    fun compactFrenchChooserKeepsLargeTextAndTouchTargetsAboveTheNavigationBar() {
+        val plant = BUNDLED_PLACEMENT_MODELS.single { it.displayName == "Diffuse Transmission Plant" }
+        renderChooser(initialId = plant.id, darkTheme = true, fontScale = 1.3f)
+
+        val label = "Placer Diffuse Transmission Plant en AR"
+        for (text in listOf("Sol", "Mur", plant.displayName, label)) {
+            composeRule.onNodeWithText(text).assertIsDisplayed()
+                .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        }
+        composeRule.onNodeWithText("Mur").assertContentDescriptionEquals("Placer sur un mur")
+        val cta = composeRule.onNodeWithText(label)
+            .assertContentDescriptionEquals("Placer Diffuse Transmission Plant en réalité augmentée")
+            .getUnclippedBoundsInRoot()
+        val edge = composeRule.onNodeWithTag(PlacementChooserTestTags.CTA_BAR_EDGE).getUnclippedBoundsInRoot()
+        val catalogue = composeRule.onNodeWithTag(PlacementChooserTestTags.CATALOGUE).getUnclippedBoundsInRoot()
+        assertTrue(catalogue.bottom <= edge.top)
+        assertTrue(edge.bottom <= cta.top)
+        assertTrue(cta.bottom <= composeRule.onRoot().getUnclippedBoundsInRoot().bottom)
     }
 
     @Test
@@ -120,6 +187,9 @@ class PlacementChooserBoundaryTest {
         composeRule.onNodeWithTag(PlacementChooserTestTags.MODEL_TITLE).assertTextEquals("Mavic 3 · 35 cm")
         composeRule.onNodeWithText("Place Mavic 3 in AR").assertIsDisplayed()
         composeRule.onNodeWithText("Air Jordan 1").assertIsNotSelected()
+        composeRule.onNodeWithText("Wall").performClick()
+        composeRule.onNodeWithText("Mavic 3").assertIsSelected()
+        composeRule.onNodeWithText("Place Mavic 3 in AR").assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(next.id, picker.selectedId) }
     }
 
@@ -155,11 +225,15 @@ class PlacementChooserBoundaryTest {
 
     private fun renderChooser(
         models: List<PlacementModel> = BUNDLED_PLACEMENT_MODELS,
-        initialId: String = models.first().id,
+        initialId: String? = null,
         darkTheme: Boolean = false,
+        fontScale: Float = 1f,
     ) {
         composeRule.setContent {
-            CompositionLocalProvider(LocalInspectionMode provides true) {
+            CompositionLocalProvider(
+                LocalInspectionMode provides true,
+                LocalDensity provides Density(LocalDensity.current.density, fontScale),
+            ) {
                 SceneViewDemoTheme(darkTheme = darkTheme) {
                     var wallMode by remember { mutableStateOf(false) }
                     val state = rememberPlacementPickerState(initialSelectedId = initialId)
@@ -170,7 +244,7 @@ class PlacementChooserBoundaryTest {
                         flow = rememberPlacementFlowState(),
                         arSupported = true,
                         onBack = {},
-                        title = "Place a model",
+                        title = stringResource(R.string.demo_ar_placement_title),
                         teaches = "Anchors, hit tests and one placed model.",
                         wallMode = wallMode,
                         onWallModeChange = { wallMode = it },
