@@ -104,8 +104,9 @@ enum RerunExportAdapter {
 
         return RerunExportScene(
             title: pack.title,
-            lens: pack.manifest.intrinsics.map { lens in
-                .init(width: Int(lens.width), height: Int(lens.height), fx: lens.fx, fy: lens.fy, cx: lens.cx, cy: lens.cy)
+            lens: pack.manifest.intrinsics.flatMap { lens -> RerunExportScene.Lens? in
+                guard lens.isValid, let width = Int(exactly: lens.width), let height = Int(exactly: lens.height) else { return nil }
+                return .init(width: width, height: height, fx: lens.fx, fy: lens.fy, cx: lens.cx, cy: lens.cy)
             },
             points: points,
             pointColors: colors,

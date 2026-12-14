@@ -1,5 +1,9 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.demoStrings
+
+
+import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.Manifest
 import android.app.Activity
 import android.content.ContextWrapper
@@ -14,7 +18,6 @@ import androidx.core.app.ActivityCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -48,7 +51,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.ContextCompat
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
 import com.google.ar.core.Config
@@ -59,7 +61,6 @@ import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import com.google.ar.core.VpsAvailability
-import dev.romainguy.kotlin.math.Quaternion
 import io.github.sceneview.NodeScope
 import io.github.sceneview.ar.ARCoreAvailability
 import io.github.sceneview.ar.ARSceneView
@@ -92,9 +93,11 @@ import io.github.sceneview.demo.demos.internal.DropFeedback
 import io.github.sceneview.demo.demos.internal.DropOutcome
 import io.github.sceneview.demo.demos.internal.GeospatialAnchorMode
 import io.github.sceneview.demo.demos.internal.GeospatialFrame
+import io.github.sceneview.demo.demos.internal.GeospatialLocationPermission
 import io.github.sceneview.demo.demos.internal.GeospatialLocalizationTracker
 import io.github.sceneview.demo.demos.internal.GeospatialOverlay
 import io.github.sceneview.demo.demos.internal.GeospatialScenario
+import io.github.sceneview.demo.demos.internal.LocationAccess
 import io.github.sceneview.demo.demos.internal.PROVISIONAL_PIN_DROP_M
 import io.github.sceneview.demo.demos.internal.ROOFTOP_DROP_DISTANCE_M
 import io.github.sceneview.demo.demos.internal.TERRAIN_DROP_DISTANCE_M
@@ -127,8 +130,6 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
-import io.github.sceneview.ar.node.RooftopAnchorNode as RooftopAnchorNodeImpl
-import io.github.sceneview.ar.node.TerrainAnchorNode as TerrainAnchorNodeImpl
 
 private const val TAG = "ARGeospatialAnchorsDemo"
 
@@ -136,9 +137,9 @@ private const val TAG = "ARGeospatialAnchorsDemo"
  * "Geospatial Anchors" — place content by latitude and longitude, with Google's Earth-scale
  * localization instead of a local plane. One screen, two anchor references (#2239):
  *
- * - **Terrain** — [TerrainAnchorNodeImpl.resolve] glues the anchor to Google's outdoor
+ * - **Terrain** — [Earth.resolveAnchorOnTerrainAsync] glues the anchor to Google's outdoor
  *   terrain at that spot. (Formerly `ar-terrain`.)
- * - **Rooftop** — [RooftopAnchorNodeImpl.resolve] puts it on the building at that spot,
+ * - **Rooftop** — [Earth.resolveAnchorOnRooftopAsync] puts it on the building at that spot,
  *   falling back to terrain where Google has no building. (Formerly `ar-rooftop`.)
  *
  * ## How the screen works (#3832)
@@ -151,7 +152,7 @@ private const val TAG = "ARGeospatialAnchorsDemo"
  *    ([GeospatialFrame.overlay]).
  * 2. **A persistent status card**: localization state, a three-segment accuracy meter,
  *    "±2.4 m position · ±6° heading", Street View (VPS) coverage from
- *    [awaitVpsAvailability], and a hint when accuracy is low — the readout Google Maps
+ *    [awaitDemoVpsAvailability], and a hint when accuracy is low — the readout Google Maps
  *    Live View and ARCore's `hello_geo` sample keep on screen. It used to live only in the
  *    settings sheet.
  * 3. **One big Drop button**, live as soon as Earth has a fix.
@@ -163,11 +164,9 @@ private const val TAG = "ARGeospatialAnchorsDemo"
  *
  * ## Resolve and clean-up
  *
- * `resolve()` returns an ARCore future that bills until it completes; Clear and leaving
- * the screen cancel it. Its callback is posted to the main thread and dropped (its node
- * destroyed) once the request generation has moved on. A resolved node is handed to the
- * `TerrainAnchorNode(node = …)` / `RooftopAnchorNode(node = …)` composables, which own it
- * from then on and destroy it — detaching its anchor — when it leaves composition.
+ * Clear cancels pending resolves and detaches their anchors while the session is open.
+ * Leaving the screen closes the session. A late resolve checks its generation before
+ * reading the anchor or handing it to an `AnchorNode`.
  *
  * Switching mode re-keys the whole section, so the previous session is torn down (the
  * #2239 invariant). Old deep links route through
@@ -203,7 +202,8 @@ fun ARGeospatialAnchorsDemo(onBack: () -> Unit) {
 }
 
 /**
- * Precise location, asked once. Returns `true` when it is granted; until then it draws the
+ * Precise location, asked once — with the approximate one, in a single request. Returns `true`
+ * when the precise one is granted; until then it draws the
  * permission screen itself. The camera is not asked here: this demo only composes behind the
  * AR demos' camera gate (`DemoEntry.opensCameraOnEntry`, #4139).
  *
@@ -222,57 +222,60 @@ private fun rememberGeospatialPermissions(onBack: () -> Unit): Boolean {
             .filterIsInstance<Activity>()
             .firstOrNull()
     }
-    fun granted(permission: String) =
-        ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+    fun readAccess() = GeospatialLocationPermission.readAccess(context)
 
-    var locationGranted by remember { mutableStateOf(granted(Manifest.permission.ACCESS_FINE_LOCATION)) }
+    var access by remember { mutableStateOf(readAccess()) }
     var asked by remember { mutableStateOf(false) }
     // Bumped on every dialog answer and every resume: a second "Don't allow" changes no
     // grant, so without it the Allow/Open settings choice below would never be re-read.
     var permissionEpoch by remember { mutableIntStateOf(0) }
 
+    // Approximate and precise in one request: asked alone, the precise location is ignored on
+    // some releases of Android 12. Only the precise answer opens the scene; "Approximate" lands
+    // on the card below, which says so and offers the one action that can still work.
     val launcher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
+        ActivityResultContracts.RequestMultiplePermissions(),
     ) { result ->
-        locationGranted = result
+        access = GeospatialLocationPermission.answer(result, ::readAccess)
         asked = true
         permissionEpoch++
     }
     LaunchedEffect(Unit) {
-        if (!locationGranted) launcher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (!access.opensScene) launcher.launch(GeospatialLocationPermission.REQUEST)
     }
     // Back from the app's settings page: pick up what the user switched on there.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                locationGranted = granted(Manifest.permission.ACCESS_FINE_LOCATION)
+                access = readAccess()
                 permissionEpoch++
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    if (locationGranted) return true
+    if (access.opensScene) return true
 
     // After a denial Android shows the dialog again only while it still wants a rationale;
     // once it does not (a second "Don't allow"), the launcher returns at once, and the
     // app's settings page is the only way forward.
-    val canAskAgain = remember(permissionEpoch, locationGranted) {
+    val canAskAgain = remember(permissionEpoch, access) {
         activity != null && ActivityCompat.shouldShowRequestPermissionRationale(
             activity,
             Manifest.permission.ACCESS_FINE_LOCATION,
         )
     }
-    val title = if (asked) {
-        stringResource(R.string.demo_ar_geospatial_permission_location_title)
-    } else {
-        stringResource(R.string.demo_ar_geospatial_permissions_requesting)
+    val approximateOnly = access == LocationAccess.ApproximateOnly
+    val title = when {
+        !asked -> stringResource(R.string.demo_ar_geospatial_permissions_requesting)
+        approximateOnly -> stringResource(R.string.demo_ar_geospatial_permission_approximate_title)
+        else -> stringResource(R.string.demo_ar_geospatial_permission_location_title)
     }
-    val detail = if (asked) {
-        stringResource(R.string.demo_ar_geospatial_permission_location_detail)
-    } else {
-        null
+    val detail = when {
+        !asked -> null
+        approximateOnly -> stringResource(R.string.demo_ar_geospatial_permission_approximate_detail)
+        else -> stringResource(R.string.demo_ar_geospatial_permission_location_detail)
     }
 
     // No dock: its "Settings" pill opens the demo's own sheet, not the system settings the
@@ -299,7 +302,7 @@ private fun rememberGeospatialPermissions(onBack: () -> Unit): Boolean {
                 },
                 onAction = {
                     if (canAskAgain) {
-                        launcher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+                        launcher.launch(GeospatialLocationPermission.REQUEST)
                     } else {
                         context.startActivity(
                             Intent(
@@ -326,22 +329,39 @@ private data class GeospatialFix(
 
 /** One drop, from the tap to its resolved (or failed) anchor. */
 @Stable
-private class GeospatialDrop(val id: Int, val mode: GeospatialAnchorMode) {
+internal class GeospatialDrop(val id: Int, val mode: GeospatialAnchorMode) {
     var latitude: Double? = null
     var longitude: Double? = null
 
     /** Local anchor at the drop point: the pin shown while resolving, and after a failure. */
     var provisional by mutableStateOf<Anchor?>(null)
     var outcome by mutableStateOf(DropOutcome.Resolving)
-    var terrainNode by mutableStateOf<TerrainAnchorNodeImpl?>(null)
-    var rooftopNode by mutableStateOf<RooftopAnchorNodeImpl?>(null)
+    var resolvedAnchor by mutableStateOf<Anchor?>(null)
+        private set
     var horizontalDistanceM by mutableStateOf<Double?>(null)
     var heightDeltaM by mutableStateOf<Double?>(null)
 
-    /** The in-flight resolve, cancelled on Clear and on dispose so it stops billing. */
+    /** The in-flight resolve, cancelled explicitly on Clear. */
     var future: Future? = null
 
-    val resolvedAnchor: Anchor? get() = terrainNode?.anchor ?: rooftopNode?.anchor
+    fun settle(requests: CloudRequestGeneration, generation: Int, anchor: Anchor?, stateName: String) {
+        if (!requests.canRelease(generation)) return
+        if (!requests.accepts(generation)) {
+            // Clear won the race while this session was still open.
+            anchor?.detach()
+            return
+        }
+        future = null
+        outcome = dropOutcomeOf(stateName, anchor != null)
+        if (outcome == DropOutcome.Anchored) {
+            resolvedAnchor = anchor
+            // The resolve can finish before the provisional pin's AnchorNode is composed.
+            provisional?.detach()
+            provisional = null
+        } else {
+            anchor?.detach()
+        }
+    }
 
     fun feedback() = DropFeedback(mode, outcome, horizontalDistanceM, heightDeltaM)
 
@@ -359,11 +379,20 @@ private class GeospatialDrop(val id: Int, val mode: GeospatialAnchorMode) {
 }
 
 @Composable
+internal fun ForgetGeospatialSessionOnDispose(state: GeospatialSessionState<*, *, *>) {
+    DisposableEffect(state) {
+        // The terminal reset closes the request generation and drops the session, pose and anchors.
+        onDispose { state.onFailure(fatal = true) }
+    }
+}
+
+@Composable
 private fun GeospatialSection(
     onBack: () -> Unit,
     mode: GeospatialAnchorMode,
     onModeChange: (GeospatialAnchorMode) -> Unit,
 ) {
+    val sessionStrings = demoStrings()
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
@@ -397,7 +426,7 @@ private fun GeospatialSection(
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
 
     // Street View (VPS) coverage where the user stands, re-asked every ~100 m. The helper
-    // cancels its ARCore future if this effect is cancelled.
+    // cancels a superseded lookup while its session is open.
     val latestFix by rememberUpdatedState(fix)
     val vpsCell = fix?.let { (it.latitude * 1_000).roundToInt() to (it.longitude * 1_000).roundToInt() }
     LaunchedEffect(arSession, vpsCell) {
@@ -418,21 +447,15 @@ private fun GeospatialSection(
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            // Late callbacks now destroy their node instead of adding it; the node
-            // composables release everything already on screen.
-            requestGeneration.invalidate()
-            drops.forEach { drop -> drop.future?.let { runCatching { it.cancel() } } }
-        }
-    }
+    // Compose forgets this effect before the VPS lookup, whose cancellation checks the generation.
+    ForgetGeospatialSessionOnDispose(sessionState)
 
     val cloudStatus: CloudServiceStatus = when {
         !hasArcoreApiKey -> CloudServiceStatus.ApiKeyMissing
         !isNetworkAvailable -> CloudServiceStatus.NoNetwork
         else -> earthState.toCloudServiceStatus("Geospatial") ?: CloudServiceStatus.Available
     }
-    val earthError = earthErrorMessage(earthState?.name)
+    val earthError = earthErrorMessage(earthState?.name, demoStrings())
     val frame = GeospatialFrame(
         mode = mode,
         blocked = sessionError != null || cloudStatus.isUnavailable ||
@@ -448,33 +471,6 @@ private fun GeospatialSection(
         vps = vps,
         lastDrop = drops.lastOrNull()?.feedback(),
     )
-
-    fun settle(
-        drop: GeospatialDrop,
-        generation: Int,
-        outcome: DropOutcome,
-        terrain: TerrainAnchorNodeImpl?,
-        rooftop: RooftopAnchorNodeImpl?,
-    ) {
-        if (!requestGeneration.accepts(generation) || drop !in drops) {
-            if (requestGeneration.canRelease(generation)) {
-                terrain?.destroy()
-                rooftop?.destroy()
-            }
-            return
-        }
-        drop.future = null
-        drop.outcome = outcome
-        if (outcome == DropOutcome.Anchored) {
-            drop.terrainNode = terrain
-            drop.rooftopNode = rooftop
-            // The pin's job is done; its composable detaches the local anchor.
-            drop.provisional = null
-        } else {
-            terrain?.destroy()
-            rooftop?.destroy()
-        }
-    }
 
     val onDrop: () -> Unit = onDrop@{
         val session = arSession ?: return@onDrop
@@ -506,35 +502,16 @@ private fun GeospatialSection(
             drop.latitude = geo.latitude
             drop.longitude = geo.longitude
             val q = geo.eastUpSouthQuaternion
-            val eus = Quaternion(q[0], q[1], q[2], q[3])
+            // The node resolve helpers read anchor.pose while constructing the node.
+            // Check the raw result's generation first, on ARCore's main-thread callback.
             drop.future = when (mode) {
-                GeospatialAnchorMode.Terrain -> TerrainAnchorNodeImpl.resolve(
-                    engine = engine,
-                    session = session,
-                    latitude = geo.latitude,
-                    longitude = geo.longitude,
-                    altitudeAboveTerrain = 0.0,
-                    eusQuaternion = eus,
-                ) { state, node ->
-                    // ARCore may complete on its own thread: serialize with Compose.
-                    mainHandler.post {
-                        settle(drop, generation, dropOutcomeOf(state.name, node != null), node, null)
-                    }
-                }
-                GeospatialAnchorMode.Rooftop -> RooftopAnchorNodeImpl.resolve(
-                    engine = engine,
-                    session = session,
-                    latitude = geo.latitude,
-                    longitude = geo.longitude,
-                    altitudeAboveRooftop = 0.0,
-                    eusQuaternion = eus,
-                ) { state, node ->
-                    mainHandler.post {
-                        settle(drop, generation, dropOutcomeOf(state.name, node != null), null, node)
-                    }
-                }
+                GeospatialAnchorMode.Terrain -> earth.resolveAnchorOnTerrainAsync(
+                    geo.latitude, geo.longitude, 0.0, q[0], q[1], q[2], q[3],
+                ) { anchor, state -> drop.settle(requestGeneration, generation, anchor, state.name) }
+                GeospatialAnchorMode.Rooftop -> earth.resolveAnchorOnRooftopAsync(
+                    geo.latitude, geo.longitude, 0.0, q[0], q[1], q[2], q[3],
+                ) { anchor, state -> drop.settle(requestGeneration, generation, anchor, state.name) }
             }
-            if (drop.future == null) drop.outcome = DropOutcome.Failed
         } catch (e: Exception) {
             Log.w(TAG, "Geospatial drop failed", e)
             drop.outcome = DropOutcome.Failed
@@ -548,8 +525,7 @@ private fun GeospatialSection(
     }
 
     val pinMaterials = rememberPinMaterials(materialLoader)
-    val terrainModel = "models/khronos_car_concept.glb"
-    val rooftopModel = "models/khronos_car_concept.glb"
+    val model = DemoSubjects.arGeospatial.assetPath
 
     GeospatialScreen(
         onBack = onBack,
@@ -585,7 +561,7 @@ private fun GeospatialSection(
             )
             if (drops.isNotEmpty()) {
                 Text(
-                    text = "Anchors",
+                    text = stringResource(R.string.demo_mode_anchors),
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(top = SceneViewTokens.Space.md),
                 )
@@ -594,7 +570,7 @@ private fun GeospatialSection(
                         String.format(Locale.US, "%.5f, %.5f", lat, drop.longitude ?: 0.0)
                     } ?: "no location"
                     Text(
-                        text = "#${drop.id + 1} · $where · ${drop.feedback().message()}",
+                        text = stringResource(R.string.ui_1_s_2_s_3_s , drop.id + 1, where, drop.feedback().message(demoStrings())),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (drop.outcome.isFailure()) {
                             MaterialTheme.colorScheme.error
@@ -629,20 +605,20 @@ private fun GeospatialSection(
                 // Geospatial needs no plane detection; it only costs tracking budget.
                 config.planeFindingMode = Config.PlaneFindingMode.DISABLED
                 if (!supported) {
-                    geospatialUnavailable = "This phone doesn't support Geospatial anchors."
+                    geospatialUnavailable = sessionStrings.get(R.string.geospatial_unavailable)
                     return@ARSceneView
                 }
                 runCatching { config.geospatialMode = Config.GeospatialMode.ENABLED }
                     .onFailure { error ->
                         Log.w(TAG, "Geospatial config failed", error)
-                        geospatialUnavailable = "Geospatial couldn't start on this phone."
+                        geospatialUnavailable = sessionStrings.get(R.string.geospatial_failed)
                         config.geospatialMode = Config.GeospatialMode.DISABLED
                     }
             },
             onSessionCreated = { session -> arSession = session },
             onSessionFailed = { exception ->
                 Log.e(TAG, "AR session failed", exception)
-                sessionError = friendlyArSessionError(exception)
+                sessionError = friendlyArSessionError(exception, sessionStrings)
             },
             onSessionFailure = { failure ->
                 if (sessionState.onFailure(failure)) {
@@ -712,14 +688,9 @@ private fun GeospatialSection(
                             Node(scale = Scale(scale)) { GeospatialPin(pin) }
                         }
                     }
-                    drop.terrainNode?.let { node ->
-                        TerrainAnchorNode(node = node) {
-                            GeospatialMarker(rememberModelInstance(modelLoader, terrainModel), pin, scale, 1f)
-                        }
-                    }
-                    drop.rooftopNode?.let { node ->
-                        RooftopAnchorNode(node = node) {
-                            GeospatialMarker(rememberModelInstance(modelLoader, rooftopModel), pin, scale, 1f)
+                    drop.resolvedAnchor?.let { anchor ->
+                        AnchorNode(anchor = anchor) {
+                            GeospatialMarker(rememberModelInstance(modelLoader, model), pin, scale, DemoSubjects.arGeospatial.realSizeMetres)
                         }
                     }
                 }
@@ -786,22 +757,22 @@ internal fun GeospatialScreen(
         dock = listOf(
             DockItem(
                 icon = Icons.Rounded.Terrain,
-                label = "Terrain anchors",
-                caption = "Terrain",
+                label = stringResource(R.string.ui_terrain_anchors),
+                caption = stringResource(R.string.demo_ar_scene_mesh_legend_terrain),
                 onClick = { onModeChange(GeospatialAnchorMode.Terrain) },
                 selected = frame.mode == GeospatialAnchorMode.Terrain,
             ),
             DockItem(
                 icon = Icons.Rounded.Apartment,
-                label = "Rooftop anchors",
-                caption = "Rooftop",
+                label = stringResource(R.string.ui_rooftop_anchors),
+                caption = stringResource(R.string.ui_rooftop),
                 onClick = { onModeChange(GeospatialAnchorMode.Rooftop) },
                 selected = frame.mode == GeospatialAnchorMode.Rooftop,
             ),
             DockItem(
                 icon = Icons.Rounded.DeleteSweep,
-                label = "Clear all anchors",
-                caption = "Clear",
+                label = stringResource(R.string.ui_clear_all_anchors),
+                caption = stringResource(R.string.home_clear),
                 onClick = onClear,
                 enabled = dropCount > 0,
             ),
@@ -816,8 +787,8 @@ internal fun GeospatialScreen(
                     tone = DemoStatusTone.Progress,
                 )
                 GeospatialOverlay.Status -> GeospatialStatusPanel(
-                    card = frame.statusCard(),
-                    action = frame.primaryAction(),
+                    card = frame.statusCard(demoStrings()),
+                    action = frame.primaryAction(demoStrings()),
                     onDrop = onDrop,
                 )
             }
@@ -832,13 +803,9 @@ private fun GeospatialExplainer(mode: GeospatialAnchorMode) {
     Text(
         text = when (mode) {
             GeospatialAnchorMode.Terrain ->
-                "Terrain anchors sit on Google's outdoor ground model, placed by latitude and " +
-                    "longitude — no plane detection. Stand outside, drop one, walk away: it " +
-                    "stays at that spot."
+                stringResource(R.string.geospatial_terrain_explainer)
             GeospatialAnchorMode.Rooftop ->
-                "Rooftop anchors sit on the building at that latitude and longitude, or on the " +
-                    "ground where Google has no building. Point across the street at a " +
-                    "building, then drop."
+                stringResource(R.string.geospatial_rooftop_explainer)
         },
         style = MaterialTheme.typography.bodyMedium,
     )
@@ -924,7 +891,7 @@ private fun DropOutcome.isFailure(): Boolean =
 private fun Double.roundTo(step: Double): Double = Math.round(this / step) * step
 
 /**
- * Cancelling a VPS lookup after fatal close must not call its freed native future. Shared with
+ * Cancelling a VPS lookup after session close must not call its freed native future. Shared with
  * the Streetscape mode, whose coverage check is cancelled by the same failure.
  */
 internal suspend fun Session.awaitDemoVpsAvailability(

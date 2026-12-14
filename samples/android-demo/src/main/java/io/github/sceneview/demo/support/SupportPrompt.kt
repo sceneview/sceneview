@@ -74,9 +74,10 @@ object SupportPrompt {
      * Shows the interstitial if every condition holds; [canShow] is the caller's half (tab host
      * on screen, no AR session, no other sheet up). Returns whether it did.
      */
-    fun maybeShow(canShow: Boolean, now: Long = System.currentTimeMillis()): Boolean {
+    internal fun maybeShow(canShow: Boolean, play: PlayDonationState?, now: Long = System.currentTimeMillis()): Boolean {
         val p = prefs ?: return false
         if (isShown) return true
+        if (play != null && supportSheetState(play.availability, play.prices, play.outcome).offers.isEmpty()) return false
         val offer = canShow && shouldOffer(
             sessions = p.getInt(KEY_SESSIONS, 0),
             valueMoment = valueMoment,

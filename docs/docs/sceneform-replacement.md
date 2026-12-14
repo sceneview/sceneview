@@ -1,20 +1,20 @@
 ---
 title: Sceneform replacement — move from Sceneform to SceneView
-description: "SceneView is the Compose-native successor to Sceneform on ARCore and Filament. See the Gradle dependency, a minimal automatic AR placement screen, and the Sceneform to SceneView class mapping."
+description: "Google archived Sceneform in 2020. Learn how to switch to SceneView with the Gradle dependency, an automatic AR placement screen, and a Sceneform to SceneView class mapping."
 ---
 
 # Sceneform replacement: SceneView
 
-**Google archived Sceneform in 2021 and ships no replacement renderer for ARCore.** SceneView is
+**Google archived Sceneform in 2020 and ships no replacement renderer for ARCore.** SceneView is
 the maintained successor: it started as the community continuation of Sceneform, was rewritten
 as a Compose-native library, and keeps the same job (ARCore for tracking, a real-time renderer
 for the model), with Google
 [Filament](https://github.com/google/filament) as the renderer and Jetpack Compose as the API.
 Models are standard glTF (`.glb` / `.gltf`) instead of `.sfb`.
 
-SceneView is open source (Apache 2.0) and ships in apps on Google Play such as the
-Volkswagen, Audi, Porsche and CUPRA apps, Philips Hue, Medal and IKEA. Lenskart ships
-[Sceneform Maintained](https://github.com/sceneview/sceneform-android), SceneView's predecessor.
+SceneView is open source (Apache 2.0) and [ships in apps on Google Play](/production.html) such as the
+Volkswagen, Audi, Porsche and CUPRA apps, Philips Hue, Medal and IKEA.
+[Sceneform Maintained](https://github.com/sceneview/sceneform-android) is SceneView's predecessor.
 
 ## Dependency
 
@@ -64,7 +64,16 @@ fun ARPlacementScreen() {
 }
 ```
 
-Put `models/chair.glb` in `src/main/assets/`. It places the model automatically at its authored size and accepts gestures anywhere on screen. A drag stays on detected planes unless the support is known to be a floor: then `state.allowsOffPolygonFloorDrag = true` lets it slide past plane edges, up to 5 m. After 600 ms of tracked search without a usable surface, the horizontal flow tries an estimated floor and eases to the refined pose. Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call `state.recenter()` to move the object back in front of the camera.
+Put `models/chair.glb` in `src/main/assets/`. `AutoPlacementScene` places the chair
+automatically at its authored size. Gestures work anywhere on screen.
+On detected planes, drags stay inside the plane polygons by default. If your app knows
+the object is on the floor, set `state.allowsOffPolygonFloorDrag = true` to let it slide
+past the edges at the same height, up to 5 m from the camera.
+
+After 600 ms of tracked search without a usable surface, the scene tries ARCore Instant
+Placement on an estimated floor. The model eases into place as ARCore refines the pose.
+Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call
+`state.recenter()` to bring the object back in front of the camera on a tracked or estimated floor.
 
 `arsceneview` already declares the `CAMERA` permission and ARCore as optional; the
 [AR manifest](quickstart.md#ar-manifest) section shows what an AR Required app adds.
@@ -78,8 +87,8 @@ Put `models/chair.glb` in `src/main/assets/`. It places the model automatically 
 | `ModelRenderable.builder().setSource(…).build()` | `rememberModelInstance(modelLoader, "models/x.glb")` — `null` while loading |
 | `.sfb` / `.sfa` assets | standard glTF: `.glb` or `.gltf` |
 | `AnchorNode(anchor).setParent(scene)` | `AnchorNode(anchor = anchor) { … }` inside the scene block |
-| `TransformableNode` | `ModelNode(…, isEditable = true)` — drag, pinch and twist |
-| `setOnTapArPlaneListener` | `AutoPlacementScene` places the model when the asset and camera tracking are ready |
+| `TransformableNode` | `ModelNode(…, isEditable = true)` enables pinch and two-finger twist. For drag, add `apply = { isPositionEditable = true }`. |
+| `setOnTapArPlaneListener` | `AutoPlacementScene` places the model automatically. For custom taps, use `ARSceneView(onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, _ -> … }))` with `frame.hitTest(event)`. |
 | `node.setParent(null)` / `destroy()` | remove the node from composition (an `if`, a list) |
 | `onResume` / `onPause` / `onDestroy` forwarding | nothing to write — the Compose lifecycle handles it |
 
@@ -118,7 +127,7 @@ SceneView 2.x had a different Compose API. 2.x code may still compile, with depr
 
 ## Also on the web
 
-SceneView Web renders the same model in the browser with Filament.js and WebXR:
+SceneView Web renders the same model in the browser with Filament.js (no WebXR yet: the published package and the web demo have no AR or VR mode):
 [Web quickstart](quickstart-web.md). The SwiftUI package for Apple platforms is
 [end of life](end-of-life.md).
 

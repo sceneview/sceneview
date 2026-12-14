@@ -1,4 +1,8 @@
 package io.github.sceneview.demo.demos
+import io.github.sceneview.demo.demos.internal.englishCaptureCopy
+import io.github.sceneview.demo.demos.internal.englishScanScopeCopy
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,8 +66,8 @@ class CaptureChromeUiTest {
         assertEquals(1, paused)
         composeRule.onNodeWithTag(SCAN_NEXT_ROOM_TAG).assertDoesNotExist()
         // No review step or breadcrumb any more (Thomas, 2026-11-13).
-        composeRule.onNodeWithText(CaptureChrome.STOP_AND_REVIEW).assertDoesNotExist()
-        for (step in ScanStep.entries) composeRule.onNodeWithText(step.label).assertDoesNotExist()
+        composeRule.onNodeWithText(englishCaptureCopy.STOP_AND_REVIEW).assertDoesNotExist()
+        for (step in ScanStep.entries) composeRule.onNodeWithText(text(step.label)).assertDoesNotExist()
     }
 
     @Test
@@ -225,11 +229,11 @@ class CaptureChromeUiTest {
         composeRule.setContent {
             ScanReviewCard(empty = false, figures = "1 200 points · 0:42", onKeepScanning = {}, onSave = {})
         }
-        composeRule.onNodeWithText(CaptureChrome.BUILD_MODEL).assertIsDisplayed()
-        composeRule.onNodeWithText(CaptureChrome.REVIEW_DETAIL).assertIsDisplayed()
-        composeRule.onNodeWithText(ScanCopy.SAVE_SCAN).assertDoesNotExist()
+        composeRule.onNodeWithText(englishCaptureCopy.BUILD_MODEL).assertIsDisplayed()
+        composeRule.onNodeWithText(englishCaptureCopy.REVIEW_DETAIL).assertIsDisplayed()
+        composeRule.onNodeWithText(englishScanCopy.SAVE_SCAN).assertDoesNotExist()
         composeRule.onNodeWithTag(SCAN_STEPS_TAG)
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, CaptureChrome.stepDescription(ScanStep.Review)))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, englishCaptureCopy.stepDescription(ScanStep.Review)))
     }
 
     @Test
@@ -259,13 +263,13 @@ class CaptureChromeUiTest {
         composeRule.onNodeWithTag(SCAN_HUD_TAG).assertIsDisplayed()
         composeRule.onNodeWithText("0:23", substring = true).assertIsDisplayed()
         composeRule.onNodeWithText("14", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText(ScanCopy.PAUSED, substring = true).assertDoesNotExist()
+        composeRule.onNodeWithText(englishScanCopy.PAUSED, substring = true).assertDoesNotExist()
     }
 
     @Test
     fun `a cupboard's pill says its name and its time, no floor area`() {
         composeRule.setContent {
-            ScanHud(seconds = 41f, floorSquareMetres = null, label = ScanScopeCopy.label(ScanScope.Space, 1), recording = true)
+            ScanHud(seconds = 41f, floorSquareMetres = null, label = englishScanScopeCopy.label(ScanScope.Space, 1), recording = true)
         }
         composeRule.onNodeWithText("Cupboard or shelf · 0:41").assertIsDisplayed()
         composeRule.onNodeWithText("scanned", substring = true).assertDoesNotExist()

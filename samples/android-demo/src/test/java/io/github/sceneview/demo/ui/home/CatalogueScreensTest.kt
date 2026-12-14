@@ -14,7 +14,6 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -22,23 +21,20 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.unit.dp
-import com.google.ar.core.ArCoreApk
-import io.github.sceneview.ar.ARCameraPermissionRecovery
 import io.github.sceneview.demo.ALL_DEMOS
-import io.github.sceneview.demo.DemoCategory
 import io.github.sceneview.demo.DemoPreviews
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import kotlinx.coroutines.runBlocking
-import io.github.sceneview.demo.isArDemo
+import kotlinx.coroutines.flow.MutableStateFlow
+import io.github.sceneview.demo.sponsors.SponsorsFeed
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.ui.RootScreen
 import io.github.sceneview.demo.ui.AboutTabContent
-import io.github.sceneview.demo.ui.ArLauncherScreen
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Before
 import org.junit.Test
@@ -69,24 +65,29 @@ class CatalogueScreensTest {
     private fun checkScreens(dark: Boolean) {
         var screen by mutableStateOf(Screen.Scene)
         var team by mutableStateOf(false)
+        var sheetOpens = 0
         var whatsNewOpens = 0
-        val demos = ALL_DEMOS.filterNot { it.isArDemo }
+        val demos = ALL_DEMOS
+        val sponsorsFeed = MutableStateFlow(SponsorsFeed.Loaded(emptyList()))
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
                     Surface {
                         when (screen) {
-                            Screen.Scene -> RootScreen(onDemoClick = {})
+                            Screen.Scene -> RootScreen(onDemoClick = {}, onSponsorsClick = {}, sponsorsFeed = sponsorsFeed)
                             Screen.Home -> HomeScreen(
                                 demos = demos, query = "", onQueryChange = {}, onDemoClick = {},
                                 onBrowseOnlineClick = {}, showTeamCard = team,
                             )
-                            Screen.About -> AboutTabContent(onSupportClick = {}, onWhatsNewClick = { whatsNewOpens++ })
-                            Screen.Ar -> ArLauncherScreen(
-                                availability = ArCoreApk.Availability.SUPPORTED_INSTALLED,
-                                cameraGranted = true,
-                                cameraRecovery = ARCameraPermissionRecovery.Request,
-                                onRequestCamera = {}, onOpenSettings = {}, onStartArSession = {}, onArDemoClick = {},
+                            Screen.About -> AboutTabContent(
+                                sponsorsFeed = sponsorsFeed.value,
+                                onSupportClick = { sheetOpens++ },
+                                onSponsorsClick = {},
+                                onWhatsNewClick = { whatsNewOpens++ },
+                            )
+                            Screen.Ar -> HomeScreen(
+                                demos = demos, query = "", onQueryChange = {}, onDemoClick = {},
+                                onBrowseOnlineClick = {}, filter = SamplesFilter.Ar, arHint = {},
                             )
                         }
                     }
@@ -110,14 +111,12 @@ class CatalogueScreensTest {
         rule.onNodeWithTag("home-featured-pager").assertDoesNotExist()
         rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed()
         capture("samples", dark)
-        rule.onNodeWithContentDescription("Navigate back").performClick()
+        rule.onNodeWithTag("root-tab-Home").performClick()
         rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
         rule.onNodeWithTag("root-tabs").assertIsDisplayed()
         capture("home-return", dark)
         rule.onNodeWithTag("home-scene-samples").performClick()
-        rule.onNodeWithTag(HomeTestTags.GRID)
-            .performScrollToNode(hasTestTag(HomeTestTags.sectionChip(DemoCategory.VIEW_3D)))
-        rule.onNodeWithTag(HomeTestTags.sectionChip(DemoCategory.VIEW_3D)).performClick()
+        rule.onNodeWithTag(HomeTestTags.filter(SamplesFilter.ThreeD)).performClick()
         capture("catalogue", dark)
         rule.onNodeWithTag(HomeTestTags.GRID)
             .performScrollToNode(hasTestTag(HomeTestTags.SUPPORT_ENTRY))
@@ -126,6 +125,8 @@ class CatalogueScreensTest {
         rule.onNodeWithTag("about-whats-new").assertIsDisplayed().performClick()
         assertEquals(1, whatsNewOpens)
         capture("about", dark)
+        rule.onNodeWithText("Donate to SceneView").performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(1, sheetOpens)
         // Decode the visible AR pictures before capture, so the render is not a loading frame.
         val resources = ApplicationProvider.getApplicationContext<android.content.Context>().resources
         runBlocking {

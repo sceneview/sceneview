@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_geospatial_anchors_title">Ancres de localisation</string>
+    <string name="demo_ar_geospatial_anchors_subtitle">Placer des objets à l\'extérieur</string>
+    <string name="demo_ar_geospatial_permissions_requesting">Demander des autorisations…</string>
+    <string name="demo_ar_geospatial_permission_location_title">La localisation précise est désactivée</string>
+    <string name="demo_ar_geospatial_permission_location_detail">Les ancres Geospatial sont placées par latitude et longitude, cette démo a donc besoin de votre emplacement précis.</string>
+    <string name="demo_ar_geospatial_permission_approximate_title">La localisation approximative ne suffit pas</string>
+    <string name="demo_ar_geospatial_permission_approximate_detail">Vous avez autorisé une localisation approximative. Les ancres Geospatial sont placées par latitude et longitude, cette démo a donc besoin de la plus précise.</string>
+    <string name="demo_ar_geospatial_permission_allow">Autoriser</string>
+</resources>

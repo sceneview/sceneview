@@ -82,6 +82,21 @@ this directory on `main`, and `--fix` refreshes them, so an edit here reaches th
 plugin through a marketplace PR. Contributor commands live in a separate plugin
 there, `sceneview-contrib`.
 
+## Cursor plugin
+
+[`.cursor-plugin/plugin.json`](../.cursor-plugin/plugin.json) makes the repository
+root a Cursor plugin: the `sceneview` and `sceneview-web` skills, the
+[`agents/cursor/sceneview.mdc`](cursor/sceneview.mdc) rule and the `sceneview-mcp`
+server ([`.cursor-plugin/mcp.json`](../.cursor-plugin/mcp.json)). The manifest
+validates against `schemas/plugin.schema.json` in
+[`cursor/plugins`](https://github.com/cursor/plugins), and
+`.claude/scripts/sync-versions.sh` keeps its version on `VERSION_NAME` with the
+Claude Code and Codex manifests.
+
+Listing it in the official Cursor Marketplace is an owner gesture: the form at
+<https://cursor.com/marketplace/publish> (reviewed by hand; a listed plugin is
+pinned to a commit and does not follow `main` on its own).
+
 ## Google `android-cli` registry submission (#1082)
 
 Getting the skills into Google's **hosted** `android-cli` skill registry would

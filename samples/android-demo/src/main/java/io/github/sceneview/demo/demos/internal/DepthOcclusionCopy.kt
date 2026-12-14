@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
+
 /**
  * The words `ARDepthOcclusionDemo` puts on screen, as pure functions of its state (#3340).
  *
@@ -19,11 +22,11 @@ package io.github.sceneview.demo.demos.internal
  * plain JVM test — the demo itself needs ARCore and a camera, so nothing about it can be
  * asserted on an emulator. See `DepthOcclusionCopyTest`.
  */
-internal object DepthOcclusionCopy {
+internal class DepthOcclusionCopy(private val strings: DemoStrings) {
 
     /** Title line of the state pill. Short enough to read without stopping. */
     fun stateTitle(occlusionOn: Boolean): String =
-        if (occlusionOn) "Occlusion ON" else "Occlusion OFF"
+        if (occlusionOn) strings.get(R.string.ui_occlusion_on) else strings.get(R.string.ui_occlusion_off)
 
     /**
      * Second line of the state pill: what the user should therefore *see*.
@@ -33,9 +36,9 @@ internal object DepthOcclusionCopy {
      */
     fun stateConsequence(occlusionOn: Boolean): String =
         if (occlusionOn) {
-            "Real objects in front of the model hide it"
+            strings.get(R.string.ui_real_objects_in_front_of_the_model_hide_it)
         } else {
-            "The model draws over everything, however close"
+            strings.get(R.string.ui_the_model_draws_over_everything_however_close)
         }
 
     /**
@@ -44,7 +47,7 @@ internal object DepthOcclusionCopy {
      * leaves the user unsure whether it reports or acts.
      */
     fun toggleAction(occlusionOn: Boolean): String =
-        if (occlusionOn) "Turn occlusion off" else "Turn occlusion on"
+        if (occlusionOn) strings.get(R.string.ar_occlusion_turn_off) else strings.get(R.string.ar_occlusion_turn_on)
 
     /**
      * The one coaching line under the pill, or `null` when another overlay already owns
@@ -63,15 +66,14 @@ internal object DepthOcclusionCopy {
         occlusionOn: Boolean,
     ): String? = when {
         !isTracking -> null
-        !hasPlacedModel -> "Move slowly to find a surface."
-        occlusionOn -> "Pass your hand in front of the helmet — it gets cut away"
-        else -> "Pass your hand in front — nothing is cut away. Turn occlusion on to compare"
+        !hasPlacedModel -> strings.get(R.string.ar_place_move_slowly)
+        occlusionOn -> strings.get(R.string.ui_pass_your_hand_in_front_of_the_helmet_it_gets_cut_away)
+        else -> strings.get(R.string.ui_pass_your_hand_in_front_nothing_is_cut_away_turn_occlusion_on_to)
     }
 
     /**
      * Shown in place of the toggle when `Session.isDepthModeSupported` came back `false`.
      * Kept as one sentence that both states the limit and names the cause.
      */
-    const val UNSUPPORTED =
-        "This device has no ARCore Depth API, so occlusion can't be demonstrated here"
+    val UNSUPPORTED: String get() = strings.get(R.string.ui_this_device_has_no_arcore_depth_api_so_occlusion_can_t_be_demonst)
 }

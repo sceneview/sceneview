@@ -278,8 +278,21 @@ class DeviceLock:
             self.held = False
 
 
+def resolve_single_serial(adb):
+    """The serial of the only connected device; exits when none or several are connected."""
+    out = subprocess.run([adb, "devices"], capture_output=True, text=True, check=False).stdout
+    serials = [line.split("\t")[0] for line in out.splitlines()[1:] if line.endswith("\tdevice")]
+    if len(serials) != 1:
+        sys.exit(f"scan-replay-bench: {len(serials)} adb devices connected; pass --serial or ANDROID_SERIAL")
+    return serials[0]
+
+
 class Device:
     def __init__(self, adb, serial):
+        # No serial: resolve the single connected device ONCE and pin it, so both builds and
+        # the copied recordings can never land on two different phones mid-run.
+        if not serial:
+            serial = resolve_single_serial(adb)
         self.prefix = [adb, "-s", serial]
 
     def call(self, *args, **kwargs):
@@ -824,7 +837,7 @@ def arguments(argv=None):
         parser.add_argument("--" + name)
     parser.add_argument("--corpus", default=str(ROOT / "samples/android-demo/ar-corpus/pixel9-thomas/ar-recordings"))
     parser.add_argument("--walks", default="reference", help="Default: reference A–E. Use all, or comma-separated IDs (optional .mp4) / reference letters")
-    parser.add_argument("--serial", default="09291JEC223501")
+    parser.add_argument("--serial", default=os.environ.get("ANDROID_SERIAL"))
     parser.add_argument("--out", default=str(Path.home() / "sceneview-bench" / datetime.now().strftime("%Y-%m-%d-%H%M")))
     parser.add_argument("--measure-only", action="store_true",
                         help="Live phase without screenrecord, uiautomator or SurfaceFlinger dumps: cadence from ScanBench alone")

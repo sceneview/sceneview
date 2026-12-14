@@ -92,6 +92,7 @@ import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoChromeBottomWidth
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.isDemoCompactHeight
+import io.github.sceneview.demo.ar.onCameraStartupTimeout
 import io.github.sceneview.demo.reportsDemoSceneBottomCard
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStatusBanner
@@ -356,10 +357,11 @@ fun BoxScope.TapToPlaceStatusOverlays(
     // has no affordance at all unless this one speaks. Leaving INITIALIZING cancels the
     // timer; an ARCore-unsupported device keeps the SDK's own explanation instead.
     val initializing = state.phase == PlacementPhase.INITIALIZING
-    LaunchedEffect(initializing, state.arCoreAvailability) {
+    val replaying = rememberArPlaybackDataset() != null
+    LaunchedEffect(initializing, state.arCoreAvailability, replaying) {
         if (!initializing || state.arCoreAvailability != null) return@LaunchedEffect
         delay(PLACEMENT_STARTUP_STALL_MS)
-        state.controller.cameraFailed()
+        state.controller.onCameraStartupTimeout(replaying = replaying)
         state.phase = state.controller.phase
     }
 

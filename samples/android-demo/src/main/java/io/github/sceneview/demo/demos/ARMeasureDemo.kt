@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.demoStrings
+
 import android.content.ClipData
 import android.content.Intent
 import android.os.Build
@@ -70,6 +72,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -291,6 +294,28 @@ internal data class MeasureAimView(
     val wallFoot: Pair<Position, Position>? = null,
 )
 
+@Composable
+internal fun ForgetMeasureSessionOnDispose(
+    sessionState: MeasureSessionState<*, *>,
+    aimControl: MeasureCandidateControl<*>,
+    objectCandidate: ObjectMeasureCandidate<*>,
+) {
+    DisposableEffect(sessionState, aimControl, objectCandidate) {
+        onDispose { forgetMeasureSession(sessionState, aimControl, objectCandidate) }
+    }
+}
+
+/** Both a screen exit and a scaffold failure close the session that owns these anchors and hits. */
+private fun forgetMeasureSession(
+    sessionState: MeasureSessionState<*, *>,
+    aimControl: MeasureCandidateControl<*>,
+    objectCandidate: ObjectMeasureCandidate<*>,
+) {
+    sessionState.onFailure(fatal = true)
+    aimControl.update(null)
+    objectCandidate.update(null, 0L)
+}
+
 /**
  * AR measuring tape, rebuilt from scratch (#3509) against the system Measure apps and
  * magicplan: four modes behind one mode pill.
@@ -329,21 +354,20 @@ fun MeasureScreen(onBack: () -> Unit) {
     val arPlaybackDataset = rememberArPlaybackDataset()
     val haptic = rememberHapticFeedback()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val locale: Locale = LocalLocale.current.platformLocale
 
-    // Everything that holds the session's anchors, forgotten together when it fails (#5132).
+    val aimControl = remember { MeasureCandidateControl<MeasureAim>() }
+    val objectCandidate = remember { ObjectMeasureCandidate<MeasureHit>() }
     val sessionState = remember { MeasureSessionState<Anchor, Session>() }
+    ForgetMeasureSessionOnDispose(sessionState, aimControl, objectCandidate)
     var board by sessionState::board
     var objectMeasure by sessionState::objectMeasure
     val objectMode = board.mode == MeasureMode.Object
-    val objectCandidate = remember { ObjectMeasureCandidate<MeasureHit>() }
     var objectMessage by remember { mutableStateOf<String?>(null) }
     var objectPositions by sessionState::objectPositions
     val shareScope = rememberCoroutineScope()
     var objectSharing by remember { mutableStateOf(false) }
-    DisposableEffect(Unit) {
-        onDispose { sessionState.objectMeasure.endpoints.distinct().forEach { it.detach() } }
-    }
     fun changeObject(next: ObjectMeasure<Anchor>) {
         val kept = next.endpoints.toSet()
         objectMeasure.endpoints.filterNot { it in kept }.forEach { it.detach() }
@@ -358,7 +382,6 @@ fun MeasureScreen(onBack: () -> Unit) {
     var units by remember { mutableStateOf(MeasureUnitSystem.forLocale(locale)) }
 
     var session by sessionState::session
-    val aimControl = remember { MeasureCandidateControl<MeasureAim>() }
     var aim by remember { mutableStateOf<MeasureAimView?>(null) }
     // Height the walls follow while raising; `null` until the aim crosses a wall.
     var liveHeight by remember { mutableStateOf<Float?>(null) }
@@ -394,11 +417,6 @@ fun MeasureScreen(onBack: () -> Unit) {
         }
     }
 
-    // Anchors are native ARCore handles: detach every one the board drops (undo, clear) and
-    // all of them when the screen goes. A failed session's anchors were forgotten, not detached.
-    DisposableEffect(Unit) {
-        onDispose { sessionState.board.allPoints.distinct().forEach { it.detach() } }
-    }
     // Debug-only accuracy log (MeasureQaRecorder): what each point was committed from, and the
     // last camera tracking state. Release builds never create the recorder.
     val qaRecorder = remember { if (BuildConfig.DEBUG) MeasureQaRecorder(context) else null }
@@ -790,7 +808,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                                 objectMeasure.dimension(axis).value?.let { axis to it }
                             }.toMap()
                             val json = objectMeasureJson(values, Build.MODEL)
-                            val text = objectMeasureShareText(values)
+                            val text = objectMeasureShareText(values, context.resources.demoStrings())
                             objectSharing = true
                             shareScope.launch {
                                 val uri = withContext(Dispatchers.IO) {
@@ -809,9 +827,9 @@ fun MeasureScreen(onBack: () -> Unit) {
                                         clipData = ClipData.newRawUri(null, uri)
                                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                     }
-                                    context.startActivity(Intent.createChooser(send, "Share object dimensions"))
+                                    context.startActivity(Intent.createChooser(send, resources.getString(R.string.measure_share_dimensions)))
                                 }.isSuccess) {
-                                    objectMessage = "Could not share the JSON file. Try again."
+                                    objectMessage = resources.getString(R.string.measure_share_failed)
                                 }
                                 objectSharing = false
                             }
@@ -904,8 +922,8 @@ fun MeasureScreen(onBack: () -> Unit) {
                             }
                             if (next == objectMeasure) {
                                 anchor?.detach()
-                                objectMessage = if (!depthSupported) "Depth unavailable. Enter the dimension with Edit mm."
-                                    else "Couldn't find the surface here. Move the phone slowly sideways, then aim at the object's edge again."
+                                objectMessage = if (!depthSupported) resources.getString(R.string.measure_depth_unavailable)
+                                    else resources.getString(R.string.measure_surface_missing)
                             } else {
                                 changeObject(next)
                                 aim = null
@@ -962,11 +980,9 @@ fun MeasureScreen(onBack: () -> Unit) {
                             arSessionFailed = true
                             // The scaffold removes the scene and closes the session on every
                             // failure: its anchors, hits and planes are freed native objects that
-                            // Undo, Clear, Share or leaving the screen would read (#5132).
-                            sessionState.onFailure(fatal = true)
+                            // Undo, Clear or Share would read (#5132).
+                            forgetMeasureSession(sessionState, aimControl, objectCandidate)
                             qaPoints.clear()
-                            aimControl.update(null)
-                            objectCandidate.update(null, SystemClock.elapsedRealtime())
                             aim = null
                             wallAim = null
                             liveHeight = null
@@ -1213,7 +1229,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                 recordQa("share", board)
                 shareText(
                     context = context,
-                    text = measureShareText(figureNumbers, units, locale),
+                    text = measureShareText(figureNumbers, units, locale, context.resources.demoStrings()),
                     chooserTitle = shareTitle,
                 )
             },

@@ -1,3 +1,7 @@
+---
+description: "Profile and optimize SceneView 3D and AR scenes on Android: per-frame allocations, model and texture budgets, lights, post-processing, Compose integration, AR callbacks and device tiers."
+---
+
 # Performance Guide
 
 Ship smooth 60fps 3D and AR experiences on Android. This guide covers profiling,
@@ -8,9 +12,8 @@ for the SceneView SDK.
 
 ## Hot Paths & Allocation-Free APIs
 
-This is the **single most common performance bug** in SceneView apps, and the one
-that AI assistants reintroduce most often. A common anti-pattern is that **getters that decompose a matrix
-or allocate are far too easy to call once per frame.** They cost almost nothing
+A frequent performance bug in SceneView apps is that **getters that decompose a matrix
+or allocate are easy to call once per frame by accident.** They cost almost nothing
 when called occasionally, so the cost is invisible in code review — but in a
 render-rate loop they melt your frame budget.
 
@@ -18,24 +21,27 @@ render-rate loop they melt your frame budget.
     **Never call a decomposing or allocating getter inside `onFrame`,
     `onSessionUpdated`, an `update` closure, a `requestAnimationFrame` tick, or any
     other per-frame loop.** Read once, cache outside the loop, or use the
-    allocation-free overload. The frame loop runs **30–60 times per second** — one
-    stray `FloatArray(16)` there is thousands of garbage objects per second.
+    allocation-free overload. While it renders, the frame loop runs at the display refresh
+    rate, typically **60 to 120 times per second**: one stray `FloatArray(16)` there is
+    60 to 120 garbage arrays per second per call site, and thousands once it sits inside a
+    per-node loop.
 
 ### Why it matters
 
 Three distinct failure modes, all from the same root cause:
 
 - **Float drift.** Decomposing a matrix into components and recomposing it every
-  frame is lossy. A practical example
-  was `node.quaternion = q` round-tripping through the world matrix → measurable
-  rotational drift over time. Writing one TRS component at a time forces a
-  decompose-edit-recompose cycle; set the whole `transform` once instead.
+  frame is lossy. Individual `Node` TRS setters (`position`, `quaternion`, `scale`)
+  update cached components directly without decomposing; by contrast, repeatedly
+  writing a raw `node.transform` decomposes the matrix back into cached TRS
+  components on each write, which can introduce polar-decomposition drift over
+  many frames.
 - **GC sawtooth.** Per-frame allocation produces the classic memory-profiler
   sawtooth: allocate → GC pause → jank. It is worst on **iOS Safari / mobile web**,
   where the JS heap is small and a collection mid-`rAF` drops a frame outright.
-- **JNI / bridge thunks.** On Android each Filament world-matrix read is a JNI
-  round-trip; doing it three times per frame per node (position + rotation +
-  scale) is three thunks where one cached read would do.
+- **JNI / bridge thunks.** Each `Node` component setter pushes to Filament's
+  `TransformManager` once; changing `position`, `quaternion`, and `scale`
+  separately in the same tick issues three JNI calls instead of one.
 
 ### Cheat sheet — avoid in the hot path → use instead
 
@@ -43,7 +49,7 @@ Three distinct failure modes, all from the same root cause:
 
     | Avoid per frame | Use instead | Why |
     |---|---|---|
-    | Setting `node.position` / `node.quaternion` / `node.rotation` / `node.scale` individually in a loop | Build a `Transform` (`Mat4`) and assign `node.transform = …` **once** | Each component setter recomposes the matrix; one-at-a-time writes also round-trip and drift |
+    | Setting `node.position`, `node.quaternion`, and `node.scale` all separately in the same frame | Build a `Transform` (`Mat4`) and assign `node.transform = …` **once** when updating all three together (or stick to component setters when animating only one) | Each component setter pushes a separate JNI transform update; note that `node.transform = …` decomposes once to keep cached TRS in sync |
     | `Mat4.toColumnsFloatArray()` for a per-frame uniform / `TransformManager.setTransform` upload | `Mat4.copyColumnsInto(scratch)` into a reused `FloatArray(16)` (also `Mat3.copyColumnsInto`) | `toColumnsFloatArray()` allocates a fresh array every call |
     | `slerp(startTransform, endTransform, …)` when you already hold the TRS components | the TRS-tuple overload `slerp(startPosition, startQuaternion, startScale, …)` | The `Transform` overload runs **6 matrix decompositions** per call |
     | Re-loading a model / re-creating a node per recomposition | `rememberModelInstance(modelLoader, "models/x.glb")`, `rememberNode { … }` | They cache and marshal Filament JNI onto the main thread for you |
@@ -56,7 +62,7 @@ Three distinct failure modes, all from the same root cause:
 
     | Avoid per frame | Use instead | Why |
     |---|---|---|
-    | `pose.transform` inside `onSessionUpdated` | `pose.toTransform(scratch)` with a reused `FloatArray(16)`, or just feed the pose to a node/anchor setter | The `Pose.transform` getter allocates a `FloatArray(16)` every read |
+    | `pose.transform` inside `onSessionUpdated` | `pose.toTransform(scratch)` with a reused `FloatArray(16)`, or `pose.position` / `pose.quaternion` / `PoseNode` setters | `Pose.transform` uses a `ThreadLocal` scratch buffer but still builds a new `Transform` (`Mat4`); `toTransform(scratch)` avoids the `ThreadLocal` lookup, and `PoseNode` setters avoid extra matrix work |
     | Allocating collections — `frame.getUpdatedPlanes().map { … }`, `listOf(...)`, `filter` — every frame | Hoist the references out of the callback; iterate without building new lists | `onSessionUpdated` runs every frame; per-frame collections are pure GC pressure |
 
     Anchor / `PoseNode` setters already do the matrix work internally — let them,
@@ -79,17 +85,11 @@ Three distinct failure modes, all from the same root cause:
     `eyeScratch` / `centerScratch` / `upScratch` and rewrites them per frame instead
     of allocating. Follow the same pattern in your render loop.
 
-=== "Apple (SwiftUI / RealityKit)"
-
-    | Avoid per frame | Use instead | Why |
-    |---|---|---|
-    | Driving `@State` from a per-frame `onFrame` / RealityKit `update` closure | Mutate a reference box (a `class` you hold), or subscribe to scene events, and only flip `@State` when UI-visible state actually changes | A `@State` write every frame churns the SwiftUI view `body` — the per-frame loop should touch entities, not view state |
-
 ### One-line takeaway
 
-> Per-frame code reads cached values and writes whole transforms. If a getter's
-> name implies a decomposition (`world*`, `*.transform`) or returns a fresh array
-> or object, hoist it out of the loop or use its allocation-free overload.
+> Per-frame code reads cached values (the `world*` getters are cached) and writes whole
+> transforms. If a getter returns a fresh array or object, or decomposes a matrix
+> (`pose.transform`), hoist it out of the loop or use its allocation-free overload.
 
 ---
 
@@ -114,29 +114,41 @@ Use the built-in profiler in Android Studio to identify bottlenecks:
 
 - **CPU Profiler** — look for long `onFrame` or `onSessionUpdated` calls, excessive
   allocations, or blocking I/O on the main thread.
-- **GPU Profiler** — check for overdraw (red = 4x overdraw), long fragment shader
-  times, or GPU-bound frames.
+- **Android GPU Inspector (AGI)**, a separate tool — GPU-bound frames and fragment shader
+  cost. The **Debug GPU overdraw** developer option does not cover the 3D scene: it colors
+  Android views, not what Filament draws.
 - **Memory Profiler** — watch for repeated allocations each frame (GC pauses cause
   jank). Look for leaked `ModelInstance` or `Material` objects.
 
-### Filament debug stats
+### In-app frame stats
 
-Enable Filament's built-in frame statistics to see draw calls, triangle counts, and
-GPU timing without leaving your app:
+`DebugOverlay` draws the frame rate, the last frame time and a node count over the scene. It
+reads a `DebugStats` that you update from `onFrame` (pass `nodeCount` to fill the node count);
+both are experimental. On a scene that renders on demand it shows `idle` once frames stop.
+It does not report draw calls or GPU time: for GPU counters and timing, record a trace with
+[Android GPU Inspector](https://developer.android.com/agi).
 
 ```kotlin
-SceneView(
-    engine = engine,
-    modelLoader = modelLoader,
-    // ...
-) {
-    // Access the Filament view for debug options
+@OptIn(ExperimentalSceneViewApi::class)
+@Composable
+fun ProfiledScene() {
+    val stats = rememberDebugStats()
+    Box(Modifier.fillMaxSize()) {
+        SceneView(
+            modifier = Modifier.fillMaxSize(),
+            onFrame = { frameTimeNanos -> stats.onFrame(frameTimeNanos) }
+        ) {
+            // nodes here
+        }
+        DebugOverlay(stats, modifier = Modifier.align(Alignment.TopStart))
+    }
 }
 ```
 
-!!! tip "Quick debug overlay"
+!!! tip "Quick frame-time check"
     Use `adb shell dumpsys gfxinfo <package>` for a quick frame-time histogram
-    without any code changes.
+    without any code changes. It counts the Android UI frames only: with the default
+    `SurfaceType.Surface`, the 3D frames are drawn outside them, so use `DebugOverlay` for those.
 
 ---
 
@@ -164,7 +176,7 @@ single-handedly destroy your frame rate.
 - **gltfpack** — CLI tool that simplifies, compresses, and optimizes glTF/GLB files
 
 Use **LOD (Level of Detail)** when available: show high-poly when the camera is close,
-swap to low-poly at distance. This can cut triangle count by 50-80% for complex scenes.
+swap to low-poly at distance. This cuts the triangle count of distant objects.
 
 ### Textures
 
@@ -195,14 +207,14 @@ Smaller files mean faster loading and less memory pressure:
 **Optimization checklist:**
 
 - [x] Use **GLB** (binary glTF) instead of glTF + separate .bin/.png files
-- [x] Enable **Draco geometry compression** for mesh data
+- [x] Compress geometry with **Draco or meshopt**, not both: `gltfpack` writes meshopt and cannot read Draco-compressed input
 - [x] Strip unused animations, blend shapes, and extra UV sets
-- [x] Run `gltfpack` as a final optimization pass
+- [x] Run `gltfpack` on the uncompressed GLB as a final optimization pass
 
 ```bash
 # Example: optimize a model with gltfpack
 gltfpack -i model.glb -o model_optimized.glb -tc -cc -si 0.5
-# -tc = texture compression, -cc = codec compression, -si = simplification ratio
+# -tc = KTX2 (BasisU) textures, -cc = meshopt compression with a higher ratio, -si = simplification ratio
 ```
 
 ---
@@ -250,7 +262,7 @@ val mainLight = rememberMainLightNode(engine) {
 
 ```kotlin
 val environment = rememberEnvironment(environmentLoader) {
-    createHDREnvironment("environments/studio.hdr")
+    environmentLoader.createHDREnvironment("environments/studio.hdr")
         ?: createEnvironment(environmentLoader)
 }
 ```
@@ -259,16 +271,18 @@ val environment = rememberEnvironment(environmentLoader) {
 
 Post-processing effects look great but eat into your frame budget:
 
-| Effect | Typical cost | Notes |
+| Effect | Relative cost | Notes |
 |---|---|---|
-| Bloom | ~1-2ms | Acceptable on mid-tier and above |
-| Depth of Field | ~1-2ms | Use sparingly, mainly for screenshots |
-| SSAO | ~2-3ms | Most expensive — skip on low-end devices |
-| Anti-aliasing (FXAA) | ~0.5ms | Cheap, usually worth enabling |
+| Bloom | Medium | Acceptable on mid-tier and above |
+| Depth of Field | Medium | Use sparingly, mainly for screenshots |
+| SSAO | High | Most expensive — skip on low-end devices |
+| Anti-aliasing (FXAA) | Low | Cheap, usually worth enabling |
+
+Measure the real cost on your target devices with Android GPU Inspector.
 
 !!! warning "SSAO on budget devices"
     Screen-Space Ambient Occlusion is the most expensive post-process effect. On
-    low-end devices it can take 3ms+ alone — nearly 20% of your frame budget.
+    low-end devices it can take a large share of the 16.6ms frame budget on its own.
     Disable it on devices below your mid-tier threshold.
 
 Enable effects selectively based on device tier (see [Device Tiers](#device-tiers)
@@ -285,7 +299,7 @@ SceneView is a Jetpack Compose library, so Compose performance rules apply direc
 Recomposition during rendering can cause frame drops. Follow these rules:
 
 ```kotlin
-// BAD — creates new Position every recomposition, triggering node updates
+// BAD — allocates a fresh Position on every recomposition and prevents Compose skipping
 SceneView(/* ... */) {
     ModelNode(
         modelInstance = model,
@@ -293,7 +307,7 @@ SceneView(/* ... */) {
     )
 }
 
-// GOOD — stable reference, no unnecessary updates
+// GOOD — stable reference across recompositions
 val position = remember { Position(0f, 1f, 0f) }
 
 SceneView(/* ... */) {
@@ -305,9 +319,9 @@ SceneView(/* ... */) {
 ```
 
 !!! danger "No allocations in the composition body"
-    Never create new `Position`, `Rotation`, `Scale`, or `Quaternion` objects
-    directly inside `SceneView { }` without `remember`. Each recomposition creates
-    a new instance, causing the node to update every frame.
+    Avoid allocating new `Position`, `Rotation`, or `Scale` objects directly inside
+    `SceneView { }` without `remember`. Each recomposition allocates a fresh `Float3`
+    instance and prevents Compose from skipping unchanged subtrees.
 
 **Key rules:**
 
@@ -315,9 +329,12 @@ SceneView(/* ... */) {
 - Use `key` on model instances to avoid unnecessary reload when list order changes
 - Use `derivedStateOf` when computing values from other state
 
-### Share the Engine
+### Share the Engine and loaders
 
-The Filament `Engine` is expensive to create. Never create more than one.
+With default factories, `rememberEngine()` already shares a single process-wide Filament
+`Engine` across screens. Avoid passing custom per-screen `engineCreator` factories, and
+hoist `ModelLoader`, `MaterialLoader`, and `EnvironmentLoader` when sharing cached assets
+across destinations:
 
 ```kotlin
 // At the app/activity level
@@ -331,14 +348,15 @@ SceneView(engine = engine, modelLoader = modelLoader, /* ... */) { }
 ```
 
 !!! failure "One Engine per app — not per screen"
-    Creating multiple `Engine` instances wastes GPU memory and can cause crashes
-    on devices with limited resources. Create one at the top level and pass it down.
+    Creating multiple `Engine` instances via custom factories wastes GPU memory and can cause
+    crashes on devices with limited resources. Rely on `rememberEngine()`'s shared default or
+    create one engine at the top level and pass it down.
 
 ### The first 3D frame
 
 Part of what the first `rememberEngine()` and `rememberModelLoader()` do inside their
 composition can run on a background thread instead: loading Filament's native
-libraries, initialising the GPU driver, creating the shared EGL context, and building
+libraries, initializing the GPU driver, creating the shared EGL context, and building
 the Basis Universal tables gltfio's texture loader needs. `EngineWarmUp` does it;
 `rememberEngine()` then takes the prepared context. The `Engine` itself is still built
 on the main thread: Filament ties an engine to the thread that creates it. To build the
@@ -403,7 +421,7 @@ SceneView(/* ... */) {
 }
 ```
 
-- `rememberModelInstance` handles async loading and main-thread marshalling correctly
+- `rememberModelInstance` handles async loading and main-thread marshaling correctly
 - Show placeholder geometry (a simple cube or spinner) while the model loads
 - For imperative code outside Compose, use `modelLoader.loadModelInstanceAsync`
 
@@ -442,7 +460,7 @@ lifecycle resume. A **recomposition is not one of them**: an invalidation comes 
 that changed, not from the fact that the composable ran again — so a counter that writes Compose
 state from `onFrame` recomposes once per presented frame and is measuring itself, not the scene.
 Once everything stops it draws a short tail of settle frames
-(Filament finalises texture uploads, IBL and shadow work across several frames) and then **parks**:
+(Filament finalizes texture uploads, IBL and shadow work across several frames) and then **parks**:
 the loop suspends on the snapshot rather than polling, so an idle scene schedules no work at all —
 no GPU frame *and* no periodic CPU wake-up.
 
@@ -512,7 +530,7 @@ impacts frame rate.
 ARSceneView(
     // ...
     onSessionUpdated = { session, frame ->
-        // FAST: read a cached value
+        // OK once per frame: it returns a new collection, so call it once and reuse the result
         val planes = frame.getUpdatedPlanes()
 
         // SLOW: don't do this!
@@ -521,13 +539,15 @@ ARSceneView(
 )
 ```
 
-!!! danger "No allocations in onSessionUpdated"
-    This callback runs 30-60 times per second. Allocating objects here causes GC
-    pressure and frame drops. Cache references outside the callback and reuse them.
+!!! danger "Keep allocations to the minimum in onSessionUpdated"
+    This callback runs on every display refresh, typically 60 to 120 times per second.
+    Every allocation here adds GC pressure and can drop frames. Cache references outside
+    the callback and reuse them.
 
 **Rules for `onSessionUpdated`:**
 
-- Do not allocate objects (no `listOf`, `map`, `filter` on every frame)
+- Keep allocations to the minimum: one `getUpdatedPlanes()` call per frame is fine, no
+  `map`, `filter` or `listOf` on top of it
 - Cache plane and anchor references outside the callback
 - If you need heavy processing (image analysis, ML), dispatch to a background
   thread and read results on the next frame
@@ -539,21 +559,14 @@ This causes **GPU overdraw** — especially problematic when multiple planes ove
 
 ```kotlin
 ARSceneView(
-    planeRenderer = planeRenderer,
+    planeRenderer = !objectPlaced,  // disable after placement to reduce overdraw
     // ...
 )
-
-// Disable after the user has placed their object
-LaunchedEffect(objectPlaced) {
-    if (objectPlaced) {
-        planeRenderer.isVisible = false  // reduces overdraw
-    }
-}
 ```
 
 !!! tip "Disable planes after placement"
     Once the user has placed an object, disable `planeRenderer`. This removes
-    overdraw from plane visualization and saves 1-2ms per frame on most devices.
+    overdraw from plane visualization and the cost of drawing the planes.
 
 ---
 
@@ -628,7 +641,7 @@ Use this checklist before shipping:
 - [ ] **Profile first** — measured with Android Studio Profiler, not guessing
 - [ ] **Models** — all models under 100K triangles (per model), total scene under 200K
 - [ ] **Textures** — KTX2 compressed, max 2048x2048, mipmaps enabled
-- [ ] **File size** — GLB format, Draco compressed, under 10MB for interactive models
+- [ ] **File size** — GLB format, geometry compressed (Draco or meshopt), under 10MB for interactive models
 - [ ] **Draw calls** — under 100 per frame, static geometry merged
 - [ ] **Lights** — 1 directional + IBL, max 2-3 additional point/spot lights
 - [ ] **Shadows** — limited to 1-2 shadow-casting lights

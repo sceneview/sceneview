@@ -219,23 +219,15 @@ bash .claude/scripts/capture-play-store-screenshots.sh \
   --status-bar-px auto
 ```
 
-### `multi-model` shoots a different scene without a Sketchfab key (#2913)
+### `multi-model` needs a working Sketchfab proxy (#2913)
 
-That demo renders whatever the Sketchfab resolver hands back. **With** a key
-(`SKETCHFAB_API_KEY`, or `sketchfab.api.key` in `local.properties`) it streams the
-`park` category — the photoreal scanned oaks the slot exists for. **Without** one it
-substitutes each slug's bundled fallback: a lantern, a lantern, a shiba, a ranger.
-Same demo id, same layout, an entirely different picture — and nothing in the
-capture path can tell the two apart, because the frame renders fully, the foreground
-guard passes, and centre-variance is high either way. The script now WARNs when the
-key is missing and `multi-model` is in the set; it does not fail, because a keyless
-capture of the other slots is perfectly valid.
-
-This is worth knowing before reading a capture of that demo as evidence. The
-"wooden support post" in #2913's tablet frames is the bundled lantern's post —
-identical to what a keyless capture produces here — while the committed
-`phone-screenshot-3.png` it was compared against is a streamed oak. Two different
-scenes, on top of the (real, separate) framing defect that fix addresses.
+The demo streams the `park` category through the public proxy, with no API token
+in the app build. If the proxy or network fails, each slug uses its bundled
+fallback: a fully rendered but different scene. Automated image checks can accept
+both scenes. Before taking a capture as evidence of streaming, inspect the demo's
+asset-source indicator and confirm the proxy deployment in
+`tools/sketchfab-proxy/README.md`. Legacy capture scripts may still warn about a
+missing local key; supplying a key no longer changes the app.
 
 ### Per-viewport framing (#2913)
 

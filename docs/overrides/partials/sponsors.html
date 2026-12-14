@@ -1,0 +1,17 @@
+{#-
+  Sponsors slot at the foot of the documentation sidebar: the place the Gold sponsor tier on
+  Open Collective and GitHub Sponsors promises ("your logo in the documentation sidebar"). It
+  shows the Gold logos only, from /assets/data/sponsors.json (website-static/assets/data/, also
+  read by the demo app's Sponsors screen). Silver promises the home page and the demo apps'
+  Sponsors screen, not this sidebar. Edit that file by hand when a Gold or Silver sponsorship starts on
+  https://opencollective.com/sceneview or https://github.com/sponsors/sceneview; a logo is a
+  file committed under website-static/assets/ and served from https://sceneview.dev/.
+  The markup below is the empty state. /assets/sponsors-slot.js replaces it with the logos
+  only when the list has a Gold entry; no Gold entry, a fetch error or no JavaScript keeps it.
+  No inline script or style, nothing loaded from another origin.
+-#}
+<div class="sv-sponsors" data-sponsors-slot data-sponsors-src="/assets/data/sponsors.json" data-sponsors-tiers="gold" role="group" aria-labelledby="sv-sponsors-title">
+  <span class="sv-sponsors__title" id="sv-sponsors-title">Sponsors</span>
+  <a class="sv-sponsors__empty" data-sponsors-empty href="https://opencollective.com/sceneview/contribute">Your logo here — Become a sponsor</a>
+</div>
+<script src="/assets/sponsors-slot.js" defer></script>

@@ -66,7 +66,7 @@ interface ARPermissionHandler {
  * Registers an [ActivityResultLauncher] for the camera permission and delegates ARCore
  * install requests to the host activity.
  *
- * `ARScene` builds its own instance when you pass none, registered under a key that belongs
+ * `ARSceneView` builds its own instance when you pass none, registered under a key that belongs
  * to that one AR view, saved with it and released when it leaves composition (#4467). An
  * instance built with this constructor registers under one activity-wide key and is never
  * unregistered: keep **at most one** alive per activity, or the answer to a camera request

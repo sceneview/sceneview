@@ -14,7 +14,7 @@
 # are as welcome as any other, and each one repeats the full rule set.
 # IMPORTANT: if a `Disallow:` is ever added to `*`, it must be added to every
 # named group too, or these crawlers silently keep the access everyone else
-# loses. The list is alphabetical and favours no assistant.
+# loses. The list is alphabetical and favors no assistant.
 
 User-agent: *
 Allow: /

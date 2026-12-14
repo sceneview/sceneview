@@ -3,9 +3,9 @@
 **Size**: 1280x640 PNG (2:1 ratio, required by GitHub)
 **Location**: Repo Settings > General > Social preview
 
-The rules are those of [`DESIGN.md`](../DESIGN.md): flat colour from the M3 role table,
-the system font, nothing from its Forbidden list (no gradient, no glass, no decorative
-pills, no shadow).
+The rules are those of [`DESIGN.md`](../DESIGN.md): colours from the brand role table,
+the brand fonts. Effects (gradients, glows, glass, shadows) are allowed when they serve
+the image; the text must stay legible at thumbnail size.
 
 ## Layout
 

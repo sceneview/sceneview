@@ -21,9 +21,14 @@ for(const [name,file,source,diagnostic] of [
  ['current release','docs/docs/example.md','Use sceneview:4.79.0','handwritten version'],
  ['stale release','docs/docs/example.md','Use sceneview:4.63.0','handwritten version'],
  ['font','docs/docs/stylesheets/extra.css','p{font-family:Georgia}','unsupported font'],
- ['section emoji','docs/docs/example.md','# 🚀 Setup','emoji section marker'],
- ['superlative','docs/docs/example.md','# The ultimate SDK','superlative'],
 ])test(`documentation checker rejects ${name}`,()=>{const r=check(write=>write(file,source));assert.equal(r.code,1);assert.ok(r.output.includes(diagnostic),r.output);});
+test('documentation v3 permits expressive CSS and prose',()=>{
+ const r=check(write=>{
+  write('docs/docs/stylesheets/extra.css','h1{background-clip:text;text-transform:uppercase;}');
+  write('docs/docs/example.md','# 🚀 Seamless Setup\n<p class="eyebrow">Guide</p>');
+ });
+ assert.equal(r.code,0,r.output);
+});
 test('historical versions require an exact context and a reason',()=>{
  const entry={file:'docs/docs/example.md',line:1,version:'4.2.0',context:'Since 4.2.0.',reason:'Historical API introduction.'};
  const r=check(write=>{write(entry.file,entry.context);write('tools/docs-version-exceptions.json',JSON.stringify([entry]));});

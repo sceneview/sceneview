@@ -379,7 +379,8 @@ class GeospatialFlowTest {
         assertTrue(noData.message().contains("no terrain data"))
         assertEquals(GeospatialTone.Blocked, noData.tone())
         assertTrue(DropFeedback(GeospatialAnchorMode.Rooftop, DropOutcome.NoDataHere).message().contains("building"))
-        assertTrue(DropFeedback(GeospatialAnchorMode.Terrain, DropOutcome.NotAuthorized).message().contains("API key"))
+        assertEquals("Geospatial anchors aren’t available in this build. Try again after updating the app.",
+            DropFeedback(GeospatialAnchorMode.Terrain, DropOutcome.NotAuthorized).message())
         assertEquals(GeospatialTone.Progress, DropFeedback(GeospatialAnchorMode.Terrain, DropOutcome.Resolving).tone())
     }
 

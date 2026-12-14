@@ -14,7 +14,7 @@ SceneView uses a benevolent dictator model. Major decisions are made by the main
 
 1. **Features & Roadmap** — Discussed in GitHub Issues and Discord. The roadmap is published in [ROADMAP.md](../ROADMAP.md).
 2. **Code Changes** — All changes go through Pull Requests with code review.
-3. **Releases** — Managed by the maintainer following semantic versioning.
+3. **Releases** — Managed by the maintainer. Major `4` is frozen: breaking changes ship in a minor release.
 4. **Breaking Changes** — Announced in advance, documented in [MIGRATION.md](../MIGRATION.md).
 
 ## Contributing

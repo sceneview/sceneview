@@ -1,4 +1,7 @@
 package io.github.sceneview.demo.demos.internal
+import io.github.sceneview.demo.demos.internal.englishScanScopeCopy
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -194,25 +197,25 @@ class ScanGuideTest {
         val fr = Locale.FRANCE
         assertEquals(
             "Turn left — no wall yet at the dashed line, 2,5 m away",
-            ScanCopy.guideHint(ScanGuideHint(ScanTurn.Left, 2.5f, fix = false), fr),
+            englishScanCopy.guideHint(ScanGuideHint(ScanTurn.Left, 2.5f, fix = false), fr),
         )
         assertEquals(
             "Walk 2,0 m ahead — no wall yet at the dashed line",
-            ScanCopy.guideHint(ScanGuideHint(ScanTurn.Ahead, 2f, fix = false), fr),
+            englishScanCopy.guideHint(ScanGuideHint(ScanTurn.Ahead, 2f, fix = false), fr),
         )
-        assertEquals(ScanCopy.turnHint(ScanTurn.Behind), ScanCopy.guideHint(ScanGuideHint(ScanTurn.Behind, null, false), fr))
+        assertEquals(englishScanCopy.turnHint(ScanTurn.Behind), englishScanCopy.guideHint(ScanGuideHint(ScanTurn.Behind, null, false), fr))
         assertEquals(
             "Turn right — the part to fix is 1,5 m away",
-            ScanCopy.guideHint(ScanGuideHint(ScanTurn.Right, 1.5f, fix = true), fr),
+            englishScanCopy.guideHint(ScanGuideHint(ScanTurn.Right, 1.5f, fix = true), fr),
         )
-        assertEquals(ScanCopy.FIX_AHEAD, ScanCopy.guideHint(ScanGuideHint(ScanTurn.Ahead, null, fix = true), fr))
-        val us = ScanCopy.guideHint(ScanGuideHint(ScanTurn.Right, 2.5f, fix = false), Locale.US)
+        assertEquals(englishScanCopy.FIX_AHEAD, englishScanCopy.guideHint(ScanGuideHint(ScanTurn.Ahead, null, fix = true), fr))
+        val us = englishScanCopy.guideHint(ScanGuideHint(ScanTurn.Right, 2.5f, fix = false), Locale.US)
         assertTrue(us, us.endsWith("${scanPathLength(2.5f, Locale.US)} away"))
         // Fix now leads even once the room's walls are closed.
         val room = ScanScope.Room
         assertEquals(
-            ScanCopy.guideHint(ScanGuideHint(ScanTurn.Left, 2f, fix = true)),
-            ScanScopeCopy.coaching(room, ScanCopy.COACH_SCANNING, walls = 4, done = true, guide = ScanGuideHint(ScanTurn.Left, 2f, fix = true)),
+            englishScanCopy.guideHint(ScanGuideHint(ScanTurn.Left, 2f, fix = true)),
+            englishScanScopeCopy.coaching(room, englishScanCopy.COACH_SCANNING, walls = 4, done = true, guide = ScanGuideHint(ScanTurn.Left, 2f, fix = true)),
         )
     }
 
@@ -267,11 +270,11 @@ class ScanGuideTest {
         }
         assertEquals(0, ticks)
         assertEquals(setOf<ScanGuideHint?>(ScanGuideHint(ScanTurn.Ahead, null, fix = true)), hints)
-        assertEquals(ScanCopy.FIX_AHEAD, ScanCopy.guideHint(hints.single()!!))
+        assertEquals(englishScanCopy.FIX_AHEAD, englishScanCopy.guideHint(hints.single()!!))
         // A gap reached says "Sweep ahead", whatever the phone faces.
         val gap = ScanGuidance()
         gap.update(at(0f, 0f, 120f), ScanTarget(0.5f, 0.5f), 0L)
-        assertEquals(ScanCopy.turnHint(ScanTurn.Ahead), ScanCopy.guideHint(gap.hint!!))
+        assertEquals(englishScanCopy.turnHint(ScanTurn.Ahead), englishScanCopy.guideHint(gap.hint!!))
     }
 
     @Test

@@ -54,13 +54,15 @@ import java.io.File
  * instant-placement fallback. Use the named [onPlaced] block to declare each placed object.
  *
  * ```kotlin
- * PlacementScene(onPlaced = { anchor ->
- *     AnchorNode(anchor = anchor) {
- *         rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
- *             ModelNode(modelInstance = instance)
+ * PlacementScene(
+ *     onPlaced = { anchor ->
+ *         AnchorNode(anchor = anchor) {
+ *             rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+ *                 ModelNode(modelInstance = instance, scaleToUnits = 0.3f)
+ *             }
  *         }
  *     }
- * })
+ * )
  * ```
  *
  * What it wires for you:

@@ -1,13 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://cdn.jsdelivr.net https://api.sketchfab.com https://media.sketchfab.com; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://www.googletagmanager.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' blob: https:; frame-src https://app.rerun.io; worker-src 'self' blob:; base-uri 'self'; object-src 'none'">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
-  <title>SceneView 3D Embed</title>
+  <title>SceneView 3D Embed — SceneView</title>
   <meta name="robots" content="noindex, nofollow">
   <!-- Open Graph / Twitter — shared-link unfurls (#3688) -->
   <meta property="og:title" content="SceneView 3D Embed">
@@ -18,7 +18,7 @@
   <meta property="og:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="SceneView — 3D and AR for every platform">
+  <meta property="og:image:alt" content="Night Circuit: a concept car on a wet start grid under floodlights, rendered by SceneView Web">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="SceneView 3D Embed">
   <meta name="twitter:description" content="An embeddable interactive 3D viewer — rotate, zoom and inspect the model. Powered by SceneView.">
@@ -47,7 +47,7 @@
     <div class="error-message" id="error">
       <div>
         <strong>No model specified</strong><br>
-        Add a <code>?model=URL_TO_GLB</code> parameter to the embed URL.<p><a class="btn btn--secondary" href="/embed/?model=https%3A%2F%2Fraw.githubusercontent.com%2FKhronosGroup%2FglTF-Sample-Assets%2Fmain%2FModels%2FDamagedHelmet%2FglTF-Binary%2FDamagedHelmet.glb">Open the Damaged Helmet example</a></p>
+        Add a <code>?model=URL_TO_GLB</code> parameter to the embed URL.<p><a class="btn btn--secondary" href="/embed/?model=https%3A%2F%2Fraw.githubusercontent.com%2FKhronosGroup%2FglTF-Sample-Assets%2Fmain%2FModels%2FWaterBottle%2FglTF-Binary%2FWaterBottle.glb">Open the Water Bottle example</a></p>
       </div>
     </div>
 
@@ -73,9 +73,24 @@
       var footer = document.getElementById('footer');
       var canvas = document.getElementById('viewer');
 
-      if (bg) {
-        var color = bg.startsWith('#') ? bg : '#' + bg;
-        document.body.style.setProperty('--embed-background', color);
+      // ?bg=: a 3- or 6-digit hex color, with or without #, for the page, the frame and the 3D.
+      var options = { autoRotate: autorotate };
+      var hex = (bg || '').replace(/^#/, '');
+      if (/^[0-9a-f]{3}([0-9a-f]{3})?$/i.test(hex)) {
+        if (hex.length === 3) hex = hex.replace(/./g, '$&$&');
+        var rgb = [0, 2, 4].map(function (i) { return parseInt(hex.slice(i, i + 2), 16) / 255; });
+        document.body.style.setProperty('--embed-background', '#' + hex);
+        options.backgroundColor = rgb.concat(1);
+        // The text sits on that color: a light one takes the light theme, a dark one the dark theme,
+        // unless ?theme=light or ?theme=dark says otherwise. theme.js reads ?theme= each time it applies the theme.
+        if (!/^(light|dark)$/.test(params.get('theme') || '')) {
+          var linear = rgb.map(function (c) { return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); });
+          var theme = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2] > 0.179 ? 'light' : 'dark';
+          var themed = new URL(location.href);
+          themed.searchParams.set('theme', theme);
+          history.replaceState(history.state, '', themed);
+          document.documentElement.dataset.theme = theme;
+        }
       }
 
       if (nofooter) footer.classList.add('hidden');
@@ -87,7 +102,7 @@
         return;
       }
 
-      SVSceneGate.modelViewer('viewer', modelUrl, { autoRotate: autorotate })
+      SVSceneGate.modelViewer('viewer', modelUrl, options)
         .then(async function (viewer) {
           var observer;
           window.addEventListener('pagehide', function () { observer?.disconnect(); viewer.dispose(); }, { once: true });

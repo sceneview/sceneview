@@ -25,6 +25,14 @@ class PlacementFlowTest {
     }
 
     @Test
+    fun `back out of a View in AR handoff returns to the viewer, not to an unseen chooser`() {
+        assertEquals(
+            PlacementBackAction.LEAVE_DEMO,
+            placementBackAction(PlacementFlowPhase.PLACING, handoff = true),
+        )
+    }
+
+    @Test
     fun `back on the chooser leaves the demo, because it is the flow's ground floor`() {
         assertEquals(
             PlacementBackAction.LEAVE_DEMO,

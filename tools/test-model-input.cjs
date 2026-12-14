@@ -2,6 +2,7 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
+const {join} = require('node:path');
 const {runInNewContext} = require('node:vm');
 function fixture(resources) {
   const blobs = new Map(), requests = [];
@@ -32,9 +33,13 @@ test('download failures are surfaced instead of opening an empty viewer',async()
   await assert.rejects(fixture({}).input.prepare('https://example.com/missing.glb'),/HTTP 404/);
 });
 test('the existing 3MF converter accepts the local sample without a browser renderer',()=>{
-  const context={window:{},Filament:{},TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,console};
-  runInNewContext(readFileSync('website-static/js/sceneview-web.js','utf8'),context);
-  const bytes=readFileSync('website-static/models/printed-icosahedron.3mf');
+  const siteRoot = process.env.SITE_ROOT || 'website-static';
+  const context={Filament:{},TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,console};
+  context.window=context;
+  runInNewContext(readFileSync(join(siteRoot,'js/sceneview-web.js'),'utf8'),context);
+  assert.equal(typeof context.window.sceneview?.version,'string');
+  assert.ok(context.window.sceneview.version.length>0);
+  const bytes=readFileSync(join(siteRoot,'models/printed-icosahedron.3mf'));
   const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
   assert.equal(context.window.sceneview.isThreeMf(buffer),true);
   const glb=context.window.sceneview.threeMfToGlb(buffer);

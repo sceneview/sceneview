@@ -12,5 +12,8 @@
     <string name="demo_ar_geospatial_permissions_requesting">Requesting permissions…</string>
     <string name="demo_ar_geospatial_permission_location_title">Precise location is off</string>
     <string name="demo_ar_geospatial_permission_location_detail">Geospatial anchors are placed by latitude and longitude, so this demo needs your precise location.</string>
+    <!-- "Approximate" chosen in the system dialog: a location, but not the one this demo needs. -->
+    <string name="demo_ar_geospatial_permission_approximate_title">Approximate location isn\'t enough</string>
+    <string name="demo_ar_geospatial_permission_approximate_detail">You allowed an approximate location. Geospatial anchors are placed by latitude and longitude, so this demo needs the precise one.</string>
     <string name="demo_ar_geospatial_permission_allow">Allow</string>
 </resources>

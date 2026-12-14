@@ -1,6 +1,6 @@
 ---
 title: API Cheatsheet — SceneView Android
-description: "Complete API reference for SceneView's composable node types, composables, resource loading, camera controls, gestures, and AR features on Android."
+description: "Quick reference for SceneView's most-used Android APIs: composable nodes, resource loading, camera, gestures and AR."
 ---
 
 # API Cheatsheet
@@ -22,7 +22,7 @@ implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")    // 
 
 ---
 
-## Core Remember Hooks
+## Core remember hooks
 
 ```kotlin
 val engine = rememberEngine()
@@ -32,7 +32,7 @@ val environmentLoader = rememberEnvironmentLoader(engine)
 
 val model = rememberModelInstance(modelLoader, "models/file.glb")  // null while loading
 val env = rememberEnvironment(environmentLoader) {
-    createHDREnvironment("environments/sky.hdr")
+    environmentLoader.createHDREnvironment("environments/sky.hdr")
         ?: createEnvironment(environmentLoader)
 }
 
@@ -48,7 +48,7 @@ val viewNodeManager = rememberViewNodeManager()
 
 Inside a scrolling list, pager or draggable bottom sheet, set
 `disallowParentIntercept = true` to keep touches that start on the scene with the scene
-until the finger lifts or the stream is cancelled. The default (`false`) lets the parent
+until the finger lifts or the stream is canceled. The default (`false`) lets the parent
 intercept drags. Changes apply to the next touch stream. This option is specific to Android
 `SceneView` and works with both surface types.
 
@@ -114,10 +114,13 @@ search without a usable surface, it tries an estimated floor and eases to the re
 Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call `state.recenter()`
 to move a placed object in front of the camera on a tracked or estimated floor.
 
-`AutoPlacementModel` accepts gestures anywhere on screen. By default a drag stays inside
-detected plane polygons: the lowest plane can still be a table before ARCore sees the floor.
-A host that knows the support is a floor can set `state.allowsOffPolygonFloorDrag = true`;
-a drag that leaves every detected plane then keeps sliding at the object's height, up to 5 m away. The surface guide shows during search and manipulation, then fades after placement
+`AutoPlacementModel` accepts gestures anywhere on screen. On detected planes, drags stay
+inside the polygons by default. The lowest plane can still be a table before ARCore sees
+the floor. If your app knows the support is a floor, set `state.allowsOffPolygonFloorDrag = true`.
+The object can then slide past the edges at the same height, up to 5 m from the camera,
+when it sits on the lowest tracked plane at least 1 m below the camera.
+
+The surface guide shows during search and manipulation, then fades after placement
 or a gesture. The footprint ring shows briefly after landing and while selected.
 
 ```kotlin
@@ -144,38 +147,43 @@ fun ARPlacementScreen() {
         state = state,
         engine = engine,
         modelLoader = modelLoader,
+        onPlaced = { result -> /* result.anchor, result.planeOrNull, result.pose */ },
     ) { placement ->
         instance?.let { AutoPlacementModel(placement, state, it) }
     }
 }
 ```
 
-`AutoPlacementModel` grounds the model bounds and preserves the contact pivot while
-rotating and scaling. By default `scaleToUnits` is `null`, so the model keeps its authored
-metres (**Actual size**), as in AR Quick Look and Scene Viewer. A model longer than 10 m
-(a file in centimetres) first shows fitted into 1 m; `size = PlacementSize.RealWorld` trusts
-the authored metres. Use `size = PlacementSize.FitInto(0.3f)` for a 30 cm preview.
-Scale limits are 25–400% of the base size by default;
-set `AutoPlacementState.scaleRange` (default `0.25f..4f`) to widen them. `state.cameraHeight`
-is the tracked camera's world height in metres, or `null` until it tracks.
+`AutoPlacementModel` keeps the model in contact with the surface as it rotates and scales.
+By default, `scaleToUnits` is `null` and the model keeps its authored dimensions in meters
+(**Actual size**). If the longest side exceeds 10 m, as when a file uses centimeters by
+mistake, the default fits it into 1 m. Pass `size = PlacementSize.RealWorld` to keep even
+large models at actual size. For a 30 cm preview, pass `size = PlacementSize.FitInto(0.3f)`
+or `scaleToUnits = 0.3f`.
 
-To name the choice, pass `size = PlacementSize.RealWorld` (authored metres, never rescaled:
-a 1 m cube is 1 m) or `size = PlacementSize.FitInto(0.3f)` (longest authored axis, before
-`assetRotation`, fitted into that many metres) instead of `scaleToUnits`. Either way the
-bottom-centre rests on the contact point and the model's dimensions are published in metres:
-`AutoPlacementState.baseSize` (width, height, depth at 100 % of the axis-aligned box after
-`assetRotation`, so with `FitInto` its largest side is the target only for multiples of 90°:
-a 1 m cube at `FitInto(1f)` turned 45° about Y is about 1.41 × 1 × 1.41 m; `null` until the
-frame after the model appears, and for an empty asset), `placedSize` (`baseSize * scaleFactor`,
-following the pinch) and `isAtRealWorldSize` (authored size — `RealWorld`, or the default when the 10 m rule does not apply — and exactly 100 %). Let the user pick
+`state.scaleRange` defaults to `0.25f..4f` (25–400% of the base size). `state.cameraHeight`
+is the camera's world height in meters, or `null` until tracking starts.
+
+Pass either `size` or `scaleToUnits`. The fit uses the longest authored axis before
+`assetRotation`. The bottom-center stays on the contact point.
+
+- `state.baseSize` gives the width, height and depth in meters of the axis-aligned box
+  after `assetRotation` at 100% scale. A 1 m cube at `FitInto(1f)` turned 45° about Y
+  measures about 1.41 × 1 × 1.41 m. The value is `null` until the frame after the model
+  appears and for empty assets.
+- `state.placedSize` is `baseSize * scaleFactor` and follows the pinch.
+- `state.isAtRealWorldSize` is true at exactly 100% of authored size, with
+  `PlacementSize.RealWorld` or the default when the 10 m rule does not apply.
+
+Let the user pick
 a size with `state.baseSize?.let { state.scaleTo(2f / it.y) }` (2 m tall). `scaleTo` clamps to
 `scaleRange` (25–400 % by default) without notice and does nothing while `allowsScaling` is
 `false`: a 0.3 m preview asked for 2 m needs ×6.7 and stops at 1.2 m, so widen `scaleRange`
 (e.g. `0.25f..16f`) first.
 
-For asynchronous selection, call `placement.selectModel()` before loading and attach
-only while `placement.acceptsAsset(ticket)` is true. Keep the previous rendered model
-until its replacement succeeds. Observe `placement.phase`; use `requestPlacement()`,
+For asynchronous selection, save `val ticket = state.selectModel()` before loading and attach
+only while `state.acceptsAsset(ticket)` is true. Keep the previous rendered model
+until its replacement succeeds. Observe `state.phase`; use `requestPlacement()`,
 `resetPlacement(nowMillis)` and `keepScanning(nowMillis)` for explicit actions. Reset
 removes the wrapper-owned anchor without restarting the camera. Interruption freezes
 manipulation and recovers the existing placement; it does not arm a new request.
@@ -186,7 +194,7 @@ semantic haptics belong to the app. On Android, `AutoPlacementScene` clears a co
 Hosts driving `AutoPlacementState` directly should call `cameraResumed()` from
 `onSessionResumed` to do the same.
 
-States match Swift's `ARPlacementPhase`: `INITIALIZING`, `SCANNING`, `NO_SURFACE`,
+`PlacementPhase` states: `INITIALIZING`, `SCANNING`, `NO_SURFACE`,
 `PLACED`, `ADJUSTING`, `TRACKING_LOST`, `RECOVERING`, `RECOVERY_FAILED`, `CAMERA_ERROR`.
 The no-surface and recovery deadlines are both ten seconds. A controller manages one
 object; repeated requests while placed are ignored. Multi-object hosts explicitly own
@@ -198,44 +206,39 @@ See [From PlacementScene to AutoPlacementScene](migration.md#sceneview-479x-to-4
 
 ### Direct wall placement
 
-Pass `surface = PlacementSurface.WALL` to place on a wall. The scene looks for a usable
-vertical plane and can use depth or a floor edge to infer a wall. The 600 ms estimated-floor
-fallback and `recenter()` apply to horizontal placement. Drag to a valid alternative wall or
-reset explicitly. Tracking loss retains the placement for recovery.
+Pass `surface = PlacementSurface.WALL` to place on a wall without a tap. The scene uses
+`HORIZONTAL_AND_VERTICAL` plane finding and requests `DepthMode.AUTOMATIC` where supported.
+It accepts vertical planes (including hits up to 1 m outside the polygon), depth hits on
+upright surfaces, and walls inferred from the floor–wall seam. Read `result.planeOrNull` in
+`onPlaced`. It returns `null` for depth hits, inferred walls and estimated floors. Reading
+`result.plane` in those cases throws.
+
+The 600 ms estimated-floor fallback and `recenter()` apply only to horizontal placement.
+New plane detections leave the object in place. Drag it to another valid wall or reset
+explicitly. Tracking loss retains the placement for recovery.
 
 Author wall models with **+Y up and +Z front** (or supply `assetRotation`).
 `AutoPlacementModel` puts the bounding box's back and bottom at the contact pivot and
 faces its front toward the camera side of the wall, even if the detected normal points
-away. Drag projects the grab offset into the destination wall and validates its polygon;
-twist rotates in the wall plane; pinch preserves contact within `scaleRange` (25–400% of the base size by default).
+away. Drag projects the grab offset onto the destination wall and checks the polygon
+when the wall has one. Twist rotates in the wall plane. Pinch preserves contact within
+`scaleRange` (25–400% of the base size by default).
 The anchor frame retains the Android surface convention: +Y is the wall normal and
 −Z points up. `directWallPose(point, normal, towardViewer)` is an additive pure helper
 returning the authored +Y-up/+Z-front frame at the exact wall point; it requires a finite
 normal with a nonzero horizontal component. Legacy `wallAnchorPose`, `wallFacingRotation`,
 `floorWallSeam` and `WallPlacementPhase` keep their floor/seam semantics unchanged.
 
-For procedural geometry, `AutoPlacementNode(result, placement) { opacity -> … }` uses
+For procedural geometry, `AutoPlacementNode(placement, state) { opacity -> … }` uses
 that same gesture hierarchy. Supply content already sized (demo: 0.3 m longest dimension),
 with bottom at y=0 and back at z=0. Mark selectable children editable, but disable their
 individual position/rotation/scale editing so gestures reach the contact pivot. Apply
 `opacity` to transparent materials for the 300 ms placement/tracking fade.
 
 Selected-object accessibility alternatives share the gesture constraints:
-`placement.moveBy(x, y)` moves in metres right/up on a wall, `rotateBy(degrees)` twists
+`state.moveBy(x, y)` moves in meters right/up on a wall, `rotateBy(degrees)` twists
 around its normal, and `scaleTo(factor)` changes its base-size multiplier.
 `scaleFactor` is observable. Keep these controls in a sheet, with **Reset placement**.
-`playbackDataset` is forwarded by the Android wall demo; a floor-only replay does not
-validate wall placement.
-
-| Wall-demo rendering | Android | iOS |
-|---|---|---|
-| TV geometry and size | Two boxes, 0.3 m preview | Same dimensions and material parameters |
-| Contact | Back/bottom pivot on the real wall | Same |
-| Wall contact shading | Disabled in the demo; no procedural shadow blob | No wall shadow; RealityKit grounding shadows project downward |
-| Reveal / tracking loss | 300 ms opacity fade | 300 ms opacity fade |
-
-Native renderer lighting can differ. The demo does not claim physically identical
-wall shadows, and never substitutes a synthetic pool for renderer shading.
 
 ## ARSceneView (low-level / manual placement)
 
@@ -260,7 +263,7 @@ ARSceneView(
     // fillLightNode = null,     // v4.3.0+: pass null to disable the dual-light AR baseline
     cameraExposure = null,      // null = default (recommended); absolute exposure scale, NOT EV stops
     flashMode = Config.FlashMode.OFF,  // v4.11+: Config.FlashMode.TORCH for low-light tracking
-    // playbackDataset = file,      // v4.5+: deterministic replay from a recorded MP4 (File)
+    // playbackDataset = file,      // v4.0.8+: replay a recorded MP4 (File)
     // playbackDatasetUri = uri,    // v4.11+ scoped-storage equivalent (mutually exclusive)
     onSessionUpdated = { session, frame -> },
     onSessionFailure = { failure ->     // v4.11+: typed exhaustive when
@@ -315,7 +318,7 @@ ARSceneView(
   scene**: exactly what Filament draws (in AR, camera feed + virtual content composited), no Compose
   UI. In-app, no MediaProjection consent dialog / foreground service. Share-ready.
 - **`ARRecorder`** (above, `arsceneview` only) — records an **ARCore session dataset** (raw sensor
-  streams) for deterministic **replay** through `playbackDataset` — a debugging tool, not a video.
+  streams) for **replay** through `playbackDataset` — a debugging tool, not a video.
 
 ```kotlin
 val recorder = rememberSceneRecorder()                  // io.github.sceneview.capture
@@ -329,7 +332,7 @@ recorder.stopRecording()                                 // SceneRecording? (fil
 recorder.overlay = CaptureOverlay { canvas, width, height -> /* watermark, photo + video (API 29+) */ }
 ```
 
-Lower level: `rememberSurfaceMirrorer()` + `startMirroring(surface, width, height)` /
+Lower level: `rememberSurfaceMirrorer()` + `startMirroring(surface, width, height)` (any thread) /
 `stopMirroring(surface)` (main thread) mirrors the frames to your own encoder surface.
 
 ### Camera exposure override
@@ -351,12 +354,12 @@ ARSceneView(
 ```
 
 Prefer leaving it `null` — the default AR camera tuning is correct for both back- and
-front-camera sessions. Note: the **iOS** `ARSceneView(cameraExposure:)` is a different
-mechanism (EV-stop post-process via CIColorControls) — do not copy values across platforms.
+front-camera sessions. Note: the end-of-life **iOS** package's `ARSceneView(cameraExposure:)` is a
+different mechanism (EV-stop post-process via CIColorControls) — do not copy values across platforms.
 
 ---
 
-## Node Types — 3D
+## Node types — 3D
 
 | Node | Key Parameters |
 |---|---|
@@ -368,7 +371,7 @@ mechanism (EV-stop post-process via CIColorControls) — do not copy values acro
 | `LightNode` | `type: LightManager.Type`, `apply = { intensity(); color(); castShadows() }` |
 | `ImageNode` | `imageFileLocation` / `imageResId` / `bitmap`, `size` |
 | `VideoNode` | `videoPath` (asset path or URL, with `autoPlay`, `isLooping`, `onError`) / `player: MediaPlayer` (advanced), `chromaKeyColor`, `size` |
-| `ViewNode` | `windowManager`, `unlit`, `position`, `rotation`, `scale`, `isVisible`, `cameraPositionProvider`, content = `@Composable` |
+| `ViewNode` | `windowManager`, `unlit`, `position`, `rotation`, `scale`, `isVisible`, `cameraPositionProvider`, `viewContent: @Composable () -> Unit` |
 | `TextNode` | `text`, `fontSize`, `textColor`, `backgroundColor`, `typeface`, `widthMeters`, `heightMeters`, `cameraPositionProvider` |
 | `BillboardNode` | `bitmap`, `widthMeters`, `heightMeters`, `cameraPositionProvider` |
 | `LineNode` | `start`, `end`, `materialInstance` |
@@ -376,14 +379,14 @@ mechanism (EV-stop post-process via CIColorControls) — do not copy values acro
 | `DynamicSkyNode` | `timeOfDay` (0-24), `turbidity`, `sunIntensity` |
 | `FogNode` | `view`, `density`, `height`, `color`, `enabled` |
 | `ReflectionProbeNode` | `filamentScene`, `environment`, `position`, `radius`, `cameraPosition` |
-| `PhysicsNode` | `node`, `restitution`, `linearVelocity`, `floorY`, `radius`, `floorProvider` (`mass` overload is deprecated — no-op) |
+| `PhysicsNode` | `node`, `restitution`, `linearVelocity`, `floorY`, `radius` (`floorProvider` and `gravity` require explicit `import io.github.sceneview.node.PhysicsNode`; `mass` overload is deprecated — no-op) |
 | `MeshNode` | `primitiveType`, `vertexBuffer`, `indexBuffer`, `materialInstance` |
 | `Node` | `position`, `rotation`, `scale` + child content |
 | `SecondaryCamera` | `apply` — non-active camera (formerly `CameraNode`) |
 
 ---
 
-## Node Types — AR
+## Node types — AR
 
 | Node | Key Parameters |
 |---|---|
@@ -395,7 +398,7 @@ mechanism (EV-stop post-process via CIColorControls) — do not copy values acro
 
 ---
 
-## Common Node Properties
+## Common node properties
 
 ```kotlin
 node.position = Position(x, y, z)      // meters
@@ -421,7 +424,7 @@ node.animateRotations(Rotation(0f), Rotation(y = 360f)).also {
 
 ---
 
-## Math Types
+## Math types
 
 ```kotlin
 import io.github.sceneview.math.*
@@ -436,7 +439,7 @@ Size(x = 1f, y = 0.5f, z = 0f)        // Float3 — dimensions in meters
 
 ---
 
-## Resource Loading
+## Resource loading
 
 ```kotlin
 // Composable (preferred)
@@ -457,8 +460,7 @@ materialLoader.createColorInstance(Color.Red)
 ### Custom 3D content
 
 Authoring your own model? See the [Blender pipeline recipe](recipes/blender-pipeline.md):
-export `.glb` from Blender for Android (native), or convert `.glb` → `.usdz` via Reality
-Converter + Reality Composer Pro for Apple platforms.
+export `.glb` from Blender and load it on Android, Android TV, web or desktop.
 
 ### Thumbnails (off screen, no view)
 
@@ -479,7 +481,7 @@ failures (unloadable, empty box, `KHR_mesh_quantization`, nothing drawn) are `Fa
 
 ---
 
-## Threading Rules
+## Threading rules
 
 | Safe | Unsafe |
 |---|---|
@@ -506,6 +508,9 @@ fun ARDebugScreen() {
 }
 ```
 
+The sidecar script is in the repository at
+[`samples/android-demo/tools/rerun-bridge.py`](https://github.com/sceneview/sceneview/blob/main/samples/android-demo/tools/rerun-bridge.py).
+
 | Mode | Sidecar command | Shareable? |
 |---|---|---|
 | Live | `python rerun-bridge.py` | No — viewer is local-only |
@@ -528,27 +533,27 @@ host the file at an https address that ends in `.rrd` and send them
 **`https://sceneview.dev/rerun/?url=<encoded-public-url>`**. The host
 has to allow cross-origin requests (CORS): a public GitHub repository's
 `raw.githubusercontent.com` link and GitHub Pages do, a GitHub release asset
-does not (checked 2026-10-13); an R2 or S3 bucket does with a CORS rule that
+does not; an R2 or S3 bucket does with a CORS rule that
 allows `https://sceneview.dev`.
 
 ---
 
-## Spatial Audio & Haptic — cross-platform availability
+## Spatial audio & haptic — cross-platform availability
 
 v4.12.0 shipped Spatial Audio and Haptic Feedback. Both have
-real implementations on **all three platforms** — they are *not* Android-only —
-each using the platform-native audio / vibration backend:
+real implementations on **Android and the web** — they are *not* Android-only —
+each using the platform-native audio / vibration backend. The iOS column describes the
+end-of-life SwiftUI package:
 
-| Feature | Android | Web (`sceneview-web`) | iOS |
+| Feature | Android | Web (`sceneview-web`) | iOS (end of life) |
 |---|---|---|---|
-| **Spatial Audio** | `SpatialAudioNode { }` composable | `io.github.sceneview.web.audio.SpatialAudioNode` — a real Kotlin/JS class backed by the Web Audio `PannerNode` (HRTF panning + distance falloff). Load assets with `loadAudioSource(url)` / `loadAudioSourcePromise(url)`; drive the listener with `setSpatialAudioListenerPose(...)`. **Exposed to Kotlin/JS consumers** — it is *not* `@JsExport`-ed to a plain-JavaScript `sceneview.js` global (the module uses `suspend`, `external` Web Audio declarations and a `sealed interface`, none `@JsExport`-compatible). The web Spatial Audio demo uses this API. | `SpatialAudioNode.spatial(...)` |
-| **Haptic Feedback** | `rememberHapticFeedback()` → `SceneViewHaptic` | `io.github.sceneview.web.haptic.SceneViewHaptic` — semantic presets via the [Web Vibration API](https://developer.mozilla.org/docs/Web/API/Navigator/vibrate) (`navigator.vibrate`). **`@JsExport`-ed** — callable from plain JavaScript as `sceneview.haptic.light()` / `.success()` / `.continuous(intensity, durationMs)` etc. Durations only — `intensity` / `sharpness` are accepted for cross-platform parity but ignored at runtime (the Vibration API has no amplitude control). Silent no-op on browsers without `navigator.vibrate` (most desktop, Safari iOS). | `SceneViewHaptic()` (Core Haptics) |
+| **Spatial Audio** | `SpatialAudioNode(source = …)` composable | `io.github.sceneview.web.audio.SpatialAudioNode` — a real Kotlin/JS class backed by the Web Audio `PannerNode` (HRTF panning + distance falloff). Load assets with `loadAudioSource(url)` / `loadAudioSourcePromise(url)`; drive the listener with `setSpatialAudioListenerPose(...)`. **Exposed to Kotlin/JS consumers** — it is *not* `@JsExport`-ed to a plain-JavaScript `sceneview.js` global (the module uses `suspend`, `external` Web Audio declarations and a `sealed interface`, none `@JsExport`-compatible). | `SpatialAudioNode.spatial(...)` |
+| **Haptic Feedback** | `rememberHapticFeedback()` → `SceneViewHaptic` | `io.github.sceneview.web.haptic.SceneViewHaptic` — semantic presets via the [Web Vibration API](https://developer.mozilla.org/docs/Web/API/Navigator/vibrate) (`navigator.vibrate`). **`@JsExport`-ed** — callable from plain JavaScript as `sceneview.haptic.light()` / `.success()` / `.continuous(intensity, durationMs)` etc. Durations only — `intensity` is accepted for cross-platform parity but ignored at runtime (the Vibration API has no amplitude control). Silent no-op on browsers without `navigator.vibrate` (most desktop, Safari iOS). | `SceneViewHaptic()` (Core Haptics) |
 
-See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) and the retained [Apple API Cheatsheet](/docs/end-of-life/)
-for the iOS maturity detail.
+See the [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) for the status of the iOS column.
 
 ---
 
 ## Apple, Flutter and React Native
 
-End of life at 4.68.0: see [End of life](end-of-life.md), which keeps the retained Apple API cheatsheet.
+End of life at 4.68.0: see [End of life](end-of-life.md).

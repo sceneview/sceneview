@@ -44,6 +44,9 @@ internal class SpatialAudioPlayer
     initialLoop: Boolean,
     initialVolume: Float,
     initialPitch: Float,
+    // Overridable only so a JVM test can hand the player a plain file descriptor instead of
+    // an `assets` entry; production always opens the source's own asset.
+    openFd: () -> AssetFileDescriptor = source::openFd,
 ) : AudioListenerTarget {
     /** Distance-attenuation curve. Read/written directly — re-applies on next listener push. */
     var falloff: AudioFalloff = initialFalloff
@@ -76,7 +79,7 @@ internal class SpatialAudioPlayer
      * event handler has a live `Looper`. `null` only if construction failed.
      */
     private val mediaPlayer: MediaPlayer? = runCatching {
-        val afd: AssetFileDescriptor = source.openFd()
+        val afd: AssetFileDescriptor = openFd()
         MediaPlayer().apply {
             setAudioAttributes(
                 AudioAttributes.Builder()
@@ -85,8 +88,15 @@ internal class SpatialAudioPlayer
                     .build()
             )
             afd.use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
-            setOnPreparedListener { onPrepared() }
+            setOnPreparedListener { onPrepared(it) }
+            setOnCompletionListener { mp ->
+                // A previous run's completion can arrive after start() has replayed the clip.
+                // Refresh the displayed state. Native pause() remains valid in Started and
+                // PlaybackCompleted, even when isPlaying lags behind the most recent start().
+                if (prepareGate.playRequested) isPlayingState.value = mp.isPlaying
+            }
             setOnErrorListener { _, what, extra ->
+                clearPlayRequest()
                 Log.w(TAG, "MediaPlayer error for ${source.assetPath}: what=$what extra=$extra")
                 true
             }
@@ -97,7 +107,7 @@ internal class SpatialAudioPlayer
             // sound is meant to start — a dropped frame heard as a hitch on the beep itself.
             // `prepareAsync()` still requires construction on a Looper thread (main, here),
             // but returns immediately and reports readiness through `onPrepared` instead of
-            // blocking it. `play()` before that point only records [pendingPlay]; the actual
+            // blocking it. `play()` before that point only records the request; the actual
             // `start()` happens from [onPrepared].
             prepareAsync()
         }
@@ -106,28 +116,33 @@ internal class SpatialAudioPlayer
     }.getOrNull()
 
     /** Runs on the main thread once the async `prepareAsync()` above completes. */
-    private fun onPrepared() {
+    private fun onPrepared(mp: MediaPlayer) {
         if (destroyed) return
         applyLoop()
-        applyPitch()
-        // Default gain — silenced until the engine pushes a real listener pose. Prevents a
-        // half-second of full-volume audio bleeding through during the first compose pass.
-        runCatching { mediaPlayer?.setVolume(0f, 0f) }
-        if (prepareGate.markPrepared()) play()
+        // Spatial gain against the engine's last listener pose, applied before `start()` so
+        // the clip never bleeds through at full volume. It used to be forced to (0, 0) here,
+        // which overwrote the gain `SpatialAudioEngine.register` had already pushed: the
+        // source then stayed silent until something else refreshed it, i.e. for good when
+        // no new listener pose was published.
+        refreshFromLastListener()
+        if (prepareGate.markPrepared()) startPlayback(mp)
     }
 
     @MainThread
     fun play() {
         if (destroyed) return
         val mp = mediaPlayer ?: return
-        if (!prepareGate.requestPlay()) {
-            // Preparing is still in flight — start() as soon as onPrepared fires instead.
-            return
-        }
+        if (prepareGate.requestPlay()) startPlayback(mp)
+    }
+
+    private fun startPlayback(mp: MediaPlayer) {
         runCatching {
-            if (!mp.isPlaying) mp.start()
-            isPlayingState.value = mp.isPlaying
+            if (!isPlayingState.value) applyPitch()
+            // start() is idempotent while playing and replays a natively completed clip.
+            mp.start()
+            isPlayingState.value = true
         }.onFailure {
+            clearPlayRequest()
             Log.w(TAG, "play() failed: ${it.message}")
         }
     }
@@ -135,28 +150,22 @@ internal class SpatialAudioPlayer
     @MainThread
     fun pause() {
         if (destroyed) return
-        prepareGate.cancelPendingPlay()
-        if (!prepareGate.isPrepared) return
-        runCatching {
-            mediaPlayer?.takeIf { it.isPlaying }?.pause()
-            isPlayingState.value = mediaPlayer?.isPlaying ?: false
+        if (prepareGate.isPrepared && prepareGate.playRequested) {
+            runCatching { mediaPlayer?.pause() }
         }
+        clearPlayRequest()
     }
 
     @MainThread
     fun stop() {
-        if (destroyed) return
-        prepareGate.cancelPendingPlay()
-        if (!prepareGate.isPrepared) return
-        // MediaPlayer.stop() requires a re-prepare() before next start(); we instead pause
-        // + seekTo(0) so the caller can hit play() again immediately. This matches the
-        // expectation from AudioController.stop() docs ("rewinds to 0").
-        runCatching {
-            val mp = mediaPlayer ?: return@runCatching
-            if (mp.isPlaying) mp.pause()
-            mp.seekTo(0)
-            isPlayingState.value = false
-        }
+        // Pausing and rewinding keeps the player prepared for the next play().
+        pause()
+        seekTo(0)
+    }
+
+    private fun clearPlayRequest() {
+        prepareGate.cancelPlay()
+        isPlayingState.value = false
     }
 
     @MainThread
@@ -180,7 +189,12 @@ internal class SpatialAudioPlayer
     fun setPitch(value: Float) {
         if (pitch == value) return
         pitch = value
-        applyPitch()
+        if (!prepareGate.isPrepared || !prepareGate.playRequested) return
+        // A late completion may have sampled isPlaying before the replay became audible.
+        if (isPlayingState.value || mediaPlayer?.isPlaying == true) {
+            isPlayingState.value = true
+            applyPitch()
+        }
     }
 
     @MainThread
@@ -241,12 +255,8 @@ internal class SpatialAudioPlayer
         if (destroyed) return
         destroyed = true
         SpatialAudioEngine.unregister(this)
-        runCatching {
-            mediaPlayer?.apply {
-                if (isPlaying) stop()
-                release()
-            }
-        }
+        clearPlayRequest()
+        runCatching { mediaPlayer?.release() }
     }
 
     internal companion object {
@@ -260,15 +270,14 @@ internal class SpatialAudioPlayer
  * `MediaPlayer.prepareAsync()` returns immediately and reports readiness later via
  * `onPrepared`; a `play()` requested before that (as `autoPlay` always does — it fires from
  * the same `DisposableEffect` that constructs the player) must wait rather than call
- * `start()` on a player that is not ready yet. This class holds only that one decision —
- * "start now, or remember to start once prepared" — with no `MediaPlayer` reference, so it
- * is plain-JVM testable independently of the JNI-bound class around it (see the class KDoc
- * on `SpatialAudioNodeTest` for why `SpatialAudioPlayer` itself is not).
+ * `start()` on a player that is not ready yet. Once prepared, the request also records that
+ * a native pause is valid, including after natural completion.
  */
 internal class PreparePlayGate {
     var isPrepared: Boolean = false
         private set
-    private var pendingPlay = false
+    var playRequested: Boolean = false
+        private set
 
     /**
      * Call when `play()` is requested. Returns `true` if the caller should start the native
@@ -276,14 +285,13 @@ internal class PreparePlayGate {
      * the next [markPrepared] call instead.
      */
     fun requestPlay(): Boolean {
-        if (isPrepared) return true
-        pendingPlay = true
-        return false
+        playRequested = true
+        return isPrepared
     }
 
-    /** Call when `pause()` or `stop()` is requested — clears any deferred play request. */
-    fun cancelPendingPlay() {
-        pendingPlay = false
+    /** Clear the request on pause, stop, failure or release. */
+    fun cancelPlay() {
+        playRequested = false
     }
 
     /**
@@ -291,9 +299,8 @@ internal class PreparePlayGate {
      * and is still pending — the caller should start the native player now.
      */
     fun markPrepared(): Boolean {
+        if (isPrepared) return false
         isPrepared = true
-        val shouldPlay = pendingPlay
-        pendingPlay = false
-        return shouldPlay
+        return playRequested
     }
 }

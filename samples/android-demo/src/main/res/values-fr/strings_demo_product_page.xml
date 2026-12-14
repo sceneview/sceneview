@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_product_page_title">Fiche produit</string>
+    <string name="product_page_back">Retour</string>
+    <string name="demo_product_page_subtitle">Un produit 3D qui tourne au défilement</string>
+    <string name="product_page_name">Materials Variants Shoe</string>
+    <string name="product_page_description">Une basket, trois coloris. Faites défiler pour la voir sous tous les angles.</string>
+    <string name="product_page_colour">Coloris</string>
+    <string name="product_page_size">Taille</string>
+    <string name="product_page_dimensions">Afficher les dimensions</string>
+    <string name="product_page_size_note">Taille estimée, ramenée à 30 cm de long.</string>
+    <string name="product_page_cm">%1$d cm</string>
+    <string name="product_page_measurements">Largeur %1$s · Hauteur %2$s · Profondeur %3$s</string>
+    <string name="product_page_ar">La voir chez vous</string>
+    <string name="product_page_ar_description">Posez la même basket à sa taille réelle estimée sur une surface autour de vous.</string>
+    <string name="product_page_loading">Chargement de la basket…</string>
+    <string name="product_page_load_failed">La basket fournie avec l’app n’a pas pu être chargée.</string>
+</resources>

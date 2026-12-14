@@ -256,5 +256,6 @@ class GalleryModelMappingTest {
         override suspend fun search(query: String, limit: Int) = emptyList<GalleryModel>()
         override suspend fun download(model: GalleryModel, onProgress: ((Long, Long) -> Unit)?): File =
             throw UnsupportedOperationException()
+        override fun invalidateDownload(model: GalleryModel) = Unit
     }
 }

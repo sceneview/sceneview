@@ -39,7 +39,7 @@ adb shell am start -n io.github.sceneview.demo.qa/io.github.sceneview.demo.MainA
 For a clean home-scene poster capture on a debug build:
 
 ```bash
-adb -s 09291JEC223501 shell am start -S -n io.github.sceneview.demo.qa/io.github.sceneview.demo.MainActivity --ez qa_clean_home_frame true --es telemetry_consent denied
+adb shell am start -S -n io.github.sceneview.demo.qa/io.github.sceneview.demo.MainActivity --ez qa_clean_home_frame true --es telemetry_consent denied
 ```
 
 `qa_clean_home_frame` hides Samples, overflow, the gesture hint and the entire home dock

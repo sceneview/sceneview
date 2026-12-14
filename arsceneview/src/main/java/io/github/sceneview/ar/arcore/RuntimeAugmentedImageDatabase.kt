@@ -29,13 +29,13 @@ import kotlinx.coroutines.withContext
  *
  * ARSceneView(
  *     // Apply whatever the runtime DB currently holds on every (re)configure.
- *     sessionConfiguration = { _, config -> runtimeDb.applyTo(config) },
+ *     sessionConfiguration = { session, config -> runtimeDb.applyTo(config, session) },
  *     onSessionCreated = { session -> runtimeDb.bind(session) },
- *     onSessionUpdated = { _, frame ->
+ *     onSessionUpdated = onFrame@{ _, frame ->
  *         frame.getUpdatedAugmentedImages().forEach { /* place AugmentedImageNode */ }
  *         if (captureRequested) {
  *             captureRequested = false
- *             val image = frame.cameraImage() ?: return@ARSceneView
+ *             val image = frame.cameraImage() ?: return@onFrame
  *             // ATOMIC: the body always runs, so `use` closes the image even if the scope is
  *             // cancelled before the coroutine starts.
  *             scope.launch(start = CoroutineStart.ATOMIC) {

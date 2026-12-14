@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **SceneViewSwift: a Radiance HDR brighter than half-float range no longer feeds infinite texels to the IBL ([#4011](https://github.com/sceneview/sceneview/issues/4011)).** The ImageIO fallback clamps invalid floating-point radiance to [0, 65,504] before RealityKit prefilters the environment, preserving images already in range without a redraw. This defensively prevents non-finite texels from poisoning the IBL convolution; the reported magenta lighting still requires device verification.
