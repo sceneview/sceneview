@@ -4,6 +4,7 @@ import com.google.ar.core.PlaybackStatus
 import io.github.sceneview.ar.camera.STALE_CAMERA_COVER_TIMEOUT_NANOS
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -57,6 +58,79 @@ class ARFramePresentGateTest {
         gate.onHostPaused(100L)
 
         assertFalse(present(hostIsResumed = false, sceneChanged = true, framesOwed = 1))
+    }
+
+    @Test
+    fun `the queued camera draw finishes before pause invalidates its texture`() {
+        gate.onPresented(100L)
+        val calls = mutableListOf<String>()
+        val drained = gate.pauseForHost(
+            // A newer image was bound but beginFrame declined it.
+            timestampToHold = 200L,
+            sessionIsResumed = true,
+            flushAndWait = { timeout ->
+                assertTrue(timeout in 1L..1_000_000_000L)
+                calls += "finish"
+                true
+            },
+            pauseSession = { calls += "pause" },
+        )
+
+        assertTrue(drained)
+        assertEquals(listOf("finish", "pause"), calls)
+        gate.onHostResumed(sessionIsResumed = true)
+        assertFalse(present(boundCameraTimestamp = 200L, sceneChanged = true))
+        assertTrue(present(boundCameraTimestamp = 300L))
+    }
+
+    @Test
+    fun `no wait without a submitted camera image on a retained surface or a running session`() {
+        var pauses = 0
+        fun pause(running: Boolean) = gate.pauseForHost(
+            timestampToHold = 100L,
+            sessionIsResumed = running,
+            flushAndWait = { error("Unnecessary backend wait") },
+            pauseSession = { pauses++ },
+        )
+
+        pause(running = true)
+        gate.onPresented(100L)
+        pause(running = false)
+        gate.onSurfaceDestroyed()
+        pause(running = true)
+        assertEquals(3, pauses)
+    }
+
+    @Test
+    fun `a timeout releases the camera even for the last draw of a finished recording`() {
+        gate.onPresented(100L)
+        var pauses = 0
+        val drained = gate.pauseForHost(
+            timestampToHold = cameraTimestampToHold(100L, PlaybackStatus.FINISHED),
+            sessionIsResumed = true,
+            flushAndWait = { false },
+            pauseSession = { pauses++ },
+        )
+
+        assertFalse(drained)
+        assertEquals(1, pauses)
+        gate.onHostResumed(sessionIsResumed = true)
+        assertTrue(present(sceneChanged = true))
+    }
+
+    @Test
+    fun `a backend exception cannot skip camera release`() {
+        gate.onPresented(100L)
+        var pauses = 0
+        assertThrows(IllegalStateException::class.java) {
+            gate.pauseForHost(
+                timestampToHold = 100L,
+                sessionIsResumed = true,
+                flushAndWait = { error("Backend failure") },
+                pauseSession = { pauses++ },
+            )
+        }
+        assertEquals(1, pauses)
     }
 
     @Test

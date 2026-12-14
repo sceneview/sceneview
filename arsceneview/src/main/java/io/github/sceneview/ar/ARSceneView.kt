@@ -210,6 +210,10 @@ internal fun cameraTimestampToHold(
     playbackStatus: PlaybackStatus?,
 ): Long = if (playbackStatus == null || playbackStatus == PlaybackStatus.FINISHED) 0L else boundCameraTimestamp
 
+// Match SceneRenderer's surface detach ceiling. Never wait indefinitely for a busy backend
+// on the lifecycle thread (#3799).
+private const val CAMERA_PAUSE_WAIT_NANOS = 1_000_000_000L
+
 /**
  * Gates GPU submissions to the surface (#3108, #4493, #5137).
  *
@@ -233,6 +237,30 @@ internal class ARFramePresentGate(private val nanoTime: () -> Long = System::nan
 
     fun onHostPaused(boundCameraTimestamp: Long) {
         pausedCameraTimestamp = if (hasPresentedCameraImage) boundCameraTimestamp else 0L
+    }
+
+    /**
+     * Called after parking the render loop. endFrame queues the draw on Filament's backend.
+     * Session.pause can invalidate the external textures registered with setCameraTextureNames.
+     * Finish submitted draws first or a late black buffer can replace the one we are holding
+     * (#4493). Even a finished recording can have a final draw in flight.
+     *
+     * Returns false if the backend could not confirm completion within the pause budget.
+     */
+    fun pauseForHost(
+        timestampToHold: Long,
+        sessionIsResumed: Boolean,
+        flushAndWait: (Long) -> Boolean,
+        pauseSession: () -> Unit,
+    ): Boolean {
+        onHostPaused(timestampToHold)
+        try {
+            if (!sessionIsResumed || !hasPresentedCameraImage) return true
+            return flushAndWait(CAMERA_PAUSE_WAIT_NANOS)
+        } finally {
+            // Always release the camera, including on timeout or a backend error.
+            pauseSession()
+        }
     }
 
     fun onHostResumed(sessionIsResumed: Boolean) {
@@ -1206,6 +1234,7 @@ fun ARSceneView(
     // Keep a thread-safe ref so lifecycle callbacks and the render loop always use the latest
     // camera stream instance, even if it was recreated by a recomposition.
     val cameraStreamRef = remember { AtomicReference<ARCameraStream?>(cameraStream) }
+    val currentEngine by rememberUpdatedState(engine)
     val framePresentGate = remember { ARFramePresentGate() }
     // The StateFlow suspends the render loop while paused without polling (#5330).
     // Reading `.value` in the loop never recomposes the call.
@@ -1426,13 +1455,26 @@ fun ARSceneView(
                 isResumed.value = false
                 val session = arCore.session
                 val boundTimestamp = cameraStreamRef.get()?.boundFrameTimestamp ?: 0L
-                // A finished recording may never supply another image. Its playback texture can
-                // keep drawing after resume.
+                // A finished recording may never supply another image to release the hold.
                 val playbackStatus = if (boundTimestamp != 0L && session != null) {
                     readUnlessClosed<PlaybackStatus?>(session.isClosed, null) { session.playbackStatus }
                 } else null
-                framePresentGate.onHostPaused(cameraTimestampToHold(boundTimestamp, playbackStatus))
-                arCore.pause()
+                val drained = framePresentGate.pauseForHost(
+                    timestampToHold = cameraTimestampToHold(boundTimestamp, playbackStatus),
+                    sessionIsResumed = session?.isResumed == true,
+                    flushAndWait = { timeout ->
+                        val start = System.nanoTime()
+                        // Filament forbids flushAndWait while its render thread is paused.
+                        val finished = !currentEngine.isPaused && currentEngine.flushAndWait(timeout)
+                        val waitMs = (System.nanoTime() - start) / 1_000_000L
+                        android.util.Log.d("SceneView", "AR camera before pause drained=$finished waitMs=$waitMs")
+                        finished
+                    },
+                    pauseSession = arCore::pause,
+                )
+                if (!drained) {
+                    android.util.Log.w("SceneView", "Could not confirm camera draw completion before AR pause (#4493)")
+                }
             }
         }
         lifecycle.addObserver(observer)
@@ -2058,7 +2100,7 @@ fun ARSceneView(
                     )
                 }
 
-                // Pay the surface's debt down only on a frame that really reached it —
+                // Pay the surface's debt down only on a submitted frame —
                 // `Renderer.beginFrame` can refuse one for pacing, and settling on the attempt
                 // would leave a new swap chain blank.
                 val boundTimestamp = cameraStreamRef.get()?.boundFrameTimestamp ?: 0L
