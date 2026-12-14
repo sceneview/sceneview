@@ -26,7 +26,7 @@ class ReplayReportingTest(unittest.TestCase):
 
     def merge(self, demos, missing="", in_progress=None):
         (self.out / "ar-shard-0.json").write_text(json.dumps({
-            "demos": demos, "plannedDemos": [d["id"] for d in demos],
+            "demos": demos, "plannedDemos": [d["key"] for d in demos],
             "inProgress": in_progress,
         }))
         env = dict(os.environ, OUT_DIR=str(self.out), LOCAL_SUMMARY=str(self.summary),
@@ -35,14 +35,17 @@ class ReplayReportingTest(unittest.TestCase):
                                 env=env, text=True, capture_output=True, check=True)
         return result.stdout.strip(), json.loads(self.summary.read_text())
 
-    def verdict(self):
+    def verdict(self, overlay=False):
         step_summary = self.out / "step-summary.md"
+        step_summary.write_text("")
         result = subprocess.run([
             sys.executable, "-c", embedded_python("ar-emulator-ci.sh"),
             str(self.summary), "1", "0", "ar-splat-room",
-        ], env=dict(os.environ, GITHUB_STEP_SUMMARY=str(step_summary)),
+        ], env=dict(os.environ, GITHUB_STEP_SUMMARY=str(step_summary),
+                    AR_OVERLAY_PAUSE="1" if overlay else "0"),
             text=True, capture_output=True)
         self.assertEqual("", result.stderr)
+        self.assertIn(step_summary.read_text(), result.stdout)
         return result.returncode, (self.out / "verdict.txt").read_text().strip(), step_summary.read_text()
 
     def demo(self, verdict="replayed", frames=40, passed=True):
@@ -109,6 +112,46 @@ class ReplayReportingTest(unittest.TestCase):
         self.assertEqual((1, "fail"), self.verdict()[:2])
         self.assertEqual("shardloss", self.merge([self.demo()], missing="1")[0])
         self.assertEqual((1, "infra"), self.verdict()[:2])
+
+    def overlay_demo(self):
+        demo = self.demo()
+        demo.update(id="ar-image", key="ar-image@overlay.mp4", overlayPause={
+            "blackBelow": 0.02,
+            "rows": [dict(overlay=i, under=40, after=120, blackUnder=0, blackAfter=0,
+                          freshAfter=3, pausedMs=1050) for i in range(1, 11)],
+        })
+        return demo
+
+    def test_overlay_counts_and_totals_survive_merge_and_fail_on_either_phase(self):
+        for field in [None, "blackUnder", "blackAfter"]:
+            with self.subTest(field=field):
+                demo = self.overlay_demo()
+                if field:
+                    demo["overlayPause"]["rows"][3][field] = 1
+                    demo["verdict"] = "failed"
+                self.merge([self.demo(), demo])
+                code, kind, table = self.verdict(overlay=True)
+                self.assertEqual((1, "fail") if field else (0, "pass"), (code, kind))
+                counts = f"{int(field == 'blackUnder')} | {int(field == 'blackAfter')}"
+                self.assertIn(f"| 4 | {counts} | 40 | 120 | 3 | 1050 |", table)
+                self.assertIn(f"| Total | {counts} | 400 | 1200 | 30 | 10500 |", table)
+
+    def test_overlay_never_passes_with_missing_or_incomplete_measurement(self):
+        self.merge([self.demo()])
+        self.assertEqual((1, "fail"), self.verdict(overlay=True)[:2])
+        demo = self.overlay_demo()
+        demo["overlayPause"]["rows"].pop()
+        demo["overlayPause"]["failure"] = "playbackStatus=FINISHED"
+        self.merge([self.demo(), demo])
+        code, kind, table = self.verdict(overlay=True)
+        self.assertEqual((1, "fail"), (code, kind))
+        self.assertIn("playbackStatus=FINISHED", table)
+        for field in ["under", "after", "freshAfter", "blackUnder", "blackAfter"]:
+            with self.subTest(field=field):
+                demo = self.overlay_demo()
+                demo["overlayPause"]["rows"][0][field] = int(field.startswith("black"))
+                self.merge([self.demo(), demo])
+                self.assertEqual((1, "fail"), self.verdict(overlay=True)[:2])
 
 
 if __name__ == "__main__":
