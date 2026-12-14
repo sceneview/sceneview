@@ -67,6 +67,7 @@ import io.github.sceneview.SceneView
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.placement.PlacementHandoff
 import io.github.sceneview.demo.common.placement.extentScaledTo
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.demos.internal.DemoSubjects
@@ -110,6 +111,7 @@ fun ProductPageDemo(onBack: () -> Unit) {
     val bounds = remember(instance) { instance?.model?.restPoseBoundingBox?.toAabb() }
     val envelope = remember(instance) { instance?.model?.animationEnvelope() }
     val variants = remember(instance) { instance?.materialVariantNames.orEmpty().toList() }
+    val selectedVariant = variant ?: variants.firstOrNull()
     val motion = LocalMotionEnabled.current
     // Infinity yields zero idle angular speed; scrolling still drives CinematicHero's camera.
     val profile = remember(motion) {
@@ -164,7 +166,7 @@ fun ProductPageDemo(onBack: () -> Unit) {
                 item { Spacer(Modifier.fillMaxWidth().height(heroHeight)) }
                 item {
                     ProductPageDetails(
-                        variants = variants, selectedVariant = variant ?: variants.firstOrNull(),
+                        variants = variants, selectedVariant = selectedVariant,
                         onVariantChange = { variant = it },
                         showDimensions = showDimensions,
                         onDimensionsChange = { visible ->
@@ -179,8 +181,8 @@ fun ProductPageDemo(onBack: () -> Unit) {
                         },
                         ready = instance != null,
                         loadFailed = modelState is ModelLoadState.Failed,
-                        onViewInAr = {
-                            openProductPageInAr(productName)
+                        onViewInAr = { colourway ->
+                            openProductPageInAr(productName, colourway)
                         },
                     )
                 }
@@ -226,11 +228,8 @@ private fun ProductPageDimensionsHero(
     }
 }
 
-internal fun openProductPageInAr(displayName: String) {
-    DemoSettings.openedModelSizeMeters = null
-    DemoSettings.openedModelDisplayName = null
-    DemoSettings.requestedModelDisplayName = displayName
-    DemoSettings.requestedRoute = "demo/ar-placement?model=${productSubject.assetPath}"
+internal fun openProductPageInAr(displayName: String, variant: String?) {
+    DemoSettings.requestPlacement(PlacementHandoff(productSubject.assetPath, displayName, variant))
 }
 
 /** Content uses the active hero's engine and loaders; only one scene is composed at a time. */
@@ -297,7 +296,7 @@ private fun SceneScope.ProductPageHero(
 internal fun ProductPageDetails(
     variants: List<String>, selectedVariant: String?, onVariantChange: (String) -> Unit,
     showDimensions: Boolean, onDimensionsChange: (Boolean) -> Unit,
-    measurements: String?, ready: Boolean, loadFailed: Boolean, onViewInAr: () -> Unit,
+    measurements: String?, ready: Boolean, loadFailed: Boolean, onViewInAr: (String?) -> Unit,
 ) {
     Column(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
@@ -333,7 +332,7 @@ internal fun ProductPageDetails(
             }
         }
         Text(stringResource(R.string.product_page_ar_description), style = MaterialTheme.typography.bodyLarge)
-        Button(onClick = onViewInAr, enabled = ready, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { onViewInAr(selectedVariant) }, enabled = ready, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.product_page_ar))
         }
     }

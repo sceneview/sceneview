@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
+import io.github.sceneview.demo.demos.internal.productPageVariantLabel
 import io.github.sceneview.demo.theme.DesignTokens
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.demoAccent
@@ -232,22 +233,32 @@ fun PlacementChooserScreen(
 }
 
 @Composable
-internal fun ShowroomModelTitle(model: PlacementModel, modifier: Modifier = Modifier) {
+internal fun placementTitle(model: PlacementModel): String {
     val meters = model.realWorldSizeMeters
     val size = if (meters >= 1f) {
         stringResource(R.string.ar_showroom_size_meters, meters)
     } else {
         stringResource(R.string.ar_showroom_size_centimeters, (meters * 100).roundToInt())
     }
+    return model.placementTitleLine(size, placementModelLabel(model))
+}
+
+internal fun PlacementModel.placementTitleLine(localizedSize: String, name: String = displayName): String {
+    val colourway = materialVariant?.takeIf { it.isNotBlank() }?.let(::productPageVariantLabel)
+    return listOfNotNull(name, colourway, localizedSize.takeUnless { sizeIsFallback }).joinToString(" · ")
+}
+
+@Composable
+internal fun ShowroomModelTitle(model: PlacementModel, modifier: Modifier = Modifier) {
     val sizeLabel = stringResource(
         if (model.sizeIsMeasured) R.string.ar_place_real_size else R.string.ar_place_preview_size,
     )
     Text(
-        text = stringResource(R.string.ar_showroom_model_size, placementModelLabel(model), size),
+        text = placementTitle(model),
         style = MaterialTheme.typography.titleLarge,
         modifier = modifier
             .testTag(PlacementChooserTestTags.MODEL_TITLE)
-            .semantics { stateDescription = sizeLabel },
+            .semantics { if (!model.sizeIsFallback) stateDescription = sizeLabel },
     )
 }
 
