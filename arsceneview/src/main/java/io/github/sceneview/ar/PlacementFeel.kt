@@ -32,8 +32,9 @@ internal fun isSettledOn(trackable: Trackable): Boolean =
         trackable.trackingMethod == InstantPlacementPoint.TrackingMethod.FULL_TRACKING
 
 internal object PlacementMath {
-    fun estimateFloorHeight(cameraY: Float, lowestPlaneY: Float?): Float =
+    fun estimateFloorHeight(cameraY: Float, lowestPlaneY: Float?, resolvedHeight: Float? = null): Float =
         lowestPlaneY?.takeIf { cameraY - it >= FLOOR_BELOW_CAMERA_M }
+            ?: resolvedHeight
             ?: (cameraY - PlacementFeel.PHONE_HEIGHT_GUESS_M)
 
     /** Intersect the view ray with the floor, allowing a comfortable range in front of the camera. */

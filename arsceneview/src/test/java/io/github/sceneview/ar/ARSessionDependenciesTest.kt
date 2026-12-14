@@ -459,11 +459,11 @@ class ARSessionDependenciesTest {
         assertEquals(FrameEffect.PLACE, effect)
         assertSame(held, result.anchor)
         val node = AutomaticAnchorNode(engine, result, state) {}.also { nodes += it }
-        result.relocate = node::recenter
+        result.anchorNode = node
 
         fun tick(ms: Long) {
             node.update(session, frame(session, ms * 1_000_000L))
-            result.resolveEstimate(session, state) { null } // No plane in view.
+            result.resolveEstimate(session, state, ms) { null } // No plane in view.
             val tracking = result.anchor.trackingState
             state.onFrame(
                 FrameInput(ms, true, false, tracking == TrackingState.TRACKING),
@@ -518,6 +518,77 @@ class ARSessionDependenciesTest {
     }
 
     @Test
+    fun `an off-polygon drag before refinement settles only on a plane under the moved object`() =
+        dragBeforeRefinement(interrupted = false)
+
+    @Test
+    fun `resolution waits for an interrupted off-polygon drag to commit`() =
+        dragBeforeRefinement(interrupted = true)
+
+    private fun dragBeforeRefinement(interrupted: Boolean) {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val point = sessionObject(InstantPlacementPoint::class.java, session)
+        val held = nativeObject(Anchor::class.java, session)
+        val moved = nativeObject(Anchor::class.java, session)
+        worldAnchors.addLast(held)
+        if (!interrupted) worldAnchors.addLast(moved)
+        val start = Pose.makeTranslation(0f, -0.5f, -1f)
+        val result = checkNotNull(AutoPlacementCandidate(point, start, null).createAnchor(session))
+        val state = AutoPlacementState().apply { requestPlacement() }
+        state.onFrame(FrameInput(0L, true, false))
+        state.onFrame(FrameInput(600L, true, false), estimatedAvailable = true, anchorPaused = false) {
+            PlacementAttempt.APPROXIMATE
+        }
+        val node = AutomaticAnchorNode(engine, result, state) {}.also { nodes += it }
+        result.anchorNode = node
+        node.update(session, frame(session, 700_000_000L))
+        assertTrue(state.beginAdjustment())
+        val target = Pose.makeTranslation(0.3f, -0.5f, -1f)
+        ReflectionHelpers.setField(node, "dragging", true)
+        ReflectionHelpers.setField(node, "pending", AutoPlacementCandidate(null, target, null, offPolygonFloor = true))
+        val detector = MoveGestureDetector(context, object : MoveGestureDetector.SimpleOnMoveListener {})
+        val event = MotionEvent.obtain(0L, 800L, MotionEvent.ACTION_UP, 0f, 0f, 0)
+        try {
+            node.onMoveEnd(detector, event)
+        } finally {
+            event.recycle()
+        }
+        if (interrupted) {
+            assertTrue(node.interruptedMove)
+            worldAnchors.addLast(moved)
+            instantMethod = InstantPlacementPoint.TrackingMethod.FULL_TRACKING
+            result.resolveEstimate(session, state, 816L) { null }
+            assertSame(held, result.anchor)
+            android.os.SystemClock.sleep(100L)
+            node.update(session, frame(session, 900_000_000L))
+            assertFalse(node.interruptedMove)
+        }
+        assertSame(moved, result.anchor)
+        assertNull(result.pendingPoint)
+        assertFalse(state.isSettled)
+
+        // The original point gains depth at the old location. Only the new location matters.
+        instantMethod = InstantPlacementPoint.TrackingMethod.FULL_TRACKING
+        result.resolveEstimate(session, state, 900L) { null }
+        assertFalse(state.isSettled)
+        val plane = nativeObject(Plane::class.java, session)
+        val resolved = nativeObject(Anchor::class.java, session)
+        trackableAnchors[plane] = resolved
+        result.resolveEstimate(session, state, 916L) { pose ->
+            assertSame(target, pose)
+            AutoPlacementCandidate(plane, Pose.makeTranslation(pose.tx(), -0.7f, pose.tz()), null)
+        }
+        assertSame(plane, result.planeOrNull)
+        assertSame(resolved, node.anchor)
+        assertEquals(-0.7f, result.pose.ty(), 1e-5f)
+        assertTrue(state.isSettled)
+        assertFalse(state.isEstimated)
+        assertEquals(1, state.placementsCreated)
+        assertEquals(listOf(held, moved), detached)
+    }
+
+    @Test
     fun `a plane under the held pose can resolve a paused point without a model node`() {
         arCore.resume(context, null)
         val session = arCore.session!!
@@ -534,7 +605,7 @@ class ARSessionDependenciesTest {
 
         // A refused anchor must not settle or detach the estimate.
         anchorStates[resolved] = TrackingState.PAUSED
-        result.resolveEstimate(session, state) { target }
+        result.resolveEstimate(session, state, 0L) { target }
         assertSame(held, result.anchor)
         assertSame(point, result.pendingPoint)
         assertFalse(state.isSettled)
@@ -542,8 +613,10 @@ class ARSessionDependenciesTest {
 
         val retry = nativeObject(Anchor::class.java, session)
         trackableAnchors[plane] = retry
-        result.resolveEstimate(session, state) { target }
-        result.resolveEstimate(session, state) { error("A plane already owns this placement") }
+        result.resolveEstimate(session, state, 99L) { target }
+        assertSame(held, result.anchor)
+        result.resolveEstimate(session, state, 100L) { target }
+        result.resolveEstimate(session, state, 116L) { error("A plane already owns this placement") }
         assertSame(plane, result.planeOrNull)
         assertSame(retry, result.anchor)
         assertTrue(state.isSettled)
@@ -994,6 +1067,12 @@ class ARSessionDependenciesTest {
     class NativeCamera {
         @RealObject private lateinit var real: Camera
         @Implementation protected fun getTrackingState(): TrackingState = open(real) { TrackingState.TRACKING }
+        @Implementation protected fun getPose(): Pose = open(real) { Pose.IDENTITY }
+        @Implementation protected fun getViewMatrix(matrix: FloatArray, offset: Int) =
+            open(real) { Pose.IDENTITY.toMatrix(matrix, offset) }
+        @Suppress("UNUSED_PARAMETER")
+        @Implementation protected fun getProjectionMatrix(matrix: FloatArray, offset: Int, near: Float, far: Float) =
+            open(real) { Pose.IDENTITY.toMatrix(matrix, offset) }
     }
 
     @Implements(Anchor::class)
