@@ -318,6 +318,8 @@ val chrome = materialLoader.createColorInstance(Color.White, metallic = 1f, roug
 
 ## Comparison
 
+[Sourced December 2026 comparison](https://sceneview.dev/docs/comparison/#by-the-numbers-as-of-december-2026) covering repository activity, sample sizes, runtime memory, and AAR downloads.
+
 | Feature | SceneView | Unity | Unreal | Filament | Rajawali |
 |---------|-----------|-------|--------|----------|----------|
 | Compose-native | Yes | No | No | No | No |
