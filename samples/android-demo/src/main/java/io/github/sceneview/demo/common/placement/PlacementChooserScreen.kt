@@ -62,6 +62,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.Hyphens
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -337,7 +339,12 @@ private fun ShowroomModelTile(
         }
         Text(
             text = model.displayName,
-            style = MaterialTheme.typography.labelLarge,
+            // At large font scales a long word ("Chronograph") is wider than the tile:
+            // hyphenate it instead of letting the line breaker cut it anywhere.
+            style = MaterialTheme.typography.labelLarge.copy(
+                hyphens = Hyphens.Auto,
+                lineBreak = LineBreak.Paragraph,
+            ),
             textAlign = TextAlign.Center,
             minLines = 2,
             maxLines = 2,
