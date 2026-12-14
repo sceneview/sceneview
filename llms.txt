@@ -2024,7 +2024,7 @@ AutoPlacementScene(
     engine = engine,
     modelLoader = modelLoader,
     surface = PlacementSurface.SURFACE, // WALL accepts vertical planes directly
-    onPlaced = { result -> /* result.anchor, result.plane, result.pose */ },
+    onPlaced = { result -> /* result.anchor, result.planeOrNull, result.pose */ },
 ) { result ->
     model?.let { AutoPlacementModel(result, placement, it, scaleToUnits = 0.3f) }
 }

@@ -61,7 +61,7 @@ private const val NO_PLANE_MESSAGE = "This placement has no ARCore plane. Read p
  * ARCore has grown a plane on, that is the [plane]. A plain painted wall often has no plane at
  * all (#4070): the placement then rides a depth hit or the tracked floor it was inferred from,
  * and [planeOrNull] is `null`. An estimated placement uses a world anchor. Its [anchor]
- * changes when depth resolves or a plane is found under the object.
+ * changes on resolution, drag and [AutoPlacementState.recenter]. Read it at the point of use.
  */
 class AutoPlacementResult internal constructor(
     anchor: Anchor,
@@ -82,9 +82,11 @@ class AutoPlacementResult internal constructor(
         }
 
     private var isAnchorReleased = false
+    private val resolutionRetry = AnchorRetryPolicy()
+    internal var unresolved = false
     internal var pendingPoint: InstantPlacementPoint? = null
     internal var instantPlacement: InstantPlacement? by mutableStateOf(null)
-    internal var relocate: ((AutoPlacementResult) -> Unit)? = null
+    internal var anchorNode: AutomaticAnchorNode? = null
 
     internal fun releaseAnchor() {
         if (isAnchorReleased) return
@@ -112,15 +114,17 @@ class AutoPlacementResult internal constructor(
         trackable = next.trackable
         kind = next.kind
         pose = next.pose
+        unresolved = next.unresolved
         pendingPoint = next.pendingPoint
+        resolutionRetry.reset()
         instantPlacement = next.instantPlacement
-        state.onPlacementAnchor(next.source, settled = pendingPoint == null)
+        state.onPlacementAnchor(next.source, settled = !unresolved)
     }
 
     internal fun relocateTo(next: AutoPlacementResult, state: AutoPlacementState) {
-        val move = relocate
-        if (move != null) {
-            move(next)
+        val node = anchorNode
+        if (node != null) {
+            node.recenter(next)
         } else {
             releaseAnchor()
             replaceAnchor(next, state)
@@ -131,17 +135,20 @@ class AutoPlacementResult internal constructor(
     internal fun resolveEstimate(
         session: Session,
         state: AutoPlacementState,
+        now: Long,
         planeUnder: (Pose) -> AutoPlacementCandidate?,
     ) {
-        val point = pendingPoint ?: return
-        if (isAnchorReleased || state.isAdjusting || anchor.trackingState != TrackingState.TRACKING) return
+        if (!unresolved || isAnchorReleased || state.isAdjusting || anchorNode?.interruptedMove == true ||
+            !resolutionRetry.isDue(now) || anchor.trackingState != TrackingState.TRACKING
+        ) return
+        val point = pendingPoint
         val held = anchor.pose
-        val target = if (point.trackingState == TrackingState.TRACKING && isSettledOn(point)) {
+        val target = if (point?.trackingState == TrackingState.TRACKING && isSettledOn(point)) {
             AutoPlacementCandidate(null, Pose(point.pose.translation, held.rotationQuaternion), null)
         } else {
             planeUnder(held) ?: return
         }
-        val next = target.createAnchor(session) ?: return
+        val next = target.createAnchor(session) ?: return resolutionRetry.failed(now)
         next.instantPlacement = InstantPlacement.resolved(next.anchor, held)
         relocateTo(next, state)
     }
@@ -205,6 +212,7 @@ class AutoPlacementCandidate internal constructor(
             if (anchor.trackingState != TrackingState.TRACKING) return null
             val result = AutoPlacementResult(anchor, support, pose, kind)
             result.pendingPoint = point?.takeUnless { isSettledOn(it) }
+            result.unresolved = result.pendingPoint != null
             keepAnchor = true
             return result
         } finally {
@@ -459,6 +467,7 @@ private fun floorCandidate(
     planes: List<Plane>,
     viewport: IntSize,
     preferPlane: Boolean = false,
+    resolvedHeight: Float? = null,
 ): AutoPlacementCandidate? = arSessionGuarded("AutoPlacement estimated floor", null) {
     val width = viewport.width
     val height = viewport.height
@@ -480,7 +489,7 @@ private fun floorCandidate(
     val projection = camera.getProjectionTransform(0.1f, 100f)
     val screenRay = PlacementMath.screenRay(width / 2f, height / 2f, width, height, view, projection)
     val ray = Ray(eye, screenRay.direction)
-    val floorY = PlacementMath.estimateFloorHeight(eye.y, trackedFloor)
+    val floorY = PlacementMath.estimateFloorHeight(eye.y, trackedFloor, resolvedHeight)
     val distance = PlacementFeel.DEFAULT_DISTANCE_M
     val minDistance = distance * PlacementFeel.NEAR_SHARE
     val preferred = PlacementMath.floorPointAlong(ray, floorY, distance, minDistance)
@@ -737,9 +746,9 @@ fun AutoPlacementScene(
                         findAutoPlacementSurface(frame, tracked, viewport.width, viewport.height, surface)
                     } else null
                     val now = SystemClock.uptimeMillis()
-                    if (tracking && placement?.pendingPoint != null) {
+                    if (tracking && placement?.unresolved == true) {
                         arSessionGuarded("AutoPlacement resolve estimate", Unit) {
-                            placement?.resolveEstimate(session, state) { held ->
+                            placement?.resolveEstimate(session, state, now) { held ->
                                 if (tracked.isEmpty()) null else planeUnderEstimate(frame, viewport, held)
                             }
                         }
@@ -757,13 +766,15 @@ fun AutoPlacementScene(
                             if (target == null) return@onFrame PlacementAttempt.UNAVAILABLE
                             val next = target.createAnchor(session) ?: return@onFrame PlacementAttempt.FAILED
                             placement = next
-                            if (next.pendingPoint == null) PlacementAttempt.SETTLED else PlacementAttempt.APPROXIMATE
+                            if (next.unresolved) PlacementAttempt.APPROXIMATE else PlacementAttempt.SETTLED
                         },
                     )
                     recenter.onFrame(now, ready = effect != FrameEffect.PLACE && state.phase == PlacementPhase.PLACED) {
                         val previous = placement?.takeUnless { it.isWall } ?: return@onFrame false
-                        val next = floorCandidate(frame, tracked, viewport, preferPlane = true)?.createAnchor(session)
-                            ?: return@onFrame false
+                        val next = floorCandidate(
+                            frame, tracked, viewport, preferPlane = true,
+                            resolvedHeight = if (state.isSettled) previous.anchor.pose.ty() else null,
+                        )?.createAnchor(session) ?: return@onFrame false
                         previous.relocateTo(next, state)
                         true
                     }
@@ -1571,8 +1582,7 @@ private fun ARSceneScope.AutomaticPlacementPivot(
             }
         } }
         DisposableEffect(pivot, state) {
-            val relocate = root::recenter
-            placement.relocate = relocate
+            placement.anchorNode = root
             state.moveAction = { x, y ->
                 // Every refused button press is felt, not only the first one (throttled per event).
                 root.moveBy(x, y).also { if (!it) state.gestureHapticSink?.invoke(ARHapticEvent.InvalidMove) }
@@ -1613,7 +1623,7 @@ private fun ARSceneScope.AutomaticPlacementPivot(
             // Gestures begun on empty space edit this object (twist, pinch; a drag bubbles to the anchor).
             state.editTarget = pivot
             onDispose {
-                if (placement.relocate === relocate) placement.relocate = null
+                if (placement.anchorNode === root) placement.anchorNode = null
                 if (state.editTarget === pivot) state.editTarget = null
                 state.moveAction = null
                 state.rotateAction = null
@@ -1789,7 +1799,8 @@ internal class AutomaticAnchorNode(
 ) : AnchorNode(engine, placement.anchor) {
     private var offset: FloatArray? = null
     private var pending: AutoPlacementCandidate? = null
-    private var interruptedMove = false
+    var interruptedMove = false
+        private set
     private val moveRetry = AnchorRetryPolicy(AnchorRetryPolicy.RELOCATION_ATTEMPTS)
 
     /** This drag opened an adjustment: only a drag that did closes one ([DragEnd]). */
@@ -2043,6 +2054,8 @@ internal class AutomaticAnchorNode(
             !visiblePlacementPoint(frame, candidate.pose, dragDistanceLimit(candidate.pose))
         ) return false
         val next = candidate.createAnchor(session) ?: return false
+        // A world move keeps the guessed height, but the old point measures the old location.
+        next.unresolved = placement.unresolved && next.trackable == null
         adopt(next)
         pending = null
         moveRetry.reset()
