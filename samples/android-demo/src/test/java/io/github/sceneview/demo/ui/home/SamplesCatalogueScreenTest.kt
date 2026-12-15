@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.ui.home
 
+import androidx.activity.BackEventCompat
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -53,6 +56,7 @@ import org.robolectric.annotation.GraphicsMode
 class SamplesCatalogueScreenTest {
     @get:Rule val rule = createComposeRule()
 
+    private lateinit var back: OnBackPressedDispatcher
     private var arRequested by mutableStateOf(false)
 
     private fun showRoot(dark: Boolean = true, onDemoClick: (String) -> Unit = {}) {
@@ -64,6 +68,7 @@ class SamplesCatalogueScreenTest {
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
+                    back = requireNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
                     RootScreen(
                         onDemoClick = onDemoClick, onSponsorsClick = {}, sponsorsFeed = feed,
                         sceneActive = false, arCatalogueRequested = arRequested,
@@ -154,7 +159,19 @@ class SamplesCatalogueScreenTest {
     @Config(qualifiers = "en-rUS-w393dp-h851dp-night-mdpi")
     fun `Samples and About stay opaque over Home in dark mode`() = checkHomeTransitions(dark = true)
 
-    private fun checkHomeTransitions(dark: Boolean) {
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "ar-ldrtl-w393dp-h851dp-night-mdpi")
+    fun `Samples and About slide from and towards the left in Arabic`() =
+        checkHomeTransitions(dark = true, rtl = true)
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "en-rUS-w393dp-h851dp-night-mdpi")
+    fun `predictive Back reveals a stable Home behind opaque Samples and About`() =
+        checkHomeTransitions(dark = true, predictive = true)
+
+    private fun checkHomeTransitions(dark: Boolean, rtl: Boolean = false, predictive: Boolean = false) {
         showRoot(dark)
         val hero = rule.onNodeWithTag("home-model-viewer")
         val homeBounds = hero.fetchSemanticsNode().boundsInRoot
@@ -162,27 +179,47 @@ class SamplesCatalogueScreenTest {
         fun checkRoundTrip(page: String, rowTag: String) {
             val row = rule.onNodeWithTag(rowTag).assertIsDisplayed()
             val resting = row.fetchSemanticsNode().boundsInRoot
-            // Track the page's empty gutter by the row's horizontal displacement.
-            // A fade would mix the poster into this pixel in either direction.
+            // Track the empty gutter on the edge that stays on screen as the row is clipped.
+            val gutter = if (rtl) homeBounds.right.toInt() - 1 - 4 else homeBounds.left.toInt() + 4
             val y = resting.center.y.toInt()
-            val surface = rule.onRoot().captureToImage().asAndroidBitmap().getPixel(4, y)
+            val surface = rule.onRoot().captureToImage().asAndroidBitmap().getPixel(gutter, y)
+
+            fun checkFrame(message: String): Int? {
+                val bounds = rule.onAllNodesWithTag(rowTag)
+                    .fetchSemanticsNodes().singleOrNull()?.boundsInRoot
+                if (bounds == null || bounds.isEmpty) {
+                    assertEquals(message, homeBounds, hero.fetchSemanticsNode().boundsInRoot)
+                    return null
+                }
+                val dx = (if (rtl) bounds.right - resting.right else bounds.left - resting.left).toInt()
+                val distance = if (rtl) -dx else dx
+                assertTrue("$message slid the wrong way ($dx)", distance >= 0)
+                // The rail can still be resizing Home while the page covers it completely.
+                if (distance > 0) {
+                    assertEquals(message, homeBounds, hero.fetchSemanticsNode().boundsInRoot)
+                }
+                // Check even at zero displacement: a cross-fade would mix in the poster here.
+                val image = rule.onRoot().captureToImage().asAndroidBitmap()
+                assertEquals(message, surface, image.getPixel(gutter + dx, y))
+                return distance
+            }
+
             for (tab in listOf("Home", page)) {
                 rule.mainClock.autoAdvance = false
-                rule.onNodeWithTag("root-tab-$tab").performClick()
+                val gesture = predictive && tab == "Home"
+                if (gesture) {
+                    performPredictiveBack(page, homeBounds.width, y, ::checkFrame)
+                } else {
+                    rule.onNodeWithTag("root-tab-$tab").performClick()
+                }
+                var sawSlide = false
                 repeat(20) { frame ->
                     rule.mainClock.advanceTimeByFrame()
-                    val message = "$page towards $tab at frame $frame"
-                    if (tab == "Home") {
-                        assertEquals(message, homeBounds, hero.fetchSemanticsNode().boundsInRoot)
-                    }
-                    val bounds = rule.onAllNodesWithTag(rowTag)
-                        .fetchSemanticsNodes().singleOrNull()?.boundsInRoot ?: return@repeat
-                    if (bounds.isEmpty) return@repeat
-                    val x = 4 + (bounds.left - resting.left).toInt()
-                    val image = rule.onRoot().captureToImage().asAndroidBitmap()
-                    assertEquals(message, surface, image.getPixel(x, y))
+                    val distance = checkFrame("$page towards $tab at frame $frame")
+                    if (distance != null && distance > 0) sawSlide = true
                 }
                 rule.mainClock.autoAdvance = true
+                assertTrue("$page must slide towards $tab", gesture || sawSlide)
                 if (tab == "Home") {
                     row.assertDoesNotExist()
                     assertEquals(homeBounds, hero.fetchSemanticsNode().boundsInRoot)
@@ -199,6 +236,34 @@ class SamplesCatalogueScreenTest {
 
         rule.onNodeWithTag("root-tab-About").performClick()
         checkRoundTrip("About", "about-whats-new")
+    }
+
+    private fun performPredictiveBack(
+        page: String,
+        width: Float,
+        y: Int,
+        checkFrame: (String) -> Int?,
+    ) {
+        fun event(progress: Float) = BackEventCompat(
+            width * progress, y.toFloat(), progress, BackEventCompat.EDGE_LEFT,
+        )
+        rule.runOnIdle { back.dispatchOnBackStarted(event(0f)) }
+        var previous = 0
+        for (progress in listOf(0.1f, 0.25f, 0.4f)) {
+            rule.runOnIdle { back.dispatchOnBackProgressed(event(progress)) }
+            var distance: Int? = null
+            repeat(4) { frame ->
+                rule.mainClock.advanceTimeByFrame()
+                distance = checkFrame("$page Back at $progress, frame $frame")
+            }
+            val moved = checkNotNull(distance) { "$page disappeared at Back progress $progress" }
+            assertTrue("$page must move before Back commits at $progress", moved > previous)
+            previous = moved
+        }
+        rule.onNodeWithTag("root-tab-$page").assertIsSelected()
+        rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
+        rule.onNodeWithTag("home-scene-samples").assertExists()
+        rule.runOnIdle { back.onBackPressed() }
     }
 
     @Test fun `Home shortcuts reset search and filter while tab switches retain both`() {

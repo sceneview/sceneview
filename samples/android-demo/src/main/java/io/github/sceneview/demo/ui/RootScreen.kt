@@ -15,14 +15,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.minus
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -70,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -185,7 +186,6 @@ internal fun RootScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(SamplesFilter.All) }
     var page by rememberSaveable { mutableStateOf(HomePage.Catalogue) }
-    val homeVisible = selectedTab == RootTab.Home
     val homeChrome = remember { HomeChromeState() }
     val listedDemos = rememberListedDemos()
     val homeCatalogue = remember(listedDemos) { homeDemoCatalogue(listedDemos) }
@@ -327,6 +327,10 @@ internal fun RootScreen(
         }
     }
     val rootTransition = rememberTransition(rootState, label = "root-tab")
+    // Predictive Back targets Home before selection changes. Keep the scene and rail
+    // together until the incoming page covers Home, including a cancelled gesture.
+    val homeVisible = selectedTab == RootTab.Home ||
+        rootState.targetState.first == RootTab.Home || rootState.currentState.first == RootTab.Home
 
     // A support prompt may follow a value moment, outside AR browsing and other sheets.
     // Nor in a session where the team card or the notification pre-prompt already asked: one ask
@@ -394,7 +398,6 @@ internal fun RootScreen(
                 exit = fadeOut(if (motionEnabled) tween(150) else snap()),
             ) {
                 Column {
-                    // Size the scene for Home before the outgoing page reveals it.
                     if (homeVisible) {
                         HomeDemoRail(
                             catalogue = homeCatalogue,
@@ -445,11 +448,9 @@ internal fun RootScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(
-                    start = padding.calculateStartPadding(layoutDirection),
-                    end = padding.calculateEndPadding(layoutDirection),
-                    bottom = padding.calculateBottomPadding(),
-                ),
+                // Scaffold updates the rail height during measure, even on the first seek.
+                .padding(padding - PaddingValues(top = statusBand))
+                .clipToBounds(),
         ) {
             // Hidden tabs keep the same scene mounted. HomeScene uses `visible` to park
             // its lifecycle at CREATED, pausing rendering without disposing the viewer.
