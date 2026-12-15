@@ -1,42 +1,64 @@
 ---
-title: Upgrading from 2.3.x
-description: "Move an Android app from SceneView 2.x to current 4.x: API changes with before/after code, the Filament and ARCore updates, and the Engine.nDestroyEngine ANR."
+title: Upgrading from SceneView 2.x or 3.x to 4.x
+description: "Move an Android app from SceneView 2.x or 3.x to 4.x: API changes with before/after code, the Filament and ARCore updates, and the Engine.nDestroyEngine ANR."
 ---
 
-# Upgrading from SceneView 2.3.x
+# Upgrading from SceneView 2.x or 3.x to 4.x
 
-If your Android app still ships SceneView 2.3.x, target the current **{{ sceneview_version }}** release.
-The two sections below separate historical patch fixes from the current API migration:
+Target **SceneView 4.79.0**. Replace your old dependency with the 3D or AR artifact.
 
-1. **Historical patch path: 2.3.0 / 2.3.1 → 2.3.4.** Same API family: a dependency bump, newer build floors and a few
-   small edits. It brings the newer Filament and ARCore, fixes a crash on a failed ARCore update,
-   and stops the main thread from waiting on Filament's teardown, the cause of the
-   `Engine.nDestroyEngine` ANR, in views that create their own engine. Coming from 2.3.2 or 2.3.3,
-   only the version number changes: Filament 1.68.2 and ARCore 1.52.0 are already the ones 2.3.4
-   ships, and sections 1.2 to 1.6 do not apply.
-   Coming from 2.3.1, Filament still moves from 1.66.0 to 1.68.2 and ARCore from 1.51.0 to
-   1.52.0: sections 1.3 (your own materials), 1.4 and 1.6 apply, 1.2 and 1.5 are already done.
-2. **2.3.4 → 4.x.** The Compose-only API. More work, covered here in summary and in detail in the
-   [Migration Guide](migration.md#sceneview-2x-to-3x).
+```kotlin
+// app/build.gradle.kts
+dependencies {
+    implementation("io.github.sceneview:sceneview:4.79.0") // 3D
+    // For AR, use this instead. It includes 3D.
+    // implementation("io.github.sceneview:arsceneview:4.79.0")
+}
+```
+
+Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
+`Scene`, `ARScene`, `rememberNodes` and `childNodes`.
+
+For a model at `app/src/main/assets/models/helmet.glb`, the complete viewer is a single composable.
+
+```kotlin
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun ModelScreen() {
+    SceneView {
+        rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
+            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
+        }
+    }
+}
+```
+
+Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
+No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
+
+[Step 2](#step-2-234-to-4x) covers the API changes and build requirements.
+For the historical 2.x patch path, see [Step 1](#step-1-230-231-to-234).
 
 !!! warning "SceneView 2.2.1 and older: Google Play deadline"
     SceneView 2.2.1 and older pull Filament 1.52 or older, whose native library is aligned on 4 KB
     pages. From **1 February 2027**, Google Play blocks updates of apps targeting Android 15+ that do
     not support 16 KB memory pages ([Android guide](https://developer.android.com/guide/practices/page-sizes)).
     2.3.0 and every later release are 16 KB aligned. If your app is on 2.2.x or older, move to
-    {{ sceneview_version }} before that date.
+    **SceneView 4.79.0** before that date. See the [Quickstart](quickstart.md#requirements) for older toolchains.
 
 Go straight from 2.3.4 to the latest 4.x. Do not stop at 3.x: 3.0.0 ships Filament **1.56.0**,
 older than the 1.68.2 of 2.3.2 to 2.3.4.
 
 ## SceneView 2.x to 4.x, name by name
 
-2.x code may still compile, with deprecation warnings, but always write the 4.x form below. Each
-2.x construct and what replaces it; Step 2 below has the before/after code for the main changes.
+Use the right column for new code. [Step 2](#step-2-234-to-4x) shows before and after examples.
 
 | SceneView 2.x | SceneView 4.x |
 |---|---|
-| `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at the latest 4.x: the version is in the [Quickstart](quickstart.md) |
+| `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at **SceneView 4.79.0** (see [older toolchains](quickstart.md#requirements)) |
 | `github.com/SceneView/sceneview-android` | `github.com/sceneview/sceneview` — the same repository, renamed; old links redirect. Docs: `https://sceneview.dev/` |
 | `Scene(…)` (`io.github.sceneview.Scene`) | `SceneView(…) { … }` (`io.github.sceneview.SceneView`); `Scene` is deprecated |
 | `ARScene(…)` (`io.github.sceneview.ar.ARScene`) | `ARSceneView(…) { … }` (`io.github.sceneview.ar.ARSceneView`); `ARScene` is deprecated |
@@ -77,7 +99,7 @@ Read from each release's published POM on Maven Central.
 | **2.3.4** | 1.68.2 | 1.52.0 | 2.2.21 | ANR and ARCore-update fixes |
 | 3.0.0 | 1.56.0 | 1.53.0 | 2.1.21 | Compose rewrite |
 | 4.0.0 | 1.71.0 | 1.53.0 | 2.3.20 | |
-| {{ sceneview_version }} | 1.77.3 | 1.57.0 | 2.4.21 | Current release |
+| **SceneView 4.79.0** | 1.77.3 | 1.57.0 | 2.4.21 | Current release |
 
 `sceneview` exposes Filament and `arsceneview` exposes ARCore as `api` dependencies: your app gets
 these versions transitively. If your build also declares `com.google.ar:core` or
@@ -87,6 +109,17 @@ what your build file says matches what ships.
 ---
 
 ## Step 1 — 2.3.0 / 2.3.1 to 2.3.4
+
+1. **Historical patch path: 2.3.0 / 2.3.1 → 2.3.4.** Same API family: a dependency bump, newer build floors and a few
+   small edits. It brings the newer Filament and ARCore, fixes a crash on a failed ARCore update,
+   and stops the main thread from waiting on Filament's teardown, the cause of the
+   `Engine.nDestroyEngine` ANR, in views that create their own engine. Coming from 2.3.2 or 2.3.3,
+   only the version number changes: Filament 1.68.2 and ARCore 1.52.0 are already the ones 2.3.4
+   ships, and sections 1.2 to 1.6 do not apply.
+   Coming from 2.3.1, Filament still moves from 1.66.0 to 1.68.2 and ARCore from 1.51.0 to
+   1.52.0: sections 1.3 (your own materials), 1.4 and 1.6 apply, 1.2 and 1.5 are already done.
+2. **2.3.4 → 4.x.** The Compose-only API. More work, covered here in summary and in detail in the
+   [Migration Guide](migration.md#sceneview-2x-to-3x).
 
 ### 1.1 Dependency
 
@@ -295,7 +328,7 @@ most 1 s and resize at most 250 ms. That is a reason to take Step 2.
 
 ### 2.1 Build requirements
 
-4.x raises the floor of the app that depends on it. For {{ sceneview_version }}:
+Check these requirements before upgrading to **SceneView 4.79.0**.
 
 | Setting | Value |
 |---|---|
@@ -314,8 +347,8 @@ implementation("io.github.sceneview:sceneview:2.3.4")
 implementation("io.github.sceneview:arsceneview:2.3.4")
 
 // After
-implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
-implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
+implementation("io.github.sceneview:sceneview:4.79.0")
+implementation("io.github.sceneview:arsceneview:4.79.0")
 ```
 
 ### 2.2 Filament 1.68.2 → 1.77.3, ARCore 1.52.0 → 1.57.0
