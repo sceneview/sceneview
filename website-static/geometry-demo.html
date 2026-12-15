@@ -961,7 +961,7 @@ canvas.addEventListener('touchmove', e => {
 // ── Render loop ──────────────────────────────────────────────────────────────
 
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = canvas.clientWidth * dpr;
   canvas.height = canvas.clientHeight * dpr;
   gl.viewport(0, 0, canvas.width, canvas.height);

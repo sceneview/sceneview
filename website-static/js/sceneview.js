@@ -6613,7 +6613,7 @@
     }
     _activeCanvases.add(canvas);
 
-    var dpr = Math.min(devicePixelRatio, 1.5);
+    var dpr = Math.min(typeof devicePixelRatio !== 'undefined' ? devicePixelRatio : 1, 2);
     // Ensure canvas has actual layout dimensions (not default 300x150)
     var cssW = canvas.clientWidth || canvas.offsetWidth || 500;
     var cssH = canvas.clientHeight || canvas.offsetHeight || 500;

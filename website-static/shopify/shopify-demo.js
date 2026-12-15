@@ -203,7 +203,7 @@
         viewer.dispose();
         return;
       }
-      viewer.setPixelRatio(1.5);
+      viewer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       fit();
       if (typeof ResizeObserver === 'function') {
         resize = new ResizeObserver(fit);
