@@ -60,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -327,10 +328,13 @@ internal fun RootScreen(
         }
     }
     val rootTransition = rememberTransition(rootState, label = "root-tab")
-    // Predictive Back targets Home before selection changes. Keep the scene and rail
-    // together until the incoming page covers Home, including a cancelled gesture.
+    // Retargeting Home → Samples → About promotes Samples to currentState mid-slide.
+    // Keep an exposed Home until the page settles, without waking it for other tab changes.
+    var wasHomeVisible by remember { mutableStateOf(false) }
     val homeVisible = selectedTab == RootTab.Home ||
-        rootState.targetState.first == RootTab.Home || rootState.currentState.first == RootTab.Home
+        rootState.targetState.first == RootTab.Home || rootState.currentState.first == RootTab.Home ||
+        (wasHomeVisible && rootState.currentState != rootState.targetState)
+    SideEffect { wasHomeVisible = homeVisible }
 
     // A support prompt may follow a value moment, outside AR browsing and other sheets.
     // Nor in a session where the team card or the notification pre-prompt already asked: one ask
@@ -470,7 +474,7 @@ internal fun RootScreen(
             val pageEdge = if (layoutDirection == LayoutDirection.Ltr) 1 else -1
             rootTransition.AnimatedContent(
                 transitionSpec = {
-                    if (initialState.first == RootTab.Home || targetState.first == RootTab.Home) {
+                    if (homeVisible || initialState.first == RootTab.Home || targetState.first == RootTab.Home) {
                         // Slide Samples or About as an opaque page over the live scene.
                         // Fading the page would blend its text with the model.
                         slideInHorizontally(pageSlide) { it * pageEdge } togetherWith

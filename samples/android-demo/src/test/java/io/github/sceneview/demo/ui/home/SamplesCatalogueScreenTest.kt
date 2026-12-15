@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -169,83 +170,151 @@ class SamplesCatalogueScreenTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = "en-rUS-w393dp-h851dp-night-mdpi")
     fun `predictive Back reveals a stable Home behind opaque Samples and About`() =
-        checkHomeTransitions(dark = true, predictive = true)
+        checkHomeTransitions(dark = true, gesture = BackGesture.Commit)
 
-    private fun checkHomeTransitions(dark: Boolean, rtl: Boolean = false, predictive: Boolean = false) {
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "en-rUS-w393dp-h851dp-night-mdpi")
+    fun `cancelling predictive Back restores opaque Samples and About over a stable Home`() =
+        checkHomeTransitions(dark = true, gesture = BackGesture.Cancel)
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "en-rUS-w393dp-h851dp-night-mdpi")
+    fun `About interrupts the Samples slide without resizing or fading over Home`() {
+        showRoot()
+        val homeBounds = rule.onNodeWithTag("home-model-viewer").fetchSemanticsNode().boundsInRoot
+        val about = rule.onNodeWithTag("root-tab-About")
+        about.performClick()
+        val frames = PageFrames("about-whats-new", homeBounds)
+        rule.onNodeWithTag("root-tab-Home").performClick().assertIsSelected()
+
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("root-tab-Samples").performClick()
+        // Let Scaffold measure each frame before interrupting the 200 ms slide at 80 ms.
+        repeat(5) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+        }
+        val grid = rule.onNodeWithTag(HomeTestTags.GRID).assertIsDisplayed().fetchSemanticsNode()
+        assertTrue("Samples must still be sliding in", grid.boundsInRoot.left > homeBounds.left)
+        about.performClick()
+        var sawSlide = false
+        repeat(20) { frame ->
+            rule.mainClock.advanceTimeByFrame()
+            val distance = frames.checkFrame("Interrupted slide at frame $frame")
+            if (distance == null || distance > 0) rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
+            if (distance != null && distance > 0) sawSlide = true
+        }
+        rule.mainClock.autoAdvance = true
+        assertTrue("About must slide over Home", sawSlide)
+        about.assertIsSelected()
+        frames.row.assertIsDisplayed()
+        rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
+
+        // Switching between settled pages must not bring the rail back.
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("root-tab-Samples").performClick()
+        repeat(24) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
+        }
+        rule.mainClock.autoAdvance = true
+    }
+
+    private inner class PageFrames(
+        private val rowTag: String,
+        private val homeBounds: Rect,
+        private val rtl: Boolean = false,
+    ) {
+        private val hero = rule.onNodeWithTag("home-model-viewer")
+        val row = rule.onNodeWithTag(rowTag).assertIsDisplayed()
+        private val resting = row.fetchSemanticsNode().boundsInRoot
+        // Track the empty gutter on the edge that stays on screen as the row is clipped.
+        private val gutter = if (rtl) homeBounds.right.toInt() - 1 - 4 else homeBounds.left.toInt() + 4
+        val y = resting.center.y.toInt()
+        private val surface = rule.onRoot().captureToImage().asAndroidBitmap().getPixel(gutter, y)
+
+        fun checkFrame(message: String): Int? {
+            val bounds = rule.onAllNodesWithTag(rowTag)
+                .fetchSemanticsNodes().singleOrNull()?.boundsInRoot
+            if (bounds == null || bounds.isEmpty) {
+                assertEquals(message, homeBounds, hero.fetchSemanticsNode().boundsInRoot)
+                return null
+            }
+            val dx = (if (rtl) bounds.right - resting.right else bounds.left - resting.left).toInt()
+            val distance = if (rtl) -dx else dx
+            assertTrue("$message slid the wrong way ($dx)", distance >= 0)
+            // The rail can still be resizing Home while the page covers it completely.
+            if (distance > 0) {
+                assertEquals(message, homeBounds, hero.fetchSemanticsNode().boundsInRoot)
+            }
+            // Check even at zero displacement: a cross-fade would mix in the poster here.
+            val image = rule.onRoot().captureToImage().asAndroidBitmap()
+            assertEquals(message, surface, image.getPixel(gutter + dx, y))
+            return distance
+        }
+    }
+
+    private enum class BackGesture { Commit, Cancel }
+
+    private fun checkHomeTransitions(dark: Boolean, rtl: Boolean = false, gesture: BackGesture? = null) {
         showRoot(dark)
         val hero = rule.onNodeWithTag("home-model-viewer")
         val homeBounds = hero.fetchSemanticsNode().boundsInRoot
 
-        fun checkRoundTrip(page: String, rowTag: String) {
-            val row = rule.onNodeWithTag(rowTag).assertIsDisplayed()
-            val resting = row.fetchSemanticsNode().boundsInRoot
-            // Track the empty gutter on the edge that stays on screen as the row is clipped.
-            val gutter = if (rtl) homeBounds.right.toInt() - 1 - 4 else homeBounds.left.toInt() + 4
-            val y = resting.center.y.toInt()
-            val surface = rule.onRoot().captureToImage().asAndroidBitmap().getPixel(gutter, y)
-
-            fun checkFrame(message: String): Int? {
-                val bounds = rule.onAllNodesWithTag(rowTag)
-                    .fetchSemanticsNodes().singleOrNull()?.boundsInRoot
-                if (bounds == null || bounds.isEmpty) {
-                    assertEquals(message, homeBounds, hero.fetchSemanticsNode().boundsInRoot)
-                    return null
-                }
-                val dx = (if (rtl) bounds.right - resting.right else bounds.left - resting.left).toInt()
-                val distance = if (rtl) -dx else dx
-                assertTrue("$message slid the wrong way ($dx)", distance >= 0)
-                // The rail can still be resizing Home while the page covers it completely.
-                if (distance > 0) {
-                    assertEquals(message, homeBounds, hero.fetchSemanticsNode().boundsInRoot)
-                }
-                // Check even at zero displacement: a cross-fade would mix in the poster here.
-                val image = rule.onRoot().captureToImage().asAndroidBitmap()
-                assertEquals(message, surface, image.getPixel(gutter + dx, y))
-                return distance
-            }
-
+        fun checkPage(page: String, rowTag: String) {
+            val frames = PageFrames(rowTag, homeBounds, rtl)
             for (tab in listOf("Home", page)) {
                 rule.mainClock.autoAdvance = false
-                val gesture = predictive && tab == "Home"
-                if (gesture) {
-                    performPredictiveBack(page, homeBounds.width, y, ::checkFrame)
+                val predictive = gesture != null && tab == "Home"
+                val cancel = predictive && gesture == BackGesture.Cancel
+                if (predictive) {
+                    startPredictiveBack(page, homeBounds.width, frames)
+                    rule.runOnIdle {
+                        if (cancel) back.dispatchOnBackCancelled() else back.onBackPressed()
+                    }
                 } else {
                     rule.onNodeWithTag("root-tab-$tab").performClick()
                 }
+                val motion = if (cancel) "cancelled Back on $page" else "$page towards $tab"
                 var sawSlide = false
                 repeat(20) { frame ->
                     rule.mainClock.advanceTimeByFrame()
-                    val distance = checkFrame("$page towards $tab at frame $frame")
+                    val distance = frames.checkFrame("$motion at frame $frame")
+                    if (cancel) assertNotNull("Cancelled Back lost $page at frame $frame", distance)
                     if (distance != null && distance > 0) sawSlide = true
                 }
                 rule.mainClock.autoAdvance = true
-                assertTrue("$page must slide towards $tab", gesture || sawSlide)
+                if (cancel) {
+                    rule.onNodeWithTag("root-tab-$page").assertIsSelected()
+                    assertEquals(0, frames.checkFrame("$page after cancelled Back"))
+                    rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
+                    rule.onNodeWithTag("home-scene-samples").assertDoesNotExist()
+                    return
+                }
+                assertTrue("$page must slide towards $tab", predictive || sawSlide)
                 if (tab == "Home") {
-                    row.assertDoesNotExist()
+                    frames.row.assertDoesNotExist()
                     assertEquals(homeBounds, hero.fetchSemanticsNode().boundsInRoot)
                 } else {
-                    row.assertIsDisplayed()
+                    frames.row.assertIsDisplayed()
                 }
             }
         }
 
         rule.onNodeWithTag("root-tab-Samples").performClick()
         rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD).performTextInput("sketchfab")
-        checkRoundTrip("Samples", HomeTestTags.ONLINE)
+        checkPage("Samples", HomeTestTags.ONLINE)
         assertCatalogue("sketchfab", SamplesFilter.All)
 
         rule.onNodeWithTag("root-tab-About").performClick()
-        checkRoundTrip("About", "about-whats-new")
+        checkPage("About", "about-whats-new")
     }
 
-    private fun performPredictiveBack(
-        page: String,
-        width: Float,
-        y: Int,
-        checkFrame: (String) -> Int?,
-    ) {
+    private fun startPredictiveBack(page: String, width: Float, frames: PageFrames) {
         fun event(progress: Float) = BackEventCompat(
-            width * progress, y.toFloat(), progress, BackEventCompat.EDGE_LEFT,
+            width * progress, frames.y.toFloat(), progress, BackEventCompat.EDGE_LEFT,
         )
         rule.runOnIdle { back.dispatchOnBackStarted(event(0f)) }
         var previous = 0
@@ -254,7 +323,7 @@ class SamplesCatalogueScreenTest {
             var distance: Int? = null
             repeat(4) { frame ->
                 rule.mainClock.advanceTimeByFrame()
-                distance = checkFrame("$page Back at $progress, frame $frame")
+                distance = frames.checkFrame("$page Back at $progress, frame $frame")
             }
             val moved = checkNotNull(distance) { "$page disappeared at Back progress $progress" }
             assertTrue("$page must move before Back commits at $progress", moved > previous)
@@ -263,7 +332,6 @@ class SamplesCatalogueScreenTest {
         rule.onNodeWithTag("root-tab-$page").assertIsSelected()
         rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
         rule.onNodeWithTag("home-scene-samples").assertExists()
-        rule.runOnIdle { back.onBackPressed() }
     }
 
     @Test fun `Home shortcuts reset search and filter while tab switches retain both`() {
