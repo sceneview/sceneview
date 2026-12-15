@@ -51,7 +51,7 @@ class ViewerHomeFramingTest {
         assertEquals(portrait, aim.current(1f))
         aim.release()
         assertTrue(aim.isEasing(0.4f))
-        aim.snapTo(landscape, watch)
+        assertFalse(aim.retarget(landscape, watch, 0.4f, viewportChanged = true))
         assertEquals(landscape, aim.current(0.4f))
         assertFalse(aim.isEasing(0.4f))
     }

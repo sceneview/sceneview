@@ -35,7 +35,7 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                     add(arrayOf(surface, case))
             }
             for (surface in listOf("ModelViewer", "Home")) {
-                for (case in listOf("01-tap-lighting", "01-tap-fullscreen", "02-orbit-lighting"))
+                for (case in listOf("01-tap-lighting", "01-tap-fullscreen", "02-orbit-lighting", "viewport-change"))
                     add(arrayOf(surface, case))
             }
             add(arrayOf("Animation", "05-tracking-round-trip-hero"))
@@ -66,13 +66,20 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
 
     private data class Frame(val eye: Position, val pivot: Position)
 
-    /** Access the real private UI framing helper without changing its production visibility. */
+    /** Replay the production helper, including older revisions where it was private. */
     private class FramingBridge {
         private val type = Class.forName("io.github.sceneview.demo.demos.EasedFraming")
         private val instance = type.getDeclaredConstructor().also { it.isAccessible = true }.newInstance()
         private fun invoke(name: String, vararg args: Any?): Any? = type.declaredMethods.single { it.name == name }
             .also { it.isAccessible = true }.invoke(instance, *args)
-        fun retarget(frame: DemoMath.ViewerFraming, content: Any, blend: Float) = invoke("retarget", frame, content, blend)
+        fun retarget(frame: DemoMath.ViewerFraming, content: Any, blend: Float, viewportChanged: Boolean = false): Boolean {
+            // Before #5808 a resize took exactly the same path as an inset change.
+            return if (type.declaredMethods.single { it.name == "retarget" }.parameterCount == 3) {
+                invoke("retarget", frame, content, blend)
+            } else {
+                invoke("retarget", frame, content, blend, viewportChanged)
+            } as Boolean
+        }
         fun release() { invoke("release") }
         fun current(blend: Float) = invoke("current", blend) as DemoMath.ViewerFraming
     }
@@ -366,6 +373,26 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                     val recentered = frames.last()
                     doubleTap(); doubleTap()
                     pose(recentered.eye, recentered.pivot, "Recenter and double-tap return share one home")
+                }
+                "viewport-change" -> {
+                    val content = Any()
+                    val aim = FramingBridge()
+                    fun fit(width: Float, height: Float, bottom: Float = 190f) = DemoMath.viewerFraming(
+                        0.042f, 0.012f, 0.05f, width, height, topInset = 80f, bottomInset = bottom,
+                    )
+                    val landscape = fit(914f, 411f)
+                    val portrait = fit(411f, 914f)
+                    assertNotEquals(landscape, portrait)
+                    aim.retarget(landscape, content, 1f)
+                    // Exercise a settled viewer and a Home hero still following its dock.
+                    val blend = if (surface == "Home") {
+                        assertTrue(aim.retarget(fit(914f, 411f, bottom = 150f), content, 1f))
+                        aim.release()
+                        0.4f
+                    } else 1f
+                    val ease = aim.retarget(portrait, content, blend, viewportChanged = true)
+                    assertFalse("A viewport change must not start an inset ease", ease)
+                    assertEquals(portrait, aim.current(blend))
                 }
                 "01-tap-lighting" -> { tap(); framing(false) }
                 "01-tap-fullscreen" -> { tap(); framing(true) }
