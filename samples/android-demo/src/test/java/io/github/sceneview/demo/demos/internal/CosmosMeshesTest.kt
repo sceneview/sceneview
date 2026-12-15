@@ -12,6 +12,66 @@ import kotlin.math.sqrt
 class CosmosMeshesTest {
 
     @Test
+    fun `direct Gravity picks keep the star lit from the first frame of the entry flight`() {
+        for (from in listOf(CosmosScene.Galaxy, CosmosScene.Burst, CosmosScene.Flow)) {
+            for (running in listOf(true, false)) {
+                val clock = CosmosClock()
+                clock.advance(1L, from, running)
+                clock.advance(16_000_001L, CosmosScene.Star, running, spacetime = true)
+                assertEquals("from $from, running=$running", 1f, clock.reveal, 0f)
+                clock.advance(32_000_001L, CosmosScene.Star, running, spacetime = true)
+                assertEquals(1f, clock.reveal, 0f)
+            }
+        }
+    }
+
+    @Test
+    fun `the first frame of a different scene uses its own pose and lens in both directions`() {
+        val aspect = 1080f / 2340f
+        val lens = CosmosVoyageCamera.DEFAULT_FOCAL
+        fun pose(scene: CosmosScene, time: Float) = if (scene == CosmosScene.Star) {
+            CosmosSystem.systemPose(time, aspect)
+        } else {
+            CosmosFraming.pose(scene, time, aspect)
+        }
+        for (from in CosmosScene.entries) {
+            for (to in CosmosScene.entries.filter { it != from }) {
+                val flight = CosmosFlight(CosmosRig())
+                val clock = CosmosClock(onSceneChange = flight::reset)
+                clock.advance(1L, from, running = false)
+                flight.record(pose(from, 0f), 0f, focal = 18f)
+                flight.start()
+                clock.advance(16_000_001L, to, running = false, spacetime = to == CosmosScene.Star)
+                val target = pose(to, clock.sceneTime)
+                val first = flight.advance(16_000_001L, target, instant = false)
+                assertArrayEquals("$from to $to", target, first, 0f)
+                assertEquals(lens, flight.focal(lens), 0f)
+            }
+        }
+    }
+
+    @Test
+    fun `Star and Gravity keep the same flight while ordinary scene changes still fade in`() {
+        val flight = CosmosFlight(CosmosRig())
+        val clock = CosmosClock(onSceneChange = flight::reset)
+        clock.advance(1L, CosmosScene.Burst, running = true)
+        clock.advance(2L, CosmosScene.Star, running = true)
+        assertEquals(0f, clock.reveal, 0f)
+        val from = CosmosSystem.pose(CosmosFocus.Planet, 0f, 0.5f)
+        val target = CosmosSystem.systemPose(0f, 0.5f)
+        flight.record(from, 0f)
+        flight.start()
+        clock.advance(50_000_002L, CosmosScene.Star, running = true, spacetime = true)
+        assertArrayEquals(from, flight.advance(50_000_002L, target, instant = false), 1e-4f)
+        clock.advance(100_000_002L, CosmosScene.Star, running = true)
+        assertEquals(0.1f, clock.sceneTime, 1e-6f)
+        assertTrue(clock.reveal > 0f && clock.reveal < 1f)
+        val progress = CosmosSystem.easeExpressive(0.05f / CosmosSystem.FLY_SECONDS)
+        val returning = flight.advance(100_000_002L, target, instant = false)
+        assertArrayEquals(CosmosSystem.blend(from, target, progress), returning, 1e-4f)
+    }
+
+    @Test
     fun `switching scenes with Animate off reveals each scene immediately and keeps time still`() {
         val clock = CosmosClock()
         clock.advance(1L, CosmosScene.Galaxy, running = false)
