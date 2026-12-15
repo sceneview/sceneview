@@ -71,7 +71,7 @@ internal object MeshyVoyage {
         !permissionGranted || floorUnavailable -> null
         placed -> act.titleRes
         placementReady -> R.string.demo_meshy_voyage_find_floor
-        else -> null
+        else -> R.string.demo_meshy_voyage_move_slowly
     }
 
     @StringRes

@@ -42,13 +42,15 @@ class MeshyVoyageTest {
     }
 
     @Test
-    fun `floor guidance waits for permission and a camera that can accept a tap`() {
+    fun `floor guidance asks for slow movement until the camera can accept a tap`() {
         fun status(granted: Boolean = true, unavailable: Boolean = false, ready: Boolean = true) =
             MeshyVoyage.statusRes(MeshyVoyage.Act.Floor, placed = false, granted, unavailable, ready)
 
         assertNull(status(granted = false))
         assertNull(status(unavailable = true))
-        assertNull(status(ready = false))
+        assertNull(status(granted = false, ready = false))
+        assertNull(status(unavailable = true, ready = false))
+        assertEquals(R.string.demo_meshy_voyage_move_slowly, status(ready = false))
         assertEquals(R.string.demo_meshy_voyage_find_floor, status())
     }
 

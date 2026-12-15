@@ -108,8 +108,8 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
     val downloadLabel = download?.let {
         stringResource(R.string.demo_meshy_voyage_downloading, it.model, it.total)
     }
-    // The scaffold replaces its label with a stalled-scene card after this delay.
-    // Keep progress in the existing status pill even when a transfer outlasts the cover.
+    // Mirror FirstFrameCover's 12 s timeout so the status pill can take over download
+    // progress when the scaffold replaces the loading label with its stalled-scene card.
     var coverTimedOut by remember { mutableStateOf(false) }
     if (files.isEmpty() && !downloadFailed) {
         LaunchedEffect(Unit) {
@@ -283,7 +283,7 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
         loadingLabel = downloadLabel ?: stringResource(R.string.demo_meshy_voyage_loading),
         chromeHidden = capture, dockHidden = capture, modeSwitch = null,
         actionsMenu = true,
-        monitorArMotionSensors = ar && !capture && permission.granted && !floorUnavailable,
+        monitorArMotionSensors = ar && !capture,
         onReset = onRetry,
         controls = { Text(stringResource(R.string.demo_meshy_voyage_controls)) },
         topOverlay = if (!capture && status != null && placed && MeshyVoyage.showCard(sinceLanding, cardStart)) {
@@ -307,16 +307,21 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
         }),
     ) {
         if (downloadFailed) {
-            Column(
-                modifier = Modifier.align(Alignment.Center).padding(SceneViewTokens.Space.lg),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+            Box(
+                modifier = Modifier.fillMaxSize().background(SceneViewTokens.Stage.background),
+                contentAlignment = Alignment.Center,
             ) {
-                DemoStatusCard(
-                    text = stringResource(R.string.demo_meshy_voyage_download_failed),
-                    tone = DemoStatusTone.Blocked,
-                )
-                GlassActionPill(Icons.Filled.Refresh, stringResource(R.string.demo_loading_retry), onRetry)
+                Column(
+                    modifier = Modifier.padding(SceneViewTokens.Space.lg),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+                ) {
+                    DemoStatusCard(
+                        text = stringResource(R.string.demo_meshy_voyage_download_failed),
+                        tone = DemoStatusTone.Blocked,
+                    )
+                    GlassActionPill(Icons.Filled.Refresh, stringResource(R.string.demo_loading_retry), onRetry)
+                }
             }
             return@DemoScaffold
         }

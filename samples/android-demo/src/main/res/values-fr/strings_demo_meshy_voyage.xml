@@ -8,6 +8,7 @@
     <string name="demo_meshy_voyage_controls">Modèles générés avec l’API Meshy (meshy.ai).</string>
     <string name="demo_meshy_voyage_replay">Voyage</string>
     <string name="demo_meshy_voyage_place_ar">Placer en AR</string>
+    <string name="demo_meshy_voyage_move_slowly">Bougez lentement le téléphone pour trouver le sol</string>
     <string name="demo_meshy_voyage_find_floor">Viser le sol · toucher pour poser</string>
     <string name="demo_meshy_voyage_act_orbit">Forgé en orbite</string>
     <string name="demo_meshy_voyage_act_warp">Cap sur le réel</string>

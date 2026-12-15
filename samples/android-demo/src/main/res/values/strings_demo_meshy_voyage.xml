@@ -8,6 +8,7 @@
     <string name="demo_meshy_voyage_controls">Models generated with the Meshy API (meshy.ai).</string>
     <string name="demo_meshy_voyage_replay">Voyage</string>
     <string name="demo_meshy_voyage_place_ar">Place in AR</string>
+    <string name="demo_meshy_voyage_move_slowly">Move your phone slowly to find the floor</string>
     <string name="demo_meshy_voyage_find_floor">Find a floor · tap to land</string>
     <string name="demo_meshy_voyage_act_orbit">Forged in Orbit</string>
     <string name="demo_meshy_voyage_act_warp">Warp to Reality</string>
