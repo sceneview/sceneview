@@ -31,14 +31,6 @@ internal object CosmosChrome {
         CosmosStop(scene, spacetime = spacetime && scene == CosmosScene.Star)
 
     /**
-     * Whether the Autoplay item shows as playing (checked, pause glyph): the voyage is on and
-     * holds the camera. A voyage that is on but waiting for an idle user to let go shows as
-     * paused, and a tap on it plays at once.
-     */
-    fun autoplayPlaying(voyageOn: Boolean, voyageCaption: String?): Boolean =
-        voyageOn && voyageCaption != null
-
-    /**
      * Whether picking [target] in the scene switch changes the scene. Star and Spacetime share
      * the Star scene: moving between them only changes the view, the voyage and the camera stay.
      */

@@ -6,7 +6,7 @@
     <string name="demo_cosmos_spacetime">Gravité</string>
     <string name="demo_cosmos_autoplay">Lecture automatique</string>
     <string name="demo_cosmos_autoplay_play">Lecture automatique des quatre scènes</string>
-    <string name="demo_cosmos_autoplay_pause">Suspendre la lecture automatique</string>
+    <string name="demo_cosmos_autoplay_pause">Désactiver la lecture automatique</string>
     <string name="demo_cosmos_spacetime_legend">Gravité : chaque masse plie l’espace-temps</string>
     <string name="demo_cosmos_speed_label">Déformation temporelle : %1$s</string>
     <string name="demo_cosmos_recenter">Recentrer</string>

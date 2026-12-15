@@ -163,8 +163,8 @@ private const val ONE_FRAME_SECONDS = 1f / 60f
  * a pose each frame with a Catmull-Rom spline, a look-ahead aim and a little handheld sway. Any
  * touch in the scene hands the camera back, eased; after [VoyageState.IDLE_RESUME_SECONDS]
  * untouched the voyage jumps on to the next scene. A scene picked in the scene switch is shown
- * still for [VoyageState.AUTO_START_SECONDS], then the voyage takes off from it. Only the dock's
- * Autoplay or the Voyage toggle stops it for good; either starts it again.
+ * still for [VoyageState.AUTO_START_SECONDS], then the voyage takes off from it. The dock's
+ * Autoplay button can cancel either pending restart.
  */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
@@ -179,8 +179,6 @@ fun CosmosDemo(onBack: () -> Unit) {
     // dock. `?tab=spacetime` opens straight on it, the voyage stopped.
     var spacetime by remember { mutableStateOf(initialDemoMode(listOf(false, true), false)) }
     var scene by remember { mutableStateOf(if (spacetime) CosmosScene.Star else CosmosScene.Galaxy) }
-    // The voyage is on unless the user stopped it; `voyage` holds where it is in the render loop.
-    var voyageOn by remember { mutableStateOf(!DemoSettings.qaMode && !spacetime) }
     val voyage = remember { VoyageState(playing = !DemoSettings.qaMode && !spacetime) }
     val voyageCamera = remember { CosmosVoyageCamera() }
     // The caption of the shot on screen while the voyage plays, null while the user has the camera.
@@ -390,7 +388,6 @@ fun CosmosDemo(onBack: () -> Unit) {
                 // Spacetime holds the camera still: the voyage stops (a pick would restart it),
                 // the free camera lets go of any drag or close-up, and it all eases from the
                 // pose on screen while the sheet comes in.
-                voyageOn = false
                 voyage.stop(flight)
                 voyage.resetDrag()
                 flight.start()
@@ -416,7 +413,6 @@ fun CosmosDemo(onBack: () -> Unit) {
         peekHeader = CosmosChrome.status(scene, voyageCaption, spacetime, focus, spacetimeLegend),
         onResetSettings = {
             showSpacetime(false)
-            voyageOn = true
             voyage.resumeNow()
             animating = true
             timeScale = CosmosTimeScale.Normal
@@ -424,12 +420,11 @@ fun CosmosDemo(onBack: () -> Unit) {
         },
         // The dock holds Autoplay, Time Warp, Recenter, and Settings.
         dock = listOf(
-            if (CosmosChrome.autoplayPlaying(voyageOn, voyageCaption)) {
+            if (voyage.autoplayEnabled) {
                 DockItem(
                     icon = Icons.Filled.Pause,
                     label = stringResource(R.string.demo_cosmos_autoplay_pause),
                     onClick = {
-                        voyageOn = false
                         voyage.stop(flight)
                     },
                     selected = true,
@@ -442,7 +437,6 @@ fun CosmosDemo(onBack: () -> Unit) {
                     onClick = {
                         // The voyage goes back to Starlight before it moves on.
                         showSpacetime(false)
-                        voyageOn = true
                         animating = true
                         voyage.resumeNow()
                     },
@@ -581,7 +575,7 @@ fun CosmosDemo(onBack: () -> Unit) {
                 val step = voyage.step(nanos, counted = firstFrame.rendered.value)
                 // The voyage runs on the scene's clock, so it pauses with Animate and reduced motion
                 // and counts its calm again from when they are back.
-                if (!voyageOn || !animating || frozen) {
+                if (!animating || frozen) {
                     voyage.hold(flight)
                 } else if (voyage.dueToResume()) {
                     voyage.resumeNow()

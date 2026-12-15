@@ -35,16 +35,6 @@ class CosmosChromeTest {
     }
 
     @Test
-    fun `autoplay shows as playing only while the voyage holds the camera`() {
-        assertTrue(CosmosChrome.autoplayPlaying(voyageOn = true, voyageCaption = "Into the galaxy"))
-        // On, but the user has the camera: it offers to play again at once.
-        assertFalse(CosmosChrome.autoplayPlaying(voyageOn = true, voyageCaption = null))
-        assertFalse(CosmosChrome.autoplayPlaying(voyageOn = false, voyageCaption = null))
-        // Stopped, while the last shot's caption has not been cleared yet.
-        assertFalse(CosmosChrome.autoplayPlaying(voyageOn = false, voyageCaption = "Into the galaxy"))
-    }
-
-    @Test
     fun `picking the scene on screen changes nothing`() {
         CosmosScene.entries.forEach { scene ->
             assertFalse(CosmosChrome.pickChangesScene(scene, scene))
