@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.initialCosmosStop
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -63,24 +64,57 @@ class CosmosChromeTest {
     }
 
     @Test
+    fun `all five switch labels follow the locale`() {
+        val labels = CosmosChrome.switchOrder.map(CosmosChrome::label)
+        assertEquals(
+            listOf("Galaxy", "Star", "Gravity", "Burst", "Flow"),
+            labels.map { EnglishDemoStrings.get(it) },
+        )
+        assertEquals(
+            listOf("Galaxie", "Étoile", "Gravité", "Choc", "Flux"),
+            labels.map { FrenchDemoStrings.get(it) },
+        )
+    }
+
+    @Test
+    fun `manual captions stay in French after a gesture and throughout the Star close-ups`() {
+        fun caption(stop: CosmosStop, focus: CosmosFocus = CosmosFocus.System) =
+            FrenchDemoStrings.get(CosmosChrome.status(stop.scene, null, stop.spacetime, focus))
+
+        assertEquals(
+            listOf(
+                "Une galaxie spirale de 60 000 étoiles",
+                "Touchez la planète à anneaux pour vous en approcher",
+                "Gravité : chaque masse plie l’espace-temps",
+                "Les traces d’une collision de particules",
+                "Des courants qui forment des tourbillons",
+            ),
+            CosmosChrome.switchOrder.map { caption(it) },
+        )
+        val star = CosmosStop(CosmosScene.Star)
+        assertEquals("Une étoile bleue et ses boucles magnétiques", caption(star, CosmosFocus.Star))
+        assertEquals("Une planète à anneaux sous une lumière bleue", caption(star, CosmosFocus.Planet))
+    }
+
+    @Test
     fun `the status line follows the voyage, then the scene`() {
-        val legend = "Spacetime: every mass bends the fabric"
+        val shot = R.string.ui_skimming_its_rings
         assertEquals(
-            "A shot",
-            CosmosChrome.status(CosmosScene.Star, "A shot", spacetime = true, CosmosFocus.Planet, legend),
+            shot,
+            CosmosChrome.status(CosmosScene.Star, shot, spacetime = true, CosmosFocus.Planet),
         )
         assertEquals(
-            legend,
-            CosmosChrome.status(CosmosScene.Star, null, spacetime = true, CosmosFocus.System, legend),
+            R.string.demo_cosmos_spacetime_legend,
+            CosmosChrome.status(CosmosScene.Star, null, spacetime = true, CosmosFocus.System),
         )
         assertEquals(
-            CosmosFocus.Planet.caption,
-            CosmosChrome.status(CosmosScene.Star, null, spacetime = false, CosmosFocus.Planet, legend),
+            R.string.ui_a_ringed_world_in_blue_starlight,
+            CosmosChrome.status(CosmosScene.Star, null, spacetime = false, CosmosFocus.Planet),
         )
         // Spacetime belongs to the Star scene: elsewhere the scene speaks for itself.
         assertEquals(
-            CosmosScene.Flow.caption,
-            CosmosChrome.status(CosmosScene.Flow, null, spacetime = true, CosmosFocus.System, legend),
+            R.string.ui_currents_swirling_into_whirlpools,
+            CosmosChrome.status(CosmosScene.Flow, null, spacetime = true, CosmosFocus.System),
         )
     }
 }

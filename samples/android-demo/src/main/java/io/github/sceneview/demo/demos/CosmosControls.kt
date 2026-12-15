@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.CosmosChrome
 import io.github.sceneview.demo.demos.internal.CosmosScene
 import io.github.sceneview.demo.demos.internal.CosmosStop
@@ -36,14 +35,13 @@ internal fun CosmosBottomControls(
     onPick: (CosmosStop) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val spacetimeLabel = stringResource(R.string.demo_cosmos_spacetime)
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         ModePillSurface {
             ConnectedChoiceRow(
                 options = CosmosChrome.switchOrder,
                 selected = CosmosChrome.stopOnScreen(scene, spacetime),
                 onSelect = onPick,
-                label = { if (it.spacetime) spacetimeLabel else it.scene.label },
+                label = { stringResource(CosmosChrome.label(it)) },
                 modifier = Modifier.padding(horizontal = SceneViewTokens.Space.xs),
                 optionTestTag = CosmosChrome::switchTestTag,
                 colors = modePillColors(),

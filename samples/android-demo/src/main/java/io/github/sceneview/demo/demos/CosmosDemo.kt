@@ -170,7 +170,6 @@ private const val ONE_FRAME_SECONDS = 1f / 60f
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun CosmosDemo(onBack: () -> Unit) {
-    val captionStrings = io.github.sceneview.demo.common.demoStrings()
     if (LocalInspectionMode.current) {
         DemoPreviewPlaceholder(title = stringResource(R.string.demo_cosmos_title), onBack = onBack)
         return
@@ -183,7 +182,7 @@ fun CosmosDemo(onBack: () -> Unit) {
     val voyage = remember { VoyageState(playing = !DemoSettings.qaMode && initial.scene == CosmosScene.Galaxy) }
     val voyageCamera = remember { CosmosVoyageCamera() }
     // The caption of the shot on screen while the voyage plays, null while the user has the camera.
-    var voyageCaption by remember { mutableStateOf<String?>(null) }
+    var voyageCaption by remember { mutableStateOf<Int?>(null) }
     var animating by remember { mutableStateOf(true) }
     var timeScale by remember { mutableStateOf(CosmosTimeScale.Normal) }
     var bloom by remember { mutableFloatStateOf(DEFAULT_BLOOM) }
@@ -396,7 +395,6 @@ fun CosmosDemo(onBack: () -> Unit) {
             }
         }
     }
-    val spacetimeLegend = stringResource(R.string.demo_cosmos_spacetime_legend)
     // Opened on Spacetime (`?tab=spacetime`), the cover and "Scene ready" also wait for the
     // sheet, built off the main thread: lifted earlier they would show an empty frame. The render
     // loop also counts only the frames that draw the opening picture (see the end of onFrame).
@@ -411,7 +409,7 @@ fun CosmosDemo(onBack: () -> Unit) {
         firstFrameRendered = coverLifted,
         loadingLabel = stringResource(R.string.demo_cosmos_loading),
         recorder = recorder,
-        peekHeader = CosmosChrome.status(scene, voyageCaption, spacetime, focus, spacetimeLegend),
+        peekHeader = stringResource(CosmosChrome.status(scene, voyageCaption, spacetime, focus)),
         onResetSettings = {
             showSpacetime(false)
             voyage.resumeNow()
@@ -583,7 +581,7 @@ fun CosmosDemo(onBack: () -> Unit) {
                 }
                 val voyagePose: FloatArray
                 val voyageFocal: Float
-                val caption: String?
+                val caption: Int?
                 // Where a jump away from the free camera lands, on the frame it does.
                 var landing: CosmosScene? = null
                 if (voyage.playing) {
@@ -599,11 +597,11 @@ fun CosmosDemo(onBack: () -> Unit) {
                     voyageFocal = voyageCamera.focal
                     voyage.show(voyageCamera.fade, voyageCamera.streaks)
                     // The caption changes with the scene, not a frame after it.
-                    caption = captionStrings.get(if (ending) {
+                    caption = if (ending) {
                         CosmosVoyage.openingCaption(CosmosVoyage.next(current))
                     } else {
                         voyageCamera.caption
-                    })
+                    }
                 } else {
                     val framing = if (current == CosmosScene.Star) {
                         rig.pose(focus, time, aspect)
@@ -635,7 +633,7 @@ fun CosmosDemo(onBack: () -> Unit) {
                         voyageFocal = freeFocal
                         voyage.settle(step)
                     }
-                    caption = landing?.let { captionStrings.get(CosmosVoyage.openingCaption(it)) }
+                    caption = landing?.let { CosmosVoyage.openingCaption(it) }
                 }
                 if (voyageCaption != caption) voyageCaption = caption
                 // Spacetime: the sequence runs once the sheet is built and the cover has lifted,
