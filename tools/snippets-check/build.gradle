@@ -42,6 +42,7 @@ android {
     sourceSets {
         main {
             kotlin.srcDirs += "$buildDir/generated/snippets"
+            kotlin.srcDirs += "src/discussions/kotlin"
         }
     }
 }
@@ -99,4 +100,6 @@ dependencies {
     // exactly the "add androidx.xr yourself" integration, so the guard needs
     // the same compile classpath the documented user has.
     compileOnly libs.androidx.xr.arcore
+    // Check branch only: one Discussions answer shows a Fragment host.
+    compileOnly libs.androidx.fragment.ktx
 }

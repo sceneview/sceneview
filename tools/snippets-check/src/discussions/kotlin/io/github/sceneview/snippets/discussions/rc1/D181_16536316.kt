@@ -1,0 +1,55 @@
+@file:Suppress("UNUSED_VARIABLE", "UNUSED_PARAMETER", "UNUSED_ANONYMOUS_PARAMETER")
+package io.github.sceneview.snippets.discussions.rc1.d181c16536316
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import androidx.compose.animation.core.animateValueAsState
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.fragment.app.Fragment
+import com.google.android.filament.MaterialInstance
+import com.google.ar.core.Anchor
+import com.google.ar.core.AugmentedFace
+import com.google.ar.core.Config
+import com.google.ar.core.Plane
+import com.google.ar.core.Session
+import com.google.ar.core.TrackingState
+import io.github.sceneview.SceneScope
+import io.github.sceneview.SceneView
+import io.github.sceneview.ar.ARSceneScope
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.model.ModelInstance
+import io.github.sceneview.node.Node
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
+// region snippet
+@Composable
+fun D181_16536316(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor, geoAnchor: Anchor?, material: MaterialInstance, lat: Double, lng: Double, alt: Double, altitude: Double, qx: Float, qy: Float, qz: Float, qw: Float) {
+    SceneView {
+        DisposableEffect(Unit) {
+            // Called when the scene enters composition
+            onDispose {
+                // Called when the scene leaves composition
+            }
+        }
+        LaunchedEffect(Unit) {
+            // Coroutine scoped to the SceneView lifecycle
+        }
+    }
+}
+// endregion
