@@ -420,7 +420,8 @@ class MainActivity : ComponentActivity() {
 
     // Capture settings outlive the one-shot navigation, including after process death.
     private fun configureReplay(intent: Intent?) {
-        val capture = resolveMeshyCapture(intent)
+        // Recents can supply a stale capture URI even when there is no demo to restore.
+        val capture = !launchedFromHistory(intent) && resolveMeshyCapture(intent)
         DemoSettings.meshyCapture = capture
         DemoSettings.meshyCaptureBand = if (capture) DeepLinkRouter.parseCaptureFrame(intent?.data) else null
         DemoSettings.arReplayProbe = resolveArReplayProbe(intent, capture)
