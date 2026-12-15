@@ -27,7 +27,7 @@ class HomeSceneContractTest {
         assertTrue(home.contains("else Lifecycle.State.CREATED"))
     }
 
-    @Test fun `the cover waits for a textured model and backend presentation without a timeout`() {
+    @Test fun `the cover stays until a textured model reaches the screen`() {
         val viewer = read("demos/ModelViewerDemo.kt")
         val poster = read("ui/home/HomeScene.kt").substringAfter("internal fun HomeScenePoster")
         assertTrue(viewer.contains("rememberFirstFrameState(engine)"))

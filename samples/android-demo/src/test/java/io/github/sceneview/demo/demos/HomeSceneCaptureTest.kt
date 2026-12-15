@@ -126,11 +126,39 @@ class HomeSceneCaptureTest {
             assertTrue(capture.readFailed)
             assertFalse(capture.hasPresentedFrame)
             texture.failRead = false
+            assertTrue(capture.capture())
+            assertTrue(capture.readFailed)
             listener.onSurfaceTextureUpdated(surface)
             assertFalse(capture.readFailed)
             assertTrue(capture.hasPresentedFrame)
         } finally {
             capture.dispose()
+            surface.release()
+        }
+    }
+
+    @Test fun `failed pause gesture and teardown snapshots do not report a live read error`() {
+        val state = HomeModelViewerState()
+        val texture = HomeTexture(ApplicationProvider.getApplicationContext()).apply {
+            layout(0, 0, 64, 96)
+            failRead = true
+        }
+        val capture = HomeSceneCapture(state, texture).apply {
+            bounds = Rect(0, 0, 64, 96)
+            key = state.posterKey(false)
+        }
+        capture.onFrame()
+        val surface = SurfaceTexture(0)
+        try {
+            assertFalse(capture.capture()) // onPause
+            assertFalse(capture.readFailed)
+            capture.onGestureEnd()
+            assertFalse(capture.readFailed)
+            requireNotNull(texture.surfaceTextureListener).onSurfaceTextureDestroyed(surface)
+            assertFalse(capture.readFailed)
+            capture.dispose()
+            assertFalse(capture.readFailed)
+        } finally {
             surface.release()
         }
     }

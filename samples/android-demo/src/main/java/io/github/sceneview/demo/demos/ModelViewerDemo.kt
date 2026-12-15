@@ -17,6 +17,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Shuffle
@@ -41,6 +43,7 @@ import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -100,7 +103,6 @@ import io.github.sceneview.demo.AssetSourceState
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.FIRST_FRAME_SCRIM_TIMEOUT_MS
 import io.github.sceneview.demo.demos.internal.Presented
-import io.github.sceneview.demo.demos.internal.ReleaseRetiredStudioResources
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.LocalDemoFullScreen
 import io.github.sceneview.demo.LocalDemoSceneCover
@@ -1051,8 +1053,11 @@ private fun SingleModelSection(
     }
     val loadedEnvironment = lighting?.resource
     val litEnvironmentPath = lighting?.file
-    val viewerEnvironment = loadedEnvironment ?: fallbackEnvironment
-    if (loadedEnvironment != null || lightingFailed) firstEnvironmentLoaded = true
+    val resolvedLighting = resolveViewerLighting(
+        lighting, requestedEnvironment.assetPath, lightingFailed, fallbackEnvironment,
+    )
+    val viewerEnvironment = resolvedLighting.environment
+    if (resolvedLighting.firstLoadComplete) firstEnvironmentLoaded = true
 
     // The backend can finish before TextureView acquires a usable buffer. Count only time
     // spent waiting on the visible home tab. A late good frame clears the retry state.
@@ -1062,10 +1067,7 @@ private fun SingleModelSection(
         bundledModel.instance == null && activeModelInstance == null
     var homeTimedOut by remember(selectedModel, homeVisible, homeReady) { mutableStateOf(false) }
     LaunchedEffect(homeState, selectedModel, homeVisible, homeReady) {
-        if (homeState != null && homeVisible && !homeReady) {
-            delay(FIRST_FRAME_SCRIM_TIMEOUT_MS)
-            homeTimedOut = true
-        }
+        homeTimedOut = awaitHomeTimeout(visible = homeState != null && homeVisible, ready = homeReady)
     }
     val homeStage = resolveHomeStage(homeReady, modelFailed || homeCapture?.readFailed == true, homeTimedOut)
     val homeError = homeState != null && homeStage == HomeStage.Error
@@ -1170,7 +1172,11 @@ private fun SingleModelSection(
         }) else null,
         exit = onBack,
     )
-    BackHandler(enabled = homeState == null || anySheetOpen || unitSheetOpen, onBack = navigateBack)
+    // Leave an idle viewer to NavHost so the predictive gesture can seek its transition.
+    BackHandler(
+        enabled = viewerBackEnabled(anySheetOpen, unitSheetOpen, standalone = homeState == null, modelSwapped),
+        onBack = navigateBack,
+    )
 
     // Draw from the offline showcase models in shuffle-bag order, avoiding the current model.
     val rollSurprise: () -> Unit = {
@@ -1668,7 +1674,7 @@ private fun SingleModelSection(
             SideEffect {
                 // A model or HDR still loading must never label the previous pixels as the new pick.
                 val captureKey = if (homeStagePresented.value && stageShowsSelection && stagePresented &&
-                    (lightingFailed || litEnvironmentPath == requestedEnvironment.assetPath)
+                    resolvedLighting.canCapture
                 ) homeState?.posterKey(showroomDark) else null
                 if (homeCapture != null && homeCapture.key != captureKey) {
                     homeCapture.key = captureKey
@@ -1838,12 +1844,14 @@ private fun SingleModelSection(
                 ?.let { ModelThumbnails.resourceFor(it.thumbnailName) }
             if (homeError) {
                 ViewerLoadError(
-                    message = stringResource(R.string.viewer_home_failed),
+                    title = stringResource(R.string.viewer_home_failed),
+                    message = stringResource(R.string.demo_loading_stalled_body),
                     onRetry = onRetryHome,
                 )
             } else if (fileRejected) {
                 ViewerLoadError(
-                    message = stringResource(R.string.viewer_file_failed),
+                    title = stringResource(R.string.viewer_file_failed),
+                    message = stringResource(R.string.viewer_file_failed_body),
                     onRetry = { fileAttempt++ },
                     onChooseModel = { modelSheetOpen = true },
                 )
@@ -2133,8 +2141,41 @@ internal fun viewerBackAction(
     exit: () -> Unit,
 ): () -> Unit = closePanel ?: previousLevel ?: exit
 
+internal fun viewerBackEnabled(
+    anySheetOpen: Boolean,
+    unitSheetOpen: Boolean,
+    standalone: Boolean,
+    modelSwapped: Boolean,
+): Boolean = anySheetOpen || unitSheetOpen || (standalone && modelSwapped)
+
 internal fun canViewInAr(renderReady: Boolean, supported: Boolean?, hasPlacement: Boolean): Boolean =
     renderReady && supported == true && hasPlacement
+
+internal data class ViewerLighting<T : Any>(
+    val environment: T,
+    val firstLoadComplete: Boolean,
+    val canCapture: Boolean,
+)
+
+// Neutral light is provisional until the first request finishes. A failed replacement
+// leaves the last working HDR on screen and must not block Home from capturing a frame.
+internal fun <T : Any> resolveViewerLighting(
+    loaded: Presented<T>?,
+    requestedPath: String,
+    failed: Boolean,
+    neutral: T,
+) = ViewerLighting(
+    environment = loaded?.resource ?: neutral,
+    firstLoadComplete = loaded != null || failed,
+    canCapture = failed || loaded?.file == requestedPath,
+)
+
+// LaunchedEffect cancels this wait on a new selection, a visibility change or a usable frame.
+internal suspend fun awaitHomeTimeout(visible: Boolean, ready: Boolean): Boolean {
+    if (!visible || ready) return false
+    delay(FIRST_FRAME_SCRIM_TIMEOUT_MS)
+    return true
+}
 
 internal enum class HomeStage { Loading, Ready, Error }
 
@@ -2173,7 +2214,9 @@ private fun rememberViewerLighting(
             current = Presented(path, loaded)
         }
     }
-    ReleaseRetiredStudioResources(current?.resource, retired, loader::destroyEnvironment)
+    LaunchedEffect(loader, current) {
+        releaseRetiredLighting(retired, awaitFrame = { withFrameNanos { } }, release = loader::destroyEnvironment)
+    }
     androidx.compose.runtime.DisposableEffect(loader) {
         onDispose {
             current?.resource?.let(loader::destroyEnvironment)
@@ -2181,6 +2224,22 @@ private fun rememberViewerLighting(
         }
     }
     return current
+}
+
+/**
+ * SceneView binds the new skybox during BoxWithConstraints measurement, after the parent
+ * applies its effects. As in the SDK, cross two frame boundaries before freeing the old one
+ * (#4330). A newer swap can append to the queue before it cancels this effect.
+ */
+internal suspend fun <T> releaseRetiredLighting(
+    retired: MutableList<T>,
+    awaitFrame: suspend () -> Unit,
+    release: (T) -> Unit,
+) {
+    val count = retired.size
+    if (count == 0) return
+    repeat(2) { awaitFrame() }
+    repeat(count) { release(retired.removeAt(0)) }
 }
 
 /** Only ordinary streams may use a stand-in. A file owns the stage even during decoding. */
@@ -2192,22 +2251,38 @@ internal fun <T> viewerModelInstance(
 ): T? = if (openedLocation == null) streamed ?: fallback else streamed.takeIf { streamedLocation == openedLocation }
 
 @Composable
-private fun ViewerLoadError(
+private fun BoxScope.ViewerLoadError(
+    title: String,
     message: String,
     onRetry: () -> Unit,
     onChooseModel: (() -> Unit)? = null,
 ) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Card(Modifier.padding(SceneViewTokens.Space.lg)) {
-            Column(
-                modifier = Modifier.padding(SceneViewTokens.Space.lg),
-                verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
-            ) {
-                Text(message, style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.demo_loading_retry)) }
-                if (onChooseModel != null) {
-                    TextButton(onClick = onChooseModel) { Text(stringResource(R.string.viewer_choose_bundled)) }
+    Card(
+        modifier = Modifier.align(Alignment.Center).padding(SceneViewTokens.Space.lg),
+        shape = RoundedCornerShape(SceneViewTokens.Radius.lg),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(
+            modifier = Modifier.padding(SceneViewTokens.Space.lg),
+            verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (onChooseModel != null) {
+                TextButton(onClick = onChooseModel, modifier = Modifier.align(Alignment.End)) {
+                    Text(stringResource(R.string.viewer_choose_bundled))
                 }
+            }
+            TextButton(onClick = onRetry, modifier = Modifier.align(Alignment.End)) {
+                Text(stringResource(R.string.demo_loading_retry))
             }
         }
     }

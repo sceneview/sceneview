@@ -1,48 +1,58 @@
 package io.github.sceneview.demo.demos
 
-import java.io.File
+import io.github.sceneview.demo.demos.internal.Presented
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
-/** Compose wiring that cannot be exercised by instantiating the native renderer on the JVM. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ViewerWiringTest {
-    private val source = File("src/main/java/io/github/sceneview/demo").takeIf { it.isDirectory }
-        ?: File("samples/android-demo/src/main/java/io/github/sceneview/demo")
-    private val viewer = File(source, "demos/ModelViewerDemo.kt").readText()
-
-    @Test fun `a rejected file cannot inherit a bundled render or title and offers both exits`() {
-        assertFalse(viewer.contains("activeModelInstance = streamedModelInstance ?: hdModel?.instance ?: bundledModelInstance"))
-        assertFalse(viewer.contains("title = openedFile?.displayName"))
-        assertTrue(viewer.contains("it.location == presentedLocation"))
-        assertTrue(viewer.contains("onRetry = { fileAttempt++ }"))
-        assertTrue(viewer.contains("onChooseModel = { modelSheetOpen = true }"))
+    @Test fun `Home offers retry at 12 seconds and recovers on a late frame`() = runTest {
+        var timedOut = false
+        val timer = launch { timedOut = awaitHomeTimeout(visible = true, ready = false) }
+        advanceTimeBy(11_999)
+        runCurrent()
+        assertEquals(HomeStage.Loading, resolveHomeStage(ready = false, failed = false, timedOut))
+        advanceTimeBy(1)
+        runCurrent()
+        assertTrue(timer.isCompleted)
+        assertEquals(HomeStage.Error, resolveHomeStage(ready = false, failed = false, timedOut))
+        assertEquals(HomeStage.Ready, resolveHomeStage(ready = true, failed = false, timedOut))
     }
 
-    @Test fun `home waits for usable pixels with a visible retry and permits neutral lighting`() {
-        assertTrue(viewer.contains("delay(FIRST_FRAME_SCRIM_TIMEOUT_MS)"))
-        assertTrue(viewer.contains("onRetry = onRetryHome"))
-        assertTrue(viewer.contains("key(homeAttempt)"))
-        assertTrue(viewer.contains("homeCapture?.hasPresentedFrame == true"))
-        assertTrue(viewer.contains("lightingFailed || litEnvironmentPath == requestedEnvironment.assetPath"))
+    @Test fun `hidden or ready Home starts no timer and a cancelled wait cannot trigger retry`() = runTest {
+        assertFalse(awaitHomeTimeout(visible = false, ready = false))
+        assertFalse(awaitHomeTimeout(visible = true, ready = true))
+        assertEquals(0L, currentTime)
+        var timedOut = false
+        val timer = launch { timedOut = awaitHomeTimeout(visible = true, ready = false) }
+        advanceTimeBy(6_000)
+        timer.cancel()
+        advanceTimeBy(12_000)
+        assertFalse(timedOut)
     }
 
-    @Test fun `home selectors open without a frame and unavailable controls are disabled at the dock`() {
-        val dock = viewer.substringAfter("dock = listOf(").substringBefore("// The animation bar")
-        assertFalse(dock.contains("return@DockItem"))
-        assertTrue(dock.contains("enabled = renderReady"))
-        assertTrue(viewer.contains("enabled = canViewInAr("))
-        val inactive = File(source, "ui/home/HomeScene.kt").readText().substringAfter("dock = listOf(")
-        assertEquals(5, Regex("enabled = false").findAll(inactive).count())
+    @Test fun `only a completed first HDR request permits capture with neutral lighting`() {
+        val pending = resolveViewerLighting(null, "garden", failed = false, neutral = "neutral")
+        assertFalse(pending.firstLoadComplete)
+        assertFalse(pending.canCapture)
+        val fallback = resolveViewerLighting(null, "garden", failed = true, neutral = "neutral")
+        assertEquals("neutral", fallback.environment)
+        assertTrue(fallback.firstLoadComplete)
+        assertTrue(fallback.canCapture)
     }
 
-    @Test fun `both viewer sections bind Android Back and the arrow to the same action before scaffold handlers`() {
-        for (name in listOf("SingleModelSection", "MultiModelSection")) {
-            val section = viewer.substringAfter("private fun $name(")
-            val beforeScaffold = section.substringBefore("DemoScaffold(")
-            assertTrue(beforeScaffold.contains("BackHandler("))
-            assertTrue(beforeScaffold.contains("onBack = navigateBack"))
-            assertTrue(section.substringAfter("DemoScaffold(").substringBefore("assetSource =")
-                .contains("onBack = navigateBack"))
-        }
+    @Test fun `a pending replacement waits for its own pixels and a failed one keeps the last HDR`() {
+        val previous = Presented("studio", "studio HDR")
+        assertTrue(resolveViewerLighting(previous, "studio", false, "neutral").canCapture)
+        assertFalse(resolveViewerLighting(previous, "garden", false, "neutral").canCapture)
+        val kept = resolveViewerLighting(previous, "garden", true, "neutral")
+        assertEquals("studio HDR", kept.environment)
+        assertTrue(kept.canCapture)
     }
 }

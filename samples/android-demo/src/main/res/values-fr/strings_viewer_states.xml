@@ -1,5 +1,6 @@
 <resources>
     <string name="viewer_file_failed">Impossible d’ouvrir ce fichier 3D.</string>
+    <string name="viewer_file_failed_body">Vérifiez que le fichier est complet et que son format est pris en charge.</string>
     <string name="viewer_choose_bundled">Choisir un modèle intégré</string>
     <string name="viewer_home_failed">Impossible d’afficher la scène 3D.</string>
 </resources>
