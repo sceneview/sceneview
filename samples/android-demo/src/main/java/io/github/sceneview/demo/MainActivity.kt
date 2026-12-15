@@ -32,15 +32,19 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.NavType
 import androidx.navigation.NavHostController
+import androidx.navigation.NavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +70,7 @@ import io.github.sceneview.demo.telemetry.PushPromptHost
 import io.github.sceneview.demo.telemetry.SampleTelemetry
 import io.github.sceneview.demo.telemetry.Telemetry
 import io.github.sceneview.demo.ui.RootScreen
+import io.github.sceneview.demo.ui.home.LocalHomePosterDrawn
 import io.github.sceneview.demo.sponsors.SponsorsScreen
 import io.github.sceneview.demo.sponsors.rememberSponsorsFeed
 import io.github.sceneview.demo.demos.HomeModelViewerState
@@ -91,6 +96,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import io.github.sceneview.demo.feedback.ArTrackingHistory
 import io.github.sceneview.demo.feedback.BugReportSheet
 import io.github.sceneview.demo.feedback.CurrentRootScreen
@@ -785,13 +791,33 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
         activity?.consumePendingPushDemo()
     }
 
+    // Sample the launch once. A later link or a tap in Samples must keep its usual transition.
+    var cosmosReturn by rememberSaveable { mutableStateOf(ColdCosmosReturn.start(pendingId)) }
+    if (cosmosReturn != ColdCosmosReturn.Finished) {
+        DisposableEffect(navController) {
+            // Registration replays the current destination synchronously. A restored Cosmos
+            // already owns the background, but a subsequent link to Cosmos replaces it.
+            var registering = true
+            val listener = NavController.OnDestinationChangedListener { _, destination, arguments ->
+                if (!registering || cosmosReturn == ColdCosmosReturn.AwaitingLink) {
+                    cosmosReturn = cosmosReturn.destinationChanged(destination.route == "list", arguments?.getString("id"))
+                }
+            }
+            navController.addOnDestinationChangedListener(listener)
+            registering = false
+            onDispose { navController.removeOnDestinationChangedListener(listener) }
+        }
+    }
     PendingDemoNavigation(navController, pendingId, DeepLinkRouter.parseAnswer(activity?.intent?.data)) { activity?.consumePendingDemo() }
 
     // The NavHost and the bug-report sheet share one Box. The Play update
     // snackbar is RootScreen's own — its Scaffold places it above the bottom
     // navigation — so it never lands on a demo's dock or AR controls.
     CompositionLocalProvider(LocalMotionEnabled provides motionEnabled) {
-    Box(modifier = Modifier.fillMaxSize()) {
+    // Both destinations reach zero alpha at the fade-through boundary. Keep Cosmos's
+    // ground outside both animated layers until Home is on screen.
+    val backdrop = if (cosmosReturn.keepBackground) Modifier.background(SceneViewTokens.Stage.background) else Modifier
+    Box(modifier = Modifier.fillMaxSize().then(backdrop).testTag("cosmos-return-$cosmosReturn")) {
         // The layout every shared element of a navigation is measured in: a Home card
         // growing into its demo's screen (container transform, `motion-container`), and
         // shrinking back into it on Back. Its scope reaches the destinations through
@@ -874,19 +900,26 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                     if (settled) DemoContainerTransform.armedId = null
                 }
                 CompositionLocalProvider(LocalNavAnimatedScope provides this) {
-                    RootScreen(
-                        arCatalogueRequested = pendingArCatalogue,
-                        onArCatalogueConsumed = { activity?.consumePendingArCatalogue() },
-                        sponsorsFeed = sponsorsFeed,
-                        homeSceneState = homeSceneState,
-                        sceneActive = transition.targetState == EnterExitState.Visible,
-                        onDemoClick = { id ->
-                            Telemetry.nextEntryId = id to id
-                            navController.navigate("demo/$id")
-                        },
-                        onSponsorsClick = { navController.navigate("sponsors") { launchSingleTop = true } },
-                        updatePrompt = activity?.updatePrompt,
-                    )
+                    CosmosHomeTransition(
+                        phase = cosmosReturn,
+                        targetVisible = transition.targetState == EnterExitState.Visible,
+                        settled = settled,
+                        onHomeReady = { cosmosReturn = cosmosReturn.homeReady() },
+                    ) { sceneActive ->
+                        RootScreen(
+                            arCatalogueRequested = pendingArCatalogue,
+                            onArCatalogueConsumed = { activity?.consumePendingArCatalogue() },
+                            sponsorsFeed = sponsorsFeed,
+                            homeSceneState = homeSceneState,
+                            sceneActive = sceneActive,
+                            onDemoClick = { id ->
+                                Telemetry.nextEntryId = id to id
+                                navController.navigate("demo/$id")
+                            },
+                            onSponsorsClick = { navController.navigate("sponsors") { launchSingleTop = true } },
+                            updatePrompt = activity?.updatePrompt,
+                        )
+                    }
                 }
             }
             composable("sponsors") { entry ->
@@ -906,6 +939,11 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 ),
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getString("id") ?: return@composable
+                if (id == "cosmos" && cosmosReturn == ColdCosmosReturn.Opening &&
+                    transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
+                ) {
+                    SideEffect { cosmosReturn = cosmosReturn.cosmosSettled() }
+                }
                 DemoSettings.requestedModel = backStackEntry.arguments?.getString("model")
                 DemoSettings.requestedAnswer = if (id == "spatial-answer") backStackEntry.arguments?.getString("answer") else null
                 val onBack: () -> Unit = { navController.popBackStack() }
@@ -1017,6 +1055,39 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
             )
         }
     }
+    }
+}
+
+@Composable
+internal fun CosmosHomeTransition(
+    phase: ColdCosmosReturn,
+    targetVisible: Boolean,
+    settled: Boolean,
+    onHomeReady: () -> Unit,
+    content: @Composable (sceneActive: Boolean) -> Unit,
+) {
+    val returning = phase == ColdCosmosReturn.Returning
+    // Only a predictive preview enters Home while Cosmos is still on top. Preserve its
+    // viewer across commit. Home reused from an interrupted opening needs the poster too.
+    val preview = remember { phase == ColdCosmosReturn.OnCosmos }
+    val waitForPoster = returning && !preview
+    var posterDrawn by remember { mutableStateOf(false) }
+    CompositionLocalProvider(
+        LocalHomePosterDrawn provides if (waitForPoster) ({ posterDrawn = true }) else null,
+    ) {
+        content(targetVisible && !waitForPoster)
+    }
+    if (returning && settled) {
+        if (preview || posterDrawn) {
+            SideEffect(onHomeReady)
+        } else {
+            // A cached layer may never redraw the poster. Once Home has committed at
+            // full opacity, its next frame can safely hand over to the live viewer.
+            LaunchedEffect(Unit) {
+                withFrameNanos { }
+                onHomeReady()
+            }
+        }
     }
 }
 

@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.Lifecycle
@@ -27,6 +28,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -101,6 +103,8 @@ internal fun HomeScene(
     }
 }
 
+internal val LocalHomePosterDrawn = compositionLocalOf<(() -> Unit)?> { null }
+
 /** A cover never times out to a blank stage. Only a presented, textured model releases it. */
 @Composable
 internal fun HomeScenePoster(presented: Boolean, modifier: Modifier = Modifier, frame: Bitmap? = null) {
@@ -114,7 +118,13 @@ internal fun HomeScenePoster(presented: Boolean, modifier: Modifier = Modifier, 
         label = "home-scene-poster",
     )
     if (alpha > 0f) {
-        val imageModifier = modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }.testTag("home-scene-poster")
+        val onDrawn = LocalHomePosterDrawn.current
+        val reportDraw = if (onDrawn == null) Modifier else Modifier.drawWithContent {
+            drawContent()
+            if (!size.isEmpty()) onDrawn()
+        }
+        val imageModifier = modifier.fillMaxSize().then(reportDraw)
+            .graphicsLayer { this.alpha = alpha }.testTag("home-scene-poster")
         if (frame != null) Image(
             bitmap = frame.asImageBitmap(),
             contentDescription = null,
