@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { declarations } from "./kotlin.mjs";
 import { key, parseDumps } from "./dump.mjs";
-import { generate, output } from "./generate.mjs";
+import { exclusions, generate, kotlinReturn, output } from "./generate.mjs";
 import { latestTag } from "./source.mjs";
 
 test("scanner retains Kotlin call syntax and skips bodies and hidden declarations", () => {
@@ -47,6 +47,45 @@ enum class Mode { First, Second }
   assert.deepEqual(visible[0].imports, ["a.Box as Crate"]);
 });
 
+test("scanner preserves annotated entries, sealed variants, visibility and inheritance", () => {
+  const items = declarations(
+    `
+package sample
+enum class Mode {
+  @Tag("a", "b") First, @pkg.Tag @Other(true) Second, Third;
+}
+private fun interface Hidden { fun run() }
+fun interface Listener { fun run() }
+sealed interface State {
+  object Idle : State
+  data object Ready : State
+  class Failed(val cause: Throwable) : State
+  private object Internal : State
+}
+class ModelNode(id: Int) : base.Node<String>(id), Runnable
+`,
+    "States.kt"
+  );
+  assert.deepEqual(items.filter((x) => !x.hidden).map((x) => x.signature), [
+    "enum class Mode { First, Second, Third }",
+    "fun interface Listener",
+    "object Idle : State",
+    "data object Ready : State",
+    "class Failed(val cause:Throwable) : State",
+    "sealed interface State",
+    "class ModelNode(id:Int) : base.Node<String>",
+  ]);
+});
+
+test("inferred JVM returns include primitives and arrays without aborting on unknown types", () => {
+  assert.deepEqual([..."BCDFIJSZV"].map(kotlinReturn), [
+    "Byte", "Char", "Double", "Float", "Int", "Long", "Short", "Boolean", "Unit",
+  ]);
+  assert.equal(kotlinReturn("[[I"), "Array<IntArray>");
+  assert.equal(kotlinReturn("Lpkg/Outer$Inner;"), "Outer.Inner");
+  assert.equal(kotlinReturn("?"), undefined);
+});
+
 test("dump reader counts array slots, extension receivers and mangled names", () => {
   const { methods } = parseDumps([
     `public final class sample/EntryKt {
@@ -57,10 +96,46 @@ test("dump reader counts array slots, extension receivers and mangled names", ()
   assert.deepEqual(methods.map(key), ["sample.EntryKt.Render/4", "sample.EntryKt.rememberState/1"]);
 });
 
-test("committed signatures match the three dumps, with every overload accounted for", (t) => {
-  const ref = process.env.API_SURFACE_REF || latestTag();
+const snapshot = process.env.API_SURFACE_REF || latestTag();
+
+test("committed snapshot includes the Android quick start and common loader calls", () => {
+  const text = readFileSync(output, "utf8");
+  for (const signature of [
+    "fun rememberAutoPlacementState():AutoPlacementState",
+    "class AutoPlacementState",
+    "class AutoPlacementResult",
+    "enum class PlacementSurface { SURFACE, WALL }",
+    "data object RealWorld : PlacementSize",
+    "data class FitInto(val meters:Float) : PlacementSize",
+    "fun rememberHDREnvironment(",
+    "fun rememberKTXEnvironment(",
+    "fun HitResult.createAnchorOrNull():Anchor?",
+    "fun Trackable.createAnchorOrNull(pose:Pose):Anchor?",
+  ]) {
+    assert.ok(text.includes(signature), signature);
+  }
+  assert.equal(text.match(/fun AutoPlacementScene\(/g)?.length, 2);
+  assert.equal(text.match(/fun ARSceneScope\.AutoPlacementModel\(/g)?.length, 2);
+  assert.equal(text.match(/fun createColorInstance\(/g)?.length, 3);
+  assert.equal(text.match(/fun createHDREnvironment\(/g)?.length, 4);
+  assert.equal(text.match(/fun createKTX1Environment\(/g)?.length, 4);
+  assert.match(text, /class ModelNode\(.*\) : Node/);
+  assert.doesNotMatch(text, /^import io\.github\.sceneview\.(ar\.)?node\.\w*Node( as .*Impl)?$/m);
+});
+
+// The snapshot stays pinned to the release on ordinary PRs. Verify SDK
+// additions immediately, even when the new signatures aren't published yet.
+for (const ref of new Set([snapshot, "HEAD"])) {
+  test(`${ref} signatures match the three JVM dumps`, (t) => checkCoverage(t, ref));
+}
+
+function checkCoverage(t, ref) {
   const { text, items, source } = generate(ref);
-  assert.ok(readFileSync(output, "utf8") === text, "Run node tools/api-surface/generate.mjs");
+  if (ref === snapshot)
+    assert.ok(readFileSync(output, "utf8") === text, "Run node tools/api-surface/generate.mjs");
+  const bytes = Buffer.byteLength(text);
+  if (bytes > 40 * 1024) t.diagnostic(`WARNING: ${ref} exceeds the 40 KiB target (${bytes} bytes)`);
+  assert.ok(bytes <= 44 * 1024, `${ref} exceeds the 44 KiB limit (${bytes} bytes)`);
   const { methods, classes } = parseDumps(source.dumps);
   const remaining = methods.filter((m) => m.name !== "<init>");
   const constructors = methods.filter((m) => m.name === "<init>" && !m.synthetic);
@@ -97,15 +172,10 @@ test("committed signatures match the three dumps, with every overload accounted 
     remaining.splice(i, 1);
     hidden++;
   }
-  const excluded = readFileSync(new URL("exclusions.txt", import.meta.url), "utf8")
-    .split("\n")
-    .filter((line) => line && !line.startsWith("#"))
-    .map((line) => "io.github.sceneview." + line);
-  assert.deepEqual(
-    remaining.map(key).sort(),
-    excluded.sort(),
-    "Review newly published or removed calls"
-  );
+  // The list tracks the SDK branch. A new exclusion may have no entry in
+  // the previous release, and a removed one may still exist there.
+  if (ref === "HEAD")
+    assert.deepEqual(remaining.map(key).sort(), [...exclusions].sort(), "Review new or removed calls");
   assert.equal(text.match(/\bfun /g).length, functions);
   for (const part of text.split("\n\n").slice(1)) {
     const imports = part
@@ -119,6 +189,6 @@ test("committed signatures match the three dumps, with every overload accounted 
     );
   }
   t.diagnostic(
-    `${ref}: ${functions} emitted + ${hidden} deprecated/restricted + ${excluded.length} listed = ${total} calls. ${types} classes/interfaces, ${ctors} constructors. ${Buffer.byteLength(text)} bytes.`
+    `${ref}: ${functions} emitted + ${hidden} deprecated/restricted + ${remaining.length} omitted = ${total} calls. ${types} types, ${ctors} constructors. ${bytes} bytes.`
   );
-});
+}

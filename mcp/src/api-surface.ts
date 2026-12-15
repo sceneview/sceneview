@@ -10,7 +10,7 @@ function slice(section: string, name: string): string | undefined {
   const [pkg, ...lines] = section.split("\n");
   const matches = (line: string) => {
     const symbol = line.match(
-      /\b(?:class|interface|typealias|fun) (?:<[^>]+> )?(?:\w+\.)?(\w+)/
+      /\b(?:class|interface|object|typealias|fun) (?:<[^>]+> )?(?:\w+\.)?(\w+)/
     )?.[1];
     return symbol === name;
   };
@@ -35,10 +35,14 @@ function slice(section: string, name: string): string | undefined {
 }
 
 export function getApiSurface(args?: Record<string, unknown>): ToolResult {
-  const name = args?.name;
-  const pkg = args?.package;
-  if ([name, pkg].some((v) => v !== undefined && (typeof v !== "string" || !v.trim()))) {
-    return { isError: true, content: [{ type: "text", text: "Use a nonempty name or package." }] };
+  const [name, pkg] = [args?.name, args?.package].map((value) =>
+    typeof value === "string" ? value.trim() || undefined : (value ?? undefined)
+  );
+  if ([name, pkg].some((v) => v !== undefined && typeof v !== "string")) {
+    return {
+      isError: true,
+      content: [{ type: "text", text: "Use strings for name and package." }],
+    };
   }
   if (!name && !pkg) return { content: [{ type: "text", text: API_SURFACE }] };
   const [header, ...sections] = API_SURFACE.trimEnd().split("\n\n");

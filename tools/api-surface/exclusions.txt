@@ -22,13 +22,8 @@ ar.ARCoreAvailabilityOverlayKt.ARCoreAvailabilityOverlay/4
 ar.ARHapticFeedbackKt.ARHapticFeedback/3
 ar.ArGuidanceKt.rememberArGuidanceState/3
 ar.ArGuidanceKt.rememberArGuidanceState/5
-ar.AutoPlacementSceneKt.AutoPlacementModel/8
-ar.AutoPlacementSceneKt.AutoPlacementModel/8
 ar.AutoPlacementSceneKt.AutoPlacementNode/7
 ar.AutoPlacementSceneKt.AutoPlacementNode/6
-ar.AutoPlacementSceneKt.AutoPlacementScene/17
-ar.AutoPlacementSceneKt.AutoPlacementScene/16
-ar.AutoPlacementSceneKt.rememberAutoPlacementState/0
 ar.HostLifecycleKt.rememberHostLifecycle/0
 ar.PlacementReticleVisualKt.PlacementReticleVisual/6
 ar.PlaneDiscoveryGuideKt.PlaneDiscoveryGuide/13
@@ -37,6 +32,17 @@ ar.PlaneDiscoveryGuideKt.PlaneDiscoveryHelpCard/2
 ar.PlaneDiscoveryGuideKt.rememberPlaneDiscoveryGuideState/1
 ar.PlaneDiscoveryHandHintKt.PlaneDiscoveryHandHint/3
 ar.WallPlacementKt.WallPlacementScene/12
+
+# Geospatial geometry and anchors, depth meshes and point clouds give way to automatic placement.
+ar.ARSceneScope.StreetscapeGeometryNode/8
+ar.ARSceneScope.SceneMeshNode/9
+ar.ARSceneScope.TerrainAnchorNode/3
+ar.ARSceneScope.RooftopAnchorNode/3
+ar.ARSceneScope.rememberDepthMesh/6
+ar.ARSceneScope.DepthMeshNode/3
+ar.ARSceneScope.rememberDepthCollider/4
+ar.ARSceneScope.rememberPointCloud/5
+ar.ARSceneScope.PointCloudNode/3
 
 # Specialized AR integrations, recording and XR exceed the context budget.
 ar.arcore.GeospatialKt.rememberCameraGeospatialPose/1
@@ -52,6 +58,13 @@ ar.recording.ARRecorderKt.rememberARRecorder/0
 ar.rerun.RememberRerunBridgeKt.rememberRerunBridge/4
 ar.xr.XrFaceNodeKt.XrFaceNode/6
 ar.xr.XrHandNodeKt.XrHandNode/6
+
+# Specialized geometry, splats, reflection probes and physics give way to loader calls.
+SceneScope.TubeNode/13
+SceneScope.MeshNode/7
+SceneScope.SplatNode/9
+SceneScope.ReflectionProbeNode/6
+SceneScope.PhysicsNode/5
 
 # Prefer scene scope members over independent effects, media, animation and utility APIs within 40 KiB.
 CinematicHeroKt.CinematicHero/8
@@ -69,8 +82,6 @@ audio.SpatialAudioNodeKt.SpatialAudioNode/10
 camera.CameraPathPlayerKt.rememberCameraPathPlayer/2
 camera.CinematicCameraManipulatorKt.rememberCinematicCameraManipulator/2
 capture.SceneRecorderKt.rememberSceneRecorder/1
-environment.EnvironmentPresetsKt.rememberHDREnvironment/3
-environment.EnvironmentPresetsKt.rememberKTXEnvironment/3
 gesture.NodeEditingFeedbackStateKt.rememberNodeEditingFeedback/1
 gesture.NodeEditingOverlayKt.NodeEditingOverlay/5
 haptic.SceneViewHapticKt.rememberHapticFeedback/0

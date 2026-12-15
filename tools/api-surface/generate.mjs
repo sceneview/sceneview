@@ -3,16 +3,19 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { latestTag, readSource, root } from "./source.mjs";
-import { key, parseDumps } from "./dump.mjs";
+import { isExtraCall, key, parseDumps } from "./dump.mjs";
 
 export const output = join(root, "api-surface", "sceneview-api.kt");
 const types = new Set(
   `SceneScope ARSceneScope NodeScope SurfaceType PlacementReticleStyle FrameRatePolicy RenderQuality FitMode ModelUnit
+AutoPlacementState AutoPlacementResult PlacementSurface PlacementSize
 Position Position2 Size Direction Rotation Scale Color ModelInstance ModelLoadState
-Node ModelNode CameraNode AnchorNode ARCameraNode`.split(/\s+/)
+Node ModelNode CameraNode AnchorNode ARCameraNode
+io.github.sceneview.loaders.MaterialLoader io.github.sceneview.loaders.EnvironmentLoader`.split(/\s+/)
 );
 const calls = new Set(
-  `SceneView ARSceneView PlacementScene rememberEngine rememberModelInstance rememberModelLoadState
+  `SceneView ARSceneView PlacementScene AutoPlacementScene AutoPlacementModel rememberAutoPlacementState
+rememberHDREnvironment rememberKTXEnvironment rememberEngine rememberModelInstance rememberModelLoadState
 rememberModelLoader rememberEnvironment rememberMaterialLoader rememberEnvironmentLoader rememberView rememberARView
 rememberARCameraNode rememberARCameraStream rememberAREnvironment rememberCameraNode rememberMainLightNode
 rememberCameraManipulator rememberOnGestureListener rememberNode rememberRenderInvalidator
@@ -21,29 +24,57 @@ rememberRenderer rememberScene rememberCollisionSystem rememberFillLightNode rem
   )
 );
 
+export const exclusions = readFileSync(new URL("exclusions.txt", import.meta.url), "utf8")
+  .split("\n")
+  .filter((line) => line && !line.startsWith("#"))
+  .map((line) => "io.github.sceneview." + line);
+
+const primitives = {
+  B: "Byte",
+  C: "Char",
+  D: "Double",
+  F: "Float",
+  I: "Int",
+  J: "Long",
+  S: "Short",
+  Z: "Boolean",
+};
+
+export function kotlinReturn(descriptor) {
+  if (descriptor === "V") return "Unit";
+  if (Object.hasOwn(primitives, descriptor)) return primitives[descriptor];
+  if (descriptor.startsWith("[")) {
+    const element = descriptor.slice(1);
+    if (Object.hasOwn(primitives, element)) return primitives[element] + "Array";
+    const type = kotlinReturn(element);
+    return type && "Array<" + type + ">";
+  }
+  return descriptor.match(/^L(.+);$/)?.[1].split("/").pop().replaceAll("$", ".");
+}
+
 function select(source) {
   const { methods } = parseDumps(source.dumps);
   const items = [];
   for (const x of source.items) {
     if (x.hidden) continue;
-    if (x.parent && !["FrameRatePolicy", "ModelLoadState"].includes(x.parent.split(".").pop()))
-      continue;
     if (x.kind === "fun") {
-      if (!calls.has(x.name) && !x.owner.endsWith("SceneScope")) continue;
+      if (!calls.has(x.name) && !x.owner.endsWith("SceneScope") && !isExtraCall(x.owner, x.name))
+        continue;
+      if (exclusions.includes(key(x))) continue;
       // The inline reified overload has no JVM ABI entry to verify.
       if (x.attrs.includes("inline") && x.name === "rememberNode") continue;
       const method = methods.find((m) => key(m) === key(x) && !m.synthetic);
       if (!method) throw Error("Missing JVM signature: " + key(x));
       if (x.inferred && method.returns !== "V") {
-        const type = method.returns
-          .match(/^L(.+);$/)?.[1]
-          ?.split("/")
-          .pop()
-          .replaceAll("$", ".");
-        if (!type) throw Error("Check inferred return: " + key(x));
-        x.signature += ":" + type;
+        const type = kotlinReturn(method.returns);
+        if (type) x.signature += ":" + type;
+        else console.warn("Unknown inferred return:", key(x), method.returns);
       }
-    } else if (!types.has((x.parent ?? x.owner).split(".").pop())) continue;
+    } else {
+      const owner = x.parent ?? x.owner;
+      // Use qualified names for loaders to avoid the same-named rendering interfaces.
+      if (!types.has(owner) && !types.has(owner.split(".").pop())) continue;
+    }
     items.push(x);
   }
   return items;
@@ -57,6 +88,8 @@ function section(pkg, items) {
     // import. Lowercase extensions such as 0.dp still need their imports.
     const words = new Set(x.signature.match(/(?<!\.)\b\w+|(?<=\.)[a-z]\w*/g));
     for (const path of x.imports) {
+      // The header explains the SDK's node class aliases once for all scopes.
+      if (/^io\.github\.sceneview\.(ar\.)?node\.\w*Node( as \w+Impl)?$/.test(path)) continue;
       if (words.has(path.split(/[. ]/).pop())) imports.add(path);
     }
     if (x.member) continue;
@@ -74,10 +107,12 @@ export function generate(ref, version) {
   const items = select(source);
   const packages = [...new Set(items.map((x) => x.pkg))].sort();
   const header = [
-    "// SceneView v" + (version ?? source.version) + " | Kotlin/API source commit " + source.sha,
+    "// SceneView v" + (version ?? source.version),
     "// Generated by node tools/api-surface/generate.mjs — do not edit.",
     "// Android excerpts by package. Bodies omitted. Defaults may reference SDK internals.",
-    "// Use SceneView { ModelNode(...) } or ARSceneView { AnchorNode(...) }. No node class import for scope members.",
+    "// Use SceneView { ModelNode(...) } or ARSceneView { AnchorNode(...) }. Do not import node classes for scope calls.",
+    "// Types only: XxxNodeImpl = io.github.sceneview.node.XxxNode (io.github.sceneview.ar.node.XxxNode for AR nodes).",
+    "// Import top-level functions and extensions such as io.github.sceneview.ar.AutoPlacementModel.",
   ].join("\n");
   // ARCore and SceneView both define HitResult. Keep their source imports
   // in separate excerpts so neither can resolve to the wrong class.

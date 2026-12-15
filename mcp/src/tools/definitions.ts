@@ -67,12 +67,12 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       type: "object",
       properties: {
         name: {
-          type: "string",
+          type: ["string", "null"],
           description:
             "Exact declaration name, e.g. ModelNode or rememberModelInstance. Returns all overloads.",
         },
         package: {
-          type: "string",
+          type: ["string", "null"],
           description: "Exact Kotlin package, e.g. io.github.sceneview for SceneScope members.",
         },
       },

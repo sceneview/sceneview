@@ -168,8 +168,27 @@ describe("get_api_surface", () => {
     expect(scene.content[0].text).not.toContain("import com.google.ar.core.HitResult");
   });
 
+  it("keeps loader members and placement variants inside their declaring types", async () => {
+    const color = await dispatchTool("get_api_surface", { name: "createColorInstance" });
+    expect(color.content[0].text).toContain("class MaterialLoader(");
+    expect(color.content[0].text.match(/fun createColorInstance\(/g)).toHaveLength(3);
+    const size = await dispatchTool("get_api_surface", { name: "RealWorld" });
+    expect(size.content[0].text).toContain("sealed interface PlacementSize {");
+    expect(size.content[0].text).toContain("data object RealWorld : PlacementSize");
+  });
+
+  it.each([null, "", " "])("treats a blank filter (%s) as omitted", async (name) => {
+    const pkg = "io.github.sceneview.ar";
+    expect(await dispatchTool("get_api_surface", { name, package: pkg })).toEqual(
+      await dispatchTool("get_api_surface", { package: pkg })
+    );
+    expect(await dispatchTool("get_api_surface", { name })).toEqual(
+      await dispatchTool("get_api_surface", {})
+    );
+  });
+
   it("reports invalid or absent matches without falling back to the full file", async () => {
-    for (const name of ["rememberNodes", "Scene", ".*", "", 0]) {
+    for (const name of ["rememberNodes", "Scene", ".*", 0, false]) {
       expect((await dispatchTool("get_api_surface", { name })).isError).toBe(true);
     }
   });

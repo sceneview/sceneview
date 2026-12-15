@@ -1,8 +1,15 @@
 // Bundle the checked-in snapshot, even in shallow checkouts without SDK tags.
 // Keep release-time extraction out of npm install, build and pack.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 
-const source = new URL("../../api-surface/sceneview-api.kt", import.meta.url);
+const candidates = [
+  process.env.SCENEVIEW_API_SURFACE,
+  new URL("../../api-surface/sceneview-api.kt", import.meta.url),
+  new URL("../api-surface/sceneview-api.kt", import.meta.url),
+  new URL("../sceneview-api.kt", import.meta.url),
+].filter(Boolean);
+const source = candidates.find((path) => existsSync(path));
+if (!source) throw new Error(`Missing SceneView API surface. Tried ${candidates.join(", ")}`);
 const out = new URL("../src/generated/", import.meta.url);
 mkdirSync(out, { recursive: true });
 writeFileSync(

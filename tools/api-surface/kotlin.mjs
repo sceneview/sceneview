@@ -1,3 +1,5 @@
+import { isExtraCall } from "./dump.mjs";
+
 // Lex first. Quoted tokens are opaque, including nested strings in ${...}.
 // Skip other scopes by jumping over paired delimiters, never by indentation.
 function lex(source) {
@@ -159,7 +161,7 @@ export function declarations(source, file) {
     if (t[i - 1] === "JvmName") flags.push("jvm=" + t[i + 1].slice(1, -1));
     return t[i] === "(" ? next(i) : i;
   }
-  function visit(start, end, parent) {
+  function visit(start, end, parent, sealed = false) {
     let flags = [];
     for (let i = start; i < end; ) {
       const first = i,
@@ -168,7 +170,7 @@ export function declarations(source, file) {
         i = annotation(i, flags);
         continue;
       }
-      if (modifiers.has(kind)) {
+      if (modifiers.has(kind) || (kind === "fun" && t[i + 1] === "interface")) {
         flags.push(kind);
         i++;
         continue;
@@ -176,7 +178,7 @@ export function declarations(source, file) {
       const attrs = flags;
       flags = [];
       const common = { pkg, imports, file, kind, attrs, hidden: attrs.find((x) => hidden.test(x)) };
-      if ((kind === "fun" && t[i + 1] !== "interface") || (kind === "constructor" && parent)) {
+      if (kind === "fun" || (kind === "constructor" && parent)) {
         const ctor = kind === "constructor";
         let open = angles(i + 1);
         while (open < end && !["(", "{", "=", ";"].includes(t[open])) open = angles(open + 1);
@@ -196,7 +198,13 @@ export function declarations(source, file) {
           )
             i = angles(next(i));
         }
-        if (ctor || attrs.includes("@Composable") || name.startsWith("remember")) {
+        const owner = parent ?? pkg + "." + facade;
+        if (
+          ctor ||
+          attrs.includes("@Composable") ||
+          name.startsWith("remember") ||
+          isExtraCall(owner, name)
+        ) {
           const args = params(open);
           const prefix = attrs
             .filter(
@@ -214,7 +222,7 @@ export function declarations(source, file) {
             name,
             jvm: attrs.find((x) => x.startsWith("jvm="))?.slice(4),
             inferred: t[next(open)] === "=",
-            owner: parent ?? pkg + "." + facade,
+            owner,
             member: !!parent,
             signature,
             arity: args.length + Number(receiver),
@@ -223,8 +231,8 @@ export function declarations(source, file) {
         continue;
       }
       if (
-        (parent && !attrs.includes("data")) ||
-        !["class", "interface", "typealias"].includes(kind) ||
+        (parent && !sealed) ||
+        !["class", "interface", "typealias", "object"].includes(kind) ||
         t[i - 1] === "::" ||
         !/^\w/.test(t[i + 1])
       ) {
@@ -240,7 +248,7 @@ export function declarations(source, file) {
         continue;
       }
       const prefix = attrs
-        .filter((x) => ["data", "enum", "sealed", "open", "abstract"].includes(x))
+        .filter((x) => ["data", "enum", "sealed", "open", "abstract", "fun"].includes(x))
         .join(" ");
       let signature = (prefix ? prefix + " " : "") + format(first, i);
       const ctorFlags = [];
@@ -263,7 +271,11 @@ export function declarations(source, file) {
         i = next(i);
       }
       if (t[i] === ":") {
-        if (name.endsWith("Scope") || parent) signature += " : " + t[i + 1];
+        // Keep the first type, including qualifiers and type arguments, without
+        // its constructor invocation or additional implemented interfaces.
+        let last = angles(i + 2);
+        while (t[last] === ".") last = angles(last + 2);
+        signature += " : " + format(i + 1, last);
         i++;
         while (
           i < end &&
@@ -276,11 +288,13 @@ export function declarations(source, file) {
         if (attrs.includes("enum")) {
           const entries = [];
           for (let j = i + 1; j < pairs.get(i) && t[j] !== ";"; j = next(j)) {
-            if ((j === i + 1 || t[j - 1] === ",") && /^\w/.test(t[j])) entries.push(t[j]);
+            if (j !== i + 1 && t[j - 1] !== ",") continue;
+            while (t[j] === "@") j = annotation(j, []);
+            if (/^\w/.test(t[j])) entries.push(t[j]);
           }
           signature += " { " + entries.join(", ") + " }";
         }
-        if (!common.hidden && !parent) visit(i + 1, pairs.get(i), owner);
+        if (!common.hidden && !parent) visit(i + 1, pairs.get(i), owner, attrs.includes("sealed"));
         i = next(i);
       }
       result.push({

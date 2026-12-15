@@ -25,9 +25,6 @@ export function readSource(ref) {
     "sceneview-core/src/androidMain/*.kt",
     ...["sceneview", "arsceneview", "sceneview-core"].map((m) => m + "/api/" + m + ".api"),
   ];
-  // The tag is created AFTER the release commit. Record the last change
-  // to the inputs so the bump PR can reproduce the future tag byte for byte.
-  const sha = git("log", "-1", "--format=%H", rev, "--", ...paths);
   const version = git("show", rev + ":gradle.properties").match(/^VERSION_NAME=(.+)$/m)[1];
   const files = git(
     "ls-tree",
@@ -69,5 +66,5 @@ export function readSource(ref) {
     }
   }
   if (dumps.length !== 3) throw Error("Expected three JVM API dumps at " + ref);
-  return { sha, version, items, dumps };
+  return { version, items, dumps };
 }
