@@ -41,27 +41,31 @@ class MeshyVoyageTest {
         assertFalse(MeshyVoyage.canEnterAr(MeshyVoyage.act(MeshyVoyage.AR_START), orbitReady = true))
     }
 
-    @Test
-    fun `floor guidance asks for slow movement until the camera can accept a tap`() {
-        fun status(granted: Boolean = true, unavailable: Boolean = false, ready: Boolean = true) =
-            MeshyVoyage.statusRes(MeshyVoyage.Act.Floor, placed = false, granted, unavailable, ready)
+    private fun status(
+        act: MeshyVoyage.Act = MeshyVoyage.Act.Floor, placed: Boolean = false,
+        granted: Boolean = true, unavailable: Boolean = false,
+        floorSceneReady: Boolean = true, placementReady: Boolean = false,
+    ) = MeshyVoyage.statusRes(act, placed, granted, unavailable, floorSceneReady, placementReady)
 
-        assertNull(status(granted = false))
-        assertNull(status(unavailable = true))
-        assertNull(status(granted = false, ready = false))
-        assertNull(status(unavailable = true, ready = false))
-        assertEquals(R.string.demo_meshy_voyage_move_slowly, status(ready = false))
-        assertEquals(R.string.demo_meshy_voyage_find_floor, status())
+    @Test
+    fun `floor guidance waits for the camera before asking for movement or a tap`() {
+        assertNull(status(floorSceneReady = false))
+        assertNull(status(floorSceneReady = false, placementReady = true))
+        assertEquals(R.string.demo_meshy_voyage_move_slowly, status(placementReady = false))
+        assertEquals(R.string.demo_meshy_voyage_find_floor, status(placementReady = true))
     }
 
     @Test
     fun `recovery takes priority over floor status without hiding the orbit or warp`() {
         for (act in listOf(MeshyVoyage.Act.Orbit, MeshyVoyage.Act.Warp)) {
-            assertEquals(act.titleRes, MeshyVoyage.statusRes(act, false, false, true, false))
+            assertEquals(act.titleRes, status(act, granted = false, unavailable = true, floorSceneReady = false))
         }
-        val floor = MeshyVoyage.Act.Floor
-        assertEquals(floor.titleRes, MeshyVoyage.statusRes(floor, true, true, false, false))
-        assertNull(MeshyVoyage.statusRes(floor, true, true, true, false))
+        for (ready in listOf(false, true)) {
+            assertNull(status(granted = false, placementReady = ready))
+            assertNull(status(unavailable = true, placementReady = ready))
+        }
+        assertEquals(MeshyVoyage.Act.Floor.titleRes, status(placed = true))
+        assertNull(status(placed = true, unavailable = true))
     }
 
     @Test

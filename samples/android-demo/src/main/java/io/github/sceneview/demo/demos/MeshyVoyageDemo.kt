@@ -272,7 +272,8 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
     }
 
     val status = MeshyVoyage.statusRes(
-        act, placed, permission.granted, floorUnavailable, placementReady && floorFrame.sceneReady.value,
+        act, placed, permission.granted, floorUnavailable,
+        floorSceneReady = floorFrame.sceneReady.value, placementReady = placementReady,
     )
     val canEnterAr = MeshyVoyage.canEnterAr(act, orbitReady)
     DemoScaffold(
