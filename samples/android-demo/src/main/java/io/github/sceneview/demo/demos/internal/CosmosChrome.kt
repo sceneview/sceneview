@@ -39,6 +39,10 @@ internal object CosmosChrome {
      */
     fun pickChangesScene(target: CosmosScene, current: CosmosScene): Boolean = target != current
 
+    /** Keep Pause available during the idle delay before autoplay resumes. */
+    fun showAutoplayPause(autoplayEnabled: Boolean, animating: Boolean, motionEnabled: Boolean): Boolean =
+        autoplayEnabled && animating && motionEnabled
+
     @StringRes
     fun label(stop: CosmosStop): Int = when (stop.scene) {
         CosmosScene.Galaxy -> R.string.demo_cosmos_galaxy
@@ -79,7 +83,7 @@ internal object CosmosChrome {
 
 /** One segment of the scene switch: a scene, and for the Star scene which of its two views. */
 internal data class CosmosStop(val scene: CosmosScene, val spacetime: Boolean = false) {
-    /** Used first for the loaded resources, then for the nodes that draw the opening frame. */
-    fun openingReady(starReady: Boolean, sheetReady: Boolean): Boolean =
-        scene != CosmosScene.Star || (starReady && (!spacetime || sheetReady))
+    /** Once the scene changes, the opening scene's resources and nodes may never appear. */
+    fun openingReady(current: CosmosScene, starReady: Boolean, sheetReady: Boolean): Boolean =
+        current != scene || scene != CosmosScene.Star || (starReady && (!spacetime || sheetReady))
 }

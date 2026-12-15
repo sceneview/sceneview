@@ -23,13 +23,21 @@ class CosmosChromeTest {
     fun `Star waits for its system and only Spacetime also waits for the sheet`() {
         val star = CosmosStop(CosmosScene.Star)
         val spacetime = star.copy(spacetime = true)
-        assertTrue(CosmosStop(CosmosScene.Galaxy).openingReady(starReady = false, sheetReady = false))
-        assertFalse(star.openingReady(starReady = false, sheetReady = false))
-        assertFalse(star.openingReady(starReady = false, sheetReady = true))
-        assertTrue(star.openingReady(starReady = true, sheetReady = false))
-        assertFalse(spacetime.openingReady(starReady = false, sheetReady = true))
-        assertFalse(spacetime.openingReady(starReady = true, sheetReady = false))
-        assertTrue(spacetime.openingReady(starReady = true, sheetReady = true))
+        val galaxy = CosmosStop(CosmosScene.Galaxy)
+        assertTrue(galaxy.openingReady(galaxy.scene, starReady = false, sheetReady = false))
+        assertFalse(star.openingReady(star.scene, starReady = false, sheetReady = false))
+        assertFalse(star.openingReady(star.scene, starReady = false, sheetReady = true))
+        assertTrue(star.openingReady(star.scene, starReady = true, sheetReady = false))
+        assertFalse(spacetime.openingReady(spacetime.scene, starReady = false, sheetReady = true))
+        assertFalse(spacetime.openingReady(spacetime.scene, starReady = true, sheetReady = false))
+        assertTrue(spacetime.openingReady(spacetime.scene, starReady = true, sheetReady = true))
+    }
+
+    @Test
+    fun `switching to Galaxy before the first frame stops waiting for Star`() {
+        val initial = CosmosStop(CosmosScene.Star)
+        assertFalse(initial.openingReady(CosmosScene.Star, starReady = false, sheetReady = false))
+        assertTrue(initial.openingReady(CosmosScene.Galaxy, starReady = false, sheetReady = false))
     }
 
     @Test
@@ -39,6 +47,8 @@ class CosmosChromeTest {
             null to galaxy,
             "starlight" to CosmosStop(CosmosScene.Star),
             "spacetime" to CosmosStop(CosmosScene.Star, spacetime = true),
+            "0" to CosmosStop(CosmosScene.Star),
+            "1" to CosmosStop(CosmosScene.Star, spacetime = true),
             "-1" to galaxy,
             "2" to galaxy,
         )) {
@@ -49,6 +59,14 @@ class CosmosChromeTest {
             assertNull("tab must be consumed", DemoSettings.initialTab)
             assertEquals("subsequent launch", galaxy, initialCosmosStop())
         }
+    }
+
+    @Test
+    fun `Pause requires autoplay, animation and motion even during the idle delay`() {
+        assertTrue(CosmosChrome.showAutoplayPause(autoplayEnabled = true, animating = true, motionEnabled = true))
+        assertFalse(CosmosChrome.showAutoplayPause(autoplayEnabled = false, animating = true, motionEnabled = true))
+        assertFalse(CosmosChrome.showAutoplayPause(autoplayEnabled = true, animating = false, motionEnabled = true))
+        assertFalse(CosmosChrome.showAutoplayPause(autoplayEnabled = true, animating = true, motionEnabled = false))
     }
 
     @Test

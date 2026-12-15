@@ -397,6 +397,7 @@ fun CosmosDemo(onBack: () -> Unit) {
     }
     // Both Star links need the system meshes. Spacetime also needs the sheet and its material.
     val openingLoaded = initial.openingReady(
+        current = scene,
         starReady = meshes[CosmosScene.Star] != null,
         sheetReady = sheetMesh != null && fabric != null,
     )
@@ -420,7 +421,7 @@ fun CosmosDemo(onBack: () -> Unit) {
         },
         // The dock holds Autoplay, Time Warp, Recenter, and Settings.
         dock = listOf(
-            if (voyage.autoplayEnabled && animating && motionEnabled) {
+            if (CosmosChrome.showAutoplayPause(voyage.autoplayEnabled, animating, motionEnabled)) {
                 DockItem(
                     icon = Icons.Filled.Pause,
                     label = stringResource(R.string.demo_cosmos_autoplay_pause),
@@ -776,6 +777,7 @@ fun CosmosDemo(onBack: () -> Unit) {
                 // Frames queued before the opening nodes exist only show the background.
                 // Frozen Spacetime opens with the sheet visible, animated Spacetime flies into it.
                 val openingDrawn = firstFrame.rendered.value || initial.openingReady(
+                    current = current,
                     starReady = starNode[0] != null && planetNode[0] != null,
                     sheetReady = sheetNode[0]?.let { !frozen || it.isVisible } == true,
                 )
