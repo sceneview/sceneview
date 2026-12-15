@@ -15,14 +15,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.minus
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -60,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,6 +71,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -89,6 +91,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -102,6 +106,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.rememberListedDemos
@@ -136,6 +142,7 @@ import io.github.sceneview.demo.telemetry.logOutboundLink
 import io.github.sceneview.demo.feedback.FeedbackOpenRequest
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.LocalMotionEnabled
+import io.github.sceneview.demo.theme.motionTween
 import io.github.sceneview.demo.ui.explore.ExploreTabScreen
 import io.github.sceneview.demo.whatsnew.rememberReturningSheetState
 import io.github.sceneview.demo.ui.home.HomeScreen
@@ -180,7 +187,6 @@ internal fun RootScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(SamplesFilter.All) }
     var page by rememberSaveable { mutableStateOf(HomePage.Catalogue) }
-    val homeVisible = selectedTab == RootTab.Home
     val homeChrome = remember { HomeChromeState() }
     val listedDemos = rememberListedDemos()
     val homeCatalogue = remember(listedDemos) { homeDemoCatalogue(listedDemos) }
@@ -322,6 +328,13 @@ internal fun RootScreen(
         }
     }
     val rootTransition = rememberTransition(rootState, label = "root-tab")
+    // Retargeting Home → Samples → About promotes Samples to currentState mid-slide.
+    // Keep an exposed Home until the page settles, without waking it for other tab changes.
+    var wasHomeVisible by remember { mutableStateOf(false) }
+    val homeVisible = selectedTab == RootTab.Home ||
+        rootState.targetState.first == RootTab.Home || rootState.currentState.first == RootTab.Home ||
+        (wasHomeVisible && rootState.currentState != rootState.targetState)
+    SideEffect { wasHomeVisible = homeVisible }
 
     // A support prompt may follow a value moment, outside AR browsing and other sheets.
     // Nor in a session where the team card or the notification pre-prompt already asked: one ask
@@ -355,7 +368,7 @@ internal fun RootScreen(
             snap()
         }
     }
-    // Cross-fade pages above the parked scene, including the gallery above Samples.
+    val pageSlide = motionTween<IntOffset>(SceneViewTokens.Duration.shortMillis)
     val galleryFadeSpec = remember(motionEnabled) {
         if (motionEnabled) {
             tween<Float>(
@@ -439,11 +452,9 @@ internal fun RootScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(
-                    start = padding.calculateStartPadding(layoutDirection),
-                    end = padding.calculateEndPadding(layoutDirection),
-                    bottom = padding.calculateBottomPadding(),
-                ),
+                // Scaffold updates the rail height during measure, even on the first seek.
+                .padding(padding - PaddingValues(top = statusBand))
+                .clipToBounds(),
         ) {
             // Hidden tabs keep the same scene mounted. HomeScene uses `visible` to park
             // its lifecycle at CREATED, pausing rendering without disposing the viewer.
@@ -460,21 +471,21 @@ internal fun RootScreen(
             // Each tab (and the gallery) keeps its saved state here instead, for as long
             // as the tab host lives, process death included.
             val screenStates = rememberSaveableStateHolder()
+            val pageEdge = if (layoutDirection == LayoutDirection.Ltr) 1 else -1
             rootTransition.AnimatedContent(
                 transitionSpec = {
-                    if (initialState.first == targetState.first ||
-                        initialState.first == RootTab.Home ||
-                        targetState.first == RootTab.Home) {
-                        // Home ↔ tabs and Samples ↔ gallery: cross-fade.
+                    if (homeVisible || initialState.first == RootTab.Home || targetState.first == RootTab.Home) {
+                        // Slide Samples or About as an opaque page over the live scene.
+                        // Fading the page would blend its text with the model.
+                        slideInHorizontally(pageSlide) { it * pageEdge } togetherWith
+                            slideOutHorizontally(pageSlide) { it * pageEdge } using null
+                    } else if (initialState.first == targetState.first) {
+                        // Cross-fade between Samples and its gallery.
                         fadeIn(galleryFadeSpec) togetherWith
                             fadeOut(galleryFadeSpec) using SizeTransform(clip = false)
                     } else {
-                        // Material fade-through: the outgoing surface leaves before the
-                        // incoming one arrives, both shrinking a touch towards the page.
-                        // Not a shared axis — these are peers, and a sideways slide would
-                        // claim a direction the bottom bar does not have. Nothing overlaps
-                        // at full opacity, so one tab is never seen through the
-                        // catalogue on its way in.
+                        // Samples and About keep the Material fade-through with a slight
+                        // scale change as one page replaces the other.
                         (
                             fadeIn(tabEnterSpec) +
                                 scaleIn(tabEnterSpec, initialScale = TAB_FADE_THROUGH_SCALE)
