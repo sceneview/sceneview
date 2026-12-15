@@ -103,6 +103,7 @@ import io.github.sceneview.demo.AssetSourceState
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.FIRST_FRAME_SCRIM_TIMEOUT_MS
 import io.github.sceneview.demo.demos.internal.Presented
+import io.github.sceneview.demo.demos.internal.ReleaseRetiredStudioResources
 import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.LocalDemoFullScreen
 import io.github.sceneview.demo.LocalDemoSceneCover
@@ -1048,7 +1049,10 @@ private fun SingleModelSection(
     // superseded result when the user taps through the list quickly.
     val fallbackEnvironment = rememberEnvironment(environmentLoader)
     var lightingFailed by remember(requestedEnvironment.assetPath, showEnvironment) { mutableStateOf(false) }
-    val lighting = rememberViewerLighting(environmentLoader, requestedEnvironment.assetPath, showEnvironment) {
+    val retiredLighting = remember(environmentLoader) { mutableListOf<Environment>() }
+    val lighting = rememberViewerLighting(
+        environmentLoader, requestedEnvironment.assetPath, showEnvironment, retiredLighting,
+    ) {
         lightingFailed = true
     }
     val loadedEnvironment = lighting?.resource
@@ -1808,6 +1812,8 @@ private fun SingleModelSection(
                         )
                     }
                 }
+                // Only this BoxWithConstraints subcomposition has applied SceneView's new HDR.
+                ReleaseRetiredViewerLighting(loadedEnvironment, retiredLighting, environmentLoader::destroyEnvironment)
                 if (homeState != null) {
                     io.github.sceneview.demo.ui.home.HomeScenePoster(
                         presented = homeStagePresented.value && homeCapture?.hasPresentedFrame == true,
@@ -1844,12 +1850,14 @@ private fun SingleModelSection(
                 ?.let { ModelThumbnails.resourceFor(it.thumbnailName) }
             if (homeError) {
                 ViewerLoadError(
+                    testTag = ModelViewerTestTags.HOME_STALLED,
                     title = stringResource(R.string.viewer_home_failed),
                     message = stringResource(R.string.demo_loading_stalled_body),
                     onRetry = onRetryHome,
                 )
             } else if (fileRejected) {
                 ViewerLoadError(
+                    testTag = ModelViewerTestTags.FILE_REJECTED,
                     title = stringResource(R.string.viewer_file_failed),
                     message = stringResource(R.string.viewer_file_failed_body),
                     onRetry = { fileAttempt++ },
@@ -2194,10 +2202,10 @@ private fun rememberViewerLighting(
     loader: io.github.sceneview.loaders.EnvironmentLoader,
     path: String,
     skybox: Boolean,
+    retired: MutableList<Environment>,
     onFailure: () -> Unit,
 ): Presented<Environment>? {
     var current by remember(loader) { mutableStateOf<Presented<Environment>?>(null) }
-    val retired = remember(loader) { mutableListOf<Environment>() }
     LaunchedEffect(loader, path, skybox) {
         val loaded = try {
             loader.loadHDREnvironment(path, createSkybox = skybox)
@@ -2214,9 +2222,6 @@ private fun rememberViewerLighting(
             current = Presented(path, loaded)
         }
     }
-    LaunchedEffect(loader, current) {
-        releaseRetiredLighting(retired, awaitFrame = { withFrameNanos { } }, release = loader::destroyEnvironment)
-    }
     androidx.compose.runtime.DisposableEffect(loader) {
         onDispose {
             current?.resource?.let(loader::destroyEnvironment)
@@ -2226,20 +2231,17 @@ private fun rememberViewerLighting(
     return current
 }
 
-/**
- * SceneView binds the new skybox during BoxWithConstraints measurement, after the parent
- * applies its effects. As in the SDK, cross two frame boundaries before freeing the old one
- * (#4330). A newer swap can append to the queue before it cancels this effect.
- */
-internal suspend fun <T> releaseRetiredLighting(
+@Composable
+internal fun <T : Any> ReleaseRetiredViewerLighting(
+    current: T?,
     retired: MutableList<T>,
-    awaitFrame: suspend () -> Unit,
     release: (T) -> Unit,
 ) {
-    val count = retired.size
-    if (count == 0) return
-    repeat(2) { awaitFrame() }
-    repeat(count) { release(retired.removeAt(0)) }
+    // A faster load may have retired this very HDR between parent composition and measurement.
+    // In that case the next SceneView rebind owns the queue.
+    if (current != null && current !in retired) {
+        ReleaseRetiredStudioResources(current, retired, release)
+    }
 }
 
 /** Only ordinary streams may use a stand-in. A file owns the stage even during decoding. */
@@ -2250,15 +2252,24 @@ internal fun <T> viewerModelInstance(
     fallback: T?,
 ): T? = if (openedLocation == null) streamed ?: fallback else streamed.takeIf { streamedLocation == openedLocation }
 
+internal object ModelViewerTestTags {
+    const val HOME_STALLED = "viewer-home-stalled"
+    const val FILE_REJECTED = "viewer-file-rejected"
+}
+
 @Composable
 private fun BoxScope.ViewerLoadError(
+    testTag: String,
     title: String,
     message: String,
     onRetry: () -> Unit,
     onChooseModel: (() -> Unit)? = null,
 ) {
     Card(
-        modifier = Modifier.align(Alignment.Center).padding(SceneViewTokens.Space.lg),
+        modifier = Modifier
+            .align(Alignment.Center)
+            .padding(SceneViewTokens.Space.lg)
+            .testTag(testTag),
         shape = RoundedCornerShape(SceneViewTokens.Radius.lg),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {

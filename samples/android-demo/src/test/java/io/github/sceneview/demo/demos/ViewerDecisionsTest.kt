@@ -1,38 +1,9 @@
 package io.github.sceneview.demo.demos
 
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 
 class ViewerDecisionsTest {
-    @Test fun `a skybox survives the rebind and a later swap gets its own two frames`() = runTest {
-        val retired = mutableListOf("garden")
-        val events = mutableListOf<String>()
-        var bound = "garden"
-        var frame = 0
-        val release: (String) -> Unit = {
-            assertNotEquals(bound, it)
-            events += "release $it at $frame"
-        }
-        releaseRetiredLighting(retired, awaitFrame = {
-            frame++
-            if (frame == 1) {
-                bound = "studio"
-                events += "bind $bound"
-                retired += bound
-            }
-        }, release)
-        assertEquals(listOf("bind studio", "release garden at 2"), events)
-        assertEquals(listOf("studio"), retired)
-
-        releaseRetiredLighting(retired, awaitFrame = {
-            frame++
-            bound = "night"
-        }, release)
-        assertEquals("release studio at 4", events.last())
-        assertTrue(retired.isEmpty())
-    }
-
     @Test fun `a pending or rejected file has no stand-in even if the watch is ready`() {
         assertNull(viewerModelInstance("file", null, null, "watch"))
         assertNull(viewerModelInstance("file", "previous", "stale", "watch"))

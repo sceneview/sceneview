@@ -11,7 +11,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class ViewerWiringTest {
+class ViewerHomeTimeoutAndLightingTest {
     @Test fun `Home offers retry at 12 seconds and recovers on a late frame`() = runTest {
         var timedOut = false
         val timer = launch { timedOut = awaitHomeTimeout(visible = true, ready = false) }

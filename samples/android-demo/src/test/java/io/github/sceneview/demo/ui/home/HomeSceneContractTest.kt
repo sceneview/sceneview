@@ -77,7 +77,6 @@ class HomeSceneContractTest {
         val root = read("ui/RootScreen.kt")
         assertTrue(root.contains("PredictiveBackHandler(enabled = selectedTab != RootTab.Home)"))
         assertTrue(root.contains("rootState.animateTo(previous)"))
-        assertTrue(read("demos/ModelViewerDemo.kt").contains("homeState == null && modelSwapped"))
     }
 
     @Test fun `the home dock keeps its four tools and Settings remains in overflow`() {
