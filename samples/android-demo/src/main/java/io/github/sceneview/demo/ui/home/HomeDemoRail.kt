@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,8 +41,13 @@ import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.previewPainter
+import kotlin.math.ceil
 
-private val CardPadding = 10.dp
+private val RailInset = 14.dp
+private val CardSpacing = 10.dp
+private val CardPeek = 24.dp
+private val CardHeight = 84.dp
+private val CardPadding = 8.dp
 
 private val DemoEntry.railSubtitleRes: Int
     get() = when (id) {
@@ -53,7 +59,7 @@ private val DemoEntry.railSubtitleRes: Int
     }
 
 @Composable
-private fun railCardWidth(demos: List<DemoEntry>, moreLabel: String?): Dp {
+private fun railCardWidth(demos: List<DemoEntry>, moreLabel: String?, railWidthPx: Int): Dp {
     val measurer = rememberTextMeasurer(cacheSize = demos.size * 2 + 1)
     val titleStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
     val subtitleStyle = MaterialTheme.typography.labelSmall
@@ -66,7 +72,11 @@ private fun railCardWidth(demos: List<DemoEntry>, moreLabel: String?): Dp {
         )
     }
     return with(LocalDensity.current) {
-        (widest + 2 * CardPadding.roundToPx()).toDp().coerceIn(138.dp, 240.dp)
+        // The third card starts after two gaps. Round down only after reserving the full peek.
+        val available = railWidthPx - RailInset.roundToPx() -
+            2 * CardSpacing.roundToPx() - ceil(CardPeek.toPx()).toInt()
+        val preferred = (widest + 2 * CardPadding.roundToPx()).toDp().coerceIn(138.dp, 240.dp)
+        preferred.coerceAtMost((available / 2).coerceAtLeast(1).toDp())
     }
 }
 
@@ -86,7 +96,7 @@ internal fun HomeDemoRail(
     ) {
         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
         Row(
-            Modifier.fillMaxWidth().height(24.dp).padding(horizontal = 14.dp),
+            Modifier.fillMaxWidth().height(24.dp).padding(horizontal = RailInset),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -112,30 +122,31 @@ internal fun HomeDemoRail(
         val moreLabel = if (catalogue.moreCount > 0) {
             pluralStringResource(R.plurals.home_rail_more, catalogue.moreCount, catalogue.moreCount)
         } else null
-        val cardWidth = railCardWidth(catalogue.demos, moreLabel)
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 14.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.height(84.dp),
-        ) {
-            items(catalogue.demos, key = { it.id }) { demo ->
-                HomeDemoRailCard(demo, dark, cardWidth, onClick = { onDemoClick(demo.id) })
-            }
-            if (moreLabel != null) {
-                item(key = "more") {
-                    Box(
-                        Modifier.size(cardWidth, 84.dp).clip(RoundedCornerShape(14.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainer)
-                            .clickable(role = Role.Button, onClick = onSamples)
-                            .testTag("home-rail-more").padding(CardPadding),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        Text(
-                            moreLabel,
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
+        BoxWithConstraints(Modifier.fillMaxWidth().height(CardHeight)) {
+            val cardWidth = railCardWidth(catalogue.demos, moreLabel, constraints.maxWidth)
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = RailInset),
+                horizontalArrangement = Arrangement.spacedBy(CardSpacing),
+            ) {
+                items(catalogue.demos, key = { it.id }) { demo ->
+                    HomeDemoRailCard(demo, dark, cardWidth, onClick = { onDemoClick(demo.id) })
+                }
+                if (moreLabel != null) {
+                    item(key = "more") {
+                        Box(
+                            Modifier.size(cardWidth, CardHeight).clip(RoundedCornerShape(14.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .clickable(role = Role.Button, onClick = onSamples)
+                                .testTag("home-rail-more").padding(CardPadding),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            Text(
+                                moreLabel,
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                 }
             }
@@ -146,7 +157,7 @@ internal fun HomeDemoRail(
 @Composable
 private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, cardWidth: Dp, onClick: () -> Unit) {
     Box(
-        Modifier.size(cardWidth, 84.dp).clip(RoundedCornerShape(14.dp))
+        Modifier.size(cardWidth, CardHeight).clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag("home-rail-${demo.id}"),
@@ -163,15 +174,24 @@ private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, cardWidth: Dp, onCl
             )
             onDrawBehind { drawRect(gradient) }
         })
-        Column(Modifier.align(Alignment.BottomStart).padding(CardPadding)) {
+        val titleStyle = MaterialTheme.typography.labelMedium
+        val subtitleStyle = MaterialTheme.typography.labelSmall
+        val titleLines = with(LocalDensity.current) {
+            val threeLines = 2 * titleStyle.lineHeight.roundToPx() + subtitleStyle.lineHeight.roundToPx()
+            if (threeLines <= CardHeight.roundToPx() - CardPadding.roundToPx()) 2 else 1
+        }
+        Column(
+            Modifier.align(Alignment.BottomStart)
+                .padding(start = CardPadding, end = CardPadding, bottom = CardPadding),
+        ) {
             Text(
                 stringResource(demo.titleRes), color = Color.White,
-                style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
-                maxLines = 1, softWrap = false,
+                style = titleStyle, fontWeight = FontWeight.Bold,
+                maxLines = titleLines, overflow = TextOverflow.Ellipsis,
             )
             Text(
                 stringResource(demo.railSubtitleRes), color = Color.White,
-                style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = subtitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }

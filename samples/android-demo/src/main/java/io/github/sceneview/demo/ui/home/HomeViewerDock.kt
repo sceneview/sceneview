@@ -61,6 +61,8 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
         val buttonPadding = 12.dp
         val shortLabel = stringResource(R.string.demo_mode_ar)
         val toolGap = with(LocalDensity.current) { ceil(3.dp.toPx()).toInt().toDp() }
+        val singleRow = items.size.coerceAtLeast(1)
+        val twoRows = (singleRow + 1) / 2
         val (label, columns, minButtonWidth) = with(LocalDensity.current) {
             val widest = items.maxOfOrNull {
                 measurer.measure(it.caption, toolStyle, softWrap = false).size.width
@@ -75,10 +77,10 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
                 return columns * slot + buttonWidth <= usableWidth(columns)
             }
             val (text, count) = when {
-                fits(accent.label, 4) -> accent.label to 4
-                fits(shortLabel, 4) -> shortLabel to 4
-                fits(accent.label, 2) -> accent.label to 2
-                else -> shortLabel to 2
+                fits(accent.label, singleRow) -> accent.label to singleRow
+                fits(shortLabel, singleRow) -> shortLabel to singleRow
+                fits(accent.label, twoRows) -> accent.label to twoRows
+                else -> shortLabel to twoRows
             }
             // Round the button's equal share up so even the widest tool is no wider.
             val share = (usableWidth(count) + count) / (count + 1)
@@ -86,7 +88,9 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
         }
         GlassSurface(
             modifier = Modifier.fillMaxWidth().testTag(DemoScaffoldTestTags.DOCK),
-            shape = RoundedCornerShape(if (columns == 4) SceneViewTokens.Radius.full else 24.dp),
+            shape = RoundedCornerShape(
+                if (columns == singleRow) SceneViewTokens.Radius.full else SceneViewTokens.Radius.lg,
+            ),
         ) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = dockPadding),
@@ -98,6 +102,7 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
                             tools.forEach { item ->
                                 HomeDockTool(item, Modifier.weight(1f))
                             }
+                            if (tools.size < columns) Spacer(Modifier.weight(1f))
                         }
                     }
                 }
@@ -112,7 +117,7 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
                 ) {
                     Icon(accent.icon, contentDescription = null, modifier = Modifier.size(iconSize))
                     Spacer(Modifier.size(gap))
-                    Text(label, style = accentStyle, maxLines = 1, softWrap = false)
+                    Text(label, maxLines = 1, softWrap = false)
                 }
             }
         }

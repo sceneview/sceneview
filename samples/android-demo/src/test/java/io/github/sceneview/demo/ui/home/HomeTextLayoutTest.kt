@@ -130,25 +130,50 @@ class HomeTextLayoutTest {
     @Config(qualifiers = "en-w851dp-h393dp-land-notnight-440dpi")
     fun englishRailLabelsFitInLandscape() = checkRail()
 
-    private fun checkRail() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
+    @Test
+    fun frenchRailEllipsizesAtMaximumText() {
+        setRail { 2f }
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("rolling-balls")
+        val labels = rule.onNodeWithTag("home-rail-rolling-balls", useUnmergedTree = true)
+            .onChildren().filter(hasLayout).assertCountEquals(2)
+        for (index in 0..1) {
+            val layout = labels[index].textLayout()
+            assertEquals(1, layout.lineCount)
+            assertTrue("${layout.layoutInput.text} must end in an ellipsis", layout.isLineEllipsized(0))
+            assertTrue("The line must fit vertically", layout.getLineBottom(0) <= layout.size.height)
+        }
+    }
+
+    private val hasLayout = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+
+    private fun setRail(scale: () -> Float): HomeDemoCatalogue {
         val catalogue = homeDemoCatalogue(listedDemos(ALL_DEMOS, xrDevice = false))
-        var fontScale by mutableFloatStateOf(1f)
         rule.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, scale())) {
                 SceneViewDemoTheme(dynamicColor = false) {
                     HomeDemoRail(catalogue, onDemoClick = {}, onSamples = {})
                 }
             }
         }
-        val hasLayout = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+        return catalogue
+    }
+
+    private fun checkRail() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        var fontScale by mutableFloatStateOf(1f)
+        val catalogue = setRail { fontScale }
         for (scale in listOf(1f, 1.3f)) {
             rule.runOnIdle { fontScale = scale }
+            rule.onNode(hasScrollToIndexAction()).performScrollToKey(catalogue.demos.first().id)
+            val third = rule.onNodeWithTag("home-rail-${catalogue.demos[2].id}", useUnmergedTree = true)
+                .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+            assertTrue("At least 24 dp of the third card must be visible at $scale: $third",
+                third.width >= with(rule.density) { 24.dp.toPx() })
             val widths = catalogue.demos.map { demo ->
                 rule.onNode(hasScrollToIndexAction()).performScrollToKey(demo.id)
                 val card = rule.onNodeWithTag("home-rail-${demo.id}", useUnmergedTree = true)
                 val labels = card.onChildren().filter(hasLayout).assertCountEquals(2)
-                labels[0].assertTextEquals(context.getString(demo.titleRes)).assertTextFits()
+                labels[0].assertTextEquals(context.getString(demo.titleRes)).assertTextFits(maxLines = 2)
                 labels[1].assertTextFits()
                 card.fetchSemanticsNode().size.width
             }
@@ -160,10 +185,15 @@ class HomeTextLayoutTest {
         }
     }
 
-    private fun SemanticsNodeInteraction.assertTextFits() = assertIsDisplayed().apply {
+    private fun SemanticsNodeInteraction.textLayout(): TextLayoutResult {
         val layouts = mutableListOf<TextLayoutResult>()
-        performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        val layout = layouts.single()
+        assertIsDisplayed().performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        return layouts.single()
+    }
+
+    private fun SemanticsNodeInteraction.assertTextFits(maxLines: Int = Int.MAX_VALUE) = apply {
+        val layout = textLayout()
+        assertTrue(layout.lineCount in 1..maxLines)
         val text = layout.layoutInput.text.text
         // The semantics paragraph can span the whole slot even for a shorter text node.
         repeat(layout.lineCount) { line ->
