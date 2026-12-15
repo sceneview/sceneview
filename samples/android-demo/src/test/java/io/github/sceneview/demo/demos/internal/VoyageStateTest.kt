@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.demos.CosmosClock
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,13 +17,17 @@ class VoyageStateTest {
         var left = seconds
         while (left > 1e-4f) {
             nanos += FRAME_NANOS
-            step(nanos, counted)
+            onFrame(nanos, counted)
+            step()
             each()
             left -= FRAME_SECONDS
         }
     }
 
-    private fun playing() = VoyageState(playing = true).apply { step(nanos) }
+    private fun playing() = VoyageState(playing = true).apply {
+        onFrame(nanos, counted = false)
+        step()
+    }
 
     @Test
     fun `a touch takes the camera and the voyage resumes after the calm`() {
@@ -75,10 +81,8 @@ class VoyageStateTest {
     @Test
     fun `a dock tab shows the scene still, then the voyage takes off on its own`() {
         val state = playing()
-        state.drag(CosmosScene.Galaxy, 30f, 10f)
         state.pick(flight)
         assertFalse(state.playing)
-        assertEquals(0f, state.yaw, 0f)
         state.run(VoyageState.AUTO_START_SECONDS - 0.5f)
         assertFalse(state.dueToResume())
         state.run(1f)
@@ -160,14 +164,28 @@ class VoyageStateTest {
     }
 
     @Test
-    fun `a drag does not follow the user into another scene`() {
+    fun `a pick preserves the last dragged pose until the incoming scene resets it`() {
         val state = playing()
+        val clock = CosmosClock(flight, state)
+        clock.advance(nanos, CosmosScene.Galaxy, running = false)
         state.takeOver(flight)
         state.drag(CosmosScene.Galaxy, 40f, 500f)
         assertEquals(40f, state.yaw, 0f)
         assertEquals(VoyageState.MAX_PITCH_DEGREES, state.pitch, 0f)
-        // The dock switch to the flow field clears it; the flow field ignores new drags.
+        fun pose(): FloatArray {
+            val target = CosmosFraming.pose(CosmosScene.Galaxy, clock.sceneTime, 0.5f)
+            orbitPose(target, state.yaw, state.pitch, FloatArray(15))
+            return flight.advance(nanos, target, instant = false)
+        }
+        val dragged = pose().copyOf()
+        flight.record(dragged, clock.sceneTime)
         state.pick(flight)
+        // The old composition may still draw once after the pick.
+        nanos += FRAME_NANOS
+        clock.advance(nanos, CosmosScene.Galaxy, running = false)
+        assertArrayEquals(dragged, pose(), 1e-5f)
+
+        clock.advance(nanos + FRAME_NANOS, CosmosScene.Flow, running = false)
         state.drag(CosmosScene.Flow, 25f, 5f)
         assertEquals(0f, state.yaw, 0f)
         assertEquals(0f, state.pitch, 0f)
@@ -214,6 +232,34 @@ class VoyageStateTest {
         assertTrue(state.shotPacing(CosmosScene.Galaxy).contains(": 0 frames"))
         state.run(1f)
         assertTrue(state.shotPacing(CosmosScene.Galaxy).contains(": 10 frames, 10.0 fps"))
+    }
+
+    @Test
+    fun `refused draws consume neither animation time nor shot frames`() {
+        val state = playing()
+        val clock = CosmosClock()
+        val transition = SpacetimeTransition()
+        clock.advance(state.presentedNanos, CosmosScene.Galaxy, running = true)
+        clock.advance(state.presentedNanos, CosmosScene.Star, running = true, spacetime = true)
+        transition.enter(true)
+        transition.advance(state.presentedNanos, instant = false)
+        repeat(30) {
+            assertEquals(0f, state.step(), 0f)
+            clock.advance(state.presentedNanos, CosmosScene.Star, running = true, spacetime = true)
+            transition.advance(state.presentedNanos, instant = false)
+        }
+        assertEquals(0f, clock.reveal, 0f)
+        assertEquals(0f, transition.clock, 0f)
+        assertEquals(0f, state.warpClock, 0f)
+
+        state.onFrame(nanos + 500_000_000L, counted = true)
+        assertEquals(0.1f, state.step(), 0f)
+        assertEquals(0f, state.step(), 0f)
+        clock.advance(state.presentedNanos, CosmosScene.Star, running = true, spacetime = true)
+        transition.advance(state.presentedNanos, instant = false)
+        assertEquals(0.1f, clock.sceneTime, 0f)
+        assertEquals(0.1f, transition.clock, 0f)
+        assertTrue(state.shotPacing(CosmosScene.Star).contains(": 1 frames, 2.0 fps, 1 over 25 ms"))
     }
 
     @Test

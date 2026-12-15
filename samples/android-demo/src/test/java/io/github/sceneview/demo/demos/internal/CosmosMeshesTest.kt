@@ -6,23 +6,71 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import kotlin.math.abs
 import kotlin.math.sqrt
 
 class CosmosMeshesTest {
 
     @Test
-    fun `direct Gravity picks keep the star lit from the first frame of the entry flight`() {
+    fun `direct Gravity picks keep the 900 ms scene fade during the entry flight`() {
         for (from in listOf(CosmosScene.Galaxy, CosmosScene.Burst, CosmosScene.Flow)) {
-            for (running in listOf(true, false)) {
-                val clock = CosmosClock()
-                clock.advance(1L, from, running)
-                clock.advance(16_000_001L, CosmosScene.Star, running, spacetime = true)
-                assertEquals("from $from, running=$running", 1f, clock.reveal, 0f)
-                clock.advance(32_000_001L, CosmosScene.Star, running, spacetime = true)
-                assertEquals(1f, clock.reveal, 0f)
+            val clock = CosmosClock()
+            clock.advance(1L, from, running = true)
+            for (i in 0..18) {
+                clock.advance(2L + i * 50_000_000L, CosmosScene.Star, running = true, spacetime = true)
+                val expected = CosmosFraming.reveal(i * 0.05f, 0.9f)
+                assertEquals("from $from at step $i", expected, clock.reveal, 1e-6f)
             }
         }
+    }
+
+    @Test
+    fun `a cold Gravity pick waits for the sheet before revealing the star`() {
+        for (running in listOf(true, false)) {
+            val clock = CosmosClock()
+            clock.advance(1L, CosmosScene.Galaxy, running)
+            var nanos = 1L
+            fun draw(sheetReady: Boolean) {
+                nanos += 100_000_000L
+                clock.advance(nanos, CosmosScene.Star, running, spacetime = true, sheetReady = sheetReady)
+            }
+            repeat(15) {
+                draw(sheetReady = false)
+                assertEquals(0f, clock.reveal, 0f)
+            }
+            draw(sheetReady = true)
+            assertEquals(if (running) 0f else 1f, clock.reveal, 0f)
+            draw(sheetReady = true)
+            assertEquals(if (running) CosmosFraming.reveal(0.1f, 0.9f) else 1f, clock.reveal, 1e-6f)
+        }
+    }
+
+    @Test
+    fun `opening Gravity keeps the star hidden until the sheet joins under the cover`() {
+        val clock = CosmosClock()
+        clock.advance(1L, CosmosScene.Star, running = false, spacetime = true, sheetReady = false)
+        assertEquals(0f, clock.reveal, 0f)
+        clock.advance(2L, CosmosScene.Star, running = false, spacetime = true, sheetReady = true)
+        assertEquals(1f, clock.reveal, 0f)
+    }
+
+    @Test
+    fun `the star starts hidden and the draw prepares its camera scale and light before visibility`() {
+        // The JVM cannot mount the Filament nodes. Pin the actual wiring of the two callbacks.
+        val source = File("src/main/java/io/github/sceneview/demo/demos/CosmosDemo.kt").readText()
+        val prepare = source.substringAfter("onAnimationFrame = ", "").substringBefore("onFrame = ")
+        val present = source.substringAfter("onFrame = ", "").substringBefore("stars?.let")
+        val creation = Regex("""Node\(\s*isVisible\s*=\s*false,\s*apply\s*=\s*\{\s*starNode\[0]\s*=\s*this""")
+        assertTrue("star must be hidden on attachment", creation.containsMatchIn(source))
+        val visible = prepare.indexOf("starNode[0]?.isVisible =")
+        assertTrue(prepare.contains("starNode[0]?.isVisible = reveal > 0f"))
+        for (write in listOf("cameraNode.lookAt(", "starNode[0]?.scale =", "plasma?.update(")) {
+            assertTrue("$write must precede visibility", prepare.indexOf(write) in 0 until visible)
+        }
+        assertTrue(prepare.contains("val nanos = voyage.presentedNanos"))
+        assertTrue(prepare.contains("ignition.advance(nanos,"))
+        assertTrue(present.contains("voyage.onFrame(nanos,"))
     }
 
     @Test

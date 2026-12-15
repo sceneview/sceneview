@@ -70,26 +70,32 @@ internal class VoyageState(playing: Boolean) {
     /** The focal length last written to the camera, so an unchanged one is not written again. */
     var appliedFocal = CosmosVoyageCamera.DEFAULT_FOCAL
 
-    private var lastNanos = 0L
+    /** All pre-draw clocks sample the same timestamp until another frame reaches the surface. */
+    var presentedNanos = 0L
+        private set
+    private var pendingStep = 0f
 
     // Frame pacing over the shot on screen, logged when it ends: the voyage's smoothness figure.
     private var shotFrames = 0
     private var shotSlowFrames = 0
     private var shotSeconds = 0f
 
-    /**
-     * Advances the frame clock; returns this frame's step in seconds, a hitch clamped. Only frames
-     * with [counted] set go into the pacing figure: those under the loading cover would drag it down.
-     */
-    fun step(nanos: Long, counted: Boolean = true): Float {
-        val raw = if (lastNanos == 0L) 0f else (nanos - lastNanos) / 1e9f
-        val dt = raw.coerceIn(0f, MAX_STEP_SECONDS)
-        lastNanos = nanos
+    /** Called after presentation. Frames under the loading cover set the baseline but do not count. */
+    fun onFrame(nanos: Long, counted: Boolean) {
+        val raw = if (presentedNanos == 0L) 0f else (nanos - presentedNanos) / 1e9f
+        presentedNanos = nanos
+        pendingStep = raw.coerceIn(0f, MAX_STEP_SECONDS)
         if (playing && counted && raw > 0f) {
             shotFrames++
             shotSeconds += raw
             if (raw > SLOW_FRAME_SECONDS) shotSlowFrames++
         }
+    }
+
+    /** Consume a presented interval once, clamping a hitch even if many draws were refused. */
+    fun step(): Float {
+        val dt = pendingStep
+        pendingStep = 0f
         if (idleSeconds >= 0f) idleSeconds += dt
         warpClock += dt
         return dt
@@ -106,7 +112,7 @@ internal class VoyageState(playing: Boolean) {
     /** A dock tab: the scene picked is shown still, then the voyage takes off from it on its own. */
     fun pick(flight: CosmosFlight) {
         handBack(flight)
-        resetDrag()
+        // Keep the drag through the outgoing scene's last draw. The incoming scene resets it.
         idleSeconds = if (autoplayEnabled) 0f else STOPPED
         calmSeconds = AUTO_START_SECONDS
         inPlace = true
