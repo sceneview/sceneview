@@ -16,7 +16,7 @@ internal enum class ColdCosmosReturn {
     // Predictive Back can seek the fades before Navigation commits the pop.
     fun cosmosSettled() = if (this == Opening) OnCosmos else this
 
-    fun homeDrawn() = if (this == Returning) Finished else this
+    fun homeReady() = if (this == Returning) Finished else this
 
     companion object {
         fun start(pendingId: String?) = if (pendingId == "cosmos") AwaitingLink else Finished

@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -22,11 +22,11 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import io.github.sceneview.demo.ColdCosmosReturn
+import io.github.sceneview.demo.CosmosHomeTransition
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,30 +39,77 @@ import org.robolectric.annotation.Config
 class HomeScenePosterTest {
     @get:Rule val rule = createComposeRule()
 
+    @Test fun `committing predictive Back keeps the same viewer even after its poster is gone`() {
+        val state = HomeModelViewerState()
+        var phase by mutableStateOf(ColdCosmosReturn.OnCosmos)
+        var settled by mutableStateOf(false)
+        var starts = 0
+        var stops = 0
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                CosmosHomeTransition(
+                    phase = phase,
+                    targetVisible = true,
+                    settled = settled,
+                    onHomeReady = { phase = phase.homeReady() },
+                ) { sceneActive ->
+                    // Bypass RootScreen's inspection guard. This viewer never draws a poster.
+                    HomeScene(state, active = sceneActive, onSamples = {}) {
+                        DisposableEffect(Unit) {
+                            starts++
+                            onDispose { stops++ }
+                        }
+                    }
+                }
+            }
+        }
+        rule.runOnIdle {
+            assertEquals(1, starts)
+            phase = ColdCosmosReturn.Returning
+        }
+        rule.runOnIdle {
+            assertEquals(ColdCosmosReturn.Returning, phase)
+            assertEquals(0, stops)
+            settled = true
+        }
+        rule.runOnIdle {
+            assertEquals(ColdCosmosReturn.Finished, phase)
+            assertEquals(1, starts)
+            assertEquals(0, stops)
+        }
+    }
+
     @Test(timeout = 60_000)
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `a composed but undrawn poster cannot release the Cosmos background`() {
         var allowDraw by mutableStateOf(false)
-        var drawn = false
+        var phase by mutableStateOf(ColdCosmosReturn.Returning)
         rule.setContent {
             SceneViewDemoTheme(darkTheme = false) {
-                CompositionLocalProvider(LocalHomePosterDrawn provides { drawn = true }) {
+                CosmosHomeTransition(
+                    phase = phase,
+                    targetVisible = true,
+                    settled = true,
+                    onHomeReady = { phase = phase.homeReady() },
+                ) { sceneActive ->
                     Box(Modifier.size(96.dp, 160.dp).testTag("destination").drawWithContent {
                         if (allowDraw) drawContent()
                     }) {
-                        HomeScenePoster(presented = false)
+                        if (!sceneActive) HomeScenePoster(presented = false)
                     }
                 }
             }
         }
         rule.mainClock.advanceTimeBy(60_000)
         rule.onNodeWithTag("destination").captureToImage()
+        rule.onNodeWithTag("home-scene-poster").assertExists()
         rule.runOnIdle {
-            assertFalse(drawn)
+            assertEquals(ColdCosmosReturn.Returning, phase)
             allowDraw = true
         }
         rule.onNodeWithTag("destination").captureToImage()
-        rule.runOnIdle { assertTrue(drawn) }
+        rule.runOnIdle { assertEquals(ColdCosmosReturn.Finished, phase) }
+        rule.onNodeWithTag("home-scene-poster").assertDoesNotExist()
     }
 
     @Test fun `the poster-only transition exposes no actionable dock buttons`() {

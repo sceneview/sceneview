@@ -10,22 +10,22 @@ class ColdCosmosReturnTest {
         .destinationChanged(isHome = true, demoId = null)
         .destinationChanged(isHome = false, demoId = "cosmos")
 
-    @Test fun `Back during launch keeps the outgoing ground until Home draws`() {
+    @Test fun `Back during launch keeps the background until Home is ready`() {
         assertFalse(opening.keepBackground)
         val returning = opening.destinationChanged(isHome = true, demoId = null)
         assertTrue(returning.keepBackground)
         // Even a late completion of the outgoing transition cannot release the background.
         assertEquals(returning, returning.cosmosSettled())
-        assertFalse(returning.homeDrawn().keepBackground)
+        assertFalse(returning.homeReady().keepBackground)
     }
 
     @Test fun `a predictive preview cannot spend the cover before the pop commits`() {
         val preview = opening.cosmosSettled()
         assertTrue(preview.keepBackground)
-        assertEquals(preview, preview.homeDrawn())
+        assertEquals(preview, preview.homeReady())
         val returning = preview.destinationChanged(isHome = true, demoId = null)
         assertTrue(returning.keepBackground)
-        val finished = returning.homeDrawn()
+        val finished = returning.homeReady()
         assertEquals(ColdCosmosReturn.Finished, finished)
         assertEquals(finished, finished.destinationChanged(isHome = false, demoId = "cosmos"))
     }

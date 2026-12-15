@@ -2,6 +2,7 @@ package io.github.sceneview.demo
 
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.BackEventCompat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -56,12 +57,14 @@ class MainActivityDeepLinkTest {
     fun backFromColdStarlight_neverExposesTheWindowBetweenFades() {
         launch(link("cosmos?tab=starlight"), animateNavigation = true) { scenario ->
             assertDemo(R.string.demo_cosmos_title)
+            assertPhase(ColdCosmosReturn.OnCosmos)
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
             // Sample through the 90 ms fade-through boundary, including the pop's setup frames.
             val colors = mutableSetOf<Int>()
             repeat(12) { frame ->
                 rule.mainClock.advanceTimeByFrame()
+                if (frame == 5) assertPhase(ColdCosmosReturn.Returning)
                 val image = rule.onRoot().captureToImage().asAndroidBitmap()
                 val pixel = image.getPixel(image.width / 8, image.height / 3)
                 colors += pixel
@@ -71,8 +74,41 @@ class MainActivityDeepLinkTest {
                 assertFalse("Window exposed at frame $frame", exposed)
             }
             assertTrue("Expected intermediate fade colors", colors.size > 2)
-            assertHome()
+            assertHomeReleased()
             rule.onNodeWithTag("home-scene-poster").assertIsDisplayed()
+        }
+    }
+
+    @Test(timeout = 60_000)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun backWhileCosmosIsOpening_releasesTheBackgroundOnHome() {
+        launch(link("cosmos"), animateNavigation = true) { scenario ->
+            // Pop while Home is still exiting, before the 90 ms fade-out completes.
+            rule.mainClock.advanceTimeBy(64)
+            assertPhase(ColdCosmosReturn.Opening)
+            rule.onNodeWithText(app.getString(R.string.ui_preview_placeholder)).assertExists()
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            assertHomeReleased()
+        }
+    }
+
+    @Test(timeout = 60_000)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun predictiveBack_keepsTheBackgroundUntilThePreviewCommits() {
+        fun event(progress: Float) = BackEventCompat(800f * progress, 600f, progress, BackEventCompat.EDGE_LEFT)
+        launch(link("cosmos"), animateNavigation = true) { scenario ->
+            assertDemo(R.string.demo_cosmos_title)
+            val home = rule.onNodeWithTag("root-tab-Home", useUnmergedTree = true)
+            home.assertDoesNotExist()
+            scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackStarted(event(0f)) }
+            for (progress in listOf(0.25f, 0.75f)) {
+                scenario.onActivity { it.onBackPressedDispatcher.dispatchOnBackProgressed(event(progress)) }
+                rule.mainClock.advanceTimeBy(64)
+            }
+            home.assertExists()
+            assertPhase(ColdCosmosReturn.OnCosmos)
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            assertHomeReleased()
         }
     }
 
@@ -95,6 +131,7 @@ class MainActivityDeepLinkTest {
     }
 
     @Test(timeout = 60_000)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun recreateOnCosmos_restoresCosmosWithoutReplayingTheTab() {
         launch(link("cosmos?tab=starlight")) { scenario ->
             assertDemo(R.string.demo_cosmos_title)
@@ -103,9 +140,10 @@ class MainActivityDeepLinkTest {
             scenario.recreate()
 
             assertDemo(R.string.demo_cosmos_title)
+            assertPhase(ColdCosmosReturn.OnCosmos)
             assertNull(DemoSettings.initialTab)
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-            assertHome()
+            assertHomeReleased()
         }
     }
 
@@ -216,6 +254,18 @@ class MainActivityDeepLinkTest {
         advanceNavigation()
         rule.onNodeWithTag("root-tab-Home").assertIsSelected()
         rule.onNodeWithText(app.getString(R.string.ui_preview_placeholder)).assertDoesNotExist()
+    }
+
+    private fun assertPhase(phase: ColdCosmosReturn) {
+        rule.onNodeWithTag("cosmos-return-$phase").assertExists()
+    }
+
+    private fun assertHomeReleased() {
+        assertHome()
+        // Android draws outside the test clock. Apply the poster's draw signal on the next frame.
+        rule.onRoot().captureToImage()
+        rule.mainClock.advanceTimeByFrame()
+        assertPhase(ColdCosmosReturn.Finished)
     }
 
     private fun advanceNavigation() {

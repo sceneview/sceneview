@@ -95,6 +95,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import io.github.sceneview.demo.feedback.ArTrackingHistory
 import io.github.sceneview.demo.feedback.BugReportSheet
 import io.github.sceneview.demo.feedback.CurrentRootScreen
@@ -790,13 +791,19 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
     }
 
     // Sample the launch once. A later link or a tap in Samples must keep its usual transition.
-    var cosmosReturn by remember { mutableStateOf(ColdCosmosReturn.start(pendingId)) }
+    var cosmosReturn by rememberSaveable { mutableStateOf(ColdCosmosReturn.start(pendingId)) }
     if (cosmosReturn != ColdCosmosReturn.Finished) {
         DisposableEffect(navController) {
+            // Registration replays the current destination synchronously. A restored Cosmos
+            // already owns the background, but a subsequent link to Cosmos replaces it.
+            var registering = true
             val listener = NavController.OnDestinationChangedListener { _, destination, arguments ->
-                cosmosReturn = cosmosReturn.destinationChanged(destination.route == "list", arguments?.getString("id"))
+                if (!registering || cosmosReturn == ColdCosmosReturn.AwaitingLink) {
+                    cosmosReturn = cosmosReturn.destinationChanged(destination.route == "list", arguments?.getString("id"))
+                }
             }
             navController.addOnDestinationChangedListener(listener)
+            registering = false
             onDispose { navController.removeOnDestinationChangedListener(listener) }
         }
     }
@@ -807,9 +814,9 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
     // navigation — so it never lands on a demo's dock or AR controls.
     CompositionLocalProvider(LocalMotionEnabled provides motionEnabled) {
     // Both destinations reach zero alpha at the fade-through boundary. Keep Cosmos's
-    // ground outside both animated layers until the opaque Home has drawn its poster.
+    // ground outside both animated layers until Home is on screen.
     val backdrop = if (cosmosReturn.keepBackground) Modifier.background(SceneViewTokens.Stage.background) else Modifier
-    Box(modifier = Modifier.fillMaxSize().then(backdrop)) {
+    Box(modifier = Modifier.fillMaxSize().then(backdrop).testTag("cosmos-return-$cosmosReturn")) {
         // The layout every shared element of a navigation is measured in: a Home card
         // growing into its demo's screen (container transform, `motion-container`), and
         // shrinking back into it on Back. Its scope reaches the destinations through
@@ -891,26 +898,27 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 LaunchedEffect(settled) {
                     if (settled) DemoContainerTransform.armedId = null
                 }
-                val returning = cosmosReturn == ColdCosmosReturn.Returning
-                CompositionLocalProvider(
-                    LocalNavAnimatedScope provides this,
-                    LocalHomePosterDrawn provides if (returning && settled) {
-                        { cosmosReturn = cosmosReturn.homeDrawn() }
-                    } else null,
-                ) {
-                    RootScreen(
-                        arCatalogueRequested = pendingArCatalogue,
-                        onArCatalogueConsumed = { activity?.consumePendingArCatalogue() },
-                        sponsorsFeed = sponsorsFeed,
-                        homeSceneState = homeSceneState,
-                        sceneActive = transition.targetState == EnterExitState.Visible && !returning,
-                        onDemoClick = { id ->
-                            Telemetry.nextEntryId = id to id
-                            navController.navigate("demo/$id")
-                        },
-                        onSponsorsClick = { navController.navigate("sponsors") { launchSingleTop = true } },
-                        updatePrompt = activity?.updatePrompt,
-                    )
+                CompositionLocalProvider(LocalNavAnimatedScope provides this) {
+                    CosmosHomeTransition(
+                        phase = cosmosReturn,
+                        targetVisible = transition.targetState == EnterExitState.Visible,
+                        settled = settled,
+                        onHomeReady = { cosmosReturn = cosmosReturn.homeReady() },
+                    ) { sceneActive ->
+                        RootScreen(
+                            arCatalogueRequested = pendingArCatalogue,
+                            onArCatalogueConsumed = { activity?.consumePendingArCatalogue() },
+                            sponsorsFeed = sponsorsFeed,
+                            homeSceneState = homeSceneState,
+                            sceneActive = sceneActive,
+                            onDemoClick = { id ->
+                                Telemetry.nextEntryId = id to id
+                                navController.navigate("demo/$id")
+                            },
+                            onSponsorsClick = { navController.navigate("sponsors") { launchSingleTop = true } },
+                            updatePrompt = activity?.updatePrompt,
+                        )
+                    }
                 }
             }
             composable("sponsors") { entry ->
@@ -1046,6 +1054,27 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
             )
         }
     }
+    }
+}
+
+@Composable
+internal fun CosmosHomeTransition(
+    phase: ColdCosmosReturn,
+    targetVisible: Boolean,
+    settled: Boolean,
+    onHomeReady: () -> Unit,
+    content: @Composable (sceneActive: Boolean) -> Unit,
+) {
+    val returning = phase == ColdCosmosReturn.Returning
+    // Predictive Back or an interrupted opening can reuse Home after its viewer
+    // has dismissed the poster. Keep that viewer mounted until the transition settles.
+    val enteredReturning = remember { returning }
+    val waitForPoster = returning && enteredReturning
+    if (returning && settled && !enteredReturning) SideEffect(onHomeReady)
+    CompositionLocalProvider(
+        LocalHomePosterDrawn provides if (waitForPoster && settled) onHomeReady else null,
+    ) {
+        content(targetVisible && !waitForPoster)
     }
 }
 
