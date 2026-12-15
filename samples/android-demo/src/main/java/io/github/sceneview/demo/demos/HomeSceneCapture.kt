@@ -23,11 +23,16 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
     var bounds: Rect? = null
     var key: HomeScenePosterKey? = null
         set(value) {
-            if (field != value) captureNextUpdate = value != null
+            if (field != value) {
+                captureNextUpdate = value != null
+                readFailed = false
+            }
             field = value
         }
     private var captureNextUpdate = false
     var hasPresentedFrame by mutableStateOf(false)
+        private set
+    var readFailed by mutableStateOf(false)
         private set
     private var texture: TextureView? = null
     private var originalListener: TextureView.SurfaceTextureListener? = null
@@ -105,7 +110,9 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
         val bitmap = runCatching {
             source.getBitmap((source.width * scale).roundToInt().coerceAtLeast(1),
                 (source.height * scale).roundToInt().coerceAtLeast(1))
-        }.getOrNull() ?: return false
+        }.getOrNull()
+        readFailed = bitmap == null
+        if (bitmap == null) return false
         // isAvailable can remain true after Filament releases the swap chain. A successful
         // getBitmap then returns transparent or cleared pixels, overwriting the gesture cover.
         if (!bitmap.isUsableHomeSceneFrame()) {

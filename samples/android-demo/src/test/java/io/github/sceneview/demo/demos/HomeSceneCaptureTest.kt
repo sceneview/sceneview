@@ -33,11 +33,12 @@ class HomeSceneCaptureTest {
     private class HomeTexture(context: Context) : TextureView(context) {
         var available = true
         var reads = 0
+        var failRead = false
         var fill = Color.LTGRAY
         var varied = true
         override fun isAvailable() = available
         override fun getBitmap(width: Int, height: Int): Bitmap {
-            check(available)
+            check(available && !failRead)
             reads++
             return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
                 eraseColor(fill)
@@ -101,6 +102,33 @@ class HomeSceneCaptureTest {
             listener.onSurfaceTextureDestroyed(surface)
             assertFalse(capture.hasPresentedFrame)
             assertNotNull(state.lastFrame)
+        } finally {
+            capture.dispose()
+            surface.release()
+        }
+    }
+
+    @Test fun `a failed texture read is reported until a usable update arrives`() {
+        val state = HomeModelViewerState()
+        val texture = HomeTexture(ApplicationProvider.getApplicationContext()).apply {
+            layout(0, 0, 64, 96)
+            failRead = true
+        }
+        val capture = HomeSceneCapture(state, texture).apply {
+            bounds = Rect(0, 0, 64, 96)
+            key = state.posterKey(false)
+        }
+        capture.onFrame()
+        val surface = SurfaceTexture(0)
+        try {
+            val listener = requireNotNull(texture.surfaceTextureListener)
+            listener.onSurfaceTextureUpdated(surface)
+            assertTrue(capture.readFailed)
+            assertFalse(capture.hasPresentedFrame)
+            texture.failRead = false
+            listener.onSurfaceTextureUpdated(surface)
+            assertFalse(capture.readFailed)
+            assertTrue(capture.hasPresentedFrame)
         } finally {
             capture.dispose()
             surface.release()
