@@ -87,6 +87,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
 import io.github.sceneview.createDefaultCameraManipulator
@@ -411,7 +412,7 @@ private const val MODEL_COVER_FRAMES = 2
 private const val CAMERA_ENTRANCE_MILLIS = ViewerOpeningMove.DURATION_MILLIS
 
 /**
- * How long the resting framing takes to follow a change of the chrome insets or the viewport
+ * How long the resting framing takes to follow a change of the chrome insets
  * (the identity row measuring itself, the navigation bar settling). One `duration-medium`.
  */
 private const val FRAMING_SETTLE_MILLIS = 350
@@ -437,13 +438,21 @@ private fun defaultClipIndex(animator: com.google.android.filament.gltfio.Animat
  * whole difference at once. A new model (a different `bounds` instance) or a first framing is
  * not eased: nothing on screen is framed by it yet.
  */
-private class EasedFraming {
+internal class EasedFraming {
     private var from: DemoMath.ViewerFraming? = null
     private var to: DemoMath.ViewerFraming? = null
     private var content: Any? = null
 
     /** `true` between [retarget] and the start of the ease: hold the pose on screen. */
     private var holding = false
+
+    /** A pose fitted to the previous surface cannot be an endpoint of an inset animation. */
+    fun snapTo(framing: DemoMath.ViewerFraming?, forContent: Any?) {
+        content = forContent
+        from = null
+        to = framing
+        holding = false
+    }
 
     /**
      * Points the framing at [framing] for [forContent]. Returns `true` when the change must be
@@ -453,11 +462,8 @@ private class EasedFraming {
         if (framing == to && forContent === content) return false
         val shown = current(blend)
         val sameContent = forContent === content
-        content = forContent
         return if (shown == null || framing == null || !sameContent) {
-            from = null
-            to = framing
-            holding = false
+            snapTo(framing, forContent)
             false
         } else {
             from = shown
@@ -1432,6 +1438,16 @@ private fun SingleModelSection(
             // The framing the camera is aimed with: the live one, eased when it changes under a
             // model already on screen (see [EasedFraming]).
             val easedFraming = remember { EasedFraming() }
+            // Only the standalone viewer uses a SurfaceView. Home has its own texture and poster.
+            // Key the cover and its fence together so a second turn cancels the first reveal.
+            val viewport = if (homeState == null) {
+                IntSize(constraints.maxWidth, constraints.maxHeight)
+            } else IntSize.Zero
+            var lastViewport by remember { mutableStateOf(viewport) }
+            var resizing by remember(viewport) { mutableStateOf(viewport != lastViewport) }
+            val resizeDrain = if (resizing) {
+                remember(viewport, engine) { filamentBackendDrainWait(engine) }
+            } else null
             val framingBlend = remember { Animatable(1f) }
             var framingEaseGeneration by remember { mutableStateOf(0) }
             // A full-screen toggle (#4558) re-frames on `motion-focus`, the chrome's own move; an
@@ -1439,14 +1455,21 @@ private fun SingleModelSection(
             val framedFullScreen = remember { booleanArrayOf(fullScreen) }
             var framingEaseIsFocus by remember { mutableStateOf(false) }
             SideEffect {
+                lastViewport = viewport
                 val focusMove = framedFullScreen[0] != fullScreen
                 framedFullScreen[0] = fullScreen
-                if (easedFraming.retarget(framing, bounds, framingBlend.value)) {
+                if (resizing) {
+                    easedFraming.snapTo(framing, bounds)
+                } else if (easedFraming.retarget(framing, bounds, framingBlend.value)) {
                     framingEaseIsFocus = focusMove
                     framingEaseGeneration++
                 }
             }
-            LaunchedEffect(framingEaseGeneration) {
+            LaunchedEffect(viewport, framingEaseGeneration) {
+                if (resizing) {
+                    renderInvalidator.requestRender()
+                    return@LaunchedEffect
+                }
                 if (framingEaseGeneration == 0) return@LaunchedEffect
                 framingBlend.snapTo(0f)
                 easedFraming.release()
@@ -1534,7 +1557,8 @@ private fun SingleModelSection(
                 key = activeModelInstance,
                 contentReady = activeModelInstance != null && framing != null,
                 modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance,
-                framingAlreadyEased = easedFraming.isEasing(framingBlend.value),
+                // Skip the controller's own glide too, including after the user has orbited.
+                framingAlreadyEased = resizing || easedFraming.isEasing(framingBlend.value),
                 onAuthoredEntrance = { eye -> io.github.sceneview.demo.ui.viewer.seedViewerEntrance(cameraManipulator, eye) },
                 modelCenter = modelCenter,
                 distanceOverride = sliderDistance,
@@ -1662,12 +1686,22 @@ private fun SingleModelSection(
             }
             val stageOnFrame: (Long) -> Unit = remember(
                 onFrame,
+                resizeDrain,
+                view,
                 showroom,
                 showroomReflection,
                 cameraNode,
                 renderInvalidator,
             ) {
                 { nanos ->
+                    // onFrame follows a successful endFrame. Ignore the old surface and wait
+                    // for the backend to finish the first draw at the new size without blocking.
+                    if (resizeDrain != null) {
+                        val rendered = view.viewport
+                        if (rendered.width == viewport.width && rendered.height == viewport.height) {
+                            resizeDrain.start { resizing = false }
+                        }
+                    }
                     onFrame(nanos)
                     homeCapture?.onFrame()
                     if (showroom.onFrame(cameraNode.worldPosition)) renderInvalidator.requestRender()
@@ -1820,6 +1854,15 @@ private fun SingleModelSection(
                         frame = homeState.posterFrame(showroomDark),
                         modifier = Modifier.matchParentSize(),
                     )
+                } else key(viewport) {
+                    val alpha by animateFloatAsState(
+                        targetValue = if (resizing) 1f else 0f,
+                        animationSpec = tween(SceneViewTokens.Duration.handoverMillis),
+                        label = "viewerResizeCover",
+                    )
+                    if (alpha > 0f) {
+                        Box(Modifier.matchParentSize().background(showroomPalette.horizon.copy(alpha = alpha)))
+                    }
                 }
             }
             // After the scene: it re-applies the SDK's render-quality preset when it starts.

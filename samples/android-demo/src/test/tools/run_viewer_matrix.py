@@ -63,7 +63,6 @@ s=read_production(b/'DemoHelpers.kt');start=s.index('class EntranceCameraManipul
 (work/'Entrance.kt').write_text('package io.github.sceneview.demo\nimport io.github.sceneview.math.Position\nimport io.github.sceneview.demo.ui.viewer.ViewerOpeningMove\nimport kotlin.math.*\n'+s[start:end])
 start=s.index('internal fun clampOrbitEyeHeight(');end=s.index('\n}\n',start)+3
 with (work/'Clamp.kt').open('a') as f:f.write(s[start:end]+'\n'+'\n'.join(l for l in s.splitlines() if l.startswith('private const val ORBIT_HEIGHT_POLE_FRACTION') or l.startswith('const val VIEWER_') and 'ZOOM_FACTOR' in l))
-# Private framing helper is compiled verbatim and accessed reflectively by the matrix.
 s = read_production(b/'demos/ModelViewerDemo.kt')
 # The extracted predicate is behavior-preserving; baseline revisions use the inline condition.
 restore = re.search(r'internal fun shouldRestoreViewerOrbit[^\n]+\n    [^\n]+', s)
@@ -76,7 +75,9 @@ else:
 if 'snapshotModelKey:' not in restore:
  restore = restore.replace('restored: Boolean)', 'restored: Boolean, snapshotModelKey: Any?)')
 (work/'TabRestore.kt').write_text('package io.github.sceneview.demo.demos\n' + restore + '\n')
-start = s.index('private class EasedFraming {'); end = s.index('\n}\n', start) + 3
+# Older revisions kept the framing helper private. Replay either visibility verbatim.
+start = re.search(r'^(?:private|internal) class EasedFraming \{', s, re.MULTILINE).start()
+end = s.index('\n}\n', start) + 3
 (work/'EasedFraming.kt').write_text('package io.github.sceneview.demo.demos\nimport io.github.sceneview.demo.demos.internal.DemoMath\n' + s[start:end])
 s = read_production(b/'demos/AnimationPhysicsDemo.kt')
 key_expression = re.search(r'key = ([^\n]+),\n        (?:easeContentChanges = true|modelPolicy = [^\n]+)', s).group(1)
