@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -87,6 +88,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
 import io.github.sceneview.createDefaultCameraManipulator
@@ -411,8 +413,8 @@ private const val MODEL_COVER_FRAMES = 2
 private const val CAMERA_ENTRANCE_MILLIS = ViewerOpeningMove.DURATION_MILLIS
 
 /**
- * How long the resting framing takes to follow a change of the chrome insets or the viewport
- * (the identity row measuring itself, the navigation bar settling). One `duration-medium`.
+ * Settle time for chrome changes, including the space Home releases when a sheet opens.
+ * A window resize reframes immediately in both Model Viewer and the Home hero.
  */
 private const val FRAMING_SETTLE_MILLIS = 350
 
@@ -430,14 +432,14 @@ private fun defaultClipIndex(animator: com.google.android.filament.gltfio.Animat
 
 /**
  * The resting framing the camera is actually aimed with — the live [DemoMath.ViewerFraming],
- * but eased when it changes under a model that is already on screen (#3404's inset settle).
+ * eased for chrome changes while the model and window stay the same (#3404).
  *
  * The eye and pivot providers used to read the live framing, so the frame the identity row
  * measured itself moved the destination of a flight in progress, or the resting camera, by the
  * whole difference at once. A new model (a different `bounds` instance) or a first framing is
  * not eased: nothing on screen is framed by it yet.
  */
-private class EasedFraming {
+internal class EasedFraming {
     private var from: DemoMath.ViewerFraming? = null
     private var to: DemoMath.ViewerFraming? = null
     private var content: Any? = null
@@ -445,19 +447,34 @@ private class EasedFraming {
     /** `true` between [retarget] and the start of the ease: hold the pose on screen. */
     private var holding = false
 
+    /** A pose fitted to the previous surface cannot be an endpoint of an inset animation. */
+    private fun snapTo(framing: DemoMath.ViewerFraming?, forContent: Any?) {
+        content = forContent
+        from = null
+        to = framing
+        holding = false
+    }
+
     /**
      * Points the framing at [framing] for [forContent]. Returns `true` when the change must be
      * eased — the caller then runs the blend from `0` to `1` and calls [release] once at `0`.
      */
-    fun retarget(framing: DemoMath.ViewerFraming?, forContent: Any?, blend: Float): Boolean {
+    fun retarget(
+        framing: DemoMath.ViewerFraming?,
+        forContent: Any?,
+        blend: Float,
+        snap: Boolean = false,
+    ): Boolean {
+        // Even an unchanged target can still be mid-flight from the previous viewport.
+        if (snap) {
+            snapTo(framing, forContent)
+            return false
+        }
         if (framing == to && forContent === content) return false
         val shown = current(blend)
         val sameContent = forContent === content
-        content = forContent
         return if (shown == null || framing == null || !sameContent) {
-            from = null
-            to = framing
-            holding = false
+            snapTo(framing, forContent)
             false
         } else {
             from = shown
@@ -1387,13 +1404,11 @@ private fun SingleModelSection(
         // Full screen (#4558): no dock to keep the model above, and no sheet — the model takes the
         // whole window, and gets its band back on the way out.
         val fullScreen = LocalDemoFullScreen.current
+        val navigationBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         val bottomInset = if (fullScreen) {
-            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            navigationBottom
         } else {
-            maxOf(
-                SETTINGS_FAB_RESERVED_SPACE + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-                sheetCover,
-            )
+            maxOf(SETTINGS_FAB_RESERVED_SPACE + navigationBottom, sheetCover)
         }
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             // A phone held sideways (#4326): the lens projects into the area the chrome and the
@@ -1429,9 +1444,21 @@ private fun SingleModelSection(
             SideEffect { framing?.let { if (autoFitRadius != it.distance) autoFitRadius = it.distance } }
             // Same frame as the framing itself, for the scene below.
             val fitRadius = framing?.distance ?: autoFitRadius
-            // The framing the camera is aimed with: the live one, eased when it changes under a
-            // model already on screen (see [EasedFraming]).
             val easedFraming = remember { EasedFraming() }
+            val window = LocalWindowInfo.current.containerSize
+            val viewport = IntSize(constraints.maxWidth, constraints.maxHeight)
+            val lastLayout = remember { arrayOf(FramingState(window, viewport, topInset, navigationBottom)) }
+            val layout = framingMode(lastLayout[0], window, viewport, topInset, navigationBottom)
+            val snap = layout.mode == FramingMode.Snap
+            LaunchedEffect(window) {
+                // Count real frames even when no further measurement triggers composition.
+                repeat(layout.framesLeft) {
+                    withFrameNanos { lastLayout[0] = lastLayout[0].nextFrame() }
+                }
+            }
+            // Keep the controller from starting a second glide after an orbit, even
+            // if we recompose again before its next camera update.
+            val snappedForFit = remember(window, viewport, framing, bounds) { snap }
             val framingBlend = remember { Animatable(1f) }
             var framingEaseGeneration by remember { mutableStateOf(0) }
             // A full-screen toggle (#4558) re-frames on `motion-focus`, the chrome's own move; an
@@ -1439,15 +1466,21 @@ private fun SingleModelSection(
             val framedFullScreen = remember { booleanArrayOf(fullScreen) }
             var framingEaseIsFocus by remember { mutableStateOf(false) }
             SideEffect {
+                lastLayout[0] = layout
                 val focusMove = framedFullScreen[0] != fullScreen
                 framedFullScreen[0] = fullScreen
-                if (easedFraming.retarget(framing, bounds, framingBlend.value)) {
+                if (easedFraming.retarget(framing, bounds, framingBlend.value, snap)) {
                     framingEaseIsFocus = focusMove
                     framingEaseGeneration++
                 }
+                if (snap) {
+                    framingEaseGeneration = 0
+                    renderInvalidator.requestRender()
+                }
             }
+            // Cancel an old ease on rotation. A sheet's layout pass alone must not restart it.
             LaunchedEffect(framingEaseGeneration) {
-                if (framingEaseGeneration == 0) return@LaunchedEffect
+                if (snap || framingEaseGeneration == 0) return@LaunchedEffect
                 framingBlend.snapTo(0f)
                 easedFraming.release()
                 renderInvalidator.requestRender()
@@ -1534,7 +1567,7 @@ private fun SingleModelSection(
                 key = activeModelInstance,
                 contentReady = activeModelInstance != null && framing != null,
                 modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance,
-                framingAlreadyEased = easedFraming.isEasing(framingBlend.value),
+                framingAlreadyEased = snappedForFit || easedFraming.isEasing(framingBlend.value),
                 onAuthoredEntrance = { eye -> io.github.sceneview.demo.ui.viewer.seedViewerEntrance(cameraManipulator, eye) },
                 modelCenter = modelCenter,
                 distanceOverride = sliderDistance,
