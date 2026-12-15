@@ -89,6 +89,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -102,6 +104,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.rememberListedDemos
@@ -136,6 +140,7 @@ import io.github.sceneview.demo.telemetry.logOutboundLink
 import io.github.sceneview.demo.feedback.FeedbackOpenRequest
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.LocalMotionEnabled
+import io.github.sceneview.demo.theme.motionTween
 import io.github.sceneview.demo.ui.explore.ExploreTabScreen
 import io.github.sceneview.demo.whatsnew.rememberReturningSheetState
 import io.github.sceneview.demo.ui.home.HomeScreen
@@ -355,7 +360,7 @@ internal fun RootScreen(
             snap()
         }
     }
-    // Cross-fade pages above the parked scene, including the gallery above Samples.
+    val samplesSlide = motionTween<IntOffset>(SceneViewTokens.Duration.shortMillis)
     val galleryFadeSpec = remember(motionEnabled) {
         if (motionEnabled) {
             tween<Float>(
@@ -389,7 +394,8 @@ internal fun RootScreen(
                 exit = fadeOut(if (motionEnabled) tween(150) else snap()),
             ) {
                 Column {
-                    if (homeVisible) {
+                    // Keep the catalogue's viewport stable until it has left the screen.
+                    if (homeVisible && rootState.currentState.first != RootTab.Samples) {
                         HomeDemoRail(
                             catalogue = homeCatalogue,
                             onDemoClick = { id ->
@@ -460,12 +466,19 @@ internal fun RootScreen(
             // Each tab (and the gallery) keeps its saved state here instead, for as long
             // as the tab host lives, process death included.
             val screenStates = rememberSaveableStateHolder()
+            val samplesEdge = if (layoutDirection == LayoutDirection.Ltr) 1 else -1
             rootTransition.AnimatedContent(
                 transitionSpec = {
-                    if (initialState.first == targetState.first ||
+                    if ((initialState.first == RootTab.Home && targetState.first == RootTab.Samples) ||
+                        (initialState.first == RootTab.Samples && targetState.first == RootTab.Home)) {
+                        // The live scene stays underneath. Move the opaque Samples page as
+                        // one layer, since a fade would also fade its surface over the model.
+                        slideInHorizontally(samplesSlide) { it * samplesEdge } togetherWith
+                            slideOutHorizontally(samplesSlide) { it * samplesEdge } using null
+                    } else if (initialState.first == targetState.first ||
                         initialState.first == RootTab.Home ||
                         targetState.first == RootTab.Home) {
-                        // Home ↔ tabs and Samples ↔ gallery: cross-fade.
+                        // Home ↔ About and Samples ↔ gallery: cross-fade.
                         fadeIn(galleryFadeSpec) togetherWith
                             fadeOut(galleryFadeSpec) using SizeTransform(clip = false)
                     } else {

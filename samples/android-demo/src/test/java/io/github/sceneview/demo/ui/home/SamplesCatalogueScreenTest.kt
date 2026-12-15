@@ -5,21 +5,30 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
@@ -37,6 +46,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w393dp-h851dp-night-440dpi")
@@ -45,7 +55,7 @@ class SamplesCatalogueScreenTest {
 
     private var arRequested by mutableStateOf(false)
 
-    private fun showSamples() {
+    private fun showSamples(dark: Boolean = true) {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         if (runCatching { WorkManager.getInstance(context) }.isFailure) {
             WorkManager.initialize(context, Configuration.Builder().build())
@@ -53,7 +63,7 @@ class SamplesCatalogueScreenTest {
         val feed = MutableStateFlow<SponsorsFeed>(SponsorsFeed.Loaded(emptyList()))
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
-                SceneViewDemoTheme(darkTheme = true, dynamicColor = false) {
+                SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
                     RootScreen(
                         onDemoClick = {}, onSponsorsClick = {}, sponsorsFeed = feed,
                         sceneActive = false, arCatalogueRequested = arRequested,
@@ -70,6 +80,76 @@ class SamplesCatalogueScreenTest {
         rule.onNodeWithTag(HomeTestTags.filter(filter)).assertIsSelected()
         val field = rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD).fetchSemanticsNode()
         assertEquals(query, field.config[SemanticsProperties.EditableText].text)
+    }
+
+    @Test
+    fun `tapping below Clear dismisses search focus without clearing the query`() {
+        showSamples()
+        val field = rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD)
+        field.performTouchInput { click() }
+        field.assertIsFocused()
+        field.performTextInput("cosmox")
+        val resources = ApplicationProvider.getApplicationContext<android.content.Context>().resources
+        val empty = rule.onNodeWithText(resources.getString(R.string.home_empty_query, "cosmox"))
+        empty.assertIsDisplayed()
+        field.assertIsFocused()
+
+        rule.onNodeWithTag(HomeTestTags.GRID).performTouchInput { click(center) }
+
+        field.assertIsNotFocused()
+        empty.assertIsDisplayed()
+        assertCatalogue("cosmox", SamplesFilter.All)
+    }
+
+    @Test
+    fun `tapping beside a result dismisses search without opening the gallery`() {
+        showSamples()
+        val field = rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD)
+        field.performTextInput("sketchfab")
+        val online = rule.onNodeWithTag(HomeTestTags.ONLINE).assertIsDisplayed()
+        val grid = rule.onNodeWithTag(HomeTestTags.GRID)
+        val rowY = online.fetchSemanticsNode().boundsInRoot.center.y - grid.fetchSemanticsNode().boundsInRoot.top
+        field.assertIsFocused()
+
+        grid.performTouchInput { click(Offset(2f, rowY)) }
+
+        field.assertIsNotFocused()
+        online.assertIsDisplayed()
+        assertCatalogue("sketchfab", SamplesFilter.All)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "en-rUS-w393dp-h851dp-notnight-mdpi")
+    fun `Samples stays opaque over Home in both directions after a search`() {
+        showSamples(dark = false)
+        rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD).performTextInput("sketchfab")
+        rule.onNodeWithTag(HomeTestTags.ONLINE).assertIsDisplayed()
+        val grid = rule.onNodeWithTag(HomeTestTags.GRID).fetchSemanticsNode().boundsInRoot
+        // Follow the empty gutter beside the results. A cross-fade blends the poster
+        // into this pixel even when the page itself has an opaque background.
+        val y = grid.center.y.toInt()
+        val surface = rule.onRoot().captureToImage().asAndroidBitmap().getPixel(grid.left.toInt() + 4, y)
+        rule.mainClock.autoAdvance = false
+        for (tab in listOf("Home", "Samples")) {
+            rule.onNodeWithTag("root-tab-$tab").performClick()
+            var intermediateFrames = 0
+            repeat(20) { frame ->
+                rule.mainClock.advanceTimeByFrame()
+                val bounds = rule.onAllNodesWithTag(HomeTestTags.GRID)
+                    .fetchSemanticsNodes().singleOrNull()?.boundsInRoot ?: return@repeat
+                val x = bounds.left.toInt() + 4
+                if (bounds.isEmpty || x >= grid.right.toInt()) return@repeat
+                val image = rule.onRoot().captureToImage().asAndroidBitmap()
+                assertEquals("Towards $tab at frame $frame", surface, image.getPixel(x, y))
+                rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
+                if (bounds.left > grid.left) intermediateFrames++
+            }
+            assertTrue("Expected intermediate frames towards $tab", intermediateFrames > 0)
+            if (tab == "Home") rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
+        }
+        rule.mainClock.autoAdvance = true
+        assertCatalogue("sketchfab", SamplesFilter.All)
     }
 
     @Test fun `Home shortcuts reset search and filter while tab switches retain both`() {
