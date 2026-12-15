@@ -418,9 +418,6 @@ private const val CAMERA_ENTRANCE_MILLIS = ViewerOpeningMove.DURATION_MILLIS
  */
 private const val FRAMING_SETTLE_MILLIS = 350
 
-/** Home's rail and tabs can change the scene height inside an unchanged window. */
-internal fun surfaceResized(previousWindow: IntSize, window: IntSize): Boolean = previousWindow != window
-
 /** An upright window frames with the camera's aim alone (see `SingleModelSection`). */
 private val NoContentPadding = PaddingValues(0.dp)
 
@@ -1449,23 +1446,19 @@ private fun SingleModelSection(
             val fitRadius = framing?.distance ?: autoFitRadius
             val easedFraming = remember { EasedFraming() }
             val window = LocalWindowInfo.current.containerSize
-            val lastWindow = remember { arrayOf(window) }
-            val resized = surfaceResized(lastWindow[0], window)
-            // System bars can settle a frame or two after rotation. Only follow their insets
-            // during that interval, so a change in sheet cover or slot height still eases.
-            val insets = remember(topInset, navigationBottom) { topInset to navigationBottom }
-            val pendingInsets = remember(window) { arrayOf(if (resized) insets else null) }
+            val viewport = IntSize(constraints.maxWidth, constraints.maxHeight)
+            val lastLayout = remember { arrayOf(FramingState(window, viewport, topInset, navigationBottom)) }
+            val layout = framingMode(lastLayout[0], window, viewport, topInset, navigationBottom)
+            val snap = layout.mode == FramingMode.Snap
             LaunchedEffect(window) {
-                if (resized) {
-                    // Frame callbacks precede composition. Expire at the start of frame three.
-                    repeat(3) { withFrameNanos { } }
-                    pendingInsets[0] = null
+                // Count real frames even when no further measurement triggers composition.
+                repeat(layout.framesLeft) {
+                    withFrameNanos { lastLayout[0] = lastLayout[0].nextFrame() }
                 }
             }
-            val snap = resized || pendingInsets[0]?.let { it != insets } == true
-            // Keep the controller from starting a second glide after an orbit. This stays
-            // true across recompositions until the window, framing or model bounds change.
-            val snappedForWindow = remember(window, framing, bounds) { snap }
+            // Keep the controller from starting a second glide after an orbit, even
+            // if we recompose again before its next camera update.
+            val snappedForFit = remember(window, viewport, framing, bounds) { snap }
             val framingBlend = remember { Animatable(1f) }
             var framingEaseGeneration by remember { mutableStateOf(0) }
             // A full-screen toggle (#4558) re-frames on `motion-focus`, the chrome's own move; an
@@ -1473,19 +1466,21 @@ private fun SingleModelSection(
             val framedFullScreen = remember { booleanArrayOf(fullScreen) }
             var framingEaseIsFocus by remember { mutableStateOf(false) }
             SideEffect {
-                lastWindow[0] = window
-                if (pendingInsets[0] != null) pendingInsets[0] = insets
+                lastLayout[0] = layout
                 val focusMove = framedFullScreen[0] != fullScreen
                 framedFullScreen[0] = fullScreen
                 if (easedFraming.retarget(framing, bounds, framingBlend.value, snap)) {
                     framingEaseIsFocus = focusMove
                     framingEaseGeneration++
                 }
-                if (snap) renderInvalidator.requestRender()
+                if (snap) {
+                    framingEaseGeneration = 0
+                    renderInvalidator.requestRender()
+                }
             }
             // Cancel an old ease on rotation. A sheet's layout pass alone must not restart it.
-            LaunchedEffect(window, framingEaseGeneration) {
-                if (resized || framingEaseGeneration == 0) return@LaunchedEffect
+            LaunchedEffect(framingEaseGeneration) {
+                if (snap || framingEaseGeneration == 0) return@LaunchedEffect
                 framingBlend.snapTo(0f)
                 easedFraming.release()
                 renderInvalidator.requestRender()
@@ -1572,7 +1567,7 @@ private fun SingleModelSection(
                 key = activeModelInstance,
                 contentReady = activeModelInstance != null && framing != null,
                 modelPolicy = io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance,
-                framingAlreadyEased = snappedForWindow || easedFraming.isEasing(framingBlend.value),
+                framingAlreadyEased = snappedForFit || easedFraming.isEasing(framingBlend.value),
                 onAuthoredEntrance = { eye -> io.github.sceneview.demo.ui.viewer.seedViewerEntrance(cameraManipulator, eye) },
                 modelCenter = modelCenter,
                 distanceOverride = sliderDistance,

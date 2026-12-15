@@ -14,8 +14,8 @@ override the cache/SDK defaults. Generated sources use a unique temporary direct
 
 ## Current coverage
 
-**298 cases**: 6 P3 regression cases, 4 review-15 cases, 38 first-real-framing cases,
-11 entrance/loading cases, 93 matrix/reviewer/home cases, and 146
+**307 cases**: 6 P3 regression cases, 4 review-15 cases, 38 first-real-framing cases,
+11 entrance/loading cases, 95 matrix/reviewer/home cases, 7 framing decisions, and 146
 camera/controller regression checks. No case is skipped or removed.
 
 Each viewer frame checks an independent event oracle against the controller's
@@ -48,7 +48,7 @@ chip frame, key frame and every handoff frame.
 | Sequence | Surfaces |
 | --- | --- |
 | Single tap + Lighting / fullscreen; orbit + Lighting | Model Viewer, Home |
-| Rotation applies the new fit immediately, including during an inset animation | Model Viewer, Home |
+| Rotation applies the new fit immediately, with simultaneous or delayed constraints, including during an inset animation | Model Viewer, Home |
 | Rail and tabs release their height under an open sheet, easing within the same window | Home |
 | Two consecutive double-tap round trips; close-up + Recenter + close-up | Model Viewer, Home, Animation, Explore, Studio |
 | Tracking, return, round trip, Hero, rotating plateau | Animation |

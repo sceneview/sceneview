@@ -44,17 +44,22 @@ class ViewerHomeFramingTest {
         aim.retarget(landscape, watch, 1f)
         val wide = IntSize(914, 411)
         val tall = IntSize(411, 914)
-        assertFalse(aim.retarget(portrait, watch, 1f, snap = surfaceResized(wide, tall)))
+        var state = FramingState(wide, wide, 80.dp, 24.dp)
+        fun snap(size: IntSize): Boolean {
+            state = framingMode(state, size, size, 80.dp, 24.dp)
+            return state.mode == FramingMode.Snap
+        }
+        assertFalse(aim.retarget(portrait, watch, 1f, snap = snap(tall)))
         assertEquals(portrait, aim.current(0f))
         assertFalse(aim.isEasing(0f))
 
         // A sheet still eases within the same surface. Rotate back before it finishes.
         val sheet = viewerHomeFraming(watch, 411f, 914f, 80f, 700f, null)
-        assertTrue(aim.retarget(sheet, watch, 1f, snap = surfaceResized(tall, tall)))
+        assertTrue(aim.retarget(sheet, watch, 1f, snap = snap(tall)))
         assertEquals(portrait, aim.current(1f))
         aim.release()
         assertTrue(aim.isEasing(0.4f))
-        assertFalse(aim.retarget(landscape, watch, 0.4f, snap = surfaceResized(tall, wide)))
+        assertFalse(aim.retarget(landscape, watch, 0.4f, snap = snap(wide)))
         assertEquals(landscape, aim.current(0.4f))
         assertFalse(aim.isEasing(0.4f))
     }

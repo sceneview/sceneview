@@ -6,9 +6,12 @@ import dev.romainguy.kotlin.math.length
 import dev.romainguy.kotlin.math.lookAt
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.*
 import io.github.sceneview.demo.demos.animationContentKey
-import io.github.sceneview.demo.demos.surfaceResized
+import io.github.sceneview.demo.demos.FramingMode
+import io.github.sceneview.demo.demos.FramingState
+import io.github.sceneview.demo.demos.framingMode
 import io.github.sceneview.demo.demos.internal.*
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.zoomedDistanceForPinch
@@ -37,8 +40,10 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                     add(arrayOf(surface, case))
             }
             for (surface in listOf("ModelViewer", "Home")) {
-                for (case in listOf("01-tap-lighting", "01-tap-fullscreen", "02-orbit-lighting", "window-rotation"))
-                    add(arrayOf(surface, case))
+                for (case in listOf(
+                    "01-tap-lighting", "01-tap-fullscreen", "02-orbit-lighting",
+                    "window-rotation", "window-before-constraints",
+                )) add(arrayOf(surface, case))
             }
             add(arrayOf("Home", "sheet-height-change"))
             add(arrayOf("Animation", "05-tracking-round-trip-hero"))
@@ -389,14 +394,16 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                     val after = fit(914f)
                     assertNotEquals(before, after)
                     aim.retarget(before, content, 1f)
-                    val ease = aim.retarget(after, content, 1f, snap = surfaceResized(window, window))
+                    val home = FramingState(window, IntSize(411, 760), 80.dp, 24.dp)
+                    val next = framingMode(home, window, window, 80.dp, 24.dp)
+                    val ease = aim.retarget(after, content, 1f, snap = next.mode == FramingMode.Snap)
                     assertTrue("Releasing Home's bottom padding must ease", ease)
                     assertEquals(before, aim.current(1f))
                     aim.release()
                     assertNotEquals(before, aim.current(0.5f))
                     assertNotEquals(after, aim.current(0.5f))
                 }
-                "window-rotation" -> {
+                "window-rotation", "window-before-constraints" -> {
                     val content = Any()
                     val aim = FramingBridge()
                     val previousWindow = IntSize(914, 411)
@@ -415,7 +422,19 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                         aim.release()
                         0.4f
                     } else 1f
-                    val ease = aim.retarget(portrait, content, blend, snap = surfaceResized(previousWindow, window))
+                    var state = FramingState(previousWindow, previousWindow, 80.dp, 24.dp)
+                    if (scenario == "window-before-constraints") {
+                        // Configuration arrives first, with the old constraints and unchanged bars.
+                        state = framingMode(state, window, previousWindow, 80.dp, 24.dp)
+                        assertFalse(
+                            "Configuration must cancel any pending inset ease before measurement",
+                            aim.retarget(landscape, content, blend, snap = state.mode == FramingMode.Snap),
+                        )
+                        assertEquals(landscape, aim.current(blend))
+                        state = state.nextFrame()
+                    }
+                    val measured = framingMode(state, window, window, 80.dp, 24.dp)
+                    val ease = aim.retarget(portrait, content, blend, snap = measured.mode == FramingMode.Snap)
                     assertFalse("Rotation must apply the portrait fit immediately", ease)
                     assertEquals(portrait, aim.current(blend))
                 }
