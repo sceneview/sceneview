@@ -2,6 +2,11 @@
 
 package io.github.sceneview.demo.demos
 
+import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,29 +22,45 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.DemoStatusPill
 import io.github.sceneview.demo.demos.internal.CosmosChrome
-import io.github.sceneview.demo.demos.internal.CosmosScene
 import io.github.sceneview.demo.demos.internal.CosmosStop
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
 
 /**
  * Cosmos's control over the dock (#4601): one smoked-glass scene switch, Galaxy | Star | Gravity |
- * Burst | Flow. Its checked segment is what is on screen — the voyage moves it as it travels. It
- * lives apart from the dock: next to Settings, a near miss opened the settings sheet.
+ * Burst | Flow. The switch follows the selection immediately. The pill above it waits for the scene.
  */
 @Composable
 internal fun CosmosBottomControls(
-    scene: CosmosScene,
-    spacetime: Boolean,
+    selected: CosmosStop,
+    @StringRes caption: Int?,
+    animate: Boolean,
     onPick: (CosmosStop) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (animate) {
+        AnimatedContent(
+            targetState = caption,
+            // Fade the whole pill on scene changes. Shot text can update in place.
+            contentKey = { it != null },
+            transitionSpec = {
+                (fadeIn(SceneViewTokens.Motion.fade()) togetherWith
+                    fadeOut(SceneViewTokens.Motion.fade())).using(null)
+            },
+            label = "cosmos-caption",
+        ) { id ->
+            if (id != null) DemoStatusPill(stringResource(id))
+        }
+    } else if (caption != null) {
+        DemoStatusPill(stringResource(caption))
+    }
     Box(modifier = modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         ModePillSurface {
             ConnectedChoiceRow(
                 options = CosmosChrome.switchOrder,
-                selected = CosmosChrome.stopOnScreen(scene, spacetime),
+                selected = selected,
                 onSelect = onPick,
                 label = { stringResource(CosmosChrome.label(it)) },
                 modifier = Modifier.padding(horizontal = SceneViewTokens.Space.xs),

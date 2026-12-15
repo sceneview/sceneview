@@ -56,6 +56,7 @@ import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.internal.CosmosCaptionFrames
 import io.github.sceneview.demo.demos.internal.CosmosChrome
 import io.github.sceneview.demo.demos.internal.CosmosFlight
 import io.github.sceneview.demo.demos.internal.CosmosFocus
@@ -407,17 +408,18 @@ fun CosmosDemo(onBack: () -> Unit) {
     }
     // The switch acknowledges a pick immediately. Each stop (including Gravity) gets its
     // own presentation fence so a late frame from the last pick cannot release its caption.
-    val requested = CosmosChrome.stopOnScreen(scene, spacetime)
-    val captionFrame = key(requested) { rememberFirstFrameState(engine) }
+    val requested = CosmosChrome.stopPicked(scene, spacetime)
+    val captionFrames = key(requested) {
+        val frames = rememberFirstFrameState(engine)
+        remember(frames) { CosmosCaptionFrames(requested, frames) }
+    }
+    val status = CosmosChrome.caption(requested, captionFrames.presented, voyageCaption, focus)
     DemoScaffold(
         title = stringResource(R.string.demo_cosmos_title),
         onBack = onBack,
         firstFrameRendered = coverLifted,
         loadingLabel = stringResource(R.string.demo_cosmos_loading),
         recorder = recorder,
-        peekHeader = if (captionFrame.rendered.value) {
-            stringResource(CosmosChrome.status(scene, voyageCaption, spacetime, focus))
-        } else null,
         onResetSettings = {
             showSpacetime(false)
             voyage.resumeNow()
@@ -476,8 +478,9 @@ fun CosmosDemo(onBack: () -> Unit) {
         // the band; nothing here places it.
         bottomOverlay = {
             CosmosBottomControls(
-                scene = scene,
-                spacetime = spacetime,
+                selected = requested,
+                caption = status,
+                animate = animating && motionEnabled && !DemoSettings.qaMode,
                 onPick = { picked ->
                     if (CosmosChrome.pickChangesScene(picked.scene, scene)) {
                         // Another scene leaves Spacetime.
@@ -790,9 +793,8 @@ fun CosmosDemo(onBack: () -> Unit) {
                     sheetReady = sheetNode[0]?.let { !frozen || it.isVisible } == true,
                 )
                 if (openingDrawn) firstFrame.onFrame(nanos)
-                // Uniforms written here land on the next frame. FirstFrameState counts two
-                // presentations and waits for the backend to finish drawing them.
-                val captionReady = !captionFrame.rendered.value && requested.captionFrameReady(
+                captionFrames.onFrame(
+                    nanos = nanos,
                     current = current,
                     reveal = reveal,
                     galaxyReady = sprites != null && galaxyLayers.isNotEmpty(),
@@ -800,7 +802,6 @@ fun CosmosDemo(onBack: () -> Unit) {
                     worldReady = world != null,
                     sequence = sequence,
                 )
-                if (captionReady) captionFrame.onFrame(nanos)
             },
         ) {
             stars?.let { mesh -> sprites?.let { GlowMeshNode(mesh, it.starField) { starFieldNode[0] = this } } }
