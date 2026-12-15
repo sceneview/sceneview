@@ -330,9 +330,11 @@ fun AssetLoader.safeDestroyModel(model: Model) {
     runCatching { destroyAsset(model) }
     // gltfio removes mesh, light and transform components natively. Invalidate here so
     // direct callers and ModelLoader's deferred releases follow the same path (#5805).
-    engine.bumpTransformGeneration()
-    engine.bumpRenderableGeneration()
-    engine.bumpLightGeneration()
+    runCatching {
+        engine.bumpTransformGeneration()
+        engine.bumpRenderableGeneration()
+        engine.bumpLightGeneration()
+    }
 }
 
 fun Engine.safeDestroy() = runCatching {
@@ -502,7 +504,15 @@ fun Engine.destroyTransformable(@FilamentEntity entity: Entity) {
 fun Engine.safeDestroyTransformable(@FilamentEntity entity: Entity) =
     runCatching { destroyTransformable(entity) }
 
-fun Engine.safeDestroyCamera(camera: Camera) = runCatching { destroyCameraComponent(camera.entity) }
+fun Engine.safeDestroyCamera(camera: Camera) = runCatching {
+    if (!isValid) return@runCatching
+    val entity = camera.entity
+    // FCameraManager removes the transform only if it created it (e.g. ModelSnapshot).
+    val transforms = transformManager
+    val hadTransform = transforms.hasComponent(entity)
+    destroyCameraComponent(entity)
+    if (hadTransform && !transforms.hasComponent(entity)) bumpTransformGeneration()
+}
 
 /**
  * Destroys the indirect light and the skybox of [environment], then the textures it owns — the
@@ -524,8 +534,9 @@ fun Engine.safeDestroyIndirectLight(indirectLight: IndirectLight) =
 
 fun Engine.safeDestroySkybox(skybox: Skybox) = runCatching {
     destroySkybox(skybox)
-    // FSkybox::terminate destroys its own renderable entity (#5805).
+    // FSkybox::terminate destroys the entire entity, including its transform (#5805).
     bumpRenderableGeneration()
+    bumpTransformGeneration()
 }
 
 fun Engine.safeDestroyMaterial(material: Material) = runCatching { destroyMaterial(material) }

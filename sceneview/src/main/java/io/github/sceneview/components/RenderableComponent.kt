@@ -13,13 +13,18 @@ import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.Plane
 import io.github.sceneview.geometries.Sphere
 import io.github.sceneview.geometries.setGeometry
+import io.github.sceneview.node.RenderableNode
 import java.nio.Buffer
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.logging.Logger
 
 typealias RenderableInstance = Int
 
 const val PRIORITY_DEFAULT = 4
 const val PRIORITY_FIRST = 0
 const val PRIORITY_LAST = 7
+
+private val loggedStaleRenderable = AtomicBoolean()
 
 /**
  * ECS component for Filament renderables (meshes, geometries, models).
@@ -306,7 +311,19 @@ interface RenderableComponent : Component {
 
         // Filament can return null for a vacated slot. Retry once by entity, bypassing any
         // cached handle, before reporting a genuinely unbound primitive (#5805).
-        return read(renderableInstance) ?: checkNotNull(read(renderableManager.getInstance(entity))) {
+        val instance = renderableInstance
+        read(instance)?.let { return it }
+        val current = renderableManager.getInstance(entity)
+        if (current != instance) {
+            if (this is RenderableNode) invalidateRenderableInstance()
+            if (loggedStaleRenderable.compareAndSet(false, true)) {
+                Logger.getLogger("SceneView").warning(
+                    "Stale renderable for entity $entity, primitive $primitiveIndex: " +
+                        "cached handle $instance, current handle $current (#5805)"
+                )
+            }
+        }
+        return checkNotNull(read(current)) {
             "Primitive $primitiveIndex of entity $entity has no material"
         }
     }

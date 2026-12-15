@@ -4,6 +4,7 @@ import com.google.android.filament.Engine
 import com.google.android.filament.Texture
 import com.google.android.filament.utils.IBLPrefilterContext
 import io.github.sceneview.bumpRenderableGeneration
+import io.github.sceneview.bumpTransformGeneration
 
 /**
  * IBLPrefilter creates and initializes GPU state common to all environment map filters.
@@ -110,9 +111,10 @@ class IBLPrefilter(private val engine: Engine) {
         }
         if (contextDelegate.isInitialized()) runCatching {
             context.destroy()
-            // The native context owns a full-screen renderable. This can run after the
-            // next scene has cached its handles on the shared engine (#5805).
+            // The full-screen quad and camera also own transforms. Their removal can
+            // move handles cached by the next scene on the shared engine (#5805).
             engine.bumpRenderableGeneration()
+            engine.bumpTransformGeneration()
         }
     }
 }

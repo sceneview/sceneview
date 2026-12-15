@@ -122,8 +122,9 @@ open class RenderableNode(
     // are NOT carried over: set them in builderApply, or re-apply them after the update.
     private fun rebuildGeometryRenderable(geometry: Geometry, offsets: List<IntRange>) {
         val manager = renderableManager
-        val instance = renderableInstance
         val materials = List(primitiveCount) { getMaterialInstanceAt(it) }
+        // A material retry can invalidate the cached handle.
+        val instance = renderableInstance
         val blendOrders = List(primitiveCount) { manager.getBlendOrderAt(instance, it) }
         val globalBlend = List(primitiveCount) { manager.isGlobalBlendOrderEnabledAt(instance, it) }
         val priority = manager.getPriority(instance)
@@ -154,7 +155,7 @@ open class RenderableNode(
         } finally {
             // Replacing a component can compact the manager, invalidating other nodes' handles.
             engine.bumpRenderableGeneration()
-            _renderableInstance = 0
+            invalidateRenderableInstance()
         }
     }
 
@@ -187,6 +188,11 @@ open class RenderableNode(
      */
     private var _renderableInstance: RenderableInstance = 0
     private var _renderableInstanceGeneration = -1
+
+    internal fun invalidateRenderableInstance() {
+        _renderableInstance = 0
+    }
+
     override val renderableInstance: RenderableInstance
         get() {
             // Only freeze a *valid* handle: if the renderable component isn't built yet

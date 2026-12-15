@@ -134,7 +134,10 @@ open class ARCameraStream(
     }
 
     /**
-     * We apply the multithreaded actual rendering (Frame) texture
+     * The current ARCore frame texture. As ARCore rotates textures, the stream updates the
+     * material bound to primitive 0 through [setMaterialInstanceAt] or [materialInstance].
+     * A material bound directly via [RenderableManager.setMaterialInstanceAt] bypasses the
+     * stream's cached binding and will not receive subsequent camera textures.
      */
     var cameraTexture: Texture = checkNotNull(cameraTextures[cameraTextureIds[0]]) {
             "Camera texture not found for ID ${cameraTextureIds[0]}"
@@ -374,8 +377,8 @@ open class ARCameraStream(
     }
 
     /**
-     * Every binding path ([setMaterialInstances], the [materialInstance] and [materialInstances]
-     * setters) ends here. Keep the texture and EIS writes on the same instance (#5091, #5805).
+     * Use this method or the stream's [materialInstance], [materialInstances] or
+     * [setMaterialInstances] to keep [cameraTexture] and EIS updates on the bound instance.
      */
     override fun setMaterialInstanceAt(primitiveIndex: Int, materialInstance: MaterialInstance) {
         super.setMaterialInstanceAt(primitiveIndex, materialInstance)
