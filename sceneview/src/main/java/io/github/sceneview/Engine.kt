@@ -13,6 +13,7 @@ import com.google.android.filament.IndexBuffer
 import com.google.android.filament.IndirectLight
 import com.google.android.filament.Material
 import com.google.android.filament.MaterialInstance
+import com.google.android.filament.RenderableManager
 import com.google.android.filament.Renderer
 import com.google.android.filament.Scene
 import com.google.android.filament.Skybox
@@ -27,6 +28,7 @@ import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.loaders.EnvironmentLoader
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.managers.safeDestroy
 import io.github.sceneview.material.materialRegistry
 import io.github.sceneview.model.Model
 import java.util.Collections
@@ -323,8 +325,14 @@ fun AssetLoader.safeDestroyModel(model: Model) {
     // Destroyed already, through this path or another: gltfio zeroed its handle, and both calls
     // below would hand that zero to native code.
     if (model.isReleased) return
+    val engine = model.engine
     runCatching { model.releaseSourceData() }
     runCatching { destroyAsset(model) }
+    // gltfio removes mesh, light and transform components natively. Invalidate here so
+    // direct callers and ModelLoader's deferred releases follow the same path (#5805).
+    engine.bumpTransformGeneration()
+    engine.bumpRenderableGeneration()
+    engine.bumpLightGeneration()
 }
 
 fun Engine.safeDestroy() = runCatching {
@@ -382,7 +390,7 @@ fun Engine.safeRecycleEntity(@FilamentEntity entity: Entity) =
 //
 // SceneView caches such handles on the hot read path to skip a per-frame JNI thunk:
 // `Node.transformInstance` / `Node.parentInstance` (#2269/#2404), `LightNode.lightInstance`
-// (#2285), `RenderableNode.renderableInstance` and `ARCameraStream.renderableInstance` (#2287).
+// (#2285), `RenderableNode.renderableInstance` (#2287).
 // One per-Engine generation counter per manager lets each cache detect "a component of my kind
 // was destroyed on this Engine since I last read" in O(1), without tracking every live Node.
 // The read path stays a single Int compare, so the caches keep their point (#2977/#2991/#3123).
@@ -393,8 +401,11 @@ fun Engine.safeRecycleEntity(@FilamentEntity entity: Entity) =
 // ModelLoader.kt's createInstance and others).
 private val lightGenerationByEngine =
     java.util.WeakHashMap<Engine, java.util.concurrent.atomic.AtomicInteger>()
-private val renderableGenerationByEngine =
-    java.util.WeakHashMap<Engine, java.util.concurrent.atomic.AtomicInteger>()
+
+// Filament keeps one RenderableManager wrapper per Engine. Key by that same wrapper so
+// RenderableManager.safeDestroy can invalidate the cache without a back-reference to Engine.
+private val renderableGenerations =
+    WeakHashMap<RenderableManager, java.util.concurrent.atomic.AtomicInteger>()
 
 // TransformManager has a second reindexing path besides destruction:
 // `commitLocalTransformTransaction()` walks the whole array and `swapNode()`s every child that sits
@@ -471,23 +482,18 @@ internal fun Engine.bumpLightGeneration() {
  * re-resolve the handle whenever the value changed since the snapshot — see
  * [io.github.sceneview.node.RenderableNode.renderableInstance].
  *
- * Public (unlike its transform and light siblings) only because `arsceneview`'s `ARCameraStream`
- * is a cross-module [io.github.sceneview.components.RenderableComponent] implementer that caches
- * the same handle. Bumping is deliberately **not** public: the counter is bumped by
- * [destroyRenderable], [safeDestroyEntity] and
- * [io.github.sceneview.loaders.ModelLoader.destroyModel] — the three call sites that can reindex
- * the array. `destroyModel` is easy to miss because it never touches `RenderableManager` from
- * Kotlin: `AssetLoader.destroyAsset` tears the asset's renderable components down natively, and a
- * glTF asset carries one on every mesh entity (#3129 review).
+ * Includes removals performed inside native destructors (assets, skyboxes and IBL prefilters).
  */
-fun Engine.renderableGeneration(): Int =
-    renderableGenerationByEngine.getOrPut(this) { java.util.concurrent.atomic.AtomicInteger() }
-        .get()
+fun Engine.renderableGeneration(): Int = renderableManager.generationCounter().get()
 
-internal fun Engine.bumpRenderableGeneration() {
-    renderableGenerationByEngine.getOrPut(this) { java.util.concurrent.atomic.AtomicInteger() }
-        .incrementAndGet()
+private fun RenderableManager.generationCounter() =
+    renderableGenerations.getOrPut(this) { java.util.concurrent.atomic.AtomicInteger() }
+
+internal fun RenderableManager.bumpRenderableGeneration() {
+    generationCounter().incrementAndGet()
 }
+
+internal fun Engine.bumpRenderableGeneration() = renderableManager.bumpRenderableGeneration()
 
 fun Engine.destroyTransformable(@FilamentEntity entity: Entity) {
     transformManager.destroy(entity)
@@ -516,7 +522,11 @@ fun Engine.safeDestroyEnvironment(environment: Environment) {
 fun Engine.safeDestroyIndirectLight(indirectLight: IndirectLight) =
     runCatching { destroyIndirectLight(indirectLight) }
 
-fun Engine.safeDestroySkybox(skybox: Skybox) = runCatching { destroySkybox(skybox) }
+fun Engine.safeDestroySkybox(skybox: Skybox) = runCatching {
+    destroySkybox(skybox)
+    // FSkybox::terminate destroys its own renderable entity (#5805).
+    bumpRenderableGeneration()
+}
 
 fun Engine.safeDestroyMaterial(material: Material) = runCatching { destroyMaterial(material) }
 fun Engine.safeDestroyMaterialInstance(materialInstance: MaterialInstance) = runCatching {
@@ -538,8 +548,7 @@ fun Engine.safeDestroyStream(stream: Stream) = runCatching { destroyStream(strea
  * other live entity's `RenderableInstance` (#3123).
  */
 fun Engine.destroyRenderable(@FilamentEntity entity: Entity) {
-    renderableManager.destroy(entity)
-    bumpRenderableGeneration()
+    renderableManager.safeDestroy(entity)
 }
 
 fun Engine.safeDestroyRenderable(@FilamentEntity entity: Entity) =

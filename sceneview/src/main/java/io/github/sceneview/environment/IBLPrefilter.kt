@@ -3,6 +3,7 @@ package io.github.sceneview.environment
 import com.google.android.filament.Engine
 import com.google.android.filament.Texture
 import com.google.android.filament.utils.IBLPrefilterContext
+import io.github.sceneview.bumpRenderableGeneration
 
 /**
  * IBLPrefilter creates and initializes GPU state common to all environment map filters.
@@ -10,7 +11,7 @@ import com.google.android.filament.utils.IBLPrefilterContext
  *
  * @see [IBLPrefilterContext]
  */
-class IBLPrefilter(engine: Engine) {
+class IBLPrefilter(private val engine: Engine) {
 
     // Kept as named delegates so destroy() can tell what was actually created (#3885).
     private val contextDelegate = lazy {
@@ -107,6 +108,11 @@ class IBLPrefilter(engine: Engine) {
         if (equirectangularToCubemapDelegate.isInitialized()) {
             runCatching { equirectangularToCubemap.destroy() }
         }
-        if (contextDelegate.isInitialized()) runCatching { context.destroy() }
+        if (contextDelegate.isInitialized()) runCatching {
+            context.destroy()
+            // The native context owns a full-screen renderable. This can run after the
+            // next scene has cached its handles on the shared engine (#5805).
+            engine.bumpRenderableGeneration()
+        }
     }
 }

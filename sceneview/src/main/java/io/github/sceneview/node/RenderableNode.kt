@@ -175,16 +175,9 @@ open class RenderableNode(
     /**
      * Cached [RenderableManager] instance handle for this entity.
      *
-     * `0` means "not yet looked up". The handle is stable for the lifetime of the
-     * renderable component on this entity, so we only pay the `getInstance` JNI thunk once
-     * instead of on every skinning / bone-matrix / morph-weight / AABB / culling / priority
-     * read — the same lazy-once caching #2280 applied to [transformInstance] (#2269, #2285).
+     * A non-zero handle can be reused until a component is removed or replaced (#2287).
      *
-     * Rebuilding the renderable in place (e.g. [setGeometry] / re-`build` on the same entity)
-     * keeps the same instance handle.
-     *
-     * What does **not** keep it is another entity's renderable being destroyed: [RenderableManager]
-     * is a packed-array store that compacts on removal by swapping the last live entity into the
+     * [RenderableManager] compacts on removal by swapping the last live entity into the
      * freed slot, silently reindexing that entity's handle. A stale handle here is a write path
      * too (`setLayerMask`, `setPriority`, `setBonesAsMatrices`, the AABB setter), so it can drive
      * *another* renderable rather than merely misread this one (#3123, the [RenderableManager]
@@ -254,16 +247,20 @@ open class RenderableNode(
         if (destroyMaterialsOnDispose) {
             ownedMaterialInstances = materialInstances.filterNotNull()
         }
-        RenderableManager.Builder(primitiveCount)
+        val renderableBuilder = RenderableManager.Builder(primitiveCount)
             .boundingBox(boundingBox)
             .apply {
                 materialInstances.forEachIndexed { index, materialInstance ->
                     materialInstance?.let { material(index, materialInstance) }
                 }
             }.apply(builder)
-            // `this.entity` — the parameter is the NULL_ENTITY sentinel when the caller let
-            // the node allocate its own entity; Node resolved it into the real id.
-            .build(engine, this.entity)
+        // On a borrowed entity Filament may destroy an existing component inside build().
+        val replacing = entity != NULL_ENTITY && renderableManager.hasComponent(entity)
+        try {
+            renderableBuilder.build(engine, this.entity)
+        } finally {
+            if (replacing) engine.bumpRenderableGeneration()
+        }
         updateCollisionShape()
     }
 
