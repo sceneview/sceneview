@@ -458,6 +458,18 @@ fun InteractiveModel() {
 ### HDR environment with custom lighting
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.createEnvironment
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMainLightNode
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
 @Composable
 fun CustomEnvironment() {
     val engine = rememberEngine()
@@ -465,15 +477,16 @@ fun CustomEnvironment() {
     val environmentLoader = rememberEnvironmentLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/helmet.glb")
     val environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/sunset.hdr")!!
+        environmentLoader.createHDREnvironment("environments/sunset.hdr")
+            ?: createEnvironment(environmentLoader)
     }
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine, modelLoader = modelLoader,
+        environmentLoader = environmentLoader,
         environment = environment,
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f },
-        cameraManipulator = rememberCameraManipulator()
+        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
     ) {
         model?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
     }
