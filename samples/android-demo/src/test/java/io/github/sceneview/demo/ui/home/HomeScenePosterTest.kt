@@ -12,12 +12,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
@@ -36,15 +35,15 @@ import org.robolectric.annotation.Config
 class HomeScenePosterTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun `navigation double keeps the dock enabled and ignores taps`() {
-        val state = HomeModelViewerState().apply { animationNames = listOf("Drive") }
+    @Test fun `the poster-only transition exposes no actionable dock buttons`() {
+        val state = HomeModelViewerState().apply { animationNames = listOf("Drive"); arSupported = true }
         rule.setContent {
             SceneViewDemoTheme(darkTheme = false) {
                 HomeScene(state, active = false, onSamples = {})
             }
         }
         for (label in listOf("Models", "Light", "Reset", "Animate", "View in AR")) {
-            rule.onNodeWithContentDescription(label).assertIsEnabled().performClick()
+            rule.onNodeWithContentDescription(label).assertIsNotEnabled()
         }
         rule.onNodeWithTag("home-scene-poster").assertIsDisplayed()
         org.junit.Assert.assertEquals(BUNDLED_MODEL, state.selectedModel)
