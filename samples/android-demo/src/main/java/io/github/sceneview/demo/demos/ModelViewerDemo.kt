@@ -860,6 +860,8 @@ private fun SingleModelSection(
                     fallback = resources.getString(R.string.viewer_animation_clip_fallback, it + 1),
                 )
             }
+            // A loading gap can also clear the clip list. Only close Animate on presentation.
+            animationBarOpen = animationBarOpenAfterPresentation(animationBarOpen, animationNames)
             homeState?.animationNames = animationNames
         }
     }
@@ -1132,8 +1134,9 @@ private fun SingleModelSection(
         val extents = bounds?.extents ?: return@remember null
         ModelUnitGuess.suggestFromLoaded(maxOf(extents.x, extents.y, extents.z), loadedUnit)
     }
-    // The question disappears with the suggestion, even if the user never dismissed it.
-    val unitSheetSuggestion = suggestedUnit?.takeIf { modelPresented && !unitAnswered && !DemoSettings.qaMode }
+    val unitSheetSuggestion = unitSheetSuggestion(
+        suggestedUnit, modelPresented, unitAnswered, qaMode = DemoSettings.qaMode,
+    )
     LaunchedEffect(bounds, recenterGeneration, modelPresented, DemoSettings.qaMode) {
         if (bounds == null) return@LaunchedEffect
         if (homeState != null) {
@@ -2177,7 +2180,18 @@ internal fun viewerBackAction(
     exit: () -> Unit,
 ): () -> Unit = closePanel ?: previousLevel ?: exit
 
-/** Animate can stay requested across picks, but only the presented model's clips can show it. */
+internal fun animationBarOpenAfterPresentation(wasOpen: Boolean, animationNames: List<String>): Boolean =
+    wasOpen && animationNames.isNotEmpty()
+
+/** The question disappears with the suggestion, even if the user never dismissed it. */
+internal fun unitSheetSuggestion(
+    suggestedUnit: ThreeMfUnit?,
+    modelPresented: Boolean,
+    unitAnswered: Boolean,
+    qaMode: Boolean,
+): ThreeMfUnit? = suggestedUnit?.takeIf { modelPresented && !unitAnswered && !qaMode }
+
+/** During loading, an open bar with no clips must still leave Back to navigation. */
 internal class ViewerPanels(
     animationBarOpen: Boolean,
     animationNames: List<String>,
