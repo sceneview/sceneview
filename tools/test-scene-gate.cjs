@@ -265,3 +265,29 @@ test('AI previews retain their real poster on desktop until explicitly activated
   assert.ok(f.slots[0].children.some(node=>node.tag==='img'));
   f.click(0);await pending;assert.equal(f.live(),1);
 });
+test('the page owns the wheel over a 3D view; Ctrl or ⌘ + wheel zooms; a page with nothing to scroll keeps the wheel', () => {
+  // /web.html and /view put a view nearly as tall as the screen in a long page: the SDK's wheel zoom
+  // (preventDefault on every turn) left the page stuck under it.
+  class HTMLCanvasElement {}
+  const listeners = {}, root = {scrollHeight: 4000};
+  const document = {scrollingElement: root, documentElement: root,
+    addEventListener(type, cb, options) { listeners[type] = {cb, options}; }};
+  runInNewContext(boot, {window: {addEventListener() {}}, document, HTMLCanvasElement, innerHeight: 800,
+    matchMedia: () => ({matches: false}), navigator: {}, console});
+  assert.deepEqual({...listeners.wheel.options}, {capture: true, passive: true});
+  const turn = mods => {
+    const event = {ctrlKey: false, metaKey: false, target: new HTMLCanvasElement(), ...mods, stopped: false,
+      stopPropagation() { this.stopped = true; }};
+    listeners.wheel.cb(event);
+    return event.stopped ? 'page scrolls' : 'view zooms';
+  };
+  assert.equal(turn({}), 'page scrolls');
+  assert.equal(turn({ctrlKey: true}), 'view zooms');
+  assert.equal(turn({metaKey: true}), 'view zooms');
+  assert.equal(turn({target: {}}), 'view zooms', 'only a canvas is concerned');
+  root.scrollHeight = 800;
+  assert.equal(turn({}), 'view zooms', 'an embed or a full-frame viewer keeps wheel zoom');
+  // The words on screen name the gesture.
+  const page = file => readFileSync(`website-static/${file}`, 'utf8');
+  for (const file of ['web.html', 'view.html', 'ai-3d.html', 'geometry-demo.html']) assert.doesNotMatch(page(file), /(?<!Ctrl \+ )\bscroll to zoom/i, file);
+});

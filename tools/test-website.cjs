@@ -1212,7 +1212,7 @@ test('home-demo re-observes on persisted pageshow if user left before scrolling'
     window:{addEventListener(t, cb){winEvents[t]=cb;}},
     IntersectionObserver:IO, ResizeObserver:class{observe(){} disconnect(){}},
     SVSceneGate:{still:()=>false, async wait(){}, async load(){}},
-    SceneView:{async create(){created++; return {setPixelRatio(){}, setCameraOrbit(){}, setAutoRotate(){}, async addModel(){return {remove(){}, boundingBox:{min:[0,0,0],max:[1,1,1]}, setTransform(){}, ready:Promise.resolve()};}};}}
+    SceneView:{async create(){created++; return {setPixelRatio(){}, setCameraOrbit(){}, setOrbitLimits(){}, setAutoRotate(){}, async addModel(){return {remove(){}, boundingBox:{min:[0,0,0],max:[1,1,1]}, setTransform(){}, ready:Promise.resolve()};}};}}
   };
   runInNewContext(read('assets/home-demo.js'), scope);
   assert.equal(observed, 1);
@@ -1366,7 +1366,7 @@ test('shopify-demo initializes QR, switches products, handles bfcache, and build
   const win = { location: { href: '' }, addEventListener(t, cb) { winEvents[t] = cb; }, matchMedia: () => ({ matches: false }) };
   const gate = { still: () => false, async wait(){}, async load(){} };
   win.SVSceneGate = gate;
-  win.SceneView = { async create() { return { setPixelRatio(){}, setCameraOrbit(){}, setAutoRotate(){}, requestRender(){}, dispose(){}, async addModel() { return { remove(){}, boundingBox: { min: [0,0,0], max: [1,1,1] }, setTransform(){}, ready: Promise.resolve() }; } }; } };
+  win.SceneView = { async create() { return { setPixelRatio(){}, setCameraOrbit(){}, setOrbitLimits(){}, setAutoRotate(){}, requestRender(){}, dispose(){}, async addModel() { return { remove(){}, boundingBox: { min: [0,0,0], max: [1,1,1] }, setTransform(){}, ready: Promise.resolve() }; } }; } };
   runInNewContext(read('shopify/shopify-demo.js'), {
     document: { getElementById: id => byId[id] || null, querySelectorAll: sel => sel.includes('shopify-pill') ? pills : [] },
     window: win, SVSceneGate: gate, IntersectionObserver: IO, ResizeObserver: class { observe(){} disconnect(){} },
