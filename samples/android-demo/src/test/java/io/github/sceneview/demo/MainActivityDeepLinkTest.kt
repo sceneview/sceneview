@@ -3,13 +3,20 @@ package io.github.sceneview.demo
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,6 +30,7 @@ import io.github.sceneview.demo.demos.internal.CosmosScene
 import io.github.sceneview.demo.demos.internal.CosmosStop
 import io.github.sceneview.demo.demos.internal.MeshyCaptureBand
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import io.github.sceneview.demo.ui.LocalNavAnimatedScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -33,6 +41,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
@@ -41,6 +50,31 @@ class MainActivityDeepLinkTest {
     @get:Rule val rule = createEmptyComposeRule()
 
     private val app get() = ApplicationProvider.getApplicationContext<DemoApplication>()
+
+    @Test(timeout = 60_000)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun backFromColdStarlight_neverExposesTheWindowBetweenFades() {
+        launch(link("cosmos?tab=starlight"), animateNavigation = true) { scenario ->
+            assertDemo(R.string.demo_cosmos_title)
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+
+            // Sample through the 90 ms fade-through boundary, including the pop's setup frames.
+            val colors = mutableSetOf<Int>()
+            repeat(12) { frame ->
+                rule.mainClock.advanceTimeByFrame()
+                val image = rule.onRoot().captureToImage().asAndroidBitmap()
+                val pixel = image.getPixel(image.width / 8, image.height / 3)
+                colors += pixel
+                // Magenta behind the real NavHost distinguishes a gap from light Home content.
+                val exposed = android.graphics.Color.red(pixel) > 160 &&
+                    android.graphics.Color.blue(pixel) > 160 && android.graphics.Color.green(pixel) < 80
+                assertFalse("Window exposed at frame $frame", exposed)
+            }
+            assertTrue("Expected intermediate fade colors", colors.size > 2)
+            assertHome()
+            rule.onNodeWithTag("home-scene-poster").assertIsDisplayed()
+        }
+    }
 
     @Test(timeout = 60_000)
     fun backFromStarlightThenRecreate_staysOnHome() {
@@ -193,6 +227,7 @@ class MainActivityDeepLinkTest {
     private fun launch(
         intent: Intent,
         deferNavigation: Boolean = false,
+        animateNavigation: Boolean = false,
         check: (ActivityScenario<MainActivity>) -> Unit,
     ) {
         if (runCatching { WorkManager.getInstance(app) }.isFailure) {
@@ -210,8 +245,15 @@ class MainActivityDeepLinkTest {
                 skipNavHost = false
                 activity.setContent {
                     if (!skip) {
-                        CompositionLocalProvider(LocalInspectionMode provides true) {
-                            SceneViewDemoTheme(dynamicColor = false) { SceneViewDemoApp(activity) }
+                        // Keep JNI disabled inside destinations even when the NavHost runs its fades.
+                        CompositionLocalProvider(LocalInspectionMode providesComputed {
+                            !animateNavigation || LocalNavAnimatedScope.currentValue != null
+                        }) {
+                            SceneViewDemoTheme(dynamicColor = false) {
+                                Box(if (animateNavigation) Modifier.background(Color.Magenta) else Modifier) {
+                                    SceneViewDemoApp(activity)
+                                }
+                            }
                         }
                     }
                 }

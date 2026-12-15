@@ -32,7 +32,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -41,6 +43,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.NavType
 import androidx.navigation.NavHostController
+import androidx.navigation.NavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,6 +69,7 @@ import io.github.sceneview.demo.telemetry.PushPromptHost
 import io.github.sceneview.demo.telemetry.SampleTelemetry
 import io.github.sceneview.demo.telemetry.Telemetry
 import io.github.sceneview.demo.ui.RootScreen
+import io.github.sceneview.demo.ui.home.LocalHomePosterDrawn
 import io.github.sceneview.demo.sponsors.SponsorsScreen
 import io.github.sceneview.demo.sponsors.rememberSponsorsFeed
 import io.github.sceneview.demo.demos.HomeModelViewerState
@@ -785,13 +789,27 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
         activity?.consumePendingPushDemo()
     }
 
+    // Sample the launch once. A later link or a tap in Samples must keep its usual transition.
+    var cosmosReturn by remember { mutableStateOf(ColdCosmosReturn.start(pendingId)) }
+    if (cosmosReturn != ColdCosmosReturn.Finished) {
+        DisposableEffect(navController) {
+            val listener = NavController.OnDestinationChangedListener { _, destination, arguments ->
+                cosmosReturn = cosmosReturn.destinationChanged(destination.route == "list", arguments?.getString("id"))
+            }
+            navController.addOnDestinationChangedListener(listener)
+            onDispose { navController.removeOnDestinationChangedListener(listener) }
+        }
+    }
     PendingDemoNavigation(navController, pendingId, DeepLinkRouter.parseAnswer(activity?.intent?.data)) { activity?.consumePendingDemo() }
 
     // The NavHost and the bug-report sheet share one Box. The Play update
     // snackbar is RootScreen's own — its Scaffold places it above the bottom
     // navigation — so it never lands on a demo's dock or AR controls.
     CompositionLocalProvider(LocalMotionEnabled provides motionEnabled) {
-    Box(modifier = Modifier.fillMaxSize()) {
+    // Both destinations reach zero alpha at the fade-through boundary. Keep Cosmos's
+    // ground outside both animated layers until the opaque Home has drawn its poster.
+    val backdrop = if (cosmosReturn.keepBackground) Modifier.background(SceneViewTokens.Stage.background) else Modifier
+    Box(modifier = Modifier.fillMaxSize().then(backdrop)) {
         // The layout every shared element of a navigation is measured in: a Home card
         // growing into its demo's screen (container transform, `motion-container`), and
         // shrinking back into it on Back. Its scope reaches the destinations through
@@ -873,13 +891,19 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 LaunchedEffect(settled) {
                     if (settled) DemoContainerTransform.armedId = null
                 }
-                CompositionLocalProvider(LocalNavAnimatedScope provides this) {
+                val returning = cosmosReturn == ColdCosmosReturn.Returning
+                CompositionLocalProvider(
+                    LocalNavAnimatedScope provides this,
+                    LocalHomePosterDrawn provides if (returning && settled) {
+                        { cosmosReturn = cosmosReturn.homeDrawn() }
+                    } else null,
+                ) {
                     RootScreen(
                         arCatalogueRequested = pendingArCatalogue,
                         onArCatalogueConsumed = { activity?.consumePendingArCatalogue() },
                         sponsorsFeed = sponsorsFeed,
                         homeSceneState = homeSceneState,
-                        sceneActive = transition.targetState == EnterExitState.Visible,
+                        sceneActive = transition.targetState == EnterExitState.Visible && !returning,
                         onDemoClick = { id ->
                             Telemetry.nextEntryId = id to id
                             navController.navigate("demo/$id")
@@ -906,6 +930,11 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                 ),
             ) { backStackEntry ->
                 val id = backStackEntry.arguments?.getString("id") ?: return@composable
+                if (id == "cosmos" && cosmosReturn == ColdCosmosReturn.Opening &&
+                    transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
+                ) {
+                    SideEffect { cosmosReturn = cosmosReturn.cosmosSettled() }
+                }
                 DemoSettings.requestedModel = backStackEntry.arguments?.getString("model")
                 DemoSettings.requestedAnswer = if (id == "spatial-answer") backStackEntry.arguments?.getString("answer") else null
                 val onBack: () -> Unit = { navController.popBackStack() }
