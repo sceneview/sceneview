@@ -275,8 +275,8 @@
       <!-- ── Viewer state: ?url= given ─────────────────────────────── -->
       <section id="vp-viewer" aria-labelledby="vp-name" hidden>
         <div class="vp-stage" id="vp-stage">
-          <canvas id="vp-canvas" aria-label="3D model — drag to orbit, scroll to zoom"></canvas>
-          <div id="vp-hint" class="vp-hint" hidden>Drag to orbit · scroll to zoom</div>
+          <canvas id="vp-canvas" aria-label="3D model — drag to orbit, Ctrl + scroll to zoom"></canvas>
+          <div id="vp-hint" class="vp-hint" hidden>Drag to orbit · Ctrl + scroll to zoom</div>
 
           <div id="vp-loading" class="vp-overlay" role="status" aria-live="polite">
             <div class="vp-spinner" aria-hidden="true"></div>
@@ -901,7 +901,7 @@
     // ── Loaded: actions ───────────────────────────────────────────────
     function onLoaded(viewer) {
       var hint = $('vp-hint');
-      hint.textContent = ('ontouchstart' in window) ? 'Drag to orbit' : 'Drag to orbit · scroll to zoom';
+      hint.textContent = ('ontouchstart' in window) ? 'Drag to orbit' : 'Drag to orbit · Ctrl + scroll to zoom';
       hint.hidden = false;
       var fade = function () { hint.classList.add('is-faded'); };
       $('vp-canvas').addEventListener('pointerdown', fade, { once: true });
