@@ -1,2 +1,2 @@
 <!-- category: Fixed -->
-- **Demo app: Cosmos captions wait for the scene.** After a switch, the caption appears with the new scene instead of over the previous one. ([#5804](https://github.com/sceneview/sceneview/pull/5804))
+- **Demo app: Cosmos remembers the scene and autoplay setting** when Android recreates the activity. After a switch or restoration, the caption waits for the selected scene to appear. ([#5804](https://github.com/sceneview/sceneview/pull/5804))
