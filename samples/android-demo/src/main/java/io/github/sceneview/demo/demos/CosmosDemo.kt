@@ -405,13 +405,19 @@ fun CosmosDemo(onBack: () -> Unit) {
     val coverLifted = remember(firstFrame, openingLoaded) {
         derivedStateOf { openingLoaded && firstFrame.rendered.value }
     }
+    // The switch acknowledges a pick immediately. Each stop (including Gravity) gets its
+    // own presentation fence so a late frame from the last pick cannot release its caption.
+    val requested = CosmosChrome.stopOnScreen(scene, spacetime)
+    val captionFrame = key(requested) { rememberFirstFrameState(engine) }
     DemoScaffold(
         title = stringResource(R.string.demo_cosmos_title),
         onBack = onBack,
         firstFrameRendered = coverLifted,
         loadingLabel = stringResource(R.string.demo_cosmos_loading),
         recorder = recorder,
-        peekHeader = stringResource(CosmosChrome.status(scene, voyageCaption, spacetime, focus)),
+        peekHeader = if (captionFrame.rendered.value) {
+            stringResource(CosmosChrome.status(scene, voyageCaption, spacetime, focus))
+        } else null,
         onResetSettings = {
             showSpacetime(false)
             voyage.resumeNow()
@@ -501,6 +507,8 @@ fun CosmosDemo(onBack: () -> Unit) {
             ToggleRow(stringResource(R.string.demo_materials_animate), animating) { animating = it }
         },
     ) {
+        val sceneMeshes = meshes[requested.scene]
+        val materialsReady = sprites != null && ribbons != null && plasma != null && dust != null
         SceneView(
             modifier = Modifier.fillMaxSize(),
             engine = engine,
@@ -598,7 +606,7 @@ fun CosmosDemo(onBack: () -> Unit) {
                     voyagePose = voyageCamera.pose
                     voyageFocal = voyageCamera.focal
                     voyage.show(voyageCamera.fade, voyageCamera.streaks)
-                    // The caption changes with the scene, not a frame after it.
+                    // Stage the next shot's caption while its scene comes up.
                     caption = if (ending) {
                         CosmosVoyage.openingCaption(CosmosVoyage.next(current))
                     } else {
@@ -782,9 +790,19 @@ fun CosmosDemo(onBack: () -> Unit) {
                     sheetReady = sheetNode[0]?.let { !frozen || it.isVisible } == true,
                 )
                 if (openingDrawn) firstFrame.onFrame(nanos)
+                // Uniforms written here land on the next frame. FirstFrameState counts two
+                // presentations and waits for the backend to finish drawing them.
+                val captionReady = !captionFrame.rendered.value && requested.captionFrameReady(
+                    current = current,
+                    reveal = reveal,
+                    galaxyReady = sprites != null && galaxyLayers.isNotEmpty(),
+                    meshesReady = sceneMeshes != null && materialsReady,
+                    worldReady = world != null,
+                    sequence = sequence,
+                )
+                if (captionReady) captionFrame.onFrame(nanos)
             },
         ) {
-            val sceneMeshes = meshes[scene]
             stars?.let { mesh -> sprites?.let { GlowMeshNode(mesh, it.starField) { starFieldNode[0] = this } } }
             val streaks = warpStreaks
             if (streaks != null && ribbons != null) {
@@ -797,8 +815,7 @@ fun CosmosDemo(onBack: () -> Unit) {
                     GlowMeshNode(streaks, ribbons.warp)
                 }
             }
-            val materialsReady = sprites != null && ribbons != null && plasma != null && dust != null
-            if (scene == CosmosScene.Galaxy && sprites != null) {
+            if (requested.scene == CosmosScene.Galaxy && sprites != null) {
                 Node(apply = { galaxyNode[0] = this }) {
                     galaxyLayers.forEach { layer -> key(layer) { GlowMeshNode(layer, sprites.galaxy) } }
                     val lanes = sceneMeshes?.parts?.get(CosmosPart.Dust)
@@ -821,7 +838,7 @@ fun CosmosDemo(onBack: () -> Unit) {
                 }
             }
             if (sceneMeshes != null && materialsReady) {
-                when (scene) {
+                when (requested.scene) {
                     CosmosScene.Galaxy -> Unit
                     CosmosScene.Star -> {
                         Node(apply = { starNode[0] = this }) {

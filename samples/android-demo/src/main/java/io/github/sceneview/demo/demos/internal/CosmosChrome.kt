@@ -13,7 +13,7 @@ import io.github.sceneview.demo.R
  *   Settings. No scene lives in the dock any more: a scene one slot away from Settings opened
  *   the settings sheet on a near miss, and the sheet faded the whole bar out (#4601).
  * - the **scene switch**: one opaque segmented pill, Galaxy | Star | Spacetime | Burst | Flow,
- *   its checked segment always what is on screen — the voyage moves it as it travels. Spacetime
+ *   with immediate feedback on selection. The voyage moves it as it travels. Spacetime
  *   is the Star scene's second view; it used to be a pill of its own over the switch, the fourth
  *   layer of chrome under the star (QA 29/11: "un problème d'UI/UX").
  * - a **status line** over it: the shot or the scene, in a sentence.
@@ -86,4 +86,23 @@ internal data class CosmosStop(val scene: CosmosScene, val spacetime: Boolean = 
     /** Once the scene changes, the opening scene's resources and nodes may never appear. */
     fun openingReady(current: CosmosScene, starReady: Boolean, sheetReady: Boolean): Boolean =
         current != scene || scene != CosmosScene.Star || (starReady && (!spacetime || sheetReady))
+
+    /** A frame counts toward this stop's caption only once its subject has started fading in. */
+    fun captionFrameReady(
+        current: CosmosScene,
+        reveal: Float,
+        galaxyReady: Boolean,
+        meshesReady: Boolean,
+        worldReady: Boolean,
+        sequence: Float,
+    ): Boolean = current == scene && reveal > 0f && when (scene) {
+        CosmosScene.Galaxy -> galaxyReady
+        CosmosScene.Burst, CosmosScene.Flow -> meshesReady
+        CosmosScene.Star -> meshesReady && worldReady && if (spacetime) {
+            sequence > CosmosSpacetime.SHEET_IN_START
+        } else {
+            // Tap-to-fly is disabled during the return from Gravity.
+            sequence == 0f
+        }
+    }
 }
