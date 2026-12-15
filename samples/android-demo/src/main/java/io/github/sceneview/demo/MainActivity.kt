@@ -105,6 +105,8 @@ import kotlinx.coroutines.withContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 
+private const val KEY_DEMO_LINK_CONSUMED = "demo_link_consumed"
+
 class MainActivity : ComponentActivity() {
 
     // Play in-app update: the manager talks to Play, the controller decides which
@@ -123,6 +125,9 @@ class MainActivity : ComponentActivity() {
      */
     private val pendingDemoId = MutableStateFlow<String?>(null)
     val pendingDemoIdFlow: StateFlow<String?> get() = pendingDemoId.asStateFlow()
+
+    // Only a queued demo link awaits navigation. Pushes and file deliveries have their own paths.
+    private var demoLinkConsumed = true
 
     /** A retired AR-tab link opens the unified catalogue without opening a camera. */
     private val pendingArCatalogue = MutableStateFlow(false)
@@ -228,14 +233,11 @@ class MainActivity : ComponentActivity() {
         // delivered here (RESULT_CANCELED) — without it a cancel would strand
         // the Update action as a permanent no-op (#1942 review).
         updateManager.registerForResult(this)
-        // Android keeps the launch intent after Back. On recreation the NavHost restores
-        // the current screen, so queuing the original demo again would reopen it.
-        if (savedInstanceState == null) {
-            // The QA extra takes precedence over the URL. Both use the same allow-list (#958).
-            pendingDemoId.value = DeepLinkRouter.validate(intent?.getStringExtra("demo"))
-                ?: DeepLinkRouter.parse(intent?.data)
-            // A relaunch from Recents must not log or route a push again.
-            if (!launchedFromHistory(intent)) handleEntry(intent)
+        // NavHost restores the stack. Retry only a link interrupted before navigation.
+        // Recents can also return the old intent after Back, even without saved state.
+        val linkConsumed = savedInstanceState?.getBoolean(KEY_DEMO_LINK_CONSUMED, true) ?: false
+        if (!linkConsumed && !launchedFromHistory(intent)) {
+            routeLaunch(intent)
         }
         // "Open with SceneView": a supported model file handed over by another app (#3482).
         // A recreated activity gets the same intent back: a file already handed to the UI is not
@@ -265,8 +267,7 @@ class MainActivity : ComponentActivity() {
         // `ARRecordPlaybackDemo` then nulled.
         DemoSettings.arPendingPlaybackFile = intent?.getStringExtra("ar_playback_file")
             ?.takeIf { isWithinAppFilesDir(it) }
-        DemoSettings.arReplayProbe = resolveArReplayProbe(intent)
-        DemoSettings.arSessionProbe = QaARSessionProbe.resolve(intent, DemoSettings.arReplayProbe)
+        configureReplay(intent)
         // Optional camera-to-model distance (zoom level). Maestro has no pinch gesture, so
         // the device-QA flows drive 3D zoom by deep link instead (#1571). Same dual-ingress
         // policy: the `camera_distance` QA extra (any Bundle type — Float from `adb --ef`,
@@ -274,11 +275,6 @@ class MainActivity : ComponentActivity() {
         // Both go through the DeepLinkRouter clamp, so a non-finite, unparseable, or
         // out-of-range value is dropped to null (default framing) rather than crashing.
         DemoSettings.cameraDistance = resolveCameraDistance(intent)
-        // Optional initial tab for a consolidated (segmented-button) demo. Set from the alias
-        // that opened it (`--es demo shape` → Shape tab) or an explicit `--es tab <i>` extra /
-        // `?tab=<id|index>` query. Absent / unparseable → null (demo keeps its default tab).
-        // A tab that became its own demo opens that demo instead (#4083).
-        if (savedInstanceState == null) applyLaunch(intent)
         setContent {
             SceneViewDemoTheme {
                 // The only writer of the status-bar icon appearance: screens request light
@@ -299,8 +295,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Replace the activity intent so subsequent re-creations see the new
-        // deep link, not the original launcher intent.
+        // onCreate rereads QA extras on every recreation, and parseAnswer reads the
+        // current URI when the UI handles a spatial-answer link.
         setIntent(intent)
         if (BuildConfig.DEBUG && (donationPreview != null || intent.hasExtra("support_qa"))) {
             configureDonations(intent, showQaPrompt = true)
@@ -311,13 +307,11 @@ class MainActivity : ComponentActivity() {
         if (BuildConfig.DEBUG) intent.getStringExtra("push_qa")?.let { DemoPushNotifier.postQa(this, sample = it) }
         // The demo on screen may take it in place (Ask in AR's next question): no navigation
         // and no reset below, so its AR session and any replay keep running.
-        if (DemoSettings.inPlaceIntentHandler?.invoke(intent) == true) return
-        // Same dual-ingress policy as onCreate — `--es demo` first, URL second.
-        // Both go through DeepLinkRouter.validate / .parse so unknown ids are
-        // dropped rather than routed to PlaceholderDemo. See #958.
-        pendingDemoId.value = DeepLinkRouter.validate(intent.getStringExtra("demo"))
-            ?: DeepLinkRouter.parse(intent.data)
-        handleEntry(intent)
+        if (DemoSettings.inPlaceIntentHandler?.invoke(intent) == true) {
+            demoLinkConsumed = true
+            return
+        }
+        routeLaunch(intent)
         stageOpenedModel(intent)
         DemoSettings.qaMode = intent.getBooleanExtra("qa_mode", false)
         DemoSettings.qaMotion = BuildConfig.DEBUG && intent.getBooleanExtra("qa_motion", false)
@@ -328,11 +322,16 @@ class MainActivity : ComponentActivity() {
         DemoSettings.qaDemoState = resolveQaDemoState(intent)
         DemoSettings.arPendingPlaybackFile = intent.getStringExtra("ar_playback_file")
             ?.takeIf { isWithinAppFilesDir(it) }
-        DemoSettings.arReplayProbe = resolveArReplayProbe(intent)
-        DemoSettings.arSessionProbe = QaARSessionProbe.resolve(intent, DemoSettings.arReplayProbe)
+        configureReplay(intent)
         DemoSettings.cameraDistance = resolveCameraDistance(intent)
         if (BuildConfig.DEBUG) Telemetry.applyDebugConsent(this, intent.getStringExtra("telemetry_consent"))
+    }
+
+    private fun routeLaunch(intent: Intent?) {
+        pendingDemoId.value = resolveDemoId(intent)
+        handleEntry(intent)
         applyLaunch(intent)
+        demoLinkConsumed = pendingDemoId.value == null
     }
 
     /** A debug launch can show a fixed Play sheet on any install, including after recreation. */
@@ -381,8 +380,6 @@ class MainActivity : ComponentActivity() {
      * unparseable value resolves to `null` so the demo keeps its default first tab.
      */
     private fun applyLaunch(intent: Intent?) {
-        DemoSettings.meshyCapture = false
-        DemoSettings.meshyCaptureBand = null
         if (PushIntent.from(intent) != null) {
             // A tapped push opens through [pendingPushDemo], resolved by [handleEntry]: only its
             // mode is left to settle, and only once (a recreation hands back the same intent).
@@ -402,9 +399,6 @@ class MainActivity : ComponentActivity() {
             ?: DeepLinkRouter.parseTabParam(intent?.data)
         val launch = DeepLinkRouter.resolveLaunch(pendingDemoId.value, rawId, tabParam)
         pendingDemoId.value = launch.demoId
-        DemoSettings.meshyCapture = resolveMeshyCapture(intent)
-        DemoSettings.meshyCaptureBand = DeepLinkRouter.parseCaptureFrame(intent?.data)
-            .takeIf { DemoSettings.meshyCapture }
         DemoSettings.initialTab = launch.initialTab
         DemoSettings.openRecordAction = launch.openRecord
         // A removed demo's link lands on the home screen, and says why rather than nothing.
@@ -420,9 +414,21 @@ class MainActivity : ComponentActivity() {
         Telemetry.nextEntryId = launch.demoId?.let { it to (rawId ?: it) }
     }
 
-    /** Public filming mode is limited to this route and reset for every new launch. */
+    /** A valid QA extra takes precedence over the URL. Both use the same allow-list (#958). */
+    private fun resolveDemoId(intent: Intent?): String? =
+        DeepLinkRouter.validate(intent?.getStringExtra("demo")) ?: DeepLinkRouter.parse(intent?.data)
+
+    // Capture settings outlive the one-shot navigation, including after process death.
+    private fun configureReplay(intent: Intent?) {
+        val capture = resolveMeshyCapture(intent)
+        DemoSettings.meshyCapture = capture
+        DemoSettings.meshyCaptureBand = if (capture) DeepLinkRouter.parseCaptureFrame(intent?.data) else null
+        DemoSettings.arReplayProbe = resolveArReplayProbe(intent, capture)
+        DemoSettings.arSessionProbe = QaARSessionProbe.resolve(intent, DemoSettings.arReplayProbe)
+    }
+
     private fun resolveMeshyCapture(intent: Intent?): Boolean {
-        if (intent == null || pendingDemoId.value != "meshy-voyage") return false
+        if (intent == null || resolveDemoId(intent) != "meshy-voyage") return false
         @Suppress("DEPRECATION")
         val extra = intent.extras?.get(DeepLinkRouter.QUERY_PARAM_CAPTURE)
         return DeepLinkRouter.captureRequested(extra) || DeepLinkRouter.parseCapture(intent.data)
@@ -522,6 +528,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean(KEY_DEMO_LINK_CONSUMED, demoLinkConsumed)
         openedDelivery.save(outState)
     }
 
@@ -586,6 +593,7 @@ class MainActivity : ComponentActivity() {
     }
 
     fun consumePendingDemo() {
+        demoLinkConsumed = true
         pendingDemoId.value = null
     }
 
@@ -595,10 +603,9 @@ class MainActivity : ComponentActivity() {
      * `--ez ar_qa_hide_models true` hides every model: the deliberate failure that proves the
      * harness's coverage check fails when nothing is drawn.
      */
-    private fun resolveArReplayProbe(intent: Intent?): ARReplayProbe? {
+    private fun resolveArReplayProbe(intent: Intent?, capture: Boolean): ARReplayProbe? {
         if (!BuildConfig.DEBUG || intent == null) return null
         val path = intent.getStringExtra("ar_playback_file") ?: return null
-        val capture = resolveMeshyCapture(intent)
         val file = when {
             isWithinAppFilesDir(path) -> File(path).takeIf { it.isFile }
             capture -> resolveMeshyReplayRecording(File(path), filesDir)
