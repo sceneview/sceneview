@@ -22,6 +22,7 @@ import com.google.ar.core.exceptions.NotYetAvailableException
 import io.github.sceneview.animation.VectorConverters
 import io.github.sceneview.ar.frontCameraConfig
 import io.github.sceneview.math.Direction
+import io.github.sceneview.math.colorOf
 import androidx.fragment.app.Fragment
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
@@ -54,7 +55,7 @@ fun D319_16536180(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor
             type = LightManager.Type.SUN,
             intensity = 100_000f,
             direction = Direction(0f, -1f, 0f),
-            color = Color(1f, 1f, 1f)
+            color = colorOf(r = 1f, g = 1f, b = 1f) // io.github.sceneview.math.colorOf
         )
         ModelNode(modelInstance = model)
     }

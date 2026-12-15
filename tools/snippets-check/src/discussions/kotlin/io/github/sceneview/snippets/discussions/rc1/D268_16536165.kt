@@ -22,6 +22,7 @@ import com.google.ar.core.exceptions.NotYetAvailableException
 import io.github.sceneview.animation.VectorConverters
 import io.github.sceneview.ar.frontCameraConfig
 import io.github.sceneview.math.Direction
+import io.github.sceneview.math.colorOf
 import androidx.fragment.app.Fragment
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
