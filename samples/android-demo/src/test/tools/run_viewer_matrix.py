@@ -31,7 +31,9 @@ def aar(group,name,version):
  with zipfile.ZipFile(p) as z:out.write_bytes(z.read('classes.jar'))
  return out
 compiler=[jar('org.jetbrains.kotlin',x,'2.4.21') for x in ['kotlin-compiler-embeddable','kotlin-stdlib','kotlin-script-runtime','kotlin-reflect']]+[jar('org.jetbrains.kotlinx','kotlinx-coroutines-core-jvm'),jar('org.jetbrains','annotations')]
-cp=[compiler[1],jar('dev.romainguy','kotlin-math-jvm','1.8.0'),jar('io.github.sceneview','sceneview-core-android','4.79.0'),aar('io.github.sceneview','sceneview','4.79.0'),aar('androidx.compose.animation','animation-core-android','1.13.0'),aar('androidx.compose.runtime','runtime-android','1.13.0'),aar('androidx.compose.ui','ui-graphics-android','1.13.0'),aar('androidx.compose.ui','ui-util-android','1.13.0'),jar('androidx.collection','collection-jvm'),jar('junit','junit','4.13.2'),jar('org.hamcrest','hamcrest-core'),Path(os.environ.get('ANDROID_HOME', str(Path.home() / 'Library/Android/sdk'))) / 'platforms/android-36/android.jar']
+# The demo's Compose BOM 2026.09.00 pins these artifacts to 1.12.1.
+compose = '1.12.1'
+cp=[compiler[1],jar('dev.romainguy','kotlin-math-jvm','1.8.0'),jar('io.github.sceneview','sceneview-core-android','4.79.0'),aar('io.github.sceneview','sceneview','4.79.0'),aar('androidx.compose.animation','animation-core-android',compose),aar('androidx.compose.runtime','runtime-android',compose),aar('androidx.compose.ui','ui-graphics-android',compose),aar('androidx.compose.ui','ui-util-android',compose),aar('androidx.compose.ui','ui-unit-android',compose),jar('androidx.collection','collection-jvm'),jar('junit','junit','4.13.2'),jar('org.hamcrest','hamcrest-core'),Path(os.environ.get('ANDROID_HOME', str(Path.home() / 'Library/Android/sdk'))) / 'platforms/android-36/android.jar']
 cp += [aar('com.google.android.filament','filament-utils-android', '1.77.3')]
 cp += [jar('org.jetbrains.kotlinx','kotlinx-serialization-json-jvm'), jar('org.jetbrains.kotlinx','kotlinx-serialization-core-jvm'), jar('org.jetbrains.kotlinx','kotlinx-coroutines-core-jvm')]
 b=Path('samples/android-demo/src/main/java/io/github/sceneview/demo')
@@ -78,7 +80,11 @@ if 'snapshotModelKey:' not in restore:
 # Older revisions kept the framing helper private. Replay either visibility verbatim.
 start = re.search(r'^(?:private|internal) class EasedFraming \{', s, re.MULTILINE).start()
 end = s.index('\n}\n', start) + 3
-(work/'EasedFraming.kt').write_text('package io.github.sceneview.demo.demos\nimport io.github.sceneview.demo.demos.internal.DemoMath\n' + s[start:end])
+resize = re.search(r'^internal fun surfaceResized[^\n]+', s, re.MULTILINE)
+# Before #5808 retarget had no snap input. FramingBridge calls that three-argument
+# method directly, so the baseline still fails on the actual easing decision.
+predicate = resize.group(0) if resize else 'internal fun surfaceResized(previousWindow: IntSize, window: IntSize): Boolean = false'
+(work/'EasedFraming.kt').write_text('package io.github.sceneview.demo.demos\nimport androidx.compose.ui.unit.IntSize\nimport io.github.sceneview.demo.demos.internal.DemoMath\n' + predicate + '\n' + s[start:end])
 s = read_production(b/'demos/AnimationPhysicsDemo.kt')
 key_expression = re.search(r'key = ([^\n]+),\n        (?:easeContentChanges = true|modelPolicy = [^\n]+)', s).group(1)
 # Compile the production key helper verbatim. Older revisions used the key inline;

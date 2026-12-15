@@ -7,15 +7,15 @@ python3 samples/android-demo/src/test/tools/run_viewer_matrix.py
 ```
 
 The cached Kotlin 2.4.21 runner compiles the production camera declarations
-against SceneView 4.79.0, kotlin-math 1.8.0, Compose 1.13.0, JUnit 4.13.2 and
+against SceneView 4.79.0, kotlin-math 1.8.0, Compose 1.12.1, JUnit 4.13.2 and
 the Android 36 API stub (`-no-jdk`). `GRADLE_USER_HOME` and `ANDROID_HOME`
 override the cache/SDK defaults. Generated sources use a unique temporary directory.
 `--rev12-only`, `--rev13-only` and `--rev14-only` select the respective reviewer suites.
 
 ## Current coverage
 
-**295 cases**: 6 P3 regression cases, 4 review-15 cases, 38 first-real-framing cases,
-11 entrance/loading cases, 90 matrix/reviewer/home cases, and 146
+**298 cases**: 6 P3 regression cases, 4 review-15 cases, 38 first-real-framing cases,
+11 entrance/loading cases, 93 matrix/reviewer/home cases, and 146
 camera/controller regression checks. No case is skipped or removed.
 
 Each viewer frame checks an independent event oracle against the controller's
@@ -48,6 +48,8 @@ chip frame, key frame and every handoff frame.
 | Sequence | Surfaces |
 | --- | --- |
 | Single tap + Lighting / fullscreen; orbit + Lighting | Model Viewer, Home |
+| Rotation applies the new fit immediately, including during an inset animation | Model Viewer, Home |
+| Rail and tabs release their height under an open sheet, easing within the same window | Home |
 | Two consecutive double-tap round trips; close-up + Recenter + close-up | Model Viewer, Home, Animation, Explore, Studio |
 | Tracking, return, round trip, Hero, rotating plateau | Animation |
 | Close-up + Reset; close-up + tab release/restoration | Home |

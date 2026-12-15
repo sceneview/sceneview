@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.demos.internal.DemoMath
 import io.github.sceneview.demo.ui.viewer.ShowroomMath
@@ -41,17 +42,19 @@ class ViewerHomeFramingTest {
 
         val aim = EasedFraming()
         aim.retarget(landscape, watch, 1f)
-        aim.snapTo(portrait, watch)
+        val wide = IntSize(914, 411)
+        val tall = IntSize(411, 914)
+        assertFalse(aim.retarget(portrait, watch, 1f, snap = surfaceResized(wide, tall)))
         assertEquals(portrait, aim.current(0f))
         assertFalse(aim.isEasing(0f))
 
         // A sheet still eases within the same surface. Rotate back before it finishes.
         val sheet = viewerHomeFraming(watch, 411f, 914f, 80f, 700f, null)
-        assertTrue(aim.retarget(sheet, watch, 1f))
+        assertTrue(aim.retarget(sheet, watch, 1f, snap = surfaceResized(tall, tall)))
         assertEquals(portrait, aim.current(1f))
         aim.release()
         assertTrue(aim.isEasing(0.4f))
-        assertFalse(aim.retarget(landscape, watch, 0.4f, viewportChanged = true))
+        assertFalse(aim.retarget(landscape, watch, 0.4f, snap = surfaceResized(tall, wide)))
         assertEquals(landscape, aim.current(0.4f))
         assertFalse(aim.isEasing(0.4f))
     }
