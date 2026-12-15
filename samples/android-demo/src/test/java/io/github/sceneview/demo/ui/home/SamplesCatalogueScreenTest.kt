@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
@@ -13,17 +14,23 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.Configuration
+import androidx.work.WorkManager
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.DemoStatus
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.isArDemo
+import io.github.sceneview.demo.sponsors.SponsorsFeed
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import io.github.sceneview.demo.ui.RootScreen
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -36,6 +43,60 @@ import org.robolectric.annotation.Config
 class SamplesCatalogueScreenTest {
     @get:Rule val rule = createComposeRule()
 
+    private var arRequested by mutableStateOf(false)
+
+    private fun showSamples() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        if (runCatching { WorkManager.getInstance(context) }.isFailure) {
+            WorkManager.initialize(context, Configuration.Builder().build())
+        }
+        val feed = MutableStateFlow<SponsorsFeed>(SponsorsFeed.Loaded(emptyList()))
+        rule.setContent {
+            CompositionLocalProvider(LocalInspectionMode provides true) {
+                SceneViewDemoTheme(darkTheme = true, dynamicColor = false) {
+                    RootScreen(
+                        onDemoClick = {}, onSponsorsClick = {}, sponsorsFeed = feed,
+                        sceneActive = false, arCatalogueRequested = arRequested,
+                        onArCatalogueConsumed = { arRequested = false },
+                    )
+                }
+            }
+        }
+        rule.onNodeWithTag("root-tab-Samples").performClick()
+    }
+
+    private fun assertCatalogue(query: String, filter: SamplesFilter) {
+        rule.onNodeWithTag("root-tab-Samples").assertIsSelected()
+        rule.onNodeWithTag(HomeTestTags.filter(filter)).assertIsSelected()
+        val field = rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD).fetchSemanticsNode()
+        assertEquals(query, field.config[SemanticsProperties.EditableText].text)
+    }
+
+    @Test fun `Home shortcuts reset search and filter while tab switches retain both`() {
+        showSamples()
+        for (shortcut in listOf("home-rail-browse", "home-scene-samples")) {
+            rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD).performTextInput("cosmos")
+            rule.onNodeWithTag(HomeTestTags.filter(SamplesFilter.Ar)).performClick()
+            rule.onNodeWithTag("root-tab-Home").performClick()
+            rule.onNodeWithTag("root-tab-Samples").performClick()
+            assertCatalogue("cosmos", SamplesFilter.Ar)
+
+            rule.onNodeWithTag("root-tab-Home").performClick()
+            rule.onNodeWithTag(shortcut).performClick()
+            assertCatalogue("", SamplesFilter.All)
+        }
+    }
+
+    @Test fun `AR catalogue request clears the previous search and selects AR`() {
+        showSamples()
+        rule.onNodeWithTag(HomeTestTags.SEARCH_FIELD).performTextInput("cosmos")
+        rule.onNodeWithTag(HomeTestTags.filter(SamplesFilter.ThreeD)).performClick()
+        assertCatalogue("cosmos", SamplesFilter.ThreeD)
+        rule.onNodeWithTag("root-tab-Home").performClick()
+        rule.runOnIdle { arRequested = true }
+        assertCatalogue("", SamplesFilter.Ar)
+    }
+
     @Test fun `unified list, filters with search and Labs last in dark`() = checkCatalogue(true)
 
     @Test @Config(qualifiers = "fr-w393dp-h851dp-notnight-440dpi")
@@ -44,8 +105,14 @@ class SamplesCatalogueScreenTest {
     private fun checkCatalogue(dark: Boolean) {
         val ids = listOf("cosmos", "ar-placement", "materials", "ar-measure")
         val working = ids.mapIndexed { index, id ->
-            ALL_DEMOS.single { it.id == id }.copy(status = DemoStatus.Working,
-                order = index, tags = if (index < 3) setOf("needle") else emptySet())
+            ALL_DEMOS.single { it.id == id }.copy(
+                status = DemoStatus.Working,
+                order = index,
+                tags = buildSet {
+                    if (index < 3) add("needle")
+                    if (id == "cosmos") add("meshy")
+                },
+            )
         }
         val labs = DemoStatus.entries.filter { it != DemoStatus.Working }.mapIndexed { index, status ->
             working[index % working.size].copy(id = "lab-$status", status = status,
@@ -56,6 +123,7 @@ class SamplesCatalogueScreenTest {
         var query by mutableStateOf("")
         var hintComposed = false
         var opened: String? = null
+        var settled: Pair<String, Int>? = null
         rule.setContent {
             CompositionLocalProvider(LocalInspectionMode provides true) {
                 SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
@@ -63,6 +131,7 @@ class SamplesCatalogueScreenTest {
                         HomeScreen(
                             demos = demos, query = query, onQueryChange = { query = it },
                             onDemoClick = { opened = it }, onBrowseOnlineClick = {},
+                            onSearchSettled = { term, size -> settled = term to size },
                             filter = filter, onFilterChange = { filter = it },
                             arHint = { hintComposed = true },
                         )
@@ -145,12 +214,24 @@ class SamplesCatalogueScreenTest {
         }
         assertTrue(hintComposed)
         rule.runOnIdle { query = "sketchfab"; filter = SamplesFilter.All }
+        val emptyMessage = rule.onNodeWithText(resources.getString(R.string.home_empty_query, "sketchfab"))
         rule.onNodeWithTag(HomeTestTags.ONLINE).assertIsDisplayed()
-        count.assertTextEquals(resources.getString(R.string.samples_no_results))
+        count.assertTextEquals(resources.getQuantityString(R.plurals.samples_result_count, 1, 1))
+        emptyMessage.assertDoesNotExist()
+        allChip.assertTextEquals(allLabel)
         for (choice in listOf(SamplesFilter.ThreeD, SamplesFilter.Ar)) {
             rule.runOnIdle { filter = choice }
             rule.onNodeWithTag(HomeTestTags.ONLINE).assertDoesNotExist()
+            count.assertTextEquals(resources.getString(R.string.samples_no_results))
+            emptyMessage.assertIsDisplayed()
         }
+        rule.runOnIdle { query = "meshy"; filter = SamplesFilter.All }
+        rule.onNodeWithTag(HomeTestTags.ONLINE).assertIsDisplayed()
+        count.assertTextEquals(resources.getQuantityString(R.plurals.samples_result_count, 2, 2))
+        allChip.assertTextEquals(allLabel)
+        rule.onNodeWithTag(HomeTestTags.row("cosmos")).performClick()
+        assertEquals("meshy" to 2, settled)
+
         rule.runOnIdle { query = ""; filter = SamplesFilter.Ar }
         grid.performScrollToNode(hasTestTag(HomeTestTags.row("ar-placement")))
         rule.onNodeWithTag(HomeTestTags.row("ar-placement")).performClick()
