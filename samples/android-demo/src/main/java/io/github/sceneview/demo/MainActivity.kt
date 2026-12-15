@@ -228,18 +228,15 @@ class MainActivity : ComponentActivity() {
         // delivered here (RESULT_CANCELED) — without it a cancel would strand
         // the Update action as a permanent no-op (#1942 review).
         updateManager.registerForResult(this)
-        // Two ingress channels: (1) `--es demo <id>` from `adb shell am` for QA / instrumented
-        // tests, (2) URL deep-links via the public sceneview://demo/<id> scheme parsed by
-        // DeepLinkRouter. The QA channel takes precedence so a tester running adb against a
-        // running app can deterministically navigate without competing with a stale URL intent.
-        // Same allow-list (ALL_DEMOS) gates both ingress channels — without it
-        // any app could call `am start ... --es demo whatever` and steer
-        // navigation through PlaceholderDemo. See #958.
-        pendingDemoId.value = DeepLinkRouter.validate(intent?.getStringExtra("demo"))
-            ?: DeepLinkRouter.parse(intent?.data)
-        // A push is handled once: a recreation (rotation, process death) or a relaunch from
-        // Recents hands back the same intent, which must not log `push_opened` or navigate again.
-        if (savedInstanceState == null && !launchedFromHistory(intent)) handleEntry(intent)
+        // Android keeps the launch intent after Back. On recreation the NavHost restores
+        // the current screen, so queuing the original demo again would reopen it.
+        if (savedInstanceState == null) {
+            // The QA extra takes precedence over the URL. Both use the same allow-list (#958).
+            pendingDemoId.value = DeepLinkRouter.validate(intent?.getStringExtra("demo"))
+                ?: DeepLinkRouter.parse(intent?.data)
+            // A relaunch from Recents must not log or route a push again.
+            if (!launchedFromHistory(intent)) handleEntry(intent)
+        }
         // "Open with SceneView": a supported model file handed over by another app (#3482).
         // A recreated activity gets the same intent back: a file already handed to the UI is not
         // copied, swept and navigated to a second time; one whose staging the recreation cut
@@ -281,7 +278,7 @@ class MainActivity : ComponentActivity() {
         // that opened it (`--es demo shape` → Shape tab) or an explicit `--es tab <i>` extra /
         // `?tab=<id|index>` query. Absent / unparseable → null (demo keeps its default tab).
         // A tab that became its own demo opens that demo instead (#4083).
-        applyLaunch(intent)
+        if (savedInstanceState == null) applyLaunch(intent)
         setContent {
             SceneViewDemoTheme {
                 // The only writer of the status-bar icon appearance: screens request light
