@@ -47,14 +47,16 @@ import io.github.sceneview.rememberModelLoader
 
 // region snippet
 @Composable
-fun SceneScope.D213_16536211(model: ModelInstance, anchor: Anchor, geoAnchor: Anchor?, material: MaterialInstance, lat: Double, lng: Double, alt: Double, altitude: Double, qx: Float, qy: Float, qz: Float, qw: Float) {
-    val model = rememberModelInstance(modelLoader, "models/animated.glb")
-    if (model != null) {
-        ModelNode(
-            modelInstance = model,
-            autoAnimate = false,
-            apply = { playAnimation(0) } // play first animation
-        )
+fun D213_16536211(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor, geoAnchor: Anchor?, material: MaterialInstance, lat: Double, lng: Double, alt: Double, altitude: Double, qx: Float, qy: Float, qz: Float, qw: Float) {
+    SceneView {
+        val model = rememberModelInstance(modelLoader, "models/animated.glb")
+        if (model != null) {
+            ModelNode(
+                modelInstance = model,
+                autoAnimate = false,
+                apply = { playAnimation(0) } // play first animation
+            )
+        }
     }
 }
 // endregion
