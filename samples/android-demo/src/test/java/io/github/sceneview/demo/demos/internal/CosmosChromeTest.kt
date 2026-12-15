@@ -1,28 +1,52 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.DeepLinkRouter
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.initialCosmosStop
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The rules behind Cosmos's 2D layer (#4601). */
 class CosmosChromeTest {
 
+    @After
+    fun clearLaunchTab() {
+        DemoSettings.initialTab = null
+    }
+
+    @Test
+    fun `Star waits for its system and only Spacetime also waits for the sheet`() {
+        val star = CosmosStop(CosmosScene.Star)
+        val spacetime = star.copy(spacetime = true)
+        assertTrue(CosmosStop(CosmosScene.Galaxy).openingReady(starReady = false, sheetReady = false))
+        assertFalse(star.openingReady(starReady = false, sheetReady = false))
+        assertFalse(star.openingReady(starReady = false, sheetReady = true))
+        assertTrue(star.openingReady(starReady = true, sheetReady = false))
+        assertFalse(spacetime.openingReady(starReady = false, sheetReady = true))
+        assertFalse(spacetime.openingReady(starReady = true, sheetReady = false))
+        assertTrue(spacetime.openingReady(starReady = true, sheetReady = true))
+    }
+
     @Test
     fun `explicit Starlight and Spacetime tabs open Star once, otherwise Cosmos opens Galaxy`() {
         val galaxy = CosmosStop(CosmosScene.Galaxy)
         for ((tab, expected) in listOf(
             null to galaxy,
-            0 to CosmosStop(CosmosScene.Star),
-            1 to CosmosStop(CosmosScene.Star, spacetime = true),
-            -1 to galaxy,
-            2 to galaxy,
+            "starlight" to CosmosStop(CosmosScene.Star),
+            "spacetime" to CosmosStop(CosmosScene.Star, spacetime = true),
+            "-1" to galaxy,
+            "2" to galaxy,
         )) {
-            DemoSettings.initialTab = tab
+            val launch = DeepLinkRouter.resolveLaunch("cosmos", "cosmos", tab)
+            assertEquals("cosmos", launch.demoId)
+            DemoSettings.initialTab = launch.initialTab
             assertEquals("tab=$tab", expected, initialCosmosStop())
+            assertNull("tab must be consumed", DemoSettings.initialTab)
             assertEquals("subsequent launch", galaxy, initialCosmosStop())
         }
     }

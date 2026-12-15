@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.demos.BURST_PERIOD_SECONDS
 import io.github.sceneview.demo.demos.CosmosClock
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -13,16 +14,35 @@ class CosmosMeshesTest {
     @Test
     fun `switching scenes with Animate off reveals each scene immediately and keeps time still`() {
         val clock = CosmosClock()
-        clock.advance(1L, CosmosScene.Galaxy, running = true)
+        clock.advance(1L, CosmosScene.Galaxy, running = false)
+        assertEquals("opening under the cover", 0f, clock.sceneTime, 0f)
         assertEquals(1f, clock.reveal, 0f)
         var nanos = 1L
         for (scene in listOf(CosmosScene.Flow, CosmosScene.Star, CosmosScene.Burst, CosmosScene.Galaxy)) {
             nanos += 100_000_000L
             clock.advance(nanos, scene, running = false)
             assertEquals(1f, clock.reveal, 0f)
-            assertEquals(0f, clock.sceneTime, 0f)
+            val still = clock.sceneTime
+            assertTrue(still > 0f)
+            nanos += 100_000_000L
+            clock.advance(nanos, scene, running = false)
+            assertEquals(still, clock.sceneTime, 0f)
         }
         clock.advance(nanos + 100_000_000L, CosmosScene.Galaxy, running = true)
+        assertEquals(1f, clock.reveal, 0f)
+    }
+
+    @Test
+    fun `a paused switch to Burst shows the tracks and resumes from that frame`() {
+        val clock = CosmosClock()
+        clock.advance(1L, CosmosScene.Galaxy, running = true)
+        clock.advance(2L, CosmosScene.Burst, running = false)
+        assertEquals(1.9f, clock.sceneTime, 0f)
+        val (head, fade) = CosmosMeshes.burstEnvelope((clock.sceneTime / BURST_PERIOD_SECONDS) % 1f)
+        assertTrue("tracks fully drawn", head >= 1f)
+        assertEquals("tracks visible", 1f, fade, 0f)
+        clock.advance(100_000_002L, CosmosScene.Burst, running = true)
+        assertEquals(2f, clock.sceneTime, 1e-6f)
         assertEquals(1f, clock.reveal, 0f)
     }
 
@@ -35,6 +55,7 @@ class CosmosMeshesTest {
         clock.advance(100_000_002L, CosmosScene.Flow, running = true)
         assertTrue(clock.reveal > 0f && clock.reveal < 1f)
         clock.advance(200_000_002L, CosmosScene.Flow, running = false)
+        assertEquals("pausing in place keeps the current frame", 0.1f, clock.sceneTime, 1e-6f)
         assertEquals(1f, clock.reveal, 0f)
     }
 

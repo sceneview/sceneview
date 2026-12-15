@@ -78,4 +78,8 @@ internal object CosmosChrome {
 }
 
 /** One segment of the scene switch: a scene, and for the Star scene which of its two views. */
-internal data class CosmosStop(val scene: CosmosScene, val spacetime: Boolean = false)
+internal data class CosmosStop(val scene: CosmosScene, val spacetime: Boolean = false) {
+    /** Used first for the loaded resources, then for the nodes that draw the opening frame. */
+    fun openingReady(starReady: Boolean, sheetReady: Boolean): Boolean =
+        scene != CosmosScene.Star || (starReady && (!spacetime || sheetReady))
+}

@@ -107,7 +107,7 @@ import kotlin.math.sqrt
 import com.google.android.filament.Box as FilamentBox
 
 /** One detonation of the burst, start to afterglow, in seconds. */
-private const val BURST_PERIOD_SECONDS = 5.5f
+internal const val BURST_PERIOD_SECONDS = 5.5f
 
 /** How long a scene takes to fade in after a switch, in seconds. */
 private const val REVEAL_SECONDS = 0.9f
@@ -279,13 +279,13 @@ fun CosmosDemo(onBack: () -> Unit) {
     }
     LaunchedEffect(engine, scene) {
         // The selected scene first, then the others in the background so a switch is instant.
-        // The first galaxy layer goes ahead of everything: it is what a user sees first.
-        if (galaxyLayers.isEmpty()) {
-            val first = withContext(Dispatchers.Default) { CosmosMeshes.galaxyLayer(0).staged() }
-            galaxyLayers += first.upload(engine)
-        }
         val order = listOf(scene) + CosmosScene.entries.filter { it != scene }
         for (target in order) {
+            // Build the first galaxy layer before its dust, but never ahead of a Star launch.
+            if (target == CosmosScene.Galaxy && galaxyLayers.isEmpty()) {
+                val first = withContext(Dispatchers.Default) { CosmosMeshes.galaxyLayer(0).staged() }
+                galaxyLayers += first.upload(engine)
+            }
             if (!meshes.containsKey(target)) {
                 val staged = withContext(Dispatchers.Default) { buildScene(target) }
                 meshes[target] = staged.mapValues { (_, mesh) -> mesh.upload(engine) }.let(::SceneMeshes)
@@ -395,13 +395,14 @@ fun CosmosDemo(onBack: () -> Unit) {
             }
         }
     }
-    // Opened on Spacetime (`?tab=spacetime`), the cover and "Scene ready" also wait for the
-    // sheet, built off the main thread: lifted earlier they would show an empty frame. The render
-    // loop also counts only the frames that draw the opening picture (see the end of onFrame).
-    val openedOnSpacetime = initial.spacetime
-    firstFrame.holdUntil(landed = !openedOnSpacetime || (sheetMesh != null && fabric != null))
-    val coverLifted = remember(firstFrame, fabric) {
-        derivedStateOf { firstFrame.rendered.value && (!openedOnSpacetime || (sheetMesh != null && fabric != null)) }
+    // Both Star links need the system meshes. Spacetime also needs the sheet and its material.
+    val openingLoaded = initial.openingReady(
+        starReady = meshes[CosmosScene.Star] != null,
+        sheetReady = sheetMesh != null && fabric != null,
+    )
+    firstFrame.holdUntil(landed = openingLoaded)
+    val coverLifted = remember(firstFrame, openingLoaded) {
+        derivedStateOf { openingLoaded && firstFrame.rendered.value }
     }
     DemoScaffold(
         title = stringResource(R.string.demo_cosmos_title),
@@ -419,7 +420,7 @@ fun CosmosDemo(onBack: () -> Unit) {
         },
         // The dock holds Autoplay, Time Warp, Recenter, and Settings.
         dock = listOf(
-            if (voyage.autoplayEnabled) {
+            if (voyage.autoplayEnabled && animating && motionEnabled) {
                 DockItem(
                     icon = Icons.Filled.Pause,
                     label = stringResource(R.string.demo_cosmos_autoplay_pause),
@@ -772,13 +773,13 @@ fun CosmosDemo(onBack: () -> Unit) {
                     view.bloomOptions = view.bloomOptions.also { it.strength = strength }
                 }
                 if (current == CosmosScene.Galaxy) dust?.setParameter("opacity", reveal * ignition.level)
-                // Opened on Spacetime, a frame counts towards lifting the cover only once it draws
-                // the opening picture: the Star scene's nodes, and with QA or reduced motion the
-                // sheet already in. Counted from the first frame instead, the cover drained frames
-                // queued before the Star scene was built: it lifted on an empty star field, then a
-                // Starlight frame, and the sheet came in a second later on the emulator.
-                val opening = sheetNode[0]?.let { sheet -> sheet.isVisible || !frozen } ?: false
-                if (!openedOnSpacetime || opening) firstFrame.onFrame(nanos)
+                // Frames queued before the opening nodes exist only show the background.
+                // Frozen Spacetime opens with the sheet visible, animated Spacetime flies into it.
+                val openingDrawn = firstFrame.rendered.value || initial.openingReady(
+                    starReady = starNode[0] != null && planetNode[0] != null,
+                    sheetReady = sheetNode[0]?.let { !frozen || it.isVisible } == true,
+                )
+                if (openingDrawn) firstFrame.onFrame(nanos)
             },
         ) {
             val sceneMeshes = meshes[scene]
@@ -994,7 +995,7 @@ private fun MeshNodeImpl.configureGlow() {
     isShadowReceiver = false
 }
 
-/** Frozen per-scene times for QA captures and reduced motion: each at its most telling moment. */
+/** Still frames for paused scene changes, QA captures and reduced motion: each at its most telling moment. */
 private val QA_TIME = floatArrayOf(6f, 3f, 1.9f, 4f)
 
 /** How far a drag turns the free camera, in degrees per dp. */
@@ -1093,7 +1094,7 @@ private enum class CosmosTimeScale(val label: String, val multiplier: Float) {
     val next: CosmosTimeScale get() = entries[(ordinal + 1) % entries.size]
 }
 
-/** Seconds since the current scene came on screen, advanced only while animating. */
+/** Playback position in the current scene, in seconds. */
 internal class CosmosClock {
     var sceneTime = 0f
         private set
@@ -1109,9 +1110,11 @@ internal class CosmosClock {
 
     fun advance(nanos: Long, current: CosmosScene, running: Boolean, speed: Float = 1f) {
         if (scene != current) {
-            revealing = scene != null
+            // The cover also stops the clock on launch. Only a later, paused switch needs
+            // the representative frame (at zero the burst has a flash but no tracks).
+            sceneTime = if (scene != null && !running) QA_TIME[current.ordinal] else 0f
+            revealing = scene != null && running
             scene = current
-            sceneTime = 0f
         } else if (running && lastNanos != 0L) {
             // Clamp a long hitch (backgrounding, a GC) so the scene does not jump ahead.
             sceneTime += ((nanos - lastNanos) / 1e9f).coerceIn(0f, 0.1f) * speed

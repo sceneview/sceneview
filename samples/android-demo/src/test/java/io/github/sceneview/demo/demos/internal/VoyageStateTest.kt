@@ -188,6 +188,17 @@ class VoyageStateTest {
     }
 
     @Test
+    fun `one Play resumes a held voyage without waiting for the idle delay`() {
+        val state = playing()
+        state.hold(flight)
+        assertTrue(state.autoplayEnabled)
+        assertFalse(state.playing)
+        state.resumeNow()
+        assertEquals(0f, state.leaving, 0f)
+        assertFalse(state.dueToResume())
+    }
+
+    @Test
     fun `holding a stopped voyage keeps it stopped`() {
         val state = playing()
         state.stop(flight)
