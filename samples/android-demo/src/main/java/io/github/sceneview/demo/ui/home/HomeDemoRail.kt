@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -110,16 +110,17 @@ internal fun HomeDemoRail(
 
 @Composable
 private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, onClick: () -> Unit) {
+    // Let the captions set the width in the horizontally scrolling row, independent of the preview.
     Box(
-        Modifier.size(138.dp, 84.dp).clip(RoundedCornerShape(14.dp))
+        Modifier.widthIn(min = 138.dp).height(84.dp).clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag("home-rail-${demo.id}"),
     ) {
         demo.previewPainter(dark)?.let { painter ->
-            Image(painter, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            Image(painter, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
         }
-        Box(Modifier.fillMaxSize().drawWithCache {
+        Box(Modifier.matchParentSize().drawWithCache {
             val gradient = Brush.verticalGradient(
                 0f to Color.Transparent,
                 0.32f to Color.Transparent,
@@ -128,11 +129,11 @@ private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, onClick: () -> Unit
             )
             onDrawBehind { drawRect(gradient) }
         })
-        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(10.dp)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
             Text(
                 stringResource(demo.titleRes), color = Color.White,
                 style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                maxLines = 1, softWrap = false,
             )
             val subtitle = when (demo.id) {
                 "cosmos" -> R.string.home_rail_cosmos_subtitle

@@ -3,6 +3,7 @@ package io.github.sceneview.demo.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -22,11 +23,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DockItem
@@ -41,50 +44,90 @@ internal fun homeAnimateCaption(): String = stringResource(
     if (compactHomeDock(LocalConfiguration.current.screenWidthDp)) R.string.home_dock_anim else R.string.viewer_dock_animate,
 )
 
-/** Measure the AR button first; four equal tool slots share all the remaining width. */
+private val ToolPadding = 3.dp
+
+/** Keep the primary action inline and let the tools use two rows at large font sizes. */
 @Composable
 internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
     val chrome = LocalStageChrome.current
     GlassSurface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp).testTag(DemoScaffoldTestTags.DOCK),
+        shape = RoundedCornerShape(24.dp),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            items.forEach { item ->
-                val color = when {
-                    !item.enabled || item.dimmed -> chrome.onGlass.copy(alpha = 0.38f)
-                    item.selected -> chrome.onAccent
-                    else -> chrome.onGlass
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            val measurer = rememberTextMeasurer()
+            val toolStyle = MaterialTheme.typography.labelSmall
+            val accentStyle = MaterialTheme.typography.labelLarge
+            val iconSize = 18.dp
+            val gap = 4.dp
+            val buttonPadding = 12.dp
+            val shortLabel = stringResource(R.string.demo_mode_ar)
+            val (label, columns) = with(LocalDensity.current) {
+                val widest = items.maxOfOrNull {
+                    measurer.measure(it.caption, toolStyle, softWrap = false).size.width
+                } ?: 0
+                // Equal slots must all accommodate the widest caption and leave a gap on each side.
+                val slot = maxOf(48.dp.roundToPx(), widest + 2 * ToolPadding.roundToPx())
+                val available = constraints.maxWidth - slot * items.size
+                val insets = 2 * buttonPadding.roundToPx() + iconSize.roundToPx() + gap.roundToPx()
+                fun fits(text: String): Boolean {
+                    val width = measurer.measure(text, accentStyle, softWrap = false).size.width
+                    return maxOf(insets + width, ButtonDefaults.MinWidth.roundToPx()) <= available
                 }
-                Column(
-                    Modifier.weight(1f).heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .then(if (item.selected && item.enabled) Modifier.background(chrome.accent) else Modifier)
-                        .clickable(enabled = item.enabled, role = Role.Button, onClick = item.onClick)
-                        .semantics(mergeDescendants = true) { contentDescription = item.label },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(item.icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-                    Text(item.caption, color = color, style = MaterialTheme.typography.labelSmall,
-                        maxLines = 1, softWrap = false)
+                when {
+                    fits(accent.label) -> accent.label to 4
+                    fits(shortLabel) -> shortLabel to 4
+                    else -> shortLabel to 2
                 }
             }
-            Button(
-                onClick = accent.onClick,
-                enabled = accent.enabled,
-                modifier = Modifier.heightIn(min = 48.dp)
-                    .semantics { contentDescription = accent.label }.testTag(DemoScaffoldTestTags.DOCK_ACCENT),
-                shape = RoundedCornerShape(50),
-                contentPadding = PaddingValues(horizontal = 12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = chrome.accent, contentColor = chrome.onAccent),
-            ) {
-                Icon(accent.icon, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(4.dp))
-                Text(accent.label, maxLines = 1, softWrap = false)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    items.chunked(columns).forEach { tools ->
+                        Row {
+                            tools.forEach { item ->
+                                HomeDockTool(item, Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+                Button(
+                    onClick = accent.onClick,
+                    enabled = accent.enabled,
+                    modifier = Modifier.heightIn(min = 48.dp)
+                        .semantics { contentDescription = accent.label }.testTag(DemoScaffoldTestTags.DOCK_ACCENT),
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = buttonPadding),
+                    colors = ButtonDefaults.buttonColors(containerColor = chrome.accent, contentColor = chrome.onAccent),
+                ) {
+                    Icon(accent.icon, contentDescription = null, modifier = Modifier.size(iconSize))
+                    Spacer(Modifier.size(gap))
+                    Text(label, style = accentStyle, maxLines = 1, softWrap = false)
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun HomeDockTool(item: DockItem, modifier: Modifier) {
+    val chrome = LocalStageChrome.current
+    val color = when {
+        !item.enabled || item.dimmed -> chrome.onGlass.copy(alpha = 0.38f)
+        item.selected -> chrome.onAccent
+        else -> chrome.onGlass
+    }
+    Column(
+        modifier.heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .then(if (item.selected && item.enabled) Modifier.background(chrome.accent) else Modifier)
+            .clickable(enabled = item.enabled, role = Role.Button, onClick = item.onClick)
+            .semantics(mergeDescendants = true) { contentDescription = item.label }
+            .padding(horizontal = ToolPadding),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(item.icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+        Text(item.caption, color = color, style = MaterialTheme.typography.labelSmall,
+            maxLines = 1, softWrap = false)
     }
 }
