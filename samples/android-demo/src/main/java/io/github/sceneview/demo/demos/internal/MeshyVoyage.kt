@@ -61,6 +61,19 @@ internal object MeshyVoyage {
         else -> Act.Floor
     }
 
+    fun canEnterAr(act: Act, orbitReady: Boolean): Boolean = act == Act.Orbit && orbitReady
+
+    @StringRes
+    fun statusRes(
+        act: Act, placed: Boolean, permissionGranted: Boolean, floorUnavailable: Boolean, placementReady: Boolean,
+    ): Int? = when {
+        act != Act.Floor -> act.titleRes
+        !permissionGranted || floorUnavailable -> null
+        placed -> act.titleRes
+        placementReady -> R.string.demo_meshy_voyage_find_floor
+        else -> null
+    }
+
     @StringRes
     fun captionRes(seconds: Float, sinceLanding: Float): Int? = when {
         seconds < shots.first().seconds -> R.string.demo_meshy_voyage_caption_generated
@@ -85,6 +98,14 @@ internal object MeshyVoyage {
 
     fun replayOrbitReady(replaySeconds: Float?, orbitToReveal: Float = AR_START): Boolean =
         replaySeconds != null && replaySeconds >= (REPLAY_TARGET_SECONDS - orbitToReveal).coerceAtLeast(0f)
+
+    inline fun placeAtTap(
+        x: Float, y: Float,
+        placeOnFloor: (Float, Float) -> Boolean,
+        placeInstant: (Float, Float) -> Unit,
+    ) {
+        if (!placeOnFloor(x, y)) placeInstant(x, y)
+    }
 
     enum class CapturePlacement { Wait, Plane, PlaneOrInstant }
 

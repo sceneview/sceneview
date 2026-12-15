@@ -3,6 +3,8 @@
     <string name="demo_meshy_voyage_title">Meshy Voyage</string>
     <string name="demo_meshy_voyage_subtitle">De l’orbite au sol, des modèles Meshy à taille réelle</string>
     <string name="demo_meshy_voyage_loading">Préparation de Meshy Voyage…</string>
+    <string name="demo_meshy_voyage_downloading">Téléchargement du modèle %1$d sur %2$d</string>
+    <string name="demo_meshy_voyage_download_failed">Impossible de télécharger les modèles. Vérifiez votre connexion et réessayez.</string>
     <string name="demo_meshy_voyage_controls">Modèles générés avec l’API Meshy (meshy.ai).</string>
     <string name="demo_meshy_voyage_replay">Voyage</string>
     <string name="demo_meshy_voyage_place_ar">Placer en AR</string>
