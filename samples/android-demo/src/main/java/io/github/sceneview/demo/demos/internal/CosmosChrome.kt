@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
 import androidx.annotation.StringRes
+import io.github.sceneview.demo.FirstFrameState
 import io.github.sceneview.demo.R
 
 /**
@@ -13,7 +14,7 @@ import io.github.sceneview.demo.R
  *   Settings. No scene lives in the dock any more: a scene one slot away from Settings opened
  *   the settings sheet on a near miss, and the sheet faded the whole bar out (#4601).
  * - the **scene switch**: one opaque segmented pill, Galaxy | Star | Spacetime | Burst | Flow,
- *   its checked segment always what is on screen — the voyage moves it as it travels. Spacetime
+ *   with immediate feedback on selection. The voyage moves it as it travels. Spacetime
  *   is the Star scene's second view; it used to be a pill of its own over the switch, the fourth
  *   layer of chrome under the star (QA 29/11: "un problème d'UI/UX").
  * - a **status line** over it: the shot or the scene, in a sentence.
@@ -29,8 +30,8 @@ internal object CosmosChrome {
         CosmosStop(CosmosScene.Flow),
     )
 
-    /** The segment checked for what is on screen. */
-    fun stopOnScreen(scene: CosmosScene, spacetime: Boolean): CosmosStop =
+    /** The segment checked immediately on selection, even while the scene is loading. */
+    fun stopPicked(scene: CosmosScene, spacetime: Boolean): CosmosStop =
         CosmosStop(scene, spacetime = spacetime && scene == CosmosScene.Star)
 
     /**
@@ -51,26 +52,29 @@ internal object CosmosChrome {
         CosmosScene.Flow -> R.string.demo_cosmos_flow
     }
 
-    /** The current shot takes precedence over the free camera's scene or close-up. */
+    /** Even a voyage shot must wait for the selected scene or view to reach the screen. */
     @StringRes
-    fun status(
-        scene: CosmosScene,
+    fun caption(
+        requested: CosmosStop,
+        presented: CosmosStop?,
         @StringRes voyageCaption: Int?,
-        spacetime: Boolean,
         focus: CosmosFocus,
-    ): Int = voyageCaption ?: when (scene) {
-        CosmosScene.Galaxy -> R.string.ui_a_spiral_galaxy_of_60_000_stars
-        CosmosScene.Star -> if (spacetime) {
-            R.string.demo_cosmos_spacetime_legend
-        } else {
-            when (focus) {
-                CosmosFocus.System -> R.string.demo_cosmos_tap_planet
-                CosmosFocus.Star -> R.string.ui_a_hot_blue_star_and_its_magnetic_loops
-                CosmosFocus.Planet -> R.string.ui_a_ringed_world_in_blue_starlight
+    ): Int? {
+        if (presented != requested) return null
+        return voyageCaption ?: when (requested.scene) {
+            CosmosScene.Galaxy -> R.string.ui_a_spiral_galaxy_of_60_000_stars
+            CosmosScene.Star -> if (requested.spacetime) {
+                R.string.demo_cosmos_spacetime_legend
+            } else {
+                when (focus) {
+                    CosmosFocus.System -> R.string.demo_cosmos_tap_planet
+                    CosmosFocus.Star -> R.string.ui_a_hot_blue_star_and_its_magnetic_loops
+                    CosmosFocus.Planet -> R.string.ui_a_ringed_world_in_blue_starlight
+                }
             }
+            CosmosScene.Burst -> R.string.ui_a_particle_collision_traced
+            CosmosScene.Flow -> R.string.ui_currents_swirling_into_whirlpools
         }
-        CosmosScene.Burst -> R.string.ui_a_particle_collision_traced
-        CosmosScene.Flow -> R.string.ui_currents_swirling_into_whirlpools
     }
 
     /**
@@ -86,4 +90,40 @@ internal data class CosmosStop(val scene: CosmosScene, val spacetime: Boolean = 
     /** Once the scene changes, the opening scene's resources and nodes may never appear. */
     fun openingReady(current: CosmosScene, starReady: Boolean, sheetReady: Boolean): Boolean =
         current != scene || scene != CosmosScene.Star || (starReady && (!spacetime || sheetReady))
+}
+
+/** Count only frames where the subject is legible, halfway through the scene fade. */
+private const val CAPTION_REVEAL_THRESHOLD = 0.5f
+
+/** Each selection owns its counter, including a switch between Star and Gravity. */
+internal class CosmosCaptionFrames(
+    private val stop: CosmosStop,
+    private val frames: FirstFrameState,
+) {
+    val presented: CosmosStop? get() = stop.takeIf { frames.rendered.value }
+
+    fun onFrame(
+        nanos: Long,
+        current: CosmosScene,
+        reveal: Float,
+        galaxyReady: Boolean,
+        meshesReady: Boolean,
+        worldReady: Boolean,
+        sequence: Float,
+    ) {
+        if (frames.rendered.value || current != stop.scene || reveal < CAPTION_REVEAL_THRESHOLD) return
+        val ready = when (current) {
+            CosmosScene.Galaxy -> galaxyReady
+            CosmosScene.Burst, CosmosScene.Flow -> meshesReady
+            CosmosScene.Star -> meshesReady && worldReady && if (stop.spacetime) {
+                sequence > CosmosSpacetime.SHEET_IN_START
+            } else {
+                // Tap-to-fly is disabled during the return from Gravity.
+                sequence == 0f
+            }
+        }
+        // Uniforms written now land on the next frame. FirstFrameState waits for two
+        // presentations and for the backend to finish drawing them.
+        if (ready) frames.onFrame(nanos)
+    }
 }

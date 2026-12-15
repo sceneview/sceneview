@@ -35,6 +35,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +58,7 @@ import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.demos.internal.CosmosCaptionFrames
 import io.github.sceneview.demo.demos.internal.CosmosChrome
 import io.github.sceneview.demo.demos.internal.CosmosFlight
 import io.github.sceneview.demo.demos.internal.CosmosFocus
@@ -175,11 +178,10 @@ fun CosmosDemo(onBack: () -> Unit) {
         return
     }
 
-    // Explicit Star links stay on the requested view until the user starts autoplay.
-    val initial = remember { initialCosmosStop() }
-    var spacetime by remember { mutableStateOf(initial.spacetime) }
-    var scene by remember { mutableStateOf(initial.scene) }
-    val voyage = remember { VoyageState(playing = !DemoSettings.qaMode && initial.scene == CosmosScene.Galaxy) }
+    val state = rememberCosmosSceneState()
+    var spacetime by state.spacetime
+    var scene by state.scene
+    val voyage = state.voyage
     val voyageCamera = remember { CosmosVoyageCamera() }
     // The caption of the shot on screen while the voyage plays, null while the user has the camera.
     var voyageCaption by remember { mutableStateOf<Int?>(null) }
@@ -395,8 +397,8 @@ fun CosmosDemo(onBack: () -> Unit) {
             }
         }
     }
-    // Both Star links need the system meshes. Spacetime also needs the sheet and its material.
-    val openingLoaded = initial.openingReady(
+    // A restored Star needs the same opening meshes as a fresh link.
+    val openingLoaded = state.opening.openingReady(
         current = scene,
         starReady = meshes[CosmosScene.Star] != null,
         sheetReady = sheetMesh != null && fabric != null,
@@ -405,13 +407,15 @@ fun CosmosDemo(onBack: () -> Unit) {
     val coverLifted = remember(firstFrame, openingLoaded) {
         derivedStateOf { openingLoaded && firstFrame.rendered.value }
     }
+    val requested = state.requested
+    val captionFrames = rememberCosmosCaptionFrames(requested, engine)
+    val status = CosmosChrome.caption(requested, captionFrames.presented, voyageCaption, focus)
     DemoScaffold(
         title = stringResource(R.string.demo_cosmos_title),
         onBack = onBack,
         firstFrameRendered = coverLifted,
         loadingLabel = stringResource(R.string.demo_cosmos_loading),
         recorder = recorder,
-        peekHeader = stringResource(CosmosChrome.status(scene, voyageCaption, spacetime, focus)),
         onResetSettings = {
             showSpacetime(false)
             voyage.resumeNow()
@@ -470,8 +474,9 @@ fun CosmosDemo(onBack: () -> Unit) {
         // the band; nothing here places it.
         bottomOverlay = {
             CosmosBottomControls(
-                scene = scene,
-                spacetime = spacetime,
+                selected = requested,
+                caption = status,
+                animate = motionEnabled,
                 onPick = { picked ->
                     if (CosmosChrome.pickChangesScene(picked.scene, scene)) {
                         // Another scene leaves Spacetime.
@@ -501,6 +506,8 @@ fun CosmosDemo(onBack: () -> Unit) {
             ToggleRow(stringResource(R.string.demo_materials_animate), animating) { animating = it }
         },
     ) {
+        val sceneMeshes = meshes[requested.scene]
+        val materialsReady = sprites != null && ribbons != null && plasma != null && dust != null
         SceneView(
             modifier = Modifier.fillMaxSize(),
             engine = engine,
@@ -598,7 +605,7 @@ fun CosmosDemo(onBack: () -> Unit) {
                     voyagePose = voyageCamera.pose
                     voyageFocal = voyageCamera.focal
                     voyage.show(voyageCamera.fade, voyageCamera.streaks)
-                    // The caption changes with the scene, not a frame after it.
+                    // Stage the next shot's caption while its scene comes up.
                     caption = if (ending) {
                         CosmosVoyage.openingCaption(CosmosVoyage.next(current))
                     } else {
@@ -776,15 +783,23 @@ fun CosmosDemo(onBack: () -> Unit) {
                 if (current == CosmosScene.Galaxy) dust?.setParameter("opacity", reveal * ignition.level)
                 // Frames queued before the opening nodes exist only show the background.
                 // Frozen Spacetime opens with the sheet visible, animated Spacetime flies into it.
-                val openingDrawn = firstFrame.rendered.value || initial.openingReady(
+                val openingDrawn = firstFrame.rendered.value || state.opening.openingReady(
                     current = current,
                     starReady = starNode[0] != null && planetNode[0] != null,
                     sheetReady = sheetNode[0]?.let { !frozen || it.isVisible } == true,
                 )
                 if (openingDrawn) firstFrame.onFrame(nanos)
+                captionFrames.onFrame(
+                    nanos = nanos,
+                    current = current,
+                    reveal = reveal,
+                    galaxyReady = sprites != null && galaxyLayers.isNotEmpty(),
+                    meshesReady = sceneMeshes != null && materialsReady,
+                    worldReady = world != null,
+                    sequence = sequence,
+                )
             },
         ) {
-            val sceneMeshes = meshes[scene]
             stars?.let { mesh -> sprites?.let { GlowMeshNode(mesh, it.starField) { starFieldNode[0] = this } } }
             val streaks = warpStreaks
             if (streaks != null && ribbons != null) {
@@ -797,8 +812,7 @@ fun CosmosDemo(onBack: () -> Unit) {
                     GlowMeshNode(streaks, ribbons.warp)
                 }
             }
-            val materialsReady = sprites != null && ribbons != null && plasma != null && dust != null
-            if (scene == CosmosScene.Galaxy && sprites != null) {
+            if (requested.scene == CosmosScene.Galaxy && sprites != null) {
                 Node(apply = { galaxyNode[0] = this }) {
                     galaxyLayers.forEach { layer -> key(layer) { GlowMeshNode(layer, sprites.galaxy) } }
                     val lanes = sceneMeshes?.parts?.get(CosmosPart.Dust)
@@ -821,7 +835,7 @@ fun CosmosDemo(onBack: () -> Unit) {
                 }
             }
             if (sceneMeshes != null && materialsReady) {
-                when (scene) {
+                when (requested.scene) {
                     CosmosScene.Galaxy -> Unit
                     CosmosScene.Star -> {
                         Node(apply = { starNode[0] = this }) {
@@ -957,6 +971,42 @@ internal fun initialCosmosStop(): CosmosStop = initialDemoMode(
     entries = listOf(CosmosStop(CosmosScene.Star), CosmosStop(CosmosScene.Star, spacetime = true)),
     default = CosmosStop(CosmosScene.Galaxy),
 )
+
+/** Each new renderer opens on the last selection, with fresh camera and frame clocks. */
+internal class CosmosSceneState(val opening: CosmosStop, autoplayEnabled: Boolean) {
+    val scene = mutableStateOf(opening.scene)
+    val spacetime = mutableStateOf(opening.spacetime)
+    val voyage = VoyageState(playing = autoplayEnabled)
+    val requested get() = CosmosChrome.stopPicked(scene.value, spacetime.value)
+
+    companion object {
+        val Saver = listSaver<CosmosSceneState, Any>(
+            save = { listOf(it.scene.value.name, it.spacetime.value, it.voyage.autoplayEnabled) },
+            restore = { (name, spacetime, autoplay) ->
+                CosmosSceneState(
+                    opening = CosmosStop(CosmosScene.valueOf(name as String), spacetime as Boolean),
+                    autoplayEnabled = autoplay as Boolean,
+                )
+            },
+        )
+    }
+}
+
+@Composable
+internal fun rememberCosmosSceneState(): CosmosSceneState =
+    rememberSaveable(saver = CosmosSceneState.Saver) {
+        // Consume a launch tab only when there is no saved selection to restore.
+        val initial = initialCosmosStop()
+        CosmosSceneState(initial, autoplayEnabled = !DemoSettings.qaMode && initial.scene == CosmosScene.Galaxy)
+    }
+
+/** Every pick and recreation must present its own frames before releasing the caption. */
+@Composable
+internal fun rememberCosmosCaptionFrames(requested: CosmosStop, engine: Engine?): CosmosCaptionFrames =
+    key(requested) {
+        val frames = rememberFirstFrameState(engine)
+        remember(frames) { CosmosCaptionFrames(requested, frames) }
+    }
 
 @Composable
 private fun ToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
