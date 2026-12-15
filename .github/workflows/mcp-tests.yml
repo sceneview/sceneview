@@ -93,7 +93,12 @@ jobs:
           API_SURFACE_REF: "${{ (startsWith(github.head_ref, 'release/v') || startsWith(github.event.head_commit.message, 'release: ')) && 'HEAD' || '' }}"
         run: |
           node tools/api-surface/generate.mjs --check ${API_SURFACE_REF:+--ref HEAD}
-          node --test tools/api-surface/surface.test.mjs
+
+      - name: API surface generator tests
+        working-directory: tools/api-surface
+        env:
+          API_SURFACE_REF: "${{ (startsWith(github.head_ref, 'release/v') || startsWith(github.event.head_commit.message, 'release: ')) && 'HEAD' || '' }}"
+        run: npm test
 
       - name: Install dependencies
         working-directory: mcp
