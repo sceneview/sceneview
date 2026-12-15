@@ -81,20 +81,18 @@ class HomeScenePosterTest {
 
     @Test(timeout = 60_000)
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `a composed but undrawn poster cannot release the Cosmos background`() {
-        var allowDraw by mutableStateOf(false)
+    fun `settled Home releases the Cosmos background even when its poster never draws`() {
         var phase by mutableStateOf(ColdCosmosReturn.Returning)
+        var settled by mutableStateOf(false)
         rule.setContent {
             SceneViewDemoTheme(darkTheme = false) {
                 CosmosHomeTransition(
                     phase = phase,
                     targetVisible = true,
-                    settled = true,
+                    settled = settled,
                     onHomeReady = { phase = phase.homeReady() },
                 ) { sceneActive ->
-                    Box(Modifier.size(96.dp, 160.dp).testTag("destination").drawWithContent {
-                        if (allowDraw) drawContent()
-                    }) {
+                    Box(Modifier.size(96.dp, 160.dp).testTag("destination").drawWithContent { }) {
                         if (!sceneActive) HomeScenePoster(presented = false)
                     }
                 }
@@ -105,11 +103,48 @@ class HomeScenePosterTest {
         rule.onNodeWithTag("home-scene-poster").assertExists()
         rule.runOnIdle {
             assertEquals(ColdCosmosReturn.Returning, phase)
-            allowDraw = true
+            settled = true
         }
-        rule.onNodeWithTag("destination").captureToImage()
         rule.runOnIdle { assertEquals(ColdCosmosReturn.Finished, phase) }
         rule.onNodeWithTag("home-scene-poster").assertDoesNotExist()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `Home reused during Opening waits for settlement even after drawing the poster`() {
+        var phase by mutableStateOf(ColdCosmosReturn.Opening)
+        var settled by mutableStateOf(false)
+        var starts = 0
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                CosmosHomeTransition(
+                    phase = phase,
+                    targetVisible = phase != ColdCosmosReturn.Opening,
+                    settled = settled,
+                    onHomeReady = { phase = phase.homeReady() },
+                ) { sceneActive ->
+                    if (sceneActive) {
+                        DisposableEffect(Unit) {
+                            starts++
+                            onDispose { }
+                        }
+                    } else {
+                        HomeScenePoster(presented = false)
+                    }
+                }
+            }
+        }
+        rule.runOnIdle { phase = ColdCosmosReturn.Returning }
+        rule.onNodeWithTag("home-scene-poster").captureToImage()
+        rule.runOnIdle {
+            assertEquals(ColdCosmosReturn.Returning, phase)
+            assertEquals(0, starts)
+            settled = true
+        }
+        rule.runOnIdle {
+            assertEquals(ColdCosmosReturn.Finished, phase)
+            assertEquals(1, starts)
+        }
     }
 
     @Test fun `the poster-only transition exposes no actionable dock buttons`() {

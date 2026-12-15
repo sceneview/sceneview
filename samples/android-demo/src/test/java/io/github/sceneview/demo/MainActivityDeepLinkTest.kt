@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -60,9 +61,9 @@ class MainActivityDeepLinkTest {
             assertPhase(ColdCosmosReturn.OnCosmos)
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
 
-            // Sample through the 90 ms fade-through boundary, including the pop's setup frames.
+            // Cover the pop's setup frames, the 90 ms boundary and the full 200 ms fade-in.
             val colors = mutableSetOf<Int>()
-            repeat(12) { frame ->
+            repeat(24) { frame ->
                 rule.mainClock.advanceTimeByFrame()
                 if (frame == 5) assertPhase(ColdCosmosReturn.Returning)
                 val image = rule.onRoot().captureToImage().asAndroidBitmap()
@@ -83,7 +84,7 @@ class MainActivityDeepLinkTest {
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun backWhileCosmosIsOpening_releasesTheBackgroundOnHome() {
         launch(link("cosmos"), animateNavigation = true) { scenario ->
-            // Pop while Home is still exiting, before the 90 ms fade-out completes.
+            // Navigation can already have disposed Home before the 90 ms fade-out ends.
             rule.mainClock.advanceTimeBy(64)
             assertPhase(ColdCosmosReturn.Opening)
             rule.onNodeWithText(app.getString(R.string.ui_preview_placeholder)).assertExists()
@@ -262,9 +263,14 @@ class MainActivityDeepLinkTest {
 
     private fun assertHomeReleased() {
         assertHome()
-        // Android draws outside the test clock. Apply the poster's draw signal on the next frame.
-        rule.onRoot().captureToImage()
-        rule.mainClock.advanceTimeByFrame()
+        // Android draws outside the test clock. A draw can schedule recomposition beyond
+        // the very next frame, so give both clocks a turn before checking the root tag.
+        val finished = rule.onAllNodesWithTag("cosmos-return-${ColdCosmosReturn.Finished}")
+        for (step in 1..20) {
+            rule.onRoot().captureToImage()
+            rule.mainClock.advanceTimeBy(100, ignoreFrameDuration = true)
+            if (finished.fetchSemanticsNodes().isNotEmpty()) break
+        }
         assertPhase(ColdCosmosReturn.Finished)
     }
 

@@ -38,6 +38,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -1066,15 +1067,27 @@ internal fun CosmosHomeTransition(
     content: @Composable (sceneActive: Boolean) -> Unit,
 ) {
     val returning = phase == ColdCosmosReturn.Returning
-    // Predictive Back or an interrupted opening can reuse Home after its viewer
-    // has dismissed the poster. Keep that viewer mounted until the transition settles.
-    val enteredReturning = remember { returning }
-    val waitForPoster = returning && enteredReturning
-    if (returning && settled && !enteredReturning) SideEffect(onHomeReady)
+    // Only a predictive preview enters Home while Cosmos is still on top. Preserve its
+    // viewer across commit. Home reused from an interrupted opening needs the poster too.
+    val preview = remember { phase == ColdCosmosReturn.OnCosmos }
+    val waitForPoster = returning && !preview
+    var posterDrawn by remember { mutableStateOf(false) }
     CompositionLocalProvider(
-        LocalHomePosterDrawn provides if (waitForPoster && settled) onHomeReady else null,
+        LocalHomePosterDrawn provides if (waitForPoster) ({ posterDrawn = true }) else null,
     ) {
         content(targetVisible && !waitForPoster)
+    }
+    if (returning && settled) {
+        if (preview || posterDrawn) {
+            SideEffect(onHomeReady)
+        } else {
+            // A cached layer may never redraw the poster. Once Home has committed at
+            // full opacity, its next frame can safely hand over to the live viewer.
+            LaunchedEffect(Unit) {
+                withFrameNanos { }
+                onHomeReady()
+            }
+        }
     }
 }
 
