@@ -668,7 +668,6 @@ private fun SingleModelSection(
     // reads them in millimetres; `loadedUnit` is the reading currently on screen, and taking the
     // offer re-converts the same staged bytes at the other one.
     var loadedUnit by rememberSaveable(stateSaver = ModelUnitSaver) { mutableStateOf(ThreeMfUnit.Default) }
-    var unitSheetOpen by remember { mutableStateOf(false) }
     var unitAnswered by rememberSaveable { mutableStateOf(openedModel == null) }
     SideEffect {
         homeState?.streamedFileUrl = streamedFileUrl
@@ -861,6 +860,8 @@ private fun SingleModelSection(
                     fallback = resources.getString(R.string.viewer_animation_clip_fallback, it + 1),
                 )
             }
+            // A loading gap can also clear the clip list. Only close Animate on presentation.
+            animationBarOpen = animationBarOpenAfterPresentation(animationBarOpen, animationNames)
             homeState?.animationNames = animationNames
         }
     }
@@ -1127,17 +1128,15 @@ private fun SingleModelSection(
     // #3543 — a unit-less mesh a couple of units across is metre-authored, not a 2 mm part. The
     // viewer frames it correctly either way now, so this is a question, asked once, about what the
     // file MEANT — never a silent rescale, and never a hidden setting.
-    val unitSuggestion = remember(bounds, loadedUnit, openedFile) {
+    val suggestedUnit = remember(bounds, loadedUnit, openedFile) {
         val name = openedFile?.displayName ?: return@remember null
         if (OpenedModelIntent.unitLessFormat(name) == null) return@remember null
         val extents = bounds?.extents ?: return@remember null
         ModelUnitGuess.suggestFromLoaded(maxOf(extents.x, extents.y, extents.z), loadedUnit)
     }
-    // Never in `qaMode`: a screenshot run must show the model, not a sheet over it.
-    val askAboutUnit = unitSuggestion != null && !unitAnswered && !DemoSettings.qaMode
-    LaunchedEffect(askAboutUnit, modelPresented) {
-        if (askAboutUnit && modelPresented) unitSheetOpen = true
-    }
+    val unitSheetSuggestion = unitSheetSuggestion(
+        suggestedUnit, modelPresented, unitAnswered, qaMode = DemoSettings.qaMode,
+    )
     LaunchedEffect(bounds, recenterGeneration, modelPresented, DemoSettings.qaMode) {
         if (bounds == null) return@LaunchedEffect
         if (homeState != null) {
@@ -1172,20 +1171,20 @@ private fun SingleModelSection(
         entranceProgress.flyToOne(CAMERA_ENTRANCE_MILLIS, ViewerOpeningMove.easing)
     }
     // Back closes transient chrome before leaving the demo.
-    val anySheetOpen = animationBarOpen || modelSheetOpen || environmentSheetOpen
-    if (homeState != null) PublishHomeViewerSheet(modelSheetOpen || environmentSheetOpen || unitSheetOpen)
+    val panels = ViewerPanels(
+        animationBarOpen, animationNames,
+        sheetVisible = modelSheetOpen || environmentSheetOpen || unitSheetSuggestion != null,
+    )
+    if (homeState != null) PublishHomeViewerSheet(panels.sheetVisible)
     // Register before DemoScaffold so its full-screen and settings handlers keep priority.
     // Home owns its root navigation. Only the standalone viewer steps back through model picks.
     val modelSwapped = openedFile == null && selectedModel != BUNDLED_VIEWER_MODELS.first()
     val navigateBack = viewerBackAction(
-        closePanel = if (anySheetOpen || unitSheetOpen) ({
+        closePanel = if (panels.handlesBack) ({
             animationBarOpen = false
             modelSheetOpen = false
             environmentSheetOpen = false
-            if (unitSheetOpen) {
-                unitSheetOpen = false
-                unitAnswered = true
-            }
+            if (unitSheetSuggestion != null) unitAnswered = true
         }) else null,
         previousLevel = if (homeState == null && modelSwapped) ({
             onSelectModel(BUNDLED_VIEWER_MODELS.first())
@@ -1195,7 +1194,7 @@ private fun SingleModelSection(
     )
     // Leave an idle viewer to NavHost so the predictive gesture can seek its transition.
     BackHandler(
-        enabled = viewerBackEnabled(anySheetOpen, unitSheetOpen, standalone = homeState == null, modelSwapped),
+        enabled = panels.backEnabled(standalone = homeState == null, modelSwapped),
         onBack = navigateBack,
     )
 
@@ -1273,7 +1272,7 @@ private fun SingleModelSection(
             }),
         ) + (if (homeState != null || animationNames.isNotEmpty()) listOf(DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {
             animationBarOpen = !animationBarOpen; logControl("animate")
-        }, selected = animationBarOpen, enabled = renderReady && animationNames.isNotEmpty(),
+        }, selected = panels.animationBarVisible, enabled = renderReady && animationNames.isNotEmpty(),
             caption = if (homeState != null) homeAnimateCaption() else stringResource(R.string.viewer_dock_animate))) else emptyList()) +
             listOf(DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.viewer_dock_recenter), {
                 logControl("recenter")
@@ -1346,7 +1345,7 @@ private fun SingleModelSection(
                 )
             }
             AnimatedVisibility(
-                visible = animationBarOpen && animationNames.isNotEmpty(),
+                visible = panels.animationBarVisible,
                 enter = fadeIn(SceneViewTokens.Motion.fade()) +
                     expandVertically(SceneViewTokens.Motion.spring(), expandFrom = Alignment.Bottom),
                 exit = fadeOut(SceneViewTokens.Motion.fade()) +
@@ -1962,14 +1961,13 @@ private fun SingleModelSection(
             onDismiss = { hdDialogOpen = false },
         )
     }
-    if (unitSheetOpen && unitSuggestion != null) {
+    if (unitSheetSuggestion != null) {
         val extents = bounds?.extents
         ModelUnitSheet(
             loadedExtentMeters = extents?.let { maxOf(it.x, it.y, it.z) } ?: 0f,
-            suggested = unitSuggestion,
+            suggested = unitSheetSuggestion,
             loadedUnit = loadedUnit,
             onOpenAt = { unit ->
-                unitSheetOpen = false
                 unitAnswered = true
                 val name = openedFile?.displayName ?: return@ModelUnitSheet
                 scope.launch {
@@ -1991,7 +1989,7 @@ private fun SingleModelSection(
                     }
                 }
             },
-            onDismiss = { unitSheetOpen = false; unitAnswered = true },
+            onDismiss = { unitAnswered = true },
         )
     }
     if (environmentSheetOpen) EnvironmentSheet(
@@ -2182,12 +2180,29 @@ internal fun viewerBackAction(
     exit: () -> Unit,
 ): () -> Unit = closePanel ?: previousLevel ?: exit
 
-internal fun viewerBackEnabled(
-    anySheetOpen: Boolean,
-    unitSheetOpen: Boolean,
-    standalone: Boolean,
-    modelSwapped: Boolean,
-): Boolean = anySheetOpen || unitSheetOpen || (standalone && modelSwapped)
+internal fun animationBarOpenAfterPresentation(wasOpen: Boolean, animationNames: List<String>): Boolean =
+    wasOpen && animationNames.isNotEmpty()
+
+/** The question disappears with the suggestion, even if the user never dismissed it. */
+internal fun unitSheetSuggestion(
+    suggestedUnit: ThreeMfUnit?,
+    modelPresented: Boolean,
+    unitAnswered: Boolean,
+    qaMode: Boolean,
+): ThreeMfUnit? = suggestedUnit?.takeIf { modelPresented && !unitAnswered && !qaMode }
+
+/** During loading, an open bar with no clips must still leave Back to navigation. */
+internal class ViewerPanels(
+    animationBarOpen: Boolean,
+    animationNames: List<String>,
+    val sheetVisible: Boolean,
+) {
+    val animationBarVisible = animationBarOpen && animationNames.isNotEmpty()
+    val handlesBack = sheetVisible || animationBarVisible
+
+    fun backEnabled(standalone: Boolean, modelSwapped: Boolean): Boolean =
+        handlesBack || (standalone && modelSwapped)
+}
 
 internal fun canViewInAr(renderReady: Boolean, supported: Boolean?, hasPlacement: Boolean): Boolean =
     renderReady && supported == true && hasPlacement
