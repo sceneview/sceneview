@@ -15,6 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.graphics.Color
+import com.google.android.filament.LightManager
+import com.google.ar.core.exceptions.NotYetAvailableException
+import io.github.sceneview.animation.VectorConverters
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Direction
 import androidx.fragment.app.Fragment
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
@@ -39,7 +46,10 @@ import io.github.sceneview.rememberModelLoader
 
 // region snippet
 @Composable
-fun D481_16536213(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor, geoAnchor: Anchor?, material: MaterialInstance, lat: Double, lng: Double, alt: Double, altitude: Double, qx: Float, qy: Float, qz: Float, qw: Float) {
+fun SceneScope.D481_16536213(model: ModelInstance, anchor: Anchor, geoAnchor: Anchor?, material: MaterialInstance, lat: Double, lng: Double, alt: Double, altitude: Double, qx: Float, qy: Float, qz: Float, qw: Float) {
+    // autoAnimate = false: otherwise the node keeps replaying the GLB's animations over this pose
+    ModelNode(modelInstance = model, autoAnimate = false)
+
     val animator = model?.animator
     val animationDuration = animator?.getAnimationDuration(0) ?: 0f
     // Apply at last frame

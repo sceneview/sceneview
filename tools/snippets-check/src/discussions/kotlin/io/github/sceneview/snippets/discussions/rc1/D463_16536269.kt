@@ -15,6 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.graphics.Color
+import com.google.android.filament.LightManager
+import com.google.ar.core.exceptions.NotYetAvailableException
+import io.github.sceneview.animation.VectorConverters
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Direction
 import androidx.fragment.app.Fragment
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
@@ -44,6 +51,8 @@ class MyFragment : Fragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ) = ComposeView(requireContext()).apply {
+        // Dispose the composition (and SceneView's resources) with the fragment's view
+        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
         setContent {
             SceneView { /* nodes */ }
         }

@@ -15,6 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.graphics.Color
+import com.google.android.filament.LightManager
+import com.google.ar.core.exceptions.NotYetAvailableException
+import io.github.sceneview.animation.VectorConverters
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Direction
 import androidx.fragment.app.Fragment
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
@@ -40,21 +47,22 @@ import io.github.sceneview.rememberModelLoader
 // region snippet
 @Composable
 fun D595_16536237(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor, geoAnchor: Anchor?, material: MaterialInstance, lat: Double, lng: Double, alt: Double, altitude: Double, qx: Float, qy: Float, qz: Float, qw: Float) {
+    var geoAnchor by remember { mutableStateOf<Anchor?>(null) }
+
     ARSceneView(
         sessionConfiguration = { session, config ->
             config.geospatialMode = Config.GeospatialMode.ENABLED
         },
         onSessionUpdated = { session, frame ->
             val earth = session.earth
-            if (earth?.trackingState == TrackingState.TRACKING) {
-                // Create anchor at lat/lng
-                val anchor = earth.createAnchor(lat, lng, altitude, 0f, 0f, 0f, 1f)
-                // Use this anchor in your AnchorNode
+            if (geoAnchor == null && earth?.trackingState == TrackingState.TRACKING) {
+                // Create the anchor once, at lat/lng
+                geoAnchor = earth.createAnchor(lat, lng, altitude, 0f, 0f, 0f, 1f)
             }
         }
     ) {
-        if (geoAnchor != null) {
-            AnchorNode(anchor = geoAnchor) {
+        geoAnchor?.let { anchor ->
+            AnchorNode(anchor = anchor) {
                 ModelNode(modelInstance = model)
             }
         }

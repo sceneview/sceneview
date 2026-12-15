@@ -15,6 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.graphics.Color
+import com.google.android.filament.LightManager
+import com.google.ar.core.exceptions.NotYetAvailableException
+import io.github.sceneview.animation.VectorConverters
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Direction
 import androidx.fragment.app.Fragment
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
@@ -41,6 +48,8 @@ import io.github.sceneview.rememberModelLoader
 @Composable
 fun D479_16536243(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor, geoAnchor: Anchor?, material: MaterialInstance, lat: Double, lng: Double, alt: Double, altitude: Double, qx: Float, qy: Float, qz: Float, qw: Float) {
     ARSceneView(
+        sessionFeatures = setOf(Session.Feature.FRONT_CAMERA), // makes the front camera eligible
+        sessionCameraConfig = ::frontCameraConfig,             // actually selects it
         sessionConfiguration = { session, config ->
             config.augmentedFaceMode = Config.AugmentedFaceMode.MESH3D
         },

@@ -15,6 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.graphics.Color
+import com.google.android.filament.LightManager
+import com.google.ar.core.exceptions.NotYetAvailableException
+import io.github.sceneview.animation.VectorConverters
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Direction
 import androidx.fragment.app.Fragment
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
@@ -44,11 +51,10 @@ fun D319_16536180(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor
         // Environment (IBL) is set via SceneView parameters
         // Direct light:
         LightNode(
-            apply = {
-                intensity(100_000f)
-                color(1f, 1f, 1f)
-                direction(0f, -1f, 0f)
-            }
+            type = LightManager.Type.SUN,
+            intensity = 100_000f,
+            direction = Direction(0f, -1f, 0f),
+            color = Color(1f, 1f, 1f)
         )
         ModelNode(modelInstance = model)
     }

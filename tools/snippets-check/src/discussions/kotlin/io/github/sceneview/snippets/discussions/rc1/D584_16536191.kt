@@ -15,6 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.graphics.Color
+import com.google.android.filament.LightManager
+import com.google.ar.core.exceptions.NotYetAvailableException
+import io.github.sceneview.animation.VectorConverters
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Direction
 import androidx.fragment.app.Fragment
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
@@ -42,11 +49,10 @@ import io.github.sceneview.rememberModelLoader
 fun D584_16536191(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor, geoAnchor: Anchor?, material: MaterialInstance, lat: Double, lng: Double, alt: Double, altitude: Double, qx: Float, qy: Float, qz: Float, qw: Float) {
     SceneView {
         LightNode(
-            apply = {
-                intensity(100_000f)
-                direction(0f, -1f, -1f)
-                castShadows(true)
-            }
+            type = LightManager.Type.SUN,
+            intensity = 100_000f,
+            direction = Direction(0f, -1f, -1f),
+            apply = { castShadows(true) }
         )
         ModelNode(modelInstance = model)
     }

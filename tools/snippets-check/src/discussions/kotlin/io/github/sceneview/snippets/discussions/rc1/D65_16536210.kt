@@ -15,6 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.graphics.Color
+import com.google.android.filament.LightManager
+import com.google.ar.core.exceptions.NotYetAvailableException
+import io.github.sceneview.animation.VectorConverters
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Direction
 import androidx.fragment.app.Fragment
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
@@ -39,16 +46,13 @@ import io.github.sceneview.rememberModelLoader
 
 // region snippet
 @Composable
-fun SceneScope.D65_16536210(model: ModelInstance, anchor: Anchor, geoAnchor: Anchor?, material: MaterialInstance, lat: Double, lng: Double, alt: Double, altitude: Double, qx: Float, qy: Float, qz: Float, qw: Float) {
-    val model = rememberModelInstance(modelLoader, "models/animated_model.glb")
-    if (model != null) {
-        // Animations from the GLB are available on the model's animator
-        val animator = model.animator
-        // Play first animation
-        animator?.apply {
-            playAnimation(0)
+fun D65_16536210(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor, geoAnchor: Anchor?, material: MaterialInstance, lat: Double, lng: Double, alt: Double, altitude: Double, qx: Float, qy: Float, qz: Float, qw: Float) {
+    SceneView {
+        val model = rememberModelInstance(modelLoader, "models/animated_model.glb")
+        if (model != null) {
+            // Plays every animation in the GLB (autoAnimate = true is the default)
+            ModelNode(modelInstance = model)
         }
-        ModelNode(modelInstance = model)
     }
 }
 // endregion

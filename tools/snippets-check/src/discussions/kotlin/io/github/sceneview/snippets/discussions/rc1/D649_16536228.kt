@@ -15,6 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.graphics.Color
+import com.google.android.filament.LightManager
+import com.google.ar.core.exceptions.NotYetAvailableException
+import io.github.sceneview.animation.VectorConverters
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Direction
 import androidx.fragment.app.Fragment
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
@@ -45,8 +52,8 @@ fun D649_16536228(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor
             ModelNode(
                 modelInstance = model,
                 scaleToUnits = 1.0f,
-                // Offset Y by half the model height to place it on the plane
-                centerOrigin = Position(0f, -0.5f, 0f)
+                // Bottom of the bounding box on the anchor: the model stands on the plane
+                centerOrigin = Position(0f, -1f, 0f)
             )
         }
     }

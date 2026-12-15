@@ -15,6 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.graphics.Color
+import com.google.android.filament.LightManager
+import com.google.ar.core.exceptions.NotYetAvailableException
+import io.github.sceneview.animation.VectorConverters
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Direction
 import androidx.fragment.app.Fragment
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
@@ -42,8 +49,11 @@ import io.github.sceneview.rememberModelLoader
 fun D482_16536212(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor, geoAnchor: Anchor?, material: MaterialInstance, lat: Double, lng: Double, alt: Double, altitude: Double, qx: Float, qy: Float, qz: Float, qw: Float) {
     var targetPosition by remember { mutableStateOf(Position(0f, 0f, 0f)) }
 
-    // Use Compose animation
-    val animatedPosition by animateValueAsState(targetPosition)
+    // Use Compose animation (SceneView ships the Position converter)
+    val animatedPosition by animateValueAsState(
+        targetValue = targetPosition,
+        typeConverter = VectorConverters.Float3VectorConverter
+    )
 
     SceneView {
         ModelNode(
@@ -51,6 +61,5 @@ fun D482_16536212(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor
             position = animatedPosition
         )
     }
-    model?.animator?.playAnimation(0)
 }
 // endregion

@@ -15,6 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.graphics.Color
+import com.google.android.filament.LightManager
+import com.google.ar.core.exceptions.NotYetAvailableException
+import io.github.sceneview.animation.VectorConverters
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Direction
 import androidx.fragment.app.Fragment
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
@@ -45,9 +52,14 @@ fun D604_16536241(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor
             config.depthMode = Config.DepthMode.AUTOMATIC
         },
         onSessionUpdated = { session, frame ->
-            // Access depth data from the frame
-            val depthImage = frame.acquireDepthImage16Bits()
-            // Use depth for occlusion, measurements, etc.
+            try {
+                // Access depth data from the frame (close it, ARCore keeps only a few)
+                frame.acquireDepthImage16Bits().use { depthImage ->
+                    // Use depth for occlusion, measurements, etc.
+                }
+            } catch (e: NotYetAvailableException) {
+                // Depth is not ready for the first frames
+            }
         }
     )
 }

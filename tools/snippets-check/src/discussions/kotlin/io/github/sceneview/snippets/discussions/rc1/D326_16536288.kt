@@ -15,6 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.graphics.Color
+import com.google.android.filament.LightManager
+import com.google.ar.core.exceptions.NotYetAvailableException
+import io.github.sceneview.animation.VectorConverters
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Direction
 import androidx.fragment.app.Fragment
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
@@ -39,15 +46,16 @@ import io.github.sceneview.rememberModelLoader
 
 // region snippet
 @Composable
-fun D326_16536288(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor, geoAnchor: Anchor?, material: MaterialInstance, lat: Double, lng: Double, alt: Double, altitude: Double, qx: Float, qy: Float, qz: Float, qw: Float) {
+fun SceneScope.D326_16536288(model: ModelInstance, anchor: Anchor, geoAnchor: Anchor?, material: MaterialInstance, lat: Double, lng: Double, alt: Double, altitude: Double, qx: Float, qy: Float, qz: Float, qw: Float) {
+    var walking by remember { mutableStateOf(false) }
     val model = rememberModelInstance(modelLoader, "models/character.glb")
     if (model != null) {
-        val animator = model.animator
-        val animCount = animator?.animationCount ?: 0
-        // Play a specific animation by index
-        animator?.playAnimation(0) // idle
-        // Or switch to another
-        animator?.playAnimation(1) // walk
+        val animCount = model.animator.animationCount
+        ModelNode(
+            modelInstance = model,
+            // glTF animation names; changing the value stops one and starts the other
+            animationName = if (walking) "Walk" else "Idle"
+        )
     }
 }
 // endregion

@@ -15,6 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.graphics.Color
+import com.google.android.filament.LightManager
+import com.google.ar.core.exceptions.NotYetAvailableException
+import io.github.sceneview.animation.VectorConverters
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Direction
 import androidx.fragment.app.Fragment
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
@@ -40,19 +47,24 @@ import io.github.sceneview.rememberModelLoader
 // region snippet
 @Composable
 fun D617_16536236(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor, geoAnchor: Anchor?, material: MaterialInstance, lat: Double, lng: Double, alt: Double, altitude: Double, qx: Float, qy: Float, qz: Float, qw: Float) {
+    var geoAnchor by remember { mutableStateOf<Anchor?>(null) }
+
     ARSceneView(
         sessionConfiguration = { session, config ->
             config.geospatialMode = Config.GeospatialMode.ENABLED
         },
         onSessionUpdated = { session, frame ->
             val earth = session.earth
-            if (earth?.trackingState == TrackingState.TRACKING) {
-                // Create geospatial anchors
-                val anchor = earth.createAnchor(lat, lng, alt, qx, qy, qz, qw)
+            if (geoAnchor == null && earth?.trackingState == TrackingState.TRACKING) {
+                // Create the geospatial anchor once, not on every frame
+                geoAnchor = earth.createAnchor(lat, lng, alt, qx, qy, qz, qw)
             }
         }
     ) {
         // Place nodes at geospatial anchors
+        geoAnchor?.let { anchor ->
+            AnchorNode(anchor = anchor) { ModelNode(modelInstance = model) }
+        }
     }
 }
 // endregion

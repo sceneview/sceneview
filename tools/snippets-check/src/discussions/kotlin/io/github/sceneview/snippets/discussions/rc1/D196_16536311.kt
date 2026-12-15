@@ -15,6 +15,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.graphics.Color
+import com.google.android.filament.LightManager
+import com.google.ar.core.exceptions.NotYetAvailableException
+import io.github.sceneview.animation.VectorConverters
+import io.github.sceneview.ar.frontCameraConfig
+import io.github.sceneview.math.Direction
 import androidx.fragment.app.Fragment
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
@@ -44,8 +51,13 @@ fun D196_16536311(modelLoader: ModelLoader, model: ModelInstance, anchor: Anchor
         onSessionUpdated = { session, frame ->
             // Camera feed is displayed automatically
             // Access camera image for processing:
-            val image = frame.acquireCameraImage()
-            image.close()
+            try {
+                frame.acquireCameraImage().use { image ->
+                    // image is a YUV_420_888 android.media.Image
+                }
+            } catch (e: NotYetAvailableException) {
+                // No CPU image for this frame yet
+            }
         }
     ) {
         // Your AR content overlaid on the camera
