@@ -28,16 +28,38 @@ class ViewerDecisionsTest {
     }
 
     @Test fun `idle Back belongs to navigation and only standalone Back restores a model`() {
-        assertFalse(viewerBackEnabled(false, false, standalone = true, modelSwapped = false))
-        assertTrue(viewerBackEnabled(false, false, standalone = true, modelSwapped = true))
-        assertFalse(viewerBackEnabled(false, false, standalone = false, modelSwapped = false))
-        assertFalse(viewerBackEnabled(false, false, standalone = false, modelSwapped = true))
+        val idle = ViewerPanels(animationBarOpen = false, listOf("Animation 1"), sheetVisible = false)
+        assertFalse(idle.backEnabled(standalone = true, modelSwapped = false))
+        assertTrue(idle.backEnabled(standalone = true, modelSwapped = true))
+        assertFalse(idle.backEnabled(standalone = false, modelSwapped = false))
+        assertFalse(idle.backEnabled(standalone = false, modelSwapped = true))
     }
 
-    @Test fun `either kind of sheet takes Back on Home and in the standalone viewer`() {
+    @Test fun `first Back after Animate then Car Concept restores the watch`() {
+        fun afterAnimate(clips: List<String>) =
+            ViewerPanels(animationBarOpen = true, clips, sheetVisible = false)
+
+        assertTrue(afterAnimate(listOf("Animation 1")).handlesBack)
+        val car = afterAnimate(emptyList())
+        assertFalse(car.animationBarVisible)
+        assertTrue(car.backEnabled(standalone = true, modelSwapped = true))
+        var model = "Car Concept"
+        viewerBackAction(
+            closePanel = if (car.handlesBack) ({ fail("Invisible animation bar took Back") }) else null,
+            previousLevel = { model = "watch" },
+            exit = { fail("Left the viewer") },
+        )()
+        assertEquals("watch", model)
+        assertFalse(car.backEnabled(standalone = false, modelSwapped = true))
+    }
+
+    @Test fun `a visible sheet or animation bar takes Back on Home and in the standalone viewer`() {
+        val sheet = ViewerPanels(animationBarOpen = true, emptyList(), sheetVisible = true)
+        val animatedPick = ViewerPanels(animationBarOpen = true, listOf("Walk"), sheetVisible = false)
+        assertTrue(animatedPick.animationBarVisible)
         for (standalone in listOf(false, true)) {
-            assertTrue(viewerBackEnabled(true, false, standalone, modelSwapped = false))
-            assertTrue(viewerBackEnabled(false, true, standalone, modelSwapped = false))
+            assertTrue(sheet.backEnabled(standalone, modelSwapped = false))
+            assertTrue(animatedPick.backEnabled(standalone, modelSwapped = false))
         }
     }
 
