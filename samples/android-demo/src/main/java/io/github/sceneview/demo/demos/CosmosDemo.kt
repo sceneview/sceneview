@@ -64,6 +64,7 @@ import io.github.sceneview.demo.demos.internal.CosmosMeshes
 import io.github.sceneview.demo.demos.internal.CosmosRig
 import io.github.sceneview.demo.demos.internal.CosmosScene
 import io.github.sceneview.demo.demos.internal.CosmosSpacetime
+import io.github.sceneview.demo.demos.internal.CosmosStop
 import io.github.sceneview.demo.demos.internal.CosmosSystem
 import io.github.sceneview.demo.demos.internal.CosmosVoyage
 import io.github.sceneview.demo.demos.internal.CosmosVoyageCamera
@@ -175,11 +176,11 @@ fun CosmosDemo(onBack: () -> Unit) {
         return
     }
 
-    // The Star scene's view: Starlight (false) or Spacetime (true), switched by the pill over the
-    // dock. `?tab=spacetime` opens straight on it, the voyage stopped.
-    var spacetime by remember { mutableStateOf(initialDemoMode(listOf(false, true), false)) }
-    var scene by remember { mutableStateOf(if (spacetime) CosmosScene.Star else CosmosScene.Galaxy) }
-    val voyage = remember { VoyageState(playing = !DemoSettings.qaMode && !spacetime) }
+    // Explicit Star links stay on the requested view until the user starts autoplay.
+    val initial = remember { initialCosmosStop() }
+    var spacetime by remember { mutableStateOf(initial.spacetime) }
+    var scene by remember { mutableStateOf(initial.scene) }
+    val voyage = remember { VoyageState(playing = !DemoSettings.qaMode && initial.scene == CosmosScene.Galaxy) }
     val voyageCamera = remember { CosmosVoyageCamera() }
     // The caption of the shot on screen while the voyage plays, null while the user has the camera.
     var voyageCaption by remember { mutableStateOf<String?>(null) }
@@ -399,7 +400,7 @@ fun CosmosDemo(onBack: () -> Unit) {
     // Opened on Spacetime (`?tab=spacetime`), the cover and "Scene ready" also wait for the
     // sheet, built off the main thread: lifted earlier they would show an empty frame. The render
     // loop also counts only the frames that draw the opening picture (see the end of onFrame).
-    val openedOnSpacetime = remember { spacetime }
+    val openedOnSpacetime = initial.spacetime
     firstFrame.holdUntil(landed = !openedOnSpacetime || (sheetMesh != null && fabric != null))
     val coverLifted = remember(firstFrame, fabric) {
         derivedStateOf { firstFrame.rendered.value && (!openedOnSpacetime || (sheetMesh != null && fabric != null)) }
@@ -949,6 +950,12 @@ fun CosmosDemo(onBack: () -> Unit) {
 }
 
 internal val COSMOS_MODES = listOf("starlight", "spacetime")
+
+/** Consume the Star view in [COSMOS_MODES] order. Only an absent or invalid tab opens Galaxy. */
+internal fun initialCosmosStop(): CosmosStop = initialDemoMode(
+    entries = listOf(CosmosStop(CosmosScene.Star), CosmosStop(CosmosScene.Star, spacetime = true)),
+    default = CosmosStop(CosmosScene.Galaxy),
+)
 
 @Composable
 private fun ToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {

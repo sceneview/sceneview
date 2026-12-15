@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.demos.initialCosmosStop
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -7,6 +9,22 @@ import org.junit.Test
 
 /** The rules behind Cosmos's 2D layer (#4601). */
 class CosmosChromeTest {
+
+    @Test
+    fun `explicit Starlight and Spacetime tabs open Star once, otherwise Cosmos opens Galaxy`() {
+        val galaxy = CosmosStop(CosmosScene.Galaxy)
+        for ((tab, expected) in listOf(
+            null to galaxy,
+            0 to CosmosStop(CosmosScene.Star),
+            1 to CosmosStop(CosmosScene.Star, spacetime = true),
+            -1 to galaxy,
+            2 to galaxy,
+        )) {
+            DemoSettings.initialTab = tab
+            assertEquals("tab=$tab", expected, initialCosmosStop())
+            assertEquals("subsequent launch", galaxy, initialCosmosStop())
+        }
+    }
 
     @Test
     fun `the scene switch offers the four scenes once each, Spacetime after Star`() {
