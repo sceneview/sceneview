@@ -2639,7 +2639,16 @@ private fun DemoBottomOverlayBand(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = remember { DrawnHeightSpacing { reportDrawnHeight(it) } },
         ) {
-            if (status != null) DemoStatusPill(status)
+            if (status != null) {
+                GlassPill(modifier = Modifier.testTag(DemoScaffoldTestTags.STATUS_PILL)) {
+                    Text(
+                        text = status,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = LocalStageChrome.current.onGlass,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+            }
             if (content != null) {
                 DemoBottomOverlayScope(this, 0.dp, dockGap).content()
             }
@@ -2654,18 +2663,6 @@ private fun DemoBottomOverlayBand(
                 )
             }
         }
-    }
-}
-
-@Composable
-internal fun DemoStatusPill(status: String) {
-    GlassPill(modifier = Modifier.testTag(DemoScaffoldTestTags.STATUS_PILL)) {
-        Text(
-            text = status,
-            style = MaterialTheme.typography.labelMedium,
-            color = LocalStageChrome.current.onGlass,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
     }
 }
 

@@ -476,7 +476,7 @@ fun CosmosDemo(onBack: () -> Unit) {
             CosmosBottomControls(
                 selected = requested,
                 caption = status,
-                animate = animating && motionEnabled && !DemoSettings.qaMode,
+                animate = motionEnabled,
                 onPick = { picked ->
                     if (CosmosChrome.pickChangesScene(picked.scene, scene)) {
                         // Another scene leaves Spacetime.
