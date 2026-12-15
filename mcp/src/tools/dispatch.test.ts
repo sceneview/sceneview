@@ -134,3 +134,48 @@ describe("tools library — dispatchTool", () => {
     }
   });
 });
+
+describe("get_api_surface", () => {
+  it("keeps receiver, imports, defaults and overloads in a name slice", async () => {
+    const result = await dispatchTool("get_api_surface", { name: "ModelNode" });
+    const text = result.content[0].text;
+    expect(text).toContain("class SceneScope {");
+    expect(text).toContain("import io.github.sceneview.model.ModelInstance");
+    expect(text).toContain("fun ModelNode(modelInstance:ModelInstance,autoAnimate:Boolean=true");
+    expect(text).toContain("class ModelNode(");
+    expect(text).not.toContain("fun CubeNode(");
+    const loaders = await dispatchTool("get_api_surface", { name: "rememberModelInstance" });
+    expect(loaders.content[0].text.match(/fun rememberModelInstance\(/g)).toHaveLength(3);
+  });
+
+  it("can narrow to a single package or a single scope member", async () => {
+    const args = { package: "io.github.sceneview.ar" };
+    const ar = await dispatchTool("get_api_surface", args);
+    expect(ar.content[0].text).toContain("fun ARSceneView(");
+    expect(ar.content[0].text).not.toContain("package io.github.sceneview.ar.node");
+    const anchor = await dispatchTool("get_api_surface", { ...args, name: "AnchorNode" });
+    expect(anchor.content[0].text).toContain("class ARSceneScope : SceneScope {");
+    expect(anchor.content[0].text).toContain("fun AnchorNode(");
+    expect(anchor.content[0].text).not.toContain("class AnchorNode(");
+  });
+
+  it("disambiguates ARCore hit tests from SceneView touch events", async () => {
+    const hits = await dispatchTool("get_api_surface", { name: "HitResultNode" });
+    expect(hits.content[0].text).toContain("import com.google.ar.core.HitResult");
+    expect(hits.content[0].text).not.toContain("import io.github.sceneview.collision.HitResult");
+    const scene = await dispatchTool("get_api_surface", { name: "ARSceneView" });
+    expect(scene.content[0].text).toContain("import io.github.sceneview.collision.HitResult");
+    expect(scene.content[0].text).not.toContain("import com.google.ar.core.HitResult");
+  });
+
+  it("reports invalid or absent matches without falling back to the full file", async () => {
+    for (const name of ["rememberNodes", "Scene", ".*", "", 0]) {
+      expect((await dispatchTool("get_api_surface", { name })).isError).toBe(true);
+    }
+  });
+
+  it.each(["3d", "ar"])("points %s setup to the snapshot", async (type) => {
+    const result = await dispatchTool("get_setup", { type });
+    expect(result.content[0].text).toContain("sceneview://api-surface");
+  });
+});

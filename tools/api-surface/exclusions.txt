@@ -1,0 +1,84 @@
+# The compact reference prioritizes both scene scopes, setup and model loading.
+# Keys are JVM owner (relative to io.github.sceneview), name and source arity.
+# Repeated keys denote distinct overloads of the same arity.
+
+# Animation object extensions are outside the top-level and scope DSL.
+animation.Transition.animateFloat3/5
+animation.Transition.animateFloat3/4
+animation.Transition.animatePosition/5
+animation.Transition.animatePosition/4
+animation.Transition.animateQuaternion/5
+animation.Transition.animateQuaternion/4
+animation.Transition.animateRotation/5
+animation.Transition.animateRotation/4
+animation.Transition.animateScale/5
+animation.Transition.animateScale/4
+
+# Optional AR overlays, guidance and higher-level placement flows exceed the context budget.
+ar.ARCameraPermissionOverlayKt.ARCameraPermissionOverlay/4
+ar.ARCoachingOverlayKt.ARCoachingOverlay/7
+ar.ARCoachingOverlayKt.ARCoachingOverlay/5
+ar.ARCoreAvailabilityOverlayKt.ARCoreAvailabilityOverlay/4
+ar.ARHapticFeedbackKt.ARHapticFeedback/3
+ar.ArGuidanceKt.rememberArGuidanceState/3
+ar.ArGuidanceKt.rememberArGuidanceState/5
+ar.AutoPlacementSceneKt.AutoPlacementModel/8
+ar.AutoPlacementSceneKt.AutoPlacementModel/8
+ar.AutoPlacementSceneKt.AutoPlacementNode/7
+ar.AutoPlacementSceneKt.AutoPlacementNode/6
+ar.AutoPlacementSceneKt.AutoPlacementScene/17
+ar.AutoPlacementSceneKt.AutoPlacementScene/16
+ar.AutoPlacementSceneKt.rememberAutoPlacementState/0
+ar.HostLifecycleKt.rememberHostLifecycle/0
+ar.PlacementReticleVisualKt.PlacementReticleVisual/6
+ar.PlaneDiscoveryGuideKt.PlaneDiscoveryGuide/13
+ar.PlaneDiscoveryGuideKt.PlaneDiscoveryGuideOverlay/11
+ar.PlaneDiscoveryGuideKt.PlaneDiscoveryHelpCard/2
+ar.PlaneDiscoveryGuideKt.rememberPlaneDiscoveryGuideState/1
+ar.PlaneDiscoveryHandHintKt.PlaneDiscoveryHandHint/3
+ar.WallPlacementKt.WallPlacementScene/12
+
+# Specialized AR integrations, recording and XR exceed the context budget.
+ar.arcore.GeospatialKt.rememberCameraGeospatialPose/1
+ar.arcore.GeospatialKt.rememberEarthState/1
+ar.arcore.PlaneKt.rememberDetectedPlanes/4
+ar.arcore.RuntimeAugmentedImageDatabaseKt.rememberRuntimeAugmentedImageDatabase/0
+ar.collaborative.RememberCollaborativeSessionKt.rememberCollaborativeSession/4
+ar.node.ARFogNodeKt.ARFogNode/7
+ar.postprocessing.ARDepthOfFieldKt.arDepthOfField/3
+ar.recording.ARRecordInterpreterKt.rememberARRecordInterpreter/0
+ar.recording.ARRecorderKt.rememberARPlaybackStatus/1
+ar.recording.ARRecorderKt.rememberARRecorder/0
+ar.rerun.RememberRerunBridgeKt.rememberRerunBridge/4
+ar.xr.XrFaceNodeKt.XrFaceNode/6
+ar.xr.XrHandNodeKt.XrHandNode/6
+
+# Prefer scene scope members over independent effects, media, animation and utility APIs within 40 KiB.
+CinematicHeroKt.CinematicHero/8
+CinematicHeroKt.CinematicHero/8
+CinematicHeroKt.CinematicHero/8
+DimensionMarksKt.DimensionMarks/13
+MediaPlayerStateKt.rememberMediaPlayer/3
+SplatKt.rememberSplatCloud/1
+SplatKt.rememberSplatCloud/2
+SurfaceMirroringKt.rememberSurfaceMirrorer/1
+animation.AnimationStateKt.rememberModelAnimationState/1
+audio.AudioSourceKt.rememberAudioSource/1
+audio.SpatialAudioNodeKt.AudioListener/2
+audio.SpatialAudioNodeKt.SpatialAudioNode/10
+camera.CameraPathPlayerKt.rememberCameraPathPlayer/2
+camera.CinematicCameraManipulatorKt.rememberCinematicCameraManipulator/2
+capture.SceneRecorderKt.rememberSceneRecorder/1
+environment.EnvironmentPresetsKt.rememberHDREnvironment/3
+environment.EnvironmentPresetsKt.rememberKTXEnvironment/3
+gesture.NodeEditingFeedbackStateKt.rememberNodeEditingFeedback/1
+gesture.NodeEditingOverlayKt.NodeEditingOverlay/5
+haptic.SceneViewHapticKt.rememberHapticFeedback/0
+node.DynamicSkyNodeKt.DynamicSkyNode/4
+node.FogNodeKt.FogNode/6
+node.PhysicsNodeKt.PhysicsNode/7
+node.ReflectionProbeNodeKt.ReflectionProbeNode/6
+snapshot.ModelSnapshotKt.rememberModelSnapshot/3
+snapshot.ModelSnapshotKt.rememberModelThumbnail/4
+utils.DebugOverlayKt.DebugOverlay/2
+utils.DebugOverlayKt.rememberDebugStats/0

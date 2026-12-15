@@ -60,6 +60,32 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     },
   },
   {
+    name: "get_api_surface",
+    description:
+      "Read exact Android Kotlin signatures from the published SDK before writing code. Includes Compose scopes, parameter names, defaults, imports and selected node constructors. Omit filters for the compact reference.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: {
+          type: "string",
+          description:
+            "Exact declaration name, e.g. ModelNode or rememberModelInstance. Returns all overloads.",
+        },
+        package: {
+          type: "string",
+          description: "Exact Kotlin package, e.g. io.github.sceneview for SceneScope members.",
+        },
+      },
+      required: [],
+    },
+    annotations: {
+      readOnlyHint: true,
+      openWorldHint: false,
+      destructiveHint: false,
+      title: "Get Kotlin API signatures",
+    },
+  },
+  {
     name: "get_setup",
     description:
       "Returns the Gradle dependency and AndroidManifest snippet required to use SceneView in an Android project.",

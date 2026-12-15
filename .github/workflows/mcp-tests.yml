@@ -28,6 +28,8 @@ on:
     # `claude/*` worktree branch. PR coverage comes from the trigger below.
     branches: [main]
     paths:
+      - 'api-surface/**'
+      - 'tools/api-surface/**'
       - 'mcp/**'
       - '.github/workflows/mcp-tests.yml'
       # `mcp/src/packaging.test.ts` is the only thing keeping this file in step with
@@ -36,6 +38,8 @@ on:
       - 'gemini-extension.json'
   pull_request:
     paths:
+      - 'api-surface/**'
+      - 'tools/api-surface/**'
       - 'mcp/**'
       - '.github/workflows/mcp-tests.yml'
       - 'gemini-extension.json'
@@ -68,6 +72,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Resolve release tags and the last commit that touched SDK inputs.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
@@ -76,6 +83,14 @@ jobs:
           node-version: 20
           cache: npm
           cache-dependency-path: mcp/package-lock.json
+
+      - name: Verify published Kotlin signatures and JVM coverage
+        env:
+          # A bump PR and its merge run before the corresponding tag exists.
+          API_SURFACE_REF: ${{ (startsWith(github.head_ref, 'release/v') || startsWith(github.event.head_commit.message, 'release: ')) && 'HEAD' || '' }}
+        run: |
+          node tools/api-surface/generate.mjs --check ${API_SURFACE_REF:+--ref HEAD}
+          node --test tools/api-surface/surface.test.mjs
 
       - name: Install dependencies
         working-directory: mcp

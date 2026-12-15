@@ -26,6 +26,7 @@ import {
   formatAndroidDocsSearch,
   searchAndroidDocs,
 } from "../android-docs.js";
+import { getApiSurface, SURFACE_HINT } from "../api-surface.js";
 import {
   type ArtifactType,
   formatArtifactResponse,
@@ -206,6 +207,9 @@ export async function dispatchTool(
       return { content: withDisclaimer([{ type: "text", text: header + rows }]) };
     }
 
+    case "get_api_surface":
+      return getApiSurface(args);
+
     // ── get_setup ─────────────────────────────────────────────────────────────
     case "get_setup": {
       const type = args?.type as "3d" | "ar";
@@ -216,6 +220,7 @@ export async function dispatchTool(
               type: "text",
               text: [
                 `## SceneView — 3D setup`,
+                SURFACE_HINT,
                 ``,
                 `### build.gradle.kts`,
                 `\`\`\`kotlin`,
@@ -237,6 +242,7 @@ export async function dispatchTool(
               type: "text",
               text: [
                 `## SceneView — AR setup`,
+                SURFACE_HINT,
                 ``,
                 `### build.gradle.kts`,
                 `\`\`\`kotlin`,
