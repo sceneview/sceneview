@@ -360,7 +360,7 @@ internal fun RootScreen(
             snap()
         }
     }
-    val samplesSlide = motionTween<IntOffset>(SceneViewTokens.Duration.shortMillis)
+    val pageSlide = motionTween<IntOffset>(SceneViewTokens.Duration.shortMillis)
     val galleryFadeSpec = remember(motionEnabled) {
         if (motionEnabled) {
             tween<Float>(
@@ -394,8 +394,8 @@ internal fun RootScreen(
                 exit = fadeOut(if (motionEnabled) tween(150) else snap()),
             ) {
                 Column {
-                    // Keep the catalogue's viewport stable until it has left the screen.
-                    if (homeVisible && rootState.currentState.first != RootTab.Samples) {
+                    // Size the scene for Home before the outgoing page reveals it.
+                    if (homeVisible) {
                         HomeDemoRail(
                             catalogue = homeCatalogue,
                             onDemoClick = { id ->
@@ -466,28 +466,21 @@ internal fun RootScreen(
             // Each tab (and the gallery) keeps its saved state here instead, for as long
             // as the tab host lives, process death included.
             val screenStates = rememberSaveableStateHolder()
-            val samplesEdge = if (layoutDirection == LayoutDirection.Ltr) 1 else -1
+            val pageEdge = if (layoutDirection == LayoutDirection.Ltr) 1 else -1
             rootTransition.AnimatedContent(
                 transitionSpec = {
-                    if ((initialState.first == RootTab.Home && targetState.first == RootTab.Samples) ||
-                        (initialState.first == RootTab.Samples && targetState.first == RootTab.Home)) {
-                        // The live scene stays underneath. Move the opaque Samples page as
-                        // one layer, since a fade would also fade its surface over the model.
-                        slideInHorizontally(samplesSlide) { it * samplesEdge } togetherWith
-                            slideOutHorizontally(samplesSlide) { it * samplesEdge } using null
-                    } else if (initialState.first == targetState.first ||
-                        initialState.first == RootTab.Home ||
-                        targetState.first == RootTab.Home) {
-                        // Home ↔ About and Samples ↔ gallery: cross-fade.
+                    if (initialState.first == RootTab.Home || targetState.first == RootTab.Home) {
+                        // Slide Samples or About as an opaque page over the live scene.
+                        // Fading the page would blend its text with the model.
+                        slideInHorizontally(pageSlide) { it * pageEdge } togetherWith
+                            slideOutHorizontally(pageSlide) { it * pageEdge } using null
+                    } else if (initialState.first == targetState.first) {
+                        // Cross-fade between Samples and its gallery.
                         fadeIn(galleryFadeSpec) togetherWith
                             fadeOut(galleryFadeSpec) using SizeTransform(clip = false)
                     } else {
-                        // Material fade-through: the outgoing surface leaves before the
-                        // incoming one arrives, both shrinking a touch towards the page.
-                        // Not a shared axis — these are peers, and a sideways slide would
-                        // claim a direction the bottom bar does not have. Nothing overlaps
-                        // at full opacity, so one tab is never seen through the
-                        // catalogue on its way in.
+                        // Samples and About keep the Material fade-through with a slight
+                        // scale change as one page replaces the other.
                         (
                             fadeIn(tabEnterSpec) +
                                 scaleIn(tabEnterSpec, initialScale = TAB_FADE_THROUGH_SCALE)
