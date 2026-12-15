@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -35,7 +36,9 @@ import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.LocalStageChrome
+import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.GlassSurface
+import kotlin.math.ceil
 
 internal fun compactHomeDock(widthDp: Int): Boolean = widthDp < 380
 
@@ -44,46 +47,54 @@ internal fun homeAnimateCaption(): String = stringResource(
     if (compactHomeDock(LocalConfiguration.current.screenWidthDp)) R.string.home_dock_anim else R.string.viewer_dock_animate,
 )
 
-private val ToolPadding = 3.dp
-
 /** Keep the primary action inline and let the tools use two rows at large font sizes. */
 @Composable
 internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
     val chrome = LocalStageChrome.current
-    GlassSurface(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp).testTag(DemoScaffoldTestTags.DOCK),
-        shape = RoundedCornerShape(24.dp),
-    ) {
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-            val measurer = rememberTextMeasurer()
-            val toolStyle = MaterialTheme.typography.labelSmall
-            val accentStyle = MaterialTheme.typography.labelLarge
-            val iconSize = 18.dp
-            val gap = 4.dp
-            val buttonPadding = 12.dp
-            val shortLabel = stringResource(R.string.demo_mode_ar)
-            val (label, columns) = with(LocalDensity.current) {
-                val widest = items.maxOfOrNull {
-                    measurer.measure(it.caption, toolStyle, softWrap = false).size.width
-                } ?: 0
-                // Equal slots must all accommodate the widest caption and leave a gap on each side.
-                val slot = maxOf(48.dp.roundToPx(), widest + 2 * ToolPadding.roundToPx())
-                val available = constraints.maxWidth - slot * items.size
-                val insets = 2 * buttonPadding.roundToPx() + iconSize.roundToPx() + gap.roundToPx()
-                fun fits(text: String): Boolean {
-                    val width = measurer.measure(text, accentStyle, softWrap = false).size.width
-                    return maxOf(insets + width, ButtonDefaults.MinWidth.roundToPx()) <= available
-                }
-                when {
-                    fits(accent.label) -> accent.label to 4
-                    fits(shortLabel) -> shortLabel to 4
-                    else -> shortLabel to 2
-                }
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
+        val measurer = rememberTextMeasurer()
+        val toolStyle = MaterialTheme.typography.labelSmall
+        val accentStyle = MaterialTheme.typography.labelLarge
+        val dockPadding = 4.dp
+        val iconSize = 18.dp
+        val gap = 4.dp
+        val buttonPadding = 12.dp
+        val shortLabel = stringResource(R.string.demo_mode_ar)
+        val toolGap = with(LocalDensity.current) { ceil(3.dp.toPx()).toInt().toDp() }
+        val (label, columns, minButtonWidth) = with(LocalDensity.current) {
+            val widest = items.maxOfOrNull {
+                measurer.measure(it.caption, toolStyle, softWrap = false).size.width
+            } ?: 0
+            val slot = maxOf(48.dp.roundToPx(), widest)
+            val insets = 2 * buttonPadding.roundToPx() + iconSize.roundToPx() + gap.roundToPx()
+            fun usableWidth(columns: Int) =
+                constraints.maxWidth - 2 * dockPadding.roundToPx() - (columns - 1) * toolGap.roundToPx()
+            fun fits(text: String, columns: Int): Boolean {
+                val width = measurer.measure(text, accentStyle, softWrap = false).size.width
+                val buttonWidth = maxOf(slot, insets + width, ButtonDefaults.MinWidth.roundToPx())
+                return columns * slot + buttonWidth <= usableWidth(columns)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            val (text, count) = when {
+                fits(accent.label, 4) -> accent.label to 4
+                fits(shortLabel, 4) -> shortLabel to 4
+                fits(accent.label, 2) -> accent.label to 2
+                else -> shortLabel to 2
+            }
+            // Round the button's equal share up so even the widest tool is no wider.
+            val share = (usableWidth(count) + count) / (count + 1)
+            Triple(text, count, share.toDp())
+        }
+        GlassSurface(
+            modifier = Modifier.fillMaxWidth().testTag(DemoScaffoldTestTags.DOCK),
+            shape = RoundedCornerShape(if (columns == 4) SceneViewTokens.Radius.full else 24.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = dockPadding),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(Modifier.weight(1f)) {
                     items.chunked(columns).forEach { tools ->
-                        Row {
+                        Row(horizontalArrangement = Arrangement.spacedBy(toolGap)) {
                             tools.forEach { item ->
                                 HomeDockTool(item, Modifier.weight(1f))
                             }
@@ -93,7 +104,7 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
                 Button(
                     onClick = accent.onClick,
                     enabled = accent.enabled,
-                    modifier = Modifier.heightIn(min = 48.dp)
+                    modifier = Modifier.widthIn(min = minButtonWidth).heightIn(min = 48.dp)
                         .semantics { contentDescription = accent.label }.testTag(DemoScaffoldTestTags.DOCK_ACCENT),
                     shape = RoundedCornerShape(50),
                     contentPadding = PaddingValues(horizontal = buttonPadding),
@@ -121,8 +132,7 @@ private fun HomeDockTool(item: DockItem, modifier: Modifier) {
             .clip(RoundedCornerShape(14.dp))
             .then(if (item.selected && item.enabled) Modifier.background(chrome.accent) else Modifier)
             .clickable(enabled = item.enabled, role = Role.Button, onClick = item.onClick)
-            .semantics(mergeDescendants = true) { contentDescription = item.label }
-            .padding(horizontal = ToolPadding),
+            .semantics(mergeDescendants = true) { contentDescription = item.label },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

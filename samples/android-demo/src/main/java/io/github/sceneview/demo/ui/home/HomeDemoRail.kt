@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,16 +27,48 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.previewPainter
+
+private val CardPadding = 10.dp
+
+private val DemoEntry.railSubtitleRes: Int
+    get() = when (id) {
+        "cosmos" -> R.string.home_rail_cosmos_subtitle
+        "materials" -> R.string.home_rail_materials_subtitle
+        "rolling-balls", "matter" -> R.string.home_rail_physics_subtitle
+        "lighting" -> R.string.home_rail_lighting_subtitle
+        else -> if (generates3d()) R.string.home_rail_ai_subtitle else subtitleRes
+    }
+
+@Composable
+private fun railCardWidth(demos: List<DemoEntry>, moreLabel: String?): Dp {
+    val measurer = rememberTextMeasurer(cacheSize = demos.size * 2 + 1)
+    val titleStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+    val subtitleStyle = MaterialTheme.typography.labelSmall
+    var widest = moreLabel?.let { measurer.measure(it, titleStyle, softWrap = false).size.width } ?: 0
+    for (demo in demos) {
+        widest = maxOf(
+            widest,
+            measurer.measure(stringResource(demo.titleRes), titleStyle, softWrap = false).size.width,
+            measurer.measure(stringResource(demo.railSubtitleRes), subtitleStyle, softWrap = false).size.width,
+        )
+    }
+    return with(LocalDensity.current) {
+        (widest + 2 * CardPadding.roundToPx()).toDp().coerceIn(138.dp, 240.dp)
+    }
+}
 
 /** A separate root bottom-bar slot: a drag here can never reach the SceneView surface. */
 @Composable
@@ -78,25 +109,29 @@ internal fun HomeDemoRail(
                     .padding(start = 8.dp).testTag("home-rail-browse"),
             )
         }
+        val moreLabel = if (catalogue.moreCount > 0) {
+            pluralStringResource(R.plurals.home_rail_more, catalogue.moreCount, catalogue.moreCount)
+        } else null
+        val cardWidth = railCardWidth(catalogue.demos, moreLabel)
         LazyRow(
             contentPadding = PaddingValues(horizontal = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.height(84.dp),
         ) {
             items(catalogue.demos, key = { it.id }) { demo ->
-                HomeDemoRailCard(demo, dark, onClick = { onDemoClick(demo.id) })
+                HomeDemoRailCard(demo, dark, cardWidth, onClick = { onDemoClick(demo.id) })
             }
-            if (catalogue.moreCount > 0) {
+            if (moreLabel != null) {
                 item(key = "more") {
                     Box(
-                        Modifier.size(138.dp, 84.dp).clip(RoundedCornerShape(14.dp))
+                        Modifier.size(cardWidth, 84.dp).clip(RoundedCornerShape(14.dp))
                             .background(MaterialTheme.colorScheme.surfaceContainer)
                             .clickable(role = Role.Button, onClick = onSamples)
-                            .padding(10.dp).testTag("home-rail-more"),
+                            .testTag("home-rail-more").padding(CardPadding),
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         Text(
-                            pluralStringResource(R.plurals.home_rail_more, catalogue.moreCount, catalogue.moreCount),
+                            moreLabel,
                             color = MaterialTheme.colorScheme.primary,
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
@@ -109,10 +144,9 @@ internal fun HomeDemoRail(
 }
 
 @Composable
-private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, onClick: () -> Unit) {
-    // Let the captions set the width in the horizontally scrolling row, independent of the preview.
+private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, cardWidth: Dp, onClick: () -> Unit) {
     Box(
-        Modifier.widthIn(min = 138.dp).height(84.dp).clip(RoundedCornerShape(14.dp))
+        Modifier.size(cardWidth, 84.dp).clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag("home-rail-${demo.id}"),
@@ -129,21 +163,14 @@ private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, onClick: () -> Unit
             )
             onDrawBehind { drawRect(gradient) }
         })
-        Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(CardPadding)) {
             Text(
                 stringResource(demo.titleRes), color = Color.White,
                 style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
                 maxLines = 1, softWrap = false,
             )
-            val subtitle = when (demo.id) {
-                "cosmos" -> R.string.home_rail_cosmos_subtitle
-                "materials" -> R.string.home_rail_materials_subtitle
-                "rolling-balls", "matter" -> R.string.home_rail_physics_subtitle
-                "lighting" -> R.string.home_rail_lighting_subtitle
-                else -> if (demo.generates3d()) R.string.home_rail_ai_subtitle else demo.subtitleRes
-            }
             Text(
-                stringResource(subtitle), color = Color.White,
+                stringResource(demo.railSubtitleRes), color = Color.White,
                 style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }

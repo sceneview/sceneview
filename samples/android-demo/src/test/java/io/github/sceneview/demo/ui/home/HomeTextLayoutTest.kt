@@ -14,22 +14,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.filter
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.listedDemos
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -45,13 +54,29 @@ import org.robolectric.annotation.GraphicsMode
 class HomeTextLayoutTest {
     @get:Rule val rule = createComposeRule()
 
-    @Test fun frenchDockAtLargeText() = checkDock(fontScale = 1.3f)
+    @Test
+    @Config(qualifiers = "fr-w360dp-h780dp-notnight-440dpi")
+    fun frenchDockAt360dp() = checkDock(1f, "Voir en AR")
+
+    @Test fun frenchDockAtIncreasedText() = checkDock(1.15f, "Voir en AR")
+
+    @Test fun frenchDockAtLargeText() = checkDock(1.3f, "AR")
+
+    @Test fun frenchDockOnTwoRows() = checkDock(1.5f, "Voir en AR", rows = 2)
 
     @Test
     @Config(qualifiers = "fr-w393dp-h851dp-night-440dpi")
-    fun frenchDockAtMaximumText() = checkDock(fontScale = 2f)
+    fun frenchDockAtMaximumText() = checkDock(2f, "AR", rows = 2)
 
-    private fun checkDock(fontScale: Float) {
+    @Test
+    @Config(qualifiers = "en-w411dp-h891dp-notnight-440dpi")
+    fun englishDockAt411dp() = checkDock(1.15f, "View in AR")
+
+    @Test
+    @Config(qualifiers = "en-w851dp-h393dp-land-notnight-440dpi")
+    fun englishDockInLandscape() = checkDock(1.5f, "View in AR")
+
+    private fun checkDock(fontScale: Float, expectedAction: String, rows: Int = 1) {
         rule.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 SceneViewDemoTheme(dynamicColor = false) {
@@ -68,22 +93,42 @@ class HomeTextLayoutTest {
                 }
             }
         }
-        val labels = listOf("Modèles", "Lumière", "Animer", "Centrer", "AR")
-        val bounds = labels.map { assertTextFits(it).getUnclippedBoundsInRoot() }
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val tools = listOf(
+            R.string.demo_model_picker_title,
+            R.string.home_scene_light,
+            R.string.viewer_dock_animate,
+            R.string.viewer_dock_recenter,
+        )
+        val accent = rule.onNodeWithContentDescription(context.getString(R.string.scan_result_view_ar))
+            .assertIsDisplayed().fetchSemanticsNode()
+        val compact = compactHomeDock(context.resources.configuration.screenWidthDp)
+        val captions = tools.map { id ->
+            val tool = context.getString(id)
+            val button = rule.onNodeWithContentDescription(tool).assertIsDisplayed().fetchSemanticsNode()
+            assertTrue("AR must be at least as wide as $tool", accent.size.width >= button.size.width)
+            val caption = if (id == R.string.viewer_dock_animate && compact) {
+                context.getString(R.string.home_dock_anim)
+            } else tool
+            rule.onNodeWithText(caption, useUnmergedTree = true).assertTextFits().getUnclippedBoundsInRoot()
+        }
+        assertEquals(rows, captions.map { it.top }.distinct().size)
+        val bounds = captions + rule.onNodeWithText(expectedAction, useUnmergedTree = true)
+            .assertTextFits().getUnclippedBoundsInRoot()
         bounds.forEachIndexed { index, a ->
             for (b in bounds.drop(index + 1)) {
-                assertTrue("Dock labels must be separated at $fontScale: $a and $b",
-                    a.right < b.left || a.left > b.right || a.bottom < b.top || a.top > b.bottom)
+                assertTrue("Dock labels need 3 dp at $fontScale: $a and $b",
+                    b.left - a.right >= 3.dp || a.left - b.right >= 3.dp ||
+                        b.top - a.bottom >= 3.dp || a.top - b.bottom >= 3.dp)
             }
         }
-        rule.onNodeWithContentDescription("Voir en AR").assertIsDisplayed()
     }
 
-    @Test fun frenchRailTitlesFitInPortrait() = checkRail()
+    @Test fun frenchRailLabelsFitInPortrait() = checkRail()
 
     @Test
     @Config(qualifiers = "en-w851dp-h393dp-land-notnight-440dpi")
-    fun englishRailTitlesFitInLandscape() = checkRail()
+    fun englishRailLabelsFitInLandscape() = checkRail()
 
     private fun checkRail() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -96,23 +141,36 @@ class HomeTextLayoutTest {
                 }
             }
         }
+        val hasLayout = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
         for (scale in listOf(1f, 1.3f)) {
             rule.runOnIdle { fontScale = scale }
-            for (demo in catalogue.demos) {
+            val widths = catalogue.demos.map { demo ->
                 rule.onNode(hasScrollToIndexAction()).performScrollToKey(demo.id)
-                assertTextFits(context.getString(demo.titleRes))
+                val card = rule.onNodeWithTag("home-rail-${demo.id}", useUnmergedTree = true)
+                val labels = card.onChildren().filter(hasLayout).assertCountEquals(2)
+                labels[0].assertTextEquals(context.getString(demo.titleRes)).assertTextFits()
+                labels[1].assertTextFits()
+                card.fetchSemanticsNode().size.width
             }
+            rule.onNode(hasScrollToIndexAction()).performScrollToKey("more")
+            val more = rule.onNodeWithTag("home-rail-more", useUnmergedTree = true)
+            more.onChildren().filter(hasLayout).assertCountEquals(1)[0].assertTextFits()
+            val moreWidth = more.fetchSemanticsNode().size.width
+            assertTrue("All rail cards must have the same width at $scale", widths.all { it == moreWidth })
         }
     }
 
-    private fun assertTextFits(text: String) = rule.onNodeWithText(text, useUnmergedTree = true)
-        .assertIsDisplayed().apply {
-            val layouts = mutableListOf<TextLayoutResult>()
-            performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-            val layout = layouts.single()
-            assertFalse("$text overflows", layout.hasVisualOverflow)
-            repeat(layout.lineCount) { line ->
-                assertFalse("$text is ellipsized", layout.isLineEllipsized(line))
-            }
+    private fun SemanticsNodeInteraction.assertTextFits() = assertIsDisplayed().apply {
+        val layouts = mutableListOf<TextLayoutResult>()
+        performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        val text = layout.layoutInput.text.text
+        // The semantics paragraph can span the whole slot even for a shorter text node.
+        repeat(layout.lineCount) { line ->
+            assertFalse("$text is ellipsized", layout.isLineEllipsized(line))
+            assertTrue("$text overflows horizontally",
+                layout.getLineLeft(line) >= 0f && layout.getLineRight(line) <= layout.size.width)
         }
+        assertFalse("$text overflows vertically", layout.didOverflowHeight)
+    }
 }
