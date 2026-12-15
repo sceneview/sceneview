@@ -1173,7 +1173,7 @@ main>.page-intro{max-width:min(var(--grid),calc(100% - var(--gutter) * 2));}
 .hero-stage-hud{position:absolute;top:12px;left:12px;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:rgba(5,9,20,.82);border:1px solid rgba(96,165,250,.38);color:#F1F5FC;font-size:.76rem;font-weight:600;pointer-events:none;}
 .hero-relight-code{border-bottom:1px solid #1E293B;background:#050812;overflow:hidden;min-width:0;max-width:100%;}
 .hero-relight-code-bar{display:flex;align-items:center;justify-content:space-between;padding:6px 14px;background:#0B1120;border-bottom:1px solid #1E293B;font-size:.74rem;font-weight:600;color:#93C5FD;}
-.hero-relight-code pre{margin:0;padding:9px 14px;font-size:.74rem;line-height:1.42;color:#E2E8F0;overflow-x:auto;white-space:pre;}
+.hero-relight-code pre{margin:0;padding:8px 14px;font-size:.70rem;line-height:1.36;color:#E2E8F0;overflow-x:auto;white-space:pre;}
 .hero-relight-code .f{color:#60A5FA;}.hero-relight-code .s{color:#7DD3FC;}.hero-relight-code .k{color:#C084FC;}.hero-relight-code .c{color:#6EE7B7;}
 
 /* Shared section heads & #code chips */
@@ -1370,7 +1370,7 @@ body[data-sheet-geometry-demo] .demo-frame{max-width:var(--grid);margin-inline:a
 .meshy-notes-list li{padding:16px 18px;border-radius:16px;background:var(--surface);border:1px solid var(--hairline);display:grid;gap:4px;}
 .meshy-notes-list strong{font-size:.98rem;color:var(--text);}
 .meshy-notes-list span{font-size:.88rem;color:var(--text-dim);line-height:1.5;}
-.meshy-code-wrap{min-width:0;max-width:100%;}
+.meshy-code-wrap{display:grid;gap:14px;align-content:start;min-width:0;max-width:100%;}
 .meshy-code-wrap .code-block{border-radius:16px;overflow:hidden;border-color:rgba(59,130,246,.34);max-width:100%;}
 .meshy-code-wrap pre{margin:0;padding:18px 20px;font-size:.8rem;line-height:1.55;overflow-x:auto;white-space:pre;max-width:100%;}
 @media(max-width:1060px){
