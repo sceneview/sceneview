@@ -575,13 +575,7 @@ fun CosmosDemo(onBack: () -> Unit) {
                     inSpacetime -> CosmosSpacetime.QA_TIME
                     else -> QA_TIME[current.ordinal]
                 }
-                // The opening scene is not revealed: the loading cover already fades it in, and a
-                // reveal started under the cover finished after it, as a pop (#4160).
-                val sceneReveal = if (frozen || !clock.switched) {
-                    1f
-                } else {
-                    CosmosFraming.reveal(clock.sceneTime, REVEAL_SECONDS)
-                }
+                val sceneReveal = clock.reveal
                 val viewport = view.viewport
                 val aspect = if (viewport.height > 0) viewport.width.toFloat() / viewport.height else 0.5f
                 val step = voyage.step(nanos, counted = firstFrame.rendered.value)
@@ -1101,24 +1095,29 @@ private enum class CosmosTimeScale(val label: String, val multiplier: Float) {
 }
 
 /** Seconds since the current scene came on screen, advanced only while animating. */
-private class CosmosClock {
+internal class CosmosClock {
     var sceneTime = 0f
         private set
-    /** Whether the user (or the tour) has left the opening scene at least once. */
-    var switched = false
-        private set
+
+    // The loading cover already fades in the opening scene. A paused clock must never
+    // leave a later scene dark or replay its fade when animation resumes.
+    private var revealing = false
+    val reveal: Float
+        get() = if (revealing) CosmosFraming.reveal(sceneTime, REVEAL_SECONDS) else 1f
+
     private var lastNanos = 0L
     private var scene: CosmosScene? = null
 
     fun advance(nanos: Long, current: CosmosScene, running: Boolean, speed: Float = 1f) {
         if (scene != current) {
-            if (scene != null) switched = true
+            revealing = scene != null
             scene = current
             sceneTime = 0f
         } else if (running && lastNanos != 0L) {
             // Clamp a long hitch (backgrounding, a GC) so the scene does not jump ahead.
             sceneTime += ((nanos - lastNanos) / 1e9f).coerceIn(0f, 0.1f) * speed
         }
+        if (!running) revealing = false
         lastNanos = nanos
     }
 

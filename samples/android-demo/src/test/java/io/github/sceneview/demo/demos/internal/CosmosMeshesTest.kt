@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.demos.CosmosClock
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -8,6 +9,34 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 class CosmosMeshesTest {
+
+    @Test
+    fun `switching scenes with Animate off reveals each scene immediately and keeps time still`() {
+        val clock = CosmosClock()
+        clock.advance(1L, CosmosScene.Galaxy, running = true)
+        assertEquals(1f, clock.reveal, 0f)
+        var nanos = 1L
+        for (scene in listOf(CosmosScene.Flow, CosmosScene.Star, CosmosScene.Burst, CosmosScene.Galaxy)) {
+            nanos += 100_000_000L
+            clock.advance(nanos, scene, running = false)
+            assertEquals(1f, clock.reveal, 0f)
+            assertEquals(0f, clock.sceneTime, 0f)
+        }
+        clock.advance(nanos + 100_000_000L, CosmosScene.Galaxy, running = true)
+        assertEquals(1f, clock.reveal, 0f)
+    }
+
+    @Test
+    fun `turning Animate off completes a running reveal`() {
+        val clock = CosmosClock()
+        clock.advance(1L, CosmosScene.Galaxy, running = true)
+        clock.advance(2L, CosmosScene.Flow, running = true)
+        assertEquals(0f, clock.reveal, 0f)
+        clock.advance(100_000_002L, CosmosScene.Flow, running = true)
+        assertTrue(clock.reveal > 0f && clock.reveal < 1f)
+        clock.advance(200_000_002L, CosmosScene.Flow, running = false)
+        assertEquals(1f, clock.reveal, 0f)
+    }
 
     private fun assertWellFormed(mesh: GlowMesh) {
         assertEquals("vertex array is whole vertices", 0, mesh.vertices.size % mesh.stride)
