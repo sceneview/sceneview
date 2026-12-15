@@ -30,6 +30,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -131,20 +132,49 @@ class HomeTextLayoutTest {
     fun englishRailLabelsFitInLandscape() = checkRail()
 
     @Test
-    fun frenchRailEllipsizesAtMaximumText() {
-        setRail { 2f }
+    fun frenchRailGradientStartsAboveTwoLineTitle() {
+        setRail { 1.3f }
         rule.onNode(hasScrollToIndexAction()).performScrollToKey("rolling-balls")
-        val labels = rule.onNodeWithTag("home-rail-rolling-balls", useUnmergedTree = true)
-            .onChildren().filter(hasLayout).assertCountEquals(2)
+        val gradient = railGradient("rolling-balls")
+        val title = gradient.onChildren().filter(hasLayout)[0].assertTextEquals("Balles en mouvement")
+        assertEquals(2, title.textLayout().lineCount)
+        assertTrue("The fade must start above the first line",
+            gradient.getUnclippedBoundsInRoot().top < title.getUnclippedBoundsInRoot().top)
+    }
+
+    @Test
+    fun frenchRailEllipsizesAtMaximumText() {
+        val catalogue = setRail { 2f }
+        val resources = ApplicationProvider.getApplicationContext<Context>().resources
+        val explore = resources.getQuantityString(R.plurals.home_rail_explore, catalogue.totalCount, catalogue.totalCount)
+        for (text in listOf(explore, resources.getString(R.string.home_rail_browse))) {
+            val layout = rule.onNodeWithText(text, useUnmergedTree = true).textLayout()
+            assertEquals(1, layout.lineCount)
+            assertTrue("$text must fit vertically", layout.getLineBottom(0) <= layout.size.height)
+        }
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("rolling-balls")
+        val card = rule.onNodeWithTag("home-rail-rolling-balls", useUnmergedTree = true)
+        assertEquals(with(rule.density) { 84.dp.roundToPx() }, card.fetchSemanticsNode().size.height)
+        val labels = railGradient("rolling-balls").onChildren().filter(hasLayout).assertCountEquals(2)
         for (index in 0..1) {
             val layout = labels[index].textLayout()
             assertEquals(1, layout.lineCount)
             assertTrue("${layout.layoutInput.text} must end in an ellipsis", layout.isLineEllipsized(0))
             assertTrue("The line must fit vertically", layout.getLineBottom(0) <= layout.size.height)
         }
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("more")
+        val more = rule.onNodeWithTag("home-rail-more", useUnmergedTree = true)
+            .onChildren().filter(hasLayout).assertCountEquals(1)[0].textLayout()
+        assertEquals(2, more.layoutInput.maxLines)
+        assertEquals(TextOverflow.Ellipsis, more.layoutInput.overflow)
+        assertEquals(2, more.lineCount)
+        assertTrue("The second line must fit vertically", more.getLineBottom(1) <= more.size.height)
     }
 
     private val hasLayout = SemanticsMatcher.keyIsDefined(SemanticsActions.GetTextLayoutResult)
+
+    private fun railGradient(id: String) =
+        rule.onNodeWithTag("home-rail-$id-gradient", useUnmergedTree = true)
 
     private fun setRail(scale: () -> Float): HomeDemoCatalogue {
         val catalogue = homeDemoCatalogue(listedDemos(ALL_DEMOS, xrDevice = false))
@@ -162,6 +192,8 @@ class HomeTextLayoutTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         var fontScale by mutableFloatStateOf(1f)
         val catalogue = setRail { fontScale }
+        val rail = rule.onNodeWithTag("home-demo-rail").fetchSemanticsNode()
+        assertEquals(with(rule.density) { 114.dp.roundToPx() }, rail.size.height)
         for (scale in listOf(1f, 1.3f)) {
             rule.runOnIdle { fontScale = scale }
             rule.onNode(hasScrollToIndexAction()).performScrollToKey(catalogue.demos.first().id)
@@ -172,7 +204,7 @@ class HomeTextLayoutTest {
             val widths = catalogue.demos.map { demo ->
                 rule.onNode(hasScrollToIndexAction()).performScrollToKey(demo.id)
                 val card = rule.onNodeWithTag("home-rail-${demo.id}", useUnmergedTree = true)
-                val labels = card.onChildren().filter(hasLayout).assertCountEquals(2)
+                val labels = railGradient(demo.id).onChildren().filter(hasLayout).assertCountEquals(2)
                 labels[0].assertTextEquals(context.getString(demo.titleRes)).assertTextFits(maxLines = 2)
                 labels[1].assertTextFits()
                 card.fetchSemanticsNode().size.width

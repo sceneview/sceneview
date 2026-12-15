@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
@@ -24,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -90,13 +91,13 @@ internal fun HomeDemoRail(
 ) {
     val dark = isSystemInDarkTheme()
     Column(
-        modifier.fillMaxWidth().height(114.dp)
+        modifier.fillMaxWidth().heightIn(min = 114.dp)
             .background(if (dark) Color(0xFF191F2A).copy(alpha = 0.78f) else Color(0xFFF7F5F1).copy(alpha = 0.88f))
             .testTag("home-demo-rail"),
     ) {
         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
         Row(
-            Modifier.fillMaxWidth().height(24.dp).padding(horizontal = RailInset),
+            Modifier.fillMaxWidth().heightIn(min = 24.dp).padding(horizontal = RailInset),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -115,6 +116,7 @@ internal fun HomeDemoRail(
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.clickable(role = Role.Button, onClick = onSamples)
                     .padding(start = 8.dp).testTag("home-rail-browse"),
             )
@@ -145,6 +147,8 @@ internal fun HomeDemoRail(
                                 color = MaterialTheme.colorScheme.primary,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
@@ -165,15 +169,6 @@ private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, cardWidth: Dp, onCl
         demo.previewPainter(dark)?.let { painter ->
             Image(painter, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
         }
-        Box(Modifier.matchParentSize().drawWithCache {
-            val gradient = Brush.verticalGradient(
-                0f to Color.Transparent,
-                0.32f to Color.Transparent,
-                1f to Color(0xFF080A0E).copy(alpha = 0.82f),
-                endY = size.height,
-            )
-            onDrawBehind { drawRect(gradient) }
-        })
         val titleStyle = MaterialTheme.typography.labelMedium
         val subtitleStyle = MaterialTheme.typography.labelSmall
         val titleLines = with(LocalDensity.current) {
@@ -181,9 +176,16 @@ private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, cardWidth: Dp, onCl
             if (threeLines <= CardHeight.roundToPx() - CardPadding.roundToPx()) 2 else 1
         }
         Column(
-            Modifier.align(Alignment.BottomStart)
+            Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                .testTag("home-rail-${demo.id}-gradient")
+                .background(
+                    Brush.verticalGradient(listOf(Color.Transparent, Color(0xFF080A0E).copy(alpha = 0.82f))),
+                )
                 .padding(start = CardPadding, end = CardPadding, bottom = CardPadding),
         ) {
+            // Keep the original 15 dp of fade above a default-size title. Measure labels first
+            // so only this space shrinks when the text grows or wraps.
+            Spacer(Modifier.weight(1f, fill = false).height(15.dp))
             Text(
                 stringResource(demo.titleRes), color = Color.White,
                 style = titleStyle, fontWeight = FontWeight.Bold,
