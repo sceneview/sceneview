@@ -59,7 +59,7 @@ async function homeFixture({constrained=false,reducedMotion=false}={}) {
   const nodes={'home-demo':slot,'home-model':choice,'home-scale':slider,'home-scene-code':code,'home-scale-value':output,'home-scene-status':status};
   let enter, consent, loads=0, engine=0;
   const transforms=[], removed=[], handles=[],events={};
-  const viewer={setPixelRatio(){},setCameraOrbit(){},dispose(){this.disposed=true;},
+  const viewer={setPixelRatio(){},setCameraOrbit(){},setOrbitLimits(){},dispose(){this.disposed=true;},
     async addModel(url,options){const handle={url,options,boundingBox:{min:[-2,0,-1],max:[2,2,1]},ready:Promise.resolve(),setTransform:t=>transforms.push(t),remove(){removed.push(url);}};handles.push(handle);return handle;}
   };
   vm.runInNewContext(read('assets/home-demo.js'),{
@@ -113,7 +113,7 @@ async function gatedHome({phone,reducedMotion}) {
   canvas.parentElement=slot;
   const nodes={'home-demo':slot,'home-model':node('select',{value:'perseverance_rover'}),'home-scale':node('input',{value:'1'}),
     'home-scene-code':node('code'),'home-scale-value':node('output'),'home-scene-status':node('p')};
-  const viewer={setPixelRatio(){},setCameraOrbit(){},dispose(){},
+  const viewer={setPixelRatio(){},setCameraOrbit(){},setOrbitLimits(){},dispose(){},
     async addModel(url,options){requests.push(url+(options.animation?' (animated)':''));return {boundingBox:{min:[-1,0,-1],max:[1,1,1]},ready:Promise.resolve(),setTransform(){},remove(){}};}};
   const context=vm.createContext({window:{addEventListener(){},removeEventListener(){}},navigator:{},URL,location:{href:'https://sceneview.dev/'},
     document:{getElementById:id=>nodes[id],createElement:tag=>node(tag),
@@ -345,7 +345,9 @@ test('home media and main-page static content satisfy the visitor contract', () 
   assert.doesNotMatch(home, /data-ar-compare|ar-compare-after/);
   assert.match(home, /scan-kitchen-dark\.mp4/);
   assert.match(home, /scan-terrace-dark\.mp4/);
-  assert.match(home, /android-cosmos\.webp/);
+  // Cosmos left the home page on 2026-12-13 (the maintainer no longer wants it shown).
+  assert.doesNotMatch(home, /android-cosmos\.webp|demo=cosmos/);
+  assert.match(home, /assets\/demos\/app\/ar-image\.webp/);
   assert.match(home, /id="mcp-pick"/);
   assert.match(home, /verified-logos-wall/);
   assert.match(home, /id="fund"/);
@@ -499,4 +501,10 @@ test('demo catalogue balances three core entries in its primary grid', () => {
   for(const name of ['web-demo','open-model','showcase']) assert.ok(demos.includes(`/assets/demos/capture-${name}.webp`),name);
   for(const pruned of ['/playground.html','/geometry-demo.html','/scene-lab.html']) assert.ok(!demos.includes(pruned),pruned);
   assert.doesNotMatch(demos,/demos-v4\/thumb-/);
+});
+test('home scene: the camera cannot climb over the model, and each model opens on the same framing', () => {
+  const demo = fs.readFileSync(path.join(__dirname, '../website-static/assets/home-demo.js'), 'utf8');
+  // A quick upward drag used to lift the eye several radii up; the next model inherited that pose.
+  assert.match(demo, /viewer\.setOrbitLimits\(\{minHeight: -0\.25 \* radius, maxHeight: 0\.75 \* radius\}\);\n    viewer\.setCameraOrbit\(\{target: \[0, 0, 0\], radius, height: 0\.6\}\);/);
+  assert.match(demo, /model\?\.remove\(\); model = undefined; baseBox = undefined;\n[^\n]*\n    fit\(\);/);
 });

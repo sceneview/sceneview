@@ -125,6 +125,41 @@ class VoyageStateTest {
     }
 
     @Test
+    fun `stopping during a drag delay survives further touches and preserves the framing`() {
+        val state = playing()
+        state.takeOver(flight)
+        state.drag(CosmosScene.Galaxy, 30f, 10f)
+        state.run(2f)
+        assertFalse(state.playing)
+        assertTrue(state.autoplayEnabled)
+        state.stop(flight)
+        assertFalse(state.autoplayEnabled)
+        state.takeOver(flight)
+        state.run(12f)
+        assertFalse(state.dueToResume())
+        assertEquals(30f, state.yaw, 0f)
+        assertEquals(10f, state.pitch, 0f)
+    }
+
+    @Test
+    fun `stopping during a scene delay survives further picks until explicit play`() {
+        val state = playing()
+        state.pick(flight)
+        state.run(2f)
+        assertFalse(state.playing)
+        assertTrue(state.autoplayEnabled)
+        state.stop(flight)
+        assertFalse(state.autoplayEnabled)
+        state.pick(flight)
+        state.run(12f)
+        assertFalse(state.dueToResume())
+        state.resumeNow()
+        assertTrue(state.autoplayEnabled)
+        assertTrue(state.inPlace)
+        assertEquals(0f, state.leaving, 0f)
+    }
+
+    @Test
     fun `a drag does not follow the user into another scene`() {
         val state = playing()
         state.takeOver(flight)
@@ -150,6 +185,17 @@ class VoyageStateTest {
         assertFalse(state.dueToResume())
         state.run(1f)
         assertTrue(state.dueToResume())
+    }
+
+    @Test
+    fun `one Play resumes a held voyage without waiting for the idle delay`() {
+        val state = playing()
+        state.hold(flight)
+        assertTrue(state.autoplayEnabled)
+        assertFalse(state.playing)
+        state.resumeNow()
+        assertEquals(0f, state.leaving, 0f)
+        assertFalse(state.dueToResume())
     }
 
     @Test

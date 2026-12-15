@@ -186,14 +186,22 @@ internal fun RootScreen(
     val homeCatalogue = remember(listedDemos) { homeDemoCatalogue(listedDemos) }
     val galleryOpen = page == HomePage.Gallery
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
-    val openSamples: () -> Unit = {
+    val onQueryChange: (String) -> Unit = {
+        if (it.isBlank()) Telemetry.search.cleared(SearchSurface.Samples)
+        query = it
+    }
+
+    // Explicit catalogue links start a fresh search. Tab switches keep the current one.
+    fun openCatalogue(targetFilter: SamplesFilter) {
+        onQueryChange("")
+        filter = targetFilter
         page = HomePage.Catalogue
         selectedTab = RootTab.Samples
     }
+    val openSamples = { openCatalogue(SamplesFilter.All) }
     LaunchedEffect(arCatalogueRequested) {
         if (arCatalogueRequested) {
-            filter = SamplesFilter.Ar
-            openSamples()
+            openCatalogue(SamplesFilter.Ar)
             onArCatalogueConsumed()
         }
     }
@@ -510,10 +518,7 @@ internal fun RootScreen(
                         filter = filter,
                         onFilterChange = { filter = it },
                         query = query,
-                        onQueryChange = {
-                            if (it.isBlank()) Telemetry.search.cleared(SearchSurface.Samples)
-                            query = it
-                        },
+                        onQueryChange = onQueryChange,
                         onSearchSettled = { q, count -> Telemetry.search.settled(SearchSurface.Samples, q, count) },
                         onDemoClick = { id ->
                             // `sample_open.source`: a tap in filtered results is a search.

@@ -146,12 +146,13 @@ fun HomeScreen(
     )
     val showGallery = filter == SamplesFilter.All &&
         filterDemos(listOf(galleryEntry), query).isNotEmpty()
+    val resultCount = visible.size + if (showGallery) 1 else 0
     val currentOnSearchSettled by rememberUpdatedState(onSearchSettled)
-    val currentVisibleCount by rememberUpdatedState(visible.size)
+    val currentResultCount by rememberUpdatedState(resultCount)
     LaunchedEffect(query, filter) {
         if (query.isBlank()) return@LaunchedEffect
         delay(SearchTerm.SETTLE_MS)
-        currentOnSearchSettled(query, currentVisibleCount)
+        currentOnSearchSettled(query, currentResultCount)
     }
     var appliedQuery by rememberSaveable { mutableStateOf(query) }
     var appliedFilter by rememberSaveable { mutableStateOf(filter) }
@@ -163,7 +164,7 @@ fun HomeScreen(
         }
     }
     val openDemo: (String) -> Unit = { id ->
-        if (searching) currentOnSearchSettled(query, visible.size)
+        if (searching) currentOnSearchSettled(query, resultCount)
         DemoContainerTransform.armedId = id.takeUnless { it == "cosmos" }
         onDemoClick(id)
     }
@@ -181,8 +182,8 @@ fun HomeScreen(
             Text(
                 when {
                     !searching -> pluralStringResource(R.plurals.samples_demo_count, demos.size, demos.size)
-                    visible.isEmpty() -> stringResource(R.string.samples_no_results)
-                    else -> pluralStringResource(R.plurals.samples_result_count, visible.size, visible.size)
+                    resultCount == 0 -> stringResource(R.string.samples_no_results)
+                    else -> pluralStringResource(R.plurals.samples_result_count, resultCount, resultCount)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -245,7 +246,7 @@ fun HomeScreen(
                     BrowseOnlineRow(onClick = onBrowseOnlineClick, modifier = Modifier.testTag(HomeTestTags.ONLINE))
                 }
             }
-            if (visible.isEmpty() && !showGallery) {
+            if (resultCount == 0) {
                 item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                     EmptySearchState(query = query, onClear = { onQueryChange("") })
                 }

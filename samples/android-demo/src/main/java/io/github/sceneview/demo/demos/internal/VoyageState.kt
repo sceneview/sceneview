@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.demos.internal
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import java.util.Locale
 
 /**
@@ -15,12 +18,20 @@ import java.util.Locale
  *   the voyage takes off into that scene's own shot ([inPlace]);
  * - Animate or reduced motion off ([hold]): the voyage pauses, and once they are back it resumes
  *   after [AUTO_START_SECONDS] of calm — unless it had been stopped;
- * - Stop or the Voyage toggle ([stop]): the one explicit way out, the voyage stays stopped until
+ * - Autoplay off ([stop]): the one explicit way out, the voyage stays stopped until
  *   it is started again ([resumeNow]).
  *
  * Allocation-free per frame.
  */
-internal class VoyageState(var playing: Boolean) {
+internal class VoyageState(playing: Boolean) {
+    /** The dock offers Pause even when a gesture or scene pick temporarily hands back the camera. */
+    var autoplayEnabled by mutableStateOf(playing)
+        private set
+
+    /** Whether the voyage is currently driving a shot. */
+    var playing = playing
+        private set
+
     /** Whether the shot on screen was reached through a jump: its first seconds finish it. */
     var arrivedByWarp = false
 
@@ -87,7 +98,7 @@ internal class VoyageState(var playing: Boolean) {
     /** A touch or a drag in the scene: the camera is handed back, and the voyage waits for calm. */
     fun takeOver(flight: CosmosFlight) {
         handBack(flight)
-        idleSeconds = 0f
+        idleSeconds = if (autoplayEnabled) 0f else STOPPED
         calmSeconds = IDLE_RESUME_SECONDS
         inPlace = false
     }
@@ -96,13 +107,14 @@ internal class VoyageState(var playing: Boolean) {
     fun pick(flight: CosmosFlight) {
         handBack(flight)
         resetDrag()
-        idleSeconds = 0f
+        idleSeconds = if (autoplayEnabled) 0f else STOPPED
         calmSeconds = AUTO_START_SECONDS
         inPlace = true
     }
 
-    /** Stop or the toggle off: the camera is handed back until the voyage is started again. */
+    /** Turn off autoplay, cancelling any pending restart. */
     fun stop(flight: CosmosFlight) {
+        autoplayEnabled = false
         handBack(flight)
         idleSeconds = STOPPED
     }
@@ -112,17 +124,17 @@ internal class VoyageState(var playing: Boolean) {
      * camera and the calm is counted from when they come back. A stopped voyage stays stopped.
      */
     fun hold(flight: CosmosFlight) {
-        val driving = playing || leaving >= 0f
         handBack(flight)
-        if (driving || idleSeconds >= 0f) {
+        if (autoplayEnabled) {
             idleSeconds = 0f
             calmSeconds = AUTO_START_SECONDS
         }
     }
 
-    /** Jumps on to the next scene now: Start, the toggle, or the end of the calm. */
+    /** Start a jump on explicit Play or when the idle delay expires. */
     fun resumeNow() {
         if (playing || leaving >= 0f) return
+        autoplayEnabled = true
         idleSeconds = STOPPED
         leaving = 0f
     }

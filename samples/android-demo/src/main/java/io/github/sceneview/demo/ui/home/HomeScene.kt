@@ -88,13 +88,13 @@ internal fun HomeScene(
                     }} else null,
                     themedStage = true,
                     dock = listOf(
-                        DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {}),
-                        DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {}),
+                        DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {}, enabled = false),
+                        DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {}, enabled = false),
                         DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {},
-                            enabled = state.animationNames.isNotEmpty(), caption = homeAnimateCaption()),
-                        DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.viewer_dock_recenter), {}),
+                            enabled = false, caption = homeAnimateCaption()),
+                        DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.viewer_dock_recenter), {}, enabled = false),
                     ),
-                    dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}, enabled = state.arSupported != false && state.selectedModel.assetPath != null, inlineLabel = true),
+                    dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}, enabled = false, inlineLabel = true),
                 ) { HomeScenePoster(presented = false, frame = state.posterFrame(showroomIsDark())) }
             }
         }

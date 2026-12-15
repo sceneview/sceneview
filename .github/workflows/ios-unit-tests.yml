@@ -58,7 +58,7 @@ jobs:
     needs: changes
     # A manual run always tests, even if path detection failed.
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (needs.changes.result == 'success' && needs.changes.outputs.ios == 'true')) }}
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 35
 
     steps:
@@ -72,16 +72,25 @@ jobs:
         with:
           scopes: ios
 
-      # Same Xcode preference list as the retired ios.yml.
+      # Same image and Xcode list as the App Store upload (app-store.yml), so
+      # a PR proves the demo still builds with the SDK that ships.
       - name: Select Xcode
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer 2>/dev/null \
-            || sudo xcode-select -s /Applications/Xcode_26.2.app/Contents/Developer 2>/dev/null \
-            || sudo xcode-select -s /Applications/Xcode_26.1.1.app/Contents/Developer 2>/dev/null \
-            || sudo xcode-select -s /Applications/Xcode_26.0.1.app/Contents/Developer 2>/dev/null \
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer 2>/dev/null \
+            || sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer 2>/dev/null \
+            || sudo xcode-select -s /Applications/Xcode_27.app/Contents/Developer 2>/dev/null \
             || sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
           echo "Using Xcode: $(xcode-select -p)"
           xcodebuild -version
+          # App Store Connect (ITMS-90725) refuses uploads built with an iOS SDK
+          # older than 27 from April 2027: fail here rather than ship one.
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK: $sdk"
+          if [ "${sdk%%.*}" -lt 27 ]; then
+            echo "::error::iOS SDK $sdk is older than 27 (ITMS-90725). Is the runner the xcode-27 image?"
+            exit 1
+          fi
 
       # Both suites run on a simulator: many SceneViewSwift tests are
       # `#if os(iOS)` and never compile under `swift test` on the macOS host,
