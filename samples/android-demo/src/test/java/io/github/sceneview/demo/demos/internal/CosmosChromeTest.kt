@@ -34,6 +34,20 @@ class CosmosChromeTest {
     }
 
     @Test
+    fun `the sheet waits for the opening frame and every galaxy layer unless Star or Gravity is selected`() {
+        val layers = CosmosMeshes.GALAXY_LAYERS
+        for (scene in listOf(CosmosScene.Galaxy, CosmosScene.Burst, CosmosScene.Flow)) {
+            assertFalse(shouldBuildSheet(scene, openingRendered = false, galaxyLayerCount = layers))
+            for (count in 0 until layers) {
+                assertFalse(shouldBuildSheet(scene, openingRendered = true, galaxyLayerCount = count))
+            }
+            assertTrue(shouldBuildSheet(scene, openingRendered = true, galaxyLayerCount = layers))
+        }
+        assertTrue(shouldBuildSheet(CosmosScene.Star, openingRendered = false, galaxyLayerCount = 0))
+        assertTrue(shouldBuildSheet(CosmosScene.Star, openingRendered = true, galaxyLayerCount = 1))
+    }
+
+    @Test
     fun `switching to Galaxy before the first frame stops waiting for Star`() {
         val initial = CosmosStop(CosmosScene.Star)
         assertFalse(initial.openingReady(CosmosScene.Star, starReady = false, sheetReady = false))

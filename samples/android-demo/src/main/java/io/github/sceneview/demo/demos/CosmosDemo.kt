@@ -82,6 +82,7 @@ import io.github.sceneview.demo.demos.internal.VoyageShot
 import io.github.sceneview.demo.demos.internal.VoyageState
 import io.github.sceneview.demo.demos.internal.bindHorizon
 import io.github.sceneview.demo.demos.internal.orbitPose
+import io.github.sceneview.demo.demos.internal.shouldBuildSheet
 import io.github.sceneview.demo.demos.internal.stagedSheet
 import io.github.sceneview.demo.demos.internal.uploadSheet
 import io.github.sceneview.demo.initialDemoMode
@@ -327,10 +328,10 @@ fun CosmosDemo(onBack: () -> Unit) {
     var sheetMesh by remember(engine) { mutableStateOf<GpuSheet?>(null) }
     LaunchedEffect(engine) {
         snapshotFlow {
-            CosmosMeshes.shouldBuildSheet(
+            shouldBuildSheet(
                 scene = scene,
                 openingRendered = firstFrame.rendered.value,
-                galaxyLayerReady = galaxyLayers.isNotEmpty(),
+                galaxyLayerCount = galaxyLayers.size,
             )
         }.first { it }
         val started = SystemClock.elapsedRealtime()
