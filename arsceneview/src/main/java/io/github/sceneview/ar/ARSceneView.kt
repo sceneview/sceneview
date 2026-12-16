@@ -390,11 +390,10 @@ internal class ChangeGate<T>(initial: T) {
  *                                 recordings capture at full camera resolution instead of ARCore's
  *                                 low-res 640×480 CPU-stream default (#1065). Pass `null` to keep
  *                                 ARCore's stock default config.
- * @param flashMode                ARCore v1.45+ Flash Mode — drives the device torch during the AR
- *                                 session for low-light tracking ([Config.FlashMode.OFF] /
- *                                 [Config.FlashMode.TORCH]). Default `OFF`. Support-gated —
- *                                 unsupported devices / front-camera configs silently downgrade
- *                                 to `OFF` (#1732).
+ * @param flashMode                SceneView passes [Config.FlashMode.OFF] (default) or
+ *                                 [Config.FlashMode.TORCH] directly to ARCore. Before offering
+ *                                 the torch, check `CameraCharacteristics.FLASH_INFO_AVAILABLE`
+ *                                 for the active camera (`session.cameraConfig.cameraId`).
  * @param planeFindingMode         Typed [Config.PlaneFindingMode] (#1766). Default
  *                                 `HORIZONTAL_AND_VERTICAL`.
  * @param depthMode                Typed [Config.DepthMode] (#1766). Default `DISABLED`.
@@ -626,20 +625,15 @@ fun ARSceneView(
      */
     sessionCameraConfig: ((Session) -> CameraConfig)? = ::highestResolutionCameraConfig,
     /**
-     * Drives the device torch during the AR session — ARCore v1.45+ Flash Mode API (#1732).
+     * Requests a flash mode for the AR session (ARCore v1.45+, #1732).
      *
      * - [Config.FlashMode.OFF] (default): no torch.
-     * - [Config.FlashMode.TORCH]: ARCore keeps the back-camera LED on while the session is
-     *   running. Helps tracking in low-light scenes; battery cost is significant — toggle off
-     *   once the user re-enters daylight.
+     * - [Config.FlashMode.TORCH]: requests continuous illumination for low-light scenes.
      *
-     * **Support-gated.** Flash Mode requires (a) ARCore 1.45+ runtime on-device, and (b) a
-     * back-camera config — front-camera sessions never expose a torch. If the device or the
-     * current camera config does not support the requested mode, SceneView silently downgrades
-     * the session to `OFF` (matching the auto-fallback used for unsupported `depthMode`). Apps
-     * that want to surface the support state to the user can call
-     * [com.google.ar.core.Session.isSupported] with a config carrying the desired
-     * [Config.FlashMode] directly.
+     * SceneView passes the requested mode to ARCore without checking flash availability.
+     * On devices without flash hardware, ARCore's `setFlashMode` has no effect. Before
+     * offering the torch, check `CameraCharacteristics.FLASH_INFO_AVAILABLE` for
+     * `session.cameraConfig.cameraId`.
      */
     flashMode: Config.FlashMode = Config.FlashMode.OFF,
     /**
@@ -1305,9 +1299,7 @@ fun ARSceneView(
                     // still force DISABLED inside `ARSession.configure()` regardless. Set BEFORE
                     // invoking the user callback so callers can opt back into another mode.
                     config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-                    // Apply the caller-requested Flash Mode (#1732). Support is verified inside
-                    // ArSession.configure (silently downgraded to OFF if unsupported). Set BEFORE
-                    // the user callback so callers can opt back into a different mode.
+                    // Set the requested flash mode first so sessionConfiguration can override it.
                     config.flashMode = flashModeRef.get() ?: Config.FlashMode.OFF
                     config.planeFindingMode = planeFindingModeRef.get()
                         ?: Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
@@ -1464,10 +1456,7 @@ fun ARSceneView(
 
     // ── Flash mode reactivity (#1732) ─────────────────────────────────────────────────────────────
     //
-    // Allow apps to toggle the torch by recomposing with a new `flashMode` value. The session is
-    // reconfigured only when the actual value changes, so flipping unrelated state does not pay
-    // for an ARCore `configure()` call. Support gating + front-camera downgrade is centralised
-    // inside `ArSession.configure()`.
+    // Reconfigure only when the new flashMode differs from the session's current mode.
     //
     // `flashModeGate` (and its siblings below) additionally guards against this `LaunchedEffect`'s
     // own initial-composition run: `LaunchedEffect(key)` always executes once on mount, using

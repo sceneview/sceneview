@@ -23,7 +23,6 @@ class ArSessionConfigureOrderingTest {
 
         listOf(
             "config.depthMode=Config.DepthMode.DISABLED",
-            "config.flashMode=resolveFlashMode(",
             "config.lightEstimationMode=Config.LightEstimationMode.DISABLED",
             "config.semanticMode=resolveSemanticMode(",
         ).forEach { fallback ->
