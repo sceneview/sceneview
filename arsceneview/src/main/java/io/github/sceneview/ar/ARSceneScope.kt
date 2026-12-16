@@ -1481,9 +1481,8 @@ class ARSceneScope internal constructor(
      *                             Higher = coarser mesh, faster rebuild.
      * @param edgeThresholdMeters  Depth-jump threshold above which the spanning triangle is culled
      *                             (default 0.10 m).
-     * @param materialInstance     Optional material applied to the mesh. Defaults to Filament's
-     *                             basic material. A transparent shadow-receiver material is a
-     *                             common choice.
+     * @param materialInstance     Optional material applied to the mesh. Defaults to an opaque
+     *                             unlit grey surface. A transparent shadow receiver is a common choice.
      * @param onMeshRebuilt        Invoked on each rebuild with the freshly-computed
      *                             [DepthMeshSnapshot]. Use this to feed a downstream consumer
      *                             (physics collider, point-cloud exporter, debug overlay).
@@ -1651,8 +1650,8 @@ class ARSceneScope internal constructor(
      * primitive as [rememberDepthMesh]): each rebuild's vertex/index buffers are converted to
      * world-space triangles once, then per-frame, per-body lookups are cheap point-vs-triangle
      * math. Edge-discontinuity culling is inherited from the mesh — the collider does not stretch
-     * "curtain" surfaces across depth jumps. The hidden mesh is **not rendered** (it carries no
-     * material instance and is filtered out of all layer masks); set [renderMesh] to `true` if
+     * "curtain" surfaces across depth jumps. The hidden mesh is **not rendered** because its
+     * layer mask is empty. Set [renderMesh] to `true` if
      * you also want a visible depth surface (e.g. for debugging or shadow-receiver overlays).
      *
      * Requires the session depth mode set to [com.google.ar.core.Config.DepthMode.AUTOMATIC] or
