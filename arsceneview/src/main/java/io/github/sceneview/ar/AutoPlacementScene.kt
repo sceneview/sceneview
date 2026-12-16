@@ -348,7 +348,7 @@ internal fun autoPlacementPlaneFindingMode(surface: PlacementSurface): Config.Pl
  * The depth mode [AutoPlacementScene] asks ARCore for. A wall flow turns the depth API on: a
  * depth hit is the only hit ARCore returns on a plain painted wall (#4070). The session
  * downgrades it to `DISABLED` on a device without depth support. Surface placement leaves
- * depth to the discovery marks, so hiding the guide releases the implicit request.
+ * depth to the guide setting or the session callback. Fading the marks keeps that request stable.
  */
 internal fun autoPlacementDepthMode(surface: PlacementSurface): Config.DepthMode? =
     when (surface) {
@@ -403,7 +403,7 @@ fun rememberAutoPlacementState(): AutoPlacementState = remember { AutoPlacementS
  *   [AutoPlacementState.phase] or ARCore availability; use it when positioning host chrome.
  * @param cameraStream the camera feed, as in [ARSceneView]. Occluding models requires both
  *   an enabled occlusion flag on the stream and explicit depth. For surface placement,
- *   supplying [sessionConfiguration] disables the implicit depth request for visible marks.
+ *   supplying [sessionConfiguration] disables the guide's implicit depth request.
  *   Set `config.depthMode` in that callback if needed. Wall placement requests depth by default.
  * @param surfaceType the backing surface, as [ARSceneView]'s parameter of the same name.
  * @param isOpaque whether the backing surface is opaque. Use `false` with
@@ -492,6 +492,7 @@ fun AutoPlacementScene(
     Box(modifier = modifier) {
         CompositionLocalProvider(
             LocalPlaneShadowReceiver provides false,
+            LocalPlacementGuideVisible provides state.guide.planes,
             // One finger drags the object, two turn and scale it, from anywhere on screen: the
             // user never has to aim at it (AR Quick Look, model-viewer, ARMV).
             LocalEmptySpaceEditTarget provides { state.editTarget },
@@ -507,8 +508,8 @@ fun AutoPlacementScene(
                 cameraStream = cameraStream,
                 isOpaque = isOpaque,
                 sessionConfiguration = sessionConfiguration,
-                // The surfaces show while the object looks for one and while it moves (#5209).
-                planeRenderer = state.showsPlaneGuide && state.guide.planes,
+                // Keep ARCore depth stable across discovery, placement and adjustment (#5773).
+                planeRenderer = state.showsPlaneGuide,
                 planeFindingMode = autoPlacementPlaneFindingMode(surface),
                 depthMode = autoPlacementDepthMode(surface),
                 instantPlacementMode = Config.InstantPlacementMode.DISABLED,

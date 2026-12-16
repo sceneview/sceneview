@@ -121,7 +121,8 @@ data class SceneUnderstanding(
  *
  * Either knob can hide planes; neither can force them back on over the other. A
  * `null` [sceneUnderstanding] leaves the decision to [planeRenderer] alone.
- * `ARSceneView` writes [PlaneRenderer.isEnabled] once per recomposition with this value.
+ * Automatic placement can temporarily hide the marks without changing this value or
+ * reconfiguring ARCore depth.
  */
 internal fun resolvePlaneVisibility(
     planeRenderer: Boolean,

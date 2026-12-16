@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -1797,9 +1798,11 @@ fun ARSceneView(
     // `sceneUnderstanding.planeVisualization` agree. Two separate writes used to let the
     // grouped one silently turn planes back on over `planeRenderer = false`, and refreshed
     // every plane renderable twice per recomposition when they disagreed.
+    // A placement gesture changes which marks are drawn, without changing the session depth key.
+    val guideVisible = LocalPlacementGuideVisible.current
     val planeShadows = LocalPlaneShadowReceiver.current
     SideEffect {
-        arPlaneRenderer.isEnabled = planesVisible
+        arPlaneRenderer.isEnabled = planesVisible && guideVisible
         arPlaneRenderer.isShadowReceiver = planeShadows
         arPlaneRenderer.isDepthOcclusionEnabled = planeDepthOcclusion
     }
@@ -3077,6 +3080,9 @@ fun ARSceneView(
  * not as the object's shadow (#5209, #5327). Apps can declare explicit shadow receivers instead.
  */
 internal val LocalPlaneShadowReceiver = staticCompositionLocalOf { PlaneVisualDefaults.SHADOW_RECEIVER }
+
+/** Temporary visibility of placement marks. The host's planeRenderer flag controls implicit depth. */
+internal val LocalPlacementGuideVisible = compositionLocalOf { true }
 
 /** Retains the JVM descriptor from before the plane-only depth-occlusion opt-out. */
 @Deprecated("Binary-compatibility overload. Use the planeDepthOcclusion overload.", level = DeprecationLevel.HIDDEN)

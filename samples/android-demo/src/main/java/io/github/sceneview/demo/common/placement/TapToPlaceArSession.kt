@@ -140,6 +140,8 @@ internal fun placementCoachingPadding() = PaddingValues(
  * @param playbackDataset ARCore MP4 replay for the device-QA harness (#1576). Defaults to
  *   the pending deep-link dataset (`null` on every real-user launch).
  * @param sessionConfiguration Extra session config, applied after [AutoPlacementScene]'s own.
+ *   On surfaces, a non-null callback disables implicit depth for plane marks. Set
+ *   `config.depthMode` in the callback if the marks need depth.
  * @param onModelPlaced Fired after a placement is committed (analytics, snackbars).
  * @param onViewIn3D The no-surface card's primary action. `null` hides the button.
  * @param onRestartSession The camera-error card's *Try again*. `null` hides the button.
@@ -195,7 +197,7 @@ fun TapToPlaceArSession(
     )
     SideEffect {
         state.motionSensorSilent = motionSensorSilent
-        // A low estimated light can project long shadows across entire planes.
+        // The contact shadow is opt-in since #5605 and follows the model beyond the polygon.
         state.controller.showsContactShadow = true
     }
     // #4510: a resumed session that delivers no frame has no callback to say so — ask on a timer.

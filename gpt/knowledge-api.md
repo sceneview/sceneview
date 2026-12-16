@@ -1806,8 +1806,9 @@ or vertical planes (`WALL`), a center ray followed by visible polygon-validated 
 centers, and a 0.25–3 m placement range. By default, surface drags stay inside detected
 polygons and within 3 m. If the host knows the object stands on the floor, it can set
 `state.allowsOffPolygonFloorDrag = true`. An eligible floor drag can then slide beyond
-the polygon at the object's height, up to 5 m away. A low table can look like the floor
-until ARCore tracks the actual floor.
+the polygon at the object's height, up to 5 m away. Also set `state.showsContactShadow = true`
+for a soft shadow beyond the polygon, where the plane cannot catch a cast shadow.
+A low table can look like the floor until ARCore tracks the actual floor.
 
 Automatic placement has no reticle. The marks appear during discovery and adjustment,
 then fade over about 0.4 s from placement or release. The white footprint ring appears
@@ -1846,9 +1847,11 @@ or markers. For a Compose background behind the AR viewport, use
 
 For surface placement, passing `sessionConfiguration` gives the callback control of depth.
 Set `config.depthMode = Config.DepthMode.AUTOMATIC` there if needed. Model occlusion also
-requires `cameraStream.isDepthOcclusionEnabled = true`. Without a callback, visible marks
-can request supported depth on their own without occluding the model. Wall placement
-requests depth for wall hits by default.
+requires `cameraStream.isDepthOcclusionEnabled = true`. Without a callback, keeping
+`state.showsPlaneGuide = true` requests supported depth for the marks throughout placement.
+Fading the marks between gestures leaves ARCore depth enabled without occluding the model.
+Set `state.showsPlaneGuide = false` to skip this request. Wall placement requests depth
+for wall hits by default.
 
 **Coaching overlay (on by default).** `AutoPlacementScene(coaching = true)` draws
 `ARCoachingOverlay` — the Android twin of Apple's `ARCoachingOverlayView`: a card just above

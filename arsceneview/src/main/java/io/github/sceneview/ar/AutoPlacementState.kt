@@ -160,6 +160,7 @@ class AutoPlacementState {
      * or a table, so it reads as resting on the surface rather than hovering above it — whatever
      * the estimated light. Off by default: the bounds-based pool cannot infer actual contact
      * points (for example chair legs) or lighting. `groundShadows` keeps the light-driven shadow.
+     * Enable this with [allowsOffPolygonFloorDrag] for a shadow beyond the detected polygon.
      * Never drawn for a wall placement.
      */
     var showsContactShadow: Boolean by mutableStateOf(false)
@@ -167,7 +168,8 @@ class AutoPlacementState {
     /**
      * Draw the detected surfaces while the object looks for one and while it moves, then fade them
      * once it stands still (#5209): the rule [guide] describes. On by default; set `false` for a
-     * scene that should never show the surfaces.
+     * scene that should never show the surfaces. On surfaces without a session callback, this
+     * setting also controls implicit depth. Fading the marks leaves the depth mode unchanged.
      */
     var showsPlaneGuide: Boolean by mutableStateOf(true)
 
@@ -207,7 +209,8 @@ class AutoPlacementState {
      * table, and extending that plane would leave the object floating past the table edge.
      *
      * Enable this only when the host's placement policy knows the support is a floor. Moving
-     * between detected polygons remains available either way.
+     * between detected polygons remains available either way. Also set `showsContactShadow = true`
+     * for a soft shadow beyond the polygon, where the plane cannot catch a cast shadow.
      */
     var allowsOffPolygonFloorDrag: Boolean by mutableStateOf(false)
 
