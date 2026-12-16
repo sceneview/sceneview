@@ -402,7 +402,7 @@
     <string name="ui_stop_and_review">Arrêter et vérifier</string>
     <string name="ui_build_3d_model">Construire un modèle 3D</string>
     <string name="ui_build_the_3d_model_and_save_it_on_this_phone_or_keep_scanning_to">Construisez le modèle 3D et enregistrez-le sur ce téléphone, ou continuez à scanner pour le compléter.</string>
-    <string name="ui_tap_resume_to_scan_again_nothing_is_captured_while_paused">Appuyez sur Reprendre pour continuer le scan</string>
+    <string name="ui_tap_resume_to_scan_again_nothing_is_captured_while_paused">Appuyez sur Reprendre pour continuer le scan : rien n\'est capturé pendant la pause.</string>
     <string name="ui_building_the_model">Construction du modèle…</string>
     <string name="ui_not_saved">Non enregistré</string>
     <string name="ui_nothing_covered_yet">Rien n\'est encore couvert</string>
