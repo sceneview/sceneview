@@ -154,7 +154,7 @@
     <string name="ui_not_enough_room_detail_to_host_restart_and_map_more_of_the_room">Pas assez de détails sur la pièce pour héberger. Redémarrez et cartographiez une plus grande partie de la pièce.</string>
     <string name="ui_that_anchor_is_somewhere_else_stand_where_it_was_hosted">Cette ancre est ailleurs. Placez-vous là où elle a été hébergée.</string>
     <string name="ui_cloud_anchor_service_unreachable_try_again">Service d’ancres cloud inaccessible. Réessayez.</string>
-    <string name="ui_update_google_play_services_for_ar_then_try_again">Mettez à jour Google Play Services for AR, puis réessayez.</string>
+    <string name="ui_update_google_play_services_for_ar_then_try_again">Mettez à jour « Services Google Play pour RA », puis réessayez.</string>
     <string name="ui_cloud_anchor_request_failed_try_again">La demande d’ancre cloud a échoué. Réessayez.</string>
     <string name="ui_cloud_anchors_aren_t_available_in_this_build_try_placing_a_model">Les ancres cloud sont indisponibles dans cette version. Essayez plutôt de placer un modèle en AR.</string>
     <string name="ui_no_network_cloud_anchors_need_an_internet_connection">Aucune connexion. Les ancres cloud ont besoin d’Internet.</string>
@@ -205,7 +205,7 @@
     <string name="ui_drop_anchor">Jeter l\'ancre</string>
     <string name="ui_drop_on_rooftop">Déposer sur le toit</string>
     <string name="ui_waiting_for_your_location">En attente de votre position</string>
-    <string name="ui_update_google_play_services_for_ar_to_use_geospatial_anchors">Mettez à jour Google Play Services for AR pour utiliser les ancres Geospatial.</string>
+    <string name="ui_update_google_play_services_for_ar_to_use_geospatial_anchors">Mettez à jour « Services Google Play pour RA » pour utiliser les ancres Geospatial.</string>
     <string name="ui_geospatial_is_turned_off_for_this_session_leave_the_demo_and_open">Geospatial est désactivé pour cette session. Quittez la démo et rouvrez-la.</string>
     <string name="ui_geospatial_stopped_on_an_internal_error_leave_the_demo_and_open_i">Geospatial s\'est arrêté suite à une erreur interne. Quittez la démo et rouvrez-la.</string>
     <string name="ui_saved_on_your_phone_nothing_leaves_it_unless_you_share_it">Enregistré sur votre téléphone. Rien ne le quitte à moins que vous le partagiez.</string>
@@ -380,7 +380,7 @@
     <string name="ui_1_s_2_s_3_s_cm">%1$s · %2$s × %3$s cm</string>
     <string name="ui_checking_for_parts_you_missed">Recherche des zones manquantes…</string>
     <string name="ui_nothing_left_to_fix">Aucune zone à corriger</string>
-    <string name="ui_walls_and_floor_are_covered_tap_1_s_or_keep_scanning_to_add_more">Les murs et le sol sont recouverts. Appuyez sur %1$s ou continuez à numériser pour en ajouter d’autres.</string>
+    <string name="ui_walls_and_floor_are_covered_tap_1_s_or_keep_scanning_to_add_more">Les murs et le sol sont recouverts. Appuyez sur %1$s ou continuez à scanner pour en ajouter d’autres.</string>
     <string name="ui_next_part">Partie suivante</string>
     <string name="ui_1_part_you_fixed_still_looks_thin_this_is_as_far_as_it_goes">Une zone corrigée reste peu détaillée : le scan ne peut pas faire mieux ici.</string>
     <string name="ui_1_s_parts_you_fixed_still_look_thin_this_is_as_far_as_they_go">%1$s zones corrigées restent peu détaillées : le scan ne peut pas faire mieux ici.</string>
@@ -401,7 +401,7 @@
     <string name="ui_next">Suivant</string>
     <string name="ui_stop_and_review">Arrêter et vérifier</string>
     <string name="ui_build_3d_model">Construire un modèle 3D</string>
-    <string name="ui_build_the_3d_model_and_save_it_on_this_phone_or_keep_scanning_to">Construisez le modèle 3D et enregistrez-le sur ce téléphone, ou continuez à numériser pour en ajouter d\'autres.</string>
+    <string name="ui_build_the_3d_model_and_save_it_on_this_phone_or_keep_scanning_to">Construisez le modèle 3D et enregistrez-le sur ce téléphone, ou continuez à scanner pour en ajouter d\'autres.</string>
     <string name="ui_tap_resume_to_scan_again_nothing_is_captured_while_paused">Appuyez sur Reprendre pour numériser à nouveau : rien n\'est capturé pendant la pause.</string>
     <string name="ui_building_the_model">Construction du modèle…</string>
     <string name="ui_not_saved">Non enregistré</string>

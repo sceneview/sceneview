@@ -27,6 +27,15 @@ class FrenchArResourcesTest {
         }
     }
 
+    @Test
+    fun liveScanAndFloorSearchUseDistinctFrenchLabels() {
+        val french = File("src/main/res/values-fr")
+        val scan = strings(french.resolve("strings_scan_live.xml"))
+        val placement = strings(french.resolve("strings_demo_ar_placement.xml"))
+        assertEquals("Continuer le scan", scan.getValue("scan_keep_scanning"))
+        assertEquals("Continuer la recherche", placement.getValue("ar_place_handoff_keep_scanning"))
+    }
+
     private fun strings(file: File): Map<String, String> {
         assertTrue("Missing $file", file.isFile)
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)

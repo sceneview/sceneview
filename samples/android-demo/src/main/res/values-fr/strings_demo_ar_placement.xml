@@ -6,15 +6,15 @@
     <string name="ar_placement_teaches">Choisissez un objet au sol ou au mur, puis pointez la caméra là où vous le souhaitez. Il apparaît sur la première surface trouvée. Déplacez-le, faites-le pivoter et redimensionnez-le pour voir comment il s\'adapte.</string>
     <string name="ar_placement_cta">Placer en AR</string>
     <string name="ar_placement_cta_named">Placer %1$s en AR</string>
-    <string name="ar_placement_cta_checking">Vérifier si cet appareil prend en charge ARCore…</string>
+    <string name="ar_placement_cta_checking">Vérification de la compatibilité avec ARCore…</string>
     <string name="ar_placement_cta_unsupported">Cet appareil ne prend pas en charge ARCore, donc la moitié de la caméra de cette démo ne peut pas être exécutée ici.</string>
     <string name="ar_placement_cta_no_model">Choisissez d’abord un modèle.</string>
     <string name="ar_placement_catalogue_note">Les modèles groupés fonctionnent hors ligne. Les modèles en ligne sont téléchargés lorsqu\'ils sont sélectionnés et apparaissent une fois le téléchargement terminé.</string>
     <string name="ar_place_move_slowly">Déplacez-vous lentement pour trouver une surface.</string>
     <string name="ar_place_tracking_paused">Déplacez-vous lentement</string>
     <string name="ar_place_tracking_paused_low_light">Déplacez-vous lentement. Essayez une zone plus lumineuse.</string>
-    <string name="ar_place_finding_placement">Trouver votre placement…</string>
-    <string name="ar_place_gesture_hint">Faites glisser pour vous déplacer. Pincez pour redimensionner. Tournez pour tourner.</string>
+    <string name="ar_place_finding_placement">Recherche de l’emplacement…</string>
+    <string name="ar_place_gesture_hint">Faites glisser l’objet. Pincez pour le redimensionner. Faites-le pivoter à deux doigts.</string>
     <string name="ar_place_keep_on_surface">Maintenir l\'objet sur une surface.</string>
     <string name="ar_place_no_surface_title">Aucune surface trouvée.</string>
     <string name="ar_place_no_surface_detail">Essayez une zone plus lumineuse avec un tapis ou un détail de sol visible.</string>
@@ -43,7 +43,7 @@
     <string name="ar_place_real_size">Taille réelle</string>
     <string name="ar_place_close_preview">Fermer l\'aperçu</string>
     <string name="ar_adjust_move_closer">Rapprochez-vous</string>
-    <string name="ar_adjust_move_farther">Aller plus loin</string>
+    <string name="ar_adjust_move_farther">Éloignez l’objet</string>
     <string name="ar_adjust_rotate_left">Rotation à gauche</string>
     <string name="ar_adjust_rotate_right">Rotation à droite</string>
     <string name="ar_starting_camera">Démarrage de la caméra…</string>

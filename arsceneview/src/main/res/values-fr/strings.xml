@@ -45,7 +45,7 @@
 
     <string name="sceneview_coaching_initializing">Préparation en cours</string>
     <string name="sceneview_coaching_initializing_detail">Levez et bougez le téléphone</string>
-    <string name="sceneview_coaching_scan_surface">Déplacez lentement votre téléphone</string>
+    <string name="sceneview_coaching_scan_surface">Bougez lentement le téléphone</string>
     <string name="sceneview_coaching_scan_surface_detail">Visez le sol ou une table</string>
     <string name="sceneview_coaching_scan_wall">Visez un mur</string>
     <string name="sceneview_coaching_scan_wall_detail">Balayez-le lentement avec le téléphone</string>

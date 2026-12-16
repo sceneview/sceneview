@@ -2070,6 +2070,9 @@ Box(Modifier.fillMaxSize()) {
 }
 ```
 
+The `sceneview_*` strings in `arsceneview` include French translations. Host apps can exclude
+French with `localeFilters` or override these strings in their own `res/values-fr/`.
+
 `guidance.cue` is an `ArGuidanceCue`: `NONE`, `INITIALIZING` (only after 500 ms),
 `SCAN`, `SURFACE_FOUND` (held 1 000 ms after a new placement), `TRACKING_LIMITED`,
 `RELOCALIZING`; `guidance.hint` is the `ArTrackingHint` behind the chip. Persistent
@@ -4659,7 +4662,6 @@ the exact value once when the gesture ends. To localize what it says, override t
 resources `sceneview_editing_rotation_description` ("Rotation %1$s degrees", `%1$s` a signed
 whole number such as "+15") and `sceneview_editing_scale_description` ("Scale %1$d percent")
 in your app's `res/values-<lang>/strings.xml`.
-`arsceneview` includes French translations. Host apps can exclude French with `localeFilters` or override `sceneview_*` keys in their own `res/values-fr/`.
 
 To build custom feedback instead, read `rememberNodeEditingFeedback(node)` directly —
 it is snapshot state, so a composable reading it recomposes live during the gesture:
