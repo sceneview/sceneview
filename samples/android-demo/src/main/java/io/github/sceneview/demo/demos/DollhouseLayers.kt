@@ -216,7 +216,8 @@ internal class DollhouseLayers(
             it.isHittable = false
         }
 
-    private var synced: Triple<Float, Boolean, Boolean>? = null
+    private data class SyncKey(val scale: Float, val showPath: Boolean, val plinth: Boolean, val locale: Locale)
+    private var synced: SyncKey? = null
 
     /**
      * Builds the meshes for points and paths sized as if drawn at [scale]: the miniature's own
@@ -225,7 +226,7 @@ internal class DollhouseLayers(
      * Without [plinth] — at real size, on the real floor — the room stands bare.
      */
     fun sync(scale: Float, showPath: Boolean, plinth: Boolean, locale: Locale) {
-        val key = Triple(scale, showPath, plinth)
+        val key = SyncKey(scale, showPath, plinth, locale)
         if (key == synced) return
         synced = key
         val style = RoomDollhouse.styleFor(scale)

@@ -306,7 +306,8 @@ private fun SceneScope.DimensionedObject(
     labels.forEach { (value, position) ->
         // 4:1 like TextNode's 512×128 bitmap, with a font that fills it: legible at card size.
         val labelText = formatMeasureLength(value, LocalLocale.current.platformLocale)
-        TextNode(text = labelText, fontSize = if (labelText.length > 8) 68f else 84f, position = position,
+        val labelFontSize = if (labelText.length > 8) 68f else 84f
+        TextNode(text = labelText, fontSize = labelFontSize, position = position,
             widthMeters = annotationScale * 0.32f, heightMeters = annotationScale * 0.08f,
             textColor = colors.onPrimary.toArgb(), backgroundColor = colors.primary.toArgb(), cameraPositionProvider = camera)
     }

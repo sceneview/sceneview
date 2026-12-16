@@ -550,8 +550,8 @@ internal fun poolDimensions(spec: PoolSpec, strings: DemoStrings): String {
         R.string.ar_pool_dimensions,
         formatMeasureLength(spec.length, locale),
         formatMeasureLength(spec.width, locale),
-        formatMeasureArea(spec.surfaceAreaM2, units, locale),
-        formatMeasureVolume(spec.waterVolumeM3, units, locale),
+        formatMeasureArea(spec.surfaceAreaM2, units, locale, fixedDecimals = false),
+        formatMeasureVolume(spec.waterVolumeM3, units, locale, fixedDecimals = false),
     )
 }
 

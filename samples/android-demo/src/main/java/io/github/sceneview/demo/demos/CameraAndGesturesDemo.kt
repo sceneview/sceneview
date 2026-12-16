@@ -1,7 +1,6 @@
 package io.github.sceneview.demo.demos
 
 import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
-import androidx.compose.ui.text.font.FontFamily
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.common.placement.extentScaledTo
@@ -60,6 +59,7 @@ import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.rememberFitOrbitRadius
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.withAtelierMono
 import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.demo.ui.GlassSurface
 import io.github.sceneview.gesture.NodeEditingOverlay
@@ -601,8 +601,7 @@ private fun CameraHud(
                     readout.elevationDegrees,
                     distance,
                 ),
-                fontFamily = FontFamily.Monospace,
-                style = SceneViewTokens.Type.caption,
+                style = SceneViewTokens.Type.caption.withAtelierMono(),
                 color = chrome.onGlassMuted,
                 textAlign = TextAlign.Center,
             )

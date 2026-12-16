@@ -5,7 +5,8 @@ import io.github.sceneview.demo.demos.internal.METERS_PER_INCH
 
 /** Deliberately small offline grammar. Unrecognised words or missing axes never imply dimensions. */
 object SpatialSentenceParser {
-    private const val NUMBER = "[+-]?(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)"
+    // Searches must not restart at the digits after a bare decimal separator.
+    private const val NUMBER = "(?<![.,0-9])[+-]?[0-9]+(?:[.,][0-9]+)?"
     private const val UNIT = "mm|cm|m|ft|in"
     private val feetAndInches = Regex("""(?<![.,\d])([0-9]+)\s*ft\s+([0-9]+)\s*in\b""")
     private val pair = Regex("($NUMBER)\\s*($UNIT)?\\s*(?:×|x|by)\\s*($NUMBER)\\s*($UNIT)\\b")
@@ -21,6 +22,8 @@ object SpatialSentenceParser {
             if (feet > Int.MAX_VALUE || remainder >= INCHES_PER_FOOT) match.value else "${feet * INCHES_PER_FOOT + remainder} in"
         }
         rest = rest.replace("de hauteur", "high")
+            .replace("de large", "wide")
+            .replace("de profondeur", "deep")
         val label = noun.find(rest)?.value ?: return SpatialResult.Error(SpatialError.UnknownSentence)
         rest = rest.replaceFirst(Regex("\\b$label\\b"), " ")
         val values = mutableMapOf<String, Float>()

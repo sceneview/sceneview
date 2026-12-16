@@ -14,13 +14,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.Locale
 
 /** Review and repeat on both themes. Editor input and provenance are covered by MeasureObjectTest. */
 @RunWith(RobolectricTestRunner::class)
@@ -33,33 +33,41 @@ class MeasureObjectUiTest {
     @Test fun `review identifies manual values and repeats only width in dark theme`() = review(true)
 
     @Test fun savingRoundedInchesWithoutEditingPreservesTheOriginalMeasurement() {
-        val width = ObjectDimension.Width
         val value = ObjectMeasureValue(53.5, ObjectMeasureProvenance.Manual)
-        val measure = ObjectMeasure<Int>(
-            stage = ObjectMeasureStage.Review,
-            dimensions = mapOf(width to ObjectMeasureDimension(value = value)),
-        )
-        var saved: Double? = null
+        val corrections = mutableListOf<Double>()
+        var saves by mutableStateOf(0)
+        // Exercise the real field and Save action in one window. Robolectric stalls waiting
+        // for the dialog to idle before the first Save click.
         compose.setContent {
             SceneViewDemoTheme(darkTheme = false) {
-                MeasureObjectCard(measure, true, null, {
-                    saved = it.dimension(width).value?.millimeters
-                }, MeasureUnitSystem.Imperial)
+                val editor = remember(saves) { ObjectMeasureEditor(value, MeasureUnitSystem.Imperial, Locale.US) }
+                Column {
+                    editor.Field()
+                    editor.SaveButton(onCorrect = { corrections += it }, onDismiss = { saves++ })
+                }
             }
         }
-        compose.onNodeWithText("Width: 2.11 in · manual").performScrollTo().performClick()
+        compose.onNodeWithText("2.11").assertIsDisplayed()
         compose.onNodeWithText("Save").performClick()
-        compose.runOnIdle { assertNull(saved) }
-        compose.onNodeWithText("Width: 2.11 in · manual").performScrollTo().performClick()
+        compose.runOnIdle {
+            assertEquals(1, saves)
+            assertEquals(emptyList<Double>(), corrections)
+        }
+
         compose.onNodeWithText("2.11").performTextReplacement("2.12")
         compose.onNodeWithText("2.12").performTextReplacement("2.11")
         compose.onNodeWithText("Save").performClick()
-        compose.runOnIdle { assertNull(saved) }
+        compose.runOnIdle {
+            assertEquals(2, saves)
+            assertEquals(emptyList<Double>(), corrections)
+        }
 
-        compose.onNodeWithText("Width: 2.11 in · manual").performScrollTo().performClick()
         compose.onNodeWithText("2.11").performTextReplacement("2.5")
         compose.onNodeWithText("Save").performClick()
-        compose.runOnIdle { assertEquals(63.5, requireNotNull(saved), 0.0001) }
+        compose.runOnIdle {
+            assertEquals(3, saves)
+            assertEquals(63.5, corrections.single(), 0.0001)
+        }
     }
 
     private fun review(dark: Boolean) {

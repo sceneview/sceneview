@@ -70,7 +70,6 @@ internal fun <P> MeasureObjectCard(
 ) {
     val strings = io.github.sceneview.demo.common.demoStrings()
     val locale = strings.locale
-    val imperial = units == MeasureUnitSystem.Imperial
     var editing by remember { mutableStateOf<ObjectDimension?>(null) }
     val maxCardHeight = if (measure.stage == ObjectMeasureStage.Review) 280.dp else
         (LocalConfiguration.current.screenHeightDp / 2 - 120).coerceIn(96, 280).dp
@@ -145,36 +144,57 @@ internal fun <P> MeasureObjectCard(
         }
     }
     editing?.let { axis ->
-        val original = measure.dimension(axis).value
-        val initial = remember(axis, units, locale) {
-            original?.let { objectLength(it, units, locale).substringBeforeLast(' ') }.orEmpty()
+        val editor = remember(axis, units, locale) {
+            ObjectMeasureEditor(measure.dimension(axis).value, units, locale)
         }
-        var input by remember(axis, units, locale) { mutableStateOf(initial) }
-        // Undoing a keystroke must preserve both the exact millimetres and their provenance.
-        val edited = input != initial
-        val parsed = if (edited) objectInputMillimeters(input, units) else original?.millimeters
-        val inputError = objectMeasureInputError(parsed, edited)
         AlertDialog(
             onDismissRequest = { editing = null },
             title = { Text(axis.label(strings)) },
-            text = {
-                OutlinedTextField(
-                    value = input, onValueChange = { input = it }, singleLine = true,
-                    label = { Text(stringResource(if (imperial) R.string.object_inches else R.string.ui_millimeters)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    isError = inputError,
-                    supportingText = {
-                        if (inputError) Text(stringResource(R.string.ui_enter_a_number_above_0))
-                        else if (edited) Text(stringResource(R.string.ui_saved_as_manual))
-                    },
+            text = { editor.Field() },
+            confirmButton = {
+                editor.SaveButton(
+                    onCorrect = { onChange(measure.correct(axis, it)) },
+                    onDismiss = { editing = null },
                 )
             },
-            confirmButton = { TextButton(enabled = parsed != null, onClick = {
-                if (edited) parsed?.let { onChange(measure.correct(axis, it)) }
-                editing = null
-            }) { Text(stringResource(R.string.scan_result_rename_save)) } },
             dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.hd_pack_dialog_cancel)) } },
         )
+    }
+}
+
+/** One edit session. Returning to the initial text preserves the exact value and its provenance. */
+internal class ObjectMeasureEditor(
+    private val original: ObjectMeasureValue?,
+    private val units: MeasureUnitSystem,
+    locale: Locale,
+) {
+    private val initial = original?.let { objectLength(it, units, locale).substringBeforeLast(' ') }.orEmpty()
+    private var input by mutableStateOf(initial)
+    private val edited get() = input != initial
+    private val parsed get() = if (edited) objectInputMillimeters(input, units) else original?.millimeters
+
+    @Composable
+    fun Field() {
+        val inputError = objectMeasureInputError(parsed, edited)
+        val imperial = units == MeasureUnitSystem.Imperial
+        OutlinedTextField(
+            value = input, onValueChange = { input = it }, singleLine = true,
+            label = { Text(stringResource(if (imperial) R.string.object_inches else R.string.ui_millimeters)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            isError = inputError,
+            supportingText = {
+                if (inputError) Text(stringResource(R.string.ui_enter_a_number_above_0))
+                else if (edited) Text(stringResource(R.string.ui_saved_as_manual))
+            },
+        )
+    }
+
+    @Composable
+    fun SaveButton(onCorrect: (Double) -> Unit, onDismiss: () -> Unit) {
+        TextButton(enabled = parsed != null, onClick = {
+            if (edited) parsed?.let(onCorrect)
+            onDismiss()
+        }) { Text(stringResource(R.string.scan_result_rename_save)) }
     }
 }
 

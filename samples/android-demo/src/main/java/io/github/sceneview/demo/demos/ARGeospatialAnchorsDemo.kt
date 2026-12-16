@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos
 
 import java.util.Locale
+import io.github.sceneview.demo.demos.internal.geospatialAltitude
 import io.github.sceneview.demo.demos.internal.geospatialDistance
 import io.github.sceneview.demo.demos.internal.geospatialReading
 import io.github.sceneview.demo.common.demoStrings
@@ -553,11 +554,10 @@ private fun GeospatialSection(
             Text(
                 text = fix?.let {
                     val locale = sessionStrings.locale
-                    val altitude = geospatialDistance(it.altitude, locale)
                     stringResource(
                         R.string.geo_camera_fix,
                         String.format(Locale.ROOT, "%.6f, %.6f", it.latitude, it.longitude),
-                        if (it.altitude < 0) "−$altitude" else altitude,
+                        geospatialAltitude(it.altitude, locale),
                         geospatialDistance(it.horizontalAccuracyM, locale), it.yawAccuracyDeg,
                     )
                 } ?: stringResource(R.string.geo_camera_waiting),

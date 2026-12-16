@@ -37,11 +37,12 @@ class DemoReadoutsTest {
         assertEquals(0.8f, (french.spec.subject as SpatialObject.Box).sizeM.first(), 0.00001f)
     }
 
-    @Test fun familyPoolUsesTheSameUnitsForBothLengthsAreaAndVolume() {
+    @Test fun poolsUseConsistentUnitsAndOmitTrailingMetricZeros() {
         val spec = PoolPreset.FAMILY.spec
         assertEquals("26 ft 3 in × 13 ft 1 in · 344 ft² · 1356 ft³", poolDimensions(spec, EnglishDemoStrings))
-        assertEquals("8 m × 4 m · 32.0 m² · 38.4 m³", poolDimensions(spec, BritishDemoStrings))
-        assertEquals("8 m × 4 m · 32,0 m² · 38,4 m³", poolDimensions(spec, FrenchDemoStrings))
+        assertEquals("8 m × 4 m · 32 m² · 38.4 m³", poolDimensions(spec, BritishDemoStrings))
+        assertEquals("8 m × 4 m · 32 m² · 38,4 m³", poolDimensions(spec, FrenchDemoStrings))
+        assertEquals("10 m × 5 m · 50 m² · 60 m³", poolDimensions(PoolPreset.LARGE.spec, FrenchDemoStrings))
     }
 
     @Test fun decimalCommasAndTheDisplayedMaximumAreValidInput() {

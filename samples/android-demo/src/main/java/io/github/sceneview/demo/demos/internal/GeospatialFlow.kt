@@ -458,14 +458,29 @@ fun accuracySegments(horizontalAccuracyM: Double?, yawAccuracyDeg: Double?): Int
 
 /** Quantize display-only state at the visible step so pose noise does not redraw the card. */
 internal fun geospatialReading(meters: Double, locale: Locale): Double {
+    if (!meters.isFinite()) return meters
     val step = when (MeasureUnitSystem.forLocale(locale)) {
         MeasureUnitSystem.Imperial -> METERS_PER_FOOT
         MeasureUnitSystem.Metric -> if (abs(meters) < 10.0) 0.1 else 1.0
     }
-    return Math.copySign(Math.round(abs(meters) / step) * step, meters)
+    val rounded = Math.round(abs(meters) / step) * step
+    return if (rounded == 0.0) 0.0 else Math.copySign(rounded, meters)
 }
 
-/** GPS readings are approximate. Direction and altitude signs belong to the surrounding text. */
+/** A signed [geospatialReading]. Unlike an accuracy radius, altitude can be exactly zero. */
+internal fun geospatialAltitude(reading: Double, locale: Locale): String {
+    if (!reading.isFinite()) return "—"
+    if (reading == 0.0) {
+        return when (MeasureUnitSystem.forLocale(locale)) {
+            MeasureUnitSystem.Imperial -> "0 ft"
+            MeasureUnitSystem.Metric -> "0 m"
+        }
+    }
+    val magnitude = geospatialDistance(reading, locale)
+    return if (reading < 0) "−$magnitude" else magnitude
+}
+
+/** GPS distances are approximate. Direction belongs to the surrounding text. */
 internal fun geospatialDistance(meters: Double, locale: Locale): String {
     if (!meters.isFinite()) return "—"
     val distance = abs(meters)

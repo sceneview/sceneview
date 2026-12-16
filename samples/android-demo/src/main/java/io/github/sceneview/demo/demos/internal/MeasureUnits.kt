@@ -2,6 +2,7 @@
 
 package io.github.sceneview.demo.demos.internal
 
+import java.math.RoundingMode
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -105,16 +106,27 @@ fun formatMeasureLength(
     }
 }
 
+// Prose keeps the tape's precision but omits trailing zeros.
+private fun metricQuantity(value: Float, locale: Locale, fixedDecimals: Boolean): String {
+    val decimals = if (value < AREA_DECIMAL_LIMIT) 2 else 1
+    return NumberFormat.getNumberInstance(locale).apply {
+        isGroupingUsed = false
+        minimumFractionDigits = if (fixedDecimals) decimals else 0
+        maximumFractionDigits = decimals
+        roundingMode = RoundingMode.HALF_UP
+    }.format(value)
+}
+
 /** An area: "3.24 m²" / "12.5 m²", or "35 ft²" / "4.2 ft²" — two significant decimals at most. */
-fun formatMeasureArea(squareMeters: Float, system: MeasureUnitSystem, locale: Locale): String {
+fun formatMeasureArea(
+    squareMeters: Float,
+    system: MeasureUnitSystem,
+    locale: Locale,
+    fixedDecimals: Boolean = true,
+): String {
     val safe = squareMeters.coerceAtLeast(0f)
     return when (system) {
-        MeasureUnitSystem.Metric ->
-            if (safe < AREA_DECIMAL_LIMIT) {
-                String.format(locale, "%.2f m²", safe)
-            } else {
-                String.format(locale, "%.1f m²", safe)
-            }
+        MeasureUnitSystem.Metric -> "${metricQuantity(safe, locale, fixedDecimals)} m²"
         MeasureUnitSystem.Imperial -> {
             val squareFeet = safe * SQUARE_FEET_PER_SQUARE_METER
             if (squareFeet < AREA_DECIMAL_LIMIT) {
@@ -127,15 +139,15 @@ fun formatMeasureArea(squareMeters: Float, system: MeasureUnitSystem, locale: Lo
 }
 
 /** A volume: "4.50 m³" / "30.0 m³", or "8.5 ft³" / "1059 ft³" — like [formatMeasureArea]. */
-fun formatMeasureVolume(cubicMeters: Float, system: MeasureUnitSystem, locale: Locale): String {
+fun formatMeasureVolume(
+    cubicMeters: Float,
+    system: MeasureUnitSystem,
+    locale: Locale,
+    fixedDecimals: Boolean = true,
+): String {
     val safe = cubicMeters.coerceAtLeast(0f)
     return when (system) {
-        MeasureUnitSystem.Metric ->
-            if (safe < AREA_DECIMAL_LIMIT) {
-                String.format(locale, "%.2f m³", safe)
-            } else {
-                String.format(locale, "%.1f m³", safe)
-            }
+        MeasureUnitSystem.Metric -> "${metricQuantity(safe, locale, fixedDecimals)} m³"
         MeasureUnitSystem.Imperial -> {
             val cubicFeet = safe * CUBIC_FEET_PER_CUBIC_METER
             if (cubicFeet < AREA_DECIMAL_LIMIT) {

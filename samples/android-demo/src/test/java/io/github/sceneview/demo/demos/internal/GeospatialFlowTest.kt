@@ -333,6 +333,21 @@ class GeospatialFlowTest {
         assertEquals("31 ft", geospatialDistance(geospatialReading(-9.4, us), us))
     }
 
+    @Test
+    fun `altitude preserves zero and the sign of the displayed reading`() {
+        val uk = BritishDemoStrings.locale
+        val us = EnglishDemoStrings.locale
+        val fr = FrenchDemoStrings.locale
+        assertEquals("0 m", geospatialAltitude(geospatialReading(0.0, uk), uk))
+        assertEquals("0 ft", geospatialAltitude(geospatialReading(0.0, us), us))
+        assertEquals("0 m", geospatialAltitude(geospatialReading(-0.04, uk), uk))
+        assertEquals("0 ft", geospatialAltitude(geospatialReading(-0.15, us), us))
+        assertEquals("−0,1 m", geospatialAltitude(geospatialReading(-0.06, fr), fr))
+        assertEquals("−1 ft", geospatialAltitude(geospatialReading(-0.16, us), us))
+        assertEquals("12 m", geospatialAltitude(geospatialReading(12.4, uk), uk))
+        assertEquals("—", geospatialAltitude(geospatialReading(Double.NaN, uk), uk))
+    }
+
     // ── Primary action ────────────────────────────────────────────────────────────────
 
     @Test
