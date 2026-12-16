@@ -32,7 +32,9 @@ This release has three breaking changes.
 SceneView now declares `dev.romainguy:kotlin-math` 1.6.0, Compose BOM 2026.06.01
 and `androidx.core:core-ktx` 1.18.0. If your app relied on SceneView to supply
 kotlin-math 1.7+, Compose 1.12 or Core 1.19, declare the versions you use in
-your app's `dependencies` block. Keep `compileSdk` at 37 or higher for Filament.
+your app's `dependencies` block. SceneView's own floor is lower, but the Filament release it uses
+(1.76 and later) still sets the app's: `compileSdk` 37 or higher, Kotlin 2.3 or later, and JVM target 21,
+because Filament's inline math compiles to JVM 21 bytecode.
 
 ### AR camera colours and custom colour grading ([#5435](https://github.com/sceneview/sceneview/pull/5435))
 
