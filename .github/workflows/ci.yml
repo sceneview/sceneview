@@ -1467,6 +1467,12 @@ jobs:
 
       - uses: ./.github/actions/setup-gradle
 
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'sceneview-core/build.gradle.kts', 'sceneview-compose/build.gradle.kts') }}
+
       - name: Compile KMP core (iOS Kotlin/Native targets)
         run: |
           ./gradlew \
@@ -1552,6 +1558,14 @@ jobs:
           exit 1
 
       - uses: ./.github/actions/setup-gradle
+
+      # The self-hosted Mac keeps its own ~/.konan across runs (#3469).
+      - name: Cache Kotlin/Native toolchain
+        if: runner.environment != 'self-hosted'
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'sceneview-core/build.gradle.kts', 'sceneview-compose/build.gradle.kts') }}
 
       # -Xmx8g, overriding the -Xmx3g in gradle.properties. NOT a precaution:
       # `linkDebugTestIosSimulatorArm64` OOM-killed the Gradle daemon twice at
