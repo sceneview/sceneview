@@ -51,10 +51,9 @@ import io.github.sceneview.ar.light.LightEstimator
  *
  * @property occlusion Enable depth occlusion. Maps to
  *   [ARCameraStream.isDepthOcclusionEnabled]. Requires the ARCore [Config]'s
- *   depth mode to be either [Config.DepthMode.AUTOMATIC] or
- *   [Config.DepthMode.RAW_DEPTH_ONLY]; otherwise the camera stream falls back
- *   to the flat (non-depth) material. SceneView does NOT auto-enable the depth
- *   `Config.DepthMode` — set that in your `sessionConfiguration` block.
+ *   depth mode to be explicitly set to [Config.DepthMode.AUTOMATIC] or
+ *   [Config.DepthMode.RAW_DEPTH_ONLY] via `depthMode` or `sessionConfiguration`.
+ *   Implicit plane depth never occludes models, even with [Full] or the default constructor.
  *
  * @property lighting Enable AR light estimation. Maps to
  *   [LightEstimator.isEnabled]. Works in tandem with the ARCore [Config]'s
@@ -72,7 +71,7 @@ import io.github.sceneview.ar.light.LightEstimator
  *   `planeRenderer` by AND (see "Plane visibility" above): `false` hides planes whatever
  *   `planeRenderer` says; `true` (the default) leaves the decision to `planeRenderer`.
  *   Plane `Trackable`s are still detected and surfaced via `frame.getUpdatedPlanes()`
- *   for hit-tests even when planes are hidden. Only the visual overlay is toggled.
+ *   for hit-tests even when planes are hidden. Hiding the overlay releases its implicit depth request.
  */
 data class SceneUnderstanding(
     val occlusion: Boolean = true,
@@ -128,3 +127,14 @@ internal fun resolvePlaneVisibility(
     planeRenderer: Boolean,
     sceneUnderstanding: SceneUnderstanding?,
 ): Boolean = planeRenderer && (sceneUnderstanding?.planeVisualization ?: true)
+
+/**
+ * Only an explicit grouped setting may overwrite the app's model-occlusion flag. In particular,
+ * enabling ARCore depth for plane marks must not write anything to the camera stream (#5327).
+ */
+internal inline fun applyModelDepthOcclusion(
+    sceneUnderstanding: SceneUnderstanding?,
+    apply: (Boolean) -> Unit,
+) {
+    sceneUnderstanding?.let { apply(it.occlusion) }
+}

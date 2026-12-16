@@ -191,7 +191,11 @@ fun TapToPlaceArSession(
         failureReason = state.trackingFailureReason,
         onSilent = funnel::motionSensorSilent,
     )
-    SideEffect { state.motionSensorSilent = motionSensorSilent }
+    SideEffect {
+        state.motionSensorSilent = motionSensorSilent
+        // A low estimated light can project long shadows across entire planes.
+        state.controller.showsContactShadow = true
+    }
     // #4510: a resumed session that delivers no frame has no callback to say so — ask on a timer.
     // The timer follows the lifecycle the session itself resumes and pauses on: in the background
     // it does not run, so time spent there is never counted as a session delivering no frame.

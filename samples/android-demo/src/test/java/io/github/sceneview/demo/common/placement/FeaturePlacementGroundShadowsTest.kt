@@ -31,10 +31,7 @@ class FeaturePlacementGroundShadowsTest {
         ).readText()
         assertTrue(source.contains("groundShadows = false"))
         assertFalse(source.contains("ShadowReceiverPlane("))
-        assertFalse(
-            "The car keeps the soft contact shadow that grounds it",
-            source.contains("showsContactShadow = false"),
-        )
+        assertTrue(source.contains("state.showsContactShadow = true"))
     }
 
     @Test
@@ -50,7 +47,7 @@ class FeaturePlacementGroundShadowsTest {
         // AutoPlacementScene mounts plane-wide catchers unless told not to (#5262).
         assertTrue(source.contains("groundShadows = false"))
         assertFalse(source.contains("ShadowReceiverPlane("))
-        assertFalse(source.contains("showsContactShadow = false"))
+        assertTrue(source.contains("state.controller.showsContactShadow = true"))
     }
 
     @Test
@@ -59,7 +56,7 @@ class FeaturePlacementGroundShadowsTest {
         listOf("ARCloudAnchorDemo.kt").forEach { file ->
             val source = File("src/main/java/io/github/sceneview/demo/demos/$file").readText()
             assertTrue(file, source.contains("groundShadows = false"))
-            assertFalse(file, source.contains("showsContactShadow = false"))
+            assertTrue(file, source.contains("showsContactShadow = true"))
         }
     }
 

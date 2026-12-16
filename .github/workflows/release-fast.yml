@@ -168,6 +168,11 @@ jobs:
           echo "$OUT" | grep -q "Errors (MISMATCH): 0" \
             || { echo "::error::residual version mismatches — sync-versions coverage regressed"; exit 1; }
 
+      # The release tag will point to the merged bump. Read the immutable
+      # SDK inputs from the checkout and supply the version being staged.
+      - name: Refresh Android Kotlin signatures
+        run: node tools/api-surface/generate.mjs --ref HEAD --version "$RELEASE_VERSION"
+
       - name: Collate changelog
         run: bash .claude/scripts/collate-changelog.sh "$RELEASE_VERSION"
 

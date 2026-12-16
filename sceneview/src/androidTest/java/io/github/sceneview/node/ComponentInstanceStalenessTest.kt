@@ -7,17 +7,24 @@ import com.google.android.filament.EntityManager
 import com.google.android.filament.Filament
 import com.google.android.filament.LightManager
 import com.google.android.filament.RenderableManager
+import com.google.android.filament.Skybox
 import com.google.android.filament.gltfio.Gltfio
 import com.google.android.filament.utils.Utils
 import io.github.sceneview.createEglContext
 import io.github.sceneview.createEngine
+import io.github.sceneview.environment.IBLPrefilter
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.renderableGeneration
 import io.github.sceneview.safeDestroy
+import io.github.sceneview.safeDestroyCamera
 import io.github.sceneview.safeDestroyEntity
 import io.github.sceneview.safeDestroyLight
 import io.github.sceneview.safeDestroyRenderable
+import io.github.sceneview.safeDestroySkybox
+import io.github.sceneview.transformGeneration
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -163,6 +170,57 @@ class ComponentInstanceStalenessTest {
 
             underTest.destroy()
             rawEntities.forEach { runCatching { engine.safeDestroyEntity(it) } }
+        }
+    }
+
+    private fun assertTransformMoves(removeOlder: () -> Unit) {
+        val node = Node(engine)
+        try {
+            val before = node.transformInstance
+            val generation = engine.transformGeneration()
+            removeOlder()
+            assertEquals(generation + 1, engine.transformGeneration())
+            val actual = engine.transformManager.getInstance(node.entity)
+            assertNotEquals(0, actual)
+            assertNotEquals(before, actual)
+            assertEquals(actual, node.transformInstance)
+        } finally {
+            node.destroy()
+        }
+    }
+
+    @Test
+    fun cameraRemoval_invalidatesOnlyAnOwnedTransform() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val entity = EntityManager.get().create()
+            val camera = engine.createCamera(entity)
+            assertTransformMoves {
+                val generation = engine.renderableGeneration()
+                engine.safeDestroyCamera(camera).getOrThrow()
+                assertEquals(generation, engine.renderableGeneration())
+            }
+            EntityManager.get().destroy(entity)
+
+            val owner = Node(engine)
+            val transform = owner.transformInstance
+            val borrowed = engine.createCamera(owner.entity)
+            val generation = engine.transformGeneration()
+            engine.safeDestroyCamera(borrowed).getOrThrow()
+            assertEquals(generation, engine.transformGeneration())
+            assertEquals(transform, engine.transformManager.getInstance(owner.entity))
+            owner.destroy()
+        }
+    }
+
+    @Test
+    fun transformInstance_survivesEnvironmentTeardown() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val skybox = Skybox.Builder().build(engine)
+            assertTransformMoves { engine.safeDestroySkybox(skybox).getOrThrow() }
+
+            val prefilter = IBLPrefilter(engine)
+            prefilter.context
+            assertTransformMoves { prefilter.destroy() }
         }
     }
 

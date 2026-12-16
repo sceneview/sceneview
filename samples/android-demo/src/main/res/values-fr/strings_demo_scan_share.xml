@@ -10,5 +10,5 @@
     <string name="scan_share_file_size_unknown">Inconnu</string>
     <string name="scan_share_preparing">Préparation du fichier…</string>
     <string name="scan_share_failed">Impossible de préparer le fichier. Fermez puis réessayez.</string>
-    <string name="scan_no_photos">Cette numérisation ne contient aucune photo.</string>
+    <string name="scan_no_photos">Ce scan ne contient aucune photo.</string>
 </resources>
