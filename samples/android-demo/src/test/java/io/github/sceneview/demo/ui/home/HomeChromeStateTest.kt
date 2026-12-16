@@ -28,14 +28,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.common.DemoSheetDefaults
+import io.github.sceneview.demo.demos.BUNDLED_VIEWER_MODELS
+import io.github.sceneview.demo.ui.viewer.ModelPickerSheet
 import io.github.sceneview.demo.ui.viewer.ViewerModalBottomSheet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -88,6 +92,78 @@ class HomeChromeStateTest {
             requested = false
         }
         rule.runOnIdle { assertTrue(controlsVisible) }
+    }
+
+    @Test
+    fun pickingCarStartsTheSwapAndSlidesModelsDownBeforeRemoval() {
+        val watch = BUNDLED_VIEWER_MODELS.first()
+        val car = BUNDLED_VIEWER_MODELS.single { it.assetName == "khronos_car_concept" }
+        var selected by mutableStateOf(watch)
+        rule.setContent {
+            CompositionLocalProvider(LocalHomeChromeState provides chrome) {
+                PublishHomeViewerSheet(requested)
+                if (requested) ModelPickerSheet(
+                    models = listOf(watch, car),
+                    selectedKey = selected.key,
+                    currentScene = null,
+                    scenes = emptyList(),
+                    onSelect = { selected = it },
+                    onScene = { error("Home has no scenes") },
+                    onDismiss = { requested = false },
+                )
+            }
+        }
+        val window = rule.onNode(isDialog()).fetchSemanticsNode().size
+        val motion = checkNotNull(chrome.viewerSheet)
+        rule.runOnIdle {
+            chrome.onWindowSizeChanged(window, railVisible = true)
+            chrome.railAndTabsPx = motion.size.height / 4
+            assertTrue(chrome.holdSceneHeight)
+            assertFalse(controlsVisible)
+        }
+
+        val card = rule.onNodeWithText(car.displayName)
+        val openTop = card.getUnclippedBoundsInRoot().top
+        var previousTop = openTop
+        var movingFrames = 0
+        var releasedWhileRequested = false
+        rule.mainClock.autoAdvance = false
+        card.performTouchInput { click() }
+        // Bound a stalled dismissal, but let the sheet's position determine when the rail clears.
+        for (frame in 1..120) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+            if (!requested) break
+
+            val top = card.getUnclippedBoundsInRoot().top
+            assertTrue("Models moved up on frame $frame", top >= previousTop)
+            if (top > previousTop) {
+                assertEquals(car, selected)
+                assertTrue("Controls must return during dismissal", controlsVisible)
+                movingFrames++
+            }
+            previousTop = top
+
+            // The picker starts fully expanded. Each pixel of travel hides one pixel of the sheet.
+            val travelPx = with(rule.density) { (top - openTop).toPx() }
+            val coversRail = motion.size.height - travelPx >= chrome.railAndTabsPx
+            assertEquals("Rail coverage on frame $frame", coversRail, chrome.holdSceneHeight)
+            if (!coversRail) releasedWhileRequested = true
+        }
+        assertTrue("Models must slide down over at least three frames", movingFrames >= 3)
+        assertTrue("Scene height must release before dismissal", releasedWhileRequested)
+        assertFalse("Models never dismissed", requested)
+        // The last frame can dispose the dialog. Its motion still exposes the final offset.
+        assertFalse(
+            "The Models sheet was dismissed with at least one pixel still visible",
+            motion.coversRail(window, railAndTabsPx = 1, peekFraction = 0.5f),
+        )
+
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        rule.onNode(isDialog()).assertDoesNotExist()
+        assertFalse(chrome.holdSceneHeight)
+        assertTrue(controlsVisible)
     }
 
     @Test
