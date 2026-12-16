@@ -160,6 +160,7 @@
 <div class="hero-install-dock" data-hero-install>
 <div class="hero-install-tabs" role="tablist" aria-label="Install target">
 <button type="button" role="tab" id="ht-android" aria-controls="hp-android" aria-selected="true" data-label="Android" data-href="/docs/quickstart/">Android</button>
+<button type="button" role="tab" id="ht-android-ar" aria-controls="hp-android-ar" aria-selected="false" tabindex="-1" data-label="Android AR" data-href="/docs/quickstart/">Android AR</button>
 <button type="button" role="tab" id="ht-web" aria-controls="hp-web" aria-selected="false" tabindex="-1" data-label="Web" data-href="/docs/quickstart-web/">Web</button>
 <button type="button" role="tab" id="ht-desktop" aria-controls="hp-desktop" aria-selected="false" tabindex="-1" data-label="Desktop" data-href="/docs/compose-multiplatform/">Desktop</button>
 <a class="hero-install-qs" href="/docs/quickstart/" data-hero-quickstart><span data-hero-quickstart-label>Android quickstart</span>&nbsp;→</a>
@@ -167,6 +168,10 @@
 <div class="hero-install-panel" role="tabpanel" id="hp-android" aria-labelledby="ht-android">
 <code data-version-text>implementation(<wbr>"io.github.<wbr>sceneview:<wbr>sceneview:<wbr><span>{{SCENEVIEW_VERSION}}")</span></code>
 <button class="hero-copy-btn" type="button" data-copy-text='implementation("io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}")'>Copy</button>
+</div>
+<div class="hero-install-panel" role="tabpanel" id="hp-android-ar" aria-labelledby="ht-android-ar" hidden>
+<code data-version-text>implementation(<wbr>"io.github.<wbr>sceneview:<wbr>arsceneview:<wbr><span>{{SCENEVIEW_VERSION}}")</span></code>
+<button class="hero-copy-btn" type="button" data-copy-text='implementation("io.github.sceneview:arsceneview:{{SCENEVIEW_VERSION}}")'>Copy</button>
 </div>
 <div class="hero-install-panel" role="tabpanel" id="hp-web" aria-labelledby="ht-web" hidden>
 <code data-version-text>&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt; &lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;</code>
@@ -182,8 +187,17 @@
 
 <div class="hero-stage-shell" id="hero-stage-shell" data-stage-mode="circuit">
 <div class="hero-relight-code">
-<div class="hero-relight-code-bar"><span>Jetpack Compose</span><button class="hero-copy-btn" type="button" data-copy-text="val engine = rememberEngine()&#10;val modelLoader = rememberModelLoader(engine)&#10;val environmentLoader = rememberEnvironmentLoader(engine)&#10;&#10;SceneView(&#10;    engine = engine,&#10;    modelLoader = modelLoader,&#10;    environmentLoader = environmentLoader,&#10;    environment = rememberEnvironment(environmentLoader) {&#10;        environmentLoader.createHDREnvironment(&quot;sky_2k.hdr&quot;)&#10;            ?: createEnvironment(environmentLoader)&#10;    },&#10;    mainLightNode = rememberMainLightNode(engine) {&#10;        intensity = 100_000f&#10;    }&#10;) {&#10;    rememberModelInstance(modelLoader, &quot;circuit.glb&quot;)&#10;        ?.let { ModelNode(it, scaleToUnits = 1f) }&#10;}">Copy</button></div>
-<pre tabindex="0"><code><span class="k">val</span> engine = <span class="f">rememberEngine</span>()
+<div class="hero-relight-code-bar"><span>Jetpack Compose · SceneView {{SCENEVIEW_VERSION}}</span><button class="hero-copy-btn" type="button" data-copy-text="import io.github.sceneview.SceneView&#10;import io.github.sceneview.createEnvironment&#10;import io.github.sceneview.rememberEngine&#10;import io.github.sceneview.rememberEnvironment&#10;import io.github.sceneview.rememberEnvironmentLoader&#10;import io.github.sceneview.rememberMainLightNode&#10;import io.github.sceneview.rememberModelInstance&#10;import io.github.sceneview.rememberModelLoader&#10;&#10;val engine = rememberEngine()&#10;val modelLoader = rememberModelLoader(engine)&#10;val environmentLoader = rememberEnvironmentLoader(engine)&#10;&#10;SceneView(&#10;    engine = engine,&#10;    modelLoader = modelLoader,&#10;    environmentLoader = environmentLoader,&#10;    environment = rememberEnvironment(environmentLoader) {&#10;        environmentLoader.createHDREnvironment(&quot;sky_2k.hdr&quot;)&#10;            ?: createEnvironment(environmentLoader)&#10;    },&#10;    mainLightNode = rememberMainLightNode(engine) {&#10;        intensity = 100_000f&#10;    }&#10;) {&#10;    rememberModelInstance(modelLoader, &quot;circuit.glb&quot;)&#10;        ?.let { ModelNode(it, scaleToUnits = 1f) }&#10;}">Copy</button></div>
+<pre tabindex="0"><code><span class="k">import</span> io.github.sceneview.SceneView
+<span class="k">import</span> io.github.sceneview.createEnvironment
+<span class="k">import</span> io.github.sceneview.rememberEngine
+<span class="k">import</span> io.github.sceneview.rememberEnvironment
+<span class="k">import</span> io.github.sceneview.rememberEnvironmentLoader
+<span class="k">import</span> io.github.sceneview.rememberMainLightNode
+<span class="k">import</span> io.github.sceneview.rememberModelInstance
+<span class="k">import</span> io.github.sceneview.rememberModelLoader
+
+<span class="k">val</span> engine = <span class="f">rememberEngine</span>()
 <span class="k">val</span> modelLoader = <span class="f">rememberModelLoader</span>(engine)
 <span class="k">val</span> environmentLoader = <span class="f">rememberEnvironmentLoader</span>(engine)
 
@@ -232,7 +246,13 @@
 <button type="button" data-copy>Copy code</button>
 </div>
 <div role="tabpanel" id="cp-compose" aria-labelledby="ct-compose">
-<pre tabindex="0"><code id="home-scene-code">SceneView(modifier = Modifier.fillMaxSize()) {
+<pre tabindex="0"><code id="home-scene-code">import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberModelInstance
+
+SceneView(modifier = Modifier.fillMaxSize()) {
     // engine and modelLoader come
     // from the SceneView scope
     rememberModelInstance(
@@ -337,18 +357,18 @@
 </div>
 <div class="bento-grid">
 <article class="card bento-card">
-<a class="bento-card__link" href="/open/?demo=cosmos">
-<img class="app-shot" src="/assets/demos/android-cosmos.webp" width="800" height="450" loading="lazy" alt="The spiral galaxy of the Cosmos demo, captured in the SceneView demo app on Android">
+<a class="bento-card__link" href="/open/?demo=ar-image">
+<img class="app-shot" src="/assets/demos/app/ar-image.webp" width="800" height="640" loading="lazy" alt="Butterflies lifting off a printed photo card: an illustration of the Bring a picture to life demo on Android">
 <div class="bento-card__body">
-<span class="bento-tag">Android app · Procedural</span>
-<h3>Cosmos: a 60,000-star galaxy in code</h3>
-<p>The Cosmos demo builds its galaxy in Kotlin, with no mesh asset. It opens in the SceneView demo app on an Android phone.</p>
+<span class="bento-tag">Android app · ARCore</span>
+<h3>Bring a picture to life</h3>
+<p>Snap a poster or a book cover and butterflies fly out of it. It opens in the SceneView demo app on an Android phone.</p>
 </div>
 </a>
 </article>
 <article class="card bento-card">
 <a class="bento-card__link" href="/open/?demo=ar-placement">
-<img class="app-shot" src="/assets/demos/android-place-a-model.webp" width="800" height="450" loading="lazy" alt="A pair of sneakers placed on a wooden floor in the Place a model demo, captured in the SceneView demo app on Android">
+<img class="app-shot" src="/assets/demos/app/ar-placement.webp" width="800" height="640" loading="lazy" alt="A sneaker pair placed on the floor with its placement ring: an illustration of the Place a model demo on Android">
 <div class="bento-card__body">
 <span class="bento-tag">Android app · ARCore</span>
 <h3>Place a model in AR at real size</h3>
@@ -433,6 +453,7 @@
 <p>Check physically whether sofas, wardrobes, fridges, and TVs clear doorways, stair turns, elevators, and car trunks before moving day.</p>
 <div class="showcase-links">
 <a class="btn btn--primary" href="https://thomasgorisse.github.io/willitfit/">Check Fit</a>
+<a class="showcase-pill" href="https://thomasgorisse.github.io/willitfit/cars/">413 car trunk sizes</a>
 <a class="showcase-pill" href="https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit&amp;referrer=utm_source%3Dsceneview%26utm_medium%3Dwebsite%26utm_campaign%3Dbuilt_with">Google Play</a>
 </div>
 </div>
@@ -445,7 +466,7 @@
 <div class="showcase-v5-body">
 <span class="showcase-meta">Apache 2.0 · Sample Showcase</span>
 <h3>SceneView Demo app</h3>
-<p>Try 3D Scan, a 60,000-star Cosmos, Contact Shadows, Objects hide objects and Compose ViewNode directly on Android.</p>
+<p>Try 3D Scan, Face effects, Place a model, Objects hide objects and Compose ViewNode directly on Android.</p>
 <div class="showcase-links">
 <a class="btn btn--primary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">Google Play</a>
 <a class="showcase-pill" href="/showcase.html">More demos</a>
@@ -579,12 +600,23 @@
 </section>
 
 <!-- 10 · ANDROID DEMO & FUND SCENEVIEW -->
-<section class="section sdk-android" id="android-demo" aria-labelledby="android-demo-title">
+<section class="section sdk-android has-mosaic" id="android-demo" aria-labelledby="android-demo-title">
 <div>
 <h2 id="android-demo-title">Try 3D and AR on Android</h2>
 <p>Explore 3D models, lighting probes, depth occlusion, and room scanning in the open source SceneView Android demo.</p>
 <p class="note sdk-android-proof">Filament PBR · glTF 2.0 · Apache 2.0</p>
 <a class="play-badge" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo"><img src="/assets/brand/stores/google-play-badge-trimmed.png" width="180" height="54" loading="lazy" alt="Get the SceneView demo on Google Play"></a>
+</div>
+<div class="android-demo-mosaic">
+<ul class="android-demo-tiles">
+<li><a href="/open/?demo=ar-face"><img src="/assets/demos/app/ar-face.webp" width="800" height="640" loading="lazy" decoding="async" alt="A selfie wearing a cobalt and gold mask fitted to the face mesh: an illustration of the Face effects demo"><span>Face effects</span></a></li>
+<li><a href="/open/?demo=ar-rerun"><img src="/assets/demos/app/ar-rerun.webp" width="800" height="640" loading="lazy" decoding="async" alt="A living room, half photo, half the 3D mesh the scan rebuilds: an illustration of the 3D Scan demo"><span>3D Scan</span></a></li>
+<li><a href="/open/?demo=ar-depth-visualization"><img src="/assets/demos/app/ar-depth-visualization.webp" width="800" height="640" loading="lazy" decoding="async" alt="A living room tinted by distance, red near to blue far: an illustration of the Depth map demo"><span>Depth map</span></a></li>
+<li><a href="/open/?demo=ar-scene-semantics"><img src="/assets/demos/app/ar-scene-semantics.webp" width="800" height="640" loading="lazy" decoding="async" alt="A street split into sky, building, tree, road, sidewalk and person: an illustration of the Recognize outdoor surfaces demo"><span>Recognize outdoor surfaces</span></a></li>
+<li><a href="/open/?demo=camera-path"><img src="/assets/demos/app/camera-path.webp" width="800" height="640" loading="lazy" decoding="async" alt="A drone following a glowing camera path through a canyon: an illustration of the Camera paths demo"><span>Camera paths</span></a></li>
+<li><a href="/open/?demo=matter"><img src="/assets/demos/app/matter.webp" width="800" height="640" loading="lazy" decoding="async" alt="Lead shot pressed into a memory-foam block: an illustration of the Matter demo"><span>Matter</span></a></li>
+</ul>
+<p class="note">Illustrations of demos in the Android app · <a href="/demos/#android-app">Browse all demos →</a></p>
 </div>
 </section>
 

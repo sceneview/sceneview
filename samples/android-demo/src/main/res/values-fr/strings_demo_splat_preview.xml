@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="demo_splat_preview_title">Photographie 3D</string>
-    <string name="demo_splat_preview_subtitle">Explorez une capture photographique composée d\'éclaboussures gaussiennes</string>
+    <string name="demo_splat_preview_subtitle">Explorez une capture photographique composée de splats gaussiens</string>
     <string name="demo_splat_preview_loading">Ouverture du scan…</string>
     <string name="demo_splat_preview_intro">Quelqu\'un s\'est promené autour de cette souche d\'arbre en filmant avec un téléphone. Il n\'y a ni modèle ni texture ici - le scan est stocké sous forme de points colorés, et c\'est ce que vous regardez.</string>
     <string name="demo_splat_preview_points_label">Points tirés</string>

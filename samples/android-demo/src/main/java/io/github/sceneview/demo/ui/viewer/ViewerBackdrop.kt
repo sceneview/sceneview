@@ -90,7 +90,7 @@ object ViewerBackdrop {
     /** The linear colour to draw so that [color] is what the SDK's default tone mapper outputs. */
     fun linearBeforeToneMap(color: Color): FloatArray = linearBeforeNeutral(color)
 
-    /** Creates the backdrop skybox; the caller owns it and frees it with `engine.destroySkybox`. */
+    /** Creates the backdrop skybox; the caller owns it and frees it with `engine.safeDestroySkybox`. */
     fun create(engine: Engine, color: Color = SceneViewTokens.Stage.background): Skybox =
         linearBeforeToneMap(color).let { (r, g, b) -> Skybox.Builder().color(r, g, b, 1f).build(engine) }
 

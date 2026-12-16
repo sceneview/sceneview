@@ -95,6 +95,7 @@ import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberScene
 import io.github.sceneview.rememberView
+import io.github.sceneview.safeDestroySkybox
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
@@ -348,7 +349,7 @@ fun LightingDemo(onBack: () -> Unit) {
     // it or the fade ends on a band.
     val stageBackdrop = remember(engine) { StageFade.stageBackdrop(engine) }
     DisposableEffect(stageBackdrop) {
-        onDispose { engine.destroySkybox(stageBackdrop) }
+        onDispose { engine.safeDestroySkybox(stageBackdrop) }
     }
     // `copy` shares the loaded environment's Filament handles and is never itself destroyed —
     // `rememberResidentEnvironment` owns and releases `loadedEnvironment`. Hiding the sky is

@@ -31,6 +31,9 @@ import io.github.sceneview.demo.demos.internal.MeshyCaptureBand
  */
 internal object DeepLinkRouter {
 
+    /** Legacy AR-tab targets now select Samples with its AR filter; demo ids stay intact. */
+    fun isArTabTarget(rawId: String?): Boolean = rawId in setOf("ar", "ar-view", "ar_view")
+
     /** Public filming flag: only the Meshy Voyage route consumes it. */
     const val QUERY_PARAM_CAPTURE = "capture"
 

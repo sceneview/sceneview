@@ -258,12 +258,7 @@ android {
         ignoreTestSources = true
     }
     androidResources {
-        // The demo apps ship in en-US only: source strings live in `values/`
-        // and there are no translated `values-<locale>/` folders. This filter
-        // also drops the translations AndroidX / Material ship inside their
-        // own AARs, which would otherwise render system-provided strings
-        // ("Cancel", "Show more") in the device language on a non-English
-        // phone while every demo string stayed English.
+        // Keep the demo's English and French resources, including AndroidX and Material strings.
         localeFilters += ['en-rUS', 'fr']
 
         // `.filamat` and `.ktx` are already compressed payloads — re-zipping
@@ -273,6 +268,13 @@ android {
         // `.task` is the MediaPipe bundle (a ZIP that MediaPipe memory-maps at
         // runtime) — re-compressing it in the APK breaks `createFromOptions`.
         noCompress 'filamat', 'ktx', 'task'
+    }
+    // Install both languages with the base APK so a runtime locale change can resolve
+    // the new strings on its first composition, even if Google Play is offline.
+    bundle {
+        language {
+            enableSplit = false
+        }
     }
     packaging {
         resources {

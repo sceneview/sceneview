@@ -119,9 +119,12 @@ public class DemoImagePolicyTest {
             assertTrue("Use both supplied scene captures for " + id, table.contains(
                 "\"" + id + "\" to Preview.Image(R.drawable." + resource + "_light, R.drawable." + resource + "_dark)"));
         }
+        // These sessions cannot be replayed on the bench: their cards are generated
+        // pictures (2026-12-12), and DEMO_IMAGES.md must say so rather than pass them off as captures.
+        String inventory = Files.readString(MODULE.resolve("DEMO_IMAGES.md"));
         for (String id : List.of("ar-cloud-anchor", "ar-geospatial-anchors", "ar-image-stabilization")) {
-            assertTrue("A blocked session must not use a misleading capture: " + id,
-                table.contains("\"" + id + "\" to Preview.Missing("));
+            assertTrue("A blocked session's card must be declared as generated: " + id,
+                inventory.contains("| `" + id + "` | generated "));
         }
     }
 
@@ -178,7 +181,7 @@ public class DemoImagePolicyTest {
         String home = Files.readString(PACKAGE.resolve("ui/home/HomeScene.kt"));
         assertTrue(root.contains("HomeScene("));
         assertTrue(home.contains("ModelViewerDemo(onBack = {}, homeState = state, onSamples = onSamples, homeLifecycle = lifecycle)"));
-        assertTrue(root.contains("onSamples = { page = HomePage.Samples }"));
+        assertTrue(root.contains("onSamples = openSamples"));
         assertTrue(root.indexOf("NavigationBar(") < root.indexOf("rootTransition.AnimatedContent"));
         assertFalse(Files.readString(PACKAGE.resolve("MainActivity.kt")).contains("ProvideHomeHeroEngine"));
     }
@@ -242,7 +245,8 @@ public class DemoImagePolicyTest {
         assertTrue(viewport.contains("coordinates.size.width"));
         assertTrue(viewport.contains("coordinates.size.height"));
         String root = Files.readString(PACKAGE.resolve("ui/RootScreen.kt"));
-        assertTrue(root.contains("bottom = padding.calculateBottomPadding()"));
+        assertTrue("The shared viewport must read the tabs and rail height during measure",
+            root.contains(".padding(padding - PaddingValues(top = statusBand))"));
     }
 
     /** Optional source-file launch for this guard alone when Gradle cannot run. */

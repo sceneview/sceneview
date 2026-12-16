@@ -29,6 +29,7 @@
     <string name="viewer_lighting_show_environment">Afficher l\'environnement</string>
     <string name="viewer_lighting_reset">Réinitialiser l\'éclairage</string>
     <string name="viewer_dock_animate">Animer</string>
+    <string name="viewer_dock_recenter">Centrer</string>
     <string name="viewer_camera_distance">Distance de la caméra</string>
     <string name="viewer_spin_scene">Faire tourner la scène</string>
     <string name="viewer_animation_play">Lire</string>
