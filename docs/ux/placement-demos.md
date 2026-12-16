@@ -4,11 +4,16 @@ Depth occlusion, people occlusion, image stabilization, iOS recording and Androi
 local Cloud Anchor setup place the loaded subject automatically. Empty-space
 taps do not place anything. Reset arms a new placement without restarting the camera.
 
-On Android, AR Placement, image stabilization and local Cloud Anchor setup prefer
+On Android, AR Placement, Pool and image stabilization prefer
 a usable horizontal plane. After 600 ms of tracked search without one, they can
 show the subject on an estimated floor and refine its pose as ARCore resolves it.
-Depth and people occlusion always wait for a detected surface because real
-geometry can hide the entire subject at an estimated pose.
+Only AR Placement allows dragging beyond a detected floor polygon. An estimated
+floor has no polygon. Pool uses implicit depth for plane marks only, so the lawn
+does not hide the sunken pool.
+
+Depth and people occlusion wait for a detected surface because real geometry can
+hide the entire subject at an estimated pose. Cloud Anchors also requires a
+detected surface for hosting, even if an estimated pose has settled.
 
 Android feature sessions run on the SDK's `AutoPlacementScene` itself, through its
 ARCore hooks (`cameraStream`, `sessionConfiguration`, `onSessionCreated`,

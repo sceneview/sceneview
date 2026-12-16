@@ -22,7 +22,7 @@ import org.junit.Test
  *    component overwrites the Filament camera underneath the cache.
  *
  * No ARCore `Camera` / Filament JNI is touched — the predicate is pure Kotlin, matching the
- * extract-and-pin pattern used by `buildPointCloudPositions` and `computePointCloudAabb`.
+ * extract-and-pin pattern used by `buildPointCloudPositions` and `computeAabb`.
  */
 class ARCameraProjectionCacheTest {
 

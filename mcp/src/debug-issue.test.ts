@@ -93,6 +93,8 @@ describe("getDebugGuide", () => {
   it("returns guide for ios", () => {
     const result = getDebugGuide("ios");
     expect(result).toContain("USDZ");
+    expect(result).toContain("SceneViewSwift 4.65.0");
+    expect(result).toContain("UnsupportedModelExtensionError");
     expect(result).toContain("try await");
     expect(result).toContain("SPM");
   });

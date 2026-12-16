@@ -11,5 +11,5 @@
     <string name="camera_gestures_control_inertia_hint">Après un mouvement rapide, la caméra continue de tourner lorsque vous relâchez le doigt.</string>
     <string name="camera_gestures_focus_scene">Scène entière</string>
     <string name="camera_gestures_hud_moving">Déplacement de %1$s</string>
-    <string name="camera_gestures_hud_pose">%1$d° az · %2$d° el · %3$s m</string>
+    <string name="camera_gestures_hud_pose">%1$4d° az · %2$3d° el · %3$s</string>
 </resources>

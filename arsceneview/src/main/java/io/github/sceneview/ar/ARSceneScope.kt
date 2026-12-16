@@ -128,6 +128,18 @@ class ARSceneScope internal constructor(
     nodeRemover = nodeRemover
 ) {
 
+    private val rootNodes = _nodes
+
+    // A drag replaces the original ARCore anchor. Use the node's current pose, including
+    // while it moves and during instant-placement refinement, without retaining old anchors.
+    internal fun hasAnchorNear(target: Pose): Boolean {
+        for (index in rootNodes.indices) {
+            val node = rootNodes[index] as? AnchorNodeImpl ?: continue
+            if (reticleNearPlacement(target, node.pose) && node.isVisible) return true
+        }
+        return false
+    }
+
     /**
      * Registers a contact disc that keeps surface depth noise from cutting a placed object's
      * contact shadow, placement ring and feet. Use alongside custom placement in [ARSceneView];
@@ -855,7 +867,7 @@ class ARSceneScope internal constructor(
      * ```
      *
      * @param augmentedFace         The ARCore [AugmentedFace] to render.
-     * @param meshMaterialInstance  Optional material applied to the face mesh.
+     * @param meshMaterialInstance  Optional face material. Defaults to opaque unlit grey.
      * @param computeTangents       Whether to compute and upload per-vertex tangent
      *                              quaternions every frame. Required by PBR (lit) materials;
      *                              **set `false` when [meshMaterialInstance] is unlit**
@@ -1085,7 +1097,7 @@ class ARSceneScope internal constructor(
      *
      * ```kotlin
      * ARSceneView(
-     *     planeRenderer = false, // its own shadow receiver would stack with the catchers (#2657)
+     *     planeRenderer = true, // Marks can stay visible alongside a shadow catcher.
      *     onSessionCreated = { arSession = it },
      * ) {
      *     val planes by rememberDetectedPlanes(session = arSession)
@@ -1096,11 +1108,9 @@ class ARSceneScope internal constructor(
      * }
      * ```
      *
-     * **Never keep `ShadowReceiverPlane`s and `planeRenderer = true` live on the same plane** —
-     * the plane renderer attaches its own coplanar `shadowMultiplier` shadow receiver to every
-     * tracked plane, so stacking both z-fights and double-darkens the shadow (0.4 × 0.4 ≈
-     * near-black, #2657). Gate them mutually exclusively (grid while scanning, catchers after
-     * placement), or use [PlacementScene], which enforces the exclusion for you.
+     * [ARSceneView] draws marks without receiving shadows. Use one [ShadowReceiverPlane]
+     * per tracked plane, even while the marks are visible. [PlacementScene] already provides
+     * these when `groundShadows` is true. Duplicates can z-fight and darken shadows twice (#2657).
      *
      * Shadows require a shadow-casting directional light — `ARSceneView`'s default
      * `ENVIRONMENTAL_HDR` light estimation provides one.
@@ -1191,7 +1201,7 @@ class ARSceneScope internal constructor(
      *                                save the frame-rate cliff on low-end devices. The ordering
      *                                used here is ARCore's declaration order:
      *                                `NONE < BUILDING_LOD_1 < BUILDING_LOD_2`.
-     * @param meshMaterialInstance    Optional material applied to the geometry mesh.
+     * @param meshMaterialInstance    Optional mesh material. Defaults to opaque unlit grey.
      * @param onTrackingStateChanged  Callback when tracking state changes.
      * @param onUpdated               Callback invoked each frame while the geometry is updated.
      * @param apply                   Additional imperative configuration.
@@ -1267,7 +1277,7 @@ class ARSceneScope internal constructor(
      *                                is in this set are rendered. Defaults to all types.
      * @param minQuality              Filter — geometries whose quality ordinal is below this
      *                                value are skipped. Default [StreetscapeGeometry.Quality.NONE].
-     * @param meshMaterialInstance    Optional material applied to the geometry mesh.
+     * @param meshMaterialInstance    Optional mesh material. Defaults to opaque unlit grey.
      * @param onTrackingStateChanged  Callback when tracking state changes.
      * @param onUpdated               Callback invoked each frame while the geometry is updated.
      * @param onClassifiedFace        Invoked once per triangle face when the node is first built.
@@ -1481,9 +1491,8 @@ class ARSceneScope internal constructor(
      *                             Higher = coarser mesh, faster rebuild.
      * @param edgeThresholdMeters  Depth-jump threshold above which the spanning triangle is culled
      *                             (default 0.10 m).
-     * @param materialInstance     Optional material applied to the mesh. Defaults to Filament's
-     *                             basic material. A transparent shadow-receiver material is a
-     *                             common choice.
+     * @param materialInstance     Optional material applied to the mesh. Defaults to an opaque
+     *                             unlit grey surface. A transparent shadow receiver is a common choice.
      * @param onMeshRebuilt        Invoked on each rebuild with the freshly-computed
      *                             [DepthMeshSnapshot]. Use this to feed a downstream consumer
      *                             (physics collider, point-cloud exporter, debug overlay).
@@ -1579,8 +1588,8 @@ class ARSceneScope internal constructor(
      *                            default) rebuilds every tracked frame — the original behavior. A
      *                            positive value rate-limits the rebuild (and its per-frame
      *                            allocation), like [rememberDepthCollider] / [rememberDepthMesh].
-     * @param materialInstance    Optional material applied to the cloud. An unlit colored material
-     *                            from [MaterialLoader.createUnlitColorInstance] is the usual choice.
+     * @param materialInstance    Optional material for the points. Defaults to opaque unlit grey.
+     *                            Use [MaterialLoader.createUnlitColorInstance] for a custom colour.
      * @param onPointCloudUpdated Invoked on each update with the rendered point count — use it to
      *                            drive a tracking-quality indicator.
      */
@@ -1651,8 +1660,8 @@ class ARSceneScope internal constructor(
      * primitive as [rememberDepthMesh]): each rebuild's vertex/index buffers are converted to
      * world-space triangles once, then per-frame, per-body lookups are cheap point-vs-triangle
      * math. Edge-discontinuity culling is inherited from the mesh — the collider does not stretch
-     * "curtain" surfaces across depth jumps. The hidden mesh is **not rendered** (it carries no
-     * material instance and is filtered out of all layer masks); set [renderMesh] to `true` if
+     * "curtain" surfaces across depth jumps. The hidden mesh is **not rendered** because its
+     * layer mask is empty. Set [renderMesh] to `true` if
      * you also want a visible depth surface (e.g. for debugging or shadow-receiver overlays).
      *
      * Requires the session depth mode set to [com.google.ar.core.Config.DepthMode.AUTOMATIC] or

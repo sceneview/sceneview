@@ -245,7 +245,8 @@ public class DemoImagePolicyTest {
         assertTrue(viewport.contains("coordinates.size.width"));
         assertTrue(viewport.contains("coordinates.size.height"));
         String root = Files.readString(PACKAGE.resolve("ui/RootScreen.kt"));
-        assertTrue(root.contains("bottom = padding.calculateBottomPadding()"));
+        assertTrue("The shared viewport must read the tabs and rail height during measure",
+            root.contains(".padding(padding - PaddingValues(top = statusBand))"));
     }
 
     /** Optional source-file launch for this guard alone when Gradle cannot run. */

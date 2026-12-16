@@ -79,16 +79,9 @@ const TABS: { id: TabId; label: string; icon: string }[] = [
  * auto-plays a loaded model's animation clip, so any model that ships one
  * will animate without extra wiring.
  *
- * Each entry carries a source *per platform*, because the two renderers do not
- * read the same formats. Android (Filament) loads `.glb`, straight from an
- * `https://` URL. Apple (RealityKit) loads only `.usdz` / `.reality`, and the
- * bridge resolves `src` there as a **bundle resource name**, not a URL — so a
- * remote `.glb` fails twice over on iOS.
- *
- * Passing the GLB URL on both platforms is what left every iOS viewer in this
- * demo empty: each load threw, the bridge logged it and moved on, and no model
- * ever appeared — which also made `onTap` unmeasurable from here (#3086). Same
- * failure and same fix as the Flutter demo's viewer page (#3048).
+ * Android downloads the GLB from `src`. The iOS bridge passes the path to
+ * `ModelNode.load(_:)`, which looks for a bundle resource. Passing a URL
+ * here left the iOS viewer empty (#3086).
  *
  * `usdz` names a file bundled into `SceneViewRNDemo.app` (see
  * `ios/SceneViewRNDemo/Models/`, wired into the target's Resources build

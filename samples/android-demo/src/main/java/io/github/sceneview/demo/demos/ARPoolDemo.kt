@@ -1,5 +1,12 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.DemoStrings
+import io.github.sceneview.demo.common.demoStrings
+import io.github.sceneview.demo.demos.internal.formatMeasureVolume
+import io.github.sceneview.demo.demos.internal.formatMeasureArea
+import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
@@ -52,11 +59,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 import com.google.android.filament.Engine
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager.PrimitiveType
-import com.google.ar.core.Config
 import com.google.ar.core.TrackingFailureReason
 import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.NodeScope
@@ -146,8 +151,8 @@ internal const val POOL_PREVIEW_QA_STATE = "pool_preview"
  * 3. The coping covers the seam, and the hull casts shadows: the ground shades the inside
  *    of the pool the way real ground would.
  *
- * Depth occlusion stays **off** on purpose: ARCore's depth is the surface of the lawn, which
- * is in front of everything dug under it, so it would erase the pool.
+ * Only the plane marks use implicit depth. Occluding the pool with ARCore depth would
+ * erase everything dug under the lawn.
  *
  * Real size is locked with `AutoPlacementState.allowsScaling = false`: drag and twist move
  * and turn the pool, pinch and double-tap never resize it. Placement, coaching and recovery
@@ -292,13 +297,7 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
     }
     val placed = preview || state.phase == PlacementPhase.PLACED || state.phase == PlacementPhase.ADJUSTING
     val hasPool = preview || state.hasPlacement
-    val dimensions = stringResource(
-        R.string.ar_pool_dimensions,
-        spec.length.toInt(),
-        spec.width.toInt(),
-        spec.surfaceAreaM2.roundToInt(),
-        spec.waterVolumeM3.roundToInt(),
-    )
+    val dimensions = poolDimensions(spec, demoStrings())
     val header = when {
         qaState == POOL_MINIATURE_QA_STATE -> stringResource(R.string.ar_pool_dimensions_miniature, dimensions)
         !preview && choices.scaleMode == PoolScaleMode.TABLETOP ->
@@ -389,9 +388,6 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
             state = state, engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
             modifier = Modifier.fillMaxSize(), cameraStream = stream, playbackDataset = playback,
             lifecycle = rememberHostLifecycle(),
-            sessionConfiguration = { _, config ->
-                config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-            },
             onSessionResumed = {
                 cameraFailed = false
                 startupTimedOut = false
@@ -545,9 +541,24 @@ private fun PoolAdjustment(
     }
 }
 
+internal fun poolDimensions(spec: PoolSpec, strings: DemoStrings): String {
+    val locale = strings.locale
+    val units = MeasureUnitSystem.forLocale(locale)
+    return strings.get(
+        R.string.ar_pool_dimensions,
+        formatMeasureLength(spec.length, locale),
+        formatMeasureLength(spec.width, locale),
+        formatMeasureArea(spec.surfaceAreaM2, units, locale, fixedDecimals = false),
+        formatMeasureVolume(spec.waterVolumeM3, units, locale, fixedDecimals = false),
+    )
+}
+
 @Composable
-private fun presetLabel(preset: PoolPreset): String =
-    stringResource(R.string.ar_pool_size_option, preset.length.toInt(), preset.width.toInt())
+private fun presetLabel(preset: PoolPreset): String {
+    val locale = LocalLocale.current.platformLocale
+    return stringResource(R.string.ar_pool_size_option,
+        formatMeasureLength(preset.length, locale), formatMeasureLength(preset.width, locale))
+}
 
 /**
  * Over-Media smoked-glass configurator bar over the live camera: real liner finish swatches,

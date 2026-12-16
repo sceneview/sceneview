@@ -1,0 +1,2 @@
+<!-- category: Tests -->
+- **CI: the toolchain matrix is built, not just written.** `tools/consumer-floor` is a stand-alone app on the published artifacts; `consumer-floor.yml` builds it at every row the README promises (4.79.0 on compileSdk 37; 4.34.0 and 4.18.0 on compileSdk 36), keeps the June 2026 Android Studio template as a known failure for 4.79.0, and builds the branch SDK at the announced floor.

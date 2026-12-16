@@ -6,12 +6,17 @@
     <string name="demo_cosmos_title">Cosmos</string>
     <string name="demo_cosmos_subtitle">Watch a galaxy, a star and particle storms glow</string>
     <string name="demo_cosmos_loading">Lighting up the cosmos</string>
-    <!-- The Star scene's two views, switched by the pill over the dock. -->
+    <!-- The five segments of the scene switch. -->
+    <string name="demo_cosmos_galaxy">Galaxy</string>
+    <string name="demo_cosmos_star">Star</string>
     <string name="demo_cosmos_spacetime">Gravity</string>
+    <string name="demo_cosmos_burst">Burst</string>
+    <string name="demo_cosmos_flow">Flow</string>
+    <string name="demo_cosmos_tap_planet">Tap the ringed world to fly to it</string>
     <!-- The dock's voyage item: a one-word caption, and the full phrase as its accessible name. -->
     <string name="demo_cosmos_autoplay">Autoplay</string>
     <string name="demo_cosmos_autoplay_play">Autoplay the four scenes</string>
-    <string name="demo_cosmos_autoplay_pause">Pause autoplay</string>
+    <string name="demo_cosmos_autoplay_pause">Turn off autoplay</string>
     <string name="demo_cosmos_spacetime_legend">Gravity: every mass bends spacetime</string>
     <string name="demo_cosmos_speed_label">Time warp: %1$s</string>
     <string name="demo_cosmos_recenter">Recenter</string>

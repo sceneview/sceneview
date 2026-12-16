@@ -43,7 +43,7 @@
     <string name="gallery_streaming_from">Streaming depuis %s · rendu dans SceneView</string>
     <string name="sketchfab_could_not_open">Impossible d\'ouvrir ce modèle</string>
     <string name="sketchfab_download_failed">Échec du téléchargement</string>
-    <string name="sketchfab_heavy_model_warning">Modèle volumineux (%dk polygones) — le chargement peut prendre un moment</string>
+    <string name="sketchfab_heavy_model_warning">Modèle volumineux (%1$s polygones) — le chargement peut prendre un moment</string>
     <string name="gallery_open_in_model_viewer_app">Ouvrir dans 3D AR Model Viewer</string>
     <string name="gallery_get_model_viewer_app">Installer 3D AR Model Viewer</string>
     <string name="ar_experiences_title">Réalité augmentée</string>
@@ -270,12 +270,10 @@
     <string name="ar_showroom_selected">Sélectionné</string>
     <string name="ar_showroom_unselected">Non sélectionné</string>
     <string name="ar_placement_stand_in">Modèle de remplacement affiché</string>
-    <string name="ar_showroom_size_centimeters">%1$d cm</string>
-    <string name="ar_showroom_size_meters">%1$.2f m</string>
     <string name="demo_ar_session_failed">AR n\'a pas pu démarrer. Revenez au catalogue et rouvrez cette démo pour réessayer.</string>
     <string name="demo_spatial_answer">Réponse spatiale</string>
     <string name="demo_spatial_answer_subtitle">Des dimensions à une réponse 3D, puis AR à l\'échelle réelle</string>
-    <string name="spatial_sentence">Montrez ici un bureau de 80 × 40 cm et de 75 cm de hauteur</string>
+    <string name="spatial_sentence">Montrez ici un bureau de %1$s × %2$s et de %3$s de hauteur</string>
     <string name="spatial_prompt">Décrire un objet dimensionné</string>
     <string name="spatial_show">Afficher</string>
     <string name="spatial_show_json">Afficher la charge utile du développeur</string>
@@ -289,10 +287,10 @@
     <string name="spatial_back_to_card">Retour à la réponse 3D</string>
     <string name="spatial_place_floor">Déplacez votre téléphone pour trouver le sol, puis appuyez pour le placer.</string>
     <string name="spatial_place_table">Déplacez votre téléphone pour trouver une table, puis appuyez pour la placer.</string>
-    <string name="spatial_ar_note">Échelle réelle · 1 mètre ici équivaut à 1 mètre dans votre pièce. Comparez visuellement ; le placement dépend du suivi de la surface.</string>
+    <string name="spatial_ar_note">Échelle réelle · Comparez visuellement. Le placement dépend du suivi de la surface.</string>
     <string name="spatial_asset_loading">Chargement du modèle intégré. En cas d’échec, revenez à la réponse.</string>
-    <string name="spatial_error_sentence">Utilisez des dimensions explicites, par exemple : Montrez ici un bureau de 80 × 40 cm et de 75 cm de hauteur. Objets supportés : bureau, boîte, table, étagère. Utilisez cm, m ou mm.</string>
-    <string name="spatial_error_size">Chaque dimension doit être supérieure à 1 cm et au maximum 10 m.</string>
+    <string name="spatial_error_sentence">Indiquez les dimensions, par exemple « %1$s ». Objets acceptés : bureau, boîte, table, étagère.</string>
+    <string name="spatial_error_size">Chaque dimension doit dépasser %1$s et ne pas excéder %2$s.</string>
     <string name="spatial_error_asset">Modèle inconnu. Seuls les modèles intégrés et autorisés sont acceptés.</string>
     <string name="spatial_error_label">Utilisez une étiquette d\'au plus 60 caractères.</string>
     <string name="spatial_error_version">Version de charge utile non prise en charge. Version 1 attendue.</string>
@@ -309,4 +307,11 @@
     <string name="demo_model_desc_bundled">Surfaces et détails en 3D</string>
     <string name="demo_model_desc_watch">Métal, verre et trotteuse mobile</string>
     <string name="demo_model_desc_phoenix">Animation de vol</string>
+    <plurals name="gallery_polygons">
+        <item quantity="one">%1$s polygone</item>
+        <item quantity="other">%1$s polygones</item>
+    </plurals>
+    <string name="spatial_desk">Bureau</string>
+    <string name="gallery_download_progress">%1$.1f / %2$.1f Mo</string>
+    <string name="gallery_download_received">%1$.1f Mo · %2$s</string>
 </resources>

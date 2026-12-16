@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -178,6 +179,10 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
 
     // ── Raw ARCore signals ──────────────────────────────────────────────────
     val placementState = rememberAutoPlacementState()
+    SideEffect {
+        placementState.showsContactShadow = true
+        placementState.estimatedFallbackMillis = null
+    }
     ARHapticFeedback(placementState)
     var show3D by remember { mutableStateOf(false) }
     var invalidMove by remember { mutableStateOf(false) }
@@ -228,6 +233,10 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     val effectiveTrackingFailure = ForcedTrackingFailure.override ?: trackingFailureReason
     val trackingHint = trackingFailureMessage(effectiveTrackingFailure)
 
+    // A refined world anchor can be settled while its floor is still estimated.
+    fun detectedAnchor(): Anchor? =
+        if (placementState.isSettled && !placementState.isEstimated) localPlacement?.anchor else null
+
     val liveState = CloudAnchorFlowState(
         step = step,
         blocker = when {
@@ -244,8 +253,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
         // too, or the screen would offer to place an anchor while the pill says the room
         // is too dark to see.
         tracking = isTracking && effectiveTrackingFailure == null,
-        // Resolving an estimated pose can replace its anchor. Keep Host disabled until then.
-        anchorPlaced = localPlacement != null && placementState.isSettled,
+        anchorPlaced = detectedAnchor() != null,
         roomQuality = roomQuality,
         host = hostTask,
         resolve = resolveTask,
@@ -330,7 +338,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
         clearHostedPlacement()
         resolveFuture?.cancel()
         resolveFuture = null
-        // The placement adapter owns its local anchor; the resolved anchor is ours.
+        // AutoPlacementScene owns the local anchor. This demo owns the resolved anchor.
         placementState.resetPlacement(SystemClock.uptimeMillis())
         localPlacement = null
         resolvedAnchor?.detach()
@@ -340,8 +348,8 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     }
 
     val onHost = onHost@{
-        if (!placementState.isSettled || !liveState.allows(CloudAnchorAction.Host)) return@onHost
-        val anchor = localPlacement?.anchor ?: return@onHost
+        if (!liveState.allows(CloudAnchorAction.Host)) return@onHost
+        val anchor = detectedAnchor() ?: return@onHost
         val session = arSession ?: return@onHost
         if (anchor.trackingState != TrackingState.TRACKING) return@onHost
         val generation = requestGeneration.current
@@ -577,6 +585,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
                 cameraStream = cameraStream,
                 playbackDataset = arPlaybackDataset,
                 sessionConfiguration = { _, config ->
+                    config.instantPlacementMode = Config.InstantPlacementMode.DISABLED
                     config.cloudAnchorMode = Config.CloudAnchorMode.ENABLED
                 },
                 onPlaced = { localPlacement = it },
@@ -605,8 +614,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
                     // The raw per-frame estimate is noisy (#3834): `advancedBy` keeps the
                     // best reading seen since the last reset, so the meter never appears to
                     // lose progress. `clearHostedPlacement` resets it for a new anchor.
-                    if (isTracking && placementState.isSettled &&
-                        localPlacement?.anchor?.trackingState == TrackingState.TRACKING &&
+                    if (isTracking && detectedAnchor()?.trackingState == TrackingState.TRACKING &&
                         hostTask == CloudAnchorTask.Idle) {
                         runCatching {
                             session.estimateFeatureMapQualityForHosting(frame.camera.pose)

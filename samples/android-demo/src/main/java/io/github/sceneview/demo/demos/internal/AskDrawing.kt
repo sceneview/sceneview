@@ -423,8 +423,7 @@ internal object HangPicture {
     /** The ink stands this far off the wall, so it never sinks into it. */
     const val WALL_LIFT = 0.02f
 
-    /** Text on the wall for the note: "145 cm" is [EYE_LEVEL], written as a rule, not a measure. */
-    const val HEIGHT_LABEL = "145 cm"
+    fun heightLabel(strings: DemoStrings) = formatMeasureLength(EYE_LEVEL, strings.locale)
     fun note(strings: DemoStrings): String = strings.get(R.string.ask_hang_note)
 
     private const val NAIL_SIZE = 0.03f
@@ -532,7 +531,7 @@ internal object HangPicture {
                 listOf(InkPoint(TICK_X - barb, bottom + barb * 1.6f), InkPoint(TICK_X, bottom), InkPoint(TICK_X + barb, bottom + barb * 1.6f)),
                 ink * 0.9f, 0.45f,
             )
-            text(HEIGHT_LABEL, label) { w -> InkPoint(TICK_X + 0.035f * k - w.textBounds.minX, bottom / 2f - w.textBounds.centerY) }
+            text(heightLabel(strings), label) { w -> InkPoint(TICK_X + 0.035f * k - w.textBounds.minX, bottom / 2f - w.textBounds.centerY) }
             // The note, above the line's centre.
             text(HangPicture.note(strings), note, Doodle.Underline, pause = 0.25f) { w ->
                 InkPoint(-w.bounds.centerX, 0.08f * k - w.bounds.minY)
@@ -588,10 +587,12 @@ internal object SofaFit {
     private const val INK = 0.0085f
     private const val RIM = 0.0032f
     private const val DIM_OFFSET = 0.12f
-    const val LENGTH_LABEL = "2 m"
+    fun lengthLabel(strings: DemoStrings) = formatMeasureLength(LENGTH, strings.locale)
+    fun depthLabel(strings: DemoStrings) = formatMeasureLength(DEPTH, strings.locale)
 
-    /** Half the break in the length line, where "2 m" is written: the label's half-width and a margin. */
-    fun lengthGap(): Float = HandwritingLayout.layout(LENGTH_LABEL, Doodle.None, FLOOR_LABEL).textBounds.width / 2f + LABEL_MARGIN
+    /** Reserve enough space for the actual inscription, including both feet and inches. */
+    fun lengthGap(strings: DemoStrings): Float =
+        HandwritingLayout.layout(lengthLabel(strings), Doodle.None, FLOOR_LABEL).textBounds.width / 2f + LABEL_MARGIN
     private const val LABEL_MARGIN = 0.06f
     private const val DIM_TICK = 0.05f
     private const val DEPTH_DIM_INSET = 0.13f
@@ -697,16 +698,16 @@ internal object SofaFit {
             left != null && right != null -> {
                 val spare = left + right - LENGTH
                 when {
-                    spare < 0f -> strings.get(R.string.ask_sofa_short, roundUp5(-spare))
+                    spare < 0f -> strings.get(R.string.ask_sofa_short, formatMeasureLength(roundUp5(-spare) / 100f, strings.locale))
                     round5(spare) == 0 -> strings.get(R.string.ask_sofa_just)
-                    else -> strings.get(R.string.ask_sofa_spare, round5(spare))
+                    else -> strings.get(R.string.ask_sofa_spare, formatMeasureLength(round5(spare) / 100f, strings.locale))
                 }
             }
             left != null || right != null -> {
                 val gap = (left ?: right!!) - half
-                if (gap >= 0f) strings.get(R.string.ask_sofa_room) else strings.get(R.string.ask_sofa_slide, roundUp5(-gap))
+                if (gap >= 0f) strings.get(R.string.ask_sofa_room) else strings.get(R.string.ask_sofa_slide, formatMeasureLength(roundUp5(-gap) / 100f, strings.locale))
             }
-            else -> strings.get(R.string.ask_sofa_here)
+            else -> strings.get(R.string.ask_sofa_here, lengthLabel(strings), depthLabel(strings))
         }
     }
 
@@ -736,20 +737,20 @@ internal object SofaFit {
                 }
             }
             // Its length, along the near side and no longer than it: a tick at each end, the
-            // line broken in the middle for "2 m".
+            // line broken in the middle for the length label.
             val y = -hd - DIM_OFFSET
-            val gap = lengthGap()
+            val gap = lengthGap(strings)
             line(listOf(InkPoint(-hl, y + DIM_TICK), InkPoint(-hl, y - DIM_TICK)), INK * 0.85f, 0.8f, pause = 0.12f)
             line(Sketch.handLine(InkPoint(-hl, y), InkPoint(-gap, y), 0.003f, r), INK * 0.85f, 2.4f)
-            text(LENGTH_LABEL, FLOOR_LABEL) { w -> InkPoint(-w.textBounds.centerX, y - w.textBounds.centerY) }
+            text(lengthLabel(strings), FLOOR_LABEL) { w -> InkPoint(-w.textBounds.centerX, y - w.textBounds.centerY) }
             line(Sketch.handLine(InkPoint(gap, y), InkPoint(hl, y), 0.003f, r), INK * 0.85f, 2.4f)
             line(listOf(InkPoint(hl, y + DIM_TICK), InkPoint(hl, y - DIM_TICK)), INK * 0.85f, 0.8f)
-            // Its depth, just inside the right end, "90 cm" beside it.
+            // Its depth, just inside the right end, with its label beside it.
             val x = hl - DEPTH_DIM_INSET
             line(listOf(InkPoint(x - DIM_TICK, -hd + 0.06f), InkPoint(x + DIM_TICK, -hd + 0.06f)), INK * 0.85f, 0.8f, pause = 0.12f)
             line(Sketch.handLine(InkPoint(x, -hd + 0.06f), InkPoint(x, hd - 0.06f), 0.003f, r), INK * 0.85f, 2.4f)
             line(listOf(InkPoint(x - DIM_TICK, hd - 0.06f), InkPoint(x + DIM_TICK, hd - 0.06f)), INK * 0.85f, 0.6f)
-            text("90 cm", FLOOR_LABEL) { w -> InkPoint(x - 0.06f - w.textBounds.maxX, -w.textBounds.centerY) }
+            text(depthLabel(strings), FLOOR_LABEL) { w -> InkPoint(x - 0.06f - w.textBounds.maxX, -w.textBounds.centerY) }
         }
         sketch.sheet(SheetFacing.Billboard, Float3(0f, VERDICT_HEIGHT, 0f), RIM * 0.9f) {
             text(verdict(spot.left, spot.right, strings), VERDICT, Doodle.Underline, pause = 0.3f) { w ->
