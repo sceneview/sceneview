@@ -2,7 +2,7 @@ package io.github.sceneview.utils
 
 import com.google.android.filament.Camera
 import com.google.android.filament.Camera.Projection
-import com.google.android.filament.utils.pow
+import kotlin.math.pow
 import dev.romainguy.kotlin.math.Float2
 import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.Float4
@@ -73,10 +73,10 @@ val Camera.ev100: Float
 val Camera.exposureFactor get() = 1.0f / ev100
 
 val Camera.illuminance get() = illuminance(ev100)
-fun Camera.illuminance(ev100: Float) = 2.5f * pow(2.0f, ev100)
+fun Camera.illuminance(ev100: Float) = 2.5f * 2.0f.pow(ev100)
 
 val Camera.luminance get() = luminance(ev100)
-fun Camera.luminance(ev100: Float) = pow(2.0f, ev100 - 3.0f)
+fun Camera.luminance(ev100: Float) = 2.0f.pow(ev100 - 3.0f)
 
 /**
  * Sets a custom projection matrix.

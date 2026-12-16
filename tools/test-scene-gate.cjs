@@ -33,7 +33,7 @@ function fixture(criterion = 'desktop', globals = {}) {
   runInNewContext(boot, {window,document,SceneView,URL,location:{href:'https://example.test/'},console,...globals,
     navigator:{connection:{saveData:criterion==='saveData'}},matchMedia:query=>({matches:criterion!=='desktop' && query.includes(criterion)})});
   const click = i => {const button=slots[i].children.find(n=>n.tag==='button');assert.ok(button); assert.equal(button.textContent,'View in 3D');button.events.click();};
-  return {gate:window.SVSceneGate,slots,requests,calls,click, live:()=>live, canvases:()=>elements.filter(e=>e.tag==='canvas'&&e.parentElement).length,
+  return {gate:window.SVSceneGate,window,slots,requests,calls,click, live:()=>live, canvases:()=>elements.filter(e=>e.tag==='canvas'&&e.parentElement).length,
     scroll:()=>(listeners.scroll || []).forEach(cb=>cb())};
 }
 for (const criterion of ['max-width: 820px','pointer: coarse','prefers-reduced-motion: reduce','saveData']) {
@@ -116,6 +116,67 @@ test('desktop: a scene opened by hand keeps the stage when the first one scrolls
   assert.deepEqual(f.calls, ['create', '/SunglassesKhronos.glb', 'dispose', 'create', '/perseverance_rover.glb']);
   assert.equal(f.live(), 1); assert.equal(f.canvases(), 1);
 });
+test('a .gltf is packed into one GLB after the gesture, so its buffers and textures load from its own host', async () => {
+  const revoked = [];
+  class PageURL extends URL { static revokeObjectURL(url) { revoked.push(url); } }
+  const f = fixture('max-width: 820px', {URL: PageURL}), prepared = [];
+  f.window.SVModelInput = {async prepare(url) { prepared.push(url); return 'blob:packed-' + prepared.length; }};
+  const first = f.gate.modelViewer('a', 'https://models.example/duck/Duck.gltf?v=2');
+  await tick(); assert.deepEqual(prepared, [], 'nothing is downloaded before the tap');
+  f.click(0); await first;
+  assert.deepEqual(prepared, ['https://models.example/duck/Duck.gltf?v=2']);
+  assert.deepEqual(f.calls, ['create', 'blob:packed-1']);
+  // The viewer has read the whole file once loadModel() resolves: the packed copy goes then.
+  assert.deepEqual(revoked, ['blob:packed-1']);
+  // A .glb goes to the viewer as it is; a relative .GLTF is packed from its full address.
+  const second = f.gate.modelViewer('b', '/SunglassesKhronos.glb');
+  await tick(); f.click(1); await second;
+  assert.deepEqual(f.calls.slice(-3), ['dispose', 'create', '/SunglassesKhronos.glb']);
+  assert.equal(prepared.length, 1);
+  const relative = f.gate.modelViewer('a', 'models/Duck.GLTF');
+  await tick(); f.click(0); await relative;
+  assert.ok(prepared.includes('https://example.test/models/Duck.GLTF'), prepared.join());
+  assert.match(f.calls.at(-1), /^blob:packed-\d$/);
+  // A .gltf whose files cannot be fetched says so instead of leaving an empty frame.
+  f.window.SVModelInput.prepare = async () => { throw new Error('The model host returned HTTP 404.'); };
+  const broken = f.gate.modelViewer('a', 'https://models.example/missing.gltf');
+  await tick(); f.click(0); await broken;
+  assert.equal(f.slots[0].children.find(n => n.className === 'scene-error')?.textContent, 'The model could not load. Reload to try again.');
+});
+test('a failed model says so at once, then "File not found" only when a GET to the host answers 404 or 410', async () => {
+  const asked = [], answer = [];
+  const answers = {'https://models.example/gone.glb': 404, 'https://models.example/broken.glb': 200};
+  const fetch = (url, options) => { asked.push([url, options.cache]); return new Promise(resolve => answer.push(() => resolve({status: answers[url], body: {cancel: () => Promise.resolve()}}))); };
+  const failing = {async create() { return {setPixelRatio(){}, async loadModel() { throw new Error('parse'); }, dispose(){}}; }};
+  for (const [url, text] of [
+    ['https://models.example/gone.glb', 'File not found. The host answered HTTP 404: there is no file at this link.'],
+    ['https://models.example/broken.glb', 'The model could not load. Reload to try again.'],
+  ]) {
+    const f = fixture('desktop', {SceneView: failing, fetch, console: {warn() {}}});
+    await f.gate.modelViewer('a', url);
+    assert.equal(f.slots[0].children.find(n => n.className === 'scene-error')?.textContent, 'The model could not load. Reload to try again.');
+    answer.shift()(); await tick(); await tick();
+    assert.equal(f.slots[0].children.find(n => n.className === 'scene-error')?.textContent, text, url);
+  }
+  // A GET, never a HEAD: a link signed for GET can refuse a HEAD.
+  assert.deepEqual(asked, [['https://models.example/gone.glb', 'no-store'], ['https://models.example/broken.glb', 'no-store']]);
+});
+test('a host that never answers does not hold the queue, and a blob: model asks no host', async () => {
+  const asked = [];
+  const failing = {async create() { return {setPixelRatio(){}, async loadModel() { throw new Error('webgl'); }, dispose(){}}; }};
+  for (const url of ['https://models.example/slow.glb', 'blob:https://example.test/1234']) {
+    const f = fixture('desktop', {SceneView: failing, fetch: address => { asked.push(address); return new Promise(() => {}); }, console: {warn() {}}});
+    await f.gate.modelViewer('a', url);
+    assert.equal(f.slots[0].children.find(n => n.className === 'scene-error')?.textContent, 'The model could not load. Reload to try again.');
+  }
+  assert.deepEqual(asked, ['https://models.example/slow.glb']);
+});
+test('a page without model-input.js hands a .gltf to the viewer as it is', async () => {
+  const f = fixture();
+  await f.gate.modelViewer('a', 'https://models.example/Duck.gltf');
+  assert.deepEqual(f.calls, ['create', 'https://models.example/Duck.gltf']);
+  assert.ok(!f.slots[0].children.some(n => n.className === 'scene-error'));
+});
 test('desktop: a slot without data-scene-in-view (embed, preview, AI 3D) starts at once', async () => {
   const view = viewport(), f = fixture('desktop', view.globals);
   await f.gate.modelViewer('a', '/ChronographWatch.glb');
@@ -133,9 +194,10 @@ test('web.html: the live demo goes through the gate that waits for the canvas to
   assert.deepEqual(pagesIn('website-static').filter(file => readFileSync(file, 'utf8').includes('data-scene-in-view')), ['website-static/web.html']);
   // Nothing loads while it waits, so the loading status gives way to the still.
   assert.match(readFileSync('website-static/assets/scene-gate.css', 'utf8'), /^\.scene-waiting>#demoLoading\{display:none\}$/m);
-  // The engine URLs the home page and the web demo use, so the browser cache carries them.
-  assert.match(html, /data-scene-src="\/js\/filament\/filament\.js"/);
-  assert.match(html, /data-scene-src="\/js\/sceneview\.js"/);
+  // The engine URLs the home page and the web demo use, so the browser cache carries them
+  // (the deploy gives them all the same ?v=, tools/prepare-site.py).
+  assert.match(html, /data-scene-src="\/js\/filament\/filament\.js(?:\?v=\w+)?"/);
+  assert.match(html, /data-scene-src="\/js\/sceneview\.js(?:\?v=\w+)?"/);
 });
 
 // A stronger contract than checking global names: page event attributes may only
@@ -202,4 +264,30 @@ test('AI previews retain their real poster on desktop until explicitly activated
   await tick();assert.deepEqual(f.requests,[]);assert.equal(f.live(),0);
   assert.ok(f.slots[0].children.some(node=>node.tag==='img'));
   f.click(0);await pending;assert.equal(f.live(),1);
+});
+test('the page owns the wheel over a 3D view; Ctrl or ⌘ + wheel zooms; a page with nothing to scroll keeps the wheel', () => {
+  // /web.html and /view put a view nearly as tall as the screen in a long page: the SDK's wheel zoom
+  // (preventDefault on every turn) left the page stuck under it.
+  class HTMLCanvasElement {}
+  const listeners = {}, root = {scrollHeight: 4000};
+  const document = {scrollingElement: root, documentElement: root,
+    addEventListener(type, cb, options) { listeners[type] = {cb, options}; }};
+  runInNewContext(boot, {window: {addEventListener() {}}, document, HTMLCanvasElement, innerHeight: 800,
+    matchMedia: () => ({matches: false}), navigator: {}, console});
+  assert.deepEqual({...listeners.wheel.options}, {capture: true, passive: true});
+  const turn = mods => {
+    const event = {ctrlKey: false, metaKey: false, target: new HTMLCanvasElement(), ...mods, stopped: false,
+      stopPropagation() { this.stopped = true; }};
+    listeners.wheel.cb(event);
+    return event.stopped ? 'page scrolls' : 'view zooms';
+  };
+  assert.equal(turn({}), 'page scrolls');
+  assert.equal(turn({ctrlKey: true}), 'view zooms');
+  assert.equal(turn({metaKey: true}), 'view zooms');
+  assert.equal(turn({target: {}}), 'view zooms', 'only a canvas is concerned');
+  root.scrollHeight = 800;
+  assert.equal(turn({}), 'view zooms', 'an embed or a full-frame viewer keeps wheel zoom');
+  // The words on screen name the gesture.
+  const page = file => readFileSync(`website-static/${file}`, 'utf8');
+  for (const file of ['web.html', 'view.html', 'ai-3d.html', 'geometry-demo.html']) assert.doesNotMatch(page(file), /(?<!Ctrl \+ )\bscroll to zoom/i, file);
 });

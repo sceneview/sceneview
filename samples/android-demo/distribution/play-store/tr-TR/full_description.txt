@@ -23,7 +23,7 @@ Her ekran telefonun açık veya koyu temasını izler. Uygulama İngilizcedir.
 
 GELİŞTİRİCİLER İÇİN
 
-Ekrandaki 3D model bir composable, AR yerleştirme tek çağrıdır. Yapmak istediğine benzeyen ekranı bul, kodunu GitHub’da bulup projene kopyala. SDK, örnekler ve bu uygulama açık kaynaklıdır: SceneView, GitHub’da 1.300’den fazla yıldıza sahiptir ve 500’den fazla herkese açık depo onu bağımlılık olarak bildirir.
+Ekrandaki 3D model bir composable, AR yerleştirme tek çağrıdır. Yapmak istediğine benzeyen ekranı bul, kodunu GitHub’da bulup projene kopyala. SDK, örnekler ve bu uygulama açık kaynaklıdır: SceneView, GitHub’da 1.400’den fazla yıldıza sahiptir.
 
 github.com/sceneview/sceneview
 

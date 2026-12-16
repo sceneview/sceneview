@@ -36,8 +36,15 @@
   {% endif %}
 {% endblock %}
 
+{# The docs draw Inter and JetBrains Mono from the site's own files (stylesheets/extra.css).
+   Material's block would add the fonts.googleapis.com stylesheet, which blocked every page's
+   first paint; mkdocs.yml keeps naming the two families for the docs coherence check. #}
+{% block fonts %}{% endblock %}
+
 {% block extrahead %}
   {{ super() }}
+  {#- The latin Inter file every page draws its text with (stylesheets/extra.css). -#}
+  <link rel="preload" href="/assets/fonts/inter/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2" as="font" type="font/woff2" crossorigin>
   <script src="/assets/theme.js"></script>
   {%- set sv_code = {
     "@type": "SoftwareSourceCode",

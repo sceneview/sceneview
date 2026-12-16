@@ -58,9 +58,9 @@ class HandwritingLayoutTest {
 
     @Test fun `every scripted answer fits the block in one or two lines`() {
         val style = HandwritingStyle()
-        val answers = ScriptedAnswerProvider.SCRIPTS.map { it.answer(AskContext(distanceAheadMeters = 2.4f)) } +
-            ScriptedAnswerProvider.FALLBACK +
-            ScriptedAnswerProvider.wallAnswer(null)
+        val answers = ScriptedAnswerProvider.SCRIPTS.map { it.answer(AskContext(distanceAheadMeters = 2.4f), EnglishDemoStrings) } +
+            ScriptedAnswerProvider.fallback(EnglishDemoStrings) +
+            ScriptedAnswerProvider.wallAnswer(null, strings = EnglishDemoStrings)
         for (answer in answers) {
             val writing = HandwritingLayout.layout(answer.text, answer.doodle, style)
             assertTrue("${answer.text}: ${writing.lines}", writing.lines.size in 1..2)

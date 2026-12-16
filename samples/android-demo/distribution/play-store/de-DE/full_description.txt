@@ -23,7 +23,7 @@ Jeder Screen folgt dem hellen oder dunklen Handy-Design. Die App ist auf Englisc
 
 FÜR ENTWICKLER
 
-Ein 3D-Modell am Bildschirm ist ein Composable, AR-Platzierung ein Aufruf. Suche den Screen, der deinem Vorhaben ähnelt, und kopiere seinen Code von GitHub in dein Projekt. SDK, Beispiele und App sind Open Source: SceneView hat über 1.300 Sterne auf GitHub; über 500 öffentliche Repositories führen es als Abhängigkeit.
+Ein 3D-Modell am Bildschirm ist ein Composable, AR-Platzierung ein Aufruf. Suche den Screen, der deinem Vorhaben ähnelt, und kopiere seinen Code von GitHub in dein Projekt. SDK, Beispiele und App sind Open Source: SceneView hat über 1.400 Sterne auf GitHub.
 
 github.com/sceneview/sceneview
 

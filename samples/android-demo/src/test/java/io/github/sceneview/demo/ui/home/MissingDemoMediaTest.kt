@@ -42,7 +42,8 @@ class MissingDemoMediaTest {
     fun missingCardsInDarkTheme() = checkSurfaces(true)
 
     @Test fun missingCardSharesAnIllustratedPeersHeightWithoutReservingMedia() {
-        val missing = ALL_DEMOS.first { it.id == "spatial-answer" }
+        val missing = ALL_DEMOS.first { it.id == "point-and-ask" }
+        assertTrue("pick a demo that is still Missing", DemoPreviews.previews[missing.id] is DemoPreviews.Preview.Missing)
         val illustrated = ALL_DEMOS.first { it.id == "ar-orbital" }
         assertTrue(DemoPreviews.previews[illustrated.id] is DemoPreviews.Preview.Image)
         val peers = listOf(missing, illustrated)
@@ -65,7 +66,7 @@ class MissingDemoMediaTest {
     }
 
     private fun checkSurfaces(dark: Boolean) {
-        val demo = ALL_DEMOS.first { it.id == "ar-cloud-anchor" }
+        val demo = ALL_DEMOS.first { it.id == "point-and-ask" }
         val context = ApplicationProvider.getApplicationContext<Context>()
         val title = context.getString(demo.titleRes)
         var surface by mutableStateOf(SurfaceKind.Row)

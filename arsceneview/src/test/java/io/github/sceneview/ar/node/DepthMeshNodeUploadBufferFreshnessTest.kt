@@ -17,8 +17,8 @@ class DepthMeshNodeUploadBufferFreshnessTest {
             .readText()
             .replace(Regex("""/\*[\s\S]*?\*/|//[^\n]*"""), "")
             .replace(Regex("""\s+"""), "")
-        val upload = source.substringAfter("privatefunuploadGeometry(")
-            .substringBefore("privatefun", missingDelimiterValue = source)
+        val upload = source.substringAfterLast("funuploadGeometry(", missingDelimiterValue = "")
+            .substringBefore("privatefun")
 
         assertTrue(Regex("ByteBuffer\\.allocateDirect\\(").findAll(upload).count() == 2)
         assertTrue(Regex("\\.order\\(ByteOrder\\.nativeOrder\\(\\)\\)").findAll(upload).count() == 2)

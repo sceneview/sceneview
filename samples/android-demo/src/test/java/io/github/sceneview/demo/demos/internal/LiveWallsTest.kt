@@ -1,4 +1,7 @@
 package io.github.sceneview.demo.demos.internal
+import io.github.sceneview.demo.demos.internal.englishScanScopeCopy
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -218,12 +221,12 @@ class LiveWallsTest {
             ScanActivity.of(ScanPhase.Scanning, trackingLost = true, coach = null, depthStarved = true),
         )
         assertEquals(
-            ScanCopy.COACH_NO_DEPTH,
-            ScanCopy.coaching(ScanPhase.Scanning, false, false, lowTexture = true, depthStarved = true),
+            englishScanCopy.COACH_NO_DEPTH,
+            englishScanCopy.coaching(ScanPhase.Scanning, false, false, lowTexture = true, depthStarved = true),
         )
         assertEquals(
-            ScanCopy.COACH_STILL,
-            ScanCopy.coaching(ScanPhase.Scanning, false, false, coach = ScanCoach.Line.Still),
+            englishScanCopy.COACH_STILL,
+            englishScanCopy.coaching(ScanPhase.Scanning, false, false, coach = ScanCoach.Line.Still),
         )
     }
 
@@ -231,21 +234,21 @@ class LiveWallsTest {
     fun `a room's coaching goes from wall to wall`() {
         val room = ScanScope.Room
         assertEquals(
-            ScanCopy.turnHint(ScanTurn.Left),
-            ScanScopeCopy.coaching(room, ScanCopy.COACH_SCANNING, walls = 2, guide = ScanGuideHint(ScanTurn.Left, null, false)),
+            englishScanCopy.turnHint(ScanTurn.Left),
+            englishScanScopeCopy.coaching(room, englishScanCopy.COACH_SCANNING, walls = 2, guide = ScanGuideHint(ScanTurn.Left, null, false)),
         )
         assertEquals(
-            ScanCopy.ROOM_DONE,
-            ScanScopeCopy.coaching(room, ScanCopy.COACH_STILL, walls = 4, done = true),
+            englishScanCopy.ROOM_DONE,
+            englishScanScopeCopy.coaching(room, englishScanCopy.COACH_STILL, walls = 4, done = true),
         )
         assertEquals(
-            ScanCopy.COACH_BLANK_WALL,
-            ScanScopeCopy.coaching(room, ScanCopy.COACH_NOTHING_NEW, walls = 2),
+            englishScanCopy.COACH_BLANK_WALL,
+            englishScanScopeCopy.coaching(room, englishScanCopy.COACH_NOTHING_NEW, walls = 2),
         )
         // Tracking lost still says so, whatever the walls.
         assertEquals(
-            ScanCopy.TRACKING_LOST,
-            ScanScopeCopy.coaching(room, ScanCopy.TRACKING_LOST, walls = 2, guide = ScanGuideHint(ScanTurn.Left, 2f, false)),
+            englishScanCopy.TRACKING_LOST,
+            englishScanScopeCopy.coaching(room, englishScanCopy.TRACKING_LOST, walls = 2, guide = ScanGuideHint(ScanTurn.Left, 2f, false)),
         )
     }
 
@@ -331,8 +334,8 @@ class LiveWallsTest {
             ScanActivity.of(ScanPhase.Scanning, false, coach = ScanCoach.Line.NothingNew, depthStarved = true, done = true),
         )
         assertEquals(
-            ScanCopy.ROOM_DONE,
-            ScanScopeCopy.coaching(ScanScope.Room, ScanCopy.COACH_NOTHING_NEW, walls = 3, done = true),
+            englishScanCopy.ROOM_DONE,
+            englishScanScopeCopy.coaching(ScanScope.Room, englishScanCopy.COACH_NOTHING_NEW, walls = 3, done = true),
         )
     }
 
@@ -364,8 +367,8 @@ class LiveWallsTest {
         assertFalse(floor.facingWall)
         assertEquals(ScanCoach.Line.Still, floor.line)
         assertEquals(
-            ScanCopy.COACH_FACE_WALLS,
-            ScanScopeCopy.coaching(ScanScope.Room, ScanCopy.COACH_NOTHING_NEW, walls = 1, facingWall = false),
+            englishScanCopy.COACH_FACE_WALLS,
+            englishScanScopeCopy.coaching(ScanScope.Room, englishScanCopy.COACH_NOTHING_NEW, walls = 1, facingWall = false),
         )
     }
 

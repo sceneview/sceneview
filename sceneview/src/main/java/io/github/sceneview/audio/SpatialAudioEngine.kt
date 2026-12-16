@@ -16,7 +16,6 @@ internal interface AudioListenerTarget {
     @MainThread
     fun updateFromListener(
         listenerPosition: Position,
-        listenerForward: Position,
         listenerRight: Position
     )
 }
@@ -44,7 +43,6 @@ internal object SpatialAudioEngine {
 
     private val players = mutableListOf<AudioListenerTarget>()
     private var listenerPosition: Position = Position(x = 0f)
-    private var listenerForward: Position = Position(z = -1f)
     private var listenerRight: Position = Position(x = 1f)
 
     /** Test hook — number of currently registered players. */
@@ -55,7 +53,7 @@ internal object SpatialAudioEngine {
         if (!players.contains(player)) players.add(player)
         // Push the current listener so the player has something to attenuate against
         // the moment it starts — otherwise the very first frame is at full volume.
-        player.updateFromListener(listenerPosition, listenerForward, listenerRight)
+        player.updateFromListener(listenerPosition, listenerRight)
     }
 
     @MainThread
@@ -67,18 +65,16 @@ internal object SpatialAudioEngine {
      * Update the listener pose. Called by [setSpatialAudioListenerPose] each frame.
      *
      * @param position World-space position of the virtual ears.
-     * @param forward  Unit vector pointing where the listener is looking.
      * @param right    Unit vector pointing to the listener's right (used for L/R pan).
      */
     @MainThread
-    fun setListenerPose(position: Position, forward: Position, right: Position) {
+    fun setListenerPose(position: Position, right: Position) {
         listenerPosition = position
-        listenerForward = forward
         listenerRight = right
         // Push to every player. Keeps audio in sync with the camera at the cost of one
         // small per-player gain recompute — well under a microsecond per source.
         for (i in players.indices) {
-            players[i].updateFromListener(position, forward, right)
+            players[i].updateFromListener(position, right)
         }
     }
 
@@ -88,7 +84,7 @@ internal object SpatialAudioEngine {
     @MainThread
     fun refreshAll() {
         for (i in players.indices) {
-            players[i].updateFromListener(listenerPosition, listenerForward, listenerRight)
+            players[i].updateFromListener(listenerPosition, listenerRight)
         }
     }
 
@@ -100,14 +96,13 @@ internal object SpatialAudioEngine {
      */
     @MainThread
     fun refreshPlayer(player: AudioListenerTarget) {
-        player.updateFromListener(listenerPosition, listenerForward, listenerRight)
+        player.updateFromListener(listenerPosition, listenerRight)
     }
 
     /** Test hook — reset internal state between runs. */
     internal fun resetForTest() {
         players.clear()
         listenerPosition = Position(x = 0f)
-        listenerForward = Position(z = -1f)
         listenerRight = Position(x = 1f)
     }
 }

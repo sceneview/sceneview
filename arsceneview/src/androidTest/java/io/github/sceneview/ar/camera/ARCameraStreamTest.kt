@@ -1,16 +1,28 @@
 package io.github.sceneview.ar.camera
 
+import android.opengl.EGLContext
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.filament.Engine
 import com.google.android.filament.Filament
 import com.google.android.filament.Scene
+import com.google.android.filament.Skybox
 import com.google.android.filament.gltfio.Gltfio
 import com.google.android.filament.utils.Utils
+import com.google.ar.core.Plane
+import com.google.ar.core.Pose
+import com.google.ar.core.TrackingState
+import io.github.sceneview.ar.PlaneVisualizer
 import io.github.sceneview.createEglContext
 import io.github.sceneview.createEngine
+import io.github.sceneview.environment.IBLPrefilter
 import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.managers.safeDestroy
+import io.github.sceneview.node.CubeNode
+import io.github.sceneview.renderableGeneration
 import io.github.sceneview.safeDestroy
+import io.github.sceneview.safeDestroySkybox
+import io.github.sceneview.utils.destroy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,6 +31,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.nio.FloatBuffer
 
 /**
  * Device regressions for [ARCameraStream]: the depth-texture sizing bug
@@ -56,6 +69,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ARCameraStreamTest {
 
+    private lateinit var eglContext: EGLContext
     private lateinit var engine: Engine
     private lateinit var materialLoader: MaterialLoader
     private lateinit var cameraStream: ARCameraStream
@@ -64,7 +78,7 @@ class ARCameraStreamTest {
     fun setup() {
         InstrumentationRegistry.getInstrumentation().runOnMainSync {
             Gltfio.init(); Filament.init(); Utils.init()
-            val eglContext = createEglContext()
+            eglContext = createEglContext()
             engine = createEngine(eglContext)
             val context = InstrumentationRegistry.getInstrumentation().targetContext
             materialLoader = MaterialLoader(engine, context)
@@ -78,6 +92,101 @@ class ARCameraStreamTest {
             cameraStream.destroy()
             materialLoader.destroy()
             engine.safeDestroy()
+            eglContext.destroy()
+        }
+    }
+
+    // #5805: the last component moves into the hole left by an older one. Prime the
+    // handle before removal and check the move itself so this cannot pass vacuously.
+    private fun assertCameraSurvivesMove(tracked: Boolean = true, removeOlder: () -> Unit) {
+        val next = ARCameraStream(materialLoader)
+        try {
+            val before = next.renderableInstance
+            val generation = engine.renderableGeneration()
+            removeOlder()
+            val actual = engine.renderableManager.getInstance(next.entity)
+            assertNotEquals(0, actual)
+            assertNotEquals(before, actual)
+            assertEquals(actual, next.renderableInstance)
+            assertEquals(tracked, generation != engine.renderableGeneration())
+            assertEquals(
+                next.standardMaterial.defaultInstance.nativeObject,
+                next.materialInstance.nativeObject
+            )
+            next.cameraTexture = next.cameraTextures.getValue(next.cameraTextureIds[1])
+            next.isDepthOcclusionEnabled = true
+            next.cameraTexture = next.cameraTextures.getValue(next.cameraTextureIds[2])
+            assertEquals(
+                next.depthOcclusionMaterial.defaultInstance.nativeObject,
+                next.materialInstance.nativeObject
+            )
+        } finally {
+            next.destroy()
+        }
+    }
+
+    @Test
+    fun retiringStreamAndEnvironment_moveTheNextCamera() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val older = ARCameraStream(materialLoader)
+            assertCameraSurvivesMove { older.destroy() }
+
+            val skybox = Skybox.Builder().build(engine)
+            assertCameraSurvivesMove { engine.safeDestroySkybox(skybox).getOrThrow() }
+
+            val prefilter = IBLPrefilter(engine)
+            prefilter.context // Force allocation of the native full-screen triangle.
+            assertCameraSurvivesMove { prefilter.destroy() }
+        }
+    }
+
+    @Test
+    fun planeRebuildAndRemoval_moveTheCamera() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val scene = engine.createScene()
+            val plane = object : Plane() {
+                override fun getType() = Type.HORIZONTAL_UPWARD_FACING
+                override fun getTrackingState() = TrackingState.TRACKING
+                override fun getCenterPose(): Pose = Pose.IDENTITY
+                override fun getPolygon(): FloatBuffer =
+                    FloatBuffer.wrap(floatArrayOf(-1f, -1f, -1f, 1f, 1f, 1f, 1f, -1f))
+            }
+            val visualizer = PlaneVisualizer(engine, scene, plane)
+            val marks = materialLoader.createMaterial("materials/plane_renderer.filamat")
+            val shadow = materialLoader.createMaterial("materials/plane_renderer_shadow.filamat")
+            visualizer.setPlaneMaterial(marks.defaultInstance)
+            visualizer.setShadowMaterial(shadow.defaultInstance)
+            visualizer.setVisible(true)
+            visualizer.updatePlane()
+            assertCameraSurvivesMove { visualizer.setShadowReceiver(true) }
+            assertCameraSurvivesMove { visualizer.destroy() }
+            engine.destroyScene(scene)
+        }
+    }
+
+    @Test
+    fun cameraSurvivesManagerRemoval_evenOutsideSceneView() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val cube = CubeNode(engine)
+            try {
+                assertCameraSurvivesMove { engine.renderableManager.safeDestroy(cube.entity) }
+            } finally {
+                cube.destroy()
+            }
+
+            // App code can bypass all generation counters. Reuse the old camera slot
+            // immediately so a stale lookup could even return a valid, wrong material.
+            val raw = CubeNode(engine)
+            var replacement: CubeNode? = null
+            try {
+                assertCameraSurvivesMove(tracked = false) {
+                    engine.renderableManager.destroy(raw.entity)
+                    replacement = CubeNode(engine)
+                }
+            } finally {
+                replacement?.destroy()
+                raw.destroy()
+            }
         }
     }
 

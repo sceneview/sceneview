@@ -19,7 +19,7 @@ English caption.
 > | 3 | `02-demos.png` | Nearly forty demos | the Showcase home (36 `@sceneId` scenes ship today); the iPhone frame is the current dark Home with Cosmos featured, re-captured 2026-09-30 by `preview.yml` run 36779477754 — the iPad frame is still the older Home |
 > | 4 | `03-dynamic-sky.png` | HDR lighting, real sky | `-demo dynamic-sky -qa_mode 1` |
 > | 5 | `04-materials.png` | Materials that catch the light | `-demo materials -qa_mode 1` — the keyless built-in stand-in, i.e. what a store visitor actually gets |
-> | 6 | `05-swiftui.png` | A few lines of SwiftUI | a SwiftUI snippet over the `reflection-probes` frame |
+> | 6 | `05-swiftui.png` | Scan a room in 3D | `-demo ar-rerun -rerunState replay -qa_mode 0` — the bundled room scan replay in full screen (file name kept so slot ordering stays stable) |
 >
 > **iPhone refresh, 2026-10-31.** Every `iphone-6.9/` frame except `01-ar.png` was
 > re-captured from `main` at 70045b6bf (the aligned Home shell of #4856) on the
@@ -127,10 +127,9 @@ not empty or loading AR scenes:
    bundled subject with a reproducible backdrop, so what the frame shows is
    what a **keyless** user gets, which is the whole point of putting it on a
    store listing.
-6. `05-swiftui` — the `reflection-probes` frame with a SwiftUI snippet
-   composited over it by `tools/store-screenshots/compose.py`. The code is
-   real, copy-pasteable SceneView API; the panel is drawn from DESIGN.md
-   syntax tokens, never from a screenshot of an editor.
+6. `05-swiftui` — `-demo ar-rerun -rerunState replay -qa_mode 0`, the built-in
+   `3D Scan` sample room replay in dark mode without code, matching what an end
+   user sees in the app (file name kept as `05-swiftui.png` for stable slot ordering).
 
 ⚠️ **Committing these PNGs is not uploading them.** The live App Store listing
 keeps showing the previous set until someone runs
@@ -288,12 +287,17 @@ xcrun simctl install "$UDID" "$APP"
 sleep 90   # first-boot system banners ("Ready for Apple Intelligence") post about a minute in
 
 RAW=../../tools/store-screenshots/raw/ios
-for slot in 03-dynamic-sky 04-materials 05-swiftui; do
+for slot in 03-dynamic-sky 04-materials; do
   xcrun simctl terminate "$UDID" io.github.sceneview.demo 2>/dev/null
   xcrun simctl launch "$UDID" io.github.sceneview.demo -demo "${slot#*-}" -qa_mode 1
   sleep 28   # model load + settle
   xcrun simctl io "$UDID" screenshot "$RAW/ipad-13-$slot.png"
 done
+
+xcrun simctl terminate "$UDID" io.github.sceneview.demo 2>/dev/null
+xcrun simctl launch "$UDID" io.github.sceneview.demo -demo ar-rerun -rerunState replay -qa_mode 0
+sleep 14
+xcrun simctl io "$UDID" screenshot "$RAW/ipad-3d-scan.png"
 
 # Slot 1 is not a -demo launch, so -qa_mode 0 is mandatory (the chip persists):
 xcrun simctl launch "$UDID" io.github.sceneview.demo \

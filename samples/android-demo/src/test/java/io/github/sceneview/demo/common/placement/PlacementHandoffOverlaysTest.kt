@@ -4,7 +4,12 @@ import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -104,13 +109,56 @@ class PlacementHandoffOverlaysTest {
         composeRule.onNodeWithText("View in 3D").assertIsDisplayed()
     }
 
-    private fun show(modelHandoff: Boolean) {
+    @Test
+    fun handoff_keepsTheColourwayBelowTheGuidanceDuringDragAndPinch() {
+        show(modelHandoff = true, model = PlacementModel(
+            id = "shoe", displayName = "Shoe", assetLocation = "models/shoe.glb", materialVariant = "street",
+        ))
+        advance(800L)
+        val live = SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)
+        composeRule.onNodeWithTag(PlacementTestTags.COACHING_LINE).assertIsDisplayed().assert(live)
+        composeRule.onNodeWithText("Move your phone slowly · Point it at the floor").assertIsDisplayed()
+        composeRule.onNodeWithText("Showing a substitute model").assertDoesNotExist()
+        val identity = composeRule.onNodeWithText("Shoe · Street")
+        identity.assertIsDisplayed().assert(!live).assert(!hasAnyAncestor(live))
+        val bounds = identity.getUnclippedBoundsInRoot()
+
+        composeRule.runOnIdle {
+            state.phase = PlacementPhase.ADJUSTING
+            state.activeGesture = PlacementGesture.MOVING
+            state.dragOffSurface = true
+        }
+        advance(800L)
+        assertEquals(bounds, identity.assertIsDisplayed().getUnclippedBoundsInRoot())
+
+        composeRule.runOnIdle {
+            state.dragOffSurface = false
+            state.activeGesture = PlacementGesture.SCALING
+            state.scalePercent = 120
+        }
+        advance(800L)
+        composeRule.onNodeWithTag(PlacementTestTags.SCALE_READOUT).assertIsDisplayed()
+        assertEquals(bounds, identity.assertIsDisplayed().getUnclippedBoundsInRoot())
+    }
+
+    @Test
+    fun handoff_disclosesTheSubstituteInTheSameSlot() {
+        show(modelHandoff = true, model = BUNDLED_PLACEMENT_MODELS.first().copy(usesStandIn = true))
+        advance(800L)
+        composeRule.onNodeWithText("Showing a substitute model").assertIsDisplayed()
+        advance(21_000L)
+        assertCalmCard()
+        composeRule.onNodeWithText("Showing a substitute model").assertDoesNotExist()
+    }
+
+    private fun show(modelHandoff: Boolean, model: PlacementModel? = null) {
         composeRule.setContent {
             SceneViewDemoTheme {
                 Box(Modifier.fillMaxSize()) {
                     TapToPlaceStatusOverlays(
                         state = state,
                         modelHandoff = modelHandoff,
+                        armedModel = model,
                         onViewIn3D = { viewerReturns++ },
                         onRestartSession = { restarts++ },
                     )

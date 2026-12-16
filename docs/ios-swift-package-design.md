@@ -114,10 +114,10 @@ SceneViewSwift/
 
 ## glTF Support
 
-RealityKit natively supports USDZ. For glTF:
-- Use **GLTFKit2** (MIT license) for runtime glTF→Entity conversion
-- Or pre-convert glTF→USDZ at build time via Apple's `reality-converter` CLI
-- Accept both `.glb` and `.usdz` in ModelLoader
+The original design considered GLTFKit2 and build-time conversion to USDZ.
+SceneViewSwift 4.65.0 shipped its own glTF 2.0 importer. In that release,
+`try await ModelNode.load("models/car.glb")` opens a bundled GLB through
+`GLTFLoader`. The same call with a USDZ path uses RealityKit.
 
 ## Shared Code with sceneview-core (KMP)
 

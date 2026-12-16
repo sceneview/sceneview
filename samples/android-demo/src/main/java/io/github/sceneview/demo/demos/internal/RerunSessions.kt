@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -79,15 +81,15 @@ class OpenedCapture(val trace: ArDebugTrace, val manifest: ReplayManifest, val m
 }
 
 /** Where a kept session came from. The wire names are the iOS demo's. */
-enum class RerunSessionSource(val wireName: String, val label: String) {
+enum class RerunSessionSource(val wireName: String, @androidx.annotation.StringRes val label: Int) {
     /** Recorded on this phone with "Record your room". */
-    Recorded("recorded", "Recorded"),
+    Recorded("recorded", R.string.session_recorded),
 
     /** Opened from a SceneView scan file (`.svscan`). */
-    Scan("scan", "Scan file"),
+    Scan("scan", R.string.session_scan_file),
 
     /** Opened from a Rerun recording (`.rrd`) this app exported. */
-    Rrd("rrd", ".rrd file"),
+    Rrd("rrd", R.string.session_rrd_file),
     ;
 
     companion object {
