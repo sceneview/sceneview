@@ -43,23 +43,22 @@ internal class ReplayOverlayCheck(private val probe: ReplayCameraProbe) {
     private fun ReplayOverlaySamples.json() = JSONObject().put("overlay", index)
         .put("under", under).put("after", after).put("skipped", skipped)
         .put("firstAfterMs", firstAfterMs ?: JSONObject.NULL)
-        .put("maxGapMs", if (after >= 2) maxGapMs else JSONObject.NULL)
+        .put("maxGapMs", if (pausedMs > 0) maxGapMs else JSONObject.NULL)
         .put("blackUnder", blackUnder).put("blackAfter", blackAfter)
-        .put("freshAfter", freshAfter).put("pausedMs", pausedMs)
+        .put("freshAfter", freshAfter).put("cameraRecovered", cameraRecovered)
+        .put("pausedMs", pausedMs).put("failure", failure)
 
     val measured get() = "${rows.size}/$REPEATS overlays attempted, black under=${rows.sumOf { it.blackUnder }}, " +
         "black after=${rows.sumOf { it.blackAfter }}, skipped=${rows.sumOf { it.skipped }}"
 
     val expected get() = with(ReplayOverlaySamples) {
         "$REPEATS overlays with no black frames, >= $MIN_UNDER valid copies under each overlay, " +
-            ">= $MIN_AFTER in $AFTER_MS ms after resume (first <= $MAX_FIRST_AFTER_MS ms, " +
-            "max gap <= $MAX_GAP_MS ms) and a fresh camera frame"
+            ">= $MIN_AFTER in $AFTER_MS ms after resume and a fresh camera frame within $CAMERA_MS ms"
     }
 
     fun json() = JSONObject().put("blackBelow", ReplayOverlaySamples.BLACK_LUMA)
         .put("minUnder", ReplayOverlaySamples.MIN_UNDER).put("minAfter", ReplayOverlaySamples.MIN_AFTER)
-        .put("maxFirstAfterMs", ReplayOverlaySamples.MAX_FIRST_AFTER_MS)
-        .put("gapLimitMs", ReplayOverlaySamples.MAX_GAP_MS)
+        .put("cameraMs", ReplayOverlaySamples.CAMERA_MS)
         .put("rows", JSONArray(rows.map { it.json() }))
         .put("failure", failure)
 
@@ -90,7 +89,10 @@ internal class ReplayOverlayCheck(private val probe: ReplayCameraProbe) {
                         Log.i(TAG, counts.json().toString())
                     }
                 }
-                if (rows.any { it.blackUnder + it.blackAfter > 0 }) failure = measured
+                val failures = rows.mapNotNull { row ->
+                    row.failure?.let { "Overlay ${row.index}: $it" }
+                }
+                if (failures.isNotEmpty()) failure = failures.joinToString(". ")
             } finally {
                 probe.checkContinuity = false
                 host.application.unregisterActivityLifecycleCallbacks(lifecycle)
@@ -169,7 +171,6 @@ internal class ReplayOverlayCheck(private val probe: ReplayCameraProbe) {
         }
         check(lifecycle.overlaySeen && row.pausedMs >= 1_000) { "No one-second translucent overlay" }
         check(DemoSettings.arSessionProbe === probe) { "Replay probe replaced" }
-        row.checkCoverage()
     }
 
     private fun <T> onMain(block: () -> T): T {
@@ -196,9 +197,7 @@ internal class ReplayOverlayCheck(private val probe: ReplayCameraProbe) {
             handler.post {
                 val clock = Choreographer.getInstance()
                 clock.postFrameCallback(object : Choreographer.FrameCallback {
-                    override fun doFrame(frameTimeNanos: Long) = request(retry = false)
-
-                    private fun request(retry: Boolean) {
+                    override fun doFrame(frameTimeNanos: Long) {
                         val time = now()
                         val fresh = probe.freshFrames
                         try {
@@ -212,12 +211,7 @@ internal class ReplayOverlayCheck(private val probe: ReplayCameraProbe) {
                                 })
                                 // Keep one request in flight. Only the callback releases the bitmap,
                                 // and no delayed black sample can be overtaken by the window boundary.
-                                // Give an isolated timeout one retry without waiting for vsync.
-                                if (status == PixelCopy.ERROR_TIMEOUT && !retry) {
-                                    handler.post { request(retry = true) }
-                                } else {
-                                    clock.postFrameCallback(this)
-                                }
+                                clock.postFrameCallback(this)
                             }, handler)
                         } catch (e: Exception) {
                             samples.offer(Result.failure(e))

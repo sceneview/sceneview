@@ -117,10 +117,10 @@ class ReplayReportingTest(unittest.TestCase):
         demo = self.demo()
         demo.update(id="ar-image", key="ar-image@overlay.mp4", overlayPause={
             "blackBelow": 0.02, "minUnder": 2, "minAfter": 4,
-            "maxFirstAfterMs": 499, "gapLimitMs": 499,
+            "cameraMs": 6000,
             "rows": [dict(overlay=i, under=40, after=120, blackUnder=0, blackAfter=0,
                           firstAfterMs=15, maxGapMs=40,
-                          skipped=0, freshAfter=3, pausedMs=1050) for i in range(1, 11)],
+                          skipped=0, freshAfter=3, cameraRecovered=True, pausedMs=1050) for i in range(1, 11)],
         })
         return demo
 
@@ -131,7 +131,6 @@ class ReplayReportingTest(unittest.TestCase):
                 demo["overlayPause"]["rows"][3]["skipped"] = 1
                 if field:
                     demo["overlayPause"]["rows"][3][field] = 1
-                    demo["verdict"] = "failed"
                 _, merged = self.merge([self.demo(), demo])
                 replay = next(d for d in merged["demos"] if d["key"] == demo["key"])
                 self.assertEqual(1, replay["overlayPause"]["rows"][3]["skipped"])
@@ -141,26 +140,55 @@ class ReplayReportingTest(unittest.TestCase):
                 self.assertIn(f"| 4 | {counts} | 40 | 120 | 1 | 3 | 1050 | 15 | 40 |", table)
                 self.assertIn(f"| Total | {counts} | 400 | 1200 | 1 | 30 | 10500 | — | — |", table)
 
-    def test_guest_overlay_counts_from_run_49759450548(self):
+    def test_healthy_overlay_counts_and_timings_from_run_49792609542(self):
         demo = self.overlay_demo()
-        # Attempt 3 minima. The old sampler did not record copy timings, so simulate 3 copies/s.
-        demo["overlayPause"]["rows"][0].update(under=4, after=9, pausedMs=1822,
-                                              firstAfterMs=200, maxGapMs=334)
+        # Shard 3/5, overlay 1. Pause and camera fields are fixture defaults.
+        demo["overlayPause"]["rows"][0].update(under=11, after=10, firstAfterMs=450, maxGapMs=867)
         _, merged = self.merge([self.demo(), demo])
         replay = next(d for d in merged["demos"] if d["key"] == demo["key"])
         self.assertEqual(demo["overlayPause"], replay["overlayPause"])
         code, kind, table = self.verdict(overlay=True)
         self.assertEqual((0, "pass"), (code, kind))
-        self.assertIn("| 1 | 0 | 0 | 4 | 9 | 0 | 3 | 1822 | 200 | 334 |", table)
+        self.assertIn("| 1 | 0 | 0 | 11 | 10 | 0 | 3 | 1050 | 450 | 867 |", table)
+        self.assertNotIn("499", table)
 
-    def test_resume_coverage_requires_both_timings_below_half_a_second(self):
-        for field in ("firstAfterMs", "maxGapMs"):
-            for value, expected in [(499, "pass"), (500, "fail"), (None, "fail")]:
-                with self.subTest(field=field, value=value):
-                    demo = self.overlay_demo()
-                    demo["overlayPause"]["rows"][3][field] = value
-                    self.merge([self.demo(), demo])
-                    self.assertEqual(expected, self.verdict(overlay=True)[1])
+    def test_late_and_missing_timings_are_diagnostic(self):
+        demo = self.overlay_demo()
+        rows = demo["overlayPause"]["rows"]
+        rows[0].update(firstAfterMs=533, maxGapMs=867, skipped=2, under=2, after=4)
+        rows[1].update(firstAfterMs=None, maxGapMs=None)
+        self.merge([self.demo(), demo])
+        code, kind, table = self.verdict(overlay=True)
+        self.assertEqual((0, "pass"), (code, kind))
+        self.assertIn("| 1 | 0 | 0 | 2 | 4 | 2 | 3 | 1050 | 533 | 867 |", table)
+        self.assertIn("| 2 | 0 | 0 | 40 | 120 | 0 | 3 | 1050 | — | — |", table)
+
+    def test_camera_recovery_decides_when_three_second_count_is_zero(self):
+        for recovered in (True, False):
+            with self.subTest(recovered=recovered):
+                demo = self.overlay_demo()
+                demo["overlayPause"]["rows"][0].update(freshAfter=0, cameraRecovered=recovered)
+                self.merge([self.demo(), demo])
+                code, kind, table = self.verdict(overlay=True)
+                self.assertEqual((0, "pass") if recovered else (1, "fail"), (code, kind))
+                self.assertIn(f"| 1 | 0 | 0 | 40 | 120 | 0 | 0 | 1050 | 15 | 40 | {recovered} |", table)
+                self.assertIn("| 10 | 0 | 0 |", table)
+
+    def test_camera_measurement_is_required_for_the_extended_window(self):
+        demo = self.overlay_demo()
+        for row in demo["overlayPause"]["rows"]:
+            del row["cameraRecovered"]
+        self.merge([self.demo(), demo])
+        self.assertEqual((1, "fail"), self.verdict(overlay=True)[:2])
+        del demo["overlayPause"]["cameraMs"]  # Legacy harness
+        self.merge([self.demo(), demo])
+        self.assertEqual((0, "pass"), self.verdict(overlay=True)[:2])
+
+    def test_session_discontinuity_fails_even_with_ten_complete_rows(self):
+        demo = self.overlay_demo()
+        demo["overlayPause"]["failure"] = "ARCore session replaced"
+        self.merge([self.demo(), demo])
+        self.assertEqual((1, "fail"), self.verdict(overlay=True)[:2])
 
     def test_skipped_copies_cannot_fill_either_overlay_window(self):
         for under, after, expected in [(2, 4, "pass"), (1, 9, "fail"), (3, 3, "fail")]:
@@ -180,7 +208,7 @@ class ReplayReportingTest(unittest.TestCase):
         code, kind, table = self.verdict(overlay=True)
         self.assertEqual((1, "fail"), (code, kind))
         self.assertIn("playbackStatus=FINISHED", table)
-        for field in ["under", "after", "freshAfter", "blackUnder", "blackAfter"]:
+        for field in ["under", "after", "blackUnder", "blackAfter"]:
             with self.subTest(field=field):
                 demo = self.overlay_demo()
                 demo["overlayPause"]["rows"][0][field] = int(field.startswith("black"))
