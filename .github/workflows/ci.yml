@@ -323,6 +323,7 @@ jobs:
               - 'website-static/js/sceneview.js'
               - 'tools/test-web-tone-mapping.cjs'
               - 'tools/test-web-model-resource-load.cjs'
+              - 'tools/test-web-primitive-lifecycle.cjs'
               - 'tools/measure-web-studio.cjs'
             flutter:
               - *shared
@@ -1181,6 +1182,9 @@ jobs:
 
       - name: Model resource loading lifecycle regressions
         run: node --test tools/test-web-model-resource-load.cjs
+
+      - name: Website primitive asset lifecycle regressions
+        run: node --test tools/test-web-primitive-lifecycle.cjs
 
       - name: Build web targets
         run: |
