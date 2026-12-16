@@ -48,6 +48,7 @@ import io.github.sceneview.demo.ui.GlassPill
 internal fun CosmosBottomControls(
     selected: CosmosStop,
     @StringRes caption: Int?,
+    voyagePlaying: Boolean,
     animate: Boolean,
     onPick: (CosmosStop) -> Unit,
     modifier: Modifier = Modifier,
@@ -55,13 +56,12 @@ internal fun CosmosBottomControls(
     AnimatedVisibility(
         visible = caption != null,
         enter = if (animate) fadeIn(SceneViewTokens.Motion.fade()) else EnterTransition.None,
-        exit = if (animate) fadeOut(SceneViewTokens.Motion.fade()) else ExitTransition.None,
+        exit = if (animate && voyagePlaying) fadeOut(SceneViewTokens.Motion.fade()) else ExitTransition.None,
         label = "cosmos-caption",
     ) {
-        // Keep the outgoing text only until the pill finishes fading out.
         var lastCaption by remember { mutableStateOf(caption) }
         if (caption != null) SideEffect { lastCaption = caption }
-        val id = caption ?: lastCaption ?: return@AnimatedVisibility
+        val id = CosmosChrome.pillText(caption, lastCaption, voyagePlaying) ?: return@AnimatedVisibility
         GlassPill(modifier = Modifier.testTag(DemoScaffoldTestTags.STATUS_PILL)) {
             Text(
                 text = stringResource(id),
