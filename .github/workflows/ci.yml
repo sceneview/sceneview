@@ -323,6 +323,7 @@ jobs:
               - 'website-static/js/sceneview.js'
               - 'tools/test-web-tone-mapping.cjs'
               - 'tools/test-web-model-resource-load.cjs'
+              - 'tools/test-web-primitive-lifecycle.cjs'
               - 'tools/measure-web-studio.cjs'
             flutter:
               - *shared
@@ -1182,6 +1183,9 @@ jobs:
       - name: Model resource loading lifecycle regressions
         run: node --test tools/test-web-model-resource-load.cjs
 
+      - name: Website primitive asset lifecycle regressions
+        run: node --test tools/test-web-primitive-lifecycle.cjs
+
       - name: Build web targets
         run: |
           ./gradlew \
@@ -1553,6 +1557,24 @@ jobs:
 
       - uses: ./.github/actions/setup-gradle
 
+      # The self-hosted Mac keeps its own ~/.konan across runs (#3469).
+      # The KMP plugin pins Kotlin/Native. Unrelated dependency bumps should
+      # reuse the same toolchain.
+      - name: Read Kotlin version
+        id: kotlin
+        if: runner.environment != 'self-hosted'
+        run: |
+          version=$(awk -F'"' '/^kotlin[[:space:]]*=/ { print $2; exit }' gradle/libs.versions.toml)
+          echo "version=${version:?Missing Kotlin version in gradle/libs.versions.toml}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Kotlin/Native toolchain
+        id: konan-cache
+        if: runner.environment != 'self-hosted'
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
+
       # -Xmx8g, overriding the -Xmx3g in gradle.properties. NOT a precaution:
       # `linkDebugTestIosSimulatorArm64` OOM-killed the Gradle daemon twice at
       # 4g while this test was being written ("Gradle build daemon disappeared
@@ -1568,6 +1590,13 @@ jobs:
         run: |
           ./gradlew -Dorg.gradle.jvmargs="-Xmx8g -XX:+UseParallelGC -XX:MaxMetaspaceSize=768m" \
             :sceneview-compose:iosSimulatorArm64Test --stacktrace
+
+      - name: Save Kotlin/Native toolchain
+        if: ${{ github.ref == 'refs/heads/main' && runner.environment != 'self-hosted' && steps.konan-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.konan
+          key: ${{ steps.konan-cache.outputs.cache-primary-key }}
 
       - name: Upload native test results
         if: always()

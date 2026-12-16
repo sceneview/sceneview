@@ -17,9 +17,6 @@ import com.google.android.filament.gltfio.UbershaderProvider
 import com.google.android.filament.gltfio.isReleased
 import com.google.android.filament.gltfio.releaseSourceDataIfAlive
 import io.github.sceneview.BuildConfig
-import io.github.sceneview.bumpLightGeneration
-import io.github.sceneview.bumpRenderableGeneration
-import io.github.sceneview.bumpTransformGeneration
 import io.github.sceneview.core.model.ModelConverter
 import io.github.sceneview.core.model.ModelFormat
 import io.github.sceneview.core.model.ModelUnit
@@ -1462,15 +1459,6 @@ class ModelLoader(
             AnimationEnvelopes.forget(it)
             if (!lifecycle.canTouchNatives) return@destroyAfterCancellingLoad
             assetLoader.safeDestroyModel(it)
-            // destroyAsset destroys every entity's components directly, bypassing
-            // Node.destroy() entirely — the sibling Nodes' cached handles need to know a
-            // reindex may have happened here too (#2978 review gap 2). A glTF asset carries
-            // renderable components on every mesh entity and light components whenever
-            // KHR_lights_punctual is present, so all three packed arrays can compact here,
-            // not just TransformManager (#3123).
-            engine.bumpTransformGeneration()
-            engine.bumpRenderableGeneration()
-            engine.bumpLightGeneration()
         }
     }
 
@@ -1753,12 +1741,13 @@ class ModelLoader(
         private const val ABANDONED_LOAD_WAIT_MS = 30_000L
 
         /**
-         * The glTF extensions the bundled Filament gltfio can load. A model whose
+         * The glTF extensions SceneView's Android loader can honour. A model whose
          * `extensionsRequired` names any other is found before any Filament call: [awaitModelInstance]
          * (and so `rememberModelLoadState`) refuses it with [UnsupportedGltfExtensionException],
          * every other load logs it and loads the model anyway, without what the extension carries.
-         * Extensions that are only *used* (`extensionsUsed`) are left to gltfio, which ignores what
-         * it does not know.
+         * Extensions that are only *used* (`extensionsUsed`) do not trigger this check. SceneView
+         * strips `KHR_materials_dispersion`, `KHR_materials_specular` and `KHR_materials_volume`
+         * before passing the model to Filament. gltfio ignores other extensions it does not know.
          */
         val SUPPORTED_GLTF_EXTENSIONS: Set<String> get() = GltfRequiredExtensions.SUPPORTED
 

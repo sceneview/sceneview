@@ -332,9 +332,10 @@ internal object CosmosSpacetime {
     }
 
     /** Rows [from] until [until] of [horizonMap] into [map]: rows are independent, so bands bake in parallel. */
-    fun horizonRows(map: ByteArray, from: Int, until: Int) {
+    fun horizonRows(map: ByteArray, from: Int, until: Int, checkActive: () -> Unit = {}) {
         val n = HORIZON_MAP_SIZE
         for (j in from until until) {
+            checkActive()
             val z = horizonTexel(j)
             for (i in 0 until n) {
                 map[j * n + i] = (horizonVisibility(horizonTexel(i), z) * 255f + 0.5f).toInt().toByte()

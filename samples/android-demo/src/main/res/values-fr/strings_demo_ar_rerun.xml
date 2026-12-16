@@ -33,13 +33,13 @@
     <string name="demo_ar_rerun_plan_not_seen">pas vu</string>
     <string name="demo_ar_rerun_plan_not_measured">non mesuré</string>
     <string name="demo_ar_rerun_plan_estimated">estimé</string>
-    <string name="demo_ar_rerun_plan_estimate_note">≈ et les murs en pointillés sont des estimations : l\'analyse n\'a pas vu tout ce dont ce chiffre avait besoin.</string>
+    <string name="demo_ar_rerun_plan_estimate_note">≈ et les murs en pointillés sont des estimations : le scan n\'a pas vu tout ce dont ce chiffre avait besoin.</string>
     <string name="demo_ar_rerun_plan_spread_note">± est la dispersion du scan, pas une précision.</string>
     <string name="demo_ar_rerun_plan_notice">Plan indicatif — pas une mesure certifiée.</string>
     <string name="demo_ar_rerun_plan_made_with">Réalisé avec SceneView.</string>
     <string name="demo_ar_rerun_plan_scale_bar">%1$s m</string>
     <string name="demo_ar_rerun_plan_scale_bar_feet">%1$s pied</string>
-    <string name="demo_ar_rerun_plan_empty_title">Aucun plan pour cette analyse pour l\'instant</string>
+    <string name="demo_ar_rerun_plan_empty_title">Aucun plan pour ce scan pour l\'instant</string>
     <string name="demo_ar_rerun_plan_gap_no_depth">Ce scan n\'a pas de profondeur : scannez à nouveau la pièce sur un téléphone équipé d\'un capteur de profondeur.</string>
     <string name="demo_ar_rerun_plan_gap_no_walls">Scannez les murs du sol jusqu\'au-dessus de votre tête.</string>
     <string name="demo_ar_rerun_plan_gap_wall_end">Longez le mur jusqu\'au coin.</string>

@@ -9,9 +9,10 @@ import io.github.sceneview.FilamentEntity
 import io.github.sceneview.NULL_ENTITY
 import io.github.sceneview.components.RenderableComponent
 import io.github.sceneview.components.RenderableInstance
+import io.github.sceneview.fallbackMaterialInstance
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.setGeometry
-import io.github.sceneview.geometries.mergedForPrimitiveCount
+import io.github.sceneview.geometries.mergedForSinglePrimitive
 import io.github.sceneview.geometries.geometry
 import io.github.sceneview.safeDestroyGeometry
 import io.github.sceneview.math.toVector3Box
@@ -68,7 +69,7 @@ open class RenderableNode(
     ) {
         // From the offsets, not from `primitivesIndices`: while a rebuild waits for the previous
         // upload the indices are already the new ones, and the buffers still the old ones.
-        require((merged && offsets == geometry.primitivesOffsets.mergedForPrimitiveCount(1)) ||
+        require((merged && offsets == geometry.primitivesOffsets.mergedForSinglePrimitive()) ||
             (!merged && offsets == geometry.primitivesOffsets)) {
             "Dynamic geometry requires natural primitive offsets or one range covering all indices"
         }
@@ -94,7 +95,7 @@ open class RenderableNode(
     private fun applyBoundGeometry() {
         val geometry = boundGeometry ?: return
         val offsets = if (mergeGeometryPrimitives) {
-            geometry.primitivesOffsets.mergedForPrimitiveCount(1)
+            geometry.primitivesOffsets.mergedForSinglePrimitive()
         } else geometry.primitivesOffsets
         geometryConsumer.validate(geometry.primitivesOffsets.size)
         if (primitiveCount != offsets.size) rebuildGeometryRenderable(geometry, offsets)
@@ -122,8 +123,9 @@ open class RenderableNode(
     // are NOT carried over: set them in builderApply, or re-apply them after the update.
     private fun rebuildGeometryRenderable(geometry: Geometry, offsets: List<IntRange>) {
         val manager = renderableManager
-        val instance = renderableInstance
         val materials = List(primitiveCount) { getMaterialInstanceAt(it) }
+        // A material retry can invalidate the cached handle.
+        val instance = renderableInstance
         val blendOrders = List(primitiveCount) { manager.getBlendOrderAt(instance, it) }
         val globalBlend = List(primitiveCount) { manager.isGlobalBlendOrderEnabledAt(instance, it) }
         val priority = manager.getPriority(instance)
@@ -145,7 +147,7 @@ open class RenderableNode(
         if (layerMaskSelect != 0) builder.layerMask(layerMaskSelect, layerMaskValue)
         offsets.indices.forEach { index ->
             val source = index.coerceAtMost(materials.lastIndex)
-            materials[source]?.let { builder.material(index, it) }
+            builder.material(index, materials[source])
             builder.blendOrder(index, blendOrders[source])
             builder.globalBlendOrderEnabled(index, globalBlend[source])
         }
@@ -154,7 +156,7 @@ open class RenderableNode(
         } finally {
             // Replacing a component can compact the manager, invalidating other nodes' handles.
             engine.bumpRenderableGeneration()
-            _renderableInstance = 0
+            invalidateRenderableInstance()
         }
     }
 
@@ -175,16 +177,9 @@ open class RenderableNode(
     /**
      * Cached [RenderableManager] instance handle for this entity.
      *
-     * `0` means "not yet looked up". The handle is stable for the lifetime of the
-     * renderable component on this entity, so we only pay the `getInstance` JNI thunk once
-     * instead of on every skinning / bone-matrix / morph-weight / AABB / culling / priority
-     * read — the same lazy-once caching #2280 applied to [transformInstance] (#2269, #2285).
+     * A non-zero handle can be reused until a component is removed or replaced (#2287).
      *
-     * Rebuilding the renderable in place (e.g. [setGeometry] / re-`build` on the same entity)
-     * keeps the same instance handle.
-     *
-     * What does **not** keep it is another entity's renderable being destroyed: [RenderableManager]
-     * is a packed-array store that compacts on removal by swapping the last live entity into the
+     * [RenderableManager] compacts on removal by swapping the last live entity into the
      * freed slot, silently reindexing that entity's handle. A stale handle here is a write path
      * too (`setLayerMask`, `setPriority`, `setBonesAsMatrices`, the AABB setter), so it can drive
      * *another* renderable rather than merely misread this one (#3123, the [RenderableManager]
@@ -194,6 +189,11 @@ open class RenderableNode(
      */
     private var _renderableInstance: RenderableInstance = 0
     private var _renderableInstanceGeneration = -1
+
+    internal fun invalidateRenderableInstance() {
+        _renderableInstance = 0
+    }
+
     override val renderableInstance: RenderableInstance
         get() {
             // Only freeze a *valid* handle: if the renderable component isn't built yet
@@ -224,14 +224,15 @@ open class RenderableNode(
         primitiveCount: Int,
         boundingBox: Box,
         /**
-         * Binds a material instance.
-         *
-         * If no material is specified, Filament will fall back to a basic default material.
+         * Binds materials in primitive order. Null entries and trailing primitives without
+         * an entry share the engine's opaque unlit grey. Supply a separate instance
+         * to change parameters on just one node.
          */
         materialInstances: List<MaterialInstance?> = listOf(),
         /**
          * If `true`, [destroy] also destroys every non-null entry of [materialInstances] via
-         * [Engine.safeDestroyMaterialInstance].
+         * [Engine.safeDestroyMaterialInstance]. The shared grey fallback always belongs to the
+         * engine, even when passed explicitly from another node.
          *
          * Use `true` when this node owns the lifecycle of its materials end-to-end — typically
          * when you build a one-off node with a freshly-created `MaterialInstance` and let the
@@ -254,16 +255,21 @@ open class RenderableNode(
         if (destroyMaterialsOnDispose) {
             ownedMaterialInstances = materialInstances.filterNotNull()
         }
-        RenderableManager.Builder(primitiveCount)
+        val renderableBuilder = RenderableManager.Builder(primitiveCount)
             .boundingBox(boundingBox)
             .apply {
-                materialInstances.forEachIndexed { index, materialInstance ->
-                    materialInstance?.let { material(index, materialInstance) }
+                repeat(primitiveCount) { index ->
+                    val instance = materialInstances.getOrNull(index) ?: engine.fallbackMaterialInstance()
+                    material(index, instance)
                 }
             }.apply(builder)
-            // `this.entity` — the parameter is the NULL_ENTITY sentinel when the caller let
-            // the node allocate its own entity; Node resolved it into the real id.
-            .build(engine, this.entity)
+        // On a borrowed entity Filament may destroy an existing component inside build().
+        val replacing = entity != NULL_ENTITY && renderableManager.hasComponent(entity)
+        try {
+            renderableBuilder.build(engine, this.entity)
+        } finally {
+            if (replacing) engine.bumpRenderableGeneration()
+        }
         updateCollisionShape()
     }
 

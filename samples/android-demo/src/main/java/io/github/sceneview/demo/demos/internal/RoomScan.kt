@@ -485,7 +485,7 @@ class ScanCopy(private val strings: DemoStrings) {
     val REVIEW_DETAIL: String get() = strings.get(R.string.ui_keep_scanning_to_add_more_or_save_it_on_this_phone)
     val EMPTY_TITLE: String get() = strings.get(R.string.ui_nothing_captured_yet)
     val EMPTY_DETAIL: String get() = strings.get(R.string.ui_move_the_phone_slowly_around_the_space_then_tap_stop_and_review_a)
-    val KEEP_SCANNING: String get() = strings.get(R.string.ar_place_handoff_keep_scanning)
+    val KEEP_SCANNING: String get() = strings.get(R.string.scan_keep_scanning)
     val SAVE_SCAN: String get() = strings.get(R.string.ui_save_scan)
     val SAVING: String get() = strings.get(R.string.ui_saving_scan)
     val TRY_AGAIN: String get() = strings.get(R.string.demo_point_and_ask_action_retry)

@@ -29,52 +29,17 @@
   },
   {
     "file": "docs/docs/android-xr.md",
-    "line": 17,
-    "version": "1.0.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| **Jetpack SceneCore** | 3D scene graph, entities, environments | `androidx.xr.scenecore:scenecore:1.0.0` |"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 18,
-    "version": "1.0.0-rc01",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| **Compose for XR** | Spatial Compose composables | `androidx.xr.compose:compose:1.0.0-rc01` |"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 20,
-    "version": "1.0.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| **XR Runtime** | Session management, capabilities | `androidx.xr.runtime:runtime:1.0.0` |"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 344,
-    "version": "1.0.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.scenecore:scenecore:1.0.0\")"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 345,
+    "line": 28,
     "version": "1.0.0-rc01",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
     "context": "implementation(\"androidx.xr.compose:compose:1.0.0-rc01\")"
   },
   {
     "file": "docs/docs/android-xr.md",
-    "line": 344,
+    "line": 29,
     "version": "1.0.0",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
     "context": "implementation(\"androidx.xr.scenecore:scenecore:1.0.0\")"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 345,
-    "version": "1.0.0-rc01",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.compose:compose:1.0.0-rc01\")"
   },
   {
     "file": "docs/docs/architecture.md",
@@ -1603,41 +1568,6 @@
     "context": "are end of life: 4.68.0 is the last release, and published versions stay installable. See"
   },
   {
-    "file": "docs/docs/android-xr.md",
-    "line": 5,
-    "version": "1.1.0-alpha02",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "`androidx.xr.arcore:arcore:1.1.0-alpha02` as a `compileOnly` dependency: add it to your app to use them."
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 22,
-    "version": "1.1.0-alpha02",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| **ARCore for XR** | Planes, anchors, hand tracking | `androidx.xr.arcore:arcore:1.1.0-alpha02` (the version SceneView compiles against) |"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 350,
-    "version": "1.1.0-alpha03",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "// Optional: spatial anchors, planes. It pulls XR Runtime 1.1.0-alpha03, which Gradle picks over 1.0.0."
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 350,
-    "version": "1.0.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "// Optional: spatial anchors, planes. It pulls XR Runtime 1.1.0-alpha03, which Gradle picks over 1.0.0."
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 351,
-    "version": "1.1.0-alpha02",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "implementation(\"androidx.xr.arcore:arcore:1.1.0-alpha02\")"
-  },
-  {
     "file": "docs/docs/faq.md",
     "line": 12,
     "version": "4.68.0",
@@ -1671,6 +1601,34 @@
     "version": "4.70.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "## SceneView 4.69.x to 4.70.0 (Android) \u2014 camera permission recovery `SettingsWithRequest`"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 26,
+    "version": "4.80.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "## SceneView 4.79.x \u2192 4.80.0 (Android)"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 28,
+    "version": "1.6.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "SceneView now declares `dev.romainguy:kotlin-math` 1.6.0, Compose BOM 2026.06.01"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 28,
+    "version": "2026.06.01",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "SceneView now declares `dev.romainguy:kotlin-math` 1.6.0, Compose BOM 2026.06.01"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 29,
+    "version": "1.18.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "and `androidx.core:core-ktx` 1.18.0. If your app relied on SceneView to supply"
   },
   {
     "file": "docs/docs/migration.md",

@@ -17,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.Lifecycle
@@ -27,6 +28,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -88,18 +90,20 @@ internal fun HomeScene(
                     }} else null,
                     themedStage = true,
                     dock = listOf(
-                        DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {}),
-                        DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {}),
+                        DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {}, enabled = false),
+                        DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {}, enabled = false),
                         DockItem(Icons.Outlined.PlayCircle, stringResource(R.string.viewer_dock_animate), {},
-                            enabled = state.animationNames.isNotEmpty(), caption = homeAnimateCaption()),
-                        DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.viewer_dock_recenter), {}),
+                            enabled = false, caption = homeAnimateCaption()),
+                        DockItem(Icons.Outlined.RestartAlt, stringResource(R.string.viewer_dock_recenter), {}, enabled = false),
                     ),
-                    dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}, enabled = state.arSupported != false && state.selectedModel.assetPath != null, inlineLabel = true),
+                    dockAccent = DockItem(Icons.Filled.ViewInAr, stringResource(R.string.scan_result_view_ar), {}, enabled = false, inlineLabel = true),
                 ) { HomeScenePoster(presented = false, frame = state.posterFrame(showroomIsDark())) }
             }
         }
     }
 }
+
+internal val LocalHomePosterDrawn = compositionLocalOf<(() -> Unit)?> { null }
 
 /** A cover never times out to a blank stage. Only a presented, textured model releases it. */
 @Composable
@@ -114,7 +118,13 @@ internal fun HomeScenePoster(presented: Boolean, modifier: Modifier = Modifier, 
         label = "home-scene-poster",
     )
     if (alpha > 0f) {
-        val imageModifier = modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }.testTag("home-scene-poster")
+        val onDrawn = LocalHomePosterDrawn.current
+        val reportDraw = if (onDrawn == null) Modifier else Modifier.drawWithContent {
+            drawContent()
+            if (!size.isEmpty()) onDrawn()
+        }
+        val imageModifier = modifier.fillMaxSize().then(reportDraw)
+            .graphicsLayer { this.alpha = alpha }.testTag("home-scene-poster")
         if (frame != null) Image(
             bitmap = frame.asImageBitmap(),
             contentDescription = null,
