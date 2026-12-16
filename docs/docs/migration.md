@@ -29,12 +29,25 @@ This release has three breaking changes.
 
 ### Build floor and dependencies ([#5701](https://github.com/sceneview/sceneview/pull/5701))
 
+**What your app needs to use this release.** These are the settings the `consumer-floor` CI job builds a
+client app with:
+
+- `compileSdk` 37 and Kotlin 2.3. Filament, which SceneView depends on, requires both. An app on
+  `compileSdk` 36 with Kotlin 2.2 fails only on Filament's requirements, not on SceneView's.
+- JVM target 11 or 21: both build.
+
+**What changed in SceneView's own artifacts.** `sceneview` and `arsceneview` now declare
+`minCompileSdk` 35, Kotlin 2.2 metadata and JVM 11 bytecode. SceneView no longer raises your app's
+floor by itself; Filament still does, and your app's floor will drop when Filament's does.
+
+**Dependencies.**
 SceneView now declares `dev.romainguy:kotlin-math` 1.6.0, Compose BOM 2026.06.01
 and `androidx.core:core-ktx` 1.18.0. If your app relied on SceneView to supply
 kotlin-math 1.7+, Compose 1.12 or Core 1.19, declare the versions you use in
-your app's `dependencies` block. SceneView's own floor is lower, but the Filament release it uses
-(1.76 and later) still sets the app's: `compileSdk` 37 or higher, Kotlin 2.3 or later, and JVM target 21,
-because Filament's inline math compiles to JVM 21 bytecode.
+your app's `dependencies` block.
+
+**Building SceneView from source** is separate from all of the above: it uses the toolchain pinned
+in `gradle/libs.versions.toml` and `compileSdk` 37.
 
 ### AR camera colours and custom colour grading ([#5435](https://github.com/sceneview/sceneview/pull/5435))
 
