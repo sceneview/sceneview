@@ -782,10 +782,9 @@ class ARReplayHarnessTest {
         )
 
         /**
-         * Placement demos (`AutoPlacementScene` places the model on the first good plane, no
-         * tap needed) are graded on plane, anchor and model; plane demos on the plane; the rest
-         * on frames and brightness. Metrics are recorded for every demo either way, so a demo
-         * can be promoted here once its numbers are known.
+         * Grade plane detection independently of automatic placement. AutoPlacementScene
+         * can place on an estimated floor before ARCore detects a plane. Every demo records
+         * every metric, even when only a subset contributes to the verdict.
          */
         val CHECKS: Map<String, Set<ARReplayCheck>> = buildMap {
             listOf(

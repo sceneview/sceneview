@@ -70,10 +70,12 @@ The probe measures, per frame. The harness then takes a screenshot and grades.
 
 Each demo gets the checks it can pass (`ARReplayHarnessTest.CHECKS`):
 
-- **placement demos**: every check. They place the model on the first good plane with no
-  tap (`AutoPlacementScene`): `ar-cloud-anchor`, `ar-depth-occlusion`,
-  `ar-people-occlusion`, `ar-image-stabilization`. `ar-pool` gets every check but the
-  model ones: its pool is procedural geometry, not a `ModelNode`.
+- `ar-placement`, `ar-depth-occlusion`, `ar-people-occlusion` and `ar-image-stabilization`
+  get every check. Both occlusion demos wait for a detected surface. AR Placement and
+  stabilization can use an estimated floor after 600 ms of tracked search.
+- `ar-pool` and `ar-splat-room` skip the two model checks because they use custom geometry.
+- `ar-cloud-anchor` gets the plane, frame and scene brightness checks. CI lacks the Cloud
+  API key, so replay cannot verify hosting. A configured build waits for a detected surface.
 - Labs demos are opened for the sweep (in-memory Labs store, nothing persisted).
 - **plane demos**: frames, brightness and plane. These are `ar-plane-node`,
   `ar-surfaces` and `ar-measure`.
