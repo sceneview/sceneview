@@ -115,8 +115,11 @@ data class SceneUnderstanding(
 }
 
 /**
- * The one rule that decides whether [ARSceneView] draws its plane overlay (#5134):
- * planes are visible only when `planeRenderer` is `true` **and** the grouped
+ * [io.github.sceneview.ar.PlacementScene] can temporarily hide the marks without
+ * changing this setting or reconfiguring ARCore depth.
+ *
+ * In a standalone [ARSceneView] (#5134), planes are visible only when
+ * `planeRenderer` is `true` **and** the grouped
  * [SceneUnderstanding.planeVisualization] (when a [SceneUnderstanding] is given) is `true`.
  *
  * Either knob can hide planes; neither can force them back on over the other. A

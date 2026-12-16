@@ -12,6 +12,35 @@ import org.junit.Test
 
 class ARPlaneDepthModeDecisionTest {
     @Test
+    fun `tap placement and two drag adjustments leave the session depth key unchanged`() {
+        fun PlacementPlaneGuide.depthKey() = planeDepthConfigurationKey(
+            depthMode = null,
+            planeDepthOcclusion = true,
+            planesVisible = resolvePlaneVisibility(enabled, sceneUnderstanding = null),
+        )
+
+        val discovery = placementPlaneGuide(true, true, placedCount = 0)
+        assertTrue(discovery.visible)
+        val initial = discovery.depthKey()
+        assertEquals(Config.DepthMode.AUTOMATIC, initial.resolve { true })
+        assertTrue(initial.planeOnly)
+        val gate = ChangeGate(initial)
+
+        // First placement, then two drag/release cycles.
+        for (dragging in listOf(false, true, false, true, false)) {
+            val guide = placementPlaneGuide(true, true, placedCount = 1, isDragging = dragging)
+            assertEquals(dragging, guide.visible)
+            assertFalse(gate.shouldApply(guide.depthKey()))
+        }
+
+        // An actual host opt-out still releases implicit depth.
+        val disabled = placementPlaneGuide(false, true, placedCount = 1, isDragging = true)
+        assertFalse(disabled.visible)
+        assertTrue(gate.shouldApply(disabled.depthKey()))
+        assertEquals(Config.DepthMode.DISABLED, disabled.depthKey().resolve { true })
+    }
+
+    @Test
     fun `hidden marks never probe depth including the front camera face flow`() {
         for (renderer in listOf(false, true)) {
             for (group in listOf(null, SceneUnderstanding.Full, SceneUnderstanding.Minimal)) {
