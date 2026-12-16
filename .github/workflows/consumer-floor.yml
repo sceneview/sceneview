@@ -131,21 +131,17 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-gradle
 
-      # The root build signs every publication, mavenLocal included. A throwaway key made
-      # here, used once and never stored, lets that signing run without any repository secret.
-      - name: Make a throwaway signing key
-        run: |
-          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -p "$GNUPGHOME" && chmod 700 "$GNUPGHOME"
-          gpg --batch --passphrase '' --quick-gen-key "CI throwaway <ci@invalid>" rsa2048 sign 1d
-          {
-            echo "ORG_GRADLE_PROJECT_signingInMemoryKey<<KEY_EOF"
-            gpg --batch --armor --export-secret-keys
-            echo "KEY_EOF"
-          } >> "$GITHUB_ENV"
-
+      # The root build signs every publication, mavenLocal included. A throwaway key made in
+      # this step, used once and never stored, lets that signing run without any repository
+      # secret. It stays in this step's shell on purpose: written to GITHUB_ENV, it would be
+      # printed in the env block of every later step, in public logs.
       # sceneview-core stays at the release this branch is based on (the root VERSION_NAME).
       - name: Publish this branch's sceneview and arsceneview to mavenLocal
         run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -p "$GNUPGHOME" && chmod 700 "$GNUPGHOME"
+          gpg --batch --passphrase '' --quick-gen-key "CI throwaway <ci@invalid>" rsa2048 sign 1d
+          ORG_GRADLE_PROJECT_signingInMemoryKey="$(gpg --batch --armor --export-secret-keys)"
+          export ORG_GRADLE_PROJECT_signingInMemoryKey
           base=$(grep '^VERSION_NAME=' gradle.properties | cut -d= -f2)
           echo "BASE_VERSION=$base" >> "$GITHUB_ENV"
           bash .github/scripts/retry-on-429.sh ./gradlew :sceneview:publishToMavenLocal :arsceneview:publishToMavenLocal \
