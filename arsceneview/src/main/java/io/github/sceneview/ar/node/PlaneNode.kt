@@ -50,6 +50,8 @@ open class PlaneNode(
 ) {
 
     // Subsumption does not necessarily change TrackingState in the same frame.
+    private var wasSubsumed = false
+
     override var isVisible: Boolean
         get() = super.isVisible && trackable?.subsumedBy == null
         set(value) { super.isVisible = value }
@@ -99,10 +101,14 @@ open class PlaneNode(
 
     /** The class-specific trackable refresh — gated behind [constructed] (#2624). */
     private fun applyTrackableState() {
-        updateVisibility()
+        val subsumed = plane.subsumedBy != null
+        if (subsumed != wasSubsumed) {
+            wasSubsumed = subsumed
+            updateVisibility()
+        }
         // Only follow the plane while ARCore is actively tracking it. A paused / stopped plane
         // keeps its last pose so subsumed-plane content does not teleport to the AR origin.
-        if (plane.trackingState == TrackingState.TRACKING && plane.subsumedBy == null) {
+        if (plane.trackingState == TrackingState.TRACKING && !subsumed) {
             pose = plane.centerPose
         }
     }

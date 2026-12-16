@@ -1,14 +1,62 @@
 package io.github.sceneview.ar
 
 import com.google.ar.core.Config
+import io.github.sceneview.ar.camera.usesModelDepth
 import io.github.sceneview.ar.scene.SceneUnderstanding
 import io.github.sceneview.ar.scene.applyModelDepthOcclusion
+import io.github.sceneview.ar.scene.resolvePlaneVisibility
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ARPlaneDepthModeDecisionTest {
+    @Test
+    fun `hidden marks never probe depth including the front camera face flow`() {
+        for (renderer in listOf(false, true)) {
+            for (group in listOf(null, SceneUnderstanding.Full, SceneUnderstanding.Minimal)) {
+                val visible = resolvePlaneVisibility(renderer, group)
+                val request = planeDepthConfigurationKey(null, true, visible)
+                var probes = 0
+                val mode = request.resolve {
+                    probes++
+                    true
+                }
+                assertEquals(if (visible) 1 else 0, probes)
+                assertEquals(if (visible) Config.DepthMode.AUTOMATIC else Config.DepthMode.DISABLED, mode)
+            }
+        }
+        val face = planeDepthConfigurationKey(null, true, planesVisible = false, hasSessionConfiguration = true)
+        assertEquals(Config.DepthMode.DISABLED, face.resolve { error("Front camera depth probe") })
+    }
+
+    @Test
+    fun `implicit automatic never supplies camera depth even with grouped or custom flags on`() {
+        val implicit = planeDepthConfigurationKey(null, true)
+        val explicit = planeDepthConfigurationKey(Config.DepthMode.AUTOMATIC, true)
+        assertEquals(implicit.resolve { true }, explicit.resolve { true })
+        for (group in listOf(null, SceneUnderstanding(), SceneUnderstanding.Full, SceneUnderstanding(occlusion = false))) {
+            var streamFlag = true
+            applyModelDepthOcclusion(group) { streamFlag = it }
+            for (people in listOf(false, true)) {
+                assertFalse(usesModelDepth(streamFlag, people, implicit.planeOnly))
+                assertEquals(streamFlag || people, usesModelDepth(streamFlag, people, explicit.planeOnly))
+            }
+        }
+    }
+
+    @Test
+    fun `callback receives disabled baseline and retains its mode through visibility changes`() {
+        val callback = planeDepthConfigurationKey(null, true, hasSessionConfiguration = true)
+        assertEquals(Config.DepthMode.DISABLED, callback.resolve { true })
+        assertTrue(callback.callbackOwnsDepth)
+        assertTrue(usesModelDepth(true, false, callback.planeOnly))
+        assertEquals(callback, planeDepthConfigurationKey(null, false, false, true))
+        val gate = ChangeGate(planeDepthConfigurationKey(null, true, planesVisible = true))
+        assertTrue(gate.shouldApply(planeDepthConfigurationKey(null, true, planesVisible = false)))
+        assertTrue(gate.shouldApply(callback))
+    }
+
     @Test
     fun `implicit plane depth preserves both previous model occlusion values without a write`() {
         assertEquals(Config.DepthMode.AUTOMATIC, resolvePlaneDepthMode(null, true, true))
@@ -62,6 +110,7 @@ class ARPlaneDepthModeDecisionTest {
     fun `plane flag never reconfigures any unchanged explicit depth mode`() {
         Config.DepthMode.values().forEach { requested ->
             val gate = ChangeGate(planeDepthConfigurationKey(requested, true))
+            assertFalse(gate.shouldApply(planeDepthConfigurationKey(requested, true, planesVisible = false)))
             assertFalse(gate.shouldApply(planeDepthConfigurationKey(requested, false)))
             assertFalse(gate.shouldApply(planeDepthConfigurationKey(requested, true)))
         }

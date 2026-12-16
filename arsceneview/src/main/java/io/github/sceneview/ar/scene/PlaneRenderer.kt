@@ -265,10 +265,14 @@ class PlaneRenderer(
         }
         // Evaluate after discovery and fading: acquire on the first visible frame, then stop
         // as soon as the final mark disappears. Shadow-only meshes do not sample this texture.
-        depthOcclusion.update(
-            session, frame,
-            isDepthOcclusionEnabled && isCameraTracking && hasVisibleMarks,
-        )
+        try {
+            depthOcclusion.update(
+                session, frame,
+                isDepthOcclusionEnabled && isCameraTracking && hasVisibleMarks,
+            )
+        } catch (e: Exception) {
+            android.util.Log.e("SceneView", "Plane depth update failed", e)
+        }
     }
 
     /**

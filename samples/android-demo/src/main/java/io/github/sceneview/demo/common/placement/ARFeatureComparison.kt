@@ -121,6 +121,7 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
     // Depth/semantics acquisition remains configured. These setters safely swap the
     // existing Filament material, including while a depth upload is in flight.
     SideEffect {
+        state.showsContactShadow = true
         val rendering = control.supported == true && control.enabled
         stream?.isDepthOcclusionEnabled = rendering && feature == PlacementFeature.DEPTH
         stream?.isPersonOcclusionEnabled = rendering && feature == PlacementFeature.PEOPLE
