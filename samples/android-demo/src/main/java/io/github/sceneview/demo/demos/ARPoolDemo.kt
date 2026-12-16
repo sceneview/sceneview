@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.DemoStrings
+import io.github.sceneview.demo.common.demoStrings
 import io.github.sceneview.demo.demos.internal.formatMeasureVolume
 import io.github.sceneview.demo.demos.internal.formatMeasureArea
 import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
@@ -295,15 +297,7 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
     }
     val placed = preview || state.phase == PlacementPhase.PLACED || state.phase == PlacementPhase.ADJUSTING
     val hasPool = preview || state.hasPlacement
-    val locale = LocalLocale.current.platformLocale
-    val units = MeasureUnitSystem.forLocale(locale)
-    val dimensions = stringResource(
-        R.string.ar_pool_dimensions,
-        formatMeasureLength(spec.length, units, locale),
-        formatMeasureLength(spec.width, units, locale),
-        formatMeasureArea(spec.surfaceAreaM2, units, locale),
-        formatMeasureVolume(spec.waterVolumeM3, units, locale),
-    )
+    val dimensions = poolDimensions(spec, demoStrings())
     val header = when {
         qaState == POOL_MINIATURE_QA_STATE -> stringResource(R.string.ar_pool_dimensions_miniature, dimensions)
         !preview && choices.scaleMode == PoolScaleMode.TABLETOP ->
@@ -547,6 +541,18 @@ private fun PoolAdjustment(
         OutlinedButton(onClick = decrease, enabled = enabled) { Text(stringResource(decreaseLabel)) }
         OutlinedButton(onClick = increase, enabled = enabled) { Text(stringResource(increaseLabel)) }
     }
+}
+
+internal fun poolDimensions(spec: PoolSpec, strings: DemoStrings): String {
+    val locale = strings.locale
+    val units = MeasureUnitSystem.forLocale(locale)
+    return strings.get(
+        R.string.ar_pool_dimensions,
+        formatMeasureLength(spec.length, locale),
+        formatMeasureLength(spec.width, locale),
+        formatMeasureArea(spec.surfaceAreaM2, units, locale),
+        formatMeasureVolume(spec.waterVolumeM3, units, locale),
+    )
 }
 
 @Composable

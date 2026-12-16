@@ -2,6 +2,7 @@ package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStrings
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -241,7 +242,7 @@ fun DropFeedback.message(strings: DemoStrings): String = when (outcome) {
 
 private fun DropFeedback.anchoredMessage(strings: DemoStrings): String {
     val distance = horizontalDistanceM ?: return strings.get(R.string.ui_anchor_placed)
-    fun distanceLabel(value: Double) = formatMeasureLength(abs(value).toFloat(), strings.locale)
+    fun distanceLabel(value: Double) = geospatialDistance(value, strings.locale)
     val away = strings.get(R.string.ui_anchored_1_s_away , distanceLabel(distance))
     val height = heightDeltaM ?: return strings.get(R.string.ui_1_s_3 , away)
     return when {
@@ -455,10 +456,33 @@ fun accuracySegments(horizontalAccuracyM: Double?, yawAccuracyDeg: Double?): Int
     else -> 1
 }
 
-/** "±4 m position · ±9° heading", or `null` without a reading. */
+/** Quantize display-only state at the visible step so pose noise does not redraw the card. */
+internal fun geospatialReading(meters: Double, locale: Locale): Double {
+    val step = when (MeasureUnitSystem.forLocale(locale)) {
+        MeasureUnitSystem.Imperial -> METERS_PER_FOOT
+        MeasureUnitSystem.Metric -> if (abs(meters) < 10.0) 0.1 else 1.0
+    }
+    return Math.copySign(Math.round(abs(meters) / step) * step, meters)
+}
+
+/** GPS readings are approximate. Direction and altitude signs belong to the surrounding text. */
+internal fun geospatialDistance(meters: Double, locale: Locale): String {
+    if (!meters.isFinite()) return "—"
+    val distance = abs(meters)
+    return when (MeasureUnitSystem.forLocale(locale)) {
+        MeasureUnitSystem.Imperial -> wholeFeet(distance)
+        MeasureUnitSystem.Metric -> if (distance < 10.0) {
+            String.format(locale, "%.1f m", distance.coerceAtLeast(0.1))
+        } else {
+            "${distance.roundToInt()} m"
+        }
+    }
+}
+
+/** "±4.0 m position · ±9° heading", or `null` without a reading. */
 fun accuracyLabel(horizontalAccuracyM: Double?, yawAccuracyDeg: Double?, strings: DemoStrings): String? {
     if (horizontalAccuracyM == null || yawAccuracyDeg == null) return null
-    val position = formatMeasureLength(horizontalAccuracyM.toFloat(), strings.locale)
+    val position = geospatialDistance(horizontalAccuracyM, strings.locale)
     return strings.get(R.string.geo_accuracy, position, yawAccuracyDeg.roundToInt())
 }
 

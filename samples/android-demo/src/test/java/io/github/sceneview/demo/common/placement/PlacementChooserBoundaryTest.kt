@@ -182,6 +182,15 @@ class PlacementChooserBoundaryTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rGB-w411dp-h891dp-xhdpi")
+    fun britishModelTitlesUseCentimetres() {
+        renderChooser()
+        composeRule.onNodeWithTag(PlacementChooserTestTags.MODEL_TITLE).assertTextEquals("Air Jordan 1 · 30 cm")
+        composeRule.onNodeWithText("Mavic 3").performClick()
+        composeRule.onNodeWithTag(PlacementChooserTestTags.MODEL_TITLE).assertTextEquals("Mavic 3 · 35 cm")
+    }
+
+    @Test
     fun selectingATileUpdatesTitleAndPlaceButton() {
         renderChooser()
         composeRule.onNodeWithTag(PlacementChooserTestTags.MODEL_TITLE).assertTextEquals("Air Jordan 1 · 1 ft")

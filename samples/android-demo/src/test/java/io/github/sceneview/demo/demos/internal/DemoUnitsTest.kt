@@ -26,6 +26,14 @@ class DemoUnitsTest {
         assertEquals("2 197", ArDebugFormat.count(2_197L, Locale.FRANCE).plainSpaces())
     }
 
+    @Test fun proseDropsTrailingZerosWithoutChangingTheTape() {
+        assertEquals("330 m", formatMeasureLength(330f, Locale.UK))
+        assertEquals("1.5 m", formatMeasureLength(1.5f, Locale.UK))
+        assertEquals("1,5 m", formatMeasureLength(1.5f, Locale.FRANCE))
+        assertEquals("2.00 m", formatMeasureLength(2f, MeasureUnitSystem.Metric, Locale.UK))
+        assertEquals("2,00 m", formatMeasureLength(2f, MeasureUnitSystem.Metric, Locale.FRANCE))
+    }
+
     @Test fun smallDimensionsDoNotRoundDownToZero() {
         assertEquals("0.39 in", formatMeasureLength(0.01f, Locale.US))
         assertEquals("2 mm", formatMeasureLength(0.002f, Locale.UK))

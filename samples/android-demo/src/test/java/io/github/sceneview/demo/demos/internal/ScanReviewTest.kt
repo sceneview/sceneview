@@ -184,6 +184,12 @@ class ScanReviewTest {
         assertEquals("Missing wall · 2 ft 9 in", englishScanReviewCopy.part(wall))
         assertEquals("Part 2 of 3 · Missing wall · 2 ft 9 in", englishScanReviewCopy.focus(wall, 1, 3))
         assertEquals("Missing wall · 2 ft 9 in", englishScanReviewCopy.focus(wall, 0, 1))
+        val british = ScanReviewCopy(BritishDemoStrings)
+        assertEquals("Missing wall · 84 cm", british.part(wall))
+        assertEquals("Part 2 of 3 · Missing wall · 84 cm", british.focus(wall, 1, 3))
+        assertEquals("Missing wall · 84 cm", british.focus(wall, 0, 1))
+        assertEquals("The scan missed 84 cm of this wall.", british.reason(wall))
+        assertEquals("Le scan a manqué 84 cm de ce mur.", ScanReviewCopy(FrenchDemoStrings).reason(wall))
     }
 
     private fun assertNear(report: String, zone: RescanZone, x: Float, z: Float) {

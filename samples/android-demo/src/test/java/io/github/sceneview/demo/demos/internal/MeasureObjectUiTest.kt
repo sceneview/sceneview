@@ -11,8 +11,10 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,7 +49,17 @@ class MeasureObjectUiTest {
         }
         compose.onNodeWithText("Width: 2.11 in · manual").performScrollTo().performClick()
         compose.onNodeWithText("Save").performClick()
-        compose.runOnIdle { assertEquals(value.millimeters, requireNotNull(saved), 0.0) }
+        compose.runOnIdle { assertNull(saved) }
+        compose.onNodeWithText("Width: 2.11 in · manual").performScrollTo().performClick()
+        compose.onNodeWithText("2.11").performTextReplacement("2.12")
+        compose.onNodeWithText("2.12").performTextReplacement("2.11")
+        compose.onNodeWithText("Save").performClick()
+        compose.runOnIdle { assertNull(saved) }
+
+        compose.onNodeWithText("Width: 2.11 in · manual").performScrollTo().performClick()
+        compose.onNodeWithText("2.11").performTextReplacement("2.5")
+        compose.onNodeWithText("Save").performClick()
+        compose.runOnIdle { assertEquals(63.5, requireNotNull(saved), 0.0001) }
     }
 
     private fun review(dark: Boolean) {

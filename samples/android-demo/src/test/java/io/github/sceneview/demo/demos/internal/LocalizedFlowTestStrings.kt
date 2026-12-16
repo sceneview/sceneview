@@ -32,6 +32,7 @@ internal class XmlDemoStrings(private val directory: String, override val locale
 }
 
 internal val EnglishDemoStrings: DemoStrings = XmlDemoStrings("src/main/res/values", Locale.US)
+internal val BritishDemoStrings: DemoStrings = XmlDemoStrings("src/main/res/values", Locale.UK)
 internal val FrenchDemoStrings: DemoStrings = XmlDemoStrings("src/main/res/values-fr", Locale.FRANCE)
 
 internal fun CloudAnchorFailure.message() = message(EnglishDemoStrings)

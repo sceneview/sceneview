@@ -1680,17 +1680,21 @@ internal class ModelStatusSlot(val status: ModelStatus, val visible: Boolean) {
     val reserve: List<ModelStatus> get() = if (status in ModelStatus.RAW_LINES) ModelStatus.RAW_LINES else emptyList()
 }
 
+@Composable
+private fun ModelStatus.formattedText(scope: ScanScope): String {
+    if (this != ModelStatus.Failed) return stringResource(text(scope))
+    val locale = LocalLocale.current.platformLocale
+    return stringResource(text(scope), formatMeasureLength(1f, locale), formatMeasureLength(3f, locale))
+}
+
 /** [slot] as the model screen lays it out under the model: faded, and not heard, once it is not [ModelStatusSlot.visible]. */
 @Composable
 internal fun ModelStatusLine(slot: ModelStatusSlot, modifier: Modifier = Modifier, scope: ScanScope = ScanScope.Room) {
     // Faded, not removed, once said: the model is framed above this slot (as the hint).
     val statusAlpha by animateFloatAsState(if (slot.visible) 1f else 0f, motionFade(), label = "status")
     ModelStatusCard(
-        text = if (slot.status == ModelStatus.Failed) {
-            val locale = LocalLocale.current.platformLocale
-            stringResource(R.string.scan_result_failed, formatMeasureLength(1f, locale), formatMeasureLength(3f, locale))
-        } else stringResource(slot.status.text(scope)),
-        reserve = slot.reserve.map { stringResource(it.text(scope)) },
+        text = slot.status.formattedText(scope),
+        reserve = slot.reserve.map { it.formattedText(scope) },
         modifier = modifier
             .alpha(statusAlpha)
             .then(if (slot.visible) Modifier else Modifier.clearAndSetSemantics { }),

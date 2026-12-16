@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos
 
 
+import kotlin.math.roundToInt
 import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import androidx.compose.ui.platform.LocalLocale
@@ -166,6 +167,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
 
     val route = remember(curve) { LinesPathsScene.route(curve) }
     val routeLength = remember(route) { LinesPathsScene.totalLength(route, closed = true) }
+    val locale = LocalLocale.current.platformLocale
     val strokeRadius = LinesPathsScene.strokeRadius(strokeMillimetres)
 
     // Marker position and the trail behind it, both by arc length so the speed is constant.
@@ -247,10 +249,12 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 value = strokeMillimetres,
                 onValueChange = { strokeMillimetres = it },
                 valueRange = LinesPathsScene.MIN_STROKE_MM..LinesPathsScene.MAX_STROKE_MM,
-                valueText = formatMeasureLength(
-                    strokeMillimetres / 1000f, MeasureUnitSystem.forLocale(LocalLocale.current.platformLocale),
-                    LocalLocale.current.platformLocale, millimeterPrecision = true,
-                ),
+                valueText = when (MeasureUnitSystem.forLocale(locale)) {
+                    MeasureUnitSystem.Metric -> "${strokeMillimetres.roundToInt()} mm"
+                    MeasureUnitSystem.Imperial -> formatMeasureLength(
+                        strokeMillimetres / 1000f, MeasureUnitSystem.Imperial, locale, millimeterPrecision = true,
+                    )
+                },
             )
 
             Spacer(modifier = Modifier.height(12.dp))

@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 import io.github.sceneview.demo.demos.internal.EnglishDemoStrings
+import io.github.sceneview.demo.demos.internal.FrenchDemoStrings
 
 
 import io.github.sceneview.demo.demos.internal.ArDebugFormat
@@ -81,6 +82,8 @@ class RerunEnglishFormatsTest {
     fun `the app locale overrides the French JVM default for live and streaming counts`() {
         val live = liveCaptureStats(EnglishDemoStrings, frames = 1204, metersMoved = 2.3f, surfaces = 1, placements = 3)
         assertEquals(listOf("1,204", "7 ft 7 in"), live.take(2).map { it.value.plainSpaces() })
+        val french = liveCaptureStats(FrenchDemoStrings, frames = 1204, metersMoved = 2.3f, surfaces = 1, placements = 3)
+        assertEquals(listOf("1 204", "2,3 m"), french.take(2).map { it.value.plainSpaces() })
         val status = rerunStatusUx(EnglishDemoStrings, isConnected = true, eventsSent = 1204, eventsPerSecond = 10f)
         assertEquals("1,204 events sent · 10 per second", status.detail.plainSpaces())
     }

@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import androidx.compose.ui.platform.LocalLocale
+import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
@@ -222,7 +224,7 @@ internal class DollhouseLayers(
      * phone walked shows only on request ([showPath]): the room first, not the route through it.
      * Without [plinth] — at real size, on the real floor — the room stands bare.
      */
-    fun sync(scale: Float, showPath: Boolean, plinth: Boolean) {
+    fun sync(scale: Float, showPath: Boolean, plinth: Boolean, locale: Locale) {
         val key = Triple(scale, showPath, plinth)
         if (key == synced) return
         synced = key
@@ -234,6 +236,7 @@ internal class DollhouseLayers(
         replay.sync(
             frame, style, room.fit.floorY,
             ReplayVisibility(planes = !hasDense, points = true, anchors = false, trail = false),
+            locale = locale,
         )
         val meshes = flat.keys.associateWith { DebugMesh() }
         if (!hasDense) {
@@ -352,9 +355,10 @@ internal fun SceneScope.DollhouseModel(
         DollhouseLayers(engine, materialLoader, build.media, room, build.dense, palette, base)
     }
     DisposableEffect(layers) { onDispose { layers.destroy() } }
+    val locale = LocalLocale.current.platformLocale
     SideEffect {
         layers.paint(palette, base)
-        layers.sync(styleScale, showPath, plinth)
+        layers.sync(styleScale, showPath, plinth, locale)
     }
     val fit = room.fit
     // On the table the plinth's foot stands on it; at real size the room's floor is the floor.

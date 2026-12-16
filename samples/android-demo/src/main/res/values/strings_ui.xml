@@ -530,7 +530,7 @@
     <string name="object_dimension_manual">%1$s entered manually. Continue, correct or repeat.</string>
     <string name="object_dimension_measured">%1$s captured. Continue, correct or repeat.</string>
     <string name="object_measure_uncertainty">Beta · approximate — accuracy not calibrated</string>
-    <string name="geo_camera_fix">Camera: %1$.6f, %2$.6f · altitude %3$s · ±%4$s · ±%5$.0f°</string>
+    <string name="geo_camera_fix">Camera: %1$s · altitude %2$s · ±%3$s · ±%4$.0f°</string>
     <string name="geo_camera_waiting">Camera: no location yet</string>
     <string name="geo_no_location">no location</string>
 </resources>

@@ -118,6 +118,8 @@ class CaptureChromeTest {
         val working = ScanActivity.Working
         assertEquals("Room · 72 % scanned", englishCaptureCopy.headline("Room", ScanPhase.Scanning, working, roomShare = 0.72f))
         assertEquals("Area · 131 ft² covered", englishCaptureCopy.headline("Area", ScanPhase.Scanning, working, covered = 12.2f))
+        val british = CaptureCopy(BritishDemoStrings)
+        assertEquals("Area · 12 m² covered", british.headline("Area", ScanPhase.Scanning, working, covered = 12.2f))
         assertEquals("Area · Nothing covered yet", englishCaptureCopy.headline("Area", ScanPhase.Scanning, working, covered = 0f))
         assertEquals("Object · Scanning", englishCaptureCopy.headline("Object", ScanPhase.Scanning, working))
         assertTrue(englishCaptureCopy.headline("Room", ScanPhase.Scanning, ScanActivity.Stuck, 0.5f).contains(englishScanCopy.STUCK))
@@ -156,7 +158,12 @@ class CaptureChromeTest {
     @Test
     fun `Live Room's line says the time, the floor and the points, never a share`() {
         val line = englishCaptureCopy.honestDetail("0:42", 6.24f, 12_345, "floor", "points")
-        assertTrue(line, line == "0:42 · 67 ft² floor · 12,345 points")
+        assertEquals("0:42 · 67 ft² floor · 12,345 points", line)
+        val british = CaptureCopy(BritishDemoStrings)
+        val french = CaptureCopy(FrenchDemoStrings)
+        assertEquals("0:42 · 6.2 m² floor · 12,345 points", british.honestDetail("0:42", 6.24f, 12_345, "floor", "points"))
+        assertEquals("0:42 · 6,2 m² sol · 12 points", french.honestDetail("0:42", 6.24f, 12, "sol", "points"))
+        assertEquals("0:01 · 0.0 m² floor · 1 point", british.honestDetail("0:01", 0f, 1, "floor", "point"))
         assertTrue(line, line.endsWith(" points"))
         assertFalse(line, "%" in line)
         assertTrue(englishCaptureCopy.honestDetail("0:01", 0f, 1, "floor", "point").endsWith("0.0 ft² floor · 1 point"))

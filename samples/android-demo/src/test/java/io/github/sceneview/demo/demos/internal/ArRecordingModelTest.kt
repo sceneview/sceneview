@@ -261,6 +261,7 @@ class ArRecordingModelTest {
         assertEquals("0 cm", formatMeasureLength(0f, Locale.UK))
         assertEquals("35 cm", formatMeasureLength(0.349f, Locale.UK))
         assertEquals("4 ft 1 in", formatMeasureLength(1.24f, Locale.US))
+        assertEquals("1.24 m", formatMeasureLength(1.24f, Locale.UK))
         assertEquals("0 cm", formatMeasureLength(Float.NaN, Locale.UK))
     }
 
@@ -342,6 +343,7 @@ class ArRecordingModelTest {
 
     @Test
     fun `live stats group thousands and pick singular labels`() {
+        assertEquals(LiveStat("2.3 m", "Moved"), liveCaptureStats(BritishDemoStrings, 1204, 2.3f, 1, 3)[1])
         assertEquals(
             listOf(
                 LiveStat("1,204", "Frames"),

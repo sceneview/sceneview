@@ -5,9 +5,9 @@ import io.github.sceneview.demo.demos.internal.METERS_PER_INCH
 
 /** Deliberately small offline grammar. Unrecognised words or missing axes never imply dimensions. */
 object SpatialSentenceParser {
-    private const val NUMBER = "[+-]?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)"
+    private const val NUMBER = "[+-]?(?:[0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)"
     private const val UNIT = "mm|cm|m|ft|in"
-    private val feetAndInches = Regex("""(?<![.\d])([0-9]+)\s*ft\s+([0-9]+)\s*in\b""")
+    private val feetAndInches = Regex("""(?<![.,\d])([0-9]+)\s*ft\s+([0-9]+)\s*in\b""")
     private val pair = Regex("($NUMBER)\\s*($UNIT)?\\s*(?:×|x|by)\\s*($NUMBER)\\s*($UNIT)\\b")
     private val axis = Regex("($NUMBER)\\s*($UNIT)\\s*(wide|high|tall|deep)\\b")
     private val noun = Regex("\\b(desk|box|table|shelf|bureau|boîte|étagère)\\b")
@@ -24,7 +24,7 @@ object SpatialSentenceParser {
         val label = noun.find(rest)?.value ?: return SpatialResult.Error(SpatialError.UnknownSentence)
         rest = rest.replaceFirst(Regex("\\b$label\\b"), " ")
         val values = mutableMapOf<String, Float>()
-        fun metres(value: String, unit: String) = value.toFloatOrNull()?.times(
+        fun metres(value: String, unit: String) = value.replace(',', '.').toFloatOrNull()?.times(
             when (unit) {
                 "mm" -> 0.001f
                 "cm" -> 0.01f

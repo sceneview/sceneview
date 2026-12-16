@@ -146,11 +146,12 @@ internal fun <P> MeasureObjectCard(
     }
     editing?.let { axis ->
         val original = measure.dimension(axis).value
-        var input by remember(axis, units, locale) {
-            mutableStateOf(original?.let { objectLength(it, units, locale).substringBeforeLast(' ') }.orEmpty())
+        val initial = remember(axis, units, locale) {
+            original?.let { objectLength(it, units, locale).substringBeforeLast(' ') }.orEmpty()
         }
-        var edited by remember(axis, units, locale) { mutableStateOf(false) }
-        // Opening and saving without edits must not round the original millimetres.
+        var input by remember(axis, units, locale) { mutableStateOf(initial) }
+        // Undoing a keystroke must preserve both the exact millimetres and their provenance.
+        val edited = input != initial
         val parsed = if (edited) objectInputMillimeters(input, units) else original?.millimeters
         val inputError = objectMeasureInputError(parsed, edited)
         AlertDialog(
@@ -158,15 +159,18 @@ internal fun <P> MeasureObjectCard(
             title = { Text(axis.label(strings)) },
             text = {
                 OutlinedTextField(
-                    value = input, onValueChange = { input = it; edited = true }, singleLine = true,
+                    value = input, onValueChange = { input = it }, singleLine = true,
                     label = { Text(stringResource(if (imperial) R.string.object_inches else R.string.ui_millimeters)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     isError = inputError,
-                    supportingText = { Text(if (inputError) stringResource(R.string.ui_enter_a_number_above_0) else stringResource(R.string.ui_saved_as_manual)) },
+                    supportingText = {
+                        if (inputError) Text(stringResource(R.string.ui_enter_a_number_above_0))
+                        else if (edited) Text(stringResource(R.string.ui_saved_as_manual))
+                    },
                 )
             },
             confirmButton = { TextButton(enabled = parsed != null, onClick = {
-                parsed?.let { onChange(measure.correct(axis, it)) }
+                if (edited) parsed?.let { onChange(measure.correct(axis, it)) }
                 editing = null
             }) { Text(stringResource(R.string.scan_result_rename_save)) } },
             dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.hd_pack_dialog_cancel)) } },

@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.METERS_PER_INCH
+import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
+import java.util.Locale
 import io.github.sceneview.demo.common.demoStrings
 import io.github.sceneview.demo.common.DemoStrings
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
@@ -134,7 +137,7 @@ fun SpatialAnswer(
     val invalid = spec.validate()
     if (invalid != null) {
         LaunchedEffect(spec) { onEvent(SpatialAnswerEvent.InvalidSpec(invalid)) }
-        Text(spatialErrorMessage(invalid), modifier, color = MaterialTheme.colorScheme.error)
+        Text(spatialErrorMessage(invalid, spatialExample(demoStrings())), modifier, color = MaterialTheme.colorScheme.error)
         return
     }
     var inAR by rememberSaveable(spec) { mutableStateOf(false) }
@@ -334,12 +337,22 @@ internal fun spatialDeskExample(strings: DemoStrings) = SpatialResult.Success(
     ),
 )
 
+// The closest whole inch to 10 m is already outside the accepted range.
+internal fun spatialMaximum(locale: Locale): String {
+    val limit = SpatialAnswerSpec.MAX_SIZE_M
+    val maximum = when (MeasureUnitSystem.forLocale(locale)) {
+        MeasureUnitSystem.Metric -> limit
+        MeasureUnitSystem.Imperial -> (limit / METERS_PER_INCH).toInt() * METERS_PER_INCH
+    }
+    return formatMeasureLength(maximum, locale)
+}
+
 @Composable
 private fun spatialErrorMessage(error: SpatialError, example: String): String = when (error) {
     SpatialError.InvalidSize -> {
         val locale = LocalLocale.current.platformLocale
         val minimum = formatMeasureLength(0.01f, locale)
-        stringResource(R.string.spatial_error_size, minimum, formatMeasureLength(10f, locale))
+        stringResource(R.string.spatial_error_size, minimum, spatialMaximum(locale))
     }
     SpatialError.UnknownSentence -> stringResource(R.string.spatial_error_sentence, example)
     SpatialError.UnknownAsset -> stringResource(R.string.spatial_error_asset)

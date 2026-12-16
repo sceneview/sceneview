@@ -254,7 +254,7 @@ internal object ScriptedAnswerProvider {
     }
 
     /**
-     * "About 8 ft 2 in away!" from what ARCore measured, with an arrow down to the spot it
+     * "About 8 ft away!" from what ARCore measured, with an arrow down to the spot it
      * measured; a round guess, circled, when it measured nothing.
      */
     internal fun wallAnswer(distance: Float?, strings: DemoStrings): AskAnswer {
@@ -262,8 +262,13 @@ internal object ScriptedAnswerProvider {
         return if (metres == null) {
             AskAnswer(strings.get(R.string.ask_script_point_wall), Doodle.Underline, reply = strings.get(R.string.ask_script_no_distance))
         } else {
-            val halves = (metres * 2f).roundToInt().coerceAtLeast(1)
-            val shown = formatMeasureLength(halves / 2f, strings.locale)
+            val shown = when (MeasureUnitSystem.forLocale(strings.locale)) {
+                MeasureUnitSystem.Imperial -> wholeFeet(metres.toDouble())
+                MeasureUnitSystem.Metric -> {
+                    val halves = (metres * 2f).roundToInt().coerceAtLeast(1)
+                    formatMeasureLength(halves / 2f, strings.locale)
+                }
+            }
             AskAnswer(strings.get(R.string.ask_script_distance, shown), Doodle.Pointer, reply = strings.get(R.string.ask_script_distance_reply, shown))
         }
     }

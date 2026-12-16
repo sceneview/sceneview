@@ -282,7 +282,7 @@ class ScanReviewCopy(private val strings: DemoStrings) {
         else -> scanFloorArea(zone.size, strings.locale)
     }
 
-    /** Keep the diagnostic reason in the scan report independent of the display locale. */
+    /** Describe the gap in the app's language and units, leaving the report's diagnostic text intact. */
     fun reason(zone: RescanZone): String = when (zone.kind) {
         RescanKind.MissingWall -> strings.get(
             if (zone.inferred) R.string.scan_rescan_inferred else R.string.scan_rescan_unseen, size(zone),

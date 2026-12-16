@@ -25,16 +25,40 @@ enum class MeasureUnitSystem {
 internal const val MILLIMETERS_PER_INCH = 25.4
 internal const val METERS_PER_INCH = 0.0254f
 internal const val INCHES_PER_FOOT = 12
+internal const val METERS_PER_FOOT = 0.3048
 private const val SQUARE_FEET_PER_SQUARE_METER = 10.763910f
 private const val CUBIC_FEET_PER_CUBIC_METER = 35.314667f
 private const val CENTIMETERS_PER_METER = 100f
 private const val AREA_DECIMAL_LIMIT = 10f
 
+/** Approximate distances (GPS fixes and spoken estimates) do not warrant inches. */
+internal fun wholeFeet(meters: Double): String =
+    "${(meters / METERS_PER_FOOT).roundToInt().coerceAtLeast(1)} ft"
+
 /** Use the same default as Measure on screens without a unit switch. */
 fun formatMeasureLength(meters: Float, locale: Locale): String {
     val units = MeasureUnitSystem.forLocale(locale)
     val halfDivision = if (units == MeasureUnitSystem.Imperial) METERS_PER_INCH / 2 else 0.005f
-    return formatMeasureLength(meters, units, locale, millimeterPrecision = meters > 0f && meters < halfDivision)
+    val fine = meters > 0f && meters < halfDivision
+    if (units == MeasureUnitSystem.Metric && !fine) {
+        return metricLength(meters.safeLength(), locale, fixedDecimals = false)
+    }
+    return formatMeasureLength(meters, units, locale, millimeterPrecision = fine)
+}
+
+private fun Float.safeLength(): Float = if (isFinite()) coerceAtLeast(0f) else 0f
+
+// Round once to the nearest centimetre. Only the tape pads whole metres to two decimals.
+private fun metricLength(meters: Float, locale: Locale, fixedDecimals: Boolean): String {
+    val centimeters = (meters * CENTIMETERS_PER_METER).roundToInt()
+    if (centimeters < CENTIMETERS_PER_METER) return "$centimeters cm"
+    val pattern = when {
+        fixedDecimals -> "%.2f m"
+        centimeters % 100 == 0 -> "%.0f m"
+        centimeters % 10 == 0 -> "%.1f m"
+        else -> "%.2f m"
+    }
+    return String.format(locale, pattern, centimeters / CENTIMETERS_PER_METER)
 }
 
 /**
@@ -50,7 +74,7 @@ fun formatMeasureLength(
     locale: Locale,
     millimeterPrecision: Boolean = false,
 ): String {
-    val safe = if (meters.isFinite()) meters.coerceAtLeast(0f) else 0f
+    val safe = meters.safeLength()
     // File scales, material displacement and manually entered dimensions can be smaller
     // than a tape division. Keep them distinguishable even below half an inch.
     if (millimeterPrecision) {
@@ -67,14 +91,7 @@ fun formatMeasureLength(
         }
     }
     return when (system) {
-        MeasureUnitSystem.Metric -> {
-            val centimeters = (safe * CENTIMETERS_PER_METER).roundToInt()
-            if (centimeters < CENTIMETERS_PER_METER) {
-                "$centimeters cm"
-            } else {
-                String.format(locale, "%.2f m", centimeters / CENTIMETERS_PER_METER)
-            }
-        }
+        MeasureUnitSystem.Metric -> metricLength(safe, locale, fixedDecimals = true)
         MeasureUnitSystem.Imperial -> {
             val inches = (safe / METERS_PER_INCH).roundToInt()
             val feet = inches / INCHES_PER_FOOT

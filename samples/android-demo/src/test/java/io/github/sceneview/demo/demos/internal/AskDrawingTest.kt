@@ -289,11 +289,25 @@ class AskDrawingTest {
         assertEquals("Fits. Slide it *8 in* over.", SofaFit.verdict(null, 0.8f, strings = EnglishDemoStrings))
     }
 
+    @Test fun metricSofaDimensionsAndClearancesStayInTheSentence() {
+        assertEquals("2 m by 90 cm, *right here.*", SofaFit.verdict(null, null, BritishDemoStrings))
+        assertEquals("2 m sur 90 cm, *juste ici.*", SofaFit.verdict(null, null, FrenchDemoStrings))
+        assertEquals("Fits. *30 cm* to spare.", SofaFit.verdict(1.2f, 1.1f, BritishDemoStrings))
+        assertEquals("Ça tient. *30 cm* de marge.", SofaFit.verdict(1.2f, 1.1f, FrenchDemoStrings))
+        assertEquals("Too tight: *15 cm* short.", SofaFit.verdict(0.9f, 0.95f, BritishDemoStrings))
+        assertEquals("Fits. Slide it *20 cm* over.", SofaFit.verdict(null, 0.8f, BritishDemoStrings))
+    }
+
     @Test fun `the sofa answer writes its verdict above the footprint, upright`() {
         val room = AskRoom(
             camera, north, FloorRead(0f, true),
             sofa = SofaSpot(Float3(0f, 0f, -1.8f), left = 1.2f, right = 1.1f),
         )
+        val metric = ScriptedAnswerProvider.sofaAnswer(room, strings = BritishDemoStrings)
+        assertEquals("Fits. *30 cm* to spare.", metric.text)
+        val sheets = metric.plan!!.sheets
+        assertTrue("30" in sheets.single { it.facing == SheetFacing.Billboard }.writing.lines.flatten())
+        assertTrue(sheets.single { it.facing == SheetFacing.Floor }.writing.lines.flatten().containsAll(listOf("2", "m", "90", "cm")))
         val answer = ScriptedAnswerProvider.sofaAnswer(room, strings = EnglishDemoStrings)
         assertEquals("Fits. *1 ft* to spare.", answer.text)
         val plan = answer.plan!!

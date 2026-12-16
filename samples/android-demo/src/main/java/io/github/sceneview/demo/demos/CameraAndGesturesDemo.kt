@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
+import androidx.compose.ui.text.font.FontFamily
 import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.common.placement.extentScaledTo
@@ -586,13 +588,20 @@ private fun CameraHud(
                 color = chrome.onGlass,
                 textAlign = TextAlign.Center,
             )
+            // Fixed-width fields keep the HUD from jittering as the camera moves.
+            val locale = LocalLocale.current.platformLocale
+            val distance = when (MeasureUnitSystem.forLocale(locale)) {
+                MeasureUnitSystem.Metric -> String.format(locale, "%5.2f m", readout.distance)
+                MeasureUnitSystem.Imperial -> formatMeasureLength(readout.distance, locale).padStart(11)
+            }
             Text(
                 text = stringResource(
                     R.string.camera_gestures_hud_pose,
                     readout.azimuthDegrees,
                     readout.elevationDegrees,
-                    formatMeasureLength(readout.distance, LocalLocale.current.platformLocale),
+                    distance,
                 ),
+                fontFamily = FontFamily.Monospace,
                 style = SceneViewTokens.Type.caption,
                 color = chrome.onGlassMuted,
                 textAlign = TextAlign.Center,
