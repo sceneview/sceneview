@@ -11,11 +11,11 @@ import java.io.File
 class PlacementSceneShadowReceiverTest {
     @Test
     fun `dragging restores the discovery grid and release hides it`() {
-        assertTrue(shouldRenderPlaneGrid(true, true, 0))
+        assertTrue(placementPlaneGuide(true, true, 0).visible)
         for (moving in listOf(false, true, false)) {
-            assertEquals(moving, shouldRenderPlaneGrid(true, true, 1, moving))
-            assertTrue(shouldRenderPlaneGrid(true, false, 1, moving))
-            assertFalse(shouldRenderPlaneGrid(false, true, 1, moving))
+            assertEquals(moving, placementPlaneGuide(true, true, 1, moving).visible)
+            assertTrue(placementPlaneGuide(true, false, 1, moving).visible)
+            assertFalse(placementPlaneGuide(false, true, 1, moving).visible)
         }
     }
 

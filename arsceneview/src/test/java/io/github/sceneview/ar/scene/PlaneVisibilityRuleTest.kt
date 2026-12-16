@@ -8,8 +8,7 @@ import java.io.File
 
 /**
  * `ARSceneView` has two plane knobs, `planeRenderer` and `SceneUnderstanding.planeVisualization`.
- * [resolvePlaneVisibility] is the only rule that writes `PlaneRenderer.isEnabled` (#5134):
- * planes are drawn only when both say yes.
+ * [resolvePlaneVisibility] requires both flags (#5134). Placement gestures can hide the marks.
  */
 class PlaneVisibilityRuleTest {
 
@@ -90,7 +89,15 @@ class PlaneVisibilityRuleTest {
         assertTrue(
             "the one write goes through resolvePlaneVisibility",
             source.contains("val planesVisible = resolvePlaneVisibility(planeRenderer, sceneUnderstanding)") &&
-                source.contains("arPlaneRenderer.isEnabled = planesVisible"),
+                source.contains("val guideVisible = LocalPlacementGuideVisible.current") &&
+                source.contains("arPlaneRenderer.isEnabled = planesVisible && guideVisible"),
         )
+    }
+
+    @Test
+    fun `tap placement passes gesture visibility only to the drawing override`() {
+        val source = File("src/main/java/io/github/sceneview/ar/PlacementScene.kt").readText()
+        assertTrue(source.contains("LocalPlacementGuideVisible provides showPlaneRenderer"))
+        assertTrue(source.contains("planeRenderer = guideEnabled,"))
     }
 }
