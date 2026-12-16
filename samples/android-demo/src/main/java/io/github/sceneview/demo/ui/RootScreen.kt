@@ -153,7 +153,6 @@ import io.github.sceneview.demo.ui.home.HomeChromeState
 import io.github.sceneview.demo.ui.home.HomeDemoRail
 import io.github.sceneview.demo.ui.home.homeDemoCatalogue
 import io.github.sceneview.demo.demos.HomeModelViewerState
-import io.github.sceneview.demo.demos.posterFrame
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -188,7 +187,7 @@ internal fun RootScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(SamplesFilter.All) }
     var page by rememberSaveable { mutableStateOf(HomePage.Catalogue) }
-    val homeChrome = remember(homeSceneState) { HomeChromeState(homeSceneState::posterFrame) }
+    val homeChrome = remember { HomeChromeState() }
     val listedDemos = rememberListedDemos()
     val homeCatalogue = remember(listedDemos) { homeDemoCatalogue(listedDemos) }
     val galleryOpen = page == HomePage.Gallery
@@ -455,7 +454,7 @@ internal fun RootScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .onSizeChanged {
-                    homeChrome.onWindowHeightChanged(it.height, railVisible = homeVisible && bottomChromeVisible)
+                    homeChrome.onWindowSizeChanged(it, railVisible = homeVisible && bottomChromeVisible)
                 }
                 // Scaffold updates the rail height during measure, even on the first seek.
                 .padding(padding - PaddingValues(top = statusBand))

@@ -1,10 +1,24 @@
 package io.github.sceneview.demo.ui.home
 
 /**
- * The root removes its bottom padding after the rail fades. Keep the scene at its resting
- * height even between a sheet request and its first measurement. During dismissal the rail
- * can already be back, so never subtract it from a height that already excludes it.
+ * Use the measured sheet width after Material applies sheetMaxWidth. During a drag
+ * the top edge takes precedence over the requested detent, even before release.
  */
+internal fun homeSheetCoversRail(
+    windowWidthPx: Int,
+    windowHeightPx: Int,
+    railAndTabsPx: Int,
+    sheetWidthPx: Int,
+    settledHeightPx: Float,
+    visibleTopPx: Float?,
+): Boolean {
+    if (windowWidthPx <= 0 || windowWidthPx > windowHeightPx || sheetWidthPx < windowWidthPx) return false
+    if (railAndTabsPx <= 0 || railAndTabsPx >= windowHeightPx) return false
+    val cover = if (visibleTopPx == null) settledHeightPx else windowHeightPx - visibleTopPx
+    return cover >= railAndTabsPx
+}
+
+/** The returning rail may already have reduced the available height. Never subtract it twice. */
 internal fun homeFramingHeight(
     available: Int,
     window: Int,

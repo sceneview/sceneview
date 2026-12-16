@@ -2,14 +2,10 @@
 
 package io.github.sceneview.demo.ui.home
 
-import android.graphics.Bitmap
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetScaffold
@@ -29,28 +25,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.common.DemoSheetDefaults
-import io.github.sceneview.demo.demos.HomeModelViewerState
-import io.github.sceneview.demo.demos.HomeSceneFrame
-import io.github.sceneview.demo.demos.posterFrame
-import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.ui.viewer.ViewerModalBottomSheet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,91 +62,17 @@ class HomeChromeStateTest {
 
     @Test
     fun hiddenRailLosesItsMeasurementOnlyWhenWindowHeightChanges() {
-        chrome.onWindowHeightChanged(890, railVisible = true)
+        chrome.onWindowSizeChanged(IntSize(400, 890), railVisible = true)
         chrome.railAndTabsPx = 218
-        chrome.onWindowHeightChanged(890, railVisible = false)
+        chrome.onWindowSizeChanged(IntSize(410, 890), railVisible = false)
         assertEquals(218, chrome.railAndTabsPx)
-        chrome.onWindowHeightChanged(400, railVisible = false)
+        chrome.onWindowSizeChanged(IntSize(890, 400), railVisible = false)
         assertEquals(400, chrome.windowHeightPx)
         assertEquals(0, chrome.railAndTabsPx)
         // The visible rail can already have reported its new size before the root does.
         chrome.railAndTabsPx = 180
-        chrome.onWindowHeightChanged(890, railVisible = true)
+        chrome.onWindowSizeChanged(IntSize(400, 890), railVisible = true)
         assertEquals(180, chrome.railAndTabsPx)
-    }
-
-    @Test
-    fun viewerRequestKeepsTheSceneHeightAndPaintsTheReleasedSpace() = checkHomeFrame(dark = false)
-
-    @Test
-    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
-    fun sceneEdgeContinuesAcrossTheWideDarkWindow() = checkHomeFrame(dark = true)
-
-    private fun checkHomeFrame(dark: Boolean) {
-        requested = false
-        val viewer = HomeModelViewerState()
-        val frameChrome = HomeChromeState(viewer::posterFrame)
-        // Each column darkens towards a different bottom pixel, as in a vignette or HDR.
-        fun frame(blue: Int) = Bitmap.createBitmap(3, 8, Bitmap.Config.ARGB_8888).apply {
-            for (y in 0 until height) for (x in 0 until width) {
-                val light = (height - y) * 20
-                setPixel(x, y, android.graphics.Color.rgb(light + 16 * x, light, blue + light))
-            }
-        }
-        val initial = frame(blue = 8)
-        viewer.lastFrame = HomeSceneFrame(viewer.posterKey(dark), initial)
-        val rail = 160.dp
-        val railPx = with(rule.density) { rail.roundToPx() }
-        rule.setContent {
-            SceneViewDemoTheme(darkTheme = dark) {
-                CompositionLocalProvider(LocalHomeChromeState provides frameChrome) {
-                    PublishHomeViewerSheet(requested)
-                    val railVisible = frameChrome.bottomChromeVisible(homeVisible = true)
-                    Box(
-                        Modifier.fillMaxSize().background(Color.Magenta)
-                            .onSizeChanged {
-                                frameChrome.onWindowHeightChanged(it.height, railVisible)
-                                if (railVisible) frameChrome.railAndTabsPx = railPx
-                            }
-                            .padding(bottom = if (railVisible) rail else 0.dp)
-                    ) {
-                        DemoScaffold(title = "Home", onBack = {}, onSamples = {}, themedStage = true) {
-                            Image(
-                                bitmap = (viewer.lastFrame?.bitmap ?: initial).asImageBitmap(),
-                                contentDescription = null,
-                                modifier = Modifier.fillMaxSize().testTag("scene"),
-                                contentScale = ContentScale.FillBounds,
-                                filterQuality = FilterQuality.None,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        val scene = rule.onNodeWithTag("scene")
-        val resting = scene.fetchSemanticsNode().size.height
-        rule.runOnIdle { requested = true }
-        assertEquals(resting, scene.fetchSemanticsNode().size.height)
-        fun assertBand(frame: Bitmap) {
-            val image = rule.onRoot().captureToImage().asAndroidBitmap()
-            assertEquals(railPx, image.height - resting)
-            for ((column, x) in listOf(1, image.width / 2, image.width - 2).withIndex()) {
-                val edge = frame.getPixel(column, frame.height - 1)
-                assertEquals(edge, image.getPixel(x, resting - 1))
-                assertEquals(edge, image.getPixel(x, resting))
-                assertEquals(edge, image.getPixel(x, image.height - 2))
-            }
-        }
-        assertBand(initial)
-        val environment = frame(blue = 72)
-        rule.runOnIdle {
-            viewer.showEnvironment = true
-            viewer.lastFrame = HomeSceneFrame(viewer.posterKey(dark), environment)
-        }
-        assertBand(environment)
-        rule.runOnIdle { viewer.lastFrame = null }
-        val fallback = if (dark) Color(0xFF151B25) else Color(0xFFE6E8E9)
-        assertEquals(fallback.toArgb(), rule.onRoot().captureToImage().asAndroidBitmap().getPixel(1, resting))
     }
 
     @Test
@@ -189,10 +100,19 @@ class HomeChromeStateTest {
     }
 
     @Test
-    fun swipeFromHandleRestoresControlsBeforeHidden() {
+    fun handleDragReleasesTheSceneBeforeItRestoresControls() {
         showShortSheet()
+        val window = rule.onNode(isDialog()).fetchSemanticsNode().size
+        rule.runOnIdle {
+            chrome.onWindowSizeChanged(window, railVisible = true)
+            chrome.railAndTabsPx = (heightPx * 0.75f).toInt()
+            assertTrue(chrome.holdSceneHeight)
+        }
         startHandleDrag()
-        assertEarlyDismissal()
+        dragPastHalfway()
+        assertFalse(chrome.holdSceneHeight)
+        assertFalse(controlsVisible)
+        releaseAndAssertEarlyDismissal()
     }
 
     @Test
@@ -412,7 +332,6 @@ class HomeChromeStateTest {
         rule.onNode(isDialog()).performTouchInput { up() }
         rule.mainClock.advanceTimeUntil(1_000) { controlsAppeared || sheet.currentValue == Hidden }
         assertTrue("Controls must return during the slide", controlsAppeared)
-        assertTrue("The scene must stay framed during dismissal", chrome.holdSceneHeight)
         assertEquals(Expanded, sheet.currentValue)
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()

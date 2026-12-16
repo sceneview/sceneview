@@ -126,11 +126,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -155,7 +152,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.ar.replay.LocalARSessionProbe
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
@@ -902,18 +898,17 @@ fun DemoScaffold(
         minOf(height * SceneViewTokens.Glass.sheetPeekFraction, settingsContentPx.toFloat())
     val settingsPeekPx = peekHeightPx(rootHeightPx)
     val settingsPeek = with(rootDensity) { settingsPeekPx.toDp() }
-    // Home's sheet grows to the window when the rail fades. Aim at its final peek from
-    // the start, even while the scaffold is still shorter. The scene itself stays put.
+    // Aim at the final peek while the rail fades under a full-width Home sheet.
     val homeWindowHeight = homeChrome?.windowHeightPx ?: 0
+    val holdSceneHeight = homeChrome?.holdSceneHeight == true
     val settingsSheetCover = when {
         settingsSheetState.targetValue == SheetValue.Hidden -> 0.dp
-        homeWindowHeight > 0 -> with(rootDensity) { peekHeightPx(homeWindowHeight).toDp() }
+        holdSceneHeight -> with(rootDensity) { peekHeightPx(homeWindowHeight).toDp() }
         else -> settingsPeek
     }
 
-    // Keep the native surface, poster and dock together. Only the settings sheet outside
-    // this box should gain height. Its live offset is relative to the same top edge.
-    val holdSceneHeight = homeChrome?.holdSceneHeight == true
+    // Keep the native surface, poster and dock together. The sheet outside this box
+    // always gets the full available height and shares the scene's top edge.
     fun sceneHeight(available: Int) = homeFramingHeight(
         available, homeWindowHeight, homeChrome?.railAndTabsPx ?: 0, holdSceneHeight,
     )
@@ -921,35 +916,6 @@ fun DemoScaffold(
         val height = sceneHeight(constraints.maxHeight)
         val content = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
         layout(constraints.maxWidth, constraints.maxHeight) { content.place(0, 0) }
-    }
-
-    val sceneBackground = when {
-        // Continue the vignette or HDR below Home's fixed viewport.
-        holdSceneHeight -> Modifier.drawBehind {
-            val height = size.height.roundToInt()
-            val top = sceneHeight(height)
-            if (top >= height) return@drawBehind
-            val dark = stage === StageChrome.Media
-            val frame = homeChrome.sceneFrame(dark)
-            if (frame == null) {
-                // Measured showroom edge before the first texture read.
-                clipRect(top = top.toFloat()) {
-                    drawRect(if (dark) Color(0xFF151B25) else Color(0xFFE6E8E9))
-                }
-            } else {
-                drawImage(
-                    image = frame.asImageBitmap(),
-                    srcOffset = IntOffset(0, frame.height - 1),
-                    srcSize = IntSize(frame.width, 1),
-                    dstOffset = IntOffset(0, top),
-                    dstSize = IntSize(size.width.roundToInt(), height - top),
-                    filterQuality = FilterQuality.None,
-                )
-            }
-        }
-        // Inset scenes otherwise expose the window background above and below the viewport (#3983).
-        bottomOverlayReservesScene -> Modifier.background(stage.ground)
-        else -> Modifier
     }
 
     // Fully dragged up, the sheet stops `Space.x2l` under the status bar: the identity
@@ -1099,7 +1065,10 @@ fun DemoScaffold(
                             },
                             modifier = (homeSettingsMotion?.modifier ?: Modifier)
                                 .heightIn(max = settingsMaxHeight)
-                                .onSizeChanged { settingsContentPx = it.height },
+                                .onSizeChanged {
+                                    settingsContentPx = it.height
+                                    homeSettingsMotion?.size = it
+                                },
                         )
                     }
                 },
@@ -1229,7 +1198,8 @@ fun DemoScaffold(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(sceneBackground)
+                        // Inset scenes otherwise expose the window background (#3983).
+                        .then(if (bottomOverlayReservesScene) Modifier.background(stage.ground) else Modifier)
                         .onSizeChanged { rootHeightPx = it.height }
                         .then(sceneBounds),
                 ) {

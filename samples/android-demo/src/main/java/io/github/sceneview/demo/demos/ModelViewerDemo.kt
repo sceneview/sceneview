@@ -1400,14 +1400,9 @@ private fun SingleModelSection(
         val compactHeight = isDemoCompactHeight()
         val topInset = LocalDemoChromeTopInset.current
         val homeChrome = LocalHomeChromeState.current
-        // Refresh the orbit once per hold. Lighting changes already trigger a texture
-        // capture when the new poster key is presented, even while the sheet stays up.
-        if (homeCapture != null && homeChrome?.holdSceneHeight == true) {
-            LaunchedEffect(homeCapture) { homeCapture.capture() }
-        }
-        // Sheet covers start at the window bottom. Only the part above the rail and
-        // tabs overlaps Home's fixed scene. Standalone viewers already fill the window.
-        val railAndTabsPx = homeChrome?.railAndTabsPx ?: 0
+        // Only a held scene ends above the rail and tabs. A scene that grew into
+        // their space needs the full sheet cover, just like a standalone viewer.
+        val railAndTabsPx = if (homeChrome?.holdSceneHeight == true) homeChrome.railAndTabsPx else 0
         val homeBar = with(LocalDensity.current) { railAndTabsPx.toDp() }
         val lightingOverlap = demoSceneSheetCover(environmentSheetCover, homeBar)
         val sheetCover = maxOf(lightingOverlap, demoSceneSheetCover(LocalDemoSheetCover.current, homeBar))

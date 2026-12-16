@@ -2,7 +2,6 @@
 
 package io.github.sceneview.demo.ui.home
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.SheetState
@@ -22,38 +21,45 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntSize
+import io.github.sceneview.demo.theme.SceneViewTokens
 import kotlinx.coroutines.flow.first
 
 /** Home alone publishes its sheets to the root, whose bottom bar lives outside the scene. */
-internal class HomeChromeState(val sceneFrame: (dark: Boolean) -> Bitmap? = { null }) {
-    var windowHeightPx by mutableIntStateOf(0)
-        private set
+internal class HomeChromeState {
+    private var window by mutableStateOf(IntSize.Zero)
+    val windowHeightPx get() = window.height
+
     // Measured inside AnimatedVisibility so the last real height survives the fade.
     var railAndTabsPx by mutableIntStateOf(0)
 
-    // A request hides the rail and tabs even before layout, or without a motion observer
-    // (ModelUnitSheet). Settings registers its motion only while settingsExpanded is true.
+    // A request hides the rail and tabs even before the sheet has measured.
+    // Settings registers its motion only while settingsExpanded is true.
     var viewerRequested by mutableStateOf(false)
     var viewerSheet by mutableStateOf<HomeSheetMotion?>(null)
     var settingsSheet by mutableStateOf<HomeSheetMotion?>(null)
 
-    // Retain the frame until disposal, including the last frame of an interrupted opening.
-    // The rail can start fading back in as soon as the dismissal is committed.
-    val holdSceneHeight get() = viewerRequested || settingsSheet != null
+    // Resize only when a sheet crosses the rail, without recomposing the viewer on
+    // every drag frame. Either sheet can cover the space while both are present.
+    val holdSceneHeight by derivedStateOf {
+        val settingsPeek = SceneViewTokens.Glass.sheetPeekFraction
+        (viewerRequested && viewerSheet?.coversRail(window, railAndTabsPx, peekFraction = 0.5f) == true) ||
+            settingsSheet?.coversRail(window, railAndTabsPx, settingsPeek) == true
+    }
 
     fun bottomChromeVisible(homeVisible: Boolean): Boolean {
-        if (!homeVisible || !holdSceneHeight) return true
+        if (!homeVisible) return true
         // Every active sheet must be on its way out. A viewer with no motion observer
         // keeps the rail hidden until its owner clears the request.
         if (viewerRequested && viewerSheet?.dismissalDecided != true) return false
         return settingsSheet?.dismissalDecided != false
     }
 
-    fun onWindowHeightChanged(height: Int, railVisible: Boolean) {
+    fun onWindowSizeChanged(size: IntSize, railVisible: Boolean) {
         // On rotation with a sheet open, the hidden rail cannot remeasure. Let the scene
         // fill the window until the rail returns. Width-only changes keep its height.
-        if (height != windowHeightPx && !railVisible) railAndTabsPx = 0
-        windowHeightPx = height
+        if (size.height != windowHeightPx && !railVisible) railAndTabsPx = 0
+        window = size
     }
 }
 
@@ -73,13 +79,33 @@ internal fun PublishHomeViewerSheet(requested: Boolean) {
 internal class HomeSheetMotion(private val sheet: SheetState) {
     private data class Release(val anchor: SheetValue, val offset: Float)
 
+    var size by mutableStateOf(IntSize.Zero)
     var hasShown by mutableStateOf(false)
+    private var touchedDuringOpening by mutableStateOf(false)
     private var release by mutableStateOf<Release?>(null)
+
+    fun coversRail(window: IntSize, railAndTabsPx: Int, peekFraction: Float): Boolean {
+        if (size == IntSize.Zero) return false
+        // Aim at the requested detent during the opening slide. After that, even a
+        // drag that still targets Expanded can already have uncovered the rail.
+        val opening = !hasShown && sheet.currentValue == SheetValue.Hidden && !touchedDuringOpening
+        val partial = opening && sheet.hasPartiallyExpandedState && sheet.targetValue != SheetValue.Expanded
+        val height = size.height.toFloat()
+        return homeSheetCoversRail(
+            windowWidthPx = window.width,
+            windowHeightPx = window.height,
+            railAndTabsPx = railAndTabsPx,
+            sheetWidthPx = size.width,
+            settledHeightPx = if (partial) minOf(height, window.height * peekFraction) else height,
+            visibleTopPx = if (opening) null else sheet.requireOffset(),
+        )
+    }
 
     // Observe without consuming touches from the sheet, its scrollable content or the sliders.
     val modifier = Modifier.pointerInput(sheet) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (!hasShown) touchedDuringOpening = true
             release = null
             val downOffset = sheet.requireOffset()
             do {
@@ -133,14 +159,14 @@ private fun rememberHomeSheetMotion(sheet: SheetState): HomeSheetMotion {
 }
 
 @Composable
-internal fun homeViewerSheetModifier(sheet: SheetState): Modifier {
-    val state = LocalHomeChromeState.current ?: return Modifier
+internal fun rememberHomeViewerMotion(sheet: SheetState): HomeSheetMotion? {
+    val state = LocalHomeChromeState.current ?: return null
     val motion = rememberHomeSheetMotion(sheet)
     DisposableEffect(state, motion) {
         state.viewerSheet = motion
         onDispose { if (state.viewerSheet === motion) state.viewerSheet = null }
     }
-    return motion.modifier
+    return motion
 }
 
 @Composable

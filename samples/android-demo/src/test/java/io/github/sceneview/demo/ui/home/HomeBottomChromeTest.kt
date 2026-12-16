@@ -5,6 +5,7 @@ package io.github.sceneview.demo.ui.home
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue.Expanded
 import androidx.compose.material3.SheetValue.Hidden
+import androidx.compose.ui.unit.IntSize
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -30,6 +31,26 @@ class HomeBottomChromeTest {
         assertTrue(chrome.bottomChromeVisible(homeVisible = false))
         chrome.viewerRequested = false
         chrome.viewerSheet = null
+        assertFalse(chrome.bottomChromeVisible(homeVisible = true))
+    }
+
+    @Test fun onlyAMeasuredCoveringRequestHoldsTheScene() {
+        val viewer = sheet()
+        val chrome = HomeChromeState().apply {
+            onWindowSizeChanged(IntSize(411, 890), railVisible = true)
+            railAndTabsPx = 218
+            viewerRequested = true
+            viewerSheet = viewer
+        }
+        assertFalse(chrome.holdSceneHeight)
+        viewer.size = IntSize(411, 217)
+        assertFalse(chrome.holdSceneHeight)
+        assertFalse(chrome.bottomChromeVisible(homeVisible = true))
+        viewer.size = IntSize(411, 218)
+        assertTrue(chrome.holdSceneHeight)
+        chrome.onWindowSizeChanged(IntSize(800, 890), railVisible = false)
+        viewer.size = IntSize(640, 320)
+        assertFalse(chrome.holdSceneHeight)
         assertFalse(chrome.bottomChromeVisible(homeVisible = true))
     }
 
