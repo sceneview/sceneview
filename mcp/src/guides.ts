@@ -315,7 +315,7 @@ export const TROUBLESHOOTING_GUIDE = `# SceneView Troubleshooting Guide
 
 ### Model Not Showing in SceneView
 **Check list:**
-1. Is the model format USDZ or .reality? RealityKit does not support GLB/glTF natively.
+1. For GLB/glTF, use \`ModelNode.load\` with SceneViewSwift 4.65.0 or later. Include any external buffers and images with a bundled model. A remote model must be self-contained. RealityKit loads USDZ and .reality.
 2. Is \`ModelNode.load()\` called with \`try await\`? It's async — if you forget \`await\`, the model won't load.
 3. Are you adding \`.entity\` (not the wrapper)? \`root.addChild(model.entity)\`, not \`root.addChild(model)\`.
 4. Check the model path — it must be in the app bundle (add to Xcode project, ensure "Copy Bundle Resources" includes it).
@@ -532,10 +532,21 @@ if (availability.isSupported) { /* show AR */ }
 
 Use \`AutoPlacementScene\` with \`AutoPlacementModel\`. It places the asset at its authored size
 (\`scaleToUnits = null\`, **Actual size**; a model longer than 10 m first shows fitted into 1 m)
-and takes gestures anywhere on screen. On detected planes, drags stay inside the polygons by default. If your app knows the support is a floor, set \`state.allowsOffPolygonFloorDrag = true\` to let the model slide past the edges, up to 5 m from the camera. An estimated floor has no polygon and allows dragging up to 5 m from the camera even with the flag off.
-After 600 ms of tracked search without a usable surface, the \`SURFACE\` flow places the model on an estimated floor about 1.3 m below the camera and eases onto a plane or a refined depth result. Set \`state.estimatedFallbackMillis = null\` to wait for a detected surface, or
-call \`state.recenter()\` to bring a placed object back in front of the camera.
-Use \`surface = PlacementSurface.WALL\` for walls.
+and takes gestures anywhere on screen.
+After 600 ms of tracked search without a usable plane, \`SURFACE\` tries an estimated floor.
+The model can ease onto a plane or a refined world anchor. After five seconds of eligible
+tracking time without a match, it keeps its estimated height. Use \`result.planeOrNull\`
+even when \`state.isSettled\` is true. Set \`state.estimatedFallbackMillis = null\` to wait
+for a detected surface. Use \`surface = PlacementSurface.WALL\` for walls.
+
+Drags stay inside detected polygons within 3 m by default. On a known floor, set
+\`state.allowsOffPolygonFloorDrag = true\` to slide past the edge up to 5 m away and
+\`state.showsContactShadow = true\` for a soft shadow there. An estimated floor allows
+dragging up to 5 m with either setting.
+
+\`state.recenter()\` queues a move in front of the camera. Tracking loss cancels it silently.
+After two seconds or five failed attempts, the object stays put. If you call
+\`ARHapticFeedback(state)\`, it signals \`ARHapticEvent.InvalidMove\`.
 
 \`\`\`kotlin
 ${SAMPLES["ar-model-viewer"].code}
@@ -544,17 +555,24 @@ ${SAMPLES["ar-model-viewer"].code}
 ## 4. Custom AR Session Configuration
 
 Use \`AutoPlacementScene\`'s \`sessionConfiguration\` and \`onSessionUpdated\` for ARCore access,
-and \`sceneContent\` for nodes independent of placement. Use \`ARSceneView\` directly for
-specialized flows like the following surface cursor and image tracking examples.
+and \`sceneContent\` for nodes independent of placement. With no callback, the surface
+guide requests supported depth for the marks throughout the session. Fading the marks
+after gestures leaves depth configured. Set \`state.showsPlaneGuide = false\` to opt out.
+A surface callback starts with depth disabled. For model occlusion, explicitly request
+depth and enable \`cameraStream.isDepthOcclusionEnabled\`.
+
+Use \`ARSceneView\` directly for a custom cursor or image tracking. Its marks receive no
+shadows. Add one \`ShadowReceiverPlane\` per tracked plane for light-driven shadows.
 
 \`\`\`kotlin
 ARSceneView(
     engine = engine,
     modelLoader = modelLoader,
+    sceneUnderstanding = io.github.sceneview.ar.scene.SceneUnderstanding(occlusion = true),
     sessionConfiguration = { session, config ->
 
         // ── Depth ─────────────────────────────────────────────
-        // Enables occlusion (virtual objects hidden behind real ones)
+        // Request depth explicitly. SceneUnderstanding enables camera occlusion above.
         config.depthMode =
             if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
                 Config.DepthMode.AUTOMATIC

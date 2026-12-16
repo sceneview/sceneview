@@ -74,7 +74,7 @@ class MatterCaptionTest {
         assertTrue(actual > MatterSurfaces.captionDepthMm(.05f, FeelMaterial.MemoryFoam) * 10f)
     }
 
-    @Test fun everyExistingMatterLocaleHasSixNamesCharacterCaptionsAndMillimetreReadouts() {
+    @Test fun everyExistingMatterLocaleHasSixNamesCharacterCaptionsAndLocalizedReadouts() {
         val base = strings(File(resources, "values/strings_demo_feel.xml"))
         val required = base.keys
         val files = resources.walkTopDown().filter { it.extension == "xml" && it.readText().contains("name=\"demo_feel_") }.toList()
@@ -89,8 +89,8 @@ class MatterCaptionTest {
             }
             for (key in listOf("foam_press", "gel_response", "gel_rebound", "smooth_response")) {
                 val value = translated.getValue("demo_feel_$key")
-                assertTrue(value.contains("%1\$d"))
-                assertTrue(value.contains("mm"))
+                assertTrue(value.contains("%1\$s"))
+                assertTrue(!value.contains("mm"))
                 assertTrue(value.contains("·"))
             }
         }

@@ -15,7 +15,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.FilledTonalIconButton
-import io.github.sceneview.demo.demos.internal.ScanAreaCopy
+import androidx.compose.ui.platform.LocalLocale
+import io.github.sceneview.demo.demos.internal.scanFloorArea
 import io.github.sceneview.demo.demos.internal.ScanInstruction
 import io.github.sceneview.demo.demos.internal.ScanLens
 import io.github.sceneview.demo.demos.internal.ScanLivePoints
@@ -195,7 +196,7 @@ internal fun ScanCaptureLayout(
  */
 @Composable
 internal fun ScanHud(seconds: Float, floorSquareMetres: Float?, label: String? = null, recording: Boolean = false) {
-    val scanAreaCopy = ScanAreaCopy
+    val locale = LocalLocale.current.platformLocale
     // Opaque and inverse, as the instruction line: legible over a sunlit wall and over the stage.
     Surface(
         shape = CircleShape,
@@ -218,7 +219,7 @@ internal fun ScanHud(seconds: Float, floorSquareMetres: Float?, label: String? =
                     stringResource(
                         R.string.scan_capture_figures,
                         ArDebugFormat.clock(seconds),
-                        scanAreaCopy.area(floorSquareMetres.coerceAtLeast(0f)),
+                        scanFloorArea(floorSquareMetres, locale),
                     )
                 },
                 style = MaterialTheme.typography.labelLarge,

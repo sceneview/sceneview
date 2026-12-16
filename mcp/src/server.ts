@@ -12,7 +12,7 @@
  *                  local-only tools of `surfaces.ts` and refuses those names
  *                  at call time with a clear `isError` text.
  *
- * Resources (`sceneview://api`, `sceneview://known-issues`, the two
+ * Resources (`sceneview://api`, `sceneview://api-surface`, `sceneview://known-issues`, the two
  * `examples://` patterns and the `ui://widget/3d-viewer.html` MCP Apps
  * widget) are identical on both surfaces.
  */
@@ -32,6 +32,7 @@ import {
   SERVER_INSTRUCTIONS,
 } from "./discover.js";
 import { DEMO_WITH_SETTINGS_EXAMPLE, SKETCHFAB_STREAMING_EXAMPLE } from "./examples.js";
+import { API_SURFACE } from "./generated/api-surface.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 import { fetchKnownIssues } from "./issues.js";
 import { isLocalOnlyTool } from "./surfaces.js";
@@ -127,7 +128,7 @@ export function createSceneViewServer(options: SceneViewServerOptions = {}): Ser
       {
         uri: "sceneview://api",
         name: "SceneView API Reference",
-        description: `Complete SceneView ${LATEST_SCENEVIEW_RELEASE} API — SceneView, ARSceneView, SceneScope DSL, ARSceneScope DSL, node types, resource loading, camera, gestures, math types, threading rules, and common patterns. Read this before writing any SceneView code.`,
+        description: `Complete SceneView ${LATEST_SCENEVIEW_RELEASE} API — SceneView, ARSceneView, SceneScope DSL, ARSceneScope DSL, node types, resource loading, camera, gestures, math types, threading rules, and common patterns. Read the exact Kotlin signatures in sceneview://api-surface before writing code.`,
         mimeType: "text/markdown",
       },
       {
@@ -151,6 +152,13 @@ export function createSceneViewServer(options: SceneViewServerOptions = {}): Ser
           "Pattern for streaming CC-BY licensed glTF models from Sketchfab on demand instead of bundling 30 MB of GLBs in the APK. Uses SketchfabAssetResolver + SampleAssets registry + per-slug bundled fallback (Stage 2 of umbrella issue #1152). Read this before adding a streamed demo.",
         mimeType: "text/markdown",
       },
+      {
+        uri: "sceneview://api-surface",
+        name: "Published SceneView Kotlin signatures",
+        description:
+          "Android Compose calls, receivers, defaults, and selected public types. Use get_api_surface to filter by name or package.",
+        mimeType: "text/x-kotlin",
+      },
       // MCP Apps widgets (`ui://…`), appended after the historical four so
       // existing consumers see the same list prefix they always did.
       ...listWidgetResources(),
@@ -159,6 +167,11 @@ export function createSceneViewServer(options: SceneViewServerOptions = {}): Ser
 
   server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
     switch (request.params.uri) {
+      case "sceneview://api-surface":
+        return {
+          contents: [{ uri: request.params.uri, mimeType: "text/x-kotlin", text: API_SURFACE }],
+        };
+
       case "sceneview://api":
         return {
           contents: [{ uri: "sceneview://api", mimeType: "text/markdown", text: API_DOCS }],

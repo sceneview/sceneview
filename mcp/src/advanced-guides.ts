@@ -371,11 +371,22 @@ fun CustomGestureScreen() {
 
 ## 3. Automatic Placement in AR
 
-\`AutoPlacementScene\` places the loaded model at its authored size. After 600 ms of tracked search without a usable surface, the \`SURFACE\` flow places the model on an estimated floor about 1.3 m below the camera and eases onto a plane or a refined depth result.
-Set \`state.estimatedFallbackMillis = null\` to wait for a detected surface.
+\`AutoPlacementScene\` places the loaded model at its authored size.
+After 600 ms of tracked search without a usable plane, \`SURFACE\` tries an estimated floor.
+The model can ease onto a plane or a refined world anchor. After five seconds of eligible
+tracking time without a match, it keeps its estimated height. Use \`result.planeOrNull\`
+even when \`state.isSettled\` is true. Set \`state.estimatedFallbackMillis = null\` to wait
+for a detected surface. Use \`surface = PlacementSurface.WALL\` for walls.
+
 \`AutoPlacementModel\` handles dragging, pinching and twisting anywhere on screen.
-On detected planes, drags stay inside the polygons by default. If your app knows the support is a floor, set \`state.allowsOffPolygonFloorDrag = true\` to let the model slide past the edges, up to 5 m from the camera. An estimated floor has no polygon and allows dragging up to 5 m from the camera even with the flag off. \`state.recenter()\` brings the model back in front of
-the camera.
+Drags stay inside detected polygons within 3 m by default. On a known floor, set
+\`state.allowsOffPolygonFloorDrag = true\` to slide past the edge up to 5 m away and
+\`state.showsContactShadow = true\` for a soft shadow there. An estimated floor allows
+dragging up to 5 m with either setting.
+
+\`state.recenter()\` queues a move in front of the camera. Tracking loss cancels it silently.
+After two seconds or five failed attempts, the object stays put. If you call
+\`ARHapticFeedback(state)\`, it signals \`ARHapticEvent.InvalidMove\`.
 
 \`\`\`kotlin
 ${SAMPLES["ar-model-viewer"].code}

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.sceneview.haptic.ARHapticEvent
 import io.github.sceneview.math.Size
 
 import kotlin.math.abs
@@ -83,38 +84,54 @@ internal enum class PlacementSource { SURFACE, ESTIMATED }
 internal enum class PlacementAttempt { UNAVAILABLE, FAILED, SETTLED, APPROXIMATE }
 
 /** One user request, served on a tracked frame and retried with progressively longer waits. */
-internal class RecenterRequest(private val surface: PlacementSurface) {
+internal class RecenterRequest(
+    private val surface: PlacementSurface,
+    private val onFailure: () -> Unit,
+) {
     private var cameraTracking = false
-    private var pending = false
-    private val retry = AnchorRetryPolicy(AnchorRetryPolicy.RELOCATION_ATTEMPTS)
+    private var expiresAt: Long? = null
+    // Attempts at 0, 100, 300, 700 and 1500 ms fit within the request lifetime.
+    private val retry = AnchorRetryPolicy(limit = 5)
 
+    /** Losing camera tracking cancels a queued move without failure feedback. */
     fun onCameraTracking(tracking: Boolean) {
         cameraTracking = tracking
         if (!tracking) cancel()
     }
 
-    fun request(): Boolean {
+    fun request(now: Long): Boolean {
         if (surface == PlacementSurface.WALL || !cameraTracking) return false
-        pending = true
+        retry.reset()
+        expiresAt = now + 2_000L
         return true
     }
 
     fun onFrame(now: Long, ready: Boolean, relocate: () -> Boolean) {
-        if (!pending || !ready || !retry.isDue(now)) return
+        val deadline = expiresAt ?: return
+        if (now >= deadline) return fail()
+        if (!ready || !retry.isDue(now)) return
         if (relocate()) {
             cancel()
         } else {
             retry.failed(now)
-            if (retry.isExhausted) cancel()
+            if (retry.isExhausted) fail()
         }
     }
 
+    private fun fail() {
+        cancel()
+        onFailure()
+    }
+
     fun cancel() {
-        pending = false
-        retry.reset()
+        expiresAt = null
     }
 }
 
+/**
+ * State for [AutoPlacementScene]. Only `result.planeOrNull != null` on the current
+ * [AutoPlacementResult] confirms a measured plane. A settled estimate may still use a guess.
+ */
 class AutoPlacementState {
 
     /**
@@ -127,7 +144,10 @@ class AutoPlacementState {
     var isEstimated: Boolean by mutableStateOf(false)
         private set
 
-    /** A placement exists and its surface or instant-placement point has been resolved. */
+    /**
+     * The placement has a surface, a refined point or a stable estimate. After five seconds of
+     * active refinement without a match, it keeps its estimated height and [isEstimated] stays true.
+     */
     var isSettled: Boolean by mutableStateOf(false)
         private set
 
@@ -208,7 +228,7 @@ class AutoPlacementState {
 
     /**
      * Draw the selection ring — a thin white footprint ring on the surface around the placed
-     * [AutoPlacementModel] — while [isSelected] (Scene Viewer's selection affordance). On by
+     * [AutoPlacementModel] — while the object is being adjusted. On by
      * default; set `false` to draw your own selection chrome from [isSelected].
      */
     var showsSelectionRing: Boolean by mutableStateOf(true)
@@ -216,16 +236,18 @@ class AutoPlacementState {
     /**
      * Draw a soft contact shadow under the placed [AutoPlacementModel] when it stands on a floor
      * or a table, so it reads as resting on the surface rather than hovering above it — whatever
-     * the estimated light, which may put the real shadow off to one side or nowhere. On by
-     * default; set `false` to keep only the real shadow (`groundShadows`) or draw your own.
+     * the estimated light. Off by default: the bounds-based pool cannot infer actual contact
+     * points (for example chair legs) or lighting. `groundShadows` keeps the light-driven shadow.
+     * Enable this with [allowsOffPolygonFloorDrag] for a shadow beyond the detected polygon.
      * Never drawn for a wall placement.
      */
-    var showsContactShadow: Boolean by mutableStateOf(true)
+    var showsContactShadow: Boolean by mutableStateOf(false)
 
     /**
      * Draw the detected surfaces while the object looks for one and while it moves, then fade them
      * once it stands still (#5209): the rule [guide] describes. On by default; set `false` for a
-     * scene that should never show the surfaces.
+     * scene that should never show the surfaces. On surfaces without a session callback, this
+     * setting also controls implicit depth. Fading the marks leaves the depth mode unchanged.
      */
     var showsPlaneGuide: Boolean by mutableStateOf(true)
 
@@ -265,12 +287,13 @@ class AutoPlacementState {
      * table, and extending that plane would leave the object floating past the table edge.
      *
      * Enable this only when the host's placement policy knows the support is a floor. Moving
-     * between detected polygons remains available either way.
+     * between detected polygons remains available either way. Also set `showsContactShadow = true`
+     * for a soft shadow beyond the polygon, where the plane cannot catch a cast shadow.
      */
     var allowsOffPolygonFloorDrag: Boolean by mutableStateOf(false)
 
     /** Gesture-driven haptic events (snap, limit, invalid move); set by [ARHapticFeedback]. */
-    internal var gestureHapticSink: ((io.github.sceneview.haptic.ARHapticEvent) -> Unit)? = null
+    internal var gestureHapticSink: ((ARHapticEvent) -> Unit)? = null
     private val canManipulate: Boolean
         get() = isSelected && (phase == PlacementPhase.PLACED || phase == PlacementPhase.ADJUSTING)
 
@@ -281,7 +304,9 @@ class AutoPlacementState {
     /**
      * Requests a new spot in front of the camera on a tracked floor or, if necessary, on the
      * estimated floor. Returns `true` when queued for a frame. Returns `false` for a wall, without
-     * a placement, or while tracking is unavailable.
+     * a placement, or while tracking is unavailable. Losing camera tracking cancels a queued
+     * move silently. Otherwise the request expires after two seconds.
+     * If it expires or runs out of retries, [ARHapticFeedback] signals [ARHapticEvent.InvalidMove].
      */
     fun recenter(): Boolean = hasPlacement &&
         (phase == PlacementPhase.PLACED || phase == PlacementPhase.ADJUSTING) &&
@@ -368,8 +393,8 @@ class AutoPlacementState {
 
     /**
      * The object was selected by the user — a tap, a gesture, the double-tap — rather than by
-     * [place], which selects it so it can be dragged at once. Only then does [guide] keep the ring
-     * and the dimensions on (#5209).
+     * [place], which selects it so it can be dragged at once. User selection keeps dimensions
+     * visible. The ring follows adjustment independently (#5209).
      */
     internal var isSelectionShown: Boolean by mutableStateOf(false)
         private set
@@ -701,7 +726,10 @@ class AutoPlacementState {
         val retry = if (source == PlacementSource.SURFACE) surfaceRetry else estimatedRetry
         if (!retry.isDue(now)) return search(now)
         return when (commit(source)) {
-            PlacementAttempt.UNAVAILABLE -> search(now)
+            PlacementAttempt.UNAVAILABLE -> {
+                if (source == PlacementSource.ESTIMATED) estimatedRetry.unavailable(now)
+                search(now)
+            }
             PlacementAttempt.FAILED -> {
                 retry.failed(now)
                 search(now)

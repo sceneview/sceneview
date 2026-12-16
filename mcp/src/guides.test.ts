@@ -187,6 +187,9 @@ describe("AR_SETUP_GUIDE", () => {
     expect(AR_SETUP_GUIDE).toContain("state.estimatedFallbackMillis = null");
     expect(AR_SETUP_GUIDE).toContain("state.recenter()");
     expect(AR_SETUP_GUIDE).toContain("state.allowsOffPolygonFloorDrag = true");
+    expect(AR_SETUP_GUIDE).toContain("state.showsContactShadow = true");
+    expect(AR_SETUP_GUIDE).toContain("result.planeOrNull");
+    expect(AR_SETUP_GUIDE).toContain("ARHapticEvent.InvalidMove");
     expect(AR_SETUP_GUIDE).not.toContain("30 cm preview");
     expect(AR_SETUP_GUIDE).toContain("surface = PlacementSurface.WALL");
   });

@@ -333,7 +333,8 @@ class RoomDollhouseTest {
         assertEquals("Room · Scale 1:12", englishDollhouseCopy.peek("Room", fit, realSize = false))
         assertEquals("Room · Real size", englishDollhouseCopy.peek("Room", fit, realSize = true))
         // Where it stands is the chip's to say: "on the table" was wrong on the floor (#4731).
-        assertEquals("Scale 1:12 · 33 × 25 cm", englishDollhouseCopy.size(fit, realSize = false))
+        assertEquals("Scale 1:12 · 1 ft 1 in × 10 in", englishDollhouseCopy.size(fit, realSize = false))
+        assertEquals("Scale 1:12 · 33 cm × 25 cm", DollhouseCopy(BritishDemoStrings).size(fit, realSize = false))
     }
 
     /** The scale label followed nothing: a 1:16 room pinched to 1:7 still read 1:16 (#4731). */
@@ -342,12 +343,14 @@ class RoomDollhouseTest {
         val fit = DollhouseFit(0f, 0f, 0f, width = 4f, height = 2.5f, depth = 3f, denominator = 16)
         assertEquals("Room · Scale 1:16", englishDollhouseCopy.peek("Room", fit, realSize = false, scaleFactor = 1f))
         assertEquals("Room · Scale 1:8", englishDollhouseCopy.peek("Room", fit, realSize = false, scaleFactor = 2f))
-        assertEquals("Scale 1:8 · 50 × 38 cm", englishDollhouseCopy.size(fit, realSize = false, scaleFactor = 2f))
+        assertEquals("Scale 1:8 · 1 ft 8 in × 1 ft 3 in", englishDollhouseCopy.size(fit, realSize = false, scaleFactor = 2f))
+        assertEquals("Scale 1:8 · 50 cm × 38 cm", DollhouseCopy(BritishDemoStrings).size(fit, realSize = false, scaleFactor = 2f))
         // Pinched all the way up, the miniature is the room at its own size.
         assertEquals("Room · Real size", englishDollhouseCopy.peek("Room", fit, realSize = false, scaleFactor = 16f))
         // Real size pinched to half reads as a scale too, not as "Real size".
         assertEquals("Room · Scale 1:2", englishDollhouseCopy.peek("Room", fit, realSize = true, scaleFactor = 0.5f))
-        assertEquals("Scale 1:2 · 200 × 150 cm", englishDollhouseCopy.size(fit, realSize = true, scaleFactor = 0.5f))
+        assertEquals("Scale 1:2 · 6 ft 7 in × 4 ft 11 in", englishDollhouseCopy.size(fit, realSize = true, scaleFactor = 0.5f))
+        assertEquals("Scale 1:2 · 2 m × 1.5 m", DollhouseCopy(BritishDemoStrings).size(fit, realSize = true, scaleFactor = 0.5f))
     }
 
     /** Only Real size could be resized; 1:16 stopped at 400 %, 1:4 (#4731). */

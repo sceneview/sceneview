@@ -108,24 +108,15 @@ Android options.
 
 ## Automatic placement (recommended)
 
-`AutoPlacementScene` places one object per request once the asset and camera tracking are ready.
-It looks for upward-facing floors or tables (`SURFACE`) by default. After 600 ms of tracked
-search without a usable surface, it places the model on an estimated floor about 1.3 m below
-the camera and eases onto a plane or a refined depth result.
-Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call `state.recenter()`
-to move a placed object in front of the camera on a tracked or estimated floor.
+`AutoPlacementScene` places one object per request once the asset and camera tracking
+are ready. The default `SURFACE` flow checks the center ray and visible plane centers
+for a floor or table 0.25–3 m away. After 600 ms of tracked search without a usable
+plane it tries an estimated floor. Set `state.estimatedFallbackMillis = null` to wait
+for a detected plane. `WALL` always waits for a wall.
 
-`AutoPlacementModel` accepts gestures anywhere on screen. Double tap anywhere to toggle between
-100% and the last resized scale. On detected planes, drags stay
-inside the polygons by default. An estimated floor has no polygon and allows dragging up
-to 5 m from the camera even with `state.allowsOffPolygonFloorDrag` off. The lowest plane can
-still be a table before ARCore sees the floor. If your app knows the support is a floor,
-set `state.allowsOffPolygonFloorDrag = true`.
-The object can then slide past the edges at the same height, up to 5 m from the camera,
-when it sits on the lowest tracked plane at least 1 m below the camera.
-
-The surface guide shows during search and manipulation, then fades after placement
-or a gesture. The footprint ring shows briefly after landing and while selected.
+Drag, twist and pinch anywhere on screen. Double-tap to switch between 100% and the
+last resized scale. Automatic placement has no reticle. The footprint ring appears only
+during adjustment. Surface marks fade over about 0.4 s after placement or release.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -157,12 +148,39 @@ fun ARPlacementScreen() {
 }
 ```
 
-Use `result.planeOrNull` for the current ARCore plane. `result.plane` throws if there is no
-plane, including during estimated `SURFACE` placement. `result.anchor` and `result.planeOrNull`
-can change on resolution, drag and `state.recenter()`. `onPlaced` fires once per placement, so
-keep the result and re-read these properties at the point of use. `state.isEstimated` indicates
-that the placement still uses an estimated floor, including after refinement onto a world
-anchor. `state.isSettled` reports whether the placement has resolved.
+**Read the current anchor.** A world anchor holds an estimate when you pan away. The
+model eases onto a refined world anchor or a plane under the object. After five seconds
+of eligible tracking time without either, it keeps its estimated height. Gestures,
+interrupted moves, tracking loss, session pauses and frame gaps over 250 ms pause the clock.
+A refined world anchor or timed-out estimate can be both `state.isEstimated` and
+`state.isSettled`. The Cloud Anchors demo never hosts an estimate.
+
+`onPlaced` fires once. Read `result.anchor` and `result.planeOrNull` at the point of use
+because refinement, dragging and Recenter can replace them. Even for `SURFACE`,
+`result.plane` throws when the placement is estimated.
+
+**Recenter.** `state.recenter()` queues a move in front of the camera on a tracked or
+estimated floor. It returns `false` for walls, missing placements or unavailable tracking.
+Camera tracking loss cancels a queued move silently. After two seconds or five failed
+attempts, the object stays put. Call `ARHapticFeedback(state)` for
+`ARHapticEvent.InvalidMove` feedback on failure.
+
+**Floor dragging.** Detected surfaces limit drags to polygons within 3 m. Set
+`state.allowsOffPolygonFloorDrag = true` only for floors. The object can then slide
+past the edge at the same height up to 5 m away on the lowest tracked upward-facing
+plane at least 1 m below the camera. A low table can qualify before the floor is visible.
+An estimated floor has no polygon and allows dragging up to 5 m either way.
+
+**Shadows and depth.** `groundShadows = true` supplies one `ShadowReceiverPlane` per
+tracked plane after placement, including during adjustment. The marks receive no shadows.
+Set `state.showsContactShadow = true` for a soft shadow under floor or tabletop models,
+including beyond the polygon. This is off by default.
+
+On supported devices, `state.showsPlaneGuide = true` requests depth for surface marks
+throughout the session. Fading the marks stops sampling without changing ARCore depth.
+A `sessionConfiguration` callback takes over and starts with depth disabled for `SURFACE`.
+For model occlusion, set `config.depthMode = Config.DepthMode.AUTOMATIC` there and
+enable `cameraStream.isDepthOcclusionEnabled`.
 
 `AutoPlacementModel` keeps the model in contact with the surface as it rotates and scales.
 By default, `scaleToUnits` is `null` and the model keeps its authored dimensions in meters
@@ -212,7 +230,10 @@ separate requests/controllers; tapping empty space never places.
 
 **Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
 warning. Existing flows that need multiple objects placed by tap can keep using them.
-See [From PlacementScene to AutoPlacementScene](migration.md#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
+The manual `PlacementScene` reticle hides within 15 cm of a visible anchor after placement
+and returns when aimed elsewhere. With `planeRenderer = true` and no session callback,
+implicit depth stays active for the marks throughout the session on supported devices.
+See [From PlacementScene to AutoPlacementScene](migration.md#from-placementscene-to-autoplacementscene).
 
 ### Direct wall placement
 
@@ -251,6 +272,11 @@ around its normal, and `scaleTo(factor)` changes its base-size multiplier.
 `scaleFactor` is observable. Keep these controls in a sheet, with **Reset placement**.
 
 ## ARSceneView (low-level / manual placement)
+
+With no `depthMode` or `sessionConfiguration`, supported devices request depth for visible
+marks. Set `planeDepthOcclusion = false` to opt out. Raw hit tests can include `DepthPoint`.
+To occlude models, explicitly enable depth and set `sceneUnderstanding = SceneUnderstanding(occlusion = true)`.
+For ground shadows, add one `ShadowReceiverPlane` per tracked plane regardless of mark visibility.
 
 Camera-image ML pipelines place a result by casting a world ray, not through the screen:
 capture `camera.pose` and `camera.imageIntrinsics` with the CPU image, map the detector's

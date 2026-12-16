@@ -525,7 +525,10 @@ SceneView(
 
 ### Model Not Loading
 
-1. **Wrong format** — RealityKit uses USDZ or .reality, NOT GLB/glTF.
+1. **Check the loader.** SceneViewSwift 4.65.0+ imports glTF 2.0 (GLB or JSON) through
+   \`ModelNode.load\`. RealityKit handles USDZ and .reality. If you see
+   \`UnsupportedModelExtensionError\`, re-export without the required extension
+   named by \`extensionName\` (for example Draco or meshopt).
 2. **Missing \`try await\`** — \`ModelNode.load()\` is \`async throws\`:
    \`\`\`swift
    .task {

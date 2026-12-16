@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.common.placement.extentScaledTo
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +59,7 @@ import io.github.sceneview.demo.rememberFirstFrameState
 import io.github.sceneview.demo.rememberFitOrbitRadius
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.withAtelierMono
 import io.github.sceneview.demo.ui.overMediaEdge
 import io.github.sceneview.demo.ui.GlassSurface
 import io.github.sceneview.gesture.NodeEditingOverlay
@@ -76,7 +80,6 @@ import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
 import io.github.sceneview.sample.ui.LabeledSlider
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
@@ -360,8 +363,7 @@ fun CameraAndGesturesDemo(onBack: () -> Unit) {
                 onValueChange = { rig.setDistance(it) },
                 valueRange = (focusFit * CameraRig.MIN_DISTANCE_SCALE)..
                     (focusFit * CameraRig.MAX_DISTANCE_SCALE),
-                decimals = 2,
-                unit = "m",
+                valueText = formatMeasureLength(readout.distance, LocalLocale.current.platformLocale),
             )
 
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
@@ -586,16 +588,20 @@ private fun CameraHud(
                 color = chrome.onGlass,
                 textAlign = TextAlign.Center,
             )
+            // Fixed-width fields keep the HUD from jittering as the camera moves.
+            val locale = LocalLocale.current.platformLocale
+            val distance = when (MeasureUnitSystem.forLocale(locale)) {
+                MeasureUnitSystem.Metric -> String.format(locale, "%5.2f m", readout.distance)
+                MeasureUnitSystem.Imperial -> formatMeasureLength(readout.distance, locale).padStart(11)
+            }
             Text(
-                // Monospaced-by-padding is not worth a font here: the values are formatted with a
-                // sign and a fixed decimal count, so the line does not jitter as the camera moves.
                 text = stringResource(
                     R.string.camera_gestures_hud_pose,
                     readout.azimuthDegrees,
                     readout.elevationDegrees,
-                    String.format(Locale.US, "%.2f", readout.distance),
+                    distance,
                 ),
-                style = SceneViewTokens.Type.caption,
+                style = SceneViewTokens.Type.caption.withAtelierMono(),
                 color = chrome.onGlassMuted,
                 textAlign = TextAlign.Center,
             )

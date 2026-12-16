@@ -5,7 +5,7 @@
     <string name="wall_preview_size">Téléviseur · Taille d\'aperçu</string>
     <string name="wall_reset">Réinitialiser l\'emplacement</string>
     <string name="wall_scale_down">Réduire</string>
-    <string name="wall_scale_up">Mise à l\'échelle</string>
+    <string name="wall_scale_up">Agrandir</string>
     <string name="wall_dpad_left">Déplacer vers la gauche</string>
     <string name="wall_dpad_right">Déplacer vers la droite</string>
     <string name="wall_dpad_up">Monter</string>

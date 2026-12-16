@@ -72,7 +72,8 @@ are:
 
 ## Place a model in AR
 
-Use `AutoPlacementScene` with `AutoPlacementModel`. It places the model automatically at its authored size and accepts gestures anywhere on screen. On detected planes, drags stay inside the polygons by default. If your app knows the support is a floor, set `state.allowsOffPolygonFloorDrag = true` to let the model slide past the edges, up to 5 m from the camera. An estimated floor has no polygon and allows dragging up to 5 m from the camera even with the flag off.
+Use `AutoPlacementScene` with `AutoPlacementModel`. The model appears at its authored
+size and accepts gestures anywhere on screen. There is no reticle.
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
@@ -104,13 +105,28 @@ fun ARPlacementScreen() {
 }
 ```
 
-Put the GLB in `src/main/assets/models/`. After 600 ms of tracked search without a usable surface, the `SURFACE` flow places the model on an estimated floor about 1.3 m below the camera and eases onto a plane or a refined depth result. Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call `state.recenter()` to move the object back in front of the camera.
+Put the GLB in `src/main/assets/models/`. After 600 ms of tracked search without a usable
+surface, `SURFACE` tries an estimated floor. It can refine onto a plane or a world anchor.
+After five seconds of eligible tracking time without a match, it keeps the guessed height.
+Use `result.planeOrNull` even when `state.isSettled` is true. Set
+`state.estimatedFallbackMillis = null` to wait for a detected surface.
+`state.recenter()` queues a move in front of the camera. Tracking loss cancels it silently.
+Call `ARHapticFeedback(state)` for `ARHapticEvent.InvalidMove` feedback if the request
+expires after two seconds or fails five times.
+
+Detected surfaces limit drags to polygons within 3 m. Set `state.allowsOffPolygonFloorDrag = true`
+only for a known floor to slide past the edge up to 5 m away. A low table may look like
+the floor. Estimated floors allow dragging up to 5 m even with this flag off.
+Set `state.showsContactShadow = true` for a soft shadow under the model beyond the edge.
+`groundShadows = true` already supplies light-driven receivers after placement and during adjustment.
+In a custom `ARSceneView`, add one `ShadowReceiverPlane` per tracked plane. The marks receive no shadows.
+
 Set `surface = PlacementSurface.WALL` for wall placement. For a host toolbar or bottom sheet,
 pass its occupied space as `coachingContentPadding` to keep built-in cards clear of it.
 
 **Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
 warning. Existing flows that need multiple objects placed by tap can keep using them.
-See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
+See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene).
 
 ## Recipe: grounding an object with a contact shadow — #2740
 

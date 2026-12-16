@@ -172,16 +172,18 @@ it to a preview size. The surface guide fades after placement. Gestures, includi
 work anywhere on screen.
 On detected planes, drags stay inside the plane polygons by default. If your app knows
 the object is on the floor, set `state.allowsOffPolygonFloorDrag = true` to let it slide
-past the edges at the same height, up to 5 m from the camera. An estimated floor has no
+past the edges at the same height, up to 5 m from the camera. Set
+`state.showsContactShadow = true` for a soft shadow beyond the edge. An estimated floor has no
 polygon and allows dragging up to 5 m from the camera even with the flag off.
 
 After 600 ms of tracked search without a usable surface, the scene tries ARCore Instant
-Placement on an estimated floor. The model eases into place as ARCore refines the pose.
+Placement on an estimated floor. The model can ease onto a plane or a refined world anchor.
+After five seconds of eligible tracking time without a match, it keeps its estimated height.
 Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call
-`state.recenter()` to bring the object back in front of the camera on a tracked or estimated floor.
+`state.recenter()` to queue a move in front of the camera on a tracked or estimated floor.
 
 See [automatic placement](docs/docs/cheatsheet.md#automatic-placement-recommended) and
-[the placement migration guide](https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
+[the placement migration guide](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene).
 For custom hit tests, anchors and session callbacks, use
 [`ARSceneView`](https://sceneview.dev/docs/quickstart/).
 

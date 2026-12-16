@@ -2,7 +2,6 @@ package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStrings
-import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -778,22 +777,22 @@ class DollhouseCopy(private val strings: DemoStrings) {
         if (planes <= 0 && points < RoomDollhouse.MIN_ROOM_POINTS) return NO_SURFACES
         val parts = buildList {
             if (planes > 0) add(if (planes == 1) strings.get(R.string.ui_1_surface) else strings.get(R.string.ui_1_s_surfaces , planes))
-            if (points > 0) add(if (points == 1) strings.get(R.string.ui_1_point) else String.format(Locale.US, strings.get(R.string.ui_d_points), points))
+            if (points > 0) add(if (points == 1) strings.get(R.string.ui_1_point) else strings.get(R.string.ui_d_points, points))
         }
         return parts.joinToString(" · ")
     }
 
     /**
-     * `Scale 1:20 · 30 × 22 cm`, the footprint at the scale the room stands at now, or `Real size
+     * `Scale 1:20 · 30 cm × 22 cm`, the footprint at the scale the room stands at now, or `Real size
      * · the room at its own size`. Where it stands is the chip's to say ([place]): "on the table"
      * here was wrong on the floor (#4731).
      */
     fun size(fit: DollhouseFit, realSize: Boolean, scaleFactor: Float = 1f): String {
         val absolute = DollhouseScale.absolute(fit, realSize, scaleFactor)
         if (DollhouseScale.isReal(absolute)) return strings.get(R.string.ui_1_s_the_room_at_its_own_size , REAL_SIZE)
-        val w = Math.round(fit.width * absolute * 100f).coerceAtLeast(1)
-        val d = Math.round(fit.depth * absolute * 100f).coerceAtLeast(1)
-        return strings.get(R.string.ui_1_s_2_s_3_s_cm , scaleAt(absolute), w, d)
+        val w = formatMeasureLength(fit.width * absolute, strings.locale)
+        val d = formatMeasureLength(fit.depth * absolute, strings.locale)
+        return strings.get(R.string.dollhouse_footprint, scaleAt(absolute), w, d)
     }
 
     /**

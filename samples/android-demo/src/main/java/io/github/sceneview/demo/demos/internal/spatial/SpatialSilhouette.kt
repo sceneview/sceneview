@@ -12,8 +12,8 @@ enum class SpatialSilhouette { TABLE, SHELF, BOX }
 
 /** The silhouette for a parsed label: desks and tables share one, shelves get theirs. */
 fun spatialSilhouetteOf(label: String): SpatialSilhouette = when (label.trim().lowercase()) {
-    "desk", "table" -> SpatialSilhouette.TABLE
-    "shelf" -> SpatialSilhouette.SHELF
+    "desk", "bureau", "table" -> SpatialSilhouette.TABLE
+    "shelf", "étagère" -> SpatialSilhouette.SHELF
     else -> SpatialSilhouette.BOX
 }
 

@@ -140,8 +140,9 @@ SceneView's default permission handler requests camera access when the AR scene 
 
 Use \`AutoPlacementScene\` and \`AutoPlacementModel\` to place a loaded GLB at its authored size.
 With no usable surface after 600 ms of tracked search, the horizontal flow tries an estimated floor
-(\`state.estimatedFallbackMillis = null\` waits for a detected surface). \`state.recenter()\` brings
-a placed model back in front of the camera.
+(\`state.estimatedFallbackMillis = null\` waits for a detected surface). \`state.recenter()\` queues
+a move in front of the camera. Use \`result.planeOrNull\` even for a settled placement.
+Enable \`state.showsContactShadow = true\` for a soft shadow under floor or tabletop models.
 
 \`\`\`kotlin
 ${SAMPLES["ar-model-viewer"].code}
@@ -149,15 +150,21 @@ ${SAMPLES["ar-model-viewer"].code}
 
 ### 5. Session Configuration Options
 
-These are the options for custom sessions using \`ARSceneView\` directly.
+In a custom \`ARSceneView\`, visible marks request supported depth when you omit both
+\`depthMode\` and \`sessionConfiguration\`. Set \`planeDepthOcclusion = false\` to opt out.
+The implicit request only hides marks. For model occlusion, set
+\`depthMode = Config.DepthMode.AUTOMATIC\` and \`sceneUnderstanding = SceneUnderstanding(occlusion = true)\`.
 
 | Option | Values | Default |
 |--------|--------|---------|
-| \`depthMode\` | \`DISABLED\`, \`AUTOMATIC\` | \`DISABLED\` |
+| \`depthMode\` | \`DISABLED\`, \`AUTOMATIC\`, \`RAW_DEPTH_ONLY\` | \`null\` (adaptive for marks, \`DISABLED\` with a callback) |
 | \`lightEstimationMode\` | \`DISABLED\`, \`AMBIENT_INTENSITY\`, \`ENVIRONMENTAL_HDR\` | \`ENVIRONMENTAL_HDR\` |
 | \`planeFindingMode\` | \`DISABLED\`, \`HORIZONTAL\`, \`VERTICAL\`, \`HORIZONTAL_AND_VERTICAL\` | \`HORIZONTAL_AND_VERTICAL\` |
 | \`instantPlacementMode\` | \`DISABLED\`, \`LOCAL_Y_UP\` | \`DISABLED\` |
 | \`cloudAnchorMode\` | \`DISABLED\`, \`ENABLED\` | \`DISABLED\` |`;
+
+export const APPLE_GLTF_ROW =
+  '| glTF/GLB | SceneViewSwift 4.65.0+ imports glTF 2.0 with `try await ModelNode.load("models/fox.glb")`. If a file requires Draco or meshopt, re-export it with uncompressed geometry. |';
 
 const IOS_3D = `## SceneViewSwift — iOS/macOS/visionOS 3D Setup
 
@@ -236,7 +243,7 @@ struct ContentView: View {
 |--------|---------|
 | USDZ   | Native — recommended for iOS |
 | .reality | Native — RealityKit format |
-| glTF/GLB | Not natively supported (use Android/Web) |
+${APPLE_GLTF_ROW}
 
 ### 5. Available Node Types
 
@@ -244,7 +251,7 @@ SceneViewSwift provides ${IOS_NODE_TYPE_COUNT} node types:
 
 | Node | Purpose |
 |------|---------|
-| \`ModelNode\` | Load and display 3D models (USDZ/.reality) |
+| \`ModelNode\` | Load 3D models including glTF/GLB, USDZ and .reality |
 | \`GeometryNode\` | Procedural shapes (cube, sphere, cylinder, cone, plane) |
 | \`LightNode\` | Directional, point, and spot lights |
 | \`TextNode\` | Extruded 3D text labels |
@@ -471,42 +478,47 @@ a release includes it.
 ### 4. Basic 3D Scene
 
 \`\`\`dart
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_sceneview/flutter_sceneview.dart';
 
-class My3DScreen extends StatelessWidget {
+class My3DScreen extends StatefulWidget {
+  const My3DScreen({super.key});
+
+  @override
+  State<My3DScreen> createState() => _My3DScreenState();
+}
+
+class _My3DScreenState extends State<My3DScreen> {
+  final controller = SceneViewController();
+
   @override
   Widget build(BuildContext context) {
-    // Not one path for both: Filament reads glTF/GLB, RealityKit reads USDZ and
-    // cannot read glTF at all. A hardcoded .glb compiles and renders nothing on iOS.
-    // Branch on defaultTargetPlatform, never on dart:io's Platform — importing
-    // dart:io makes the file uncompilable on Flutter web.
-    final model = defaultTargetPlatform == TargetPlatform.iOS
-        ? 'models/chair.usdz'
-        : 'models/chair.glb';
-
     return SceneView(
-      initialModels: [
-        ModelNode(modelPath: model, x: 0, y: 0, z: -2, scale: 1.0),
-      ],
-      // Android only today — the iOS path is wired but no entity resolves, so
-      // this never fires (#3045). Not the shared RealityKit hit test: React
-      // Native reaches the same hook and fires on iOS (#3086).
-      onTap: (nodeName) => print('tapped: $nodeName'),
+      controller: controller,
+      onViewCreated: () {
+        controller.loadModel(const ModelNode(modelPath: 'models/chair.glb'));
+      },
     );
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
   }
 }
 \`\`\`
 
-For imperative loading, attach a \`SceneViewController\` via \`onViewCreated\` and
-call \`loadModel\` / \`setEnvironment\` / \`clearScene\` on it.
+Use \`loadModel\` in \`onViewCreated\` because the iOS bridge ignores \`initialModels\`.
+Include the model and any external resources in the iOS app bundle, or use
+an HTTPS URL for a self-contained file.
 
 ### 5. Platform Differences
 
 | Feature | Android | iOS |
 |---------|---------|-----|
 | Renderer | Filament | RealityKit |
-| Model format | GLB/glTF | USDZ/.reality |
+| 3D model formats | GLB/glTF | GLB/glTF (SceneViewSwift 4.65.0+), USD/.reality |
 | Environment | HDR | Built-in IBL |`;
 
 const FLUTTER_AR = `## SceneView Flutter — AR Setup
@@ -561,6 +573,10 @@ a release includes it.
 \`\`\`
 
 ### 5. Basic AR Scene
+
+On iOS, use USD or \`.reality\` for AR. The Flutter AR bridge rejects \`.glb\` and
+\`.gltf\` before loading. For these extensions, \`placeModel\` throws a
+\`PlatformException\` with code \`UNSUPPORTED_FORMAT\` and AR \`loadModel\` logs the rejection.
 
 \`\`\`dart
 import 'package:flutter_sceneview/flutter_sceneview.dart';
@@ -642,7 +658,7 @@ export default function My3DScreen() {
 | Feature | Android | iOS |
 |---------|---------|-----|
 | Renderer | Filament | RealityKit |
-| Model format | GLB/glTF | USDZ/.reality |
+| 3D model formats | GLB/glTF | Bundled GLB/glTF (SceneViewSwift 4.65.0+), USD/.reality |
 | Bridge | Fabric component | Fabric component |`;
 
 const REACT_NATIVE_AR = `## SceneView React Native — AR Setup

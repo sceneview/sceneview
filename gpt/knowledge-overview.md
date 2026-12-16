@@ -72,7 +72,7 @@ updates of apps targeting Android 15+ that do not support 16 KB memory pages
 | `AnchorNode(engine = engine, anchor = anchor)` + `anchorNode.addChildNode(modelNode)` | `AnchorNode(anchor = anchor) { ModelNode(…) }` — children go in the parent's trailing block |
 | `childNodes -= node; node.destroy()`, `childNodes.clear()` | remove the item from the state the block reads; a node that leaves composition is destroyed |
 | `node.apply { isEditable = true; isScaleEditable = false }` on a constructed node | `ModelNode(…, isEditable = true, apply = { isScaleEditable = false })` |
-| tap to place: `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { e, _ -> frame.hitTest(e.x, e.y)…createAnchorOrNull() … childNodes += AnchorNode(…) })` | `AutoPlacementScene(assetReady = instance != null, state = state) { placement -> instance?.let { AutoPlacementModel(placement, state, it) } }`. See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene). |
+| tap to place: `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { e, _ -> frame.hitTest(e.x, e.y)…createAnchorOrNull() … childNodes += AnchorNode(…) })` | `AutoPlacementScene(assetReady = instance != null, state = state) { placement -> instance?.let { AutoPlacementModel(placement, state, it) } }`. See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene). |
 | `ARSceneView(view = rememberView(engine))`, `ARScene(view = rememberView(engine))` | omit `view =`, or pass `rememberARView(engine)` (`io.github.sceneview.rememberARView`): `rememberView` gives the 3D look (PBR Neutral, SSAO, bloom) and oversaturates the camera feed |
 | `cameraManipulator = rememberCameraManipulator()` to get orbit and zoom | nothing: `SceneView` orbits on drag, zooms on pinch and pans on two fingers by default |
 | `environment = environmentLoader.createHDREnvironment("environments/x.hdr")!!` | `environment = rememberEnvironment(environmentLoader) { environmentLoader.createHDREnvironment("environments/x.hdr") ?: createEnvironment(environmentLoader) }` |
@@ -1468,22 +1468,15 @@ Controller: `SceneViewController` — attach via `onViewCreated`, then call impe
 ```dart
 import 'package:flutter_sceneview/flutter_sceneview.dart'; // git-pin ≤ v4.24.0: package:sceneview_flutter/sceneview_flutter.dart
 
-// 3D scene — declarative initial models
-SceneView(
-  initialModels: [
-    ModelNode(modelPath: 'models/helmet.glb', x: 0, y: 0, z: -2, scale: 0.5),
-  ],
-  onTap: (nodeName) => print('tapped: $nodeName'),
-)
-
-// 3D scene — imperative controller
+// 3D scene on Android and iOS
 final controller = SceneViewController();
 SceneView(
   controller: controller,
   onViewCreated: () {
-    controller.loadModel(ModelNode(modelPath: 'models/helmet.glb'));
+    controller.loadModel(const ModelNode(modelPath: 'models/helmet.glb'));
     controller.setEnvironment('environments/studio.hdr');
   },
+  onTap: (nodeName) => print('tapped: $nodeName'),
 )
 
 // AR scene
@@ -1495,10 +1488,12 @@ ARSceneView(
 ```
 
 `ModelNode` fields: `modelPath` (required), `x/y/z` (world position), `scale`, `rotationX/Y/Z` (degrees).
-`modelPath` is **per-platform**: Android's Filament reads `.glb`/`.gltf`, iOS's RealityKit reads
-`.usdz`/`.reality` and cannot read glTF at all. A single hardcoded `'models/helmet.glb'` compiles
-on both and renders nothing on iOS — branch on the platform and ship both assets, as
-`samples/flutter-demo/lib/pages/viewer_page.dart` does.
+In **3D** (`SceneView`), call `controller.loadModel` in `onViewCreated`. The iOS bridge
+ignores `initialModels`. It forwards `loadModel` to `SceneViewerHostView`, which uses
+SceneViewSwift's glTF 2.0 importer (4.65.0+) for `.glb` and `.gltf`. Include the model
+and any external buffers and images in the iOS app bundle. For HTTP(S) URLs, use a
+self-contained file. RealityKit loads USD and `.reality`.
+
 `onTap` reports the model file's base name without extension (`models/helmet.glb` -> `helmet`) —
 never a mesh name from inside the asset; empty when the tap hit no loaded model. For `SceneView`
 (3D) it is delivered on **Android and iOS** — the iOS gap (#3045) was closed by registering the
@@ -1531,8 +1526,19 @@ AR tap-to-place (#3780) — Android and iOS, same Dart API. Tap a detected plane
 the user then drags it (one finger), twists it (two fingers, rotation about the plane normal) and
 pinches it (scale clamped to 0.25x–4x):
 ```dart
-// One line: every plane tap anchors a copy of the model.
-ARSceneView(placeOnTap: const ModelNode(modelPath: 'models/chair.glb', scale: 0.5))
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter_sceneview/flutter_sceneview.dart';
+
+// Flutter AR on iOS checks the extension before loading.
+final chair = ModelNode(
+  modelPath: defaultTargetPlatform == TargetPlatform.iOS
+      ? 'models/chair.usdz'
+      : 'models/chair.glb',
+  scale: 0.5,
+);
+
+// Every plane tap anchors a copy of the model.
+ARSceneView(placeOnTap: chair)
 
 // Explicit form: take the hit, keep the handle.
 final controller = SceneViewController();
@@ -1541,7 +1547,7 @@ ARSceneView(
   onPlaneTap: (ARHitResult hit) async {
     final PlacedModel placed = await controller.placeModel(
       hit,
-      const ModelNode(modelPath: 'models/chair.glb', scale: 0.5),
+      chair,
       // editable / draggable / rotatable / scalable — all default to true
     );
     // later: await controller.removePlacedModel(placed);
@@ -1550,10 +1556,13 @@ ARSceneView(
 ```
 In `placeModel`, `ModelNode.scale` is the model's **largest dimension in meters**; `x/y/z` and
 rotations are ignored (bottom-centered on the hit, facing the camera). `ARHitResult` has `x/y/z`,
-the quaternion `qx/qy/qz/qw` (+Y = plane normal), `planeType`, `distance`. Errors are
-`PlatformException` codes `NOT_TRACKING`, `UNSUPPORTED_FORMAT` (iOS needs USDZ/Reality),
-`LOAD_FAILED`. `clearScene()` also removes placed models. The `modelPath` rule above still applies:
-GLB/URL on Android, bundled USDZ resource name on iOS.
+the quaternion `qx/qy/qz/qw` (+Y = plane normal), `planeType`, `distance`.
+For **AR** on Android use a glTF/GLB asset or URL. On iOS use a bundle resource or HTTP(S)
+URL with a USD extension (`.usdz`, `.usd`, `.usda`, `.usdc`) or `.reality`. The AR bridge
+also accepts extensionless names. It rejects `.glb` and `.gltf` before loading. `placeModel`
+throws `PlatformException` with `UNSUPPORTED_FORMAT` for rejected extensions, while AR
+`loadModel` logs and skips them. Other placement errors include `NOT_TRACKING` (Android),
+`NOT_READY` (iOS) and `LOAD_FAILED`. `clearScene()` also removes placed models.
 
 ### React Native Bridge API
 

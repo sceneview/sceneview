@@ -60,7 +60,23 @@ There is **no `rememberARSession`** helper — configure via the
 
 ## AR placement UX kit (#2241, v4.19+)
 
-Prefer these built-ins over hand-rolled banners/reticles/shadows:
+**Place a model in AR.** Use `AutoPlacementScene` with `rememberAutoPlacementState()` and
+`AutoPlacementModel`. The model places itself at authored size and takes gestures across the screen.
+There is no reticle. After 600 ms of tracked search without a usable horizontal plane,
+the scene tries an estimated floor. Even a settled estimate may have no plane.
+Read `result.planeOrNull`. For a known floor, set `state.allowsOffPolygonFloorDrag = true`
+to drag beyond the edge and `state.showsContactShadow = true` for a soft shadow there.
+Set `state.estimatedFallbackMillis = null` to wait for a detected plane, or call
+`state.recenter()` to queue a move in front of the camera. Use
+`surface = PlacementSurface.WALL` for walls.
+See the [placement recipe](recipes.md#place-a-model-in-ar).
+
+**Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
+warning. Existing flows that need multiple objects placed by tap can keep using them.
+The manual `PlacementScene` reticle hides within 15 cm of a visible anchor after placement.
+See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene).
+
+**Custom AR.** Use these building blocks for a manual cursor, shadows and onboarding.
 
 ```kotlin
 Box {
@@ -73,22 +89,12 @@ Box {
 }
 ```
 
-Never keep `ShadowReceiverPlane`s AND `planeRenderer = true` live on the same plane — the plane
-renderer attaches its own coplanar shadow receiver, so stacking both z-fights and double-darkens
-shadows (#2657). Gate them mutually exclusively (grid while scanning, shadow receivers after
-placement). `AutoPlacementScene` provides the ground-shadow flow.
-
-**Place a model in AR.** Use `AutoPlacementScene` with `rememberAutoPlacementState()` and
-`AutoPlacementModel`. The model places itself at authored size and takes gestures across the screen.
-The horizontal flow tries the estimated floor after 600 ms of tracked search.
-Set `state.estimatedFallbackMillis = null` to wait for a detected plane, or call
-`state.recenter()` to bring a placed model back in front of the camera. Use
-`surface = PlacementSurface.WALL` for walls.
-See the [placement recipe](recipes.md#place-a-model-in-ar).
-
-**Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
-warning. Existing flows that need multiple objects placed by tap can keep using them.
-See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
+Plain `ARSceneView` marks receive no shadows. Add one `ShadowReceiverPlane` per tracked plane
+with or without visible marks. Both placement scenes already supply
+receivers with `groundShadows = true`, including during drags. Duplicate receivers can double-darken shadows (#2657).
+To occlude models, explicitly request `depthMode = Config.DepthMode.AUTOMATIC` and set
+`sceneUnderstanding = SceneUnderstanding(occlusion = true)`. Implicit depth affects marks
+and ARCore hit tests, so filter for `Plane` when placing on planes.
 
 **Grounding (#2740):** `ContactShadow(size, context = ContactShadowContext.Wall|Floor|TableTop,
 normal)` — procedural gradient, no shadow map, so it works on a WALL where a real shadow can't

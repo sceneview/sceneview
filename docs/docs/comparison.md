@@ -40,7 +40,7 @@ includes open pull requests in that field.
 === "SceneView"
 
     This tap-to-place example uses the legacy `PlacementScene`. For automatic placement,
-    see the [placement migration guide](migration.md#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene).
+    see the [placement migration guide](migration.md#from-placementscene-to-autoplacementscene).
 
     ```kotlin
     // build.gradle

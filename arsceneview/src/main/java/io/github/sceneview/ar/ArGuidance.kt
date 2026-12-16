@@ -83,7 +83,7 @@ enum class ArTrackingHint {
  *    [SCAN_LINGER_MS].
  *  - A **new** placement (a changed [AutoPlacementState.placedAtMillis]) →
  *    [ArGuidanceCue.SURFACE_FOUND] for [FOUND_HOLD_MS], then [ArGuidanceCue.NONE]. An
- *    anchor that re-tracks after a loss is not a new placement and gets no "found" beat.
+ *    unresolved estimate skips this cue, as does an anchor that re-tracks after a loss.
  *  - [PlacementPhase.TRACKING_LOST] → [ArGuidanceCue.TRACKING_LIMITED];
  *    [PlacementPhase.RECOVERING] → [ArGuidanceCue.RELOCALIZING].
  *  - [PlacementPhase.NO_SURFACE], [PlacementPhase.RECOVERY_FAILED] and
@@ -170,7 +170,17 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
         placedAtMillis: Long,
         trackingFailureReason: TrackingFailureReason?,
         nowMillis: Long,
+    ) = update(phase, placedAtMillis, trackingFailureReason, nowMillis, estimating = false)
+
+    internal fun update(
+        phase: PlacementPhase,
+        placedAtMillis: Long,
+        trackingFailureReason: TrackingFailureReason?,
+        nowMillis: Long,
+        estimating: Boolean,
     ) {
+        // Consume the placement timestamp even when we skip the cue. Settling later (possibly
+        // at the guessed height) must not announce a newly detected surface.
         val newPlacement = started && placedAtMillis != 0L && placedAtMillis != knownPlacedAt
         knownPlacedAt = placedAtMillis
         started = true
@@ -179,7 +189,7 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
         initializingSince = if (phase == PlacementPhase.INITIALIZING) initializingSince ?: nowMillis else null
         val placed = phase == PlacementPhase.PLACED || phase == PlacementPhase.ADJUSTING
         foundUntil = when {
-            !placed -> null
+            !placed || estimating -> null
             newPlacement -> nowMillis + FOUND_HOLD_MS
             else -> foundUntil
         }
@@ -194,11 +204,11 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
             PlacementPhase.RECOVERY_FAILED,
             PlacementPhase.CAMERA_ERROR -> ArGuidanceCue.NONE
         }
-        val cardDue = phase == PlacementPhase.NO_SURFACE ||
+        val hideImmediately = (placed && estimating) || phase == PlacementPhase.NO_SURFACE ||
             phase == PlacementPhase.RECOVERY_FAILED ||
             phase == PlacementPhase.CAMERA_ERROR
         val linger = lingering(raw, nowMillis, deadlines)
-        settle(raw, trackingFailureReason, linger, cardDue, deadlines)
+        settle(raw, trackingFailureReason, linger, hideImmediately, deadlines)
     }
 
     /**
@@ -239,7 +249,7 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
         }
         if (phase != PlaneDiscoveryPhase.WAITING && phase != PlaneDiscoveryPhase.LOST) hasTracked = true
         val linger = phase == PlaneDiscoveryPhase.HELP_OFFERED || lingering(raw, nowMillis, deadlines)
-        settle(raw, trackingFailureReason, linger, cardDue = false, deadlines)
+        settle(raw, trackingFailureReason, linger, hideImmediately = false, deadlines)
     }
 
     /**
@@ -281,10 +291,10 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
         raw: ArGuidanceCue,
         reason: TrackingFailureReason?,
         linger: Boolean,
-        cardDue: Boolean,
+        hideImmediately: Boolean,
         deadlines: Deadlines,
     ) {
-        val next = settleCue(raw, cardDue, deadlines)
+        val next = settleCue(raw, hideImmediately, deadlines)
         trackingReason = settleReason(next, reason.takeUnless { it == TrackingFailureReason.NONE }, deadlines)
         hint = ArTrackingHint.from(trackingReason)
         scanLingering = linger && next == ArGuidanceCue.SCAN
@@ -292,7 +302,7 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
     }
 
     /** Holds the card long enough to read, and re-enters only on a steady signal. */
-    private fun settleCue(raw: ArGuidanceCue, cardDue: Boolean, deadlines: Deadlines): ArGuidanceCue {
+    private fun settleCue(raw: ArGuidanceCue, hideImmediately: Boolean, deadlines: Deadlines): ArGuidanceCue {
         val now = deadlines.now
         if (raw != lastRaw) {
             lastRaw = raw
@@ -301,8 +311,8 @@ class ArGuidanceState(val surface: PlacementSurface = PlacementSurface.SURFACE) 
         val shown = cue
         val next = when {
             raw == shown -> shown
-            // A card that offers a choice takes the screen at once; a timed beat ends on time.
-            raw == ArGuidanceCue.NONE && (cardDue || shown == ArGuidanceCue.SURFACE_FOUND) -> raw
+            // Clear the scan at once for an estimate or a recovery card. End a timed cue on time.
+            raw == ArGuidanceCue.NONE && (hideImmediately || shown == ArGuidanceCue.SURFACE_FOUND) -> raw
             raw == ArGuidanceCue.NONE && now - shownSince >= MIN_SHOWN_MS -> raw
             raw == ArGuidanceCue.NONE -> shown.also { deadlines.add(shownSince + MIN_SHOWN_MS) }
             // The found beat is an event, never debounced.
@@ -427,12 +437,13 @@ fun rememberArGuidanceState(
     // placedAtMillis is plain state; a new placement always moves the phase to PLACED in the
     // same frame, so keying on the phase re-reads it at the right moment.
     val placedAt = placement.placedAtMillis
-    LaunchedEffect(guidance, phase, placedAt, trackingFailureReason) {
-        guidance.update(phase, placedAt, trackingFailureReason, SystemClock.uptimeMillis())
+    val estimating = placement.isEstimated && !placement.isSettled
+    LaunchedEffect(guidance, phase, placedAt, trackingFailureReason, estimating) {
+        guidance.update(phase, placedAt, trackingFailureReason, SystemClock.uptimeMillis(), estimating)
         while (true) {
             val wait = guidance.nextTransitionDelayMillis(SystemClock.uptimeMillis()) ?: break
             delay(wait)
-            guidance.update(phase, placedAt, trackingFailureReason, SystemClock.uptimeMillis())
+            guidance.update(phase, placedAt, trackingFailureReason, SystemClock.uptimeMillis(), estimating)
         }
     }
     return guidance

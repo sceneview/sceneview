@@ -76,6 +76,7 @@ describe("tools library — dispatchTool", () => {
     expect(result.content[0]?.text).toContain("Exact Version 4.68.0");
     expect(result.content[0]?.text).toContain('exact: "4.68.0"');
     expect(result.content[0]?.text).not.toContain("from:");
+    expect(result.content[0]?.text).toContain("SceneViewSwift 4.65.0");
   });
 
   it("opens both Apple setups with the end-of-life notice", async () => {
@@ -92,6 +93,18 @@ describe("tools library — dispatchTool", () => {
         .split("\n")
         .find((line) => line.startsWith(`| ${platform} |`));
       expect(row).toContain("| End of life at 4.68.0 | 4.68.0 |");
+    }
+  });
+
+  it("lists glTF support on all three Apple platforms", async () => {
+    const result = await dispatchTool("list_platforms", {});
+    for (const platform of ["iOS", "macOS", "visionOS"]) {
+      expect(result.structuredContent?.platforms).toContainEqual(
+        expect.objectContaining({
+          platform,
+          features: expect.arrayContaining(["USDZ and glTF/GLB models"]),
+        })
+      );
     }
   });
 
@@ -136,5 +149,69 @@ describe("tools library — dispatchTool", () => {
         process.env.TRIPO_API_KEY = originalKey;
       }
     }
+  });
+});
+
+describe("get_api_surface", () => {
+  it("keeps receiver, imports, defaults and overloads in a name slice", async () => {
+    const result = await dispatchTool("get_api_surface", { name: "ModelNode" });
+    const text = result.content[0].text;
+    expect(text).toContain("class SceneScope {");
+    expect(text).toContain("import io.github.sceneview.model.ModelInstance");
+    expect(text).toContain("fun ModelNode(modelInstance:ModelInstance,autoAnimate:Boolean=true");
+    expect(text).toContain("class ModelNode(");
+    expect(text).not.toContain("fun CubeNode(");
+    const loaders = await dispatchTool("get_api_surface", { name: "rememberModelInstance" });
+    expect(loaders.content[0].text.match(/fun rememberModelInstance\(/g)).toHaveLength(3);
+  });
+
+  it("can narrow to a single package or a single scope member", async () => {
+    const args = { package: "io.github.sceneview.ar" };
+    const ar = await dispatchTool("get_api_surface", args);
+    expect(ar.content[0].text).toContain("fun ARSceneView(");
+    expect(ar.content[0].text).not.toContain("package io.github.sceneview.ar.node");
+    const anchor = await dispatchTool("get_api_surface", { ...args, name: "AnchorNode" });
+    expect(anchor.content[0].text).toContain("class ARSceneScope : SceneScope {");
+    expect(anchor.content[0].text).toContain("fun AnchorNode(");
+    expect(anchor.content[0].text).not.toContain("class AnchorNode(");
+  });
+
+  it("disambiguates ARCore hit tests from SceneView touch events", async () => {
+    const hits = await dispatchTool("get_api_surface", { name: "HitResultNode" });
+    expect(hits.content[0].text).toContain("import com.google.ar.core.HitResult");
+    expect(hits.content[0].text).not.toContain("import io.github.sceneview.collision.HitResult");
+    const scene = await dispatchTool("get_api_surface", { name: "ARSceneView" });
+    expect(scene.content[0].text).toContain("import io.github.sceneview.collision.HitResult");
+    expect(scene.content[0].text).not.toContain("import com.google.ar.core.HitResult");
+  });
+
+  it("keeps loader members and placement variants inside their declaring types", async () => {
+    const color = await dispatchTool("get_api_surface", { name: "createColorInstance" });
+    expect(color.content[0].text).toContain("class MaterialLoader(");
+    expect(color.content[0].text.match(/fun createColorInstance\(/g)).toHaveLength(3);
+    const size = await dispatchTool("get_api_surface", { name: "RealWorld" });
+    expect(size.content[0].text).toContain("sealed interface PlacementSize {");
+    expect(size.content[0].text).toContain("data object RealWorld : PlacementSize");
+  });
+
+  it.each([null, "", " "])("treats a blank filter (%s) as omitted", async (name) => {
+    const pkg = "io.github.sceneview.ar";
+    expect(await dispatchTool("get_api_surface", { name, package: pkg })).toEqual(
+      await dispatchTool("get_api_surface", { package: pkg })
+    );
+    expect(await dispatchTool("get_api_surface", { name })).toEqual(
+      await dispatchTool("get_api_surface", {})
+    );
+  });
+
+  it("reports invalid or absent matches without falling back to the full file", async () => {
+    for (const name of ["rememberNodes", "Scene", ".*", 0, false]) {
+      expect((await dispatchTool("get_api_surface", { name })).isError).toBe(true);
+    }
+  });
+
+  it.each(["3d", "ar"])("points %s setup to the snapshot", async (type) => {
+    const result = await dispatchTool("get_setup", { type });
+    expect(result.content[0].text).toContain("sceneview://api-surface");
   });
 });

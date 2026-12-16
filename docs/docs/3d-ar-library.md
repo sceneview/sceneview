@@ -90,7 +90,20 @@ fun ARPlacementScreen() {
 }
 ```
 
-Put `models/chair.glb` in `src/main/assets/`. It places the model automatically at its authored size and accepts gestures anywhere on screen. On detected planes, drags stay inside the polygons by default. If your app knows the support is a floor, set `state.allowsOffPolygonFloorDrag = true` to let the model slide past the edges, up to 5 m from the camera. An estimated floor has no polygon and allows dragging up to 5 m from the camera even with the flag off. After 600 ms of tracked search without a usable surface, the `SURFACE` flow places the model on an estimated floor about 1.3 m below the camera and eases onto a plane or a refined depth result. Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call `state.recenter()` to move the object back in front of the camera.
+Put `models/chair.glb` in `src/main/assets/`. The model keeps its authored size and accepts gestures anywhere on screen. After 600 ms
+of tracked search without a usable plane, `SURFACE` tries an estimated floor. A world
+anchor holds the model as you pan. It can ease onto a plane or a refined world anchor.
+After five seconds of eligible tracking time without a match, it keeps its estimated
+height. Use `result.planeOrNull` even when `state.isSettled` is true. Set
+`state.estimatedFallbackMillis = null` to wait for a detected surface.
+
+Drags stay inside detected polygons within 3 m by default. For a known floor, set
+`state.allowsOffPolygonFloorDrag = true` to slide past its edge up to 5 m away.
+An estimated floor has no polygon and allows dragging up to 5 m either way.
+Set `state.showsContactShadow = true` for a soft shadow beyond the edge.
+`state.recenter()` queues a move in front of the camera. Tracking loss cancels it
+silently. After two seconds or five failed attempts, the model stays in place.
+Call `ARHapticFeedback(state)` to enable `ARHapticEvent.InvalidMove` feedback on failure.
 See [automatic placement](cheatsheet.md#automatic-placement-recommended).
 
 ## Android Views

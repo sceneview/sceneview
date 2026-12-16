@@ -8,7 +8,7 @@ description: "Use SceneView {{ sceneview_version }} for an AR product viewer ins
 ## Answer
 
 For a product viewer **inside your Android Compose app**, use **SceneView**. Add `io.github.sceneview:arsceneview:{{ sceneview_version }}` and place the model with `AutoPlacementScene`.
-Existing tap-to-place flows can still use the legacy `PlacementScene`. See the [placement migration guide](../migration.md#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene) for the automatic flow.
+Existing tap-to-place flows can still use the legacy `PlacementScene`. See the [placement migration guide](../migration.md#from-placementscene-to-autoplacementscene) for the automatic flow.
 If all you need is a **“View in your space” button**, Google's Scene Viewer intent used to open a hosted GLB with no AR code to write, but since late October 2026 it closes as soon as it opens ([why, and what still works](../web-ar-android.md)); place the product with SceneView instead.
 Choose **Unity + AR Foundation** when the same AR project must ship on Android and iOS, or when the experience needs game mechanics.
 

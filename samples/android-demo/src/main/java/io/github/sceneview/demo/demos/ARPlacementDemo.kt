@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +26,7 @@ import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.common.ArDemoPermissionGate
 import io.github.sceneview.demo.common.ForceTrackingFailureMenu
 import io.github.sceneview.demo.common.placement.BUNDLED_PLACEMENT_MODELS
@@ -44,7 +45,6 @@ import io.github.sceneview.demo.common.placement.placementBackAction
 import io.github.sceneview.demo.common.placement.rememberPlacementFlowState
 import io.github.sceneview.demo.common.placement.rememberPlacementPickerState
 import io.github.sceneview.demo.common.placement.placementRow
-import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.sketchfab.AssetSourceProbe
 import io.github.sceneview.demo.sketchfab.SampleAssets
 import io.github.sceneview.demo.sketchfab.SketchfabAssetResolver
@@ -326,8 +326,7 @@ internal fun ARPlacementDemo(onBack: () -> Unit, handoff: PlacementHandoff? = nu
             assetSource = assetSource,
             onModels = picker::openSheet,
             onReset = { state.resetPlacement() },
-            canRecenter = state.controller.phase == PlacementPhase.PLACED ||
-                state.controller.phase == PlacementPhase.ADJUSTING,
+            canRecenter = state.controller.phase.canRecenter,
             onRecenter = { state.controller.recenter() },
             controls = {
                 Text(
@@ -366,6 +365,9 @@ internal fun ARPlacementDemo(onBack: () -> Unit, handoff: PlacementHandoff? = nu
     }
 }
 
+internal val PlacementPhase.canRecenter: Boolean
+    get() = this == PlacementPhase.PLACED || this == PlacementPhase.ADJUSTING
+
 /** The camera chrome is also renderable in JVM tests without starting ARCore or Filament. */
 @Composable
 internal fun ARPlacementScaffold(
@@ -396,13 +398,17 @@ internal fun ARPlacementScaffold(
                 onClick = onModels,
             ),
             if (!modelHandoff || hasPlacement) DockItem(
-                icon = Icons.Filled.Refresh,
+                // Reset clears the placement and starts scanning again. Recenter keeps the model.
+                icon = Icons.Outlined.Delete,
                 label = stringResource(R.string.ar_dock_reset_label),
                 caption = stringResource(R.string.ar_dock_reset_caption),
                 onClick = onReset,
                 enabled = hasPlacement,
             ) else null,
-            if (hasPlacement) recenterDockItem(onRecenter).copy(enabled = canRecenter) else null,
+            if (hasPlacement) recenterDockItem(onClick = onRecenter).copy(
+                label = stringResource(R.string.ar_dock_recenter_label),
+                enabled = canRecenter,
+            ) else null,
         ),
         scene = scene,
     )

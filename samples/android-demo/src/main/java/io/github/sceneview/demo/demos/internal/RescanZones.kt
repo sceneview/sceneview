@@ -54,6 +54,8 @@ class RescanZone(
     val box: FloatArray,
     val size: Float,
     val reason: String,
+    val inferred: Boolean = false,
+    val densityPercent: Int = 0,
 ) {
     init {
         require(box.size == BOX_SIZE) { "a box is 6 floats" }
@@ -308,7 +310,7 @@ object RescanZones {
                 } else {
                     String.format(Locale.ROOT, "%.1f m of this wall was never seen.", span)
                 }
-                add(RescanZone(RescanKind.MissingWall, box, span, reason))
+                add(RescanZone(RescanKind.MissingWall, box, span, reason, inferred = wall.inferred))
             }
         }
     }
@@ -443,7 +445,7 @@ object RescanZones {
             )
             else -> holeReason(area)
         }
-        return RescanZone(kind, box, area, reason)
+        return RescanZone(kind, box, area, reason, densityPercent = (share * PERCENT).roundToInt())
     }
 
     /** The coverage cells whose centres lie in [hole], else the one under its middle. */

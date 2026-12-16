@@ -25,7 +25,7 @@ entities. It has not been tested on a headset.
 Use `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")`, which includes
 3D. Follow the [Android setup](../quickstart.md) for the toolchain and AR
 manifest. Put a GLB at `app/src/main/assets/models/model.glb`. The AR host below uses the
-legacy `PlacementScene` for tap-to-place. See the [placement migration guide](../migration.md#sceneview-479x-to-4800-android-from-placementscene-to-autoplacementscene)
+legacy `PlacementScene` for tap-to-place. See the [placement migration guide](../migration.md#from-placementscene-to-autoplacementscene)
 for automatic placement.
 
 ```kotlin

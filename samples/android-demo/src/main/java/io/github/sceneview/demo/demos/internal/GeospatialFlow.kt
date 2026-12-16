@@ -242,23 +242,21 @@ fun DropFeedback.message(strings: DemoStrings): String = when (outcome) {
 
 private fun DropFeedback.anchoredMessage(strings: DemoStrings): String {
     val distance = horizontalDistanceM ?: return strings.get(R.string.ui_anchor_placed)
-    val away = strings.get(R.string.ui_anchored_1_s_away , metres(distance))
+    fun distanceLabel(value: Double) = geospatialDistance(value, strings.locale)
+    val away = strings.get(R.string.ui_anchored_1_s_away , distanceLabel(distance))
     val height = heightDeltaM ?: return strings.get(R.string.ui_1_s_3 , away)
     return when {
         height <= -BELOW_YOU_M -> when (mode) {
-            GeospatialAnchorMode.Terrain -> strings.get(R.string.ui_1_s_2_s_below_you_at_street_level , away, metres(-height))
-            GeospatialAnchorMode.Rooftop -> strings.get(R.string.ui_1_s_2_s_below_you , away, metres(-height))
+            GeospatialAnchorMode.Terrain -> strings.get(R.string.ui_1_s_2_s_below_you_at_street_level , away, distanceLabel(-height))
+            GeospatialAnchorMode.Rooftop -> strings.get(R.string.ui_1_s_2_s_below_you , away, distanceLabel(-height))
         }
         height >= ABOVE_YOU_M -> when (mode) {
-            GeospatialAnchorMode.Terrain -> strings.get(R.string.ui_1_s_2_s_above_you , away, metres(height))
-            GeospatialAnchorMode.Rooftop -> strings.get(R.string.ui_1_s_2_s_above_you_on_the_rooftop , away, metres(height))
+            GeospatialAnchorMode.Terrain -> strings.get(R.string.ui_1_s_2_s_above_you , away, distanceLabel(height))
+            GeospatialAnchorMode.Rooftop -> strings.get(R.string.ui_1_s_2_s_above_you_on_the_rooftop , away, distanceLabel(height))
         }
         else -> strings.get(R.string.ui_1_s_3 , away)
     }
 }
-
-/** Whole metres, never "0 m". */
-private fun metres(value: Double): String = "${abs(value).roundToInt().coerceAtLeast(1)} m"
 
 /** The accent a line or meter wears: the same three the Cloud Anchor card uses. */
 enum class GeospatialTone {
@@ -458,15 +456,49 @@ fun accuracySegments(horizontalAccuracyM: Double?, yawAccuracyDeg: Double?): Int
     else -> 1
 }
 
-/** "±4 m position · ±9° heading", or `null` without a reading. */
+/** Quantize display-only state at the visible step so pose noise does not redraw the card. */
+internal fun geospatialReading(meters: Double, locale: Locale): Double {
+    if (!meters.isFinite()) return meters
+    val step = when (MeasureUnitSystem.forLocale(locale)) {
+        MeasureUnitSystem.Imperial -> METERS_PER_FOOT
+        MeasureUnitSystem.Metric -> if (abs(meters) < 10.0) 0.1 else 1.0
+    }
+    val rounded = Math.round(abs(meters) / step) * step
+    return if (rounded == 0.0) 0.0 else Math.copySign(rounded, meters)
+}
+
+/** A signed [geospatialReading]. Unlike an accuracy radius, altitude can be exactly zero. */
+internal fun geospatialAltitude(reading: Double, locale: Locale): String {
+    if (!reading.isFinite()) return "—"
+    if (reading == 0.0) {
+        return when (MeasureUnitSystem.forLocale(locale)) {
+            MeasureUnitSystem.Imperial -> "0 ft"
+            MeasureUnitSystem.Metric -> "0 m"
+        }
+    }
+    val magnitude = geospatialDistance(reading, locale)
+    return if (reading < 0) "−$magnitude" else magnitude
+}
+
+/** GPS distances are approximate. Direction belongs to the surrounding text. */
+internal fun geospatialDistance(meters: Double, locale: Locale): String {
+    if (!meters.isFinite()) return "—"
+    val distance = abs(meters)
+    return when (MeasureUnitSystem.forLocale(locale)) {
+        MeasureUnitSystem.Imperial -> wholeFeet(distance)
+        MeasureUnitSystem.Metric -> if (distance < 10.0) {
+            String.format(locale, "%.1f m", distance.coerceAtLeast(0.1))
+        } else {
+            "${distance.roundToInt()} m"
+        }
+    }
+}
+
+/** "±4.0 m position · ±9° heading", or `null` without a reading. */
 fun accuracyLabel(horizontalAccuracyM: Double?, yawAccuracyDeg: Double?, strings: DemoStrings): String? {
     if (horizontalAccuracyM == null || yawAccuracyDeg == null) return null
-    val position = if (horizontalAccuracyM < 10.0) {
-        String.format(Locale.US, "%.1f", horizontalAccuracyM)
-    } else {
-        horizontalAccuracyM.roundToInt().toString()
-    }
-    return strings.get(R.string.ui_1_s_m_position_2_s_heading , position, yawAccuracyDeg.roundToInt())
+    val position = geospatialDistance(horizontalAccuracyM, strings.locale)
+    return strings.get(R.string.geo_accuracy, position, yawAccuracyDeg.roundToInt())
 }
 
 /**
