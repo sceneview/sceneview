@@ -9,9 +9,10 @@ import io.github.sceneview.FilamentEntity
 import io.github.sceneview.NULL_ENTITY
 import io.github.sceneview.components.RenderableComponent
 import io.github.sceneview.components.RenderableInstance
+import io.github.sceneview.fallbackMaterialInstance
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.setGeometry
-import io.github.sceneview.geometries.mergedForPrimitiveCount
+import io.github.sceneview.geometries.mergedForSinglePrimitive
 import io.github.sceneview.geometries.geometry
 import io.github.sceneview.safeDestroyGeometry
 import io.github.sceneview.math.toVector3Box
@@ -68,7 +69,7 @@ open class RenderableNode(
     ) {
         // From the offsets, not from `primitivesIndices`: while a rebuild waits for the previous
         // upload the indices are already the new ones, and the buffers still the old ones.
-        require((merged && offsets == geometry.primitivesOffsets.mergedForPrimitiveCount(1)) ||
+        require((merged && offsets == geometry.primitivesOffsets.mergedForSinglePrimitive()) ||
             (!merged && offsets == geometry.primitivesOffsets)) {
             "Dynamic geometry requires natural primitive offsets or one range covering all indices"
         }
@@ -94,7 +95,7 @@ open class RenderableNode(
     private fun applyBoundGeometry() {
         val geometry = boundGeometry ?: return
         val offsets = if (mergeGeometryPrimitives) {
-            geometry.primitivesOffsets.mergedForPrimitiveCount(1)
+            geometry.primitivesOffsets.mergedForSinglePrimitive()
         } else geometry.primitivesOffsets
         geometryConsumer.validate(geometry.primitivesOffsets.size)
         if (primitiveCount != offsets.size) rebuildGeometryRenderable(geometry, offsets)
@@ -146,7 +147,7 @@ open class RenderableNode(
         if (layerMaskSelect != 0) builder.layerMask(layerMaskSelect, layerMaskValue)
         offsets.indices.forEach { index ->
             val source = index.coerceAtMost(materials.lastIndex)
-            materials[source]?.let { builder.material(index, it) }
+            builder.material(index, materials[source])
             builder.blendOrder(index, blendOrders[source])
             builder.globalBlendOrderEnabled(index, globalBlend[source])
         }
@@ -223,14 +224,15 @@ open class RenderableNode(
         primitiveCount: Int,
         boundingBox: Box,
         /**
-         * Binds a material instance.
-         *
-         * If no material is specified, Filament will fall back to a basic default material.
+         * Binds materials in primitive order. Null entries and trailing primitives without
+         * an entry share the engine's opaque unlit grey. Supply a separate instance
+         * to change parameters on just one node.
          */
         materialInstances: List<MaterialInstance?> = listOf(),
         /**
          * If `true`, [destroy] also destroys every non-null entry of [materialInstances] via
-         * [Engine.safeDestroyMaterialInstance].
+         * [Engine.safeDestroyMaterialInstance]. The shared grey fallback always belongs to the
+         * engine, even when passed explicitly from another node.
          *
          * Use `true` when this node owns the lifecycle of its materials end-to-end — typically
          * when you build a one-off node with a freshly-created `MaterialInstance` and let the
@@ -256,8 +258,9 @@ open class RenderableNode(
         val renderableBuilder = RenderableManager.Builder(primitiveCount)
             .boundingBox(boundingBox)
             .apply {
-                materialInstances.forEachIndexed { index, materialInstance ->
-                    materialInstance?.let { material(index, materialInstance) }
+                repeat(primitiveCount) { index ->
+                    val instance = materialInstances.getOrNull(index) ?: engine.fallbackMaterialInstance()
+                    material(index, instance)
                 }
             }.apply(builder)
         // On a borrowed entity Filament may destroy an existing component inside build().

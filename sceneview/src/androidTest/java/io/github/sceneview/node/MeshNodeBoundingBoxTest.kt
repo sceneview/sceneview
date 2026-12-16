@@ -80,7 +80,8 @@ class MeshNodeBoundingBoxTest {
             val box = rm.getAxisAlignedBoundingBox(instance, null)
             assertEquals(0.5f, box.center[0], EPS)
             assertEquals(0.5f, box.halfExtent[1], EPS)
-            assertTrue("a boxed mesh keeps Filament's default", rm.isShadowReceiver(instance))
+            assertTrue("a boxed mesh still receives shadows", rm.isShadowReceiver(instance))
+            assertEquals("Opaque Unlit Colored", node.materialInstance.name)
 
             node.destroy()
         }
