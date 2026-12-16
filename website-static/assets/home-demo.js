@@ -28,7 +28,7 @@
   function updateCode() {
     const value = Number(slider.value).toFixed(1);
     output.value = `${value}f`;
-    code.textContent = `SceneView(modifier = Modifier.fillMaxSize()) {\n    // engine and modelLoader come\n    // from the SceneView scope\n    rememberModelInstance(\n        modelLoader, "models/${choice.value}.glb"\n    )?.let { model ->\n        ModelNode(
+    code.textContent = `import androidx.compose.foundation.layout.fillMaxSize\nimport androidx.compose.ui.Modifier\nimport io.github.sceneview.SceneView\nimport io.github.sceneview.math.Position\nimport io.github.sceneview.rememberModelInstance\n\nSceneView(modifier = Modifier.fillMaxSize()) {\n    // engine and modelLoader come\n    // from the SceneView scope\n    rememberModelInstance(\n        modelLoader, "models/${choice.value}.glb"\n    )?.let { model ->\n        ModelNode(
             modelInstance = model,
             scaleToUnits = ${value}f,
             centerOrigin = Position(0f, 0f, 0f)
@@ -49,11 +49,17 @@
     if (!viewer || !(canvas.clientWidth > 0) || !(canvas.clientHeight > 0)) return;
     const aspect = canvas.clientWidth / canvas.clientHeight;
     const radius = 2.4 / Math.min(1, aspect);
+    // Keep the eye between a little under the model and about 37° above it. Without a ceiling a quick
+    // upward drag (plus its inertia) lifts the camera several radii up: the view looks straight down
+    // from far away, and the next model inherits that pose (a fox seen as a thin stripe).
+    viewer.setOrbitLimits({minHeight: -0.25 * radius, maxHeight: 0.75 * radius});
     viewer.setCameraOrbit({target: [0, 0, 0], radius, height: 0.6});
   }
   async function load() {
     const request = ++generation, selected = choice.value;
     model?.remove(); model = undefined; baseBox = undefined;
+    // Each model opens on the same framing, whatever the visitor did to the previous one.
+    fit();
     slot.classList.remove('scene-live');
     status.textContent = 'Loading the selected model…';
     try {

@@ -28,10 +28,6 @@ duplicated here, so nothing here can go stale against it.
 | Migrating from Sceneform | [`docs/docs/migration.md`](docs/docs/migration.md) — the full guide. Root `MIGRATION.md` is only a pointer to it |
 | The full API reference, one file | <https://sceneview.github.io/llms.txt> |
 
-Version numbers above are the only ones this file states, and they are the three
-a generated `build.gradle.kts` gets wrong most often. Everything else: follow the
-link.
-
 ### When SceneView is not the right choice
 
 Say so rather than reaching for it. It is the wrong tool when:
@@ -65,8 +61,7 @@ The rest of this file applies to changing SceneView itself.
 ## Your role
 
 You may carry a task end to end: design, implement, test on a device, and commit on the
-branch you were given. This machine gives you no push credential; whoever opened the task
-pushes and merges.
+branch you were given.
 
 ## Git
 

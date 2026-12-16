@@ -537,7 +537,7 @@ function webpSize(buf) {
   return null;
 }
 
-test('demo cards show captures of what they open, never generated illustrations', () => {
+test('demo cards show captures of what they open, and generated illustrations only as illustrations', () => {
   const pages = ['index.html', 'demos/index.html', 'showcase.html', 'geometry-demo.html'];
   // Generated stills that posed as renders (sphere and prism, wireframe chair, jewel, phone
   // projecting a prism, wireframe room, space probe); none of them may come back.
@@ -546,6 +546,11 @@ test('demo cards show captures of what they open, never generated illustrations'
     const html = read(`website-static/${page}`);
     assert.doesNotMatch(html, generated, page);
     assert.doesNotMatch(html, /alt="Illustration of/, page);
+    // Since 2026-12-13 the generated pictures of the Android demo app may show on the site, from
+    // /assets/demos/app/ only, and never described as a capture or as rendered by SceneView.
+    for (const [tag] of html.matchAll(/<img\b[^>]*\bsrc="\/assets\/demos\/app\/[^"]+"[^>]*>/g)) {
+      assert.doesNotMatch(tag, /alt="[^"]*(?:captured|screenshot|rendered by SceneView)/i, `${page}: ${tag}`);
+    }
     for (const [tag, src] of html.matchAll(/<img\b[^>]*\bsrc="(\/assets\/demos\/[^"]+)"[^>]*>/g)) {
       assert.ok(fs.existsSync(`website-static${src}`), `${page}: ${src}`);
       const size = webpSize(fs.readFileSync(`website-static${src}`));
@@ -558,6 +563,26 @@ test('demo cards show captures of what they open, never generated illustrations'
   assert.equal(thumb('/web-demo/'), '/assets/demos/capture-web-demo.webp');
   assert.equal(thumb('/view.html'), '/assets/demos/capture-open-model.webp');
   assert.equal(thumb('/showcase.html'), '/assets/demos/capture-showcase.webp');
+  // The Android demo app section: one generated illustration per card, each opening its demo,
+  // and the page says they are illustrations, not screenshots.
+  const titles = Object.fromEntries([...read('website-static/open/index.html').split('const DEMO_TITLES = {')[1].split('};')[0].matchAll(/'([^']+)':\s*'([^']*)'/g)].map(m => [m[1], m[2]]));
+  const appCards = [...demos.matchAll(/<a class="bento-card__link" href="\/open\/\?demo=([\w-]+)"><img[^>]*src="\/assets\/demos\/app\/([\w-]+)\.webp"[\s\S]*?<h3>([^<]+)<\/h3>/g)];
+  assert.ok(appCards.length >= 19, 'the Android demo app section lists its demos');
+  // Object labels is Point & Ask's fallback, not a card in the app (ListedDemos.kt): no card here either.
+  assert.ok(!appCards.some(([, id]) => id === 'ar-ml-object-label'), 'no card for a fallback-only demo');
+  // The section opens the page, and its cards carry no pill: the group titles already say AR or 3D.
+  const androidSection = demos.split('id="android-app"')[1].split('</section>')[0];
+  assert.ok(demos.indexOf('id="android-app"') < demos.indexOf('id="browser-tools"'), 'the Android demos come first');
+  assert.doesNotMatch(androidSection, /bento-tag/);
+  for (const [, id, file, h3] of appCards) {
+    assert.equal(file, id);
+    // The site writes US English; the app titles one card in British spelling (Recognise).
+    assert.equal(h3.replace(/&amp;/g, '&'), titles[id].replace(/\bRecognise\b/, 'Recognize'), id);
+  }
+  assert.match(demos, /illustrations of what each demo does, not screenshots/);
+  for (const excluded of ['cosmos', 'contact-shadow-preview', 'animation', 'model-viewer']) {
+    assert.ok(!fs.existsSync(`website-static/assets/demos/app/${excluded}.webp`), excluded);
+  }
   assert.doesNotMatch(demos, /href="\/(?:playground|geometry-demo|scene-lab)\.html"/);
   // The AR session viewer's sample recording has no honest still yet: text only.
   assert.match(demos, /<a href="\/rerun\/"><h3>AR session viewer<\/h3><\/a>/);
@@ -579,16 +604,33 @@ test('home cards that open an Android demo name it and say where it opens', () =
   const build = home.split('id="build-title"')[1].split('</section>')[0];
   const cards = [...build.matchAll(/<a class="bento-card__link" href="\/open\/\?demo=([\w-]+)">([\s\S]*?)<\/a>/g)];
   // Every card whose picture comes from the Android demo app opens that demo, not a docs page.
-  assert.deepEqual(cards.map(m => m[1]), ['cosmos', 'ar-placement', 'geometry', 'two-d-in-three-d']);
+  assert.deepEqual(cards.map(m => m[1]), ['ar-image', 'ar-placement', 'geometry', 'two-d-in-three-d']);
   assert.doesNotMatch(build, /href="\/docs\/[^"]*">\s*<img[^>]*android-/);
   for (const [, id, card] of cards) {
     const h3 = card.match(/<h3>([\s\S]*?)<\/h3>/)[1].replace(/&amp;/g, '&');
     assert.ok(titles[id] && h3.startsWith(titles[id]), `${id}: "${h3}" vs "${titles[id]}"`);
     assert.match(card, /opens in the SceneView demo app on an Android phone/, id);
-    assert.match(card, /src="\/assets\/demos\/android-[\w-]+\.webp"[^>]*alt="[^"]*on Android"/, id);
+    assert.match(card, /src="\/assets\/demos\/(?:android-[\w-]+|app\/[\w-]+)\.webp"[^>]*alt="[^"]*on Android"/, id);
+    if (card.includes('/assets/demos/app/')) assert.match(card, /alt="[^"]*an illustration of the [^"]+ demo/, id);
   }
   assert.match(home, /href="\/open\/\?demo=ar-rerun">Open 3D Scan on Android</);
-  // Every image in the section is a capture of its destination: no generated still.
+  // Six demo tiles beside "Try 3D and AR on Android", none repeating a card of the build section.
+  const androidDemo = home.split('id="android-demo"')[1].split('</section>')[0];
+  const tiles = [...androidDemo.matchAll(/<a href="\/open\/\?demo=([\w-]+)"><img src="\/assets\/demos\/app\/([\w-]+)\.webp"[^>]*alt="[^"]*: an illustration of the [^"]+ demo"><span>([^<]+)<\/span>/g)];
+  assert.equal(tiles.length, 6);
+  for (const [, id, file, label] of tiles) {
+    assert.equal(file, id);
+    assert.ok(!cards.some(m => m[1] === id), `${id} is already in the build section`);
+    assert.equal(label, titles[id].replace(/\bRecognise\b/, 'Recognize'), id);
+  }
+  assert.match(androidDemo, /Illustrations of demos in the Android app · <a href="\/demos\/#android-app">/);
+  assert.doesNotMatch(home, /60,000-star Cosmos|Contact Shadows/);
+  // On /open/?demo=<id> the illustration says what it is, and the desktop panel points to every demo.
+  const open = read('website-static/open/index.html');
+  assert.match(open, /<figcaption>Illustration of what this demo does in the Android app\.<\/figcaption>/);
+  assert.match(open.split('id="content-desktop"')[1].split('id="content-viewer"')[0], /href="\/demos\/#android-app">All Android demos</);
+  // Every image in the section is a capture of its destination, or a generated illustration of
+  // the Android demo it opens that says so (2026-12-13); never an old generated still.
   assert.doesNotMatch(build, /demos-v4\/thumb-|Illustration of|cosmos-galaxy/);
   assert.ok(!fs.existsSync('website-static/assets/home/cosmos-galaxy.webp'), 'the generated galaxy still is gone');
   const desktop = read('website-static/open/index.html').match(/<div id="content-desktop"[\s\S]*?<\/div>/)[0];
