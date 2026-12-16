@@ -21,6 +21,7 @@ Embedding SceneView in a headset `SpatialPanel` remains unvalidated.
 Put a binary glTF file at `app/src/main/assets/models/helmet.glb`. Both loaders take the path
 relative to `assets/`. For a single app targeting phones and headsets, enable Compose and add
 these dependencies to `app/build.gradle.kts`. A headset-only app can omit SceneView and the phone viewer.
+SceneView also needs the build settings listed in the quickstart's [Requirements](quickstart.md#requirements).
 
 ```kotlin
 dependencies {
