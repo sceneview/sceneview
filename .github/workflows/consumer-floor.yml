@@ -35,6 +35,9 @@ concurrency:
 
 jobs:
   published:
+    # A release PR rewrites the "current release" rows to a version that is not on
+    # Maven Central yet. Check those rows with workflow_dispatch after publication.
+    if: ${{ !startsWith(github.head_ref, 'release/') }}
     name: ${{ matrix.sv }} · ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
