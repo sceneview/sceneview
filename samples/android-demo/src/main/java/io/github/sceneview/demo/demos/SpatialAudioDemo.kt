@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -407,7 +408,7 @@ private fun SpatialAudioLegend(distanceMeters: Float, gain: Float) {
                     // observable state, so the formatted distance would keep the old
                     // decimal separator until something else happened to recompose
                     // this row (`NonObservableLocale`, #3660).
-                    String.format(LocalLocale.current.platformLocale, "%.2f", distanceMeters),
+                    formatMeasureLength(distanceMeters, LocalLocale.current.platformLocale),
                     (gain * 100f).roundToInt(),
                 ),
                 style = SceneViewTokens.Type.caption,

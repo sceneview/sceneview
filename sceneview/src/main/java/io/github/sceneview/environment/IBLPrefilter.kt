@@ -3,6 +3,8 @@ package io.github.sceneview.environment
 import com.google.android.filament.Engine
 import com.google.android.filament.Texture
 import com.google.android.filament.utils.IBLPrefilterContext
+import io.github.sceneview.bumpRenderableGeneration
+import io.github.sceneview.bumpTransformGeneration
 
 /**
  * IBLPrefilter creates and initializes GPU state common to all environment map filters.
@@ -10,7 +12,7 @@ import com.google.android.filament.utils.IBLPrefilterContext
  *
  * @see [IBLPrefilterContext]
  */
-class IBLPrefilter(engine: Engine) {
+class IBLPrefilter(private val engine: Engine) {
 
     // Kept as named delegates so destroy() can tell what was actually created (#3885).
     private val contextDelegate = lazy {
@@ -107,6 +109,12 @@ class IBLPrefilter(engine: Engine) {
         if (equirectangularToCubemapDelegate.isInitialized()) {
             runCatching { equirectangularToCubemap.destroy() }
         }
-        if (contextDelegate.isInitialized()) runCatching { context.destroy() }
+        if (contextDelegate.isInitialized()) runCatching {
+            context.destroy()
+            // The full-screen quad and camera also own transforms. Their removal can
+            // move handles cached by the next scene on the shared engine (#5805).
+            engine.bumpRenderableGeneration()
+            engine.bumpTransformGeneration()
+        }
     }
 }

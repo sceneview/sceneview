@@ -29,6 +29,17 @@ test('documentation v3 permits expressive CSS and prose',()=>{
  });
  assert.equal(r.code,0,r.output);
 });
+for (const guide of ['quickstart','upgrading-from-2-3']) {
+ test(`${guide} allows only synchronized release literals`,()=>{
+  const run = text => check(write=>{
+   write('gradle.properties','VERSION_NAME=4.80.0\n');
+   write(`docs/docs/${guide}.md`,text);
+  });
+  assert.equal(run('**SceneView 4.80.0**\nimplementation("io.github.sceneview:sceneview:4.80.0")').code,0);
+  for (const text of ['**SceneView 4.78.0**','Use 4.80.0','implementation("io.github.sceneview:arsceneview:4.80.0-rc.1")'])
+   assert.match(run(text).output,/handwritten version/);
+ });
+}
 test('historical versions require an exact context and a reason',()=>{
  const entry={file:'docs/docs/example.md',line:1,version:'4.2.0',context:'Since 4.2.0.',reason:'Historical API introduction.'};
  const r=check(write=>{write(entry.file,entry.context);write('tools/docs-version-exceptions.json',JSON.stringify([entry]));});

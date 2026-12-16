@@ -2,6 +2,8 @@
 
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.ArDebugFormat
+import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.rememberCameraRecenter
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -673,7 +675,7 @@ private fun DebugOverlay(
         // 5760000-tri stress-test reads as "5,760,000" instead of a soup of digits.
         val tris = stats.nodeCount.toLong() * TRIS_PER_SPHERE
         BasicText(
-            text = stringResource(R.string.demo_debug_overlay_triangles, formatThousands(tris)),
+            text = stringResource(R.string.demo_debug_overlay_triangles, ArDebugFormat.count(tris, LocalLocale.current.platformLocale)),
             style = MaterialTheme.typography.labelSmall.copy(
                 color = MaterialTheme.colorScheme.onSurface,
                 fontFamily = FontFamily.Monospace,
@@ -849,20 +851,4 @@ internal fun autoFitDistance(nodeCount: Int): Float {
     val fovRadHalf = Math.toRadians(17.5).toFloat()
     val raw = radius / tan(fovRadHalf) * 1.2f
     return max(SINGLE_SPHERE_DISTANCE, raw)
-}
-
-private fun formatThousands(v: Long): String {
-    if (v < 1000) return v.toString()
-    // Build "1,234,567" without depending on a locale (deterministic across devices).
-    val s = v.toString()
-    val sb = StringBuilder()
-    val first = s.length % 3
-    if (first > 0) sb.append(s, 0, first)
-    var i = first
-    while (i < s.length) {
-        if (sb.isNotEmpty()) sb.append(',')
-        sb.append(s, i, i + 3)
-        i += 3
-    }
-    return sb.toString()
 }

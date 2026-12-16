@@ -6,6 +6,7 @@ package io.github.sceneview.demo
 
 import android.content.Intent
 import com.google.ar.core.Frame
+import com.google.ar.core.PlaybackStatus
 import com.google.ar.core.Session
 import io.github.sceneview.ar.replay.ARReplayProbe
 import io.github.sceneview.ar.replay.ARSessionProbe
@@ -37,13 +38,28 @@ internal class ReplayCameraProbe(val replay: ARReplayProbe) : ARSessionProbe {
     private var lastTimestamp = 0L
     private var lastSession: Session? = null
 
+    // Only the overlay test needs continuity. Inspect the live session on its frame
+    // thread, never via JNI from the instrumentation or PixelCopy thread.
+    @Volatile var checkContinuity = false
+    @Volatile var discontinuity: String? = null
+        private set
+
     override fun onSessionFrame(session: Session, frame: Frame, nodes: List<Node>) {
+        val timestamp = frame.timestamp
+        if (checkContinuity && discontinuity == null) {
+            val status = session.playbackStatus
+            discontinuity = when {
+                session !== lastSession -> "ARCore session replaced"
+                status != PlaybackStatus.OK -> "playbackStatus=$status"
+                timestamp != 0L && timestamp < lastTimestamp -> "timestamp rewound $lastTimestamp -> $timestamp"
+                else -> null
+            }
+        }
         if (session !== lastSession) {
             lastSession = session
             lastTimestamp = 0L
             freshFrames = 0
         }
-        val timestamp = frame.timestamp
         if (timestamp != 0L && timestamp != lastTimestamp) {
             lastTimestamp = timestamp
             freshFrames++

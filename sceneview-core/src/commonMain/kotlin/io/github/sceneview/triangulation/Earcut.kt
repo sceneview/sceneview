@@ -172,8 +172,6 @@ object Earcut {
     }
 
     private fun normal(vertices: DoubleArray): DoubleArray {
-        val ccw = true
-
         val points = arrayListOf<Point3>()
         for (i in 0 until (vertices.size / 3)) {
             points.add(Point3(vertices[i * 3], vertices[i * 3 + 1], vertices[i * 3 + 2]))
@@ -192,11 +190,7 @@ object Earcut {
             v32 = m3 - m2
             v12 = m1 - m2
 
-            c123 = if (!ccw) {
-                c123 + v32.cross(v12)
-            } else {
-                c123 + v12.cross(v32)
-            }
+            c123 = c123 + v12.cross(v32)
 
             m3 = m2
             m2 = m1

@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.common.placement
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.telemetry.AR_VIEW_SAMPLE_ID
 import io.github.sceneview.demo.telemetry.ArFunnelLog
 import io.github.sceneview.demo.telemetry.LocalSampleId
@@ -138,6 +140,8 @@ internal fun placementCoachingPadding() = PaddingValues(
  * @param playbackDataset ARCore MP4 replay for the device-QA harness (#1576). Defaults to
  *   the pending deep-link dataset (`null` on every real-user launch).
  * @param sessionConfiguration Extra session config, applied after [AutoPlacementScene]'s own.
+ *   On surfaces, a non-null callback disables implicit depth for plane marks. Set
+ *   `config.depthMode` in the callback if the marks need depth.
  * @param onModelPlaced Fired after a placement is committed (analytics, snackbars).
  * @param onViewIn3D The no-surface card's primary action. `null` hides the button.
  * @param onRestartSession The camera-error card's *Try again*. `null` hides the button.
@@ -191,7 +195,11 @@ fun TapToPlaceArSession(
         failureReason = state.trackingFailureReason,
         onSilent = funnel::motionSensorSilent,
     )
-    SideEffect { state.motionSensorSilent = motionSensorSilent }
+    SideEffect {
+        state.motionSensorSilent = motionSensorSilent
+        // The contact shadow is opt-in since #5605 and follows the model beyond the polygon.
+        state.controller.showsContactShadow = true
+    }
     // #4510: a resumed session that delivers no frame has no callback to say so — ask on a timer.
     // The timer follows the lifecycle the session itself resumes and pauses on: in the background
     // it does not run, so time spent there is never counted as a session delivering no frame.
@@ -895,7 +903,7 @@ private fun PlacementScaleReadout(
                     // Only a real-size model's metres mean anything physical; a preview's
                     // would just be the preview's own size.
                     ScaleLabelMode.ACTUAL -> lastHeightMeters?.let { height ->
-                        stringResource(R.string.ar_scale_actual_size_height, lastPercent, height)
+                        stringResource(R.string.ar_scale_actual_size_height, lastPercent, formatMeasureLength(height, LocalLocale.current.platformLocale))
                     } ?: stringResource(R.string.ar_scale_actual_size_percent, lastPercent)
 
                     ScaleLabelMode.PREVIEW ->

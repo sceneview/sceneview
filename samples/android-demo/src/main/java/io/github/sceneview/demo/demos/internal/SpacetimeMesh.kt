@@ -12,6 +12,7 @@ import io.github.sceneview.safeDestroyVertexBuffer
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import com.google.android.filament.Box as FilamentBox
@@ -74,7 +75,9 @@ internal suspend fun CosmosSpacetime.Grid.stagedSheet(
     val map = ByteArray(n * n) { 255.toByte() }
     val bands = Runtime.getRuntime().availableProcessors().coerceIn(1, MAX_BAKE_BANDS)
     if (bakeHorizon) (0 until bands).map { band ->
-        async { CosmosSpacetime.horizonRows(map, band * n / bands, (band + 1) * n / bands) }
+        async {
+            CosmosSpacetime.horizonRows(map, band * n / bands, (band + 1) * n / bands) { ensureActive() }
+        }
     }.awaitAll()
     val h = ByteBuffer.allocateDirect(map.size).order(ByteOrder.nativeOrder())
     h.put(map).flip()

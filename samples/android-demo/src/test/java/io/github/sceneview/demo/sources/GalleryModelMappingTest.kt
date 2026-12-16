@@ -4,11 +4,9 @@ import io.github.sceneview.demo.sketchfab.SketchfabModel
 import io.github.sceneview.demo.sketchfab.SketchfabTag
 import io.github.sceneview.demo.sketchfab.SketchfabThumbnail
 import io.github.sceneview.demo.sketchfab.SketchfabThumbnails
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
 import java.io.File
 import java.util.Locale
@@ -20,19 +18,6 @@ import java.util.Locale
  * function, so these run in the fast plain-JUnit lane (no Robolectric).
  */
 class GalleryModelMappingTest {
-
-    // formattedFaceCount / attribution use String.format with the default
-    // locale; pin US so "1.2k" doesn't become "1,2k" on a non-US CI runner.
-    private var savedLocale: Locale = Locale.getDefault()
-
-    @Before fun pinLocale() {
-        savedLocale = Locale.getDefault()
-        Locale.setDefault(Locale.US)
-    }
-
-    @After fun restoreLocale() {
-        Locale.setDefault(savedLocale)
-    }
 
     // ── ModelSourceId ────────────────────────────────────────────────────
 
@@ -81,9 +66,10 @@ class GalleryModelMappingTest {
     }
 
     @Test fun `formattedFaceCount renders k and M`() {
-        assertEquals("999", model(ModelSourceId.ICOSA, faceCount = 999).formattedFaceCount())
-        assertEquals("1.2k", model(ModelSourceId.ICOSA, faceCount = 1_200).formattedFaceCount())
-        assertEquals("3.4M", model(ModelSourceId.ICOSA, faceCount = 3_400_000).formattedFaceCount())
+        assertEquals("999", model(ModelSourceId.ICOSA, faceCount = 999).formattedFaceCount(Locale.US))
+        assertEquals("1.2k", model(ModelSourceId.ICOSA, faceCount = 1_200).formattedFaceCount(Locale.US))
+        assertEquals("1,2k", model(ModelSourceId.ICOSA, faceCount = 1_200).formattedFaceCount(Locale.FRANCE))
+        assertEquals("3.4M", model(ModelSourceId.ICOSA, faceCount = 3_400_000).formattedFaceCount(Locale.US))
     }
 
     @Test fun `attributionLine composes present parts and always names the source`() {

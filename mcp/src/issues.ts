@@ -128,13 +128,13 @@ export const COMMON_ISSUES: CommonIssue[] = [
     category: "model-loading",
   },
   {
-    id: "ios-glb-not-usdz",
-    title: "iOS: Model won't load — using GLB instead of USDZ",
-    symptom: "RealityKit/SceneViewSwift: model loading fails or throws.",
+    id: "ios-gltf-loading",
+    title: "iOS: GLB or glTF model fails to load",
+    symptom: "A model loads on Android but fails to appear on iOS.",
     cause:
-      "RealityKit uses USDZ or .reality format, NOT GLB/glTF. GLB is Filament-only (Android/Web).",
+      "SceneViewSwift added its glTF 2.0 importer in 4.65.0. Loading a GLB directly through RealityKit bypasses it. Files that require Draco or meshopt throw `UnsupportedModelExtensionError` in the importer.",
     solution:
-      "Convert models to USDZ for iOS: use Apple's Reality Converter app, or Blender with the USDZ exporter. Each platform needs its own model format.",
+      'Use `try await ModelNode.load("models/fox.glb")` with SceneViewSwift 4.65.0 or later. If the file requires Draco or meshopt, re-export it with uncompressed geometry. For Flutter AR on iOS, use USDZ or .reality because the bridge rejects GLB/glTF before loading.',
     category: "ios",
   },
 ];

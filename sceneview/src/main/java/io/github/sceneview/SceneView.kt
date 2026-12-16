@@ -1760,9 +1760,9 @@ fun rememberView(engine: Engine, creator: () -> View = { createView(engine) }) =
  * Creates and remembers a Filament [View] tuned for AR (used as the default in `ARSceneView`).
  *
  * Uses [createARView] instead of [createView] — the AR view keeps bloom and ambient occlusion off
- * so the camera background is not tinted, while still applying the Filmic tone mapper that the
- * camera-stream shader's `Inverse_Tonemap_Filmic` needs in order to round-trip back to the
- * original camera pixels.
+ * so the camera background is not tinted, while still applying the luminance-scaled Filmic tone mapper
+ * (`luminanceScaling(true)`) whose analytic inverse the camera-stream shader applies, so camera
+ * pixels round-trip back to their original colors.
  *
  * Disposal frees the view and the [com.google.android.filament.ColorGrading] that [createARView]
  * built for it, even if you replaced it with `view.colorGrading = …`, so an [Engine] that outlives

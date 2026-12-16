@@ -15,6 +15,7 @@ import com.google.android.filament.View
 import com.google.android.filament.Viewport
 import io.github.sceneview.destroyRendererWhenBackendIdle
 import io.github.sceneview.math.Position
+import io.github.sceneview.safeDestroyCamera
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -277,7 +278,7 @@ internal class ShowroomReflection(
         pose = null
         destroyTarget()
         runCatching { engine.destroyView(view) }
-        runCatching { engine.destroyCameraComponent(cameraEntity) }
+        engine.safeDestroyCamera(camera)
         EntityManager.get().destroy(cameraEntity)
         // A second Renderer waits for its backend like SceneView's own (#4969): a blocking
         // destroy here stalled the main thread when a screen left under load.

@@ -3,6 +3,7 @@ package io.github.sceneview.ar.node
 import android.view.MotionEvent
 import com.google.android.filament.Engine
 import com.google.ar.core.Anchor
+import com.google.ar.core.DepthPoint
 import com.google.ar.core.Frame
 import com.google.ar.core.HitResult
 import com.google.ar.core.Plane
@@ -10,6 +11,7 @@ import com.google.ar.core.Point
 import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
+import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.createAnchor
 import io.github.sceneview.ar.arcore.isTracking
 import io.github.sceneview.ar.arcore.position
@@ -25,7 +27,10 @@ open class PoseNode(
     engine: Engine,
     pose: Pose = Pose.IDENTITY,
     var moveHitTest: PoseNode.(Frame, MotionEvent) -> HitResult? = { frame, motionEvent ->
-        frame.hitTest(motionEvent).firstOrNull()?.takeIf { it.trackable.isTracking }
+        // Depth enabled solely for discovery marks must not change the default drag target.
+        val planeOnly = (session as? ARSession)?.planeOnlyDepth == true
+        frame.hitTest(motionEvent).firstOrNull { !planeOnly || it.trackable !is DepthPoint }
+            ?.takeIf { it.trackable.isTracking }
     },
     var onPoseChanged: ((Pose) -> Unit)? = null
 ) : Node(engine) {

@@ -145,9 +145,7 @@ public enum SceneReconstructionNode {
     ///
     /// - Parameter arView: The ARView.
     public static func enableOcclusion(in arView: ARView) {
-        if #available(iOS 17.0, *) {
-            arView.environment.sceneUnderstanding.options.insert(.occlusion)
-        }
+        arView.environment.sceneUnderstanding.options.insert(.occlusion)
     }
 
     /// Enables physics interaction with the reconstruction mesh.
@@ -156,9 +154,7 @@ public enum SceneReconstructionNode {
     ///
     /// - Parameter arView: The ARView.
     public static func enablePhysics(in arView: ARView) {
-        if #available(iOS 17.0, *) {
-            arView.environment.sceneUnderstanding.options.insert(.physics)
-        }
+        arView.environment.sceneUnderstanding.options.insert(.physics)
     }
 
     /// Mesh classification types from ARKit scene reconstruction.
