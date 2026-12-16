@@ -2,6 +2,8 @@
 
 package io.github.sceneview.demo.ui.home
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,8 +30,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
@@ -42,8 +47,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.common.DemoSheetDefaults
+import io.github.sceneview.demo.demos.HomeModelViewerState
+import io.github.sceneview.demo.demos.HomeSceneFrame
+import io.github.sceneview.demo.demos.posterFrame
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
-import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.viewer.ViewerModalBottomSheet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -88,27 +95,44 @@ class HomeChromeStateTest {
 
     @Test
     @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
-    fun floorContinuesAcrossTheWideDarkWindow() = checkHomeFrame(dark = true)
+    fun sceneEdgeContinuesAcrossTheWideDarkWindow() = checkHomeFrame(dark = true)
 
     private fun checkHomeFrame(dark: Boolean) {
         requested = false
+        val viewer = HomeModelViewerState()
+        val frameChrome = HomeChromeState(viewer::posterFrame)
+        // Each column darkens towards a different bottom pixel, as in a vignette or HDR.
+        fun frame(blue: Int) = Bitmap.createBitmap(3, 8, Bitmap.Config.ARGB_8888).apply {
+            for (y in 0 until height) for (x in 0 until width) {
+                val light = (height - y) * 20
+                setPixel(x, y, android.graphics.Color.rgb(light + 16 * x, light, blue + light))
+            }
+        }
+        val initial = frame(blue = 8)
+        viewer.lastFrame = HomeSceneFrame(viewer.posterKey(dark), initial)
         val rail = 160.dp
         val railPx = with(rule.density) { rail.roundToPx() }
         rule.setContent {
             SceneViewDemoTheme(darkTheme = dark) {
-                CompositionLocalProvider(LocalHomeChromeState provides chrome) {
+                CompositionLocalProvider(LocalHomeChromeState provides frameChrome) {
                     PublishHomeViewerSheet(requested)
-                    val railVisible = controlsVisible
+                    val railVisible = frameChrome.bottomChromeVisible(homeVisible = true)
                     Box(
                         Modifier.fillMaxSize().background(Color.Magenta)
                             .onSizeChanged {
-                                chrome.onWindowHeightChanged(it.height, railVisible)
-                                if (railVisible) chrome.railAndTabsPx = railPx
+                                frameChrome.onWindowHeightChanged(it.height, railVisible)
+                                if (railVisible) frameChrome.railAndTabsPx = railPx
                             }
                             .padding(bottom = if (railVisible) rail else 0.dp)
                     ) {
                         DemoScaffold(title = "Home", onBack = {}, onSamples = {}, themedStage = true) {
-                            Box(Modifier.fillMaxSize().background(Color.Blue).testTag("scene"))
+                            Image(
+                                bitmap = (viewer.lastFrame?.bitmap ?: initial).asImageBitmap(),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize().testTag("scene"),
+                                contentScale = ContentScale.FillBounds,
+                                filterQuality = FilterQuality.None,
+                            )
                         }
                     }
                 }
@@ -118,14 +142,26 @@ class HomeChromeStateTest {
         val resting = scene.fetchSemanticsNode().size.height
         rule.runOnIdle { requested = true }
         assertEquals(resting, scene.fetchSemanticsNode().size.height)
-        val image = rule.onRoot().captureToImage().asAndroidBitmap()
-        assertEquals(railPx, image.height - resting)
-        val palette = if (dark) SceneViewTokens.Showroom.Dark else SceneViewTokens.Showroom.Light
-        val floor = palette.floor.toArgb()
-        for (x in listOf(1, image.width / 2, image.width - 2)) {
-            assertEquals(floor, image.getPixel(x, resting))
-            assertEquals(floor, image.getPixel(x, image.height - 2))
+        fun assertBand(frame: Bitmap) {
+            val image = rule.onRoot().captureToImage().asAndroidBitmap()
+            assertEquals(railPx, image.height - resting)
+            for ((column, x) in listOf(1, image.width / 2, image.width - 2).withIndex()) {
+                val edge = frame.getPixel(column, frame.height - 1)
+                assertEquals(edge, image.getPixel(x, resting - 1))
+                assertEquals(edge, image.getPixel(x, resting))
+                assertEquals(edge, image.getPixel(x, image.height - 2))
+            }
         }
+        assertBand(initial)
+        val environment = frame(blue = 72)
+        rule.runOnIdle {
+            viewer.showEnvironment = true
+            viewer.lastFrame = HomeSceneFrame(viewer.posterKey(dark), environment)
+        }
+        assertBand(environment)
+        rule.runOnIdle { viewer.lastFrame = null }
+        val fallback = if (dark) Color(0xFF151B25) else Color(0xFFE6E8E9)
+        assertEquals(fallback.toArgb(), rule.onRoot().captureToImage().asAndroidBitmap().getPixel(1, resting))
     }
 
     @Test

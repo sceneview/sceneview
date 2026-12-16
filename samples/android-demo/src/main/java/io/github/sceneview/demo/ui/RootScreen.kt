@@ -153,6 +153,7 @@ import io.github.sceneview.demo.ui.home.HomeChromeState
 import io.github.sceneview.demo.ui.home.HomeDemoRail
 import io.github.sceneview.demo.ui.home.homeDemoCatalogue
 import io.github.sceneview.demo.demos.HomeModelViewerState
+import io.github.sceneview.demo.demos.posterFrame
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -187,7 +188,7 @@ internal fun RootScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf(SamplesFilter.All) }
     var page by rememberSaveable { mutableStateOf(HomePage.Catalogue) }
-    val homeChrome = remember { HomeChromeState() }
+    val homeChrome = remember(homeSceneState) { HomeChromeState(homeSceneState::posterFrame) }
     val listedDemos = rememberListedDemos()
     val homeCatalogue = remember(listedDemos) { homeDemoCatalogue(listedDemos) }
     val galleryOpen = page == HomePage.Gallery

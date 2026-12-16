@@ -1,0 +1,52 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
+package io.github.sceneview.demo.ui.home
+
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue.Expanded
+import androidx.compose.material3.SheetValue.Hidden
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HomeBottomChromeTest {
+    private fun sheet() = HomeSheetMotion(
+        SheetState(
+            enabledValues = setOf(Hidden, Expanded),
+            positionalThreshold = { 1f },
+            velocityThreshold = { 1f },
+            initialValue = Hidden,
+        )
+    )
+
+    @Test fun onlyHomeHidesTheRailAndTabsForEitherSheet() {
+        val chrome = HomeChromeState()
+        assertTrue(chrome.bottomChromeVisible(homeVisible = true))
+        chrome.viewerRequested = true
+        chrome.viewerSheet = sheet()
+        assertFalse(chrome.bottomChromeVisible(homeVisible = true))
+        chrome.settingsSheet = sheet()
+        assertFalse(chrome.bottomChromeVisible(homeVisible = true))
+        assertTrue(chrome.bottomChromeVisible(homeVisible = false))
+        chrome.viewerRequested = false
+        chrome.viewerSheet = null
+        assertFalse(chrome.bottomChromeVisible(homeVisible = true))
+    }
+
+    @Test fun bothSheetsMustCommitToDismissalBeforeControlsReturn() {
+        // Hidden means opening until hasShown marks it as the final frame of dismissal.
+        val viewer = sheet()
+        val settings = sheet()
+        val chrome = HomeChromeState().apply {
+            viewerRequested = true
+            viewerSheet = viewer
+            settingsSheet = settings
+        }
+        viewer.hasShown = true
+        assertFalse(chrome.bottomChromeVisible(homeVisible = true))
+        settings.hasShown = true
+        assertTrue(chrome.bottomChromeVisible(homeVisible = true))
+        viewer.hasShown = false
+        assertFalse(chrome.bottomChromeVisible(homeVisible = true))
+    }
+}

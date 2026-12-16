@@ -2,6 +2,7 @@
 
 package io.github.sceneview.demo.ui.home
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.SheetState
@@ -24,7 +25,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.flow.first
 
 /** Home alone publishes its sheets to the root, whose bottom bar lives outside the scene. */
-internal class HomeChromeState {
+internal class HomeChromeState(val sceneFrame: (dark: Boolean) -> Bitmap? = { null }) {
     var windowHeightPx by mutableIntStateOf(0)
         private set
     // Measured inside AnimatedVisibility so the last real height survives the fade.
@@ -49,7 +50,8 @@ internal class HomeChromeState {
     }
 
     fun onWindowHeightChanged(height: Int, railVisible: Boolean) {
-        // A hidden rail cannot remeasure after rotation. Width-only changes keep its height.
+        // On rotation with a sheet open, the hidden rail cannot remeasure. Let the scene
+        // fill the window until the rail returns. Width-only changes keep its height.
         if (height != windowHeightPx && !railVisible) railAndTabsPx = 0
         windowHeightPx = height
     }

@@ -126,8 +126,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -152,6 +155,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.ar.replay.LocalARSessionProbe
 import io.github.sceneview.demo.common.LocalMotionSensorSilent
@@ -919,6 +923,35 @@ fun DemoScaffold(
         layout(constraints.maxWidth, constraints.maxHeight) { content.place(0, 0) }
     }
 
+    val sceneBackground = when {
+        // Continue the vignette or HDR below Home's fixed viewport.
+        holdSceneHeight -> Modifier.drawBehind {
+            val height = size.height.roundToInt()
+            val top = sceneHeight(height)
+            if (top >= height) return@drawBehind
+            val dark = stage === StageChrome.Media
+            val frame = homeChrome.sceneFrame(dark)
+            if (frame == null) {
+                // Measured showroom edge before the first texture read.
+                clipRect(top = top.toFloat()) {
+                    drawRect(if (dark) Color(0xFF151B25) else Color(0xFFE6E8E9))
+                }
+            } else {
+                drawImage(
+                    image = frame.asImageBitmap(),
+                    srcOffset = IntOffset(0, frame.height - 1),
+                    srcSize = IntSize(frame.width, 1),
+                    dstOffset = IntOffset(0, top),
+                    dstSize = IntSize(size.width.roundToInt(), height - top),
+                    filterQuality = FilterQuality.None,
+                )
+            }
+        }
+        // Inset scenes otherwise expose the window background above and below the viewport (#3983).
+        bottomOverlayReservesScene -> Modifier.background(stage.ground)
+        else -> Modifier
+    }
+
     // Fully dragged up, the sheet stops `Space.x2l` under the status bar: the identity
     // row's back button stays reachable and the sheet never reads as a new screen.
     val settingsMaxHeight = if (rootHeightPx == 0) {
@@ -1196,25 +1229,7 @@ fun DemoScaffold(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        // An inset scene leaves bands above and below the viewport. Unpainted,
-                        // they showed the window background — light grey in
-                        // both themes — and the demo read as a letterboxed screenshot (#3983).
-                        // Painted with the stage colour, the chrome sits on one continuous stage.
-                        .then(
-                            when {
-                                // Outside sceneBounds, continue the showroom floor beside a
-                                // narrow sheet or below the scene as the sheet slides down.
-                                holdSceneHeight -> Modifier.background(
-                                    if (stage === StageChrome.Media) {
-                                        SceneViewTokens.Showroom.Dark.floor
-                                    } else {
-                                        SceneViewTokens.Showroom.Light.floor
-                                    },
-                                )
-                                bottomOverlayReservesScene -> Modifier.background(stage.ground)
-                                else -> Modifier
-                            }
-                        )
+                        .then(sceneBackground)
                         .onSizeChanged { rootHeightPx = it.height }
                         .then(sceneBounds),
                 ) {
