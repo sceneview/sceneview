@@ -873,8 +873,9 @@ fun DemoScaffold(
         initialValue = SheetValue.Hidden,
         skipHiddenState = false,
     )
+    var rootHeightPx by remember { mutableIntStateOf(0) }
     val homeSettingsMotion = if (onSamples != null && settingsExpanded) {
-        rememberHomeSettingsMotion(settingsSheetState)
+        rememberHomeSettingsMotion(settingsSheetState, rootHeightPx) { settingsExpanded = false }
     } else null
     val settingsHideChrome = settingsExpanded && homeSettingsMotion?.dismissalDecided != true
     val dockHiddenBySheet = dockHidden && LocalHomeChromeState.current?.viewerSheet?.dismissalDecided != true
@@ -888,7 +889,6 @@ fun DemoScaffold(
         settingsSheetState.currentValue != SheetValue.Hidden ||
         settingsSheetState.targetValue != SheetValue.Hidden
     var settingsContentPx by remember { mutableIntStateOf(0) }
-    var rootHeightPx by remember { mutableIntStateOf(0) }
     val rootDensity = LocalDensity.current
     // Peek = a third of the window, or the whole sheet when its controls are shorter
     // than that — a detent taller than the sheet would leave an empty glass band.

@@ -8,16 +8,19 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.flow.first
 
 /** Home alone publishes its sheets to the root, whose bottom bar lives outside the scene. */
 internal class HomeChromeState {
@@ -44,19 +47,43 @@ internal fun PublishHomeViewerSheet(requested: Boolean) {
 }
 
 internal class HomeSheetMotion(private val sheet: SheetState) {
+    private data class Release(val anchor: SheetValue, val offset: Float)
+
     var hasShown by mutableStateOf(false)
-    private var releaseOffset by mutableStateOf<Float?>(null)
+    private var release by mutableStateOf<Release?>(null)
 
     // Observe without consuming touches from the sheet, its scrollable content or the sliders.
     val modifier = Modifier.pointerInput(sheet) {
         awaitEachGesture {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            releaseOffset = null
+            release = null
+            val downOffset = sheet.requireOffset()
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
             } while (event.changes.any { it.pressed })
-            releaseOffset = sheet.requireOffset()
+            // Material can also drag from beside the clickable handle, outside both
+            // observers. A tap must never supply a release for that later drag.
+            val upOffset = sheet.requireOffset()
+            if (upOffset != downOffset) release = Release(sheet.currentValue, upOffset)
         }
+    }
+
+    // A short fling can still target its starting anchor before it picks up speed.
+    // Retire the release when the sheet moves back up or settles at another open detent.
+    val returnedToOpen by derivedStateOf {
+        val released = release ?: return@derivedStateOf false
+        sheet.currentValue != SheetValue.Hidden && !sheet.isAnimationRunning &&
+            (sheet.currentValue != released.anchor || sheet.requireOffset() < released.offset)
+    }
+
+    fun clearRelease() {
+        release = null
+    }
+
+    fun openingDismissed(hiddenOffsetPx: Int): Boolean {
+        return !hasShown && release != null && hiddenOffsetPx > 0 &&
+            sheet.currentValue == SheetValue.Hidden && sheet.targetValue == SheetValue.Hidden &&
+            !sheet.isAnimationRunning && sheet.requireOffset() >= hiddenOffsetPx
     }
 
     // Hidden is also the initial value. Once shown, keep the controls visible through
@@ -67,7 +94,7 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
             sheet.targetValue != SheetValue.Hidden -> false
             sheet.currentValue == SheetValue.Hidden -> hasShown
             sheet.isAnimationRunning -> true
-            else -> releaseOffset?.let { sheet.requireOffset() > it } == true
+            else -> release?.let { sheet.requireOffset() > it.offset } == true
         }
     }
 }
@@ -77,6 +104,7 @@ private fun rememberHomeSheetMotion(sheet: SheetState): HomeSheetMotion {
     val motion = remember(sheet) { HomeSheetMotion(sheet) }
     // currentValue settles only at rest; isVisible flips mid-way through the opening slide.
     if (sheet.currentValue != SheetValue.Hidden) SideEffect { motion.hasShown = true }
+    if (motion.returnedToOpen) SideEffect { motion.clearRelease() }
     return motion
 }
 
@@ -92,9 +120,20 @@ internal fun homeViewerSheetModifier(sheet: SheetState): Modifier {
 }
 
 @Composable
-internal fun rememberHomeSettingsMotion(sheet: SheetState): HomeSheetMotion? {
+internal fun rememberHomeSettingsMotion(
+    sheet: SheetState,
+    hiddenOffsetPx: Int,
+    onOpeningDismissed: () -> Unit,
+): HomeSheetMotion? {
     val state = LocalHomeChromeState.current ?: return null
     val motion = rememberHomeSheetMotion(sheet)
+    // Unlike a modal sheet, BottomSheetScaffold has no dismiss callback. When a drag
+    // interrupts opening, currentValue can stay Hidden throughout. Wait for release
+    // and the actual bottom edge, never just a predicted Hidden while dragging.
+    LaunchedEffect(motion, hiddenOffsetPx) {
+        snapshotFlow { motion.openingDismissed(hiddenOffsetPx) }.first { it }
+        onOpeningDismissed()
+    }
     DisposableEffect(state, motion) {
         state.settingsSheet = motion
         onDispose { if (state.settingsSheet === motion) state.settingsSheet = null }
