@@ -175,6 +175,7 @@ import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.logSampleInteraction
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.ui.home.HomeViewerDock
+import io.github.sceneview.demo.ui.home.LocalHomeChromeState
 import io.github.sceneview.demo.ui.home.rememberHomeSettingsMotion
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
@@ -875,7 +876,9 @@ fun DemoScaffold(
     val homeSettingsMotion = if (onSamples != null && settingsExpanded) {
         rememberHomeSettingsMotion(settingsSheetState)
     } else null
-    val settingsHideChrome = homeSettingsMotion?.hidesChrome ?: settingsExpanded
+    val settingsHideChrome = settingsExpanded && homeSettingsMotion?.dismissalDecided != true
+    val dockHiddenBySheet = dockHidden && LocalHomeChromeState.current?.viewerSheet?.dismissalDecided != true
+    val hideBottomChrome = settingsHideChrome || dockHiddenBySheet
     val settingsScaffoldState = rememberBottomSheetScaffoldState(
         bottomSheetState = settingsSheetState,
     )
@@ -1373,7 +1376,7 @@ fun DemoScaffold(
                                 dockGap = dockClearance - dockBandClearance,
                                 // Same rule as the dock (#3827): a floating pill seen through a glass
                                 // sheet reads as a live button inside it (#3985).
-                                faded = settingsHideChrome || dockHidden,
+                                faded = hideBottomChrome,
                                 shown = overlaysShown,
                                 onBandHeightChanged = { bottomOverlayBandPx = it },
                                 status = if (motionSensorSilent) null else peekHeader,
@@ -1403,7 +1406,7 @@ fun DemoScaffold(
                             DemoBottomOverlay(
                                 reservedBottom = dockClearance,
                                 dockGap = dockClearance - dockBandClearance,
-                                faded = settingsHideChrome || dockHidden,
+                                faded = hideBottomChrome,
                                 shown = true,
                                 onBandHeightChanged = { bottomOverlayBandPx = it },
                                 status = null,
@@ -1418,7 +1421,7 @@ fun DemoScaffold(
                     DemoChrome(
                         modifier = Modifier.cleanHomeFrameOverlay(cleanHomeFrame),
                         visible = chromeVisible,
-                        dockVisible = !settingsHideChrome && !dockHidden,
+                        dockVisible = !hideBottomChrome,
                         title = title,
                         assetSource = assetSource,
                         onBack = onBack,
@@ -1507,7 +1510,7 @@ fun DemoScaffold(
                 sceneBottomCardTopPx = sceneBottomCards.values.minOfOrNull { it.topPx },
                 // The chrome a tap on the scene hides takes the band with it (the replay's
                 // timeline): hidden, it is no more there to rest above than under a full sheet.
-                bottomStackHidden = dockHidden || !overlaysShown,
+                bottomStackHidden = dockHiddenBySheet || !overlaysShown,
                 sheetRequested = settingsExpanded,
             )
         }

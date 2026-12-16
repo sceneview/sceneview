@@ -8,6 +8,7 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,32 +21,30 @@ import androidx.compose.ui.input.pointer.pointerInput
 
 /** Home alone publishes its sheets to the root, whose bottom bar lives outside the scene. */
 internal class HomeChromeState {
-    // Both layers observe the same decision in the same frame, including during dismissal.
+    // A request hides the rail and tabs even before layout, or without a motion observer
+    // (ModelUnitSheet). Settings registers its motion only while settingsExpanded is true.
+    var viewerRequested by mutableStateOf(false)
     var viewerSheet by mutableStateOf<HomeSheetMotion?>(null)
     var settingsSheet by mutableStateOf<HomeSheetMotion?>(null)
-    val viewerSheetOpen get() = viewerSheet?.hidesChrome == true
-    val settingsSheetOpen get() = settingsSheet?.hidesChrome == true
+    val viewerSheetOpen get() = viewerRequested && viewerSheet?.dismissalDecided != true
+    val settingsSheetOpen get() = settingsSheet?.dismissalDecided == false
 }
 
 internal val LocalHomeChromeState = staticCompositionLocalOf<HomeChromeState?> { null }
 
-/**
- * An explicit hide commits immediately. A drag can predict Hidden and still turn around.
- * Material can settle a fling without setting isAnimationRunning, so also accept downward
- * travel after release. A null distance means there has been no release yet.
- */
-internal fun homeSheetHidesChrome(
-    current: SheetValue,
-    target: SheetValue,
-    animating: Boolean,
-    travelAfterRelease: Float?,
-): Boolean = when {
-    target != SheetValue.Hidden -> true
-    current == SheetValue.Hidden || animating -> false
-    else -> travelAfterRelease == null || travelAfterRelease <= 0f
+@Composable
+internal fun PublishHomeViewerSheet(requested: Boolean) {
+    val state = LocalHomeChromeState.current ?: return
+    if (requested) {
+        DisposableEffect(state) {
+            state.viewerRequested = true
+            onDispose { state.viewerRequested = false }
+        }
+    }
 }
 
 internal class HomeSheetMotion(private val sheet: SheetState) {
+    var hasShown by mutableStateOf(false)
     private var releaseOffset by mutableStateOf<Float?>(null)
 
     // Observe without consuming touches from the sheet, its scrollable content or the sliders.
@@ -60,22 +59,33 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
         }
     }
 
-    // Only invalidate the viewer when the decision changes, never on every pixel of a slide.
-    val hidesChrome by derivedStateOf {
-        homeSheetHidesChrome(
-            sheet.currentValue, sheet.targetValue, sheet.isAnimationRunning,
-            releaseOffset?.let { sheet.requireOffset() - it },
-        )
+    // Hidden is also the initial value. Once shown, keep the controls visible through
+    // the final Hidden frame until the owner clears the request. A drag can predict
+    // Hidden and still turn around, and a settling fling may not set isAnimationRunning.
+    val dismissalDecided by derivedStateOf {
+        when {
+            sheet.targetValue != SheetValue.Hidden -> false
+            sheet.currentValue == SheetValue.Hidden -> hasShown
+            sheet.isAnimationRunning -> true
+            else -> releaseOffset?.let { sheet.requireOffset() > it } == true
+        }
     }
+}
+
+@Composable
+private fun rememberHomeSheetMotion(sheet: SheetState): HomeSheetMotion {
+    val motion = remember(sheet) { HomeSheetMotion(sheet) }
+    if (sheet.isVisible) SideEffect { motion.hasShown = true }
+    return motion
 }
 
 @Composable
 internal fun homeViewerSheetModifier(sheet: SheetState): Modifier {
     val state = LocalHomeChromeState.current ?: return Modifier
-    val motion = remember(sheet) { HomeSheetMotion(sheet) }
+    val motion = rememberHomeSheetMotion(sheet)
     DisposableEffect(state, motion) {
         state.viewerSheet = motion
-        onDispose { state.viewerSheet = null }
+        onDispose { if (state.viewerSheet === motion) state.viewerSheet = null }
     }
     return motion.modifier
 }
@@ -83,10 +93,10 @@ internal fun homeViewerSheetModifier(sheet: SheetState): Modifier {
 @Composable
 internal fun rememberHomeSettingsMotion(sheet: SheetState): HomeSheetMotion? {
     val state = LocalHomeChromeState.current ?: return null
-    val motion = remember(sheet) { HomeSheetMotion(sheet) }
+    val motion = rememberHomeSheetMotion(sheet)
     DisposableEffect(state, motion) {
         state.settingsSheet = motion
-        onDispose { state.settingsSheet = null }
+        onDispose { if (state.settingsSheet === motion) state.settingsSheet = null }
     }
     return motion
 }

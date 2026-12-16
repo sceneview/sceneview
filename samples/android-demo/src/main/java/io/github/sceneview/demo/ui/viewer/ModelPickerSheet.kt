@@ -42,9 +42,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
-import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.home.homeViewerSheetModifier
 import io.github.sceneview.demo.ui.home.outlineSubtle
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.snapshot.ModelSnapshot
@@ -170,12 +168,9 @@ fun ModelPickerSheet(
     // the `heightIn(max = …)` cap it had cut the last row's captions (QA round 3). The whole sheet
     // scrolls on short screens instead of a grid scrolling inside it.
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    DemoModalBottomSheet(
+    ViewerModalBottomSheet(
         onDismissRequest = onDismiss,
-        modifier = homeViewerSheetModifier(sheetState),
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(topStart = SceneViewTokens.Radius.xl, topEnd = SceneViewTokens.Radius.xl),
     ) {
         Column(
             Modifier

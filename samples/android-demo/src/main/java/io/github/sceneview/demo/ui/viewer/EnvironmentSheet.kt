@@ -30,10 +30,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.settledSheetCover
-import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.common.DemoSheetDefaults
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.home.homeViewerSheetModifier
 import io.github.sceneview.sample.ui.LabeledSlider
 
 data class ViewerEnvironment(val assetPath: String, @androidx.annotation.StringRes val displayName: Int) { val assetName get() = assetPath.substringAfterLast('/').substringBeforeLast('.') }
@@ -62,17 +60,14 @@ data class ViewerEnvironment(val assetPath: String, @androidx.annotation.StringR
     val windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
     val covered = settledSheetCover(measured, windowHeight, sheetState.targetValue == SheetValue.Expanded)
     LaunchedEffect(covered) { onCoveredHeightChange(covered) }
-    DemoModalBottomSheet(
+    ViewerModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        modifier = homeViewerSheetModifier(sheetState)
-            .onSizeChanged { measured = with(density) { it.height.toDp() } },
+        modifier = Modifier.onSizeChanged { measured = with(density) { it.height.toDp() } },
         // Opaque surface container with no dimming scrim (#3827 + demo-wave-1 D-02): keeps the
         // live 3D model bright above the sheet while occluding the bottom NavigationBar behind
         // Reset lighting.
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         scrimColor = DemoSheetDefaults.NoScrim,
-        shape =RoundedCornerShape(topStart = SceneViewTokens.Radius.xl, topEnd = SceneViewTokens.Radius.xl),
     ) {
         Text(stringResource(R.string.viewer_lighting_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md))
         // The row is almost always wider than the viewport (7 bundled environments at
