@@ -2070,9 +2070,6 @@ Box(Modifier.fillMaxSize()) {
 }
 ```
 
-The `sceneview_*` strings in `arsceneview` include French translations. Host apps can exclude
-French with `localeFilters` or override these strings in their own `res/values-fr/`.
-
 `guidance.cue` is an `ArGuidanceCue`: `NONE`, `INITIALIZING` (only after 500 ms),
 `SCAN`, `SURFACE_FOUND` (held 1 000 ms after a new placement), `TRACKING_LIMITED`,
 `RELOCALIZING`; `guidance.hint` is the `ArTrackingHint` behind the chip. Persistent
@@ -2108,6 +2105,10 @@ val guidance = rememberArGuidanceState(
 )
 // Then, in the Box that holds the ARSceneView: ARCoachingOverlay(guidance)
 ```
+
+The `sceneview_*` strings in `arsceneview` include French translations. Host apps can exclude
+French by listing only the languages they support in `localeFilters`. They can also override
+these strings in their own `res/values-fr/`.
 
 The stateless overload, for previews and screenshot tests, is
 `ARCoachingOverlay(cue, surface, modifier, hint, scanLingering, contentPadding)`. The placed

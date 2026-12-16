@@ -28,7 +28,7 @@ class FrenchArResourcesTest {
     }
 
     @Test
-    fun liveScanAndFloorSearchUseDistinctFrenchLabels() {
+    fun liveScanAndFloorSearchUseExpectedFrenchContinueLabels() {
         val french = File("src/main/res/values-fr")
         val scan = strings(french.resolve("strings_scan_live.xml"))
         val placement = strings(french.resolve("strings_demo_ar_placement.xml"))

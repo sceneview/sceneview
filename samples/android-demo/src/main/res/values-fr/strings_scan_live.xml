@@ -10,7 +10,7 @@
     <string name="scan_capture_finish_short">Terminer</string>
     <string name="scan_capture_paused">En pause · rien n\'est capturé</string>
     <string name="scan_capture_camera">Ce que voit la caméra</string>
-    <string name="scan_capture_figures">%1$s · %2$s numérisé</string>
+    <string name="scan_capture_figures">%1$s · %2$s scanné(s)</string>
     <string name="scan_capture_starting">Déplacez lentement votre téléphone pour démarrer</string>
     <string name="scan_capture_go_back">Revenez à votre position précédente</string>
     <string name="scan_capture_stuck">Toujours perdu. Appuyez sur le bouton rouge pour conserver cette analyse ou revenez en arrière pour redémarrer</string>
