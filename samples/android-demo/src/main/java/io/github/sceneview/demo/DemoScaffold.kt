@@ -900,7 +900,7 @@ fun DemoScaffold(
     val settingsPeek = with(rootDensity) { settingsPeekPx.toDp() }
     // Home's sheet grows to the window when the rail fades. Aim at its final peek from
     // the start, even while the scaffold is still shorter. The scene itself stays put.
-    val homeWindowHeight = homeChrome?.rootHeightPx ?: 0
+    val homeWindowHeight = homeChrome?.windowHeightPx ?: 0
     val settingsSheetCover = when {
         settingsSheetState.targetValue == SheetValue.Hidden -> 0.dp
         homeWindowHeight > 0 -> with(rootDensity) { peekHeightPx(homeWindowHeight).toDp() }
@@ -909,10 +909,9 @@ fun DemoScaffold(
 
     // Keep the native surface, poster and dock together. Only the settings sheet outside
     // this box should gain height. Its live offset is relative to the same top edge.
-    val viewerRequested = homeChrome?.viewerRequested == true
-    val railAndTabsPx = homeChrome?.railAndTabsPx ?: 0
+    val holdSceneHeight = homeChrome?.holdSceneHeight == true
     fun sceneHeight(available: Int) = homeFramingHeight(
-        available, homeWindowHeight, railAndTabsPx, viewerRequested, settingsSheetComposed,
+        available, homeWindowHeight, homeChrome?.railAndTabsPx ?: 0, holdSceneHeight,
     )
     val sceneBounds = if (homeChrome == null) Modifier else Modifier.layout { measurable, constraints ->
         val height = sceneHeight(constraints.maxHeight)
@@ -1202,10 +1201,18 @@ fun DemoScaffold(
                         // both themes — and the demo read as a letterboxed screenshot (#3983).
                         // Painted with the stage colour, the chrome sits on one continuous stage.
                         .then(
-                            if (bottomOverlayReservesScene) {
-                                Modifier.background(stage.ground)
-                            } else {
-                                Modifier
+                            when {
+                                // Outside sceneBounds, continue the showroom floor beside a
+                                // narrow sheet or below the scene as the sheet slides down.
+                                holdSceneHeight -> Modifier.background(
+                                    if (stage === StageChrome.Media) {
+                                        SceneViewTokens.Showroom.Dark.floor
+                                    } else {
+                                        SceneViewTokens.Showroom.Light.floor
+                                    },
+                                )
+                                bottomOverlayReservesScene -> Modifier.background(stage.ground)
+                                else -> Modifier
                             }
                         )
                         .onSizeChanged { rootHeightPx = it.height }

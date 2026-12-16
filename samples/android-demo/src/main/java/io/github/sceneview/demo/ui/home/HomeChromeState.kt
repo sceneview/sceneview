@@ -25,7 +25,8 @@ import kotlinx.coroutines.flow.first
 
 /** Home alone publishes its sheets to the root, whose bottom bar lives outside the scene. */
 internal class HomeChromeState {
-    var rootHeightPx by mutableIntStateOf(0)
+    var windowHeightPx by mutableIntStateOf(0)
+        private set
     // Measured inside AnimatedVisibility so the last real height survives the fade.
     var railAndTabsPx by mutableIntStateOf(0)
 
@@ -34,8 +35,24 @@ internal class HomeChromeState {
     var viewerRequested by mutableStateOf(false)
     var viewerSheet by mutableStateOf<HomeSheetMotion?>(null)
     var settingsSheet by mutableStateOf<HomeSheetMotion?>(null)
-    val viewerSheetOpen get() = viewerRequested && viewerSheet?.dismissalDecided != true
-    val settingsSheetOpen get() = settingsSheet?.dismissalDecided == false
+
+    // Retain the frame until disposal, including the last frame of an interrupted opening.
+    // The rail can start fading back in as soon as the dismissal is committed.
+    val holdSceneHeight get() = viewerRequested || settingsSheet != null
+
+    fun bottomChromeVisible(homeVisible: Boolean): Boolean {
+        if (!homeVisible || !holdSceneHeight) return true
+        // Every active sheet must be on its way out. A viewer with no motion observer
+        // keeps the rail hidden until its owner clears the request.
+        if (viewerRequested && viewerSheet?.dismissalDecided != true) return false
+        return settingsSheet?.dismissalDecided != false
+    }
+
+    fun onWindowHeightChanged(height: Int, railVisible: Boolean) {
+        // A hidden rail cannot remeasure after rotation. Width-only changes keep its height.
+        if (height != windowHeightPx && !railVisible) railAndTabsPx = 0
+        windowHeightPx = height
+    }
 }
 
 internal val LocalHomeChromeState = staticCompositionLocalOf<HomeChromeState?> { null }

@@ -9,10 +9,9 @@ internal fun homeFramingHeight(
     available: Int,
     window: Int,
     railAndTabs: Int,
-    viewerSheet: Boolean,
-    settingsSheet: Boolean,
+    holdSceneHeight: Boolean,
 ): Int {
-    if (!viewerSheet && !settingsSheet) return available
+    if (!holdSceneHeight) return available
     if (railAndTabs <= 0 || window <= railAndTabs) return available
     return minOf(available, window - railAndTabs)
 }

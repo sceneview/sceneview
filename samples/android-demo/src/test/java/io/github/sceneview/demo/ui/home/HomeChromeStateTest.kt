@@ -2,10 +2,12 @@
 
 package io.github.sceneview.demo.ui.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetScaffold
@@ -25,8 +27,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -34,7 +40,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.common.DemoSheetDefaults
+import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.viewer.ViewerModalBottomSheet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -57,6 +66,67 @@ class HomeChromeStateTest {
     private lateinit var sheet: SheetState
     private var heightPx = 0f
     private var controlsAppeared = false
+    private val controlsVisible get() = chrome.bottomChromeVisible(homeVisible = true)
+
+    @Test
+    fun hiddenRailLosesItsMeasurementOnlyWhenWindowHeightChanges() {
+        chrome.onWindowHeightChanged(890, railVisible = true)
+        chrome.railAndTabsPx = 218
+        chrome.onWindowHeightChanged(890, railVisible = false)
+        assertEquals(218, chrome.railAndTabsPx)
+        chrome.onWindowHeightChanged(400, railVisible = false)
+        assertEquals(400, chrome.windowHeightPx)
+        assertEquals(0, chrome.railAndTabsPx)
+        // The visible rail can already have reported its new size before the root does.
+        chrome.railAndTabsPx = 180
+        chrome.onWindowHeightChanged(890, railVisible = true)
+        assertEquals(180, chrome.railAndTabsPx)
+    }
+
+    @Test
+    fun viewerRequestKeepsTheSceneHeightAndPaintsTheReleasedSpace() = checkHomeFrame(dark = false)
+
+    @Test
+    @Config(qualifiers = "w891dp-h411dp-land-xhdpi")
+    fun floorContinuesAcrossTheWideDarkWindow() = checkHomeFrame(dark = true)
+
+    private fun checkHomeFrame(dark: Boolean) {
+        requested = false
+        val rail = 160.dp
+        val railPx = with(rule.density) { rail.roundToPx() }
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = dark) {
+                CompositionLocalProvider(LocalHomeChromeState provides chrome) {
+                    PublishHomeViewerSheet(requested)
+                    val railVisible = controlsVisible
+                    Box(
+                        Modifier.fillMaxSize().background(Color.Magenta)
+                            .onSizeChanged {
+                                chrome.onWindowHeightChanged(it.height, railVisible)
+                                if (railVisible) chrome.railAndTabsPx = railPx
+                            }
+                            .padding(bottom = if (railVisible) rail else 0.dp)
+                    ) {
+                        DemoScaffold(title = "Home", onBack = {}, onSamples = {}, themedStage = true) {
+                            Box(Modifier.fillMaxSize().background(Color.Blue).testTag("scene"))
+                        }
+                    }
+                }
+            }
+        }
+        val scene = rule.onNodeWithTag("scene")
+        val resting = scene.fetchSemanticsNode().size.height
+        rule.runOnIdle { requested = true }
+        assertEquals(resting, scene.fetchSemanticsNode().size.height)
+        val image = rule.onRoot().captureToImage().asAndroidBitmap()
+        assertEquals(railPx, image.height - resting)
+        val palette = if (dark) SceneViewTokens.Showroom.Dark else SceneViewTokens.Showroom.Light
+        val floor = palette.floor.toArgb()
+        for (x in listOf(1, image.width / 2, image.width - 2)) {
+            assertEquals(floor, image.getPixel(x, resting))
+            assertEquals(floor, image.getPixel(x, image.height - 2))
+        }
+    }
 
     @Test
     fun requestHidesControlsEvenWithoutAMotionObserver() {
@@ -66,10 +136,11 @@ class HomeChromeStateTest {
             }
         }
         rule.runOnIdle {
-            assertTrue(chrome.viewerSheetOpen)
+            assertFalse(controlsVisible)
+            assertTrue("A parked Home cannot hide another tab's navigation", chrome.bottomChromeVisible(false))
             requested = false
         }
-        rule.runOnIdle { assertFalse(chrome.viewerSheetOpen) }
+        rule.runOnIdle { assertTrue(controlsVisible) }
     }
 
     @Test
@@ -78,7 +149,7 @@ class HomeChromeStateTest {
         rule.onNode(isDialog()).performTouchInput { click(Offset(center.x, 48.dp.toPx())) }
         rule.waitForIdle()
         rule.onNode(isDialog()).assertDoesNotExist()
-        assertFalse(chrome.viewerSheetOpen)
+        assertTrue(controlsVisible)
     }
 
     @Test
@@ -131,7 +202,7 @@ class HomeChromeStateTest {
         }
         rule.waitForIdle()
         assertEquals(Expanded, sheet.currentValue)
-        assertTrue(chrome.viewerSheetOpen)
+        assertFalse(controlsVisible)
         assertFalse(controlsAppeared)
     }
 
@@ -166,7 +237,7 @@ class HomeChromeStateTest {
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         rule.onNode(isDialog()).assertDoesNotExist()
-        assertFalse(chrome.viewerSheetOpen)
+        assertTrue(controlsVisible)
     }
 
     @Test
@@ -193,13 +264,13 @@ class HomeChromeStateTest {
         }
         assertTrue(sheet.requireOffset() > top)
         assertEquals(Hidden, sheet.currentValue)
-        assertTrue(chrome.viewerSheetOpen)
+        assertFalse(controlsVisible)
         assertFalse(controlsAppeared)
         rule.onNode(isDialog()).performTouchInput { up() }
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         rule.onNode(isDialog()).assertDoesNotExist()
-        assertFalse(chrome.viewerSheetOpen)
+        assertTrue(controlsVisible)
     }
 
     @Test
@@ -223,7 +294,7 @@ class HomeChromeStateTest {
                     Box(Modifier.fillMaxSize().onSizeChanged { rootHeightPx = it.height })
                 }
                 LaunchedEffect(sheet) { sheet.partialExpand() }
-                if (chrome.settingsSheet != null && !chrome.settingsSheetOpen) {
+                if (chrome.settingsSheet != null && controlsVisible) {
                     SideEffect { controlsAppeared = true }
                 }
             }
@@ -242,13 +313,13 @@ class HomeChromeStateTest {
         assertTrue(sheet.requireOffset() > top)
         assertEquals(Hidden, sheet.currentValue)
         assertEquals(Hidden, sheet.targetValue)
-        assertTrue(chrome.settingsSheetOpen)
+        assertFalse(controlsVisible)
         assertFalse("The finger is still down", controlsAppeared)
         rule.onRoot().performTouchInput { up() }
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         assertEquals(windowHeight, sheet.requireOffset(), 0.5f)
-        assertFalse(chrome.settingsSheetOpen)
+        assertTrue(controlsVisible)
         assertFalse(requested)
     }
 
@@ -257,7 +328,7 @@ class HomeChromeStateTest {
         rule.runOnIdle {
             assertEquals(Expanded, sheet.currentValue)
             assertTrue(sheet.requireOffset() > heightPx)
-            assertTrue(chrome.viewerSheetOpen)
+            assertFalse(controlsVisible)
             assertFalse("Controls appeared during opening", controlsAppeared)
         }
     }
@@ -283,7 +354,7 @@ class HomeChromeStateTest {
                     }
                 }
                 // Record every composition that would show the rail, even a one-frame flash.
-                if (chrome.viewerRequested && !chrome.viewerSheetOpen) {
+                if (chrome.viewerRequested && controlsVisible) {
                     SideEffect { controlsAppeared = true }
                 }
             }
@@ -305,6 +376,7 @@ class HomeChromeStateTest {
         rule.onNode(isDialog()).performTouchInput { up() }
         rule.mainClock.advanceTimeUntil(1_000) { controlsAppeared || sheet.currentValue == Hidden }
         assertTrue("Controls must return during the slide", controlsAppeared)
+        assertTrue("The scene must stay framed during dismissal", chrome.holdSceneHeight)
         assertEquals(Expanded, sheet.currentValue)
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
