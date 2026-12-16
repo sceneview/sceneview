@@ -51,7 +51,7 @@ class ReplayTapLabelTest {
     @Test
     @Config(qualifiers = "fr-rFR")
     fun `in French it reads metres and centimetres with a decimal comma`() {
-        assertEquals("Sofa: 1,40 m long, 85 cm deep, 90 cm high", described(ReplayTapAnswer(sofa, SceneLabel.Sofa, oneSided = false)))
+        assertEquals("Canapé : longueur 1,40 m, profondeur 85 cm, hauteur 90 cm", described(ReplayTapAnswer(sofa, SceneLabel.Sofa, oneSided = false)))
         assertEquals(1, shown("1,40 m × 85 cm × 90 cm"))
     }
 

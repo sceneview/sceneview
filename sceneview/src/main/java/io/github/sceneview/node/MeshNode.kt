@@ -7,6 +7,7 @@ import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.RenderableManager.PrimitiveType
 import com.google.android.filament.VertexBuffer
+import io.github.sceneview.fallbackMaterialInstance
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.safeDestroyIndexBuffer
 import io.github.sceneview.safeDestroyVertexBuffer
@@ -57,7 +58,8 @@ open class MeshNode(
     /**
      * Binds a material instance.
      *
-     * If no material is specified, Filament will fall back to a basic default material.
+     * When omitted, the mesh shares the engine's opaque unlit grey. Supply a separate
+     * instance to change parameters on just this mesh.
      */
     materialInstance: MaterialInstance? = null,
     /**
@@ -97,9 +99,7 @@ open class MeshNode(
                     castShadows(false)
                     receiveShadows(false)
                 }
-                materialInstance?.let { materialInstance ->
-                    material(0, materialInstance)
-                }
+                material(0, materialInstance ?: engine.fallbackMaterialInstance())
             }.apply(builder)
             .build(engine, entity)
         updateCollisionShape()

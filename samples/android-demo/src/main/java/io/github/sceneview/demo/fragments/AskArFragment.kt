@@ -25,7 +25,7 @@ object AskArFragment : DemoFragment {
         subtitleRes = R.string.demo_ask_ar_subtitle,
         category = DemoCategory.PLACE_AR,
         icon = Icons.Filled.RecordVoiceOver,
-        order = 24,
+        order = 25,
         addedIn = "4.75.0",
         updatedIn = "4.77.0",
         status = DemoStatus.InReview,

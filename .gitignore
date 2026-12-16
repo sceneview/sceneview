@@ -114,9 +114,9 @@ mcp/.DS_Store
 # committed copy was never used by anything. Same "no committed generated
 # artefact" decision as #1928 (`mcp/src/generated/llms-txt.ts`).
 mcp/dist/
-# The vertical packages commit their dist/ for consumers, but not compiled tests
-# (vitest runs src/**/*.test.ts and npm already excludes dist/**/*.test.js).
-mcp/packages/*/dist/**/*.test.js
+# The vertical packages build dist/ in `prepare` (npm install and publish), like
+# mcp/dist/ above: a committed copy drifted to an old SDK version (#4441).
+mcp/packages/*/dist/
 mcp/llms.txt
 mcp/.mcpregistry_*
 .mcpregistry_*

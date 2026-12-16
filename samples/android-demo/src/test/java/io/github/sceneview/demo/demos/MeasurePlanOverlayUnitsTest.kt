@@ -99,6 +99,6 @@ class MeasurePlanOverlayUnitsTest {
         composeRule.waitForIdle()
         val text = SurveyReport.text(page.survey, words!!.survey, "Measured room", null)
         assertTrue(text, "129 ft²" in text && !metric.containsMatchIn(text))
-        assertTrue(words!!.pdfScale, words!!.pdfScale.endsWith("dimensions in feet and inches"))
+        assertTrue(words!!.pdfScale, words!!.pdfScale.endsWith("dimensions en pieds et en pouces"))
     }
 }

@@ -125,6 +125,7 @@ import java.time.LocalDateTime
  */
 @Composable
 fun ARRecordPlaybackDemo(onBack: () -> Unit) {
+    val recordingStrings = io.github.sceneview.demo.common.demoStrings()
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -279,8 +280,8 @@ fun ARRecordPlaybackDemo(onBack: () -> Unit) {
     val showsCamera = step == RecordingStep.Record || replaying
     val qaReplayPreview = replayFile == null && step == RecordingStep.Recordings &&
         (qa == RecordingQaState.Replaying || qa == RecordingQaState.ReplayFinished)
-    val replayTitle = replayFile?.let { formatRecordingTitle(recordingTitleOf(it.name), today) }
-        ?: formatRecordingTitle(recordingTitleOf("bundled-pixel9-sample.mp4"), today)
+    val replayTitle = replayFile?.let { formatRecordingTitle(recordingStrings, recordingTitleOf(it.name), today) }
+        ?: formatRecordingTitle(recordingStrings, recordingTitleOf("bundled-pixel9-sample.mp4"), today)
 
     DemoScaffold(
         monitorArMotionSensors = showsCamera && !replaying,
@@ -339,9 +340,9 @@ fun ARRecordPlaybackDemo(onBack: () -> Unit) {
                         elapsedMillis = if (preview) QA_REPLAY_ELAPSED_MILLIS else take.replayElapsedMillis,
                         durationMillis = if (preview) QA_DURATION_MILLIS else replayDurationMillis,
                         stats = if (preview) {
-                            liveCaptureStats(212, 1.1f, 2, 2, placementsLabel = RESTORED_LABEL)
+                            liveCaptureStats(recordingStrings, 212, 1.1f, 2, 2, placementsLabel = RESTORED_LABEL)
                         } else {
-                            liveCaptureStats(
+                            liveCaptureStats(recordingStrings,
                                 interpretation.frameCount,
                                 interpretation.trajectoryLengthMeters,
                                 interpretation.planeCount,
@@ -361,7 +362,7 @@ fun ARRecordPlaybackDemo(onBack: () -> Unit) {
                     val restored = if (replayFinished) take.restoredCount else 2
                     ReplayReportCard(
                         title = replayTitle,
-                        stats = liveCaptureStats(
+                        stats = liveCaptureStats(recordingStrings,
                             interpretation.frameCount,
                             interpretation.trajectoryLengthMeters,
                             interpretation.planeCount,
@@ -369,8 +370,8 @@ fun ARRecordPlaybackDemo(onBack: () -> Unit) {
                             placementsLabel = RESTORED_LABEL,
                         ),
                         quality = takeQualityOf(interpretation.trackedFrameCount, interpretation.frameCount),
-                        qualityLine = takeQualityLine(interpretation.trackedFrameCount, interpretation.frameCount),
-                        lostReasons = lostReasonLines(
+                        qualityLine = takeQualityLine(recordingStrings, interpretation.trackedFrameCount, interpretation.frameCount),
+                        lostReasons = lostReasonLines(recordingStrings,
                             interpretation.failureReasonFrameCounts.mapKeys { it.key.name },
                             interpretation.frameCount,
                         ),
@@ -431,6 +432,7 @@ private fun DemoBottomOverlayScope.RecordStepBottom(
     onShare: (File) -> Unit,
     onCloseSaved: () -> Unit,
 ) {
+    val recordingStrings = io.github.sceneview.demo.common.demoStrings()
     val recorderState = take.recorder.state
     val failed = recorderState == ARRecorder.State.ERROR || recorderState == ARRecorder.State.IO_ERROR
     val forced = ForcedTrackingFailure.override
@@ -442,9 +444,9 @@ private fun DemoBottomOverlayScope.RecordStepBottom(
         }
         SavedTakeCard(
             thumbnail = thumbnail,
-            summary = savedTakeSummary(lastSaved.durationMillis, lastSaved.file.length(), lastSaved.placements),
+            summary = savedTakeSummary(recordingStrings, lastSaved.durationMillis, lastSaved.file.length(), lastSaved.placements),
             quality = takeQualityOf(lastSaved.trackedFrames, lastSaved.frames),
-            qualityLine = takeQualityLine(lastSaved.trackedFrames, lastSaved.frames),
+            qualityLine = takeQualityLine(recordingStrings, lastSaved.trackedFrames, lastSaved.frames),
             onReplay = { onReplay(lastSaved.file) },
             onShare = { onShare(lastSaved.file) },
             onClose = onCloseSaved,
@@ -455,7 +457,7 @@ private fun DemoBottomOverlayScope.RecordStepBottom(
     if (!isRecording) {
         when {
             failed -> DemoStatusBanner(
-                text = recorderErrorLine(storageFailed = recorderState == ARRecorder.State.IO_ERROR),
+                text = recorderErrorLine(recordingStrings, storageFailed = recorderState == ARRecorder.State.IO_ERROR),
                 tone = DemoStatusTone.Blocked,
             )
             !tracking && take.cameraReady -> {
@@ -467,7 +469,7 @@ private fun DemoBottomOverlayScope.RecordStepBottom(
                 )
             }
             tracking -> DemoStatusBanner(
-                text = readyToRecordLine(take.anchors.size),
+                text = readyToRecordLine(recordingStrings, take.anchors.size),
                 tone = DemoStatusTone.Guidance,
             )
         }
@@ -498,11 +500,12 @@ private fun liveCaptureView(
     sizeBytes: Long,
     lostForMillis: Long,
 ): LiveCaptureView {
+    val recordingStrings = io.github.sceneview.demo.common.demoStrings()
     if (qa == RecordingQaState.Recording && take.recorder.state != ARRecorder.State.RECORDING) {
         return LiveCaptureView(
             elapsedMillis = 42_000,
             sizeBytes = 38_400_000,
-            stats = liveCaptureStats(1_204, 2.3f, 3, 2),
+            stats = liveCaptureStats(recordingStrings, 1_204, 2.3f, 3, 2),
             guidance = null,
             mayNotReplay = false,
         )
@@ -518,7 +521,7 @@ private fun liveCaptureView(
     return LiveCaptureView(
         elapsedMillis = elapsedMillis,
         sizeBytes = sizeBytes,
-        stats = liveCaptureStats(
+        stats = liveCaptureStats(recordingStrings,
             interpretation.frameCount,
             interpretation.trajectoryLengthMeters,
             interpretation.planeCount,

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_product_page_title">Product page</string>
+    <string name="product_page_back">Back</string>
+    <string name="demo_product_page_subtitle">A 3D product that turns as you scroll</string>
+    <string name="product_page_name">Materials Variants Shoe</string>
+    <string name="product_page_description">One sneaker, three colourways. Scroll to explore every angle.</string>
+    <string name="product_page_colour">Colour</string>
+    <string name="product_page_size">Size</string>
+    <string name="product_page_dimensions">Show dimensions</string>
+    <string name="product_page_size_note">Estimated size, scaled to a 30 cm length.</string>
+    <string name="product_page_cm">%1$d cm</string>
+    <string name="product_page_measurements">Width %1$s · Height %2$s · Depth %3$s</string>
+    <string name="product_page_ar">See it in your room</string>
+    <string name="product_page_ar_description">Place the same sneaker at its estimated real size on a surface around you.</string>
+    <string name="product_page_loading">Loading sneaker…</string>
+    <string name="product_page_load_failed">The bundled sneaker could not be loaded.</string>
+</resources>

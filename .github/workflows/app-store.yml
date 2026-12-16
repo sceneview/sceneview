@@ -11,7 +11,7 @@ name: Deploy iOS App to App Store
 #
 # Secrets used: IOS_BUILD_CERTIFICATE_BASE64, IOS_BUILD_CERTIFICATE_PASSWORD,
 # IOS_PROVISIONING_PROFILE_BASE64, APP_STORE_CONNECT_KEY_ID / _ISSUER_ID /
-# _API_KEY, SKETCHFAB_API_KEY, optional DEMO_GOOGLE_SERVICE_INFO_PLIST_BASE64.
+# _API_KEY, optional DEMO_GOOGLE_SERVICE_INFO_PLIST_BASE64.
 
 on:
   workflow_dispatch:
@@ -101,7 +101,9 @@ jobs:
     name: Build & Upload iOS to TestFlight
     needs: check
     if: needs.check.outputs.ios_ready == 'true'
-    runs-on: macos-15
+    # The xcode-27 image (actions/runner-images#15397): an upload built with
+    # the iOS 26 SDK draws ITMS-90725 and is refused from April 2027.
+    runs-on: xcode-27
     timeout-minutes: 60
     defaults:
       run:
@@ -119,13 +121,21 @@ jobs:
 
       - name: Select Xcode
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer 2>/dev/null \
-            || sudo xcode-select -s /Applications/Xcode_26.2.app/Contents/Developer 2>/dev/null \
-            || sudo xcode-select -s /Applications/Xcode_26.1.1.app/Contents/Developer 2>/dev/null \
-            || sudo xcode-select -s /Applications/Xcode_26.0.1.app/Contents/Developer 2>/dev/null \
+          set -euo pipefail
+          sudo xcode-select -s /Applications/Xcode_27.2.app/Contents/Developer 2>/dev/null \
+            || sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer 2>/dev/null \
+            || sudo xcode-select -s /Applications/Xcode_27.app/Contents/Developer 2>/dev/null \
             || sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
           echo "Using Xcode: $(xcode-select -p)"
           xcodebuild -version
+          # App Store Connect (ITMS-90725) refuses uploads built with an iOS SDK
+          # older than 27 from April 2027: fail here rather than ship one.
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "iOS SDK: $sdk"
+          if [ "${sdk%%.*}" -lt 27 ]; then
+            echo "::error::iOS SDK $sdk is older than 27 (ITMS-90725). Is the runner the xcode-27 image?"
+            exit 1
+          fi
 
       - name: Install the Apple certificate and provisioning profile
         env:
@@ -184,16 +194,6 @@ jobs:
             -project SceneViewDemo.xcodeproj \
             -clonedSourcePackagesDirPath SourcePackages
 
-      # Every run is a real store upload, so the key is always probed (#1909):
-      # an archive without a working Sketchfab key would ship without Explore.
-      - name: Verify Sketchfab API key wiring (#1909)
-        # `defaults.run.working-directory` is samples/ios-demo, so step back
-        # to the repo root for the shared verify script.
-        working-directory: ${{ github.workspace }}
-        env:
-          SKETCHFAB_API_KEY: ${{ secrets.SKETCHFAB_API_KEY }}
-        run: bash .claude/scripts/verify-sketchfab-key.sh
-
       - name: Stage Firebase config
         # The demo app (never the SDK) reports analytics, crashes and push
         # through Firebase. Its GoogleService-Info.plist is never committed: it
@@ -221,15 +221,6 @@ jobs:
           echo "SV_GOOGLE_SERVICE_INFO_PLIST=$PLIST" >> "$GITHUB_ENV"
 
       - name: Build archive
-        # Inject the Sketchfab API key as a user-defined build setting so it
-        # gets substituted into `Info.plist`'s `SketchfabAPIKey =
-        # $(SKETCHFAB_API_KEY)` placeholder at archive time. Environment
-        # variables set on the runner don't survive `xcodebuild archive` into
-        # the shipped `.ipa`, so the legacy `ProcessInfo` lookup in
-        # `SketchfabConfig.swift` would return nil for every TestFlight +
-        # App Store build (issue #1157). Mirrors the Android pattern in
-        # `play-store.yml:170` / `build-apks.yml:47`.
-        #
         # BUILD_NUMBER (below) overrides the static `CURRENT_PROJECT_VERSION`
         # literal baked into project.pbxproj so every upload gets a
         # strictly-increasing CFBundleVersion. Without it, re-archiving the
@@ -244,7 +235,6 @@ jobs:
         # and shared with the macOS leg through `needs.check.outputs`, so
         # both upload streams carry the same CFBundleVersion.
         env:
-          SKETCHFAB_API_KEY: ${{ secrets.SKETCHFAB_API_KEY }}
           BUILD_NUMBER: ${{ needs.check.outputs.build_number }}
         run: |
           echo "Archiving with CFBundleVersion (CURRENT_PROJECT_VERSION) = $BUILD_NUMBER"
@@ -269,8 +259,7 @@ jobs:
             ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS=NO \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             SV_GOOGLE_SERVICE_INFO_PLIST="${SV_GOOGLE_SERVICE_INFO_PLIST:-}" \
-            SV_ALLOW_MISSING_FIREBASE="${SV_ALLOW_MISSING_FIREBASE:-0}" \
-            SKETCHFAB_API_KEY="$SKETCHFAB_API_KEY"
+            SV_ALLOW_MISSING_FIREBASE="${SV_ALLOW_MISSING_FIREBASE:-0}"
 
       - name: Upload dSYMs to Crashlytics
         # Backup for the in-build "Upload Crashlytics dSYM" phase, which skips

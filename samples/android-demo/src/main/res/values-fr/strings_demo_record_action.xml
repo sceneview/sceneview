@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_record_action">Enregistrer une vidéo</string>
+    <string name="demo_record_stop_action">Arrêter l\'enregistrement</string>
+    <string name="demo_record_pill">Enregistrer</string>
+    <string name="demo_record_pill_stop">Arrêt · %1$s</string>
+    <string name="demo_record_saved">Vidéo enregistrée sur cet appareil</string>
+    <string name="demo_record_play">Jouer</string>
+    <string name="demo_record_failed">Impossible d\'enregistrer ou d\'ouvrir la vidéo sur cet appareil</string>
+    <string name="demo_record_limit">Arrêté à la limite %1$s</string>
+    <string name="demo_photo_action">Prendre une photo</string>
+    <string name="demo_photo_saved">Photo enregistrée sur cet appareil</string>
+    <string name="demo_photo_failed">Impossible de prendre la photo sur cet appareil</string>
+    <string name="demo_capture_share">Partager</string>
+</resources>

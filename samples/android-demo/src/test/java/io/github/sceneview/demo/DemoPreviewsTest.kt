@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import android.content.res.Resources
 import android.graphics.drawable.Drawable
 import android.os.Looper
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -24,7 +25,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.core.app.ApplicationProvider
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.theme.md_theme_light_surfaceContainer
+import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -54,6 +55,7 @@ class DemoPreviewsTest {
 
     private val decodeThreads = CopyOnWriteArrayList<Thread>()
     private var decodeGate: CountDownLatch? = null
+    private var previewBackground = Color.Unspecified
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val baseResources = context.resources
 
@@ -106,7 +108,7 @@ class DemoPreviewsTest {
         decodeGate = CountDownLatch(1)
         val observed = observePreview()
 
-        val placeholder = List(64) { md_theme_light_surfaceContainer }
+        val placeholder = List(64) { previewBackground }
         assertEquals(
             "the first frame must be neutral without waiting for a decode",
             placeholder,
@@ -122,7 +124,7 @@ class DemoPreviewsTest {
         }
         val expected = pixels(
             BitmapPainter(DemoPreviews.cachedBitmap(requireNotNull(DemoPreviews.resourceFor("ar-rerun")))!!),
-            background = md_theme_light_surfaceContainer,
+            background = previewBackground,
         )
         assertEquals("a newly decoded picture must start at zero opacity", placeholder, pixels(observed.last()!!))
         composeRule.mainClock.advanceTimeBy(SceneViewTokens.Motion.fadeMillis / 2L)
@@ -147,7 +149,7 @@ class DemoPreviewsTest {
             "a cache hit must be fully visible without a fade",
             pixels(
                 BitmapPainter(DemoPreviews.cachedBitmap(requireNotNull(DemoPreviews.resourceFor("ar-rerun")))!!),
-                md_theme_light_surfaceContainer,
+                previewBackground,
             ),
             pixels(observed.first()!!),
         )
@@ -156,12 +158,12 @@ class DemoPreviewsTest {
 
     @Test
     fun `a shared model poster is reused across themes`() {
-        val res = requireNotNull(DemoPreviews.resourceFor("ar-depth-of-field"))
+        val res = requireNotNull(DemoPreviews.resourceFor("custom-geometry"))
         runBlocking { DemoPreviews.bitmap(resources, res) }
         val decodes = decodeThreads.size
         var dark by mutableStateOf(false)
         val observed = CopyOnWriteArrayList<Pair<Boolean, Painter?>>()
-        val demo = ALL_DEMOS.first { it.id == "ar-depth-of-field" }
+        val demo = ALL_DEMOS.first { it.id == "custom-geometry" }
         composeRule.setContent {
             CompositionLocalProvider(LocalContext provides previewContext) {
                 val painter = demo.previewPainter(dark = dark)
@@ -178,7 +180,8 @@ class DemoPreviewsTest {
 
     @Test
     fun `a demo without a capture leaves the card background visible`() {
-        val demo = ALL_DEMOS.first { it.id == "spatial-answer" }
+        val demo = ALL_DEMOS.first { it.id == "point-and-ask" }
+        assertTrue("pick a demo that is still Missing", DemoPreviews.previews[demo.id] is DemoPreviews.Preview.Missing)
         val observed = CopyOnWriteArrayList<Painter?>()
         composeRule.setContent {
             val painter = demo.previewPainter(dark = false)
@@ -193,12 +196,12 @@ class DemoPreviewsTest {
     fun `theme variants keep the same subject and choose the matching resource`() {
         assertEquals(R.drawable.preview_ar_splat_room_light, DemoPreviews.resourceFor("ar-splat-room", false))
         assertEquals(R.drawable.preview_ar_splat_room_dark, DemoPreviews.resourceFor("ar-splat-room", true))
-        assertNull(DemoPreviews.resourceFor("ar-depth-occlusion", false))
-        assertNull(DemoPreviews.resourceFor("ar-depth-occlusion", true))
+        assertNull(DemoPreviews.resourceFor("point-and-ask", false))
+        assertNull(DemoPreviews.resourceFor("point-and-ask", true))
     }
 
     @Test
-    fun `set A cards use their supplied theme captures while blocked AR sessions stay missing`() {
+    fun `set A cards use their supplied theme captures while blocked AR sessions show generated cards`() {
         val captures = mapOf(
             "model-viewer" to (R.drawable.preview_model_viewer_light to R.drawable.preview_model_viewer_dark),
             "lighting" to (R.drawable.preview_lighting_light to R.drawable.preview_lighting_dark),
@@ -216,20 +219,25 @@ class DemoPreviewsTest {
             assertEquals(id, pair.second, DemoPreviews.resourceFor(id, true))
             assertFalse("$id is a scene capture", DemoPreviews.isCutout(id))
         }
-        for (id in listOf("ar-cloud-anchor", "ar-geospatial-anchors", "ar-image-stabilization")) {
-            assertNull(id, DemoPreviews.resourceFor(id, false))
-            assertNull(id, DemoPreviews.resourceFor(id, true))
+        val generated = mapOf(
+            "ar-cloud-anchor" to (R.drawable.preview_ar_cloud_anchor_light to R.drawable.preview_ar_cloud_anchor_dark),
+            "ar-geospatial-anchors" to (R.drawable.preview_ar_geospatial_anchors_light to R.drawable.preview_ar_geospatial_anchors_dark),
+            "ar-image-stabilization" to (R.drawable.preview_ar_image_stabilization_light to R.drawable.preview_ar_image_stabilization_dark),
+        )
+        generated.forEach { (id, pair) ->
+            assertEquals(id, pair.first, DemoPreviews.resourceFor(id, false))
+            assertEquals(id, pair.second, DemoPreviews.resourceFor(id, true))
         }
     }
 
     @Test
     fun `a cutout leaves its margin transparent on any card background`() {
-        val res = requireNotNull(DemoPreviews.resourceFor("ar-depth-of-field"))
+        val res = requireNotNull(DemoPreviews.resourceFor("custom-geometry"))
         runBlocking { DemoPreviews.bitmap(resources, res) }
         val observed = CopyOnWriteArrayList<Painter?>()
         composeRule.setContent {
             CompositionLocalProvider(LocalContext provides previewContext) {
-                val painter = ALL_DEMOS.first { it.id == "ar-depth-of-field" }.previewPainter()
+                val painter = ALL_DEMOS.first { it.id == "custom-geometry" }.previewPainter()
                 SideEffect { observed += painter }
             }
         }
@@ -252,8 +260,14 @@ class DemoPreviewsTest {
         val demo = ALL_DEMOS.first { it.id == "ar-rerun" }
         composeRule.setContent {
             CompositionLocalProvider(LocalContext provides previewContext) {
-                val painter = demo.previewPainter(dark = false)
-                SideEffect { observed += painter }
+                SceneViewDemoTheme(darkTheme = false) {
+                    val background = MaterialTheme.colorScheme.surfaceContainer
+                    val painter = demo.previewPainter(dark = false)
+                    SideEffect {
+                        previewBackground = background
+                        observed += painter
+                    }
+                }
             }
         }
         return observed

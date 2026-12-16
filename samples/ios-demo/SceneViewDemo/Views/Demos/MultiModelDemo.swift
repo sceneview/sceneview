@@ -144,7 +144,7 @@ struct MultiModelDemo: View {
         }
     }()
 
-    private let hasSketchfabKey: Bool = SketchfabConfig.apiKey != nil
+    private let hasSketchfabKey: Bool = SketchfabConfig.isAvailable
 
     /// A WHOLE-SCENE verdict over the four park slots: one stand-in makes the
     /// pill read "Built-in model" for the scene. This demo's header already

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_showcase">3D</string>
+    <string name="home_search">Rechercher des démos</string>
+    <string name="home_search_placeholder">Rechercher des démos</string>
+    <string name="home_search_close">Fermer la recherche</string>
+    <string name="home_whats_new">Nouveautés</string>
+    <string name="home_hero_open">Ouvrir</string>
+    <string name="home_featured_whats_new_title">Nouveau dans %1$s</string>
+    <string name="home_featured_whats_new_action">Voir les changements</string>
+    <plurals name="home_featured_whats_new_subtitle">
+        <item quantity="one">%1$d démo nouvelle ou mise à jour · voir laquelle</item>
+        <item quantity="other">%1$d démos nouvelles ou mises à jour · voir lesquelles</item>
+    </plurals>
+    <string name="home_section_featured">En vedette</string>
+    <string name="home_browse_title">Parcourir les modèles en ligne</string>
+    <string name="home_browse_subtitle">Découvrez les modèles des collections en ligne</string>
+    <string name="home_whats_new_title">Nouveautés</string>
+    <plurals name="home_whats_new_subtitle">
+        <item quantity="one">%1$d nouveau ou mis à jour depuis %2$s</item>
+        <item quantity="other">%1$d nouveau ou mis à jour depuis %2$s</item>
+    </plurals>
+    <string name="home_empty_query">Aucune démo ne correspond à \'%1$s\'</string>
+    <string name="home_clear">Effacer</string>
+    <string name="category_short_play">Jouer et ressentir</string>
+    <string name="category_short_view_3d">Modèles et caméras</string>
+    <string name="category_short_place_ar">Placer en AR</string>
+    <string name="category_short_dev_tools">Outils de développement</string>
+    <string name="category_short_create">Matériaux &amp; scènes</string>
+    <string name="category_short_understand">Scanner et comprendre</string>
+    <string name="home_samples">Démos</string>
+    <string name="home_scene_gesture_hint">Glisser pour tourner · Pincer pour zoomer</string>
+    <string name="home_scene_light">Lumière</string>
+</resources>

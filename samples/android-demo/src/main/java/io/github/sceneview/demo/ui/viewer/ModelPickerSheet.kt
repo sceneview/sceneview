@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
-import io.github.sceneview.demo.sketchfab.SketchfabConfig
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.home.outlineSubtle
 import io.github.sceneview.rememberEngine
@@ -109,8 +108,8 @@ data class CatalogueShelf(
 /**
  * The scenes the picker opens, besides a single model.
  *
- * Scenes require a Sketchfab key. Each card captures the streamed scene; bundled stand-ins
- * remain available only as runtime fallbacks when a keyed build cannot stream its models.
+ * Scenes stream through the Sketchfab proxy. Each card captures the streamed scene; bundled stand-ins
+ * remain available only as runtime fallbacks when the proxy cannot stream their models.
  *
  * #4039 also removed the Scene Gallery: one streamed model at a time on a black stage, not a
  * scene. Streamed single models are what "Surprise me" is for.
@@ -127,8 +126,7 @@ enum class ViewerScene(
     );
 
     companion object {
-        fun available(apiKey: String? = SketchfabConfig.apiKey): List<ViewerScene> =
-            if (apiKey == null) emptyList() else entries
+        fun available(): List<ViewerScene> = entries
     }
 }
 

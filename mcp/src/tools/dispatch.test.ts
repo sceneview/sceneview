@@ -72,6 +72,7 @@ describe("tools library — dispatchTool", () => {
     expect(result.content[0]?.text).toContain("Exact Version 4.68.0");
     expect(result.content[0]?.text).toContain('exact: "4.68.0"');
     expect(result.content[0]?.text).not.toContain("from:");
+    expect(result.content[0]?.text).toContain("SceneViewSwift 4.65.0");
   });
 
   it("opens both Apple setups with the end-of-life notice", async () => {
@@ -88,6 +89,18 @@ describe("tools library — dispatchTool", () => {
         .split("\n")
         .find((line) => line.startsWith(`| ${platform} |`));
       expect(row).toContain("| End of life at 4.68.0 | 4.68.0 |");
+    }
+  });
+
+  it("lists glTF support on all three Apple platforms", async () => {
+    const result = await dispatchTool("list_platforms", {});
+    for (const platform of ["iOS", "macOS", "visionOS"]) {
+      expect(result.structuredContent?.platforms).toContainEqual(
+        expect.objectContaining({
+          platform,
+          features: expect.arrayContaining(["USDZ and glTF/GLB models"]),
+        })
+      );
     }
   });
 
