@@ -11,6 +11,45 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 
+/** The incoming model and appearance, captured once for the lifetime of the AR demo. */
+internal data class PlacementHandoff(
+    val location: String,
+    val displayName: String?,
+    val materialVariant: String? = null,
+    val openedDisplayName: String? = null,
+    val openedSizeMeters: Float? = null,
+    val usesStandIn: Boolean = false,
+    val fitSizeMeters: Float? = null,
+) {
+    companion object {
+        val Saver: Saver<PlacementHandoff?, Any> = listSaver(
+            save = { handoff ->
+                if (handoff == null) emptyList() else listOf(
+                    handoff.location,
+                    handoff.displayName,
+                    handoff.materialVariant,
+                    handoff.openedDisplayName,
+                    handoff.openedSizeMeters,
+                    handoff.usesStandIn,
+                    handoff.fitSizeMeters,
+                )
+            },
+            // No handoff saves an empty list: restore it as "no handoff", never index into it.
+            restore = {
+                if (it.isEmpty()) null else PlacementHandoff(
+                    location = it[0] as String,
+                    displayName = it[1] as String?,
+                    materialVariant = it[2] as String?,
+                    openedDisplayName = it[3] as String?,
+                    openedSizeMeters = it[4] as Float?,
+                    usesStandIn = it.getOrNull(5) == true,
+                    fitSizeMeters = it.getOrNull(6) as Float?,
+                )
+            },
+        )
+    }
+}
+
 /**
  * The decision layer of the **one** AR placement flow
  * ([#3405](https://github.com/sceneview/sceneview/issues/3405)).
@@ -177,7 +216,7 @@ class PlaceModeMemory(
     visitedOtherMode: Boolean = false,
     surfacePhase: PlacementFlowPhase? = null,
 ) {
-    /** The picker row the Place demo had armed, `null` until it has been shown once. */
+    /** Explicit choice only. A null id lets each surface show its own default. */
     var modelId: String? by mutableStateOf(modelId)
 
     /** The surface the Place demo was on: the floor, or the wall (`?tab=wall`). */
@@ -218,6 +257,6 @@ class PlaceModeMemory(
 fun placeModeOpeningPhase(visitedOtherMode: Boolean): PlacementFlowPhase =
     if (visitedOtherMode) PlacementFlowPhase.PLACING else PlacementFlowPhase.CHOOSING
 
-/** The row the Place demo arms: a handoff first, then what it had before a mode switch. */
-fun placeModeArmedId(handoffId: String?, rememberedId: String?, defaultId: String): String =
-    handoffId ?: rememberedId ?: defaultId
+/** A viewer handoff takes precedence over a previous tile choice. */
+internal fun placeModeChoiceId(handoffId: String?, rememberedId: String?): String? =
+    handoffId ?: rememberedId

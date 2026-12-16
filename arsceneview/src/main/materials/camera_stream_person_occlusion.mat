@@ -218,8 +218,8 @@ fragment {
     // fragment can be" — what the PERSON mask has to write to win every depth test.
     const float kNdcNearPlane = 1.0;
 
-    // The exact inverse of the View's Filmic tone mapper and sRGB OETF: exact sRGB EOTF
-    // (#3338), curve inverted in the Rec.2020 space Filament grades in (#5219). See
+    // The exact inverse of Filmic + luminanceScaling(true) and sRGB OETF: exact sRGB EOTF
+    // (#3338), luminance inverse in Rec.2020 (#5219), avoiding orange AR shadow halos. See
     // camera_stream_flat.mat for the rationale; shared by all three camera materials.
     #include "../../../../sceneview/src/main/materials/include/view_tone_map_inverse.fs"
 
@@ -229,7 +229,7 @@ fragment {
         // OFF samples UV0 exactly as before EIS support, without a second Y flip.
         highp vec2 cameraUv = materialParams.imageStabilizationEnabled
                 ? variable_cameraUv.xy / variable_cameraUv.z : getUV0();
-        // The View is createARView's: Filmic.
+        // The View is createARView's: Filmic with luminanceScaling(true).
         vec3 camera = inverseViewTonemapSRGB(
                 texture(materialParams_cameraTexture, cameraUv).rgb, true);
         vec2 packed_depth = texture(materialParams_depthTexture, cameraUv).xy;

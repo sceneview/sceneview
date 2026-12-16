@@ -53,6 +53,8 @@ import io.github.sceneview.demo.demos.internal.of
 import io.github.sceneview.demo.demos.internal.parseArDebugLog
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.material.setTexture
+import io.github.sceneview.safeDestroyCamera
+import io.github.sceneview.safeDestroySkybox
 import io.github.sceneview.texture.ImageTexture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -321,9 +323,10 @@ internal fun warmUpReplay(engine: Engine, materialLoader: MaterialLoader) {
         nodes.forEach { scene.addEntity(it.entity) }
     }
     val cameraEntity = EntityManager.get().create()
+    val warmUpCamera = engine.createCamera(cameraEntity)
     val view = engine.createView().apply {
         this.scene = scene
-        camera = engine.createCamera(cameraEntity)
+        camera = warmUpCamera
         viewport = Viewport(0, 0, WARM_UP_SIZE, WARM_UP_SIZE)
         configureForDebug(colorGrading)
     }
@@ -336,12 +339,12 @@ internal fun warmUpReplay(engine: Engine, materialLoader: MaterialLoader) {
     engine.destroyRenderer(renderer)
     engine.destroySwapChain(swapChain)
     engine.destroyView(view)
-    engine.destroyCameraComponent(cameraEntity)
+    engine.safeDestroyCamera(warmUpCamera)
     EntityManager.get().destroy(cameraEntity)
     nodes.forEach { scene.remove(it.entity) }
     engine.destroyScene(scene)
     nodes.forEach { it.destroy() }
-    engine.destroySkybox(skybox)
+    engine.safeDestroySkybox(skybox)
     engine.destroyColorGrading(colorGrading)
     instances.forEach(materialLoader::destroyMaterialInstance)
     materialLoader.destroyMaterial(surfelMaterial)

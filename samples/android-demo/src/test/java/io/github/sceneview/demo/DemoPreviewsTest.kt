@@ -158,12 +158,12 @@ class DemoPreviewsTest {
 
     @Test
     fun `a shared model poster is reused across themes`() {
-        val res = requireNotNull(DemoPreviews.resourceFor("ar-depth-of-field"))
+        val res = requireNotNull(DemoPreviews.resourceFor("custom-geometry"))
         runBlocking { DemoPreviews.bitmap(resources, res) }
         val decodes = decodeThreads.size
         var dark by mutableStateOf(false)
         val observed = CopyOnWriteArrayList<Pair<Boolean, Painter?>>()
-        val demo = ALL_DEMOS.first { it.id == "ar-depth-of-field" }
+        val demo = ALL_DEMOS.first { it.id == "custom-geometry" }
         composeRule.setContent {
             CompositionLocalProvider(LocalContext provides previewContext) {
                 val painter = demo.previewPainter(dark = dark)
@@ -196,12 +196,12 @@ class DemoPreviewsTest {
     fun `theme variants keep the same subject and choose the matching resource`() {
         assertEquals(R.drawable.preview_ar_splat_room_light, DemoPreviews.resourceFor("ar-splat-room", false))
         assertEquals(R.drawable.preview_ar_splat_room_dark, DemoPreviews.resourceFor("ar-splat-room", true))
-        assertNull(DemoPreviews.resourceFor("ar-depth-occlusion", false))
-        assertNull(DemoPreviews.resourceFor("ar-depth-occlusion", true))
+        assertNull(DemoPreviews.resourceFor("point-and-ask", false))
+        assertNull(DemoPreviews.resourceFor("point-and-ask", true))
     }
 
     @Test
-    fun `set A cards use their supplied theme captures while blocked AR sessions stay missing`() {
+    fun `set A cards use their supplied theme captures while blocked AR sessions show generated cards`() {
         val captures = mapOf(
             "model-viewer" to (R.drawable.preview_model_viewer_light to R.drawable.preview_model_viewer_dark),
             "lighting" to (R.drawable.preview_lighting_light to R.drawable.preview_lighting_dark),
@@ -219,20 +219,25 @@ class DemoPreviewsTest {
             assertEquals(id, pair.second, DemoPreviews.resourceFor(id, true))
             assertFalse("$id is a scene capture", DemoPreviews.isCutout(id))
         }
-        for (id in listOf("ar-cloud-anchor", "ar-geospatial-anchors", "ar-image-stabilization")) {
-            assertNull(id, DemoPreviews.resourceFor(id, false))
-            assertNull(id, DemoPreviews.resourceFor(id, true))
+        val generated = mapOf(
+            "ar-cloud-anchor" to (R.drawable.preview_ar_cloud_anchor_light to R.drawable.preview_ar_cloud_anchor_dark),
+            "ar-geospatial-anchors" to (R.drawable.preview_ar_geospatial_anchors_light to R.drawable.preview_ar_geospatial_anchors_dark),
+            "ar-image-stabilization" to (R.drawable.preview_ar_image_stabilization_light to R.drawable.preview_ar_image_stabilization_dark),
+        )
+        generated.forEach { (id, pair) ->
+            assertEquals(id, pair.first, DemoPreviews.resourceFor(id, false))
+            assertEquals(id, pair.second, DemoPreviews.resourceFor(id, true))
         }
     }
 
     @Test
     fun `a cutout leaves its margin transparent on any card background`() {
-        val res = requireNotNull(DemoPreviews.resourceFor("ar-depth-of-field"))
+        val res = requireNotNull(DemoPreviews.resourceFor("custom-geometry"))
         runBlocking { DemoPreviews.bitmap(resources, res) }
         val observed = CopyOnWriteArrayList<Painter?>()
         composeRule.setContent {
             CompositionLocalProvider(LocalContext provides previewContext) {
-                val painter = ALL_DEMOS.first { it.id == "ar-depth-of-field" }.previewPainter()
+                val painter = ALL_DEMOS.first { it.id == "custom-geometry" }.previewPainter()
                 SideEffect { observed += painter }
             }
         }

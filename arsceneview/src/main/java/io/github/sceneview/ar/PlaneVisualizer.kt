@@ -16,6 +16,7 @@ import io.github.sceneview.ar.scene.PlaneRenderer
 import io.github.sceneview.ar.scene.planeMaterialPresetFor
 import io.github.sceneview.collision.Matrix
 import io.github.sceneview.collision.TransformProvider
+import io.github.sceneview.destroyRenderable
 import io.github.sceneview.isValid
 import io.github.sceneview.math.normalToTangent
 import io.github.sceneview.safeDestroyIndexBuffer
@@ -387,7 +388,7 @@ class PlaneVisualizer(
 
         val rm = engine.renderableManager
         if (builtPrimitiveCount != primitives.size) {
-            if (builtPrimitiveCount > 0) rm.destroy(entity)
+            if (builtPrimitiveCount > 0) engine.destroyRenderable(entity)
             val builder = RenderableManager.Builder(primitives.size)
                 .castShadows(false)
                 .receiveShadows(true)
@@ -441,7 +442,7 @@ class PlaneVisualizer(
         isDestroyed = true
         meshUploads.discardPending()
         removePlaneFromScene()
-        if (builtPrimitiveCount > 0) engine.renderableManager.destroy(entity)
+        if (builtPrimitiveCount > 0) engine.destroyRenderable(entity)
         engine.safeDestroyVertexBuffer(vertexBuffer)
         engine.safeDestroyIndexBuffer(indexBuffer)
         EntityManager.get().destroy(entity)
