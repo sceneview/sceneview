@@ -67,6 +67,7 @@
     <string name="ar_dock_models_caption">Modèles</string>
     <string name="ar_dock_reset_label">Réinitialiser l\'emplacement</string>
     <string name="ar_dock_reset_caption">Réinitialiser</string>
+    <string name="ar_dock_recenter_label">Recentrer le modèle devant vous</string>
     <string name="ar_status_scanning">Balayage des surfaces…</string>
     <string name="ar_permission_required_title">L’accès à la caméra est nécessaire pour l’AR</string>
     <string name="ar_permission_required_subtitle">Accordez l\'autorisation dans les paramètres système, puis revenez à cet onglet.</string>

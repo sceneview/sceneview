@@ -16,11 +16,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.IntSize
 import com.google.android.filament.Engine
 import com.google.android.filament.MaterialInstance
 import com.google.ar.core.Anchor
 import com.google.ar.core.AugmentedFace
 import com.google.ar.core.Camera
+import com.google.ar.core.Config.InstantPlacementMode
 import com.google.ar.core.Earth
 import com.google.ar.core.Frame
 import com.google.ar.core.GeospatialPose
@@ -532,7 +534,7 @@ class ARSessionDependenciesTest {
     }
 
     @Test
-    fun `an off-polygon drag before refinement settles only on a plane under the moved object`() =
+    fun `an off-polygon drag before refinement probes under the moved object`() =
         dragBeforeRefinement(interrupted = false)
 
     @Test
@@ -589,7 +591,8 @@ class ARSessionDependenciesTest {
         val plane = nativeObject(Plane::class.java, session)
         val resolved = nativeObject(Anchor::class.java, session)
         trackableAnchors[plane] = resolved
-        result.resolveEstimate(session, state, 916L) { pose ->
+        result.resolveEstimate(session, state, 999L) { error("Plane probe too early") }
+        result.resolveEstimate(session, state, 1_000L) { pose ->
             assertSame(target, pose)
             AutoPlacementCandidate(plane, Pose.makeTranslation(pose.tx(), -0.7f, pose.tz()), null)
         }
@@ -600,6 +603,47 @@ class ARSessionDependenciesTest {
         assertFalse(state.isEstimated)
         assertEquals(1, state.placementsCreated)
         assertEquals(listOf(held, moved), detached)
+    }
+
+    @Test
+    fun `recenter misses the central ray and uses floor height without jumping to the plane centre`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val frame = frame(session, 0L)
+        val planes = listOf(nativeObject(Plane::class.java, session))
+        val viewport = IntSize(640, 480)
+        val target = checkNotNull(floorCandidate(frame, planes, viewport, InstantPlacementMode.LOCAL_Y_UP))
+        assertNull(target.planeOrNull)
+        assertEquals(0f, target.pose.tx(), 1e-5f)
+        assertEquals(-1f, target.pose.ty(), 1e-5f)
+        assertNull(floorCandidate(frame, planes, viewport, InstantPlacementMode.DISABLED))
+    }
+
+    @Test
+    fun `an unresolved estimate keeps its world anchor and stops probing after five seconds`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val point = sessionObject(InstantPlacementPoint::class.java, session)
+        val held = nativeObject(Anchor::class.java, session)
+        worldAnchors.addLast(held)
+        val result = checkNotNull(AutoPlacementCandidate(point, Pose.IDENTITY, null).createAnchor(session))
+        val state = AutoPlacementState().apply { onPlacementAnchor(PlacementSource.ESTIMATED, settled = false) }
+        var probes = 0
+        for (now in 0L until 5_000L step 10L) {
+            result.resolveEstimate(session, state, now) { probes++; null }
+            assertFalse(state.isSettled)
+        }
+        assertEquals(50, probes)
+        result.resolveEstimate(session, state, 5_000L) { error("Refinement deadline reached") }
+        assertTrue(state.isEstimated)
+        assertTrue(state.isSettled)
+        assertNull(result.pendingPoint)
+        instantMethod = InstantPlacementPoint.TrackingMethod.FULL_TRACKING
+        result.resolveEstimate(session, state, 5_100L) { error("Already settled") }
+        assertSame(held, result.anchor)
+        assertTrue(detached.isEmpty())
+        result.releaseAnchor()
+        assertEquals(listOf(held), detached)
     }
 
     @Test
@@ -1071,6 +1115,8 @@ class ARSessionDependenciesTest {
         @RealObject private lateinit var real: Frame
         @Implementation protected fun getTimestamp(): Long = open(real) { timestamps.getValue(real) }
         @Implementation protected fun getCamera(): Camera = open(real) { cameras.getValue(real) }
+        @Suppress("UNUSED_PARAMETER")
+        @Implementation protected fun hitTest(x: Float, y: Float): List<HitResult> = open(real) { emptyList() }
         @Implementation protected fun getUpdatedAnchors(): Collection<Anchor> = open(real) { updatedAnchors }
         @Suppress("UNUSED_PARAMETER")
         @Implementation protected fun <T> getUpdatedTrackables(type: Class<T>): Collection<T> =
@@ -1119,6 +1165,8 @@ class ARSessionDependenciesTest {
         @RealObject private lateinit var real: Plane
         @Suppress("UNUSED_PARAMETER")
         @Implementation protected fun isPoseInPolygon(pose: Pose): Boolean = open(real) { true }
+        @Implementation protected fun getType(): Plane.Type = open(real) { Plane.Type.HORIZONTAL_UPWARD_FACING }
+        @Implementation protected fun getCenterPose(): Pose = open(real) { Pose.makeTranslation(0.5f, -1f, -1f) }
         @Implementation protected fun getSubsumedBy(): Plane? = open(real) { null }
     }
 

@@ -201,18 +201,62 @@ class AutoPlacementFallbackTest {
     }
 
     @Test
-    fun `no instant point is not an anchor failure`() {
+    fun `missing instant points retry every 100 ms without exponential backoff`() {
+        state.requestPlacement()
+        frame(0L)
+        for (now in listOf(600L, 700L)) {
+            frame(now) { PlacementAttempt.UNAVAILABLE }
+            assertEquals(FrameEffect.NONE, frame(now + 99L))
+        }
+        assertEquals(FrameEffect.PLACE, frame(800L))
+        assertEquals(List(3) { PlacementSource.ESTIMATED }, attempts)
+    }
+
+    @Test
+    fun `an unavailable instant point never delays a detected plane`() {
         state.requestPlacement()
         frame(0L)
         frame(600L) { PlacementAttempt.UNAVAILABLE }
-        assertEquals(FrameEffect.PLACE, frame(616L))
-        assertEquals(listOf(PlacementSource.ESTIMATED, PlacementSource.ESTIMATED), attempts)
+        assertEquals(FrameEffect.PLACE, frame(616L, surface = true))
+        assertEquals(listOf(PlacementSource.ESTIMATED, PlacementSource.SURFACE), attempts)
+    }
+
+    @Test
+    fun `a queued recenter expires during a long gesture`() {
+        var failures = 0
+        val request = RecenterRequest(PlacementSurface.SURFACE) { failures++ }
+        request.onCameraTracking(true)
+        assertTrue(request.request(100L))
+        request.onFrame(2_099L, ready = false) { error("Gesture still active") }
+        assertEquals(0, failures)
+        request.onFrame(2_100L, ready = false) { error("Expired request") }
+        request.onFrame(2_101L, ready = true) { error("Stale move after release") }
+        assertEquals(1, failures)
+    }
+
+    @Test
+    fun `recenter signals failure once after the last attempt and accepts a fresh request`() {
+        var failures = 0
+        val request = RecenterRequest(PlacementSurface.SURFACE) { failures++ }
+        request.onCameraTracking(true)
+        assertTrue(request.request(0L))
+        for (now in listOf(0L, 100L, 300L, 700L, 1_500L)) {
+            assertEquals(0, failures)
+            request.onFrame(now, ready = true) { false }
+        }
+        assertEquals(1, failures)
+        request.onFrame(2_000L, ready = true) { error("Retries exhausted") }
+        assertTrue(request.request(2_001L))
+        var moved = false
+        request.onFrame(2_001L, ready = true) { moved = true; true }
+        assertTrue(moved)
+        assertEquals(1, failures)
     }
 
     @Test
     fun `recenter needs a placement and a tracked camera`() {
-        val request = RecenterRequest(PlacementSurface.SURFACE)
-        state.recenterAction = request::request
+        val request = RecenterRequest(PlacementSurface.SURFACE) { error("Unexpected failure") }
+        state.recenterAction = { request.request(0L) }
         request.onCameraTracking(true)
         assertFalse(state.recenter())
         state.requestPlacement()
@@ -229,9 +273,9 @@ class AutoPlacementFallbackTest {
 
     @Test
     fun `recenter refuses a placed wall even with a tracked camera`() {
-        val request = RecenterRequest(PlacementSurface.WALL)
+        val request = RecenterRequest(PlacementSurface.WALL) { error("Unexpected failure") }
         request.onCameraTracking(true)
-        state.recenterAction = request::request
+        state.recenterAction = { request.request(0L) }
         state.requestPlacement()
         frame(0L, surface = true, estimated = false)
         assertTrue(state.hasPlacement)
@@ -240,9 +284,9 @@ class AutoPlacementFallbackTest {
 
     @Test
     fun `recenter waits for the gesture to end and retries a refused anchor`() {
-        val request = RecenterRequest(PlacementSurface.SURFACE)
+        val request = RecenterRequest(PlacementSurface.SURFACE) { error("Unexpected failure") }
         request.onCameraTracking(true)
-        state.recenterAction = request::request
+        state.recenterAction = { request.request(0L) }
         state.requestPlacement()
         frame(0L, surface = true)
         assertTrue(state.beginAdjustment())

@@ -30,7 +30,7 @@ import io.github.sceneview.haptic.rememberHapticFeedback
  * | [ARHapticEvent.Selected] | the standing object is tapped or grabbed |
  * | [ARHapticEvent.ScaleSnapped] | a pinch enters the 100 % detent (with the model's elastic rebound) |
  * | [ARHapticEvent.LimitReached] | a pinch reaches 25 % or 400 % |
- * | [ARHapticEvent.InvalidMove] | a drag leaves the supported surface |
+ * | [ARHapticEvent.InvalidMove] | a drag leaves the supported surface or a queued Recenter fails |
  * | [ARHapticEvent.TrackingLost] | tracking is lost, once it had been established |
  * | [ARHapticEvent.Recovered] | the placement is found again |
  * | [ARHapticEvent.HelpNeeded] | the no-surface or recovery-failed card appears |

@@ -55,7 +55,7 @@ private fun legacyInferredTrackingCallback(
 }
 
 @Composable
-private fun legacyPositionalCallbacksWithNamedContent(
+private fun legacyAllPositionalCallbacksAndContent(
     engine: Engine,
     models: ModelLoader,
     materials: MaterialLoader,
@@ -67,7 +67,7 @@ private fun legacyPositionalCallbacksWithNamedContent(
 ) {
     AutoPlacementScene(
         true, Modifier, state, PlacementSurface.SURFACE, engine, models, materials,
-        true, true, PaddingValues(0.dp), null, null, tracking, failed, placed, content = content,
+        true, true, PaddingValues(0.dp), null, null, tracking, failed, placed, content,
     )
 }
 
@@ -107,7 +107,7 @@ private fun permissionObserverAfterLegacyPositionalCallbacks(
 }
 
 @Composable
-private fun permissionObserverWithPositionalCallbacksAndNamedContent(
+private fun permissionObserverWithAllPositionalCallbacksAndContent(
     engine: Engine,
     models: ModelLoader,
     materials: MaterialLoader,
@@ -120,7 +120,7 @@ private fun permissionObserverWithPositionalCallbacksAndNamedContent(
 ) {
     AutoPlacementScene(
         true, Modifier, state, PlacementSurface.SURFACE, engine, models, materials,
-        true, true, PaddingValues(0.dp), null, null, tracking, failed, placed, permission, content = content,
+        true, true, PaddingValues(0.dp), null, null, tracking, failed, placed, permission, content,
     )
 }
 

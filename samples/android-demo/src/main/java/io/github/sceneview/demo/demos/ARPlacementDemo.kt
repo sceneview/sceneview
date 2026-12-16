@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Category
+import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,7 +45,6 @@ import io.github.sceneview.demo.common.placement.placementBackAction
 import io.github.sceneview.demo.common.placement.rememberPlacementFlowState
 import io.github.sceneview.demo.common.placement.rememberPlacementPickerState
 import io.github.sceneview.demo.common.placement.placementRow
-import io.github.sceneview.demo.recenterDockItem
 import io.github.sceneview.demo.sketchfab.AssetSourceProbe
 import io.github.sceneview.demo.sketchfab.SampleAssets
 import io.github.sceneview.demo.sketchfab.SketchfabAssetResolver
@@ -402,7 +402,13 @@ internal fun ARPlacementScaffold(
                 onClick = onReset,
                 enabled = hasPlacement,
             ) else null,
-            if (hasPlacement) recenterDockItem(onRecenter).copy(enabled = canRecenter) else null,
+            if (hasPlacement) DockItem(
+                icon = Icons.Filled.CenterFocusStrong,
+                label = stringResource(R.string.ar_dock_recenter_label),
+                caption = stringResource(R.string.demo_recenter),
+                onClick = onRecenter,
+                enabled = canRecenter,
+            ) else null,
         ),
         scene = scene,
     )

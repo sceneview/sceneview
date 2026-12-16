@@ -1,5 +1,5 @@
 <!-- category: Added -->
-- **AR: apps can opt into dragging a floor placement beyond the detected plane.** Set `state.allowsOffPolygonFloorDrag = true` on your `AutoPlacementState` to keep sliding at the object's height up to 5 m away. Also set `state.showsContactShadow = true` for a soft shadow beyond the polygon. By default, drags on detected horizontal planes stay inside polygons within 3 m. An estimated floor has no polygon and allows dragging up to 5 m away. The flag leaves initial placement and wall dragging unchanged.
+- **AR: apps can opt into dragging a floor placement beyond the detected plane.** Set `state.allowsOffPolygonFloorDrag = true` on your `AutoPlacementState` to keep sliding at the object's height up to 5 m away. Also set `state.showsContactShadow = true` for a soft shadow beyond the polygon. By default, floor drags stay inside detected polygons within 3 m. The flag leaves initial placement and wall dragging unchanged.
 - **AR: `AutoPlacementScene` accepts session hooks and viewport controls.** Use `cameraStream`, `surfaceType`, `isOpaque`, `sessionConfiguration`, `onSessionCreated`, `onSessionResumed`, `onSessionPaused`, `onSessionUpdated`, `onSessionFailure` and `lifecycle` as in `ARSceneView`. The `sceneContent` slot can show nodes such as a resolved cloud anchor before placement.
 
 <!-- category: Changed -->
