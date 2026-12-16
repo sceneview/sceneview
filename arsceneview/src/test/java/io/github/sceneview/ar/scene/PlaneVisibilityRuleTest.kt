@@ -89,7 +89,8 @@ class PlaneVisibilityRuleTest {
         assertEquals("exactly one arPlaneRenderer.isEnabled write in ARSceneView.kt", 1, writes.size)
         assertTrue(
             "the one write goes through resolvePlaneVisibility",
-            source.contains("arPlaneRenderer.isEnabled = resolvePlaneVisibility(planeRenderer, sceneUnderstanding)"),
+            source.contains("val planesVisible = resolvePlaneVisibility(planeRenderer, sceneUnderstanding)") &&
+                source.contains("arPlaneRenderer.isEnabled = planesVisible"),
         )
     }
 }

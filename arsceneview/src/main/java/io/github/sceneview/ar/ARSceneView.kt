@@ -86,6 +86,7 @@ import io.github.sceneview.utils.SurfaceMirrorer
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.applyRenderQuality
+import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.configure
 import io.github.sceneview.ar.arcore.isTracking
 import io.github.sceneview.ar.arcore.readUnlessClosed
@@ -345,9 +346,34 @@ internal fun resolvePlaneDepthMode(
     Config.DepthMode.DISABLED
 }
 
-/** A plane-only toggle can reconfigure depth only when the app uses the implicit default. */
-internal fun planeDepthConfigurationKey(depthMode: Config.DepthMode?, planeDepthOcclusion: Boolean) =
-    depthMode to (depthMode == null && planeDepthOcclusion)
+/**
+ * ARCore exposes the resulting mode, but cannot distinguish a callback writing the default
+ * from one leaving it untouched. Give callbacks the pre-plane-depth baseline (DISABLED).
+ * This preserves both explicit opt-outs and callback-only model occlusion, and avoids
+ * replaying arbitrary app setup on every drag.
+ */
+internal data class PlaneDepthRequest(
+    val mode: Config.DepthMode?,
+    val planeOnly: Boolean,
+    val callbackOwnsDepth: Boolean,
+) {
+    inline fun resolve(supportsAutomatic: () -> Boolean) = resolvePlaneDepthMode(
+        requestedDepthMode = mode,
+        automaticDepthSupported = planeOnly && supportsAutomatic(),
+        planeDepthOcclusion = planeOnly,
+    )
+}
+
+internal fun planeDepthConfigurationKey(
+    depthMode: Config.DepthMode?,
+    planeDepthOcclusion: Boolean,
+    planesVisible: Boolean = true,
+    hasSessionConfiguration: Boolean = false,
+) = PlaneDepthRequest(
+    mode = depthMode,
+    planeOnly = depthMode == null && !hasSessionConfiguration && planesVisible && planeDepthOcclusion,
+    callbackOwnsDepth = depthMode == null && hasSessionConfiguration,
+)
 
 /**
  * An ARCore session declared as Compose UI.
@@ -421,11 +447,11 @@ internal fun planeDepthConfigurationKey(depthMode: Config.DepthMode?, planeDepth
  *                                 for the active camera (`session.cameraConfig.cameraId`).
  * @param planeFindingMode         Typed [Config.PlaneFindingMode] (#1766). Default
  *                                 `HORIZONTAL_AND_VERTICAL`.
- * @param depthMode                Typed [Config.DepthMode] (#1766). `null` lets plane marks
- *                                 request `AUTOMATIC` depth when [planeDepthOcclusion] is true
- *                                 and the device supports it. Any explicit mode, including
- *                                 `DISABLED`, wins. Depth processing uses additional compute
- *                                 and battery. Support-gated.
+ * @param depthMode                With no mode or [sessionConfiguration], visible plane marks
+ *                                 request supported `AUTOMATIC` depth when [planeDepthOcclusion]
+ *                                 is true. This adds compute and battery cost and can add
+ *                                 `DepthPoint` hits to [Frame.hitTest]. Model occlusion needs
+ *                                 an explicit depth mode plus the camera occlusion flag.
  * @param instantPlacementMode     Typed [Config.InstantPlacementMode] (#1766). Default `DISABLED`.
  * @param geospatialMode           Typed [Config.GeospatialMode] (#1766). Default `DISABLED`.
  *                                 Requires ARCore Cloud API key + `ACCESS_FINE_LOCATION`.
@@ -674,12 +700,15 @@ fun ARSceneView(
      */
     planeFindingMode: Config.PlaneFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
     /**
-     * ARCore [Config.DepthMode] — enables motion-stereo depth so [Frame.acquireDepthImage16Bits],
-     * `Frame.hitTestDepth`, [io.github.sceneview.ar.node.DepthMeshNode] and ARCameraStream
-     * occlusion all see real-world depth. `null` (default) requests [Config.DepthMode.AUTOMATIC]
-     * only when [planeDepthOcclusion] is true and the device supports it, so real objects hide
-     * plane marks out of the box. Depth processing uses additional compute and battery. Pass any
-     * mode explicitly, including [Config.DepthMode.DISABLED], to keep that exact request.
+     * With no typed mode or [sessionConfiguration], SceneView requests [Config.DepthMode.AUTOMATIC]
+     * only while [planeRenderer], the grouped plane visibility flag and [planeDepthOcclusion]
+     * allow marks. This implicit depth feeds the plane material alone. ARCore depth is session-wide,
+     * so [Frame.hitTest] can include `DepthPoint` hits. Filter for `Plane` or pass
+     * [Config.DepthMode.DISABLED] to avoid depth processing and its battery cost.
+     *
+     * A [sessionConfiguration] callback receives the typed mode or `DISABLED` and owns the final
+     * choice. To occlude models, explicitly enable depth here or in the callback and enable
+     * [ARCameraStream.isDepthOcclusionEnabled] directly or via [SceneUnderstanding.occlusion].
      * Support-gated — if the device does not support the requested mode, [ARSession.configure]
      * silently downgrades to `DISABLED`. Pair with [Config.GeospatialMode.ENABLED] +
      * [Config.StreetscapeGeometryMode.ENABLED] to unlock ARCore 1.54's Geospatial Depth (~65 m,
@@ -1054,13 +1083,10 @@ fun ARSceneView(
      */
     onCameraPermissionStateChanged: ((state: ARCameraPermissionState?) -> Unit)? = null,
     /**
-     * Depth-occlude plane marks. Defaults to true and, when [depthMode] is `null`, requests
-     * [Config.DepthMode.AUTOMATIC] on supported devices. `false` opts out and leaves depth
-     * disabled when the app did not request a mode. Explicit [depthMode] and
-     * [sessionConfiguration] choices still win, and this never changes
-     * [ARCameraStream.isDepthOcclusionEnabled] for app models. Depth processing uses additional
-     * compute and battery. Unsupported/disabled depth and frames before the first depth image
-     * draw marks normally.
+     * Hide marks behind real objects when depth is available. Defaults to true.
+     * With no [depthMode] or [sessionConfiguration], this follows effective plane visibility.
+     * Turning it off leaves explicit depth and model occlusion alone. Marks draw normally
+     * without a depth image.
      */
     planeDepthOcclusion: Boolean = true,
     /**
@@ -1113,12 +1139,15 @@ fun ARSceneView(
     val sessionConfigurationRef = remember { AtomicReference(sessionConfiguration) }
     val sessionCameraConfigRef = remember { AtomicReference(sessionCameraConfig) }
     val flashModeRef = remember { AtomicReference(flashMode) }
-    val planeDepthOcclusionRef = remember { AtomicBoolean(planeDepthOcclusion) }
+    val planesVisible = resolvePlaneVisibility(planeRenderer, sceneUnderstanding)
+    val depthRequest = planeDepthConfigurationKey(
+        depthMode, planeDepthOcclusion, planesVisible, sessionConfiguration != null,
+    )
+    val depthRequestRef = remember { AtomicReference(depthRequest) }
 
     // Typed Config.*Mode params (#1766) — applied BEFORE sessionConfiguration so the callback
     // still wins. Held in AtomicReferences for the same reactive update pattern as flashMode.
     val planeFindingModeRef = remember { AtomicReference(planeFindingMode) }
-    val depthModeRef = remember { AtomicReference(depthMode) }
     val instantPlacementModeRef = remember { AtomicReference(instantPlacementMode) }
     val geospatialModeRef = remember { AtomicReference(geospatialMode) }
     val streetscapeGeometryModeRef = remember { AtomicReference(streetscapeGeometryMode) }
@@ -1142,9 +1171,8 @@ fun ARSceneView(
         sessionConfigurationRef.set(sessionConfiguration)
         sessionCameraConfigRef.set(sessionCameraConfig)
         flashModeRef.set(flashMode)
-        planeDepthOcclusionRef.set(planeDepthOcclusion)
+        depthRequestRef.set(depthRequest)
         planeFindingModeRef.set(planeFindingMode)
-        depthModeRef.set(depthMode)
         instantPlacementModeRef.set(instantPlacementMode)
         geospatialModeRef.set(geospatialMode)
         streetscapeGeometryModeRef.set(streetscapeGeometryMode)
@@ -1328,7 +1356,8 @@ fun ARSceneView(
                 // callback runs, so a callback-driven override is captured (#2122 / #2096 gap 1).
                 // Initialise from the typed param; the configure lambda overwrites this after the
                 // callback executes.
-                var effectiveRequestedDepthMode: Config.DepthMode? = depthModeRef.get()
+                val request = depthRequestRef.get()
+                var effectiveRequestedDepthMode: Config.DepthMode? = request.mode
                 session.configure { config ->
                     // Apply the typed `*Mode` params (#1766) BEFORE the user callback so the
                     // callback still wins. Each param defaults to ARCore's recommended value
@@ -1349,17 +1378,9 @@ fun ARSceneView(
                     config.flashMode = flashModeRef.get() ?: Config.FlashMode.OFF
                     config.planeFindingMode = planeFindingModeRef.get()
                         ?: Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
-                    // An omitted mode enables plane-only depth by default when ARCore supports
-                    // it. Explicit typed modes remain untouched, and the callback below still
-                    // wins (including an explicit DISABLED). Final support-gating stays
-                    // centralised inside ArSession.configure.
-                    config.depthMode = resolvePlaneDepthMode(
-                        requestedDepthMode = effectiveRequestedDepthMode,
-                        automaticDepthSupported = session.isDepthModeSupported(
-                            Config.DepthMode.AUTOMATIC
-                        ),
-                        planeDepthOcclusion = planeDepthOcclusionRef.get(),
-                    )
+                    config.depthMode = request.resolve {
+                        session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
+                    }
                     config.instantPlacementMode = instantPlacementModeRef.get()
                         ?: Config.InstantPlacementMode.DISABLED
                     config.geospatialMode = geospatialModeRef.get() ?: Config.GeospatialMode.DISABLED
@@ -1379,6 +1400,7 @@ fun ARSceneView(
                         it != Config.DepthMode.DISABLED
                     }
                 }
+                (session as? ARSession)?.planeOnlyDepth = request.planeOnly
                 // Surface any silent support-gated downgrade (#2096). The session has just been
                 // configured: diff the requested camera config / depth mode against what ARCore
                 // actually applied and notify the consumer once per downgrade. Runs on the same
@@ -1544,24 +1566,21 @@ fun ARSceneView(
             session.configure { config -> config.planeFindingMode = planeFindingMode }
         }
     }
-    val depthConfigurationKey = planeDepthConfigurationKey(depthMode, planeDepthOcclusion)
-    val depthModeGate = remember { ChangeGate(depthConfigurationKey) }
-    LaunchedEffect(depthConfigurationKey) {
-        if (!depthModeGate.shouldApply(depthConfigurationKey)) return@LaunchedEffect
+    val depthModeGate = remember { ChangeGate(depthRequest) }
+    LaunchedEffect(depthRequest) {
+        if (!depthModeGate.shouldApply(depthRequest)) return@LaunchedEffect
         val session = arCore.session ?: return@LaunchedEffect
-        val resolvedDepthMode = resolvePlaneDepthMode(
-            requestedDepthMode = depthMode,
-            automaticDepthSupported = session.isDepthModeSupported(Config.DepthMode.AUTOMATIC),
-            planeDepthOcclusion = planeDepthOcclusion,
-        )
-        if (session.config.depthMode != resolvedDepthMode) {
+        val resolvedDepthMode = depthRequest.resolve {
+            session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
+        }
+        if (depthRequest.callbackOwnsDepth || session.config.depthMode != resolvedDepthMode) {
             session.configure { config ->
                 config.depthMode = resolvedDepthMode
-                // With no typed request, replay the escape hatch after the adaptive default so
-                // callback-driven modes — especially an explicit DISABLED — keep precedence.
-                if (depthMode == null) sessionConfigurationRef.get()?.invoke(session, config)
+                if (depthRequest.callbackOwnsDepth) sessionConfigurationRef.get()?.invoke(session, config)
             }
         }
+        // Switching implicit ↔ explicit AUTOMATIC changes who can use the same depth image.
+        session.planeOnlyDepth = depthRequest.planeOnly
     }
     val instantPlacementModeGate = remember { ChangeGate(instantPlacementMode) }
     LaunchedEffect(instantPlacementMode) {
@@ -1774,7 +1793,7 @@ fun ARSceneView(
     // every plane renderable twice per recomposition when they disagreed.
     val planeShadows = LocalPlaneShadowReceiver.current
     SideEffect {
-        arPlaneRenderer.isEnabled = resolvePlaneVisibility(planeRenderer, sceneUnderstanding)
+        arPlaneRenderer.isEnabled = planesVisible
         arPlaneRenderer.isShadowReceiver = planeShadows
         arPlaneRenderer.isDepthOcclusionEnabled = planeDepthOcclusion
     }
@@ -2821,9 +2840,9 @@ private fun ARScenePreview(modifier: Modifier) {
 /**
  * @deprecated Use [ARSceneView] instead. This function is a direct alias provided for backward
  * compatibility with code written against earlier SceneView versions. It shares ARSceneView's
- * adaptive plane-depth default: supported devices use `AUTOMATIC` unless
- * [planeDepthOcclusion] is false or [sessionConfiguration] selects another mode, including
- * `DISABLED`; enabling depth adds compute and battery cost.
+ * adaptive plane-depth default. With no [sessionConfiguration], supported devices request
+ * `AUTOMATIC` while [planeRenderer] and [planeDepthOcclusion] are enabled. A callback starts
+ * with `DISABLED` and can opt into depth explicitly.
  */
 @Deprecated("Use ARSceneView instead", ReplaceWith("ARSceneView(modifier = modifier, surfaceType = surfaceType, engine = engine, modelLoader = modelLoader, materialLoader = materialLoader, environmentLoader = environmentLoader, sessionFeatures = sessionFeatures, playbackDataset = playbackDataset, sessionCameraConfig = sessionCameraConfig, flashMode = flashMode, sessionConfiguration = sessionConfiguration, planeRenderer = planeRenderer, cameraStream = cameraStream, view = view, isOpaque = isOpaque, renderer = renderer, scene = scene, environment = environment, mainLightNode = mainLightNode, fillLightNode = fillLightNode, cameraNode = cameraNode, cameraExposure = cameraExposure, collisionSystem = collisionSystem, viewNodeWindowManager = viewNodeWindowManager, onSessionCreated = onSessionCreated, onSessionResumed = onSessionResumed, onSessionPaused = onSessionPaused, onSessionFailed = onSessionFailed, onPlaybackFailed = onPlaybackFailed, onSessionUpdated = onSessionUpdated, onTrackingFailureChanged = onTrackingFailureChanged, onGestureListener = onGestureListener, onTouchEvent = onTouchEvent, permissionHandler = permissionHandler, lifecycle = lifecycle, planeDepthOcclusion = planeDepthOcclusion, content = content)"))
 @Suppress("DEPRECATION")

@@ -29,6 +29,7 @@ import com.google.ar.core.Frame
 import com.google.ar.core.HitResult
 import com.google.ar.core.InstantPlacementPoint
 import com.google.ar.core.Plane
+import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
@@ -111,7 +112,9 @@ import java.io.File
  *                              [Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL].
  * @param instantPlacement      Enable the instant-placement fallback so taps land before a plane
  *                              has converged. Default `true` (Sceneform `ArFragment` parity).
- * @param showReticle           Show the built-in center-screen placement reticle. Default `true`.
+ * @param showReticle           Show the center-screen reticle while tracking (default `true`).
+ *                              It hides within 15 cm of a visible AnchorNode and returns when
+ *                              aimed elsewhere. Custom content can be offset from its anchor.
  * @param reticleStyle          Reticle geometry — a [PlacementReticleStyle.RING] (the modern
  *                              consumer-AR default) or the legacy [PlacementReticleStyle.DISC].
  * @param reticleColor          Reticle tint. Defaults to [RETICLE_TINT], the achromatic
@@ -122,8 +125,8 @@ import java.io.File
  * @param fadePlaneOnFirstPlacement Hide the plane-detection grid once the first model is placed,
  *                              so the surface stops being highlighted after it has served its
  *                              discovery purpose. Default `true`. Set `false` to keep the grid
- *                              visible for the whole session. This also keeps the dedicated
- *                              shadow catchers off, even with [groundShadows] enabled.
+ *                              visible for the whole session. Dragging restores the grid
+ *                              temporarily. Neither setting changes [groundShadows].
  * @param coaching              Overlay the [ARCoachingOverlay] onboarding card (animated
  *                              scan, tracking reasons, "Surface found") while the user is
  *                              finding a surface. Default `false` — opt in for a guided first run.
@@ -133,15 +136,15 @@ import java.io.File
  *                              [AutoPlacementScene] (it used to be `false`); pass
  *                              `false` to opt out. Needs a
  *                              shadow-casting light — `ARSceneView`'s default HDR light
- *                              estimation provides one. Catchers attach when the grid is
- *                              disabled or starts fading after placement. They detach while
- *                              dragging brings the grid back. The marks themselves receive
- *                              no shadows. See [shouldCatchGroundShadows].
+ *                              estimation provides one. Each catcher stays attached during
+ *                              dragging and with a permanent grid. The marks receive no shadows.
  * @param playbackDataset       Optional recorded ARCore MP4 dataset to replay instead of the live
  *                              camera feed. Forwarded verbatim to [ARSceneView]. Default `null`
  *                              (live camera).
  * @param sessionConfiguration  Escape-hatch ARCore [Config] callback, forwarded verbatim to
- *                              [ARSceneView]. Runs after the typed params above.
+ *                              [ARSceneView]. With no callback, visible marks request supported
+ *                              depth. A callback starts with depth disabled. Set `config.depthMode`
+ *                              explicitly in it to keep depth available for the marks.
  * @param surfaceMirrorer       Mirrors every rendered frame — camera feed and virtual content —
  *                              for recording with a [SceneRecorder] from [rememberSceneRecorder].
  *                              Default `null`; costs nothing until recording starts.
@@ -220,12 +223,10 @@ fun PlacementScene(
     // enumerate detected planes for ground-shadow catchers.
     var session by remember { mutableStateOf<com.google.ar.core.Session?>(null) }
 
-    // Dragging temporarily swaps the dedicated shadow catchers for discovery marks.
+    // The grid can return during a drag without interrupting the shadow underneath.
     val placedCount by remember { derivedStateOf { controller.count } }
     val showPlaneRenderer =
         shouldRenderPlaneGrid(planeRenderer, fadePlaneOnFirstPlacement, placedCount, isDragging)
-    val spawnShadowCatchers =
-        shouldCatchGroundShadows(groundShadows, planeRenderer, fadePlaneOnFirstPlacement, placedCount, isDragging)
 
     Box(modifier = modifier.fillMaxSize()) {
         ARSceneView(
@@ -298,11 +299,13 @@ fun PlacementScene(
             // Purely visual: the tap handler above runs its own hit-test at the tap coordinates,
             // so placement is not centre-only.
             if (shouldShowReticle(
-                    showReticle = showReticle && placedCount == 0,
+                    showReticle = showReticle,
                     viewportMeasured = viewportSize != IntSize.Zero,
                     cameraTracking = isTracking,
                 )
             ) {
+                // Keep hit testing while the visual is hidden so aiming away restores it.
+                var nearPlacement by remember { mutableStateOf(false) }
                 val centreX = viewportSize.width / 2f
                 val centreY = viewportSize.height / 2f
                 // PlacementReticle adds Depth-Lab orientation smoothing over HitResultNode and
@@ -313,23 +316,26 @@ fun PlacementScene(
                     xPx = centreX,
                     yPx = centreY,
                     onHitResultChanged = { hit ->
+                        nearPlacement = placedCount > 0 && hit != null && hasAnchorNear(hit.hitPose)
                         reticlePhase = reticlePhaseFor(
                             hasHit = hit != null,
                             lockedOnPlane = isPlaneLockHit(hit),
                         )
                     },
                 ) {
-                    PlacementReticleVisual(
-                        materialLoader = materialLoader,
-                        phase = reticlePhase,
-                        tint = reticleColor,
-                        style = reticleStyle,
-                    )
+                    if (!nearPlacement || placedCount == 0) {
+                        PlacementReticleVisual(
+                            materialLoader = materialLoader,
+                            phase = reticlePhase,
+                            tint = reticleColor,
+                            style = reticleStyle,
+                        )
+                    }
                 }
             }
 
             // Only the dedicated catchers receive shadows. The marks can finish fading over them.
-            if (spawnShadowCatchers) {
+            if (groundShadows) {
                 val planes by io.github.sceneview.ar.arcore.rememberDetectedPlanes(session)
                 planes.forEach { plane ->
                     key(plane) {
@@ -430,18 +436,7 @@ fun PlacementScene(
     content = content,
 )
 
-/**
- * Whether [PlacementScene] renders the plane-detection marks. The plane renderer's optional
- * shadow receiver follows the same lifetime when explicitly enabled; it is off by default.
- *
- * Pure function of the composable's flags plus the live placement count, extracted (mirroring the
- * demo-level `TapToPlaceState` fix for #2657) so the single-shadow-receiver invariant is pinned
- * by pure-JVM unit tests without Compose or an ARCore session.
- *
- * @param planeRenderer             The [PlacementScene] `planeRenderer` flag.
- * @param fadePlaneOnFirstPlacement The [PlacementScene] `fadePlaneOnFirstPlacement` flag.
- * @param placedCount               Number of anchors placed so far.
- */
+/** Discovery marks may fade and return independently of the dedicated shadow catchers. */
 internal fun shouldRenderPlaneGrid(
     planeRenderer: Boolean,
     fadePlaneOnFirstPlacement: Boolean,
@@ -449,26 +444,13 @@ internal fun shouldRenderPlaneGrid(
     isDragging: Boolean = false,
 ): Boolean = planeRenderer && (isDragging || !(fadePlaneOnFirstPlacement && placedCount > 0))
 
-/**
- * Whether [PlacementScene] attaches a contact-shadow catcher
- * ([ShadowReceiverPlane][ARSceneScope.ShadowReceiverPlane]) per tracked plane.
- *
- * Keep the #2657 exclusion between the grid and the dedicated catchers. The grid's
- * own receiver is off by default, so while the grid is requested neither draws shadows.
- *
- * @param groundShadows             The [PlacementScene] `groundShadows` flag.
- * @param planeRenderer             The [PlacementScene] `planeRenderer` flag.
- * @param fadePlaneOnFirstPlacement The [PlacementScene] `fadePlaneOnFirstPlacement` flag.
- * @param placedCount               Number of anchors placed so far.
- */
-internal fun shouldCatchGroundShadows(
-    groundShadows: Boolean,
-    planeRenderer: Boolean,
-    fadePlaneOnFirstPlacement: Boolean,
-    placedCount: Int,
-    isDragging: Boolean = false,
-): Boolean = groundShadows &&
-    !shouldRenderPlaneGrid(planeRenderer, fadePlaneOnFirstPlacement, placedCount, isDragging)
+/** Allow a little more than one reticle diameter around a drop, including on vertical planes. */
+internal fun reticleNearPlacement(target: Pose, anchor: Pose): Boolean {
+    val dx = target.tx() - anchor.tx()
+    val dy = target.ty() - anchor.ty()
+    val dz = target.tz() - anchor.tz()
+    return dx * dx + dy * dy + dz * dz <= 0.15f * 0.15f
+}
 
 /**
  * Holds the [Anchor]s created by tap-to-place inside a [PlacementScene].

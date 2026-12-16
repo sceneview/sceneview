@@ -336,12 +336,12 @@ internal fun autoPlacementPlaneFindingMode(surface: PlacementSurface): Config.Pl
 /**
  * The depth mode [AutoPlacementScene] asks ARCore for. A wall flow turns the depth API on: a
  * depth hit is the only hit ARCore returns on a plain painted wall (#4070). The session
- * downgrades it to `DISABLED` on a device without depth support. Surface placement also
- * requests depth so furniture can occlude the discovery marks.
+ * downgrades it to `DISABLED` on a device without depth support. Surface placement leaves
+ * depth to the discovery marks, so hiding the guide releases the implicit request.
  */
-internal fun autoPlacementDepthMode(surface: PlacementSurface): Config.DepthMode =
+internal fun autoPlacementDepthMode(surface: PlacementSurface): Config.DepthMode? =
     when (surface) {
-        PlacementSurface.SURFACE -> Config.DepthMode.AUTOMATIC
+        PlacementSurface.SURFACE -> null
         PlacementSurface.WALL -> Config.DepthMode.AUTOMATIC
     }
 
