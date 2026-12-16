@@ -23,7 +23,7 @@ SceneView 是面向 Jetpack Compose 和网页的开源 3D 与增强现实 SDK，
 
 开发者指南
 
-在屏幕上显示 3D 模型只需一个 composable，AR 放置只需一次调用。找到与你想构建的内容相近的界面，在 GitHub 上找到代码并复制到自己的项目中。SDK、示例和本应用均为开源：SceneView 在 GitHub 上有超过 1,300 个星标，超过 500 个公开代码仓库将其声明为依赖项。
+在屏幕上显示 3D 模型只需一个 composable，AR 放置只需一次调用。找到与你想构建的内容相近的界面，在 GitHub 上找到代码并复制到自己的项目中。SDK、示例和本应用均为开源：SceneView 在 GitHub 上有超过 1,400 个星标。
 
 github.com/sceneview/sceneview
 

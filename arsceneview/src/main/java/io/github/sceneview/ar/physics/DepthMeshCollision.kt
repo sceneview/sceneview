@@ -63,9 +63,8 @@ internal fun transformPositionsToWorld(
 }
 
 /**
- * Finds the highest triangle apex directly under a sphere centred at ([x], [y], [z]) with radius
- * [radius]. Returns `null` when no triangle is found within `[x±radius, z±radius]` whose vertical
- * projection contains [x], [z].
+ * Finds the highest surface at ([x], [z]), including triangles with a vertex within [radius]
+ * of that point in the XZ plane. Returns `null` when no triangle qualifies.
  *
  * "Highest apex" semantics: among all candidate triangles whose XZ projection contains [x], [z],
  * the one with the largest interpolated Y at that XZ is returned. This gives the body something
@@ -81,20 +80,16 @@ internal fun transformPositionsToWorld(
  * @param positionsWorld   Flat-packed vertex positions in world space.
  * @param indices          Triangle indices, 3 per triangle.
  * @param x                Sphere centre X in world space.
- * @param y                Sphere centre Y in world space (unused for the lookup but kept for API
- *                         symmetry — a future "closest triangle in 3D" variant will need it).
  * @param z                Sphere centre Z in world space.
  * @param radius           Search radius around ([x], [z]) — triangles whose AABB doesn't overlap
  *                         this disc are culled before the inside-triangle test.
  * @return                 The interpolated Y of the highest matching triangle at ([x], [z]), or
  *                         `null` when no triangle covers that XZ.
  */
-@Suppress("UNUSED_PARAMETER") // y reserved for a future 3D variant — keep stable API
 internal fun nearestSurfaceYBelow(
     positionsWorld: FloatArray,
     indices: IntArray,
     x: Float,
-    y: Float,
     z: Float,
     radius: Float,
 ): Float? {

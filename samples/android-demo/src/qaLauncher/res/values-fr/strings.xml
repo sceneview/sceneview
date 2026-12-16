@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="launcher_label">SV QA</string>
+    <string name="qa_shortcut_ar_recording_short">Enregistrer en AR</string>
+    <string name="qa_shortcut_ar_recording_long">Enregistrer une session AR</string>
+</resources>

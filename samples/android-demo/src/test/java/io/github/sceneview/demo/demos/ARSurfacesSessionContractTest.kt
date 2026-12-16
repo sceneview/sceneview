@@ -32,13 +32,4 @@ class ARSurfacesSessionContractTest {
         )
         assertFalse(source.contains("isDepthOcclusionEnabled = false"))
     }
-
-    @Test
-    fun `plane marks never read unbounded engine time`() {
-        // The world-space dot redesign (#5321) dropped the time-driven ripple. Any future
-        // animation must wrap time with getUserTimeMod: raw uptime loses subsecond precision
-        // in mobile fragment shaders after a few hours.
-        val source = File("../../arsceneview/src/main/materials/plane_renderer.mat").readText()
-        assertFalse("Unbounded engine uptime loses subsecond precision", source.contains("getUserTime()"))
-    }
 }

@@ -6,7 +6,6 @@
 
 
 .platforms-hero__container{position:relative;z-index:10;max-width:var(--grid);margin:0 auto;}
-.platforms-hero__badge .material-symbols-outlined{font:var(--web-small);}
 .platforms-hero__title{margin-bottom:calc(var(--space-4) * 5);}
 .platforms-hero__description{font:var(--web-body);opacity:0.9;max-width:640px;margin:0 0 calc(var(--space-4) * 10);}
 .platforms-hero__stats{display:flex;justify-content:center;gap:var(--space-48);flex-wrap:wrap;}
@@ -29,7 +28,6 @@
 .platform-card__icon--tv{background:var(--surface);color:var(--text);}
 .platform-card__icon--flutter{background:var(--surface);color:var(--text);}
 .platform-card__icon--react-native{background:var(--surface);color:var(--text);}
-.platform-card__icon .material-symbols-outlined{font:var(--web-body);}
 .platform-card__info{flex:1;}
 .platform-card__name{font:var(--web-body);color:var(--text);letter-spacing:-0.02em;}
 .platform-card__renderer{font:var(--web-body);color:var(--text-dim);}
@@ -56,7 +54,6 @@
 .architecture-diagram__layer-desc{font:var(--web-body);color:var(--text-dim);}
 .architecture-diagram__branches{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-24);}
 .architecture-diagram__connector{display:flex;justify-content:center;color:var(--text-dim);}
-.architecture-diagram__connector .material-symbols-outlined{font:var(--web-body);}
 .comparison-section{max-width:var(--grid);margin:0 auto;padding:calc(var(--space-4) * 20) var(--gutter);}
 .comparison-section__header{text-align:left;margin-bottom:calc(var(--space-4) * 14);}
 .comparison-section__title{margin-bottom:var(--space-12);}
@@ -66,7 +63,6 @@
 .comparison-table td{padding:var(--space-16) calc(var(--space-4) * 5);color:var(--text);border-bottom:1px solid var(--hairline);vertical-align:middle;}
 .comparison-table tr:last-child td{border-bottom:none;}
 .comparison-table__platform{display:flex;align-items:center;gap:var(--space-8);font:var(--web-body);}
-.comparison-table__platform .material-symbols-outlined{font:var(--web-body);color:var(--primary);}
 .comparison-table__check{color:var(--text-dim);}
 .comparison-table__dash{color:var(--text-dim);}
 .platforms-cta{background:var(--page);color:var(--text);padding:calc(var(--space-4) * 20) var(--gutter);text-align:left;}

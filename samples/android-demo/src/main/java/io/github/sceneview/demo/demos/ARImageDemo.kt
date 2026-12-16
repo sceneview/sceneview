@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import com.google.ar.core.AugmentedImage
 import com.google.ar.core.Config
@@ -111,6 +113,7 @@ import kotlinx.coroutines.withContext
 fun ARImageDemo(onBack: () -> Unit) {
     var arSessionFailed by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val resources = LocalResources.current
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
@@ -155,7 +158,7 @@ fun ARImageDemo(onBack: () -> Unit) {
     var captureTone by remember { mutableStateOf(DemoStatusTone.Progress) }
     var isCapturing by remember { mutableStateOf(false) }
     // A capture message is news, not a state: it gives way after a few seconds, so the
-    // "It came to life" line it would otherwise hide can show.
+    // “It came to life” line it would otherwise hide can show.
     LaunchedEffect(captureStatus, isCapturing) {
         if (captureStatus == null || isCapturing) return@LaunchedEffect
         kotlinx.coroutines.delay(CAPTURE_STATUS_MILLIS)
@@ -233,13 +236,13 @@ fun ARImageDemo(onBack: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "Snap any picture",
+                            text = stringResource(R.string.ui_snap_any_picture),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Image(
                             bitmap = referenceBitmap.asImageBitmap(),
-                            contentDescription = "Reference image to scan",
+                            contentDescription = stringResource(R.string.ui_reference_image_to_scan),
                             modifier = Modifier
                                 .padding(top = 12.dp)
                                 .size(160.dp)
@@ -250,10 +253,7 @@ fun ARImageDemo(onBack: () -> Unit) {
                                 .padding(8.dp)
                         )
                         Text(
-                            text = "Fill the screen with a poster, a book cover or a photo and " +
-                                "tap Snap. Butterflies fly out of it, now and every time you " +
-                                "look at it again. No picture at hand? Show this code on " +
-                                "another screen.",
+                            text = stringResource(R.string.ui_fill_the_screen_with_a_poster_a_book_cover_or_a_photo_and_tap_sna),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 12.dp)
@@ -270,7 +270,7 @@ fun ARImageDemo(onBack: () -> Unit) {
                             tint = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (savedCount > 0) "$savedCount picture(s) remembered" else "How it works",
+                            text = if (savedCount > 0) stringResource(R.string.ui_1_s_images_remembered, savedCount) else stringResource(R.string.portrait_how_title),
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(start = 8.dp)
@@ -302,11 +302,11 @@ fun ARImageDemo(onBack: () -> Unit) {
                 val statusText = when {
                     captureStatus != null -> captureStatus!!
                     ForcedTrackingFailure.override != null ->
-                        trackingHint ?: "Scanning for images…"
-                    imageCount > 0 -> "It came to life"
-                    !isTracking -> trackingHint ?: "Scanning for pictures…"
-                    savedCount > 0 -> "Look at a picture you snapped, or snap a new one"
-                    else -> "Fill the screen with a picture, then tap Snap"
+                        trackingHint ?: stringResource(R.string.ui_scanning_for_images)
+                    imageCount > 0 -> stringResource(R.string.ui_it_came_to_life)
+                    !isTracking -> trackingHint ?: stringResource(R.string.ui_scanning_for_pictures)
+                    savedCount > 0 -> stringResource(R.string.ui_look_at_a_picture_you_snapped_or_snap_a_new_one)
+                    else -> stringResource(R.string.ui_fill_the_screen_with_a_picture_then_tap_snap)
                 }
                 // A reported tracking failure always asks the user to move the phone;
                 // plain scanning is a normal transient state.
@@ -333,7 +333,7 @@ fun ARImageDemo(onBack: () -> Unit) {
             Button(
                 onClick = {
                     isCapturing = true
-                    captureStatus = "Processing capture…"
+                    captureStatus = resources.getString(R.string.ui_processing_capture)
                     captureTone = DemoStatusTone.Progress
                     captureRequested = true
                 },
@@ -344,7 +344,7 @@ fun ARImageDemo(onBack: () -> Unit) {
                     contentDescription = null
                 )
                 Text(
-                    text = "Snap this picture",
+                    text = stringResource(R.string.ui_snap_this_picture),
                     modifier = Modifier.padding(start = 8.dp)
                 )
             }
@@ -354,10 +354,10 @@ fun ARImageDemo(onBack: () -> Unit) {
                         withContext(Dispatchers.IO) { picturesDir.deleteRecursively() }
                         savedCount = 0
                         savedPictures = emptyList()
-                        captureStatus = "Forgotten. They stop coming to life next time you open this demo"
+                        captureStatus = resources.getString(R.string.ui_images_removed_they_won_t_come_to_life_next_time_you_open_this_de)
                         captureTone = DemoStatusTone.Guidance
                     }
-                }) { Text("Forget my pictures") }
+                }) { Text(stringResource(R.string.ui_forget_my_pictures)) }
             }
         }
     ) {
@@ -438,7 +438,7 @@ fun ARImageDemo(onBack: () -> Unit) {
                                 return@launch
                             }
                             val (message, tone) = if (photo == null) {
-                                "Camera image not ready yet — try again" to
+                                resources.getString(R.string.ui_camera_image_not_ready_yet_try_again) to
                                     DemoStatusTone.Guidance
                             } else {
                                 // addImage runs feature extraction off-thread and re-applies
@@ -452,15 +452,14 @@ fun ARImageDemo(onBack: () -> Unit) {
                                             saveLivingPicture(picturesDir, photo)
                                         }
                                         savedCount += 1
-                                        "Picture remembered: look at it again" to
+                                        resources.getString(R.string.ui_picture_remembered_look_at_it_again) to
                                             DemoStatusTone.Guidance
                                     }
                                     is AddImageResult.LowQuality ->
-                                        ("Not enough detail: fill the screen with a poster, " +
-                                            "a book cover or a photo") to
+                                        (resources.getString(R.string.ui_not_enough_detail_fill_the_screen_with_a_poster_a_book_cover_or_a)) to
                                             DemoStatusTone.Guidance
                                     is AddImageResult.Error ->
-                                        "Capture failed: ${result.cause.message}" to
+                                        resources.getString(R.string.ui_couldn_t_capture_this_picture_hold_still_and_try_again) to
                                             DemoStatusTone.Blocked
                                 }
                             }

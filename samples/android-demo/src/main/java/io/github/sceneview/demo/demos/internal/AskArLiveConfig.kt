@@ -2,6 +2,7 @@ package io.github.sceneview.demo.demos.internal
 
 import android.annotation.SuppressLint
 import android.content.Context
+import io.github.sceneview.demo.common.DemoStrings
 import android.content.Intent
 import io.github.sceneview.demo.BuildConfig
 
@@ -18,8 +19,8 @@ internal object AskArLiveConfig {
         return if (id == 0) "" else context.getString(id).trim()
     }
 
-    fun provider(proxyUrl: String): StreamingAnswerProvider {
-        val scripted = ScriptedStreamingAnswerProvider()
+    fun provider(proxyUrl: String, strings: DemoStrings): StreamingAnswerProvider {
+        val scripted = ScriptedStreamingAnswerProvider(ScriptedAnswerProvider.provider(strings))
         if (proxyUrl.isBlank()) return scripted
         return try {
             FallbackStreamingAnswerProvider(ProxyStreamingAnswerProvider(proxyUrl, CLIENT_TAG), scripted)

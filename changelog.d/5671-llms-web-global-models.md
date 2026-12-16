@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **llms.txt: the Web row and the CDN model list are true again.** The platform table told assistants to call `SceneView.modelViewer(...)` after installing `sceneview-web`, whose global is `sceneview`, so the first call threw. It now says `sceneview.modelViewer(...)`. The "Available CDN models" list dropped six files that return 404 (Avocado, BarnLamp, DamaskChair, DishWithOlives, MonsteraPlant, Shiba). /teams.html now uses US wording ("Agree on the scope").

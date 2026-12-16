@@ -1275,10 +1275,10 @@ def render_bundled_credits_html(scope: dict, index: dict[str, dict]) -> tuple[st
         lic = (e.get("license") or "").strip()
         lic_url = (e.get("licenseUrl") or "").strip() or license_url(lic)
         src = escape((e.get("sourceUrl") or "").strip(), quote=True)
-        stem = Path(c["files"][0][0]).stem
-        thumb = thumbs_dir / f"{stem}.webp"
+        thumbnails = (thumbs_dir / f"{Path(rel).stem}.webp" for rel, _ in c["files"])
+        thumb = next((path for path in thumbnails if path.is_file()), None)
         out.append(f'{ind}  <li class="credits-card app-card card">')
-        if thumb.is_file():
+        if thumb is not None:
             thumb_url = f"/{scope['thumbnails']}/{thumb.name}"
             out.append(f'{ind}    <img class="credits-card__thumb" src="{thumb_url}" alt="" width="256" height="256" loading="lazy" decoding="async">')
         else:

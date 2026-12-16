@@ -122,10 +122,8 @@ import java.io.File
  * @param fadePlaneOnFirstPlacement Hide the plane-detection grid once the first model is placed,
  *                              so the surface stops being highlighted after it has served its
  *                              discovery purpose. Default `true`. Set `false` to keep the grid
- *                              visible for the whole session — with [groundShadows] on, contact
- *                              shadows are then served by the grid's own built-in receiver and
- *                              no [ShadowReceiverPlane][ARSceneScope.ShadowReceiverPlane] is
- *                              spawned (never two coplanar receivers on one plane, #2657).
+ *                              visible for the whole session. This also keeps the dedicated
+ *                              shadow catchers off, even with [groundShadows] enabled.
  * @param coaching              Overlay the [ARCoachingOverlay] onboarding card (animated
  *                              scan, tracking reasons, "Surface found") while the user is
  *                              finding a surface. Default `false` — opt in for a guided first run.
@@ -135,14 +133,10 @@ import java.io.File
  *                              [AutoPlacementScene] (it used to be `false`); pass
  *                              `false` to opt out. Needs a
  *                              shadow-casting light — `ARSceneView`'s default HDR light
- *                              estimation provides one. The catchers attach **only while the
- *                              plane grid is not rendered** — the plane renderer carries its
- *                              own coplanar shadow receiver on every tracked plane, so while the
- *                              grid shows, that receiver already catches the contact shadows and
- *                              spawning a second one would z-fight and double-darken them
- *                              (0.4 × 0.4 ≈ near-black, #2657). Exactly one shadow receiver is
- *                              ever live on a plane, in every flag combination — see
- *                              [shouldRenderPlaneGrid] / [shouldCatchGroundShadows].
+ *                              estimation provides one. Catchers attach when the grid is
+ *                              disabled or starts fading after placement. They detach while
+ *                              dragging brings the grid back. The marks themselves receive
+ *                              no shadows. See [shouldCatchGroundShadows].
  * @param playbackDataset       Optional recorded ARCore MP4 dataset to replay instead of the live
  *                              camera feed. Forwarded verbatim to [ARSceneView]. Default `null`
  *                              (live camera).
@@ -226,11 +220,7 @@ fun PlacementScene(
     // enumerate detected planes for ground-shadow catchers.
     var session by remember { mutableStateOf<com.google.ar.core.Session?>(null) }
 
-    // The plane grid guides discovery, then recedes once the first model is placed (Google AR
-    // design guidance — don't keep the floor decorated after it has served its purpose). The
-    // grid also carries the plane renderer's own shadow receiver, so this predicate and the
-    // ShadowReceiverPlane spawn below are mutually exclusive by construction — a plane is never
-    // covered by two coplanar shadowMultiplier receivers at once (#2657).
+    // Dragging temporarily swaps the dedicated shadow catchers for discovery marks.
     val placedCount by remember { derivedStateOf { controller.count } }
     val showPlaneRenderer =
         shouldRenderPlaneGrid(planeRenderer, fadePlaneOnFirstPlacement, placedCount, isDragging)
@@ -338,12 +328,7 @@ fun PlacementScene(
                 }
             }
 
-            // Contact shadows — an invisible shadow-catcher per detected plane so placed models
-            // read as grounded on the real floor (ARCore Depth Lab `ShadowReceiverMeshShader`
-            // pattern). On by default; needs a shadow-casting light (ARSceneView's default HDR
-            // light estimation provides one). Never spawned while the plane grid renders: the
-            // grid's own receiver already catches contact shadows, and a second coplanar
-            // receiver would z-fight and double-darken them (#2657).
+            // Only the dedicated catchers receive shadows. The marks can finish fading over them.
             if (spawnShadowCatchers) {
                 val planes by io.github.sceneview.ar.arcore.rememberDetectedPlanes(session)
                 planes.forEach { plane ->
@@ -468,14 +453,8 @@ internal fun shouldRenderPlaneGrid(
  * Whether [PlacementScene] attaches a contact-shadow catcher
  * ([ShadowReceiverPlane][ARSceneScope.ShadowReceiverPlane]) per tracked plane.
  *
- * Defined as `groundShadows && !`[shouldRenderPlaneGrid] so the two are **mutually exclusive by
- * construction**: while the grid renders, its built-in receiver is the single shadow receiver
- * on the plane; once the grid is gone (either `planeRenderer = false`, or it faded after the
- * first placement), the catcher takes over as the single receiver. A plane is therefore never
- * covered by two coplanar `shadowMultiplier` receivers at once — the #2657 z-fight +
- * double-darkening (0.4 × 0.4 ≈ 0.16, near-black) is impossible in any flag combination,
- * including the previously latent `planeRenderer = true` + `fadePlaneOnFirstPlacement = false` +
- * `groundShadows = true` footgun.
+ * Keep the #2657 exclusion between the grid and the dedicated catchers. The grid's
+ * own receiver is off by default, so while the grid is requested neither draws shadows.
  *
  * @param groundShadows             The [PlacementScene] `groundShadows` flag.
  * @param planeRenderer             The [PlacementScene] `planeRenderer` flag.

@@ -583,8 +583,8 @@ internal data class PlaneMaterialPreset(
  * The wall and ceiling colours are deep on purpose (linear luminance under 0.5): walls and
  * ceilings are white more often than not, a mark cannot be brighter than white paint in
  * daylight, and the view's filmic tone mapper turns any light tint into white up there. So
- * they are darker than the wall, and still bright against a dark room. The floor stays white
- * and relies on the dark halo of the material (`contrast`) over a light floor.
+ * they are darker than the wall, and still bright against a dark room. Floor marks are white.
+ * The optional dark halo (`contrast`) is off by default.
  */
 // `Plane.Type` is exhaustive at this ARCore version; the `else` arm is future-proofing — a
 // render-thread crash on an unknown enum value is strictly worse than a slightly-wrong mark.

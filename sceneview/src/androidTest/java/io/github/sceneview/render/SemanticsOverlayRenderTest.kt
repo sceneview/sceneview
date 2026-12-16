@@ -66,14 +66,21 @@ class SemanticsOverlayRenderTest {
             0x9E75BD, 0xFFC207, 0x2196F2, 0xF5428C, 0x00BDD4,
         )
 
+        // Grade the material's decimal SEMANTIC_PALETTE entries with ToneMapInverseContractTest's
+        // analytic chain (exact EOTF, shared inverse, buffer clamp, D·A, EVILS, B, exact OETF),
+        // then round to bytes. BUILDING, TREE and OBJECT differ slightly from the demo's legend.
+        // WATER's red rounds up after the buffer clamp.
+        private val AR_EXPECTED_RGB = intArrayOf(
+            0x66B0F5, 0xD95E57, 0x4DB04F, 0x757575, 0xBDBD8C, 0xCC9E6B,
+            0x9E75BD, 0xFFC208, 0x2196F2, 0xF5428C, 0x01BDD4,
+        )
+
         /** 8-bit steps per channel left to the grading LUT, the colour buffer's precision and dithering. */
         private const val LEGEND_TOLERANCE = 6
 
         /**
-         * A channel darker than [DARK_CHANNEL] may land up to [DARK_TOLERANCE] steps above its legend.
-         * Under Filmic, VEHICLE's and WATER's red would need a negative scene value, which the colour
-         * buffer cannot hold; and near black the sRGB curve is steep enough that 16 steps are 0.5 %
-         * of white in linear light.
+         * Near black the sRGB curve is steep. [DARK_TOLERANCE] steps from black are about
+         * 0.5% of white in linear light.
          */
         private const val DARK_CHANNEL = 0x30
         private const val DARK_TOLERANCE = 16
@@ -262,24 +269,29 @@ class SemanticsOverlayRenderTest {
     }
 
     /** Each class drawn full frame, read at the centre, against the colour its legend paints. */
-    private fun assertEachClassShowsItsLegend(view: String, setAfterAdding: Boolean = false) {
+    private fun assertEachClassShowsItsLegend(
+        view: String,
+        expectedRgb: IntArray = LEGEND_RGB,
+        setAfterAdding: Boolean = false,
+    ) {
         harness.resetScene()
         harness.runOnMain { lookAtTheOriginOverRed() }
         val centre = SIZE / 2
         fun channels(rgb: Int) = IntArray(3) { (rgb shr (16 - 8 * it)) and 0xFF }
         val drawn = (1..11).associateWith { label -> frameOf(intArrayOf(label), setAfterAdding).getPixel(centre, centre) and 0xFFFFFF }
         val said = drawn.entries.joinToString("; ") { (label, rgb) ->
-            val off = channels(rgb).zip(channels(LEGEND_RGB[label - 1])).maxOf { (a, b) -> abs(a - b) }
-            "class $label legend #%06X drawn #%06X (%d off)".format(LEGEND_RGB[label - 1], rgb, off)
+            val expected = expectedRgb[label - 1]
+            val off = channels(rgb).zip(channels(expected)).maxOf { (a, b) -> abs(a - b) }
+            "class $label expected #%06X drawn #%06X (%d off)".format(expected, rgb, off)
         }
         Log.i("SemanticsOverlayRenderTest", "$view: $said")
         drawn.forEach { (label, rgb) ->
-            val legend = channels(LEGEND_RGB[label - 1])
+            val expected = channels(expectedRgb[label - 1])
             channels(rgb).forEachIndexed { c, value ->
-                val tolerance = if (legend[c] < DARK_CHANNEL) DARK_TOLERANCE else LEGEND_TOLERANCE
+                val tolerance = if (expected[c] < DARK_CHANNEL) DARK_TOLERANCE else LEGEND_TOLERANCE
                 assertTrue(
-                    "$view, class $label channel $c: ${abs(value - legend[c])} steps off (tolerance $tolerance): $said",
-                    abs(value - legend[c]) <= tolerance
+                    "$view, class $label channel $c: ${abs(value - expected[c])} steps off (tolerance $tolerance): $said",
+                    abs(value - expected[c]) <= tolerance
                 )
             }
         }
@@ -295,18 +307,21 @@ class SemanticsOverlayRenderTest {
     @Test
     fun eachClass_isDrawnInItsLegendColour_inAnArView() {
         RenderTestCapabilities.assumeGpuReadbackAvailable()
-        // createARView's grading: Filmic, and the view listed among the Filmic ones.
+        // Match createARView's grading and select its inverse when the node is added.
         var filmic: ColorGrading? = null
         var neutral: ColorGrading? = null
         harness.runOnMain {
             neutral = harness.view.colorGrading
-            filmic = ColorGrading.Builder().toneMapper(ToneMapper.Filmic()).build(harness.engine)
+            filmic = ColorGrading.Builder()
+                .toneMapper(ToneMapper.Filmic())
+                .luminanceScaling(true)
+                .build(harness.engine)
             harness.view.colorGrading = filmic
             filmicViews += harness.view
         }
         try {
-            assertEachClassShowsItsLegend("Filmic (createARView), added with the node")
-            assertEachClassShowsItsLegend("Filmic (createARView), set after the node", setAfterAdding = true)
+            assertEachClassShowsItsLegend("Filmic + EVILS, added with the node", AR_EXPECTED_RGB)
+            assertEachClassShowsItsLegend("Filmic + EVILS, set after the node", AR_EXPECTED_RGB, setAfterAdding = true)
         } finally {
             harness.runOnMain {
                 filmicViews -= harness.view

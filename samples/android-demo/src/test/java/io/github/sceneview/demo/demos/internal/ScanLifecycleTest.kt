@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos.internal
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -90,14 +92,14 @@ class ScanLifecycleTest {
 
     @Test
     fun `the start screen speaks of 3D Scan, never of rooms or sessions`() {
-        assertEquals("3D Scan", ScanCopy.LANDING_TITLE)
-        assertEquals("Move around a space and watch it take shape.", ScanCopy.LANDING_BODY)
-        assertEquals("Start scanning", ScanCopy.RECORD)
-        assertEquals("Your scans", ScanCopy.SESSIONS_TITLE)
+        assertEquals("3D Scan", englishScanCopy.LANDING_TITLE)
+        assertEquals("Move around a space and watch it take shape.", englishScanCopy.LANDING_BODY)
+        assertEquals("Start scanning", englishScanCopy.RECORD)
+        assertEquals("Your scans", englishScanCopy.SESSIONS_TITLE)
         val visible = listOf(
-            ScanCopy.IDLE_TITLE, ScanCopy.IDLE_DETAIL, ScanCopy.LANDING_TITLE, ScanCopy.LANDING_BODY,
-            ScanCopy.RECORD, ScanCopy.WATCH_SAMPLE, ScanCopy.OPEN_FILE, ScanCopy.SESSIONS_TITLE,
-            ScanCopy.SESSIONS_EMPTY_TITLE, ScanCopy.SESSIONS_EMPTY,
+            englishScanCopy.IDLE_TITLE, englishScanCopy.IDLE_DETAIL, englishScanCopy.LANDING_TITLE, englishScanCopy.LANDING_BODY,
+            englishScanCopy.RECORD, englishScanCopy.WATCH_SAMPLE, englishScanCopy.OPEN_FILE, englishScanCopy.SESSIONS_TITLE,
+            englishScanCopy.SESSIONS_EMPTY_TITLE, englishScanCopy.SESSIONS_EMPTY,
         )
         for (line in visible) {
             assertFalse(line, line.contains("Room Scan"))
@@ -108,19 +110,19 @@ class ScanLifecycleTest {
 
     @Test
     fun `the status reads scanning or paused, with the clock`() {
-        assertEquals("Scanning · 0:42", ScanCopy.status(ScanPhase.Scanning, "0:42"))
-        assertEquals("Paused · 0:42", ScanCopy.status(ScanPhase.Paused, "0:42"))
-        assertEquals("Paused · 1:05", ScanCopy.status(ScanPhase.Reviewing, "1:05"))
+        assertEquals("Scanning · 0:42", englishScanCopy.status(ScanPhase.Scanning, "0:42"))
+        assertEquals("Paused · 0:42", englishScanCopy.status(ScanPhase.Paused, "0:42"))
+        assertEquals("Paused · 1:05", englishScanCopy.status(ScanPhase.Reviewing, "1:05"))
     }
 
     @Test
     fun `the counter starts at zero and never names a cap`() {
-        assertEquals("0 points captured", ScanCopy.pointsCaptured(0))
-        assertEquals("1 point captured", ScanCopy.pointsCaptured(1))
-        assertEquals("124,300 points captured", ScanCopy.pointsCaptured(124_300))
-        assertEquals("0 points captured", ScanCopy.pointsCaptured(-3))
+        assertEquals("0 points captured", englishScanCopy.pointsCaptured(0))
+        assertEquals("1 point captured", englishScanCopy.pointsCaptured(1))
+        assertEquals("124,300 points captured", englishScanCopy.pointsCaptured(124_300))
+        assertEquals("0 points captured", englishScanCopy.pointsCaptured(-3))
         for (n in listOf(0, 499_999, 500_000, 2_000_000)) {
-            val line = ScanCopy.pointsCaptured(n)
+            val line = englishScanCopy.pointsCaptured(n)
             assertFalse(line, line.contains("/"))
             assertFalse(line, line.contains("500K", ignoreCase = true))
         }
@@ -128,27 +130,27 @@ class ScanLifecycleTest {
 
     @Test
     fun `the review figures skip photos when there are none`() {
-        assertEquals("124,300 points · 42 photos · 0:42", ScanCopy.reviewFigures(124_300, 42, "0:42"))
-        assertEquals("1 point · 1 photo · 0:03", ScanCopy.reviewFigures(1, 1, "0:03"))
-        assertEquals("0 points · 0:00", ScanCopy.reviewFigures(0, 0, "0:00"))
+        assertEquals("124,300 points · 42 photos · 0:42", englishScanCopy.reviewFigures(124_300, 42, "0:42"))
+        assertEquals("1 point · 1 photo · 0:03", englishScanCopy.reviewFigures(1, 1, "0:03"))
+        assertEquals("0 points · 0:00", englishScanCopy.reviewFigures(0, 0, "0:00"))
     }
 
     @Test
     fun `one coaching line at a time, tracking loss first`() {
-        assertEquals(ScanCopy.COACH_SCANNING, ScanCopy.coaching(ScanPhase.Scanning, trackingLost = false, false))
-        assertEquals(ScanCopy.TRACKING_LOST, ScanCopy.coaching(ScanPhase.Scanning, trackingLost = true, true))
-        assertEquals(ScanCopy.FULL, ScanCopy.coaching(ScanPhase.Scanning, trackingLost = false, true))
-        assertEquals(ScanCopy.COACH_PAUSED, ScanCopy.coaching(ScanPhase.Paused, trackingLost = true, true))
-        assertNull(ScanCopy.coaching(ScanPhase.Reviewing, trackingLost = false, false))
-        assertNull(ScanCopy.coaching(ScanPhase.SaveFailed, trackingLost = false, false))
-        assertEquals("Scan paused. Point at an area you already scanned.", ScanCopy.TRACKING_LOST)
+        assertEquals(englishScanCopy.COACH_SCANNING, englishScanCopy.coaching(ScanPhase.Scanning, trackingLost = false, false))
+        assertEquals(englishScanCopy.TRACKING_LOST, englishScanCopy.coaching(ScanPhase.Scanning, trackingLost = true, true))
+        assertEquals(englishScanCopy.FULL, englishScanCopy.coaching(ScanPhase.Scanning, trackingLost = false, true))
+        assertEquals(englishScanCopy.COACH_PAUSED, englishScanCopy.coaching(ScanPhase.Paused, trackingLost = true, true))
+        assertNull(englishScanCopy.coaching(ScanPhase.Reviewing, trackingLost = false, false))
+        assertNull(englishScanCopy.coaching(ScanPhase.SaveFailed, trackingLost = false, false))
+        assertEquals("Scan paused. Point at an area you already scanned.", englishScanCopy.TRACKING_LOST)
     }
 
     @Test
     fun `a failed save never claims the scan was saved`() {
-        assertEquals("Couldn't save your scan", ScanCopy.SAVE_FAILED)
-        assertFalse(ScanCopy.SAVE_FAILED_DETAIL.contains("Saved"))
-        assertTrue(ScanCopy.SAVE_FAILED_DETAIL.contains("not saved"))
+        assertEquals("Couldn't save your scan", englishScanCopy.SAVE_FAILED)
+        assertFalse(englishScanCopy.SAVE_FAILED_DETAIL.contains("Saved"))
+        assertTrue(englishScanCopy.SAVE_FAILED_DETAIL.contains("not saved"))
     }
 
     @Test
@@ -219,9 +221,9 @@ class ScanLifecycleTest {
 
     @Test
     fun `discarding an unsaved scan asks first, with no claim it was saved`() {
-        assertEquals("Discard this scan?", ScanCopy.DISCARD_TITLE)
-        assertTrue(ScanCopy.DISCARD_DETAIL.contains("never saved"))
-        assertFalse(ScanCopy.LEAVE_EMPTY_DETAIL.contains("Save"))
+        assertEquals("Discard this scan?", englishScanCopy.DISCARD_TITLE)
+        assertTrue(englishScanCopy.DISCARD_DETAIL.contains("never saved"))
+        assertFalse(englishScanCopy.LEAVE_EMPTY_DETAIL.contains("Save"))
     }
 
     private companion object {

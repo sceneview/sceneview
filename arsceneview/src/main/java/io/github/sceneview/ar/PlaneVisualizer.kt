@@ -15,6 +15,8 @@ import io.github.sceneview.ar.scene.isPlaneRenderable
 import io.github.sceneview.ar.scene.planeMaterialPresetFor
 import io.github.sceneview.collision.Matrix
 import io.github.sceneview.collision.TransformProvider
+import io.github.sceneview.destroyRenderable
+import io.github.sceneview.destroyTransformable
 import io.github.sceneview.math.normalToTangent
 import io.github.sceneview.safeDestroyIndexBuffer
 import io.github.sceneview.safeDestroyVertexBuffer
@@ -48,7 +50,7 @@ import kotlin.math.sqrt
  *
  * The mesh is rebuilt on every [updatePlane] (at [PlaneRenderer.maxUpdatesPerSecond]) into
  * preallocated buffers; the animations advance in [tick], called every frame, which only
- * writes the uniforms that changed. Neither path allocates.
+ * writes the uniforms that changed.
  *
  * Threading: every Filament JNI call must run on the main thread. [PlaneRenderer.update] is
  * called on that thread — do not poke this class from a background coroutine.
@@ -97,9 +99,6 @@ class PlaneVisualizer(
     private var shadowSubmeshMaterial: MaterialInstance? = null
 
     private val entity = EntityManager.get().create()
-
-    // Looked up once: the entity and its transform component live as long as the visualizer.
-    private var transformInstance: Int = 0
 
     private val vertexBuffer: VertexBuffer = VertexBuffer.Builder()
         .vertexCount(MAX_VERTS)
@@ -364,7 +363,7 @@ class PlaneVisualizer(
 
         val rm = engine.renderableManager
         if (builtPrimitiveCount != primitives.size) {
-            if (builtPrimitiveCount > 0) rm.destroy(entity)
+            if (builtPrimitiveCount > 0) engine.destroyRenderable(entity)
             val builder = RenderableManager.Builder(primitives.size)
                 .castShadows(false)
                 .receiveShadows(true)
@@ -401,10 +400,8 @@ class PlaneVisualizer(
         }
 
         val transformManager = engine.transformManager
-        if (transformInstance == 0) {
-            transformInstance = transformManager.getInstance(entity)
-        }
-        transformManager.setTransform(transformInstance, planeMatrix.data)
+        // Removing a subsumed plane can move another plane's transform to a new slot.
+        transformManager.setTransform(transformManager.getInstance(entity), planeMatrix.data)
         addPlaneToScene()
     }
 
@@ -415,7 +412,10 @@ class PlaneVisualizer(
      */
     fun destroy() {
         removePlaneFromScene()
-        if (builtPrimitiveCount > 0) engine.renderableManager.destroy(entity)
+        if (builtPrimitiveCount > 0) {
+            engine.destroyRenderable(entity)
+            engine.destroyTransformable(entity)
+        }
         engine.safeDestroyVertexBuffer(vertexBuffer)
         engine.safeDestroyIndexBuffer(indexBuffer)
         EntityManager.get().destroy(entity)

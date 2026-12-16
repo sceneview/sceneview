@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -142,6 +143,7 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberRenderer
 import io.github.sceneview.rememberView
+import io.github.sceneview.safeDestroySkybox
 import io.github.sceneview.utils.screenToRay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -224,7 +226,7 @@ fun FeelDemo(onBack: () -> Unit) {
         Skybox.Builder().color(MatterStage.STUDIO_RED, MatterStage.STUDIO_GREEN,
             MatterStage.STUDIO_BLUE, 1f).build(engine)
     }
-    DisposableEffect(skybox) { onDispose { engine.destroySkybox(skybox) } }
+    DisposableEffect(skybox) { onDispose { engine.safeDestroySkybox(skybox) } }
     val hdr by key(environmentLoader) {
         produceState<Environment?>(null) {
             // Null means still loading. An empty environment means the bundled HDR failed,
@@ -902,7 +904,7 @@ private fun FeelControls(
                         FeelMaterial.Marble, FeelMaterial.BrushedSteel -> R.string.demo_feel_rigid_response
                     }
                     Text(
-                        "${stringResource(response, depthMm)} · ${materialSpec(selected)}",
+                        stringResource(R.string.demo_ar_rerun_plan_heading , stringResource(response, depthMm), materialSpec(selected)),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )

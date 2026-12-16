@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **/open/ downloads a linked model once, and a phone sees its View in 3D button.** The page fetched each model to check its format, then the viewer fetched it again (2 × 4 MB for the home page's circuit): a self-contained GLB now goes to the viewer as the bytes already there. On a phone or a touch screen, the opt-in button sat below the frame, out of sight, and the model downloaded before it: the button is now on the frame, and nothing downloads until it is tapped.

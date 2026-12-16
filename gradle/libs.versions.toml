@@ -6,6 +6,7 @@ composeMultiplatform = "1.12.2"
 
 # AndroidX Core
 coreKtx = "1.19.1"
+coreKtxLibrary = "1.18.0"
 coreSplashscreen = "1.2.0"
 appcompat = "1.8.0"
 fragmentKtx = "1.9.1"
@@ -13,6 +14,7 @@ startupRuntime = "1.2.0"
 
 # Compose
 composeBom = "2026.09.00"
+composeBomLibrary = "2026.06.01"
 composeMaterial3Expressive = "1.5.0-rc01"
 activityCompose = "1.13.0"
 navigationCompose = "2.10.2"
@@ -21,6 +23,7 @@ lifecycleRuntimeCompose = "2.10.0"
 # Kotlin Libraries
 coroutines = "1.11.0"
 kotlinMath = "1.8.0"
+kotlinMathLibrary = "1.6.0"
 
 # 3D / AR
 # Jetpack XR ARCore — preview SDK for hand & face tracking on Android XR
@@ -29,6 +32,8 @@ kotlinMath = "1.8.0"
 # at runtime. See arsceneview/docs/JETPACK-XR-INTEGRATION.md for the
 # integration approach and slicing plan (issue #1738).
 jetpackXrArCore = "1.1.0-alpha02"
+jetpackXrSceneCore = "1.0.0"
+jetpackXrCompose = "1.0.0-rc01"
 
 # Filament 1.77.3 — must match the material-binary version (MATERIAL_VERSION 77)
 # of the .filamat files committed under sceneview/src/main/assets/materials/ and
@@ -107,7 +112,6 @@ kotlinxSerialization = "1.13.0"
 
 # UI
 googleMaterial = "1.14.0"
-media3 = "1.11.1"
 
 # TV
 tvFoundation = "1.0.0"
@@ -193,6 +197,7 @@ detekt = "2.0.0-alpha.7"
 [libraries]
 # AndroidX Core
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-core-library-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtxLibrary" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "coreSplashscreen" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-fragment-ktx = { group = "androidx.fragment", name = "fragment-ktx", version.ref = "fragmentKtx" }
@@ -200,8 +205,8 @@ androidx-startup-runtime = { group = "androidx.startup", name = "startup-runtime
 
 # Compose BOM (manages all Compose versions)
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-library-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBomLibrary" }
 androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
-androidx-compose-ui-text-google-fonts = { group = "androidx.compose.ui", name = "ui-text-google-fonts" }
 androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 # JVM Compose layout assertions (Robolectric). Version comes from the BOM.
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
@@ -223,6 +228,7 @@ kotlin-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coro
 kotlin-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlin-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 kotlin-math = { group = "dev.romainguy", name = "kotlin-math", version.ref = "kotlinMath" }
+kotlin-library-math = { group = "dev.romainguy", name = "kotlin-math", version.ref = "kotlinMathLibrary" }
 
 # Filament
 filament-android = { group = "com.google.android.filament", name = "filament-android", version.ref = "filament" }
@@ -238,6 +244,8 @@ arcore = { group = "com.google.ar", name = "core", version.ref = "arCore" }
 # this themselves; arsceneview/ wires it as compileOnly so non-XR apps don't
 # pull it. See arsceneview/docs/JETPACK-XR-INTEGRATION.md (#1738).
 androidx-xr-arcore = { group = "androidx.xr.arcore", name = "arcore", version.ref = "jetpackXrArCore" }
+androidx-xr-scenecore = { group = "androidx.xr.scenecore", name = "scenecore", version.ref = "jetpackXrSceneCore" }
+androidx-xr-compose = { group = "androidx.xr.compose", name = "compose", version.ref = "jetpackXrCompose" }
 
 # Fuel (HTTP client)
 fuel = { group = "com.github.kittinunf.fuel", name = "fuel", version.ref = "fuel" }
@@ -258,10 +266,6 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 
 # Material
 google-material = { group = "com.google.android.material", name = "material", version.ref = "googleMaterial" }
-
-# Media
-androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
-androidx-media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
 
 # TV
 androidx-tv-foundation = { group = "androidx.tv", name = "tv-foundation", version.ref = "tvFoundation" }
@@ -303,15 +307,6 @@ androidx-test-rules = { group = "androidx.test", name = "rules", version.ref = "
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxTestExtJunit" }
 androidx-test-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "androidxTestUiAutomator" }
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
-
-# Gradle Plugins (for buildSrc / build-logic compileOnly)
-kotlin-gradlePlugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
-android-gradlePlugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
-publish-gradlePlugin = { module = "com.vanniktech:gradle-maven-publish-plugin", version.ref = "mavenPublish" }
-
-# Code Quality
-# detekt 2.x uses dev.detekt:detekt-gradle-plugin (renamed from io.gitlab.arturbosch.detekt:detekt-gradle-plugin).
-detekt-gradlePlugin = { group = "dev.detekt", name = "detekt-gradle-plugin", version.ref = "detekt" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

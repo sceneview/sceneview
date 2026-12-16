@@ -23,7 +23,7 @@ Cada tela segue o tema claro ou escuro do celular. O app está em inglês.
 
 PARA DESENVOLVEDORES
 
-Um modelo 3D na tela é um composable; posicionar em AR exige uma chamada. Ache uma tela como a que quer criar e copie seu código do GitHub para seu projeto. O SDK, os exemplos e este app são de código aberto: SceneView tem mais de 1.300 estrelas no GitHub e mais de 500 repositórios públicos o declaram como dependência.
+Um modelo 3D na tela é um composable; posicionar em AR exige uma chamada. Ache uma tela como a que quer criar e copie seu código do GitHub para seu projeto. O SDK, os exemplos e este app são de código aberto: SceneView tem mais de 1.400 estrelas no GitHub.
 
 github.com/sceneview/sceneview
 

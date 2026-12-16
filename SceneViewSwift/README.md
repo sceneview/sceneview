@@ -192,9 +192,9 @@ and Orca write project files. External XML entities are refused.
 
 glTF is parsed here too, since neither RealityKit nor ModelIO reads it:
 `try await ModelNode.load("models/chair.glb")` is the same call as for a USDZ. It covers
-metallic-roughness PBR with textures, skins and node animations. Draco- or
-meshopt-compressed files throw `UnsupportedModelExtensionError`; re-export them
-uncompressed first.
+metallic-roughness PBR with textures, skins and node animations. If the file
+requires Draco or meshopt compression, loading throws `UnsupportedModelExtensionError`.
+Re-export that file with uncompressed geometry.
 
 ### Units matter
 

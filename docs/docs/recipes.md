@@ -12,9 +12,16 @@ Copy-paste patterns for common SceneView tasks, using **SceneView {{ sceneview_v
 
 ## Standalone recipes
 
-- [Share scene content between Android mobile and Jetpack XR](recipes/android-mobile-jetpack-xr-bridge.md)
-- [Blender asset pipeline](recipes/blender-pipeline.md)
-- [Measure your AR funnel](recipes/measure-ar-funnel.md)
+| Recipe | What it covers |
+|---|---|
+| [Tap to place a 3D model with ARCore in Jetpack Compose](recipes/tap-to-place-ar-compose.md) | Anchor a GLB on a detected plane with `PlacementScene` or multi-anchor `ARSceneView`. |
+| [Detect and visualize ARCore planes in Jetpack Compose](recipes/ar-plane-detection-compose.md) | Track horizontal/vertical surfaces and attach custom `PlaneNode` markers. |
+| [Use the ARCore Geospatial API in Jetpack Compose (anchors by latitude and longitude)](recipes/arcore-geospatial-compose.md) | Wait for `Earth` tracking and place WGS84, Terrain, or Rooftop anchors. |
+| [Build an AR furniture placement app on Android with Jetpack Compose](recipes/ar-furniture-placement-compose.md) | Real-size GLB furniture, a Compose catalog, floor dragging, vertical-axis rotation, contact shadows and removable pieces. |
+| [Unity or a native Android library for a simple AR product viewer?](recipes/ar-product-viewer-unity-or-native.md) | Place a product with SceneView or open Google's Scene Viewer, and compare both with Unity and raw ARCore. |
+| [Share scene content between Android mobile and Jetpack XR](recipes/android-mobile-jetpack-xr-bridge.md) | Reuse `SceneScope` models across mobile `SceneView`, `PlacementScene`, and XR. |
+| [Blender asset pipeline](recipes/blender-pipeline.md) | Export scale-accurate, lightweight PBR GLB assets from Blender. |
+| [Measure your AR funnel](recipes/measure-ar-funnel.md) | Instrument plane detection, model placement, and AR conversion events. |
 
 ---
 
@@ -795,6 +802,7 @@ SceneView(
 ### Tap-to-place on a plane
 
 Tap the screen to place a model on a detected AR plane.
+For real-size product placement with a furniture catalog, see [AR furniture placement in Compose](recipes/ar-furniture-placement-compose.md).
 
 ```kotlin
 @Composable

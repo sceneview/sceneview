@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.demo.theme.StageChrome
@@ -18,7 +19,6 @@ import io.github.sceneview.demo.demos.internal.ScanAreaCopy
 import io.github.sceneview.demo.demos.internal.ScanInstruction
 import io.github.sceneview.demo.demos.internal.ScanLens
 import io.github.sceneview.demo.demos.internal.ScanLivePoints
-
 import androidx.compose.foundation.background
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -37,6 +37,7 @@ import io.github.sceneview.haptic.rememberHapticFeedback
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import io.github.sceneview.demo.demos.internal.CaptureCopy
 import io.github.sceneview.demo.demos.internal.CaptureChrome
 import io.github.sceneview.demo.demos.internal.CaptureCue
 import io.github.sceneview.demo.demos.internal.ScanActivity
@@ -194,6 +195,7 @@ internal fun ScanCaptureLayout(
  */
 @Composable
 internal fun ScanHud(seconds: Float, floorSquareMetres: Float?, label: String? = null, recording: Boolean = false) {
+    val scanAreaCopy = ScanAreaCopy
     // Opaque and inverse, as the instruction line: legible over a sunlit wall and over the stage.
     Surface(
         shape = CircleShape,
@@ -216,7 +218,7 @@ internal fun ScanHud(seconds: Float, floorSquareMetres: Float?, label: String? =
                     stringResource(
                         R.string.scan_capture_figures,
                         ArDebugFormat.clock(seconds),
-                        ScanAreaCopy.area(floorSquareMetres.coerceAtLeast(0f)),
+                        scanAreaCopy.area(floorSquareMetres.coerceAtLeast(0f)),
                     )
                 },
                 style = MaterialTheme.typography.labelLarge,
@@ -234,12 +236,13 @@ internal fun ScanHud(seconds: Float, floorSquareMetres: Float?, label: String? =
  */
 @Composable
 internal fun ScanRoomGauge(share: Float, complete: Boolean) {
+    val scanCopy = ScanCopy(demoStrings())
     val done = complete
     val lit = if (done) ArOverlay.accentSuccess else ArOverlay.accentProgress
     Column(
         verticalArrangement = Arrangement.spacedBy(Space.xs),
         modifier = Modifier
-            .semantics(mergeDescendants = true) { stateDescription = ScanCopy.completion(share) }
+            .semantics(mergeDescendants = true) { stateDescription = scanCopy.completion(share) }
             .testTag(SCAN_ROOM_GAUGE_TAG),
     ) {
         // The walls are counted on the HUD's points line (#4807): the meter is the gauge here.
@@ -275,6 +278,7 @@ internal fun ScanRoomGauge(share: Float, complete: Boolean) {
  */
 @Composable
 internal fun BoxScope.ScanGuideArrow(walls: ScanWallsState) {
+    val scanCopy = ScanCopy(demoStrings())
     val hint = walls.hint
     val shown = walls.arrowShown && hint != null
     // Kept through the fade-out, so the arrow leaves from where it was.
@@ -311,7 +315,7 @@ internal fun BoxScope.ScanGuideArrow(walls: ScanWallsState) {
                 .padding(Space.sm)
                 // One description, not the arrow's line then the distance again.
                 .clearAndSetSemantics {
-                    contentDescription = said?.let { ScanCopy.guideHint(it, locale) }.orEmpty()
+                    contentDescription = said?.let { scanCopy.guideHint(it, locale) }.orEmpty()
                 },
         ) {
             Icon(
@@ -364,6 +368,7 @@ internal fun ScanControls(
     /** How far round the scan has been, `0..1` ([ScanCompletion.progress]): the circle on the red button. */
     progress: Float? = null,
 ) {
+    val scanScopeCopy = ScanScopeCopy(demoStrings())
     Column(
         modifier = Modifier.widthIn(max = ArOverlay.maxWidth).fillMaxWidth().testTag(SCAN_CONTROLS_TAG),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -373,9 +378,9 @@ internal fun ScanControls(
             SideEffect { onCameraWindow(null) }
             Text(stringResource(R.string.scan_capture_between_rooms), style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                FilledTonalButton(onClick = onFinish) { Text(ScanScopeCopy.FINISH_HOME) }
+                FilledTonalButton(onClick = onFinish) { Text(scanScopeCopy.FINISH_HOME) }
                 Button(onClick = onResumeRoom, modifier = Modifier.testTag("scan_start_next_room")) {
-                    Text(ScanScopeCopy.START_ROOM)
+                    Text(scanScopeCopy.START_ROOM)
                 }
             }
             return@Column
@@ -538,6 +543,9 @@ internal fun ScanReviewCard(
     onHold: () -> Unit = {},
     onNext: () -> Unit = {},
 ) {
+    val captureCopy = CaptureCopy(demoStrings())
+    val scanCopy = ScanCopy(demoStrings())
+    val scanReviewCopy = ScanReviewCopy(demoStrings())
     val zones = review?.zones.orEmpty().takeUnless { empty || checking }.orEmpty()
     val focusIndex = focus.coerceIn(0, (zones.size - 1).coerceAtLeast(0))
     val focused = zones.getOrNull(focusIndex)
@@ -551,22 +559,22 @@ internal fun ScanReviewCard(
     OverlayCard(testTag = SCAN_REVIEW_TAG, modifier = holdOnTouch) {
         ScanStepRow(ScanStep.Review)
         val title = when {
-            empty -> ScanCopy.EMPTY_TITLE
-            zones.isNotEmpty() -> ScanReviewCopy.title(zones.size)
+            empty -> scanCopy.EMPTY_TITLE
+            zones.isNotEmpty() -> scanReviewCopy.title(zones.size)
             // Set aside is not fixed: the card still says there are parts, and why none is offered.
-            review?.clear == true && !checking && review.setAside > 0 -> ScanReviewCopy.title(review.setAside)
-            review?.clear == true && !checking -> ScanReviewCopy.CLEAR_TITLE
-            else -> ScanCopy.REVIEW_TITLE
+            review?.clear == true && !checking && review.setAside > 0 -> scanReviewCopy.title(review.setAside)
+            review?.clear == true && !checking -> scanReviewCopy.CLEAR_TITLE
+            else -> scanCopy.REVIEW_TITLE
         }
         Text(text = title, style = OnScrimTitle, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        Text(text = if (empty) ScanCopy.EMPTY_DETAIL else figures, style = ScanDetailStyle.copy(color = ArOverlay.onScrimMuted))
+        Text(text = if (empty) scanCopy.EMPTY_DETAIL else figures, style = ScanDetailStyle.copy(color = ArOverlay.onScrimMuted))
         val detail = when {
             empty -> null
-            checking -> ScanReviewCopy.CHECKING
-            focused != null -> ScanReviewCopy.focus(focused, focusIndex, zones.size)
-            review?.clear == true && review.setAside > 0 -> ScanReviewCopy.setAside(review.setAside)
-            review?.clear == true -> ScanReviewCopy.CLEAR_DETAIL
-            else -> CaptureChrome.REVIEW_DETAIL
+            checking -> scanReviewCopy.CHECKING
+            focused != null -> scanReviewCopy.focus(focused, focusIndex, zones.size)
+            review?.clear == true && review.setAside > 0 -> scanReviewCopy.setAside(review.setAside)
+            review?.clear == true -> scanReviewCopy.CLEAR_DETAIL
+            else -> captureCopy.REVIEW_DETAIL
         }
         if (detail != null) {
             Text(
@@ -576,27 +584,27 @@ internal fun ScanReviewCard(
             )
         }
         if (focused != null && zones.size > 1) {
-            TextButton(onClick = onNext, modifier = Modifier.testTag(SCAN_NEXT_PART_TAG)) { Text(ScanReviewCopy.NEXT_PART) }
+            TextButton(onClick = onNext, modifier = Modifier.testTag(SCAN_NEXT_PART_TAG)) { Text(scanReviewCopy.NEXT_PART) }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             if (empty) {
-                Button(onClick = onKeepScanning, modifier = Modifier.weight(1f)) { Text(ScanCopy.KEEP_SCANNING) }
+                Button(onClick = onKeepScanning, modifier = Modifier.weight(1f)) { Text(scanCopy.KEEP_SCANNING) }
             } else if (focused != null && onFixNow != null) {
                 FilledTonalButton(onClick = onSave, modifier = Modifier.weight(1f).testTag(SCAN_BUILD_ANYWAY_TAG)) {
-                    Text(ScanReviewCopy.BUILD_ANYWAY)
+                    Text(scanReviewCopy.BUILD_ANYWAY)
                 }
-                val label = ScanReviewCopy.fixLabel(focused, focusIndex, zones.size)
+                val label = scanReviewCopy.fixLabel(focused, focusIndex, zones.size)
                 Button(
                     onClick = { onFixNow(focused) },
                     modifier = Modifier.weight(1f).testTag(SCAN_FIX_NOW_TAG).semantics { contentDescription = label },
                 ) {
-                    Text(ScanReviewCopy.FIX_NOW)
+                    Text(scanReviewCopy.FIX_NOW)
                 }
             } else {
                 FilledTonalButton(onClick = onKeepScanning, modifier = Modifier.weight(1f)) {
-                    Text(ScanCopy.KEEP_SCANNING)
+                    Text(scanCopy.KEEP_SCANNING)
                 }
-                Button(onClick = onSave, modifier = Modifier.weight(1f)) { Text(CaptureChrome.BUILD_MODEL) }
+                Button(onClick = onSave, modifier = Modifier.weight(1f)) { Text(captureCopy.BUILD_MODEL) }
             }
         }
     }
@@ -619,36 +627,38 @@ internal fun HomeReviewCard(
     onSaveAndFinish: () -> Unit,
     onFinish: (() -> Unit)?,
 ) {
+    val scanCopy = ScanCopy(demoStrings())
+    val scanScopeCopy = ScanScopeCopy(demoStrings())
     OverlayCard(testTag = SCAN_REVIEW_TAG) {
         Text(
-            text = if (empty) ScanCopy.EMPTY_TITLE else ScanScopeCopy.reviewTitle(roomNumber),
+            text = if (empty) scanCopy.EMPTY_TITLE else scanScopeCopy.reviewTitle(roomNumber),
             style = OnScrimTitle,
         )
         Text(
             text = when {
                 !empty -> figures
-                onFinish != null -> ScanScopeCopy.EMPTY_DETAIL
-                else -> ScanCopy.EMPTY_DETAIL
+                onFinish != null -> scanScopeCopy.EMPTY_DETAIL
+                else -> scanCopy.EMPTY_DETAIL
             },
             style = OnScrimBody,
         )
-        if (!empty) Text(text = ScanScopeCopy.REVIEW_DETAIL, style = OnScrimBody)
+        if (!empty) Text(text = scanScopeCopy.REVIEW_DETAIL, style = OnScrimBody)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             val keepScanning = Modifier.weight(1f).heightIn(min = SceneViewTokens.Layout.touchTarget)
             when {
                 !empty -> {
                     FilledTonalButton(onClick = onKeepScanning, modifier = keepScanning) {
-                        Text(ScanCopy.KEEP_SCANNING)
+                        Text(scanCopy.KEEP_SCANNING)
                     }
-                    Button(onClick = onNextRoom, modifier = keepScanning) { Text(ScanScopeCopy.NEXT_ROOM) }
+                    Button(onClick = onNextRoom, modifier = keepScanning) { Text(scanScopeCopy.NEXT_ROOM) }
                 }
                 onFinish != null -> {
                     FilledTonalButton(onClick = onKeepScanning, modifier = keepScanning) {
-                        Text(ScanCopy.KEEP_SCANNING)
+                        Text(scanCopy.KEEP_SCANNING)
                     }
-                    Button(onClick = onFinish, modifier = keepScanning) { Text(ScanScopeCopy.FINISH_HOME) }
+                    Button(onClick = onFinish, modifier = keepScanning) { Text(scanScopeCopy.FINISH_HOME) }
                 }
-                else -> Button(onClick = onKeepScanning, modifier = keepScanning) { Text(ScanCopy.KEEP_SCANNING) }
+                else -> Button(onClick = onKeepScanning, modifier = keepScanning) { Text(scanCopy.KEEP_SCANNING) }
             }
         }
         if (!empty) {
@@ -656,7 +666,7 @@ internal fun HomeReviewCard(
                 onClick = onSaveAndFinish,
                 modifier = Modifier.fillMaxWidth().heightIn(min = SceneViewTokens.Layout.touchTarget),
             ) {
-                Text(ScanScopeCopy.SAVE_AND_FINISH)
+                Text(scanScopeCopy.SAVE_AND_FINISH)
             }
         }
     }
@@ -668,6 +678,7 @@ internal fun HomeReviewCard(
  */
 @Composable
 internal fun ScanSavingCard(points: Int = 0) {
+    val scanCopy = ScanCopy(demoStrings())
     OverlayCard(testTag = SCAN_SAVING_TAG) {
         ScanStepRow(ScanStep.Model)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -677,7 +688,7 @@ internal fun ScanSavingCard(points: Int = 0) {
                 strokeWidth = Space.xs / 2,
             )
             Spacer(Modifier.width(Space.sm))
-            Text(text = ScanCopy.fusing(points), style = OnScrimTitle)
+            Text(text = scanCopy.fusing(points), style = OnScrimTitle)
         }
     }
 }
@@ -701,25 +712,26 @@ internal fun ScanSaveFailedCard(
     onSaveAsFile: (() -> Unit)? = null,
     refusal: RescanRefusal? = null,
 ) {
+    val scanCopy = ScanCopy(demoStrings())
     OverlayCard(testTag = SCAN_SAVE_FAILED_TAG) {
         Text(
-            text = ScanCopy.saveFailedTitle(failure),
+            text = scanCopy.saveFailedTitle(failure),
             style = SceneViewTokens.Type.title.copy(color = ArOverlay.accentGuidance),
         )
-        Text(text = ScanCopy.saveFailedDetail(failure, scanBytes, refusal), style = OnScrimBody)
-        if (fileSaveFailed) Text(text = ScanCopy.SAVE_AS_FILE_FAILED, style = OnScrimBody)
+        Text(text = scanCopy.saveFailedDetail(failure, scanBytes, refusal), style = OnScrimBody)
+        if (fileSaveFailed) Text(text = scanCopy.SAVE_AS_FILE_FAILED, style = OnScrimBody)
         if (failure == ScanSaveFailure.Refused) {
             // "Save as a separate scan" is too long for half the card: one action a row.
             Button(onClick = onRetry, modifier = Modifier.fillMaxWidth().testTag(SCAN_SAVE_RETRY_TAG)) {
-                Text(ScanCopy.saveFailedAction(failure))
+                Text(scanCopy.saveFailedAction(failure))
             }
-            FilledTonalButton(onClick = onDiscard, modifier = Modifier.fillMaxWidth()) { Text(ScanCopy.DISCARD) }
+            FilledTonalButton(onClick = onDiscard, modifier = Modifier.fillMaxWidth()) { Text(scanCopy.DISCARD) }
         } else {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                FilledTonalButton(onClick = onDiscard, modifier = Modifier.weight(1f)) { Text(ScanCopy.DISCARD) }
+                FilledTonalButton(onClick = onDiscard, modifier = Modifier.weight(1f)) { Text(scanCopy.DISCARD) }
                 if (failure != ScanSaveFailure.Empty) {
                     Button(onClick = onRetry, modifier = Modifier.weight(1f).testTag(SCAN_SAVE_RETRY_TAG)) {
-                        Text(ScanCopy.saveFailedAction(failure))
+                        Text(scanCopy.saveFailedAction(failure))
                     }
                 }
             }
@@ -729,7 +741,7 @@ internal fun ScanSaveFailedCard(
                 onClick = onSaveAsFile,
                 enabled = !fileSaving,
                 modifier = Modifier.fillMaxWidth().testTag(SCAN_SAVE_AS_FILE_TAG),
-            ) { Text(if (fileSaving) ScanCopy.SAVING_FILE else ScanCopy.SAVE_AS_FILE) }
+            ) { Text(if (fileSaving) scanCopy.SAVING_FILE else scanCopy.SAVE_AS_FILE) }
         }
     }
 }
@@ -748,20 +760,21 @@ internal fun ScanLeaveDialog(
     onSave: () -> Unit,
     onDiscard: () -> Unit,
 ) {
+    val scanCopy = ScanCopy(demoStrings())
     val discard: @Composable () -> Unit = {
         TextButton(onClick = onDiscard) {
-            Text(ScanCopy.DISCARD, color = MaterialTheme.colorScheme.error)
+            Text(scanCopy.DISCARD, color = MaterialTheme.colorScheme.error)
         }
     }
     AlertDialog(
         onDismissRequest = onKeepScanning,
-        title = { Text(ScanCopy.LEAVE_TITLE) },
-        text = { Text(if (empty) ScanCopy.LEAVE_EMPTY_DETAIL else ScanCopy.LEAVE_DETAIL) },
+        title = { Text(scanCopy.LEAVE_TITLE) },
+        text = { Text(if (empty) scanCopy.LEAVE_EMPTY_DETAIL else scanCopy.LEAVE_DETAIL) },
         confirmButton = {
             if (empty) {
-                TextButton(onClick = onKeepScanning) { Text(ScanCopy.KEEP_SCANNING) }
+                TextButton(onClick = onKeepScanning) { Text(scanCopy.KEEP_SCANNING) }
             } else {
-                TextButton(onClick = onSave) { Text(if (saveFailed) ScanCopy.saveFailedAction(saveFailure) else ScanCopy.SAVE_SCAN) }
+                TextButton(onClick = onSave) { Text(if (saveFailed) scanCopy.saveFailedAction(saveFailure) else scanCopy.SAVE_SCAN) }
             }
         },
         dismissButton = {
@@ -771,7 +784,7 @@ internal fun ScanLeaveDialog(
                 Row {
                     discard()
                     TextButton(onClick = onKeepScanning) {
-                        Text(if (saveFailed) ScanCopy.CANCEL else ScanCopy.KEEP_SCANNING)
+                        Text(if (saveFailed) scanCopy.CANCEL else scanCopy.KEEP_SCANNING)
                     }
                 }
             }
@@ -786,17 +799,18 @@ internal fun ScanLeaveDialog(
  */
 @Composable
 internal fun ScanDiscardDialog(onCancel: () -> Unit, onDiscard: () -> Unit) {
+    val scanCopy = ScanCopy(demoStrings())
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(ScanCopy.DISCARD_TITLE) },
-        text = { Text(ScanCopy.DISCARD_DETAIL) },
+        title = { Text(scanCopy.DISCARD_TITLE) },
+        text = { Text(scanCopy.DISCARD_DETAIL) },
         confirmButton = {
             TextButton(onClick = onDiscard) {
-                Text(ScanCopy.DISCARD, color = MaterialTheme.colorScheme.error)
+                Text(scanCopy.DISCARD, color = MaterialTheme.colorScheme.error)
             }
         },
         dismissButton = {
-            TextButton(onClick = onCancel) { Text(ScanCopy.CANCEL) }
+            TextButton(onClick = onCancel) { Text(scanCopy.CANCEL) }
         },
         modifier = Modifier.testTag(SCAN_DISCARD_TAG),
     )

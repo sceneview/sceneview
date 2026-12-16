@@ -7,6 +7,7 @@ import androidx.compose.runtime.saveable.SaverScope
 import io.github.sceneview.core.threemf.ThreeMfUnit
 import io.github.sceneview.demo.demos.ModelUnitSaver
 import io.github.sceneview.demo.demos.OpenedModelSaver
+import io.github.sceneview.demo.demos.ViewerStreamSaver
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -389,6 +390,17 @@ class OpenedModelIntentTest {
 
         val unit = with(ModelUnitSaver) { SaverScope { true }.save(ThreeMfUnit.CENTIMETER) }!!
         assertEquals(ThreeMfUnit.CENTIMETER, ModelUnitSaver.restore(unit))
+    }
+
+    @Test
+    fun `Back from AR restores the exact cached viewer URI only while the file exists`() {
+        val file = temporaryFolder.newFile("part A+B.glb")
+        val location = Uri.fromFile(file).toString()
+        val saved = requireNotNull(with(ViewerStreamSaver) { SaverScope { true }.save(location) })
+
+        assertEquals(location, ViewerStreamSaver.restore(saved))
+        assertTrue(file.delete())
+        assertNull(ViewerStreamSaver.restore(saved))
     }
 
     @Test

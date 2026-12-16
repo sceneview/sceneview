@@ -10,7 +10,7 @@ import XCTest
 ///
 /// The tests deliberately do NOT make a live Sketchfab round-trip. The
 /// resolver's `resolve(_:)` path is best exercised by the visual smoke
-/// screenshots gated on `SKETCHFAB_API_KEY` in Stage 2 demo migrations.
+/// screenshots of the public proxy streaming path.
 final class SampleAssetsTests: XCTestCase {
 
     // ─── Curation invariants ───────────────────────────────────────────────
