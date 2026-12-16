@@ -14,7 +14,7 @@
     <string name="ar_place_tracking_paused">Déplacez-vous lentement</string>
     <string name="ar_place_tracking_paused_low_light">Déplacez-vous lentement. Essayez une zone plus lumineuse.</string>
     <string name="ar_place_finding_placement">Recherche de l’emplacement…</string>
-    <string name="ar_place_gesture_hint">Glissez pour déplacer. Pincez pour redimensionner. Pivotez à deux doigts.</string>
+    <string name="ar_place_gesture_hint">Glissez pour déplacer. Pincez pour redimensionner. Tournez à deux doigts pour faire pivoter.</string>
     <string name="ar_place_keep_on_surface">Gardez l\'objet sur une surface.</string>
     <string name="ar_place_no_surface_title">Aucune surface trouvée.</string>
     <string name="ar_place_no_surface_detail">Essayez une zone plus lumineuse avec un tapis ou un détail de sol visible.</string>

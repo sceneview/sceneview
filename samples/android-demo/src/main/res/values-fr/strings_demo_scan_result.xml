@@ -8,7 +8,7 @@
     <string name="scan_result_cancel">Annuler</string>
     <string name="scan_result_creating">Construire la surface · étape 1 sur 2</string>
     <string name="scan_result_partial">Seule une partie de la surface pourrait être bâtie</string>
-    <string name="scan_result_failed">Impossible de créer un modèle à partir de cette analyse. Scannez lentement, à 1 à 3 m des surfaces.</string>
+    <string name="scan_result_failed">Impossible de créer un modèle à partir de ce scan. Scannez lentement, à 1 à 3 m des surfaces.</string>
     <string name="scan_result_hint">Faites glisser pour tourner · Pincez pour zoomer.</string>
     <string name="scan_result_share">Partager</string>
     <string name="scan_result_share_label">Partager le scan</string>
@@ -19,7 +19,7 @@
     <string name="scan_result_view_ar">Voir en AR</string>
     <string name="scan_result_view_ar_label">Voir le scan en AR</string>
     <string name="scan_result_more">Plus</string>
-    <string name="scan_result_more_label">Plus pour cette analyse</string>
+    <string name="scan_result_more_label">Plus pour ce scan</string>
     <string name="scan_result_plan">Plan</string>
     <string name="scan_result_measure">Mesure</string>
     <string name="scan_result_watch">Regarder la capture</string>
@@ -63,7 +63,7 @@
     <string name="scan_object_none_hint">Faites le tour d\'un objet en le gardant au milieu de l\'image. Pour une pièce entière, choisissez Une pièce.</string>
     <string name="scan_area_span">Zone scannée : %1$s × %2$s</string>
     <string name="scan_area_ground">%1$s de sol dans le scan</string>
-    <string name="scan_area_in_pieces">Montrés comme les points pris par l\'analyse : à l\'extérieur, seule une partie d\'entre eux est devenue une surface. Appuyez sur Modèle pour le voir.</string>
+    <string name="scan_area_in_pieces">Montrés comme les points pris par le scan : à l\'extérieur, seule une partie d\'entre eux est devenue une surface. Appuyez sur Modèle pour le voir.</string>
     <string name="scan_result_photo_points">Photo · les points pris par le scan</string>
     <string name="scan_room_figures_scanned">Pas encore la taille de la pièce</string>
     <string name="scan_room_figures_scanned_hint">Ces chiffres couvrent ce qui a été scanné. Pour mesurer la pièce, filmez chaque mur du sol vers le haut, sur tout le pourtour.</string>
@@ -93,13 +93,13 @@
     <string name="scan_rescan_missing_wall">Mur manquant</string>
     <string name="scan_rescan_floor_hole">Trou dans le sol</string>
     <string name="scan_rescan_low_density">Zone clairsemée</string>
-    <string name="scan_rescan_action">Re-scanner cette partie</string>
+    <string name="scan_rescan_action">Scanner à nouveau cette zone</string>
     <string name="scan_rescan_unavailable">Chaque zone est encadrée en ambre sur le modèle et le plan. Le scan d\'une seule zone n\'est pas encore disponible : scannez à nouveau la pièce pour compléter ces zones.</string>
     <string name="scan_rescan_close">Fermer</string>
-    <string name="scan_rescan_how">Chaque partie est encadrée en ambre sur le modèle. Scannez-en un à nouveau et il est ajouté à une copie de cette analyse ; celui-ci reste tel quel.</string>
+    <string name="scan_rescan_how">Chaque zone est encadrée en ambre sur le modèle. Scannez-en une à nouveau : elle est ajoutée à une copie de ce scan, qui reste tel quel.</string>
     <string name="scan_rescan_lining_up">Visez une zone déjà scannée pour aligner le scan.</string>
     <string name="scan_rescan_fill">Remplissez le cadre orange : %1$d%%</string>
-    <string name="scan_rescan_covered">Cette partie est couverte. Enregistrez pour l\'ajouter à votre analyse.</string>
-    <string name="scan_rescan_refused">Impossible d\'aligner cette partie avec votre scan.</string>
-    <string name="scan_fix_covered">Couvert. Je vérifie à nouveau votre analyse…</string>
+    <string name="scan_rescan_covered">Cette zone est couverte. Enregistrez pour l\'ajouter à votre scan.</string>
+    <string name="scan_rescan_refused">Impossible d\'aligner cette zone avec votre scan.</string>
+    <string name="scan_fix_covered">Couvert. Je vérifie à nouveau votre scan…</string>
 </resources>
