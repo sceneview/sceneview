@@ -887,7 +887,6 @@ public struct ARSceneView: UIViewRepresentable {
     /// black screen while the condition lasts. Both failure paths below therefore
     /// blit the source into the target instead of returning early, and the
     /// `CIContext` is created once per view rather than once per frame.
-    @available(iOS 15.0, *)
     fileprivate static func applyExposurePostProcess(
         _ ev: Float,
         to arView: ARView,
@@ -917,7 +916,6 @@ public struct ARSceneView: UIViewRepresentable {
 
     /// Copies the unprocessed frame into the destination texture so a failed
     /// filter degrades to "no exposure adjustment" instead of "no frame".
-    @available(iOS 15.0, *)
     static func passThrough(_ context: ARView.PostProcessContext) {
         guard let blit = context.commandBuffer.makeBlitCommandEncoder() else { return }
         blit.copy(from: context.sourceColorTexture, to: context.targetColorTexture)
