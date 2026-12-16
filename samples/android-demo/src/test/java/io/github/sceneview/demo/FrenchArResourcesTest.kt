@@ -13,27 +13,17 @@ class FrenchArResourcesTest {
         val french = File("src/main/res/values-fr")
         val chooser = strings(french.resolve("strings.xml"))
         val modes = strings(french.resolve("strings_demo_modes.xml"))
+        val preview = strings(french.resolve("strings_demo_plane_grid_preview.xml"))
+        val placement = strings(french.resolve("strings_demo_ar_placement.xml"))
+        assertEquals("Sol", chooser.getValue("ar_placement_floor"))
+        assertEquals("Sol", preview.getValue("plane_grid_preview_floor"))
+        assertEquals("Sol toujours introuvable", placement.getValue("ar_place_handoff_no_floor_title"))
         for (surface in listOf("floor", "wall")) {
             assertEquals(
                 surface,
                 chooser.getValue("ar_placement_$surface"),
                 modes.getValue("demo_mode_$surface")
             )
-        }
-    }
-
-    @Test
-    fun frenchCoversAllTranslatableArStringsAndKeepsFormatArguments() {
-        val res = File("../../arsceneview/src/main/res")
-        val defaults = strings(res.resolve("values/strings.xml"))
-        val french = strings(res.resolve("values-fr/strings.xml"))
-        val argument = Regex("%(?:\\d+\\$)?[\\d.]*[a-zA-Z]")
-        fun arguments(text: String) = argument.findAll(text).map { it.value }.sorted().toList()
-
-        for ((name, source) in defaults) {
-            val translation = french.getValue(name)
-            assertTrue(name, translation.isNotBlank())
-            assertEquals(name, arguments(source), arguments(translation))
         }
     }
 

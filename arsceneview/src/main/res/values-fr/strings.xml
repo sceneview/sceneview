@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="sceneview_tap_on_surface">Touchez une surface pour y placer un objet.</string>
+    <string name="sceneview_tap_on_surface">Appuyez sur une surface pour y placer un objet.</string>
     <string name="sceneview_insufficient_features_message">Pas assez de détails.\nVisez une surface plus texturée ou plus colorée.</string>
     <string name="sceneview_excessive_motion_message">Mouvement trop rapide.\nRalentissez.</string>
     <string name="sceneview_insufficient_light_message">Il fait trop sombre.\nAllez dans un endroit mieux éclairé.</string>
     <string name="sceneview_insufficient_light_android_s_message">Il fait trop sombre. Allez dans un endroit mieux éclairé.\nVérifiez aussi que l\'accès à la caméra est activé dans les paramètres système.</string>
     <string name="sceneview_bad_state_message">L\'AR s\'est interrompue.\nEssayez de la relancer.</string>
-    <string name="sceneview_camera_unavailable_message">Une autre application utilise la caméra.\nTouchez cette fenêtre ou fermez l\'autre application.</string>
+    <string name="sceneview_camera_unavailable_message">Une autre application utilise la caméra.\nAppuyez sur cette application ou fermez l\'autre.</string>
     <string name="sceneview_unknown_tracking_failure">L\'AR s\'est interrompue pour une raison inconnue (%1$s).</string>
     <string name="sceneview_camera_permission_required">Autorisation d\'accès à la caméra requise</string>
 
@@ -29,7 +29,7 @@
     <string name="sceneview_arcore_needs_update_body">La version installée de « Services Google Play pour RA » est trop ancienne pour cette démo.</string>
     <string name="sceneview_arcore_update">Mettre à jour</string>
     <string name="sceneview_arcore_check_failed_title">Impossible de vérifier la disponibilité de l\'AR</string>
-    <string name="sceneview_arcore_check_failed_body">Impossible de vérifier « Services Google Play pour RA ». Vérifiez votre connexion, puis réessayez.</string>
+    <string name="sceneview_arcore_check_failed_body">La vérification de « Services Google Play pour RA » a échoué. Contrôlez votre connexion, puis réessayez.</string>
     <string name="sceneview_arcore_session_failed_title">Impossible de lancer l\'AR</string>
     <string name="sceneview_arcore_session_failed_body">La caméra est peut-être occupée. Fermez les autres applications qui l\'utilisent, puis réessayez.</string>
     <string name="sceneview_arcore_retry">Réessayer</string>
@@ -44,8 +44,8 @@
     <string name="sceneview_plane_discovery_hand_animation">Une main déplace un téléphone de gauche à droite</string>
 
     <string name="sceneview_coaching_initializing">Préparation en cours</string>
-    <string name="sceneview_coaching_initializing_detail">Levez le téléphone et regardez autour de vous</string>
-    <string name="sceneview_coaching_scan_surface">Bougez le téléphone lentement</string>
+    <string name="sceneview_coaching_initializing_detail">Déplacez lentement votre téléphone en le gardant levé</string>
+    <string name="sceneview_coaching_scan_surface">Déplacez lentement votre téléphone</string>
     <string name="sceneview_coaching_scan_surface_detail">Visez le sol ou une table</string>
     <string name="sceneview_coaching_scan_wall">Visez un mur</string>
     <string name="sceneview_coaching_scan_wall_detail">Balayez-le lentement avec le téléphone</string>
@@ -53,13 +53,13 @@
     <string name="sceneview_coaching_found_surface">Surface détectée</string>
     <string name="sceneview_coaching_found_wall">Mur détecté</string>
     <string name="sceneview_coaching_limited">Continuez à regarder autour de vous</string>
-    <string name="sceneview_coaching_limited_detail">Bougez lentement dans un endroit bien éclairé</string>
+    <string name="sceneview_coaching_limited_detail">Déplacez lentement votre téléphone dans un endroit bien éclairé</string>
     <string name="sceneview_coaching_relocalizing">Visez à nouveau votre objet</string>
     <string name="sceneview_coaching_relocalizing_detail">Regardez là où vous l\'avez placé</string>
     <string name="sceneview_coaching_hint_too_dark">Trop sombre</string>
     <string name="sceneview_coaching_hint_too_dark_action">Allez dans un endroit mieux éclairé</string>
     <string name="sceneview_coaching_hint_too_fast">Trop rapide</string>
-    <string name="sceneview_coaching_hint_too_fast_action">Bougez le téléphone plus lentement</string>
+    <string name="sceneview_coaching_hint_too_fast_action">Déplacez votre téléphone plus lentement</string>
     <string name="sceneview_coaching_hint_low_detail">Surface uniforme</string>
     <string name="sceneview_coaching_hint_low_detail_action">Visez une surface plus texturée</string>
     <string name="sceneview_coaching_hint_bad_state">Erreur AR</string>
@@ -67,5 +67,5 @@
     <string name="sceneview_coaching_hint_bad_state_detail">L\'AR s\'est interrompue</string>
     <string name="sceneview_coaching_hint_camera_unavailable">Caméra occupée</string>
     <string name="sceneview_coaching_hint_camera_unavailable_action">Fermez l\'autre application</string>
-    <string name="sceneview_coaching_hint_camera_unavailable_detail">Elle utilise la caméra</string>
+    <string name="sceneview_coaching_hint_camera_unavailable_detail">Une autre application utilise la caméra</string>
 </resources>
