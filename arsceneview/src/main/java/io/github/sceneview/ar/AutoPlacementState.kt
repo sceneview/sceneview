@@ -93,6 +93,7 @@ internal class RecenterRequest(
     // Attempts at 0, 100, 300, 700 and 1500 ms fit within the request lifetime.
     private val retry = AnchorRetryPolicy(limit = 5)
 
+    /** Losing camera tracking cancels a queued move without failure feedback. */
     fun onCameraTracking(tracking: Boolean) {
         cameraTracking = tracking
         if (!tracking) cancel()
@@ -127,6 +128,10 @@ internal class RecenterRequest(
     }
 }
 
+/**
+ * State for [AutoPlacementScene]. Only `result.planeOrNull != null` on the current
+ * [AutoPlacementResult] confirms a measured plane. A settled estimate may still use a guess.
+ */
 class AutoPlacementState {
 
     /**
@@ -140,8 +145,8 @@ class AutoPlacementState {
         private set
 
     /**
-     * The placement has a surface, a refined point or a stable estimate. After five seconds
-     * without refinement the object stays at its estimated height and [isEstimated] remains true.
+     * The placement has a surface, a refined point or a stable estimate. After five seconds of
+     * active refinement without a match, it keeps its estimated height and [isEstimated] stays true.
      */
     var isSettled: Boolean by mutableStateOf(false)
         private set
@@ -299,7 +304,8 @@ class AutoPlacementState {
     /**
      * Requests a new spot in front of the camera on a tracked floor or, if necessary, on the
      * estimated floor. Returns `true` when queued for a frame. Returns `false` for a wall, without
-     * a placement, or while tracking is unavailable. A queued move expires after two seconds.
+     * a placement, or while tracking is unavailable. Losing camera tracking cancels a queued
+     * move silently. Otherwise the request expires after two seconds.
      * If it expires or runs out of retries, [ARHapticFeedback] signals [ARHapticEvent.InvalidMove].
      */
     fun recenter(): Boolean = hasPlacement &&

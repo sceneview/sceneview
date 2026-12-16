@@ -181,6 +181,7 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     val placementState = rememberAutoPlacementState()
     SideEffect {
         placementState.showsContactShadow = true
+        // Only host an anchor on a detected plane.
         placementState.estimatedFallbackMillis = null
     }
     ARHapticFeedback(placementState)

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import io.github.sceneview.demo.AssetSourceState
 import io.github.sceneview.demo.DEMO_MODE_PILL_TAG
 import io.github.sceneview.demo.common.placement.BUNDLED_PLACEMENT_MODELS
+import io.github.sceneview.demo.common.placement.PlacementPhase
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -30,7 +31,7 @@ import org.robolectric.annotation.GraphicsMode
 class ARPlacementDemoTest {
     @get:Rule val composeRule = createComposeRule()
     private var hasPlacement by mutableStateOf(false)
-    private var canRecenter by mutableStateOf(false)
+    private var phase by mutableStateOf(PlacementPhase.TRACKING_LOST)
     private var recenterRequests = 0
     private val subject = BUNDLED_PLACEMENT_MODELS.first()
 
@@ -53,12 +54,19 @@ class ARPlacementDemoTest {
     }
 
     @Test
-    fun recenter_respectsEnabledState_andKeepsResetAvailable() {
+    fun recenter_onlyEnablesWhenPlacedOrAdjusting_andKeepsResetAvailable() {
         show(modelHandoff = false)
         composeRule.onNodeWithText("Recenter").assertDoesNotExist()
         composeRule.runOnIdle { hasPlacement = true }
-        composeRule.onNodeWithContentDescription("Recenter the model in front of you").assertIsNotEnabled()
-        composeRule.runOnIdle { canRecenter = true }
+        val recenter = composeRule.onNodeWithContentDescription("Recenter the model in front of you")
+        for (current in PlacementPhase.entries) {
+            composeRule.runOnIdle { phase = current }
+            when (current) {
+                PlacementPhase.PLACED, PlacementPhase.ADJUSTING -> recenter.assertIsEnabled()
+                else -> recenter.assertIsNotEnabled()
+            }
+        }
+        composeRule.runOnIdle { phase = PlacementPhase.PLACED }
         composeRule.onNodeWithText("Recenter").assertIsDisplayed().assertIsEnabled().performClick()
         composeRule.runOnIdle { assertEquals(1, recenterRequests) }
         composeRule.onNodeWithText("Reset").assertIsEnabled().performClick()
@@ -87,7 +95,7 @@ class ARPlacementDemoTest {
                     assetSource = AssetSourceState.Bundled,
                     onModels = {},
                     onReset = { hasPlacement = false },
-                    canRecenter = canRecenter,
+                    canRecenter = phase.canRecenter,
                     onRecenter = { recenterRequests++ },
                     controls = {},
                     scene = {},

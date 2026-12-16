@@ -17,6 +17,8 @@ internal object PlacementFeel {
     const val ESTIMATED_FALLBACK_MS = 600L
     const val ESTIMATE_PROBE_INTERVAL_MS = 100L
     const val ESTIMATE_SETTLE_TIMEOUT_MS = 5_000L
+    // Allow slow frames down to 4 fps. Longer gaps break the run of eligible frames.
+    const val MAX_REFINEMENT_FRAME_GAP_MS = 250L
     const val PHONE_HEIGHT_GUESS_M = 1.3f
     const val DEFAULT_DISTANCE_M = 1.3f
     const val NEAR_SHARE = 0.6f
