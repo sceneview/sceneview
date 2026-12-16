@@ -10,8 +10,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * The `extensionsRequired` gltfio cannot honour, read before any Filament call: gltfio never checks
- * the list itself, and loads such a file anyway without what the extension carried.
+ * SceneView checks `extensionsRequired` against Android loader support before any Filament call.
  */
 @RunWith(RobolectricTestRunner::class) // org.json is an Android API
 class GltfRequiredExtensionsTest {
@@ -128,7 +127,7 @@ class GltfRequiredExtensionsTest {
     }
 
     @Test
-    fun `the supported set is what gltfio 1_72_1 reads, plus quantized attributes`() {
+    fun `the supported set lists extensions the Android loader can honour`() {
         val supported = ModelLoader.SUPPORTED_GLTF_EXTENSIONS
 
         assertTrue("KHR_mesh_quantization" in supported)
@@ -139,6 +138,17 @@ class GltfRequiredExtensionsTest {
             "KHR_materials_anisotropy", "KHR_materials_iridescence",
             "KHR_materials_diffuse_transmission", "EXT_mesh_gpu_instancing",
         )) assertTrue(ignored, ignored !in supported)
+    }
+
+    @Test
+    fun `volume is reported only when required`() {
+        val required = glb(
+            """{"extensionsUsed":["KHR_materials_volume"],"extensionsRequired":["KHR_materials_volume"]}""",
+        )
+        val used = glb("""{"extensionsUsed":["KHR_materials_volume"]}""")
+
+        assertEquals(listOf("KHR_materials_volume"), GltfRequiredExtensions.unsupported(required))
+        assertEquals(emptyList<String>(), GltfRequiredExtensions.unsupported(used))
     }
 
     private fun glb(json: String): ByteBuffer {
