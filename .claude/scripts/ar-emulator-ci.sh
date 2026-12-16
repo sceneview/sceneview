@@ -149,7 +149,7 @@ text = "\n".join([f"### AR replay on the emulator ({os.environ.get('AR_MATRIX_LA
                   f"failed={d.get('failed')} total={d.get('total')} retried={d.get('flakyRetried', 0)} · **replayed: {good}** "
                   f"(with plane + anchor: {anchored})",
                   "", *rows, "",
-                  "The last image of every demo is in this job's artifact, `contact-sheet.png`."])
+                  "The contact sheet in this job's artifact shows the last available image for each demo."])
 print(text)
 s = os.environ.get("GITHUB_STEP_SUMMARY")
 if s:

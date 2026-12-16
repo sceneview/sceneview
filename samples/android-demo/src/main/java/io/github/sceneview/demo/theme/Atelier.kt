@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.theme
 
+import androidx.compose.ui.res.stringResource
+import io.github.sceneview.demo.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -98,7 +100,7 @@ fun FigCaption(number: Int, text: String, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.Top,
     ) {
         Text(
-            "Fig. $number",
+            stringResource(R.string.ui_fig_1_s , number),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onBackground,
         )

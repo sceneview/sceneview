@@ -185,7 +185,7 @@ enum HomeCatalogue {
     static let leadingAnchored: Set<String> = ["ar-rerun"]
 
     static func isOnHome(_ sceneId: String,
-                         hasSketchfabKey: Bool = SketchfabConfig.apiKey != nil) -> Bool {
+                         hasSketchfabKey: Bool = SketchfabConfig.isAvailable) -> Bool {
         if hiddenFromHome[sceneId] != nil { return false }
         if !hasSketchfabKey, hiddenWithoutSketchfabKey[sceneId] != nil { return false }
         return true

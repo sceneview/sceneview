@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_face_title">Effets de visage</string>
+    <string name="demo_ar_face_subtitle">Suivi du maillage du visage avec superpositions 3D</string>
+    <string name="demo_ar_face_status_aim">Pointez la caméra frontale vers un visage</string>
+    <string name="demo_ar_face_status_tracking">%1$d visages suivis</string>
+    <string name="demo_ar_face_status_starting">Toujours en train de démarrer la caméra frontale : pointez-la vers un visage</string>
+    <string name="demo_ar_face_status_camera_failed">La caméra frontale n\'a pas pu être démarrée sur cet appareil</string>
+</resources>

@@ -196,6 +196,7 @@ For products authored in meters, preserve their dimensions: omit `scaleToUnits`
 and set `centerOrigin = Position(0f, -1f, 0f)` on `ModelNode` to ground the bottom
 of the model at the anchor. Verify the source model's units before placing it.
 The 30 cm model above is an inspection example rather than a real-size product.
+To place several products at their catalog dimensions, rotate them on the floor and remove them individually, see [AR furniture placement in Compose](../recipes/ar-furniture-placement-compose.md).
 
 ---
 

@@ -109,8 +109,8 @@ fun LoadingScrim(
 fun ErrorScrim(
     message: String,
     onRetry: () -> Unit,
-    label: String = "Couldn't load model",
-    retryLabel: String = "Retry",
+    label: String = stringResource(R.string.ui_couldn_t_load_model),
+    retryLabel: String = stringResource(R.string.demo_loading_retry),
 ) {
     Box(
         modifier = Modifier

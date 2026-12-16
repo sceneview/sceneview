@@ -29,7 +29,7 @@ import androidx.compose.ui.platform.LocalContext
  *   Almost always the Google Cloud key restriction: the SHA-1 on it is the upload
  *   certificate, not the Play App Signing certificate that actually signs what
  *   reaches a device (#3185), or billing / the ARCore API is off on the project.
- *   Surfaced by [arcoreApiKeyRejectedMessage]; fixed in the Cloud console.
+ *   Fixed in the Cloud console; the banner offers a plain-language explanation.
  *
  * The runbook for both lives in [ARCORE_CLOUD_SETUP_DOC].
  */
@@ -37,20 +37,6 @@ const val ARCORE_CLOUD_SETUP_DOC = "samples/android-demo/ARCORE_CLOUD_SETUP.md"
 
 /** Manifest `meta-data` name ARCore reads the Cloud API key from. */
 const val ARCORE_API_KEY_META_DATA = "com.google.android.ar.API_KEY"
-
-/** Status text when the build carries no ARCore Cloud API key at all. */
-const val ARCORE_API_KEY_MISSING_MESSAGE =
-    "Cloud features are not configured in this build. Open the setup guide, or try AR Placement without cloud setup."
-
-/**
- * Status text when ARCore rejected the key that *is* present.
- *
- * @param operation what was attempted, as the user would name it — "Hosting",
- *   "Resolve", "Geospatial" — so the banner reads as a complete sentence.
- */
-fun arcoreApiKeyRejectedMessage(operation: String): String =
-    "$operation failed: ERROR_NOT_AUTHORIZED. The ARCore Cloud API key is rejecting " +
-        "this APK. Check SHA-1 + billing + ARCore API restrictions in ARCORE_CLOUD_SETUP.md."
 
 /**
  * Logs, once per rejection, what the key's Google Cloud restriction has to list for this

@@ -35,15 +35,17 @@ import io.github.sceneview.demo.common.DemoSheetDefaults
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.sample.ui.LabeledSlider
 
-data class ViewerEnvironment(val assetPath: String, val displayName: String) { val assetName get() = assetPath.substringAfterLast('/').substringBeforeLast('.') }
+data class ViewerEnvironment(val assetPath: String, @androidx.annotation.StringRes val displayName: Int) { val assetName get() = assetPath.substringAfterLast('/').substringBeforeLast('.') }
 
 /**
  * The viewer's Lighting sheet.
  *
  * [onCoveredHeightChange] reports how much of the screen the sheet covers, from the bottom edge
- * (#4053): the sheet is glass so the model can be watched while it re-lights, and the viewer
- * re-frames the model into the band above it. It is where the sheet settles ([settledSheetCover]),
- * not its animated offset, so the camera eases once there instead of chasing its slide-in.
+ * (#4053): the sheet keeps `NoScrim` so the model can be watched while it re-lights over an
+ * opaque `surfaceContainer` fill (keeping the bottom navigation bar from bleeding through), and
+ * the viewer re-frames the model into the band above it. It is where the sheet settles
+ * ([settledSheetCover]), not its animated offset, so the camera eases once there instead of
+ * chasing its slide-in.
  */
 @Composable fun EnvironmentSheet(
     environments: List<ViewerEnvironment>, selectedPath: String, intensity: Float, showEnvironment: Boolean,
@@ -63,13 +65,14 @@ data class ViewerEnvironment(val assetPath: String, val displayName: String) { v
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         modifier = Modifier.onSizeChanged { measured = with(density) { it.height.toDp() } },
-        // Glass, no scrim (#3827): the point of this sheet is to watch the model re-light,
-        // and an opaque sheet over a dimming scrim hid the model while you changed it.
-        containerColor = DemoSheetDefaults.glassContainerColor(),
+        // Opaque surface container with no dimming scrim (#3827 + demo-wave-1 D-02): keeps the
+        // live 3D model bright above the sheet while occluding the bottom NavigationBar behind
+        // Reset lighting.
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         scrimColor = DemoSheetDefaults.NoScrim,
         shape =RoundedCornerShape(topStart = SceneViewTokens.Radius.xl, topEnd = SceneViewTokens.Radius.xl),
     ) {
-        Text("Lighting", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md))
+        Text(stringResource(R.string.viewer_lighting_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md))
         // The row is almost always wider than the viewport (7 bundled environments at
         // `viewerEnvironmentTile` + `Space.sm` apiece), so it always needs a scroll hint.
         // A plain `fillMaxWidth()` viewport leaves that to chance: on this sheet's own
@@ -92,10 +95,11 @@ data class ViewerEnvironment(val assetPath: String, val displayName: String) { v
             ) {
                 environments.forEach { env ->
                     val selected = env.assetPath == selectedPath
+                    val environmentName = stringResource(env.displayName)
                     val shape = RoundedCornerShape(SceneViewTokens.Radius.md)
                     Column(
                         Modifier.width(SceneViewTokens.Layout.viewerEnvironmentTile)
-                            .semantics(mergeDescendants = true) { contentDescription = env.displayName }
+                            .semantics(mergeDescendants = true) { contentDescription = environmentName }
                             .clickable { onSelect(env) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -137,7 +141,7 @@ data class ViewerEnvironment(val assetPath: String, val displayName: String) { v
                         // and "Outdoor Cloudy" both clipped to their first word, and
                         // "Studio" / "Studio Warm" then read as the same tile twice.
                         Text(
-                            env.displayName, style = MaterialTheme.typography.labelMedium,
+                            stringResource(env.displayName), style = MaterialTheme.typography.labelMedium,
                             maxLines = 2, textAlign = TextAlign.Center,
                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = SceneViewTokens.Space.xs),

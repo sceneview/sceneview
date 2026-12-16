@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_custom_geometry_title">Géométrie personnalisée</string>
+    <string name="demo_custom_geometry_subtitle">Un nœud généré sommet par sommet</string>
+    <string name="demo_custom_geometry_explainer">Chaque position, normale et UV de ce nœud de trèfle est calculée dans Kotlin, téléchargée dans un tampon de sommets Filament et dessinée par un MeshNode. Déplacez un curseur et le maillage est reconstruit en direct.</string>
+</resources>

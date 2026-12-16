@@ -164,6 +164,7 @@ sealed class AnalyticsEvent(val name: String) {
 enum class OpenSource(val value: String) {
     Home("home"),
     HomeScene("home_scene"),
+    HomeRail("home_rail"),
     Search("search"),
     DeepLink("deeplink"),
     Push("push"),

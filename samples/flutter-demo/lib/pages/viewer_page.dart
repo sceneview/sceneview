@@ -41,20 +41,9 @@ class _ViewerPageState extends State<ViewerPage> {
 
   // Built-in sample models.
   //
-  // Each entry carries a source per platform because the two renderers do not
-  // read the same formats. Android (Filament) loads `.glb`, including straight
-  // from an `https://` URL. Apple (RealityKit) loads only `.usdz` / `.reality`
-  // and `ModelNode.load(_:)` resolves a *bundle resource name*, not a URL — so
-  // a remote `.glb` fails twice over there.
-  //
-  // Passing the GLB URL on both platforms is what left the iOS viewer empty:
-  // every `loadModel` threw, the bridge logged it and moved on, and no model
-  // ever appeared — which also made `onTap` unreachable from this demo.
-  //
-  // `usdzResource` names a file bundled into Runner.app (see
-  // ios/Runner/Models/, wired into the Runner target's Resources build phase).
-  // A null means no USDZ is bundled for that model: the entry stays visible and
-  // is disabled on iOS rather than silently loading nothing.
+  // This sample list uses remote GLBs on Android and bundled USDZ files
+  // from ios/Runner/Models/ on iOS. The iOS 3D viewer can also load a
+  // self-contained GLB from a URL through SceneViewSwift.
   static const _sampleModels = [
     _SampleModel(
       'Fox',
@@ -331,7 +320,7 @@ class _ViewerPageState extends State<ViewerPage> {
             title: Text(model.name),
             subtitle: Text(
               unavailable
-                  ? 'No USDZ bundled — RealityKit cannot read .glb'
+                  ? 'No USDZ bundled for this sample'
                   : 'glTF Sample Asset',
             ),
             trailing: Icon(unavailable ? Icons.block : Icons.download),
@@ -523,9 +512,7 @@ class _SampleModel {
 
   final IconData icon;
 
-  /// Bundled `.usdz` resource name — the iOS (RealityKit) source. Null when no
-  /// USDZ is bundled for this model, which makes it unloadable on Apple
-  /// platforms.
+  /// A missing USDZ resource disables this entry in the Apple sample list.
   final String? usdzResource;
 
   const _SampleModel(this.name, this.url, this.icon, {this.usdzResource});

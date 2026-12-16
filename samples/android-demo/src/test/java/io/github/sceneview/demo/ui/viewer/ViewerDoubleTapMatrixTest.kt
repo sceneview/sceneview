@@ -5,8 +5,13 @@ import dev.romainguy.kotlin.math.Float3
 import dev.romainguy.kotlin.math.length
 import dev.romainguy.kotlin.math.lookAt
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.*
 import io.github.sceneview.demo.demos.animationContentKey
+import io.github.sceneview.demo.demos.FramingMode
+import io.github.sceneview.demo.demos.FramingState
+import io.github.sceneview.demo.demos.framingMode
 import io.github.sceneview.demo.demos.internal.*
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.gesture.zoomedDistanceForPinch
@@ -35,9 +40,12 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                     add(arrayOf(surface, case))
             }
             for (surface in listOf("ModelViewer", "Home")) {
-                for (case in listOf("01-tap-lighting", "01-tap-fullscreen", "02-orbit-lighting"))
-                    add(arrayOf(surface, case))
+                for (case in listOf(
+                    "01-tap-lighting", "01-tap-fullscreen", "02-orbit-lighting",
+                    "window-rotation", "window-before-constraints",
+                )) add(arrayOf(surface, case))
             }
+            add(arrayOf("Home", "sheet-height-change"))
             add(arrayOf("Animation", "05-tracking-round-trip-hero"))
             add(arrayOf("Home", "06-close-reset"))
             add(arrayOf("Home", "06-close-tab-return"))
@@ -66,13 +74,20 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
 
     private data class Frame(val eye: Position, val pivot: Position)
 
-    /** Access the real private UI framing helper without changing its production visibility. */
+    /** Replay the production helper, including older revisions where it was private. */
     private class FramingBridge {
         private val type = Class.forName("io.github.sceneview.demo.demos.EasedFraming")
         private val instance = type.getDeclaredConstructor().also { it.isAccessible = true }.newInstance()
         private fun invoke(name: String, vararg args: Any?): Any? = type.declaredMethods.single { it.name == name }
             .also { it.isAccessible = true }.invoke(instance, *args)
-        fun retarget(frame: DemoMath.ViewerFraming, content: Any, blend: Float) = invoke("retarget", frame, content, blend)
+        fun retarget(frame: DemoMath.ViewerFraming, content: Any, blend: Float, snap: Boolean = false): Boolean {
+            // Before #5808 a resize took exactly the same path as an inset change.
+            return if (type.declaredMethods.single { it.name == "retarget" }.parameterCount == 3) {
+                invoke("retarget", frame, content, blend)
+            } else {
+                invoke("retarget", frame, content, blend, snap)
+            } as Boolean
+        }
         fun release() { invoke("release") }
         fun current(blend: Float) = invoke("current", blend) as DemoMath.ViewerFraming
     }
@@ -366,6 +381,62 @@ class ViewerDoubleTapMatrixTest(private val surface: String, private val scenari
                     val recentered = frames.last()
                     doubleTap(); doubleTap()
                     pose(recentered.eye, recentered.pivot, "Recenter and double-tap return share one home")
+                }
+                "sheet-height-change" -> {
+                    val window = IntSize(411, 914)
+                    val content = Any()
+                    val aim = FramingBridge()
+                    fun fit(height: Float) = DemoMath.viewerFraming(
+                        0.042f, 0.012f, 0.05f, 411f, height, topInset = 80f, bottomInset = 480f,
+                    )
+                    // The sheet is already open when the rail and tabs finish fading out.
+                    val before = fit(760f)
+                    val after = fit(914f)
+                    assertNotEquals(before, after)
+                    aim.retarget(before, content, 1f)
+                    val home = FramingState(window, IntSize(411, 760), 80.dp, 24.dp)
+                    val next = framingMode(home, window, window, 80.dp, 24.dp)
+                    val ease = aim.retarget(after, content, 1f, snap = next.mode == FramingMode.Snap)
+                    assertTrue("Releasing Home's bottom padding must ease", ease)
+                    assertEquals(before, aim.current(1f))
+                    aim.release()
+                    assertNotEquals(before, aim.current(0.5f))
+                    assertNotEquals(after, aim.current(0.5f))
+                }
+                "window-rotation", "window-before-constraints" -> {
+                    val content = Any()
+                    val aim = FramingBridge()
+                    val previousWindow = IntSize(914, 411)
+                    val window = IntSize(411, 914)
+                    fun fit(size: IntSize, bottom: Float = 190f) = DemoMath.viewerFraming(
+                        0.042f, 0.012f, 0.05f, size.width.toFloat(), size.height.toFloat(),
+                        topInset = 80f, bottomInset = bottom,
+                    )
+                    val landscape = fit(previousWindow)
+                    val portrait = fit(window)
+                    assertNotEquals(landscape, portrait)
+                    aim.retarget(landscape, content, 1f)
+                    // Exercise a settled viewer and a Home hero still following its dock.
+                    val blend = if (surface == "Home") {
+                        assertTrue(aim.retarget(fit(previousWindow, bottom = 150f), content, 1f))
+                        aim.release()
+                        0.4f
+                    } else 1f
+                    var state = FramingState(previousWindow, previousWindow, 80.dp, 24.dp)
+                    if (scenario == "window-before-constraints") {
+                        // Configuration arrives first, with the old constraints and unchanged bars.
+                        state = framingMode(state, window, previousWindow, 80.dp, 24.dp)
+                        assertFalse(
+                            "Configuration must cancel any pending inset ease before measurement",
+                            aim.retarget(landscape, content, blend, snap = state.mode == FramingMode.Snap),
+                        )
+                        assertEquals(landscape, aim.current(blend))
+                        state = state.nextFrame()
+                    }
+                    val measured = framingMode(state, window, window, 80.dp, 24.dp)
+                    val ease = aim.retarget(portrait, content, blend, snap = measured.mode == FramingMode.Snap)
+                    assertFalse("Rotation must apply the portrait fit immediately", ease)
+                    assertEquals(portrait, aim.current(blend))
                 }
                 "01-tap-lighting" -> { tap(); framing(false) }
                 "01-tap-fullscreen" -> { tap(); framing(true) }

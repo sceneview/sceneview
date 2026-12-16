@@ -8,7 +8,7 @@
   <!-- Site analytics — GA4 loader shared by every static page (G-HX1JWGSMTH).
        Synchronous on purpose: /go/* interstitials call gtag() right after it. -->
   <script src="/assets/analytics.js"></script>
-  <title>Open in SceneView Demo</title>
+  <title>Open in SceneView Demo — SceneView</title>
   <meta name="description" content="Open this demo in the SceneView Demo app.">
   <meta name="robots" content="noindex">
   <!-- Open Graph / Twitter — shared-link unfurls (#3688) -->
@@ -20,7 +20,7 @@
   <meta property="og:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="SceneView — Declarative 3D &amp; AR for Jetpack Compose, Web, and Compose Multiplatform">
+  <meta property="og:image:alt" content="Night Circuit: a concept car on a wet start grid under floodlights, rendered by SceneView Web">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Open in SceneView Demo">
   <meta name="twitter:description" content="Open this 3D model or demo in the SceneView Demo app on Android, or view it right here in your browser.">
@@ -63,6 +63,11 @@
       <p>Opens at real scale in the SceneView app on Android</p>
     </section>
 
+    <figure id="demo-figure" class="demo-figure" hidden>
+      <img id="demo-illustration" class="app-shot demo-illustration" width="800" height="640" decoding="async" alt="">
+      <figcaption>Illustration of what this demo does in the Android app.</figcaption>
+    </figure>
+
     <div id="content-mobile" class="platform-detected">
       <h1 id="mobile-title">Open in SceneView demo</h1>
       <p>If the app didn't open automatically, install it and try again.</p>
@@ -82,7 +87,7 @@
         <p class="qr-hint" id="qr-url"></p>
       </div>
       <div class="actions">
-        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/open/?demo=ar-rerun">3D Scan demo</a>
+        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/demos/#android-app">All Android demos</a>
       </div>
     </div>
 
@@ -97,7 +102,7 @@
       </div>
       <p id="viewer-source" class="file-name"></p>
       <div class="actions">
-        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/open/?demo=ar-rerun">3D Scan demo</a>
+        <a class="btn button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">3D Scan demo</a>
       </div>
     </div>
 
@@ -112,7 +117,7 @@
       </div>
       <p id="drop-hint">…or drop a <code class="url">.3mf</code> file anywhere on this page.</p>
       <div class="actions">
-        <a class="btn btn-primary button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="/open/?demo=ar-rerun">3D Scan demo</a>
+        <a class="btn btn-primary button btn--secondary" href="https://sceneview.dev/">Browse SceneView</a><a class="btn btn--secondary" href="/playground.html">Try sample models</a><a class="btn btn--secondary" href="https://play.google.com/store/apps/details?id=io.github.sceneview.demo">3D Scan demo</a>
       </div>
     </div>
   </main>
@@ -203,13 +208,44 @@
       'ar-terrain': 'Location anchors',
       'ar-rooftop': 'Location anchors',
       'ar-image-stabilization': 'Camera stabilization',
+      // Cards with a generated illustration on /demos/ (2026-12-13).
+      'ar-depth-visualization': 'Depth map',
+      'ar-scene-semantics': 'Recognise outdoor surfaces',
+      'ar-body-tracker': 'Squat coach',
+      'ar-xr': 'Reference poses (preview)',
+      'point-and-ask': 'Point & Ask',
+      'ar-people-occlusion': 'People hide objects',
+      'ar-geospatial-anchors': 'Location anchors',
+      'ar-depth-of-field': 'Portrait focus',
+      'ar-plane-node': 'Surface lifecycle',
+      'ar-point-cloud': 'Feature points',
+      'ar-raw-depth-point-cloud': 'Depth points',
+      'ask-ar': 'Ask in AR',
+      'camera-path': 'Camera paths',
+      'custom-geometry': 'Custom geometry',
+      'matter': 'Matter',
+      'rolling-balls': 'Rolling balls',
+      'spatial-audio': 'Spatial audio',
+      'picking-collision': 'Select objects',
     };
     const ALLOWED_DEMOS = new Set(Object.keys(DEMO_TITLES));
+    // Generated illustration of what the demo does (/demos/ shows the same pictures).
+    const DEMO_ILLUSTRATIONS = {"ar-image": "Butterflies lifting off a printed photo card", "ar-face": "A selfie wearing a cobalt and gold mask fitted to the face mesh", "ar-placement": "A sneaker pair placed on the floor with its placement ring", "ar-rerun": "A living room, half photo, half the 3D mesh the scan rebuilds", "ar-depth-visualization": "A living room tinted by distance, red near to blue far", "ar-scene-semantics": "A street split into sky, building, tree, road, sidewalk and person", "ar-body-tracker": "A full-body pose skeleton with head and hands", "ar-xr": "An open hand traced by its 21 tracking points", "ar-ml-object-label": "Cup, plant and laptop, each boxed and labeled with its score", "point-and-ask": "A film camera with its on-device answer: Film camera, 1970s", "ar-depth-occlusion": "A design lounge chair half hidden by a table leg and a plant", "ar-people-occlusion": "A passer-by's legs hiding part of an orange armchair", "ar-geospatial-anchors": "A scooter on a rooftop terrace, pinned to a real-world location", "ar-cloud-anchor": "A brass lantern on the floor, its shared anchor ring under it", "ar-image-stabilization": "A robot held steady: anchor ring, floor grid, ghosts of the shake", "ar-depth-of-field": "A bladeless fan sharp against a blurred room", "ar-plane-node": "Floor points and one cube per detected surface", "ar-point-cloud": "Feature points clinging to a living room", "ar-raw-depth-point-cloud": "A room rebuilt as a colored depth point cloud", "ask-ar": "A handwritten answer floating in the room: About 1 m away", "camera-path": "A drone following a glowing camera path through a canyon", "custom-geometry": "A torus knot built vertex by vertex, half surface, half wireframe", "matter": "Lead shot pressed into a memory-foam block", "rolling-balls": "Rubber, glass and steel balls on an oak board", "lines-paths": "A glowing loop through eight control points and its ground track", "spatial-answer": "A desk with real-scale dimension lines and a ceramic vase", "spatial-audio": "A glowing emitter on its orbit, sound waves rippling out", "picking-collision": "Cubes and spheres, the picked cube outlined", "debug-overlay": "A grid of glossy spheres with a few wireframe bounds"};
 
     // ─── Resolve demo id ─────────────────────────────────────────────────
     const params = new URLSearchParams(location.search);
     const demoParam = (params.get('demo') || '').trim().toLowerCase();
     const demoId = ALLOWED_DEMOS.has(demoParam) ? demoParam : null;
+    if (demoId && DEMO_ILLUSTRATIONS[demoId] && !params.get('url') && !params.get('model')) {
+      const pic = document.getElementById('demo-illustration');
+      pic.src = '/assets/demos/app/' + demoId + '.webp';
+      pic.alt = DEMO_ILLUSTRATIONS[demoId];
+      document.getElementById('demo-figure').hidden = false;
+    }
+    // A demo's page does not offer a button back to the same demo ("3D Scan demo" on ?demo=ar-rerun).
+    if (demoId) document.querySelectorAll('.actions a[href^="/open/?demo="]').forEach(a => {
+      if (DEMO_TITLES[new URL(a.href).searchParams.get('demo')] === DEMO_TITLES[demoId]) a.hidden = true;
+    });
 
     // ─── Detect platform ─────────────────────────────────────────────────
     const ua = navigator.userAgent || '';
@@ -560,9 +596,8 @@
             if (!viewerCreatePromise) {
               viewerCreatePromise = SceneView.create('viewer-canvas', {
                 autoRotate: true,
-                // DESIGN.md `stage-background` (#0B0F16), as displayed — so the
-                // canvas matches the stage frame around it in both themes.
-                backgroundColor: [0x0B / 255, 0x0F / 255, 0x16 / 255, 1.0],
+                // Let the stage's theme color show through, including later theme switches.
+                transparent: true,
               }).then((viewer) => {
                 activeViewer = viewer;
                 return viewer;
@@ -687,7 +722,7 @@
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
 <div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
-<div><p>Demos</p><a href="/demos/">Overview</a><a href="/playground.html">Playground</a><a href="/web-demo/">Web demo</a><a href="/view.html">Open a model</a><a href="/geometry-demo.html">Geometry</a><a href="/showcase.html">Showcase</a></div>
+<div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/web-demo/">Web demo</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
 </div></div>

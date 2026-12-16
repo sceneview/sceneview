@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Build
+import android.os.Looper
 import android.view.Display
 import android.view.WindowManager
 import com.google.ar.core.AugmentedImageDatabase
@@ -14,7 +15,9 @@ import com.google.ar.core.Session
 import com.google.ar.core.exceptions.CameraNotAvailableException
 import com.google.ar.core.exceptions.MissingGlContextException
 import com.google.ar.core.exceptions.SessionPausedException
+import io.github.sceneview.ar.DeferredCameraPause
 import io.github.sceneview.ar.beginSessionClose
+import io.github.sceneview.ar.closeSessionInOrder
 import io.github.sceneview.ar.node.ARCameraNode
 
 class ARSession(
@@ -71,6 +74,9 @@ class ARSession(
             }
         }
     }
+
+    @Volatile
+    internal var pendingHostPause: DeferredCameraPause? = null
 
     private val closeGate = SessionCloseGate()
 
@@ -164,11 +170,13 @@ class ARSession(
     }
 
     override fun pause() {
-        // A closed session has nothing left to pause, and pausing it would be a native call on
-        // freed memory (#4026).
-        if (isClosed) return
-        super.pause()
-        isResumed = false
+        // A direct close on a worker can race a deferred pause. Serialize the native call
+        // with tryClose(), keeping host callbacks outside the lock (#4026, #4493).
+        synchronized(closeGate) {
+            if (isClosed) return
+            super.pause()
+            isResumed = false
+        }
 
         onPaused(this)
     }
@@ -182,10 +190,18 @@ class ARSession(
      * obtained from this session and must not be read any more.
      */
     override fun close() {
+        // An app can close its Session directly, bypassing ARCore.destroy().
+        val pending = pendingHostPause
+        if (pending != null && Looper.myLooper() == Looper.getMainLooper()) {
+            pending.forceBeforeClose("session close")
+        }
         if (!closeGate.tryClose()) return
+        // A caller closing on a worker must leave the fence and camera arbiter on main.
+        // The next poll sees isClosed. Finish the native pause here before freeing the session.
+        val needsPause = pending != null && isResumed
         isResumed = false
         frame = null
-        super.close()
+        closeSessionInOrder(needsPause, pause = { super.pause() }, close = { super.close() })
     }
 
     /**

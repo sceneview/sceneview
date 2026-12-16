@@ -42,14 +42,16 @@ fragment {
     // already done YUV -> RGB with the right matrix and the right range.
     //
     // To survive the pipeline untouched the pixel is pre-distorted by the exact inverse of
-    // what the View does after this shader: createARView's ToneMapper.Filmic, then the exact
-    // sRGB OETF. Two corrections live in that inverse:
+    // what the View does after this shader: Filmic + luminanceScaling(true), then the exact
+    // sRGB OETF. The inverse follows these corrections:
     //  - #3338: decode with the exact sRGB EOTF. Filament's inverseTonemapSRGB() decodes with
     //    pow(c, 2.2), and the round trip sRGB_OETF(pow(c, 2.2)) was an S-curve on the camera
     //    background only: up to -8.5/255 in the shadows.
     //  - #5219: invert the curve in Rec.2020, where Filament's ColorGrading applies it.
     //    Inverted channel by channel in Rec.709 it was exact for greys only: a #66B0F5 sky
     //    showed at about #93B2FA, lighter and less saturated than the real world.
+    //  - Invert Filmic on luminance (EVILS), so black translucent AR shadows darken the
+    //    camera without the orange halo caused by per-channel highlight compression.
     // The inverse is shared with the other pass-through materials (video, view texture, splat,
     // Scene Semantics overlay) through this include.
     #include "../../../../sceneview/src/main/materials/include/view_tone_map_inverse.fs"
@@ -60,7 +62,7 @@ fragment {
         // OFF samples UV0 exactly as before EIS support, without a second Y flip.
         highp vec2 cameraUv = materialParams.imageStabilizationEnabled
                 ? variable_cameraUv.xy / variable_cameraUv.z : getUV0();
-        // The View is createARView's: Filmic.
+        // The View is createARView's: Filmic with luminanceScaling(true).
         vec3 camera = texture(materialParams_cameraTexture, cameraUv).rgb;
         material.baseColor.rgb = inverseViewTonemapSRGB(camera, true);
         material.baseColor.a = 1.f;

@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.common
 
+import androidx.compose.ui.res.stringResource
+import io.github.sceneview.demo.R
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -81,29 +83,14 @@ sealed class CloudServiceStatus {
 }
 
 /** The complete, one-line sentence a [CloudServiceStatusBanner] shows for [this]. */
-fun CloudServiceStatus.message(): String = when (this) {
+fun CloudServiceStatus.message(context: Context): String = when (this) {
     CloudServiceStatus.Available -> ""
-    CloudServiceStatus.ApiKeyMissing -> ARCORE_API_KEY_MISSING_MESSAGE
-    is CloudServiceStatus.ApiKeyRejected -> arcoreApiKeyRejectedMessage(operation)
-    is CloudServiceStatus.QuotaExhausted -> arcoreQuotaExhaustedMessage(operation)
-    CloudServiceStatus.NoNetwork -> ARCORE_CLOUD_NO_NETWORK_MESSAGE
-    CloudServiceStatus.EarthLocalizing ->
-        "Finding your outdoor location — point the camera at nearby buildings or landmarks."
+    CloudServiceStatus.ApiKeyMissing -> context.getString(R.string.cloud_build_unavailable)
+    is CloudServiceStatus.ApiKeyRejected -> context.getString(R.string.cloud_build_rejected)
+    is CloudServiceStatus.QuotaExhausted -> context.getString(R.string.cloud_try_later)
+    CloudServiceStatus.NoNetwork -> context.getString(R.string.cloud_connect_internet)
+    CloudServiceStatus.EarthLocalizing -> context.getString(R.string.cloud_find_location)
 }
-
-/**
- * Status text for when ARCore reports the Cloud quota is exhausted for this project.
- *
- * @param operation what was attempted, as the user would name it — mirrors
- *   [arcoreApiKeyRejectedMessage] so the two read as one family of sentence.
- */
-fun arcoreQuotaExhaustedMessage(operation: String): String =
-    "$operation failed: ERROR_RESOURCE_EXHAUSTED. This project's ARCore Cloud quota " +
-        "is used up — check quotas for the ARCore API in the Google Cloud Console."
-
-/** Status text for when there is no usable network to reach the ARCore Cloud service. */
-const val ARCORE_CLOUD_NO_NETWORK_MESSAGE =
-    "No network connection — Cloud features need internet access."
 
 /**
  * Maps a Geospatial [Earth.EarthState] to the [CloudServiceStatus] it represents, or
@@ -155,17 +142,8 @@ fun DemoBottomOverlayScope.CloudServiceStatusBanner(
 ) {
     if (status == CloudServiceStatus.Available) return
     ArcoreApiKeyRejectedLogEffect(status)
-    DemoStatusBanner(text = status.message(), tone = status.tone, modifier = modifier)
-    if (status == CloudServiceStatus.ApiKeyMissing || status is CloudServiceStatus.ApiKeyRejected) {
-        val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
-        androidx.compose.material3.FilledTonalButton(onClick = {
-            runCatching {
-                uriHandler.openUri(
-                    "https://github.com/sceneview/sceneview/blob/main/$ARCORE_CLOUD_SETUP_DOC"
-                )
-            }
-        }) { androidx.compose.material3.Text("Open setup guide") }
-    }
+    DemoStatusBanner(text = status.message(LocalContext.current), tone = status.tone, modifier = modifier)
+
 }
 
 /**

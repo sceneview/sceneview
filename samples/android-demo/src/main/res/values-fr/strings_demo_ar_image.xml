@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_image_title">Donner vie à une image</string>
+    <string name="demo_ar_image_subtitle">Prenez une affiche ou une couverture de livre : des papillons s\'envolent à chaque fois</string>
+</resources>

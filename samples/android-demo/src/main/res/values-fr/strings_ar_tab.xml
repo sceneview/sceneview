@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ar_tab_camera_hint">Les démos AR demandent la caméra à l’ouverture</string>
+    <string name="ar_tab_labs">Labo</string>
+</resources>

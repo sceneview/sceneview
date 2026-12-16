@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.demoStrings
+
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -136,6 +138,7 @@ fun ARStreetscapeDemo(onBack: () -> Unit) = GeospatialPermissionGate(
     approximateReason = stringResource(R.string.demo_ar_scene_mesh_streetscape_approximate),
     onBack = onBack,
 ) {
+    val sessionStrings = demoStrings()
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
@@ -234,13 +237,13 @@ fun ARStreetscapeDemo(onBack: () -> Unit) = GeospatialPermissionGate(
                 playbackDataset = arPlaybackDataset,
                 planeRenderer = false,
                 sessionConfiguration = { session, config ->
-                    configureStreetscapeGeometry(TAG, session, config, state)
+                    configureStreetscapeGeometry(TAG, session, config, state, sessionStrings)
                 },
                 onSessionFailed = { exception ->
                     Log.e(TAG, "AR session failed", exception)
                     // Map to friendly copy (#2349) — never surface the raw
                     // "FatalException" class name to the user.
-                    state.sessionError = friendlyArSessionError(exception)
+                    state.sessionError = friendlyArSessionError(exception, sessionStrings)
                 },
                 onSessionFailure = { failure -> state.onSessionFailure(failure) },
                 onARCoreAvailability = {
@@ -567,7 +570,7 @@ private fun DemoBottomOverlayScope.SceneGeometryStatusBanner(
     // Earth states that are neither `ENABLED` nor one of the shared Cloud failures: an
     // outdated Google Play Services for AR, an internal error. They used to leave this
     // screen on "Looking for…" and then on the outdoor hint, as if the place were at fault.
-    val earthError = earthErrorMessage(state.earthState?.name)
+    val earthError = earthErrorMessage(state.earthState?.name, demoStrings())
     // ForcedTrackingFailure.override shadows the real ARCore-reported reason when a
     // developer has picked one in the debug menu (#1881). Read it here so flipping the
     // override re-renders the overlay immediately.
@@ -657,6 +660,7 @@ private fun configureStreetscapeGeometry(
     session: Session,
     config: Config,
     state: SceneGeometryState,
+    strings: io.github.sceneview.demo.common.DemoStrings,
 ) {
     val geospatialOk = runCatching {
         session.isGeospatialModeSupported(Config.GeospatialMode.ENABLED)
@@ -665,7 +669,7 @@ private fun configureStreetscapeGeometry(
         false
     }
     if (!geospatialOk) {
-        state.geospatialUnavailable = "Scene geometry isn't available here"
+        state.geospatialUnavailable = strings.get(R.string.geometry_unavailable)
         Log.w(tag, "Geospatial mode unsupported — running plain AR session")
         config.planeFindingMode = Config.PlaneFindingMode.DISABLED
         return
@@ -679,7 +683,7 @@ private fun configureStreetscapeGeometry(
         // then fails at configure() time with an IllegalStateException. Surface a readable
         // message instead of a hard crash.
         Log.w(tag, "Geospatial config failed — falling back", error)
-        state.geospatialUnavailable = "Scene geometry couldn't start"
+        state.geospatialUnavailable = strings.get(R.string.geometry_failed)
         config.geospatialMode = Config.GeospatialMode.DISABLED
         config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.DISABLED
         config.planeFindingMode = Config.PlaneFindingMode.DISABLED
