@@ -92,6 +92,18 @@ describe("tools library — dispatchTool", () => {
     }
   });
 
+  it("lists glTF support on all three Apple platforms", async () => {
+    const result = await dispatchTool("list_platforms", {});
+    for (const platform of ["iOS", "macOS", "visionOS"]) {
+      expect(result.structuredContent?.platforms).toContainEqual(
+        expect.objectContaining({
+          platform,
+          features: expect.arrayContaining(["USDZ and glTF/GLB models"]),
+        })
+      );
+    }
+  });
+
   it("returns an error result for unknown tools", async () => {
     const result = await dispatchTool("does_not_exist", {});
     expect(result.isError).toBe(true);

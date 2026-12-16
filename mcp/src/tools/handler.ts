@@ -830,7 +830,12 @@ export async function dispatchTool(
           status: "End of life at 4.68.0",
           version: "4.68.0",
           dependency: "SceneViewSwift (SPM)",
-          features: ["3D", "Immersive spaces", "Hand tracking (planned)"],
+          features: [
+            "3D",
+            "Immersive spaces",
+            "Hand tracking (planned)",
+            "USDZ and glTF/GLB models",
+          ],
         },
         {
           platform: "Web",

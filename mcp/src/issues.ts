@@ -128,7 +128,7 @@ export const COMMON_ISSUES: CommonIssue[] = [
     category: "model-loading",
   },
   {
-    id: "ios-glb-not-usdz",
+    id: "ios-gltf-loading",
     title: "iOS: GLB or glTF model fails to load",
     symptom: "A model loads on Android but fails to appear on iOS.",
     cause:
