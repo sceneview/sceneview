@@ -6,7 +6,6 @@ import com.google.android.filament.RenderableManager
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.geometry
 import io.github.sceneview.geometries.mergedForSinglePrimitive
-import io.github.sceneview.managers.materials
 
 /**
  * Mesh are bundles of primitives, each of which has its own geometry and material.
@@ -57,7 +56,6 @@ open class GeometryNode(
     destroyMaterialsOnDispose = destroyMaterialsOnDispose,
     builder = {
         geometry(geometry, primitivesOffsets)
-        materials(materialInstances)
         apply(builderApply)
     }) {
 

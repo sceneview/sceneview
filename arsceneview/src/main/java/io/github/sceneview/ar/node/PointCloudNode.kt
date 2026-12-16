@@ -66,9 +66,8 @@ import java.nio.ByteOrder
  *                             byte-for-byte behavior. A positive value rate-limits the rebuild
  *                             (and its per-frame allocation) the same way [DepthMeshNode] does; the
  *                             effective rate is still capped by ARCore's frame delivery (~30 Hz).
- * @param materialInstance     Optional [MaterialInstance] applied to the cloud. When `null`,
- *                             Filament's basic default material is used. An unlit colored
- *                             material is the usual choice for a flat, lighting-independent dot.
+ * @param materialInstance     Optional [MaterialInstance] applied to the cloud. Defaults to opaque
+ *                             unlit grey. Supply an unlit colour for lighting-independent dots.
  * @param builder              Hook into the underlying [RenderableManager.Builder] for layer
  *                             mask, priority, etc.
  * @param onPointCloudUpdated  Invoked, on the AR frame thread, every time the cloud is rebuilt.

@@ -2,6 +2,7 @@ package io.github.sceneview.node
 
 import com.google.android.filament.Box
 import com.google.android.filament.Engine
+import com.google.android.filament.Material
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
 import io.github.sceneview.Entity
@@ -20,6 +21,27 @@ import io.github.sceneview.matchToneMapInverse
 import io.github.sceneview.renderableGeneration
 import io.github.sceneview.safeDestroyMaterialInstance
 import io.github.sceneview.safeDestroyRenderable
+import io.github.sceneview.utils.readBuffer
+import java.util.WeakHashMap
+
+// Standalone nodes have no Context or MaterialLoader. Load the merged APK asset once per
+// engine on the main thread. Engine.destroy() reclaims the material with the engine.
+private val fallbackMaterials = WeakHashMap<Engine, Material>()
+
+private fun Engine.createFallbackInstance(): MaterialInstance {
+    val material = fallbackMaterials.getOrPut(this) {
+        val path = "/assets/materials/opaque_unlit_colored.filamat"
+        val payload = checkNotNull(RenderableNode::class.java.getResourceAsStream(path)) {
+            "Missing mesh material $path"
+        }.readBuffer()
+        Material.Builder().payload(payload, payload.remaining()).build(this)
+    }
+    // Match Filament's linear grey. Its built-in material filters out the MNT | DEP variant
+    // DPCF needs even for renderables that only receive shadows (#5822).
+    return material.createInstance().apply {
+        setParameter("color", 0.8f, 0.8f, 0.8f, 1f)
+    }
+}
 
 /**
  * A Node represents a transformation within the scene graph's hierarchy.
@@ -146,7 +168,7 @@ open class RenderableNode(
         if (layerMaskSelect != 0) builder.layerMask(layerMaskSelect, layerMaskValue)
         offsets.indices.forEach { index ->
             val source = index.coerceAtMost(materials.lastIndex)
-            materials[source]?.let { builder.material(index, it) }
+            builder.material(index, materials[source])
             builder.blendOrder(index, blendOrders[source])
             builder.globalBlendOrderEnabled(index, globalBlend[source])
         }
@@ -214,6 +236,13 @@ open class RenderableNode(
      */
     private var ownedMaterialInstances: List<MaterialInstance> = emptyList()
 
+    // Share the shader across nodes, but keep mutable colour parameters local to this node.
+    private var fallbackInstance: MaterialInstance? = null
+
+    @JvmSynthetic
+    internal fun fallbackMaterialInstance(): MaterialInstance =
+        fallbackInstance ?: engine.createFallbackInstance().also { fallbackInstance = it }
+
     constructor(
         engine: Engine,
         @FilamentEntity entity: Entity = NULL_ENTITY,
@@ -223,9 +252,8 @@ open class RenderableNode(
         primitiveCount: Int,
         boundingBox: Box,
         /**
-         * Binds a material instance.
-         *
-         * If no material is specified, Filament will fall back to a basic default material.
+         * Binds materials in primitive order. Null entries and trailing primitives without
+         * an entry use an opaque unlit grey that supports soft shadows.
          */
         materialInstances: List<MaterialInstance?> = listOf(),
         /**
@@ -256,8 +284,8 @@ open class RenderableNode(
         val renderableBuilder = RenderableManager.Builder(primitiveCount)
             .boundingBox(boundingBox)
             .apply {
-                materialInstances.forEachIndexed { index, materialInstance ->
-                    materialInstance?.let { material(index, materialInstance) }
+                repeat(primitiveCount) { index ->
+                    material(index, materialInstances.getOrNull(index) ?: fallbackMaterialInstance())
                 }
             }.apply(builder)
         // On a borrowed entity Filament may destroy an existing component inside build().
@@ -391,6 +419,8 @@ open class RenderableNode(
         // safeDestroyMaterialInstance is a no-op (via runCatching) if the instance is already
         // destroyed or invalid — robust against double-destroy.
         ownedMaterialInstances.forEach { engine.safeDestroyMaterialInstance(it) }
+        fallbackInstance?.let { engine.safeDestroyMaterialInstance(it) }
+        fallbackInstance = null
         super.destroy()
     }
 }

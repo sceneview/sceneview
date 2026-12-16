@@ -57,7 +57,7 @@ open class MeshNode(
     /**
      * Binds a material instance.
      *
-     * If no material is specified, Filament will fall back to a basic default material.
+     * When omitted, the mesh uses an opaque unlit grey that supports soft shadows.
      */
     materialInstance: MaterialInstance? = null,
     /**
@@ -97,9 +97,7 @@ open class MeshNode(
                     castShadows(false)
                     receiveShadows(false)
                 }
-                materialInstance?.let { materialInstance ->
-                    material(0, materialInstance)
-                }
+                material(0, materialInstance ?: fallbackMaterialInstance())
             }.apply(builder)
             .build(engine, entity)
         updateCollisionShape()
