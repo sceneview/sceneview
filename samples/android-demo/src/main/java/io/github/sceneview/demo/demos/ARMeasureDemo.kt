@@ -208,7 +208,7 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.objectMeasureDepthHit
 import io.github.sceneview.demo.demos.internal.objectMeasureShareText
 import io.github.sceneview.demo.demos.internal.objectMeasureJson
-import io.github.sceneview.demo.demos.internal.objectMeasureNumber
+import io.github.sceneview.demo.demos.internal.objectMeasureChip
 import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
@@ -379,7 +379,7 @@ fun MeasureScreen(onBack: () -> Unit) {
     // World positions of every anchor on the board, refreshed only when one actually moves
     // (anchors drift as ARCore refines its map; pushing every frame would recompose at 60 Hz).
     var positions by sessionState::positions
-    var units by remember { mutableStateOf(MeasureUnitSystem.forLocale(locale)) }
+    var units by remember(locale) { mutableStateOf(MeasureUnitSystem.forLocale(locale)) }
 
     var session by sessionState::session
     var aim by remember { mutableStateOf<MeasureAimView?>(null) }
@@ -838,7 +838,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                 ) else emptyList(),
                 topOverlay = {
                     if (objectMode) {
-                        MeasureObjectCard(objectMeasure, depthSupported, objectMessage, ::changeObject)
+                        MeasureObjectCard(objectMeasure, depthSupported, objectMessage, ::changeObject, units)
                     } else if (!capturing) {
                         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                             AnimatedVisibility(
@@ -1139,7 +1139,7 @@ fun MeasureScreen(onBack: () -> Unit) {
                                     points.forEach { point -> SphereNode(radius = 0.003f, materialInstance = pointMaterial, position = point) }
                                     if (points.size == 2) MeasureSegmentNode(
                                         start = points[0], end = points[1],
-                                        label = "${axis.symbol}: ${objectMeasureNumber(dimension.value)} mm",
+                                        label = objectMeasureChip(axis, dimension.value, units, locale),
                                         material = pointMaterial, cameraPosition = cameraPosition, eye = cameraNode,
                                     )
                                 }

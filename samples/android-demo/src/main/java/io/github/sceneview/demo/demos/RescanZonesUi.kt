@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.demoStrings
+import io.github.sceneview.demo.demos.internal.ScanReviewCopy
 import android.util.Log
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -242,7 +244,7 @@ internal fun RescanZonesDialog(zones: List<RescanZone>, onDismiss: () -> Unit, o
                             ZoneSwatch()
                             Text(stringResource(titleOf(zone.kind)), style = SceneViewTokens.Type.card)
                         }
-                        Text(zone.reason, style = SceneViewTokens.Type.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(ScanReviewCopy(demoStrings()).reason(zone), style = SceneViewTokens.Type.body, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedButton(
                             onClick = { onRescan?.invoke(zone) },
                             enabled = onRescan != null,

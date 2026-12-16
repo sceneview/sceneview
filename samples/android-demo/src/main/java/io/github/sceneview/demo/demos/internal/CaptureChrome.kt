@@ -498,7 +498,7 @@ class CaptureCopy(private val strings: DemoStrings) {
             activity == ScanActivity.Paused -> scanCopy.PAUSED
             activity == ScanActivity.Stuck -> scanCopy.STUCK
             roomShare != null -> strings.get(R.string.ui_1_s_scanned , (roomShare.coerceIn(0f, 1f) * PERCENT).roundToInt())
-            covered != null && covered > 0f -> strings.get(R.string.scan_coverage_area , ScanAreaCopy.area(covered))
+            covered != null && covered > 0f -> strings.get(R.string.scan_coverage_area , scanFloorArea(covered, strings.locale))
             covered != null -> NOTHING_COVERED
             else -> scanCopy.SCANNING
         }
@@ -507,7 +507,10 @@ class CaptureCopy(private val strings: DemoStrings) {
 
     fun honestDetail(clock: String, floorSquareMetres: Float, points: Int, floorLabel: String, pointsLabel: String): String {
         val n = points.coerceAtLeast(0)
-        return strings.get(R.string.ui_1_s_2_s_3_s_4_s_5_s , clock, ScanAreaCopy.area(floorSquareMetres.coerceAtLeast(0f)), floorLabel, ArDebugFormat.count(n), pointsLabel)
+        return strings.get(
+            R.string.ui_1_s_2_s_3_s_4_s_5_s, clock, scanFloorArea(floorSquareMetres, strings.locale),
+            floorLabel, ArDebugFormat.count(n, strings.locale), pointsLabel,
+        )
     }
 
     fun detail(clock: String, walls: Int?, points: Int): String = when {

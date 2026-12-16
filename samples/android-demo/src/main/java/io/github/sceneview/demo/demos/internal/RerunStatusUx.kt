@@ -30,7 +30,7 @@ fun rerunStatusUx(
     isConnected: Boolean,
     eventsSent: Long,
     eventsPerSecond: Float,
-    locale: Locale = Locale.getDefault(),
+    locale: Locale = strings.locale,
 ): RerunStatusUx =
     if (isConnected) {
         val rate = eventsPerSecond.takeIf { it.isFinite() && it > 0f }?.let {

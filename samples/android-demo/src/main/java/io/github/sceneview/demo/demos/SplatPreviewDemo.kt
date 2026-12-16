@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.demoStrings
+import io.github.sceneview.demo.common.DemoStrings
+import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import android.util.Log
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,7 +40,6 @@ import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.sample.ui.LabeledSlider
-import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -159,13 +161,7 @@ fun SplatPreviewDemo(onBack: () -> Unit) {
         sceneReady = firstFrame.sceneReady,
         contentIssue = firstFrame.contentIssue,
         loadingLabel = stringResource(R.string.demo_splat_preview_loading),
-        peekHeader = scan?.let {
-            stringResource(
-                R.string.demo_splat_preview_peek,
-                formatPoints(it.cloud.count),
-                formatMegabytes(it.fileBytes),
-            )
-        },
+        peekHeader = scan?.let { splatHeader(it.cloud.count, it.fileBytes, demoStrings()) },
         onResetSettings = { drawnPoints = totalPoints },
         dock = listOf(recenterDockItem(recenter)),
         controls = {
@@ -222,6 +218,7 @@ internal fun SplatPreviewControls(
     decodeMillis: Long,
     onDrawnPointsChange: (Int) -> Unit,
 ) {
+    val strings = demoStrings()
     Text(
         text = stringResource(R.string.demo_splat_preview_intro),
         style = MaterialTheme.typography.bodyMedium,
@@ -234,8 +231,8 @@ internal fun SplatPreviewControls(
         valueRange = 0f..totalPoints.coerceAtLeast(1).toFloat(),
         valueText = stringResource(
             R.string.demo_splat_preview_points_value,
-            formatPoints(drawnPoints),
-            formatPoints(totalPoints),
+            ArDebugFormat.count(drawnPoints, strings.locale),
+            ArDebugFormat.count(totalPoints, strings.locale),
         ),
         enabled = totalPoints > 0,
     )
@@ -249,7 +246,7 @@ internal fun SplatPreviewControls(
         text = if (totalPoints > 0) {
             stringResource(
                 R.string.demo_splat_preview_file,
-                formatMegabytes(fileBytes),
+                formatMegabytes(fileBytes, strings),
                 decodeMillis.toInt(),
             )
         } else {
@@ -260,13 +257,11 @@ internal fun SplatPreviewControls(
     )
 }
 
-/** `233808` → `233 808`: grouped for readability, with no locale surprise. */
-internal fun formatPoints(count: Int): String =
-    count.toString().reversed().chunked(3).joinToString(" ").reversed()
+internal fun splatHeader(points: Int, fileBytes: Int, strings: DemoStrings): String =
+    strings.get(R.string.demo_splat_preview_peek, ArDebugFormat.count(points, strings.locale), formatMegabytes(fileBytes, strings))
 
-/** Bytes → `3.1 MB`, the number a developer compares against their APK budget. */
-internal fun formatMegabytes(bytes: Int): String =
-    String.format(Locale.US, "%.1f MB", bytes / 1024f / 1024f)
+private fun formatMegabytes(bytes: Int, strings: DemoStrings): String =
+    strings.get(R.string.demo_splat_preview_megabytes, bytes / 1024f / 1024f)
 
 // ── Orbit home framing ─────────────────────────────────────────────────────────
 
