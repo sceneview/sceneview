@@ -3,6 +3,7 @@ package io.github.sceneview.snapshot
 import android.graphics.Bitmap
 import android.util.Log
 import android.util.LruCache
+import com.google.android.filament.Fence.FenceStatus
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -96,15 +97,24 @@ internal fun renderInterruption(isAlive: Boolean, holdsModel: Boolean): String? 
     else -> null
 }
 
-/** The reason of a request whose GPU work did not finish within the backend timeout. */
-internal const val SNAPSHOT_BACKEND_BEHIND = "the GPU did not catch up with the render in time"
+/** A fence wait's outcome and, when it fails, the reason reported by the snapshot request. */
+internal enum class FenceAwaitResult(failureReason: String? = null) {
+    ENGINE_GONE,
+    REACHED,
+    CREATE_FAILED("could not create the GPU fence"),
+    FLUSH_FAILED("could not flush the GPU fence"),
+    WAIT_FAILED("waiting for the GPU fence threw an exception"),
+    FENCE_ERROR("the GPU fence reported an error"),
+    TIMED_OUT("the GPU did not catch up with the render in time");
+
+    val failure: SnapshotResult.Failed? = failureReason?.let { SnapshotResult.Failed(it) }
+}
 
 /**
- * Suspends — never blocks — until the backend has executed everything queued before this call:
- * `true` once it has, `false` after [timeoutMs]. A fence is created now and checked every [pollMs]
- * with a zero-timeout test ([isReached]); it is destroyed however the wait ends — reached, timed
- * out or cancelled. The first check comes one poll after the fence, which leaves the main thread
- * at least one turn between two steps of a render. `true` at once when no fence can be created.
+ * Flushes a new fence and suspends for [pollMs] between zero-timeout polls until it signals, fails,
+ * or exceeds [timeoutMs]. The first check comes one poll after the flush, giving the main thread
+ * a turn between render steps. A created fence is destroyed on every exit while the engine is valid.
+ * If the engine is gone, the caller can proceed directly to its lifetime check.
  *
  * Why a render paces itself on it: Filament's command stream is a few MiB, and on the OpenGL
  * backend the first draw of a material compiles and links its shader programs on the backend
@@ -114,19 +124,50 @@ internal const val SNAPSHOT_BACKEND_BEHIND = "the GPU did not catch up with the 
  * backend has caught up with the previous one.
  */
 internal suspend fun <F : Any> awaitFence(
+    isEngineValid: () -> Boolean,
     createFence: () -> F?,
-    isReached: (F) -> Boolean,
+    flush: () -> Unit,
+    pollFence: (F) -> FenceStatus,
     destroyFence: (F) -> Unit,
     pollMs: Long,
     timeoutMs: Long,
-): Boolean {
-    val fence = createFence() ?: return true
+): FenceAwaitResult {
+    if (!isEngineValid()) return FenceAwaitResult.ENGINE_GONE
+    val fence = try {
+        createFence()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Throwable) {
+        return FenceAwaitResult.CREATE_FAILED
+    } ?: return FenceAwaitResult.CREATE_FAILED
+
     try {
+        try {
+            flush()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            return FenceAwaitResult.FLUSH_FAILED
+        }
         return withTimeoutOrNull(timeoutMs) {
-            do delay(pollMs) while (!isReached(fence))
-        } != null
+            var status: FenceStatus
+            do {
+                delay(pollMs)
+                if (!isEngineValid()) return@withTimeoutOrNull FenceAwaitResult.ENGINE_GONE
+                status = try {
+                    pollFence(fence)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    return@withTimeoutOrNull FenceAwaitResult.WAIT_FAILED
+                }
+            } while (status == FenceStatus.TIMEOUT_EXPIRED)
+
+            if (status == FenceStatus.CONDITION_SATISFIED) FenceAwaitResult.REACHED
+            else FenceAwaitResult.FENCE_ERROR
+        } ?: FenceAwaitResult.TIMED_OUT
     } finally {
-        destroyFence(fence)
+        if (isEngineValid()) destroyFence(fence)
     }
 }
 
