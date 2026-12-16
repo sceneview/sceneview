@@ -3,6 +3,7 @@ package io.github.sceneview.demo
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
@@ -25,6 +26,17 @@ class FrenchArResourcesTest {
                 modes.getValue("demo_mode_$surface")
             )
         }
+    }
+
+    @Test
+    fun liveScanAndFloorSearchUseExpectedFrenchContinueLabels() {
+        val french = File("src/main/res/values-fr")
+        val scan = strings(french.resolve("strings_scan_live.xml")).getValue("scan_keep_scanning")
+        val placement = strings(french.resolve("strings_demo_ar_placement.xml"))
+            .getValue("ar_place_handoff_keep_scanning")
+        assertEquals("Continuer le scan", scan)
+        assertEquals("Continuer la recherche", placement)
+        assertNotEquals(scan, placement)
     }
 
     private fun strings(file: File): Map<String, String> {

@@ -2106,6 +2106,10 @@ val guidance = rememberArGuidanceState(
 // Then, in the Box that holds the ARSceneView: ARCoachingOverlay(guidance)
 ```
 
+The `sceneview_*` strings in `arsceneview` include French translations. Host apps can exclude
+French by listing only the languages they support in `localeFilters`. They can also override
+these strings in their own `res/values-fr/`.
+
 The stateless overload, for previews and screenshot tests, is
 `ARCoachingOverlay(cue, surface, modifier, hint, scanLingering, contentPadding)`. The placed
 model grows in from 55 % over 260 ms and shrinks away on tracking loss (opaque glTF materials
@@ -4634,7 +4638,6 @@ the exact value once when the gesture ends. To localize what it says, override t
 resources `sceneview_editing_rotation_description` ("Rotation %1$s degrees", `%1$s` a signed
 whole number such as "+15") and `sceneview_editing_scale_description` ("Scale %1$d percent")
 in your app's `res/values-<lang>/strings.xml`.
-`arsceneview` includes French translations. Host apps can exclude French with `localeFilters` or override `sceneview_*` keys in their own `res/values-fr/`.
 
 To build custom feedback instead, read `rememberNodeEditingFeedback(node)` directly —
 it is snapshot state, so a composable reading it recomposes live during the gesture:
