@@ -17,7 +17,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -47,7 +48,7 @@ import java.util.concurrent.atomic.AtomicReference
  *  2. Reading the gate from up to 4 reader threads while the destroyer fires
  *     mid-run reproduces the worst-case dispose race in production. Asserts
  *     no exception, a monotonic `isDestroyed` transition, and null textures
- *     once the destroyer has joined. It deliberately does NOT assert that the
+ *     once `destroy()` has returned. It deliberately does NOT assert that the
  *     fields read null the instant a reader sees the gate flip — see the note
  *     on that assertion in [concurrent_update_reads_and_destroy_areCrashFree].
  *  3. `destroy()` is idempotent under contention — 8 threads racing
@@ -110,68 +111,58 @@ class LightEstimatorConcurrentDestroyTest {
     // ── tests ───────────────────────────────────────────────────────────────
 
     /**
-     * Hammers `isDestroyed` reads from 4 threads × 1000 iterations each while a
-     * destroyer thread calls `destroy()` at ~50% of the read run. Pins the
-     * volatile-gate contract: the gate flips monotonically under contention, no
-     * reader or destroyer throws against a live Filament engine, and both
-     * texture fields are null once `destroy()` has returned.
+     * Each reader makes at least 500 reads before destruction and 500 after
+     * observing the gate flip. The gate must stay latched, no thread may throw,
+     * and both texture fields must be null once `destroy()` has returned.
      */
     @Test
     fun concurrent_update_reads_and_destroy_areCrashFree() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
         repeat(10) {
             val estimator = LightEstimator(engine, iblPrefilter)
-            seedTextures(estimator)
+            instrumentation.runOnMainSync { seedTextures(estimator) }
 
             val readerExceptions = AtomicReference<Throwable?>(null)
-            val readerObservedDestroyed = AtomicBoolean(false)
+            val readerCount = 4
+            val readersReady = CountDownLatch(readerCount)
 
-            val readers = (0 until 4).map {
+            val readers = List(readerCount) {
                 Thread {
                     try {
-                        // 1000 reads × 4 threads × 10 outer iterations = 40_000
-                        // gate reads per run, plenty for the destroyer's 5 ms
-                        // `Thread.sleep` to land mid-loop on even a turbo
-                        // device — pre-fix would have stayed in the reader
-                        // body well past the latch on any realistic CPU,
-                        // so the destroy actually races live readers.
-                        repeat(1_000) {
-                            // Mirrors the dangerous read path inside `update()`:
-                            // the gate is read FIRST, and the cubemap fields are
-                            // touched only while it still reads false. That is
-                            // the ordering the production code uses, so it is the
-                            // one worth stressing against a live engine.
-                            if (estimator.isDestroyed) {
-                                readerObservedDestroyed.set(true)
-                            } else {
-                                getCubeMapTexture(estimator, "cubeMapTexture")
-                                getCubeMapTexture(estimator, "cubeMapTextureSpecular")
-                            }
+                        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+                        var reads = 0
+                        // Mirror update(): read the gate before touching either cubemap.
+                        // Keep racing destroy() even if this reader reaches 500 first.
+                        while (!estimator.isDestroyed) {
+                            check(System.nanoTime() < deadline) { "Reader never observed the gate flip" }
+                            getCubeMapTexture(estimator, "cubeMapTexture")
+                            getCubeMapTexture(estimator, "cubeMapTextureSpecular")
+                            if (++reads == 500) readersReady.countDown()
                             Thread.yield()
                         }
+                        repeat(500) {
+                            check(estimator.isDestroyed) { "Gate reopened after destruction" }
+                        }
                     } catch (t: Throwable) {
-                        readerExceptions.set(t)
+                        readerExceptions.compareAndSet(null, t)
                     }
                 }
             }
 
             val destroyerException = AtomicReference<Throwable?>(null)
-            val destroyer = Thread {
-                // ~50% into the readers' run — small enough to land mid-loop on
-                // a Pixel-class device, large enough that several iterations
-                // happen before AND after the gate latches.
+            readers.forEach { it.start() }
+            val ready = readersReady.await(5, TimeUnit.SECONDS)
+            instrumentation.runOnMainSync {
                 try {
-                    Thread.sleep(5)
                     estimator.destroy()
                 } catch (t: Throwable) {
                     destroyerException.set(t)
                 }
             }
 
-            readers.forEach { it.start() }
-            destroyer.start()
             readers.forEach { it.join(5_000) }
-            destroyer.join(5_000)
 
+            assertTrue("all readers must finish", readers.none { it.isAlive })
             assertNull(
                 "reader threads must not throw — observed: ${readerExceptions.get()}",
                 readerExceptions.get()
@@ -184,10 +175,7 @@ class LightEstimatorConcurrentDestroyTest {
                 "destroy() must latch isDestroyed = true",
                 estimator.isDestroyed
             )
-            assertTrue(
-                "at least one reader must have observed the gate flip",
-                readerObservedDestroyed.get()
-            )
+            assertTrue("all readers must reach 500 reads before destroy()", ready)
             // NOT asserted: "once a reader observes isDestroyed = true, both
             // texture fields read null". `destroy()` latches the gate BEFORE it
             // frees the textures — deliberately, so a late `update()` bails out
@@ -204,7 +192,7 @@ class LightEstimatorConcurrentDestroyTest {
             assertNull(getCubeMapTexture(estimator, "cubeMapTextureSpecular"))
 
             // Idempotency — a second destroy() must no-op without exception.
-            estimator.destroy()
+            instrumentation.runOnMainSync { estimator.destroy() }
             assertTrue(estimator.isDestroyed)
         }
     }

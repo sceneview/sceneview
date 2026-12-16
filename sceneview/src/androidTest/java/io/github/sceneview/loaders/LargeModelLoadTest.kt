@@ -35,6 +35,7 @@ import java.nio.Buffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Loading the large, texture-heavy GLBs generation services hand back: a required extension gltfio
@@ -145,6 +146,7 @@ class LargeModelLoadTest {
             val first = runBlocking { modelLoader.awaitModelInstance(location) { steps += it } }
             val loadMs = SystemClock.elapsedRealtime() - startedAt
             harness.runOnMain { modelLoader.destroyModel(first.model) }
+            flushUploads()
             assertEquals(0, modelLoader.registeredModels())
             assertTrue("no texture step to cancel at: $steps", steps.any { it.stage == Stage.Textures })
 
@@ -160,6 +162,10 @@ class LargeModelLoadTest {
                 assertNothingLeaks(modelLoader, "cancelled after ${tenth * loadMs / 10} ms", cancelAfterMs = tenth * loadMs / 10) {
                     modelLoader.awaitModelInstance(location)
                 }
+            }
+            // Force cancellation after handoff but before async can publish its result (#5832).
+            assertNothingLeaks(modelLoader, "cancelled after return") { scope ->
+                modelLoader.awaitModelInstance(location).also { scope.cancel() }
             }
         } finally {
             harness.runOnMain { modelLoader.destroy() }
@@ -180,8 +186,10 @@ class LargeModelLoadTest {
      */
     @Test
     fun concurrent_awaitModelInstance_calls_both_return_with_their_own_textures_final() {
+        flushUploads()
+        // Keep the first decode long enough to trigger the second. Only the first needs 2K images.
         val first = file("concurrent_first.glb", texturedGlb(textures = 8, size = 2048))
-        val second = file("concurrent_second.glb", texturedGlb(textures = 8, size = 2048))
+        val second = file("concurrent_second.glb", texturedGlb(textures = 8, size = 1024))
         val modelLoader = ModelLoader(harness.engine, context)
         val firstReports = CopyOnWriteArrayList<ModelLoadProgress>()
         val secondReports = CopyOnWriteArrayList<ModelLoadProgress>()
@@ -196,7 +204,7 @@ class LargeModelLoadTest {
                             if (Looper.myLooper() != Looper.getMainLooper()) offMain++
                             firstReports += it
                             if (it.stage == Stage.Textures && it.fraction < 1f) firstDecoding.complete(Unit)
-                        }
+                        }.also { flushUploads() }
                     }
                     val b = async {
                         firstDecoding.await()
@@ -204,7 +212,7 @@ class LargeModelLoadTest {
                             if (Looper.myLooper() != Looper.getMainLooper()) offMain++
                             if (it.stage == Stage.Creating) firstWhenSecondCreated = firstReports.last()
                             secondReports += it
-                        }
+                        }.also { flushUploads() }
                     }
                     a.await() to b.await()
                 }
@@ -497,22 +505,26 @@ class LargeModelLoadTest {
         load: suspend (scope: CoroutineScope) -> ModelInstance,
     ) {
         val scope = CoroutineScope(Dispatchers.Default + Job())
-        val result = scope.async { load(scope) }
+        val handedOut = AtomicReference<ModelInstance?>()
+        val result = scope.async { load(scope).also(handedOut::set) }
         if (cancelAfterMs != null) {
             SystemClock.sleep(cancelAfterMs)
             scope.cancel()
         }
         val outcome = runBlocking { runCatching { result.await() } }
-        val instance = outcome.getOrNull()
+        outcome.exceptionOrNull()?.let { assertTrue("$what: $it", it is CancellationException) }
+        // Cancellation can discard the Deferred's result after load has transferred ownership.
+        val instance = outcome.getOrNull() ?: handedOut.get()
         if (instance != null) {
-            // Returned before the cancellation landed: the caller owns it.
             assertEquals(what, 1, modelLoader.registeredModels())
             harness.runOnMain { modelLoader.destroyModel(instance.model) }
-        } else {
-            assertTrue("$what: ${outcome.exceptionOrNull()}", outcome.exceptionOrNull() is CancellationException)
-            assertEquals("$what: the model leaked", 0, modelLoader.registeredModels())
         }
+        assertEquals("$what: the model leaked", 0, modelLoader.registeredModels())
+        flushUploads()
     }
+
+    // This harness never renders a frame, so queued texture uploads retain their decoded pixels.
+    private fun flushUploads() = harness.runOnMain { harness.engine.flushAndWait() }
 
     /** Pumps [ModelLoader.updateLoad] like a frame loop would; `true` once nothing is loading. */
     private fun settles(modelLoader: ModelLoader): Boolean {
