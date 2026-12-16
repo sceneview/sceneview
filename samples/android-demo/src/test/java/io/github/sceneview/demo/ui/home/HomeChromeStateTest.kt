@@ -114,31 +114,54 @@ class HomeChromeStateTest {
             }
         }
         val window = rule.onNode(isDialog()).fetchSemanticsNode().size
+        val motion = checkNotNull(chrome.viewerSheet)
         rule.runOnIdle {
             chrome.onWindowSizeChanged(window, railVisible = true)
-            chrome.railAndTabsPx = checkNotNull(chrome.viewerSheet).size.height / 4
+            chrome.railAndTabsPx = motion.size.height / 4
             assertTrue(chrome.holdSceneHeight)
             assertFalse(controlsVisible)
         }
 
         val card = rule.onNodeWithText(car.displayName)
         val openTop = card.getUnclippedBoundsInRoot().top
+        var previousTop = openTop
+        var movingFrames = 0
+        var releasedWhileRequested = false
         rule.mainClock.autoAdvance = false
         card.performTouchInput { click() }
-        rule.mainClock.advanceTimeBy(64)
-        assertEquals(car, selected)
-        assertTrue(requested)
-        assertTrue("Controls must return during dismissal", controlsVisible)
-        assertTrue("Models still covers the rail", chrome.holdSceneHeight)
-        val slidingTop = card.getUnclippedBoundsInRoot().top
-        assertTrue("Models must start sliding down", slidingTop > openTop)
-        rule.mainClock.advanceTimeBy(32)
-        assertTrue("Models must keep moving", card.getUnclippedBoundsInRoot().top > slidingTop)
+        // Bound a stalled dismissal, but let the sheet's position determine when the rail clears.
+        for (frame in 1..120) {
+            rule.mainClock.advanceTimeByFrame()
+            rule.waitForIdle()
+            if (!requested) break
+
+            val top = card.getUnclippedBoundsInRoot().top
+            assertTrue("Models moved up on frame $frame", top >= previousTop)
+            if (top > previousTop) {
+                assertEquals(car, selected)
+                assertTrue("Controls must return during dismissal", controlsVisible)
+                movingFrames++
+            }
+            previousTop = top
+
+            // The picker starts fully expanded. Each pixel of travel hides one pixel of the sheet.
+            val travelPx = with(rule.density) { (top - openTop).toPx() }
+            val coversRail = motion.size.height - travelPx >= chrome.railAndTabsPx
+            assertEquals("Rail coverage on frame $frame", coversRail, chrome.holdSceneHeight)
+            if (!coversRail) releasedWhileRequested = true
+        }
+        assertTrue("Models must slide down over at least three frames", movingFrames >= 3)
+        assertTrue("Scene height must release before dismissal", releasedWhileRequested)
+        assertFalse("Models never dismissed", requested)
+        // The last frame can dispose the dialog. Its motion still exposes the final offset.
+        assertFalse(
+            "The Models sheet was dismissed with at least one pixel still visible",
+            motion.coversRail(window, railAndTabsPx = 1, peekFraction = 0.5f),
+        )
 
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         rule.onNode(isDialog()).assertDoesNotExist()
-        assertFalse(requested)
         assertFalse(chrome.holdSceneHeight)
         assertTrue(controlsVisible)
     }
