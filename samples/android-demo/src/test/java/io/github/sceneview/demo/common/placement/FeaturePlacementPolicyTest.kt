@@ -13,12 +13,21 @@ class FeaturePlacementPolicyTest {
     private val comparison = demo.resolve("common/placement/ARFeatureComparison.kt").readText()
 
     @Test
-    fun `Cloud Anchors requires a detected surface even if an estimate has settled`() {
+    fun `Cloud Anchors checks the current plane for both the Host button and upload`() {
         assertTrue(cloud.contains("placementState.estimatedFallbackMillis = null"))
         assertTrue(cloud.contains("config.instantPlacementMode = Config.InstantPlacementMode.DISABLED"))
-        assertTrue(cloud.contains("placementState.isSettled && !placementState.isEstimated"))
+        assertTrue(cloud.contains("canHostPlacement("))
+        assertTrue(cloud.contains("isSettled = placementState.isSettled"))
+        assertTrue(cloud.contains("hasMeasuredPlane = placement.planeOrNull != null"))
         assertTrue(cloud.contains("anchorPlaced = detectedAnchor() != null"))
         assertTrue(cloud.contains("val anchor = detectedAnchor() ?: return@onHost"))
+    }
+
+    @Test
+    fun `Cloud Anchors shows the plane guide only in an unblocked Host step`() {
+        assertTrue(
+            cloud.contains("placementState.showsPlaneGuide = flow.step == CloudAnchorStep.Host && flow.blocker == null")
+        )
     }
 
     @Test
@@ -30,6 +39,12 @@ class FeaturePlacementPolicyTest {
     }
 
     @Test
+    fun `Pool waits for a plane and hides its marks once placed`() {
+        assertTrue(pool.contains("estimatedFallbackMillis = null"))
+        assertTrue(pool.contains("state.showsPlaneGuide = !hasPool"))
+    }
+
+    @Test
     fun `Pool leaves depth to the marks and keeps its hull as the occluder`() {
         assertTrue(pool.contains("isOccluderMeshEnabled = true"))
         assertFalse(pool.contains("isDepthOcclusionEnabled = true"))
@@ -37,7 +52,7 @@ class FeaturePlacementPolicyTest {
     }
 
     @Test
-    fun `feature demos keep drags on detected surfaces inside their polygons`() {
+    fun `feature demos use AutoPlacementScene without opting into off-polygon floor drags`() {
         for (source in listOf(cloud, pool, comparison)) {
             assertTrue(source.contains("AutoPlacementScene("))
             assertFalse(source.contains("allowsOffPolygonFloorDrag = true"))

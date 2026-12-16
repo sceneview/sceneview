@@ -64,7 +64,7 @@ The probe measures, per frame. The harness then takes a screenshot and grades.
 | `REPLAYED` | frames the recording advanced | ≥ 5 | playback not consumed |
 | `SCENE_BRIGHTNESS` | mean Rec.709 luma of the screen centre | ≥ 0.08 | dark render |
 | `PLANE` | frame of the first tracked plane | ≤ 300 | plane detection broken |
-| `ANCHOR` | anchors in `TRACKING` | ≥ 1 | placement broken |
+| `ANCHOR` | anchors in `TRACKING`, including estimated placements | ≥ 1 | placement broken |
 | `MODEL_COVERAGE` | screen share of the visible models' projected bounds | 0.2 % – 85 % | model hidden, culled or off screen; model giant (camera inside it) |
 | `MODEL_BRIGHTNESS` | mean luma of the area the models cover | ≥ 0.05 | black model |
 
@@ -73,7 +73,9 @@ Each demo gets the checks it can pass (`ARReplayHarnessTest.CHECKS`):
 - `ar-placement`, `ar-depth-occlusion`, `ar-people-occlusion` and `ar-image-stabilization`
   get every check. Both occlusion demos wait for a detected surface. AR Placement and
   stabilization can use an estimated floor after 600 ms of tracked search.
-- `ar-pool` and `ar-splat-room` skip the two model checks because they use custom geometry.
+- `ar-pool` and `ar-splat-room` get the frame, scene brightness, plane and anchor checks.
+  Both use custom geometry, so they skip the two model checks. Pool waits for a detected
+  horizontal plane before placing.
 - `ar-cloud-anchor` gets the plane, frame and scene brightness checks. CI lacks the Cloud
   API key, so replay cannot verify hosting. A configured build waits for a detected surface.
 - Labs demos are opened for the sweep (in-memory Labs store, nothing persisted).
