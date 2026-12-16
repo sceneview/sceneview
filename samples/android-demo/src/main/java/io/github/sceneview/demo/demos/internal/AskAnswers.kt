@@ -167,7 +167,7 @@ internal object ScriptedAnswerProvider {
                 setOf("paris", "france"),
             ),
             minScore = 2,
-        ) { _, strings -> AskAnswer(strings.get(R.string.ask_script_eiffel), Doodle.Arrow) },
+        ) { _, strings -> AskAnswer(strings.get(R.string.ask_script_eiffel, formatMeasureLength(330f, strings.locale)), Doodle.Arrow) },
     )
 
     /** The questions the example button asks, in turn: one per script. */
@@ -182,7 +182,7 @@ internal object ScriptedAnswerProvider {
         strings.get(R.string.ask_example_7),
         strings.get(R.string.ask_example_8),
         strings.get(R.string.ask_example_9),
-        strings.get(R.string.ask_example_10),
+        strings.get(R.string.ask_example_10, SofaFit.lengthLabel(strings)),
         strings.get(R.string.ask_example_11),
     )
 
@@ -254,7 +254,7 @@ internal object ScriptedAnswerProvider {
     }
 
     /**
-     * "About 2.5m away!" from what ARCore measured, with an arrow down to the spot it
+     * "About 8 ft away!" from what ARCore measured, with an arrow down to the spot it
      * measured; a round guess, circled, when it measured nothing.
      */
     internal fun wallAnswer(distance: Float?, strings: DemoStrings): AskAnswer {
@@ -262,8 +262,13 @@ internal object ScriptedAnswerProvider {
         return if (metres == null) {
             AskAnswer(strings.get(R.string.ask_script_point_wall), Doodle.Underline, reply = strings.get(R.string.ask_script_no_distance))
         } else {
-            val halves = (metres * 2f).roundToInt().coerceAtLeast(1)
-            val shown = if (halves % 2 == 0) "${halves / 2}" else "${halves / 2}.5"
+            val shown = when (MeasureUnitSystem.forLocale(strings.locale)) {
+                MeasureUnitSystem.Imperial -> wholeFeet(metres.toDouble())
+                MeasureUnitSystem.Metric -> {
+                    val halves = (metres * 2f).roundToInt().coerceAtLeast(1)
+                    formatMeasureLength(halves / 2f, strings.locale)
+                }
+            }
             AskAnswer(strings.get(R.string.ask_script_distance, shown), Doodle.Pointer, reply = strings.get(R.string.ask_script_distance_reply, shown))
         }
     }
@@ -276,7 +281,8 @@ internal object ScriptedAnswerProvider {
         val wall = room?.wall ?: return AskAnswer(strings.get(R.string.ask_script_point_wall), Doodle.Underline)
         return AskAnswer(
             HangPicture.note(strings), Doodle.Underline, HangPicture.plan(wall, room.floor.y, strings = strings),
-            reply = strings.get(R.string.ask_script_hang_reply, HangPicture.HEIGHT_LABEL, (HangPicture.NAIL_SPACING * 100).roundToInt()),
+            reply = strings.get(R.string.ask_script_hang_reply, HangPicture.heightLabel(strings),
+                formatMeasureLength(HangPicture.NAIL_SPACING, strings.locale)),
         )
     }
 
@@ -291,7 +297,8 @@ internal object ScriptedAnswerProvider {
         val measured = spot.left != null || spot.right != null
         return AskAnswer(
             verdict, Doodle.Underline, SofaFit.plan(spot, room.heading, strings = strings),
-            reply = strings.get(R.string.ask_script_sofa_reply, verdict.replace("*", "")) + if (measured) "" else strings.get(R.string.ask_script_sofa_unmeasured),
+            reply = strings.get(R.string.ask_script_sofa_reply, verdict.replace("*", ""),
+                SofaFit.lengthLabel(strings), SofaFit.depthLabel(strings)) + if (measured) "" else strings.get(R.string.ask_script_sofa_unmeasured),
         )
     }
 

@@ -49,7 +49,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 // A phone's width and height, so the list shows whole as on one.
-@Config(sdk = [34], qualifiers = "w393dp-h851dp")
+@Config(sdk = [34], qualifiers = "en-rUS-w393dp-h851dp")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RescanZonesUiTest {
 
@@ -68,7 +68,7 @@ class RescanZonesUiTest {
         ),
         RescanZone(
             RescanKind.LowDensity, floatArrayOf(1f, 0.01f, -1.75f, 2f, 0.06f, -0.75f), 1f,
-            "Only sparsely seen: about 15 % of the room's usual density over 1.0 m².",
+            "Only sparsely seen: about 15 % of the room's usual density over 1.0 m².", densityPercent = 15,
         ),
     )
 
@@ -131,7 +131,9 @@ class RescanZonesUiTest {
         composeRule.onNodeWithText("Missing wall").assertExists()
         composeRule.onNodeWithText("Hole in the floor").assertExists()
         composeRule.onNodeWithText("Sparse area").assertExists()
-        zones.forEach { composeRule.onNodeWithText(it.reason).assertExists() }
+        composeRule.onNodeWithText("The scan missed 3 ft 3 in of this wall.").assertExists()
+        composeRule.onNodeWithText("The scan missed about 5.3 ft² of unobstructed floor.").assertExists()
+        composeRule.onNodeWithText("Over 11 ft², the scan collected about 15% of the usual density of points.").assertExists()
         val actions = composeRule.onAllNodesWithTag(RERUN_MODEL_RESCAN_ACTION_TAG)
         actions.assertCountEquals(zones.size)
         repeat(zones.size) { actions[it].assertIsNotEnabled() }

@@ -17,6 +17,20 @@ import kotlin.math.abs
  * capture, the whole home's numbering and totals, and the words each scope uses.
  */
 class ScanScopeTest {
+    @Test fun distanceHintsUseTheAppLanguageAndUnits() {
+        val british = ScanScopeCopy(BritishDemoStrings)
+        val french = ScanScopeCopy(FrenchDemoStrings)
+        assertEquals("Point at the object, 1 ft to 4 ft 11 in away", englishScanScopeCopy.nothingNew(ScanScope.Object))
+        assertEquals("Point at the object, 30 cm to 1.5 m away", british.nothingNew(ScanScope.Object))
+        assertEquals("Pointer l'objet, à une distance de 30 cm à 1,5 m", french.nothingNew(ScanScope.Object))
+        assertEquals("Point inside it, 30 cm to 1.5 m away", british.nothingNew(ScanScope.Space))
+        assertEquals("Visez l’intérieur, à une distance de 30 cm à 1,5 m", french.nothingNew(ScanScope.Space))
+        assertEquals("Point at the floor or a wall, 1 m to 3 m away", british.nothingNew(ScanScope.Room))
+        assertEquals("Pointer vers le sol ou un mur, à une distance de 1 m à 3 m", french.nothingNew(ScanScope.Room))
+        assertEquals("Point at the ground or what stands on it, 1 m to 3 m away", british.nothingNew(ScanScope.Area))
+        assertEquals("Pointer le sol ou ce qui se trouve dessus, à une distance de 1 m à 3 m", french.nothingNew(ScanScope.Area))
+    }
+
 
     @Test
     fun `a scope is remembered by its key, and an unknown key falls back to an object`() {

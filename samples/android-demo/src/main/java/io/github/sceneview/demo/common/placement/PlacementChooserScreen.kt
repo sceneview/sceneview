@@ -2,6 +2,8 @@
 
 package io.github.sceneview.demo.common.placement
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -75,7 +77,6 @@ import io.github.sceneview.demo.demos.internal.productPageVariantLabel
 import io.github.sceneview.demo.theme.DesignTokens
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.demoAccent
-import kotlin.math.roundToInt
 
 /**
  * The pre-camera showroom for the placement flow. The chooser and the in-AR picker
@@ -235,11 +236,7 @@ fun PlacementChooserScreen(
 @Composable
 internal fun placementTitle(model: PlacementModel): String {
     val meters = model.realWorldSizeMeters
-    val size = if (meters >= 1f) {
-        stringResource(R.string.ar_showroom_size_meters, meters)
-    } else {
-        stringResource(R.string.ar_showroom_size_centimeters, (meters * 100).roundToInt())
-    }
+    val size = formatMeasureLength(meters, LocalLocale.current.platformLocale)
     return model.placementTitleLine(size, placementModelLabel(model))
 }
 

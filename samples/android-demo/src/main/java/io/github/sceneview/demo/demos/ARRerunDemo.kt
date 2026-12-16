@@ -1150,7 +1150,8 @@ private fun RerunReplayScreen(
     // none on screen (the corner picture-in-picture that ran it is gone, #4379): the screen does.
     // It counts for the view too: the sheet's layer rows and the timeline read those figures.
     if (media != null && mode == RerunMode.Camera) {
-        LaunchedEffect(session, media) {
+        val locale = LocalLocale.current.platformLocale
+        LaunchedEffect(session, media, locale) {
             // A finished recording stands on the floor of the whole recording, as in the 3D view.
             val whole = if (media.growing) null else session.trace.let { it.frameAt(it.duration) }
             var last = withFrameNanos { it }
@@ -1162,7 +1163,7 @@ private fun RerunReplayScreen(
                 if (now - countedAt >= STATS_INTERVAL_NS) {
                     countedAt = now
                     val frame = session.trace.frameAt(session.time)
-                    session.count(frame, media.pointCountAt(frame.time), stageFloorY(whole ?: frame))
+                    session.count(frame, media.pointCountAt(frame.time), stageFloorY(whole ?: frame), locale)
                 }
             }
         }

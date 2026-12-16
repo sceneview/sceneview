@@ -1,21 +1,40 @@
 package io.github.sceneview.demo.demos.internal.spatial
 
+import io.github.sceneview.demo.demos.internal.INCHES_PER_FOOT
+import io.github.sceneview.demo.demos.internal.METERS_PER_INCH
+
 /** Deliberately small offline grammar. Unrecognised words or missing axes never imply dimensions. */
 object SpatialSentenceParser {
-    private const val NUMBER = "[+-]?(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)"
-    private const val UNIT = "mm|cm|m"
+    // Searches must not restart at the digits after a bare decimal separator.
+    private const val NUMBER = "(?<![.,0-9])[+-]?[0-9]+(?:[.,][0-9]+)?"
+    private const val UNIT = "mm|cm|m|ft|in"
+    private val feetAndInches = Regex("""(?<![.,\d])([0-9]+)\s*ft\s+([0-9]+)\s*in\b""")
     private val pair = Regex("($NUMBER)\\s*($UNIT)?\\s*(?:×|x|by)\\s*($NUMBER)\\s*($UNIT)\\b")
     private val axis = Regex("($NUMBER)\\s*($UNIT)\\s*(wide|high|tall|deep)\\b")
-    private val noun = Regex("\\b(desk|box|table|shelf)\\b")
-    private val filler = Regex("\\b(show|a|an|here|on|the|floor|table|and)\\b|[, .!?]")
+    private val noun = Regex("\\b(desk|box|table|shelf|bureau|boîte|étagère)\\b")
+    private val filler = Regex("\\b(show|a|an|here|on|the|floor|table|and|montrez|ici|un|une|de|et)\\b|[, .!?]")
 
     fun parse(sentence: String): SpatialResult {
-        var rest = sentence.lowercase().trim()
+        // The editable example must accept the same tape labels as the drawing.
+        var rest = feetAndInches.replace(sentence.lowercase().trim()) { match ->
+            val feet = match.groupValues[1].toLongOrNull() ?: return@replace match.value
+            val remainder = match.groupValues[2].toIntOrNull() ?: return@replace match.value
+            if (feet > Int.MAX_VALUE || remainder >= INCHES_PER_FOOT) match.value else "${feet * INCHES_PER_FOOT + remainder} in"
+        }
+        rest = rest.replace("de hauteur", "high")
+            .replace("de large", "wide")
+            .replace("de profondeur", "deep")
         val label = noun.find(rest)?.value ?: return SpatialResult.Error(SpatialError.UnknownSentence)
         rest = rest.replaceFirst(Regex("\\b$label\\b"), " ")
         val values = mutableMapOf<String, Float>()
-        fun metres(value: String, unit: String) = value.toFloatOrNull()?.times(
-            when (unit) { "mm" -> 0.001f; "cm" -> 0.01f; else -> 1f }
+        fun metres(value: String, unit: String) = value.replace(',', '.').toFloatOrNull()?.times(
+            when (unit) {
+                "mm" -> 0.001f
+                "cm" -> 0.01f
+                "in" -> METERS_PER_INCH
+                "ft" -> METERS_PER_INCH * INCHES_PER_FOOT
+                else -> 1f
+            }
         ) ?: Float.NaN
         val pairs = pair.findAll(rest).toList()
         if (pairs.size > 1) return SpatialResult.Error(SpatialError.UnknownSentence)

@@ -526,10 +526,11 @@ internal class ReplayLayers(
         pointStyle: ArDebugStyle,
         floorY: Float,
         show: ReplayVisibility,
+        locale: Locale,
         eye: Vec3? = null,
     ) {
         syncPlanes(frame, floorY, show.planes)
-        syncMeasure(frame, pointStyle, floorY, show.measure && (show.planes || show.measureAlone), eye)
+        syncMeasure(frame, pointStyle, floorY, show.measure && (show.planes || show.measureAlone), eye, locale)
         setMeasureOnTop(show.measureOnTop)
         // A dense cloud stands in for the sparse one, under the same toggle — a scan still
         // recording shows its feature points until the first dense snapshot.
@@ -565,7 +566,7 @@ internal class ReplayLayers(
      * [eye], sized in screen pixels like the other lines. The room is the one [frame] has found so
      * far, so the dimensions grow as the scan plays.
      */
-    private fun syncMeasure(frame: ArDebugFrame, style: ArDebugStyle, floorY: Float, shown: Boolean, eye: Vec3?) {
+    private fun syncMeasure(frame: ArDebugFrame, style: ArDebugStyle, floorY: Float, shown: Boolean, eye: Vec3?, locale: Locale) {
         if (frame.planes !== measurePlanes) {
             measurePlanes = frame.planes
             foundMeasure = RoomMeasure.of(frame.planes, floorY)
@@ -576,8 +577,8 @@ internal class ReplayLayers(
         measure = room
         measureNode.isVisible = shown && room != null
         if (!measureNode.isVisible || room == null) return
-        // The floor plan's units (#4599): the plan this scan opens is in metres, so its replay is too.
-        val labels = room.scanLabels(Locale.getDefault())
+        // The floor plan's units (#4599): keep the replay in the same units as its plan.
+        val labels = room.scanLabels(locale)
         if (labels != measureLabels) {
             measureLabels = labels
             drawMeasureLabels(labels)
