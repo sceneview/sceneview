@@ -5,6 +5,7 @@
     <string name="scan_capture_next_room">Pièce suivante</string>
     <string name="scan_capture_pause">Pause</string>
     <string name="scan_capture_resume">Reprendre</string>
+    <string name="scan_keep_scanning">Continuer le scan</string>
     <string name="scan_capture_finish">Terminer le scan</string>
     <string name="scan_capture_finish_short">Terminer</string>
     <string name="scan_capture_paused">En pause · rien n\'est capturé</string>

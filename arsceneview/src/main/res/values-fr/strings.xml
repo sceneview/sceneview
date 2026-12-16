@@ -44,22 +44,22 @@
     <string name="sceneview_plane_discovery_hand_animation">Une main déplace un téléphone de gauche à droite</string>
 
     <string name="sceneview_coaching_initializing">Préparation en cours</string>
-    <string name="sceneview_coaching_initializing_detail">Déplacez lentement votre téléphone en le gardant levé</string>
+    <string name="sceneview_coaching_initializing_detail">Levez et bougez le téléphone</string>
     <string name="sceneview_coaching_scan_surface">Déplacez lentement votre téléphone</string>
     <string name="sceneview_coaching_scan_surface_detail">Visez le sol ou une table</string>
     <string name="sceneview_coaching_scan_wall">Visez un mur</string>
     <string name="sceneview_coaching_scan_wall_detail">Balayez-le lentement avec le téléphone</string>
-    <string name="sceneview_coaching_scan_lingering_detail">Visez une zone mieux éclairée et plus texturée</string>
+    <string name="sceneview_coaching_scan_lingering_detail">Visez une zone claire et texturée</string>
     <string name="sceneview_coaching_found_surface">Surface détectée</string>
     <string name="sceneview_coaching_found_wall">Mur détecté</string>
     <string name="sceneview_coaching_limited">Continuez à regarder autour de vous</string>
-    <string name="sceneview_coaching_limited_detail">Déplacez lentement votre téléphone dans un endroit bien éclairé</string>
+    <string name="sceneview_coaching_limited_detail">Lentement, dans un endroit bien éclairé</string>
     <string name="sceneview_coaching_relocalizing">Visez à nouveau votre objet</string>
     <string name="sceneview_coaching_relocalizing_detail">Regardez là où vous l\'avez placé</string>
     <string name="sceneview_coaching_hint_too_dark">Trop sombre</string>
     <string name="sceneview_coaching_hint_too_dark_action">Allez dans un endroit mieux éclairé</string>
     <string name="sceneview_coaching_hint_too_fast">Trop rapide</string>
-    <string name="sceneview_coaching_hint_too_fast_action">Déplacez votre téléphone plus lentement</string>
+    <string name="sceneview_coaching_hint_too_fast_action">Bougez plus lentement</string>
     <string name="sceneview_coaching_hint_low_detail">Surface uniforme</string>
     <string name="sceneview_coaching_hint_low_detail_action">Visez une surface plus texturée</string>
     <string name="sceneview_coaching_hint_bad_state">Erreur AR</string>

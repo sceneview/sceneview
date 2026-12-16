@@ -9,10 +9,11 @@ import org.w3c.dom.Element
 
 class FrenchArResourcesTest {
     @Test
-    fun frenchCoversAllTranslatableArStringsAndKeepsFormatArguments() {
+    fun frenchCoversArStringsAndPluralsAndPreservesArgumentsAndLineBreaks() {
         val res = File("src/main/res")
-        val defaults = strings(res.resolve("values/strings.xml"), translatableOnly = true)
-        val french = strings(res.resolve("values-fr/strings.xml"))
+        val defaults = strings(res.resolve("values"), translatableOnly = true)
+        val french = strings(res.resolve("values-fr"))
+        val lineBreak = Regex("""\\n""")
         val argument = Regex("%(?:\\d+\\$)?[\\d.]*[a-zA-Z]")
         fun arguments(text: String) = argument.findAll(text).map { it.value }.sorted().toList()
 
@@ -20,19 +21,33 @@ class FrenchArResourcesTest {
         for ((name, source) in defaults) {
             val translation = french.getValue(name)
             assertTrue(name, translation.isNotBlank())
+            assertEquals(name, lineBreak.findAll(source).count(), lineBreak.findAll(translation).count())
             assertEquals(name, arguments(source), arguments(translation))
         }
     }
 
-    private fun strings(file: File, translatableOnly: Boolean = false): Map<String, String> {
-        assertTrue("Missing $file", file.isFile)
-        val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
-        val entries = document.getElementsByTagName("string")
+    private fun strings(directory: File, translatableOnly: Boolean = false): Map<String, String> {
+        val files = directory.listFiles { file -> file.isFile && file.extension == "xml" }.orEmpty()
+        assertTrue("No XML resources in $directory", files.isNotEmpty())
+        val parser = DocumentBuilderFactory.newInstance().newDocumentBuilder()
         return buildMap {
-            for (index in 0 until entries.length) {
-                val entry = entries.item(index) as Element
-                if (!translatableOnly || entry.getAttribute("translatable") != "false") {
-                    put(entry.getAttribute("name"), entry.textContent)
+            for (file in files) {
+                val entries = parser.parse(file).documentElement.childNodes
+                for (index in 0 until entries.length) {
+                    val entry = entries.item(index) as? Element ?: continue
+                    if (translatableOnly && entry.getAttribute("translatable") == "false") continue
+                    val name = entry.getAttribute("name")
+                    when (entry.tagName) {
+                        "string" -> put("string/$name", entry.textContent)
+                        "plurals" -> {
+                            val items = entry.getElementsByTagName("item")
+                            for (i in 0 until items.length) {
+                                val item = items.item(i) as Element
+                                val quantity = item.getAttribute("quantity")
+                                put("plurals/$name[$quantity]", item.textContent)
+                            }
+                        }
+                    }
                 }
             }
         }
