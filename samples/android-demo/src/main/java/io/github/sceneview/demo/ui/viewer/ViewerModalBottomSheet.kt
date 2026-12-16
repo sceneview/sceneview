@@ -11,7 +11,6 @@ import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import io.github.sceneview.demo.common.DemoModalBottomSheet
@@ -38,9 +37,9 @@ internal fun ViewerModalBottomSheet(
         shape = RoundedCornerShape(topStart = SceneViewTokens.Radius.xl, topEnd = SceneViewTokens.Radius.xl),
         scrimColor = scrimColor,
         dragHandle = {
-            Box(observer.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                BottomSheetDefaults.DragHandle()
-            }
+            // Wrap the handle at its own size: Material makes this slot clickable, and a
+            // full-width wrapper would turn the whole handle band into a dismiss target.
+            Box(observer) { BottomSheetDefaults.DragHandle() }
         },
     ) {
         Column(observer.fillMaxWidth(), content = content)

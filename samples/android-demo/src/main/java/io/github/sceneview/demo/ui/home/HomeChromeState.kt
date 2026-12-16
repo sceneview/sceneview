@@ -75,7 +75,8 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
 @Composable
 private fun rememberHomeSheetMotion(sheet: SheetState): HomeSheetMotion {
     val motion = remember(sheet) { HomeSheetMotion(sheet) }
-    if (sheet.isVisible) SideEffect { motion.hasShown = true }
+    // currentValue settles only at rest; isVisible flips mid-way through the opening slide.
+    if (sheet.currentValue != SheetValue.Hidden) SideEffect { motion.hasShown = true }
     return motion
 }
 
