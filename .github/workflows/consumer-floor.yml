@@ -19,6 +19,9 @@ on:
       - 'sceneview-core/**'
       - 'gradle/libs.versions.toml'
       - 'build.gradle'
+      - 'buildSrc/**'
+      - 'gradle.properties'
+      - 'settings.gradle'
       - 'tools/consumer-floor/**'
       - '.github/workflows/consumer-floor.yml'
   workflow_dispatch:
@@ -32,15 +35,15 @@ concurrency:
 
 jobs:
   published:
-    name: ${{ matrix.name }}
+    name: ${{ matrix.sv }} · ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: "4.79.0 · AGP 9.4.1 · compileSdk 37 · Kotlin 2.3.20 · JVM 21"
-            sv: 4.79.0
+          - name: "AGP 9.4.1 · compileSdk 37 · Kotlin 2.3.20 · JVM 21"
+            sv: 4.79.0  # current release
             agp: 9.4.1
             gradle: 9.9.2
             kotlin: 2.3.20
@@ -49,7 +52,7 @@ jobs:
             bom: 2026.09.00
             activity: 1.13.0
             expect: pass
-          - name: "4.34.0 · AGP 8.9.1 · compileSdk 36 · Kotlin 2.3.20 · JVM 21"
+          - name: "AGP 8.9.1 · compileSdk 36 · Kotlin 2.3.20 · JVM 21"
             sv: 4.34.0
             agp: 8.9.1
             gradle: 8.14.3
@@ -59,7 +62,7 @@ jobs:
             bom: 2026.06.01
             activity: 1.10.1
             expect: pass
-          - name: "4.18.0 · AGP 8.9.1 · compileSdk 36 · Kotlin 2.2.20 · JVM 21"
+          - name: "AGP 8.9.1 · compileSdk 36 · Kotlin 2.2.20 · JVM 21"
             sv: 4.18.0
             agp: 8.9.1
             gradle: 8.14.3
@@ -69,11 +72,10 @@ jobs:
             bom: 2026.05.01
             activity: 1.10.1
             expect: pass
-          # An Android Studio new-project template from June 2026. 4.79.0 does not build there
-          # (compileSdk 37 required by Compose 1.12, androidx.core 1.19, Filament 1.76+ and our
-          # own AAR metadata). Flip to `pass` with the release that lowers the floor.
-          - name: "4.79.0 · June 2026 template: AGP 9.2.0 · compileSdk 36 · Kotlin 2.3.20 · JVM 11"
-            sv: 4.79.0
+          # An Android Studio new-project template from June 2026. The current release fails here
+          # (Filament 1.76+ requires compileSdk 37). Flip to `pass` with the release that lowers the floor.
+          - name: "June 2026 template: AGP 9.2.0 · compileSdk 36 · Kotlin 2.3.20 · JVM 11"
+            sv: 4.79.0  # current release
             agp: 9.2.0
             gradle: 9.9.2
             kotlin: 2.3.20
@@ -104,11 +106,11 @@ jobs:
         env:
           EXPECT: ${{ matrix.expect }}
         run: |
-          extra=""
-          case "${{ matrix.agp }}" in 9.*) extra="-Pandroid.builtInKotlin=false -Pandroid.newDsl=false";; esac
+          extra=()
+          case "${{ matrix.agp }}" in 9.*) extra=(-Pandroid.builtInKotlin=false -Pandroid.newDsl=false);; esac
           set +e
           # Reruns only on a Maven 429 or an unresolved plugin before any task ran (#5584).
-          bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --stacktrace $extra \
+          bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --stacktrace "${extra[@]}" \
             -Psv=${{ matrix.sv }} -Pagp=${{ matrix.agp }} -Pkotlin=${{ matrix.kotlin }} \
             -Psdk=${{ matrix.sdk }} -Pjvm=${{ matrix.jvm }} -Pbom=${{ matrix.bom }} \
             -Pactivity=${{ matrix.activity }} 2>&1 | tee build.log
@@ -124,7 +126,7 @@ jobs:
           echo "Fails on the known toolchain wall, as expected."
 
   branch:
-    name: This branch · release floor and June 2026 Filament-only wall
+    name: This branch · JVM 21 and 11 · June 2026 compatibility
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -150,18 +152,29 @@ jobs:
             :sceneview:publishToMavenLocal :arsceneview:publishToMavenLocal \
             -PVERSION_NAME="$base-branch" -PsigningInMemoryKeyPassword= --no-configuration-cache --stacktrace
 
+      - name: Check direct dependency versions in the published POMs
+        run: python3 tools/consumer-floor/check-poms.py "$BASE_VERSION-branch"
+
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: 9.9.2
           cache-read-only: true
 
-      - name: Build the consumer app on this branch
+      - name: Build the consumer app on this branch (JVM 21)
         working-directory: tools/consumer-floor
         run: |
           bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --stacktrace -Pandroid.builtInKotlin=false -Pandroid.newDsl=false \
             -Psv="$BASE_VERSION-branch" -Pcore="$BASE_VERSION-branch"
 
-      - name: Check that only Filament blocks the June 2026 consumer
+      - name: Build with AGP 9.4.1, compileSdk 37, Kotlin 2.3.20 and JVM 11
+        working-directory: tools/consumer-floor
+        run: |
+          bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --stacktrace \
+            -Pandroid.builtInKotlin=false -Pandroid.newDsl=false \
+            -Psv="$BASE_VERSION-branch" -Pcore="$BASE_VERSION-branch" \
+            -Pagp=9.4.1 -Psdk=37 -Pkotlin=2.3.20 -Pjvm=11
+
+      - name: Check the June 2026 consumer for Filament's compileSdk requirement
         working-directory: tools/consumer-floor
         shell: bash
         run: |
@@ -199,8 +212,8 @@ jobs:
           if others:
               fail("Non-Filament dependencies still raise the compileSdk floor: " + ", ".join(others))
 
-          # Kotlin 2.2 cannot read Filament's Kotlin 2.4 module or the 2.4 stdlib it pulls in.
-          # Any other module named in a Kotlin metadata error is ours to fix.
+          # Both Filament and sceneview-core can bring in stdlib 2.4. A compiler error
+          # identifies the resolved jar, not who requested it. Check direct pins in the POMs above.
           for line in re.findall(r"e: [^\n]*(?:incompatible version of Kotlin|source must not be null)[^\n]*", log, re.I):
               # SceneView artifacts as Gradle resolves them (not this app's own sources, whose
               # package is io.github.sceneview.floor).
@@ -213,7 +226,7 @@ jobs:
           failed_tasks = set(re.findall(r"Execution failed for task '([^']+)'", log))
           if not failed_tasks <= {":app:checkDebugAarMetadata", ":app:compileDebugKotlin"}:
               fail("A task other than the AAR metadata check and Kotlin compile failed: " + ", ".join(sorted(failed_tasks)))
-          print("Only Filament (compileSdk 37, Kotlin 2.4 metadata and stdlib) blocks the June 2026 consumer, as expected.")
+          print("Only Filament reported a compileSdk requirement above 36.")
           PYTHON
 
       - name: Upload the June 2026 consumer log
