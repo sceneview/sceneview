@@ -7,6 +7,7 @@ import io.github.sceneview.ar.arcore.buildDepthMeshGeometry
 import io.github.sceneview.createEglContext
 import io.github.sceneview.createEngine
 import io.github.sceneview.loaders.MaterialLoader
+import io.github.sceneview.material.materialOrNull
 import io.github.sceneview.safeDestroy
 import io.github.sceneview.utils.destroy
 import org.junit.Assert.assertEquals
@@ -23,8 +24,9 @@ class DepthMeshNodeMaterialTest {
         val node = DepthMeshNode(engine)
         try {
             val initial = node.materialInstance
-            // Read the native instance name. Filament 1.77 can return a wrapper without a Material.
+            // The generic fallback must also be registered for Filament wrappers read back here.
             assertEquals("Opaque Unlit Colored", initial.name)
+            assertEquals(initial.nativeObject, initial.materialOrNull?.defaultInstance?.nativeObject)
             node.isVisible = false
             node.isVisible = true
             checkRebuild(node, initial.nativeObject)

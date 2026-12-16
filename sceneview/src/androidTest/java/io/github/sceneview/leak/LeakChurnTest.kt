@@ -15,10 +15,14 @@ import io.github.sceneview.core.splat.SplatCloud
 import io.github.sceneview.createEglContext
 import io.github.sceneview.createEngine
 import io.github.sceneview.geometries.geometry
+import io.github.sceneview.isValid
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.material.materialOrNull
+import io.github.sceneview.material.materialRegistry
 import io.github.sceneview.math.Position
 import io.github.sceneview.node.CubeNode
+import io.github.sceneview.node.GeometryNode
 import io.github.sceneview.node.LightNode
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
@@ -359,6 +363,61 @@ class LeakChurnTest {
             }
         } finally {
             owner.destroy()
+        }
+    }
+
+    @Test
+    fun engineTeardown_releasesFallbackWithLiveNode() = onMain {
+        val baseline = materialRegistry.size
+        val cube = CubeNode(engine)
+        try {
+            val instance = cube.materialInstance
+            assertEquals(instance.nativeObject, instance.materialOrNull?.defaultInstance?.nativeObject)
+            assertEquals(baseline + 1, materialRegistry.size)
+        } finally {
+            // Deliberately skip cube.destroy(). A separate live instance aborts FMaterial::terminate.
+            engine.safeDestroy().getOrThrow()
+            // Engine teardown frees components, but the process-wide entity ID is still ours.
+            EntityManager.get().destroy(cube.entity)
+        }
+        assertFalse(engine.isValid)
+        assertEquals(baseline, materialRegistry.size)
+    }
+
+    @Test
+    fun sharedFallback_survivesDestroyingTheFirstNode() = onMain {
+        val first = CubeNode(engine)
+        val second = CubeNode(engine)
+        try {
+            val fallback = first.materialInstance
+            assertEquals(fallback.nativeObject, second.materialInstance.nativeObject)
+            second.materialInstance = fallback
+            first.destroy()
+            val remaining = second.materialInstance
+            assertEquals(fallback.nativeObject, remaining.nativeObject)
+            assertEquals("Opaque Unlit Colored", remaining.name)
+            assertTrue(remaining.materialOrNull?.hasParameter("color") == true)
+        } finally {
+            second.destroy()
+            first.destroy()
+        }
+    }
+
+    @Test
+    fun destroyMaterialsOnDispose_keepsExplicitlyBorrowedFallback() = onMain {
+        val cube = CubeNode(engine)
+        try {
+            val fallback = cube.materialInstance
+            GeometryNode(
+                engine = engine,
+                geometry = cube.geometry,
+                materialInstance = fallback,
+                destroyMaterialsOnDispose = true,
+            ).destroy()
+            val retained = cube.materialInstance.materialOrNull?.defaultInstance
+            assertEquals(fallback.nativeObject, retained?.nativeObject)
+        } finally {
+            cube.destroy()
         }
     }
 

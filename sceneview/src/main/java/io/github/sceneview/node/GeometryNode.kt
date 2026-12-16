@@ -6,7 +6,6 @@ import com.google.android.filament.RenderableManager
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.geometry
 import io.github.sceneview.geometries.mergedForSinglePrimitive
-import io.github.sceneview.managers.materials
 
 /**
  * Mesh are bundles of primitives, each of which has its own geometry and material.
@@ -40,7 +39,8 @@ open class GeometryNode(
     materialInstances: List<MaterialInstance?>,
     primitivesOffsets: List<IntRange> = geometry.primitivesOffsets,
     /**
-     * If `true`, [destroy] also destroys every non-null entry of [materialInstances].
+     * If `true`, [destroy] also destroys the supplied instances in [materialInstances],
+     * except the shared engine fallback.
      *
      * See [RenderableNode]'s `destroyMaterialsOnDispose` KDoc for usage guidance. Default
      * `false` for backward compatibility (#1123).
@@ -57,7 +57,6 @@ open class GeometryNode(
     destroyMaterialsOnDispose = destroyMaterialsOnDispose,
     builder = {
         geometry(geometry, primitivesOffsets)
-        materials(materialInstances)
         apply(builderApply)
     }) {
 

@@ -855,7 +855,7 @@ class ARSceneScope internal constructor(
      * ```
      *
      * @param augmentedFace         The ARCore [AugmentedFace] to render.
-     * @param meshMaterialInstance  Optional material applied to the face mesh.
+     * @param meshMaterialInstance  Optional face material. Defaults to opaque unlit grey.
      * @param computeTangents       Whether to compute and upload per-vertex tangent
      *                              quaternions every frame. Required by PBR (lit) materials;
      *                              **set `false` when [meshMaterialInstance] is unlit**
@@ -1191,7 +1191,7 @@ class ARSceneScope internal constructor(
      *                                save the frame-rate cliff on low-end devices. The ordering
      *                                used here is ARCore's declaration order:
      *                                `NONE < BUILDING_LOD_1 < BUILDING_LOD_2`.
-     * @param meshMaterialInstance    Optional material applied to the geometry mesh.
+     * @param meshMaterialInstance    Optional mesh material. Defaults to opaque unlit grey.
      * @param onTrackingStateChanged  Callback when tracking state changes.
      * @param onUpdated               Callback invoked each frame while the geometry is updated.
      * @param apply                   Additional imperative configuration.
@@ -1267,7 +1267,7 @@ class ARSceneScope internal constructor(
      *                                is in this set are rendered. Defaults to all types.
      * @param minQuality              Filter — geometries whose quality ordinal is below this
      *                                value are skipped. Default [StreetscapeGeometry.Quality.NONE].
-     * @param meshMaterialInstance    Optional material applied to the geometry mesh.
+     * @param meshMaterialInstance    Optional mesh material. Defaults to opaque unlit grey.
      * @param onTrackingStateChanged  Callback when tracking state changes.
      * @param onUpdated               Callback invoked each frame while the geometry is updated.
      * @param onClassifiedFace        Invoked once per triangle face when the node is first built.
@@ -1578,8 +1578,8 @@ class ARSceneScope internal constructor(
      *                            default) rebuilds every tracked frame — the original behavior. A
      *                            positive value rate-limits the rebuild (and its per-frame
      *                            allocation), like [rememberDepthCollider] / [rememberDepthMesh].
-     * @param materialInstance    Optional material applied to the cloud. An unlit colored material
-     *                            from [MaterialLoader.createUnlitColorInstance] is the usual choice.
+     * @param materialInstance    Optional material for the points. Defaults to opaque unlit grey.
+     *                            Use [MaterialLoader.createUnlitColorInstance] for a custom colour.
      * @param onPointCloudUpdated Invoked on each update with the rendered point count — use it to
      *                            drive a tracking-quality indicator.
      */
