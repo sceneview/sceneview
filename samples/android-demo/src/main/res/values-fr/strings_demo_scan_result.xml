@@ -63,7 +63,7 @@
     <string name="scan_object_none_hint">Faites le tour d\'un objet en le gardant au milieu de l\'image. Pour une pièce entière, choisissez Une pièce.</string>
     <string name="scan_area_span">Zone scannée : %1$s × %2$s</string>
     <string name="scan_area_ground">%1$s de sol dans le scan</string>
-    <string name="scan_area_in_pieces">Montrés comme les points pris par le scan : à l\'extérieur, seule une partie d\'entre eux est devenue une surface. Appuyez sur Modèle pour le voir.</string>
+    <string name="scan_area_in_pieces">Affiché avec les points pris par le scan : en extérieur, seule une partie est devenue une surface. Appuyez sur Modèle pour la voir.</string>
     <string name="scan_result_photo_points">Photo · les points pris par le scan</string>
     <string name="scan_room_figures_scanned">Pas encore la taille de la pièce</string>
     <string name="scan_room_figures_scanned_hint">Ces chiffres couvrent ce qui a été scanné. Pour mesurer la pièce, filmez chaque mur du sol vers le haut, sur tout le pourtour.</string>
