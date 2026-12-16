@@ -25,10 +25,32 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ## SceneView 4.79.x → 4.80.0 (Android)
 
+This release has three breaking changes.
+
+### Build floor and dependencies ([#5701](https://github.com/sceneview/sceneview/pull/5701))
+
 SceneView now declares `dev.romainguy:kotlin-math` 1.6.0, Compose BOM 2026.06.01
 and `androidx.core:core-ktx` 1.18.0. If your app relied on SceneView to supply
 kotlin-math 1.7+, Compose 1.12 or Core 1.19, declare the versions you use in
 your app's `dependencies` block. Keep `compileSdk` at 37 or higher for Filament.
+
+### AR camera colours and custom colour grading ([#5435](https://github.com/sceneview/sceneview/pull/5435))
+
+`createARView` now uses Filmic tone mapping with Filament's luminance scaling, paired with its exact
+inverse in the camera, video, view-texture, semantics-overlay and splat materials. Shadows darken the
+camera image without an orange halo, and bright saturated models keep more of their colour.
+
+- If you do not set a `ColorGrading` on your AR view, nothing to do.
+- If you set a custom Filmic `ColorGrading`, add `.luminanceScaling(true)` to its builder. Without it,
+  camera colours shift: a camera pixel `#2196F2` displays as RGB 0/151/217.
+
+### `ModelNode.stopAnimation()` is a member ([#5663](https://github.com/sceneview/sceneview/pull/5663))
+
+`ModelNode` now has a final, deprecated `stopAnimation()` member, so the no-argument call compiles
+without an import. Its warning points to `playingAnimations.clear()`.
+
+- If a subclass of `ModelNode` declares its own `stopAnimation()`, it no longer compiles. Rename
+  or remove it, and call `playingAnimations.clear()` where you need to stop every animation.
 
 ## SceneView 4.69.x to 4.70.0 (Android) — camera permission recovery `SettingsWithRequest`
 
