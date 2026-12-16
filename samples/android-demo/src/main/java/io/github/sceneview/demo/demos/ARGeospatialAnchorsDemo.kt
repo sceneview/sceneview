@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.common.demoStrings
 
 
@@ -124,7 +126,6 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
-import java.util.Locale
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.cancellation.CancellationException
@@ -550,12 +551,14 @@ private fun GeospatialSection(
             GeospatialExplainer(mode)
             Text(
                 text = fix?.let {
-                    String.format(
-                        Locale.US,
-                        "Camera: %.6f, %.6f · altitude %.1f m · ±%.1f m · ±%.0f°",
-                        it.latitude, it.longitude, it.altitude, it.horizontalAccuracyM, it.yawAccuracyDeg,
+                    val locale = LocalLocale.current.platformLocale
+                    val altitude = formatMeasureLength(kotlin.math.abs(it.altitude).toFloat(), locale)
+                    stringResource(
+                        R.string.geo_camera_fix, it.latitude, it.longitude,
+                        if (it.altitude < 0) "−$altitude" else altitude,
+                        formatMeasureLength(it.horizontalAccuracyM.toFloat(), locale), it.yawAccuracyDeg,
                     )
-                } ?: "Camera: no location yet",
+                } ?: stringResource(R.string.geo_camera_waiting),
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(top = SceneViewTokens.Space.sm),
             )
@@ -567,8 +570,8 @@ private fun GeospatialSection(
                 )
                 drops.forEach { drop ->
                     val where = drop.latitude?.let { lat ->
-                        String.format(Locale.US, "%.5f, %.5f", lat, drop.longitude ?: 0.0)
-                    } ?: "no location"
+                        String.format(LocalLocale.current.platformLocale, "%.5f, %.5f", lat, drop.longitude ?: 0.0)
+                    } ?: stringResource(R.string.geo_no_location)
                     Text(
                         text = stringResource(R.string.ui_1_s_2_s_3_s , drop.id + 1, where, drop.feedback().message(demoStrings())),
                         style = MaterialTheme.typography.bodySmall,

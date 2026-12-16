@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import android.graphics.Bitmap
 import android.util.Log
 import android.widget.Toast
@@ -1684,7 +1686,10 @@ internal fun ModelStatusLine(slot: ModelStatusSlot, modifier: Modifier = Modifie
     // Faded, not removed, once said: the model is framed above this slot (as the hint).
     val statusAlpha by animateFloatAsState(if (slot.visible) 1f else 0f, motionFade(), label = "status")
     ModelStatusCard(
-        text = stringResource(slot.status.text(scope)),
+        text = if (slot.status == ModelStatus.Failed) {
+            val locale = LocalLocale.current.platformLocale
+            stringResource(R.string.scan_result_failed, formatMeasureLength(1f, locale), formatMeasureLength(3f, locale))
+        } else stringResource(slot.status.text(scope)),
         reserve = slot.reserve.map { stringResource(it.text(scope)) },
         modifier = modifier
             .alpha(statusAlpha)

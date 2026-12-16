@@ -2,6 +2,7 @@
 
 package io.github.sceneview.demo.demos.internal
 
+import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -21,22 +22,50 @@ enum class MeasureUnitSystem {
     }
 }
 
-private const val METERS_PER_INCH = 0.0254f
-private const val INCHES_PER_FOOT = 12
+internal const val MILLIMETERS_PER_INCH = 25.4
+internal const val METERS_PER_INCH = 0.0254f
+internal const val INCHES_PER_FOOT = 12
 private const val SQUARE_FEET_PER_SQUARE_METER = 10.763910f
 private const val CUBIC_FEET_PER_CUBIC_METER = 35.314667f
 private const val CENTIMETERS_PER_METER = 100f
 private const val AREA_DECIMAL_LIMIT = 10f
 
+/** Use the same default as Measure on screens without a unit switch. */
+fun formatMeasureLength(meters: Float, locale: Locale): String {
+    val units = MeasureUnitSystem.forLocale(locale)
+    val halfDivision = if (units == MeasureUnitSystem.Imperial) METERS_PER_INCH / 2 else 0.005f
+    return formatMeasureLength(meters, units, locale, millimeterPrecision = meters > 0f && meters < halfDivision)
+}
+
 /**
  * A length as a person reads it off a tape: "42 cm" under a metre, "1.42 m" above (with the
  * locale's decimal separator), "11 in" under a foot, "3 ft 4 in" above.
  *
- * Whole centimetres and whole inches only: ARCore on a phone is good to a few centimetres,
+ * By default, whole centimetres and whole inches only: ARCore on a phone is good to a few centimetres,
  * and a millimetre digit would promise a precision the pose does not have (`AR_MEASURE.md`).
  */
-fun formatMeasureLength(meters: Float, system: MeasureUnitSystem, locale: Locale): String {
-    val safe = meters.coerceAtLeast(0f)
+fun formatMeasureLength(
+    meters: Float,
+    system: MeasureUnitSystem,
+    locale: Locale,
+    millimeterPrecision: Boolean = false,
+): String {
+    val safe = if (meters.isFinite()) meters.coerceAtLeast(0f) else 0f
+    // File scales, material displacement and manually entered dimensions can be smaller
+    // than a tape division. Keep them distinguishable even below half an inch.
+    if (millimeterPrecision) {
+        val number = NumberFormat.getNumberInstance(locale).apply { isGroupingUsed = false }
+        return when (system) {
+            MeasureUnitSystem.Metric -> {
+                number.maximumFractionDigits = 1
+                "${number.format(safe * 1000f)} mm"
+            }
+            MeasureUnitSystem.Imperial -> {
+                number.maximumFractionDigits = if (safe < 0.001f) 3 else 2
+                "${number.format(safe / METERS_PER_INCH)} in"
+            }
+        }
+    }
     return when (system) {
         MeasureUnitSystem.Metric -> {
             val centimeters = (safe * CENTIMETERS_PER_METER).roundToInt()

@@ -2,7 +2,6 @@ package io.github.sceneview.demo.demos.internal
 
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStrings
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -242,23 +241,21 @@ fun DropFeedback.message(strings: DemoStrings): String = when (outcome) {
 
 private fun DropFeedback.anchoredMessage(strings: DemoStrings): String {
     val distance = horizontalDistanceM ?: return strings.get(R.string.ui_anchor_placed)
-    val away = strings.get(R.string.ui_anchored_1_s_away , metres(distance))
+    fun distanceLabel(value: Double) = formatMeasureLength(abs(value).toFloat(), strings.locale)
+    val away = strings.get(R.string.ui_anchored_1_s_away , distanceLabel(distance))
     val height = heightDeltaM ?: return strings.get(R.string.ui_1_s_3 , away)
     return when {
         height <= -BELOW_YOU_M -> when (mode) {
-            GeospatialAnchorMode.Terrain -> strings.get(R.string.ui_1_s_2_s_below_you_at_street_level , away, metres(-height))
-            GeospatialAnchorMode.Rooftop -> strings.get(R.string.ui_1_s_2_s_below_you , away, metres(-height))
+            GeospatialAnchorMode.Terrain -> strings.get(R.string.ui_1_s_2_s_below_you_at_street_level , away, distanceLabel(-height))
+            GeospatialAnchorMode.Rooftop -> strings.get(R.string.ui_1_s_2_s_below_you , away, distanceLabel(-height))
         }
         height >= ABOVE_YOU_M -> when (mode) {
-            GeospatialAnchorMode.Terrain -> strings.get(R.string.ui_1_s_2_s_above_you , away, metres(height))
-            GeospatialAnchorMode.Rooftop -> strings.get(R.string.ui_1_s_2_s_above_you_on_the_rooftop , away, metres(height))
+            GeospatialAnchorMode.Terrain -> strings.get(R.string.ui_1_s_2_s_above_you , away, distanceLabel(height))
+            GeospatialAnchorMode.Rooftop -> strings.get(R.string.ui_1_s_2_s_above_you_on_the_rooftop , away, distanceLabel(height))
         }
         else -> strings.get(R.string.ui_1_s_3 , away)
     }
 }
-
-/** Whole metres, never "0 m". */
-private fun metres(value: Double): String = "${abs(value).roundToInt().coerceAtLeast(1)} m"
 
 /** The accent a line or meter wears: the same three the Cloud Anchor card uses. */
 enum class GeospatialTone {
@@ -461,12 +458,8 @@ fun accuracySegments(horizontalAccuracyM: Double?, yawAccuracyDeg: Double?): Int
 /** "±4 m position · ±9° heading", or `null` without a reading. */
 fun accuracyLabel(horizontalAccuracyM: Double?, yawAccuracyDeg: Double?, strings: DemoStrings): String? {
     if (horizontalAccuracyM == null || yawAccuracyDeg == null) return null
-    val position = if (horizontalAccuracyM < 10.0) {
-        String.format(Locale.US, "%.1f", horizontalAccuracyM)
-    } else {
-        horizontalAccuracyM.roundToInt().toString()
-    }
-    return strings.get(R.string.ui_1_s_m_position_2_s_heading , position, yawAccuracyDeg.roundToInt())
+    val position = formatMeasureLength(horizontalAccuracyM.toFloat(), strings.locale)
+    return strings.get(R.string.geo_accuracy, position, yawAccuracyDeg.roundToInt())
 }
 
 /**

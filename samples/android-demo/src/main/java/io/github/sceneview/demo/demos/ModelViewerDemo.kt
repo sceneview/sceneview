@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos
 
 
+import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -205,7 +206,6 @@ import io.github.sceneview.sample.ui.LabeledSlider
 import io.github.sceneview.utils.readBuffer
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -1256,7 +1256,7 @@ private fun SingleModelSection(
                     renderInvalidator.requestRender()
                 },
                 valueRange = (autoFitRadius * VIEWER_MIN_ZOOM_FACTOR)..(autoFitRadius * VIEWER_MAX_ZOOM_FACTOR),
-                valueText = "%.1f×".format(Locale.US, clampedSliderDistance / autoFitRadius.coerceAtLeast(0.001f)),
+                valueText = "%.1f×".format(LocalLocale.current.platformLocale, clampedSliderDistance / autoFitRadius.coerceAtLeast(0.001f)),
             )
             Row(Modifier.fillMaxWidth().toggleable(spinScene) { spinScene = it }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.viewer_spin_scene))

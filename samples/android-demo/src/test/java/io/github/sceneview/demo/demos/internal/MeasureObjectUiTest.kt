@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,13 +22,33 @@ import org.robolectric.annotation.GraphicsMode
 
 /** Review and repeat on both themes. Editor input and provenance are covered by MeasureObjectTest. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+@Config(sdk = [34], qualifiers = "en-rUS-w411dp-h891dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MeasureObjectUiTest {
     @get:Rule val compose = createComposeRule()
 
     @Test fun `review identifies manual values and repeats only width in light theme`() = review(false)
     @Test fun `review identifies manual values and repeats only width in dark theme`() = review(true)
+
+    @Test fun savingRoundedInchesWithoutEditingPreservesTheOriginalMeasurement() {
+        val width = ObjectDimension.Width
+        val value = ObjectMeasureValue(53.5, ObjectMeasureProvenance.Manual)
+        val measure = ObjectMeasure<Int>(
+            stage = ObjectMeasureStage.Review,
+            dimensions = mapOf(width to ObjectMeasureDimension(value = value)),
+        )
+        var saved: Double? = null
+        compose.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                MeasureObjectCard(measure, true, null, {
+                    saved = it.dimension(width).value?.millimeters
+                }, MeasureUnitSystem.Imperial)
+            }
+        }
+        compose.onNodeWithText("Width: 2.11 in · manual").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.runOnIdle { assertEquals(value.millimeters, requireNotNull(saved), 0.0) }
+    }
 
     private fun review(dark: Boolean) {
         compose.setContent {
@@ -41,12 +62,12 @@ class MeasureObjectUiTest {
                     ),
                 )) }
                 Column {
-                    MeasureObjectCard(measure, true, null, { measure = it })
+                    MeasureObjectCard(measure, true, null, { measure = it }, MeasureUnitSystem.Metric)
                     MeasureObjectButton(measure, { measure = it }, {})
                 }
             }
         }
-        compose.onNodeWithText("220 × 53.5 × 35 mm").assertIsDisplayed()
+        compose.onNodeWithText("220 mm × 53.5 mm × 35 mm").assertIsDisplayed()
         compose.onNodeWithText(OBJECT_MEASURE_UNCERTAINTY).assertIsDisplayed()
         compose.onNodeWithText("Width: 53.5 mm · manual").assertIsDisplayed()
         compose.onAllNodesWithText("Repeat")[1].performScrollTo().performClick()

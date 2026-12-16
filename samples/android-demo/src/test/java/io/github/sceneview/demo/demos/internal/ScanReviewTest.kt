@@ -181,9 +181,9 @@ class ScanReviewTest {
         assertEquals("1 part to fix before you leave", englishScanReviewCopy.title(1))
         assertEquals("2 parts to fix before you leave", englishScanReviewCopy.title(2))
         val wall = RescanZone(RescanKind.MissingWall, floatArrayOf(0f, 0f, 0f, 1f, 2f, 0.3f), 0.84f, "")
-        assertEquals("Missing wall · 0.8 m", englishScanReviewCopy.part(wall))
-        assertEquals("Part 2 of 3 · Missing wall · 0.8 m", englishScanReviewCopy.focus(wall, 1, 3))
-        assertEquals("Missing wall · 0.8 m", englishScanReviewCopy.focus(wall, 0, 1))
+        assertEquals("Missing wall · 2 ft 9 in", englishScanReviewCopy.part(wall))
+        assertEquals("Part 2 of 3 · Missing wall · 2 ft 9 in", englishScanReviewCopy.focus(wall, 1, 3))
+        assertEquals("Missing wall · 2 ft 9 in", englishScanReviewCopy.focus(wall, 0, 1))
     }
 
     private fun assertNear(report: String, zone: RescanZone, x: Float, z: Float) {

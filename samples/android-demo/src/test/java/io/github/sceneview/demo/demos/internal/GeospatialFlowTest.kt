@@ -193,7 +193,7 @@ class GeospatialFlowTest {
             horizontalAccuracyM = 18.0,
             yawAccuracyDeg = 24.0,
         ).statusCard()
-        assertEquals("±18 m position · ±24° heading", card.accuracy)
+        assertEquals("±59 ft 1 in position · ±24° heading", card.accuracy)
         assertEquals(2, card.meterSegments)
         assertEquals(GeospatialTone.Progress, card.meterTone)
         assertTrue(card.hint!!.contains("outside"))
@@ -228,7 +228,7 @@ class GeospatialFlowTest {
             yawAccuracyDeg = 6.2,
         ).statusCard()
         assertEquals("Location locked", card.title)
-        assertEquals("±2.4 m position · ±6° heading", card.accuracy)
+        assertEquals("±8 ft position · ±6° heading", card.accuracy)
         assertEquals(GEOSPATIAL_ACCURACY_SEGMENTS, card.meterSegments)
         assertEquals(GeospatialTone.Success, card.meterTone)
         assertNull(card.hint)
@@ -310,8 +310,8 @@ class GeospatialFlowTest {
 
     @Test
     fun `accuracy label keeps one decimal under 10 m and whole metres above`() {
-        assertEquals("±9.6 m position · ±12° heading", accuracyLabel(9.64, 12.4))
-        assertEquals("±12 m position · ±3° heading", accuracyLabel(12.4, 2.6))
+        assertEquals("±31 ft 8 in position · ±12° heading", accuracyLabel(9.64, 12.4))
+        assertEquals("±40 ft 8 in position · ±3° heading", accuracyLabel(12.4, 2.6))
         assertNull(accuracyLabel(null, 3.0))
     }
 
@@ -351,26 +351,26 @@ class GeospatialFlowTest {
     @Test
     fun `anchored ahead reports the distance only`() {
         val feedback = DropFeedback(GeospatialAnchorMode.Terrain, DropOutcome.Anchored, 4.2, -1.1)
-        assertEquals("Anchored 4 m away.", feedback.message())
+        assertEquals("Anchored 13 ft 9 in away.", feedback.message())
         assertEquals(GeospatialTone.Success, feedback.tone())
     }
 
     @Test
     fun `terrain anchor well below the user says it is at street level`() {
         val feedback = DropFeedback(GeospatialAnchorMode.Terrain, DropOutcome.Anchored, 4.0, -9.4)
-        assertEquals("Anchored 4 m away, 9 m below you at street level.", feedback.message())
+        assertEquals("Anchored 13 ft 1 in away, 30 ft 10 in below you at street level.", feedback.message())
     }
 
     @Test
     fun `rooftop anchor above the user says it is on the rooftop`() {
         val feedback = DropFeedback(GeospatialAnchorMode.Rooftop, DropOutcome.Anchored, 12.0, 14.0)
-        assertEquals("Anchored 12 m away, 14 m above you on the rooftop.", feedback.message())
+        assertEquals("Anchored 39 ft 4 in away, 45 ft 11 in above you on the rooftop.", feedback.message())
     }
 
     @Test
     fun `distance never rounds down to zero metres`() {
         val feedback = DropFeedback(GeospatialAnchorMode.Terrain, DropOutcome.Anchored, 0.2, 0.0)
-        assertEquals("Anchored 1 m away.", feedback.message())
+        assertEquals("Anchored 8 in away.", feedback.message())
     }
 
     @Test

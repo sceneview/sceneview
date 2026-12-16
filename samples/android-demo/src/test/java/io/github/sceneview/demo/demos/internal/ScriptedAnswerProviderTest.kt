@@ -73,10 +73,10 @@ class ScriptedAnswerProviderTest {
 
     @Test fun `the wall answer uses the measured distance, to the half metre`() {
         val measured = runBlocking { ScriptedAnswerProvider.answer("how far is that wall", AskContext(2.37f), strings = EnglishDemoStrings) }
-        assertTrue(measured.text, measured.text.contains("*2.5m*"))
+        assertTrue(measured.text, measured.text.contains("*8 ft 2 in*"))
         // Measured, it points at the spot it measured.
         assertEquals(Doodle.Pointer, measured.doodle)
-        assertTrue(ScriptedAnswerProvider.wallAnswer(3.1f, strings = EnglishDemoStrings).text.contains("*3m*"))
+        assertTrue(ScriptedAnswerProvider.wallAnswer(3.1f, strings = EnglishDemoStrings).text.contains("*9 ft 10 in*"))
         // Nothing measured, or nonsense: no number at all, it asks to see the wall.
         val unmeasured = ScriptedAnswerProvider.wallAnswer(null, strings = EnglishDemoStrings)
         assertTrue(unmeasured.text, unmeasured.text.none { it.isDigit() })

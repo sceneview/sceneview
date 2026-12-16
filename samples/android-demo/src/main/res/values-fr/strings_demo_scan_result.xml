@@ -8,7 +8,7 @@
     <string name="scan_result_cancel">Annuler</string>
     <string name="scan_result_creating">Construire la surface · étape 1 sur 2</string>
     <string name="scan_result_partial">Seule une partie de la surface pourrait être bâtie</string>
-    <string name="scan_result_failed">Impossible de créer un modèle à partir de ce scan. Scannez lentement, à 1 à 3 m des surfaces.</string>
+    <string name="scan_result_failed">Impossible de créer un modèle à partir de ce scan. Scannez lentement en restant entre %1$s et %2$s des surfaces.</string>
     <string name="scan_result_hint">Faites glisser pour tourner · Pincez pour zoomer.</string>
     <string name="scan_result_share">Partager</string>
     <string name="scan_result_share_label">Partager le scan</string>
@@ -102,4 +102,8 @@
     <string name="scan_rescan_covered">Cette zone est couverte. Enregistrez pour l\'ajouter à votre scan.</string>
     <string name="scan_rescan_refused">Impossible d\'aligner cette zone avec votre scan.</string>
     <string name="scan_fix_covered">Couvert. Je vérifie à nouveau votre scan…</string>
+    <string name="scan_rescan_inferred">Le scan a manqué %1$s de mur. Sa position est déduite des murs voisins.</string>
+    <string name="scan_rescan_unseen">Le scan a manqué %1$s de ce mur.</string>
+    <string name="scan_rescan_hole">Le scan a manqué environ %1$s de sol dégagé.</string>
+    <string name="scan_rescan_sparse">Sur %1$s, la densité de points atteint environ %2$d %% de la densité habituelle.</string>
 </resources>

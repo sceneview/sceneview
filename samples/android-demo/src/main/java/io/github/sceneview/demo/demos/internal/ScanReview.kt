@@ -3,7 +3,6 @@ package io.github.sceneview.demo.demos.internal
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStrings
 import io.github.sceneview.math.Position
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ceil
@@ -11,7 +10,6 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.math.tan
 
 /*
@@ -273,13 +271,23 @@ class ScanReviewCopy(private val strings: DemoStrings) {
 
     /** What [zone] is, short, as the result's list names it: "Missing wall · 1.2 m". */
     fun part(zone: RescanZone): String =
-        strings.get(R.string.ui_1_s_2_s_3_s_2 , kindOf(zone.kind), metres(zone.size), if (zone.kind == RescanKind.MissingWall) "m" else "m²")
+        strings.get(R.string.scan_review_part_size, kindOf(zone.kind), size(zone))
 
     /** "Part 1 of 2 · Missing wall · 1.2 m". */
     fun focus(zone: RescanZone, index: Int, count: Int): String =
         if (count == 1) part(zone) else strings.get(R.string.ui_part_1_s_of_2_s_3_s , index + 1, count, part(zone))
 
-    private fun metres(value: Float): String = String.format(Locale.ROOT, "%.1f", (value * TENTHS).roundToInt() / TENTHS)
+    private fun size(zone: RescanZone): String = when (zone.kind) {
+        RescanKind.MissingWall -> formatMeasureLength(zone.size, strings.locale)
+        else -> scanFloorArea(zone.size, strings.locale)
+    }
 
-    private val TENTHS = 10f
+    /** Keep the diagnostic reason in the scan report independent of the display locale. */
+    fun reason(zone: RescanZone): String = when (zone.kind) {
+        RescanKind.MissingWall -> strings.get(
+            if (zone.inferred) R.string.scan_rescan_inferred else R.string.scan_rescan_unseen, size(zone),
+        )
+        RescanKind.FloorHole -> strings.get(R.string.scan_rescan_hole, size(zone))
+        RescanKind.LowDensity -> strings.get(R.string.scan_rescan_sparse, size(zone), zone.densityPercent)
+    }
 }

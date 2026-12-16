@@ -1,5 +1,9 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.demoStrings
+import io.github.sceneview.demo.common.DemoStrings
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.content.Intent
 import androidx.compose.ui.platform.LocalConfiguration
@@ -43,20 +47,20 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SpatialAnswerDemo(onBack: () -> Unit, initialAnswer: String? = null) {
     val context = LocalContext.current
-    val example = stringResource(R.string.spatial_sentence)
+    val strings = demoStrings()
+    val example = remember(strings) { spatialExample(strings) }
     val initialResult = remember(initialAnswer, example) {
-        initialAnswer?.let(SpatialLink::decode) ?: SpatialSentenceParser.parse(example)
+        initialAnswer?.let(SpatialLink::decode) ?: spatialDeskExample(strings)
     }
-    var sentence by rememberSaveable(initialAnswer) {
+    var sentence by rememberSaveable(initialAnswer, example) {
         mutableStateOf(if (initialAnswer != null) (initialResult as? SpatialResult.Success)?.spec?.label.orEmpty() else example)
     }
-    var result by remember(initialAnswer) { mutableStateOf(initialResult) }
+    var result by remember(initialAnswer, example) { mutableStateOf(initialResult) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     Scaffold(topBar = {
         TopAppBar(title = { Text(stringResource(R.string.demo_spatial_answer)) }, navigationIcon = {
@@ -93,11 +97,13 @@ fun SpatialAnswerDemo(onBack: () -> Unit, initialAnswer: String? = null) {
                 label = { Text(stringResource(R.string.spatial_prompt)) },
                 modifier = Modifier.fillMaxWidth(),
             )
-            Button(onClick = { result = SpatialSentenceParser.parse(sentence) }, modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = {
+                result = if (sentence == example) spatialDeskExample(strings) else SpatialSentenceParser.parse(sentence)
+            }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.spatial_show))
             }
             when (val current = result) {
-                is SpatialResult.Error -> Text(spatialErrorMessage(current.reason), color = MaterialTheme.colorScheme.error)
+                is SpatialResult.Error -> Text(spatialErrorMessage(current.reason, example), color = MaterialTheme.colorScheme.error)
                 is SpatialResult.Success -> {
                     key(current.spec) { SpatialAnswer(current.spec, Modifier.fillMaxWidth()) }
                     if (expanded) {
@@ -296,7 +302,8 @@ private fun SceneScope.DimensionedObject(
     )
     labels.forEach { (value, position) ->
         // 4:1 like TextNode's 512×128 bitmap, with a font that fills it: legible at card size.
-        TextNode(text = dimensionLabel(value), fontSize = 84f, position = position,
+        val labelText = formatMeasureLength(value, LocalLocale.current.platformLocale)
+        TextNode(text = labelText, fontSize = if (labelText.length > 8) 68f else 84f, position = position,
             widthMeters = annotationScale * 0.32f, heightMeters = annotationScale * 0.08f,
             textColor = colors.onPrimary.toArgb(), backgroundColor = colors.primary.toArgb(), cameraPositionProvider = camera)
     }
@@ -305,18 +312,38 @@ private fun SceneScope.DimensionedObject(
 /** Warm, matte off-white: the silhouette reads as a material, in light and dark themes alike. */
 private val SILHOUETTE_COLOR = androidx.compose.ui.graphics.Color(0xFFE9E4DA)
 
-private fun dimensionLabel(metres: Float): String {
-    val cm = metres * 100
-    return if (cm < 100) String.format(Locale.US, "%.1f", cm).removeSuffix(".0") + " cm"
-    else String.format(Locale.US, "%.2f", metres).trimEnd('0').trimEnd('.') + " m"
-}
+// Keep the sample at its exact scale when the editable tape labels round to whole inches.
+private const val DESK_WIDTH = 0.8f
+private const val DESK_DEPTH = 0.4f
+private const val DESK_HEIGHT = 0.75f
+
+internal fun spatialExample(strings: DemoStrings): String = strings.get(
+    R.string.spatial_sentence,
+    formatMeasureLength(DESK_WIDTH, strings.locale),
+    formatMeasureLength(DESK_DEPTH, strings.locale),
+    formatMeasureLength(DESK_HEIGHT, strings.locale),
+)
+
+internal fun spatialDeskExample(strings: DemoStrings) = SpatialResult.Success(
+    SpatialAnswerSpec(
+        v = 1,
+        subject = SpatialObject.Box(listOf(DESK_WIDTH, DESK_HEIGHT, DESK_DEPTH)),
+        dimensionSource = DimensionSource.USER,
+        placement = SpatialPlacement.FLOOR,
+        label = strings.get(R.string.spatial_desk),
+    ),
+)
 
 @Composable
-private fun spatialErrorMessage(error: SpatialError): String = stringResource(when (error) {
-    SpatialError.InvalidSize -> R.string.spatial_error_size
-    SpatialError.UnknownSentence -> R.string.spatial_error_sentence
-    SpatialError.UnknownAsset -> R.string.spatial_error_asset
-    SpatialError.InvalidLabel -> R.string.spatial_error_label
-    SpatialError.UnsupportedVersion -> R.string.spatial_error_version
-    SpatialError.MalformedPayload -> R.string.spatial_error_payload
-})
+private fun spatialErrorMessage(error: SpatialError, example: String): String = when (error) {
+    SpatialError.InvalidSize -> {
+        val locale = LocalLocale.current.platformLocale
+        val minimum = formatMeasureLength(0.01f, locale)
+        stringResource(R.string.spatial_error_size, minimum, formatMeasureLength(10f, locale))
+    }
+    SpatialError.UnknownSentence -> stringResource(R.string.spatial_error_sentence, example)
+    SpatialError.UnknownAsset -> stringResource(R.string.spatial_error_asset)
+    SpatialError.InvalidLabel -> stringResource(R.string.spatial_error_label)
+    SpatialError.UnsupportedVersion -> stringResource(R.string.spatial_error_version)
+    SpatialError.MalformedPayload -> stringResource(R.string.spatial_error_payload)
+}

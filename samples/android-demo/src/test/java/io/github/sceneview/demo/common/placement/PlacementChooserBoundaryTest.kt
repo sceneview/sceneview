@@ -184,10 +184,11 @@ class PlacementChooserBoundaryTest {
     @Test
     fun selectingATileUpdatesTitleAndPlaceButton() {
         renderChooser()
+        composeRule.onNodeWithTag(PlacementChooserTestTags.MODEL_TITLE).assertTextEquals("Air Jordan 1 · 1 ft")
         val next = BUNDLED_PLACEMENT_MODELS.first { it.displayName == "Mavic 3" }
 
         composeRule.onNodeWithText("Mavic 3").assertIsNotSelected().performClick()
-        composeRule.onNodeWithTag(PlacementChooserTestTags.MODEL_TITLE).assertTextEquals("Mavic 3 · 35 cm")
+        composeRule.onNodeWithTag(PlacementChooserTestTags.MODEL_TITLE).assertTextEquals("Mavic 3 · 1 ft 2 in")
         composeRule.onNodeWithText("Place Mavic 3 in AR").assertIsDisplayed()
         composeRule.onNodeWithText("Air Jordan 1").assertIsNotSelected()
         composeRule.onNodeWithText("Wall").performClick()

@@ -1,5 +1,10 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.formatMeasureVolume
+import io.github.sceneview.demo.demos.internal.formatMeasureArea
+import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.animateFloatAsState
@@ -52,7 +57,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlin.math.roundToInt
 import com.google.android.filament.Engine
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager.PrimitiveType
@@ -291,12 +295,14 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
     }
     val placed = preview || state.phase == PlacementPhase.PLACED || state.phase == PlacementPhase.ADJUSTING
     val hasPool = preview || state.hasPlacement
+    val locale = LocalLocale.current.platformLocale
+    val units = MeasureUnitSystem.forLocale(locale)
     val dimensions = stringResource(
         R.string.ar_pool_dimensions,
-        spec.length.toInt(),
-        spec.width.toInt(),
-        spec.surfaceAreaM2.roundToInt(),
-        spec.waterVolumeM3.roundToInt(),
+        formatMeasureLength(spec.length, units, locale),
+        formatMeasureLength(spec.width, units, locale),
+        formatMeasureArea(spec.surfaceAreaM2, units, locale),
+        formatMeasureVolume(spec.waterVolumeM3, units, locale),
     )
     val header = when {
         qaState == POOL_MINIATURE_QA_STATE -> stringResource(R.string.ar_pool_dimensions_miniature, dimensions)
@@ -544,8 +550,11 @@ private fun PoolAdjustment(
 }
 
 @Composable
-private fun presetLabel(preset: PoolPreset): String =
-    stringResource(R.string.ar_pool_size_option, preset.length.toInt(), preset.width.toInt())
+private fun presetLabel(preset: PoolPreset): String {
+    val locale = LocalLocale.current.platformLocale
+    return stringResource(R.string.ar_pool_size_option,
+        formatMeasureLength(preset.length, locale), formatMeasureLength(preset.width, locale))
+}
 
 /**
  * Over-Media smoked-glass configurator bar over the live camera: real liner finish swatches,

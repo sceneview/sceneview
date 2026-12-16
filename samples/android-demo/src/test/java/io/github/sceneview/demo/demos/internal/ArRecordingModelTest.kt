@@ -258,10 +258,10 @@ class ArRecordingModelTest {
         assertEquals("45 kB", formatFileSize(45_300))
         assertEquals("4.1 MB", formatFileSize(4_100_000, Locale.US))
         assertEquals("1.2 GB", formatFileSize(1_230_000_000, Locale.US))
-        assertEquals("0 cm", formatDistance(0f))
-        assertEquals("35 cm", formatDistance(0.349f))
-        assertEquals("1.2 m", formatDistance(1.24f, Locale.US))
-        assertEquals("0 cm", formatDistance(Float.NaN))
+        assertEquals("0 cm", formatMeasureLength(0f, Locale.UK))
+        assertEquals("35 cm", formatMeasureLength(0.349f, Locale.UK))
+        assertEquals("4 ft 1 in", formatMeasureLength(1.24f, Locale.US))
+        assertEquals("0 cm", formatMeasureLength(Float.NaN, Locale.UK))
     }
 
     // ── Contents ─────────────────────────────────────────────────────────────────────────
@@ -345,7 +345,7 @@ class ArRecordingModelTest {
         assertEquals(
             listOf(
                 LiveStat("1,204", "Frames"),
-                LiveStat("2.3 m", "Moved"),
+                LiveStat("7 ft 7 in", "Moved"),
                 LiveStat("1", "Surface"),
                 LiveStat("3", "Placed"),
             ),

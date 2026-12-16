@@ -7,7 +7,7 @@ import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
 /** Resolve canonical English resources for the existing headless presentation-model tests. */
-internal class XmlDemoStrings(private val directory: String, private val locale: Locale) : DemoStrings {
+internal class XmlDemoStrings(private val directory: String, override val locale: Locale) : DemoStrings {
     private val names by lazy { R.string::class.java.fields.associate { it.getInt(null) to it.name } }
     private val values by lazy {
         val factory = DocumentBuilderFactory.newInstance()

@@ -1,6 +1,9 @@
 package io.github.sceneview.demo.demos
 
 
+import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -50,7 +53,6 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
-import kotlin.math.roundToInt
 
 /** One full lap of the marker around the route, in nanoseconds. */
 private const val LAP_DURATION_NANOS = 9_000_000_000.0
@@ -245,8 +247,10 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 value = strokeMillimetres,
                 onValueChange = { strokeMillimetres = it },
                 valueRange = LinesPathsScene.MIN_STROKE_MM..LinesPathsScene.MAX_STROKE_MM,
-                decimals = 0,
-                unit = "mm",
+                valueText = formatMeasureLength(
+                    strokeMillimetres / 1000f, MeasureUnitSystem.forLocale(LocalLocale.current.platformLocale),
+                    LocalLocale.current.platformLocale, millimeterPrecision = true,
+                ),
             )
 
             Spacer(modifier = Modifier.height(12.dp))
