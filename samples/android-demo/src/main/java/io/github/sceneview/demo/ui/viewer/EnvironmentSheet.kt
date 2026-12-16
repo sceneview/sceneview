@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
@@ -139,7 +140,7 @@ data class ViewerEnvironment(val assetPath: String, @androidx.annotation.StringR
                         // "Studio" / "Studio Warm" then read as the same tile twice.
                         Text(
                             stringResource(env.displayName), style = MaterialTheme.typography.labelMedium,
-                            maxLines = 2, textAlign = TextAlign.Center,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = SceneViewTokens.Space.xs),
                         )
