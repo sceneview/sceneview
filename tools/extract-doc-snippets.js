@@ -19,8 +19,11 @@
  * ------------
  * Parses the ```kotlin fenced blocks of each source, classifies every block:
  *
- *   - `compile`  — emitted as its own .kt file (own package, so blocks can
- *                  never collide). Fragments that are not top-level
+ *   - `compile`  — emitted as its own .kt file. All blocks on a recipe page
+ *                  share one package so later steps can use earlier declarations.
+ *                  Keep top-level names unique across the page. Declaring the
+ *                  same class or function signature twice breaks compilation.
+ *                  Other blocks get isolated packages. Fragments that are not top-level
  *                  declarations are wrapped in a `@Composable private fun`
  *                  whose body runs inside `with(arSceneScope)` — node
  *                  composables (ModelNode, HitResultNode, …) are
@@ -40,6 +43,7 @@
  *   - `notest`   — explicitly opted out in the doc with ```kotlin notest
  *                  (for intentionally non-standalone fragments). Every
  *                  `notest` MUST carry a reason: ```kotlin notest <reason>.
+ *                  In MkDocs, put <!-- notest reason --> above the fence.
  *   - `ellipsis` — contains a `...` or `…` placeholder outside `//` comments:
  *                  structural pseudo-code by convention, never compilable.
  *                  Skipped automatically so docs keep the freedom to elide.
@@ -66,7 +70,7 @@
 
 "use strict";
 
-const { readFileSync, writeFileSync, mkdirSync, rmSync } = require("node:fs");
+const { readdirSync, readFileSync, writeFileSync, mkdirSync, rmSync } = require("node:fs");
 const { resolve, join } = require("node:path");
 
 const toolsDir = __dirname;
@@ -74,15 +78,19 @@ const repoRoot = resolve(toolsDir, "..");
 
 // ─── Sources ────────────────────────────────────────────────────────────────
 // slug → repo-relative path. The slug becomes part of the generated package.
+const recipesDir = "docs/docs/recipes";
 const SOURCES = [
   { slug: "llms", path: "llms.txt" },
   { slug: "readme", path: "README.md" },
   { slug: "quickstart", path: "docs/docs/quickstart.md" },
-  { slug: "taptoplace", path: "docs/docs/recipes/tap-to-place-ar-compose.md" },
-  { slug: "planes", path: "docs/docs/recipes/ar-plane-detection-compose.md" },
-  { slug: "geospatial", path: "docs/docs/recipes/arcore-geospatial-compose.md" },
-  { slug: "furniture", path: "docs/docs/recipes/ar-furniture-placement-compose.md" },
-  { slug: "productviewer", path: "docs/docs/recipes/ar-product-viewer-unity-or-native.md" },
+  ...readdirSync(join(repoRoot, recipesDir), { recursive: true })
+    .filter((name) => name.endsWith(".md"))
+    .sort()
+    .map((name) => ({
+      slug: "recipe_" + name.slice(0, -3).replace(/[^a-zA-Z0-9]/g, "_"),
+      path: `${recipesDir}/${name}`,
+      sharedPackage: true,
+    })),
   { slug: "cmp", path: "docs/docs/compose-multiplatform.md" },
   { slug: "androidxr", path: "docs/docs/android-xr.md" },
   { slug: "skill", path: "agents/sceneview/SKILL.md" },
@@ -277,7 +285,8 @@ function parseKotlinBlocks(text) {
       const m = line.match(/^```kotlin\b(.*)$/);
       if (m) {
         inBlock = true;
-        info = m[1].trim();
+        // MkDocs SuperFences rejects free text after the language name.
+        info = m[1].trim() || lines[i - 1]?.match(/^<!-- (notest\b.*?) -->$/)?.[1] || "";
         start = i + 2; // 1-indexed line of the first code line
         buf = [];
       }
@@ -469,8 +478,11 @@ function contextPrelude(bodyText) {
   return picked.map(([, decl]) => decl);
 }
 
-function emit(block, slug, index) {
-  const pkg = `docsnippets.${slug}.b${String(index).padStart(3, "0")}`;
+function emit(block, { slug, sharedPackage }, index) {
+  const suffix = String(index).padStart(3, "0");
+  const pkg = sharedPackage ? `docsnippets.${slug}` : `docsnippets.${slug}.b${suffix}`;
+  // Distinct filenames also keep Kotlin's generated JVM file classes unique.
+  const filename = sharedPackage ? `Snippet${suffix}.kt` : "Snippet.kt";
   const codeLines = block.code.split("\n");
 
   // Hoist the block's own leading imports (they may appear anywhere in a
@@ -482,7 +494,7 @@ function emit(block, slug, index) {
   for (const l of codeLines) {
     if (inHeader && /^package\s+/.test(l.trim())) {
       // Complete-file examples keep their package in the doc; generated
-      // sources use the unique per-block package above to avoid collisions.
+      // sources use the package above to avoid collisions across documents.
       completeFile = true;
       continue;
     } else if (inHeader && /^import\s+/.test(l.trim())) {
@@ -546,7 +558,7 @@ function emit(block, slug, index) {
       ].join("\n");
 
   return {
-    file: `${pkg.replace(/\./g, "/")}/Snippet.kt`,
+    file: `${pkg.replace(/\./g, "/")}/${filename}`,
     text: header.join("\n") + "\n" + content + "\n",
     wrapped: !topLevel,
   };
@@ -581,7 +593,7 @@ function main() {
         `${src.path}:${block.line}\t${cls.category}${cls.reason ? `\t(${cls.reason})` : ""}`
       );
       if (cls.category === "compile") {
-        emitted.push(emit(block, src.slug, i));
+        emitted.push(emit(block, src, i));
       }
       if (cls.category === "notest" && cls.reason === "(MISSING REASON)") {
         console.error(
@@ -613,7 +625,8 @@ function main() {
   for (const e of emitted) {
     const path = join(outDir, e.file);
     mkdirSync(resolve(path, ".."), { recursive: true });
-    writeFileSync(path, e.text);
+    // Two recipe paths can normalize to the same slug. Never overwrite a snippet.
+    writeFileSync(path, e.text, { flag: "wx" });
   }
   writeFileSync(join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
   console.log(
