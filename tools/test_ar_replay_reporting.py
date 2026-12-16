@@ -116,9 +116,9 @@ class ReplayReportingTest(unittest.TestCase):
     def overlay_demo(self):
         demo = self.demo()
         demo.update(id="ar-image", key="ar-image@overlay.mp4", overlayPause={
-            "blackBelow": 0.02,
+            "blackBelow": 0.02, "minUnder": 3, "minAfter": 9,
             "rows": [dict(overlay=i, under=40, after=120, blackUnder=0, blackAfter=0,
-                          freshAfter=3, pausedMs=1050) for i in range(1, 11)],
+                          skipped=0, freshAfter=3, pausedMs=1050) for i in range(1, 11)],
         })
         return demo
 
@@ -126,15 +126,26 @@ class ReplayReportingTest(unittest.TestCase):
         for field in [None, "blackUnder", "blackAfter"]:
             with self.subTest(field=field):
                 demo = self.overlay_demo()
+                demo["overlayPause"]["rows"][3]["skipped"] = 1
                 if field:
                     demo["overlayPause"]["rows"][3][field] = 1
                     demo["verdict"] = "failed"
-                self.merge([self.demo(), demo])
+                _, merged = self.merge([self.demo(), demo])
+                replay = next(d for d in merged["demos"] if d["key"] == demo["key"])
+                self.assertEqual(1, replay["overlayPause"]["rows"][3]["skipped"])
                 code, kind, table = self.verdict(overlay=True)
                 self.assertEqual((1, "fail") if field else (0, "pass"), (code, kind))
                 counts = f"{int(field == 'blackUnder')} | {int(field == 'blackAfter')}"
-                self.assertIn(f"| 4 | {counts} | 40 | 120 | 3 | 1050 |", table)
-                self.assertIn(f"| Total | {counts} | 400 | 1200 | 30 | 10500 |", table)
+                self.assertIn(f"| 4 | {counts} | 40 | 120 | 1 | 3 | 1050 |", table)
+                self.assertIn(f"| Total | {counts} | 400 | 1200 | 1 | 30 | 10500 |", table)
+
+    def test_skipped_copies_cannot_fill_either_overlay_window(self):
+        for under, after, expected in [(3, 9, "pass"), (2, 9, "fail"), (3, 8, "fail")]:
+            with self.subTest(under=under, after=after):
+                demo = self.overlay_demo()
+                demo["overlayPause"]["rows"][3].update(under=under, after=after, skipped=1)
+                self.merge([self.demo(), demo])
+                self.assertEqual(expected, self.verdict(overlay=True)[1])
 
     def test_overlay_never_passes_with_missing_or_incomplete_measurement(self):
         self.merge([self.demo()])

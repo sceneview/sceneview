@@ -152,20 +152,24 @@ overlay = next((e["overlayPause"] for e in d.get("demos", []) if "overlayPause" 
 overlay_failed = False
 if overlay is not None:
     samples = overlay["rows"]
+    min_under, min_after = overlay.get("minUnder", 3), overlay.get("minAfter", 9)
     rows.extend(["", "### #4493 · AR Image · emulator playback",
                  f"Black = mean surface luma below {overlay['blackBelow']} (0–1). "
-                 "After covers the first 3 s after each resume.", "",
-                 "| Overlay | Black under | Black after | Samples under | Samples after | Fresh after | Pause (ms) |",
-                 "|---|---:|---:|---:|---:|---:|---:|"])
-    columns = ("blackUnder", "blackAfter", "under", "after", "freshAfter", "pausedMs")
+                 f"Require {min_under} valid samples under each overlay and {min_after} in the first 3 s "
+                 "after resume. Skipped copies do not count.", "",
+                 "| Overlay | Black under | Black after | Samples under | Samples after | Skipped | Fresh after | Pause (ms) |",
+                 "|---|---:|---:|---:|---:|---:|---:|---:|"])
+    columns = ("blackUnder", "blackAfter", "under", "after", "skipped", "freshAfter", "pausedMs")
     for sample in samples:
+        sample.setdefault("skipped", 0)  # Older harness summaries predate skipped copies.
         rows.append(f"| {sample['overlay']} | " + " | ".join(str(sample[k]) for k in columns) + " |")
     if samples:
         rows.append("| Total | " + " | ".join(str(sum(s[k] for s in samples)) for k in columns) + " |")
     if overlay.get("failure"):
         rows.extend(["", overlay["failure"]])
     overlay_failed = bool(overlay.get("failure")) or len(samples) != 10 or any(
-        s["blackUnder"] or s["blackAfter"] or not s["under"] or not s["after"] or s["freshAfter"] <= 0
+        s["blackUnder"] or s["blackAfter"] or s["under"] < min_under or s["after"] < min_after
+        or s["freshAfter"] <= 0
         for s in samples)
 elif os.environ.get("AR_OVERLAY_PAUSE") == "1":
     rows.extend(["", "**#4493 · overlay measurement missing**"])

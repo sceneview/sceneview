@@ -24,6 +24,8 @@ import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.MainActivity
 import io.github.sceneview.demo.ReplayCameraProbe
 import io.github.sceneview.demo.ReplayOverlayActivity
+import io.github.sceneview.demo.ar.ReplayOverlaySamples.Sample
+import io.github.sceneview.demo.ar.ReplayOverlaySamples.Step
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.FutureTask
@@ -34,28 +36,21 @@ import java.util.concurrent.TimeUnit
 internal class ReplayOverlayCheck(private val probe: ReplayCameraProbe) {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val monitor = ActivityLifecycleMonitorRegistry.getInstance()
-    private val rows = mutableListOf<Counts>()
+    private val rows = mutableListOf<ReplayOverlaySamples>()
     var failure: String? = null
         private set
 
-    private class Counts(val index: Int) {
-        var under = 0
-        var after = 0
-        var blackUnder = 0
-        var blackAfter = 0
-        var freshAfter = 0
-        var pausedMs = 0L
-
-        fun json() = JSONObject().put("overlay", index)
-            .put("under", under).put("after", after)
-            .put("blackUnder", blackUnder).put("blackAfter", blackAfter)
-            .put("freshAfter", freshAfter).put("pausedMs", pausedMs)
-    }
+    private fun ReplayOverlaySamples.json() = JSONObject().put("overlay", index)
+        .put("under", under).put("after", after).put("skipped", skipped)
+        .put("blackUnder", blackUnder).put("blackAfter", blackAfter)
+        .put("freshAfter", freshAfter).put("pausedMs", pausedMs)
 
     val measured get() = "${rows.size}/$REPEATS overlays attempted, black under=${rows.sumOf { it.blackUnder }}, " +
-        "black after=${rows.sumOf { it.blackAfter }}"
+        "black after=${rows.sumOf { it.blackAfter }}, skipped=${rows.sumOf { it.skipped }}"
 
-    fun json() = JSONObject().put("blackBelow", BLACK_LUMA).put("rows", JSONArray(rows.map { it.json() }))
+    fun json() = JSONObject().put("blackBelow", ReplayOverlaySamples.BLACK_LUMA)
+        .put("minUnder", ReplayOverlaySamples.MIN_UNDER).put("minAfter", ReplayOverlaySamples.MIN_AFTER)
+        .put("rows", JSONArray(rows.map { it.json() }))
         .put("failure", failure)
 
     fun run(): ReplayOverlayCheck {
@@ -77,7 +72,7 @@ internal class ReplayOverlayCheck(private val probe: ReplayCameraProbe) {
                 thread.start()
                 sampler.start(Handler(thread.looper))
                 repeat(REPEATS) { index ->
-                    val counts = Counts(index + 1)
+                    val counts = ReplayOverlaySamples(index + 1, probe.freshFrames)
                     rows += counts
                     try {
                         measure(sampler, counts, lifecycle)
@@ -145,42 +140,26 @@ internal class ReplayOverlayCheck(private val probe: ReplayCameraProbe) {
         override fun onActivityDestroyed(activity: Activity) = Unit
     }
 
-    private fun measure(sampler: SurfaceSampler, row: Counts, lifecycle: OverlayLifecycle) {
+    private fun measure(sampler: SurfaceSampler, row: ReplayOverlaySamples, lifecycle: OverlayLifecycle) {
         val start = now()
-        val initialFresh = probe.freshFrames
-        var baseline = 0
         while (true) {
             val sample = sampler.next()
             lifecycle.invalidTransition?.let { error(it) }
             probe.discontinuity?.let { error(it) }
             check(now() - start < 20_000) {
-                "Timed out, baseline=$baseline pausedAt=${lifecycle.pausedAt} resumedAt=${lifecycle.resumedAt}"
+                "Timed out, baseline=${row.baseline} pausedAt=${lifecycle.pausedAt} " +
+                    "resumedAt=${lifecycle.resumedAt}"
             }
             if (sample.time < start) continue
-            val black = sample.luma < BLACK_LUMA
-            if (baseline < 2) {
-                baseline = if (black || sample.fresh <= initialFresh) 0 else baseline + 1
-                if (baseline == 2) lifecycle.launch()
-                continue
-            }
-            val pause = lifecycle.pausedAt
-            val resume = lifecycle.resumedAt
-            if (pause == 0L || sample.time < pause) continue
-            if (resume == 0L || sample.time < resume) {
-                row.under++
-                if (black) row.blackUnder++
-            } else {
-                row.pausedMs = resume - pause
-                if (sample.time - resume >= AFTER_MS) break
-                row.freshAfter = sample.fresh - lifecycle.freshAtResume
-                row.after++
-                if (black) row.blackAfter++
+            when (row.record(sample, lifecycle.pausedAt, lifecycle.resumedAt, lifecycle.freshAtResume)) {
+                Step.LAUNCH -> lifecycle.launch()
+                Step.DONE -> break
+                Step.CONTINUE -> continue
             }
         }
         check(lifecycle.overlaySeen && row.pausedMs >= 1_000) { "No one-second translucent overlay" }
         check(DemoSettings.arSessionProbe === probe) { "Replay probe replaced" }
-        check(row.under > 0 && row.after > 0) { "Missing surface samples" }
-        check(row.freshAfter > 0) { "No fresh camera frame after resume within $AFTER_MS ms" }
+        row.checkCoverage()
     }
 
     private fun <T> onMain(block: () -> T): T {
@@ -195,35 +174,34 @@ internal class ReplayOverlayCheck(private val probe: ReplayCameraProbe) {
         else -> null
     }
 
-    private data class Sample(val time: Long, val fresh: Int, val luma: Double)
-
     // The scene probe precedes GPU submission and stops ticking on pause. Use a separate
     // display clock, even while the main thread is in Session.pause/resume. Attribute each
     // copy to its request time so a delayed callback cannot cross the lifecycle boundary.
     private inner class SurfaceSampler(val surface: Surface, val bounds: Rect) {
         private val samples = LinkedBlockingQueue<Result<Sample>>()
         private val pixels = IntArray(SIZE * SIZE)
-        private val available = ArrayDeque<Bitmap>()
+        private val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
 
         fun start(handler: Handler) {
             handler.post {
                 val clock = Choreographer.getInstance()
                 clock.postFrameCallback(object : Choreographer.FrameCallback {
                     override fun doFrame(frameTimeNanos: Long) {
-                        val bitmap = available.removeFirstOrNull()
-                            ?: Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
                         val time = now()
                         val fresh = probe.freshFrames
                         try {
                             PixelCopy.request(surface, bounds, bitmap, { status ->
                                 samples.offer(runCatching {
-                                    check(status == PixelCopy.SUCCESS) { "PixelCopy status=$status" }
-                                    bitmap.getPixels(pixels, 0, SIZE, 0, 0, SIZE, SIZE)
-                                    Sample(time, fresh, ARReplayMetrics.meanLuminance(pixels, SIZE, SIZE).toDouble())
+                                    val luma = if (status == PixelCopy.SUCCESS) {
+                                        bitmap.getPixels(pixels, 0, SIZE, 0, 0, SIZE, SIZE)
+                                        ARReplayMetrics.meanLuminance(pixels, SIZE, SIZE).toDouble()
+                                    } else null
+                                    Sample(time, fresh, status, luma)
                                 })
-                                available.addLast(bitmap)
+                                // Keep one request in flight. Only the callback releases the bitmap,
+                                // and no delayed black sample can be overtaken by the window boundary.
+                                clock.postFrameCallback(this)
                             }, handler)
-                            clock.postFrameCallback(this)
                         } catch (e: Exception) {
                             samples.offer(Result.failure(e))
                         }
@@ -239,11 +217,7 @@ internal class ReplayOverlayCheck(private val probe: ReplayCameraProbe) {
     private companion object {
         const val TAG = "ARReplayOverlay"
         const val REPEATS = 10
-        const val AFTER_MS = 3_000L
         const val SIZE = 32
-        // Rec. 709 luma in [0,1]. Allow ~5 levels of 8-bit noise around the black clear
-        // colour, well below an ordinary dim image in the lit indoor recording.
-        const val BLACK_LUMA = 0.02
         fun now() = SystemClock.elapsedRealtime()
     }
 }
