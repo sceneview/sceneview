@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -81,6 +82,7 @@ import io.github.sceneview.demo.demos.internal.VoyageShot
 import io.github.sceneview.demo.demos.internal.VoyageState
 import io.github.sceneview.demo.demos.internal.bindHorizon
 import io.github.sceneview.demo.demos.internal.orbitPose
+import io.github.sceneview.demo.demos.internal.shouldBuildSheet
 import io.github.sceneview.demo.demos.internal.stagedSheet
 import io.github.sceneview.demo.demos.internal.uploadSheet
 import io.github.sceneview.demo.initialDemoMode
@@ -102,6 +104,7 @@ import io.github.sceneview.safeDestroyIndexBuffer
 import io.github.sceneview.safeDestroyVertexBuffer
 import io.github.sceneview.sample.ui.LabeledSlider
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -319,21 +322,25 @@ fun CosmosDemo(onBack: () -> Unit) {
         val mesh = warpStreaks
         onDispose { mesh?.destroy(engine) }
     }
-    // The sheet's grid (40 k vertices) and its horizon map (the key light's visibility over the
-    // star's hollow, 512² texels) are built the first time the Star scene is on screen, off the
-    // main thread, and kept: the star and the light never move in Spacetime.
-    val sheetWanted = scene == CosmosScene.Star
-    val sheetMesh by produceState<GpuSheet?>(null, engine, sheetWanted) {
-        if (value == null && sheetWanted) {
-            val started = SystemClock.elapsedRealtime()
-            val staged = withContext(Dispatchers.Default) { CosmosSpacetime.grid().stagedSheet() }
-            value = staged.uploadSheet(engine)
-            Log.i(TAG, "spacetime sheet built in ${SystemClock.elapsedRealtime() - started} ms")
-        }
+    val firstFrame = rememberFirstFrameState(engine)
+    // The grid and horizon map are static. A scene switch must not cancel an in-flight bake
+    // just as Gravity needs it, so observe the start condition once per engine.
+    var sheetMesh by remember(engine) { mutableStateOf<GpuSheet?>(null) }
+    LaunchedEffect(engine) {
+        snapshotFlow {
+            shouldBuildSheet(
+                scene = scene,
+                openingRendered = firstFrame.rendered.value,
+                galaxyLayerCount = galaxyLayers.size,
+            )
+        }.first { it }
+        val started = SystemClock.elapsedRealtime()
+        val staged = withContext(Dispatchers.Default) { CosmosSpacetime.grid().stagedSheet() }
+        sheetMesh = staged.uploadSheet(engine)
+        Log.i(TAG, "spacetime sheet built in ${SystemClock.elapsedRealtime() - started} ms")
     }
-    DisposableEffect(engine, sheetMesh) {
-        val sheet = sheetMesh
-        onDispose { sheet?.destroy(engine) }
+    DisposableEffect(engine) {
+        onDispose { sheetMesh?.destroy(engine) }
     }
     // The sheet's material samples the horizon map. The binding runs when the composition that
     // first holds both is applied, before the next frame renders the sheet, and once per pair.
@@ -360,7 +367,6 @@ fun CosmosDemo(onBack: () -> Unit) {
     val ignition = remember { CosmosIgnition() }
     val galaxyNode = remember(scene) { arrayOfNulls<NodeImpl>(1) }
     val starNode = remember(scene) { arrayOfNulls<NodeImpl>(1) }
-    val firstFrame = rememberFirstFrameState(engine)
     val galaxyShown = remember { booleanArrayOf(false) }
     // Spacetime: where the entry sequence is, the sheet at this frame, the camera's turn (yaw,
     // elevation) and the nodes the sequence shows and hides.
