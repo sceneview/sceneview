@@ -254,9 +254,9 @@ private const val WHATS_NEW_COLLAPSED_HIGHLIGHTS = 3
 @Composable
 private fun categoryAccent(category: WhatsNewCategory) = when (category) {
     WhatsNewCategory.Added -> MaterialTheme.colorScheme.primary
-    WhatsNewCategory.Fixed -> androidx.compose.ui.graphics.Color(0xFF638AFF)
-    WhatsNewCategory.Changed -> androidx.compose.ui.graphics.Color(0xFF638AFF)
-    WhatsNewCategory.Performance -> androidx.compose.ui.graphics.Color(0xFF638AFF)
+    WhatsNewCategory.Fixed -> MaterialTheme.colorScheme.secondary
+    WhatsNewCategory.Changed -> MaterialTheme.colorScheme.secondary
+    WhatsNewCategory.Performance -> MaterialTheme.colorScheme.secondary
     WhatsNewCategory.Removed -> MaterialTheme.colorScheme.error
 }
 

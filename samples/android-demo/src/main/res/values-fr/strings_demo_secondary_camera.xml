@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_secondary_camera_title">Caméra secondaire (PiP)</string>
+    <string name="demo_secondary_camera_chip_corner">Coin</string>
+    <string name="demo_secondary_camera_chip_front">Avant</string>
+    <string name="demo_secondary_camera_chip_orbit">Orbite</string>
+    <string name="demo_secondary_camera_chip_section">Angle de la caméra PiP</string>
+    <string name="demo_secondary_camera_chip_selected">Angle de caméra sélectionné</string>
+    <string name="demo_secondary_camera_chip_side">Côté</string>
+    <string name="demo_secondary_camera_chip_top">Haut</string>
+    <string name="demo_secondary_camera_pip_cd">Vue de la caméra image dans l\'image : %1$s</string>
+    <string name="demo_secondary_camera_main">Caméra principale · faites glisser vers l\'orbite, appuyez pour modifier</string>
+    <string name="demo_secondary_camera_pip_label">PiP — Vue %1$s</string>
+    <string name="demo_secondary_camera_status_prompt">Appuyez sur le sol dans l\'une ou l\'autre vue pour déplacer %1$s, ou appuyez sur %1$s pour le faire tourner.</string>
+    <string name="demo_secondary_camera_status_main_edit">Edité dans la vue principale — l\'encart montre le même changement sous son propre angle.</string>
+    <string name="demo_secondary_camera_status_pip_edit">Modifié dans l\'encadré — la vue principale montre le même changement sous son propre angle.</string>
+    <string name="demo_secondary_camera_reset">Réinitialiser %1$s</string>
+    <string name="demo_secondary_camera_explainer">Une scène, deux caméras : une vue principale interactive et un encart TextureSurface indépendant restituent le même état. Un montage effectué via l\'une ou l\'autre des caméras (un mouvement, un virage) apparaît dans les deux.</string>
+</resources>

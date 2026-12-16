@@ -62,15 +62,6 @@ jobs:
 
       - uses: ./.github/actions/setup-gradle
 
-      # Tag refs only — see #1909. A plain manual dispatch (no tag ref)
-      # intentionally tolerates a missing key (forks, internal snapshots).
-      # Only the tag-attached release APKs must fail-fast on a blank secret.
-      - name: Verify Sketchfab API key wiring (#1909)
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          SKETCHFAB_API_KEY: ${{ secrets.SKETCHFAB_API_KEY }}
-        run: bash .claude/scripts/verify-sketchfab-key.sh
-
       # One stable signing key for both APKs. Without it the runner signs them
       # with its own throwaway debug key, a new one every run: a release APK
       # could not update the previous one, and Android developer verification
@@ -108,10 +99,6 @@ jobs:
           # Optional. When unset (forks, PRs from forks), the demo's runtime
           # check disables Streetscape / Geospatial / Cloud Anchors gracefully.
           ARCORE_API_KEY: ${{ secrets.ARCORE_API_KEY }}
-          # Optional. When unset, the demo's Sketchfab gallery falls back to
-          # the bundled featured models and disables search. See
-          # samples/android-demo/.../sketchfab/ for the BuildConfig wiring.
-          SKETCHFAB_API_KEY: ${{ secrets.SKETCHFAB_API_KEY }}
           # Empty unless dispatched for a side-by-side proof APK (see `on:`).
           DEMO_ID_SUFFIX: ${{ inputs.demo_id_suffix }}
         # The public demo APK (GitHub Release asset, tools/try-demo.sh

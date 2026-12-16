@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos.internal
+import io.github.sceneview.demo.demos.internal.EnglishDemoStrings
+
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,7 +64,7 @@ class RerunSaveUxTest {
 
     @Test
     fun `disconnected disables the button and states why inline`() {
-        val ux = rerunSaveActionUx(sharing = false, isConnected = false)
+        val ux = rerunSaveActionUx(EnglishDemoStrings, sharing = false, isConnected = false)
         assertFalse("save must be disabled with no reachable sidecar", ux.enabled)
         assertTrue(
             "the disabled label must name the reason so the CTA isn't a mystery",
@@ -72,7 +74,7 @@ class RerunSaveUxTest {
 
     @Test
     fun `connected and idle enables the normal save action`() {
-        val ux = rerunSaveActionUx(sharing = false, isConnected = true)
+        val ux = rerunSaveActionUx(EnglishDemoStrings, sharing = false, isConnected = true)
         assertTrue("save must be enabled once the sidecar is connected", ux.enabled)
         assertEquals("Save & Share recording", ux.label)
     }
@@ -80,7 +82,7 @@ class RerunSaveUxTest {
     @Test
     fun `in-flight save is disabled and beats the connected state`() {
         // `sharing` wins over `isConnected` — no double-tap while a save is in flight.
-        val ux = rerunSaveActionUx(sharing = true, isConnected = true)
+        val ux = rerunSaveActionUx(EnglishDemoStrings, sharing = true, isConnected = true)
         assertFalse(ux.enabled)
         assertEquals("Saving on your computer…", ux.label)
     }
@@ -90,7 +92,7 @@ class RerunSaveUxTest {
     @Test
     fun `bridge not-connected reason is replaced with actionable setup copy`() {
         // The exact internal string RerunBridge returns when it isn't connected.
-        val msg = rerunSaveFailureMessage("bridge not connected — call connect() first")
+        val msg = rerunSaveFailureMessage(EnglishDemoStrings, "bridge not connected — call connect() first")
         assertFalse(
             "must not leak the internal 'call connect() first' jargon",
             msg.contains("connect()"),
@@ -103,7 +105,7 @@ class RerunSaveUxTest {
 
     @Test
     fun `control write failed reason never reaches the UI`() {
-        val msg = rerunSaveFailureMessage("control write failed: Broken pipe")
+        val msg = rerunSaveFailureMessage(EnglishDemoStrings, "control write failed: Broken pipe")
         assertFalse(msg.contains("control write failed"))
         assertFalse(msg.contains("Broken pipe"))
         assertTrue(msg.contains("adb reverse"))
@@ -112,14 +114,14 @@ class RerunSaveUxTest {
     @Test
     fun `null and blank reasons degrade to the setup explanation`() {
         for (reason in listOf(null, "", "   ")) {
-            val msg = rerunSaveFailureMessage(reason)
+            val msg = rerunSaveFailureMessage(EnglishDemoStrings, reason)
             assertTrue("reason=$reason should still be actionable", msg.contains("adb reverse"))
         }
     }
 
     @Test
     fun `live-mode sidecar gets its own targeted message`() {
-        val msg = rerunSaveFailureMessage("sidecar is in live mode; restart with --save")
+        val msg = rerunSaveFailureMessage(EnglishDemoStrings, "sidecar is in live mode; restart with --save")
         assertTrue("live-mode failure must mention --save", msg.contains("--save"))
         assertFalse("still no internal jargon", msg.contains("connect()"))
     }

@@ -1,7 +1,8 @@
 // ===== DARK MODE — follows localStorage, then system theme =====
 (function initTheme() {
   // Shared chrome delegates theme precedence and system changes to theme.js.
-  if (document.querySelector('script[src="/assets/theme.js"]')) return;
+  // Any ?v=: a page cached from the previous deploy can run next to a fresh script.js.
+  if ([].some.call(document.scripts, function (s) { return /^\/assets\/theme\.js(?:\?|$)/.test(s.getAttribute('src') || ''); })) return;
   var saved;
   try { saved = localStorage.getItem('sceneview-theme'); } catch(e) {}
   if (saved === 'dark' || saved === 'light') {

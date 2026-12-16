@@ -1,6 +1,9 @@
 package io.github.sceneview.demo.demos.internal
 
 import java.util.Locale
+import java.text.Normalizer
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -50,7 +53,7 @@ internal fun interface AnswerProvider {
  * Fixed, playful answers to a handful of questions, picked by fuzzy keyword match so a
  * transcript that is slightly off still lands on the right one.
  */
-internal object ScriptedAnswerProvider : AnswerProvider {
+internal object ScriptedAnswerProvider {
 
     /**
      * One scripted answer and the words that call it. A question scores one point per
@@ -62,132 +65,136 @@ internal object ScriptedAnswerProvider : AnswerProvider {
         val id: String,
         val keywords: List<Set<String>>,
         val minScore: Int,
-        val answer: (AskContext) -> AskAnswer,
+        val answer: (AskContext, DemoStrings) -> AskAnswer,
     )
 
     internal val SCRIPTS: List<Script> = listOf(
         Script(
             id = "best-sdk",
             keywords = listOf(
-                setOf("best", "greatest", "favorite", "favourite", "top", "coolest"),
+                setOf("meilleur", "meilleure", "best", "greatest", "favorite", "favourite", "top", "coolest"),
                 setOf("sdk", "library", "framework", "engine", "toolkit"),
                 setOf("ar", "augmented", "3d"),
             ),
             minScore = 2,
-        ) { AskAnswer("*SceneView.* I'm biased.", Doodle.Circle) },
+        ) { _, strings -> AskAnswer(strings.get(R.string.ask_script_sdk), Doodle.Circle) },
         Script(
             id = "sceneview",
             keywords = listOf(
                 setOf("sceneview", "scene"),
                 setOf("view", "you", "this", "app"),
-                setOf("what", "who"),
+                setOf("quoi", "que", "what", "who"),
             ),
             minScore = 2,
-        ) { AskAnswer("The kit *writing this*!", Doodle.Arrow) },
+        ) { _, strings -> AskAnswer(strings.get(R.string.ask_script_kit), Doodle.Arrow) },
         Script(
             id = "wall",
             keywords = listOf(
-                setOf("far", "distance", "close", "meters", "metres", "away"),
-                setOf("wall", "that", "door", "window"),
+                setOf("quelle", "loin", "far", "distance", "close", "meters", "metres", "away"),
+                setOf("mur", "porte", "fenetre", "wall", "that", "door", "window"),
             ),
             minScore = 2,
-        ) { context -> wallAnswer(context.distanceAheadMeters) },
+        ) { context, strings -> wallAnswer(context.distanceAheadMeters, strings) },
         Script(
             id = "hang",
             keywords = listOf(
-                setOf("hang", "hanging", "picture", "frame", "painting", "print", "poster"),
-                setOf("where", "should", "wall", "high", "height", "put"),
+                setOf("accrocher", "tableau", "cadre", "hang", "hanging", "picture", "frame", "painting", "print", "poster"),
+                setOf("ou", "hauteur", "where", "should", "wall", "high", "height", "put"),
             ),
             minScore = 1,
-        ) { context -> hangAnswer(context.room) },
+        ) { context, strings -> hangAnswer(context.room, strings) },
         Script(
             id = "sofa",
             keywords = listOf(
-                setOf("sofa", "couch", "settee", "fit", "fits"),
-                setOf("here", "space", "room", "enough", "will", "would", "does"),
+                setOf("canape", "tient", "sofa", "couch", "settee", "fit", "fits"),
+                setOf("ici", "place", "here", "space", "room", "enough", "will", "would", "does"),
             ),
             minScore = 1,
-        ) { context -> sofaAnswer(context.room) },
+        ) { context, strings -> sofaAnswer(context.room, strings) },
         Script(
             id = "radiator",
             keywords = listOf(
-                setOf("bleed", "bleeding", "radiator", "radiators", "purge", "radiateur"),
+                setOf("purger", "bleed", "bleeding", "radiator", "radiators", "purge", "radiateur"),
                 setOf("how", "do", "should", "this"),
             ),
             minScore = 1,
-        ) { context -> radiatorAnswer(context.room) },
+        ) { context, strings -> radiatorAnswer(context.room, strings) },
         Script(
             id = "cook",
             keywords = listOf(
-                setOf("cook", "cooking", "dinner", "eat", "food", "recipe", "meal"),
+                setOf("cuisiner", "manger", "cook", "cooking", "dinner", "eat", "food", "recipe", "meal"),
                 setOf("tonight", "today", "evening", "should"),
             ),
             minScore = 1,
-        ) { AskAnswer("Pasta. *Always.*", Doodle.Underline) },
+        ) { _, strings -> AskAnswer(strings.get(R.string.ask_script_pasta), Doodle.Underline) },
         Script(
             id = "weather",
             keywords = listOf(
-                setOf("weather", "rain", "raining", "sunny", "umbrella", "cold", "forecast", "temperature"),
+                setOf("temps", "meteo", "weather", "rain", "raining", "sunny", "umbrella", "cold", "forecast", "temperature"),
                 setOf("today", "tomorrow", "outside", "will", "need", "like"),
             ),
             minScore = 1,
-        ) { AskAnswer("No sky here. *Look out!*", Doodle.Underline, reply = "I can't see the sky from in here. The live mode reads the forecast where you are; this demo's answers are scripted.") },
+        ) { _, strings -> AskAnswer(strings.get(R.string.ask_script_sky), Doodle.Underline, reply = strings.get(R.string.ask_script_sky_reply)) },
         Script(
             id = "foosball",
             keywords = listOf(
-                setOf("foosball", "fussball", "babyfoot", "foos"),
+                setOf("baby", "foosball", "fussball", "babyfoot", "foos"),
                 setOf("winning", "win", "winner", "score", "who", "whos"),
             ),
             minScore = 1,
-        ) { AskAnswer("*Me.* Obviously.", Doodle.Circle) },
+        ) { _, strings -> AskAnswer(strings.get(R.string.ask_script_win), Doodle.Circle) },
         Script(
             id = "lawn",
             keywords = listOf(
-                setOf("lawn", "grass", "mow", "mowing"),
+                setOf("tondre", "pelouse", "lawn", "grass", "mow", "mowing"),
                 setOf("should", "today", "cut"),
             ),
             minScore = 1,
-        ) { AskAnswer("Yes. *Today.*", Doodle.Underline) },
+        ) { _, strings -> AskAnswer(strings.get(R.string.ask_script_lawn), Doodle.Underline) },
         Script(
             id = "keys",
             keywords = listOf(
-                setOf("keys", "key"),
+                setOf("cles", "keys", "key"),
                 setOf("where", "leave", "left", "lost", "find"),
             ),
             minScore = 1,
-        ) { AskAnswer("*On the desk.* Again.", Doodle.Arrow) },
+        ) { _, strings -> AskAnswer(strings.get(R.string.ask_script_keys), Doodle.Arrow) },
         Script(
             id = "paris",
             keywords = listOf(
-                setOf("tallest", "highest", "tall", "high", "biggest"),
+                setOf("haut", "grand", "tallest", "highest", "tall", "high", "biggest"),
                 setOf("building", "tower", "monument"),
                 setOf("paris", "france"),
             ),
             minScore = 2,
-        ) { AskAnswer("Eiffel Tower, *330m!*", Doodle.Arrow) },
+        ) { _, strings -> AskAnswer(strings.get(R.string.ask_script_eiffel), Doodle.Arrow) },
     )
 
     /** The questions the example button asks, in turn: one per script. */
-    internal val EXAMPLES: List<String> = listOf(
-        "What should I cook tonight?",
-        "How far is that wall?",
-        "What's the best AR SDK?",
-        "What is SceneView?",
-        "What's the weather like?",
-        "What's the tallest building in Paris?",
-        "Who's winning at foosball?",
-        "Should I mow the lawn?",
-        "Where did I leave my keys?",
-        "Where should I hang this picture?",
-        "Will a 2 m sofa fit here?",
-        "How do I bleed this radiator?",
+    internal fun examples(strings: DemoStrings): List<String> = listOf(
+        strings.get(R.string.ask_example_0),
+        strings.get(R.string.ask_example_1),
+        strings.get(R.string.ask_example_2),
+        strings.get(R.string.ask_example_3),
+        strings.get(R.string.ask_example_4),
+        strings.get(R.string.ask_example_5),
+        strings.get(R.string.ask_example_6),
+        strings.get(R.string.ask_example_7),
+        strings.get(R.string.ask_example_8),
+        strings.get(R.string.ask_example_9),
+        strings.get(R.string.ask_example_10),
+        strings.get(R.string.ask_example_11),
     )
 
     /** For anything the script does not know. */
-    internal val FALLBACK = AskAnswer("Try a *room question*.", Doodle.Underline, reply = "This offline demo knows a few room questions. Try: How far is that wall? Live answers are available when the service is connected.")
+    internal fun fallback(strings: DemoStrings) = AskAnswer(strings.get(R.string.ask_script_fallback), Doodle.Underline, reply = strings.get(R.string.ask_script_fallback_reply))
 
-    override suspend fun answer(question: String, context: AskContext): AskAnswer =
-        match(question)?.answer?.invoke(context) ?: FALLBACK
+    fun provider(strings: DemoStrings): AnswerProvider = AnswerProvider { question, context ->
+        answer(question, context, strings)
+    }
+
+    suspend fun answer(question: String, context: AskContext, strings: DemoStrings): AskAnswer =
+        match(question)?.answer?.invoke(context, strings) ?: fallback(strings)
 
     /** The script [question] calls, or `null` when none scores enough. */
     internal fun match(question: String): Script? {
@@ -204,7 +211,8 @@ internal object ScriptedAnswerProvider : AnswerProvider {
     }
 
     internal fun tokens(text: String): List<String> =
-        text.lowercase(Locale.ROOT)
+        Normalizer.normalize(text.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "")
             .replace("'", "")
             .split(Regex("[^\\p{L}\\p{N}]+"))
             .filter { it.isNotBlank() }
@@ -249,14 +257,14 @@ internal object ScriptedAnswerProvider : AnswerProvider {
      * "About 2.5m away!" from what ARCore measured, with an arrow down to the spot it
      * measured; a round guess, circled, when it measured nothing.
      */
-    internal fun wallAnswer(distance: Float?): AskAnswer {
+    internal fun wallAnswer(distance: Float?, strings: DemoStrings): AskAnswer {
         val metres = distance?.takeIf { it in MIN_DISTANCE..MAX_DISTANCE }
         return if (metres == null) {
-            AskAnswer("Point me *at the wall.*", Doodle.Underline, reply = "I can't measure that yet. Point the phone at the wall and move it a little, so it can see it.")
+            AskAnswer(strings.get(R.string.ask_script_point_wall), Doodle.Underline, reply = strings.get(R.string.ask_script_no_distance))
         } else {
             val halves = (metres * 2f).roundToInt().coerceAtLeast(1)
             val shown = if (halves % 2 == 0) "${halves / 2}" else "${halves / 2}.5"
-            AskAnswer("About *${shown}m* away!", Doodle.Pointer, reply = "About ${shown} m, measured from the phone to the spot in the middle of the screen.")
+            AskAnswer(strings.get(R.string.ask_script_distance, shown), Doodle.Pointer, reply = strings.get(R.string.ask_script_distance_reply, shown))
         }
     }
 
@@ -264,12 +272,11 @@ internal object ScriptedAnswerProvider : AnswerProvider {
      * A level line at eye level on the wall ahead, its nails and a note, drawn on the wall ARCore
      * found. With no wall to draw on, it says so.
      */
-    internal fun hangAnswer(room: AskRoom?): AskAnswer {
-        val wall = room?.wall ?: return AskAnswer("Point me *at the wall.*", Doodle.Underline)
+    internal fun hangAnswer(room: AskRoom?, strings: DemoStrings): AskAnswer {
+        val wall = room?.wall ?: return AskAnswer(strings.get(R.string.ask_script_point_wall), Doodle.Underline)
         return AskAnswer(
-            HangPicture.NOTE, Doodle.Underline, HangPicture.plan(wall, room.floor.y),
-            reply = "Hang it with its centre at ${HangPicture.HEIGHT_LABEL}, about eye level. " +
-                "I've drawn the line on the wall: two nails on it, ${(HangPicture.NAIL_SPACING * 100).roundToInt()} cm apart.",
+            HangPicture.note(strings), Doodle.Underline, HangPicture.plan(wall, room.floor.y, strings = strings),
+            reply = strings.get(R.string.ask_script_hang_reply, HangPicture.HEIGHT_LABEL, (HangPicture.NAIL_SPACING * 100).roundToInt()),
         )
     }
 
@@ -278,14 +285,13 @@ internal object ScriptedAnswerProvider : AnswerProvider {
      * of it. Nothing hit (and the QA stage, which measures nothing) gets "Lots of room": never a
      * number that was not measured.
      */
-    internal fun sofaAnswer(room: AskRoom?): AskAnswer {
-        val spot = room?.sofa ?: return AskAnswer("Point me *at the floor.*", Doodle.Underline)
-        val verdict = SofaFit.verdict(spot.left, spot.right)
+    internal fun sofaAnswer(room: AskRoom?, strings: DemoStrings): AskAnswer {
+        val spot = room?.sofa ?: return AskAnswer(strings.get(R.string.ask_script_point_floor), Doodle.Underline)
+        val verdict = SofaFit.verdict(spot.left, spot.right, strings)
         val measured = spot.left != null || spot.right != null
         return AskAnswer(
-            verdict, Doodle.Underline, SofaFit.plan(spot, room.heading),
-            reply = verdict.replace("*", "") + " I've marked its 2 m by 90 cm footprint on the floor and put one there, " +
-                "to scale." + if (measured) "" else " I couldn't see a wall either side, so check the space around it.",
+            verdict, Doodle.Underline, SofaFit.plan(spot, room.heading, strings = strings),
+            reply = strings.get(R.string.ask_script_sofa_reply, verdict.replace("*", "")) + if (measured) "" else strings.get(R.string.ask_script_sofa_unmeasured),
         )
     }
 
@@ -293,12 +299,11 @@ internal object ScriptedAnswerProvider : AnswerProvider {
      * A circle round the bleed screw the phone is centred on, a quarter-turn arrow and the four
      * steps. With nothing hit at the centre of the screen, it asks for the screw.
      */
-    internal fun radiatorAnswer(room: AskRoom?): AskAnswer {
-        val spot = room?.wall ?: return AskAnswer("Point me *at the screw.*", Doodle.Underline)
+    internal fun radiatorAnswer(room: AskRoom?, strings: DemoStrings): AskAnswer {
+        val spot = room?.wall ?: return AskAnswer(strings.get(R.string.ask_script_point_screw), Doodle.Underline)
         return AskAnswer(
-            "Open it a *quarter turn.*", Doodle.Underline, RadiatorBleed.plan(spot, room.camera),
-            reply = "Heating off first, and a cloth under the screw. Then a quarter turn anticlockwise " +
-                "with a radiator key: air hisses out, then water. Close it as soon as water comes.",
+            strings.get(R.string.ask_script_quarter), Doodle.Underline, RadiatorBleed.plan(spot, room.camera, strings = strings),
+            reply = strings.get(R.string.ask_script_radiator_reply),
         )
     }
 

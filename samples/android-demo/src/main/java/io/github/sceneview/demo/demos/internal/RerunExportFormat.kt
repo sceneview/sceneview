@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+
 /**
  * What the export sheet writes: the scan's [title], its 3D [model] when it has one (the result
  * screen's), and how to read its [capture] — the recording behind it. Either may be missing:
@@ -62,7 +64,7 @@ enum class RerunExportFormat(
             }
 
         /** The dock button that opens the sheet. */
-        const val DOCK_LABEL = "Export and share this space"
+        val DOCK_LABEL: Int = R.string.scan_export_dock
         const val DOCK_CAPTION = "Export"
     }
 }

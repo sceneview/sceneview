@@ -23,7 +23,7 @@ SceneView는 Jetpack Compose 및 웹용 오픈 소스 3D·증강 현실 SDK로, 
 
 개발자를 위한 안내
 
-화면의 3D 모델은 composable 하나, AR 배치는 호출 한 번입니다. 만들려는 것과 비슷한 화면을 찾아 GitHub에서 코드를 확인하고 프로젝트에 복사하세요. SDK, 예제, 이 앱은 오픈 소스입니다. SceneView는 GitHub에서 1,300개가 넘는 별을 받았으며, 500개가 넘는 공개 저장소가 이를 의존성으로 선언합니다.
+화면의 3D 모델은 composable 하나, AR 배치는 호출 한 번입니다. 만들려는 것과 비슷한 화면을 찾아 GitHub에서 코드를 확인하고 프로젝트에 복사하세요. SDK, 예제, 이 앱은 오픈 소스입니다. SceneView는 GitHub에서 1,400개가 넘는 별을 받았습니다.
 
 github.com/sceneview/sceneview
 

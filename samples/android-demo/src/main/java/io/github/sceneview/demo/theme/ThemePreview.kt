@@ -3,6 +3,8 @@
 
 package io.github.sceneview.demo.theme
 
+import androidx.compose.ui.res.stringResource
+import io.github.sceneview.demo.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -29,7 +31,7 @@ import androidx.compose.ui.unit.dp
 private fun ThemeSampler() {
     Surface {
         Column(modifier = Modifier.padding(SceneViewTokens.Space.md)) {
-            Text("SceneView Theme", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.ui_sceneview_theme), style = MaterialTheme.typography.headlineSmall)
             Spacer(modifier = Modifier.height(12.dp))
 
             Card(
@@ -40,9 +42,9 @@ private fun ThemeSampler() {
                 )
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
-                    Text("Card Title", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.ui_card_title), style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Card body text with onSurfaceVariant color.",
+                        stringResource(R.string.ui_card_body_text_with_onsurfacevariant_color),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -52,15 +54,15 @@ private fun ThemeSampler() {
             Spacer(modifier = Modifier.height(12.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
-                Button(onClick = {}, shape = MaterialTheme.shapes.extraLarge) { Text("Primary") }
-                FilledTonalButton(onClick = {}, shape = MaterialTheme.shapes.extraLarge) { Text("Tonal") }
+                Button(onClick = {}, shape = MaterialTheme.shapes.extraLarge) { Text(stringResource(R.string.ui_primary)) }
+                FilledTonalButton(onClick = {}, shape = MaterialTheme.shapes.extraLarge) { Text(stringResource(R.string.ui_tonal)) }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
             Row(horizontalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
-                FilterChip(selected = true, onClick = {}, label = { Text("Selected") }, shape = MaterialTheme.shapes.extraLarge)
-                FilterChip(selected = false, onClick = {}, label = { Text("Unselected") }, shape = MaterialTheme.shapes.extraLarge)
+                FilterChip(selected = true, onClick = {}, label = { Text(stringResource(R.string.ui_selected)) }, shape = MaterialTheme.shapes.extraLarge)
+                FilterChip(selected = false, onClick = {}, label = { Text(stringResource(R.string.ui_unselected)) }, shape = MaterialTheme.shapes.extraLarge)
             }
 
             Spacer(modifier = Modifier.height(12.dp))

@@ -412,7 +412,7 @@ fun TapToPlaceArSession(
  *
  * What is said is [placementCoaching] / [placementCard], pure functions with unit tests;
  * this composable only renders them, from the bottom edge up: the read-out, then the
- * card, then the coaching pill nearest the dock.
+ * card and the coaching banner, with the model identity nearest the dock.
  *
  * Reads [ForcedTrackingFailure.override] so the #1881 QA shim drives both surfaces.
  */
@@ -423,6 +423,7 @@ fun BoxScope.TapToPlaceStatusOverlays(
     onRestartSession: (() -> Unit)? = null,
     onResetScale: () -> Unit = { state.controller.scaleTo(1f) },
     modelHandoff: Boolean = false,
+    armedModel: PlacementModel? = null,
 ) {
     // The one-shot "Drag to move. Pinch to resize. Twist to turn." window opened by the
     // placement. Keyed on the placement timestamp, so a re-placement restarts it rather
@@ -572,6 +573,7 @@ fun BoxScope.TapToPlaceStatusOverlays(
                 onRestartSession = onRestartSession,
                 onResetScale = onResetScale,
                 handoffSearching = handoffSearching,
+                armedModel = armedModel,
             )
         }
     }
@@ -587,6 +589,7 @@ private fun ColumnScope.CoachStackContent(
     onRestartSession: (() -> Unit)?,
     onResetScale: () -> Unit,
     handoffSearching: Boolean,
+    armedModel: PlacementModel?,
 ) {
     // Live resize read-out — on screen while two fingers are on the model, and for a
     // short window after (#3830) so there is something to tap back to 100 %.
@@ -616,9 +619,7 @@ private fun ColumnScope.CoachStackContent(
         Button(onClick = { state.assetRetry++ }) { Text(stringResource(R.string.ar_place_try_again)) }
     }
 
-    // The same dark near-opaque scrim every other AR demo coaches through (#3295). A
-    // null `text` animates the pill out. Last in the Column = nearest the dock = the
-    // fixed point of the anchor.
+    // Scale and gesture feedback stack above the identity without moving it.
     DemoBottomOverlayScope(this, 0.dp).DemoStatusBanner(
         text = when {
             state.modelLoading -> stringResource(R.string.ar_place_loading_model)
@@ -632,11 +633,14 @@ private fun ColumnScope.CoachStackContent(
             .testTag(PlacementTestTags.COACHING_LINE)
             .padding(top = SceneViewTokens.Space.sm),
     )
+    if (armedModel != null) {
+        PlacementStatusPill(armedModel, visible = card == null && !state.modelError)
+    }
 }
 
 /** Test tags for the placement screen's bottom anchor. */
 object PlacementTestTags {
-    /** The single coaching sentence, last child of the anchor and nearest the dock. */
+    /** The single coaching sentence above the optional model identity. */
     const val COACHING_LINE = "placement-coaching-line"
 
     /** The live resize read-out — on screen only while two fingers are on the model. */

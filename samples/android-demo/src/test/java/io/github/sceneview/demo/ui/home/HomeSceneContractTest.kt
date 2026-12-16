@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.ui.home
 
+import io.github.sceneview.demo.ui.rootBack
 import io.github.sceneview.demo.ALL_DEMOS
 import io.github.sceneview.demo.listedDemos
 import org.junit.Assert.*
@@ -15,10 +16,10 @@ class HomeSceneContractTest {
     @Test fun `3D mounts Model Viewer with Samples and keeps the root tabs`() {
         val root = read("ui/RootScreen.kt")
         val home = read("ui/home/HomeScene.kt")
-        assertTrue(root.contains("HomePage.Scene"))
+        assertTrue(root.contains("HomePage.Catalogue"))
         assertTrue(root.contains("HomeScene("))
         assertTrue(home.contains("ModelViewerDemo(onBack = {}, homeState = state, onSamples = onSamples, homeLifecycle = lifecycle)"))
-        assertTrue(root.contains("onSamples = { page = HomePage.Samples }"))
+        assertTrue(root.contains("onSamples = openSamples"))
         assertTrue(root.contains("NavigationBar(modifier = Modifier.testTag(\"root-tabs\"))"))
         assertTrue(root.indexOf("NavigationBar(") < root.indexOf("rootTransition.AnimatedContent"))
         assertFalse(read("MainActivity.kt").contains("ProvideHomeHeroEngine"))
@@ -26,7 +27,7 @@ class HomeSceneContractTest {
         assertTrue(home.contains("else Lifecycle.State.CREATED"))
     }
 
-    @Test fun `the cover waits for a textured model and backend presentation without a timeout`() {
+    @Test fun `the cover stays until a textured model reaches the screen`() {
         val viewer = read("demos/ModelViewerDemo.kt")
         val poster = read("ui/home/HomeScene.kt").substringAfter("internal fun HomeScenePoster")
         assertTrue(viewer.contains("rememberFirstFrameState(engine)"))
@@ -53,9 +54,8 @@ class HomeSceneContractTest {
                         filterDemos(searchEntries, tag).any { it.id == demo.id })
                 }
             }
-            val top = homeTopSections(FEATURED_IDS)
-            assertEquals(ids, top.catalogue(ids, filtered = false))
-            assertEquals(ids, top.catalogue(ids, filtered = true))
+            val sections = samplesSections(listed)
+            assertEquals(ids.toSet(), (sections.featured + sections.categories.flatMap { it.second } + sections.labs).map { it.id }.toSet())
             for (id in LEGACY_FEATURED_DEMO_IDS) {
                 assertTrue("former page $id is missing", id in ids)
                 assertTrue(listed.single { it.id == id }.tags.isNotEmpty())
@@ -65,17 +65,21 @@ class HomeSceneContractTest {
         assertFalse(read("ui/home/HomeScreen.kt").contains("WhatsNewSheet("))
     }
 
-    @Test fun `Back traverses gallery then Samples then the scene root`() {
-        assertEquals(io.github.sceneview.demo.ui.HomePage.Samples, io.github.sceneview.demo.ui.HomePage.Gallery.back())
-        assertEquals(io.github.sceneview.demo.ui.HomePage.Scene, io.github.sceneview.demo.ui.HomePage.Samples.back())
-        assertEquals(io.github.sceneview.demo.ui.HomePage.Scene, io.github.sceneview.demo.ui.HomePage.Scene.back())
+    @Test fun `Back traverses gallery then Samples then Home and ignores a hidden gallery`() {
+        val catalogue = io.github.sceneview.demo.ui.HomePage.Catalogue
+        val gallery = io.github.sceneview.demo.ui.HomePage.Gallery
+        val home = io.github.sceneview.demo.ui.RootTab.Home
+        val samples = io.github.sceneview.demo.ui.RootTab.Samples
+        val about = io.github.sceneview.demo.ui.RootTab.About
+        assertEquals(samples to catalogue, (samples to gallery).rootBack())
+        assertEquals(home to catalogue, (samples to catalogue).rootBack())
+        assertEquals(home to gallery, (about to gallery).rootBack())
         val root = read("ui/RootScreen.kt")
-        assertTrue(root.contains("PredictiveBackHandler(enabled = selectedTab == RootTab.Showcase && page != HomePage.Scene)"))
-        assertTrue(root.contains("rootState.animateTo(RootTab.Showcase to previous)"))
-        assertTrue(read("demos/ModelViewerDemo.kt").contains("homeState == null && modelSwapped"))
+        assertTrue(root.contains("PredictiveBackHandler(enabled = selectedTab != RootTab.Home)"))
+        assertTrue(root.contains("rootState.animateTo(previous)"))
     }
 
-    @Test fun `the home dock keeps its three tools and Settings remains in overflow`() {
+    @Test fun `the home dock keeps its four tools and Settings remains in overflow`() {
         val scaffold = read("DemoScaffold.kt")
         val viewer = read("demos/ModelViewerDemo.kt")
         assertTrue(scaffold.contains("controlsItem = if (actionsMenu || onSamples != null) null"))

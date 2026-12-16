@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos
+import io.github.sceneview.demo.demos.internal.EnglishDemoStrings
+
 
 import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import io.github.sceneview.demo.demos.internal.RerunSessionSource
@@ -44,7 +46,7 @@ class RerunEnglishFormatsTest {
 
     @Test
     fun `a scan recorded on a French phone is titled in English`() {
-        assertEquals("Room · Sep 30, 1:56 PM", recordingTitle(SEP_30_13_56_UTC).plainSpaces())
+        assertEquals("Room · Sep 30, 1:56 PM", recordingTitle(EnglishDemoStrings, SEP_30_13_56_UTC).plainSpaces())
     }
 
     @Test
@@ -60,7 +62,7 @@ class RerunEnglishFormatsTest {
             planes = 1,
             photos = 1,
         )
-        assertEquals("Sep 30, 1:56 PM · ${RerunSessionSource.Recorded.label}", sessionOrigin(session).plainSpaces())
+        assertEquals("Sep 30, 1:56 PM · ${EnglishDemoStrings.get(RerunSessionSource.Recorded.label)}", sessionOrigin(session, locale = Locale.US, strings = EnglishDemoStrings).plainSpaces())
     }
 
     @Test
@@ -82,9 +84,9 @@ class RerunEnglishFormatsTest {
     /** The replay's live row and the streaming status count with the same separators. */
     @Test
     fun `the live row and the streaming status take the French separators`() {
-        val live = liveCaptureStats(frames = 1204, metersMoved = 2.3f, surfaces = 1, placements = 3)
+        val live = liveCaptureStats(EnglishDemoStrings, frames = 1204, metersMoved = 2.3f, surfaces = 1, placements = 3)
         assertEquals(listOf("1 204", "2,3 m"), live.take(2).map { it.value.plainSpaces() })
-        val status = rerunStatusUx(isConnected = true, eventsSent = 1204, eventsPerSecond = 10f)
+        val status = rerunStatusUx(EnglishDemoStrings, isConnected = true, eventsSent = 1204, eventsPerSecond = 10f)
         assertEquals("1 204 events sent · 10 per second", status.detail.plainSpaces())
     }
 
@@ -166,7 +168,7 @@ class RerunEnglishFormatsTest {
     @Test
     fun `the plan writes a scan's date once, in the format of every other screen`() {
         val seconds = SEP_30_13_56_UTC / 1000
-        val titled = planHeading(recordingTitle(SEP_30_13_56_UTC), seconds)
+        val titled = planHeading(recordingTitle(EnglishDemoStrings, SEP_30_13_56_UTC), seconds)
         assertEquals("Room · Sep 30, 2026, 1:56 PM", titled.title.plainSpaces())
         assertEquals(null, titled.date)
         val renamed = planHeading("Garden", seconds)
@@ -179,7 +181,7 @@ class RerunEnglishFormatsTest {
     fun `a card whose title says when does not say it again`() {
         val session = RerunStoredSession(
             id = "A",
-            title = recordingTitle(SEP_30_13_56_UTC),
+            title = recordingTitle(EnglishDemoStrings, SEP_30_13_56_UTC),
             createdAt = SEP_30_13_56_UTC / 1000,
             source = RerunSessionSource.Recorded,
             duration = 1f,
@@ -188,6 +190,6 @@ class RerunEnglishFormatsTest {
             planes = 1,
             photos = 1,
         )
-        assertEquals(RerunSessionSource.Recorded.label, sessionOrigin(session))
+        assertEquals(EnglishDemoStrings.get(RerunSessionSource.Recorded.label), sessionOrigin(session, locale = Locale.US, strings = EnglishDemoStrings))
     }
 }

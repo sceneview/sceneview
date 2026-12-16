@@ -521,7 +521,7 @@ internal fun WallShadowBeat(
                 FilterChip(
                     selected = context == wallContext,
                     onClick = { onWallContextChange(context) },
-                    label = { Text(if (context == ContactShadowContext.TableTop) "Table" else context.name) },
+                    label = { Text(stringResource(when (context) { ContactShadowContext.TableTop -> R.string.ui_table; ContactShadowContext.Floor -> R.string.ar_placement_floor; ContactShadowContext.Wall -> R.string.ar_placement_wall })) },
                 )
             }
         }

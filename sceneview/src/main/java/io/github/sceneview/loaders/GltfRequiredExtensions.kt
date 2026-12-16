@@ -6,10 +6,9 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * A glTF or GLB model lists, in `extensionsRequired`, an extension the bundled Filament gltfio
- * cannot load ([extensions], in file order). The glTF specification says a loader must refuse such
- * a file; gltfio does not check the list and loads it anyway, without what the extension carries
- * (an `EXT_texture_avif` model renders untextured).
+ * A glTF or GLB model lists, in `extensionsRequired`, an extension SceneView's Android loader
+ * cannot honour ([extensions], in file order). The glTF specification says a loader must refuse
+ * such a file. SceneView checks the list because gltfio does not enforce it.
  *
  * Detected **before any Filament call**, so nothing was created and nothing needs destroying.
  * Only [ModelLoader.awaitModelInstance] refuses such a model, by throwing this, and
@@ -17,20 +16,20 @@ import java.nio.ByteOrder
  * [io.github.sceneview.ModelLoadState.Failed]. Every other load (`create*`, `load*`, `load*Async`,
  * `rememberModelInstance`) logs the unsupported extensions and loads the model as it always did.
  *
- * What gltfio supports: [ModelLoader.SUPPORTED_GLTF_EXTENSIONS]. A generation or optimisation
+ * See [ModelLoader.SUPPORTED_GLTF_EXTENSIONS] for supported extensions. A generation or optimisation
  * pipeline can usually export without the offending extension (PNG/JPEG or KTX2 textures instead
  * of AVIF, `EXT_meshopt_compression` instead of `KHR_meshopt_compression`).
  */
 class UnsupportedGltfExtensionException(
     val extensions: List<String>,
 ) : IllegalArgumentException(
-    "The glTF model requires ${extensions.joinToString()}, which Filament's gltfio cannot load " +
+    "The glTF model requires ${extensions.joinToString()}, which SceneView's Android loader cannot honour " +
         "(supported: ModelLoader.SUPPORTED_GLTF_EXTENSIONS)",
 )
 
 /**
- * Reads a payload's `extensionsRequired` against what gltfio implements, without touching Filament
- * (a JVM-testable pass the suspend loads run off the main thread).
+ * Checks a payload's `extensionsRequired` against [GltfRequiredExtensions.SUPPORTED] without
+ * touching Filament (a JVM-testable pass the suspend loads run off the main thread).
  *
  * Only the JSON is looked at: a GLB's JSON chunk, or a text glTF whole. Only the root object's
  * own `extensionsRequired` counts (not one under `extras` or any other nested object), found by
@@ -42,9 +41,13 @@ class UnsupportedGltfExtensionException(
 internal object GltfRequiredExtensions {
 
     /**
-     * The extensions Filament 1.72.1's gltfio renders, plus `KHR_mesh_quantization`, which needs
-     * no parsing: it only widens the accessor types, and gltfio uploads quantized attributes as they
-     * are. gltfpack writes it next to `EXT_meshopt_compression`.
+     * The extensions SceneView's Android glTF loader can honour, including
+     * `KHR_mesh_quantization`, which only widens the accessor types. gltfio uploads quantized
+     * attributes as they are, and gltfpack writes it next to `EXT_meshopt_compression`.
+     *
+     * [GltfMaterialCompatibility] strips `KHR_materials_dispersion`, `KHR_materials_specular`
+     * and `KHR_materials_volume` to avoid native crashes, so strict loads refuse them when
+     * required.
      *
      * Not listed although cgltf parses them, because gltfio's `AssetLoader` never reads what they
      * carry: `KHR_materials_anisotropy`, `KHR_materials_iridescence`,
@@ -60,16 +63,13 @@ internal object GltfRequiredExtensions {
         "KHR_draco_mesh_compression",
         "KHR_lights_punctual",
         "KHR_materials_clearcoat",
-        "KHR_materials_dispersion",
         "KHR_materials_emissive_strength",
         "KHR_materials_ior",
         "KHR_materials_pbrSpecularGlossiness",
         "KHR_materials_sheen",
-        "KHR_materials_specular",
         "KHR_materials_transmission",
         "KHR_materials_unlit",
         "KHR_materials_variants",
-        "KHR_materials_volume",
         "KHR_mesh_quantization",
         "KHR_texture_basisu",
         "KHR_texture_transform",
@@ -77,7 +77,7 @@ internal object GltfRequiredExtensions {
 
     private val KEY = "\"extensionsRequired\"".toByteArray(Charsets.US_ASCII)
 
-    /** The extensions [source] requires that gltfio cannot load, in file order. */
+    /** The extensions [source] requires that SceneView's Android loader cannot honour, in file order. */
     fun unsupported(source: Buffer): List<String> {
         val bytes = (source as? ByteBuffer)?.duplicate()?.order(ByteOrder.LITTLE_ENDIAN) ?: return emptyList()
         val (from, length) = GltfBufferUris.jsonRange(bytes) ?: return emptyList()
@@ -85,7 +85,7 @@ internal object GltfRequiredExtensions {
         return required.filter { it !in SUPPORTED }.distinct()
     }
 
-    /** Throws [UnsupportedGltfExtensionException] when [source] requires what gltfio cannot load. */
+    /** Throws [UnsupportedGltfExtensionException] when [source] requires an unsupported extension. */
     fun check(source: Buffer) {
         val unsupported = unsupported(source)
         if (unsupported.isNotEmpty()) throw UnsupportedGltfExtensionException(unsupported)

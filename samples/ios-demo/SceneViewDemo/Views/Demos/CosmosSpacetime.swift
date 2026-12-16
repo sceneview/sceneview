@@ -474,15 +474,6 @@ enum CosmosSpacetime {
         return (gridCore * core + gridHalo * halo) * legible
     }
 
-    /// The light a sphere of `radius` at `center` lets through to `p` (iOS penumbra:
-    /// smoothstep(0.4ρ, 2ρ) across the ray's miss distance).
-    static func sphereShadow(_ p: SIMD3<Double>, center: SIMD3<Double>, radius: Double) -> Double {
-        let oc = center - p
-        let along = max(simd_dot(oc, light), 0)
-        let miss = simd_length(oc - along * light)
-        return smoothstep(0.4 * radius, 2 * radius, miss)
-    }
-
     /// The sheet's shade at (x, z) without shadows: wrapped key light, horizon, occlusion.
     /// `visibility` overrides the horizon (1: the shade the per-vertex fill writes, before the
     /// horizon overlay hides the light per fragment).

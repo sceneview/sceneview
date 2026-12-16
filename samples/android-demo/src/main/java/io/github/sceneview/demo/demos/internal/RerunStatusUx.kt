@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.DemoStrings
 import java.util.Locale
 
 /*
@@ -10,14 +12,10 @@ import java.util.Locale
  */
 
 /** What streaming to a computer does, under the sheet's "Advanced" heading. */
-const val RERUN_INTRO: String =
-    "Sends what the camera sees to Rerun on your computer, so you can scrub through it frame by frame."
+val RERUN_INTRO: Int = R.string.rerun_stream_intro
 
 /** Atop the sheet, on every screen of the demo: what it records, and where that stays. */
-const val RERUN_REPLAY_INTRO: String =
-    "\"Start scanning\" keeps the camera's path, its photos, the surfaces and the points, then " +
-        "shows the space in 3D. \"See an example\" plays a real room scanned the same way. " +
-        "Your scans stay on this phone until you share or delete them."
+val RERUN_REPLAY_INTRO: Int = R.string.rerun_scan_intro
 
 /** The status line over the camera: a dot, a [title] and a quieter [detail] line. */
 data class RerunStatusUx(
@@ -28,6 +26,7 @@ data class RerunStatusUx(
 )
 
 fun rerunStatusUx(
+    strings: DemoStrings,
     isConnected: Boolean,
     eventsSent: Long,
     eventsPerSecond: Float,
@@ -35,19 +34,18 @@ fun rerunStatusUx(
 ): RerunStatusUx =
     if (isConnected) {
         val rate = eventsPerSecond.takeIf { it.isFinite() && it > 0f }?.let {
-            " · ${String.format(locale, "%.0f", it)} per second"
+            strings.get(R.string.ui_1_s_per_second , String.format(locale, "%.0f", it))
         }.orEmpty()
         RerunStatusUx(
-            title = "Streaming to your computer",
-            detail = "${String.format(locale, "%,d", eventsSent)} " +
-                (if (eventsSent == 1L) "event" else "events") + " sent$rate",
+            title = strings.get(R.string.ui_streaming_to_your_computer),
+            detail = strings.get(if (eventsSent == 1L) R.string.ui_one_event_sent else R.string.ui_many_events_sent, String.format(locale, "%,d", eventsSent), rate),
             live = true,
         )
     } else {
         // Without a computer the screen is a room scanner: it says what Record does.
         RerunStatusUx(
-            title = ScanCopy.IDLE_TITLE,
-            detail = ScanCopy.IDLE_DETAIL,
+            title = ScanCopy(strings).IDLE_TITLE,
+            detail = ScanCopy(strings).IDLE_DETAIL,
             live = false,
         )
     }

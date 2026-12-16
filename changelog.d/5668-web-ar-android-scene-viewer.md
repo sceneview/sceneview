@@ -1,0 +1,2 @@
+<!-- category: Docs -->
+- **Docs: Google's Scene Viewer closes on open on Android since late October 2026.** A new page, [Why doesn't “View in your space” open AR on Android?](https://sceneview.dev/docs/web-ar-android/), lists what fails (Shopify's built-in AR button, Scene Viewer links, the Scene Viewer intent from an app, checked on a Pixel 4a on December 10, 2026) and what still works (WebXR in Chrome, Quick Look on iPhone), with fixes for web pages and apps. The AR product viewer and furniture recipes no longer present the Scene Viewer intent as a working option.

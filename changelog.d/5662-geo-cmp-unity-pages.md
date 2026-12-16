@@ -1,0 +1,2 @@
+<!-- category: Docs -->
+- **Answer-first pages for Compose Multiplatform 3D and for Unity versus native AR product viewers ([#5662](https://github.com/sceneview/sceneview/pull/5662)).** The Compose Multiplatform guide now answers which engine to use, says plainly what iOS gets, and compares Kool, KorGE, Korender and Filament. A new recipe compares Scene Viewer, SceneView, Unity + AR Foundation and raw ARCore for a simple AR product viewer. The code of both pages compiles in the doc-snippet check.
