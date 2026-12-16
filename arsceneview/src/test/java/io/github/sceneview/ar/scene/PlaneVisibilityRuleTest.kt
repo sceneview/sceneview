@@ -99,5 +99,9 @@ class PlaneVisibilityRuleTest {
         val source = File("src/main/java/io/github/sceneview/ar/PlacementScene.kt").readText()
         assertTrue(source.contains("LocalPlacementGuideVisible provides showPlaneRenderer"))
         assertTrue(source.contains("planeRenderer = guideEnabled,"))
+
+        val scene = File("src/main/java/io/github/sceneview/ar/ARSceneView.kt").readText()
+        val key = scene.substringAfter("val depthRequest = planeDepthConfigurationKey(").substringBefore(")")
+        assertEquals("depthMode, planeDepthOcclusion, planesVisible, sessionConfiguration != null,", key.trim())
     }
 }
