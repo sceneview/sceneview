@@ -140,7 +140,7 @@ import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import io.github.sceneview.demo.ui.viewer.CatalogueShelf
 import io.github.sceneview.demo.ui.viewer.AnimationBar
 import io.github.sceneview.demo.ui.viewer.humanizeAnimationClipName
-import io.github.sceneview.demo.ui.home.PublishHomeViewerSheet
+import io.github.sceneview.demo.ui.home.LocalHomeChromeState
 import io.github.sceneview.demo.ui.home.homeAnimateCaption
 import io.github.sceneview.demo.ui.viewer.EnvironmentSheet
 import io.github.sceneview.demo.ui.viewer.ModelPickerSheet
@@ -1175,7 +1175,6 @@ private fun SingleModelSection(
         animationBarOpen, animationNames,
         sheetVisible = modelSheetOpen || environmentSheetOpen || unitSheetSuggestion != null,
     )
-    if (homeState != null) PublishHomeViewerSheet(panels.sheetVisible)
     // Register before DemoScaffold so its full-screen and settings handlers keep priority.
     // Home owns its root navigation. Only the standalone viewer steps back through model picks.
     val modelSwapped = openedFile == null && selectedModel != BUNDLED_VIEWER_MODELS.first()
@@ -1375,9 +1374,9 @@ private fun SingleModelSection(
             inlineLabel = homeState != null),
         chromeToggleOnTap = homeState == null,
         qaCleanHomeFrame = homeState != null && DemoSettings.qaCleanHomeFrame,
-        // The Lighting sheet is opaque (`surfaceContainer`) with no dimming scrim; on Home, Settings
-        // is also opaque so the bottom navigation bar (`3D | AR | About`) cannot bleed behind it.
-        dockHidden = environmentSheetOpen,
+        // Home's dock follows the same sheet motion as the rail and tabs. Back still belongs
+        // to the panel until dismissal, including while its controls are fading back in.
+        dockHidden = LocalHomeChromeState.current?.viewerSheetOpen ?: environmentSheetOpen,
         opaqueSheet = homeState != null,
         themedStage = true,
     ) {

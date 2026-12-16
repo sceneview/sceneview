@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.ui.home.homeViewerSheetModifier
 import io.github.sceneview.demo.ui.home.outlineSubtle
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.snapshot.ModelSnapshot
@@ -168,9 +169,11 @@ fun ModelPickerSheet(
     // Rows rather than a LazyVerticalGrid: a lazy grid inside a sheet needs a bounded height, and
     // the `heightIn(max = …)` cap it had cut the last row's captions (QA round 3). The whole sheet
     // scrolls on short screens instead of a grid scrolling inside it.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     DemoModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        modifier = homeViewerSheetModifier(sheetState),
+        sheetState = sheetState,
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(topStart = SceneViewTokens.Radius.xl, topEnd = SceneViewTokens.Radius.xl),
     ) {

@@ -33,6 +33,7 @@ import io.github.sceneview.demo.settledSheetCover
 import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.common.DemoSheetDefaults
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.ui.home.homeViewerSheetModifier
 import io.github.sceneview.sample.ui.LabeledSlider
 
 data class ViewerEnvironment(val assetPath: String, @androidx.annotation.StringRes val displayName: Int) { val assetName get() = assetPath.substringAfterLast('/').substringBeforeLast('.') }
@@ -64,7 +65,8 @@ data class ViewerEnvironment(val assetPath: String, @androidx.annotation.StringR
     DemoModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        modifier = Modifier.onSizeChanged { measured = with(density) { it.height.toDp() } },
+        modifier = homeViewerSheetModifier(sheetState)
+            .onSizeChanged { measured = with(density) { it.height.toDp() } },
         // Opaque surface container with no dimming scrim (#3827 + demo-wave-1 D-02): keeps the
         // live 3D model bright above the sheet while occluding the bottom NavigationBar behind
         // Reset lighting.
