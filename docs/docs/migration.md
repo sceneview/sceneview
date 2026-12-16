@@ -49,15 +49,15 @@ your app's `dependencies` block.
 **Building SceneView from source** is separate from all of the above: it uses the toolchain pinned
 in `gradle/libs.versions.toml` and `compileSdk` 37.
 
-### AR camera colours and custom colour grading ([#5435](https://github.com/sceneview/sceneview/pull/5435))
+### AR camera colors and custom color grading ([#5435](https://github.com/sceneview/sceneview/pull/5435))
 
 `createARView` now uses Filmic tone mapping with Filament's luminance scaling, paired with its exact
 inverse in the camera, video, view-texture, semantics-overlay and splat materials. Shadows darken the
-camera image without an orange halo, and bright saturated models keep more of their colour.
+camera image without an orange halo, and bright saturated models keep more of their color.
 
 - If you do not set a `ColorGrading` on your AR view, nothing to do.
 - If you set a custom Filmic `ColorGrading`, add `.luminanceScaling(true)` to its builder. Without it,
-  camera colours shift: a camera pixel `#2196F2` displays as RGB 0/151/217.
+  camera colors shift: a camera pixel `#2196F2` displays as RGB 0/151/217.
 
 ### `ModelNode.stopAnimation()` is a member ([#5663](https://github.com/sceneview/sceneview/pull/5663))
 
