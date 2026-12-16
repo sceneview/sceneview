@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import androidx.annotation.MainThread
 import com.google.android.filament.Camera
 import com.google.android.filament.Engine
 import com.google.android.filament.EntityManager
@@ -31,6 +32,8 @@ import io.github.sceneview.loaders.ModelLoader
 import io.github.sceneview.managers.safeDestroy
 import io.github.sceneview.material.materialRegistry
 import io.github.sceneview.model.Model
+import io.github.sceneview.node.RenderableNode
+import io.github.sceneview.utils.readBuffer
 import java.util.Collections
 import java.util.WeakHashMap
 
@@ -337,6 +340,26 @@ fun AssetLoader.safeDestroyModel(model: Model) {
     }
 }
 
+// Standalone nodes have no Context or MaterialLoader. Load the merged APK asset once per
+// engine on the main thread. Filament's built-in grey lacks the DPCF moments variant (#5822).
+private val fallbackMaterials = WeakHashMap<Engine, Material>()
+
+// FMaterial::terminate frees its default instance before checking for surviving instances.
+// A separate instance per node would abort teardown if a node outlived its engine.
+@MainThread
+@JvmSynthetic
+internal fun Engine.fallbackMaterialInstance(): MaterialInstance =
+    fallbackMaterials.getOrPut(this) {
+        val path = "/assets/materials/opaque_unlit_colored.filamat"
+        val payload = checkNotNull(RenderableNode::class.java.getResourceAsStream(path)) {
+            "Missing mesh material $path"
+        }.readBuffer()
+        Material.Builder().payload(payload, payload.remaining()).build(this).also { material ->
+            material.defaultInstance.setParameter("color", 0.8f, 0.8f, 0.8f, 1f)
+            materialRegistry.register(material.defaultInstance, material)
+        }
+    }.defaultInstance
+
 fun Engine.safeDestroy() = runCatching {
     if (!isValid) return@runCatching
     // Run cleanup that needs a live engine (e.g. gltfio/IBL contexts) first (#3885). Pending
@@ -349,6 +372,9 @@ fun Engine.safeDestroy() = runCatching {
     // textures/streams can no longer be destroyed individually (sceneview/sceneview#874).
     // The Engine reclaims everything below anyway, so the grace period no longer applies.
     runCatching { EngineDestroyQueue.of(this).drainAll() }
+    // Forget the handle before reuse. Engine.destroy() releases renderables first, then
+    // the shared material and its default instance, even when a node is still alive.
+    fallbackMaterials.remove(this)?.let { materialRegistry.forget(it.defaultInstance) }
     destroy()
     Log.d("Sceneview", "Engine destroyed")
 }
@@ -541,6 +567,9 @@ fun Engine.safeDestroySkybox(skybox: Skybox) = runCatching {
 
 fun Engine.safeDestroyMaterial(material: Material) = runCatching { destroyMaterial(material) }
 fun Engine.safeDestroyMaterialInstance(materialInstance: MaterialInstance) = runCatching {
+    // A caller can pass a fallback read back from another node with destroyMaterialsOnDispose.
+    val fallback = fallbackMaterials[this]?.defaultInstance
+    if (fallback != null && fallback.nativeObject == materialInstance.nativeObject) return@runCatching
     // Forgotten first: Filament may reuse the freed address for an instance SceneView never
     // recorded, which `materialOrNull` would then map to this instance's Material.
     materialRegistry.forget(materialInstance)

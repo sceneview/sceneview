@@ -47,7 +47,8 @@ class MaterialFallbackRenderTest {
 
             // DPCF draws receivers in the moments pass (#5822). Submit a real frame
             // without requiring GPU readback, so this also runs on the CI emulator.
-            assertTrue(harness.renderer.beginFrame(harness.swapChain, System.nanoTime()))
+            // As in capturePixels(), ignore the suggestion to skip this frame.
+            harness.renderer.beginFrame(harness.swapChain, System.nanoTime())
             harness.renderer.render(harness.view)
             harness.renderer.endFrame()
             harness.engine.flushAndWait()

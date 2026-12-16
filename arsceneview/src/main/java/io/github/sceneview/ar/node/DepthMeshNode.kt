@@ -4,7 +4,6 @@ import androidx.annotation.MainThread
 import com.google.android.filament.Box
 import com.google.android.filament.Engine
 import com.google.android.filament.IndexBuffer
-import com.google.android.filament.Material
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
 import com.google.android.filament.RenderableManager.PrimitiveType
@@ -23,9 +22,7 @@ import io.github.sceneview.ar.arcore.transform
 import io.github.sceneview.math.Transform
 import io.github.sceneview.node.MeshNode
 import io.github.sceneview.safeDestroyIndexBuffer
-import io.github.sceneview.safeDestroyMaterial
 import io.github.sceneview.safeDestroyVertexBuffer
-import io.github.sceneview.utils.readBuffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.max
@@ -74,8 +71,8 @@ import kotlin.math.max
  * @param edgeThresholdMeters   Maximum Z-distance between two neighbouring depth samples before the
  *                              spanning triangle is culled. Default
  *                              [DEFAULT_DEPTH_EDGE_THRESHOLD_METERS] = 10 cm.
- * @param materialInstance      Optional caller-owned material. Defaults to an opaque unlit grey
- *                              surface. Supply a transparent shadow receiver to show only shadows.
+ * @param materialInstance      Optional caller-owned material. Defaults to [MeshNode]'s shared opaque
+ *                              unlit grey. Supply a transparent shadow receiver to show only shadows.
  * @param builder               Hook into the underlying [RenderableManager.Builder] for cast/receive
  *                              shadow flags, layer mask, etc.
  * @param onMeshRebuilt         Invoked, on the AR frame thread, every time the mesh is rebuilt.
@@ -83,15 +80,14 @@ import kotlin.math.max
  *                              and triangle indices in **camera space**. Use this to feed a physics
  *                              collider (#1713), a debug overlay, or any other downstream consumer.
  */
-open class DepthMeshNode private constructor(
+open class DepthMeshNode(
     engine: Engine,
-    var refreshIntervalMs: Long,
-    var stride: Int,
-    var edgeThresholdMeters: Float,
-    materialInstance: MaterialInstance?,
-    builder: RenderableManager.Builder.() -> Unit,
-    onMeshRebuilt: ((DepthMeshSnapshot) -> Unit)?,
-    private val fallbackMaterial: Material?,
+    var refreshIntervalMs: Long = DEFAULT_REFRESH_INTERVAL_MS,
+    var stride: Int = DEFAULT_DEPTH_MESH_STRIDE,
+    var edgeThresholdMeters: Float = DEFAULT_DEPTH_EDGE_THRESHOLD_METERS,
+    materialInstance: MaterialInstance? = null,
+    builder: RenderableManager.Builder.() -> Unit = {},
+    onMeshRebuilt: ((DepthMeshSnapshot) -> Unit)? = null,
 ) : MeshNode(
     engine = engine,
     primitiveType = PrimitiveType.TRIANGLES,
@@ -105,22 +101,9 @@ open class DepthMeshNode private constructor(
     // See [computeAabb] which clamps the initial zero-positions case to the same value.
     boundingBox = Box(0f, 0f, 0f, DEGENERATE_AABB_HALF_EXTENT_M, DEGENERATE_AABB_HALF_EXTENT_M, DEGENERATE_AABB_HALF_EXTENT_M),
     // MeshNode binds primitive 0 before build(). setGeometryAt keeps that binding on every upload.
-    materialInstance = materialInstance ?: checkNotNull(fallbackMaterial).defaultInstance,
+    materialInstance = materialInstance,
     builder = builder,
 ) {
-    constructor(
-        engine: Engine,
-        refreshIntervalMs: Long = DEFAULT_REFRESH_INTERVAL_MS,
-        stride: Int = DEFAULT_DEPTH_MESH_STRIDE,
-        edgeThresholdMeters: Float = DEFAULT_DEPTH_EDGE_THRESHOLD_METERS,
-        materialInstance: MaterialInstance? = null,
-        builder: RenderableManager.Builder.() -> Unit = {},
-        onMeshRebuilt: ((DepthMeshSnapshot) -> Unit)? = null,
-    ) : this(
-        engine, refreshIntervalMs, stride, edgeThresholdMeters, materialInstance, builder,
-        onMeshRebuilt, if (materialInstance == null) createFallbackMaterial(engine) else null,
-    )
-
     /**
      * Most recently built depth mesh, or `null` until the first successful rebuild.
      *
@@ -447,8 +430,6 @@ open class DepthMeshNode private constructor(
         // Destroy the renderable BEFORE the buffers — otherwise Filament's bookkeeping yelps
         // about a renderable still referencing a freed VertexBuffer (#1123 same pattern).
         super.destroy()
-        // Destroying the material also frees its default instance. Caller instances stay borrowed.
-        fallbackMaterial?.let { engine.safeDestroyMaterial(it) }
         engine.safeDestroyVertexBuffer(ownedVertexBuffer)
         engine.safeDestroyIndexBuffer(ownedIndexBuffer)
     }
@@ -476,19 +457,6 @@ open class DepthMeshNode private constructor(
          * even before [update] has run with valid camera tracking + depth data — see #1783.
          */
         internal const val DEGENERATE_AABB_HALF_EXTENT_M: Float = 1e-3f
-
-        // DPCF includes shadow receivers in the depth-moments pass. Filament's built-in material
-        // filters out that variant (#5820). Match its grey with our position-only unlit shader.
-        private fun createFallbackMaterial(engine: Engine): Material {
-            // The standalone node has no Context or MaterialLoader. Read the merged APK asset.
-            val path = "/assets/materials/opaque_unlit_colored.filamat"
-            val payload = checkNotNull(DepthMeshNode::class.java.getResourceAsStream(path)) {
-                "Missing depth mesh material $path"
-            }.readBuffer()
-            return Material.Builder().payload(payload, payload.remaining()).build(engine).apply {
-                defaultInstance.setParameter("color", 0.8f, 0.8f, 0.8f, 1f)
-            }
-        }
 
         private fun createInitialVertexBuffer(engine: Engine): VertexBuffer =
             VertexBuffer.Builder()

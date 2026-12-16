@@ -39,7 +39,8 @@ open class GeometryNode(
     materialInstances: List<MaterialInstance?>,
     primitivesOffsets: List<IntRange> = geometry.primitivesOffsets,
     /**
-     * If `true`, [destroy] also destroys every non-null entry of [materialInstances].
+     * If `true`, [destroy] also destroys the supplied instances in [materialInstances],
+     * except the shared engine fallback.
      *
      * See [RenderableNode]'s `destroyMaterialsOnDispose` KDoc for usage guidance. Default
      * `false` for backward compatibility (#1123).

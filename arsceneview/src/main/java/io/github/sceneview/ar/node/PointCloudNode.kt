@@ -41,11 +41,9 @@ import java.nio.ByteOrder
  *
  * ### Point size
  *
- * Filament renders [PrimitiveType.POINTS] at a fixed 1-pixel size with the default unlit
- * material. Variable per-point size needs a custom material that writes `gl_PointSize`; it is a
- * deliberate non-goal here to avoid shipping an extra `.filamat` blob. Color is fully
- * configurable through [materialInstance] (a `MaterialLoader.createUnlitColorInstance(...)` is the
- * typical choice).
+ * [MeshNode]'s shared opaque unlit grey draws [PrimitiveType.POINTS] as one-pixel dots.
+ * Pass a [materialInstance] from `MaterialLoader.createUnlitColorInstance(...)` to change the
+ * colour. Variable point sizes require a custom material that writes `gl_PointSize`.
  *
  * ### Refresh rate
  *
@@ -66,8 +64,7 @@ import java.nio.ByteOrder
  *                             byte-for-byte behavior. A positive value rate-limits the rebuild
  *                             (and its per-frame allocation) the same way [DepthMeshNode] does; the
  *                             effective rate is still capped by ARCore's frame delivery (~30 Hz).
- * @param materialInstance     Optional [MaterialInstance] applied to the cloud. Defaults to opaque
- *                             unlit grey. Supply an unlit colour for lighting-independent dots.
+ * @param materialInstance     Optional caller-owned material applied to the cloud.
  * @param builder              Hook into the underlying [RenderableManager.Builder] for layer
  *                             mask, priority, etc.
  * @param onPointCloudUpdated  Invoked, on the AR frame thread, every time the cloud is rebuilt.
