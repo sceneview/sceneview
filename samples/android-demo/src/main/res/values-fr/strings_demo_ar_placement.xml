@@ -28,10 +28,10 @@
     <string name="ar_place_scan_again">Réessayez</string>
     <string name="ar_place_camera_error_title">La caméra n\'a pas pu démarrer.</string>
     <string name="ar_place_try_again">Réessayez</string>
-    <string name="ar_place_handoff_scanning">Déplacez votre téléphone lentement · Pointez-le vers le sol</string>
-    <string name="ar_place_handoff_no_floor_title">Toujours à la recherche de la parole</string>
+    <string name="ar_place_handoff_scanning">Déplacez lentement votre téléphone · Visez le sol</string>
+    <string name="ar_place_handoff_no_floor_title">Sol toujours introuvable</string>
     <string name="ar_place_handoff_no_floor_detail">Visez une zone de sol avec une certaine texture et continuez à vous déplacer lentement.</string>
-    <string name="ar_place_handoff_keep_scanning">Continuer à numériser</string>
+    <string name="ar_place_handoff_keep_scanning">Continuer la recherche</string>
     <string name="ar_place_handoff_view_in_3d">Voir en 3D</string>
     <string name="ar_scale_preview_size">Taille d\'aperçu · %1$d%%</string>
     <string name="ar_scale_actual_size_percent">Taille réelle · %1$d%%</string>
