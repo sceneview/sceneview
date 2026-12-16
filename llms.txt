@@ -489,7 +489,7 @@ fun RealSizeStlViewer() {
 ```
 
 For AR, load the same instance before calling `AutoPlacementScene` and pass it to
-`AutoPlacementModel(placement, state, instance)`. The model keeps its authored metres by default.
+`AutoPlacementModel(placement, state, instance)`. The model keeps its authored dimensions in meters by default.
 See the [automatic placement recipe](#automatic-placement-recommended).
 
 **Unsupported on Android:** STEP, FBX and USDZ (and unknown inputs) are refused before Filament

@@ -427,6 +427,7 @@ function parseDescription(description: string): {
   scaleToUnits: number | undefined;
 } {
   const lower = description.toLowerCase();
+  const isAR = AR_KEYWORDS.some((k) => lower.includes(k));
   const objects: { mapping: ObjectMapping; count: number }[] = [];
   const requestedScale =
     lower.match(/\bscaletounits\s*=\s*(\d*\.?\d+)f?\b(?!\.\d)/) ??
@@ -436,6 +437,8 @@ function parseDescription(description: string): {
   // Parse quantity + object patterns
   for (const mapping of OBJECT_MAPPINGS) {
     for (const keyword of mapping.keywords) {
+      // In AR these words describe the placement surface. "plane" also aliases "airplane".
+      if (isAR && (mapping.geometryType === "plane" || keyword === "plane")) continue;
       // Match "two chairs", "3 tables", "a chair", "chairs"
       const countPatterns = [
         new RegExp(`(\\d+)\\s+${keyword}s?`, "i"),
@@ -485,7 +488,7 @@ function parseDescription(description: string): {
 
   return {
     objects: unique,
-    isAR: AR_KEYWORDS.some((k) => lower.includes(k)),
+    isAR,
     isIndoor: INDOOR_KEYWORDS.some((k) => lower.includes(k)),
     isOutdoor: OUTDOOR_KEYWORDS.some((k) => lower.includes(k)),
     needsSky: OUTDOOR_KEYWORDS.some((k) => lower.includes(k)) || lower.includes("sky"),

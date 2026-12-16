@@ -36,7 +36,7 @@ so new SDK calls get reviewed before release.
 ## Coverage and limits
 
 The size check warns above 40 KiB and fails above 44 KiB. The snapshot
-prioritizes the scene DSLs, automatic and tap placement, resource loading,
+prioritizes the scene DSLs, automatic placement, resource loading,
 materials, gestures and anchor creation. The remaining space goes to core node constructors,
 aliases, enums and state types. The scanner preserves parameter and default
 tokens, compacts whitespace, removes comments and elides long lambda defaults.
@@ -56,3 +56,5 @@ add the qualified owner and method name to `extraCalls` in `dump.mjs` and
 include the enclosing class in the generator. The test checks the exclusion
 list in both directions against `HEAD`, including duplicate arities.
 Deprecated and restricted entries are accounted for directly from annotations.
+Even warning-level deprecations are omitted. Older tags still include
+`PlacementScene` when their source predates the deprecation.

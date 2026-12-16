@@ -118,7 +118,7 @@ release, set `android:required="true"`. See [Android XR project setup](https://d
 | Goal | What to share |
 |---|---|
 | Show a freestanding model in XR and inspect it on a phone | Share the GLB and the selected asset path. Each renderer loads its own model. |
-| Place the same model on a table with a phone | Call `ModelContent(asset)` inside `AnchorNode` in [`PlacementScene`](recipes/tap-to-place-ar-compose.md). Use `arsceneview`, which includes the 3D module. |
+| Place the same model on a table with a phone | Use [`AutoPlacementScene` with `AutoPlacementModel`](migration.md#from-placementscene-to-autoplacementscene) from `arsceneview`, which includes the 3D module. For legacy tap-to-place with [`PlacementScene`](recipes/tap-to-place-ar-compose.md), call `ModelContent(asset)` inside `AnchorNode`. |
 | Preview a model at a tracked palm position | The [bridge recipe](recipes/android-mobile-jetpack-xr-bridge.md) maps a hand position from an app-owned Jetpack XR session into a SceneView viewport. The app supplies the coordinate mapping. |
 
 ### What has been tested?

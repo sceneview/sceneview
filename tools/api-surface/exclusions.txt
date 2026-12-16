@@ -31,7 +31,6 @@ ar.PlaneDiscoveryGuideKt.PlaneDiscoveryGuideOverlay/11
 ar.PlaneDiscoveryGuideKt.PlaneDiscoveryHelpCard/2
 ar.PlaneDiscoveryGuideKt.rememberPlaneDiscoveryGuideState/1
 ar.PlaneDiscoveryHandHintKt.PlaneDiscoveryHandHint/3
-ar.WallPlacementKt.WallPlacementScene/12
 
 # Geospatial geometry and anchors, depth meshes and point clouds give way to automatic placement.
 ar.ARSceneScope.StreetscapeGeometryNode/8

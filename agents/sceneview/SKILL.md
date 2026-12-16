@@ -123,7 +123,7 @@ fun RealSizeStlViewer() {
 ```
 
 For AR, load the same asset before calling `AutoPlacementScene` and show it with
-`AutoPlacementModel`. Authored metres are the default. Follow the [placement recipe](references/recipes.md#place-a-model-in-ar).
+`AutoPlacementModel`. The model keeps its authored dimensions in meters by default. Follow the [placement recipe](references/recipes.md#place-a-model-in-ar).
 
 **Unsupported on Android:** STEP, FBX and USDZ (and unknown inputs) are refused before Filament
 parses them, with `io.github.sceneview.core.model.UnsupportedModelFormat(extension)`: thrown by

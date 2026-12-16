@@ -83,9 +83,29 @@ describe("generateScene", () => {
     expect(result.code).toContain("PlaneNode(");
   });
 
+  it("keeps explicitly requested floors in 3D scenes", () => {
+    const { elements } = generateScene("a 3D scene with two floors");
+    expect(elements.filter((element) => element.nodeType === "PlaneNode")).toHaveLength(2);
+  });
+
   it("does not add ground plane for AR scenes", () => {
     const result = generateScene("AR with a chair");
     expect(result.code).not.toContain("PlaneNode(");
+  });
+
+  it.each(["floor", "ground", "plane"])("uses the real %s for AR placement", (surface) => {
+    const result = generateScene(`AR with a chair on the ${surface}`);
+    expect(result.code).toContain("AutoPlacementModel(placement, placementState, instance)");
+    expect(result.code).not.toContain("PlaneNode(");
+    expect(result.elements.map((element) => element.nodeType)).toEqual(["ModelNode"]);
+  });
+
+  it("keeps explicit objects when placing a group on an AR plane", () => {
+    const { code } = generateScene("AR with an airplane and a cube on the ground");
+    expect(code).toContain("AutoPlacementNode(placement, placementState)");
+    expect(code).toContain("models/airplane.glb");
+    expect(code).toContain("CubeNode(");
+    expect(code).not.toContain("PlaneNode(");
   });
 
   it("handles environment for 3D scenes", () => {
