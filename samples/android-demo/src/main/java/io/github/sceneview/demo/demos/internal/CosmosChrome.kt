@@ -77,6 +77,14 @@ internal object CosmosChrome {
         }
     }
 
+    /** Only the voyage fades through black. A manual pick can show the new scene immediately. */
+    @StringRes
+    fun pillText(
+        @StringRes caption: Int?,
+        @StringRes lastCaption: Int?,
+        voyagePlaying: Boolean,
+    ): Int? = caption ?: lastCaption.takeIf { voyagePlaying }
+
     /**
      * The scene switch's test tag for [stop]: `cosmos_scene_galaxy` … `cosmos_scene_flow`, and
      * `cosmos_spacetime` for the Star scene's second view.
