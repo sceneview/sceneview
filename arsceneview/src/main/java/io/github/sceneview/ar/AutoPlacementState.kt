@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.sceneview.haptic.ARHapticEvent
 import io.github.sceneview.math.Size
 
 import kotlin.math.abs
@@ -83,35 +84,46 @@ internal enum class PlacementSource { SURFACE, ESTIMATED }
 internal enum class PlacementAttempt { UNAVAILABLE, FAILED, SETTLED, APPROXIMATE }
 
 /** One user request, served on a tracked frame and retried with progressively longer waits. */
-internal class RecenterRequest(private val surface: PlacementSurface) {
+internal class RecenterRequest(
+    private val surface: PlacementSurface,
+    private val onFailure: () -> Unit,
+) {
     private var cameraTracking = false
-    private var pending = false
-    private val retry = AnchorRetryPolicy(AnchorRetryPolicy.RELOCATION_ATTEMPTS)
+    private var expiresAt: Long? = null
+    // Attempts at 0, 100, 300, 700 and 1500 ms fit within the request lifetime.
+    private val retry = AnchorRetryPolicy(limit = 5)
 
     fun onCameraTracking(tracking: Boolean) {
         cameraTracking = tracking
         if (!tracking) cancel()
     }
 
-    fun request(): Boolean {
+    fun request(now: Long): Boolean {
         if (surface == PlacementSurface.WALL || !cameraTracking) return false
-        pending = true
+        retry.reset()
+        expiresAt = now + 2_000L
         return true
     }
 
     fun onFrame(now: Long, ready: Boolean, relocate: () -> Boolean) {
-        if (!pending || !ready || !retry.isDue(now)) return
+        val deadline = expiresAt ?: return
+        if (now >= deadline) return fail()
+        if (!ready || !retry.isDue(now)) return
         if (relocate()) {
             cancel()
         } else {
             retry.failed(now)
-            if (retry.isExhausted) cancel()
+            if (retry.isExhausted) fail()
         }
     }
 
+    private fun fail() {
+        cancel()
+        onFailure()
+    }
+
     fun cancel() {
-        pending = false
-        retry.reset()
+        expiresAt = null
     }
 }
 
@@ -127,7 +139,10 @@ class AutoPlacementState {
     var isEstimated: Boolean by mutableStateOf(false)
         private set
 
-    /** A placement exists and its surface or instant-placement point has been resolved. */
+    /**
+     * The placement has a surface, a refined point or a stable estimate. After five seconds
+     * without refinement the object stays at its estimated height and [isEstimated] remains true.
+     */
     var isSettled: Boolean by mutableStateOf(false)
         private set
 
@@ -273,7 +288,7 @@ class AutoPlacementState {
     var allowsOffPolygonFloorDrag: Boolean by mutableStateOf(false)
 
     /** Gesture-driven haptic events (snap, limit, invalid move); set by [ARHapticFeedback]. */
-    internal var gestureHapticSink: ((io.github.sceneview.haptic.ARHapticEvent) -> Unit)? = null
+    internal var gestureHapticSink: ((ARHapticEvent) -> Unit)? = null
     private val canManipulate: Boolean
         get() = isSelected && (phase == PlacementPhase.PLACED || phase == PlacementPhase.ADJUSTING)
 
@@ -284,7 +299,8 @@ class AutoPlacementState {
     /**
      * Requests a new spot in front of the camera on a tracked floor or, if necessary, on the
      * estimated floor. Returns `true` when queued for a frame. Returns `false` for a wall, without
-     * a placement, or while tracking is unavailable.
+     * a placement, or while tracking is unavailable. A queued move expires after two seconds.
+     * If it expires or runs out of retries, [ARHapticFeedback] signals [ARHapticEvent.InvalidMove].
      */
     fun recenter(): Boolean = hasPlacement &&
         (phase == PlacementPhase.PLACED || phase == PlacementPhase.ADJUSTING) &&
@@ -704,7 +720,10 @@ class AutoPlacementState {
         val retry = if (source == PlacementSource.SURFACE) surfaceRetry else estimatedRetry
         if (!retry.isDue(now)) return search(now)
         return when (commit(source)) {
-            PlacementAttempt.UNAVAILABLE -> search(now)
+            PlacementAttempt.UNAVAILABLE -> {
+                if (source == PlacementSource.ESTIMATED) estimatedRetry.unavailable(now)
+                search(now)
+            }
             PlacementAttempt.FAILED -> {
                 retry.failed(now)
                 search(now)

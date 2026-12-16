@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -52,11 +53,11 @@ class ARPlacementDemoTest {
     }
 
     @Test
-    fun recenter_requiresTracking_andKeepsThePlacement() {
+    fun recenter_respectsEnabledState_andKeepsResetAvailable() {
         show(modelHandoff = false)
         composeRule.onNodeWithText("Recenter").assertDoesNotExist()
         composeRule.runOnIdle { hasPlacement = true }
-        composeRule.onNodeWithText("Recenter").assertIsNotEnabled()
+        composeRule.onNodeWithContentDescription("Recenter the model in front of you").assertIsNotEnabled()
         composeRule.runOnIdle { canRecenter = true }
         composeRule.onNodeWithText("Recenter").assertIsDisplayed().assertIsEnabled().performClick()
         composeRule.runOnIdle { assertEquals(1, recenterRequests) }
