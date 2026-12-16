@@ -19,9 +19,11 @@
  * ------------
  * Parses the ```kotlin fenced blocks of each source, classifies every block:
  *
- *   - `compile`  — emitted as its own .kt file. Recipes share a package per
- *                  page so later steps can use earlier declarations. Other
- *                  blocks get isolated packages. Fragments that are not top-level
+ *   - `compile`  — emitted as its own .kt file. All blocks on a recipe page
+ *                  share one package so later steps can use earlier declarations.
+ *                  Keep top-level names unique across the page. Declaring the
+ *                  same class or function signature twice breaks compilation.
+ *                  Other blocks get isolated packages. Fragments that are not top-level
  *                  declarations are wrapped in a `@Composable private fun`
  *                  whose body runs inside `with(arSceneScope)` — node
  *                  composables (ModelNode, HitResultNode, …) are
