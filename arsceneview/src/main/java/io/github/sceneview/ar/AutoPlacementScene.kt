@@ -83,7 +83,8 @@ class AutoPlacementResult internal constructor(
 
     private var isAnchorReleased = false
     private val resolutionRetry = AnchorRetryPolicy()
-    private var refinementStartedAt: Long? = null
+    private var lastRefinementFrame: Long? = null
+    private var refinementMillis = 0L
     private var nextPlaneProbeAt = 0L
     internal var unresolved = false
     internal var pendingPoint: InstantPlacementPoint? = null
@@ -119,7 +120,8 @@ class AutoPlacementResult internal constructor(
         unresolved = next.unresolved
         pendingPoint = next.pendingPoint
         resolutionRetry.reset()
-        refinementStartedAt = null
+        lastRefinementFrame = null
+        refinementMillis = 0L
         nextPlaneProbeAt = 0L
         instantPlacement = next.instantPlacement
         state.onPlacementAnchor(next.source, settled = !unresolved)
@@ -135,6 +137,11 @@ class AutoPlacementResult internal constructor(
         }
     }
 
+    /** Keep time already spent searching, but never charge the gap across a pause. */
+    internal fun pauseRefinement() {
+        lastRefinementFrame = null
+    }
+
     /** Resolve once, even without an AutoPlacementModel. A failed allocation keeps the estimate. */
     internal fun resolveEstimate(
         session: Session,
@@ -142,30 +149,41 @@ class AutoPlacementResult internal constructor(
         now: Long,
         planeUnder: (Pose) -> AutoPlacementCandidate?,
     ) {
-        if (!unresolved || isAnchorReleased || state.isAdjusting || anchorNode?.interruptedMove == true ||
+        if (!unresolved || isAnchorReleased) return
+        if (state.isAdjusting || anchorNode?.interruptedMove == true ||
             anchor.trackingState != TrackingState.TRACKING
-        ) return
-        val started = refinementStartedAt ?: now.also { refinementStartedAt = it }
-        if (now - started >= PlacementFeel.ESTIMATE_SETTLE_TIMEOUT_MS) {
-            // A world drag drops the old point. Even without a new plane the held anchor is valid.
+        ) return pauseRefinement()
+        lastRefinementFrame?.let { previous ->
+            // Frames can also stop arriving without a session pause callback.
+            val delta = now - previous
+            if (delta in 1..PlacementFeel.MAX_REFINEMENT_FRAME_GAP_MS) refinementMillis += delta
+        }
+        lastRefinementFrame = now
+        val deadline = refinementMillis >= PlacementFeel.ESTIMATE_SETTLE_TIMEOUT_MS
+        if (!deadline && !resolutionRetry.isDue(now)) return
+        val refined = pendingPoint?.takeIf { it.trackingState == TrackingState.TRACKING && isSettledOn(it) }
+        if (!deadline && refined == null && now < nextPlaneProbeAt) return
+        val held = anchor.pose
+        var next = refined?.let {
+            AutoPlacementCandidate(null, Pose(it.pose.translation, held.rotationQuaternion), null).createAnchor(session)
+        }
+        // Give the last frame a fresh probe even during backoff or if the point's anchor failed.
+        if (refined == null || (deadline && next == null)) {
+            nextPlaneProbeAt = now + PlacementFeel.ESTIMATE_PROBE_INTERVAL_MS
+            val plane = planeUnder(held)
+            if (plane == null && !deadline) return
+            next = plane?.createAnchor(session)
+        }
+        if (next != null) {
+            next.instantPlacement = InstantPlacement.resolved(next.anchor, held)
+            relocateTo(next, state)
+        } else if (deadline) {
             pendingPoint = null
             unresolved = false
             state.onPlacementAnchor(PlacementSource.ESTIMATED, settled = true)
-            return
-        }
-        if (!resolutionRetry.isDue(now)) return
-        val refined = pendingPoint?.takeIf { it.trackingState == TrackingState.TRACKING && isSettledOn(it) }
-        if (refined == null && now < nextPlaneProbeAt) return
-        val held = anchor.pose
-        val target = if (refined != null) {
-            AutoPlacementCandidate(null, Pose(refined.pose.translation, held.rotationQuaternion), null)
         } else {
-            nextPlaneProbeAt = now + PlacementFeel.ESTIMATE_PROBE_INTERVAL_MS
-            planeUnder(held) ?: return
+            resolutionRetry.failed(now)
         }
-        val next = target.createAnchor(session) ?: return resolutionRetry.failed(now)
-        next.instantPlacement = InstantPlacement.resolved(next.anchor, held)
-        relocateTo(next, state)
     }
 
     /**
@@ -193,6 +211,8 @@ class AutoPlacementCandidate internal constructor(
      * it stood on. This exception applies only to moves after placement.
      */
     internal val offPolygonFloor: Boolean = false,
+    /** A center-ray miss can use the floor height before a polygon reaches this position. */
+    private val probeForPlane: Boolean = false,
 ) {
     internal constructor(plane: Plane, pose: Pose) : this(plane, pose, plane.wallKindOrNull())
 
@@ -227,7 +247,7 @@ class AutoPlacementCandidate internal constructor(
             if (anchor.trackingState != TrackingState.TRACKING) return null
             val result = AutoPlacementResult(anchor, support, pose, kind)
             result.pendingPoint = point?.takeUnless { isSettledOn(it) }
-            result.unresolved = result.pendingPoint != null
+            result.unresolved = probeForPlane || result.pendingPoint != null
             keepAnchor = true
             return result
         } finally {
@@ -513,7 +533,7 @@ internal fun floorCandidate(
         ?: return@arSessionGuarded null
     if (recenterMode != null && trackedFloor != null) {
         // We already know the height. An instant point could pull the object onto furniture.
-        return@arSessionGuarded AutoPlacementCandidate(null, facingPose(point, eye), null)
+        return@arSessionGuarded AutoPlacementCandidate(null, facingPose(point, eye), null, probeForPlane = true)
     }
     val reach = ViewportProjection.distance(point.x, point.y, point.z, eye.x, eye.y, eye.z)
         .coerceIn(PlacementFeel.MIN_INSTANT_DISTANCE_M, MAX_DRAG_DISTANCE_M)
@@ -550,7 +570,8 @@ fun rememberAutoPlacementState(): AutoPlacementState = remember { AutoPlacementS
  * Places once on the first usable detected plane after [assetReady]. After
  * [AutoPlacementState.estimatedFallbackMillis] of tracked search (600 ms by default), a surface
  * flow can place on the estimated floor. The model eases onto a detected plane or a refined
- * world anchor. If neither is available after five seconds, it keeps the estimated height.
+ * world anchor. After five seconds of active refinement it keeps the estimated height if
+ * neither is available. Gestures, interrupted moves and tracking or session pauses stop the clock.
  * [InstantPlacementPoint] refinement does not require the Depth API. Gestures
  * and Recenter leave both the instant placement mode and the depth mode unchanged.
  * A wall flow waits for a wall. The detected surfaces show while the object looks for one and
@@ -738,6 +759,7 @@ fun AutoPlacementScene(
                 },
                 onSessionPaused = { paused ->
                     recenter.onCameraTracking(false)
+                    placement?.pauseRefinement()
                     state.restartTrackedSearch()
                     onSessionPaused?.invoke(paused)
                 },
@@ -757,6 +779,7 @@ fun AutoPlacementScene(
                 onSessionUpdated = { session, frame ->
                     val tracking = frame.camera.trackingState == TrackingState.TRACKING
                     recenter.onCameraTracking(tracking)
+                    if (!tracking) placement?.pauseRefinement()
                     val tracked = session.getAllTrackables(Plane::class.java)
                         .filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null }
                     if (tracked != planes) planes = tracked
@@ -778,7 +801,9 @@ fun AutoPlacementScene(
                     val effect = state.onFrame(
                         FrameInput(now, tracking, candidate != null, anchorState?.let { it == TrackingState.TRACKING }),
                         anchorPaused = anchorState == TrackingState.PAUSED,
-                        estimatedAvailable = searching && surface == PlacementSurface.SURFACE,
+                        estimatedAvailable = searching && surface == PlacementSurface.SURFACE &&
+                            candidate == null && state.estimatedFallbackMillis != null &&
+                            session.config.instantPlacementMode != Config.InstantPlacementMode.DISABLED,
                         commit = { source ->
                             val target = when (source) {
                                 PlacementSource.SURFACE -> candidate
@@ -794,7 +819,7 @@ fun AutoPlacementScene(
                         val previous = placement?.takeUnless { it.isWall } ?: return@onFrame false
                         val next = floorCandidate(
                             frame, tracked, viewport, recenterMode = session.config.instantPlacementMode,
-                            resolvedHeight = if (state.isSettled) previous.anchor.pose.ty() else null,
+                            resolvedHeight = previous.planeOrNull?.let { previous.anchor.pose.ty() },
                         )?.createAnchor(session) ?: return@onFrame false
                         previous.relocateTo(next, state)
                         true

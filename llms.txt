@@ -2051,17 +2051,24 @@ Pass the same `scene` as `SceneView(scene = …)` and drive `cameraPosition` fro
 
 `AutoPlacementScene` places one object per request. With camera tracking active, it checks
 the center ray, then visible plane centers inside their polygons, at 0.25–3 m. The default
-`SURFACE` flow looks for upward-facing horizontal planes. If none is usable after 600 ms
-of tracked search, it tries an estimated floor. Set `state.estimatedFallbackMillis = null`
-to wait for a detected surface. The `WALL` flow waits for a wall.
+`SURFACE` flow looks for upward-facing horizontal planes. With instant placement enabled,
+it tries an estimated floor after 600 ms of tracked search without a usable plane.
+Set `state.estimatedFallbackMillis = null` to wait for a detected surface. The `WALL`
+flow waits for a wall.
 
 A world anchor holds the estimate when you pan away. The model eases onto a detected
-plane under the object or a refined world anchor. In the latter case, both
-`state.isEstimated` and `state.isSettled` are true. Use `result.planeOrNull` even for
-`SURFACE`. Read `result.anchor` at the point of use because refinement, dragging and
-Recenter can replace it. Call `state.recenter()` to queue a move in front of the camera
-on a tracked or estimated floor. It returns `false` for walls, when the camera loses
-tracking, or when there is no placement.
+plane under the object or a refined world anchor. If neither is available after five
+seconds of active refinement, the object stays at its guessed height. Gestures, interrupted
+moves, tracking loss and session pauses do not count. Both a refined world anchor and a
+timed-out estimate have `state.isEstimated == true` and `state.isSettled == true`.
+Only `result.planeOrNull != null` confirms a measured plane. Read `result.anchor` at
+the point of use because refinement, dragging and Recenter can replace it.
+
+Call `state.recenter()` to queue a move in front of the camera on a tracked or estimated
+floor. It returns `false` for walls, without camera tracking or without a placement.
+Losing camera tracking cancels a queued move. If the request expires after two seconds
+or exhausts its retries, the object stays put and `ARHapticFeedback` signals
+`ARHapticEvent.InvalidMove`.
 
 An estimated floor has no polygon and allows dragging up to 5 m away. On detected
 horizontal planes, drags stay inside polygons and within 3 m by default. If the host
