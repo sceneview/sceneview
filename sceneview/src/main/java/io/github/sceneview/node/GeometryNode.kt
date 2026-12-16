@@ -5,7 +5,7 @@ import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.geometry
-import io.github.sceneview.geometries.mergedForPrimitiveCount
+import io.github.sceneview.geometries.mergedForSinglePrimitive
 import io.github.sceneview.managers.materials
 
 /**
@@ -101,7 +101,7 @@ open class GeometryNode(
         setGeometry(
             geometry,
             if (mergePrimitives) {
-                geometry.primitivesOffsets.mergedForPrimitiveCount(1)
+                geometry.primitivesOffsets.mergedForSinglePrimitive()
             } else {
                 geometry.primitivesOffsets
             },

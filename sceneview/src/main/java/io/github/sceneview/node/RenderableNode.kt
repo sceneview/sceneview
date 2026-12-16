@@ -11,7 +11,7 @@ import io.github.sceneview.components.RenderableComponent
 import io.github.sceneview.components.RenderableInstance
 import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.setGeometry
-import io.github.sceneview.geometries.mergedForPrimitiveCount
+import io.github.sceneview.geometries.mergedForSinglePrimitive
 import io.github.sceneview.geometries.geometry
 import io.github.sceneview.safeDestroyGeometry
 import io.github.sceneview.math.toVector3Box
@@ -68,7 +68,7 @@ open class RenderableNode(
     ) {
         // From the offsets, not from `primitivesIndices`: while a rebuild waits for the previous
         // upload the indices are already the new ones, and the buffers still the old ones.
-        require((merged && offsets == geometry.primitivesOffsets.mergedForPrimitiveCount(1)) ||
+        require((merged && offsets == geometry.primitivesOffsets.mergedForSinglePrimitive()) ||
             (!merged && offsets == geometry.primitivesOffsets)) {
             "Dynamic geometry requires natural primitive offsets or one range covering all indices"
         }
@@ -94,7 +94,7 @@ open class RenderableNode(
     private fun applyBoundGeometry() {
         val geometry = boundGeometry ?: return
         val offsets = if (mergeGeometryPrimitives) {
-            geometry.primitivesOffsets.mergedForPrimitiveCount(1)
+            geometry.primitivesOffsets.mergedForSinglePrimitive()
         } else geometry.primitivesOffsets
         geometryConsumer.validate(geometry.primitivesOffsets.size)
         if (primitiveCount != offsets.size) rebuildGeometryRenderable(geometry, offsets)
