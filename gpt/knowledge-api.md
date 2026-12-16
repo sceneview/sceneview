@@ -439,7 +439,9 @@ fun ARSceneView(
     playbackDataset: File? = null,                 // Replay an MP4 recorded via ARRecorder. See "AR Recording & Playback".
     playbackDatasetUri: android.net.Uri? = null,   // Scoped-storage replay (content:// or file://) — mutually exclusive with playbackDataset (#1845).
     sessionCameraConfig: ((Session) -> CameraConfig)? = ::highestResolutionCameraConfig,  // Picks the highest-res 30fps BACK config so ARRecorder records at full resolution (#1065). Pass null for ARCore's stock default, ::frontCameraConfig for Augmented Faces, or `cameraConfigFilter { ... }` for a DSL-built selector (#1733).
-    flashMode: Config.FlashMode = Config.FlashMode.OFF,  // ARCore v1.45+ Flash Mode — OFF/TORCH. Reactive; unsupported devices/front-camera silently downgrade to OFF (#1732).
+    flashMode: Config.FlashMode = Config.FlashMode.OFF,  // SceneView passes OFF/TORCH changes directly to ARCore (#1732).
+    // Before offering TORCH, check CameraCharacteristics.FLASH_INFO_AVAILABLE for session.cameraConfig.cameraId.
+    // ARCore's setFlashMode has no effect on devices without flash hardware.
     // Typed Config.*Mode DSL params (#1766) — applied BEFORE sessionConfiguration so the callback still wins. All reactive.
     planeFindingMode: Config.PlaneFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
     depthMode: Config.DepthMode = Config.DepthMode.DISABLED,                                   // Support-gated; auto-downgrades to DISABLED.
@@ -554,12 +556,10 @@ fun MyARScreen() {
         // the AR session config.
         depthMode = Config.DepthMode.AUTOMATIC,
         instantPlacementMode = Config.InstantPlacementMode.LOCAL_Y_UP,
-        // ENVIRONMENTAL_HDR is the v4.3.0+ default LightEstimationMode — front-camera sessions
-        // are clamped to DISABLED inside ARSession.configure regardless, and a device without
-        // HDR steps down to AMBIENT_INTENSITY, then DISABLED, instead of failing the session.
-        // Opt out: config.lightEstimationMode = DISABLED in sessionConfiguration. The sessionConfiguration
-        // callback remains the escape hatch for any Config property without a typed param.
-        // sessionConfiguration = { session, config -> /* raw access here if needed */ },
+        // Rear camera: SceneView passes the selected light estimation mode to ARCore unchanged
+        // (default ENVIRONMENTAL_HDR since v4.3.0). To opt out, uncomment the callback below.
+        // Front camera: ARSession.configure always disables light estimation after the callback.
+        // sessionConfiguration = { _, config -> config.lightEstimationMode = Config.LightEstimationMode.DISABLED },
         onSessionCreated = { session -> /* ARCore session ready */ },
         onSessionResumed = { session -> /* session resumed */ },
         onSessionFailed = { exception -> /* ARCore init error — show fallback UI */ },
@@ -1860,6 +1860,10 @@ val guidance = rememberArGuidanceState(
 )
 // Then, in the Box that holds the ARSceneView: ARCoachingOverlay(guidance)
 ```
+
+The `sceneview_*` strings in `arsceneview` include French translations. Host apps can exclude
+French by listing only the languages they support in `localeFilters`. They can also override
+these strings in their own `res/values-fr/`.
 
 The stateless overload, for previews and screenshot tests, is
 `ARCoachingOverlay(cue, surface, modifier, hint, scanLingering, contentPadding)`. The placed
@@ -4388,7 +4392,6 @@ the exact value once when the gesture ends. To localize what it says, override t
 resources `sceneview_editing_rotation_description` ("Rotation %1$s degrees", `%1$s` a signed
 whole number such as "+15") and `sceneview_editing_scale_description` ("Scale %1$d percent")
 in your app's `res/values-<lang>/strings.xml`.
-`arsceneview` includes French translations. Host apps can exclude French with `localeFilters` or override `sceneview_*` keys in their own `res/values-fr/`.
 
 To build custom feedback instead, read `rememberNodeEditingFeedback(node)` directly —
 it is snapshot state, so a composable reading it recomposes live during the gesture:
