@@ -4,6 +4,7 @@ import io.github.sceneview.demo.demos.BURST_PERIOD_SECONDS
 import io.github.sceneview.demo.demos.CosmosClock
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -11,6 +12,17 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 class CosmosMeshesTest {
+
+    @Test
+    fun `the sheet waits for the opening frame and first galaxy layer unless Star is selected`() {
+        for (scene in listOf(CosmosScene.Galaxy, CosmosScene.Burst, CosmosScene.Flow)) {
+            assertFalse(CosmosMeshes.shouldBuildSheet(scene, openingRendered = false, galaxyLayerReady = false))
+            assertFalse(CosmosMeshes.shouldBuildSheet(scene, openingRendered = false, galaxyLayerReady = true))
+            assertFalse(CosmosMeshes.shouldBuildSheet(scene, openingRendered = true, galaxyLayerReady = false))
+            assertTrue(CosmosMeshes.shouldBuildSheet(scene, openingRendered = true, galaxyLayerReady = true))
+        }
+        assertTrue(CosmosMeshes.shouldBuildSheet(CosmosScene.Star, openingRendered = false, galaxyLayerReady = false))
+    }
 
     @Test
     fun `direct Gravity picks keep the 900 ms scene fade during the entry flight`() {

@@ -262,6 +262,13 @@ private fun smoothstep(edge0: Float, edge1: Float, x: Float): Float {
  */
 internal object CosmosMeshes {
 
+    /**
+     * Both Star views start the build immediately because a direct Gravity launch needs the
+     * sheet before the cover can lift. Other scenes give the first galaxy layer priority.
+     */
+    fun shouldBuildSheet(scene: CosmosScene, openingRendered: Boolean, galaxyLayerReady: Boolean): Boolean =
+        scene == CosmosScene.Star || (openingRendered && galaxyLayerReady)
+
     /** Radius of the galaxy disc in model units; the camera frames it. */
     const val GALAXY_RADIUS = 1f
 
