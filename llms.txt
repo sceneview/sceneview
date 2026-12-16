@@ -180,7 +180,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 - [AR product viewer: Unity or native?](https://sceneview.dev/docs/recipes/ar-product-viewer-unity-or-native/): SceneView `AutoPlacementScene` in Compose, the Scene Viewer intent (closes on open since late October 2026), and when Unity + AR Foundation or raw ARCore fits better
 - [“View in your space” does not open AR on Android](https://sceneview.dev/docs/web-ar-android/): Google's Scene Viewer closes on open since late October 2026 (model-viewer issue 5210), including Shopify's built-in AR button; WebXR in Chrome still works; `ar-modes="webxr quick-look"` and in-app placement as fixes
 - [3D in Compose Multiplatform](https://sceneview.dev/docs/compose-multiplatform/): `SceneViewer` in `commonMain`, Filament on Android and desktop (Alpha), what iOS gets, and Kool, KorGE, Korender or Filament compared
-- [A 3D model on Android XR with Compose](https://sceneview.dev/docs/android-xr/): Jetpack XR SceneCore `GltfModelEntity` for the headset, SceneView for the phone, and what is not validated yet
+- [Display a 3D model in an Android XR spatial app with Compose](https://sceneview.dev/docs/android-xr/): use Jetpack XR’s experimental `SpatialGltfModel` in a `Subspace` on the headset and SceneView `ModelNode` for the same GLB on a phone. SceneView has no native `Subspace` renderer. Hosting its viewport in a `SpatialPanel` remains unvalidated.
 - [Which 3D & AR library](https://sceneview.dev/docs/3d-ar-library/): the dependency and a minimal working example per platform — Compose, Views, Compose Multiplatform, SwiftUI, web
 - [Sceneform replacement](https://sceneview.dev/docs/sceneform-replacement/): moving from Sceneform, class by class, and from SceneView 2.x code
 - [Migration guide](https://sceneview.dev/docs/migration/): every breaking change between SceneView versions
@@ -2105,6 +2105,10 @@ val guidance = rememberArGuidanceState(
 )
 // Then, in the Box that holds the ARSceneView: ARCoachingOverlay(guidance)
 ```
+
+The `sceneview_*` strings in `arsceneview` include French translations. Host apps can exclude
+French by listing only the languages they support in `localeFilters`. They can also override
+these strings in their own `res/values-fr/`.
 
 The stateless overload, for previews and screenshot tests, is
 `ARCoachingOverlay(cue, surface, modifier, hint, scanLingering, contentPadding)`. The placed
@@ -4404,60 +4408,40 @@ See #1731.
 
 ## Jetpack XR Extensions (preview, Android XR only)
 
-SceneView ships an opt-in layer for **ARCore for Jetpack XR** (`androidx.xr.arcore`) — the runtime that powers hand tracking and face tracking on Android XR headsets and glasses. It is **separate** from mobile ARCore (`com.google.ar.core`) and only meaningful on devices that expose the Jetpack XR Perception runtime.
+The `arsceneview` module provides opt-in `XrHandNode` and `XrFaceNode` helpers for data from **ARCore for Jetpack XR** (`androidx.xr.arcore`). The app supplies the Jetpack XR session and handles permissions and tracking loss. Mobile `ARSceneView` uses a separate ARCore session (`com.google.ar.core`).
 
-**Status: preview.** Tracking issue [#1738](https://github.com/sceneview/sceneview/issues/1738). The upstream `androidx.xr.arcore` is at `1.0.0-beta02` (pre-stable) and may still change. SceneView wraps it as an additive, opt-in surface — phone-only apps pay nothing for it. Integration approach: `arsceneview/docs/JETPACK-XR-INTEGRATION.md`.
+**Preview.** The [mobile and Jetpack XR bridge](https://sceneview.dev/docs/recipes/android-mobile-jetpack-xr-bridge/) reuses a `SceneScope` function for phone 3D, phone AR and an experimental Filament preview at a mapped palm position. The preview has not been tested on a headset. See [#1738](https://github.com/sceneview/sceneview/issues/1738).
 
-**Scope this release:** Slice 1 — dependency declared (`libs.versions.toml` → `jetpackXrArCore = "1.0.0-beta02"`, alias `androidx-xr-arcore`), `XrFeatures` runtime availability check, design + slicing recorded. Slice 2 ([#1902](https://github.com/sceneview/sceneview/issues/1902)) — `XrHandNode` hand-tracking node + `ar-hand-tracking` demo. Slice 3 ([#1903](https://github.com/sceneview/sceneview/issues/1903)) — `XrFaceNode` face-tracking node + `ar-xr-face` demo.
-
-**Opt-in dependency** (consumers add this themselves; `arsceneview/` declares it `compileOnly`):
+`arsceneview` declares the tracking dependency as `compileOnly`. Add it in the XR app module or variant that uses these helpers, matching `jetpackXrArCore` in `gradle/libs.versions.toml`:
 
 ```kotlin
-// app/build.gradle.kts — only if you target Android XR
 dependencies {
-    implementation(libs.androidx.xr.arcore)   // androidx.xr.arcore:arcore:1.0.0-beta02
+    implementation("androidx.xr.arcore:arcore:1.1.0-alpha02")
 }
 ```
 
-### XrFeatures — runtime gate
-
-Before invoking any `io.github.sceneview.ar.xr.*` API, check that the Jetpack XR runtime is reachable. The check uses reflection so it is safe on a stock mobile build:
+### XrFeatures — classpath check
 
 ```kotlin
+import android.content.Context
 import io.github.sceneview.ar.xr.XrFeatures
 
-val context = LocalContext.current
-val xrAvailable = remember { XrFeatures.isAvailable(context) }
-
-SceneView(modifier = Modifier.fillMaxSize()) {
-    if (xrAvailable) {
-        // Slice 2: XrHandNode(hand = …, handedness = …) { … }
-        // Slice 3: XrFaceNode(face = …) { … }
-    } else {
-        // Fall back to mobile ARCore: AugmentedFaceNode, AugmentedImageNode, etc.
-    }
-}
+fun hasXrRuntimeClasses(context: Context): Boolean = XrFeatures.isAvailable(context)
 ```
 
-**What `XrFeatures.isAvailable(context)` returns:**
+This checks whether the process can load `androidx.xr.runtime.Session`. A phone app bundling Compose for XR can also return `true`. Check device capabilities separately and use the tracking helpers only with the ARCore for Jetpack XR dependency and a valid session.
 
-- `true` when the consumer has declared `androidx.xr.arcore:arcore` (or any artifact pulling `androidx.xr.runtime`) on the runtime classpath — i.e. the consumer has explicitly opted into the XR path.
-- `false` on a default `arsceneview/` consumer (no XR dep on classpath).
+### XrHandNode — hand tracking
 
-Classpath presence is the foundation gate; the device-capability check (XR headset vs phone) is layered on top by Slices 2 / 3 via the upstream `androidx.xr.runtime.Session.create(context)` outcome (a suspend call returning a `SessionCreateResult`; `SessionCreateUnsupportedDevice` on a phone).
-
-Mobile ARCore tracking (`AugmentedFaceNode`, `AugmentedImageNode`, `AnchorNode`, etc.) keeps working unchanged on phones — the Jetpack XR layer is strictly additive.
-
-### XrHandNode — hand tracking (Slice 2)
-
-`XrHandNode` mirrors a hand tracked by ARCore for Jetpack XR (`androidx.xr.arcore.Hand`) as a SceneView scene-graph node — the Jetpack XR sibling of `AugmentedFaceNode`. It exposes one child node per skeleton joint (~26 joints: wrist, palm, and 4–5 joints per finger); attach a `SphereNode` per joint and a `LineNode` per bone to render a hand skeleton, or anchor a model to a single joint.
+`XrHandNode` reads joint positions from an `androidx.xr.arcore.Hand` and updates one child node per `XrHandJoint`. The composable's content attaches to the hand root. For a particular joint, use `jointNode(joint)` on the imperative node or map the position as in the bridge recipe.
 
 **Preview API.** Every `XrHandNode` symbol carries `@XrPreviewApi` (a `@RequiresOptIn` marker) because `androidx.xr.arcore` is pre-stable — opt in with `@OptIn(XrPreviewApi::class)`.
 
 Declarative form (a `@Composable SceneScope` extension — usable inside `SceneView { }` / `ARSceneView { }`):
 
 ```kotlin
-import io.github.sceneview.ar.xr.XrFeatures
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
 import io.github.sceneview.ar.xr.XrHandNode
 import io.github.sceneview.ar.xr.XrHandedness
 import io.github.sceneview.ar.xr.XrPreviewApi
@@ -4467,37 +4451,33 @@ import androidx.xr.arcore.Hand
 @Composable
 fun HandSkeleton(session: androidx.xr.runtime.Session) {
     SceneView {
-        // Mirror the live right hand; one joint child node per HandJointType.
         XrHandNode(hand = Hand.right(session), handedness = XrHandedness.RIGHT) {
-            // `this` is a NodeScope rooted at the hand node — declare per-joint
-            // geometry. Each joint's transform follows the tracked pose.
-            SphereNode(radius = 0.008f)
+            // Content here attaches to the hand root.
         }
     }
 }
 ```
 
-The composable refreshes the skeleton in a `SideEffect` (per recomposition) — recompose once per XR frame and the hand follows for free. For an update cadence decoupled from recomposition, use the imperative node directly: collect `Hand.state` on the main dispatcher and call `handNode.update(...)`.
+The composable calls `update()` in a `SideEffect` when it recomposes. The host must drive updates. For frame updates independent of recomposition, collect `Hand.state` on the main dispatcher and call `handNode.update()` on the imperative node.
 
 **Threading:** `XrHandNode.update()` writes only Filament `Node` transforms (no JNI resource creation) but, like every node mutation, MUST run on the main thread. Drive it from a Compose effect on `Dispatchers.Main`.
 
 **Pure joint math** (`XrHandSkeleton`) is JVM-testable and runtime-free: `XrHandSkeleton.BONES` (the bone topology), `boneLength`, `boneMidpoint`, `lerp`, `totalBoneLength`, `trackedJointCount`. The `XrHandJoint` / `XrHandedness` enums and `XrHandSkeleton` carry no `androidx.xr.arcore` dependency, so they are safe to use on a phone-only build.
 
-Sample: the Hands mode of the `ar-xr` demo ("Android XR (preview)", listed on Android XR devices; the retired `ar-hand-tracking` deep link opens it) renders a static reference hand skeleton on phones (no public Android XR emulator yet) and points the developer at `XrHandNode` for the live integration on an Android XR headset.
+The Hands mode of the `ar-xr` demo draws a static reference hand skeleton. It does not exercise live tracking.
 
-### XrFaceNode — face tracking (Slice 3)
+### XrFaceNode — face tracking
 
-`XrFaceNode` mirrors a face tracked by ARCore for Jetpack XR (`androidx.xr.arcore.Face`) as a SceneView scene-graph node — the Jetpack XR sibling of `AugmentedFaceNode`. The headset's user-facing cameras track the face, unlike the phone-only `AugmentedFaceNode` which is restricted to the front (selfie) camera. The two coexist: phones keep using `AugmentedFaceNode`, Android XR devices get `XrFaceNode`.
-
-It exposes one child node per named anchor region (`XrFaceRegion`: `CENTER`, `NOSE_TIP`, `FOREHEAD_LEFT`, `FOREHEAD_RIGHT`) whose transform follows the live pose — anchor glasses to `NOSE_TIP`, a hat above the forehead — plus the decoded dense mesh (`XrFaceMeshData`: vertex / normal / index buffers) so a consumer can upload its own `MeshNode` skin overlay. `XrFaceNode` creates no Filament mesh resource itself; building geometry stays a deliberate, main-thread step the consumer owns.
+`XrFaceNode` reads region positions from an `androidx.xr.arcore.Face`. It exposes one child node per named anchor region (`XrFaceRegion`: `CENTER`, `NOSE_TIP`, `FOREHEAD_LEFT`, `FOREHEAD_RIGHT`) whose transform follows the live pose: anchor glasses to `NOSE_TIP`, a hat above the forehead. Use `regionNode(region)` on the imperative node to access a specific child. Mesh data is optional: `XrFaceMeshData` carries the decoded dense mesh as flat arrays: `vertices` (`FloatArray`, XYZ), `normals` (`FloatArray?`, `null` when the frame has none) and `indices` (`IntArray`, triangles). The app creates its own renderable geometry on the main thread.
 
 **Preview API.** Every `XrFaceNode` symbol carries `@XrPreviewApi` (a `@RequiresOptIn` marker) because `androidx.xr.arcore` is pre-stable — opt in with `@OptIn(XrPreviewApi::class)`.
 
 Declarative form (a `@Composable SceneScope` extension — usable inside `SceneView { }` / `ARSceneView { }`):
 
 ```kotlin
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
 import io.github.sceneview.ar.xr.XrFaceNode
-import io.github.sceneview.ar.xr.XrFeatures
 import io.github.sceneview.ar.xr.XrPreviewApi
 import androidx.xr.arcore.Face
 
@@ -4505,19 +4485,18 @@ import androidx.xr.arcore.Face
 @Composable
 fun FaceOverlay(session: androidx.xr.runtime.Session) {
     SceneView {
-        // Mirror the live tracked face; one child node per XrFaceRegion.
         XrFaceNode(face = Face.getUserFace(session)) {
-            // `this` is a NodeScope rooted at the face node — declare per-region geometry.
+            // Content here attaches to the face root.
         }
     }
 }
 ```
 
-The composable refreshes the face in a `SideEffect` (per recomposition) — recompose once per XR frame and the face follows for free. For an update cadence decoupled from recomposition, use the imperative node directly: collect `Face.state` on the main dispatcher and call `faceNode.update(...)`.
+The composable calls `update()` in a `SideEffect` when it recomposes. The host must drive updates. For frame updates independent of recomposition, collect `Face.state` on the main dispatcher and call `faceNode.update()` on the imperative node.
 
 **Threading:** `XrFaceNode.update()` writes only Filament `Node` transforms and decodes the mesh into plain arrays (no JNI resource creation) but, like every node mutation, MUST run on the main thread.
 
-**Pure mesh math** (`XrFaceMesh`) is JVM-testable and runtime-free: `XrFaceMesh.isValid` (buffer-layout sanity check), `vertexAt`, `centroid`, `extent`, `regionDistance`, `lerp`, `trackedRegionCount`. The `XrFaceRegion` enum, `XrFaceMeshData` and `XrFaceMesh` carry no `androidx.xr.arcore` dependency, so they are safe on a phone-only build. Sample: the Face mode of the `ar-xr` demo (the retired `ar-xr-face` deep link opens it) renders a static reference face mesh on phones (no public Android XR emulator yet) and points the developer at `XrFaceNode` for the live integration.
+**Pure mesh math** (`XrFaceMesh`) is JVM-testable and runtime-free: `XrFaceMesh.isValid` (buffer-layout sanity check), `vertexAt`, `centroid`, `extent`, `regionDistance`, `lerp`, `trackedRegionCount`. The `XrFaceRegion` enum, `XrFaceMeshData` and `XrFaceMesh` carry no `androidx.xr.arcore` dependency, so they are safe on a phone-only build. The Face mode of the `ar-xr` demo draws a static reference face mesh. It does not exercise live tracking.
 
 **Cross-platform parity:** hand tracking on visionOS is covered by `HandTrackingProvider` in `SceneViewSwift`, face mesh by `ARFaceTrackingConfiguration`; web covers WebXR `hand-tracking` under issue #1778. Updates to `docs/docs/cheatsheet-ios.md` mirror this section ([#1904](https://github.com/sceneview/sceneview/issues/1904)).
 
@@ -8417,9 +8396,11 @@ iOS-only divergences (RealityKit, not bugs — do not generate code that relies 
 Android behavior here):
 - `onFrame` is **never invoked on iOS**. `SceneViewSwift` publishes no per-frame
   callback, and nothing is simulated in its place, so a frame counter never advances.
-- iOS reads **`.usdz` / `.reality` only** — RealityKit does not read glTF or GLB, which
-  is what Android and desktop read. There is no format all platforms accept: ship both
-  and pick per platform, or convert with `tools/convert-usdz.sh`.
+- Since 4.65.0, SceneViewSwift imports glTF 2.0 (`.glb` and `.gltf`) in the registered
+  iOS host. Android, desktop and iOS can share a self-contained GLB that does
+  not require Draco or meshopt compression. For JSON glTF bytes, set
+  `modelBytesFileExtension = "gltf"` on the Swift host configuration. RealityKit
+  loads USD and `.reality`.
 - A tap that **misses** the model produces no `onTap` call at all on iOS, where Android
   calls back with `null`.
 - `ModelHit.position` is the tapped entity's **bounds center** on iOS, not a true
@@ -10666,16 +10647,16 @@ Key behaviors:
 - Supports `.usdz` / `.usda` / `.usdc` / `.usd` / `.reality` through RealityKit,
   `.glb` / `.gltf` (glTF 2.0, since 4.65.0) and `.3mf` through SceneViewSwift's own
   parsers, and `.stl` / `.obj` (+ `.mtl`) / `.ply` through ModelIO. Same call for all:
-  `try await ModelNode.load("models/chair.glb")` (Draco- or meshopt-compressed files throw
-  `UnsupportedModelExtensionError`).
+  `try await ModelNode.load("models/chair.glb")`.
 - glTF: node hierarchy, metallic-roughness PBR with textures (base color, metal-rough,
   normal, occlusion, emissive), alpha modes, double-sided, `KHR_materials_unlit`,
   `KHR_texture_transform`, `KHR_materials_emissive_strength`, skins and node animations
   (exposed through `animationCount` / `playAnimation(at:)` / `playAllAnimations()`;
   with several clips, `playAllAnimations()` plays them one after the other — pick one
-  with `playAnimation(at:)`). Parsing and image decoding run off the main thread. Not supported: morph targets
-  (base shape shown), Draco and meshopt compression — a file that *requires* an
-  unsupported extension throws `UnsupportedModelExtensionError` (its `extensionName` names it).
+  with `playAnimation(at:)`). Parsing and image decoding run off the main thread.
+  The importer shows the base shape of morph targets and skips point and line primitives.
+  A file that requires Draco, meshopt or another unsupported extension throws
+  `UnsupportedModelExtensionError` (`extensionName` identifies the extension).
 - `load(_:)` calls `Entity(named:)` for USD/Reality; a bundled `.glb` / `.gltf` / `.stl` /
   `.obj` / `.ply` / `.3mf` is resolved to a URL and parsed instead.
 - `load(from:)` downloads to a temp file, loads, then cleans up.
@@ -11368,22 +11349,15 @@ Controller: `SceneViewController` — attach via `onViewCreated`, then call impe
 ```dart
 import 'package:flutter_sceneview/flutter_sceneview.dart'; // git-pin ≤ v4.24.0: package:sceneview_flutter/sceneview_flutter.dart
 
-// 3D scene — declarative initial models
-SceneView(
-  initialModels: [
-    ModelNode(modelPath: 'models/helmet.glb', x: 0, y: 0, z: -2, scale: 0.5),
-  ],
-  onTap: (nodeName) => print('tapped: $nodeName'),
-)
-
-// 3D scene — imperative controller
+// 3D scene on Android and iOS
 final controller = SceneViewController();
 SceneView(
   controller: controller,
   onViewCreated: () {
-    controller.loadModel(ModelNode(modelPath: 'models/helmet.glb'));
+    controller.loadModel(const ModelNode(modelPath: 'models/helmet.glb'));
     controller.setEnvironment('environments/studio.hdr');
   },
+  onTap: (nodeName) => print('tapped: $nodeName'),
 )
 
 // AR scene
@@ -11395,10 +11369,12 @@ ARSceneView(
 ```
 
 `ModelNode` fields: `modelPath` (required), `x/y/z` (world position), `scale`, `rotationX/Y/Z` (degrees).
-`modelPath` is **per-platform**: Android's Filament reads `.glb`/`.gltf`, iOS's RealityKit reads
-`.usdz`/`.reality` and cannot read glTF at all. A single hardcoded `'models/helmet.glb'` compiles
-on both and renders nothing on iOS — branch on the platform and ship both assets, as
-`samples/flutter-demo/lib/pages/viewer_page.dart` does.
+In **3D** (`SceneView`), call `controller.loadModel` in `onViewCreated`. The iOS bridge
+ignores `initialModels`. It forwards `loadModel` to `SceneViewerHostView`, which uses
+SceneViewSwift's glTF 2.0 importer (4.65.0+) for `.glb` and `.gltf`. Include the model
+and any external buffers and images in the iOS app bundle. For HTTP(S) URLs, use a
+self-contained file. RealityKit loads USD and `.reality`.
+
 `onTap` reports the model file's base name without extension (`models/helmet.glb` -> `helmet`) —
 never a mesh name from inside the asset; empty when the tap hit no loaded model. For `SceneView`
 (3D) it is delivered on **Android and iOS** — the iOS gap (#3045) was closed by registering the
@@ -11431,8 +11407,19 @@ AR tap-to-place (#3780) — Android and iOS, same Dart API. Tap a detected plane
 the user then drags it (one finger), twists it (two fingers, rotation about the plane normal) and
 pinches it (scale clamped to 0.25x–4x):
 ```dart
-// One line: every plane tap anchors a copy of the model.
-ARSceneView(placeOnTap: const ModelNode(modelPath: 'models/chair.glb', scale: 0.5))
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter_sceneview/flutter_sceneview.dart';
+
+// Flutter AR on iOS checks the extension before loading.
+final chair = ModelNode(
+  modelPath: defaultTargetPlatform == TargetPlatform.iOS
+      ? 'models/chair.usdz'
+      : 'models/chair.glb',
+  scale: 0.5,
+);
+
+// Every plane tap anchors a copy of the model.
+ARSceneView(placeOnTap: chair)
 
 // Explicit form: take the hit, keep the handle.
 final controller = SceneViewController();
@@ -11441,7 +11428,7 @@ ARSceneView(
   onPlaneTap: (ARHitResult hit) async {
     final PlacedModel placed = await controller.placeModel(
       hit,
-      const ModelNode(modelPath: 'models/chair.glb', scale: 0.5),
+      chair,
       // editable / draggable / rotatable / scalable — all default to true
     );
     // later: await controller.removePlacedModel(placed);
@@ -11450,10 +11437,13 @@ ARSceneView(
 ```
 In `placeModel`, `ModelNode.scale` is the model's **largest dimension in meters**; `x/y/z` and
 rotations are ignored (bottom-centered on the hit, facing the camera). `ARHitResult` has `x/y/z`,
-the quaternion `qx/qy/qz/qw` (+Y = plane normal), `planeType`, `distance`. Errors are
-`PlatformException` codes `NOT_TRACKING`, `UNSUPPORTED_FORMAT` (iOS needs USDZ/Reality),
-`LOAD_FAILED`. `clearScene()` also removes placed models. The `modelPath` rule above still applies:
-GLB/URL on Android, bundled USDZ resource name on iOS.
+the quaternion `qx/qy/qz/qw` (+Y = plane normal), `planeType`, `distance`.
+For **AR** on Android use a glTF/GLB asset or URL. On iOS use a bundle resource or HTTP(S)
+URL with a USD extension (`.usdz`, `.usd`, `.usda`, `.usdc`) or `.reality`. The AR bridge
+also accepts extensionless names. It rejects `.glb` and `.gltf` before loading. `placeModel`
+throws `PlatformException` with `UNSUPPORTED_FORMAT` for rejected extensions, while AR
+`loadModel` logs and skips them. Other placement errors include `NOT_TRACKING` (Android),
+`NOT_READY` (iOS) and `LOAD_FAILED`. `clearScene()` also removes placed models.
 
 ### React Native Bridge API
 

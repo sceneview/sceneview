@@ -11,7 +11,7 @@ the bytes, not from the file name** — a file shared into your app with no exte
 
 | Format | Extensions | Where it works | Notes |
 |---|---|---|---|
-| **glTF / GLB** | `.gltf`, `.glb` | Android · Web · Desktop · TV · Apple (iOS, macOS, visionOS) · Flutter and React Native 3D viewers on Android, and on iOS for a bundled model (and a remote GLB URL in Flutter) | Android and Web support skeletal and morph animations, PBR materials, Draco meshes, and embedded WebP textures. On Apple, `try await ModelNode.load("models/fox.glb")` uses SceneViewSwift's glTF 2.0 importer. |
+| **glTF / GLB** | `.gltf`, `.glb` | Android · Web · Desktop · TV · Apple (iOS, macOS, visionOS) · Flutter and React Native 3D viewers on Android and iOS | Android and Web support skeletal and morph animations, PBR materials, Draco meshes, and embedded WebP textures. On Apple, `try await ModelNode.load("models/fox.glb")` uses SceneViewSwift's glTF 2.0 importer. |
 | **USDZ / Reality / USD** | `.usdz`, `.reality`, `.usd`, `.usda`, `.usdc` | Apple (iOS · macOS · visionOS), Flutter / React Native on iOS | Loaded by RealityKit through `SceneViewSwift`, already in meters. |
 | **STL** | `.stl` (binary + ASCII) | Android · Apple | Android converts to GLB in memory; Apple reads it through ModelIO. No unit in the file: millimeters assumed. |
 | **OBJ** | `.obj` (+ `.mtl`) | Android · Apple | Android converts to GLB with material colors; Apple reads it through ModelIO with its sidecar `.mtl`. |
@@ -24,6 +24,11 @@ extension second, and `MeshAsset.load(contentsOf:)` opens the STL / OBJ / PLY / 
 The Apple glTF importer shows the base mesh for morph targets and skips point and line
 primitives. If a file requires Draco, meshopt, or another unsupported extension, loading
 throws `UnsupportedModelExtensionError`.
+
+On iOS, the Flutter and React Native 3D viewers load bundled glTF models. Keep any
+external buffers and images alongside the model. Flutter also accepts an HTTP(S)
+URL for a self-contained GLB or `.gltf`. In Flutter AR, use USD or `.reality` on
+iOS. The AR bridge rejects `.glb` and `.gltf` before they reach the importer.
 
 ---
 

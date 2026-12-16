@@ -92,6 +92,13 @@ internal data class CosmosStop(val scene: CosmosScene, val spacetime: Boolean = 
         current != scene || scene != CosmosScene.Star || (starReady && (!spacetime || sheetReady))
 }
 
+/**
+ * Star and Gravity need the sheet immediately. Elsewhere, let the first frame render and
+ * finish building the galaxy before the horizon bake occupies the worker threads.
+ */
+internal fun shouldBuildSheet(scene: CosmosScene, openingRendered: Boolean, galaxyLayerCount: Int): Boolean =
+    scene == CosmosScene.Star || (openingRendered && galaxyLayerCount == CosmosMeshes.GALAXY_LAYERS)
+
 /** Count only frames where the subject is legible, halfway through the scene fade. */
 private const val CAPTION_REVEAL_THRESHOLD = 0.5f
 

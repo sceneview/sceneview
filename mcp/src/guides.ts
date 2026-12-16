@@ -314,7 +314,7 @@ export const TROUBLESHOOTING_GUIDE = `# SceneView Troubleshooting Guide
 
 ### Model Not Showing in SceneView
 **Check list:**
-1. Is the model format USDZ or .reality? RealityKit does not support GLB/glTF natively.
+1. For GLB/glTF, use \`ModelNode.load\` with SceneViewSwift 4.65.0 or later. Include any external buffers and images with a bundled model. A remote model must be self-contained. RealityKit loads USDZ and .reality.
 2. Is \`ModelNode.load()\` called with \`try await\`? It's async — if you forget \`await\`, the model won't load.
 3. Are you adding \`.entity\` (not the wrapper)? \`root.addChild(model.entity)\`, not \`root.addChild(model)\`.
 4. Check the model path — it must be in the app bundle (add to Xcode project, ensure "Copy Bundle Resources" includes it).

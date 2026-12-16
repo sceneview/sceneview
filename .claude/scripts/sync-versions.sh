@@ -181,6 +181,18 @@ for module in sceneview arsceneview sceneview-core sceneview-compose; do
     fi
 done
 
+# Only rows marked "current release" follow VERSION_NAME. Historical rows stay pinned.
+FLOOR_WORKFLOW="$REPO_ROOT/.github/workflows/consumer-floor.yml"
+FLOOR_PROPS="$REPO_ROOT/tools/consumer-floor/gradle.properties"
+if [ -f "$FLOOR_WORKFLOW" ]; then
+    while read -r row version; do
+        add_check "consumer-floor.yml:$row (sv)" "$version"
+    done < <(awk '$1 == "sv:" && /# current release$/ {print NR, $2}' "$FLOOR_WORKFLOW")
+fi
+if [ -f "$FLOOR_PROPS" ]; then
+    add_check "tools/consumer-floor/gradle.properties (sv)" "$(sed -n 's/^sv=//p' "$FLOOR_PROPS")"
+fi
+
 # ─── 2. npm packages ────────────────────────────────────────────────────
 echo -e "${CYAN}--- npm Packages ---${NC}"
 # NOTE: mcp/package.json is EXCLUDED from this check entirely.
@@ -1305,6 +1317,13 @@ if [ "$FIX_MODE" = "--fix" ] && [ "$ERRORS" -gt 0 ]; then
             fi
         fi
     done
+
+    if [ -f "$FLOOR_WORKFLOW" ]; then
+        _sed_inplace "/# current release$/s/sv: [^ ]*/sv: $SOURCE_VERSION/" "$FLOOR_WORKFLOW"
+    fi
+    if [ -f "$FLOOR_PROPS" ]; then
+        _sed_inplace "s/^sv=.*/sv=$SOURCE_VERSION/" "$FLOOR_PROPS"
+    fi
 
     # Fix npm package.json files (skip mcp — it has its own version cycle)
     for pkg in sceneview-web react-native/react-native-sceneview; do

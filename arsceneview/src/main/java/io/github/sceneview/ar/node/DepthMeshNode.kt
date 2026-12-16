@@ -71,10 +71,8 @@ import kotlin.math.max
  * @param edgeThresholdMeters   Maximum Z-distance between two neighbouring depth samples before the
  *                              spanning triangle is culled. Default
  *                              [DEFAULT_DEPTH_EDGE_THRESHOLD_METERS] = 10 cm.
- * @param materialInstance      Optional [MaterialInstance] applied to the mesh. When `null`,
- *                              Filament's basic default material is used. A typical use is a
- *                              transparent shadow-receiver material (so the mesh is invisible but
- *                              still casts shadows from virtual objects).
+ * @param materialInstance      Optional caller-owned material. Defaults to [MeshNode]'s shared opaque
+ *                              unlit grey. Supply a transparent shadow receiver to show only shadows.
  * @param builder               Hook into the underlying [RenderableManager.Builder] for cast/receive
  *                              shadow flags, layer mask, etc.
  * @param onMeshRebuilt         Invoked, on the AR frame thread, every time the mesh is rebuilt.
@@ -102,6 +100,7 @@ open class DepthMeshNode(
     // visually + for culling, large enough to satisfy Filament's `halfExtent > 0` precondition.
     // See [computeAabb] which clamps the initial zero-positions case to the same value.
     boundingBox = Box(0f, 0f, 0f, DEGENERATE_AABB_HALF_EXTENT_M, DEGENERATE_AABB_HALF_EXTENT_M, DEGENERATE_AABB_HALF_EXTENT_M),
+    // MeshNode binds primitive 0 before build(). setGeometryAt keeps that binding on every upload.
     materialInstance = materialInstance,
     builder = builder,
 ) {
@@ -275,7 +274,8 @@ open class DepthMeshNode(
      * `setGeometryAt` — a use-after-free if the render thread picks up the renderable mid-update
      * (#1805).
      */
-    private fun uploadGeometry(geometry: DepthMeshGeometry) {
+    @MainThread
+    internal fun uploadGeometry(geometry: DepthMeshGeometry) {
         // Build any newly-needed buffers WITHOUT swapping the owned* fields yet (#1840). If the
         // upload below throws (engine teardown mid-frame, OOM, etc.) we still need a clean handle
         // on every buffer this method allocated so we can free them — and we still need the OLD

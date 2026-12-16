@@ -23,6 +23,13 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.79.x → 4.80.0 (Android)
+
+SceneView now declares `dev.romainguy:kotlin-math` 1.6.0, Compose BOM 2026.06.01
+and `androidx.core:core-ktx` 1.18.0. If your app relied on SceneView to supply
+kotlin-math 1.7+, Compose 1.12 or Core 1.19, declare the versions you use in
+your app's `dependencies` block. Keep `compileSdk` at 37 or higher for Filament.
+
 ## SceneView 4.69.x to 4.70.0 (Android) — camera permission recovery `SettingsWithRequest`
 
 Replace `ARCameraPermissionRecovery.RequestWithSettings` (4.69.6 and 4.69.7) with
