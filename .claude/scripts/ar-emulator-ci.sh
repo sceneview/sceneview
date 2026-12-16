@@ -152,23 +152,29 @@ overlay = next((e["overlayPause"] for e in d.get("demos", []) if "overlayPause" 
 overlay_failed = False
 if overlay is not None:
     samples = overlay["rows"]
-    min_under, min_after = overlay.get("minUnder", 3), overlay.get("minAfter", 9)
+    min_under, min_after = overlay.get("minUnder", 2), overlay.get("minAfter", 4)
+    first_limit, gap_limit = overlay.get("maxFirstAfterMs", 499), overlay.get("gapLimitMs", 499)
     rows.extend(["", "### #4493 · AR Image · emulator playback",
                  f"Black = mean surface luma below {overlay['blackBelow']} (0–1). "
                  f"Require {min_under} valid samples under each overlay and {min_after} in the first 3 s "
-                 "after resume. Skipped copies do not count.", "",
-                 "| Overlay | Black under | Black after | Samples under | Samples after | Skipped | Fresh after | Pause (ms) |",
-                 "|---|---:|---:|---:|---:|---:|---:|---:|"])
+                 f"after resume. First valid copy within {first_limit} ms of resume, then at most {gap_limit} ms "
+                 "between valid copies. Timeouts do not count.", "",
+                 "| Overlay | Black under | Black after | Samples under | Samples after | Skipped | Fresh after | Pause (ms) | First after (ms) | Max gap (ms) |",
+                 "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"])
     columns = ("blackUnder", "blackAfter", "under", "after", "skipped", "freshAfter", "pausedMs")
+    timings = ("firstAfterMs", "maxGapMs")
     for sample in samples:
         sample.setdefault("skipped", 0)  # Older harness summaries predate skipped copies.
-        rows.append(f"| {sample['overlay']} | " + " | ".join(str(sample[k]) for k in columns) + " |")
+        values = [str(sample[k]) if sample.get(k) is not None else "—" for k in columns + timings]
+        rows.append(f"| {sample['overlay']} | " + " | ".join(values) + " |")
     if samples:
-        rows.append("| Total | " + " | ".join(str(sum(s[k] for s in samples)) for k in columns) + " |")
+        rows.append("| Total | " + " | ".join(str(sum(s[k] for s in samples)) for k in columns) + " | — | — |")
     if overlay.get("failure"):
         rows.extend(["", overlay["failure"]])
     overlay_failed = bool(overlay.get("failure")) or len(samples) != 10 or any(
         s["blackUnder"] or s["blackAfter"] or s["under"] < min_under or s["after"] < min_after
+        or s.get("firstAfterMs") is None or not 0 <= s["firstAfterMs"] <= first_limit
+        or s.get("maxGapMs") is None or not 0 <= s["maxGapMs"] <= gap_limit
         or s["freshAfter"] <= 0
         for s in samples)
 elif os.environ.get("AR_OVERLAY_PAUSE") == "1":

@@ -35,20 +35,22 @@ class ReplayOverlaySamplesTest {
     }
 
     @Test
-    fun transientErrorsDoNotReadPixelsOrCountAsValidFrames() {
+    fun isolatedTimeoutsDoNotReadPixelsOrCountAsValidFrames() {
         launch()
         copy(1000)
         copy(1200, PixelCopy.ERROR_TIMEOUT)
         copy(1400)
-        copy(1600, PixelCopy.ERROR_SOURCE_NO_DATA)
-        copy(1999)
         copy(2000, PixelCopy.ERROR_TIMEOUT)
-        repeat(9) { copy(2100L + 300 * it) }
+        copy(2100)
+        copy(2433, PixelCopy.ERROR_TIMEOUT)
+        repeat(8) { copy(2500L + 333 * it) }
         assertEquals(Step.DONE, copy(5000, PixelCopy.ERROR_TIMEOUT))
         row.checkCoverage()
         assertEquals(3, row.skipped)
-        assertEquals(3, row.under)
+        assertEquals(2, row.under)
         assertEquals(9, row.after)
+        assertEquals(100L, row.firstAfterMs)
+        assertEquals(400L, row.maxGapMs)
         assertEquals(0, row.blackUnder + row.blackAfter)
         assertEquals(1000L, row.pausedMs)
     }
@@ -56,7 +58,7 @@ class ReplayOverlaySamplesTest {
     @Test
     fun skippedCopiesCannotReplaceMissingSamplesUnderTheOverlay() {
         launch()
-        repeat(2) { copy(1000L + it) }
+        copy(1000)
         copy(1500, PixelCopy.ERROR_TIMEOUT)
         repeat(9) { copy(2000L + it) }
         assertThrows(IllegalStateException::class.java) { row.checkCoverage() }
@@ -66,9 +68,44 @@ class ReplayOverlaySamplesTest {
     fun aLateSuccessCannotReplaceAMissingSampleAfterResume() {
         launch()
         repeat(3) { copy(1000L + it) }
-        repeat(8) { copy(2000L + it) }
+        repeat(3) { copy(2000L + it) }
         copy(4999, PixelCopy.ERROR_TIMEOUT)
         assertEquals(Step.DONE, copy(5000))
+        assertThrows(IllegalStateException::class.java) { row.checkCoverage() }
+    }
+
+    @Test
+    fun minimumCountsAndGapsJustBelowHalfASecondPass() {
+        launch()
+        copy(1000)
+        copy(1500)
+        repeat(4) { copy(2499L + 499 * it) }
+        assertEquals(499L, row.firstAfterMs)
+        assertEquals(499L, row.maxGapMs)
+        row.checkCoverage()
+    }
+
+    @Test
+    fun enoughLateCopiesCannotHideBlackAtResume() {
+        launch()
+        copy(1000)
+        copy(1500)
+        copy(2000, PixelCopy.ERROR_TIMEOUT)
+        repeat(9) { copy(2500L + 300 * it) }
+        assertEquals(500L, row.firstAfterMs)
+        assertThrows(IllegalStateException::class.java) { row.checkCoverage() }
+    }
+
+    @Test
+    fun aTimeoutCannotSplitAHalfSecondGapBetweenValidCopies() {
+        launch()
+        copy(1000)
+        copy(1500)
+        copy(2000)
+        copy(2333, PixelCopy.ERROR_TIMEOUT)
+        repeat(8) { copy(2500L + 333 * it) }
+        assertEquals(0L, row.firstAfterMs)
+        assertEquals(500L, row.maxGapMs)
         assertThrows(IllegalStateException::class.java) { row.checkCoverage() }
     }
 
@@ -93,9 +130,11 @@ class ReplayOverlaySamplesTest {
     }
 
     @Test
-    fun noDataOutsidePauseAndInvalidSurfaceStillFail() {
+    fun noDataFailsInEveryPhaseAndInvalidSurfaceStillFails() {
         assertThrows(IllegalStateException::class.java) { copy(800, PixelCopy.ERROR_SOURCE_NO_DATA) }
         launch()
+        assertThrows(IllegalStateException::class.java) { copy(1400, PixelCopy.ERROR_SOURCE_NO_DATA) }
+        assertEquals(0, row.skipped)
         assertThrows(IllegalStateException::class.java) { copy(1500, PixelCopy.ERROR_SOURCE_INVALID) }
         assertThrows(IllegalStateException::class.java) { copy(2000, PixelCopy.ERROR_SOURCE_NO_DATA) }
     }

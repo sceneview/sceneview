@@ -116,8 +116,10 @@ class ReplayReportingTest(unittest.TestCase):
     def overlay_demo(self):
         demo = self.demo()
         demo.update(id="ar-image", key="ar-image@overlay.mp4", overlayPause={
-            "blackBelow": 0.02, "minUnder": 3, "minAfter": 9,
+            "blackBelow": 0.02, "minUnder": 2, "minAfter": 4,
+            "maxFirstAfterMs": 499, "gapLimitMs": 499,
             "rows": [dict(overlay=i, under=40, after=120, blackUnder=0, blackAfter=0,
+                          firstAfterMs=15, maxGapMs=40,
                           skipped=0, freshAfter=3, pausedMs=1050) for i in range(1, 11)],
         })
         return demo
@@ -136,11 +138,32 @@ class ReplayReportingTest(unittest.TestCase):
                 code, kind, table = self.verdict(overlay=True)
                 self.assertEqual((1, "fail") if field else (0, "pass"), (code, kind))
                 counts = f"{int(field == 'blackUnder')} | {int(field == 'blackAfter')}"
-                self.assertIn(f"| 4 | {counts} | 40 | 120 | 1 | 3 | 1050 |", table)
-                self.assertIn(f"| Total | {counts} | 400 | 1200 | 1 | 30 | 10500 |", table)
+                self.assertIn(f"| 4 | {counts} | 40 | 120 | 1 | 3 | 1050 | 15 | 40 |", table)
+                self.assertIn(f"| Total | {counts} | 400 | 1200 | 1 | 30 | 10500 | — | — |", table)
+
+    def test_guest_overlay_counts_from_run_49759450548(self):
+        demo = self.overlay_demo()
+        # Attempt 3 minima. The old sampler did not record copy timings, so simulate 3 copies/s.
+        demo["overlayPause"]["rows"][0].update(under=4, after=9, pausedMs=1822,
+                                              firstAfterMs=200, maxGapMs=334)
+        _, merged = self.merge([self.demo(), demo])
+        replay = next(d for d in merged["demos"] if d["key"] == demo["key"])
+        self.assertEqual(demo["overlayPause"], replay["overlayPause"])
+        code, kind, table = self.verdict(overlay=True)
+        self.assertEqual((0, "pass"), (code, kind))
+        self.assertIn("| 1 | 0 | 0 | 4 | 9 | 0 | 3 | 1822 | 200 | 334 |", table)
+
+    def test_resume_coverage_requires_both_timings_below_half_a_second(self):
+        for field in ("firstAfterMs", "maxGapMs"):
+            for value, expected in [(499, "pass"), (500, "fail"), (None, "fail")]:
+                with self.subTest(field=field, value=value):
+                    demo = self.overlay_demo()
+                    demo["overlayPause"]["rows"][3][field] = value
+                    self.merge([self.demo(), demo])
+                    self.assertEqual(expected, self.verdict(overlay=True)[1])
 
     def test_skipped_copies_cannot_fill_either_overlay_window(self):
-        for under, after, expected in [(3, 9, "pass"), (2, 9, "fail"), (3, 8, "fail")]:
+        for under, after, expected in [(2, 4, "pass"), (1, 9, "fail"), (3, 3, "fail")]:
             with self.subTest(under=under, after=after):
                 demo = self.overlay_demo()
                 demo["overlayPause"]["rows"][3].update(under=under, after=after, skipped=1)

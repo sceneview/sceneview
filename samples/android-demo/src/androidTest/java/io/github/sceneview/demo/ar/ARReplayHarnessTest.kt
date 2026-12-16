@@ -639,7 +639,7 @@ class ARReplayHarnessTest {
                 obj.put("overlayPause", it.json())
                 checks.put(
                     JSONObject().put("check", "OVERLAY_PAUSE").put("passed", it.failure == null)
-                        .put("measured", it.measured).put("expected", "10 overlays with no black frames"),
+                        .put("measured", it.measured).put("expected", it.expected),
                 )
             }
             r.final?.let { f ->
