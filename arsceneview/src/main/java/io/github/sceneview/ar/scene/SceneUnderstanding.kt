@@ -115,17 +115,13 @@ data class SceneUnderstanding(
 }
 
 /**
- * [io.github.sceneview.ar.PlacementScene] can temporarily hide the marks without
- * changing this setting or reconfiguring ARCore depth.
+ * [io.github.sceneview.ar.ARSceneView] shows plane marks only when [planeRenderer] is `true`
+ * and [sceneUnderstanding] is either `null` or has [SceneUnderstanding.planeVisualization]
+ * set to `true` (#5134).
  *
- * In a standalone [ARSceneView] (#5134), planes are visible only when
- * `planeRenderer` is `true` **and** the grouped
- * [SceneUnderstanding.planeVisualization] (when a [SceneUnderstanding] is given) is `true`.
- *
- * Either knob can hide planes; neither can force them back on over the other. A
- * `null` [sceneUnderstanding] leaves the decision to [planeRenderer] alone.
- * Automatic placement can temporarily hide the marks without changing this value or
- * reconfiguring ARCore depth.
+ * [io.github.sceneview.ar.PlacementScene] and [io.github.sceneview.ar.AutoPlacementScene]
+ * can temporarily hide the marks between gestures even when both settings allow them,
+ * without changing this value or reconfiguring ARCore depth.
  */
 internal fun resolvePlaneVisibility(
     planeRenderer: Boolean,

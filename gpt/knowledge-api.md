@@ -808,8 +808,12 @@ enabled that for all content (`sceneUnderstanding = SceneUnderstanding(occlusion
 platforms do not use ARCore's plane renderer.
 
 `PlacementScene` and surface `AutoPlacementScene` follow the same implicit rule and leave
-model occlusion off. Wall placement explicitly requests depth for wall hit tests even with
-the guide hidden. In `PlacementScene` you can set `config.depthMode` in `sessionConfiguration`.
+model occlusion off. On supported devices, `PlacementScene` with `planeRenderer = true` and no
+`sessionConfiguration` keeps ARCore depth active for the whole session, so even after the
+marks fade, depth processing consumes battery and raw `frame.hitTest(x, y)` can return
+`DepthPoint` hits. To skip this request, set `planeRenderer = false` or keep the marks and leave
+`config.depthMode` disabled in `sessionConfiguration`. Wall placement explicitly requests
+depth for wall hit tests even with the guide hidden.
 
 There is no second renderer and no version switch. Since 4.57.0 `planeRendererVersion` is **deprecated and ignored** (both values draw with `PlaneRenderer`): omit it. `PlaneRendererV2` and `PlaneVisualizerV2` are deprecated aliases of `PlaneRenderer` and `PlaneVisualizer`, and `PlaneRendererBase` is deprecated: write the new names. The textured grid is gone: `PlaneRenderer.planeTexture` is a deprecated 1 × 1 placeholder that nothing samples, `MATERIAL_TEXTURE` and `MATERIAL_COLOR` are no longer material parameters (tint with `MATERIAL_GRID_TINT`), and `maxHitTestPerSecond` is now `maxUpdatesPerSecond`.
 

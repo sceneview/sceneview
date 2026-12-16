@@ -107,7 +107,8 @@ import java.io.File
  * @param modelLoader           [ModelLoader] for glTF/GLB models. Defaults to [rememberModelLoader].
  * @param materialLoader        [MaterialLoader] for material instances. Defaults to
  *                              [rememberMaterialLoader] — also builds the reticle material.
- * @param planeRenderer         Render the translucent plane-detection overlay. Default `true`.
+ * @param planeRenderer         Show plane marks (default `true`) and, without [sessionConfiguration],
+ *                              request ARCore depth for the whole session on supported devices.
  * @param planeFindingMode      Which plane orientations ARCore tracks. Default
  *                              [Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL].
  * @param instantPlacement      Enable the instant-placement fallback so taps land before a plane
