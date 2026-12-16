@@ -20,6 +20,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.After
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -62,6 +63,10 @@ class LargeModelLoadTest {
     }
 
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    // This harness never renders a frame, so queued texture uploads retain their decoded pixels.
+    @After
+    fun flushUploads() = harness.runOnMain { harness.engine.flushAndWait() }
 
     private fun file(name: String, glb: ByteArray): String =
         Uri.fromFile(File(context.cacheDir, name).apply { writeBytes(glb) }).toString()
@@ -146,7 +151,6 @@ class LargeModelLoadTest {
             val first = runBlocking { modelLoader.awaitModelInstance(location) { steps += it } }
             val loadMs = SystemClock.elapsedRealtime() - startedAt
             harness.runOnMain { modelLoader.destroyModel(first.model) }
-            flushUploads()
             assertEquals(0, modelLoader.registeredModels())
             assertTrue("no texture step to cancel at: $steps", steps.any { it.stage == Stage.Textures })
 
@@ -186,7 +190,6 @@ class LargeModelLoadTest {
      */
     @Test
     fun concurrent_awaitModelInstance_calls_both_return_with_their_own_textures_final() {
-        flushUploads()
         // Keep the first decode long enough to trigger the second. Only the first needs 2K images.
         val first = file("concurrent_first.glb", texturedGlb(textures = 8, size = 2048))
         val second = file("concurrent_second.glb", texturedGlb(textures = 8, size = 1024))
@@ -520,11 +523,7 @@ class LargeModelLoadTest {
             harness.runOnMain { modelLoader.destroyModel(instance.model) }
         }
         assertEquals("$what: the model leaked", 0, modelLoader.registeredModels())
-        flushUploads()
     }
-
-    // This harness never renders a frame, so queued texture uploads retain their decoded pixels.
-    private fun flushUploads() = harness.runOnMain { harness.engine.flushAndWait() }
 
     /** Pumps [ModelLoader.updateLoad] like a frame loop would; `true` once nothing is loading. */
     private fun settles(modelLoader: ModelLoader): Boolean {

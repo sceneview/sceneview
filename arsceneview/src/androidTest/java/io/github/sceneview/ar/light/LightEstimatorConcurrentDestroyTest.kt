@@ -1,7 +1,8 @@
 package io.github.sceneview.ar.light
 
+import android.os.Handler
+import android.os.Looper
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.filament.Engine
 import com.google.android.filament.Filament
 import com.google.android.filament.Texture
@@ -92,7 +93,7 @@ class LightEstimatorConcurrentDestroyTest {
 
     @Before
     fun setup() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+        runOnMain("Filament setup") {
             Gltfio.init(); Filament.init(); Utils.init()
             val eglContext = createEglContext()
             engine = createEngine(eglContext)
@@ -102,9 +103,9 @@ class LightEstimatorConcurrentDestroyTest {
 
     @After
     fun teardown() {
-        InstrumentationRegistry.getInstrumentation().runOnMainSync {
-            iblPrefilter.destroy()
-            engine.safeDestroy()
+        runOnMain("Filament teardown") {
+            if (::iblPrefilter.isInitialized) iblPrefilter.destroy()
+            if (::engine.isInitialized) engine.safeDestroy()
         }
     }
 
@@ -117,10 +118,9 @@ class LightEstimatorConcurrentDestroyTest {
      */
     @Test
     fun concurrent_update_reads_and_destroy_areCrashFree() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
         repeat(10) {
             val estimator = LightEstimator(engine, iblPrefilter)
-            instrumentation.runOnMainSync { seedTextures(estimator) }
+            runOnMain("seedTextures()") { seedTextures(estimator) }
 
             val readerExceptions = AtomicReference<Throwable?>(null)
             val readerCount = 4
@@ -149,27 +149,18 @@ class LightEstimatorConcurrentDestroyTest {
                 }
             }
 
-            val destroyerException = AtomicReference<Throwable?>(null)
             readers.forEach { it.start() }
             val ready = readersReady.await(5, TimeUnit.SECONDS)
-            instrumentation.runOnMainSync {
-                try {
-                    estimator.destroy()
-                } catch (t: Throwable) {
-                    destroyerException.set(t)
-                }
+            try {
+                runOnMain("destroy()") { estimator.destroy() }
+            } finally {
+                readers.forEach { it.join(5_000) }
             }
-
-            readers.forEach { it.join(5_000) }
 
             assertTrue("all readers must finish", readers.none { it.isAlive })
             assertNull(
                 "reader threads must not throw — observed: ${readerExceptions.get()}",
                 readerExceptions.get()
-            )
-            assertNull(
-                "destroyer must not throw — observed: ${destroyerException.get()}",
-                destroyerException.get()
             )
             assertTrue(
                 "destroy() must latch isDestroyed = true",
@@ -192,7 +183,7 @@ class LightEstimatorConcurrentDestroyTest {
             assertNull(getCubeMapTexture(estimator, "cubeMapTextureSpecular"))
 
             // Idempotency — a second destroy() must no-op without exception.
-            instrumentation.runOnMainSync { estimator.destroy() }
+            runOnMain("second destroy()") { estimator.destroy() }
             assertTrue(estimator.isDestroyed)
         }
     }
@@ -269,6 +260,24 @@ class LightEstimatorConcurrentDestroyTest {
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────
+
+    // Bound teardown too, since JUnit still runs it if destroy() stalls the main thread.
+    private fun runOnMain(operation: String, block: () -> Unit) {
+        val done = CountDownLatch(1)
+        var failure: Throwable? = null
+        val posted = Handler(Looper.getMainLooper()).post {
+            try {
+                block()
+            } catch (t: Throwable) {
+                failure = t
+            } finally {
+                done.countDown()
+            }
+        }
+        assertTrue("Could not post $operation to the main thread", posted)
+        assertTrue("$operation timed out on the main thread after 5 s", done.await(5, TimeUnit.SECONDS))
+        failure?.let { throw it }
+    }
 
     /**
      * Builds a real 1×1 cubemap [Texture] on [engine] and reflectively assigns
