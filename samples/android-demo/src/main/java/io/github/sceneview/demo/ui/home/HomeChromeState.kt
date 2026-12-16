@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -24,6 +25,10 @@ import kotlinx.coroutines.flow.first
 
 /** Home alone publishes its sheets to the root, whose bottom bar lives outside the scene. */
 internal class HomeChromeState {
+    var rootHeightPx by mutableIntStateOf(0)
+    // Measured inside AnimatedVisibility so the last real height survives the fade.
+    var railAndTabsPx by mutableIntStateOf(0)
+
     // A request hides the rail and tabs even before layout, or without a motion observer
     // (ModelUnitSheet). Settings registers its motion only while settingsExpanded is true.
     var viewerRequested by mutableStateOf(false)

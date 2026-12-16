@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -111,6 +112,7 @@ import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.LocalDemoFullScreen
 import io.github.sceneview.demo.LocalDemoSceneCover
 import io.github.sceneview.demo.LocalDemoSheetCover
+import io.github.sceneview.demo.demoSceneSheetCover
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -140,6 +142,7 @@ import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import io.github.sceneview.demo.ui.viewer.CatalogueShelf
 import io.github.sceneview.demo.ui.viewer.AnimationBar
 import io.github.sceneview.demo.ui.viewer.humanizeAnimationClipName
+import io.github.sceneview.demo.ui.home.LocalHomeChromeState
 import io.github.sceneview.demo.ui.home.PublishHomeViewerSheet
 import io.github.sceneview.demo.ui.home.homeAnimateCaption
 import io.github.sceneview.demo.ui.viewer.EnvironmentSheet
@@ -413,7 +416,7 @@ private const val MODEL_COVER_FRAMES = 2
 private const val CAMERA_ENTRANCE_MILLIS = ViewerOpeningMove.DURATION_MILLIS
 
 /**
- * Settle time for chrome changes, including the space Home releases when a sheet opens.
+ * Settle time for chrome changes, including a sheet opening above the Home rail.
  * A window resize reframes immediately in both Model Viewer and the Home hero.
  */
 private const val FRAMING_SETTLE_MILLIS = 350
@@ -595,7 +598,7 @@ private fun SingleModelSection(
     var modelSheetOpen by remember { mutableStateOf(false) }
     var environmentSheetOpen by remember { mutableStateOf(false) }
     // Height the open Lighting sheet covers from the bottom edge, as it measures itself (#4053).
-    var environmentSheetCover by remember { mutableStateOf(0.dp) }
+    var environmentSheetCover by remember(environmentSheetOpen) { mutableStateOf(0.dp) }
     // The studio showroom leads, and every model opens in it: a seamless cyclorama — a polished
     // floor with a pool of light under the subject, dissolving into a gradient backdrop with no
     // horizon line — lit by the matching studio map, white in light theme and charcoal in dark.
@@ -1396,10 +1399,12 @@ private fun SingleModelSection(
         // the dock. There the cover goes to the SDK as `contentPadding` instead — see below.
         val compactHeight = isDemoCompactHeight()
         val topInset = LocalDemoChromeTopInset.current
-        val sheetCover = maxOf(
-            if (environmentSheetOpen) environmentSheetCover else 0.dp,
-            LocalDemoSheetCover.current,
-        )
+        // Sheet covers start at the window bottom. Only the part above the rail and
+        // tabs overlaps Home's fixed scene. Standalone viewers already fill the window.
+        val railAndTabsPx = LocalHomeChromeState.current?.railAndTabsPx ?: 0
+        val homeBar = with(LocalDensity.current) { railAndTabsPx.toDp() }
+        val lightingOverlap = demoSceneSheetCover(environmentSheetCover, homeBar)
+        val sheetCover = maxOf(lightingOverlap, demoSceneSheetCover(LocalDemoSheetCover.current, homeBar))
         // Full screen (#4558): no dock to keep the model above, and no sheet — the model takes the
         // whole window, and gets its band back on the way out.
         val fullScreen = LocalDemoFullScreen.current
@@ -1416,7 +1421,7 @@ private fun SingleModelSection(
             // where it settles, eased here over the same time the upright framing takes to follow
             // it. Read there only: an upright window must not recompose with a moving sheet.
             val lightingCover = animateDpAsState(
-                targetValue = if (environmentSheetOpen) environmentSheetCover else 0.dp,
+                targetValue = lightingOverlap,
                 animationSpec = tween(FRAMING_SETTLE_MILLIS, easing = FastOutSlowInEasing),
                 label = "lightingCover",
             )

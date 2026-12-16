@@ -73,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -401,7 +402,9 @@ internal fun RootScreen(
                 enter = fadeIn(if (motionEnabled) tween(150) else snap()),
                 exit = fadeOut(if (motionEnabled) tween(150) else snap()),
             ) {
-                Column {
+                Column(Modifier.onSizeChanged { size ->
+                    if (homeVisible) homeChrome.railAndTabsPx = size.height
+                }) {
                     if (homeVisible) {
                         HomeDemoRail(
                             catalogue = homeCatalogue,
@@ -452,6 +455,7 @@ internal fun RootScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .onSizeChanged { homeChrome.rootHeightPx = it.height }
                 // Scaffold updates the rail height during measure, even on the first seek.
                 .padding(padding - PaddingValues(top = statusBand))
                 .clipToBounds(),

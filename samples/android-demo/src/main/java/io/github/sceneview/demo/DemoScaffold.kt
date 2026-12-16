@@ -176,6 +176,7 @@ import io.github.sceneview.demo.telemetry.logSampleInteraction
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.ui.home.HomeViewerDock
 import io.github.sceneview.demo.ui.home.LocalHomeChromeState
+import io.github.sceneview.demo.ui.home.homeFramingHeight
 import io.github.sceneview.demo.ui.home.rememberHomeSettingsMotion
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
@@ -576,7 +577,7 @@ internal val MIN_RESERVED_SCENE_HEIGHT = 160.dp
 @Composable
 private fun ProvideDemoSceneCover(
     sheetState: SheetState,
-    windowHeightPx: Int,
+    sceneHeightPx: Int,
     chromeTop: Dp,
     chromeBottom: Dp,
     slotTop: Dp,
@@ -593,16 +594,16 @@ private fun ProvideDemoSceneCover(
     val chromeShare = 1f - focusProgress.value
     val easedTop = chromeTop * chromeShare
     val easedBottom = chromeBottom * chromeShare
-    val sheetCoverPx by remember(sheetState, windowHeightPx) {
+    val sheetCoverPx by remember(sheetState, sceneHeightPx) {
         androidx.compose.runtime.derivedStateOf {
-            // The offset is the sheet's top edge in the scaffold, which fills the window. It has
-            // no value until the sheet has been laid out once.
+            // The scene and sheet share a top edge, even when Home keeps the scene shorter.
+            // The offset has no value until the sheet has been laid out once.
             val top = try {
                 sheetState.requireOffset()
             } catch (_: IllegalStateException) {
                 Float.NaN
             }
-            if (top.isNaN() || windowHeightPx <= 0) 0f else (windowHeightPx - top).coerceAtLeast(0f)
+            if (top.isNaN() || sceneHeightPx <= 0) 0f else (sceneHeightPx - top).coerceAtLeast(0f)
         }
     }
     val sheetCoverDp = with(density) { sheetCoverPx.toDp() }
@@ -878,7 +879,8 @@ fun DemoScaffold(
         rememberHomeSettingsMotion(settingsSheetState, rootHeightPx) { settingsExpanded = false }
     } else null
     val settingsHideChrome = settingsExpanded && homeSettingsMotion?.dismissalDecided != true
-    val dockHiddenBySheet = dockHidden && LocalHomeChromeState.current?.viewerSheet?.dismissalDecided != true
+    val homeChrome = LocalHomeChromeState.current
+    val dockHiddenBySheet = dockHidden && homeChrome?.viewerSheet?.dismissalDecided != true
     val hideBottomChrome = settingsHideChrome || dockHiddenBySheet
     val settingsScaffoldState = rememberBottomSheetScaffoldState(
         bottomSheetState = settingsSheetState,
@@ -892,14 +894,32 @@ fun DemoScaffold(
     val rootDensity = LocalDensity.current
     // Peek = a third of the window, or the whole sheet when its controls are shorter
     // than that — a detent taller than the sheet would leave an empty glass band.
-    val settingsPeekPx = if (settingsContentPx == 0 || rootHeightPx == 0) {
-        0f
-    } else {
-        minOf(rootHeightPx * SceneViewTokens.Glass.sheetPeekFraction, settingsContentPx.toFloat())
-    }
+    fun peekHeightPx(height: Int) =
+        minOf(height * SceneViewTokens.Glass.sheetPeekFraction, settingsContentPx.toFloat())
+    val settingsPeekPx = peekHeightPx(rootHeightPx)
     val settingsPeek = with(rootDensity) { settingsPeekPx.toDp() }
-    // What the sheet covers once it settles, for [LocalDemoSheetCover].
-    val settingsSheetCover = if (settingsSheetState.targetValue == SheetValue.Hidden) 0.dp else settingsPeek
+    // Home's sheet grows to the window when the rail fades. Aim at its final peek from
+    // the start, even while the scaffold is still shorter. The scene itself stays put.
+    val homeWindowHeight = homeChrome?.rootHeightPx ?: 0
+    val settingsSheetCover = when {
+        settingsSheetState.targetValue == SheetValue.Hidden -> 0.dp
+        homeWindowHeight > 0 -> with(rootDensity) { peekHeightPx(homeWindowHeight).toDp() }
+        else -> settingsPeek
+    }
+
+    // Keep the native surface, poster and dock together. Only the settings sheet outside
+    // this box should gain height. Its live offset is relative to the same top edge.
+    val viewerRequested = homeChrome?.viewerRequested == true
+    val railAndTabsPx = homeChrome?.railAndTabsPx ?: 0
+    fun sceneHeight(available: Int) = homeFramingHeight(
+        available, homeWindowHeight, railAndTabsPx, viewerRequested, settingsSheetComposed,
+    )
+    val sceneBounds = if (homeChrome == null) Modifier else Modifier.layout { measurable, constraints ->
+        val height = sceneHeight(constraints.maxHeight)
+        val content = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+        layout(constraints.maxWidth, constraints.maxHeight) { content.place(0, 0) }
+    }
+
     // Fully dragged up, the sheet stops `Space.x2l` under the status bar: the identity
     // row's back button stays reachable and the sheet never reads as a new screen.
     val settingsMaxHeight = if (rootHeightPx == 0) {
@@ -1188,7 +1208,8 @@ fun DemoScaffold(
                                 Modifier
                             }
                         )
-                        .onSizeChanged { rootHeightPx = it.height },
+                        .onSizeChanged { rootHeightPx = it.height }
+                        .then(sceneBounds),
                 ) {
                     // The viewport names its own state (#3444): "Scene loading" while the cover
                     // is up, "Scene ready" once a frame has actually reached the surface.
@@ -1255,7 +1276,7 @@ fun DemoScaffold(
                             ) {
                                 ProvideDemoSceneCover(
                                     sheetState = settingsSheetState,
-                                    windowHeightPx = rootHeightPx,
+                                    sceneHeightPx = sceneHeight(rootHeightPx),
                                     chromeTop = restChromeTop,
                                     chromeBottom = restChromeBottom,
                                     slotTop = slotTop,
