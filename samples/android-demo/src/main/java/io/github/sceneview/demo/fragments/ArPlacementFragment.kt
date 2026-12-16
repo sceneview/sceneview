@@ -4,6 +4,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import io.github.sceneview.demo.DemoCategory
 import io.github.sceneview.demo.DemoEntry
@@ -12,6 +14,7 @@ import io.github.sceneview.demo.DemoModeHost
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.LocalDemoModeSwitch
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.common.placement.PlacementHandoff
 import io.github.sceneview.demo.common.placement.PlaceModeMemory
 import io.github.sceneview.demo.demos.ARPlacementDemo
 import io.github.sceneview.demo.demos.ARPoseDemo
@@ -59,8 +62,11 @@ object ArPlacementFragment : DemoFragment {
     override fun Screen(onBack: () -> Unit) {
         // Free pose is opened by its deep link only: decided once, before the host consumes
         // the launch tab.
-        // Preserve the entry path when a Settings mode switch disposes the floor screen.
-        val modelHandoff = rememberSaveable { DemoSettings.requestedModel != null }
+        // Keep the consumed handoff when a Settings mode switch disposes the floor screen.
+        val handoff by rememberSaveable(stateSaver = PlacementHandoff.Saver) {
+            mutableStateOf(DemoSettings.consumePlacementHandoff())
+        }
+        val modelHandoff = handoff != null
         val freePose = rememberSaveable { !modelHandoff && isFreePoseLaunch(DemoSettings.initialTab) }
         if (freePose) {
             SideEffect { DemoSettings.initialTab = null }
@@ -82,7 +88,7 @@ object ArPlacementFragment : DemoFragment {
                 else -> ARPlacementDemo(
                     onBack = onBack,
                     placeMemory = placeMemory,
-                    modelHandoff = modelHandoff,
+                    handoff = handoff,
                     hostWallMode = mode == WALL_MODE,
                     // The chooser's Floor | Wall toggle and the pill are one choice.
                     onWallModeChange = { wall -> switch?.onSelect?.invoke(if (wall) WALL_MODE else FLOOR_MODE) },
