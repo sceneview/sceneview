@@ -72,6 +72,7 @@ describe("tools library — dispatchTool", () => {
     expect(result.content[0]?.text).toContain("Exact Version 4.68.0");
     expect(result.content[0]?.text).toContain('exact: "4.68.0"');
     expect(result.content[0]?.text).not.toContain("from:");
+    expect(result.content[0]?.text).toContain("SceneViewSwift 4.65.0");
   });
 
   it("opens both Apple setups with the end-of-life notice", async () => {
