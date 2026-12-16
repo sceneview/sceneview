@@ -286,10 +286,9 @@ fun ModelViewerDemo(
         mutableStateOf(homeState?.selectedModel ?: BUNDLED_VIEWER_MODELS.first())
     }
     SideEffect { homeState?.selectedModel = selectedModel }
-    val openModel: (BundledViewerModel) -> Unit = {
-        selectedModel = it
-        onModeChange(ModelViewerMode.Single)
-    }
+    // Picking a model replaces the Park section immediately. Keep its picker outside
+    // that section so it can finish sliding down over the new stage.
+    var parkPickerOpen by remember { mutableStateOf(false) }
     // A retry also replaces a stalled surface, its capture listener and pending backend fences.
     var homeAttempt by remember { mutableStateOf(0) }
     when (mode) {
@@ -300,8 +299,24 @@ fun ModelViewerDemo(
                 onSelectModel = { selectedModel = it },
             )
         }
-        ModelViewerMode.Multi -> MultiModelSection(onBack, mode, onModeChange, openModel)
+        ModelViewerMode.Multi -> MultiModelSection(
+            onBack = onBack,
+            onModeChange = onModeChange,
+            modelSheetOpen = parkPickerOpen,
+            onModelSheetOpenChange = { parkPickerOpen = it },
+        )
     }
+    if (parkPickerOpen) ModelPickerSheet(
+        models = BUNDLED_VIEWER_MODELS,
+        selectedKey = selectedModel.key.takeIf { mode == ModelViewerMode.Single },
+        currentScene = ViewerScene.Park.takeIf { mode == ModelViewerMode.Multi },
+        onSelect = {
+            selectedModel = it
+            onModeChange(ModelViewerMode.Single)
+        },
+        onScene = { parkPickerOpen = false; onModeChange(it.mode()) },
+        onDismiss = { parkPickerOpen = false },
+    )
 }
 
 /** Shared by Home and the standalone viewer. Only hand off the file behind the presented frame. */
@@ -1939,7 +1954,8 @@ private fun SingleModelSection(
                 roundTripRef.value?.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance)
             }
             openedFile = null
-            onSelectModel(it); streamedFileUrl = null; modelSheetOpen = false
+            onSelectModel(it)
+            streamedFileUrl = null
             // A catalogue entry with no stand-in is only its card's still render until its file is
             // in: nothing a pinch or "Spin scene" can move. Fetch it on Wi-Fi now, not on a pill
             // tap the user has no reason to look for (see HdPack.fetchOnWifi).
@@ -2397,13 +2413,12 @@ private val PARK_LAWN_COLOR = Color(0xFF435646)
 @Composable
 private fun MultiModelSection(
     onBack: () -> Unit,
-    mode: ModelViewerMode,
     onModeChange: (ModelViewerMode) -> Unit,
-    onOpenModel: (BundledViewerModel) -> Unit,
+    modelSheetOpen: Boolean,
+    onModelSheetOpenChange: (Boolean) -> Unit,
 ) {
-    var modelSheetOpen by remember { mutableStateOf(false) }
     val navigateBack = viewerBackAction(
-        closePanel = if (modelSheetOpen) ({ modelSheetOpen = false }) else null,
+        closePanel = if (modelSheetOpen) ({ onModelSheetOpenChange(false) }) else null,
         previousLevel = { onModeChange(ModelViewerMode.Single) },
         exit = onBack,
     )
@@ -2531,7 +2546,13 @@ private fun MultiModelSection(
         assetSource = assetSource,
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
-        dock = listOf(DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), { modelSheetOpen = true })),
+        dock = listOf(
+            DockItem(
+                Icons.Outlined.Category,
+                stringResource(R.string.demo_model_picker_title),
+                onClick = { onModelSheetOpenChange(true) },
+            ),
+        ),
         controls = {
             Text(stringResource(R.string.ui_visibility), style = MaterialTheme.typography.labelLarge)
             // Labels come from the resolved slug's curated-English `displayName`
@@ -2733,18 +2754,6 @@ private fun MultiModelSection(
             )
         }
     }
-    // The same sheet as the single-model section's, with every bundled model (#3828 — it used to
-    // offer the Damaged Helmet alone). A card opens that model on the single-model stage.
-    if (modelSheetOpen) ModelPickerSheet(
-        models = BUNDLED_VIEWER_MODELS,
-        selectedKey = null,
-        currentScene = ViewerScene.Park,
-        onSelect = { modelSheetOpen = false; onOpenModel(it) },
-        onScene = { modelSheetOpen = false; onModeChange(it.mode()) },
-        onDismiss = { modelSheetOpen = false },
-        catalogueShelves = emptyList(),
-        museumModels = emptyList(),
-    )
 }
 
 /**

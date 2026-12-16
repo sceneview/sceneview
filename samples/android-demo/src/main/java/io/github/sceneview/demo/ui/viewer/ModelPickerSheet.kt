@@ -31,6 +31,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -50,6 +52,7 @@ import io.github.sceneview.snapshot.ModelSnapshotOptions
 import io.github.sceneview.snapshot.ModelThumbnailState
 import io.github.sceneview.snapshot.rememberModelSnapshot
 import io.github.sceneview.snapshot.rememberModelThumbnail
+import kotlinx.coroutines.launch
 
 /**
  * A model the viewer ships in its APK.
@@ -131,7 +134,7 @@ enum class ViewerScene(
 
 /**
  * The Models sheet — one picker for the whole viewer, opened from the Models dock item of all
- * three sections (#3828).
+ * sections (#3828).
  *
  * Two sections, both made of the same card: **Scenes** first, so a destination that is not a
  * single model is seen before anything else (scenes used to be text rows under the grid that
@@ -144,6 +147,7 @@ enum class ViewerScene(
  * @param selectedKey [BundledViewerModel.key] of the model on screen, outlined; `null` outside
  *   the single-model section.
  * @param currentScene the scene on screen, outlined; `null` in the single-model section.
+ * @param onSelect Start loading the model immediately. Keep the picker composed until [onDismiss].
  * @param catalogueShelves the real-product shelves (#4560) — HD pack files, downloaded per model —
  *   shown after [models], one titled grid each; empty hides them.
  * @param museumModels the "Museum & Space" shelf — HD pack scans, downloaded after install —
@@ -162,12 +166,25 @@ fun ModelPickerSheet(
     scenes: List<ViewerScene> = ViewerScene.available(),
     snapshotEngine: com.google.android.filament.Engine? = null,
 ) {
-    val snapshot = rememberModelSnapshot(snapshotEngine ?: rememberEngine())
+    // As in the AR picker, a grid of packaged thumbnails needs no Filament renderer.
+    val needsSnapshot = remember(models, catalogueShelves, museumModels) {
+        models.any { it.snapshotPath != null } || museumModels.any { it.snapshotPath != null } ||
+            catalogueShelves.any { shelf -> shelf.models.any { it.snapshotPath != null } }
+    }
+    val snapshot = if (needsSnapshot) rememberModelSnapshot(snapshotEngine ?: rememberEngine()) else null
     // Fully expanded from the start (`skipPartiallyExpanded`). The grid is a plain Column of
     // Rows rather than a LazyVerticalGrid: a lazy grid inside a sheet needs a bounded height, and
     // the `heightIn(max = …)` cap it had cut the last row's captions (QA round 3). The whole sheet
     // scrolls on short screens instead of a grid scrolling inside it.
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    val selectModel: (BundledViewerModel) -> Unit = { model ->
+        onSelect(model)
+        scope.launch {
+            sheetState.hide()
+            if (!sheetState.isVisible) onDismiss()
+        }
+    }
     ViewerModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -204,7 +221,7 @@ fun ModelPickerSheet(
                 }
             }
             PickerSectionHeader(R.string.demo_model_picker_models, top = SceneViewTokens.Space.lg)
-            ModelGrid(models, selectedKey, onSelect, snapshot)
+            ModelGrid(models, selectedKey, selectModel, snapshot)
             // HD pack (2026-09-29): museum scans downloaded after install. Their own shelf, after
             // the bundled models, so a card that needs a download is never mistaken for one that
             // opens at once — each card's caption says so.
@@ -212,16 +229,19 @@ fun ModelPickerSheet(
             // reason as the museum shelf: every card here downloads before it opens.
             catalogueShelves.forEach { shelf ->
                 PickerSectionHeader(shelf.title, top = SceneViewTokens.Space.lg)
-                ModelGrid(shelf.models, selectedKey, onSelect, snapshot)
+                ModelGrid(shelf.models, selectedKey, selectModel, snapshot)
             }
             if (museumModels.isNotEmpty()) {
                 PickerSectionHeader(R.string.demo_model_picker_museum, top = SceneViewTokens.Space.lg)
-                ModelGrid(museumModels, selectedKey, onSelect, snapshot)
+                ModelGrid(museumModels, selectedKey, selectModel, snapshot)
             }
             Spacer(Modifier.navigationBarsPadding().height(SceneViewTokens.Space.md))
         }
     }
 }
+
+private val BundledViewerModel.snapshotPath: String?
+    get() = assetPath?.takeIf { hdAssetId == null && ModelThumbnails.resourceFor(thumbnailName) == null }
 
 /** Model cards, two per row; the card showing on screen is outlined. */
 @Composable
@@ -229,7 +249,7 @@ private fun ModelGrid(
     models: List<BundledViewerModel>,
     selectedKey: String?,
     onSelect: (BundledViewerModel) -> Unit,
-    snapshot: ModelSnapshot,
+    snapshot: ModelSnapshot?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm)) {
         models.chunked(2).forEach { row ->
@@ -243,15 +263,14 @@ private fun ModelGrid(
                     // A transparent render of the exact GLB this card opens, on the card's
                     // own fill — so it sits right in both themes.
                     val resource = ModelThumbnails.resourceFor(model.thumbnailName)
-                    val path = model.assetPath?.takeIf { model.hdAssetId == null && resource == null }
-                    val thumbnail = path?.let {
+                    val thumbnail = if (snapshot != null) model.snapshotPath?.let {
                         rememberModelThumbnail(
                             snapshot, it, size = 160.dp,
                             options = ModelSnapshotOptions(
                                 yawDegrees = ModelSnapshotOptions.DEFAULT_YAW_DEGREES + model.frontYaw,
                             ),
                         )
-                    }
+                    } else null
                     if (resource != null) {
                         Image(
                             painter = painterResource(resource),

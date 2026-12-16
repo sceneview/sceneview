@@ -28,14 +28,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.common.DemoSheetDefaults
+import io.github.sceneview.demo.demos.BUNDLED_VIEWER_MODELS
+import io.github.sceneview.demo.ui.viewer.ModelPickerSheet
 import io.github.sceneview.demo.ui.viewer.ViewerModalBottomSheet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -88,6 +92,55 @@ class HomeChromeStateTest {
             requested = false
         }
         rule.runOnIdle { assertTrue(controlsVisible) }
+    }
+
+    @Test
+    fun pickingCarStartsTheSwapAndSlidesModelsDownBeforeRemoval() {
+        val watch = BUNDLED_VIEWER_MODELS.first()
+        val car = BUNDLED_VIEWER_MODELS.single { it.assetName == "khronos_car_concept" }
+        var selected by mutableStateOf(watch)
+        rule.setContent {
+            CompositionLocalProvider(LocalHomeChromeState provides chrome) {
+                PublishHomeViewerSheet(requested)
+                if (requested) ModelPickerSheet(
+                    models = listOf(watch, car),
+                    selectedKey = selected.key,
+                    currentScene = null,
+                    scenes = emptyList(),
+                    onSelect = { selected = it },
+                    onScene = { error("Home has no scenes") },
+                    onDismiss = { requested = false },
+                )
+            }
+        }
+        val window = rule.onNode(isDialog()).fetchSemanticsNode().size
+        rule.runOnIdle {
+            chrome.onWindowSizeChanged(window, railVisible = true)
+            chrome.railAndTabsPx = checkNotNull(chrome.viewerSheet).size.height / 4
+            assertTrue(chrome.holdSceneHeight)
+            assertFalse(controlsVisible)
+        }
+
+        val card = rule.onNodeWithText(car.displayName)
+        val openTop = card.getUnclippedBoundsInRoot().top
+        rule.mainClock.autoAdvance = false
+        card.performTouchInput { click() }
+        rule.mainClock.advanceTimeBy(64)
+        assertEquals(car, selected)
+        assertTrue(requested)
+        assertTrue("Controls must return during dismissal", controlsVisible)
+        assertTrue("Models still covers the rail", chrome.holdSceneHeight)
+        val slidingTop = card.getUnclippedBoundsInRoot().top
+        assertTrue("Models must start sliding down", slidingTop > openTop)
+        rule.mainClock.advanceTimeBy(32)
+        assertTrue("Models must keep moving", card.getUnclippedBoundsInRoot().top > slidingTop)
+
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        rule.onNode(isDialog()).assertDoesNotExist()
+        assertFalse(requested)
+        assertFalse(chrome.holdSceneHeight)
+        assertTrue(controlsVisible)
     }
 
     @Test
