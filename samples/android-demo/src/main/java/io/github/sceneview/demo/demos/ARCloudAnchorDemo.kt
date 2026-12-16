@@ -98,6 +98,7 @@ import io.github.sceneview.demo.demos.internal.RoomQuality
 import io.github.sceneview.demo.demos.internal.advancedBy
 import io.github.sceneview.demo.demos.internal.actionBar
 import io.github.sceneview.demo.demos.internal.allows
+import io.github.sceneview.demo.demos.internal.canHostPlacement
 import io.github.sceneview.demo.demos.internal.card
 import io.github.sceneview.demo.demos.internal.cloudAnchorFailureOf
 import io.github.sceneview.demo.demos.internal.cloudAnchorScenarioOf
@@ -179,11 +180,6 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
 
     // ── Raw ARCore signals ──────────────────────────────────────────────────
     val placementState = rememberAutoPlacementState()
-    SideEffect {
-        placementState.showsContactShadow = true
-        // Only host an anchor on a detected plane.
-        placementState.estimatedFallbackMillis = null
-    }
     ARHapticFeedback(placementState)
     var show3D by remember { mutableStateOf(false) }
     var invalidMove by remember { mutableStateOf(false) }
@@ -234,9 +230,15 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     val effectiveTrackingFailure = ForcedTrackingFailure.override ?: trackingFailureReason
     val trackingHint = trackingFailureMessage(effectiveTrackingFailure)
 
-    // A refined world anchor can be settled while its floor is still estimated.
-    fun detectedAnchor(): Anchor? =
-        if (placementState.isSettled && !placementState.isEstimated) localPlacement?.anchor else null
+    // After five seconds of active refinement, a settled estimate can still use a guessed height.
+    fun detectedAnchor(): Anchor? {
+        val placement = localPlacement ?: return null
+        val eligible = canHostPlacement(
+            isSettled = placementState.isSettled,
+            hasMeasuredPlane = placement.planeOrNull != null,
+        )
+        return if (eligible) placement.anchor else null
+    }
 
     val liveState = CloudAnchorFlowState(
         step = step,
@@ -275,6 +277,11 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
     }
     val forcedScenario = ForcedCloudAnchorScenario.override?.takeIf { qaStateOverridesAllowed() }
     val flow = forcedScenario?.state() ?: liveState
+    SideEffect {
+        placementState.showsContactShadow = true
+        placementState.estimatedFallbackMillis = null
+        placementState.showsPlaneGuide = flow.step == CloudAnchorStep.Host && flow.blocker == null
+    }
 
     val status = flow.status(demoStrings())
     var modelInstance by remember { mutableStateOf<ModelInstance?>(null) }

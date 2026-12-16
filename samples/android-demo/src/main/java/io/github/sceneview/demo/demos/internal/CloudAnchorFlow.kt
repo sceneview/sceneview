@@ -36,6 +36,10 @@ import io.github.sceneview.demo.common.DemoStatusTone
 /** How long [hostCloudAnchor] keeps a hosted anchor alive. Mirrors the demo's `host(ttlDays = …)`. */
 const val CLOUD_ANCHOR_TTL_DAYS: Int = 1
 
+/** A settled world anchor alone does not confirm that ARCore measured a plane. */
+internal fun canHostPlacement(isSettled: Boolean, hasMeasuredPlane: Boolean): Boolean =
+    isSettled && hasMeasuredPlane
+
 /**
  * Which half of the two-step flow the screen is on.
  *

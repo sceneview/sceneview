@@ -240,7 +240,12 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
     val stream = rememberARCameraStream(materialLoader) {
         createARCameraStream(materialLoader).apply { isOccluderMeshEnabled = true }
     }
-    val state = remember { AutoPlacementState().apply { allowsScaling = false } }
+    val state = remember {
+        AutoPlacementState().apply {
+            allowsScaling = false
+            estimatedFallbackMillis = null
+        }
+    }
     val materials = rememberPoolMaterials(materialLoader)
     // Hoisted as a State: only the few composables that read it recompose while night falls.
     val night = animateFloatAsState(if (choices.night) 1f else 0f, motionFade(), label = "pool-night")
@@ -297,6 +302,8 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
     }
     val placed = preview || state.phase == PlacementPhase.PLACED || state.phase == PlacementPhase.ADJUSTING
     val hasPool = preview || state.hasPlacement
+    // The ground plane spans the open hull above the water, even during a drag.
+    SideEffect { state.showsPlaneGuide = !hasPool }
     val dimensions = poolDimensions(spec, demoStrings())
     val header = when {
         qaState == POOL_MINIATURE_QA_STATE -> stringResource(R.string.ar_pool_dimensions_miniature, dimensions)
