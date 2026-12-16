@@ -13,11 +13,12 @@ import androidx.compose.material3.SheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import io.github.sceneview.demo.common.DemoModalBottomSheet
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.ui.home.homeViewerSheetModifier
+import io.github.sceneview.demo.ui.home.rememberHomeViewerMotion
 
-/** Lighting and Models share the same opaque sheet and Home dismissal gesture. */
+/** Viewer panels share the same opaque sheet and Home dismissal gesture. */
 @Composable
 internal fun ViewerModalBottomSheet(
     onDismissRequest: () -> Unit,
@@ -28,11 +29,12 @@ internal fun ViewerModalBottomSheet(
 ) {
     // Material applies its outer modifier before draggableAnchors moves the surface.
     // Observe both slots inside that offset, leaving the scrim free to receive taps.
-    val observer = homeViewerSheetModifier(sheetState)
+    val motion = rememberHomeViewerMotion(sheetState)
+    val observer = motion?.modifier ?: Modifier
     DemoModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        modifier = modifier,
+        modifier = if (motion == null) modifier else modifier.onSizeChanged { motion.size = it },
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         shape = RoundedCornerShape(topStart = SceneViewTokens.Radius.xl, topEnd = SceneViewTokens.Radius.xl),
         scrimColor = scrimColor,
