@@ -215,7 +215,7 @@ authenticate and nothing of yours stored. All tools are annotated `readOnlyHint`
 path you name (`save_to_path`), and is therefore marked open-world and not read-only.
 
 **Prefer it local?** `npx -y sceneview-mcp` runs the exact same server over stdio. The local
-route is the one that reads your project from disk (`analyze_project`) and the one that accepts
+server can scan your project (`analyze_project`), compile Kotlin (`compile_kotlin_snippet`) and accept
 your own `SKETCHFAB_API_KEY` / `TRIPO_API_KEY` / `RUNWARE_API_KEY` / `MESHY_API_KEY`; the hosted connector, being shared and anonymous,
 cannot.
 
@@ -239,7 +239,7 @@ npx sceneview-mcp --http
 
 Configuration: `PORT` (default `3333`), `HOST` (default `127.0.0.1` — set `HOST=0.0.0.0` to expose it, and put HTTPS in front), `OPENAI_APPS_CHALLENGE_TOKEN` (the value OpenAI gives you when you submit the domain). CORS allows any origin. The usual `SKETCHFAB_API_KEY` / `TRIPO_API_KEY` / `RUNWARE_API_KEY` / `MESHY_API_KEY` / `SCENEVIEW_TELEMETRY=0` knobs apply.
 
-The anonymous HTTP endpoint serves every tool except four: `analyze_project`, whose scan would read the server's filesystem, and the generation tools `render_3d_preview`, `create_3d_artifact` and `generate_scene`. Run `npx sceneview-mcp` to use them: a local stdio client lists all 34 tools.
+The anonymous HTTP endpoint omits `analyze_project` and `compile_kotlin_snippet` because they need your local machine. It also omits `render_3d_preview`, `create_3d_artifact` and `generate_scene`. Run `npx sceneview-mcp` over stdio for all 35 tools.
 
 **Inline 3D viewer.** `view_3d_model` returns `structuredContent` plus `_meta.ui.resourceUri = ui://widget/3d-viewer.html`; the widget (SceneView.js + Filament.js, served by `resources/read` with the `text/html;profile=mcp-app` mime type and its `_meta.ui.csp`) renders the model inline in ChatGPT and any MCP Apps host.
 
@@ -267,7 +267,7 @@ local MCP client to launch `npx sceneview-mcp` over stdio. HTTP disables project
 
 Every tool is free and there is no SceneView API key. Two tools call a third-party service with
 *your* key: `search_models` (Sketchfab) and the AI modes of `generate_3d_model` (Runware, Tripo
-or Meshy). Everything else works the moment the server starts.
+or Meshy). Local Kotlin compilation requires a JDK and Android SDK.
 
 ### Start here
 
@@ -275,7 +275,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 
 | Tool | What it does | Ask your assistant |
 |---|---|---|
-| `validate_code` | Compile-checks generated Kotlin or Swift against the real public API — symbol existence, 30+ rules, did-you-mean suggestions — before it reaches you | *"Check that this SceneView code actually compiles"* |
+| `validate_code` | Statically checks generated Kotlin or Swift for common mistakes and suggests fixes | *"Check this SceneView code for API mistakes"* |
 | `get_api_surface` | Published Android Kotlin signatures, defaults and imports | *"Show the AutoPlacementModel overloads"* |
 | `get_node_reference` | The exact signature, defaults and example for any of 48+ node types, instead of an invented one | *"What are the parameters of ModelNode?"* |
 | `list_samples` | Browse 38 scenarios by tag (`ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
@@ -303,6 +303,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | `get_sample` | Returns a complete, compilable code sample for any of 38 scenarios (Kotlin or Swift) |
 | `list_samples` | Browse all samples, filter by tag (`ar`, `3d`, `ios`, `animation`, `geometry`, ...) |
 | `validate_code` | Checks generated code against 30+ rules — including symbol existence against the real public API, with did-you-mean suggestions — before presenting it to the user |
+| `compile_kotlin_snippet` | Compiles a Kotlin file against a published Android artifact over local stdio and reports source diagnostics and SceneView symbols |
 | `migrate_code` | Automatically migrates SceneView 2.x / 3.x code with detailed changelog |
 | `get_migration_guide` | Every breaking change with before/after code |
 | `generate_scene` | Turns a scene description into a compilable `SceneView { }` or `ARSceneView { }` Kotlin composable |
@@ -445,6 +446,44 @@ Tripo's two quality tiers:
 Call it like `generate_3d_model({ prompt: "a low-poly cactus in a striped pot" })` or `generate_3d_model({ imageUrl: "https://example.com/chair.jpg", quality: "hd", provider: "trellis", targetSize: { heightMeters: 0.9 }, save_to_path: "/abs/path/chair.glb" })`. Provide exactly one of `prompt` / `imageUrl`.
 
 **⚠️ Without `save_to_path`, the GLB download URL is temporary (Tripo: ~5 minutes; Meshy: 3 days)** — download the file immediately and self-host it (e.g. copy it into your app's `assets/models/`). The tool result repeats this warning. Missing key, task failures, rate limits, and poll timeouts (Tripo: 2 min fast / 4 min hd; Meshy: 5 min fast / 8 min hd) all return clear, actionable messages instead of hanging or crashing.
+
+## `compile_kotlin_snippet` — local Android compilation
+
+To check a generated answer with the Kotlin compiler, explicitly call this tool over
+local stdio. HTTP (including localhost) and hosted MCPize omit it. `validate_code`
+continues to work independently and never starts a build.
+
+Use a full JDK 21 (`JAVA_HOME` or `java` on `PATH`) and Android SDK Platform 37
+(`ANDROID_HOME` or `ANDROID_SDK_ROOT`). Submit one complete Kotlin file, including
+imports, without Markdown fences. For example, pass these tool arguments.
+
+```json
+{
+  "code": "import androidx.compose.runtime.Composable\nimport io.github.sceneview.SceneView\n\n@Composable fun Viewer() { SceneView { CubeNode() } }",
+  "artifact": "sceneview",
+  "timeoutMs": 90000
+}
+```
+
+Only `code` is required (up to 64,000 characters). Choose `sceneview` (default)
+or `arsceneview` (includes 3D). Omit `version` for the release bundled with the
+MCP, or set an exact 4.x version such as `4.79.0`.
+
+The bundled Gradle wrapper runs only `:app:compileDebugKotlin` in a private
+temporary copy of the CI consumer project. The first call may download Gradle,
+plugins and Maven dependencies. It leaves your checkout alone and never runs
+the snippet or installs an app. The server removes `Snippet.kt` after the call
+and reuses the project and Gradle daemon. Compiled outputs and Gradle caches
+can remain on disk. Allow the client a longer timeout than the tool's
+`timeoutMs` (default 90,000, maximum 300,000).
+
+Read `status`, `durationMs`, `diagnostics` and `symbols` in the result. A `fail`
+points to one-based lines and columns in the submitted file. Fix once and
+compile again with `timeoutMs` set to 60000. Compare the SceneView symbols
+and check that the requested behavior survived. The list is a heuristic based
+on the bundled SDK index, even for older versions. A `pass` only establishes
+compilation. On `unavailable` or `timeout`, report the reason and use
+`staticFindings` without claiming a successful build.
 
 ## `analyze_project` — local project scan
 

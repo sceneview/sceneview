@@ -115,8 +115,8 @@ function canReadLocalDisk(ctx: DispatchContext): boolean {
  *                  `null` are both tolerated.
  * @param ctx       Optional context (user, request id, `extras.surface`).
  *                  `generate_3d_model` reads it to refuse `save_to_path`
- *                  on the shared remote surface, and `analyze_project`
- *                  to refuse scanning the host's disk there.
+ *                  on the shared remote surface. Project scanning and Kotlin
+ *                  compilation also require a local caller.
  */
 export async function dispatchTool(
   toolName: string,
@@ -289,6 +289,22 @@ export async function dispatchTool(
       const issues = validateCode(code);
       const report = formatValidationReport(issues);
       return { content: withDisclaimer([{ type: "text", text: report }]) };
+    }
+
+    case "compile_kotlin_snippet": {
+      if (!canReadLocalDisk(ctx)) {
+        return {
+          isError: true,
+          content: [
+            {
+              type: "text",
+              text: "compile_kotlin_snippet is not available on this remote server. Run npx sceneview-mcp locally over stdio or use validate_code.",
+            },
+          ],
+        };
+      }
+      const { compileKotlinSnippet } = await import("../compile-kotlin-snippet.js");
+      return compileKotlinSnippet(args);
     }
 
     // ── get_migration_guide ───────────────────────────────────────────────────

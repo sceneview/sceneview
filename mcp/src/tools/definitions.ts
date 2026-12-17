@@ -130,6 +130,36 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     },
   },
   {
+    name: "compile_kotlin_snippet",
+    description:
+      "Opt-in local stdio only. Compile one complete Kotlin file with imports against published SceneView 4.x. Runs the bundled Gradle project and may download dependencies. Returns pass/fail, snippet diagnostics, durationMs and SceneView symbols. On compiler errors, fix once, recompile with timeoutMs 60000 and compare symbols to keep the requested feature. If unavailable, use the static findings and disclose that compilation was unverified.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        code: {
+          type: "string",
+          minLength: 1,
+          maxLength: 64000,
+          description: "Complete Kotlin source without Markdown fences.",
+        },
+        artifact: { type: "string", enum: ["sceneview", "arsceneview"], default: "sceneview" },
+        version: {
+          type: "string",
+          description: "Exact 4.x.y release. Defaults to this MCP build's SceneView release.",
+        },
+        timeoutMs: { type: "integer", minimum: 1, maximum: 300000, default: 90000 },
+      },
+      required: ["code"],
+      additionalProperties: false,
+    },
+    annotations: {
+      readOnlyHint: false,
+      openWorldHint: true,
+      destructiveHint: false,
+      title: "Compile a Kotlin snippet locally",
+    },
+  },
+  {
     name: "get_migration_guide",
     description:
       "Returns the full SceneView 2.x → 3.0 migration guide. Use this when a user reports code that worked in 2.x but breaks in 3.0, or when helping someone upgrade.",

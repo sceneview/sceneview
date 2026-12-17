@@ -1,3 +1,4 @@
+import { isSurfaceSymbol } from "./api-surface.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 import {
   didYouMean,
@@ -36,6 +37,31 @@ function locallyDeclaredNames(code: string): Set<string> {
     names.add(m[1]);
   }
   return names;
+}
+
+// Evidence for comparing two attempts, not a Kotlin name resolver. Ignore
+// unused imports and mentions in comments or literals, even after a rewrite.
+export function sceneViewSymbols(code: string): string[] {
+  const aliases = new Map<string, string>();
+  const ignored = new Set<string>();
+  const body = code
+    .replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, " ")
+    .replace(/^\s*import\s+([\w.]+)(?:\s+as\s+(\w+))?/gm, (_, path: string, alias?: string) => {
+      const name = path.slice(path.lastIndexOf(".") + 1);
+      if (!path.startsWith("io.github.sceneview.")) ignored.add(alias ?? name);
+      else if (alias) aliases.set(alias, name);
+      return "";
+    });
+  const locals = locallyDeclaredNames(body);
+  const used = new Set<string>();
+  for (const [, token, call] of body.matchAll(/\b([A-Za-z_]\w*)\b(\s*[({])?/g)) {
+    if (locals.has(token) || ignored.has(token)) continue;
+    const name = aliases.get(token) ?? token;
+    if (isKnownTypeName(name) || isSurfaceSymbol(name) || (call && isKnownTopLevelFunction(name))) {
+      used.add(name);
+    }
+  }
+  return [...used].sort();
 }
 
 function outdatedSceneViewVersionIssue(

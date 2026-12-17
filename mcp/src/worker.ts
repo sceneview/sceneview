@@ -13,7 +13,7 @@
  *
  * What it exposes: everything except the local-only tools of `./surfaces.ts`.
  * `createRequestListener` builds each request's server with
- * `surface: "remote"` (`./server.ts`), so `tools/list` omits those three names
+ * `surface: "remote"` (`./server.ts`), so `tools/list` omits those names
  * and refuses them at call time. There is no API key on a shared public
  * endpoint, hence no authentication at all — the `none` auth type in
  * Anthropic's connector docs. Every tool is free.

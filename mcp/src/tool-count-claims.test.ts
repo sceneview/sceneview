@@ -5,7 +5,7 @@
  * because they were edited by hand and re-counted by eye. The claim is now
  * derived programmatically from the registry the server actually runs.
  *
- * The hosted stdio bridge serves the package's tools except the project scan.
+ * The hosted stdio bridge omits the local project scan and Kotlin compiler.
  */
 
 import { readFileSync } from "node:fs";
@@ -26,7 +26,7 @@ describe("mcpize.yaml hosted stdio bridge", () => {
   it("deploys the compiled hosted stdio entry", () => {
     expect(mcpizeYaml).toMatch(/^entry: dist\/mcpize-stdio\.js$/m);
     expect(mcpizeYaml).toMatch(
-      /^startCommand:\n  type: stdio\n  command: node dist\/mcpize-stdio\.js$/m
+      /^startCommand:\n {2}type: stdio\n {2}command: node dist\/mcpize-stdio\.js$/m
     );
   });
 
@@ -41,12 +41,17 @@ describe("mcpize.yaml hosted stdio bridge", () => {
     try {
       await client.connect(transport);
       const { tools } = await client.listTools();
-      const expected = [...localNames].filter((name) => name !== "analyze_project");
+      const expected = [...localNames].filter(
+        (name) => !["analyze_project", "compile_kotlin_snippet"].includes(name)
+      );
       expect(tools.map((tool) => tool.name)).toEqual(expected);
       const counts = [...mcpizeYaml.matchAll(/(\d+)\s+free\s+tools/g)];
       expect(counts.length).toBeGreaterThan(0);
       for (const [, count] of counts) expect(Number(count)).toBe(tools.length);
 
+      const compiler = await client.callTool({ name: "compile_kotlin_snippet", arguments: {} });
+      expect(compiler.isError).toBe(true);
+      expect(JSON.stringify(compiler.content)).toContain("not available on this remote server");
       const result = await client.callTool({ name: "analyze_project", arguments: {} });
       expect(result.isError).toBe(true);
       expect(result.content).toEqual([

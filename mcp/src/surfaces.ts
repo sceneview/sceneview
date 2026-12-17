@@ -6,8 +6,8 @@
 // ever since, so the upsell that pointed at them was removed.
 //
 // The anonymous HTTP endpoint withholds the generation tools; MCPize serves
-// them. Both withhold analyze_project because its report would describe the
-// host's filesystem.
+// them. Neither may inspect projects or launch a local compiler on the host.
+const DISK_TOOLS = ["analyze_project", "compile_kotlin_snippet"];
 const GENERATION_TOOLS: readonly string[] = [
   "render_3d_preview",
   "create_3d_artifact",
@@ -18,19 +18,20 @@ let mcpize = false;
 
 /** Configure the dedicated MCPize process's registry before the server starts. */
 export function configureMcpizeTools(tools: { name: string }[]): void {
-  // Hide the scan from discovery. Direct calls still reach dispatchTool with
-  // surface "remote", where the disk-access guard explains how to scan locally.
-  const scanIndex = tools.findIndex((tool) => tool.name === "analyze_project");
-  if (scanIndex >= 0) tools.splice(scanIndex, 1);
+  // Direct calls still reach the dispatcher's disk-access guard.
+  for (const name of DISK_TOOLS) {
+    const index = tools.findIndex((tool) => tool.name === name);
+    if (index >= 0) tools.splice(index, 1);
+  }
   mcpize = true;
 }
 
 /** Whether the remote server must withhold the tool before dispatch. */
 export function isLocalOnlyTool(toolName: string): boolean {
-  return !mcpize && (toolName === "analyze_project" || GENERATION_TOOLS.includes(toolName));
+  return !mcpize && (DISK_TOOLS.includes(toolName) || GENERATION_TOOLS.includes(toolName));
 }
 
 /** Names the remote server must withhold before dispatch. */
 export function getLocalOnlyToolNames(): string[] {
-  return [...GENERATION_TOOLS, "analyze_project"].filter(isLocalOnlyTool);
+  return [...GENERATION_TOOLS, ...DISK_TOOLS].filter(isLocalOnlyTool);
 }

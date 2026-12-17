@@ -166,6 +166,24 @@ describe("npm tarball includes every runtime module imported by src/index.ts", (
     expect(tarballSet.has("dist/index.js")).toBe(true);
   });
 
+  it("ships only the selected consumer inputs and wrapper for local Kotlin compilation", () => {
+    expect(tarballFiles.filter((file) => file.startsWith("dist/witness/")).sort()).toEqual([
+      "dist/witness/app/build.gradle",
+      "dist/witness/app/src/main/AndroidManifest.xml",
+      "dist/witness/build.gradle",
+      "dist/witness/gradle.properties",
+      "dist/witness/gradle/wrapper/gradle-wrapper.jar",
+      "dist/witness/gradle/wrapper/gradle-wrapper.properties",
+      "dist/witness/settings.gradle",
+    ]);
+    const read = (file: string) => readFileSync(resolve(MCP_ROOT, "dist/witness", file), "utf8");
+    expect(read("settings.gradle")).not.toContain("mavenLocal()");
+    expect(read("app/build.gradle")).toContain(`io.github.sceneview:\${property('artifact')}:$sv`);
+    expect(read("gradle.properties")).toBe(
+      readFileSync(resolve(MCP_ROOT, "../tools/consumer-floor/gradle.properties"), "utf8")
+    );
+  });
+
   it("does NOT ship the raw llms.txt (it's already embedded in dist/generated)", () => {
     // The raw `llms.txt` (~127 kB) was historically in the tarball but
     // `dist/generated/llms-txt.js` already embeds the same text as a TS

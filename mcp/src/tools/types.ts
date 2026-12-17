@@ -28,9 +28,8 @@ export interface ToolResult {
  * (https://modelcontextprotocol.io/specification/2025-03-26/server/tools#tool):
  *
  * - `readOnlyHint`: the tool only reads / returns data, never mutates state.
- *   For SceneView tools this is true everywhere — we generate code, return
- *   docs, validate snippets, but never touch the user's filesystem or any
- *   remote state.
+ *   Local Kotlin compilation writes a temporary project and Gradle caches,
+ *   so it declares this false even though it leaves the user's project alone.
  * - `openWorldHint`: the tool reaches out to systems beyond the local server.
  *   False for the vast majority of SceneView tools (they're pure functions of
  *   bundled docs/templates). True ONLY for the few that talk to a third

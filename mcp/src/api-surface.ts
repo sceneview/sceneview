@@ -4,16 +4,25 @@ import type { ToolResult } from "./tools/types.js";
 export const SURFACE_HINT =
   "Read the exact Kotlin signatures in sceneview://api-surface or call get_api_surface before writing code.";
 
+function declarationName(line: string): string | undefined {
+  return line.match(/\b(?:class|interface|object|typealias|fun) (?:<[^>]+> )?(?:\w+\.)?(\w+)/)?.[1];
+}
+
+let surfaceNames: Set<string> | undefined;
+export function isSurfaceSymbol(name: string): boolean {
+  surfaceNames ??= new Set(
+    API_SURFACE.split("\n")
+      .map(declarationName)
+      .filter((n) => n !== undefined)
+  );
+  return surfaceNames.has(name);
+}
+
 // The generator writes one declaration per line. Only class members are
 // indented. Keep the enclosing class so a scoped function never looks global.
 function slice(section: string, name: string): string | undefined {
   const [pkg, ...lines] = section.split("\n");
-  const matches = (line: string) => {
-    const symbol = line.match(
-      /\b(?:class|interface|object|typealias|fun) (?:<[^>]+> )?(?:\w+\.)?(\w+)/
-    )?.[1];
-    return symbol === name;
-  };
+  const matches = (line: string) => declarationName(line) === name;
   const kept: string[] = [];
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
