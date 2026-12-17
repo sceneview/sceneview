@@ -380,7 +380,14 @@ open class ModelNode(
             if (value.isNotEmpty()) hasOwnFrameWork = true
         }
 
-    private val animationComposition = AnimationCompositionTracker()
+    /**
+     * The clips whose transforms Filament retains on this instance's entities. Kept per
+     * [modelInstance], not per node (#5318): [destroy] leaves the glTF components and their
+     * transforms in place, so a node rebuilt around the same live instance — a remount, with
+     * `autoAnimate = false` or not — shows the pose the previous node composed and must frame it.
+     */
+    private val animationComposition =
+        animationCompositions.getOrPut(modelInstance) { AnimationCompositionTracker() }
 
     /** Whether Filament has written a pose composed from multiple animation clips. */
     internal val hasRetainedComposedPose: Boolean
@@ -1031,6 +1038,13 @@ internal fun attachToParents(
 }
 
 private val initialModelTransforms = WeakHashMap<ModelInstance, Transform>()
+
+/**
+ * Animation history per instance, outliving the nodes that wrap it (#5318). Weak keys, like
+ * [initialModelTransforms]: the entry leaves with the instance's owner. Main thread only, as
+ * node construction and frames are.
+ */
+private val animationCompositions = WeakHashMap<ModelInstance, AnimationCompositionTracker>()
 
 private val modelInstanceOwners = ModelInstanceOwners<ModelInstance, ModelNode> { !it.isDestroyed }
 

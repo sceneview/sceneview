@@ -132,6 +132,30 @@ class ModelNodeFrameWorkTest {
     }
 
     @Test
+    fun `a node rebuilt around the same instance keeps its composed animation history`() {
+        // #5318: destroy() leaves the glTF transforms in place, so the pose the first node
+        // composed from two clips is still on screen once a second node wraps the instance.
+        val instance = modelInstance()
+        val first = ModelNode(instance)
+        first.playingAnimations[0] = ModelNode.PlayingAnimation(loop = false)
+        first.playingAnimations[1] = ModelNode.PlayingAnimation(loop = false)
+        frame(listOf(first))
+        assertTrue(first.hasRetainedComposedPose)
+        first.destroy()
+
+        val remounted = ModelNode(instance, autoAnimate = false)
+
+        assertTrue(remounted.playingAnimations.isEmpty())
+        assertTrue(remounted.hasRetainedComposedPose)
+        assertEquals(listOf(0, 1), remounted.retainedAnimationClips)
+        assertEquals(1, remounted.lastAppliedAnimationClip)
+        // Another instance has its own, untouched entities.
+        val other = ModelNode(modelInstance(), autoAnimate = false)
+        assertFalse(other.hasRetainedComposedPose)
+        assertTrue(other.retainedAnimationClips.isEmpty())
+    }
+
+    @Test
     fun `a paused animation keeps the model's step`() {
         val model = model()
         val roots = listOf<Node>(model)

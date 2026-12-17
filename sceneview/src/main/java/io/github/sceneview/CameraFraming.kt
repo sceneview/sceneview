@@ -583,6 +583,7 @@ private fun normalizeOrDefault(v: Position): Position {
  */
 class SceneAutoFitState {
     private val gate = FramingGate()
+    internal val playbackTracker = AutoFramingPlaybackTracker()
 
     /** `true` once the union diagonal has settled and the auto-fit pass has latched. */
     val didFit: Boolean get() = gate.latched
@@ -685,6 +686,7 @@ class SceneAutoFitState {
         // (the DSL node sync invalidates and resets the gate when content arrives), never a reason
         // to hold the render loop awake.
         if (contentRoots.isEmpty()) {
+            playbackTracker.clear()
             gate.recordNoContent()
             return false
         }
@@ -700,10 +702,13 @@ class SceneAutoFitState {
         // only that intermediate root's position: arbitrary animation or gesture movement with
         // auto-centering disabled must remain a one-shot fit.
         // Playback changes can select another envelope, pause it or change clip composition.
-        // This walk reads only stable node/map state; pose sampling stays below the gate.
+        // This reads only stable node/map state; pose sampling stays below the gate. It runs on
+        // every tick, latched or not, so the models are remembered until the hierarchy changes
+        // rather than found again by walking the whole tree (#5319).
         val playback = if (fitMode == null) {
-            autoFramingPlaybackSignature(contentRoots)
+            playbackTracker.signature(contentRoots)
         } else {
+            playbackTracker.clear()
             emptyList()
         }
         val autoFitKey = autoFitFramingKey(
@@ -802,6 +807,7 @@ class SceneAutoFitState {
      * re-frames automatically via the diagonal-stability gate.
      */
     fun reset() {
+        playbackTracker.clear()
         gate.reset()
         fitDistance = 0f
     }
