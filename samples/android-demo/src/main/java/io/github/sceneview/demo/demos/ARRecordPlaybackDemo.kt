@@ -299,9 +299,18 @@ internal fun ARRecordPlaybackScreen(
         refreshRecordings()
     }
 
-    // Back from a replay returns to the gallery rather than leaving the demo. Declared before
-    // the scaffold so the settings sheet's own back handler still wins while it is open.
-    BackHandler(enabled = replaying) { replayFile = null }
+    fun handleBack() {
+        if (replayFile != null) {
+            replayFile = null
+        } else {
+            onBack()
+        }
+    }
+
+    // Both the top-left arrow and system Back close an active replay to return to the gallery
+    // first, then leave the demo from the gallery. Declared before the scaffold so the settings
+    // sheet's and full-screen mode's own back handlers still win while they are open.
+    BackHandler(enabled = replaying, onBack = ::handleBack)
 
     val showsCamera = step == RecordingStep.Record || replaying
     val qaReplayPreview = replayFile == null && step == RecordingStep.Recordings &&
@@ -312,7 +321,7 @@ internal fun ARRecordPlaybackScreen(
     DemoScaffold(
         monitorArMotionSensors = showsCamera && !replaying,
         title = stringResource(R.string.demo_ar_record_playback_title),
-        onBack = onBack,
+        onBack = ::handleBack,
         // A forced QA state keeps the Record step and its cards capturable: the emulator
         // never starts AR (#2754).
         arSessionFailed = showsCamera && take.sessionFailed && qa == null,
