@@ -156,27 +156,8 @@ jobs:
           # been removed from source; this guards against it returning.
           rm -rf site/docs
 
-          # Defensive: `site/llms.txt` must be the canonical root `llms.txt`
-          # copied in step 3, NOT a stale `website-static/llms.txt`. A copy
-          # of `llms.txt` under `website-static/` used to drift 12 versions
-          # behind and shadow the root file via the `[ ! -f site/llms.txt ]`
-          # guard in step 3 (#1956). The stale copy has been removed from
-          # source; this guards against it returning.
-          rm -f site/llms.txt
-
-          # Same shadowing class for `llms-full.txt`: `website-static/llms-full.txt`
-          # was a hand-maintained second copy of `docs/docs/llms-full.txt` that
-          # rotted to SceneView 3.6.2 / Filament 1.70.0 / ARCore 1.53.0 while
-          # the docs copy tracked every release — and, being copied into `site/`
-          # first, it shadowed the canonical file through the same
-          # `[ ! -f site/llms-full.txt ]` guard in step 3. It has been removed
-          # from source; `/llms-full.txt` is now served from
-          # `docs/docs/llms-full.txt` (the file `sync-versions.sh` keeps
-          # current), so the published surface cannot drift by construction.
-          # (An earlier version of this comment credited a
-          # `check-llms-drift.sh` guard; no such script exists in the repo.
-          # The `rm -f` below and this one are the whole mechanism.)
-          rm -f site/llms-full.txt
+          # Only the sources copied in step 3 should supply the public AI docs (#1956).
+          rm -f site/llms.txt site/llms-full.txt
 
           # `.well-known/` ships only the two verified deep-link manifests
           # (`assetlinks.json` + `apple-app-site-association`). The
@@ -263,14 +244,11 @@ jobs:
           mkdocs build --site-dir ../site/docs
 
       # ── 3. Copy extra files ─────────────────────────────────────────────
-      - name: Copy SEO and meta files
+      - name: Publish the AI index and full API reference
         run: |
-          # Copy SEO files from docs if not in website-static
-          for f in llms.txt llms-full.txt; do
-            [ ! -f "site/$f" ] && [ -f "docs/docs/$f" ] && cp "docs/docs/$f" "site/$f" || true
-          done
-          # Root llms.txt
-          [ ! -f "site/llms.txt" ] && [ -f "llms.txt" ] && cp llms.txt site/ || true
+          # The repository keeps its original filenames for MCP and other build tools.
+          cp docs/docs/llms-full.txt site/llms.txt
+          cp llms.txt site/llms-full.txt
 
       # ── 3b. Publish samples/web-demo to /web-demo/ ──────────────────────
       - name: Copy samples/web-demo static site
@@ -359,6 +337,9 @@ jobs:
             echo "::error::site/CNAME would set a custom domain on sceneview.github.io. Aborting."
             exit 1
           fi
+          # Check the final URLs against their sources, including any later overlays.
+          cmp docs/docs/llms-full.txt site/llms.txt
+          cmp llms.txt site/llms-full.txt
           # The landing page must own the root. The MkDocs docs site and
           # the web-demo must own their own sub-paths with their own
           # index.html — otherwise GitHub Pages' 404 fallback serves the

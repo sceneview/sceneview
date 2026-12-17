@@ -67,6 +67,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  vi.useRealTimers();
   if (originalKey === undefined) {
     delete process.env[API_KEY_ENV];
   } else {
@@ -448,28 +449,44 @@ describe("generateModel — task failure", () => {
 // ─── Poll timeout ───────────────────────────────────────────────────────────
 
 describe("generateModel — poll timeout", () => {
-  it("returns `timeout` when the task never finalizes within the deadline", async () => {
+  it.each([
+    {
+      name: "recovers the result from the final poll",
+      response: POLL_SUCCESS,
+      expected: { ok: true, model: { taskId: "task-123" } },
+    },
+    {
+      name: "reports the last progress when the final poll is still running",
+      response: POLL_RUNNING,
+      expected: {
+        ok: false,
+        code: "timeout",
+        message: expect.stringMatching(/task-123.*"running".*42%.*credits may be consumed/i),
+      },
+    },
+  ])("$name", async ({ response, expected }) => {
     process.env[API_KEY_ENV] = "tsk_fake_key";
-    vi.stubGlobal(
-      "fetch",
-      vi
-        .fn()
-        .mockResolvedValueOnce(tripoResponse(SUBMIT_OK))
-        .mockResolvedValue(tripoResponse(POLL_RUNNING))
-    );
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(tripoResponse(SUBMIT_OK))
+      .mockResolvedValueOnce(tripoResponse(POLL_RUNNING))
+      .mockResolvedValueOnce(tripoResponse(response))
+      .mockResolvedValue(tripoResponse(POLL_RUNNING));
+    vi.stubGlobal("fetch", fetchMock);
 
-    const result = await generateModel({
+    const pending = generateModel({
       prompt: "a robot",
-      pollIntervalMs: 0,
-      timeoutMs: 0, // deadline hits after the first poll
+      pollIntervalMs: 2_000,
+      timeoutMs: 1_000,
     });
 
-    const err = result as GenerateModelError;
-    expect(err.code).toBe("timeout");
-    expect(err.message).toContain("task-123");
-    expect(err.message).toContain('"running"');
-    expect(err.message).toContain("42%");
-    expect(err.message).toMatch(/credits may be consumed/i);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await pending).toMatchObject(expected);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("tolerates transient poll failures (5xx) and still succeeds within the deadline", async () => {
@@ -503,6 +520,134 @@ describe("generateModel — poll timeout", () => {
 
     const result = await generateModel({ prompt: "a robot", ...FAST_POLL });
     expect((result as GenerateModelError).code).toBe("unauthorized");
+  });
+});
+
+function useFakeRequestTimeouts() {
+  vi.useFakeTimers();
+  // Node's native AbortSignal timeout uses timers outside Vitest's fake clock.
+  return vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(), ms);
+    return controller.signal;
+  });
+}
+
+function stallUntilAbort(signal: AbortSignal) {
+  return () =>
+    new Promise<never>((_resolve, reject) => {
+      signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+    });
+}
+
+describe.each([
+  {
+    provider: "tripo" as const,
+    key: API_KEY_ENV,
+    responses: [tripoResponse(SUBMIT_OK)],
+    pollTimeouts: [1_000, 900],
+    success: tripoResponse(POLL_SUCCESS),
+  },
+  {
+    provider: "trellis" as const,
+    key: "RUNWARE_API_KEY",
+    responses: [
+      tripoResponse({ data: [{ imageURL: "https://example.com/concept.png" }] }),
+      tripoResponse({ data: [{}] }),
+    ],
+    pollTimeouts: [1_000, 900, 800],
+    success: tripoResponse({
+      data: [{ status: "success", outputs: { files: [{ url: "https://example.com/model.glb" }] } }],
+    }),
+  },
+  {
+    provider: "meshy" as const,
+    key: "MESHY_API_KEY",
+    responses: [tripoResponse({ id: "mesh-1" })],
+    pollTimeouts: [1_000, 800],
+    success: tripoResponse({
+      status: "SUCCEEDED",
+      output: { model_urls: { glb: "https://example.com/model.glb" } },
+    }),
+  },
+])("$provider request deadlines", ({ provider, key, responses, pollTimeouts, success }) => {
+  it.each(["initial fetch", "create response body", "poll response body"] as const)(
+    "aborts a stalled %s at the generation deadline",
+    async (stage) => {
+      const signalTimeout = useFakeRequestTimeouts();
+      const readyCount = {
+        "initial fetch": 0,
+        "create response body": responses.length - 1,
+        "poll response body": responses.length,
+      }[stage];
+      const ready = responses.slice(0, readyCount);
+      const fetchMock = vi.fn((_url: string, { signal }: RequestInit) => {
+        if (!signal) throw new Error("Missing request signal");
+        const response = ready.shift();
+        if (response) {
+          return new Promise<Response>((resolve) => setTimeout(() => resolve(response), 100));
+        }
+        const stall = stallUntilAbort(signal);
+        return stage === "initial fetch"
+          ? stall()
+          : Promise.resolve({ ...tripoResponse({}), json: stall });
+      });
+      vi.stubGlobal("fetch", fetchMock);
+      process.env[key] = "fake_key";
+
+      const pending = generateModel({
+        prompt: "a robot",
+        provider,
+        pollIntervalMs: 100,
+        timeoutMs: 1_000,
+      });
+      await vi.advanceTimersByTimeAsync(999);
+      const expectedTimeouts = pollTimeouts.slice(0, readyCount + 1);
+      expect(signalTimeout.mock.calls).toEqual(expectedTimeouts.map((ms) => [ms]));
+      expect(fetchMock).toHaveBeenCalledTimes(expectedTimeouts.length);
+      const lastSignal = fetchMock.mock.calls.at(-1)?.[1].signal;
+      expect(lastSignal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(lastSignal?.aborted).toBe(true);
+      const result = await pending;
+      expect(result).toMatchObject({ ok: false, code: "timeout" });
+      if (stage !== "poll response body") {
+        expect(result).toMatchObject({
+          message: expect.stringContaining("may still have created and billed the task"),
+        });
+      }
+      expect(fetchMock).toHaveBeenCalledTimes(expectedTimeouts.length);
+    }
+  );
+
+  it.each(["fetch", "response body"])("retries a stalled poll %s after 30s", async (stage) => {
+    const signalTimeout = useFakeRequestTimeouts();
+    const fetchMock = vi.fn((_url: string, _init: RequestInit) => Promise.resolve(success));
+    for (const response of responses) fetchMock.mockResolvedValueOnce(response);
+    fetchMock.mockImplementationOnce((_url, { signal }) => {
+      if (!signal) throw new Error("Missing request signal");
+      const stall = stallUntilAbort(signal);
+      return stage === "fetch" ? stall() : Promise.resolve({ ...tripoResponse({}), json: stall });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    process.env[key] = "fake_key";
+
+    const pending = generateModel({
+      prompt: "a robot",
+      provider,
+      pollIntervalMs: 100,
+      timeoutMs: 65_000,
+    });
+    const pollStart = provider === "meshy" ? 100 : 0;
+    await vi.advanceTimersByTimeAsync(pollStart + 29_999);
+    expect(signalTimeout.mock.calls).toEqual([...responses.map(() => [65_000]), [30_000]]);
+    const pollSignal = fetchMock.mock.calls.at(-1)?.[1].signal;
+    expect(pollSignal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pollSignal?.aborted).toBe(true);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await pending).toMatchObject({ ok: true, model: { provider } });
+    expect(fetchMock).toHaveBeenCalledTimes(responses.length + 2);
   });
 });
 

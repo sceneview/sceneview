@@ -45,6 +45,8 @@
   {{ super() }}
   {#- The latin Inter file every page draws its text with (stylesheets/extra.css). -#}
   <link rel="preload" href="/assets/fonts/inter/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Index">
+  <link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Full API Reference">
   <script src="/assets/theme.js"></script>
   {%- set sv_code = {
     "@type": "SoftwareSourceCode",

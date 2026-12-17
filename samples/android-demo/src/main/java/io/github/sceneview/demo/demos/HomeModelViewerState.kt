@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.sceneview.demo.ui.home.HomeStudioTheme
 import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import io.github.sceneview.demo.ui.viewer.ViewerEnvironment
 import io.github.sceneview.math.Position
@@ -31,6 +32,7 @@ class HomeModelViewerState {
     var gestureSeen = false
     var arSupported: Boolean? = null
     var animationNames: List<String> = emptyList()
+    internal val studioTheme = HomeStudioTheme()
     internal var lastFrame by mutableStateOf<HomeSceneFrame?>(null)
 
     internal fun posterKey(dark: Boolean) = HomeScenePosterKey(

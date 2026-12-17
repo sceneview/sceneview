@@ -13,13 +13,18 @@ import io.github.sceneview.geometries.Geometry
 import io.github.sceneview.geometries.Plane
 import io.github.sceneview.geometries.Sphere
 import io.github.sceneview.geometries.setGeometry
+import io.github.sceneview.node.RenderableNode
 import java.nio.Buffer
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.logging.Logger
 
 typealias RenderableInstance = Int
 
 const val PRIORITY_DEFAULT = 4
 const val PRIORITY_FIRST = 0
 const val PRIORITY_LAST = 7
+
+private val loggedStaleRenderable = AtomicBoolean()
 
 /**
  * ECS component for Filament renderables (meshes, geometries, models).
@@ -35,15 +40,10 @@ interface RenderableComponent : Component {
     /**
      * The renderable-manager instance handle for this entity.
      *
-     * **Caching contract (#2328 / #2402 MED-1).** This interface default resolves the handle with a
-     * `getInstance` JNI thunk on *every* read, and the renderable getters/setters below all funnel
-     * through it — a hot read path. A Kotlin interface property cannot hold a backing field, so the
-     * cache must live in the implementer: [io.github.sceneview.node.RenderableNode] and
-     * [io.github.sceneview.ar.camera.ARCameraStream] override this with a lazy-once cached handle
-     * (the handle is stable for the entity's lifetime — rebuilding the renderable in place keeps
-     * it, so a non-zero handle is frozen and a `0` "not built yet" result is re-looked-up).
-     * **Any implementer that reads renderable properties frequently MUST cache this the same way;**
-     * the uncached default is only safe for one-shot or test implementers.
+     * Filament compacts its component array on removal, so even an unrelated entity's
+     * destruction can move this handle. Resolve it by entity on each access, or invalidate
+     * cached handles with [io.github.sceneview.renderableGeneration] as
+     * [io.github.sceneview.node.RenderableNode] does for frequent reads.
      */
     val renderableInstance: RenderableInstance get() = renderableManager.getInstance(entity)
 
@@ -291,24 +291,41 @@ interface RenderableComponent : Component {
      *
      * @see RenderableManager.getMaterialInstanceAt
      * @throws IllegalStateException if [entity] has no renderable component any more (its model
-     * was destroyed, say).
+     * was destroyed, say) or the primitive has no material bound.
      * @throws IndexOutOfBoundsException if [primitiveIndex] is not one of its primitives.
      */
     fun getMaterialInstanceAt(@IntRange(from = 0) primitiveIndex: Int): MaterialInstance {
-        // Filament answers both cases with a null material, and wrapping that null in a
-        // MaterialInstance dereferences it in native code: a crash no `try` catches.
+        fun read(instance: RenderableInstance): MaterialInstance? {
+            check(instance != 0) {
+                "Entity $entity has no renderable component (destroyed, or never created): no material " +
+                    "to read"
+            }
+            val primitiveCount = renderableManager.getPrimitiveCount(instance)
+            if (primitiveIndex !in 0 until primitiveCount) {
+                throw IndexOutOfBoundsException(
+                    "Primitive $primitiveIndex of entity $entity: it has $primitiveCount primitives"
+                )
+            }
+            return renderableManager.getMaterialInstanceAt(instance, primitiveIndex)
+        }
+
+        // Filament can return null for a vacated slot. Retry once by entity, bypassing any
+        // cached handle, before reporting a genuinely unbound primitive (#5805).
         val instance = renderableInstance
-        check(instance != 0) {
-            "Entity $entity has no renderable component (destroyed, or never created): no material " +
-                "to read"
+        read(instance)?.let { return it }
+        val current = renderableManager.getInstance(entity)
+        if (current != instance) {
+            if (this is RenderableNode) invalidateRenderableInstance()
+            if (loggedStaleRenderable.compareAndSet(false, true)) {
+                Logger.getLogger("SceneView").warning(
+                    "Stale renderable for entity $entity, primitive $primitiveIndex: " +
+                        "cached handle $instance, current handle $current (#5805)"
+                )
+            }
         }
-        val primitiveCount = renderableManager.getPrimitiveCount(instance)
-        if (primitiveIndex !in 0 until primitiveCount) {
-            throw IndexOutOfBoundsException(
-                "Primitive $primitiveIndex of entity $entity: it has $primitiveCount primitives"
-            )
+        return checkNotNull(read(current)) {
+            "Primitive $primitiveIndex of entity $entity has no material"
         }
-        return renderableManager.getMaterialInstanceAt(instance, primitiveIndex)
     }
 
     /**

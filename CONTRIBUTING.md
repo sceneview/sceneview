@@ -8,10 +8,9 @@ Thanks for your interest in contributing! This guide covers everything you need 
 
 ### Prerequisites
 
-- **JDK 21** for the root Gradle build. `sceneview`, `arsceneview` and the Android demos
-  it includes (`samples/android-demo`, `android-tv-demo`) compile to
-  Java 21 (`JavaVersion.VERSION_21`, `JvmTarget.JVM_21`, e.g. `sceneview/build.gradle`) and
-  declare no JVM toolchain, so the JDK that runs Gradle compiles them.
+- **JDK 21** for the root Gradle build. The Android demos (`samples/android-demo`,
+  `android-tv-demo`) target JVM 21. The Android libraries (`sceneview`, `arsceneview`)
+  and the JVM target of `sceneview-core` emit JVM 11 bytecode.
   `sceneview-compose` and `samples/desktop-demo` declare `jvmToolchain(21)`: Gradle uses an
   installed JDK 21, or downloads one through the foojay resolver in `settings.gradle`.
 - **Android Studio** with an Android Gradle Plugin 9.5 release (the exact version is `agp` in

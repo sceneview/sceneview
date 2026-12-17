@@ -1,13 +1,171 @@
 package io.github.sceneview.demo.demos.internal
 
+import io.github.sceneview.demo.demos.BURST_PERIOD_SECONDS
+import io.github.sceneview.demo.demos.CosmosClock
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import kotlin.math.abs
 import kotlin.math.sqrt
 
 class CosmosMeshesTest {
+
+    @Test
+    fun `direct Gravity picks keep the 900 ms scene fade during the entry flight`() {
+        for (from in listOf(CosmosScene.Galaxy, CosmosScene.Burst, CosmosScene.Flow)) {
+            val clock = CosmosClock()
+            clock.advance(1L, from, running = true)
+            for (i in 0..18) {
+                clock.advance(2L + i * 50_000_000L, CosmosScene.Star, running = true, spacetime = true)
+                val expected = CosmosFraming.reveal(i * 0.05f, 0.9f)
+                assertEquals("from $from at step $i", expected, clock.reveal, 1e-6f)
+            }
+        }
+    }
+
+    @Test
+    fun `a cold Gravity pick waits for the sheet before revealing the star`() {
+        for (running in listOf(true, false)) {
+            val clock = CosmosClock()
+            clock.advance(1L, CosmosScene.Galaxy, running)
+            var nanos = 1L
+            fun draw(sheetReady: Boolean) {
+                nanos += 100_000_000L
+                clock.advance(nanos, CosmosScene.Star, running, spacetime = true, sheetReady = sheetReady)
+            }
+            repeat(15) {
+                draw(sheetReady = false)
+                assertEquals(0f, clock.reveal, 0f)
+            }
+            draw(sheetReady = true)
+            assertEquals(if (running) 0f else 1f, clock.reveal, 0f)
+            draw(sheetReady = true)
+            assertEquals(if (running) CosmosFraming.reveal(0.1f, 0.9f) else 1f, clock.reveal, 1e-6f)
+        }
+    }
+
+    @Test
+    fun `opening Gravity keeps the star hidden until the sheet joins under the cover`() {
+        val clock = CosmosClock()
+        clock.advance(1L, CosmosScene.Star, running = false, spacetime = true, sheetReady = false)
+        assertEquals(0f, clock.reveal, 0f)
+        clock.advance(2L, CosmosScene.Star, running = false, spacetime = true, sheetReady = true)
+        assertEquals(1f, clock.reveal, 0f)
+    }
+
+    @Test
+    fun `the star starts hidden and the draw prepares its camera scale and light before visibility`() {
+        // The JVM cannot mount the Filament nodes. Pin the actual wiring of the two callbacks.
+        val source = File("src/main/java/io/github/sceneview/demo/demos/CosmosDemo.kt").readText()
+        val prepare = source.substringAfter("onAnimationFrame = ", "").substringBefore("onFrame = ")
+        val present = source.substringAfter("onFrame = ", "").substringBefore("stars?.let")
+        val creation = Regex("""Node\(\s*isVisible\s*=\s*false,\s*apply\s*=\s*\{\s*starNode\[0]\s*=\s*this""")
+        assertTrue("star must be hidden on attachment", creation.containsMatchIn(source))
+        val visible = prepare.indexOf("starNode[0]?.isVisible =")
+        assertTrue(prepare.contains("starNode[0]?.isVisible = reveal > 0f"))
+        for (write in listOf("cameraNode.lookAt(", "starNode[0]?.scale =", "plasma?.update(")) {
+            assertTrue("$write must precede visibility", prepare.indexOf(write) in 0 until visible)
+        }
+        assertTrue(prepare.contains("val nanos = voyage.presentedNanos"))
+        assertTrue(prepare.contains("ignition.advance(nanos,"))
+        assertTrue(present.contains("voyage.onFrame(nanos,"))
+    }
+
+    @Test
+    fun `the first frame of a different scene uses its own pose and lens in both directions`() {
+        val aspect = 1080f / 2340f
+        val lens = CosmosVoyageCamera.DEFAULT_FOCAL
+        fun pose(scene: CosmosScene, time: Float) = if (scene == CosmosScene.Star) {
+            CosmosSystem.systemPose(time, aspect)
+        } else {
+            CosmosFraming.pose(scene, time, aspect)
+        }
+        for (from in CosmosScene.entries) {
+            for (to in CosmosScene.entries.filter { it != from }) {
+                val flight = CosmosFlight(CosmosRig())
+                val clock = CosmosClock(onSceneChange = flight::reset)
+                clock.advance(1L, from, running = false)
+                flight.record(pose(from, 0f), 0f, focal = 18f)
+                flight.start()
+                clock.advance(16_000_001L, to, running = false, spacetime = to == CosmosScene.Star)
+                val target = pose(to, clock.sceneTime)
+                val first = flight.advance(16_000_001L, target, instant = false)
+                assertArrayEquals("$from to $to", target, first, 0f)
+                assertEquals(lens, flight.focal(lens), 0f)
+            }
+        }
+    }
+
+    @Test
+    fun `Star and Gravity keep the same flight while ordinary scene changes still fade in`() {
+        val flight = CosmosFlight(CosmosRig())
+        val clock = CosmosClock(onSceneChange = flight::reset)
+        clock.advance(1L, CosmosScene.Burst, running = true)
+        clock.advance(2L, CosmosScene.Star, running = true)
+        assertEquals(0f, clock.reveal, 0f)
+        val from = CosmosSystem.pose(CosmosFocus.Planet, 0f, 0.5f)
+        val target = CosmosSystem.systemPose(0f, 0.5f)
+        flight.record(from, 0f)
+        flight.start()
+        clock.advance(50_000_002L, CosmosScene.Star, running = true, spacetime = true)
+        assertArrayEquals(from, flight.advance(50_000_002L, target, instant = false), 1e-4f)
+        clock.advance(100_000_002L, CosmosScene.Star, running = true)
+        assertEquals(0.1f, clock.sceneTime, 1e-6f)
+        assertTrue(clock.reveal > 0f && clock.reveal < 1f)
+        val progress = CosmosSystem.easeExpressive(0.05f / CosmosSystem.FLY_SECONDS)
+        val returning = flight.advance(100_000_002L, target, instant = false)
+        assertArrayEquals(CosmosSystem.blend(from, target, progress), returning, 1e-4f)
+    }
+
+    @Test
+    fun `switching scenes with Animate off reveals each scene immediately and keeps time still`() {
+        val clock = CosmosClock()
+        clock.advance(1L, CosmosScene.Galaxy, running = false)
+        assertEquals("opening under the cover", 0f, clock.sceneTime, 0f)
+        assertEquals(1f, clock.reveal, 0f)
+        var nanos = 1L
+        for (scene in listOf(CosmosScene.Flow, CosmosScene.Star, CosmosScene.Burst, CosmosScene.Galaxy)) {
+            nanos += 100_000_000L
+            clock.advance(nanos, scene, running = false)
+            assertEquals(1f, clock.reveal, 0f)
+            val still = clock.sceneTime
+            assertTrue(still > 0f)
+            nanos += 100_000_000L
+            clock.advance(nanos, scene, running = false)
+            assertEquals(still, clock.sceneTime, 0f)
+        }
+        clock.advance(nanos + 100_000_000L, CosmosScene.Galaxy, running = true)
+        assertEquals(1f, clock.reveal, 0f)
+    }
+
+    @Test
+    fun `a paused switch to Burst shows the tracks and resumes from that frame`() {
+        val clock = CosmosClock()
+        clock.advance(1L, CosmosScene.Galaxy, running = true)
+        clock.advance(2L, CosmosScene.Burst, running = false)
+        assertEquals(1.9f, clock.sceneTime, 0f)
+        val (head, fade) = CosmosMeshes.burstEnvelope((clock.sceneTime / BURST_PERIOD_SECONDS) % 1f)
+        assertTrue("tracks fully drawn", head >= 1f)
+        assertEquals("tracks visible", 1f, fade, 0f)
+        clock.advance(100_000_002L, CosmosScene.Burst, running = true)
+        assertEquals(2f, clock.sceneTime, 1e-6f)
+        assertEquals(1f, clock.reveal, 0f)
+    }
+
+    @Test
+    fun `turning Animate off completes a running reveal`() {
+        val clock = CosmosClock()
+        clock.advance(1L, CosmosScene.Galaxy, running = true)
+        clock.advance(2L, CosmosScene.Flow, running = true)
+        assertEquals(0f, clock.reveal, 0f)
+        clock.advance(100_000_002L, CosmosScene.Flow, running = true)
+        assertTrue(clock.reveal > 0f && clock.reveal < 1f)
+        clock.advance(200_000_002L, CosmosScene.Flow, running = false)
+        assertEquals("pausing in place keeps the current frame", 0.1f, clock.sceneTime, 1e-6f)
+        assertEquals(1f, clock.reveal, 0f)
+    }
 
     private fun assertWellFormed(mesh: GlowMesh) {
         assertEquals("vertex array is whole vertices", 0, mesh.vertices.size % mesh.stride)

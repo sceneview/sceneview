@@ -125,7 +125,7 @@ object StageFade {
      * background is the renderer's clear — black — and a floor fading into the stage colour
      * would stop at a visible band where the fog meets the clear. Fog and backdrop are the same
      * linear value, so the floor runs into the background with no seam. The caller owns it and
-     * destroys it with [Engine.destroySkybox].
+     * destroys it with `engine.safeDestroySkybox`.
      */
     fun stageBackdrop(engine: Engine): Skybox = Skybox.Builder()
         .color(stageLinear[0], stageLinear[1], stageLinear[2], 1f)

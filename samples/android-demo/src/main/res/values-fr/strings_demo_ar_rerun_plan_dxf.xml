@@ -5,7 +5,7 @@
     <string name="demo_ar_rerun_plan_dxf_verify">Plan indicatif, pas mesure certifiée : vérifier chaque chiffre sur place.</string>
     <string name="demo_ar_rerun_plan_dxf_units">Dessiné en millimètres · chiffres en mètres.</string>
     <string name="demo_ar_rerun_plan_dxf_units_feet">Dessiné en pouces · chiffres en pieds et en pouces.</string>
-    <string name="demo_ar_rerun_plan_dxf_estimates">≈ marque une estimation : l\'analyse n\'a pas vu tout ce dont ce chiffre avait besoin.</string>
+    <string name="demo_ar_rerun_plan_dxf_estimates">≈ marque une estimation : le scan n\'a pas vu tout ce dont ce chiffre avait besoin.</string>
     <string name="demo_ar_rerun_plan_dxf_door">Porte %1$s</string>
     <string name="demo_ar_rerun_plan_dxf_window">Fenêtre %1$s</string>
     <string name="demo_ar_rerun_plan_dxf_sill">seuil %1$s</string>

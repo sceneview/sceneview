@@ -1,5 +1,9 @@
 package io.github.sceneview.demo.demos
 
+import java.util.Locale
+import io.github.sceneview.demo.demos.internal.geospatialAltitude
+import io.github.sceneview.demo.demos.internal.geospatialDistance
+import io.github.sceneview.demo.demos.internal.geospatialReading
 import io.github.sceneview.demo.common.demoStrings
 
 
@@ -124,7 +128,6 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
-import java.util.Locale
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.cancellation.CancellationException
@@ -550,12 +553,14 @@ private fun GeospatialSection(
             GeospatialExplainer(mode)
             Text(
                 text = fix?.let {
-                    String.format(
-                        Locale.US,
-                        "Camera: %.6f, %.6f · altitude %.1f m · ±%.1f m · ±%.0f°",
-                        it.latitude, it.longitude, it.altitude, it.horizontalAccuracyM, it.yawAccuracyDeg,
+                    val locale = sessionStrings.locale
+                    stringResource(
+                        R.string.geo_camera_fix,
+                        String.format(Locale.ROOT, "%.6f, %.6f", it.latitude, it.longitude),
+                        geospatialAltitude(it.altitude, locale),
+                        geospatialDistance(it.horizontalAccuracyM, locale), it.yawAccuracyDeg,
                     )
-                } ?: "Camera: no location yet",
+                } ?: stringResource(R.string.geo_camera_waiting),
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(top = SceneViewTokens.Space.sm),
             )
@@ -567,8 +572,8 @@ private fun GeospatialSection(
                 )
                 drops.forEach { drop ->
                     val where = drop.latitude?.let { lat ->
-                        String.format(Locale.US, "%.5f, %.5f", lat, drop.longitude ?: 0.0)
-                    } ?: "no location"
+                        String.format(Locale.ROOT, "%.5f, %.5f", lat, drop.longitude ?: 0.0)
+                    } ?: stringResource(R.string.geo_no_location)
                     Text(
                         text = stringResource(R.string.ui_1_s_2_s_3_s , drop.id + 1, where, drop.feedback().message(demoStrings())),
                         style = MaterialTheme.typography.bodySmall,
@@ -647,7 +652,7 @@ private fun GeospatialSection(
                         GeospatialFix(
                             latitude = geo.latitude.roundTo(1e-6),
                             longitude = geo.longitude.roundTo(1e-6),
-                            altitude = geo.altitude.roundTo(0.1),
+                            altitude = geospatialReading(geo.altitude, sessionStrings.locale),
                             horizontalAccuracyM = geo.horizontalAccuracy.roundTo(0.1),
                             yawAccuracyDeg = geo.orientationYawAccuracy.roundTo(1.0),
                         )
@@ -661,8 +666,7 @@ private fun GeospatialSection(
                     yawAccuracyDeg = fix?.yawAccuracyDeg,
                     nowMillis = SystemClock.uptimeMillis(),
                 )
-                // Where the latest anchor really is, so the card can say "4 m away" or
-                // "9 m below you at street level" instead of leaving the user searching.
+                // Retain tenths of a metre or whole feet before the card describes the anchor.
                 val last = drops.lastOrNull()
                 val anchor = last?.resolvedAnchor
                 if (last != null && anchor != null && anchor.trackingState == TrackingState.TRACKING) {
@@ -670,8 +674,8 @@ private fun GeospatialSection(
                     val c = camera.pose
                     val dx = (a.tx() - c.tx()).toDouble()
                     val dz = (a.tz() - c.tz()).toDouble()
-                    last.horizontalDistanceM = sqrt(dx * dx + dz * dz).roundTo(1.0)
-                    last.heightDeltaM = (a.ty() - c.ty()).toDouble().roundTo(1.0)
+                    last.horizontalDistanceM = geospatialReading(sqrt(dx * dx + dz * dz), sessionStrings.locale)
+                    last.heightDeltaM = geospatialReading((a.ty() - c.ty()).toDouble(), sessionStrings.locale)
                 }
             },
         ) {

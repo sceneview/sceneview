@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.79.0)
+  Source of truth: /llms.txt  (SceneView 4.80.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — Recipes & Sample Index
 
 > Copy-paste recipes and the full demo/sample catalog.
-> Auto-generated from `llms.txt` (SceneView 4.79.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.80.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Recipes — "I want to..."
 
@@ -39,7 +39,7 @@ Box(Modifier.fillMaxSize()) {
 }
 ```
 
-Parameters: `backdrop: Brush? = null`, `profile: CinematicCameraProfile = Default`, `contentRadius = 0.75f` (frames any model with `scaleToUnits = 1f`; content is auto-centred), `parallax = 0.4f`. No gestures on the 3D (the list keeps every touch); it stops drawing off screen and does not turn by itself with system animations off. Copy-paste prompt for an AI assistant: `docs/prompts/cinematic-hero.md`.
+Parameters: `backdrop: Brush? = null`, `profile: CinematicCameraProfile = Default`, `contentRadius = 0.75f` (frames any model with `scaleToUnits = 1f`; content is auto-centered), `parallax = 0.4f`. No gestures on the 3D (the list keeps every touch); it stops drawing off screen and does not turn by itself with system animations off. Copy-paste prompt for an AI assistant: `docs/prompts/cinematic-hero.md`.
 
 ### Capture the scene — photo and MP4 (in-app, no MediaProjection)
 
@@ -321,7 +321,7 @@ SceneView(
 ```
 
 Yaw only — an upright card that never leans back under a camera looking down: report the camera
-levelled with the card, `cameraPositionProvider = { cameraNode.worldPosition.copy(y = 0.4f) }`.
+leveled with the card, `cameraPositionProvider = { cameraNode.worldPosition.copy(y = 0.4f) }`.
 To stop facing, pass `null`: `rotation` applies again.
 
 Parallel to the screen — a card beside the model, off the view axis, faces the eye at an angle to
@@ -448,9 +448,9 @@ suspend fun shareImages(snapshot: ModelSnapshot): List<Bitmap?> = listOf(
 - **Framing is automatic**: the model's bounding box is fitted whole into the picture, `padding` (default 8 %) of the frame on each side, seen from `yawDegrees`/`pitchDegrees` (default 30°/20°: three-quarter, slightly from above) through a `focalLength` lens (default 40 mm). Nothing to measure.
 - **Transparent background**: an immutable `ARGB_8888` bitmap, premultiplied alpha — composite it on any card.
 - **Explicit failures**: a model that cannot be loaded, an empty or non-finite bounding box, positions quantized with `KHR_mesh_quantization` (gltfio reports their box un-dequantized, ~32767× too large), a fully transparent image or a timeout (the GPU backend executing nothing for 30 s, or an executed frame never reaching the image — a merely slow backend only delays it) give `Failed(reason)` in Compose and `null` from `snapshot()`, logged under the `ModelSnapshot` tag and never cached. A failed cell is not retried until its file, size or options change.
-- **One at a time, at a model load's cost**: requests queue on the main thread (Filament's JNI calls stay there) and render one model at a time, so twenty requests never load together. Each still costs the main thread what loading that model into a scene costs — creating the asset (~130–150 ms) and finalising its textures (up to ~0.5 s in one frame, measured on an arm64 emulator with 2–5 MB GLBs): a grid of textured models drops frames while it fills. Each step waits, suspended and never blocking, for the GPU backend to execute what the previous one queued, so a slow backend (shader compilation on a cold emulator) delays the thumbnails without ever stalling the main thread on a full command stream. Pass the scene's `modelLoader` to `rememberModelSnapshot` to skip building a second loader (~0.6 s, built by the first request in a main-thread turn of its own). The renderer, view, lights and environment are made once and reused.
+- **One at a time, at a model load's cost**: requests queue on the main thread (Filament's JNI calls stay there) and render one model at a time, so twenty requests never load together. Each still costs the main thread what loading that model into a scene costs — creating the asset (~130–150 ms) and finalizing its textures (up to ~0.5 s in one frame, measured on an arm64 emulator with 2–5 MB GLBs): a grid of textured models drops frames while it fills. Each step waits, suspended and never blocking, for the GPU backend to execute what the previous one queued, so a slow backend (shader compilation on a cold emulator) delays the thumbnails without ever stalling the main thread on a full command stream. Pass the scene's `modelLoader` to `rememberModelSnapshot` to skip building a second loader (~0.6 s, built by the first request in a main-thread turn of its own). The renderer, view, lights and environment are made once and reused.
 - **Cache**: results are kept in an LRU of `maxCacheBytes` (default 32 MB, `0` disables it); `cached(...)` reads it without rendering, `clearCache()` empties it. A cache hit costs nothing. An image captured while its textures were still decoding (after a 10 s timeout), or of a model whose glTF could not be read a second time to check its extensions (an `http(s)` URL with `FileCache.enabled = false` — then no remote thumbnail is ever cached — or whose download could not be written to disk; a file changed in between; a warning is logged), is returned but not cached. The cache is keyed by the `fileLocation` string, size and options, not by the file's content: a model replaced at the same location keeps its old thumbnail until `clearCache()` or a new location.
-- **Lifetime**: `rememberModelSnapshot` destroys it with the screen. Created by hand (`ModelSnapshot(engine, context)`), call `destroy()` on the main thread before the engine goes: a render in flight stops at its next step (its model load is cancelled) and it, like every queued request, gets `null` / `Failed`; Filament objects are freed once that render has let go and the GPU is done with them.
+- **Lifetime**: `rememberModelSnapshot` destroys it with the screen. Created by hand (`ModelSnapshot(engine, context)`), call `destroy()` on the main thread before the engine goes: a render in flight stops at its next step (its model load is canceled) and it, like every queued request, gets `null` / `Failed`; Filament objects are freed once that render has let go and the GPU is done with them.
 - Lighting is the SDK's default key + fill and a neutral IBL, so thumbnails match a default `SceneView`. Skinned models are drawn in their bind pose; the first animation frame is not applied.
 - **Tested on arm64 emulators only**: process death observed once on an x86_64 API 30 SwiftShader emulator, undiagnosed.
 - **A shared `modelLoader` must outlive the snapshot**: destroy the snapshot first (`rememberModelSnapshot` declared after `rememberModelLoader`). `modelLoader.clear()` (or `destroy()`) while a thumbnail renders destroys that thumbnail's model too: the render notices before its next call on the model and the request fails (`null`, `ModelThumbnailState.Failed`), no crash; later requests load again. A request made once the loader is destroyed fails the same way; destroying the loader while a request is still reading its file is not covered.
@@ -485,6 +485,18 @@ fun InteractiveModel() {
 ### HDR environment with custom lighting
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.createEnvironment
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMainLightNode
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
 @Composable
 fun CustomEnvironment() {
     val engine = rememberEngine()
@@ -492,15 +504,16 @@ fun CustomEnvironment() {
     val environmentLoader = rememberEnvironmentLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/helmet.glb")
     val environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/sunset.hdr")!!
+        environmentLoader.createHDREnvironment("environments/sunset.hdr")
+            ?: createEnvironment(environmentLoader)
     }
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine, modelLoader = modelLoader,
+        environmentLoader = environmentLoader,
         environment = environment,
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f },
-        cameraManipulator = rememberCameraManipulator()
+        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
     ) {
         model?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
     }
@@ -536,7 +549,7 @@ fun PostProcessingScene() {
 ### Lines, paths, and curves
 
 Draw strokes with `TubeNode`, not `LineNode` / `PathNode`: those use `PrimitiveType.LINES`, which
-every mobile backend rasterises at one device pixel with no width control — invisible on a phone.
+every mobile backend rasterizes at one device pixel with no width control — invisible on a phone.
 
 ```kotlin
 import kotlin.math.PI
@@ -575,7 +588,7 @@ fun LinesAndPaths() {
 }
 ```
 
-Sampling a path by **arc length** (for a marker travelling it, or for dashes) rather than by
+Sampling a path by **arc length** (for a marker traveling it, or for dashes) rather than by
 sample index keeps the motion at constant speed: walk the cumulative segment lengths, do not index
 into the sample list — spline samples are evenly spaced in parameter, not in distance.
 
@@ -781,7 +794,7 @@ fun Plane.area(): Float {
 
 @Composable
 fun FloorArea() {
-    var squareMetres by remember { mutableFloatStateOf(0f) }
+    var squareMeters by remember { mutableFloatStateOf(0f) }
 
     Box(Modifier.fillMaxSize()) {
         ARSceneView(
@@ -793,11 +806,11 @@ fun FloorArea() {
                 }
                 // The floor is the lowest level surface; a table or a bed sits higher.
                 val floorY = level.minOfOrNull { it.centerPose.ty() } ?: 0f
-                squareMetres = level.filter { it.centerPose.ty() < floorY + 0.2f }
+                squareMeters = level.filter { it.centerPose.ty() < floorY + 0.2f }
                     .sumOf { it.area().toDouble() }.toFloat()
             }
         )
-        Text("%.1f m² of floor seen".format(squareMetres), Modifier.align(Alignment.BottomCenter))
+        Text("%.1f m² of floor seen".format(squareMeters), Modifier.align(Alignment.BottomCenter))
     }
 }
 ```
@@ -812,7 +825,7 @@ and it over-reads on large or open spaces (#4328).
 ### Draw a room's outline from a scan
 
 The same `Plane.polygon`, moved to the ground with `centerPose`, is the floor's outline in
-metres: draw it, or hand the corners to whatever makes the listing. No plan file (PDF, SVG, DXF)
+meters: draw it, or hand the corners to whatever makes the listing. No plan file (PDF, SVG, DXF)
 is exported by the SDK or the demo — the demo exports `.rrd`, `.glb` and `.ply`.
 
 ```kotlin
@@ -824,7 +837,7 @@ import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.polygon
 
-/** The corners of one floor patch on the ground, in metres: x across, y deep. */
+/** The corners of one floor patch on the ground, in meters: x across, y deep. */
 fun Plane.outline(): List<Offset> {
     val local = polygon
     return List(local.limit() / 2) { i ->
@@ -856,14 +869,14 @@ fun RoomOutline() {
             if (outline.size < 3) return@Canvas
             val left = outline.minOf { it.x }
             val top = outline.minOf { it.y }
-            val pixelsPerMetre = minOf(
+            val pixelsPerMeter = minOf(
                 size.width / (outline.maxOf { it.x } - left),
                 size.height / (outline.maxOf { it.y } - top)
             )
             val path = Path()
             outline.forEachIndexed { i, corner ->
-                val x = (corner.x - left) * pixelsPerMetre
-                val y = (corner.y - top) * pixelsPerMetre
+                val x = (corner.x - left) * pixelsPerMeter
+                val y = (corner.y - top) * pixelsPerMeter
                 if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
             }
             path.close()

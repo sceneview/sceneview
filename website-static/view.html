@@ -275,8 +275,8 @@
       <!-- ── Viewer state: ?url= given ─────────────────────────────── -->
       <section id="vp-viewer" aria-labelledby="vp-name" hidden>
         <div class="vp-stage" id="vp-stage">
-          <canvas id="vp-canvas" aria-label="3D model — drag to orbit, scroll to zoom"></canvas>
-          <div id="vp-hint" class="vp-hint" hidden>Drag to orbit · scroll to zoom</div>
+          <canvas id="vp-canvas" aria-label="3D model — drag to orbit, Ctrl + scroll to zoom"></canvas>
+          <div id="vp-hint" class="vp-hint" hidden>Drag to orbit · Ctrl + scroll to zoom</div>
 
           <div id="vp-loading" class="vp-overlay" role="status" aria-live="polite">
             <div class="vp-spinner" aria-hidden="true"></div>
@@ -348,7 +348,7 @@
     'use strict';
 
     // Same pair /open/ loads: the site's Filament build and the sceneview.js viewer.
-    var VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.79.0'];
+    var VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.80.0'];
     // The compiled SceneView KMP core, loaded ONLY to convert a .3mf into a GLB
     // (`sceneview.threeMfToGlb`), exactly as /open/ does. It never renders.
     var THREEMF_SCRIPT = '/js/sceneview-web.js?v=4.79.0';
@@ -901,7 +901,7 @@
     // ── Loaded: actions ───────────────────────────────────────────────
     function onLoaded(viewer) {
       var hint = $('vp-hint');
-      hint.textContent = ('ontouchstart' in window) ? 'Drag to orbit' : 'Drag to orbit · scroll to zoom';
+      hint.textContent = ('ontouchstart' in window) ? 'Drag to orbit' : 'Drag to orbit · Ctrl + scroll to zoom';
       hint.hidden = false;
       var fade = function () { hint.classList.add('is-faded'); };
       $('vp-canvas').addEventListener('pointerdown', fade, { once: true });

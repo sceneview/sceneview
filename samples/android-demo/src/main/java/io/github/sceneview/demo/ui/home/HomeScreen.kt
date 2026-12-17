@@ -2,6 +2,7 @@
 
 package io.github.sceneview.demo.ui.home
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +47,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentDataType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -146,12 +149,13 @@ fun HomeScreen(
     )
     val showGallery = filter == SamplesFilter.All &&
         filterDemos(listOf(galleryEntry), query).isNotEmpty()
+    val resultCount = visible.size + if (showGallery) 1 else 0
     val currentOnSearchSettled by rememberUpdatedState(onSearchSettled)
-    val currentVisibleCount by rememberUpdatedState(visible.size)
+    val currentResultCount by rememberUpdatedState(resultCount)
     LaunchedEffect(query, filter) {
         if (query.isBlank()) return@LaunchedEffect
         delay(SearchTerm.SETTLE_MS)
-        currentOnSearchSettled(query, currentVisibleCount)
+        currentOnSearchSettled(query, currentResultCount)
     }
     var appliedQuery by rememberSaveable { mutableStateOf(query) }
     var appliedFilter by rememberSaveable { mutableStateOf(filter) }
@@ -163,11 +167,16 @@ fun HomeScreen(
         }
     }
     val openDemo: (String) -> Unit = { id ->
-        if (searching) currentOnSearchSettled(query, visible.size)
+        if (searching) currentOnSearchSettled(query, resultCount)
         DemoContainerTransform.armedId = id.takeUnless { it == "cosmos" }
         onDemoClick(id)
     }
-    Column(modifier.fillMaxSize()) {
+    val focusManager = LocalFocusManager.current
+    // Let the field, buttons and cards handle their own taps. The empty space
+    // below the last grid item belongs to the catalogue too.
+    Column(modifier.fillMaxSize().pointerInput(focusManager) {
+        detectTapGestures { focusManager.clearFocus() }
+    }) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = home.contentPadding, vertical = SceneViewTokens.Space.sm),
             verticalAlignment = Alignment.CenterVertically,
@@ -181,8 +190,8 @@ fun HomeScreen(
             Text(
                 when {
                     !searching -> pluralStringResource(R.plurals.samples_demo_count, demos.size, demos.size)
-                    visible.isEmpty() -> stringResource(R.string.samples_no_results)
-                    else -> pluralStringResource(R.plurals.samples_result_count, visible.size, visible.size)
+                    resultCount == 0 -> stringResource(R.string.samples_no_results)
+                    else -> pluralStringResource(R.plurals.samples_result_count, resultCount, resultCount)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -245,7 +254,7 @@ fun HomeScreen(
                     BrowseOnlineRow(onClick = onBrowseOnlineClick, modifier = Modifier.testTag(HomeTestTags.ONLINE))
                 }
             }
-            if (visible.isEmpty() && !showGallery) {
+            if (resultCount == 0) {
                 item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                     EmptySearchState(query = query, onClear = { onQueryChange("") })
                 }

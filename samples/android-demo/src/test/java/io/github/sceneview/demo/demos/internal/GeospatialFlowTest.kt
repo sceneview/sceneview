@@ -187,13 +187,15 @@ class GeospatialFlowTest {
 
     @Test
     fun `localizing card shows accuracy and tells the user to go outside`() {
-        val card = tracking.copy(
+        val frame = tracking.copy(
             localization = GeospatialLocalization.Localizing,
             hasFix = true,
             horizontalAccuracyM = 18.0,
             yawAccuracyDeg = 24.0,
-        ).statusCard()
-        assertEquals("±18 m position · ±24° heading", card.accuracy)
+        )
+        val card = frame.statusCard()
+        assertEquals("±18 m position · ±24° heading", frame.statusCard(BritishDemoStrings).accuracy)
+        assertEquals("±59 ft position · ±24° heading", card.accuracy)
         assertEquals(2, card.meterSegments)
         assertEquals(GeospatialTone.Progress, card.meterTone)
         assertTrue(card.hint!!.contains("outside"))
@@ -222,13 +224,15 @@ class GeospatialFlowTest {
 
     @Test
     fun `localized card is full, success, and has no hint`() {
-        val card = tracking.copy(
+        val frame = tracking.copy(
             localization = GeospatialLocalization.Localized,
             horizontalAccuracyM = 2.44,
             yawAccuracyDeg = 6.2,
-        ).statusCard()
+        )
+        val card = frame.statusCard()
+        assertEquals("±2.4 m position · ±6° heading", frame.statusCard(BritishDemoStrings).accuracy)
         assertEquals("Location locked", card.title)
-        assertEquals("±2.4 m position · ±6° heading", card.accuracy)
+        assertEquals("±8 ft position · ±6° heading", card.accuracy)
         assertEquals(GEOSPATIAL_ACCURACY_SEGMENTS, card.meterSegments)
         assertEquals(GeospatialTone.Success, card.meterTone)
         assertNull(card.hint)
@@ -310,9 +314,38 @@ class GeospatialFlowTest {
 
     @Test
     fun `accuracy label keeps one decimal under 10 m and whole metres above`() {
-        assertEquals("±9.6 m position · ±12° heading", accuracyLabel(9.64, 12.4))
-        assertEquals("±12 m position · ±3° heading", accuracyLabel(12.4, 2.6))
+        assertEquals("±32 ft position · ±12° heading", accuracyLabel(9.64, 12.4))
+        assertEquals("±41 ft position · ±3° heading", accuracyLabel(12.4, 2.6))
+        assertEquals("±9.6 m position · ±12° heading", accuracyLabel(9.64, 12.4, BritishDemoStrings))
+        assertEquals("±12 m position · ±3° heading", accuracyLabel(12.4, 2.6, BritishDemoStrings))
+        assertEquals("Position ±9,6 m · cap ±12°", accuracyLabel(9.64, 12.4, FrenchDemoStrings))
+        assertEquals("Position ±10 m · cap ±3°", accuracyLabel(10.0, 2.6, FrenchDemoStrings))
         assertNull(accuracyLabel(null, 3.0))
+    }
+
+    @Test
+    fun `live anchor readings retain sub-metre distances and signed heights`() {
+        val uk = BritishDemoStrings.locale
+        val us = EnglishDemoStrings.locale
+        assertEquals(4.2, geospatialReading(4.21, uk), 0.00001)
+        assertEquals(-9.4, geospatialReading(-9.42, uk), 0.00001)
+        assertEquals("14 ft", geospatialDistance(geospatialReading(4.2, us), us))
+        assertEquals("31 ft", geospatialDistance(geospatialReading(-9.4, us), us))
+    }
+
+    @Test
+    fun `altitude preserves zero and the sign of the displayed reading`() {
+        val uk = BritishDemoStrings.locale
+        val us = EnglishDemoStrings.locale
+        val fr = FrenchDemoStrings.locale
+        assertEquals("0 m", geospatialAltitude(geospatialReading(0.0, uk), uk))
+        assertEquals("0 ft", geospatialAltitude(geospatialReading(0.0, us), us))
+        assertEquals("0 m", geospatialAltitude(geospatialReading(-0.04, uk), uk))
+        assertEquals("0 ft", geospatialAltitude(geospatialReading(-0.15, us), us))
+        assertEquals("−0,1 m", geospatialAltitude(geospatialReading(-0.06, fr), fr))
+        assertEquals("−1 ft", geospatialAltitude(geospatialReading(-0.16, us), us))
+        assertEquals("12 m", geospatialAltitude(geospatialReading(12.4, uk), uk))
+        assertEquals("—", geospatialAltitude(geospatialReading(Double.NaN, uk), uk))
     }
 
     // ── Primary action ────────────────────────────────────────────────────────────────
@@ -351,26 +384,33 @@ class GeospatialFlowTest {
     @Test
     fun `anchored ahead reports the distance only`() {
         val feedback = DropFeedback(GeospatialAnchorMode.Terrain, DropOutcome.Anchored, 4.2, -1.1)
-        assertEquals("Anchored 4 m away.", feedback.message())
+        assertEquals("Anchored 14 ft away.", feedback.message())
+        assertEquals("Anchored 4.2 m away.", feedback.message(BritishDemoStrings))
         assertEquals(GeospatialTone.Success, feedback.tone())
     }
 
     @Test
     fun `terrain anchor well below the user says it is at street level`() {
         val feedback = DropFeedback(GeospatialAnchorMode.Terrain, DropOutcome.Anchored, 4.0, -9.4)
-        assertEquals("Anchored 4 m away, 9 m below you at street level.", feedback.message())
+        assertEquals("Anchored 13 ft away, 31 ft below you at street level.", feedback.message())
+        assertEquals("Anchored 4.0 m away, 9.4 m below you at street level.", feedback.message(BritishDemoStrings))
+        assertEquals("Ancre placée à 4,0 m, 9,4 m en dessous de vous au niveau de la rue.", feedback.message(FrenchDemoStrings))
     }
 
     @Test
     fun `rooftop anchor above the user says it is on the rooftop`() {
         val feedback = DropFeedback(GeospatialAnchorMode.Rooftop, DropOutcome.Anchored, 12.0, 14.0)
-        assertEquals("Anchored 12 m away, 14 m above you on the rooftop.", feedback.message())
+        assertEquals("Anchored 39 ft away, 46 ft above you on the rooftop.", feedback.message())
+        assertEquals("Anchored 12 m away, 14 m above you on the rooftop.", feedback.message(BritishDemoStrings))
     }
 
     @Test
     fun `distance never rounds down to zero metres`() {
         val feedback = DropFeedback(GeospatialAnchorMode.Terrain, DropOutcome.Anchored, 0.2, 0.0)
-        assertEquals("Anchored 1 m away.", feedback.message())
+        assertEquals("Anchored 1 ft away.", feedback.message())
+        assertEquals("Anchored 0.2 m away.", feedback.message(BritishDemoStrings))
+        assertEquals("Ancre placée à 0,2 m.", feedback.message(FrenchDemoStrings))
+        assertEquals("Anchored 0.1 m away.", feedback.copy(horizontalDistanceM = 0.01).message(BritishDemoStrings))
     }
 
     @Test

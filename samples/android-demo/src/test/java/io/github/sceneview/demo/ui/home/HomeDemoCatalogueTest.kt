@@ -47,15 +47,6 @@ class HomeDemoCatalogueTest {
         assertEquals(listed.size - catalogue.demos.size, catalogue.moreCount)
     }
 
-    @Test fun `Models Light and Settings hide the home rail and navigation together`() {
-        assertTrue(homeBottomChromeVisible(homeVisible = true, viewerSheetOpen = false, settingsSheetOpen = false))
-        assertFalse(homeBottomChromeVisible(homeVisible = true, viewerSheetOpen = true, settingsSheetOpen = false))
-        assertFalse(homeBottomChromeVisible(homeVisible = true, viewerSheetOpen = false, settingsSheetOpen = true))
-        assertFalse(homeBottomChromeVisible(homeVisible = true, viewerSheetOpen = true, settingsSheetOpen = true))
-        // A parked home cannot hide another tab's navigation.
-        assertTrue(homeBottomChromeVisible(homeVisible = false, viewerSheetOpen = true, settingsSheetOpen = true))
-    }
-
     @Test fun `only widths below 380 dp shorten Animate`() {
         assertTrue(compactHomeDock(360))
         assertTrue(compactHomeDock(379))
