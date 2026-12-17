@@ -4,12 +4,15 @@ package io.github.sceneview.demo.ui.home
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -22,8 +25,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
+import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.demoDarkTheme
 import kotlinx.coroutines.flow.first
+
+// The viewer must receive the request even while the dock, rail and tabs still match the texture.
+internal val LocalHomeShowroomDark = compositionLocalOf<Boolean?> { null }
+
+@Composable
+internal fun HomeChromeTheme(theme: HomeStudioTheme, liveHome: Boolean, content: @Composable () -> Unit) {
+    val requestedDark = MaterialTheme.demoDarkTheme
+    CompositionLocalProvider(LocalHomeShowroomDark provides requestedDark) {
+        SceneViewDemoTheme(darkTheme = theme.chromeDark(requestedDark, liveHome), content = content)
+    }
+}
 
 /** Home alone publishes its sheets to the root, whose bottom bar lives outside the scene. */
 internal class HomeChromeState {

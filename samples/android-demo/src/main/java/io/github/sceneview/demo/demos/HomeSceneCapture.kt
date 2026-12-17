@@ -38,16 +38,18 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
     private var originalListener: TextureView.SurfaceTextureListener? = null
     private var captureListener: TextureView.SurfaceTextureListener? = null
 
-    fun onFrame() {
+    fun onFrame(dark: Boolean) {
         // Resolve once the AndroidView has been attached, after its first presented frame.
         if (texture?.isAttachedToWindow != true) {
             findTexture(root)?.takeIf { it !== texture }?.let(::observeTexture)
         }
+        state.studioTheme.onFrame(dark)
     }
 
     private fun observeTexture(source: TextureView) {
         restoreListener()
         hasPresentedFrame = false
+        state.studioTheme.clear()
         texture = source
         val delegate = source.surfaceTextureListener
         originalListener = delegate
@@ -70,12 +72,15 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
                         hasPresentedFrame = true
                     }
                 }
+                // Keep following live frames during model swaps, when no poster can be saved.
+                if (hasPresentedFrame) state.studioTheme.onTextureUpdated()
             }
             override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
                 // AndroidView can detach before Compose dispatches effect disposal. Read the
                 // final buffer here, before Filament's original listener releases its surface.
                 capture()
                 hasPresentedFrame = false
+                state.studioTheme.clear()
                 captureNextUpdate = true
                 return delegate?.onSurfaceTextureDestroyed(surface) ?: true
             }
@@ -108,6 +113,8 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
 
     private fun capture(onReadFailure: () -> Unit): Boolean {
         val capturedKey = key ?: return false
+        // The new poster key can arrive before Filament accepts a frame in that palette.
+        if (capturedKey.dark != state.studioTheme.renderedDark) return false
         val source = texture?.takeIf { it.isAvailable && it.width > 0 && it.height > 0 } ?: return false
         // At most 960 * 960 * 4 bytes, with the original viewport aspect ratio. TextureView's
         // synchronous read-back also works during disposal, before the surface is detached.
@@ -139,6 +146,7 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
 
     fun dispose() {
         capture()
+        state.studioTheme.clear()
         restoreListener()
     }
 }
