@@ -16,7 +16,7 @@ private const val BUFFER_DRAIN_FRAMES = 3
  * A theme request, an accepted Filament frame and a TextureView update are separate events.
  *
  * - The studio keeps the palette it last rendered until its lighting for the new theme is ready.
- * - Live chrome colours start fading on submission. The theme switches on the first texture update.
+ * - The chrome (dock, rail, navigation bar) switches on the first update after a new palette is submitted.
  * - A poster is captured only once the buffer queue has drained to the new palette.
  */
 internal class HomeStudioTheme {
@@ -31,11 +31,6 @@ internal class HomeStudioTheme {
     /** The switch waiting for a texture update; [HomeChromeTheme] times it out. */
     var pendingSwitch by mutableStateOf<Int?>(null)
         private set
-
-    // Only an accepted switch can lead the released theme. Cancelling it retargets the
-    // fade to the shown palette, even while the old lighting still produces frames.
-    val fadeTargetDark: Boolean?
-        get() = if (pendingSwitch != null) submittedDark else shownDark
 
     // A request can reverse while the old HDR is still rendering, before another frame arrives.
     fun onRequest(dark: Boolean) {
