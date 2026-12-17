@@ -194,13 +194,18 @@ class HomeSceneNavigationTest {
 
     @Test fun `Settings hides rail and navigation until its sheet closes`() {
         setUp()
+        // The inspection host uses the poster in the same slot as the live viewer.
+        fun sceneSize() = rule.onNodeWithTag("home-scene-poster").fetchSemanticsNode().size
+        val restingSize = sceneSize()
         rule.onNodeWithTag(DemoScaffoldTestTags.ACTIONS_MENU).performClick()
         rule.onNodeWithContentDescription("Demo settings").performClick()
         rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
         rule.onNodeWithTag("root-tabs").assertDoesNotExist()
+        assertEquals(restingSize, sceneSize())
         rule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_CLOSE).performClick()
         rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
         rule.onNodeWithTag("root-tabs").assertIsDisplayed()
+        assertEquals(restingSize, sceneSize())
     }
 
     @Test fun `a Featured shortcut returns to Samples then to the scene`() {

@@ -482,6 +482,7 @@ fun CosmosDemo(onBack: () -> Unit) {
             CosmosBottomControls(
                 selected = requested,
                 caption = status,
+                voyagePlaying = voyage.playing,
                 animate = motionEnabled,
                 onPick = { picked ->
                     if (CosmosChrome.pickChangesScene(picked.scene, scene)) {

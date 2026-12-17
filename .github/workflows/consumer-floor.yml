@@ -35,8 +35,11 @@ concurrency:
 
 jobs:
   published:
-    # A release PR rewrites the "current release" rows to a version that is not on
-    # Maven Central yet. Check those rows with workflow_dispatch after publication.
+    # Rows with `sv: current` build VERSION_NAME from this checkout's gradle.properties.
+    # On a release PR that version is not on Maven Central yet, so those rows are
+    # checked with workflow_dispatch after publication. The version is read at run
+    # time, not written here: release-fast pushes with GITHUB_TOKEN, which may not
+    # change a workflow file, and the 4.80.0 bump was refused for that reason.
     if: ${{ !startsWith(github.head_ref, 'release/') }}
     name: ${{ matrix.sv }} · ${{ matrix.name }}
     runs-on: ubuntu-latest
@@ -46,7 +49,7 @@ jobs:
       matrix:
         include:
           - name: "AGP 9.4.1 · compileSdk 37 · Kotlin 2.3.20 · JVM 21"
-            sv: 4.79.0  # current release
+            sv: current  # VERSION_NAME in gradle.properties, read at run time
             agp: 9.4.1
             gradle: 9.9.2
             kotlin: 2.3.20
@@ -78,7 +81,7 @@ jobs:
           # An Android Studio new-project template from June 2026. The current release fails here
           # (Filament 1.76+ requires compileSdk 37). Flip to `pass` with the release that lowers the floor.
           - name: "June 2026 template: AGP 9.2.0 · compileSdk 36 · Kotlin 2.3.20 · JVM 11"
-            sv: 4.79.0  # current release
+            sv: current  # VERSION_NAME in gradle.properties, read at run time
             agp: 9.2.0
             gradle: 9.9.2
             kotlin: 2.3.20
@@ -108,13 +111,19 @@ jobs:
         working-directory: tools/consumer-floor
         env:
           EXPECT: ${{ matrix.expect }}
+          SV: ${{ matrix.sv }}
         run: |
+          if [ "$SV" = current ]; then
+            SV=$(sed -n 's/^VERSION_NAME=//p' ../../gradle.properties)
+            [ -n "$SV" ] || { echo "::error::No VERSION_NAME in gradle.properties."; exit 1; }
+          fi
+          echo "SceneView $SV"
           extra=()
           case "${{ matrix.agp }}" in 9.*) extra=(-Pandroid.builtInKotlin=false -Pandroid.newDsl=false);; esac
           set +e
           # Reruns only on a Maven 429 or an unresolved plugin before any task ran (#5584).
           bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --stacktrace "${extra[@]}" \
-            -Psv=${{ matrix.sv }} -Pagp=${{ matrix.agp }} -Pkotlin=${{ matrix.kotlin }} \
+            -Psv="$SV" -Pagp=${{ matrix.agp }} -Pkotlin=${{ matrix.kotlin }} \
             -Psdk=${{ matrix.sdk }} -Pjvm=${{ matrix.jvm }} -Pbom=${{ matrix.bom }} \
             -Pactivity=${{ matrix.activity }} 2>&1 | tee build.log
           status=${PIPESTATUS[0]}
