@@ -38,7 +38,7 @@ Shared display sites (relative to `src/main/java/io/github/sceneview/demo/`):
 - **X**: Explore’s “Try a sample” carousel, `ui/explore/ExploreTabScreen.kt:601` → `ui/home/DemoMediaCard.kt:120`. Its six ids come from `ui/RootScreen.kt:523`: Model Viewer, Geometry, Lighting, Place a model, Product page and Animation. It inherits the canonical images without another override.
 - **P**: `DemoPreviews.kt`; P line numbers below identify the old image mapping (light/dark pairs). L/A/N chose light or dark according to theme; H chose dark.
 - **Push**: `telemetry/DemoPushNotifier.kt:60-65`: notification glyph `ic_notification`, text only, **no demo picture** for any row. This remains unchanged.
-- **Home-only stage**: `ui/home/HomeHeroScene.kt` now reads `DemoSubjects.modelViewer` (Chronograph Watch). Its `home_scene_poster_*` images await recapture; see the handoff below.
+- **Home-only stage**: `ui/home/HomeHeroScene.kt` now reads `DemoSubjects.modelViewer` (Gothic Statue, #5758). Its `home_scene_poster_*` images await recapture; see the handoff below.
 - **Other**: Panels' framed Geometry image, `demos/TwoDInThreeDDemo.kt:424`, directly used `preview_geometry_light`. It now reads the same canonical table.
 
 N is conditional on headline matching; an image being listed does not mean every release contains that demo. A dash in H means the demo is not in the carousel. AR routing is determined by `DemoEntry.isArDemo`, including AR diagnostics outside the AR sections.
@@ -82,8 +82,8 @@ N is conditional on headline matching; an image being listed does not mean every
 | `geometry` | L: `preview_geometry_light/preview_geometry_dark` (P:86); X: same preview (X:601); H: —; N: same preview (N:103) | Seven procedural shapes (`demos/GeometryDemo.kt`) | `preview_geometry_light.webp` / `preview_geometry_dark.webp` | — |
 | `lighting` | L: `preview_lighting_light/preview_lighting_dark` (P:87); X: same preview (X:601); H: —; N: same preview (N:103) | Chronograph Watch (0.05 m physical size, enlarged to a one-unit lighting subject), dial-facing; no probe balls or source-marker spheres | `preview_lighting_light.webp` / `preview_lighting_dark.webp` | **recapture 08/12, sujet Chronograph Watch** |
 | `lines-paths` | L: `preview_lines_paths_light/preview_lines_paths_dark` (P:88); H: —; N: same preview (N:103) | Procedural eight-point smooth loop, marker, trail and dashed ground track (`demos/LinesPathsDemo.kt:301`) | `demo_image_lines_paths.webp` | — |
-| `model-thumbnails` | L: no image (L:99, A:205, N:107 icon fallback); H: —; N: app icon/orbit on gradient (N:107) | Bundled viewer grid, starting with Chronograph Watch; registry-backed Surprise subjects follow the original picker entries | `preview_model_thumbnails_light.webp` / `preview_model_thumbnails_dark.webp` | **recapture 08/12, sujet Chronograph Watch (viewer grid)** |
-| `model-viewer` | L: `preview_model_viewer_light/preview_model_viewer_dark` (P:90); X: same preview (X:601); H: live stage (H:169); N: same preview (N:103) | Chronograph Watch (0.05 m) first; bundled picker and twelve-subject Surprise | `preview_model_viewer_light.webp` / `preview_model_viewer_dark.webp` | **recapture 08/12, sujet Chronograph Watch** |
+| `model-thumbnails` | L: no image (L:99, A:205, N:107 icon fallback); H: —; N: app icon/orbit on gradient (N:107) | Bundled viewer grid, starting with Gothic Statue; registry-backed Surprise subjects follow the original picker entries | `preview_model_thumbnails_light.webp` / `preview_model_thumbnails_dark.webp` | **recapture 17/12, sujet Gothic Statue (viewer grid, #5758)** |
+| `model-viewer` | L: `preview_model_viewer_light/preview_model_viewer_dark` (P:90); X: same preview (X:601); H: live stage (H:169); N: same preview (N:103) | Gothic Statue (1.7 m) first; bundled picker (watch still selectable) and twelve-subject Surprise | `preview_model_viewer_light.webp` / `preview_model_viewer_dark.webp` | **recapture 17/12, sujet Gothic Statue (#5758 — follow-up card delegation)** |
 | `picking-collision` | L: `preview_picking_collision_light/preview_picking_collision_dark` (P:91); H: —; N: same preview (N:103) | Five procedural shapes (three cubes, two spheres) and a live Compose card (`demos/PickingAndCollisionDemo.kt:282,411`) | `demo_image_picking_collision.webp` | — |
 | `point-and-ask` | A; L in search: `preview_point_and_ask_light/preview_point_and_ask_dark` (P:92); H: —; N: same preview (N:103) | Camera question flow; Drop 3D defaults to Canon AT-1 (0.15 m), with KitchenAid Stand Mixer and SMEG Toaster options | Existing no-image state | **missing — set A capture pending** |
 | `product-page` | Canonical preview shared by Samples and search | Materials Variants Shoe (0.3 m) in a scroll-driven product page | `preview_product_page_light.webp` / `preview_product_page_dark.webp` | **captured — 2026-12-11, Pixel 4a (CI APK of `3e52961`, front three-quarter frame of the turntable, 800 × 640)** |
@@ -99,7 +99,7 @@ The card ids above use hyphens; their `preview_*` drawable names use underscores
 
 | Images | Subject and capture handoff |
 |---|---|
-| `home_scene_poster_*` (all themes and viewport variants) | recapture 08/12, sujet Chronograph Watch (`DemoSubjects.modelViewer`) |
+| `home_scene_poster_*` (all themes and viewport variants) | recapture 17/12, sujet Gothic Statue (`DemoSubjects.modelViewer`, #5758) |
 
 ## Image provenance and decisions
 
@@ -116,8 +116,8 @@ The source of truth is `DemoPreviews.previews`. `resourceFor(id, dark)` selects 
 
 | Changed demo(s) | Decision after comparing the old images, implementation and real sources |
 |---|---|
-| Model Viewer; Camera paths; Camera & object controls; Lighting | Recapture both themes with Chronograph Watch, Mavic 3, Canon AT-1 and Chronograph Watch respectively; see the 08/12 markers above. |
-| Model thumbnails; Animation | Recapture the current viewer grid starting with Chronograph Watch. Phoenix/Plant animation subjects are unchanged. |
+| Model Viewer; Camera paths; Camera & object controls; Lighting | Recapture both themes with Gothic Statue, Mavic 3, Canon AT-1 and Chronograph Watch respectively; see the 08/12 markers above. |
+| Model thumbnails; Animation | Recapture the current viewer grid starting with Gothic Statue. Phoenix/Plant animation subjects are unchanged. |
 | AR depth of field | Keep the fan cutout and tinted theme surface. |
 | Select objects | Keep the actual five-shape golden, now scene-only, instead of the old generated many-sphere composition or the cropped panel. |
 | Custom geometry; Lines & curves | Use the actual generator renders with transparent background; the old light/dark pictures were AI relighting/recompositions. |

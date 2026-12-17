@@ -232,7 +232,7 @@ import io.github.sceneview.model.restPoseBoundingBox
  * Each sub-mode showcases one facet of loading + displaying glTF models:
  *
  * - **Single Model** (default) — the canonical full-screen 3D model viewer:
- *   Chronograph Watch by default, auto-fit hero orbit and offline "Surprise me" picks. (The original `model-viewer` demo — the flagship example.)
+ *   Gothic Statue by default, auto-fit hero orbit and offline "Surprise me" picks. (The original `model-viewer` demo — the flagship example.)
  * - **Multi-Model** — a themed "Park" scene composed from three streamed glTF
  *   assets with per-model visibility chips and a spin toggle. (Formerly
  *   `multi-model`.)
@@ -354,7 +354,11 @@ internal fun viewerPlacementHandoff(
     } else {
         selected.displayName
     }
-    return PlacementHandoff(location, name, usesStandIn = standIn)
+    return PlacementHandoff(
+        location, name, usesStandIn = standIn,
+        fitSizeMeters = DemoSubjects.modelViewer.realSizeMetres
+            .takeIf { !standIn && location == DemoSubjects.modelViewer.assetPath },
+    )
 }
 
 /** Saves a bundled viewer model by its picker [BundledViewerModel.key]; unknown keys restore nothing. */
@@ -365,23 +369,29 @@ internal val BundledViewerModelSaver = Saver<BundledViewerModel, String>(
 
 /** The approved showcase, in picker order. Every model opens offline. */
 internal val BUNDLED_VIEWER_MODELS = listOf(
-    bundledSubject(DemoSubjects.modelViewer.assetPath, DemoSubjects.modelViewer.displayName, R.string.demo_model_desc_watch),
+    bundledSubject(
+        DemoSubjects.modelViewer.assetPath,
+        DemoSubjects.modelViewer.displayName,
+        R.string.demo_model_desc_gothic_statue,
+        frontYaw = DemoSubjects.modelViewer.presentationYawDegrees,
+    ),
     bundledSubject("models/khronos_car_concept.glb", "Car Concept", R.string.demo_model_desc_car_concept),
+    bundledSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", R.string.demo_model_desc_watch),
     bundledSubject("models/khronos_sunglasses.glb", "Sunglasses", R.string.demo_model_desc_sunglasses),
     bundledSubject("models/khronos_materials_variants_shoe.glb", "Materials Variants Shoe", R.string.demo_model_desc_shoe),
     bundledSubject("models/khronos_diffuse_transmission_plant.glb", "Diffuse Transmission Plant", R.string.demo_model_desc_plant),
     bundledSubject("models/phoenix_bird.glb", "Phoenix", R.string.demo_model_desc_phoenix),
 ) + DemoSubjects.surprise.filter { subject ->
     subject.assetPath !in setOf(
-        DemoSubjects.modelViewer.assetPath, "models/khronos_sunglasses.glb",
-        "models/khronos_materials_variants_shoe.glb", "models/khronos_diffuse_transmission_plant.glb",
-        "models/phoenix_bird.glb",
+        DemoSubjects.modelViewer.assetPath, "models/khronos_chronograph_watch.glb",
+        "models/khronos_sunglasses.glb", "models/khronos_materials_variants_shoe.glb",
+        "models/khronos_diffuse_transmission_plant.glb", "models/phoenix_bird.glb",
     )
 }.map { bundledSubject(it.assetPath, it.displayName, R.string.demo_model_desc_bundled) }
 
 /**
  * The picker list without the Car Concept: only this screen's picker still offers the car, so the
- * thumbnail grid (and its preview card) opens on the watch and the other catalogue pieces.
+ * thumbnail grid (and its preview card) opens on Gothic Statue and the other catalogue pieces.
  */
 internal val CATALOGUE_MODELS_WITHOUT_CAR = BUNDLED_VIEWER_MODELS.filterNot { it.assetPath == "models/khronos_car_concept.glb" }
 
@@ -393,11 +403,12 @@ private fun bundledSubject(
     assetPath: String,
     title: String,
     @StringRes description: Int,
+    frontYaw: Float = CATALOGUE_FRONT_YAW,
 ) = BundledViewerModel(
     assetPath = assetPath,
     displayName = title,
     description = description,
-    frontYaw = CATALOGUE_FRONT_YAW,
+    frontYaw = frontYaw,
 )
 
 /** Bundled subjects open three-quarter like their picker thumbnails. */
@@ -559,8 +570,8 @@ private fun ModeSelector(
 // ─── Single Model section ─────────────────────────────────────────────────────
 // The original `model-viewer` demo — the flagship full-screen 3D model viewer.
 //
-// **Default state.** Opens the first bundled entry, the mid-century lounge chair (Poly
-// Haven, CC0): bundled, it renders at once, with or without a Sketchfab API key. The CAMERA
+// **Default state.** Opens the first bundled entry, Gothic Statue (Poly Haven, CC0):
+// bundled, it renders at once, with or without a Sketchfab API key. The CAMERA
 // orbits the model so lights, reflections and IBL hit the same surface every frame.
 //
 // **"Surprise me" button.** When the user taps the extended FAB at the

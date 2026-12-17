@@ -26,6 +26,11 @@ class BundledModelCreditsTest {
                 rows.any { it.path == subject.assetPath })
         }
         assertFalse(rows.any { Regex("chair|sofa|stool|barn", RegexOption.IGNORE_CASE).containsMatchIn(it.path) })
+        val statue = rows.first { it.path == "models/polyhaven_gothic_statue.glb" }
+        assertEquals("Gothic Statue", statue.title)
+        assertEquals("Benny Weimer", statue.author)
+        assertEquals("CC0-1.0", statue.license)
+        assertEquals("https://polyhaven.com/a/gothic_statue", statue.source)
         val car = rows.first { it.path == "models/khronos_car_concept.glb" }
         assertEquals("Car Concept", car.title)
         assertEquals("Khronos Group (CC0) and Darmstadt Graphics Group (CC BY 4.0)", car.author)
