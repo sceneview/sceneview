@@ -24,6 +24,19 @@ class SpatialAnswerTest {
         assertSize("Show a desk 800 mm wide, 0.75 m tall and 40 cm deep")
         assertSize("Show a desk 0.8 m by 40 cm, 750 mm high")
     }
+    @Test fun frenchAxesAndDecimalCommas() {
+        assertSize("Montrez un bureau de 0,80 m de large, 0,75 m de hauteur et 0,40 m de profondeur")
+    }
+    @Test fun aDecimalSeparatorNeedsALeadingDigit() {
+        for (text in listOf(
+            "Un bureau de ,80 m × 40 cm, 75 cm de hauteur",
+            "Un bureau de 80 cm × ,40 m, 75 cm de hauteur",
+            "Un bureau de 80 cm de large, 75 cm de hauteur et ,40 m de profondeur",
+            "Show a desk .8 m wide, 75 cm high and 40 cm deep",
+        )) {
+            assertEquals(text, SpatialResult.Error(SpatialError.UnknownSentence), SpatialSentenceParser.parse(text))
+        }
+    }
     @Test fun explicitTablePlacement() {
         assertEquals(SpatialPlacement.TABLE, parsed("Show an 80 by 40 cm box, 75 cm high on the table").placement)
     }

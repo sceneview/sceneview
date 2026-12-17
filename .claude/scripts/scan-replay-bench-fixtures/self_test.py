@@ -33,6 +33,15 @@ def run_tests(bench, out):
                 with self.subTest(text=case["text"]):
                     self.assertEqual(bench.parse_hud(case["text"]), {k: case[k] for k in ("floor_m2", "points")})
 
+        def test_imperial_hud_reports_square_metres(self):
+            for text in ("Scan map: 150 ft² of floor covered.", "150 ft2 floor", "0:25 · 150 ft² scanned"):
+                self.assertAlmostEqual(bench.parse_hud(text)["floor_m2"], 13.935456)
+            self.assertAlmostEqual(bench.parse_hud("4,5 ft² covered")["floor_m2"], 0.41806368)
+
+        def test_french_floor_area(self):
+            for text in ("Sol couvert : 6,2 m²", "Carte : 6,2 m² du sol couvert", "6,2 m² couvert"):
+                self.assertEqual(bench.parse_hud(text)["floor_m2"], 6.2)
+
         def test_ui_text_description_and_bounds(self):
             ui = bench.parse_ui((fixtures / "live.xml").read_text())
             self.assertEqual(ui["targets"]["stop and review"], (500, 1550))

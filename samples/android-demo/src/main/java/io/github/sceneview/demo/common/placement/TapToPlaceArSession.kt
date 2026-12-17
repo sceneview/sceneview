@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.common.placement
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.ar.rememberHostLifecycle
 import io.github.sceneview.demo.ar.onCameraStartupTimeout
 import io.github.sceneview.demo.telemetry.AR_VIEW_SAMPLE_ID
@@ -991,7 +993,7 @@ private fun PlacementScaleReadout(
                     // Only a real-size model's metres mean anything physical; a preview's
                     // would just be the preview's own size.
                     ScaleLabelMode.ACTUAL -> lastHeightMeters?.let { height ->
-                        stringResource(R.string.ar_scale_actual_size_height, lastPercent, height)
+                        stringResource(R.string.ar_scale_actual_size_height, lastPercent, formatMeasureLength(height, LocalLocale.current.platformLocale))
                     } ?: stringResource(R.string.ar_scale_actual_size_percent, lastPercent)
 
                     ScaleLabelMode.PREVIEW ->

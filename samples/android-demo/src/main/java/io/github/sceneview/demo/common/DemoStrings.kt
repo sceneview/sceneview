@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.common
 
+import java.util.Locale
 import android.content.res.Resources
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -8,12 +9,17 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 
 /** Resource access injected into presentation models so their decisions remain JVM-testable. */
-fun interface DemoStrings {
+interface DemoStrings {
+    val locale: Locale
+
     fun get(@StringRes id: Int, vararg arguments: Any): String
 }
 
-fun Resources.demoStrings(): DemoStrings = DemoStrings { id, arguments ->
-    if (arguments.isEmpty()) getString(id) else getString(id, *arguments)
+fun Resources.demoStrings(): DemoStrings = object : DemoStrings {
+    override val locale: Locale = configuration.locales[0]
+
+    override fun get(id: Int, vararg arguments: Any): String =
+        if (arguments.isEmpty()) getString(id) else getString(id, *arguments)
 }
 
 @Composable

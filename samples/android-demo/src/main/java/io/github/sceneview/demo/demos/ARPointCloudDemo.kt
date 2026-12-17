@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.ArDebugFormat
+import androidx.compose.ui.platform.LocalLocale
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -177,6 +179,7 @@ fun ARPointCloudDemo(onBack: () -> Unit) {
         zeroPointsSince = SystemClock.elapsedRealtime()
     }
 
+    val formattedCount = ArDebugFormat.count(pointCount, LocalLocale.current.platformLocale)
     DemoScaffold(
         monitorArMotionSensors = true,
         arSessionFailed = arSessionFailed,
@@ -186,9 +189,9 @@ fun ARPointCloudDemo(onBack: () -> Unit) {
         peekHeader = when (PointCloudFeedback.status(pointCount)) {
             PointCloudFeedback.Status.Empty -> stringResource(R.string.demo_ar_point_cloud_move_hint)
             PointCloudFeedback.Status.Sparse ->
-                pluralStringResource(R.plurals.demo_ar_point_cloud_count_sparse, pointCount, pointCount)
+                pluralStringResource(R.plurals.demo_ar_point_cloud_count_sparse, pointCount, formattedCount)
             PointCloudFeedback.Status.Built ->
-                pluralStringResource(R.plurals.demo_ar_point_cloud_count, pointCount, pointCount)
+                pluralStringResource(R.plurals.demo_ar_point_cloud_count, pointCount, formattedCount)
         },
         dock = listOf(
             DockItem(

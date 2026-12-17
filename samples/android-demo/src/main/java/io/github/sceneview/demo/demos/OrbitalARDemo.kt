@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.contentDescription
@@ -746,6 +748,7 @@ private fun CatchFeedbackRing(feedback: CatchFeedback, progress: Float) {
  */
 @Composable
 internal fun OffscreenTargetArrows(targets: List<OffscreenTarget>) {
+    val locale = LocalLocale.current.platformLocale
     Canvas(modifier = Modifier.fillMaxSize()) {
         val width = size.width
         val height = size.height
@@ -785,6 +788,7 @@ internal fun OffscreenTargetArrows(targets: List<OffscreenTarget>) {
                 arrowX = placement.x,
                 arrowY = placement.y,
                 labelPaint = labelPaint,
+                locale = locale,
             )
         }
     }
@@ -911,6 +915,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawOffscreenTarget
     arrowX: Float,
     arrowY: Float,
     labelPaint: android.graphics.Paint,
+    locale: Locale,
 ) {
     val angleRad = target.angleRad
     val dirX = cos(angleRad)
@@ -966,14 +971,11 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawOffscreenTarget
         drawPath(path = arrowPath, color = SceneViewTokens.ArOverlay.accentGuidance)
     }
 
-    // Distance label (#3269), locale-aware with one decimal — e.g. "3.2 m" or, under a
-    // comma-decimal locale, "3,2 m". Drawn upright (outside the `rotateRad` block, so it
-    // stays readable whichever way the arrow points) on its own AR-scrim pill, pulled
-    // toward the screen centre far enough to clear the tail.
+    // Keep the label upright and clear of the arrow tail.
     val labelOffset = SceneViewTokens.Space.x3l.toPx()
     val labelX = arrowX - dirX * labelOffset
     val labelY = arrowY - dirY * labelOffset
-    val distanceText = String.format(Locale.getDefault(), "%.1f m", target.distanceMeters)
+    val distanceText = formatMeasureLength(target.distanceMeters, locale)
 
     val metrics = labelPaint.fontMetrics
     val pillHalfWidth =

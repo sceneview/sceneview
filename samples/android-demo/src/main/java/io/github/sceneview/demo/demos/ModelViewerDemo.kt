@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.demos
 
 
+import androidx.compose.ui.platform.LocalLocale
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -79,6 +80,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -110,6 +112,7 @@ import io.github.sceneview.demo.LocalDemoChromeTopInset
 import io.github.sceneview.demo.LocalDemoFullScreen
 import io.github.sceneview.demo.LocalDemoSceneCover
 import io.github.sceneview.demo.LocalDemoSheetCover
+import io.github.sceneview.demo.demoSceneSheetCover
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -139,6 +142,7 @@ import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import io.github.sceneview.demo.ui.viewer.CatalogueShelf
 import io.github.sceneview.demo.ui.viewer.AnimationBar
 import io.github.sceneview.demo.ui.viewer.humanizeAnimationClipName
+import io.github.sceneview.demo.ui.home.LocalHomeChromeState
 import io.github.sceneview.demo.ui.home.PublishHomeViewerSheet
 import io.github.sceneview.demo.ui.home.homeAnimateCaption
 import io.github.sceneview.demo.ui.viewer.EnvironmentSheet
@@ -205,7 +209,6 @@ import io.github.sceneview.sample.ui.LabeledSlider
 import io.github.sceneview.utils.readBuffer
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -283,10 +286,9 @@ fun ModelViewerDemo(
         mutableStateOf(homeState?.selectedModel ?: BUNDLED_VIEWER_MODELS.first())
     }
     SideEffect { homeState?.selectedModel = selectedModel }
-    val openModel: (BundledViewerModel) -> Unit = {
-        selectedModel = it
-        onModeChange(ModelViewerMode.Single)
-    }
+    // Picking a model replaces the Park section immediately. Keep its picker outside
+    // that section so it can finish sliding down over the new stage.
+    var parkPickerOpen by remember { mutableStateOf(false) }
     // A retry also replaces a stalled surface, its capture listener and pending backend fences.
     var homeAttempt by remember { mutableStateOf(0) }
     when (mode) {
@@ -297,8 +299,24 @@ fun ModelViewerDemo(
                 onSelectModel = { selectedModel = it },
             )
         }
-        ModelViewerMode.Multi -> MultiModelSection(onBack, mode, onModeChange, openModel)
+        ModelViewerMode.Multi -> MultiModelSection(
+            onBack = onBack,
+            onModeChange = onModeChange,
+            modelSheetOpen = parkPickerOpen,
+            onModelSheetOpenChange = { parkPickerOpen = it },
+        )
     }
+    if (parkPickerOpen) ModelPickerSheet(
+        models = BUNDLED_VIEWER_MODELS,
+        selectedKey = selectedModel.key.takeIf { mode == ModelViewerMode.Single },
+        currentScene = ViewerScene.Park.takeIf { mode == ModelViewerMode.Multi },
+        onSelect = {
+            selectedModel = it
+            onModeChange(ModelViewerMode.Single)
+        },
+        onScene = { parkPickerOpen = false; onModeChange(it.mode()) },
+        onDismiss = { parkPickerOpen = false },
+    )
 }
 
 /** Shared by Home and the standalone viewer. Only hand off the file behind the presented frame. */
@@ -413,7 +431,7 @@ private const val MODEL_COVER_FRAMES = 2
 private const val CAMERA_ENTRANCE_MILLIS = ViewerOpeningMove.DURATION_MILLIS
 
 /**
- * Settle time for chrome changes, including the space Home releases when a sheet opens.
+ * Settle time for chrome changes, including a sheet opening above the Home rail.
  * A window resize reframes immediately in both Model Viewer and the Home hero.
  */
 private const val FRAMING_SETTLE_MILLIS = 350
@@ -595,7 +613,7 @@ private fun SingleModelSection(
     var modelSheetOpen by remember { mutableStateOf(false) }
     var environmentSheetOpen by remember { mutableStateOf(false) }
     // Height the open Lighting sheet covers from the bottom edge, as it measures itself (#4053).
-    var environmentSheetCover by remember { mutableStateOf(0.dp) }
+    var environmentSheetCover by remember(environmentSheetOpen) { mutableStateOf(0.dp) }
     // The studio showroom leads, and every model opens in it: a seamless cyclorama — a polished
     // floor with a pool of light under the subject, dissolving into a gradient backdrop with no
     // horizon line — lit by the matching studio map, white in light theme and charcoal in dark.
@@ -1256,7 +1274,7 @@ private fun SingleModelSection(
                     renderInvalidator.requestRender()
                 },
                 valueRange = (autoFitRadius * VIEWER_MIN_ZOOM_FACTOR)..(autoFitRadius * VIEWER_MAX_ZOOM_FACTOR),
-                valueText = "%.1f×".format(Locale.US, clampedSliderDistance / autoFitRadius.coerceAtLeast(0.001f)),
+                valueText = "%.1f×".format(LocalLocale.current.platformLocale, clampedSliderDistance / autoFitRadius.coerceAtLeast(0.001f)),
             )
             Row(Modifier.fillMaxWidth().toggleable(spinScene) { spinScene = it }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.viewer_spin_scene))
@@ -1396,10 +1414,13 @@ private fun SingleModelSection(
         // the dock. There the cover goes to the SDK as `contentPadding` instead — see below.
         val compactHeight = isDemoCompactHeight()
         val topInset = LocalDemoChromeTopInset.current
-        val sheetCover = maxOf(
-            if (environmentSheetOpen) environmentSheetCover else 0.dp,
-            LocalDemoSheetCover.current,
-        )
+        val homeChrome = LocalHomeChromeState.current
+        // Only a held scene ends above the rail and tabs. A scene that grew into
+        // their space needs the full sheet cover, just like a standalone viewer.
+        val railAndTabsPx = if (homeChrome?.holdSceneHeight == true) homeChrome.railAndTabsPx else 0
+        val homeBar = with(LocalDensity.current) { railAndTabsPx.toDp() }
+        val lightingOverlap = demoSceneSheetCover(environmentSheetCover, homeBar)
+        val sheetCover = maxOf(lightingOverlap, demoSceneSheetCover(LocalDemoSheetCover.current, homeBar))
         // Full screen (#4558): no dock to keep the model above, and no sheet — the model takes the
         // whole window, and gets its band back on the way out.
         val fullScreen = LocalDemoFullScreen.current
@@ -1416,7 +1437,7 @@ private fun SingleModelSection(
             // where it settles, eased here over the same time the upright framing takes to follow
             // it. Read there only: an upright window must not recompose with a moving sheet.
             val lightingCover = animateDpAsState(
-                targetValue = if (environmentSheetOpen) environmentSheetCover else 0.dp,
+                targetValue = lightingOverlap,
                 animationSpec = tween(FRAMING_SETTLE_MILLIS, easing = FastOutSlowInEasing),
                 label = "lightingCover",
             )
@@ -1933,7 +1954,8 @@ private fun SingleModelSection(
                 roundTripRef.value?.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance)
             }
             openedFile = null
-            onSelectModel(it); streamedFileUrl = null; modelSheetOpen = false
+            onSelectModel(it)
+            streamedFileUrl = null
             // A catalogue entry with no stand-in is only its card's still render until its file is
             // in: nothing a pinch or "Spin scene" can move. Fetch it on Wi-Fi now, not on a pill
             // tap the user has no reason to look for (see HdPack.fetchOnWifi).
@@ -2391,13 +2413,12 @@ private val PARK_LAWN_COLOR = Color(0xFF435646)
 @Composable
 private fun MultiModelSection(
     onBack: () -> Unit,
-    mode: ModelViewerMode,
     onModeChange: (ModelViewerMode) -> Unit,
-    onOpenModel: (BundledViewerModel) -> Unit,
+    modelSheetOpen: Boolean,
+    onModelSheetOpenChange: (Boolean) -> Unit,
 ) {
-    var modelSheetOpen by remember { mutableStateOf(false) }
     val navigateBack = viewerBackAction(
-        closePanel = if (modelSheetOpen) ({ modelSheetOpen = false }) else null,
+        closePanel = if (modelSheetOpen) ({ onModelSheetOpenChange(false) }) else null,
         previousLevel = { onModeChange(ModelViewerMode.Single) },
         exit = onBack,
     )
@@ -2525,7 +2546,13 @@ private fun MultiModelSection(
         assetSource = assetSource,
         firstFrameRendered = firstFrame.rendered,
         sceneReady = firstFrame.sceneReady,
-        dock = listOf(DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), { modelSheetOpen = true })),
+        dock = listOf(
+            DockItem(
+                Icons.Outlined.Category,
+                stringResource(R.string.demo_model_picker_title),
+                onClick = { onModelSheetOpenChange(true) },
+            ),
+        ),
         controls = {
             Text(stringResource(R.string.ui_visibility), style = MaterialTheme.typography.labelLarge)
             // Labels come from the resolved slug's curated-English `displayName`
@@ -2727,18 +2754,6 @@ private fun MultiModelSection(
             )
         }
     }
-    // The same sheet as the single-model section's, with every bundled model (#3828 — it used to
-    // offer the Damaged Helmet alone). A card opens that model on the single-model stage.
-    if (modelSheetOpen) ModelPickerSheet(
-        models = BUNDLED_VIEWER_MODELS,
-        selectedKey = null,
-        currentScene = ViewerScene.Park,
-        onSelect = { modelSheetOpen = false; onOpenModel(it) },
-        onScene = { modelSheetOpen = false; onModeChange(it.mode()) },
-        onDismiss = { modelSheetOpen = false },
-        catalogueShelves = emptyList(),
-        museumModels = emptyList(),
-    )
 }
 
 /**

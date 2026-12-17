@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.ui.explore.components
 
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -107,7 +109,11 @@ fun FeaturedModelCard(
             Text(
                 text = buildString {
                     append(model.primaryTagDisplay())
-                    if (model.faceCount > 0) append(" · ${model.formattedFaceCount()} polys")
+                    if (model.faceCount > 0) {
+                        append(" · ")
+                        append(pluralStringResource(R.plurals.gallery_polygons, model.faceCount,
+                            model.formattedFaceCount(LocalLocale.current.platformLocale)))
+                    }
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = androidx.compose.ui.graphics.Color.White,
