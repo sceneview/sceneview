@@ -107,9 +107,10 @@ internal fun HomeDemoRail(
     modifier: Modifier = Modifier,
 ) {
     val dark = MaterialTheme.demoDarkTheme
+    val rail = railBackground(dark)
     Column(
         modifier.fillMaxWidth().heightIn(min = 114.dp)
-            .background(railBackground(dark))
+            .background(rail)
             .testTag("home-demo-rail"),
     ) {
         HorizontalDivider(thickness = 1.dp, color = homeChromeColor { it.outlineVariant })
@@ -120,7 +121,7 @@ internal fun HomeDemoRail(
         ) {
             Text(
                 pluralStringResource(R.plurals.home_rail_explore, catalogue.totalCount, catalogue.totalCount),
-                color = homeChromeColor { it.onSurfaceVariant },
+                color = homeChromeContentColor(rail) { it.onSurfaceVariant },
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -129,7 +130,7 @@ internal fun HomeDemoRail(
             )
             Text(
                 stringResource(R.string.home_rail_browse),
-                color = homeChromeColor { it.primary },
+                color = homeChromeContentColor(rail) { it.primary },
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -152,16 +153,17 @@ internal fun HomeDemoRail(
                 }
                 if (moreLabel != null) {
                     item(key = "more") {
+                        val surface = homeChromeColor { it.surfaceContainer }
                         Box(
                             Modifier.size(cardWidth, CardHeight).clip(RoundedCornerShape(14.dp))
-                                .background(homeChromeColor { it.surfaceContainer })
+                                .background(surface)
                                 .clickable(role = Role.Button, onClick = onSamples)
                                 .testTag("home-rail-more").padding(CardPadding),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             Text(
                                 moreLabel,
-                                color = homeChromeColor { it.primary },
+                                color = homeChromeContentColor(surface) { it.primary },
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 2,

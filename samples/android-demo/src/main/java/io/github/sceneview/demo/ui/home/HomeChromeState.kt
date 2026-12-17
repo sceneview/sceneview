@@ -29,6 +29,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
@@ -85,6 +86,22 @@ private fun HomeChromeFade(theme: HomeStudioTheme, liveHome: Boolean, content: @
 internal fun homeChromeColor(role: (ColorScheme) -> Color): Color {
     val fraction = LocalHomeChromeFade.current?.value ?: return role(MaterialTheme.colorScheme)
     return lerp(role(demoColorScheme(false)), role(demoColorScheme(true)), fraction)
+}
+
+// Switching palettes avoids blending text into its background. Muted and accent roles
+// can still be too close to the fading surface, so use the same palette's ink there.
+@Composable
+internal fun homeChromeContentColor(background: Color? = null, role: (ColorScheme) -> Color): Color {
+    val fraction = LocalHomeChromeFade.current?.value ?: return role(MaterialTheme.colorScheme)
+    val scheme = demoColorScheme(fraction >= 0.5f)
+    val content = role(scheme)
+    return if (background == null) content else content.readableOn(background, scheme.onSurface)
+}
+
+internal fun Color.readableOn(background: Color, fallback: Color): Color {
+    val fg = luminance() + 0.05f
+    val bg = background.luminance() + 0.05f
+    return if (maxOf(fg, bg) >= 3f * minOf(fg, bg)) this else fallback
 }
 
 /** Home alone publishes its sheets to the root, whose bottom bar lives outside the scene. */

@@ -154,7 +154,9 @@ import io.github.sceneview.demo.ui.home.SamplesFilter
 import io.github.sceneview.demo.ui.home.HomeChromeState
 import io.github.sceneview.demo.ui.home.HomeChromeTheme
 import io.github.sceneview.demo.ui.home.HomeDemoRail
+import io.github.sceneview.demo.ui.home.LocalHomeChromeFade
 import io.github.sceneview.demo.ui.home.homeChromeColor
+import io.github.sceneview.demo.ui.home.homeChromeContentColor
 import io.github.sceneview.demo.ui.home.homeDemoCatalogue
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import androidx.compose.runtime.collectAsState
@@ -420,17 +422,19 @@ internal fun RootScreen(
                             modifier = Modifier.cleanHomeFrameOverlay(resolveQaCleanHomeFrame(DemoSettings.qaCleanHomeFrame)),
                         )
                     }
+                    val tabSurface = homeChromeColor { it.surfaceContainer }
                     NavigationBar(
                         modifier = Modifier.testTag("root-tabs"),
-                        containerColor = homeChromeColor { it.surfaceContainer },
-                        contentColor = homeChromeColor { it.onSurface },
+                        containerColor = tabSurface,
+                        contentColor = homeChromeContentColor(tabSurface) { it.onSurface },
                     ) {
-                        val colors = NavigationBarItemDefaults.colors(
-                            indicatorColor = homeChromeColor { it.secondaryContainer },
-                        )
+                        val indicator = homeChromeColor { it.secondaryContainer }
+                        val colors = NavigationBarItemDefaults.colors(indicatorColor = indicator)
                         // Material animates LocalContentColor for selection. Give Home's icons
                         // and labels the sampled colours directly to avoid a second animation.
-                        val directColors = selectedTab == RootTab.Home || !motionEnabled
+                        // The fade can outlive Home's selection while the next page slides in.
+                        val directColors = LocalHomeChromeFade.current != null ||
+                            selectedTab == RootTab.Home || !motionEnabled
                         RootTab.entries.forEach { tab ->
                             val selected = selectedTab == tab
                             NavigationBarItem(
@@ -441,7 +445,9 @@ internal fun RootScreen(
                                 // The existing unseen rule now points to About's update entry.
                                 icon = {
                                     val tint = if (directColors) {
-                                        homeChromeColor { if (selected) it.onSecondaryContainer else it.onSurfaceVariant }
+                                        homeChromeContentColor(if (selected) indicator else tabSurface) {
+                                            if (selected) it.onSecondaryContainer else it.onSurfaceVariant
+                                        }
                                     } else LocalContentColor.current
                                     if (tab == RootTab.About && whatsNewSince.hasUnseen) {
                                         BadgedBox(badge = {
@@ -458,7 +464,9 @@ internal fun RootScreen(
                                 },
                                 label = {
                                     val color = if (directColors) {
-                                        homeChromeColor { if (selected) it.secondary else it.onSurfaceVariant }
+                                        homeChromeContentColor(tabSurface) {
+                                            if (selected) it.secondary else it.onSurfaceVariant
+                                        }
                                     } else LocalContentColor.current
                                     Text(stringResource(tab.labelRes), color = color)
                                 },
