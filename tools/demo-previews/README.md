@@ -32,6 +32,15 @@ does not load (#3438).
 | `contact_shadow_scene.webp` | The two Contact Shadow cubes and the TV | Emulator capture (Pixel_7a, light, `--ez qa_mode true`), window y 420–1640. |
 | `secondary_camera_pip.webp` | The Secondary Camera stage with its picture-in-picture | Emulator capture (Pixel_7a, dark, `--ez qa_mode true`), window y 345–1700. |
 | `billboard_labels.webp`, `occlusion_sphere.webp`, `video_screen.webp` | The iOS Billboard, Occlusion Material and Video Texture scenes | The previous iOS cards at q90 — the simulator captures of #3786 listed below. |
+| `gothic_statue.webp` | Gothic Statue (Benny Weimer, Poly Haven, CC0) — the upcoming Model Viewer hero (#5758) | Official Poly Haven CC0 primary render (`cdn.polyhaven.com/asset_img/primary/gothic_statue.png`), WebP q88. |
+| `cosmos_galaxy.webp` | Cosmos procedural space scene | Previous `preview_cosmos_dark.webp` real capture, WebP q88 (#5759). |
+| `ar_rerun_dollhouse.webp` | 3D Scan (`ar-rerun`) floating scanned room dollhouse and cobalt orbit path | Previous `preview_ar_rerun_dark.webp` card, WebP q88 (#5759). |
+| `phoenix_animation.webp` | The animated Phoenix (`phoenix_bird.glb`) `animation-physics` opens on | Previous Pixel 4a `preview_animation_physics_light.webp` capture, WebP q88 (#5759). |
+| `camera_path_drone.webp` | The folding quadcopter (`dji_mavic_3_v2.glb`) `camera-path` loads | Previous Pixel 4a `preview_camera_path_dark.webp` capture, WebP q88 (#5759). |
+| `matter_foam.webp` | The deformable memory-foam block `matter` renders | Previous `preview_matter_dark.webp` card, WebP q88 (#5759). |
+| `ar_face_mesh.webp` | Generic synthetic non-identifiable face with ARCore face mesh overlay (`ar-face`) | Previous `preview_ar_face_dark.webp` card from PR #5753 (`4b0a1ecd`, generated synthetically on 2026-12-12 by Codex image tool — no real person photographed), WebP q88 (#5759). |
+| `contact_shadow_lanterns.webp` | Two `khronos_lantern.glb` wooden lamppost lanterns and `polyhaven_wall_clock.glb` (`contact-shadow-preview`) | Previous Pixel 4a `preview_contact_shadow_preview_light.webp` capture, WebP q88 (#5759). |
+| `model_thumbnails_grid.webp` | The four bundled models (`ModelThumbnailsDemo`) | Previous Pixel 4a `preview_model_thumbnails_light.webp` capture, WebP q88 (#5759). |
 
 The last two are rendered from the demos' own generator code rather than captured, so the
 card shows the exact curve the app computes rather than an invented knot or loop.
@@ -184,6 +193,18 @@ raw, kept or rejected, with its exact prompt, ref and reason is archived outside
 
 Regenerating one of these from `prompts.json` gives a new sample, not these pixels: check the
 new pair on the home rows in both themes before committing it.
+
+### Second-wave studio cards and Model Viewer hero (2026-12-17, #5759 & #5758)
+
+Ten light/dark pairs (`cosmos`, `ar-rerun`, `animation-physics`, `camera-path`, `matter`,
+`ar-face`, `contact-shadow-preview`, `custom-geometry`, `model-thumbnails`, and `model-viewer`
+for the upcoming Gothic Statue switch in #5758) were generated image-to-image from the real
+references in `refs/` (using Gemini image generation because `GEMINI_API_KEY` was not configured
+for `gen.py`), visually inspected next to each reference, centre-cropped to 5:4 (`800×640`) and
+encoded as WebP q82 (`cwebp -q 82 -m 6`). `point-and-ask` wires its ready `800×640` card from the
+first wave; `product-page` keeps its real 2026-12-11 Pixel 4a capture pending an angled editorial
+Pixel 4a recapture. Every raw and working file is archived outside the repo under
+`demos-privees/_5759-images/`.
 
 ### Dark AR cards re-cropped out of a baked frame (#4351)
 
