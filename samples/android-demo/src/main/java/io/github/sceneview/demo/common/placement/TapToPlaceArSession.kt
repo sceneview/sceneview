@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -100,6 +101,7 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.ForcedTrackingFailure
+import io.github.sceneview.demo.common.motionSensorSilentForced
 import io.github.sceneview.demo.common.rememberMotionSensorSilent
 import io.github.sceneview.demo.common.QaCameraBackdrop
 import io.github.sceneview.demo.common.qaCameraBackdropEnabled
@@ -231,12 +233,20 @@ fun TapToPlaceArSession(
         // AutoPlacementScene's camera-permission and ARCore-availability cards above it.
         if (qaBackdrop) QaCameraBackdrop(seed = backdropSeed)
 
+        // Hide the SDK card during forced QA, keeping the scene's resume observer alive for updates.
+        val hideAvailabilityCard = motionSensorSilentForced() && state.arCoreAvailability != null
+
         // The SDK's one placement component, as every app gets it (#5262): placed on the first
         // usable surface, dragged anywhere on screen, twisted, pinched, double-tapped back to
         // 100 %. The demo adds only its chrome around it.
         AutoPlacementScene(
             assetReady = state.spec != null && state.modelInstance != null,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().layout { measurable, constraints ->
+                val scene = measurable.measure(constraints)
+                layout(scene.width, scene.height) {
+                    if (!hideAvailabilityCard) scene.place(0, 0)
+                }
+            },
             state = controller,
             // The camera stays live while the screen animates in and out of the NavHost.
             lifecycle = rememberHostLifecycle(),

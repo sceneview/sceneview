@@ -21,16 +21,50 @@ class PlacementFeelTest {
     }
 
     @Test
-    fun `the floor is a low plane or an estimate below the camera`() {
-        assertEquals(0.1f, PlacementMath.estimateFloorHeight(1.5f, 0.1f), 1e-6f)
-        assertEquals(0.2f, PlacementMath.estimateFloorHeight(1.5f, 0.8f), 1e-6f)
+    fun `a previous tabletop is only an estimate below the camera`() {
+        val state = AutoPlacementState()
+        state.onFloor(0.6f, cameraY = 0.8f)
+        state.onSupport(0.6f, onUpwardPlane = true)
+        assertNull(state.trackedFloorHeight)
+        assertNull(state.confirmedFloorHeight)
+        assertEquals(0.6f, PlacementMath.estimateFloorHeight(0.8f, resolvedHeight = 0.6f), 1e-6f)
+        assertEquals(0.2f, PlacementMath.estimateFloorHeight(1.5f, resolvedHeight = 2f), 1e-6f)
         assertEquals(0.2f, PlacementMath.estimateFloorHeight(1.5f, null), 1e-6f)
     }
 
     @Test
-    fun `recenter keeps the resolved height until a tracked floor is available`() {
-        assertEquals(0.3f, PlacementMath.estimateFloorHeight(1f, null, resolvedHeight = 0.3f), 1e-6f)
-        assertEquals(0.1f, PlacementMath.estimateFloorHeight(1.5f, 0.1f, resolvedHeight = 0.3f), 1e-6f)
+    fun `two centimetres is inclusive and successive moves cannot walk the floor up`() {
+        val state = AutoPlacementState()
+        state.onFloor(0f, cameraY = 1.5f)
+        state.onSupport(0f, onUpwardPlane = false)
+        assertNull(state.confirmedFloorHeight)
+        state.onSupport(0f, onUpwardPlane = true)
+        state.onFloor(null)
+        state.onSupport(-0.02f, onUpwardPlane = false)
+        assertEquals(0f, state.confirmedFloorHeight)
+        state.onSupport(0.02f, onUpwardPlane = true)
+        assertEquals(0f, state.confirmedFloorHeight)
+        state.onSupport(0.021f, onUpwardPlane = true)
+        assertNull(state.confirmedFloorHeight)
+    }
+
+    @Test
+    fun `a new floor must qualify on its own and confirmation ends with the placement`() {
+        val state = AutoPlacementState()
+        state.onFloor(0f, cameraY = 1.5f)
+        state.onSupport(0f, onUpwardPlane = true)
+        state.onFloor(-0.25f, cameraY = 1.5f)
+        state.onSupport(-0.25f, onUpwardPlane = true)
+        assertEquals(-0.25f, state.confirmedFloorHeight)
+        state.onSupport(0.7f, onUpwardPlane = true)
+        assertNull(state.confirmedFloorHeight)
+        state.onSupport(-0.25f, onUpwardPlane = true)
+        state.resetPlacement(0L)
+        assertNull(state.confirmedFloorHeight)
+        state.onFloor(0f, cameraY = 1.5f)
+        state.onSupport(0f, onUpwardPlane = true)
+        state.dismiss()
+        assertNull(state.confirmedFloorHeight)
     }
 
     @Test

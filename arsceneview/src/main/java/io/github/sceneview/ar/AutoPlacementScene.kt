@@ -54,6 +54,8 @@ import java.io.File
 /** Supported automatic-placement alignment. Surface accepts tables, never ceilings. */
 enum class PlacementSurface { SURFACE, WALL }
 
+internal enum class EstimateTarget { SURFACE, FLOOR }
+
 private const val NO_PLANE_MESSAGE = "This placement has no ARCore plane. Read planeOrNull instead."
 
 /**
@@ -86,7 +88,8 @@ class AutoPlacementResult internal constructor(
     private var lastRefinementFrame: Long? = null
     private var refinementMillis = 0L
     private var nextPlaneProbeAt = 0L
-    internal var unresolved = false
+    internal var estimateTarget: EstimateTarget? = null
+    internal val unresolved get() = estimateTarget != null
     internal var pendingPoint: InstantPlacementPoint? = null
     internal var instantPlacement: InstantPlacement? by mutableStateOf(null)
     internal var anchorNode: AutomaticAnchorNode? = null
@@ -112,18 +115,28 @@ class AutoPlacementResult internal constructor(
 
     internal val isWall: Boolean get() = kind != null
 
+    /** Called only after anchor creation has validated tracking and rejected subsumed planes. */
+    internal fun updateSupport(state: AutoPlacementState) {
+        val plane = planeOrNull
+        state.onSupport(
+            pose.ty(),
+            !isWall && plane?.type == Plane.Type.HORIZONTAL_UPWARD_FACING && plane.isPoseInPolygon(pose),
+        )
+    }
+
     internal fun replaceAnchor(next: AutoPlacementResult, state: AutoPlacementState) {
         anchor = next.anchor
         trackable = next.trackable
         kind = next.kind
         pose = next.pose
-        unresolved = next.unresolved
+        estimateTarget = next.estimateTarget
         pendingPoint = next.pendingPoint
         resolutionRetry.reset()
         lastRefinementFrame = null
         refinementMillis = 0L
         nextPlaneProbeAt = 0L
         instantPlacement = next.instantPlacement
+        updateSupport(state)
         state.onPlacementAnchor(next.source, settled = !unresolved)
     }
 
@@ -179,7 +192,7 @@ class AutoPlacementResult internal constructor(
             relocateTo(next, state)
         } else if (deadline) {
             pendingPoint = null
-            unresolved = false
+            estimateTarget = null
             state.onPlacementAnchor(PlacementSource.ESTIMATED, settled = true)
         } else {
             resolutionRetry.failed(now)
@@ -211,8 +224,8 @@ class AutoPlacementCandidate internal constructor(
      * it stood on. This exception applies only to moves after placement.
      */
     internal val offPolygonFloor: Boolean = false,
-    /** A center-ray miss can use the floor height before a polygon reaches this position. */
-    private val probeForPlane: Boolean = false,
+    /** A measured floor can support a centre-ray move even outside the tracked polygon. */
+    private val estimateTarget: EstimateTarget? = null,
 ) {
     internal constructor(plane: Plane, pose: Pose) : this(plane, pose, plane.wallKindOrNull())
 
@@ -247,7 +260,7 @@ class AutoPlacementCandidate internal constructor(
             if (anchor.trackingState != TrackingState.TRACKING) return null
             val result = AutoPlacementResult(anchor, support, pose, kind)
             result.pendingPoint = point?.takeUnless { isSettledOn(it) }
-            result.unresolved = probeForPlane || result.pendingPoint != null
+            result.estimateTarget = if (result.pendingPoint != null) EstimateTarget.SURFACE else estimateTarget
             keepAnchor = true
             return result
         } finally {
@@ -338,7 +351,7 @@ fun findAutoPlacementSurface(
 }
 
 /** Height of the lowest tracked upward-facing plane, the floor; `null` before one is tracked. */
-private fun trackedFloorY(planes: Collection<Plane>): Float? = planes
+internal fun trackedFloorY(planes: Collection<Plane>): Float? = planes.asSequence()
     .filter {
         it.type == Plane.Type.HORIZONTAL_UPWARD_FACING && it.trackingState == TrackingState.TRACKING &&
             it.subsumedBy == null
@@ -469,48 +482,50 @@ private fun facingPose(point: Position, eye: Position): Pose {
     return Pose(floatArrayOf(point.x, point.y, point.z), floatArrayOf(yaw.x, yaw.y, yaw.z, yaw.w))
 }
 
-private fun HitResult.isUsableSurfaceHit(acceptsPlane: (Plane) -> Boolean = { true }): Boolean {
+private fun HitResult.isUsableSurfaceHit(floorY: Float? = null): Boolean {
     val plane = trackable as? Plane ?: return false
-    return plane.subsumedBy == null && acceptsPlane(plane) && UsableSurfacePolicy.accept(
+    if (floorY != null && !PlacementMath.matchesFloor(hitPose.ty(), floorY)) return false
+    return plane.subsumedBy == null && UsableSurfacePolicy.accept(
         plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING, plane.trackingState == TrackingState.TRACKING,
         plane.isPoseInPolygon(hitPose), distance,
     )
 }
 
 /** Re-test the object's pixel. A centre hit after a pan could be on an unrelated surface. */
-private fun planeUnderEstimate(frame: Frame, viewport: IntSize, held: Pose): AutoPlacementCandidate? {
+internal fun AutoPlacementResult.planeUnderEstimate(
+    frame: Frame,
+    viewport: IntSize,
+    held: Pose,
+    confirmedFloorHeight: Float?,
+): AutoPlacementCandidate? {
     if (viewport.width <= 0 || viewport.height <= 0) return null
     val camera = frame.camera
     val pixel = PlacementMath.projectToScreen(
         held.position, viewport.width, viewport.height, camera.viewTransform, camera.getProjectionTransform(0.1f, 100f),
     ) ?: return null
-    val hit = frame.hitTest(pixel.x, pixel.y).firstOrNull { it.isUsableSurfaceHit() } ?: return null
+    val floorY = confirmedFloorHeight ?: held.ty().takeIf { estimateTarget == EstimateTarget.FLOOR }
+    val hit = frame.hitTest(pixel.x, pixel.y).firstOrNull { it.isUsableSurfaceHit(floorY) } ?: return null
     return AutoPlacementCandidate(hit.trackable, Pose(hit.hitPose.translation, held.rotationQuaternion), null)
 }
 
 /** A non-null [recenterMode] requests a centre-ray move using the host's actual session mode. */
 internal fun floorCandidate(
     frame: Frame,
-    planes: List<Plane>,
+    state: AutoPlacementState,
     viewport: IntSize,
     recenterMode: Config.InstantPlacementMode? = null,
-    resolvedHeight: Float? = null,
+    previous: AutoPlacementResult? = null,
 ): AutoPlacementCandidate? = arSessionGuarded("AutoPlacement estimated floor", null) {
     val width = viewport.width
     val height = viewport.height
     if (width <= 0 || height <= 0) return@arSessionGuarded null
     val camera = frame.camera
     val eye = camera.pose.position
-    val trackedFloor = trackedFloorY(planes)?.takeIf { eye.y - it >= FLOOR_BELOW_CAMERA_M }
-    if (recenterMode != null && trackedFloor != null) {
-        // Recenter must stay in front of the camera, even if a plane centre is visible off-axis.
-        val floor = frame.hitTest(width / 2f, height / 2f).firstOrNull { hit ->
-            hit.isUsableSurfaceHit { kotlin.math.abs(it.centerPose.ty() - trackedFloor) < 0.02f }
-        }
-        if (floor != null) {
-            return@arSessionGuarded AutoPlacementCandidate(
-                floor.trackable, facingPose(floor.hitPose.position, eye), null,
-            )
+    val floor = state.confirmedFloorHeight ?: state.trackedFloorHeight
+    if (recenterMode != null && floor != null) {
+        val hit = frame.hitTest(width / 2f, height / 2f).firstOrNull { it.isUsableSurfaceHit(floor) }
+        if (hit != null) {
+            return@arSessionGuarded AutoPlacementCandidate(hit.trackable, facingPose(hit.hitPose.position, eye), null)
         }
     }
     if (recenterMode == Config.InstantPlacementMode.DISABLED) return@arSessionGuarded null
@@ -518,7 +533,10 @@ internal fun floorCandidate(
     val projection = camera.getProjectionTransform(0.1f, 100f)
     val screenRay = PlacementMath.screenRay(width / 2f, height / 2f, width, height, view, projection)
     val ray = Ray(eye, screenRay.direction)
-    val floorY = PlacementMath.estimateFloorHeight(eye.y, trackedFloor, resolvedHeight)
+    // A previous tabletop is a useful estimate, but cannot confirm a floor for a seated user.
+    val floorY = floor ?: PlacementMath.estimateFloorHeight(
+        eye.y, previous?.takeIf { it.planeOrNull != null }?.anchor?.pose?.ty(),
+    )
     val distance = PlacementFeel.DEFAULT_DISTANCE_M
     val minDistance = distance * PlacementFeel.NEAR_SHARE
     val preferred = PlacementMath.floorPointAlong(ray, floorY, distance, minDistance)
@@ -531,9 +549,11 @@ internal fun floorCandidate(
     }
     val target = pixel ?: PlacementMath.projectToScreen(point, width, height, view, projection)
         ?: return@arSessionGuarded null
-    if (recenterMode != null && trackedFloor != null) {
+    if (recenterMode != null && floor != null) {
         // We already know the height. An instant point could pull the object onto furniture.
-        return@arSessionGuarded AutoPlacementCandidate(null, facingPose(point, eye), null, probeForPlane = true)
+        return@arSessionGuarded AutoPlacementCandidate(
+            null, facingPose(point, eye), null, estimateTarget = EstimateTarget.FLOOR,
+        )
     }
     val reach = ViewportProjection.distance(point.x, point.y, point.z, eye.x, eye.y, eye.z)
         .coerceIn(PlacementFeel.MIN_INSTANT_DISTANCE_M, MAX_DRAG_DISTANCE_M)
@@ -783,17 +803,21 @@ fun AutoPlacementScene(
                     val tracked = session.getAllTrackables(Plane::class.java)
                         .filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null }
                     if (tracked != planes) planes = tracked
-                    state.onFloor(trackedFloorY(tracked))
-                    if (tracking) state.onCamera(frame.camera.pose.ty())
+                    val cameraY = if (tracking) frame.camera.pose.ty() else null
+                    state.onFloor(trackedFloorY(tracked), cameraY)
+                    state.onCamera(cameraY)
                     val searching = ready && tracking && state.wantsSurface
                     val candidate = if (searching) {
                         findAutoPlacementSurface(frame, tracked, viewport.width, viewport.height, surface)
                     } else null
                     val now = SystemClock.uptimeMillis()
-                    if (tracking && placement?.unresolved == true) {
+                    val current = placement
+                    if (tracking && current?.unresolved == true) {
                         arSessionGuarded("AutoPlacement resolve estimate", Unit) {
-                            placement?.resolveEstimate(session, state, now) { held ->
-                                if (tracked.isEmpty()) null else planeUnderEstimate(frame, viewport, held)
+                            current.resolveEstimate(session, state, now) { held ->
+                                if (tracked.isEmpty()) null else current.planeUnderEstimate(
+                                    frame, viewport, held, state.confirmedFloorHeight,
+                                )
                             }
                         }
                     }
@@ -807,10 +831,11 @@ fun AutoPlacementScene(
                         commit = { source ->
                             val target = when (source) {
                                 PlacementSource.SURFACE -> candidate
-                                PlacementSource.ESTIMATED -> floorCandidate(frame, tracked, viewport)
+                                PlacementSource.ESTIMATED -> floorCandidate(frame, state, viewport)
                             }
                             if (target == null) return@onFrame PlacementAttempt.UNAVAILABLE
                             val next = target.createAnchor(session) ?: return@onFrame PlacementAttempt.FAILED
+                            next.updateSupport(state)
                             placement = next
                             if (next.unresolved) PlacementAttempt.APPROXIMATE else PlacementAttempt.SETTLED
                         },
@@ -818,8 +843,8 @@ fun AutoPlacementScene(
                     recenter.onFrame(now, ready = effect != FrameEffect.PLACE && state.phase == PlacementPhase.PLACED) {
                         val previous = placement?.takeUnless { it.isWall } ?: return@onFrame false
                         val next = floorCandidate(
-                            frame, tracked, viewport, recenterMode = session.config.instantPlacementMode,
-                            resolvedHeight = previous.planeOrNull?.let { previous.anchor.pose.ty() },
+                            frame, state, viewport, recenterMode = session.config.instantPlacementMode,
+                            previous = previous,
                         )?.createAnchor(session) ?: return@onFrame false
                         previous.relocateTo(next, state)
                         true
@@ -2095,7 +2120,7 @@ internal class AutomaticAnchorNode(
         ) return false
         val next = candidate.createAnchor(session) ?: return false
         // A world move keeps the guessed height, but the old point measures the old location.
-        next.unresolved = placement.unresolved && next.trackable == null
+        if (next.trackable == null) next.estimateTarget = placement.estimateTarget
         adopt(next)
         pending = null
         moveRetry.reset()
