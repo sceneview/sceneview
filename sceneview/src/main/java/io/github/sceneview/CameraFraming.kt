@@ -2,6 +2,7 @@ package io.github.sceneview
 
 import com.google.android.filament.Box
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Transform
 import io.github.sceneview.math.times
 import io.github.sceneview.math.toPosition
 import io.github.sceneview.model.AnimationEnvelope
@@ -53,7 +54,7 @@ const val DEFAULT_FRAMING_PADDING: Float = 0.15f
 private const val FILAMENT_SENSOR_HEIGHT_MM: Double = 24.0
 
 /**
- * Converts a lens [focalLength] (millimetres, the unit [CameraNode.focalLength] uses) into the
+ * Converts a lens [focalLength] (millimetres, as passed to [CameraNode.setLensProjection]) into the
  * vertical field-of-view in **degrees**, using Filament's full-frame 24 mm sensor model.
  *
  * `vfov = 2 · atan(sensorHeight / (2 · focalLength))`
@@ -67,6 +68,10 @@ fun verticalFovDegreesForFocalLength(focalLength: Double): Double {
     return Math.toDegrees(vfovRadians)
 }
 
+// Filament accepts millimetres in setLensProjection but reports metres in getFocalLength.
+internal fun framingVerticalFovDegrees(focalLengthMeters: Double): Double =
+    verticalFovDegreesForFocalLength(focalLengthMeters * 1000.0)
+
 /**
  * Converts a Filament [Box] — the type [io.github.sceneview.model.Model.getBoundingBox] and
  * [io.github.sceneview.node.RenderableNode.axisAlignedBoundingBox] return — into the centre /
@@ -79,6 +84,16 @@ fun Box.toAabb(): Aabb = Aabb(
     center = center.toPosition(),
     halfExtent = halfExtent.toPosition()
 )
+
+/** Re-box all eight corners so rotation and scale are reflected in the world-space extents. */
+internal fun Aabb.transformed(transform: Transform): Aabb {
+    if (isEmpty) return this
+    val corners = framingProbes(FitMode.Corners).map { transform * it }
+    return Aabb.fromMinMax(
+        Position(corners.minOf { it.x }, corners.minOf { it.y }, corners.minOf { it.z }),
+        Position(corners.maxOf { it.x }, corners.maxOf { it.y }, corners.maxOf { it.z })
+    )
+}
 
 /**
  * Default camera elevation (degrees above the content centroid) the framing math assumes when a
@@ -222,7 +237,7 @@ internal fun elevationDegreesForDirection(direction: Position): Double {
  *
  * @param content    Subtree whose bounds drive the framing — typically a `ModelNode` or the
  *                   `SceneView` content root.
- * @param relativeTo Node whose local space the bounds are measured in (the orbit space).
+ * @param relativeTo Node whose local axes define the box before conversion to world space.
  *                   Defaults to [content] itself.
  * @param padding    Extra framing margin — see [fitDistanceForBounds].
  * @return The orbit distance from the content centroid, or `0` when the content has no measurable
@@ -233,10 +248,10 @@ fun CameraNode.fitDistanceForContent(
     relativeTo: Node = content,
     padding: Float = DEFAULT_FRAMING_PADDING
 ): Float {
-    val bounds = computeContentBounds(content, relativeTo = relativeTo)
+    val bounds = computeContentBounds(content, relativeTo).transformed(relativeTo.worldTransform)
     return fitDistanceForBounds(
         bounds = bounds,
-        verticalFovDegrees = verticalFovDegreesForFocalLength(focalLength),
+        verticalFovDegrees = framingVerticalFovDegrees(focalLength),
         aspect = getViewPortAspect(),
         padding = padding
     )
@@ -254,7 +269,7 @@ fun CameraNode.fitDistanceForContent(
  *
  * **Threading:** writes a Filament transform — must run on the main (render) thread.
  *
- * @param bounds    Content bounding box, in this camera's parent space.
+ * @param bounds    Content bounding box, in world space.
  * @param direction Unit look direction from camera to content. Default front view `(0, 0, -1)`.
  * @param padding   Extra framing margin — see [fitDistanceForBounds].
  * @param fitMode [FitMode.Corners] preserves the historical swept-box distance. [FitMode.Silhouette]
@@ -279,7 +294,7 @@ fun CameraNode.frameToBounds(
     val normalized = normalizeOrDefault(direction)
     val distance = fitDistanceForBounds(
         bounds = bounds,
-        verticalFovDegrees = verticalFovDegreesForFocalLength(focalLength),
+        verticalFovDegrees = framingVerticalFovDegrees(focalLength),
         aspect = getViewPortAspect(),
         padding = padding,
         // The projected height of a subject shrinks as the camera rises, so the fit has to know
@@ -313,7 +328,8 @@ fun CameraNode.frameToBounds(
  * **Threading:** reads/writes Filament state — must run on the main (render) thread.
  *
  * @param content    Subtree to frame — typically the model's `ModelNode`.
- * @param relativeTo Node whose local space the bounds are measured in. Defaults to [content].
+ * @param relativeTo Node whose local axes define the box before conversion to world space.
+ *                   Defaults to [content].
  * @param direction  Unit look direction from camera to content. Default front view `(0, 0, -1)`.
  * @param padding    Extra framing margin — see [fitDistanceForBounds].
  * @return `true` if the camera was repositioned, `false` when [content] had no bounds yet.
@@ -324,7 +340,7 @@ fun CameraNode.frameToContent(
     direction: Position = Position(0f, 0f, -1f),
     padding: Float = DEFAULT_FRAMING_PADDING
 ): Boolean = frameToBounds(
-    bounds = computeContentBounds(content, relativeTo = relativeTo),
+    bounds = computeContentBounds(content, relativeTo).transformed(relativeTo.worldTransform),
     direction = direction,
     padding = padding
 )
@@ -494,7 +510,7 @@ fun CameraNode.fitToBounds(
 ): CameraFit? = fitCameraToBounds(
     bounds = bounds,
     direction = direction,
-    verticalFovDegrees = verticalFovDegreesForFocalLength(focalLength),
+    verticalFovDegrees = framingVerticalFovDegrees(focalLength),
     aspect = getViewPortAspect(),
     widthFill = widthFill,
     heightFill = heightFill,
@@ -636,8 +652,8 @@ class SceneAutoFitState {
     /**
      * Runs the auto-fit pass against the union bounds of every node in [contentRoots]. Used when
      * `SceneView`'s content is registered directly with the node manager (no intermediate
-     * content-root node, i.e. `autoCenterContent = false`). Each root's bounds are measured in
-     * its own local space and unioned in world space via the root's world transform.
+     * content-root node, i.e. `autoCenterContent = false`). The union is measured in the
+     * first root's local space, then transformed to world space for the camera.
      * [fitMode] and the world-space [animationEnvelope] have the same opt-in contract as the
      * single-root overload; an envelope describes the entire subject to frame.
      *
@@ -667,26 +683,18 @@ class SceneAutoFitState {
         } else cameraNode.contentPadding
         if (gate.rearmOnChange(Triple(framingKey, fitMode, animationEnvelope))) fitDistance = 0f
         if (!gate.shouldRun(hasContent = true)) return false
-        // Measure each root's subtree against a shared reference: the first root. Single-root is
-        // the common case (a SceneView content-root node); multi-root unions correctly because
-        // `computeContentBounds` re-expresses each subtree in the reference's local space.
+        // Auto-center translates the content root by minus its local centroid. The camera
+        // lives outside that root, so both fitting paths need the resulting world bounds.
         val reference = contentRoots.first()
-        val bounds = contentRoots
+        val worldBounds = contentRoots
             .map { computeContentBounds(it, relativeTo = reference) }
             .union()
-        if (bounds.isEmpty) {
+            .transformed(reference.worldTransform)
+        if (worldBounds.isEmpty) {
             gate.recordNoContent()
             return false
         }
         if (fitMode == FitMode.Silhouette || animationEnvelope != null) {
-            // The union above is reference-local. The directional fit and camera pose are world
-            // space: re-box the transformed corners before selecting the silhouette probes.
-            val transform = reference.worldTransform
-            val corners = bounds.framingProbes(FitMode.Corners).map { transform * it }
-            val worldBounds = Aabb.fromMinMax(
-                Position(corners.minOf { it.x }, corners.minOf { it.y }, corners.minOf { it.z }),
-                Position(corners.maxOf { it.x }, corners.maxOf { it.y }, corners.maxOf { it.z })
-            )
             val fill = 1f / (1f + max(0f, padding))
             val fit = cameraNode.fitToBounds(
                 worldBounds, widthFill = fill, heightFill = fill, fitMode = fitMode,
@@ -696,7 +704,7 @@ class SceneAutoFitState {
                 gate.recordNoContent()
                 return false
             }
-            val diagonal = animationEnvelope?.bounds?.toAabb()?.diagonal ?: bounds.diagonal
+            val diagonal = animationEnvelope?.bounds?.toAabb()?.diagonal ?: worldBounds.diagonal
             val framed = gate.shouldFrame(diagonal)
             if (framed) {
                 cameraNode.frame(fit)
@@ -706,8 +714,8 @@ class SceneAutoFitState {
             return framed
         }
         val distance = fitDistanceForBounds(
-            bounds = bounds,
-            verticalFovDegrees = verticalFovDegreesForFocalLength(cameraNode.focalLength),
+            bounds = worldBounds,
+            verticalFovDegrees = framingVerticalFovDegrees(cameraNode.focalLength),
             aspect = cameraNode.getViewPortAspect(),
             padding = padding
         )
@@ -715,10 +723,10 @@ class SceneAutoFitState {
             gate.recordNoContent()
             return false
         }
-        val diagonal = bounds.diagonal
+        val diagonal = worldBounds.diagonal
         val framed = gate.shouldFrame(diagonal)
         if (framed) {
-            if (!cameraNode.frameToBounds(bounds, padding = padding)) {
+            if (!cameraNode.frameToBounds(worldBounds, padding = padding)) {
                 gate.recordNoContent()
                 return false
             }

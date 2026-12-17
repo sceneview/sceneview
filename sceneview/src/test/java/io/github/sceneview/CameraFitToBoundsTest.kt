@@ -2,6 +2,7 @@ package io.github.sceneview
 
 import com.google.android.filament.Box
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Transform
 import io.github.sceneview.model.AnimationEnvelope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -94,6 +95,40 @@ class CameraFitToBoundsTest {
         return Position(
             (-sin(az) * cos(el)).toFloat(), (-sin(el)).toFloat(), (-cos(az) * cos(el)).toFloat()
         )
+    }
+
+    private val model = Aabb(center = Position(2f, 1f, -3f), halfExtent = Position(1f, 0.75f, 0.25f))
+
+    @Test
+    fun filament28mmLensFramesTheModelInPortraitAndLandscape() {
+        assertFramedWith28mmLens(model, expectedWorld = model)
+    }
+
+    @Test
+    fun autoCentredRootFramesTheTranslatedModelInPortraitAndLandscape() {
+        val root = Transform(position = -model.center)
+        // Project the known final geometry independently of the bounds used to aim the camera.
+        assertFramedWith28mmLens(model.transformed(root), expectedWorld = model.copy(center = Position()))
+    }
+
+    private fun assertFramedWith28mmLens(bounds: Aabb, expectedWorld: Aabb) {
+        val cameraFov = framingVerticalFovDegrees(focalLengthMeters = 0.028)
+        val lensFov = verticalFovDegreesForFocalLength(28.0)
+        for (aspect in listOf(1080.0 / 2340.0, 2340.0 / 1080.0)) {
+            val distance = fitDistanceForBounds(bounds, cameraFov, aspect)
+            val autoFit = CameraFit(bounds.center + Position(0f, 0f, distance), bounds.center)
+            val directFit = fitCameraToBounds(bounds, verticalFovDegrees = cameraFov, aspect = aspect)!!
+            for (fit in listOf(autoFit, directFit)) {
+                val p = picture(expectedWorld, fit, lensFov, aspect)
+                assertEquals(0.0, p.centreX, 1e-5)
+                assertEquals(0.0, p.centreY, 1e-5)
+                val fill = max(p.halfWidth, p.halfHeight)
+                assertTrue(
+                    "Unexpected NDC extent $fill at aspect $aspect for $fit",
+                    fill > 0.5 && fill < 1.0
+                )
+            }
+        }
     }
 
     private val fov = 46.4

@@ -27,6 +27,7 @@ class CameraFramingTest {
         // 28 mm on a full-frame 24 mm sensor → vfov = 2·atan(24/(2·28)) ≈ 46.4°.
         val vfov = verticalFovDegreesForFocalLength(28.0)
         assertEquals(46.4, vfov, 0.3)
+        assertEquals(vfov, framingVerticalFovDegrees(focalLengthMeters = 0.028), 1e-6)
     }
 
     @Test
