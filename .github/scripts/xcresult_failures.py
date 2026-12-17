@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Name the failing tests of an Xcode result bundle (#5510).
 
-`xcodebuild test` output is long and CI logs are cut (`tail -300` in
-render-tests.yml), so the failing test names can be missing from the log.
+`xcodebuild test` output is long and CI logs can be truncated, so the
+failing test names can be missing from the log.
 This reads them from the bundle itself with `xcresulttool get test-results
 tests` and prints one GitHub warning annotation per failed test case, plus a
 job-summary block. It never fails the step: the test command's own exit code
