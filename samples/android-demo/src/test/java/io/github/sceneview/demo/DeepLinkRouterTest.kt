@@ -77,13 +77,21 @@ class DeepLinkRouterTest {
 
     @Test
     fun `old materials tabs open the closest demo without passing obsolete tab indexes`() {
-        for (tab in listOf("0", "1", "2", "gallery", "inspect", "occlusion", "texture-streaming", "occlusion-material")) {
-            val uri = Uri.parse("sceneview://demo/materials?tab=$tab")
-            assertEquals(tab, DeepLinkRouter.Launch("model-viewer", null), launchFor(uri))
-        }
-        for (tab in listOf("3", "variants", "material-variants")) {
-            val uri = Uri.parse("https://sceneview.dev/open?demo=materials&tab=$tab")
-            assertEquals(tab, DeepLinkRouter.Launch("product-page", null), launchFor(uri))
+        val viewerTabs = listOf(
+            "0", "1", "2", "gallery", "inspect", "occlusion", "texture-streaming", "occlusion-material",
+            "placement-scene", // Tab 3 of AR Placement, unrelated to Variants.
+        )
+        for (id in listOf("materials", "texture-streaming", "occlusion-material")) {
+            for (tab in viewerTabs) {
+                val uri = Uri.parse("sceneview://demo/$id?tab=$tab")
+                assertEquals(uri.toString(), DeepLinkRouter.Launch("model-viewer", null), launchFor(uri))
+            }
+            for (tab in listOf("3", "03", "variants", "material-variants")) {
+                val expected = DeepLinkRouter.Launch("product-page", null)
+                for (url in listOf("sceneview://demo/$id?tab=$tab", "https://sceneview.dev/open?demo=$id&tab=$tab")) {
+                    assertEquals(url, expected, launchFor(Uri.parse(url)))
+                }
+            }
         }
     }
 

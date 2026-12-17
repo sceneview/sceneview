@@ -412,8 +412,12 @@ internal object DeepLinkRouter {
      */
     fun resolveLaunch(demoId: String?, rawId: String?, tabParam: String?): Launch {
         if (demoId == null) return Launch(null, null)
-        if (rawId == "materials" && tabParam?.trim() in setOf("3", "variants", "material-variants")) {
-            return Launch("product-page", null)
+        if (rawId in MATERIALS_REDIRECTS) {
+            val token = tabParam?.trim()
+            // Only a numeric 3 or a Variants name counts. Other demos also have a tab 3.
+            val variants = MATERIALS_REDIRECTS[token] == "product-page" ||
+                (token !in ALIAS_INITIAL_TAB && parseTabValue(token) == 3)
+            return Launch(if (variants) "product-page" else demoId, null)
         }
         val retiredWithoutMode = rawId != demoId && rawId in DEMO_ID_ALIASES && rawId !in ALIAS_INITIAL_TAB
         // A named tab belongs to the demo the link lands on, not to the retired id it came
