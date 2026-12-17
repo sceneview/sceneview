@@ -37,23 +37,10 @@ internal fun isSettledOn(trackable: Trackable): Boolean =
         trackable.trackingMethod == InstantPlacementPoint.TrackingMethod.FULL_TRACKING
 
 internal object PlacementMath {
-    fun matchesFloor(y: Float, floorY: Float, cameraY: Float): Boolean =
-        y < cameraY && floorY < cameraY && abs(y - floorY) < 0.02f
+    fun matchesFloor(y: Float, floorY: Float): Boolean = abs(y - floorY) <= 0.02f
 
-    // A lower plane (e.g. a step) must not hide a floor we already measured.
-    fun trackedFloorHeight(cameraY: Float, planeHeights: Sequence<Float>, confirmedFloorY: Float? = null): Float? {
-        var lowest: Float? = null
-        for (y in planeHeights) {
-            if (confirmedFloorY != null && matchesFloor(y, confirmedFloorY, cameraY)) return y
-            if (cameraY - y >= FLOOR_BELOW_CAMERA_M && (lowest == null || y < lowest)) lowest = y
-        }
-        return lowest
-    }
-
-    fun estimateFloorHeight(cameraY: Float, trackedFloorY: Float?, resolvedHeight: Float? = null): Float =
-        trackedFloorY
-            ?: resolvedHeight?.takeIf { it < cameraY }
-            ?: (cameraY - PlacementFeel.PHONE_HEIGHT_GUESS_M)
+    fun estimateFloorHeight(cameraY: Float, resolvedHeight: Float?): Float =
+        resolvedHeight?.takeIf { it < cameraY } ?: (cameraY - PlacementFeel.PHONE_HEIGHT_GUESS_M)
 
     /** Intersect the view ray with the floor, allowing a comfortable range in front of the camera. */
     fun floorPointAlong(ray: Ray, floorY: Float, maxDistance: Float, minDistance: Float): Float3? {

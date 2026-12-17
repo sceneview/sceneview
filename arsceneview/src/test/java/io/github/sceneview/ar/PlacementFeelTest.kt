@@ -21,36 +21,50 @@ class PlacementFeelTest {
     }
 
     @Test
-    fun `the floor is a low plane or an estimate below the camera`() {
-        val low = PlacementMath.trackedFloorHeight(1.5f, sequenceOf(0.2f, 0.1f))
-        val table = PlacementMath.trackedFloorHeight(1.5f, sequenceOf(0.8f))
-        assertEquals(0.1f, PlacementMath.estimateFloorHeight(1.5f, low), 1e-6f)
-        assertEquals(0.2f, PlacementMath.estimateFloorHeight(1.5f, table), 1e-6f)
+    fun `a previous tabletop is only an estimate below the camera`() {
+        val state = AutoPlacementState()
+        state.onFloor(0.6f, cameraY = 0.8f)
+        state.onSupport(0.6f, onUpwardPlane = true)
+        assertNull(state.trackedFloorHeight)
+        assertNull(state.confirmedFloorHeight)
+        assertEquals(0.6f, PlacementMath.estimateFloorHeight(0.8f, resolvedHeight = 0.6f), 1e-6f)
+        assertEquals(0.2f, PlacementMath.estimateFloorHeight(1.5f, resolvedHeight = 2f), 1e-6f)
         assertEquals(0.2f, PlacementMath.estimateFloorHeight(1.5f, null), 1e-6f)
     }
 
     @Test
-    fun `recenter keeps the resolved height until a tracked floor is available`() {
-        assertEquals(0.3f, PlacementMath.estimateFloorHeight(1f, null, resolvedHeight = 0.3f), 1e-6f)
-        assertEquals(0.1f, PlacementMath.estimateFloorHeight(1.5f, 0.1f, resolvedHeight = 0.3f), 1e-6f)
+    fun `two centimetres is inclusive and successive moves cannot walk the floor up`() {
+        val state = AutoPlacementState()
+        state.onFloor(0f, cameraY = 1.5f)
+        state.onSupport(0f, onUpwardPlane = false)
+        assertNull(state.confirmedFloorHeight)
+        state.onSupport(0f, onUpwardPlane = true)
+        state.onFloor(null)
+        state.onSupport(-0.02f, onUpwardPlane = false)
+        assertEquals(0f, state.confirmedFloorHeight)
+        state.onSupport(0.02f, onUpwardPlane = true)
+        assertEquals(0f, state.confirmedFloorHeight)
+        state.onSupport(0.021f, onUpwardPlane = true)
+        assertNull(state.confirmedFloorHeight)
     }
 
     @Test
-    fun `a seated camera can reuse the measured floor but cannot infer one from a table`() {
-        val table = PlacementMath.trackedFloorHeight(0.8f, sequenceOf(0.6f))
-        assertNull(table)
-        assertEquals(0.6f, PlacementMath.estimateFloorHeight(0.8f, table, resolvedHeight = 0.6f), 1e-6f)
-        assertNull(PlacementMath.trackedFloorHeight(0.8f, sequenceOf(0.6f), confirmedFloorY = 0f))
-        assertEquals(0.01f, PlacementMath.trackedFloorHeight(0.8f, sequenceOf(-0.3f, 0.01f), confirmedFloorY = 0f))
-    }
-
-    @Test
-    fun `floor refinement stays within two centimetres and below the camera`() {
-        assertTrue(PlacementMath.matchesFloor(-0.01f, 0f, 0.8f))
-        assertFalse(PlacementMath.matchesFloor(0.02f, 0f, 0.8f))
-        assertFalse(PlacementMath.matchesFloor(0.6f, 0f, 0.8f))
-        assertFalse(PlacementMath.matchesFloor(0f, 0f, 0f))
-        assertFalse(PlacementMath.matchesFloor(0.01f, 0f, 0.005f))
+    fun `a new floor must qualify on its own and confirmation ends with the placement`() {
+        val state = AutoPlacementState()
+        state.onFloor(0f, cameraY = 1.5f)
+        state.onSupport(0f, onUpwardPlane = true)
+        state.onFloor(-0.25f, cameraY = 1.5f)
+        state.onSupport(-0.25f, onUpwardPlane = true)
+        assertEquals(-0.25f, state.confirmedFloorHeight)
+        state.onSupport(0.7f, onUpwardPlane = true)
+        assertNull(state.confirmedFloorHeight)
+        state.onSupport(-0.25f, onUpwardPlane = true)
+        state.resetPlacement(0L)
+        assertNull(state.confirmedFloorHeight)
+        state.onFloor(0f, cameraY = 1.5f)
+        state.onSupport(0f, onUpwardPlane = true)
+        state.dismiss()
+        assertNull(state.confirmedFloorHeight)
     }
 
     @Test

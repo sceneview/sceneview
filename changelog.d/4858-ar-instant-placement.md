@@ -3,5 +3,5 @@
 - **Migration.** Use `result.planeOrNull` in `onPlaced`. Even in `SURFACE` mode, `result.plane` can throw `IllegalStateException` for an estimated placement. Read `result.anchor` at the point of use because resolution, dragging and `recenter()` replace it. Set `state.estimatedFallbackMillis = null` to wait for a detected surface.
 
 <!-- category: Added -->
-- **Recenter in AR.** Call `state.recenter()` to bring the placed object back in front of the camera on a tracked or estimated floor. Tracking loss cancels a queued move. If it expires after two seconds or runs out of retries, `ARHapticFeedback` signals `ARHapticEvent.InvalidMove`.
+- **Recenter in AR.** Call `state.recenter()` to bring the placed object back in front of the camera on a tracked or estimated floor. After a floor placement, Recenter keeps the confirmed height across moves within 2 cm, even when you sit down. If the floor stops tracking and Instant Placement is enabled, a world anchor holds that height. Tracking loss cancels a queued move. If it expires after two seconds or runs out of retries, `ARHapticFeedback` signals `ARHapticEvent.InvalidMove`.
 - **Android demo: Recenter in AR.** Tap Recenter in the dock to bring your model back in front of you. Reset clears the placement and starts scanning again.

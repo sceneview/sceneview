@@ -303,7 +303,9 @@ class AutoPlacementState {
 
     /**
      * Requests a new spot in front of the camera on a tracked floor or, if necessary, on the
-     * estimated floor. Returns `true` when queued for a frame. Returns `false` for a wall, without
+     * estimated floor. Once a placement confirms the floor, Recenter keeps that height
+     * until the object moves more than 2 cm away from it or the placement is reset.
+     * Returns `true` when queued for a frame. Returns `false` for a wall, without
      * a placement, or while tracking is unavailable. Losing camera tracking cancels a queued
      * move silently. Otherwise the request expires after two seconds.
      * If it expires or runs out of retries, [ARHapticFeedback] signals [ARHapticEvent.InvalidMove].
@@ -424,8 +426,26 @@ class AutoPlacementState {
     var floorHeight: Float? by mutableStateOf(null)
         private set
 
+    /** The current frame's lowest plausible floor, before smoothing or retaining lost planes. */
+    internal var trackedFloorHeight: Float? = null
+        private set
+
+    /** Only a committed placement can confirm a floor. A new anchor must not shift this reference. */
+    internal var confirmedFloorHeight: Float? = null
+        private set
+
+    internal fun onSupport(height: Float, onUpwardPlane: Boolean) {
+        val confirmed = confirmedFloorHeight
+        if (confirmed != null && PlacementMath.matchesFloor(height, confirmed)) return
+        val tracked = trackedFloorHeight
+        confirmedFloorHeight = if (onUpwardPlane && tracked != null && PlacementMath.matchesFloor(height, tracked)) {
+            height
+        } else null
+    }
+
     /** The floor [AutoPlacementScene] tracks this frame ([floorHeight]); `null` while there is none. */
-    internal fun onFloor(height: Float?) {
+    internal fun onFloor(height: Float?, cameraY: Float? = null) {
+        trackedFloorHeight = height?.takeIf { cameraY != null && cameraY - it >= FLOOR_BELOW_CAMERA_M }
         if (height == null) return
         val current = floorHeight
         if (current == null || abs(height - current) >= FLOOR_STEP_M) floorHeight = height
@@ -568,6 +588,8 @@ class AutoPlacementState {
         sessionGeneration++
         placementRequested = false
         hasPlacement = false
+        confirmedFloorHeight = null
+        trackedFloorHeight = null
         onPlacementAnchor(PlacementSource.SURFACE, settled = false)
         placedAtMillis = 0L
         searchStartedAt = null
@@ -590,6 +612,8 @@ class AutoPlacementState {
         isSelectionShown = false
         scaleFactor = 1f
         hasPlacement = false
+        confirmedFloorHeight = null
+        trackedFloorHeight = null
         onPlacementAnchor(PlacementSource.SURFACE, settled = false)
         placementRequested = true
         searchStartedAt = nowMillis
