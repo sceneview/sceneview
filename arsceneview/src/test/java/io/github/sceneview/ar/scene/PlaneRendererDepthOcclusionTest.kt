@@ -13,14 +13,27 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 class PlaneRendererDepthOcclusionTest {
-    @Test fun `missing or late depth drops the old silhouette until a current image arrives`() {
-        val filter = DepthOcclusionFilter()
-        val pixel = ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN)
-        fun frame(now: Long, image: Long?, mm: Short): Boolean? {
-            val timestamp = filter.currentPlaneDepth(now, image) { it } ?: return null
-            return filter.update(timestamp, pixel.putShort(0, mm), 1, 1, 2)
-        }
+    private val filter = DepthOcclusionFilter()
+    private val pixel = ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN)
 
+    private fun frame(
+        now: Long, image: Long?, mm: Short, mode: Config.DepthMode = Config.DepthMode.AUTOMATIC,
+    ) = filter.updatePlaneDepth(mode, now, image, { it }) { _, timestamp ->
+        filter.update(timestamp, pixel.putShort(0, mm), 1, 1, 2)
+    }
+
+    @Test fun `raw reprojections update once per camera frame even with the same measurement`() {
+        val raw = Config.DepthMode.RAW_DEPTH_ONLY
+        assertEquals(true, frame(10, 10, 1000, raw))
+        assertEquals(true, frame(11, 10, 1100, raw))
+        assertEquals(1050, filter.output.getShort(0).toInt())
+        assertEquals(false, frame(11, 10, 1100, raw))
+        assertNull(frame(12, null, 0, raw))
+        assertEquals(true, frame(13, 10, 5000, raw))
+        assertEquals(5000, filter.output.getShort(0).toInt())
+    }
+
+    @Test fun `missing or late automatic depth drops the old silhouette`() {
         // Acquisition failed, repeated the last image, or supplied a newer but still late image.
         for (missingOrLate in listOf(null, 10L, 11L)) {
             filter.reset()
@@ -30,6 +43,21 @@ class PlaneRendererDepthOcclusionTest {
             assertEquals(true, frame(13, 13, 5000))
             assertEquals(5000, filter.output.getShort(0).toInt())
         }
+    }
+
+    @Test fun `a gap clears pending jumps and restarts the hole hold time`() {
+        frame(1, 1, 400)
+        frame(2, 2, 5000) // Unconfirmed jump away from the camera.
+        assertNull(frame(3, null, 0))
+        frame(4, 4, 1000)
+        frame(5, 5, 5000)
+        assertEquals(1000, filter.output.getShort(0).toInt())
+
+        frame(6, 6, 0) // One held hole before the gap.
+        assertNull(frame(7, null, 0))
+        frame(8, 8, 2000)
+        repeat(filter.holdFrames) { frame(9L + it, 9L + it, 0) }
+        assertEquals(2000, filter.output.getShort(0).toInt())
     }
 
     @Test fun `plane depth runs through fade-out then stops until marks return`() {

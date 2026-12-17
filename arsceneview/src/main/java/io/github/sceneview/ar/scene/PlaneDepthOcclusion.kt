@@ -105,11 +105,11 @@ internal class PlaneDepthOcclusion(private val engine: Engine) {
         }.getOrNull()
         val fresh = depth.use { image ->
             val valid = image?.takeIf { it.width > 0 && it.height > 0 }
-            val current = filter.currentPlaneDepth(frame.timestamp, valid) { it.timestamp }
-                ?: return setActive(false)
-            val plane = current.planes[0]
-            filter.update(current.timestamp, plane.buffer, current.width, current.height, plane.rowStride)
-        }
+            filter.updatePlaneDepth(mode, frame.timestamp, valid, { it.timestamp }) { current, timestamp ->
+                val plane = current.planes[0]
+                filter.update(timestamp, plane.buffer, current.width, current.height, plane.rowStride)
+            }
+        } ?: return setActive(false)
         if (!fresh) return // Same camera frame and depth image, already uploaded.
 
         if (width != filter.width || height != filter.height) {
@@ -174,13 +174,21 @@ internal class PlaneDepthOcclusion(private val engine: Engine) {
     }
 }
 
-/** Drop held texels across a depth gap so the first good image starts with no old silhouette. */
-internal inline fun <T : Any> DepthOcclusionFilter.currentPlaneDepth(
+/** Returns null for a gap, false for a duplicate and true for new pixels to upload. */
+internal inline fun <T : Any> DepthOcclusionFilter.updatePlaneDepth(
+    mode: Config.DepthMode,
     frameTimestampNs: Long,
     image: T?,
     timestampNs: (T) -> Long,
-): T? {
-    if (image != null && timestampNs(image) >= frameTimestampNs) return image
+    update: (T, Long) -> Boolean,
+): Boolean? {
+    if (image != null) {
+        // Raw depth is reprojected to each camera pose while retaining the measurement time.
+        // Automatic depth can instead return an earlier frame's unmodified image.
+        if (mode == Config.DepthMode.RAW_DEPTH_ONLY) return update(image, frameTimestampNs)
+        val timestamp = timestampNs(image)
+        if (timestamp >= frameTimestampNs) return update(image, timestamp)
+    }
     reset()
     return null
 }
