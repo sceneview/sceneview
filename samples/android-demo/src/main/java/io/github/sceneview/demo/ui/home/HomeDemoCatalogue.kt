@@ -24,10 +24,3 @@ internal fun homeDemoCatalogue(listed: List<DemoEntry>): HomeDemoCatalogue {
 internal fun DemoEntry.generates3d(): Boolean = tags.any {
     it in setOf("text-to-3d", "image-to-3d", "photo-to-3d")
 }
-
-/** Both the navigation bar and the rail follow this one sheet rule. */
-internal fun homeBottomChromeVisible(
-    homeVisible: Boolean,
-    viewerSheetOpen: Boolean,
-    settingsSheetOpen: Boolean,
-): Boolean = !homeVisible || (!viewerSheetOpen && !settingsSheetOpen)
