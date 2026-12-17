@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  rm,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -37,6 +38,16 @@ function acquireProject(): string {
   cpSync(template, dir, { recursive: true });
   mkdirSync(join(dir, "app/src/main/java"), { recursive: true });
   return dir;
+}
+
+function retireProject(project: string): void {
+  // The wrapper has exited, but the daemon may still be cancelling the build.
+  // Give it time to release files and retry transient locks off the request path.
+  setTimeout(() => {
+    rm(project, { recursive: true, force: true, maxRetries: 5, retryDelay: 1000 }, () => {
+      // The cache root cleanup at exit covers any remaining locked files.
+    });
+  }, 30_000).unref();
 }
 
 export type WitnessResult =
@@ -98,7 +109,10 @@ export async function runWitness(
     const platform = /^sdk=(\d+)/m.exec(properties)?.[1];
     const jvm = /^jvm=(\d+)/m.exec(properties)?.[1];
     if (!platform || !jvm) throw new Error("Missing witness toolchain");
-    if (!existsSync(join(sdk, "platforms", `android-${platform}`, "android.jar"))) {
+    const hasPlatform = [platform, `${platform}.0`].some((id) =>
+      existsSync(join(sdk, "platforms", `android-${id}`, "android.jar"))
+    );
+    if (!hasPlatform) {
       return {
         status: "unavailable",
         reason: `Install Android SDK Platform ${platform} and check ANDROID_HOME or ANDROID_SDK_ROOT.`,
@@ -137,6 +151,8 @@ export async function runWitness(
         if (/:app:compileDebugKotlin (?:NO-SOURCE|SKIPPED)/.test(result.output)) {
           return { status: "unavailable", reason: "Gradle skipped Kotlin compilation." };
         }
+      } else {
+        retireProject(project);
       }
       return result;
     } finally {

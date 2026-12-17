@@ -18,7 +18,8 @@ const properties = readFileSync(
   new URL("../dist/witness/gradle.properties", import.meta.url),
   "utf8"
 );
-const platform = join(sdk, "platforms", `android-${/^sdk=(\d+)/m.exec(properties)?.[1]}`);
+const platformName = `android-${/^sdk=(\d+)/m.exec(properties)?.[1]}`;
+const platform = join(sdk, "platforms", platformName);
 mkdirSync(platform, { recursive: true });
 writeFileSync(join(platform, "android.jar"), "");
 const code = `import androidx.compose.runtime.Composable
@@ -120,6 +121,19 @@ fun Example() { ViewAR { AnchorNode(anchor = anchor) {} } }`;
     ).toEqual(["ARSceneView"]);
     expect(sceneViewSymbols('fun SceneView() {}\nval text = """ModelNode()"""')).toEqual([]);
   });
+
+  it("drops a ModelNode commented out after a nested Kotlin block comment", () => {
+    const before = "SceneView { ModelNode(modelInstance = it) }";
+    const after = `val marker = "/*"
+      SceneView {
+        /* // disabled
+           /* pending fix */ ModelNode(modelInstance = it)
+        */
+        CubeNode()
+      }`;
+    expect(sceneViewSymbols(before)).toEqual(["ModelNode", "SceneView"]);
+    expect(sceneViewSymbols(after)).toEqual(["CubeNode", "SceneView"]);
+  });
 });
 
 describe(name, () => {
@@ -169,6 +183,15 @@ describe(name, () => {
       expect(validateCode(bad).length).toBeGreaterThan(0);
     }
     expect(exec).not.toHaveBeenCalled();
+  });
+
+  it("accepts an SDK with only the dotted base platform (e.g. android-37.0)", async () => {
+    const home = join(sdk, "dotted");
+    const base = join(home, "platforms", `${platformName}.0`);
+    mkdirSync(base, { recursive: true });
+    writeFileSync(join(base, "android.jar"), "");
+    vi.stubEnv("ANDROID_HOME", home);
+    expect((await dispatchTool(name, { code })).structuredContent?.status).toBe("pass");
   });
 
   it.each([
@@ -252,6 +275,28 @@ describe(name, () => {
     expect(existsSync(source(opts.cwd))).toBe(false);
     await dispatchTool(name, { code });
     expect(exec.mock.calls[3][2].cwd).not.toBe(opts.cwd);
+  });
+
+  it("reclaims timed-out build outputs without deleting the retry's project", async () => {
+    vi.useFakeTimers();
+    try {
+      exec.mockImplementationOnce((_file, _args, _opts, done) => done(null, "jdk.compiler@21", ""));
+      exec.mockImplementationOnce((_file, _args, _opts, done) => done({ killed: true }, "", ""));
+      expect((await dispatchTool(name, { code })).structuredContent?.status).toBe("timeout");
+      const abandoned = exec.mock.calls[1][2].cwd;
+      expect(existsSync(source(abandoned))).toBe(false);
+      // The daemon can still flush outputs after the wrapper exits.
+      mkdirSync(join(abandoned, "app/build"), { recursive: true });
+      writeFileSync(join(abandoned, "app/build/output"), "late output");
+      expect((await dispatchTool(name, { code })).structuredContent?.status).toBe("pass");
+      const retry = exec.mock.calls[3][2].cwd;
+      expect(retry).not.toBe(abandoned);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.waitFor(() => expect(existsSync(abandoned)).toBe(false));
+      expect(existsSync(retry)).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("isolates overlapping calls and deletes both sources", async () => {

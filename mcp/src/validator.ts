@@ -39,19 +39,43 @@ function locallyDeclaredNames(code: string): Set<string> {
   return names;
 }
 
+function stripCommentsAndStrings(code: string): string {
+  const token = /"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\/\/[^\n]*|\/\*/g;
+  const delimiter = /\/\*|\*\//g;
+  let body = "";
+  let start = 0;
+  for (let match = token.exec(code); match; match = token.exec(code)) {
+    body += `${code.slice(start, match.index)} `;
+    if (match[0] === "/*") {
+      // Inside a Kotlin block comment only nested openers and closers matter.
+      delimiter.lastIndex = token.lastIndex;
+      let depth = 1;
+      while (depth) {
+        const next = delimiter.exec(code);
+        if (!next) return body;
+        depth += next[0] === "/*" ? 1 : -1;
+      }
+      token.lastIndex = delimiter.lastIndex;
+    }
+    start = token.lastIndex;
+  }
+  return body + code.slice(start);
+}
+
 // Evidence for comparing two attempts, not a Kotlin name resolver. Ignore
 // unused imports and mentions in comments or literals, even after a rewrite.
 export function sceneViewSymbols(code: string): string[] {
   const aliases = new Map<string, string>();
   const ignored = new Set<string>();
-  const body = code
-    .replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, " ")
-    .replace(/^\s*import\s+([\w.]+)(?:\s+as\s+(\w+))?/gm, (_, path: string, alias?: string) => {
+  const body = stripCommentsAndStrings(code).replace(
+    /^\s*import\s+([\w.]+)(?:\s+as\s+(\w+))?/gm,
+    (_, path: string, alias?: string) => {
       const name = path.slice(path.lastIndexOf(".") + 1);
       if (!path.startsWith("io.github.sceneview.")) ignored.add(alias ?? name);
       else if (alias) aliases.set(alias, name);
       return "";
-    });
+    }
+  );
   const locals = locallyDeclaredNames(body);
   const used = new Set<string>();
   for (const [, token, call] of body.matchAll(/\b([A-Za-z_]\w*)\b(\s*[({])?/g)) {
