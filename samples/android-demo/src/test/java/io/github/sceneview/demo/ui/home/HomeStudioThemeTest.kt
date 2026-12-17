@@ -2,6 +2,7 @@ package io.github.sceneview.demo.ui.home
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.demoDarkTheme
@@ -166,14 +167,15 @@ class HomeStudioThemeTest {
                 }
             }
         }
-        rule.runOnUiThread { theme.onFrame(dark = false) }
+        // Frames arrive outside composition: publish the write before stepping the paused clock.
+        rule.runOnUiThread { theme.onFrame(dark = false); Snapshot.sendApplyNotifications() }
         rule.mainClock.advanceTimeByFrame()
         rule.waitForIdle()
         assertEquals(false, chromeDark)
         assertEquals(true, requestedDark)
 
         // One dark frame, then the renderer stalls: no second frame will release the chrome.
-        rule.runOnUiThread { theme.onFrame(dark = true) }
+        rule.runOnUiThread { theme.onFrame(dark = true); Snapshot.sendApplyNotifications() }
         rule.mainClock.advanceTimeBy(CHROME_SWITCH_TIMEOUT_MS / 2)
         rule.waitForIdle()
         assertEquals(false, chromeDark)
