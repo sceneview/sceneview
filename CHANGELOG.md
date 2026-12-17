@@ -2,6 +2,61 @@
 
 ## Unreleased
 
+## v4.81.0 — 2026-12-17
+
+### Added
+
+- **Recenter in AR.** Call `state.recenter()` to bring the placed object back in front of the camera on a tracked or estimated floor. After a floor placement, Recenter keeps the confirmed height across moves within 2 cm, even when you sit down. If the floor stops tracking and Instant Placement is enabled, a world anchor holds that height. Tracking loss cancels a queued move. If it expires after two seconds or runs out of retries, `ARHapticFeedback` signals `ARHapticEvent.InvalidMove`.
+- **Android demo: Recenter in AR.** Tap Recenter in the dock to bring your model back in front of you. Reset clears the placement and starts scanning again.
+- **AR: apps can opt into dragging a floor placement beyond the detected plane.** Set `state.allowsOffPolygonFloorDrag = true` on your `AutoPlacementState` to keep sliding at the object's height up to 5 m away. Also set `state.showsContactShadow = true` for a soft shadow beyond the polygon. By default, floor drags stay inside detected polygons within 3 m. The flag leaves initial placement and wall dragging unchanged.
+- **AR: `AutoPlacementScene` accepts session hooks and viewport controls.** Use `cameraStream`, `surfaceType`, `isOpaque`, `sessionConfiguration`, `onSessionCreated`, `onSessionResumed`, `onSessionPaused`, `onSessionUpdated`, `onSessionFailure` and `lifecycle` as in `ARSceneView`. The `sceneContent` slot can show nodes such as a resolved cloud anchor before placement.
+- **`sceneview-mcp` 4.7.0 released to npm**: agents get the compact Kotlin API surface of the published SceneView release (#5798). The server reads the full API reference from `llms-full.txt` and falls back to the legacy `llms.txt` (#5604). 3D generation polling and requests stop at the deadline (#5745). The desktop guide points at `sceneview-compose` (#5578).
+
+### Changed
+
+- **Automatic AR placement ([#4858](https://github.com/sceneview/sceneview/issues/4858), [#5774](https://github.com/sceneview/sceneview/pull/5774)).** After 600 ms of tracked search without a usable plane, `AutoPlacementScene` tries an estimated floor. A world anchor holds it in place when you pan away. The object eases onto a detected plane or a refined world anchor. After five seconds of active refinement without a match, it keeps its estimated height. An estimated floor has no polygon and allows dragging up to 5 m away. Instant placement makes no additional Depth API request. Wall placement waits for a wall. Failed anchor creation backs off between attempts ([#4901](https://github.com/sceneview/sceneview/issues/4901)).
+- **Migration.** Use `result.planeOrNull` in `onPlaced`. Even in `SURFACE` mode, `result.plane` can throw `IllegalStateException` for an estimated placement. Read `result.anchor` at the point of use because resolution, dragging and `recenter()` replace it. Set `state.estimatedFallbackMillis = null` to wait for a detected surface.
+- On sceneview.dev, [`/llms.txt`](https://sceneview.dev/llms.txt) now serves the short index and [`/llms-full.txt`](https://sceneview.dev/llms-full.txt) serves the full API reference ([#5576](https://github.com/sceneview/sceneview/issues/5576)).
+- **AR: `AutoPlacementScene` gestures work anywhere on screen by default.** Drag with one finger, twist or pinch with two, and double-tap to toggle between 100% and the last resized scale. A tap on empty space still deselects.
+- **AR: automatic placement keeps depth stable between gestures.** On supported devices, the surface guide keeps plane depth enabled as the marks fade and return. Set `state.showsPlaneGuide = false` to skip this implicit request or supply `sessionConfiguration` to control depth yourself.
+- **Android demo: AR Placement turns on floor dragging beyond the detected area.** If the only surface detected is a low table, the object can slide past its edge at table height. Choose Floor or Wall before opening the camera. The old `ar-pose`, `placement-scene`, `?tab=free-pose` and `?tab=one-call` links open the Floor chooser.
+- **Android demo** — Pool, Cloud Anchors and the depth, people occlusion and stabilization comparisons now use the SDK's `AutoPlacementScene` for automatic placement and full-screen gestures. Pool, both occlusion comparisons and Cloud Anchor hosting wait for a detected surface. Plane marks stay hidden during Cloud Anchor resolution and after pool placement.
+- **Android AR manual placement.** `PlacementScene` and `WallPlacementScene` now emit a deprecation warning with a migration path to `AutoPlacementScene`. The APIs remain available throughout 4.x. Builds with `allWarningsAsErrors` can add `@Suppress("DEPRECATION")` at legacy call sites during migration.
+- **Android AR placement guidance.** The docs, SceneView skill and MCP lead with automatic placement at the asset's real size, screen-wide gestures, the 600 ms estimated-floor fallback and `state.recenter()`. Dragging past detected plane edges is described as the opt-in `state.allowsOffPolygonFloorDrag`.
+- **Demo app: Model Viewer now opens on Gothic Statue ([#5758](https://github.com/sceneview/sceneview/issues/5758)).** The 1.7 m carved stone sculpture by Benny Weimer (Poly Haven, CC0) replaces the Chronograph Watch as the default subject on Home and in Model Viewer; the watch remains selectable in the Models sheet and stays on Lighting.
+- **Demo app: Refreshed second-wave catalogue cards, Face effects spotlight, subtle card motion, and Point & Ask artwork ([#5759](https://github.com/sceneview/sceneview/issues/5759), [#5758](https://github.com/sceneview/sceneview/issues/5758)).** Updated light and dark 5:4 preview pairs for Cosmos, 3D Scan, Animation, Camera paths, Matter, Face effects, Contact shadows, Custom geometry, Model thumbnails, and the Gothic Statue Model Viewer card; promoted Face effects to a full-width featured banner leading the AR catalogue; wired the ready Point & Ask card; and added scroll- and reduced-motion-aware Compose animations for Camera paths, Cosmos, and Animation.
+- **Demo app: Product page catalogue card built from real Pixel 4a captures ([#5759](https://github.com/sceneview/sceneview/issues/5759)).** Replaced the flat turntable preview for Product page with light and dark 5:4 editorial cards composited directly from real Pixel 4a captures of the Product page screen (3D sneaker and Material 3 colour variant chips, without status bar), framed at an ~8° tilt with a soft drop shadow over light and dark studio backdrops.
+
+### Fixed
+
+- **Android AR plane marks and shadows ([#5605](https://github.com/sceneview/sceneview/pull/5605)).** Marks keep a fixed size in meters, stay inside tracked polygons and disappear when ARCore pauses or merges a plane. Visible marks request supported depth by default when the app supplies neither a mode nor a session callback. Placement guides fade after placement and return during dragging. On supported devices, `PlacementScene` with `planeRenderer = true` and no `sessionConfiguration` keeps ARCore depth active for the whole session, even after the marks fade. Plane marks no longer receive shadows, and the automatic placement shadow pool is off by default. Fixes [#5321](https://github.com/sceneview/sceneview/issues/5321), [#5322](https://github.com/sceneview/sceneview/issues/5322), [#5323](https://github.com/sceneview/sceneview/issues/5323) and [#5324](https://github.com/sceneview/sceneview/issues/5324).
+- **Migration:** To avoid implicit depth and extra `DepthPoint` hits, set `planeDepthOcclusion = false` in `ARSceneView`. In `PlacementScene`, set `planeRenderer = false` or supply a `sessionConfiguration` callback that leaves depth disabled. Model occlusion needs an explicit depth mode and the camera occlusion flag. For shadows in a plain `ARSceneView`, add one `ShadowReceiverPlane` per tracked plane. Placement scenes already do this with `groundShadows = true`. Set `state.showsContactShadow = true` to restore the soft pool under `AutoPlacementModel`.
+- **Nightly AR replay ([#5328](https://github.com/sceneview/sceneview/issues/5328)).** Nightly CI now uses the requested guest GPU for camera image checks. The standalone weekly run still tests both guest and SwiftShader.
+- **iOS render tests now fail CI when Xcode reports a failure ([#5510](https://github.com/sceneview/sceneview/issues/5510)).** The job keeps the full log and a zipped result bundle alongside the screenshots. Six UI tests have more reliable interactions, and the Explore scroll test is quarantined in CI after a simulator termination.
+- **[API reference](https://sceneview.dev/api/sceneview/latest/sceneview/) hosting ([#5587](https://github.com/sceneview/sceneview/issues/5587)).** To stay within the GitHub Pages size limit, sceneview.dev keeps `latest` and the newest patch of each of the three most recent minor releases. Older links open the corresponding page in the current reference.
+- **Building SceneView from source** now stops before plugin resolution on JDKs older than 21 and explains how to set the Gradle JDK in Android Studio or with `JAVA_HOME` ([#5716](https://github.com/sceneview/sceneview/issues/5716)).
+- **One shadow per placed model.** With several detected planes the placed model no longer shows piled-up shadows.
+- **MCP scene generation.** AR prompts that mention a floor, ground or plane now use the real surface without adding an opaque 5 × 5 m plane. Use “airplane” or “jet” to request an aircraft in AR.
+- **Stabilized the Ask Live upload test ([#5799](https://github.com/sceneview/sceneview/issues/5799)).** The test checks the bytes written when the upload signal fires and uses virtual time to test the first answer deadline.
+- **Android: fixed a stretched frame on rotation ([#5809](https://github.com/sceneview/sceneview/issues/5809)).** `SurfaceView` scenes now refresh the swap chain when the surface changes size so the first frame uses a buffer that matches the new viewport.
+- **AR replay overlay reporting ([#5834](https://github.com/sceneview/sceneview/issues/5834)).** The emulator report now shows when the camera first advances after resume and counts black copies during the extra wait separately. Failure logs include the number of failed overlays.
+- **Demo app: Meshy Voyage** now waits for the last star trails to fade before showing placement instructions over the camera view.
+- **Demo app: the Home dock, demo rail and navigation bar now switch between light and dark with the 3D studio.**
+- **Demo app: The Models sheet slides down as your selection loads.** The slide also plays when you pick the current model again, both on Home and in the Model Viewer.
+- **Demo app: the Home dock, demo rail and navigation bar no longer trail the 3D studio by up to 300 ms when switching light and dark.** The chrome now switches on the studio's second frame in the new palette, in the same Choreographer frame that shows its first one, instead of waiting for three frames, a texture update and a poster read-back. A 100 ms timeout releases it if the renderer stalls.
+
+### Removed
+
+- **Demo app: Model Viewer replaces Materials, and Product page shows variants.** Old Materials links open Model Viewer. Links to the Variants tab open Product page.
+
+### Tests
+
+- **MCP Kotlin templates ([#4441](https://github.com/sceneview/sceneview/issues/4441)).** CI now compiles the examples generated by all five vertical MCP packages against the Android libraries. On failure, the workflow saves the Kotlin files and the tool arguments needed to reproduce each example.
+
+### Docs
+
+- **Android build requirements ([#5826](https://github.com/sceneview/sceneview/issues/5826)).** The setup guides now explain when apps can target JVM 11 and why Filament still requires `compileSdk` 37 and Kotlin 2.3+.
+
 ## v4.80.0 — 2026-12-17
 
 ### Added
