@@ -253,6 +253,9 @@ fun ARPlaneNodeDemo(onBack: () -> Unit) {
                         CubeNode(
                             size = Size(0.08f, 0.08f, 0.08f),
                             materialInstance = markerMaterial,
+                            // Detection markers are overlays. They should never darken any
+                            // of the overlapping plane guides with their cast shadows.
+                            apply = { isShadowCaster = false },
                         )
                     }
                 }
