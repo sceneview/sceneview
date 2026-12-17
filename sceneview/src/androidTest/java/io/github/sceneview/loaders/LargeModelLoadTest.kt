@@ -36,6 +36,7 @@ import java.nio.Buffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -66,7 +67,11 @@ class LargeModelLoadTest {
 
     // This harness never renders a frame, so queued texture uploads retain their decoded pixels.
     @After
-    fun flushUploads() = harness.runOnMain { harness.engine.flushAndWait() }
+    fun flushUploads() {
+        var flushed = false
+        harness.runOnMain { flushed = harness.engine.flushAndWait(TimeUnit.SECONDS.toNanos(5)) }
+        assertTrue("Texture upload flush timed out after 5 s", flushed)
+    }
 
     private fun file(name: String, glb: ByteArray): String =
         Uri.fromFile(File(context.cacheDir, name).apply { writeBytes(glb) }).toString()

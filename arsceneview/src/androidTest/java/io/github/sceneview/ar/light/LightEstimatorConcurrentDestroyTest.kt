@@ -129,12 +129,11 @@ class LightEstimatorConcurrentDestroyTest {
             val readers = List(readerCount) {
                 Thread {
                     try {
-                        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
                         var reads = 0
                         // Mirror update(): read the gate before touching either cubemap.
                         // Keep racing destroy() even if this reader reaches 500 first.
                         while (!estimator.isDestroyed) {
-                            check(System.nanoTime() < deadline) { "Reader never observed the gate flip" }
+                            if (Thread.interrupted()) return@Thread
                             getCubeMapTexture(estimator, "cubeMapTexture")
                             getCubeMapTexture(estimator, "cubeMapTextureSpecular")
                             if (++reads == 500) readersReady.countDown()
@@ -150,10 +149,13 @@ class LightEstimatorConcurrentDestroyTest {
             }
 
             readers.forEach { it.start() }
-            val ready = readersReady.await(5, TimeUnit.SECONDS)
+            val ready: Boolean
             try {
+                ready = readersReady.await(5, TimeUnit.SECONDS)
+                if (!ready) readers.forEach { it.interrupt() }
                 runOnMain("destroy()") { estimator.destroy() }
             } finally {
+                if (!estimator.isDestroyed) readers.forEach { it.interrupt() }
                 readers.forEach { it.join(5_000) }
             }
 
