@@ -39,7 +39,7 @@ URL below is all it needs. The bundle then registers the global `sceneview` obje
   <body>
     <canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>
     <script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.79.0/sceneview-web.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.80.0/sceneview-web.js"></script>
     <script>
       sceneview
         .modelViewer("scene-canvas", "https://sceneview.dev/models/platforms/moto_helmet_v2.glb")
