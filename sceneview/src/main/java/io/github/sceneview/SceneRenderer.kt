@@ -5,6 +5,7 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Size
 import android.view.Display
 import android.view.MotionEvent
 import android.view.Surface
@@ -70,7 +71,7 @@ class SceneRenderer(
     val isAttached: Boolean get() = swapChainRef.get() != null
 
     /**
-     * The native surface currently rendered into, kept so the cadence vote can reach it.
+     * The SurfaceView's native window, kept for swap chain resizes and frame rate votes.
      * `null` on a [TextureView], which renders through a `SurfaceTexture` the view system owns —
      * there is no surface whose frame rate this library may vote on.
      */
@@ -483,9 +484,11 @@ class SceneRenderer(
         viewHeight: () -> Int,
         votable: Boolean
     ) = object : UiHelper.RendererCallback {
-        override fun onNativeWindowChanged(surface: Surface) {
-            // Destroy the old swap chain BEFORE creating the new one (#3944). This callback also
-            // fires on a live surface: UiHelper answers every TextureView resize by handing back
+        private var surfaceSize: Size? = null
+
+        private fun replaceSwapChain(surface: Surface) {
+            // Destroy the old swap chain BEFORE creating the new one (#3944). This also runs
+            // on a live surface: UiHelper answers every TextureView resize by handing back
             // the SAME Surface so the swap chain is rebuilt at the new buffer size. A window
             // accepts one producer at a time, so creating first made the new EGL surface's
             // connect fail (`BufferQueueProducer: connect: already connected` → EGL_BAD_ALLOC)
@@ -498,7 +501,11 @@ class SceneRenderer(
             // main thread — can never pick up the destroyed swap chain.
             swapChainRef.getAndSet(null)?.let { engine.destroySwapChain(it) }
             swapChainRef.set(engine.createSwapChain(surface, uiHelper.swapChainFlags))
+        }
 
+        override fun onNativeWindowChanged(surface: Surface) {
+            surfaceSize = null
+            replaceSwapChain(surface)
             if (votable) votableSurfaceRef.set(surface)
 
             displayHelper?.let { dh ->
@@ -558,6 +565,16 @@ class SceneRenderer(
         }
 
         override fun onResized(width: Int, height: Int) {
+            // SurfaceView keeps the same window across rotation. EGL can still have a buffer
+            // dequeued at the previous size, even after a pipeline drain. Release it before
+            // drawing with the new projection (#5809). UiHelper already replaces the chain
+            // for TextureView. Track the full surface size since the viewport may be clipped.
+            val surface = votableSurfaceRef.get()
+            if (surface != null && width > 0 && height > 0) {
+                val size = Size(width, height)
+                if (surfaceSize != null && surfaceSize != size) replaceSwapChain(surface)
+                surfaceSize = size
+            }
             applyResize(width, height)
             // The drain only keeps an in-flight frame from landing at the old size — a one-frame
             // cosmetic glitch at worst — so it gets a short bound, not WAIT_FOR_EVER (#3799).
