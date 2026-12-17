@@ -55,6 +55,7 @@ private val DemoEntry.railSubtitleRes: Int
         "cosmos" -> R.string.home_rail_cosmos_subtitle
         "rolling-balls", "matter" -> R.string.home_rail_physics_subtitle
         "lighting" -> R.string.home_rail_lighting_subtitle
+        "product-page" -> R.string.home_rail_product_subtitle
         else -> if (generates3d()) R.string.home_rail_ai_subtitle else subtitleRes
     }
 

@@ -17,5 +17,6 @@
     <string name="home_rail_physics_subtitle">Bodies &amp; impulses</string>
     <string name="home_rail_ai_subtitle">Text &amp; photo to 3D</string>
     <string name="home_rail_lighting_subtitle">HDR studio &amp; IBL</string>
+    <string name="home_rail_product_subtitle">Spins as you scroll</string>
     <string name="home_dock_anim">Anim</string>
 </resources>
