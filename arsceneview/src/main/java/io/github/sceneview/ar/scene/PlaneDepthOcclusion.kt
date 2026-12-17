@@ -102,13 +102,20 @@ internal class PlaneDepthOcclusion(private val engine: Engine) {
                 Config.DepthMode.RAW_DEPTH_ONLY -> frame.acquireRawDepthImage16Bits()
                 else -> null
             }
-        }.getOrNull() ?: return
-        val fresh = depth.use {
-            val plane = it.planes[0]
-            it.width > 0 && it.height > 0 &&
-                filter.update(it.timestamp, plane.buffer, it.width, it.height, plane.rowStride)
-        }
-        if (!fresh) return
+        }.getOrNull()
+        val fresh = depth.use { image ->
+            val valid = image?.takeIf { it.width > 0 && it.height > 0 }
+            filter.updatePlaneDepth(
+                mode, frame.timestamp, valid, { it.timestamp },
+            ) { current, uploadNs, measurementNs ->
+                val plane = current.planes[0]
+                filter.update(
+                    uploadNs, plane.buffer, current.width, current.height, plane.rowStride,
+                    measurementTimestampNs = measurementNs,
+                )
+            }
+        } ?: return setActive(false)
+        if (!fresh) return // Same camera frame and depth image, already uploaded.
 
         if (width != filter.width || height != filter.height) {
             val previous = texture
@@ -170,6 +177,25 @@ internal class PlaneDepthOcclusion(private val engine: Engine) {
     private companion object {
         val uploadExecutor = Executor { it.run() }
     }
+}
+
+/** Returns null for a gap, false for a duplicate and true for new pixels to upload. */
+internal inline fun <T : Any> DepthOcclusionFilter.updatePlaneDepth(
+    mode: Config.DepthMode,
+    frameTimestampNs: Long,
+    image: T?,
+    timestampNs: (T) -> Long,
+    update: (image: T, uploadNs: Long, measurementNs: Long) -> Boolean,
+): Boolean? {
+    if (image != null) {
+        val timestamp = timestampNs(image)
+        // Raw depth is reprojected to each camera pose while retaining the measurement time.
+        if (mode == Config.DepthMode.RAW_DEPTH_ONLY) return update(image, frameTimestampNs, timestamp)
+        // Automatic depth can instead return an earlier frame's unmodified image.
+        if (timestamp >= frameTimestampNs) return update(image, timestamp, timestamp)
+    }
+    reset()
+    return null
 }
 
 /**
