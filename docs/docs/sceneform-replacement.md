@@ -26,7 +26,8 @@ dependencies {
 }
 ```
 
-The app module needs `compileSdk = 37`, `minSdk` 24 or higher, Kotlin 2.3 or newer and JVM target 21 (on AGP 8 / compileSdk 36, use 4.18.0).
+Use `compileSdk = 37`, `minSdk` 24 or higher and Kotlin 2.3+. Target JVM 21 for Filament's inline math.
+From 4.80.0, JVM 11 also works without those calls.
 The [quickstart requirements](quickstart.md#requirements) give the full Gradle block.
 
 ## Minimal AR screen: tap a plane to place a model

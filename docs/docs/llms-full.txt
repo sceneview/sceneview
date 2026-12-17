@@ -73,7 +73,7 @@ above use the Android artifacts directly.
 - **License:** Apache 2.0 (free for commercial use)
 - **Min SDK:** Android 7.0 (API 24)
 - **Target SDK:** Android 16 (API 36)
-- **Kotlin:** 2.4.21 with Compose 1.12.1 (BOM 2026.09.00)
+- **Kotlin:** 2.4.21 (SDK compiler). In 4.80.0 the Android libraries emit Kotlin 2.2 metadata and declare stdlib 2.2.20 and Compose BOM 2026.06.01.
 - **Filament:** 1.77.3 (Google's real-time PBR rendering engine)
 - **ARCore:** 1.57.0 (Google's AR tracking)
 - **Distribution:** Maven Central (`io.github.sceneview`)
@@ -83,10 +83,14 @@ above use the Android artifacts directly.
 
 ## Setup
 
-Use the Gradle dependency at the top of this file. The app module needs `compileSdk = 37`, `minSdk` 24 or higher, AGP 9.4.0+, Kotlin 2.3 or newer, and JVM target 21 for Java and Kotlin (`compileOptions { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaVersion.VERSION_21 }` and `kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_21) } }`): SceneView ships Java 21 bytecode with public `inline` functions.
+Use the Gradle dependency at the top of this file. Set `minSdk` to 24 or higher and run Gradle on JDK 21.
+CI uses AGP 9.4.1, `compileSdk = 37` and Kotlin 2.3.20. Filament 1.76+ requires `compileSdk` 37
+and Kotlin 2.3+ even though SceneView 4.80.0 declares `minCompileSdk` 35.
+Target JVM 21 for Java and Kotlin if you call Filament's inline math. From 4.80.0,
+JVM 11 also works for SceneView's inline functions and `Position` arithmetic.
 
-For compileSdk 36 and AGP 8.9+, use `4.34.0` with Kotlin 2.3 or `4.18.0` with Kotlin 2.2.
-Both require JVM target 21. Avoid 2.x. Releases through 2.2.1 lack 16 KB page alignment.
+For compileSdk 36 and AGP 8.9.1, use `4.34.0` with Kotlin 2.3 or `4.18.0` with Kotlin 2.2.
+CI tests both with JVM target 21. Avoid 2.x. Releases through 2.2.1 lack 16 KB page alignment.
 
 ### AndroidManifest.xml (AR apps only)
 `arsceneview` already declares the `CAMERA` permission and `com.google.ar.core` = `optional`.
