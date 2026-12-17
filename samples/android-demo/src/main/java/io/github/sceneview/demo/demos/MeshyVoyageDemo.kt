@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -271,9 +272,13 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
         }
     }
 
+    // The camera can be ready behind the streaks. Keep guidance hidden until the orbit disappears.
+    val warpVisible by remember { derivedStateOf { warpAlpha.value > 0f } }
+    val spaceVisible = if (capture) placedAt == null else !ar || warpVisible
     val status = MeshyVoyage.statusRes(
         act, placed, permission.granted, floorUnavailable,
         floorSceneReady = floorFrame.sceneReady.value, placementReady = placementReady,
+        spaceVisible = spaceVisible,
     )
     val canEnterAr = MeshyVoyage.canEnterAr(act, orbitReady)
     DemoScaffold(
@@ -352,7 +357,6 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
                 )
             }
         }
-        val spaceVisible = if (capture) placedAt == null else !ar || warpAlpha.value > 0f
         if (spaceVisible && !finished) {
             MeshyOrbitScene(
                 engine, modelLoader, materialLoader, orbitModels.takeIf { metadataValid }.orEmpty(), glow,

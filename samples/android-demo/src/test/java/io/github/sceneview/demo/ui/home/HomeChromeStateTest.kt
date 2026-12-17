@@ -2,13 +2,20 @@
 
 package io.github.sceneview.demo.ui.home
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue.Expanded
 import androidx.compose.material3.SheetValue.Hidden
@@ -22,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -39,10 +47,17 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.common.DemoSheetDefaults
 import io.github.sceneview.demo.demos.BUNDLED_VIEWER_MODELS
+import io.github.sceneview.demo.demos.BundledViewerModelSaver
+import io.github.sceneview.demo.demos.HomeModelViewerState
+import io.github.sceneview.demo.demos.SingleModelPicker
+import io.github.sceneview.demo.demos.ViewerPanels
+import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import io.github.sceneview.demo.ui.viewer.BundledViewerModel
 import io.github.sceneview.demo.ui.viewer.ModelPickerSheet
 import io.github.sceneview.demo.ui.viewer.ViewerModalBottomSheet
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -95,6 +110,56 @@ class HomeChromeStateTest {
     }
 
     @Test
+    fun homeSlidesTheFullPickerOverBothANewAndAnAlreadySelectedCar() {
+        val home = HomeModelViewerState()
+        val car = BUNDLED_VIEWER_MODELS.single { it.assetName == "khronos_car_concept" }
+        lateinit var picker: SingleModelPicker
+        rule.setContent {
+            SceneViewDemoTheme(darkTheme = false) {
+                // RootScreen remeasures the live Home as soon as the bottom bar starts returning.
+                Scaffold(bottomBar = {
+                    AnimatedVisibility(controlsVisible, enter = fadeIn(tween(150)), exit = fadeOut(tween(150))) {
+                        Box(Modifier.fillMaxWidth().height(218.dp).onSizeChanged { chrome.railAndTabsPx = it.height })
+                    }
+                }) { padding ->
+                    Box(Modifier.fillMaxSize().onSizeChanged {
+                        chrome.onWindowSizeChanged(it, railVisible = controlsVisible)
+                    }.padding(padding)) {
+                        HomeScene(home, active = true, onSamples = {}, chromeState = chrome) {
+                            // No Filament on Robolectric. Keep ModelViewerDemo's saveable choice,
+                            // Home handoff, Back handling and complete offline catalogue.
+                            var selected by rememberSaveable(stateSaver = BundledViewerModelSaver) {
+                                mutableStateOf(home.selectedModel)
+                            }
+                            SideEffect { home.selectedModel = selected }
+                            picker = remember { SingleModelPicker() }
+                            val panels = ViewerPanels(false, emptyList(), sheetVisible = picker.open)
+                            PublishHomeViewerSheet(panels.sheetVisible)
+                            BackHandler(enabled = panels.handlesBack) { picker.open = false }
+                            picker.Sheet(
+                                homeState = home,
+                                selectedKey = selected.key,
+                                snapshotEngine = null,
+                                onModeChange = { error("Home has no scenes") },
+                                onSelectModel = { selected = it },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        repeat(2) {
+            rule.runOnIdle { picker.open = true }
+            val window = rule.onNode(isDialog()).fetchSemanticsNode().size
+            val motion = checkNotNull(chrome.viewerSheet)
+            assertEquals("The real catalogue must fill the dialog", window.height, motion.size.height)
+            assertPickerSlide(car, window, motion) { home.selectedModel }
+            assertFalse(picker.open)
+        }
+    }
+
+    @Test
     fun pickingCarStartsTheSwapAndSlidesModelsDownBeforeRemoval() {
         val watch = BUNDLED_VIEWER_MODELS.first()
         val car = BUNDLED_VIEWER_MODELS.single { it.assetName == "khronos_car_concept" }
@@ -118,14 +183,24 @@ class HomeChromeStateTest {
         rule.runOnIdle {
             chrome.onWindowSizeChanged(window, railVisible = true)
             chrome.railAndTabsPx = motion.size.height / 4
-            assertTrue(chrome.holdSceneHeight)
-            assertFalse(controlsVisible)
         }
+        assertPickerSlide(car, window, motion) { selected }
+        assertFalse(requested)
+    }
 
+    private fun assertPickerSlide(
+        car: BundledViewerModel,
+        window: IntSize,
+        motion: HomeSheetMotion,
+        selected: () -> BundledViewerModel,
+    ) {
+        assertTrue(chrome.holdSceneHeight)
+        assertFalse(controlsVisible)
         val card = rule.onNodeWithText(car.displayName)
-        val openTop = card.getUnclippedBoundsInRoot().top
+        val openTop = motion.offsetPx
         var previousTop = openTop
-        var movingFrames = 0
+        var previousCardTop = card.getUnclippedBoundsInRoot().top
+        var visibleSteps = 0
         var releasedWhileRequested = false
         rule.mainClock.autoAdvance = false
         card.performTouchInput { click() }
@@ -133,26 +208,30 @@ class HomeChromeStateTest {
         for (frame in 1..120) {
             rule.mainClock.advanceTimeByFrame()
             rule.waitForIdle()
-            if (!requested) break
+            if (!chrome.viewerRequested) break
+            assertSame("The picker was replaced on frame $frame", motion, chrome.viewerSheet)
 
-            val top = card.getUnclippedBoundsInRoot().top
+            val top = motion.offsetPx
+            val cardTop = card.getUnclippedBoundsInRoot().top
             assertTrue("Models moved up on frame $frame", top >= previousTop)
             if (top > previousTop) {
-                assertEquals(car, selected)
+                assertEquals(car, selected())
                 assertTrue("Controls must return during dismissal", controlsVisible)
-                movingFrames++
+                // Count real card movement through the middle of the slide. A fast spring
+                // can move for many more frames with only a sliver of sheet still visible.
+                val progress = (top - openTop) / motion.size.height
+                if (progress in 0.1f..0.75f && cardTop > previousCardTop) visibleSteps++
             }
             previousTop = top
+            previousCardTop = cardTop
 
-            // The picker starts fully expanded. Each pixel of travel hides one pixel of the sheet.
-            val travelPx = with(rule.density) { (top - openTop).toPx() }
-            val coversRail = motion.size.height - travelPx >= chrome.railAndTabsPx
+            val coversRail = chrome.windowHeightPx - top >= chrome.railAndTabsPx
             assertEquals("Rail coverage on frame $frame", coversRail, chrome.holdSceneHeight)
             if (!coversRail) releasedWhileRequested = true
         }
-        assertTrue("Models must slide down over at least three frames", movingFrames >= 3)
+        assertTrue("Only $visibleSteps moving frames across the visible slide", visibleSteps >= 5)
         assertTrue("Scene height must release before dismissal", releasedWhileRequested)
-        assertFalse("Models never dismissed", requested)
+        assertFalse("Models never dismissed", chrome.viewerRequested)
         // The last frame can dispose the dialog. Its motion still exposes the final offset.
         assertFalse(
             "The Models sheet was dismissed with at least one pixel still visible",

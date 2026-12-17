@@ -332,11 +332,12 @@ Check these requirements before upgrading to **SceneView 4.80.0**.
 
 | Setting | Value |
 |---|---|
-| `compileSdk` | 37 (the AARs declare `minCompileSdk=37`) |
+| `compileSdk` | 37 for Filament 1.76+ |
 | `minSdk` | 24, unchanged |
-| Android Gradle Plugin | 9.4.0 or newer |
-| Kotlin | 2.3 or newer (compiled with 2.4.21) |
-| JVM target (Java and Kotlin) and JDK | 21 |
+| Android Gradle Plugin | 9.4.1 (tested in CI) |
+| Kotlin | 2.3 or newer for Filament |
+| Gradle JDK | 21 in CI |
+| JVM target (Java and Kotlin) | 21, or 11 from 4.80.0 if you don't use Filament's inline math |
 
 The [Quickstart](quickstart.md#requirements) explains each line and gives the
 `build.gradle.kts` block.
