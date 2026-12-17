@@ -45,14 +45,21 @@ class MeshyVoyageTest {
         act: MeshyVoyage.Act = MeshyVoyage.Act.Floor, placed: Boolean = false,
         granted: Boolean = true, unavailable: Boolean = false,
         floorSceneReady: Boolean = true, placementReady: Boolean = false,
-    ) = MeshyVoyage.statusRes(act, placed, granted, unavailable, floorSceneReady, placementReady)
+        spaceVisible: Boolean = act != MeshyVoyage.Act.Floor,
+    ) = MeshyVoyage.statusRes(act, placed, granted, unavailable, floorSceneReady, placementReady, spaceVisible)
 
     @Test
     fun `floor guidance waits for the camera before asking for movement or a tap`() {
         assertNull(status(floorSceneReady = false))
         assertNull(status(floorSceneReady = false, placementReady = true))
-        assertEquals(R.string.demo_meshy_voyage_move_slowly, status(placementReady = false))
-        assertEquals(R.string.demo_meshy_voyage_find_floor, status(placementReady = true))
+    }
+
+    @Test
+    fun `a ready camera shows floor guidance only after the last warp streak fades`() {
+        assertNull(status(spaceVisible = true, placementReady = false))
+        assertNull(status(spaceVisible = true, placementReady = true))
+        assertEquals(R.string.demo_meshy_voyage_move_slowly, status(spaceVisible = false, placementReady = false))
+        assertEquals(R.string.demo_meshy_voyage_find_floor, status(spaceVisible = false, placementReady = true))
     }
 
     @Test
