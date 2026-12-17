@@ -1047,6 +1047,9 @@ class HeroOrbitCameraManipulator(
 
     /** The pivot [fallback] was built around — the stock manipulator does not publish its own. */
     private var fallbackPivot: Position = target
+    // The animation clock can advance between the render and the first gesture (#5757).
+    private var drawnOrbitEye: Position? = null
+    private var drawnOrbitPivot = target
     private var viewportW = 1
     private var viewportH = 1
 
@@ -1095,10 +1098,9 @@ class HeroOrbitCameraManipulator(
         }
     }
 
-    private fun authoredEye(): Position {
+    private fun authoredEye(target: Position): Position {
         val rad = Math.toRadians(yawProvider().toDouble()).toFloat()
         val radius = currentRadius()
-        val target = currentTarget()
         return Position(
             x = sin(rad) * radius + target.x,
             y = target.y + currentYHeight(),
@@ -1118,9 +1120,13 @@ class HeroOrbitCameraManipulator(
         // than going through OrbitFraming: a round trip through atan2 / sqrt would move every
         // golden by a float's last bit for no visible gain.
         val framing = carried.over(::authoredFraming)
+        val pivot = framing?.pivot ?: currentTarget()
+        val eye = framing?.eye() ?: authoredEye(pivot)
+        drawnOrbitEye = eye
+        drawnOrbitPivot = pivot
         val mat = dev.romainguy.kotlin.math.lookAt(
-            eye = framing?.eye() ?: authoredEye(),
-            target = framing?.pivot ?: currentTarget(),
+            eye = eye,
+            target = pivot,
             up = dev.romainguy.kotlin.math.Float3(0f, 1f, 0f),
         )
         return io.github.sceneview.math.Transform(mat)
@@ -1131,11 +1137,12 @@ class HeroOrbitCameraManipulator(
             // Capture the pose on screen — the authored orbit, the user's framing it carries, or
             // wherever an ease back has got to — as the manipulator's home, so the hand-off is
             // seamless: the first drag begins exactly where the idle camera stood.
-            val framing = carried.over(::authoredFraming)
-            val pivot = framing?.pivot ?: currentTarget()
-            fallbackPivot = pivot
-            fallback = userControlFactory(framing?.eye() ?: authoredEye(), pivot)
+            // Before the first frame there is no previous picture to preserve.
+            val eye = drawnOrbitEye ?: orbitTransform().position
+            fallbackPivot = drawnOrbitPivot
+            fallback = userControlFactory(eye, fallbackPivot)
                 .also { it.setViewport(viewportW, viewportH) }
+            drawnOrbitEye = null
             carried.clear()
         }
         // A new gesture is starting — clear the "idle since" stamp so the resume timer
@@ -1222,6 +1229,7 @@ class HeroOrbitCameraManipulator(
     /** Back on the bare authored path, this frame. Only ever used where nobody can see the cut. */
     private fun dropUserFraming() {
         fallback = null
+        drawnOrbitEye = null
         grabEndTimeNanos = 0L
         carried.clear()
     }
@@ -1340,6 +1348,10 @@ class HeroOrbitCameraManipulator(
     override fun scrollEnd() {
         fallback?.scrollEnd()
         if (fallback != null) grabEndTimeNanos = nanoTime()
+    }
+
+    override fun stopInertia() {
+        fallback?.stopInertia()
     }
 
     /**

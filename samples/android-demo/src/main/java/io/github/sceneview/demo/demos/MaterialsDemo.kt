@@ -94,6 +94,7 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.rememberModelDemoEnvironment
 import io.github.sceneview.demo.ui.viewer.showroomIsDark
 import io.github.sceneview.demo.demos.internal.MaterialStudio
+import io.github.sceneview.demo.demos.internal.MaterialsCamera
 import io.github.sceneview.demo.demos.internal.rememberStudioEnvironment
 import io.github.sceneview.demo.demos.internal.MaterialTrait
 import io.github.sceneview.demo.demos.internal.StudioMaterial
@@ -500,7 +501,10 @@ private fun StudioSection(
     }
     // Deep-link zoom override (#1571), as `rememberHeroOrbitCameraManipulator` applies it.
     val heroOrbitRadius = DemoSettings.cameraDistance ?: heroRadius
-    val heroManipulator = remember(heroOrbitRadius) {
+    // A refit changes the authored path only. Replacing the manipulator would also
+    // replace the user's orbit and trigger SceneView's camera swap glide (#5757).
+    val heroOrbitRadiusState = rememberUpdatedState(heroOrbitRadius)
+    val heroManipulator = remember {
         HeroOrbitCameraManipulator(
             yawProvider = {
                 if (DemoSettings.qaMode) {
@@ -510,6 +514,7 @@ private fun StudioSection(
                 }
             },
             radius = heroOrbitRadius,
+            radiusProvider = { heroOrbitRadiusState.value },
             yHeight = HERO_Y_HEIGHT,
             target = Position(0f, 0f, 0f),
             spin = heroSpin,
@@ -560,7 +565,8 @@ private fun StudioSection(
         return sweep + (handoverYaw.floatValue - sweep) * focusZoom.value
     }
 
-    val galleryManipulator = remember(galleryRadius) {
+    val galleryRadiusState = rememberUpdatedState(galleryRadius)
+    val galleryManipulator = remember {
         HeroOrbitCameraManipulator(
             yawProvider = ::galleryYaw,
             radius = galleryRadius,
@@ -575,7 +581,8 @@ private fun StudioSection(
             // the camera would jump.
             radiusProvider = {
                 val t = focusZoom.value
-                galleryRadius + (focusRadiusState.value - galleryRadius) * t
+                val radius = galleryRadiusState.value
+                radius + (focusRadiusState.value - radius) * t
             },
             targetProvider = {
                 val t = focusZoom.value
@@ -719,11 +726,13 @@ private fun StudioSection(
     // landing pose, parked off-centre on the sphere that was tapped, leaving one of the two
     // balls out of frame. Keying on `inspecting` and `compare` puts the pair back on the axis
     // the moment the hand-over happens.
-    LaunchedEffect(heroRadius, inspecting, compare) {
+    // Only the fixed pair needs a new pose on resize. For a single sphere seed the
+    // hand-over once, and leave an existing user orbit alone when Compare closes.
+    LaunchedEffect(inspecting, compare, if (compare) heroRadius else null) {
         // Never on the way out. The Gallery manipulator takes the camera back there, and
         // SceneView glides it from the pose on screen: a pose written here became that glide's
         // start, and the flight out swept in from beside the wall (#3692).
-        if (!inspecting) return@LaunchedEffect
+        if (!inspecting || (!compare && heroManipulator.isPaused())) return@LaunchedEffect
         // On the hand-over yaw, not on the +Z axis (#3624): the pair is symmetric about the
         // origin from any azimuth, and starting anywhere else would undo the flight's last
         // frame with a cut.
@@ -755,28 +764,32 @@ private fun StudioSection(
         }
     }
 
-    // A tap on a gallery sphere flies the camera onto it and then moves to Inspect.
-    // `Node.name` carries the material id — the picker hands back the picked Node, not an
-    // index, and matching on the name is what keeps that mapping readable when the wall order
-    // changes. Guarded on `focusing` so a second tap during the flight cannot start a second
-    // one; the camera is already travelling and a re-aim mid-flight reads as a glitch.
+    val orbit = if (inspecting) heroManipulator else galleryManipulator
+    val camera = if (inspecting && compare) null else {
+        remember(orbit) {
+            MaterialsCamera(orbit) {
+                animating = false
+                if (!inspecting) {
+                    onDismissGalleryHint()
+                    // A pinch can interrupt either leg of the dolly. The orbit now holds
+                    // the visible pose, so reset the hidden flight before the next tap.
+                    if (focusIndex != null) {
+                        flightJob?.cancel()
+                        focusIndex = null
+                        flightJob = focusScope.launch { focusZoom.snapTo(0f) }
+                    }
+                }
+            }
+        }
+    }
     val gestureListener = rememberOnGestureListener(
-        onSingleTapUp = { _, node ->
+        // The first UP of a double-tap must not also launch a flight into Inspect.
+        onSingleTapConfirmed = { _, node ->
             if (!inspecting) onDismissGalleryHint()
             if (!inspecting && !focusing) {
                 val tapped = library.indexOfFirst { it.id == node?.name }
                 if (tapped >= 0) focusOn(tapped)
             }
-        },
-        // A drag or a pinch is the user taking the camera: the automatic motion stops with it,
-        // so the dock shows Play and nothing moves the framing away behind their back.
-        onScroll = { _, _, _, _ ->
-            if (!inspecting) onDismissGalleryHint()
-            animating = false
-        },
-        onScaleBegin = { _, _, _ ->
-            if (!inspecting) onDismissGalleryHint()
-            animating = false
         },
     )
 
@@ -824,6 +837,7 @@ private fun StudioSection(
             environmentIndex = MaterialStudio.DEFAULT_ENVIRONMENT_INDEX
             compare = false
             animating = true
+            orbit.resumeAuto(blendMillis = FOCUS_FLIGHT_MILLIS.toLong())
             resetTick++
         },
         dock = buildList {
@@ -890,8 +904,7 @@ private fun StudioSection(
                         // The camera may still be on the user's framing: hand it back to the
                         // sweep or the orbit, gliding from the pose on screen.
                         if (animating) {
-                            (if (inspecting) heroManipulator else galleryManipulator)
-                                .resumeAuto(blendMillis = FOCUS_FLIGHT_MILLIS.toLong())
+                            orbit.resumeAuto(blendMillis = FOCUS_FLIGHT_MILLIS.toLong())
                         }
                     },
                     selected = animating,
@@ -1057,11 +1070,7 @@ private fun StudioSection(
                 materialLoader = materialLoader,
                 environmentLoader = environmentLoader,
                 environment = environment ?: fallbackEnvironment,
-                cameraManipulator = when {
-                    inspecting && compare -> null
-                    inspecting -> heroManipulator
-                    else -> galleryManipulator
-                },
+                cameraManipulator = camera,
                 renderInvalidator = renderInvalidator,
                 onGestureListener = gestureListener,
                 // The wall's positions are the layout; letting the union bounding box
@@ -1103,7 +1112,7 @@ private fun StudioSection(
                                 slices = MaterialStudio.BALL_SLICES,
                                 materialInstance = instances[index],
                                 position = positions[index],
-                                // Picked back out by name in `onSingleTapUp` above.
+                                // Picked back out by name in `onSingleTapConfirmed` above.
                                 apply = { name = material.id },
                             )
                         }
@@ -1211,7 +1220,7 @@ private fun StudioSection(
                                     } else {
                                         orbitLabelFadeAlpha(
                                             orbitYawDeviationDegrees(
-                                                eye = galleryManipulator.getTransform().position,
+                                                eye = comparisonCamera.worldPosition,
                                                 // Matches `galleryManipulator`'s own `target`
                                                 // below — the wall pivots around the origin.
                                                 target = Position(0f, 0f, 0f),

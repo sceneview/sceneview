@@ -1,8 +1,10 @@
 package io.github.sceneview.demo
 
 import dev.romainguy.kotlin.math.Float3
+import dev.romainguy.kotlin.math.length
 import dev.romainguy.kotlin.math.lookAt
 import io.github.sceneview.gesture.CameraGestureDetector
+import io.github.sceneview.gesture.zoomedDistanceForPinch
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import org.junit.Assert.assertEquals
@@ -10,6 +12,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
@@ -24,7 +27,7 @@ import kotlin.math.sqrt
 class HeroOrbitResumeTest {
 
     /** What the user drives: an eye looking at a pivot, moved by the test as a drag would. */
-    private class FakeUserControl(var eye: Position, var pivot: Position) :
+    internal class FakeUserControl(var eye: Position, var pivot: Position) :
         CameraGestureDetector.CameraManipulator {
         val calls = mutableListOf<String>()
 
@@ -40,8 +43,21 @@ class HeroOrbitResumeTest {
         }
 
         override fun scrollBegin(x: Int, y: Int, separation: Float) = Unit
-        override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) = Unit
-        override fun scrollEnd() = Unit
+        override fun scrollUpdate(x: Int, y: Int, prevSeparation: Float, currSeparation: Float) {
+            val arm = eye - pivot
+            val distance = length(arm)
+            val next = zoomedDistanceForPinch(distance, prevSeparation, currSeparation, 0.1f, 20f)
+            eye = pivot + arm * (next / distance)
+        }
+
+        override fun scrollEnd() {
+            calls += "scrollEnd"
+        }
+
+        override fun stopInertia() {
+            calls += "stopInertia"
+        }
+
         override fun update(deltaTime: Float) = Unit
         override fun doubleTapZoom(x: Int, y: Int, zoomIn: Boolean) {
             calls += "doubleTapZoom($x,$y,$zoomIn)"
@@ -123,6 +139,54 @@ class HeroOrbitResumeTest {
 
         assertTrue(manipulator.isPaused())
         assertSamePicture(idle, manipulator.getTransform())
+    }
+
+    @Test
+    fun `Materials pinch takes the last drawn pivot and distance even when the focus flight advances`() {
+        val pivot = Position(0.3f, -0.3f, 0f)
+        var target = pivot
+        var radius = 3f
+        val camera = HeroOrbitCameraManipulator(
+            yawProvider = { 17f },
+            radius = radius,
+            yHeight = 0.12f,
+            target = ORIGIN,
+            resumeAfterMillis = 0L,
+            resume = HeroOrbitResume.ReturnToAuthoredPath,
+            radiusProvider = { radius },
+            targetProvider = { target },
+            nanoTime = { now },
+            userControlFactory = { eye, centre -> FakeUserControl(eye, centre) },
+        )
+        val shown = camera.getTransform()
+        // Compose advances the dolly between the last render and gesture recognition.
+        target = Position(0.45f, -0.45f, 0f)
+        radius = 2f
+        camera.scrollBegin(500, 900, 100f)
+        assertSamePicture(shown, camera.getTransform())
+
+        // The flight has been cancelled and the wall remeasured under the user's camera.
+        target = ORIGIN
+        radius = 5f
+        camera.setViewport(900, 1600)
+        var previous = distance(shown.position, pivot)
+        for ((from, to) in listOf(100, 104, 110, 117, 121, 115, 108, 104).zipWithNext()) {
+            camera.scrollUpdate(500, 900, from.toFloat(), to.toFloat())
+            camera.advance(16)
+            val frame = camera.getTransform()
+            val next = distance(frame.position, pivot)
+            assertTrue(if (to > from) next < previous else next > previous)
+            assertTrue("step from $previous to $next", abs(next - previous) < previous * 0.1f)
+            val back = frame.z
+            val centre = frame.position - Position(back.x, back.y, back.z) * next
+            assertEquals(0f, distance(pivot, centre), 1e-5f)
+            previous = next
+        }
+        camera.scrollEnd()
+        camera.grabEnd()
+        val released = camera.getTransform()
+        camera.advance(60_000)
+        assertSamePicture(released, camera.getTransform())
     }
 
     @Test
