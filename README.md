@@ -43,7 +43,7 @@ CI builds a standalone app with these settings in [consumer-floor.yml](.github/w
 
 | SceneView | compileSdk | AGP | Kotlin | App JVM target |
 |---|---|---|---|---|
-| 4.80.0 | 37 | 9.4.1 | 2.3.20 | 11 or 21 |
+| 4.80.0 and later | 37 | 9.4.1 | 2.3.20 | 11 or 21 |
 | 4.79.0 | 37 | 9.4.1 | 2.3.20 | 21 |
 | 4.34.0 | 36 | 8.9.1 | 2.3.20 | 21 |
 | 4.18.0 | 36 | 8.9.1 | 2.2.20 | 21 |

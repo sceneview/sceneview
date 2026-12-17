@@ -144,7 +144,9 @@ jobs:
             echo "::error::This row was expected to fail and now builds: the floor moved. Update the matrix in README.md and llms.txt, then set expect: pass here."
             exit 1
           fi
-          grep -m3 -E "requires libraries and applications that|requires Android Gradle plugin|incompatible version of Kotlin|source must not be null|Cannot inline bytecode" build.log \
+          # AGP wraps its messages across lines: match on a whitespace-collapsed copy, and require
+          # the exact compileSdk 37 wall rather than the prefix AGP shares with other SDK diagnostics.
+          tr -s '[:space:]' ' ' < build.log | grep -m3 -oE "Dependency '[^']+' requires libraries and applications that depend on it to compile against version 37 or later|requires Android Gradle plugin|incompatible version of Kotlin|source must not be null|Cannot inline bytecode" \
             || { echo "::error::Failed, but not on a toolchain requirement — look at build.log."; exit 1; }
           echo "Fails on the known toolchain wall, as expected."
 
