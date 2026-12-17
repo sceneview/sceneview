@@ -1,2 +1,0 @@
-<!-- category: Fixed -->
-- **Demo app: the Home dock, demo rail and navigation bar no longer trail the 3D studio by up to 300 ms when switching light and dark.** The chrome now switches on the studio's second frame in the new palette, in the same Choreographer frame that shows its first one, instead of waiting for three frames, a texture update and a poster read-back. A 100 ms timeout releases it if the renderer stalls.

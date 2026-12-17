@@ -5,15 +5,15 @@ description: "Set up SceneView in your Android project in 10 minutes. Add a 3D m
 
 # Quickstart
 
-In about 10 minutes, you can build a 3D model viewer with **SceneView 4.80.0**.
+In about 10 minutes, you can build a 3D model viewer with **SceneView 4.81.0**.
 Drag to orbit the model, pinch to zoom and use two fingers to pan.
 
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.80.0") // 3D
+    implementation("io.github.sceneview:sceneview:4.81.0") // 3D
     // For AR, use this instead. It includes 3D.
-    // implementation("io.github.sceneview:arsceneview:4.80.0")
+    // implementation("io.github.sceneview:arsceneview:4.81.0")
 }
 ```
 
@@ -118,7 +118,7 @@ Open your **app-level** `build.gradle.kts` and add SceneView:
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.80.0")
+    implementation("io.github.sceneview:sceneview:4.81.0")
 }
 ```
 
