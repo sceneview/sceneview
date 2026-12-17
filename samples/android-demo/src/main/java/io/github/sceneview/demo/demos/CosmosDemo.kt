@@ -174,6 +174,7 @@ fun CosmosDemo(onBack: () -> Unit) {
     var timeScale by remember { mutableStateOf(CosmosTimeScale.Normal) }
     var bloom by remember { mutableFloatStateOf(DEFAULT_BLOOM) }
     val motionEnabled = LocalMotionEnabled.current
+    val motionAvailable = CosmosChrome.motionAvailable(motionEnabled, DemoSettings.qaMode)
 
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
@@ -408,12 +409,13 @@ fun CosmosDemo(onBack: () -> Unit) {
         onBack = onBack,
         onAutoplayPause = { voyage.stop(flight) },
         onAutoplayPlay = {
+            if (!motionAvailable) return@CosmosScaffold
             // The voyage goes back to Starlight before it moves on.
             showSpacetime(false)
             animating = true
             voyage.resumeNow()
         },
-        onCycleSpeed = { timeScale = timeScale.next },
+        onCycleSpeed = { if (motionAvailable) timeScale = timeScale.next },
         onRecenter = {
             flight.start()
             voyage.resetDrag()
@@ -438,10 +440,12 @@ fun CosmosDemo(onBack: () -> Unit) {
             showSpacetime(picked.spacetime)
         },
         onBloomChange = { bloom = it },
-        onAnimatingChange = { animating = it },
+        onAnimatingChange = { if (motionAvailable) animating = it },
         onResetSettings = {
-            showSpacetime(false)
-            voyage.resumeNow()
+            if (motionAvailable) {
+                showSpacetime(false)
+                voyage.resumeNow()
+            }
             animating = true
             timeScale = CosmosTimeScale.Normal
             bloom = DEFAULT_BLOOM
@@ -954,12 +958,14 @@ internal class CosmosSceneState(val opening: CosmosStop, autoplayEnabled: Boolea
 }
 
 @Composable
-internal fun rememberCosmosSceneState(): CosmosSceneState =
-    rememberSaveable(saver = CosmosSceneState.Saver) {
+internal fun rememberCosmosSceneState(): CosmosSceneState {
+    val motionAvailable = CosmosChrome.motionAvailable(LocalMotionEnabled.current, DemoSettings.qaMode)
+    return rememberSaveable(saver = CosmosSceneState.Saver) {
         // Consume a launch tab only when there is no saved selection to restore.
         val initial = initialCosmosStop()
-        CosmosSceneState(initial, autoplayEnabled = !DemoSettings.qaMode && initial.scene == CosmosScene.Galaxy)
+        CosmosSceneState(initial, autoplayEnabled = motionAvailable && initial.scene == CosmosScene.Galaxy)
     }
+}
 
 /** Every pick and recreation must present its own frames before releasing the caption. */
 @Composable

@@ -12,6 +12,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.capture.SceneRecorder
@@ -93,8 +95,8 @@ internal fun CosmosScaffold(
     recorder: SceneRecorder? = null,
     scene: @Composable BoxScope.() -> Unit,
 ) {
-    @Suppress("UNUSED_VARIABLE")
-    val ignoredQaMode = qaMode
+    val motionAvailable = CosmosChrome.motionAvailable(motionEnabled, qaMode)
+    val showPause = CosmosChrome.showAutoplayPause(autoplayEnabled, animating, motionAvailable)
     DemoScaffold(
         title = stringResource(R.string.demo_cosmos_title),
         onBack = onBack,
@@ -104,28 +106,31 @@ internal fun CosmosScaffold(
         onResetSettings = onResetSettings,
         // The dock holds Autoplay, Time Warp, Recenter, and Settings.
         dock = listOf(
-            if (CosmosChrome.showAutoplayPause(autoplayEnabled, animating, motionEnabled)) {
-                DockItem(
-                    icon = Icons.Filled.Pause,
-                    label = stringResource(R.string.demo_cosmos_autoplay_pause),
-                    onClick = onAutoplayPause,
-                    selected = true,
-                    caption = stringResource(R.string.demo_cosmos_autoplay),
-                )
-            } else {
-                DockItem(
-                    icon = Icons.Filled.PlayArrow,
-                    label = stringResource(R.string.demo_cosmos_autoplay_play),
-                    onClick = onAutoplayPlay,
-                    caption = stringResource(R.string.demo_cosmos_autoplay),
-                )
-            },
+            DockItem(
+                icon = if (showPause) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                label = stringResource(
+                    CosmosChrome.autoplayLabel(autoplayEnabled, animating, motionAvailable),
+                ),
+                onClick = {
+                    if (motionAvailable) {
+                        if (showPause) onAutoplayPause() else onAutoplayPlay()
+                    }
+                },
+                enabled = motionAvailable,
+                selected = showPause,
+                caption = stringResource(R.string.demo_cosmos_autoplay),
+            ),
             DockItem(
                 icon = Icons.Outlined.Speed,
-                label = stringResource(R.string.demo_cosmos_speed_label, timeScale.label),
+                label = if (motionAvailable) {
+                    stringResource(R.string.demo_cosmos_speed_label, timeScale.label)
+                } else {
+                    stringResource(R.string.demo_cosmos_speed_unavailable)
+                },
                 caption = timeScale.label,
-                selected = timeScale != CosmosTimeScale.Normal,
-                onClick = onCycleSpeed,
+                enabled = motionAvailable,
+                selected = motionAvailable && timeScale != CosmosTimeScale.Normal,
+                onClick = { if (motionAvailable) onCycleSpeed() },
             ),
             DockItem(
                 icon = Icons.Outlined.CenterFocusWeak,
@@ -140,8 +145,8 @@ internal fun CosmosScaffold(
             CosmosBottomControls(
                 selected = selected,
                 caption = caption,
-                voyagePlaying = voyagePlaying,
-                animate = motionEnabled,
+                voyagePlaying = voyagePlaying && motionAvailable,
+                animate = motionAvailable,
                 onPick = onPick,
             )
         },
@@ -155,26 +160,70 @@ internal fun CosmosScaffold(
             )
             // The voyage is the dock's Autoplay, not a second switch here.
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-            CosmosToggleRow(stringResource(R.string.demo_geometry_animate), animating, onAnimatingChange)
+            CosmosToggleRow(
+                label = stringResource(R.string.demo_geometry_animate),
+                value = CosmosChrome.animateChecked(animating, motionAvailable),
+                enabled = motionAvailable,
+                supportingText = if (motionAvailable) {
+                    null
+                } else {
+                    stringResource(R.string.demo_cosmos_motion_off_note)
+                },
+                onChange = { if (motionAvailable) onAnimatingChange(it) },
+            )
         },
         scene = scene,
     )
 }
 
 @Composable
-private fun CosmosToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
+private fun CosmosToggleRow(
+    label: String,
+    value: Boolean,
+    enabled: Boolean = true,
+    supportingText: String? = null,
+    onChange: (Boolean) -> Unit,
+) {
     // Toggleable on the whole row, so tapping the label flips it and UiAutomator finds it.
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .toggleable(value = value, onValueChange = onChange),
+            .toggleable(
+                value = value,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onChange,
+            ),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = value, onCheckedChange = null)
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = SceneViewTokens.Space.md),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = if (enabled) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurface.copy(alpha = DISABLED_CONTENT_ALPHA)
+                },
+            )
+            if (supportingText != null) {
+                Text(
+                    text = supportingText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Switch(checked = value, enabled = enabled, onCheckedChange = null)
     }
 }
+
+private const val DISABLED_CONTENT_ALPHA = 0.38f
 
 /**
  * Cosmos's control over the dock (#4601): one smoked-glass scene switch, Galaxy | Star | Gravity |
