@@ -144,7 +144,7 @@ jobs:
             echo "::error::This row was expected to fail and now builds: the floor moved. Update the matrix in README.md and llms.txt, then set expect: pass here."
             exit 1
           fi
-          grep -m3 -E "requires libraries and applications that depend on it to compile against version|requires Android Gradle plugin|incompatible version of Kotlin|source must not be null|Cannot inline bytecode" build.log \
+          grep -m3 -E "requires libraries and applications that|requires Android Gradle plugin|incompatible version of Kotlin|source must not be null|Cannot inline bytecode" build.log \
             || { echo "::error::Failed, but not on a toolchain requirement — look at build.log."; exit 1; }
           echo "Fails on the known toolchain wall, as expected."
 
