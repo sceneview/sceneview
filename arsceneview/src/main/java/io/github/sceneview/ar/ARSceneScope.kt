@@ -128,6 +128,18 @@ class ARSceneScope internal constructor(
     nodeRemover = nodeRemover
 ) {
 
+    private val rootNodes = _nodes
+
+    // A drag replaces the original ARCore anchor. Use the node's current pose, including
+    // while it moves and during instant-placement refinement, without retaining old anchors.
+    internal fun hasAnchorNear(target: Pose): Boolean {
+        for (index in rootNodes.indices) {
+            val node = rootNodes[index] as? AnchorNodeImpl ?: continue
+            if (reticleNearPlacement(target, node.pose) && node.isVisible) return true
+        }
+        return false
+    }
+
     /**
      * Registers a contact disc that keeps surface depth noise from cutting a placed object's
      * contact shadow, placement ring and feet. Use alongside custom placement in [ARSceneView];
@@ -1085,7 +1097,7 @@ class ARSceneScope internal constructor(
      *
      * ```kotlin
      * ARSceneView(
-     *     planeRenderer = false, // its own shadow receiver would stack with the catchers (#2657)
+     *     planeRenderer = true, // Marks can stay visible alongside a shadow catcher.
      *     onSessionCreated = { arSession = it },
      * ) {
      *     val planes by rememberDetectedPlanes(session = arSession)
@@ -1096,11 +1108,9 @@ class ARSceneScope internal constructor(
      * }
      * ```
      *
-     * **Never keep `ShadowReceiverPlane`s and `planeRenderer = true` live on the same plane** —
-     * the plane renderer attaches its own coplanar `shadowMultiplier` shadow receiver to every
-     * tracked plane, so stacking both z-fights and double-darkens the shadow (0.4 × 0.4 ≈
-     * near-black, #2657). Gate them mutually exclusively (grid while scanning, catchers after
-     * placement), or use [PlacementScene], which enforces the exclusion for you.
+     * [ARSceneView] draws marks without receiving shadows. Use one [ShadowReceiverPlane]
+     * per tracked plane, even while the marks are visible. [PlacementScene] already provides
+     * these when `groundShadows` is true. Duplicates can z-fight and darken shadows twice (#2657).
      *
      * Shadows require a shadow-casting directional light — `ARSceneView`'s default
      * `ENVIRONMENTAL_HDR` light estimation provides one.

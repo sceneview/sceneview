@@ -73,7 +73,7 @@ are:
 
 **The one-liner (preferred).** `PlacementScene` bundles the animated onboarding guide, a ring
 reticle that brightens once a surface is ready, tap-to-place, the instant-placement fallback, the
-plane grid fading after first placement, and a per-model contact shadow — all opt-in via flags:
+plane grid fading after first placement, and light-driven shadows on detected planes.
 
 ```kotlin
 // Whatever your own bottom chrome measures — a WindowInsets read, a spacing token, a
@@ -115,15 +115,13 @@ val anchors = remember { mutableStateListOf<Anchor>() }
 
 Box {
     ARSceneView(
-        // Grid while scanning, shadow receivers after placement — NEVER both (#2657): the plane
-        // renderer carries its own coplanar shadow receiver, so stacking ShadowReceiverPlanes on
-        // top z-fights and double-darkens the contact shadow to near-black.
+        // Fade marks after placement. Shadow receivers work with either grid setting.
         planeRenderer = anchors.isEmpty(),
         onSessionUpdated = { session, frame ->
             cameraReady = true
             isTracking = frame.camera.trackingState == TrackingState.TRACKING
             val tracked = session.getAllTrackables(Plane::class.java)
-                .filter { it.trackingState == TrackingState.TRACKING }
+                .filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null }
             anyPlaneTracked = tracked.isNotEmpty()
             if (planes.toList() != tracked) { planes.clear(); planes.addAll(tracked) }
         },
@@ -134,20 +132,17 @@ Box {
     ) {
         PlacementReticle(xPx = viewWidth / 2f, yPx = viewHeight / 2f,
             onHitResultChanged = { reticleHit = it })
-        if (anchors.isNotEmpty()) {  // the grid is gone — the catchers are the single receiver
-            planes.forEach { key(it) { ShadowReceiverPlane(plane = it) } }
-        }
+        planes.forEach { key(it) { ShadowReceiverPlane(plane = it) } }
         anchors.forEach { key(it) { AnchorNode(anchor = it) { /* ModelNode(...) */ } } }
     }
     PlaneDiscoveryGuide(cameraReady, isTracking, anyPlaneTracked, failure)
 }
 ```
 
-The demo-app reference implementation is
-`samples/android-demo/.../common/placement/TapToPlaceArSession.kt`, which expresses this gating as
-the mutually-exclusive `shouldRenderPlaneGrid` / `shouldCatchGroundShadows` predicates in
-`TapToPlaceState.kt` (#2657) — copy that pattern whenever you hand-wire `ShadowReceiverPlane`s
-alongside a plane renderer.
+Use one receiver per plane (#2657). Plain `ARSceneView` marks receive no shadows.
+`PlacementScene` already attaches these receivers by default and keeps them during dragging.
+Its reticle hides within 15 cm of a placed anchor and returns when aimed elsewhere.
+For a soft bounds-based shadow under `AutoPlacementModel`, set `state.showsContactShadow = true`.
 
 ## Recipe: wall placement (TV, framed art, mirror) — #2740
 

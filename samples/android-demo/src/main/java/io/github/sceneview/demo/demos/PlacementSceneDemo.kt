@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +60,7 @@ fun PlacementSceneDemo(onBack: () -> Unit) {
     val modelLoader = rememberModelLoader(engine)
     val product = rememberBundledSubject(modelLoader, QUICK_PLACE_ASSET, QUICK_PLACE_SIZE_METRES)
     val state = rememberAutoPlacementState()
+    SideEffect { state.showsContactShadow = true }
     // AutoPlacementScene draws the coaching card itself (coaching = true, the default); this
     // only tells the demo when to keep its own pill quiet, from the same tracking reason.
     var cameraDenied by remember { mutableStateOf(false) }

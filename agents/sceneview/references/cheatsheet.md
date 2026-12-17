@@ -73,10 +73,12 @@ Box {
 }
 ```
 
-Never keep `ShadowReceiverPlane`s AND `planeRenderer = true` live on the same plane — the plane
-renderer attaches its own coplanar shadow receiver, so stacking both z-fights and double-darkens
-shadows (#2657). Gate them mutually exclusively (grid while scanning, shadow receivers after
-placement), or just use `PlacementScene`, which handles this for you.
+Plain `ARSceneView` marks receive no shadows. Add one `ShadowReceiverPlane` per tracked plane
+with or without visible marks. `PlacementScene(groundShadows = true)` already keeps these
+receivers active during drags. Duplicate receivers can double-darken shadows (#2657).
+To occlude models, explicitly request `depthMode = Config.DepthMode.AUTOMATIC` and set
+`sceneUnderstanding = SceneUnderstanding(occlusion = true)`. Implicit depth affects marks
+and ARCore hit tests, so filter for `Plane` when placing on planes.
 
 `PlaneDiscoveryGuide` = timed hand-hint/help onboarding (replaces static "Scanning…" banners).
 `snapToPlane=false` on the reticle = free placement (points accepted, planes in-polygon).

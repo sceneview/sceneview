@@ -109,10 +109,7 @@ class FeaturePlacementGroundShadowsTest {
         ).readText()
         assertTrue(source.contains("groundShadows = false"))
         assertFalse(source.contains("ShadowReceiverPlane("))
-        assertFalse(
-            "The car keeps the soft contact shadow that grounds it",
-            source.contains("showsContactShadow = false"),
-        )
+        assertTrue(source.contains("state.showsContactShadow = true"))
     }
 
     @Test
@@ -131,7 +128,7 @@ class FeaturePlacementGroundShadowsTest {
         val source = File("src/main/java/io/github/sceneview/demo/common/placement/TapToPlaceArSession.kt").readText()
         assertTrue(source.contains("planeRenderer = false"))
         assertFalse(source.contains("ShadowReceiverPlane("))
-        assertFalse(source.contains("showsContactShadow = false"))
+        assertTrue(source.contains("state.controller.showsContactShadow = true"))
     }
 
     @Test
@@ -139,7 +136,7 @@ class FeaturePlacementGroundShadowsTest {
         listOf("PlacementSceneDemo.kt", "ARCloudAnchorDemo.kt").forEach { file ->
             val source = File("src/main/java/io/github/sceneview/demo/demos/$file").readText()
             assertTrue(file, source.contains("groundShadows = false"))
-            assertFalse(file, source.contains("showsContactShadow = false"))
+            assertTrue(file, source.contains("showsContactShadow = true"))
         }
     }
 
