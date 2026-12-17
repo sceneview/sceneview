@@ -7,22 +7,7 @@ import io.github.sceneview.demo.telemetry.logSampleInteraction
 import io.github.sceneview.demo.telemetry.logSampleModeChange
 import android.os.SystemClock
 import android.util.Log
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.CenterFocusWeak
-import androidx.compose.material.icons.outlined.Speed
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +24,6 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -55,9 +39,7 @@ import dev.romainguy.kotlin.math.Quaternion
 import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.SceneView
 import io.github.sceneview.demo.DemoPreviewPlaceholder
-import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
-import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.CosmosCaptionFrames
 import io.github.sceneview.demo.demos.internal.CosmosChrome
@@ -102,7 +84,6 @@ import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.safeDestroyIndexBuffer
 import io.github.sceneview.safeDestroyVertexBuffer
-import io.github.sceneview.sample.ui.LabeledSlider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -416,12 +397,48 @@ fun CosmosDemo(onBack: () -> Unit) {
     }
     val captionFrames = rememberCosmosCaptionFrames(requested, engine)
     val status = CosmosChrome.caption(requested, captionFrames.presented, voyageCaption, focus)
-    DemoScaffold(
-        title = stringResource(R.string.demo_cosmos_title),
+    CosmosScaffold(
+        selected = requested,
+        caption = status,
+        autoplayEnabled = voyage.autoplayEnabled,
+        voyagePlaying = voyage.playing,
+        animating = animating,
+        timeScale = timeScale,
+        bloom = bloom,
         onBack = onBack,
-        firstFrameRendered = coverLifted,
-        loadingLabel = stringResource(R.string.demo_cosmos_loading),
-        recorder = recorder,
+        onAutoplayPause = { voyage.stop(flight) },
+        onAutoplayPlay = {
+            // The voyage goes back to Starlight before it moves on.
+            showSpacetime(false)
+            animating = true
+            voyage.resumeNow()
+        },
+        onCycleSpeed = { timeScale = timeScale.next },
+        onRecenter = {
+            flight.start()
+            voyage.resetDrag()
+            spacetimeView[0] = 0f
+            spacetimeView[1] = CosmosSpacetime.ELEVATION_DEGREES
+            if (focus != CosmosFocus.System) {
+                focus = CosmosFocus.System
+            }
+        },
+        onPick = { picked ->
+            if (CosmosChrome.pickChangesScene(picked.scene, scene)) {
+                // Another scene leaves Spacetime.
+                showSpacetime(false)
+                // The scene picked is shown still; a few seconds of calm and the voyage
+                // goes on.
+                voyage.pick(flight)
+                scene = picked.scene
+                // `galaxy` | `star` | `burst` | `flow` — the taxonomy shared with iOS.
+                logSampleInteraction(telemetrySampleId, picked.scene.name.lowercase())
+            }
+            // Star and Spacetime are the same scene: only the view changes.
+            showSpacetime(picked.spacetime)
+        },
+        onBloomChange = { bloom = it },
+        onAnimatingChange = { animating = it },
         onResetSettings = {
             showSpacetime(false)
             voyage.resumeNow()
@@ -429,89 +446,10 @@ fun CosmosDemo(onBack: () -> Unit) {
             timeScale = CosmosTimeScale.Normal
             bloom = DEFAULT_BLOOM
         },
-        // The dock holds Autoplay, Time Warp, Recenter, and Settings.
-        dock = listOf(
-            if (CosmosChrome.showAutoplayPause(voyage.autoplayEnabled, animating, motionEnabled)) {
-                DockItem(
-                    icon = Icons.Filled.Pause,
-                    label = stringResource(R.string.demo_cosmos_autoplay_pause),
-                    onClick = {
-                        voyage.stop(flight)
-                    },
-                    selected = true,
-                    caption = stringResource(R.string.demo_cosmos_autoplay),
-                )
-            } else {
-                DockItem(
-                    icon = Icons.Filled.PlayArrow,
-                    label = stringResource(R.string.demo_cosmos_autoplay_play),
-                    onClick = {
-                        // The voyage goes back to Starlight before it moves on.
-                        showSpacetime(false)
-                        animating = true
-                        voyage.resumeNow()
-                    },
-                    caption = stringResource(R.string.demo_cosmos_autoplay),
-                )
-            },
-            DockItem(
-                icon = Icons.Outlined.Speed,
-                label = stringResource(R.string.demo_cosmos_speed_label, timeScale.label),
-                caption = timeScale.label,
-                selected = timeScale != CosmosTimeScale.Normal,
-                onClick = { timeScale = timeScale.next },
-            ),
-            DockItem(
-                icon = Icons.Outlined.CenterFocusWeak,
-                label = stringResource(R.string.demo_cosmos_recenter_label),
-                caption = stringResource(R.string.demo_cosmos_recenter),
-                onClick = {
-                    flight.start()
-                    voyage.resetDrag()
-                    spacetimeView[0] = 0f
-                    spacetimeView[1] = CosmosSpacetime.ELEVATION_DEGREES
-                    if (focus != CosmosFocus.System) {
-                        focus = CosmosFocus.System
-                    }
-                },
-            ),
-        ),
-        // Over the dock: the scene switch, Spacetime one segment of it. The scaffold measures
-        // the band; nothing here places it.
-        bottomOverlay = {
-            CosmosBottomControls(
-                selected = requested,
-                caption = status,
-                voyagePlaying = voyage.playing,
-                animate = motionEnabled,
-                onPick = { picked ->
-                    if (CosmosChrome.pickChangesScene(picked.scene, scene)) {
-                        // Another scene leaves Spacetime.
-                        showSpacetime(false)
-                        // The scene picked is shown still; a few seconds of calm and the voyage
-                        // goes on.
-                        voyage.pick(flight)
-                        scene = picked.scene
-                        // `galaxy` | `star` | `burst` | `flow` — the taxonomy shared with iOS.
-                        logSampleInteraction(telemetrySampleId, picked.scene.name.lowercase())
-                    }
-                    // Star and Spacetime are the same scene: only the view changes.
-                    showSpacetime(picked.spacetime)
-                },
-            )
-        },
-        controls = {
-            LabeledSlider(
-                label = stringResource(R.string.ui_bloom),
-                value = bloom,
-                onValueChange = { bloom = it },
-                valueRange = 0f..1f,
-                decimals = 2,
-            )
-            // The voyage is the dock's Autoplay, not a second switch here.
-            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-            ToggleRow(stringResource(R.string.demo_geometry_animate), animating) { animating = it }
-        },
+        motionEnabled = motionEnabled,
+        qaMode = DemoSettings.qaMode,
+        firstFrameRendered = coverLifted,
+        recorder = recorder,
     ) {
         // Both callbacks must describe the nodes in this composition. A pick or the voyage
         // can already have changed the live selection before Compose replaces those nodes.
@@ -1032,21 +970,6 @@ internal fun rememberCosmosCaptionFrames(requested: CosmosStop, engine: Engine?)
     }
 
 @Composable
-private fun ToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
-    // Toggleable on the whole row, so tapping the label flips it and UiAutomator finds it.
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .toggleable(value = value, onValueChange = onChange),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = value, onCheckedChange = null)
-    }
-}
-
-@Composable
 private fun io.github.sceneview.SceneScope.GlowMeshNode(
     mesh: GpuMesh,
     material: MaterialInstance,
@@ -1158,15 +1081,6 @@ private fun StagedMesh.upload(engine: Engine): GpuMesh {
         (max[0] - min[0]) / 2f, (max[1] - min[1]) / 2f, (max[2] - min[2]) / 2f,
     )
     return GpuMesh(vertexBuffer, indexBuffer, box)
-}
-
-private enum class CosmosTimeScale(val label: String, val multiplier: Float) {
-    Slow("0.25×", 0.25f),
-    Normal("1×", 1f),
-    Fast("2.5×", 2.5f),
-    ;
-
-    val next: CosmosTimeScale get() = entries[(ordinal + 1) % entries.size]
 }
 
 /** Commit shot changes and caption progress only when this draw reaches the surface. */

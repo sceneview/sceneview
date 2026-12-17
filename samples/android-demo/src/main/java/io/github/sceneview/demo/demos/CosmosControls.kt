@@ -9,18 +9,31 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.CenterFocusWeak
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButtonColors
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,13 +45,136 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.capture.SceneRecorder
+import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoScaffoldTestTags
+import io.github.sceneview.demo.DemoSettings
+import io.github.sceneview.demo.DockItem
+import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.CosmosChrome
 import io.github.sceneview.demo.demos.internal.CosmosStop
+import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.ui.GlassPill
+import io.github.sceneview.sample.ui.LabeledSlider
+
+internal enum class CosmosTimeScale(val label: String, val multiplier: Float) {
+    Slow("0.25×", 0.25f),
+    Normal("1×", 1f),
+    Fast("2.5×", 2.5f),
+    ;
+
+    val next: CosmosTimeScale get() = entries[(ordinal + 1) % entries.size]
+}
+
+@Composable
+internal fun CosmosScaffold(
+    selected: CosmosStop,
+    @StringRes caption: Int?,
+    autoplayEnabled: Boolean,
+    voyagePlaying: Boolean,
+    animating: Boolean,
+    timeScale: CosmosTimeScale,
+    bloom: Float,
+    onBack: () -> Unit,
+    onAutoplayPause: () -> Unit,
+    onAutoplayPlay: () -> Unit,
+    onCycleSpeed: () -> Unit,
+    onRecenter: () -> Unit,
+    onPick: (CosmosStop) -> Unit,
+    onBloomChange: (Float) -> Unit,
+    onAnimatingChange: (Boolean) -> Unit,
+    onResetSettings: () -> Unit,
+    motionEnabled: Boolean = LocalMotionEnabled.current,
+    qaMode: Boolean = DemoSettings.qaMode,
+    firstFrameRendered: State<Boolean>? = null,
+    recorder: SceneRecorder? = null,
+    scene: @Composable BoxScope.() -> Unit,
+) {
+    @Suppress("UNUSED_VARIABLE")
+    val ignoredQaMode = qaMode
+    DemoScaffold(
+        title = stringResource(R.string.demo_cosmos_title),
+        onBack = onBack,
+        firstFrameRendered = firstFrameRendered,
+        loadingLabel = stringResource(R.string.demo_cosmos_loading),
+        recorder = recorder,
+        onResetSettings = onResetSettings,
+        // The dock holds Autoplay, Time Warp, Recenter, and Settings.
+        dock = listOf(
+            if (CosmosChrome.showAutoplayPause(autoplayEnabled, animating, motionEnabled)) {
+                DockItem(
+                    icon = Icons.Filled.Pause,
+                    label = stringResource(R.string.demo_cosmos_autoplay_pause),
+                    onClick = onAutoplayPause,
+                    selected = true,
+                    caption = stringResource(R.string.demo_cosmos_autoplay),
+                )
+            } else {
+                DockItem(
+                    icon = Icons.Filled.PlayArrow,
+                    label = stringResource(R.string.demo_cosmos_autoplay_play),
+                    onClick = onAutoplayPlay,
+                    caption = stringResource(R.string.demo_cosmos_autoplay),
+                )
+            },
+            DockItem(
+                icon = Icons.Outlined.Speed,
+                label = stringResource(R.string.demo_cosmos_speed_label, timeScale.label),
+                caption = timeScale.label,
+                selected = timeScale != CosmosTimeScale.Normal,
+                onClick = onCycleSpeed,
+            ),
+            DockItem(
+                icon = Icons.Outlined.CenterFocusWeak,
+                label = stringResource(R.string.demo_cosmos_recenter_label),
+                caption = stringResource(R.string.demo_cosmos_recenter),
+                onClick = onRecenter,
+            ),
+        ),
+        // Over the dock: the scene switch, Spacetime one segment of it. The scaffold measures
+        // the band; nothing here places it.
+        bottomOverlay = {
+            CosmosBottomControls(
+                selected = selected,
+                caption = caption,
+                voyagePlaying = voyagePlaying,
+                animate = motionEnabled,
+                onPick = onPick,
+            )
+        },
+        controls = {
+            LabeledSlider(
+                label = stringResource(R.string.ui_bloom),
+                value = bloom,
+                onValueChange = onBloomChange,
+                valueRange = 0f..1f,
+                decimals = 2,
+            )
+            // The voyage is the dock's Autoplay, not a second switch here.
+            Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
+            CosmosToggleRow(stringResource(R.string.demo_geometry_animate), animating, onAnimatingChange)
+        },
+        scene = scene,
+    )
+}
+
+@Composable
+private fun CosmosToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
+    // Toggleable on the whole row, so tapping the label flips it and UiAutomator finds it.
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = value, onValueChange = onChange),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Switch(checked = value, onCheckedChange = null)
+    }
+}
 
 /**
  * Cosmos's control over the dock (#4601): one smoked-glass scene switch, Galaxy | Star | Gravity |
