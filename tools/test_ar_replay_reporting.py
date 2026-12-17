@@ -1,4 +1,4 @@
-"""Exercise the actual embedded Python used by the shell entry points, offline."""
+"""Check replay workflow wiring and exercise the shell scripts' embedded Python offline."""
 import copy
 import json
 import os
@@ -15,6 +15,18 @@ ROOT = Path(__file__).resolve().parents[1]
 def embedded_python(name):
     source = (ROOT / ".claude/scripts" / name).read_text()
     return re.search(r"python3[^\n]*<<'PY'\n(.*?)\nPY", source, re.S).group(1)
+
+
+class ReplayWorkflowTest(unittest.TestCase):
+    def test_scheduled_caller_selects_gpus_before_weekly_default(self):
+        workflows = ROOT / ".github/workflows"
+        ci = (workflows / "ci.yml").read_text()
+        replay = (workflows / "ar-emulator.yml").read_text()
+        self.assertIn("""gpus: '["guest"]'""", ci)
+        # A reusable workflow sees the nightly caller's event_name ('schedule') too.
+        matrix = next(line for line in replay.splitlines() if line.strip().startswith("gpu:"))
+        self.assertIn("fromJSON(inputs.gpus ||", matrix)
+        self.assertIn("""github.event_name == 'schedule' && '["swiftshader_indirect","guest"]'""", matrix)
 
 
 class ReplayReportingTest(unittest.TestCase):

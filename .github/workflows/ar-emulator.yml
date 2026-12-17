@@ -114,10 +114,12 @@ jobs:
         # ARCore cannot open, the same topology as the arm64 images (#2754).
         # API 33 replays too, but ar-depth-occlusion found no plane there in
         # two runs; API 30 passed every run.
-        # swiftshader_indirect: stable harness verdicts, no visible pixels.
-        # guest: the camera feed and the models render (visual proof), slower.
+        # A nightly call through ci.yml also has event_name 'schedule'. Honor
+        # its explicit guest selection: SwiftShader can advance AR Face frames
+        # without drawing the camera image (#5328). Only the standalone weekly
+        # schedule defaults to exercising both drivers.
         api: [30]
-        gpu: ${{ fromJSON(github.event_name == 'schedule' && '["swiftshader_indirect","guest"]' || inputs.gpus || '["guest"]') }}
+        gpu: ${{ fromJSON(inputs.gpus || github.event_name == 'schedule' && '["swiftshader_indirect","guest"]' || '["guest"]') }}
         plan: ${{ fromJSON(needs.build.outputs.shards) }}
     steps:
       - uses: actions/checkout@v7
