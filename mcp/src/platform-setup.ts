@@ -115,33 +115,42 @@ const ANDROID_AR = `## SceneView Android — AR Setup
 \`\`\`kotlin
 // build.gradle.kts (app module)
 dependencies {
-    implementation("io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}")
+    implementation("${SAMPLES["ar-model-viewer"].dependency}")
     // arsceneview includes sceneview transitively
 }
 \`\`\`
 
 ### 2. AndroidManifest.xml
 
-\`\`\`xml
-<uses-permission android:name="android.permission.CAMERA" />
-<uses-feature android:name="android.hardware.camera.ar" android:required="true" />
+The \`arsceneview\` manifest already declares \`android.permission.CAMERA\` and sets
+\`com.google.ar.core\` to \`optional\`. For an AR Optional app, add these under \`<manifest>\`:
 
-<application>
-    <!-- arsceneview declares "optional": overriding it needs xmlns:tools="http://schemas.android.com/tools" on <manifest> -->
-    <meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />
-</application>
+\`\`\`xml
+<uses-feature android:name="android.hardware.camera" android:required="false" />
+<uses-feature android:name="android.hardware.camera.ar" android:required="false" />
+\`\`\`
+
+Only for an AR Required app, set \`android.hardware.camera.ar\` to \`android:required="true"\`,
+declare \`xmlns:tools="http://schemas.android.com/tools"\` on \`<manifest>\` and override
+the metadata inside \`<application>\`:
+
+\`\`\`xml
+<meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />
 \`\`\`
 
 ### 3. Camera Permission at Runtime
 
-SceneView's default permission handler requests camera access when the AR scene starts in a ComponentActivity.
+SceneView's default handler requests camera access and checks ARCore installation in a
+\`ComponentActivity\`. Without one, handle both before showing the scene.
 
 ### 4. Place a Model Automatically
 
-Use \`AutoPlacementScene\` and \`AutoPlacementModel\` to place a loaded GLB at its authored size.
+\`arsceneview\` provides \`AutoPlacementScene\` and \`AutoPlacementModel\`. They place a loaded
+GLB at its authored size by default (assets over 10 m on their longest side initially fit into 1 m).
 With no usable surface after 600 ms of tracked search, the horizontal flow tries an estimated floor
-(\`state.estimatedFallbackMillis = null\` waits for a detected surface). \`state.recenter()\` queues
-a move in front of the camera. Use \`result.planeOrNull\` even for a settled placement.
+(\`state.estimatedFallbackMillis = null\` waits for a detected surface). \`state.recenter()\` returns
+true when it queues a move in front of the camera. Read \`result.planeOrNull\` on the placement
+result (\`placement.planeOrNull\` below). Even a settled placement can lack a plane.
 Enable \`state.showsContactShadow = true\` for a soft shadow under floor or tabletop models.
 
 \`\`\`kotlin

@@ -25,12 +25,23 @@ describe("generateScene", () => {
     expect(result.notes.join("\n")).toContain('get_sample("ar-model-viewer")');
   });
 
+  it.each(["a chair", "AR with a chair", "AR with two chairs"])(
+    "explains authored size when no fit is requested for %s",
+    (description) => {
+      const { code } = generateScene(description);
+      expect(code).toContain("// Use the model's authored size in meters.");
+      expect(code).not.toContain("scaleToUnits");
+    }
+  );
+
   it("fits AR models to an explicitly requested size", () => {
     const single = generateScene("AR scene with a chair, fit it into 0.3 m").code;
+    expect(single).not.toContain("authored size");
     expect(single).toContain(
       "AutoPlacementModel(placement, placementState, instance, scaleToUnits = 0.3f)"
     );
     const group = generateScene("AR scene with two chairs, scaleToUnits = 0.3f").code;
+    expect(group).not.toContain("authored size");
     expect(group.match(/scaleToUnits = 0\.3f/g)).toHaveLength(2);
   });
 

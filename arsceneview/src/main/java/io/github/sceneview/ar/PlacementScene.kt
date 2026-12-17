@@ -110,8 +110,8 @@ import java.io.File
  * @param instantPlacement      Enable the instant-placement fallback so taps land before a plane
  *                              has converged. Default `true` (Sceneform `ArFragment` parity).
  * @param showReticle           Show the center-screen reticle while tracking (default `true`).
- *                              It hides within 15 cm of a visible AnchorNode and returns when
- *                              aimed elsewhere. Custom content can be offset from its anchor.
+ *                              It hides within 15 cm of a tap anchor, then follows the visible
+ *                              AnchorNode once attached. Aiming elsewhere restores it.
  * @param reticleStyle          Reticle geometry — a [PlacementReticleStyle.RING] (the modern
  *                              consumer-AR default) or the legacy [PlacementReticleStyle.DISC].
  * @param reticleColor          Reticle tint. Defaults to [RETICLE_TINT], the achromatic
@@ -320,7 +320,8 @@ fun PlacementScene(
                         xPx = centreX,
                         yPx = centreY,
                         onHitResultChanged = { hit ->
-                            nearPlacement = placedCount > 0 && hit != null && hasAnchorNear(hit.hitPose)
+                            nearPlacement = placedCount > 0 && hit != null &&
+                                hasAnchorNear(hit.hitPose, controller)
                             reticlePhase = reticlePhaseFor(
                                 hasHit = hit != null,
                                 lockedOnPlane = isPlaneLockHit(hit),
@@ -471,6 +472,7 @@ internal fun reticleNearPlacement(target: Pose, anchor: Pose): Boolean {
  */
 class PlacementController internal constructor() {
     private val _anchors = mutableStateListOf<Anchor>()
+    internal val awaitingNode = mutableSetOf<Anchor>()
     internal val instantPlacements = mutableMapOf<Anchor, InstantPlacement>()
 
     /** The anchors created so far, in placement order. Compose-observable. */
@@ -480,6 +482,7 @@ class PlacementController internal constructor() {
     val count: Int get() = _anchors.size
 
     internal fun add(anchor: Anchor) {
+        awaitingNode += anchor
         _anchors += anchor
     }
 
@@ -508,6 +511,7 @@ class PlacementController internal constructor() {
     fun clear() {
         _anchors.forEach { runCatching { it.detach() } }
         _anchors.clear()
+        awaitingNode.clear()
         instantPlacements.values.forEach { runCatching { it.refinement.close() } }
         instantPlacements.clear()
     }

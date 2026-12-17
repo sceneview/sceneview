@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SYMBOLS } from "./generated/symbols.js";
 import {
   IOS_NODE_TYPE_COUNT,
   IOS_NODE_TYPES,
@@ -48,12 +49,37 @@ describe("getPlatformSetup", () => {
     expect(result).toContain("SceneView(");
   });
 
-  it("returns Android AR setup with manifest and permissions", () => {
+  it("keeps the merged manifest AR Optional unless the app requires AR", () => {
     const result = getPlatformSetup("android", "ar");
-    expect(result).toContain("arsceneview");
-    expect(result).toContain("CAMERA");
-    expect(result).toContain("com.google.ar.core");
-    expect(result).toContain("ARScene");
+    expect(result).toContain("already declares `android.permission.CAMERA`");
+    expect(result).toContain("`com.google.ar.core` to `optional`");
+    expect(result).toContain('android:name="android.hardware.camera" android:required="false"');
+    expect(result).toContain('android:name="android.hardware.camera.ar" android:required="false"');
+    expect(result).toContain('android:value="required" tools:replace="android:value"');
+    expect(result).toContain("ComponentActivity");
+  });
+
+  it("uses placement APIs exported by the advertised Android AR dependency", () => {
+    const result = getPlatformSetup("android", "ar");
+    expect(result).toContain(
+      `implementation("io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}")`
+    );
+    expect(result).not.toContain('implementation("io.github.sceneview:sceneview:');
+    for (const name of ["AutoPlacementScene", "AutoPlacementModel", "rememberAutoPlacementState"]) {
+      expect(result).toContain(`import io.github.sceneview.ar.${name}`);
+      expect(SYMBOLS.topLevel[name]).toContain("arsceneview");
+    }
+    for (const [type, members] of Object.entries({
+      AutoPlacementState: ["recenter", "estimatedFallbackMillis", "showsContactShadow"],
+      AutoPlacementResult: ["planeOrNull"],
+    })) {
+      const api = SYMBOLS.classes[`io.github.sceneview.ar.${type}`];
+      expect(api.module).toBe("arsceneview");
+      for (const member of members) {
+        expect(result).toContain(`.${member}`);
+        expect(api.members).toContain(member);
+      }
+    }
   });
 
   it("shares the automatic AR model placement sample", () => {

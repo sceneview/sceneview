@@ -444,6 +444,39 @@ class ARSessionDependenciesTest {
     }
 
     @Test
+    fun `reticle avoids a tap before its node attaches then follows the moved node only`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val controller = PlacementController()
+        val roots = mutableStateListOf<Node>()
+        val scope = ARSceneScope(
+            engine = engine,
+            modelLoader = allocateWithoutJni(io.github.sceneview.loaders.ModelLoader::class.java),
+            materialLoader = allocateWithoutJni(io.github.sceneview.loaders.MaterialLoader::class.java),
+            environmentLoader = allocateWithoutJni(io.github.sceneview.loaders.EnvironmentLoader::class.java),
+            _nodes = roots,
+        )
+        val tap = nativeObject(Anchor::class.java, session)
+        val near = Pose.makeTranslation(0.1f, 0f, 0f)
+        val away = Pose.makeTranslation(1f, 0f, 0f)
+        controller.add(tap)
+        assertTrue(scope.hasAnchorNear(near, controller))
+        assertFalse(scope.hasAnchorNear(away, controller))
+
+        val node = AnchorNode(engine, tap).also { nodes += it }
+        roots += node
+        assertTrue(scope.hasAnchorNear(near, controller))
+        node.anchor = nativeObject(Anchor::class.java, session).also { anchorPoses[it] = away }
+        assertFalse(scope.hasAnchorNear(near, controller))
+        assertTrue(scope.hasAnchorNear(away, controller))
+
+        controller.add(nativeObject(Anchor::class.java, session))
+        assertTrue(scope.hasAnchorNear(near, controller))
+        controller.clear()
+        assertFalse(scope.hasAnchorNear(near, controller))
+    }
+
+    @Test
     fun `an instant point that already has depth gets a world anchor immediately`() {
         arCore.resume(context, null)
         val session = arCore.session!!
