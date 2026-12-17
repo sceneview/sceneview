@@ -134,6 +134,37 @@ class PlacementChooserBoundaryTest {
     }
 
     @Test
+    fun modelNamesKeepWholeWordsAt130PercentText() = assertModelNamesReadable(fontScale = 1.3f)
+
+    @Test
+    fun modelNamesKeepWholeWordsAt200PercentText() = assertModelNamesReadable(fontScale = 2f)
+
+    /**
+     * #5802: at 130 % text the 112 dp tiles hyphenated and truncated "Chronograph Watch" to
+     * "Chrono- / graph Wat…" and left the "1" of "Air Jordan 1" alone on a second line.
+     */
+    private fun assertModelNamesReadable(fontScale: Float) {
+        renderChooser(fontScale = fontScale)
+        for (name in listOf("Air Jordan 1", "Chronograph Watch")) {
+            val model = BUNDLED_PLACEMENT_MODELS.single { it.displayName == name }
+            composeRule.onNodeWithTag(PlacementChooserTestTags.CATALOGUE).performScrollToKey(model.id)
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule.onNodeWithText(name, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            val lines = (0 until layout.lineCount).map { name.substring(layout.getLineStart(it), layout.getLineEnd(it)) }
+            val where = "\"$name\" at ${fontScale}x laid out as $lines"
+            assertTrue(where, layout.lineCount in 1..2)
+            assertFalse(where, layout.isLineEllipsized(layout.lineCount - 1))
+            // A line may only end on a space: no hyphenated or cut word.
+            for (line in 0 until layout.lineCount - 1) {
+                assertTrue(where, name[layout.getLineEnd(line) - 1].isWhitespace())
+            }
+            if (name == "Air Jordan 1") assertEquals(where, 1, layout.lineCount)
+        }
+    }
+
+    @Test
     @Config(qualifiers = "fr-rFR-w360dp-h640dp-xhdpi")
     fun compactFrenchChooserKeepsLargeTextAndTouchTargetsAboveTheNavigationBar() {
         val plant = BUNDLED_PLACEMENT_MODELS.single { it.displayName == "Diffuse Transmission Plant" }
