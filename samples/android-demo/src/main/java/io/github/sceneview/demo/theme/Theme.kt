@@ -226,11 +226,6 @@ private val AtelierDarkColors = darkColorScheme(
     scrim = Color.Black,
 )
 
-internal fun demoColorScheme(darkTheme: Boolean) = when {
-    darkTheme -> if (USE_ATELIER) AtelierDarkColors else LegacyDarkColors
-    else -> if (USE_ATELIER) AtelierLightColors else LegacyLightColors
-}
-
 @Composable
 fun SceneViewDemoTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -242,7 +237,8 @@ fun SceneViewDemoTheme(
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
-        else -> demoColorScheme(darkTheme)
+        darkTheme -> if (USE_ATELIER) AtelierDarkColors else LegacyDarkColors
+        else -> if (USE_ATELIER) AtelierLightColors else LegacyLightColors
     }
 
     CompositionLocalProvider(

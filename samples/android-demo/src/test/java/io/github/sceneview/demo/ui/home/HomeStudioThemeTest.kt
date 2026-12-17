@@ -1,17 +1,10 @@
 package io.github.sceneview.demo.ui.home
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
-import io.github.sceneview.demo.theme.demoColorScheme
 import io.github.sceneview.demo.theme.demoDarkTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,7 +28,6 @@ class HomeStudioThemeTest {
         theme.onFrame(dark = false)
         for (dark in listOf(true, false)) {
             theme.onRequest(dark)
-            assertEquals(!dark, theme.fadeTargetDark)
             // The previous HDR can still produce frames while the new one loads.
             assertEquals(!dark, theme.chrome(dark))
             val loading = theme.studioDark(dark, lightingReady = false)
@@ -51,10 +43,8 @@ class HomeStudioThemeTest {
             assertEquals(dark, ready)
             // The first frame is still queued behind the buffer on screen.
             assertTrue(theme.onFrame(ready))
-            assertEquals(dark, theme.fadeTargetDark)
             assertEquals(!dark, theme.chrome(dark))
             theme.onTextureUpdated()
-            assertEquals(dark, theme.fadeTargetDark)
             assertEquals(dark, theme.chrome(dark))
             assertNull(theme.pendingSwitch)
             assertNull(theme.bufferDark)
@@ -105,14 +95,12 @@ class HomeStudioThemeTest {
         repeat(2) { theme.onFrame(dark = true) }
         val cancelled = requireNotNull(theme.pendingSwitch)
         theme.onRequest(dark = false)
-        assertEquals(false, theme.fadeTargetDark)
         assertNull(theme.pendingSwitch)
         theme.onTextureUpdated()
         assertFalse(theme.chrome(requestedDark = false))
         theme.onFrame(dark = true)
         theme.onTextureUpdated()
         theme.onSwitchTimeout(cancelled)
-        assertEquals(false, theme.fadeTargetDark)
         assertFalse(theme.chrome(requestedDark = false))
 
         // Request dark again before the studio gets a chance to submit light.
@@ -133,7 +121,6 @@ class HomeStudioThemeTest {
         assertNull(theme.pendingSwitch)
         theme.onTextureUpdated()
         theme.onSwitchTimeout(cancelled)
-        assertEquals(false, theme.fadeTargetDark)
         assertFalse(theme.chrome(requestedDark = false))
         assertNull(theme.bufferDark)
     }
@@ -193,130 +180,8 @@ class HomeStudioThemeTest {
         assertEquals(true, theme.chromeDark(requestedDark = false, liveHome = true))
         assertEquals(false, theme.chromeDark(requestedDark = false, liveHome = false))
         theme.clear()
-        assertNull(theme.fadeTargetDark)
         assertEquals(false, theme.chromeDark(requestedDark = false, liveHome = true))
         assertNull(theme.pendingSwitch)
-    }
-
-    private fun advanceAfterFrame(millis: Long, update: () -> Unit) {
-        rule.runOnUiThread {
-            update()
-            Snapshot.sendApplyNotifications()
-        }
-        rule.mainClock.advanceTimeBy(millis)
-        rule.waitForIdle()
-    }
-
-    @Test fun chromeColorsMoveBeforeTextureReleaseAndKeepMovingThroughIt() {
-        val theme = HomeStudioTheme().apply { onFrame(dark = false) }
-        val light = demoColorScheme(false)
-        val dark = demoColorScheme(true)
-        var background = Color.Unspecified
-        var content = Color.Unspecified
-        var released = false
-        rule.mainClock.autoAdvance = false
-        rule.setContent {
-            SceneViewDemoTheme(darkTheme = true) {
-                HomeChromeTheme(theme, liveHome = true) {
-                    val surface = homeChromeColor { it.surfaceContainer }
-                    val label = homeChromeContentColor(surface) { it.onSurface }
-                    val shown = MaterialTheme.demoDarkTheme
-                    SideEffect {
-                        background = surface
-                        content = label
-                        released = shown
-                    }
-                }
-            }
-        }
-        advanceAfterFrame(200) { theme.onFrame(dark = false) }
-        assertEquals(light.surfaceContainer, background)
-        assertEquals(light.onSurface, content)
-
-        advanceAfterFrame(64) { theme.onFrame(dark = true) }
-        assertFalse(released)
-        assertTrue(background != light.surfaceContainer && background != dark.surfaceContainer)
-        assertEquals(light.onSurface, content)
-
-        advanceAfterFrame(48) { theme.onTextureUpdated() }
-        assertTrue(released)
-        assertEquals(dark.onSurface, content)
-        assertTrue(background != dark.surfaceContainer)
-        advanceAfterFrame(112) { theme.onFrame(dark = true) }
-        assertEquals(dark.surfaceContainer, background)
-        assertEquals(dark.onSurface, content)
-    }
-
-    @Test fun tabAndDockContentKeepContrastThroughTheFade() {
-        val fades = listOf(0.25f, 0.5f, 0.75f).map { mutableStateOf(it) }
-        rule.setContent {
-            for (fade in fades) {
-                CompositionLocalProvider(LocalHomeChromeFade provides fade) {
-                    val surface = homeChromeColor { it.surfaceContainer }
-                    val label = homeChromeContentColor(surface) { it.onSurfaceVariant }
-                    val indicator = homeChromeColor { it.secondaryContainer }
-                    val icon = homeChromeContentColor(indicator) { it.onSecondaryContainer }
-                    val accent = dockColor { it.accent }
-                    val action = dockAccentContentColor(accent)
-                    val tool = dockContentChrome().onGlass
-                    val glass = dockGlass(fade.value)
-                    SideEffect {
-                        fun checkContrast(name: String, foreground: Color, background: Color) {
-                            val a = foreground.luminance() + 0.05f
-                            val b = background.luminance() + 0.05f
-                            val ratio = maxOf(a, b) / minOf(a, b)
-                            assertTrue("$name at ${fade.value}: $ratio", ratio >= 3f)
-                        }
-                        checkContrast("Unselected tab", label, surface)
-                        checkContrast("Selected icon", icon, indicator)
-                        checkContrast("Dock action", action, accent)
-                        checkContrast("Dock tool over white", tool, glass.compositeOver(Color.White))
-                        checkContrast("Dock tool over black", tool, glass.compositeOver(Color.Black))
-                    }
-                }
-            }
-        }
-        rule.waitForIdle()
-    }
-
-    @Test fun motionOffSnapsAtReleaseAndLeavingLiveHomeSnapsToTheRequest() {
-        val theme = HomeStudioTheme().apply { onFrame(dark = false) }
-        val motion = mutableStateOf(false)
-        val live = mutableStateOf(true)
-        val requested = mutableStateOf(true)
-        var color = Color.Unspecified
-        var hasFade = true
-        rule.mainClock.autoAdvance = false
-        rule.setContent {
-            CompositionLocalProvider(LocalMotionEnabled provides motion.value) {
-                SceneViewDemoTheme(darkTheme = requested.value) {
-                    HomeChromeTheme(theme, liveHome = live.value) {
-                        val surface = homeChromeColor { it.surfaceContainer }
-                        val fade = LocalHomeChromeFade.current
-                        SideEffect {
-                            color = surface
-                            hasFade = fade != null
-                        }
-                    }
-                }
-            }
-        }
-        advanceAfterFrame(80) { theme.onFrame(dark = true) }
-        assertFalse(hasFade)
-        assertEquals(demoColorScheme(false).surfaceContainer, color)
-        advanceAfterFrame(16) { theme.onTextureUpdated() }
-        assertFalse(hasFade)
-        assertEquals(demoColorScheme(true).surfaceContainer, color)
-
-        advanceAfterFrame(16) {
-            motion.value = true
-            requested.value = false
-        }
-        advanceAfterFrame(80) { theme.onFrame(dark = false) }
-        assertTrue(hasFade)
-        advanceAfterFrame(16) { live.value = false }
-        assertFalse(hasFade)
-        assertEquals(demoColorScheme(false).surfaceContainer, color)
     }
 
     @Test fun homeChromeThemeTimesOutAStalledSwitch() {
