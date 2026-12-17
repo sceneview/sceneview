@@ -277,14 +277,14 @@ jobs:
 
       # Work on the live archive under the shared deploy lock. One commit
       # adds the tag and removes expired snapshots only in api/sceneview (#5587).
-      - name: Check out published Dokka versions
+      # Fetch all blobs together so sizing the commit won't lazy-fetch each missing file.
+      - name: Check out the published site
         if: startsWith(github.ref, 'refs/tags/v')
         uses: actions/checkout@v7
         with:
           repository: sceneview/sceneview.github.io
           ref: main
           path: pages
-          sparse-checkout: api/sceneview
           ssh-key: ${{ secrets.PAGES_DEPLOY_KEY }}
 
       - name: Deploy Dokka to sceneview.dev
@@ -301,6 +301,14 @@ jobs:
           fi
           git -c user.name='github-actions[bot]' -c user.email='github-actions[bot]@users.noreply.github.com' \
             commit -m "deploy: API docs for $GITHUB_REF_NAME"
+
+          # Count every published path in the candidate commit, including duplicate blobs.
+          bytes=$(git ls-tree -rl HEAD | awk '{sum += $4} END {printf "%.0f", sum}')
+          echo "Assembled site size: $bytes bytes"
+          if [ "$bytes" -gt 1000000000 ]; then
+            echo "::error::Assembled site exceeds the GitHub Pages limit of 1 GB."
+            exit 1
+          fi
           git push origin HEAD:main
 
   # The Dokka push above starts a legacy Pages build by itself; the blind

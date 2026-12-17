@@ -1,7 +1,10 @@
 """Exercise release-time Dokka retention on a temporary Pages tree."""
 
+import os
 from pathlib import Path
+import subprocess
 import tempfile
+import textwrap
 import unittest
 
 from prune_dokka import publish
@@ -76,6 +79,36 @@ class DokkaArchiveTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             publish(self.site, "4.80.0", *self.modules)
         self.assert_archive("4.80.0")
+
+    def test_release_checks_full_commit_before_push(self):
+        # Exercise the actual staging and size check without pushing.
+        workflow = Path(__file__).resolve().parents[1] / ".github/workflows/release.yml"
+        step = workflow.read_text().split("Deploy Dokka to sceneview.dev", 1)[1]
+        script, _ = step.split("cd pages", 1)[1].split("git push origin HEAD:main", 1)
+        script = textwrap.dedent(script).replace("1000000000", "100")
+        env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GITHUB_REF_NAME="v4.80.0")
+
+        def git(*args):
+            subprocess.run(["git", *args], cwd=self.site, env=env, check=True)
+
+        asset = self.site / "assets/model.glb"
+        asset.parent.mkdir(parents=True)
+        asset.write_bytes(b"x" * 33)
+        git("init", "-q")
+        git("add", "assets")
+        git("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-qm", "site")
+        git("sparse-checkout", "set", "api/sceneview")
+        self.assertFalse(asset.exists())
+
+        # 33 bytes outside the checkout + 34 bytes each for the tag and latest.
+        self.release("4.80.0")
+        result = subprocess.run(
+            ["bash", "-eo", "pipefail", "-c", script], cwd=self.site, env=env,
+            capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("101 bytes", result.stdout)
+        self.assertIn("::error::", result.stdout)
 
 
 if __name__ == "__main__":
