@@ -238,7 +238,7 @@
     const demoId = ALLOWED_DEMOS.has(demoParam) ? demoParam : null;
     // Mirrors DeepLinkRouter: tab 3 (also "03"), "variants" or "material-variants".
     const legacyTab = (params.get('tab') || '').trim().toLowerCase();
-    const legacyVariantsTab = (/^\d+$/.test(legacyTab) && Number(legacyTab) === 3) ||
+    const legacyVariantsTab = (/^[+-]?\d+$/.test(legacyTab) && Number(legacyTab) === 3) ||
       legacyTab === 'variants' || legacyTab === 'material-variants';
     if (demoId && DEMO_ILLUSTRATIONS[demoId] && !params.get('url') && !params.get('model')) {
       const pic = document.getElementById('demo-illustration');
@@ -332,7 +332,7 @@
       return APP_SCHEME + encodeURIComponent(id) +
         (id === 'spatial-answer' && answerParam !== null ? '?answer=' + encodeURIComponent(answerParam) : '') +
         // The app's router sends a retired Materials link with its Variants tab to Product page (#5764).
-        (id === 'materials' && legacyVariantsTab ? '?tab=' + encodeURIComponent(params.get('tab').trim()) : '');
+        (id === 'materials' && legacyVariantsTab ? '?tab=' + encodeURIComponent(legacyTab) : '');
     }
 
     function prepareAppButtons(id, android) {
