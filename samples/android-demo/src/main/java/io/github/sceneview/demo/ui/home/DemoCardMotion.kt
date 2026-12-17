@@ -1,15 +1,12 @@
 package io.github.sceneview.demo.ui.home
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -108,10 +105,10 @@ internal fun rememberLifecycleResumed(): Boolean {
  * Applies the card's 100% Compose GPU motion when [active] is true and [demoId] is one of the
  * three curated animated cards.
  *
- * Uses Compose's [rememberInfiniteTransition] (honouring Compose's test-clock policy so UI tests
- * go idle cleanly) and only runs while [active] and motion are enabled. The animated phase is read
- * exclusively inside the draw / layer phase so running animations trigger zero recompositions per
- * frame and zero frame work while paused or scrolling.
+ * Drives its phase with [withInfiniteAnimationFrameNanos] (honouring Compose's test-clock policy so
+ * UI tests go idle cleanly), keeps that phase across pauses, and only runs while [active] and
+ * motion are enabled. The animated phase is read exclusively inside the draw / layer phase, so
+ * running animations trigger zero recompositions per frame and no frame work while paused.
  */
 @Composable
 internal fun Modifier.demoCardMotion(
@@ -124,20 +121,26 @@ internal fun Modifier.demoCardMotion(
         !DemoSettings.qaMode
     if (!motionAllowed) return this
 
-    val phaseState: State<Float>? = if (active) {
-        val transition = rememberInfiniteTransition(label = "demo-card-motion-$demoId")
-        transition.animateFloat(
-            initialValue = 0f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = kind.periodMillis, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "demo-card-phase-$demoId",
-        )
-    } else {
-        null
+    // The phase survives a pause: scrolling or leaving the screen freezes the card where it is,
+    // and the loop resumes from that phase instead of snapping back to zero.
+    val phase = remember(demoId) { mutableFloatStateOf(0f) }
+    if (active) {
+        LaunchedEffect(demoId) {
+            var last = Long.MIN_VALUE
+            while (true) {
+                // Infinite-animation frames honour Compose's InfiniteAnimationPolicy, so UI tests
+                // still go idle while a curated card is on screen.
+                withInfiniteAnimationFrameNanos { now ->
+                    if (last != Long.MIN_VALUE) {
+                        val delta = (now - last) / 1_000_000f / kind.periodMillis
+                        phase.floatValue = (phase.floatValue + delta) % 1f
+                    }
+                    last = now
+                }
+            }
+        }
     }
+    val phaseState: State<Float> = phase
 
     return when (kind) {
         DemoCardMotionKind.CosmosOrbitalDrift -> this
