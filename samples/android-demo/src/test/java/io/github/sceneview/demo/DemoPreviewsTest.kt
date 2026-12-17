@@ -157,6 +157,41 @@ class DemoPreviewsTest {
     }
 
     @Test
+    fun `a theme change keeps the visible rail picture until its replacement is decoded`() {
+        val light = requireNotNull(DemoPreviews.resourceFor("cosmos", dark = false))
+        val dark = requireNotNull(DemoPreviews.resourceFor("cosmos", dark = true))
+        val initial = runBlocking { DemoPreviews.bitmap(resources, light) }
+        val gate = CountDownLatch(1)
+        decodeGate = gate
+        var useDark by mutableStateOf(false)
+        val observed = CopyOnWriteArrayList<Painter>()
+        composeRule.setContent {
+            CompositionLocalProvider(LocalContext provides previewContext) {
+                SceneViewDemoTheme(darkTheme = useDark) {
+                    val painter = requireNotNull(previewPainterFor("cosmos", useDark))
+                    SideEffect { observed += painter }
+                }
+            }
+        }
+        val expected = pixels(BitmapPainter(initial))
+        assertEquals(expected, pixels(observed.first()))
+        // The card itself must keep the picture even if the LRU has evicted it.
+        DemoPreviews.trimMemory()
+        composeRule.runOnIdle { useDark = true }
+        composeRule.waitForIdle()
+        assertNull(DemoPreviews.cachedBitmap(dark))
+        assertEquals(expected, pixels(observed.last()))
+
+        val beforeDecode = observed.size
+        gate.countDown()
+        composeRule.waitUntil(timeoutMillis = TIMEOUT_MS) {
+            DemoPreviews.cachedBitmap(dark) != null && observed.size > beforeDecode
+        }
+        val replacement = requireNotNull(DemoPreviews.cachedBitmap(dark))
+        assertEquals(pixels(BitmapPainter(replacement)), pixels(observed.last()))
+    }
+
+    @Test
     fun `a shared model poster is reused across themes`() {
         val res = requireNotNull(DemoPreviews.resourceFor("ar-plane-node"))
         runBlocking { DemoPreviews.bitmap(resources, res) }

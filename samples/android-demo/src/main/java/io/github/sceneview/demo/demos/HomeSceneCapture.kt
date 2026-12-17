@@ -39,9 +39,8 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
     private var captureListener: TextureView.SurfaceTextureListener? = null
 
     /**
-     * Called for every accepted frame, inside Compose's frame callback, so the chrome can switch
-     * in the same Choreographer frame. Returns true if the theme switch needs another frame
-     * before the scene can idle.
+     * Records the palette of each accepted frame. Returns true while the poster still needs
+     * more submissions before the scene can idle.
      */
     fun onFrame(dark: Boolean): Boolean {
         // Resolve once the AndroidView has been attached, after its first presented frame.

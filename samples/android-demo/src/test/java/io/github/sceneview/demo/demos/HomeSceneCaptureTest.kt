@@ -108,7 +108,7 @@ class HomeSceneCaptureTest {
         }
     }
 
-    @Test fun `a queued light buffer cannot consume the dark poster request, and the chrome does not wait for it`() {
+    @Test fun `first update after a dark submission releases the chrome before the poster read`() {
         val state = HomeModelViewerState()
         val texture = HomeTexture(ApplicationProvider.getApplicationContext()).apply { layout(0, 0, 64, 96) }
         val capture = HomeSceneCapture(state, texture).apply {
@@ -124,19 +124,17 @@ class HomeSceneCaptureTest {
             capture.key = state.posterKey(true)
             listener.onSurfaceTextureUpdated(surface) // A light frame queued before the switch.
             assertSame(lightFrame, state.lastFrame)
-            capture.onFrame(dark = true)
-            listener.onSurfaceTextureUpdated(surface) // Still light, despite the dark submission.
             assertFalse(state.studioTheme.chromeDark(requestedDark = true, liveHome = true))
+            assertTrue(capture.onFrame(dark = true))
+            assertFalse(state.studioTheme.chromeDark(requestedDark = true, liveHome = true))
+            listener.onSurfaceTextureUpdated(surface)
+            assertTrue(state.studioTheme.chromeDark(requestedDark = true, liveHome = true))
             assertSame(lightFrame, state.lastFrame)
             assertEquals(1, texture.reads)
 
-            // The second dark frame releases the chrome: no texture update, no poster read-back.
-            capture.onFrame(dark = true)
-            assertTrue(state.studioTheme.chromeDark(requestedDark = true, liveHome = true))
-            assertEquals(1, texture.reads)
-
-            // TextureView can skip buffers. A pause before the next update still sees light.
-            capture.onFrame(dark = true)
+            // TextureView can skip buffers. A pause before the next update cannot label them.
+            assertTrue(capture.onFrame(dark = true))
+            assertFalse(capture.onFrame(dark = true))
             assertFalse(capture.capture())
             assertSame(lightFrame, state.lastFrame)
             texture.fill = Color.BLACK

@@ -142,6 +142,7 @@ object DemoPreviews {
  * Cached pictures are available in the first composition, including on Back.
  *
  * [dark] selects a real light/dark capture of the same subject when one exists.
+ * Keep the current picture visible while its other theme variant decodes.
  * Cutouts are fitted whole with a margin and leave the card background visible.
  */
 @Composable
@@ -151,25 +152,27 @@ fun DemoEntry.previewPainter(dark: Boolean = isSystemInDarkTheme()): Painter? =
 @Composable
 fun previewPainterFor(id: String, dark: Boolean = isSystemInDarkTheme()): Painter? =
     DemoPreviews.resourceFor(id, dark)?.let { res ->
-        previewPainterForResource(res, cutout = DemoPreviews.isCutout(id))
+        key(id) { previewPainterForResource(res, cutout = DemoPreviews.isCutout(id)) }
     }
 
 @Composable
 internal fun previewPainterForResource(@DrawableRes res: Int, cutout: Boolean = false): Painter {
     val resources = LocalContext.current.resources
-    return key(res, resources, cutout) {
-        val bitmap by produceState<ImageBitmap?>(initialValue = DemoPreviews.cachedBitmap(res)) {
-            if (value == null) value = DemoPreviews.bitmap(resources, res)
-        }
-        val alpha = animateFloatAsState(
-            targetValue = if (bitmap == null) 0f else 1f,
-            animationSpec = SceneViewTokens.Motion.fade(),
-            label = "previewFade",
-        )
-        val placeholder = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
-        remember(bitmap, placeholder, cutout) {
-            PreviewPainter(bitmap?.let { BitmapPainter(it) }, placeholder, alpha, cutout)
-        }
+    // The caller keys the painter by demo ID. A theme change restarts only the producer,
+    // keeping the previous bitmap and its opacity until the replacement is ready.
+    val cached = remember(res, resources) { DemoPreviews.cachedBitmap(res) }
+    val loaded by produceState(initialValue = cached, key1 = res, key2 = resources) {
+        value = cached ?: DemoPreviews.bitmap(resources, res)
+    }
+    val bitmap = cached ?: loaded
+    val alpha = animateFloatAsState(
+        targetValue = if (bitmap == null) 0f else 1f,
+        animationSpec = SceneViewTokens.Motion.fade(),
+        label = "previewFade",
+    )
+    val placeholder = MaterialTheme.colorScheme.surfaceContainer
+    return remember(bitmap, placeholder, cutout) {
+        PreviewPainter(bitmap?.let { BitmapPainter(it) }, placeholder, alpha, cutout)
     }
 }
 
