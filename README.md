@@ -36,6 +36,10 @@ This repository was `SceneView/sceneview-android`. Old links redirect here.
 
 **Android build requirements**
 
+Building SceneView or its demos **from source** requires **JDK 21 or newer** to run Gradle.
+Set `JAVA_HOME` in your shell or select JDK 21 as the Gradle JDK in Android Studio.
+See the [development setup](CONTRIBUTING.md#development-environment-setup).
+
 The current release needs compileSdk 37, AGP 9.4+, Kotlin 2.3+ and JVM target 21.
 For older projects, choose the row that matches your toolchain. CI checks the supported
 combinations in `consumer-floor.yml`.
