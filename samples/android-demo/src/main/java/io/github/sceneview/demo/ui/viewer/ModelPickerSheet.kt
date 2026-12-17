@@ -7,12 +7,16 @@ package io.github.sceneview.demo.ui.viewer
 
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,10 +31,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ViewInAr
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -180,12 +187,13 @@ fun ModelPickerSheet(
     val scope = rememberCoroutineScope()
     val selectModel: (BundledViewerModel) -> Unit = { model ->
         onSelect(model)
-        scope.launch {
+        val clock = checkNotNull(scope.coroutineContext[MonotonicFrameClock])
+        scope.launch(PickerExitClock(clock)) {
             sheetState.hide()
             if (!sheetState.isVisible) onDismiss()
         }
     }
-    ViewerModalBottomSheet(
+    ModelPickerModal(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
     ) {
@@ -238,6 +246,41 @@ fun ModelPickerSheet(
             Spacer(Modifier.navigationBarsPadding().height(SceneViewTokens.Space.md))
         }
     }
+}
+
+// Material 3 uses fastEffectsSpec for hide(), even for a full window of travel. Its
+// expressive spring covers 90% in about 64 ms. Give Models a longer slide while
+// Material still owns the offset and dismissal target observed by Home.
+@Composable
+private fun ModelPickerModal(
+    onDismissRequest: () -> Unit,
+    sheetState: SheetState,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val inherited = MaterialTheme.motionScheme
+    val motion = remember(inherited) {
+        object : MotionScheme by inherited {
+            override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> =
+                tween(SceneViewTokens.Duration.shortMillis, easing = FastOutLinearInEasing)
+        }
+    }
+    MaterialTheme(motionScheme = motion) {
+        ViewerModalBottomSheet(onDismissRequest, sheetState, content = content)
+    }
+}
+
+// As with the viewer's opening move, an upload can take several vsyncs. Limit the
+// time spent per delivered frame for this hide only, preserving Compose's duration scale.
+private class PickerExitClock(private val parent: MonotonicFrameClock) : MonotonicFrameClock {
+    private var previous: Long? = null
+    private var elapsed = 0L
+
+    override suspend fun <R> withFrameNanos(onFrame: (Long) -> R): R =
+        parent.withFrameNanos { now ->
+            previous?.let { elapsed += (now - it).coerceAtMost(32_000_000L) }
+            previous = now
+            onFrame(elapsed)
+        }
 }
 
 private val BundledViewerModel.snapshotPath: String?
