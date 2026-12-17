@@ -373,5 +373,5 @@ private fun EmptySearchState(query: String, onClear: () -> Unit) {
 }
 
 const val HERO_DEMO_ID = "model-viewer"
-internal val FEATURED_IDS = listOf("ar-rerun", "cosmos", "ar-placement", "model-viewer", "materials")
+internal val FEATURED_IDS = listOf("ar-rerun", "cosmos", "ar-placement", "model-viewer", "product-page")
 internal val LEGACY_FEATURED_DEMO_IDS = listOf(HERO_DEMO_ID, "cosmos", "splat-preview", "rolling-balls")

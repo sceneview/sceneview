@@ -191,19 +191,6 @@ class DemoRenderingScreenshotTest {
     // lab's #3554 guard — the reflection probe's HDR built only once the probe is on —
     // moved with the probe into `LightingDemo`.
 
-    @Test
-    fun materialsDemo_default_state() {
-        // #3495 rebuilt the demo as a procedural material studio. The default landing tab
-        // is the nine-sphere Gallery; Inspect / Occlusion are reachable via segmented-button
-        // taps but covered only via DemoInteractionTest (a dedicated capture would need a
-        // tab-aware deep-link parameter — follow-up). Nothing is streamed any more, but the
-        // HDR IBL prefilter still has cold/warm cache variance and nine mirrored spheres
-        // magnify it, so the tolerance stays generous; the test still catches "nothing
-        // rendered at all".
-        captureAndCompare(demoSlug = "materials", goldenName = "materials_default", settleSeconds = 14,
-            pixelDiffTolerancePercent = 15.0f, maxChannelDiff = 24)
-    }
-
     // #2239 Batch 1 — `billboard` consolidated into `two-d-in-three-d`; since #4624 its media
     // wall shares the rocket's scene, so `twoDInThreeDDemo_default_state` above covers it.
 
@@ -226,11 +213,6 @@ class DemoRenderingScreenshotTest {
     // `post-processing` consolidated into `lighting-lab`, itself folded into `lighting` by
     // #4603 (covered by `lightingDemo_default_state` above). Their options are switches in
     // the Lighting sheet, driven by `DemoInteractionTest.lighting_reflectionsAndFrame`.
-
-    // #2239 Batch 4 — `texture-streaming` and `occlusion-material` consolidated into
-    // `materials` (covered by `materialsDemo_default_state` above). The Inspect /
-    // Occlusion sub-modes are reachable via segmented-button taps; dedicated sub-mode
-    // captures would need a tab-aware deep-link parameter (follow-up).
 
     @Test
     fun cameraAndGesturesDemo_default_state() {
@@ -729,8 +711,6 @@ class DemoRenderingScreenshotTest {
             // Re-baselined after the #3425 rebuild (tube-extruded splines with sphere
             // control points, replacing the 1-px `LINES` scene the old golden pictured).
             "linespaths_default",
-            // Re-baselined after the #3495 rebuild (nine-sphere procedural material wall).
-            "materials_default",
             "modelviewer_default",
             "pickingcollision_default",
             "secondarycamera_default",

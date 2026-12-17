@@ -629,9 +629,9 @@ private fun SingleModelSection(
     val viewerEnvironments = remember(requestedDark) { listOf(
         ViewerEnvironment(DemoSubjects.modelViewer.environmentPath(requestedDark), R.string.ui_showroom),
         ViewerEnvironment("environments/chinese_garden_2k.hdr", R.string.ui_chinese_garden),
-        ViewerEnvironment("environments/sky_on_fire_2k.hdr", R.string.demo_materials_env_sunset),
-        ViewerEnvironment("environments/studio_warm_2k.hdr", R.string.demo_materials_env_studio),
-        ViewerEnvironment("environments/studio_2k.hdr", R.string.demo_materials_env_interior),
+        ViewerEnvironment("environments/sky_on_fire_2k.hdr", R.string.demo_environment_sunset),
+        ViewerEnvironment("environments/studio_warm_2k.hdr", R.string.demo_environment_studio),
+        ViewerEnvironment("environments/studio_2k.hdr", R.string.demo_environment_interior),
         ViewerEnvironment("environments/outdoor_cloudy_2k.hdr", R.string.ui_outdoor_cloudy),
         ViewerEnvironment("environments/night_sky_2k.hdr", R.string.ui_night_sky),
         ViewerEnvironment("environments/rooftop_night_2k.hdr", R.string.ui_rooftop_night),
