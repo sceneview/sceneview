@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -21,7 +22,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -67,6 +70,7 @@ fun DemoListRow(
     modifier: Modifier = Modifier,
     style: HomeRowStyle = HomeRowStyle.Fused,
     testTag: String = HomeTestTags.row(demo.id),
+    motionActive: Boolean = false,
 ) {
     val dark = isSystemInDarkTheme()
     val res = DemoPreviews.resourceFor(demo.id, dark)
@@ -75,7 +79,7 @@ fun DemoListRow(
     val alignment = FEATURED_MEDIA_ALIGNMENT[demo.id] ?: Alignment.Center
     val painter = if (cutout) previewPainterFor(demo.id, dark) else res?.let { painterResource(it) }
     val media: (@Composable (Modifier) -> Unit)? = if (painter != null) {
-        { mediaModifier -> RowPicture(painter, alignment, mediaModifier) }
+        { mediaModifier -> RowPicture(painter, alignment, mediaModifier, demoId = demo.id, motionActive = motionActive) }
     } else null
     val badges: @Composable RowScope.() -> Unit = {
         if (demo.status != DemoStatus.Working) StatusChip(status = demo.status)
@@ -275,14 +279,30 @@ private fun RowPicture(
     alignment: Alignment,
     modifier: Modifier,
     contentScale: ContentScale = ContentScale.Crop,
+    demoId: String = "",
+    motionActive: Boolean = false,
 ) {
-    Image(
-        painter = painter,
-        contentDescription = null,
-        contentScale = contentScale,
-        alignment = alignment,
-        modifier = modifier.testTag("demo-media"),
-    )
+    if (demoId in ANIMATED_CARD_MOTIONS) {
+        Box(modifier = modifier.clipToBounds().testTag("demo-media")) {
+            Image(
+                painter = painter,
+                contentDescription = null,
+                contentScale = contentScale,
+                alignment = alignment,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .demoCardMotion(demoId = demoId, active = motionActive),
+            )
+        }
+    } else {
+        Image(
+            painter = painter,
+            contentDescription = null,
+            contentScale = contentScale,
+            alignment = alignment,
+            modifier = modifier.testTag("demo-media"),
+        )
+    }
 }
 
 private enum class DissolveEdge { End, Bottom }
@@ -355,4 +375,6 @@ internal fun homeListColumns(widthDp: Int): Int {
  */
 internal val FEATURED_MEDIA_ALIGNMENT: Map<String, Alignment> = mapOf(
     "ar-rerun" to Alignment.CenterStart,
+    // Keep the portrait's eyes and sculpted translucent emerald AR mask centered in both 5:4 and 2:1 banner crops.
+    "ar-face" to BiasAlignment(0f, -0.22f),
 )

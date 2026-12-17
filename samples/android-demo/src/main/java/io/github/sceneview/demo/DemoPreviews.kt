@@ -72,7 +72,7 @@ object DemoPreviews {
         "contact-shadow-preview" to Preview.Image(R.drawable.preview_contact_shadow_preview_light, R.drawable.preview_contact_shadow_preview_dark),
         "meshy-voyage" to Preview.Image(R.drawable.preview_meshy_voyage),
         "cosmos" to Preview.Image(R.drawable.preview_cosmos_light, R.drawable.preview_cosmos_dark),
-        "custom-geometry" to Preview.Image(R.drawable.demo_image_custom_geometry, cutout = true),
+        "custom-geometry" to Preview.Image(R.drawable.preview_custom_geometry_light, R.drawable.preview_custom_geometry_dark),
         "debug-overlay" to Preview.Image(R.drawable.preview_debug_overlay_light, R.drawable.preview_debug_overlay_dark),
         "finger-drawing" to Preview.Image(R.drawable.preview_finger_drawing_light, R.drawable.preview_finger_drawing_dark),
         "geometry" to Preview.Image(R.drawable.preview_geometry_light, R.drawable.preview_geometry_dark),
@@ -83,7 +83,7 @@ object DemoPreviews {
         "model-thumbnails" to Preview.Image(R.drawable.preview_model_thumbnails_light, R.drawable.preview_model_thumbnails_dark),
         "model-viewer" to Preview.Image(R.drawable.preview_model_viewer_light, R.drawable.preview_model_viewer_dark),
         "picking-collision" to Preview.Image(R.drawable.preview_picking_collision_light, R.drawable.preview_picking_collision_dark),
-        "point-and-ask" to Preview.Missing("Capture a real camera question and its supported on-device answer."),
+        "point-and-ask" to Preview.Image(R.drawable.preview_point_and_ask_light, R.drawable.preview_point_and_ask_dark),
         // Temporary: replace with a Pixel 4a capture of Product page before merge.
         "product-page" to Preview.Image(R.drawable.preview_product_page_light, R.drawable.preview_product_page_dark),
         "rolling-balls" to Preview.Image(R.drawable.preview_rolling_balls_light, R.drawable.preview_rolling_balls_dark),
@@ -153,22 +153,27 @@ fun DemoEntry.previewPainter(dark: Boolean = isSystemInDarkTheme()): Painter? =
 @Composable
 fun previewPainterFor(id: String, dark: Boolean = isSystemInDarkTheme()): Painter? =
     DemoPreviews.resourceFor(id, dark)?.let { res ->
-        val resources = LocalContext.current.resources
-        key(res, resources) {
-            val bitmap by produceState<ImageBitmap?>(initialValue = DemoPreviews.cachedBitmap(res)) {
-                if (value == null) value = DemoPreviews.bitmap(resources, res)
-            }
-            val alpha = animateFloatAsState(
-                targetValue = if (bitmap == null) 0f else 1f,
-                animationSpec = SceneViewTokens.Motion.fade(),
-                label = "previewFade",
-            )
-            val placeholder = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
-            remember(bitmap, placeholder) {
-                PreviewPainter(bitmap?.let { BitmapPainter(it) }, placeholder, alpha, DemoPreviews.isCutout(id))
-            }
+        previewPainterForResource(res, cutout = DemoPreviews.isCutout(id))
+    }
+
+@Composable
+internal fun previewPainterForResource(@DrawableRes res: Int, cutout: Boolean = false): Painter {
+    val resources = LocalContext.current.resources
+    return key(res, resources, cutout) {
+        val bitmap by produceState<ImageBitmap?>(initialValue = DemoPreviews.cachedBitmap(res)) {
+            if (value == null) value = DemoPreviews.bitmap(resources, res)
+        }
+        val alpha = animateFloatAsState(
+            targetValue = if (bitmap == null) 0f else 1f,
+            animationSpec = SceneViewTokens.Motion.fade(),
+            label = "previewFade",
+        )
+        val placeholder = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
+        remember(bitmap, placeholder, cutout) {
+            PreviewPainter(bitmap?.let { BitmapPainter(it) }, placeholder, alpha, cutout)
         }
     }
+}
 
 /** The same loading treatment for grid, carousel and pager, without changing their layout. */
 private class PreviewPainter(
