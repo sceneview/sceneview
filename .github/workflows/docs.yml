@@ -274,54 +274,7 @@ jobs:
           [ -f site/web-demo/index.html ] || {
             echo "::error::site/web-demo/index.html missing — deploy would 404"; exit 1; }
 
-      # ── 4. Include Dokka API docs ───────────────────────────────────────
-      # Dokka is built and published by release.yml in its own gh-pages
-      # deploy. `download-artifact` only resolves artifacts from the SAME
-      # run, so this lookup never finds a cross-run `dokka-api-docs`
-      # artifact — release.yml no longer uploads one. It is kept solely to
-      # cover a hypothetical in-run Dokka build; in practice it always
-      # falls through to the `Preserve` step below, which carries the
-      # already-published `/api/` tree forward. See #1500.
-      - name: Download Dokka API docs (if available)
-        id: dokka
-        uses: actions/download-artifact@v7
-        with:
-          name: dokka-api-docs
-          path: site/api/sceneview
-        continue-on-error: true
-
-      # The deploy step replaces the published tree wholesale
-      # (`keep_files: false`). If this run has no fresh Dokka artifact we
-      # must carry over the API docs already live on sceneview.github.io,
-      # otherwise a docs-only deploy would wipe `/api/` — the exact
-      # 404-class regression #925 is about.
-      - name: Preserve already-published Dokka API docs
-        if: steps.dokka.outcome != 'success'
-        run: |
-          if find site/api/sceneview -mindepth 1 -print -quit 2>/dev/null | grep -q .; then
-            echo "Dokka artifact present — nothing to preserve."
-            exit 0
-          fi
-          echo "No fresh Dokka artifact; pulling /api/ from the live site."
-          tmp="$(mktemp -d)"
-          if git clone --depth 1 --branch main \
-              https://github.com/sceneview/sceneview.github.io.git "$tmp" 2>/dev/null \
-              && [ -d "$tmp/api" ]; then
-            rm -rf site/api
-            cp -r "$tmp/api" site/api
-            echo "Carried over existing /api/ from sceneview.github.io."
-          else
-            echo "::warning::Could not fetch existing /api/; this deploy will not include API docs."
-          fi
-          rm -rf "$tmp"
-
-      - name: Add site links to the Dokka API archive
-        run: |
-          if find site/api/sceneview -name '*.html' -print -quit 2>/dev/null | grep -q .; then
-            python3 tools/add-dokka-navigation.py site/api/sceneview
-          fi
-
-      # ── 5. Verify the assembled tree ────────────────────────────────────
+      # ── 4. Verify the site before adding the live API archive at deploy time ──
       - name: Verify build
         run: |
           FILE_COUNT=$(find site -type f | wc -l)
@@ -353,13 +306,6 @@ jobs:
               fail=1
             fi
           done
-          # Dokka API docs are downloaded from a separate artifact and may
-          # legitimately be absent on a docs-only run — warn, don't fail.
-          if [ -f site/api/sceneview/index.html ]; then
-            echo "OK   site/api/sceneview/index.html"
-          else
-            echo "::warning::site/api/sceneview/index.html missing — Dokka artifact was not available for this run; /api/sceneview/ will 404 until a release run publishes it"
-          fi
           # The verified deep-link manifests MUST be present, or Android
           # App Links / iOS Universal Links auto-verification breaks
           # silently — the regression #1998 fixed (the `cp website-static/*`
@@ -427,14 +373,41 @@ jobs:
           name: sceneview-site
           path: site
 
-      # Publish the COMPLETE assembled tree (landing page + /docs/ +
-      # /web-demo/ + /api/sceneview/) to the user-facing repo. This is the
-      # only deploy that reaches https://sceneview.github.io.
-      #
-      # The `site/` tree is complete: the build job's "Download Dokka API
-      # docs" step already placed the API reference under `site/api/`
-      # before uploading the `sceneview-site` artifact.
-      #
+      # Read /api/ only after acquiring the shared deploy lock. An archive
+      # cached in the build artifact could undo a release's pruning (#5587).
+      # Fail the deploy if the live tree cannot be retrieved.
+      - name: Preserve already-published API docs
+        uses: actions/checkout@v7
+        with:
+          repository: sceneview/sceneview.github.io
+          ref: main
+          path: published
+          sparse-checkout: api
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /tools/add-dokka-navigation.py
+            /docs/dokka/site-navigation.html
+          path: navigation
+          persist-credentials: false
+
+      - name: Add site links to the Dokka API archive
+        run: |
+          mv -T published/api site/api
+          python3 navigation/tools/add-dokka-navigation.py site/api/sceneview
+
+      - name: Check the assembled site against the Pages size limit
+        run: |
+          bytes=$(du -sb site | cut -f1)
+          echo "Assembled site size: $bytes bytes"
+          if [ "$bytes" -gt 1000000000 ]; then
+            echo "::error::Assembled site exceeds the GitHub Pages limit of 1 GB."
+            exit 1
+          fi
+
       # `keep_files: false` — the assembled `site/` IS the full intended
       # tree, so a clean replace prevents stale files (e.g. the old
       # redirect stub at `docs/index.html`) from lingering on the

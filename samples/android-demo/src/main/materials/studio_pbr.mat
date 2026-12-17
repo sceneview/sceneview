@@ -3,7 +3,7 @@
 // Purpose:    The `materials` demo's gallery surface (#3495). Metallic-roughness plus the
 //             three optional layers Filament's `lit` model can stack on top of it in one
 //             shader: a clear coat, a sheen lobe, and emission.
-// Used by:    samples/android-demo MaterialsDemo — nothing in the SDK.
+// Used by:    GeometryDemo and RollingBallsDemo in the Android demo app.
 // Parameters:
 //   color              — float4, base RGBA. For a metal this is its measured reflectance.
 //   metallic           — float [0,1], 0 = dielectric, 1 = metal.

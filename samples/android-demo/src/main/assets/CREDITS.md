@@ -15,7 +15,7 @@ Re-run that script after adding, removing or re-compressing a bundled asset;
 `ci.yml` → `build` (step "Check asset credits") fails if this file and the
 assets disagree.
 
-Assets bundled: **76**.
+Assets bundled: **77**.
 
 > **Optimization note (#934, #2305).** The bundled GLBs and HDRs are compressed
 > for a lean APK while preserving on-device visual quality:
@@ -58,6 +58,7 @@ Assets bundled: **76**.
 - `models/phoenix_bird.glb` — **[Phoenix Bird](https://sketchfab.com/3d-models/phoenix-bird-844ba0cf144a413ea92c779f18912042)** by NORBERTO-3D — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (1.6 MB)
 - `models/polyhaven_antique_ceramic_vase.glb` — **[Antique ceramic vase](https://polyhaven.com/a/antique_ceramic_vase_01)** by James Ray Cock — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (1.2 MB)
 - `models/polyhaven_fancy_picture_frame.glb` — **[Fancy picture frame](https://polyhaven.com/a/fancy_picture_frame_01)** by Rob Tuytel (scan and painting), Rico Cilliers (modelling) — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (740 KB)
+- `models/polyhaven_gothic_statue.glb` — **[Gothic Statue](https://polyhaven.com/a/gothic_statue)** by Benny Weimer — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (5.2 MB)
 - `models/polyhaven_wall_clock.glb` — **[Wall clock (dial lettering painted out)](https://polyhaven.com/a/wall_clock)** by PierreB3D — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (1.7 MB)
 - `models/quaternius_ranger.glb` — **[Ranger](https://quaternius.com/packs/modularcharacteroutfitsfantasy.html)** by Quaternius — [CC0-1.0](https://creativecommons.org/publicdomain/zero/1.0/) (5.7 MB)
 - `models/shiba.glb` — **[Shiba](https://sketchfab.com/3d-models/shiba-faef9fe5ace445e7b2989d1c1ece361c)** by zixisun51 — [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (669 KB)

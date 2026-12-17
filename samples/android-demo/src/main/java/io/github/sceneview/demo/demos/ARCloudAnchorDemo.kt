@@ -180,6 +180,11 @@ fun ARCloudAnchorDemo(onBack: () -> Unit) {
 
     // ── Raw ARCore signals ──────────────────────────────────────────────────
     val placementState = rememberAutoPlacementState()
+    SideEffect {
+        placementState.showsContactShadow = true
+        // Only host an anchor on a detected plane.
+        placementState.estimatedFallbackMillis = null
+    }
     ARHapticFeedback(placementState)
     var show3D by remember { mutableStateOf(false) }
     var invalidMove by remember { mutableStateOf(false) }

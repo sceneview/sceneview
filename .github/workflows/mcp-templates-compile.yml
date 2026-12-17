@@ -1,0 +1,59 @@
+name: MCP templates compile
+
+# Exercise both sides of the contract between the generators and the Android API.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'mcp/packages/**'
+      - 'tools/snippets-check/**'
+      - 'sceneview/src/main/**'
+      - 'arsceneview/src/main/**'
+      - '.github/workflows/mcp-templates-compile.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'mcp/packages/**'
+      - 'tools/snippets-check/**'
+      - 'sceneview/src/main/**'
+      - 'arsceneview/src/main/**'
+      - '.github/workflows/mcp-templates-compile.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: mcp-templates-compile-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    name: Compile MCP Kotlin templates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # Sets up Node, caches npm and runs npm ci in mcp/.
+      - uses: ./.github/actions/setup-mcp
+        with:
+          node-version: '22'
+
+      - name: Emit Kotlin templates and manifest
+        working-directory: mcp
+        run: npx tsx packages/shared/emit-kotlin-templates.ts --out "$RUNNER_TEMP/mcp-templates"
+
+      - uses: ./.github/actions/setup-gradle
+
+      - name: Compile templates against the library API
+        run: |
+          bash .github/scripts/retry-on-429.sh ./gradlew :snippets-check:compileDebugKotlin \
+            -PmcpTemplatesDir="$RUNNER_TEMP/mcp-templates" --stacktrace
+
+      - name: Upload Kotlin sources and manifest.json
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mcp-kotlin-templates
+          path: ${{ runner.temp }}/mcp-templates/

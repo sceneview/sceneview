@@ -38,4 +38,8 @@
     <string name="demo_lighting_msaa">Bords lisses · géométrie</string>
     <string name="demo_lighting_fxaa">Bords lisses · image</string>
     <string name="demo_lighting_dithering">Tramage</string>
+    <string name="demo_environment_studio">Atelier</string>
+    <string name="demo_environment_interior">Intérieur</string>
+    <string name="demo_environment_sunset">Coucher de soleil</string>
+    <string name="demo_environment_night">Nuit</string>
 </resources>

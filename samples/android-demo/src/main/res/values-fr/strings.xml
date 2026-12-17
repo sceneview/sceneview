@@ -113,7 +113,7 @@
     <string name="whats_new_since_open_demo">Ouvrir %s</string>
     <string name="whats_new_since_action">Nouveautés</string>
     <string name="category_view_3d">Modèles et caméras</string>
-    <string name="category_create">Matériaux &amp; scènes</string>
+    <string name="category_create">Scènes</string>
     <string name="category_play">Jouer et ressentir</string>
     <string name="category_place_ar">Placer en AR</string>
     <string name="category_understand">Scanner et comprendre</string>
@@ -300,12 +300,12 @@
     <string name="demo_model_car_concept">Car Concept</string>
     <string name="demo_model_phoenix">Phoenix</string>
     <string name="demo_model_plant">Diffuse Transmission Plant</string>
-    <string name="demo_materials_mode_variants">Variantes</string>
     <string name="demo_model_desc_car_concept">Vernis graphite et peinture nacrée</string>
     <string name="demo_model_desc_sunglasses">Verres irisés et monture métal</string>
     <string name="demo_model_desc_shoe">Trois variantes de matériaux sur une chaussure</string>
     <string name="demo_model_desc_plant">Feuilles translucides en mouvement</string>
     <string name="demo_model_desc_bundled">Surfaces et détails en 3D</string>
+    <string name="demo_model_desc_gothic_statue">Pierre sculptée, voile et lourdes chaînes</string>
     <string name="demo_model_desc_watch">Métal, verre et trotteuse mobile</string>
     <string name="demo_model_desc_phoenix">Animation de vol</string>
     <plurals name="gallery_polygons">

@@ -29,9 +29,7 @@ enum class HeroOrbitResume {
     KeepUserFraming,
 
     /**
-     * The camera **eases back** onto the authored path. For a scene whose idle camera is a
-     * choreography rather than a turntable — the Materials wall sweep — where the authored framing
-     * is the point and an orbit carried on from behind the wall would show nothing.
+     * The camera eases back onto the authored path for scenes with deliberate idle framing.
      */
     ReturnToAuthoredPath,
 }
@@ -115,18 +113,6 @@ internal data class OrbitFramingOffset(
     val distanceScale: Float,
 )
 
-/**
- * The same offset for an orbit [factor] times the size — the yaw, the elevation and the zoom
- * *ratio* carry over as they are, only a pan is a distance. Used when the user's framing moves
- * from one camera to another that shows the same picture from further or closer (#3692).
- */
-internal fun OrbitFramingOffset.scaledPivot(factor: Float): OrbitFramingOffset =
-    if (!factor.isFinite()) {
-        this
-    } else {
-        copy(pivot = Position(pivot.x * factor, pivot.y * factor, pivot.z * factor))
-    }
-
 /** The offset that turns [authored] into [user]. The yaw takes the short way round. */
 internal fun orbitFramingOffset(user: OrbitFraming, authored: OrbitFraming): OrbitFramingOffset =
     OrbitFramingOffset(
@@ -163,17 +149,6 @@ internal fun OrbitFraming.offsetBy(offset: OrbitFramingOffset, weight: Float): O
         // world-up has no horizon left to hold on to and the picture rolls over.
         elevation = (elevation + offset.elevation * w).coerceIn(-MAX_ELEVATION, MAX_ELEVATION),
         distance = distance * (1f + (offset.distanceScale - 1f) * w),
-    )
-}
-
-/** [offset] at [weight]: what [offsetBy] adds at that weight, as an offset of its own. */
-internal fun OrbitFramingOffset.weighted(weight: Float): OrbitFramingOffset {
-    val w = weight.coerceIn(0f, 1f)
-    return OrbitFramingOffset(
-        pivot = Position(pivot.x * w, pivot.y * w, pivot.z * w),
-        yawDegrees = yawDegrees * w,
-        elevation = elevation * w,
-        distanceScale = 1f + (distanceScale - 1f) * w,
     )
 }
 
@@ -235,48 +210,21 @@ internal const val MAX_RESUME_STRETCH = 3L
 
 /**
  * The user's framing while the idle orbit carries it: held at full weight for good, or easing
- * away. The ease runs on [nanoTime] rather than on frame deltas so that a manipulator nobody is
- * drawing from — Materials swaps between two — still finishes its way home in the meantime.
+ * away. The ease uses [nanoTime] so its duration is independent of the frame rate.
  */
 internal class CarriedFraming(private val nanoTime: () -> Long) {
     private var offset: OrbitFramingOffset? = null
     private var easeStartNanos = 0L
     private var easeNanos = 0L
 
-    /** The ease is armed but its clock waits for the first frame that reads it. */
-    private var startOnFirstRead = false
-
-    /** What is left of the offset, read each frame from an animation of the caller's. */
-    private var weight: (() -> Float)? = null
-
-    /** The lowest [weight] read so far: the offset only ever fades. */
-    private var weightFloor = 1f
-
     val isEmpty: Boolean get() = offset == null
 
-    val isEasing: Boolean get() = offset != null && (easeNanos > 0L || weight != null)
-
-    /** Fading at a weight read from the caller ([follow]) rather than on a clock. */
-    val isFollowing: Boolean get() = offset != null && weight != null
+    val isEasing: Boolean get() = offset != null && easeNanos > 0L
 
     /** Carry [offset] at full weight until told otherwise. */
     fun hold(offset: OrbitFramingOffset) {
         this.offset = offset
         easeNanos = 0L
-        startOnFirstRead = false
-        weight = null
-    }
-
-    /**
-     * Carry [offset] at whatever [weight] reads each frame — `1` all of it, `0` none, and gone for
-     * good at `0`. For an offset that has to fade in step with a move of the caller's own rather
-     * than on a clock of its own: two eases on two curves, added up, overshoot (#3692). The
-     * weight only ever goes down, so a move that turns round does not bring the offset back.
-     */
-    fun follow(offset: OrbitFramingOffset, weight: () -> Float) {
-        hold(offset)
-        this.weight = weight
-        weightFloor = 1f
     }
 
     /**
@@ -285,37 +233,14 @@ internal class CarriedFraming(private val nanoTime: () -> Long) {
      * own asks for the exact length. Nothing carried, nothing to ease.
      */
     fun easeBack(millis: Long, paced: Boolean = false) {
-        var held = offset ?: return
-        if (weight != null) {
-            // Taken over from [follow]: what is left of the offset is what gets eased away.
-            held = held.weighted(weightFloor)
-            offset = held
-        }
+        val held = offset ?: return
         easeStartNanos = nanoTime()
         easeNanos = (if (paced) resumeBlendMillisFor(held, millis) else millis) * NANOS_PER_MILLI
-        startOnFirstRead = false
-        weight = null
-    }
-
-    /**
-     * [easeBack] over [millis], with a clock that starts on the first frame drawn from it rather
-     * than now. For a camera that is not on screen yet: Materials hands the user's framing to the
-     * Gallery camera on the tap, and the first Gallery frame can come hundreds of milliseconds
-     * later (recomposition, a slow device) — an ease already running by then would open on a
-     * pose part- or all of the way home, the very cut it exists to hide (#3692).
-     */
-    fun easeBackFromFirstRead(millis: Long) {
-        if (offset == null) return
-        easeNanos = millis * NANOS_PER_MILLI
-        startOnFirstRead = true
-        weight = null
     }
 
     fun clear() {
         offset = null
         easeNanos = 0L
-        startOnFirstRead = false
-        weight = null
     }
 
     /**
@@ -336,16 +261,7 @@ internal class CarriedFraming(private val nanoTime: () -> Long) {
 
     /** How much of the held offset shows this frame; `0` once it has fully eased away. */
     private fun currentWeight(): Float {
-        weight?.let { read ->
-            val w = read().takeIf { it.isFinite() }?.coerceIn(0f, weightFloor) ?: 0f
-            weightFloor = w
-            return w
-        }
         if (easeNanos <= 0L) return 1f
-        if (startOnFirstRead) {
-            easeStartNanos = nanoTime()
-            startOnFirstRead = false
-        }
         val elapsed = nanoTime() - easeStartNanos
         if (elapsed >= easeNanos) return 0f
         return resumeBlendWeight(elapsed / NANOS_PER_SECOND, easeNanos / NANOS_PER_SECOND)
