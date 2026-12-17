@@ -26,4 +26,18 @@ class TapToPlaceArSessionSourceTest {
         assertTrue(source.contains("surfaceType = qaCameraBackdropSurfaceType(),"))
         assertTrue(source.contains("isOpaque = !qaCameraBackdropEnabled(),"))
     }
+
+    @Test
+    fun `forced gyroscope card keeps the scene mounted for ARCore recovery on resume`() {
+        val session = source.substringAfter("if (qaBackdrop) QaCameraBackdrop").substringBefore("overlays(state)")
+        val beforeScene = session.substringBefore("AutoPlacementScene(")
+        assertFalse(beforeScene.contains("return@Box"))
+        assertTrue(beforeScene.contains(
+            "val hideAvailabilityCard = motionSensorSilentForced() && state.arCoreAvailability != null"
+        ))
+        val scene = session.substringAfter("AutoPlacementScene(", "")
+        assertTrue(scene.contains("if (!hideAvailabilityCard) scene.place(0, 0)"))
+        assertTrue(scene.contains("lifecycle = rememberHostLifecycle()"))
+        assertTrue(scene.contains("onARCoreAvailability = { state.arCoreAvailability = it }"))
+    }
 }

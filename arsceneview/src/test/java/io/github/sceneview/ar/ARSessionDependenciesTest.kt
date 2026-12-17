@@ -114,6 +114,11 @@ class ARSessionDependenciesTest {
         anchorPoses.clear()
         planeCenters.clear()
         centerHit = null
+        cameraPose = Pose.IDENTITY
+        pausedPlane = null
+        instantHit = null
+        instantProbes = 0
+        probeHits = emptyList()
         worldAnchors.clear()
         trackableAnchors.clear()
         updatedAnchors = emptyList()
@@ -543,6 +548,18 @@ class ARSessionDependenciesTest {
     fun `resolution waits for an interrupted off-polygon drag to commit`() =
         dragBeforeRefinement(interrupted = true)
 
+    private fun finishDrag(node: AutomaticAnchorNode, target: AutoPlacementCandidate) {
+        ReflectionHelpers.setField(node, "dragging", true)
+        ReflectionHelpers.setField(node, "pending", target)
+        val detector = MoveGestureDetector(context, object : MoveGestureDetector.SimpleOnMoveListener {})
+        val event = MotionEvent.obtain(0L, 800L, MotionEvent.ACTION_UP, 0f, 0f, 0)
+        try {
+            node.onMoveEnd(detector, event)
+        } finally {
+            event.recycle()
+        }
+    }
+
     private fun dragBeforeRefinement(interrupted: Boolean) {
         arCore.resume(context, null)
         val session = arCore.session!!
@@ -563,15 +580,7 @@ class ARSessionDependenciesTest {
         node.update(session, frame(session, 700_000_000L))
         assertTrue(state.beginAdjustment())
         val target = Pose.makeTranslation(0.3f, -0.5f, -1f)
-        ReflectionHelpers.setField(node, "dragging", true)
-        ReflectionHelpers.setField(node, "pending", AutoPlacementCandidate(null, target, null, offPolygonFloor = true))
-        val detector = MoveGestureDetector(context, object : MoveGestureDetector.SimpleOnMoveListener {})
-        val event = MotionEvent.obtain(0L, 800L, MotionEvent.ACTION_UP, 0f, 0f, 0)
-        try {
-            node.onMoveEnd(detector, event)
-        } finally {
-            event.recycle()
-        }
+        finishDrag(node, AutoPlacementCandidate(null, target, null, offPolygonFloor = true))
         if (interrupted) {
             assertTrue(node.interruptedMove)
             worldAnchors.addLast(moved)
@@ -607,10 +616,30 @@ class ARSessionDependenciesTest {
         assertEquals(listOf(held, moved), detached)
     }
 
-    private fun floorHit(plane: Plane, height: Float): HitResult = object : HitResult() {
-        override fun getTrackable() = plane
+    private fun floorHit(support: com.google.ar.core.Trackable, height: Float): HitResult = object : HitResult() {
+        override fun getTrackable() = support
         override fun getHitPose(): Pose = Pose.makeTranslation(0f, height, -1.5f)
         override fun getDistance() = 1.8f
+    }
+
+    private val viewport = IntSize(640, 480)
+
+    private fun AutoPlacementState.observeFloor(frame: Frame, vararg planes: Plane) {
+        onFloor(trackedFloorY(planes.toList()), frame.camera.pose.ty())
+    }
+
+    private fun AutoPlacementState.placeOn(session: ARSession, frame: Frame, plane: Plane): AutoPlacementResult {
+        observeFloor(frame, plane)
+        centerHit = floorHit(plane, plane.centerPose.ty())
+        trackableAnchors[plane] = nativeObject(Anchor::class.java, session)
+        val candidate = checkNotNull(findAutoPlacementSurface(frame, listOf(plane), viewport.width, viewport.height))
+        requestPlacement()
+        val result = checkNotNull(candidate.createAnchor(session))
+        assertEquals(FrameEffect.PLACE, onFrame(FrameInput(0L, true, true)) {
+            result.updateSupport(this)
+            true
+        })
+        return result
     }
 
     @Test
@@ -619,12 +648,140 @@ class ARSessionDependenciesTest {
         val session = arCore.session!!
         val floor = nativeObject(Plane::class.java, session)
         centerHit = floorHit(floor, -1f)
-        val target = checkNotNull(floorCandidate(
-            frame(session, 0L), listOf(floor), IntSize(640, 480), InstantPlacementMode.DISABLED,
-        ))
+        val frame = frame(session, 0L)
+        val state = AutoPlacementState().apply { observeFloor(frame, floor) }
+        val target = checkNotNull(floorCandidate(frame, state, viewport, InstantPlacementMode.DISABLED))
         assertSame(floor, target.planeOrNull)
         assertEquals(0f, target.pose.tx(), 1e-5f)
         assertEquals(-1.5f, target.pose.tz(), 1e-5f)
+    }
+
+    @Test
+    fun `recenter cannot confirm a tabletop from its own placement height`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val frame = frame(session, 0L)
+        val table = nativeObject(Plane::class.java, session)
+        planeCenters[table] = Pose.makeTranslation(0f, -0.3f, -1.5f)
+        val state = AutoPlacementState()
+        val previous = state.placeOn(session, frame, table)
+        assertNull(state.confirmedFloorHeight)
+        assertNull(floorCandidate(frame, state, viewport, InstantPlacementMode.DISABLED, previous))
+    }
+
+    @Test
+    fun `same-floor moveBy preserves seated recenter even with a lower tracked plane`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val frame = frame(session, 0L)
+        val floor = nativeObject(Plane::class.java, session)
+        val state = AutoPlacementState()
+        val previous = state.placeOn(session, frame, floor)
+        val node = AutomaticAnchorNode(engine, previous, state) {}.also { nodes += it }
+        previous.anchorNode = node
+        node.update(session, frame)
+        val moved = nativeObject(Anchor::class.java, session)
+        trackableAnchors[floor] = moved
+        assertTrue(node.moveBy(0.1f, 0f))
+        assertSame(moved, previous.anchor)
+        assertEquals(-1f, state.confirmedFloorHeight)
+
+        // Camera motion and later anchor corrections must not redefine the floor.
+        cameraPose = Pose.makeTranslation(0f, -0.25f, 0f)
+        anchorPoses[moved] = Pose.makeTranslation(0.1f, -1.04f, -1.5f)
+        val lower = nativeObject(Plane::class.java, session)
+        planeCenters[lower] = Pose.makeTranslation(0f, -1.15f, -1.5f)
+        state.observeFloor(frame, lower, floor)
+        assertNull(state.trackedFloorHeight)
+        centerHit = floorHit(floor, -0.99f)
+        val target = checkNotNull(floorCandidate(frame, state, viewport, InstantPlacementMode.DISABLED, previous))
+        assertSame(floor, target.planeOrNull)
+        trackableAnchors[floor] = nativeObject(Anchor::class.java, session)
+        previous.relocateTo(checkNotNull(target.createAnchor(session)), state)
+        assertEquals(-1f, state.confirmedFloorHeight)
+        assertFalse(previous.unresolved)
+    }
+
+    @Test
+    fun `a seated drag keeps the original floor across patches and clears it on a table`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val frame = frame(session, 0L)
+        val floor = nativeObject(Plane::class.java, session)
+        val state = AutoPlacementState()
+        val result = state.placeOn(session, frame, floor)
+        val node = AutomaticAnchorNode(engine, result, state) {}.also { nodes += it }
+        result.anchorNode = node
+        node.update(session, frame)
+        cameraPose = Pose.makeTranslation(0f, -0.25f, 0f)
+        fun dragTo(height: Float) {
+            val plane = nativeObject(Plane::class.java, session)
+            val target = Pose.makeTranslation(0.3f, height, -1f)
+            planeCenters[plane] = target
+            trackableAnchors[plane] = nativeObject(Anchor::class.java, session)
+            state.observeFloor(frame, floor, plane)
+            assertTrue(state.beginAdjustment())
+            finishDrag(node, AutoPlacementCandidate(plane, target))
+            assertSame(plane, result.planeOrNull)
+        }
+        dragTo(-0.985f)
+        assertEquals(-1f, state.confirmedFloorHeight)
+        dragTo(-0.4f)
+        assertNull(state.confirmedFloorHeight)
+        assertNull(floorCandidate(frame, state, viewport, InstantPlacementMode.DISABLED, result))
+    }
+
+    @Test
+    fun `a paused floor uses a world anchor even when instant placement sees furniture`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val frame = frame(session, 0L)
+        val floor = nativeObject(Plane::class.java, session)
+        val state = AutoPlacementState()
+        val previous = state.placeOn(session, frame, floor)
+        pausedPlane = floor
+        val table = nativeObject(Plane::class.java, session)
+        planeCenters[table] = Pose.makeTranslation(0f, -0.3f, -1.5f)
+        state.observeFloor(frame, floor, table)
+        assertNull(state.trackedFloorHeight)
+        centerHit = floorHit(table, -0.3f)
+        instantMethod = InstantPlacementPoint.TrackingMethod.FULL_TRACKING
+        instantHit = floorHit(sessionObject(InstantPlacementPoint::class.java, session), -0.3f)
+        assertNull(floorCandidate(frame, state, viewport, InstantPlacementMode.DISABLED, previous))
+        val target = checkNotNull(floorCandidate(frame, state, viewport, InstantPlacementMode.LOCAL_Y_UP, previous))
+        assertEquals(0, instantProbes)
+        val world = nativeObject(Anchor::class.java, session)
+        worldAnchors.addLast(world)
+        previous.relocateTo(checkNotNull(target.createAnchor(session)), state)
+        assertSame(world, previous.anchor)
+        assertNull(previous.trackable)
+        assertEquals(0f, world.pose.tx(), 1e-5f)
+        assertEquals(-1f, world.pose.ty(), 1e-5f)
+        assertEquals(-1f, state.confirmedFloorHeight)
+        probeHits = listOf(floorHit(table, -0.3f))
+        assertNull(previous.planeUnderEstimate(frame, viewport, world.pose, state.confirmedFloorHeight))
+    }
+
+    @Test
+    fun `recenter checks the hit against the original height in either plane order`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val frame = frame(session, 0L)
+        val state = AutoPlacementState()
+        val previous = state.placeOn(session, frame, nativeObject(Plane::class.java, session))
+        val low = nativeObject(Plane::class.java, session)
+        val high = nativeObject(Plane::class.java, session)
+        planeCenters[low] = Pose.makeTranslation(0f, -1.015f, -1.5f)
+        planeCenters[high] = Pose.makeTranslation(0f, -0.985f, -1.5f)
+        centerHit = floorHit(high, -0.985f)
+        for (order in listOf(listOf(low, high), listOf(high, low))) {
+            state.observeFloor(frame, *order.toTypedArray())
+            val target = floorCandidate(frame, state, viewport, InstantPlacementMode.DISABLED, previous)
+            assertSame(high, target?.planeOrNull)
+        }
+        // A hit near the high patch can still be outside the confirmed band.
+        centerHit = floorHit(high, -0.97f)
+        assertNull(floorCandidate(frame, state, viewport, InstantPlacementMode.DISABLED, previous))
     }
 
     @Test
@@ -636,10 +793,9 @@ class ARSessionDependenciesTest {
         planeCenters[table] = Pose.makeTranslation(0f, -0.3f, -1.5f)
         centerHit = floorHit(table, -0.3f)
         val frame = frame(session, 0L)
-        val planes = listOf(table, floor)
-        val viewport = IntSize(640, 480)
-        assertNull(floorCandidate(frame, planes, viewport, InstantPlacementMode.DISABLED))
-        val target = checkNotNull(floorCandidate(frame, planes, viewport, InstantPlacementMode.LOCAL_Y_UP))
+        val state = AutoPlacementState().apply { observeFloor(frame, table, floor) }
+        assertNull(floorCandidate(frame, state, viewport, InstantPlacementMode.DISABLED))
+        val target = checkNotNull(floorCandidate(frame, state, viewport, InstantPlacementMode.LOCAL_Y_UP))
         assertNull(target.planeOrNull)
         assertEquals(-1f, target.pose.ty(), 1e-5f)
     }
@@ -649,25 +805,37 @@ class ARSessionDependenciesTest {
         arCore.resume(context, null)
         val session = arCore.session!!
         val frame = frame(session, 0L)
-        val planes = listOf(nativeObject(Plane::class.java, session))
-        val viewport = IntSize(640, 480)
-        val target = checkNotNull(floorCandidate(frame, planes, viewport, InstantPlacementMode.LOCAL_Y_UP))
+        val floor = nativeObject(Plane::class.java, session)
+        val state = AutoPlacementState().apply { observeFloor(frame, floor) }
+        val target = checkNotNull(floorCandidate(frame, state, viewport, InstantPlacementMode.LOCAL_Y_UP))
         assertNull(target.planeOrNull)
         assertEquals(0f, target.pose.tx(), 1e-5f)
         assertEquals(-1f, target.pose.ty(), 1e-5f)
-        assertNull(floorCandidate(frame, planes, viewport, InstantPlacementMode.DISABLED))
+        assertNull(floorCandidate(frame, state, viewport, InstantPlacementMode.DISABLED))
 
         worldAnchors.addLast(nativeObject(Anchor::class.java, session))
-        val result = checkNotNull(target.createAnchor(session))
+        val result = AutoPlacementResult(nativeObject(Anchor::class.java, session), floor, Pose.IDENTITY)
+        result.relocateTo(checkNotNull(target.createAnchor(session)), state)
         assertTrue(result.unresolved)
+        assertNull(state.confirmedFloorHeight)
         assertNull(result.pendingPoint)
-        val state = AutoPlacementState().apply { onPlacementAnchor(PlacementSource.ESTIMATED, settled = false) }
+
+        // A table covers the object's pixel. Only the floor behind it can resolve this move.
+        val table = nativeObject(Plane::class.java, session)
+        planeCenters[table] = Pose.makeTranslation(0f, -0.3f, -1f)
+        trackableAnchors[table] = nativeObject(Anchor::class.java, session)
+        probeHits = listOf(floorHit(table, -0.3f))
+        fun probe(now: Long) = result.resolveEstimate(session, state, now) {
+            result.planeUnderEstimate(frame, viewport, it, state.confirmedFloorHeight)
+        }
+        for (now in 0L..4_950L step 150L) probe(now)
+        assertFalse(state.isSettled)
         // The polygon reaches the object on the last frame, inside the usual probe interval.
-        for (now in 0L..4_950L step 150L) result.resolveEstimate(session, state, now) { null }
-        val floor = planes.single()
         trackableAnchors[floor] = nativeObject(Anchor::class.java, session)
-        result.resolveEstimate(session, state, 5_000L) { AutoPlacementCandidate(floor, it) }
+        probeHits = probeHits + floorHit(floor, -1f)
+        probe(5_000L)
         assertSame(floor, result.planeOrNull)
+        assertEquals(-1f, state.confirmedFloorHeight)
         assertTrue(state.isSettled)
         assertFalse(state.isEstimated)
     }
@@ -1235,8 +1403,14 @@ class ARSessionDependenciesTest {
         @Implementation protected fun getTimestamp(): Long = open(real) { timestamps.getValue(real) }
         @Implementation protected fun getCamera(): Camera = open(real) { cameras.getValue(real) }
         @Implementation protected fun hitTest(x: Float, y: Float): List<HitResult> = open(real) {
-            if (x == 320f && y == 240f) listOfNotNull(centerHit) else emptyList()
+            if (x == 320f && y == 240f) listOfNotNull(centerHit) else probeHits
         }
+        @Suppress("UNUSED_PARAMETER")
+        @Implementation protected fun hitTestInstantPlacement(x: Float, y: Float, distance: Float): List<HitResult> =
+            open(real) {
+                instantProbes++
+                listOfNotNull(instantHit)
+            }
         @Implementation protected fun getUpdatedAnchors(): Collection<Anchor> = open(real) { updatedAnchors }
         @Suppress("UNUSED_PARAMETER")
         @Implementation protected fun <T> getUpdatedTrackables(type: Class<T>): Collection<T> =
@@ -1247,7 +1421,7 @@ class ARSessionDependenciesTest {
     class NativeCamera {
         @RealObject private lateinit var real: Camera
         @Implementation protected fun getTrackingState(): TrackingState = open(real) { TrackingState.TRACKING }
-        @Implementation protected fun getPose(): Pose = open(real) { Pose.IDENTITY }
+        @Implementation protected fun getPose(): Pose = open(real) { cameraPose }
         @Implementation protected fun getViewMatrix(matrix: FloatArray, offset: Int) =
             open(real) { Pose.IDENTITY.toMatrix(matrix, offset) }
         @Suppress("UNUSED_PARAMETER")
@@ -1283,6 +1457,9 @@ class ARSessionDependenciesTest {
     @Implements(Plane::class)
     class NativePlane : NativeTrackable() {
         @RealObject private lateinit var real: Plane
+        @Implementation override fun getTrackingState(): TrackingState = open(real) {
+            if (real === pausedPlane) TrackingState.PAUSED else TrackingState.TRACKING
+        }
         @Suppress("UNUSED_PARAMETER")
         @Implementation protected fun isPoseInPolygon(pose: Pose): Boolean = open(real) { true }
         @Implementation protected fun getType(): Plane.Type = open(real) { Plane.Type.HORIZONTAL_UPWARD_FACING }
@@ -1353,7 +1530,12 @@ class ARSessionDependenciesTest {
         val anchorStates = IdentityHashMap<Anchor, TrackingState>()
         val anchorPoses = IdentityHashMap<Anchor, Pose>()
         val planeCenters = IdentityHashMap<Plane, Pose>()
+        var cameraPose: Pose = Pose.IDENTITY
+        var pausedPlane: Plane? = null
+        var instantHit: HitResult? = null
+        var instantProbes = 0
         var centerHit: HitResult? = null
+        var probeHits: List<HitResult> = emptyList()
         val worldAnchors = ArrayDeque<Anchor>()
         val trackableAnchors = IdentityHashMap<Any, Anchor>()
         var updatedAnchors: Collection<Anchor> = emptyList()

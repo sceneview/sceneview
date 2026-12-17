@@ -10,6 +10,7 @@ import dev.romainguy.kotlin.math.normalize
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.viewToRay
 import io.github.sceneview.math.worldToView
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.hypot
 
@@ -36,10 +37,10 @@ internal fun isSettledOn(trackable: Trackable): Boolean =
         trackable.trackingMethod == InstantPlacementPoint.TrackingMethod.FULL_TRACKING
 
 internal object PlacementMath {
-    fun estimateFloorHeight(cameraY: Float, lowestPlaneY: Float?, resolvedHeight: Float? = null): Float =
-        lowestPlaneY?.takeIf { cameraY - it >= FLOOR_BELOW_CAMERA_M }
-            ?: resolvedHeight
-            ?: (cameraY - PlacementFeel.PHONE_HEIGHT_GUESS_M)
+    fun matchesFloor(y: Float, floorY: Float): Boolean = abs(y - floorY) <= 0.02f
+
+    fun estimateFloorHeight(cameraY: Float, resolvedHeight: Float?): Float =
+        resolvedHeight?.takeIf { it < cameraY } ?: (cameraY - PlacementFeel.PHONE_HEIGHT_GUESS_M)
 
     /** Intersect the view ray with the floor, allowing a comfortable range in front of the camera. */
     fun floorPointAlong(ray: Ray, floorY: Float, maxDistance: Float, minDistance: Float): Float3? {
