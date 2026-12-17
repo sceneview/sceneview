@@ -220,7 +220,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
             ),
             DockItem(
                 icon = if (animating) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                label = stringResource(R.string.demo_materials_animate),
+                label = stringResource(R.string.demo_geometry_animate),
                 onClick = { animating = !animating },
                 selected = animating,
             ),
@@ -281,7 +281,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.demo_materials_animate), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.demo_geometry_animate), style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = animating, onCheckedChange = null)
             }
         },

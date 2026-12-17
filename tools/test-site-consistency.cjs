@@ -248,9 +248,14 @@ test('/open/ names each demo as the Android app titles the card it opens', () =>
   });
   walk(`${app}/java`);
   const router = read(`${app}/java/io/github/sceneview/demo/DeepLinkRouter.kt`);
-  const aliases = Object.fromEntries([...router.split('val DEMO_ID_ALIASES')[1].split(')\n')[0].matchAll(/"([^"]+)"\s+to\s+"([^"]+)"/g)].map(m => [m[1], m[2]]));
+  const aliasEntries = name => {
+    const body = router.split(`val ${name}:`)[1].split(/^\s*\)/m)[0];
+    return [...body.matchAll(/^\s*"([^"]+)"\s+to\s+"([^"]+)"/gm)].map(m => [m[1], m[2]]);
+  };
+  const aliases = Object.fromEntries([...aliasEntries('DEMO_ID_ALIASES'), ...aliasEntries('MATERIALS_REDIRECTS')]);
   const titles = Object.fromEntries([...read('website-static/open/index.html').split('const DEMO_TITLES = {')[1].split('};')[0].matchAll(/'([^']+)':\s*'([^']*)'/g)].map(m => [m[1], m[2]]));
   assert.ok(Object.keys(live).length > 20 && Object.keys(titles).length > 20);
+  assert.equal(titles.materials, 'Model Viewer', 'keep the legacy ?demo=materials link');
   for (const [id, title] of Object.entries(titles)) assert.equal(title, live[aliases[id] || id], id);
 });
 

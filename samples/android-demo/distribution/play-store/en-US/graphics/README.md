@@ -117,9 +117,8 @@ captured mosaic rather than picked a-priori (#2854):
 | 3 | `multi-model`  | The only non-helmet, non-sky frame — photoreal foliage    |
 
 **Retired, do not re-add by guesswork** (the same list sits in the capture
-script next to `DEMOS_DEFAULT`): `materials` was not reproducible launch to
-launch, and its demo side is fixed as of #2874 — eligible again, but only after
-someone captures it and looks at the frame; `geometry` no longer clips
+script next to `DEMOS_DEFAULT`): `materials` was removed in #5757.
+`geometry` no longer clips
 (#2873) but its cluster leaves the frame centre empty, which the variance guard
 reads as blank; `double-pendulum` is a tiny linkage in a
 ~95%-black frame and ignores reframing; `fog` stayed a low-contrast grey helmet;

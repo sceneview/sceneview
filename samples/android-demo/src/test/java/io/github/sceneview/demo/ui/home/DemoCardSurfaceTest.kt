@@ -47,11 +47,11 @@ class DemoCardSurfaceTest {
     private fun checkCards(dark: Boolean) {
         val resources = ApplicationProvider.getApplicationContext<android.content.Context>().resources
         runBlocking {
-            listOf("materials", "animation-physics", "ar-orbital").forEach { id ->
+            listOf("model-viewer", "animation-physics", "ar-orbital").forEach { id ->
                 DemoPreviews.resourceFor(id, dark)?.let { DemoPreviews.bitmap(resources, it) }
             }
         }
-        var demoId by mutableStateOf("materials")
+        var demoId by mutableStateOf("model-viewer")
         var kind by mutableStateOf(Kind.Row)
         var surface = Color.Unspecified
         rule.setContent {
@@ -69,7 +69,7 @@ class DemoCardSurfaceTest {
                 }
             }
         }
-        for (id in listOf("materials", "animation-physics", "ar-orbital", "point-and-ask")) {
+        for (id in listOf("model-viewer", "animation-physics", "ar-orbital", "point-and-ask")) {
             for (cardKind in Kind.entries) {
                 rule.runOnIdle { demoId = id; kind = cardKind }
                 rule.onNodeWithText("New").assertDoesNotExist()

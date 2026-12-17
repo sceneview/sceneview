@@ -109,6 +109,9 @@ jobs:
     name: Render tests
     needs: nightly-changes
     if: needs.nightly-changes.outputs.run-heavy == 'true'
+    permissions:
+      contents: read
+      pull-requests: read
     uses: ./.github/workflows/render-tests.yml
     with:
       base-sha: ${{ needs.nightly-changes.outputs.base-sha }}

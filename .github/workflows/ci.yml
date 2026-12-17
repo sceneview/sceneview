@@ -405,6 +405,8 @@ jobs:
               - 'tools/test-scene-gate.cjs'
               - 'tools/test-site-consistency.cjs'
               - 'tools/test-docs-changelog.py'
+              - 'tools/prune_dokka.py'
+              - 'tools/test_prune_dokka.py'
               - 'tools/prepare-site.py'
               - 'DEPRECATION.md'
               - 'CHANGELOG.md'
@@ -731,6 +733,9 @@ jobs:
           node tools/check-docs-coherence.mjs
           node --test tools/test-website-coherence.cjs tools/test-scene-gate.cjs tools/test-docs-coherence.cjs tools/test-home-journey.cjs tools/test-site-consistency.cjs
           python3 tools/test-docs-changelog.py
+
+      - name: Test Dokka archive retention
+        run: python3 -m unittest discover -s tools -p 'test_prune_dokka.py' -v
 
   # ── Demo-catalogue parity (#3650) — ADVISORY, never a gate ───────────────
   # `parity-manifest.yml` is the Android↔iOS demo ledger. From #2801 until

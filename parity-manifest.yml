@@ -63,7 +63,8 @@
 # Do not enforce the correlation, and never "fix" a row to restore it.
 #
 # ─── CURRENT STATE — measured, not narrated ────────────────────────────────
-# Current ledger (2026-12-11, Meshy Voyage Android-first): 44 rows, 29 working / 0 stub / 15 android-only.
+# Current ledger after the Android Materials removal (#5757):
+# Of the 44 Android ids: 28 working, 0 stub, 16 android-only.
 # (2026-10-29, + `model-thumbnails` and `camera-path`: 43 rows, 28 working / 0 stub / 15 android-only.)
 # (2026-10-26, +1 android-only: `camera-path`, a keyframed camera orbit with a timeline — no iOS screen yet.)
 # (2026-10-26, +1 android-only: `model-thumbnails`, #4822 — off-screen model thumbnails, no iOS screen yet.)
@@ -303,7 +304,7 @@
 # merges silently: update the row in the same PR that changes either screen.
 
 demos:
-  # ─── working (29) — iOS has a real, non-placeholder destination ─────────
+  # ─── working (28) — iOS has a real, non-placeholder destination ─────────
   - id: animation-physics
     androidStatus: Working
     iosStatus: working
@@ -855,28 +856,6 @@ demos:
       LinesPathsDemo.swift:13,200 same route constants, curves, marker, trail,
       dashes and stroke slider as LinesPathsDemo.kt (#4873); the hero orbit
       manipulator is SceneView autoRotate at the same pose (:30-32)
-  - id: materials
-    androidStatus: Working
-    iosStatus: working
-    category: CREATE
-    android: samples/android-demo/src/main/java/io/github/sceneview/demo/demos/MaterialsDemo.kt
-    ios: [materials]
-    iosFiles:
-      - samples/ios-demo/SceneViewDemo/Views/Demos/Scenes/MaterialsScene.swift
-      - samples/ios-demo/SceneViewDemo/Views/Demos/MaterialsDemo.swift
-      - samples/ios-demo/SceneViewDemo/Views/Demos/OcclusionMaterialDemo.swift
-    contract: >-
-      Nine studio spheres (PBR, glass, clearcoat...) under a switchable HDR,
-      on one screen with Gallery (sweep, tap flies in) | Inspect (live PBR
-      sliders, compare split) | Occlusion modes.
-    parity: diverges
-    evidence: >-
-      Gallery wall matches since #4175 (nine procedural presets, sweep,
-      tap to focus) and an Occlusion mode (step 0); left: no Inspect mode
-      and no HDR switch,
-      a pale themed stage instead of Android's blurred grey studio
-      (MaterialsDemo.swift:106-110), crystal is transparency not
-      transmission (no RealityKit lobe, :29-31)
   - id: model-viewer
     androidStatus: Working
     iosStatus: working
@@ -1021,7 +1000,7 @@ demos:
   # must be *accepted* without having a screen has somewhere to go. (The
   # value is legal, not enforced — see the header: no script checks this file.)
 
-  # ─── android-only (15) — iOS has no screen, and no catalogue entry ───────
+  # ─── android-only (16) — iOS has no screen, and no catalogue entry ───────
   # Not a 404: `SceneViewDemoApp.onOpenURL` forwards an unregistered id to
   # `DemoDeepLinkRegistry.destination(for:)`, which answers with the honest
   # `DeepLinkPlaceholder`. The cross-platform QR-code contract holds; what
@@ -1354,14 +1333,17 @@ demos:
       No iOS scene; ModelThumbnailsDemo.kt. RealityKit's offscreen
       `RealityRenderer` (or an `ARView` snapshot) is the iOS equivalent
 
-# ─── iOS-only scenes, no Android row: 0 ─────────────────────────────
-# Keyed `iosId`, not `id`, so check-demo-id-parity.sh never reads them as
-# stale Android rows. Every iOS scene is listed in exactly one Android row's
-# `ios:` list above. Samples step 0 (2026-10-02) emptied this section:
-# `ar-lighting` became the Light mode of `ar-placement`, and
-# `placement-reticle-preview` was removed (its deep link lands on the
-# placeholder) — the reticle lives in AR Placement, on a real camera.
-iosOnly: []
+# ─── iOS-only scenes, no Android row: 1 ─────────────────────────────
+iosOnly:
+  - iosId: materials
+    category: CREATE
+    iosFiles:
+      - samples/ios-demo/SceneViewDemo/Views/Demos/Scenes/MaterialsScene.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/MaterialsDemo.swift
+      - samples/ios-demo/SceneViewDemo/Views/Demos/OcclusionMaterialDemo.swift
+    contract: Compare material presets in the gallery or switch to Occlusion.
+    parity: ios-only
+    evidence: MaterialsScene.swift still registers both modes after Android retired the card (#5757).
 
 # ─── App shell, what a decision-maker sees before any demo: 6 ───────────
 # Same fields as the rows; `surface` names the screen, not a deep-link id.

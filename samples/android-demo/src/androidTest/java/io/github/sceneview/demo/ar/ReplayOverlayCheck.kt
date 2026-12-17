@@ -44,11 +44,13 @@ internal class ReplayOverlayCheck(private val probe: ReplayCameraProbe) {
         .put("under", under).put("after", after).put("skipped", skipped)
         .put("firstAfterMs", firstAfterMs ?: JSONObject.NULL)
         .put("maxGapMs", if (pausedMs > 0) maxGapMs else JSONObject.NULL)
-        .put("blackUnder", blackUnder).put("blackAfter", blackAfter)
+        .put("blackUnder", blackUnder).put("blackAfter", blackAfter).put("blackLate", blackLate)
         .put("freshAfter", freshAfter).put("cameraRecovered", cameraRecovered)
+        .put("firstFreshMs", firstFreshMs ?: JSONObject.NULL)
         .put("pausedMs", pausedMs).put("failure", failure)
 
-    val measured get() = "${rows.size}/$REPEATS overlays attempted, black under=${rows.sumOf { it.blackUnder }}, " +
+    val measured get() = "${rows.size}/$REPEATS overlays attempted, failed=${rows.count { it.failure != null }}, " +
+        "black under=${rows.sumOf { it.blackUnder }}, " +
         "black after=${rows.sumOf { it.blackAfter }}, skipped=${rows.sumOf { it.skipped }}"
 
     val expected get() = with(ReplayOverlaySamples) {

@@ -92,10 +92,22 @@ internal object DeepLinkRouter {
      * Query parameter / intent-extra name carrying the optional initial tab a consolidated
      * demo should open on — `sceneview://demo/<id>?tab=<id|index>` and the `--es tab <v>`
      * QA extra. The value is either a 0-based segmented-button index (`?tab=1`) or a retired
-     * alias token (`?tab=texture-streaming`) resolved through [ALIAS_INITIAL_TAB]. See [resolveInitialTab]
+     * alias token (`?tab=movable-light`) resolved through [ALIAS_INITIAL_TAB]. See [resolveInitialTab]
      * (#2315).
      */
     const val QUERY_PARAM_TAB: String = "tab"
+
+    /** Compatibility for links and saved routes to the retired Materials demo (#5757). */
+    val MATERIALS_REDIRECTS: Map<String, String> = mapOf(
+        "materials" to "model-viewer",
+        "gallery" to "model-viewer",
+        "inspect" to "model-viewer",
+        "texture-streaming" to "model-viewer",
+        "occlusion" to "model-viewer",
+        "occlusion-material" to "model-viewer",
+        "variants" to "product-page",
+        "material-variants" to "product-page",
+    )
 
     /**
      * Retired demo ids mapped to the consolidated demo that absorbed them.
@@ -172,14 +184,6 @@ internal object DeepLinkRouter {
         // `physics` lands on the tray of balls it always meant.
         "animation" to "animation-physics",
         "physics" to "rolling-balls",
-        // #2239 Batch 4 — Materials consolidation. The retired `texture-streaming`
-        // and `occlusion-material` demos merged into the existing `materials` entry
-        // (the natural umbrella, kept live) with a segmented-button toggle.
-        // `materials` lands on the default PBR Materials tab; `texture-streaming`
-        // and `occlusion-material` pre-select their matching tabs (#2315 — see
-        // [ALIAS_INITIAL_TAB]).
-        "texture-streaming" to "materials",
-        "occlusion-material" to "materials",
         // #2239 Batch 5 — Models consolidation. The retired `multi-model` and
         // `scene-gallery` demos merged into the existing `model-viewer` entry
         // (the flagship umbrella, kept live — its id + `ModelViewerDemo.kt` file
@@ -258,7 +262,7 @@ internal object DeepLinkRouter {
         // Depth Collider's balls bouncing off the real depth mesh are the "On your table"
         // AR mode of Rolling Balls ([ALIAS_INITIAL_TAB]).
         "ar-depth-collider" to "rolling-balls",
-    )
+    ) + MATERIALS_REDIRECTS
 
     /**
      * Ids removed from the catalogue with nothing that replaces them, mapped to the title
@@ -285,7 +289,7 @@ internal object DeepLinkRouter {
     /**
      * Retired alias ids whose content lives on a **non-default** tab of the consolidated
      * demo that absorbed them. When a consolidated demo is opened through one of these
-     * aliases (e.g. `sceneview://demo/texture-streaming`), it should pre-select the matching segmented
+     * aliases (e.g. `sceneview://demo/movable-light`), it should pre-select the matching segmented
      * tab instead of falling back to its default first tab (#2315).
      *
      * The index is 0-based and matches the order of the demo's segmented-button modes.
@@ -305,9 +309,6 @@ internal object DeepLinkRouter {
         // absent: the Image rig is index 0, the rig the demo already opens on.
         "movable-light" to 1,
         "dynamic-sky" to 2,
-        // materials — [PBR Materials, Streaming, Occlusion]
-        "texture-streaming" to 1,
-        "occlusion-material" to 2,
         // model-viewer — [Single Model, Multi-Model]. `scene-gallery` is deliberately absent
         // since #4039 removed its Gallery section: the link opens the Single Model section.
         "multi-model" to 1,
@@ -370,12 +371,11 @@ internal object DeepLinkRouter {
      * The demos whose screen reads a launch tab (through `initialDemoMode` or
      * `DemoSettings.consumeInitialTab`). A tab resolved for any other demo is dropped by
      * [resolveLaunch]: nothing would consume it, so it would linger and pre-select a tab of
-     * the next tabbed demo opened from the home (`animation-physics?tab=1`, then Materials
-     * opening on Streaming).
+     * the next tabbed demo opened from the home (`animation-physics?tab=2`, then Lighting
+     * opening on Sun).
      */
     val TABBED_DEMOS: Set<String> = setOf(
         "two-d-in-three-d", // DemoModeHost consumes Inspect / Media.
-        "materials",
         "ar-placement",
         "model-viewer",
         "ar-geospatial-anchors",
@@ -403,10 +403,18 @@ internal object DeepLinkRouter {
      * names no mode of its new home (absent from [ALIAS_INITIAL_TAB]) drops its tab too: that
      * index counted the retired demo's own tabs, not the modes the absorbing demo has now
      * (`physics?tab=1` must not open Rolling Balls on Pendulum). A [rawId] in
-     * [ALIAS_OPENS_RECORD] sets [Launch.openRecord]. Never throws.
+     * [ALIAS_OPENS_RECORD] sets [Launch.openRecord]. The former Materials Variants tab
+     * opens Product page. Never throws.
      */
     fun resolveLaunch(demoId: String?, rawId: String?, tabParam: String?): Launch {
         if (demoId == null) return Launch(null, null)
+        if (rawId in MATERIALS_REDIRECTS) {
+            val token = tabParam?.trim()
+            // Only a numeric 3 or a Variants name counts. Other demos also have a tab 3.
+            val variants = MATERIALS_REDIRECTS[token] == "product-page" ||
+                (token !in ALIAS_INITIAL_TAB && parseTabValue(token) == 3)
+            return Launch(if (variants) "product-page" else demoId, null)
+        }
         val retiredWithoutMode = rawId != demoId && rawId in DEMO_ID_ALIASES && rawId !in ALIAS_INITIAL_TAB
         // A named tab belongs to the demo the link lands on, not to the retired id it came
         // through: `video?tab=inspect` names a mode of `two-d-in-three-d`.
@@ -528,13 +536,13 @@ internal object DeepLinkRouter {
      * Precedence — explicit user intent wins over the alias default, mirroring the
      * `cameraDistance` dual-ingress policy:
      *  1. An explicit [tabParam] (`--es tab <v>` extra or `?tab=<v>` query) — either a
-     *     0-based index (`"1"`) or a retired-alias token (`"texture-streaming"`) looked up in
+     *     0-based index (`"1"`) or a retired-alias token (`"movable-light"`) looked up in
      *     [ALIAS_INITIAL_TAB]. See [parseTabValue].
      *  2. Otherwise, the launching [rawId] itself: if it is a retired alias whose content
-     *     lives on a non-default tab (e.g. `texture-streaming` → 1), that tab.
+     *     lives on a non-default tab (e.g. `movable-light` → 1), that tab.
      *
-     * [rawId] is the **pre-validation** id as launched (the alias, e.g. `texture-streaming` —
-     * not the resolved `materials`), since the alias is what carries the tab hint. Never
+     * [rawId] is the **pre-validation** id as launched (the alias, e.g. `movable-light` —
+     * not the resolved `lighting`), since the alias is what carries the tab hint. Never
      * throws; an absent / blank / unparseable value falls through to the next rule and an
      * out-of-range index is left for the demo to clamp to its default tab.
      */
@@ -556,7 +564,7 @@ internal object DeepLinkRouter {
     /**
      * Parses a `?tab=` / `--es tab` value into a 0-based tab index: a non-negative integer
      * literal is taken as-is; any other token is looked up in [ALIAS_INITIAL_TAB] (so
-     * `?tab=texture-streaming` selects the Streaming tab of `materials`), then in [demoId]'s
+     * `?tab=movable-light` selects the Studio tab of `lighting`), then in [demoId]'s
      * own [TAB_NAMES]. A blank, negative, or unrecognised value returns `null`. Never throws.
      */
     internal fun parseTabValue(raw: String?, demoId: String? = null): Int? {

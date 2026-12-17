@@ -510,7 +510,7 @@ fun CosmosDemo(onBack: () -> Unit) {
             )
             // The voyage is the dock's Autoplay, not a second switch here.
             Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
-            ToggleRow(stringResource(R.string.demo_materials_animate), animating) { animating = it }
+            ToggleRow(stringResource(R.string.demo_geometry_animate), animating) { animating = it }
         },
     ) {
         // Both callbacks must describe the nodes in this composition. A pick or the voyage
