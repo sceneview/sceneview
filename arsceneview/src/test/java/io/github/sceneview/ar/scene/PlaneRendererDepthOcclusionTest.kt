@@ -2,12 +2,36 @@ package io.github.sceneview.ar.scene
 
 import com.google.ar.core.Config
 import io.github.sceneview.ar.PlaneRevealAnimation
+import io.github.sceneview.ar.depth.DepthOcclusionFilter
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 class PlaneRendererDepthOcclusionTest {
+    @Test fun `missing or late depth drops the old silhouette until a current image arrives`() {
+        val filter = DepthOcclusionFilter()
+        val pixel = ByteBuffer.allocate(2).order(ByteOrder.LITTLE_ENDIAN)
+        fun frame(now: Long, image: Long?, mm: Short): Boolean? {
+            val timestamp = filter.currentPlaneDepth(now, image) { it } ?: return null
+            return filter.update(timestamp, pixel.putShort(0, mm), 1, 1, 2)
+        }
+
+        // Acquisition failed, repeated the last image, or supplied a newer but still late image.
+        for (missingOrLate in listOf(null, 10L, 11L)) {
+            filter.reset()
+            assertEquals(true, frame(10, 10, 400))
+            assertEquals(false, frame(10, 10, 400)) // Same frame needs no second upload.
+            assertNull(frame(12, missingOrLate, 400))
+            assertEquals(true, frame(13, 13, 5000))
+            assertEquals(5000, filter.output.getShort(0).toInt())
+        }
+    }
+
     @Test fun `plane depth runs through fade-out then stops until marks return`() {
         val animation = PlaneRevealAnimation()
         assertFalse(animation.hasVisibleMarks(show = false))
@@ -69,7 +93,7 @@ class PlaneRendererDepthOcclusionTest {
         val source = File("src/main/java/io/github/sceneview/ar/ARSceneView.kt").readText()
         val writes = Regex("""cameraStream\??\.isDepthOcclusionEnabled\s*=\s*([^\n]+)""")
             .findAll(source).map { it.groupValues[1].trim() }.toList()
-        org.junit.Assert.assertEquals(listOf("enabled"), writes)
+        assertEquals(listOf("enabled"), writes)
         assertTrue(source.contains("applyModelDepthOcclusion(sceneUnderstanding) { enabled ->"))
         assertTrue(source.contains("arPlaneRenderer.isDepthOcclusionEnabled = planeDepthOcclusion"))
         val publicSignature = source.substringAfter("fun ARSceneView(").substringBefore("\n) {")

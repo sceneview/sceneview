@@ -3075,8 +3075,10 @@ internal val LocalPlaneShadowReceiver = staticCompositionLocalOf { PlaneVisualDe
 /** Temporary visibility of placement marks. The host's planeRenderer flag controls implicit depth. */
 internal val LocalPlacementGuideVisible = compositionLocalOf { true }
 
-/** Retains the JVM descriptor from before the plane-only depth-occlusion opt-out. */
-@Deprecated("Binary-compatibility overload. Use the planeDepthOcclusion overload.", level = DeprecationLevel.HIDDEN)
+/**
+ * Keeps positional [content] calls and the 4.80 JVM descriptor. Without an explicit
+ * planeDepthOcclusion argument, Kotlin prefers this overload because it uses one fewer default.
+ */
 @Suppress("LongParameterList", "DEPRECATION")
 @Composable
 fun ARSceneView(
@@ -3206,8 +3208,8 @@ fun ARSceneView(
     planeDepthOcclusion = true,
 )
 
-/** Retains the legacy ARScene JVM descriptor for already compiled callers. */
-@Deprecated("Binary-compatibility overload. Use ARSceneView.", level = DeprecationLevel.HIDDEN)
+/** Keeps the 4.80 alias callable with positional [content], including null. */
+@Deprecated("Use ARSceneView instead", ReplaceWith("ARSceneView(modifier = modifier, surfaceType = surfaceType, engine = engine, modelLoader = modelLoader, materialLoader = materialLoader, environmentLoader = environmentLoader, sessionFeatures = sessionFeatures, playbackDataset = playbackDataset, sessionCameraConfig = sessionCameraConfig, flashMode = flashMode, sessionConfiguration = sessionConfiguration, planeRenderer = planeRenderer, cameraStream = cameraStream, view = view, isOpaque = isOpaque, renderer = renderer, scene = scene, environment = environment, mainLightNode = mainLightNode, fillLightNode = fillLightNode, cameraNode = cameraNode, cameraExposure = cameraExposure, collisionSystem = collisionSystem, viewNodeWindowManager = viewNodeWindowManager, onSessionCreated = onSessionCreated, onSessionResumed = onSessionResumed, onSessionPaused = onSessionPaused, onSessionFailed = onSessionFailed, onPlaybackFailed = onPlaybackFailed, onSessionUpdated = onSessionUpdated, onTrackingFailureChanged = onTrackingFailureChanged, onGestureListener = onGestureListener, onTouchEvent = onTouchEvent, permissionHandler = permissionHandler, lifecycle = lifecycle, content = content)"))
 @Suppress("DEPRECATION")
 @Composable
 fun ARScene(

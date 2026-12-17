@@ -102,13 +102,15 @@ internal class PlaneDepthOcclusion(private val engine: Engine) {
                 Config.DepthMode.RAW_DEPTH_ONLY -> frame.acquireRawDepthImage16Bits()
                 else -> null
             }
-        }.getOrNull() ?: return
-        val fresh = depth.use {
-            val plane = it.planes[0]
-            it.width > 0 && it.height > 0 &&
-                filter.update(it.timestamp, plane.buffer, it.width, it.height, plane.rowStride)
+        }.getOrNull()
+        val fresh = depth.use { image ->
+            val valid = image?.takeIf { it.width > 0 && it.height > 0 }
+            val current = filter.currentPlaneDepth(frame.timestamp, valid) { it.timestamp }
+                ?: return setActive(false)
+            val plane = current.planes[0]
+            filter.update(current.timestamp, plane.buffer, current.width, current.height, plane.rowStride)
         }
-        if (!fresh) return
+        if (!fresh) return // Same camera frame and depth image, already uploaded.
 
         if (width != filter.width || height != filter.height) {
             val previous = texture
@@ -170,6 +172,17 @@ internal class PlaneDepthOcclusion(private val engine: Engine) {
     private companion object {
         val uploadExecutor = Executor { it.run() }
     }
+}
+
+/** Drop held texels across a depth gap so the first good image starts with no old silhouette. */
+internal inline fun <T : Any> DepthOcclusionFilter.currentPlaneDepth(
+    frameTimestampNs: Long,
+    image: T?,
+    timestampNs: (T) -> Long,
+): T? {
+    if (image != null && timestampNs(image) >= frameTimestampNs) return image
+    reset()
+    return null
 }
 
 /**
