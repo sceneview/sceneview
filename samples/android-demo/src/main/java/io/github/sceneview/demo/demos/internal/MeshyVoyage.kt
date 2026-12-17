@@ -66,11 +66,12 @@ internal object MeshyVoyage {
     @StringRes
     fun statusRes(
         act: Act, placed: Boolean, permissionGranted: Boolean, floorUnavailable: Boolean,
-        floorSceneReady: Boolean, placementReady: Boolean,
+        floorSceneReady: Boolean, placementReady: Boolean, spaceVisible: Boolean,
     ): Int? = when {
         act != Act.Floor -> act.titleRes
         !permissionGranted || floorUnavailable || !floorSceneReady -> null
         placed -> act.titleRes
+        spaceVisible -> null
         placementReady -> R.string.demo_meshy_voyage_find_floor
         else -> R.string.demo_meshy_voyage_move_slowly
     }
