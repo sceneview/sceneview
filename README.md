@@ -36,22 +36,23 @@ This repository was `SceneView/sceneview-android`. Old links redirect here.
 
 **Android build requirements**
 
-The current release needs compileSdk 37, AGP 9.4+, Kotlin 2.3+ and JVM target 21.
-For older projects, choose the row that matches your toolchain. CI checks the supported
-combinations in `consumer-floor.yml`.
+SceneView 4.80.0 supports app JVM targets 11 and 21. Its Android libraries declare
+`minCompileSdk` 35 and emit Kotlin 2.2 metadata. Filament still requires `compileSdk` 37
+and Kotlin 2.3+.
+CI builds a standalone app with these settings in [consumer-floor.yml](.github/workflows/consumer-floor.yml).
 
-| Your project | SceneView |
-|---|---|
-| compileSdk 37, AGP 9.4+, Kotlin 2.3+ | the current release |
-| compileSdk 36, AGP 8.9+, Kotlin 2.3 | `4.34.0` |
-| compileSdk 36, AGP 8.9+, Kotlin 2.2 | `4.18.0` |
-| Kotlin 2.1 or older | none: move Kotlin to 2.2+ |
+| SceneView | compileSdk | AGP | Kotlin | App JVM target |
+|---|---|---|---|---|
+| 4.80.0 | 37 | 9.4.1 | 2.3.20 | 11 or 21 |
+| 4.79.0 | 37 | 9.4.1 | 2.3.20 | 21 |
+| 4.34.0 | 36 | 8.9.1 | 2.3.20 | 21 |
+| 4.18.0 | 36 | 8.9.1 | 2.2.20 | 21 |
 
-The build errors that mean "pick another row", and their fix:
+**If the build fails**
 
-- `FileAnalysisException … IllegalArgumentException: source must not be null`, or `Module was compiled with an incompatible version of Kotlin. The binary version of its metadata is 2.4.0`: Kotlin is too old for this release. Move Kotlin to 2.3, or take `4.18.0` on Kotlin 2.2.
-- `Dependency '…' requires libraries and applications that depend on it to compile against version 37 or later of the Android APIs`, or `requires Android Gradle plugin 9.1.0 or higher`: set `compileSdk = 37` with AGP 9.4+, or take `4.34.0`.
-- `Cannot inline bytecode built with JVM target 21 into bytecode that is being built with JVM target 11`: set Java and Kotlin JVM target 21 (every row needs it; `kotlin-math` operators are inline).
+- `requires … compile against version 37` or `requires Android Gradle plugin` — use `compileSdk = 37` with AGP 9.4.1. Filament 1.76+ requires `compileSdk` 37. For 36, pick the row matching your Kotlin version.
+- `incompatible version of Kotlin` or `source must not be null` — use Kotlin 2.3.20. Kotlin 2.2 can read SceneView 4.80.0 metadata, but Filament needs Kotlin 2.3+.
+- `Cannot inline bytecode built with JVM target 21` — set both Java and Kotlin targets to 21 for Filament's inline math. With SceneView 4.80.0, `rememberNode` and `Position` arithmetic work at target 11.
 
 Render glTF/GLB models, physically based materials, ARCore shadows, and depth occlusion straight
 inside Android Compose or the browser without embedding a game engine. SceneView is the maintained
@@ -88,9 +89,9 @@ The apps are built from [the samples](samples/README.md).
 implementation("io.github.sceneview:sceneview:4.80.0")
 ```
 
-Requires `compileSdk = 37`, `minSdk = 24` or higher, AGP 9.4.0+, Kotlin 2.3+ and JVM target 21
-for Java and Kotlin. See [requirements and Gradle setup](https://sceneview.dev/docs/quickstart/#requirements).
-For AGP 8 / compileSdk 36 / Kotlin 2.2, see the [compatibility guidance](https://sceneview.dev/docs/quickstart/).
+Use `minSdk` 24 or higher, `compileSdk` 37, AGP 9.4.1 and Kotlin 2.3.20.
+Run Gradle with JDK 21. Set Java and Kotlin to target 21, or 11 from SceneView 4.80.0
+if you don't call Filament's inline math. See [requirements and Gradle setup](https://sceneview.dev/docs/quickstart/#requirements).
 
 <!-- BEGIN GENERATED README DEPENDENCIES -->
 Android builds with Filament 1.77.3, ARCore 1.57.0, Compose BOM 2026.09.00 and Kotlin 2.4.21.

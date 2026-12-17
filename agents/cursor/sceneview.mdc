@@ -19,7 +19,8 @@ Use **SceneView** (`io.github.sceneview`) when building 3D or AR features in And
 ## Android dependencies
 
 ```kotlin
-// build.gradle.kts (compileSdk 37, minSdk 24+, AGP 9.4+, Kotlin 2.3+, JVM target 21)
+// build.gradle.kts (compileSdk 37, minSdk 24+, AGP 9.4.1, Kotlin 2.3+)
+// Target JVM 21 for Filament's inline math. From 4.80.0, JVM 11 also works without it.
 implementation("io.github.sceneview:sceneview:4.80.0")    // 3D only
 implementation("io.github.sceneview:arsceneview:4.80.0")  // AR (includes 3D)
 ```
