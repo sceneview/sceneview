@@ -4,25 +4,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/**
- * The chrome switches on the second accepted frame in the new palette.
- *
- * `SceneView` calls `onFrame` inside Compose's frame callback, before that frame's recomposition,
- * so a state written there is drawn in the same Choreographer frame. The first new frame is still
- * in Filament's queue at that point; TextureView latches it in the next traversal, the one the
- * chrome is recomposed for when the second frame arrives. Both reach the same display frame.
- *
- * Waiting for a TextureView update after a three-frame drain (the previous rule) put the
- * chrome 100 to 300 ms behind the studio on a Pixel 4a: three heavy showroom frames, then the
- * next texture update, then a synchronous poster read-back, then a whole-app recomposition.
- */
-internal const val CHROME_SWITCH_FRAMES = 2
-
-/**
- * If the renderer stops after the first frame in the new palette, the chrome does not wait for a
- * second one. A slow showroom frame on a Pixel 4a takes about 40 ms.
- */
-internal const val CHROME_SWITCH_TIMEOUT_MS = 100L
+// Allow for a slow showroom frame and a queued texture update on the Pixel 4a.
+// Only a stalled TextureView should need this fallback.
+internal const val CHROME_SWITCH_TIMEOUT_MS = 250L
 
 // A poster must never label a stale buffer: allow for triple buffering, and TextureView can skip
 // buffers, so count submissions, not callbacks.
@@ -32,10 +16,11 @@ private const val BUFFER_DRAIN_FRAMES = 3
  * A theme request, an accepted Filament frame and a TextureView update are separate events.
  *
  * - The studio keeps the palette it last rendered until its lighting for the new theme is ready.
- * - The chrome (dock, rail, navigation bar) follows the frames the studio submits, a frame late.
+ * - The chrome (dock, rail, navigation bar) switches on the first update after a new palette is submitted.
  * - A poster is captured only once the buffer queue has drained to the new palette.
  */
 internal class HomeStudioTheme {
+    private var requestedDark: Boolean? = null
     private var submittedDark: Boolean? = null
     private var framesInPalette = 0
     private var switches = 0
@@ -43,9 +28,15 @@ internal class HomeStudioTheme {
         private set
     private var shownDark by mutableStateOf<Boolean?>(null)
 
-    /** The switch still waiting for its second frame; [HomeChromeTheme] times it out. */
+    /** The switch waiting for a texture update; [HomeChromeTheme] times it out. */
     var pendingSwitch by mutableStateOf<Int?>(null)
         private set
+
+    // A request can reverse while the old HDR is still rendering, before another frame arrives.
+    fun onRequest(dark: Boolean) {
+        requestedDark = dark
+        if (dark != submittedDark) pendingSwitch = null
+    }
 
     // Keep the floor, fog and sky in the palette the studio last rendered, with the old HDR,
     // until its replacement (or fallback) is ready.
@@ -66,36 +57,43 @@ internal class HomeStudioTheme {
             submittedDark = dark
             bufferDark = dark
             framesInPalette = BUFFER_DRAIN_FRAMES
-            show(dark)
+            showSubmittedPalette()
             return false
         }
         if (dark != submittedDark) {
             submittedDark = dark
             bufferDark = null
             framesInPalette = 0
+            pendingSwitch = null
+        }
+        // Arm once, even if several submissions precede the next texture update. After a
+        // reversal, ignore frames in the cancelled palette while the lighting catches up.
+        val matchesRequest = requestedDark == null || requestedDark == dark
+        if (matchesRequest && shownDark != dark && pendingSwitch == null) {
             switches++
-            // A reversal before the chrome moved leaves nothing to wait for.
-            pendingSwitch = if (shownDark != dark) switches else null
+            pendingSwitch = switches
         }
         if (framesInPalette < BUFFER_DRAIN_FRAMES) framesInPalette++
-        if (framesInPalette >= CHROME_SWITCH_FRAMES) show(dark)
         return framesInPalette < BUFFER_DRAIN_FRAMES
     }
 
-    /** Releases the chrome for [switch] if no second frame came in time. Main thread. */
+    /** Releases the chrome for [switch] if no texture update came in time. Main thread. */
     fun onSwitchTimeout(switch: Int) {
-        if (pendingSwitch == switch) show(submittedDark ?: return)
+        if (pendingSwitch == switch) showSubmittedPalette()
     }
 
     fun onTextureUpdated() {
+        // Filament can accept several frames before TextureView acquires a buffer.
+        // Release the chrome here, independently of the stricter poster check below.
+        if (pendingSwitch != null) showSubmittedPalette()
+
         // Even after the last submission, a synchronous pause snapshot can still see old pixels
         // until TextureView actually acquires a buffer.
         if (framesInPalette >= BUFFER_DRAIN_FRAMES) bufferDark = submittedDark
     }
 
-    private fun show(dark: Boolean) {
-        // Equal writes are no-ops for snapshot state, so this costs nothing on steady frames.
-        shownDark = dark
+    private fun showSubmittedPalette() {
+        shownDark = submittedDark
         pendingSwitch = null
     }
 

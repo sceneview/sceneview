@@ -38,8 +38,9 @@ internal val LocalHomeShowroomDark = compositionLocalOf<Boolean?> { null }
 @Composable
 internal fun HomeChromeTheme(theme: HomeStudioTheme, liveHome: Boolean, content: @Composable () -> Unit) {
     val requestedDark = MaterialTheme.demoDarkTheme
-    // Normally the studio's second frame in the new palette releases the chrome. If the renderer
-    // stops after the first one, a short timeout does, rather than leaving the old palette up.
+    SideEffect { theme.onRequest(requestedDark) }
+    // Start the fallback at the first accepted frame. Further submissions keep the same
+    // switch ID, so only a texture update or a reversal cancels this wait.
     LaunchedEffect(theme) {
         snapshotFlow { theme.pendingSwitch }.collectLatest { switch ->
             if (switch != null) {
