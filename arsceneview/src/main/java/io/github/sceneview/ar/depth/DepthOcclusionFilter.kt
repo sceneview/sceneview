@@ -161,6 +161,13 @@ internal class DepthOcclusionFilter(
         this.width = width
         this.height = height
         val count = width * height
+        // After reset the next image overwrites every state and output texel.
+        // Only hole ages and unconfirmed jumps need clearing when reusing the buffers.
+        if (state.size == count) {
+            age.fill(0)
+            pending.fill(0)
+            return
+        }
         state = FloatArray(count)
         age = ByteArray(count)
         pending = ByteArray(count)
