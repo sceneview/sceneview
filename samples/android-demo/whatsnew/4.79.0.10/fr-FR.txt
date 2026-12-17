@@ -1,0 +1,7 @@
+- Accueil, Démos et À propos : un seul catalogue 3D et AR avec compteur en direct.
+- Nouveau : Meshy Voyage amène des modèles 3D générés de l'orbite à votre sol, en AR.
+- Nouveau : Fiche produit — faites défiler pour tourner une basket 3D et la poser en AR.
+- L'app passe en français dès le changement de langue.
+- Accueil plus fluide et vrais aperçus sur plus de démos.
+- Recherche Sketchfab via notre serveur, sans clé dans l'app.
+- Don ponctuel via Google Play ; tout reste gratuit.

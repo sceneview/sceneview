@@ -96,6 +96,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      # Required by ci.yml's purge job permission declaration, even when skipped.
+      actions: write
     uses: ./.github/workflows/ci.yml
     with:
       force-all: ${{ github.event_name == 'workflow_dispatch' || needs.nightly-changes.outputs.base-sha == '' }}
@@ -107,6 +109,9 @@ jobs:
     name: Render tests
     needs: nightly-changes
     if: needs.nightly-changes.outputs.run-heavy == 'true'
+    permissions:
+      contents: read
+      pull-requests: read
     uses: ./.github/workflows/render-tests.yml
     with:
       base-sha: ${{ needs.nightly-changes.outputs.base-sha }}

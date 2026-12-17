@@ -1,5 +1,10 @@
 package io.github.sceneview.demo.demos
 
+
+import kotlin.math.roundToInt
+import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,7 +54,6 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
-import kotlin.math.roundToInt
 
 /** One full lap of the marker around the route, in nanoseconds. */
 private const val LAP_DURATION_NANOS = 9_000_000_000.0
@@ -113,7 +117,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
     // Inspection mode (Android Studio @Preview pane, Robolectric tests): bypass the
     // Filament-backed body BEFORE rememberEngine(), which needs .so files LayoutLib lacks.
     if (LocalInspectionMode.current) {
-        DemoPreviewPlaceholder(title = "Lines & Paths", onBack = onBack)
+        DemoPreviewPlaceholder(title = stringResource(R.string.demo_lines_paths_title), onBack = onBack)
         return
     }
 
@@ -163,6 +167,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
 
     val route = remember(curve) { LinesPathsScene.route(curve) }
     val routeLength = remember(route) { LinesPathsScene.totalLength(route, closed = true) }
+    val locale = LocalLocale.current.platformLocale
     val strokeRadius = LinesPathsScene.strokeRadius(strokeMillimetres)
 
     // Marker position and the trail behind it, both by arc length so the speed is constant.
@@ -199,7 +204,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         // crossfaded into an equally black scene: loading and loaded were indistinguishable
         // (#3397). The scene itself is now the fix; the label just says what is coming.
         loadingLabel = stringResource(R.string.demo_lines_paths_loading),
-        peekHeader = "Follow the moving marker along the curve",
+        peekHeader = stringResource(R.string.ui_follow_the_moving_marker_along_the_curve),
         onResetSettings = {
             curve = CurveKind.Smooth
             strokeMillimetres = LinesPathsScene.DEFAULT_STROKE_MM
@@ -209,20 +214,20 @@ fun LinesPathsDemo(onBack: () -> Unit) {
         dock = listOf(
             DockItem(
                 icon = Icons.Filled.ScatterPlot,
-                label = "Points",
+                label = stringResource(R.string.ui_points),
                 onClick = { showPoints = !showPoints },
                 selected = showPoints,
             ),
             DockItem(
                 icon = if (animating) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                label = "Animate",
+                label = stringResource(R.string.demo_materials_animate),
                 onClick = { animating = !animating },
                 selected = animating,
             ),
             recenterDockItem(recenter),
         ),
         controls = {
-            Text("Curve", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.ui_curve), style = MaterialTheme.typography.labelLarge)
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -232,7 +237,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                     FilterChip(
                         selected = curve == kind,
                         onClick = { curve = kind },
-                        label = { Text(kind.label) },
+                        label = { Text(stringResource(kind.label)) },
                     )
                 }
             }
@@ -240,12 +245,16 @@ fun LinesPathsDemo(onBack: () -> Unit) {
             Spacer(modifier = Modifier.height(12.dp))
 
             LabeledSlider(
-                label = "Stroke",
+                label = stringResource(R.string.ui_stroke),
                 value = strokeMillimetres,
                 onValueChange = { strokeMillimetres = it },
                 valueRange = LinesPathsScene.MIN_STROKE_MM..LinesPathsScene.MAX_STROKE_MM,
-                decimals = 0,
-                unit = "mm",
+                valueText = when (MeasureUnitSystem.forLocale(locale)) {
+                    MeasureUnitSystem.Metric -> "${strokeMillimetres.roundToInt()} mm"
+                    MeasureUnitSystem.Imperial -> formatMeasureLength(
+                        strokeMillimetres / 1000f, MeasureUnitSystem.Imperial, locale, millimeterPrecision = true,
+                    )
+                },
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -259,7 +268,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Control Points", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.ui_control_points), style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = showPoints, onCheckedChange = null)
             }
 
@@ -272,7 +281,7 @@ fun LinesPathsDemo(onBack: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Animate", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.demo_materials_animate), style = MaterialTheme.typography.bodyLarge)
                 Switch(checked = animating, onCheckedChange = null)
             }
         },

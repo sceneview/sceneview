@@ -129,10 +129,11 @@ these are the likely problem areas when someone first tries to run it:
    succeed before the first Xcode build — see step 3 for why `bundle install`
    is not the command here.
 
-6. **No model on iOS.** The demo's sample models are remote `.glb` URLs, which
-   RealityKit cannot read and which the iOS bridge resolves as *bundle resource
-   names* anyway. Models that ship a `.usdz` in `ios/SceneViewRNDemo/Models/`
-   render; the others are disabled on iOS and labelled *(Android)*.
+6. **No model on iOS.** The React Native iOS bridge passes the model path to
+   `ModelNode.load(_:)`, which looks up a bundle resource. It cannot download
+   the demo's remote `.glb` URLs. SceneViewSwift can import a bundled GLB.
+   This demo uses `.usdz` files in `ios/SceneViewRNDemo/Models/` and disables
+   samples without one on iOS, labelling them *(Android)*.
 
 7. **iOS bundle id is still the scaffold's.**
    `org.reactjs.native.example.SceneViewRNDemo`, where Android uses

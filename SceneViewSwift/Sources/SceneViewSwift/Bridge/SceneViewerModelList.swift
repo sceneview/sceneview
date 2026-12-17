@@ -34,13 +34,14 @@ public final class SceneViewerModel: NSObject {
     /// Bundle resource path, e.g. `"models/helmet.usdz"`.
     @objc public var assetPath: String?
 
-    /// Absolute `http` / `https` URL of a `.usdz` / `.reality` file.
+    /// Absolute HTTP or HTTPS URL of a self-contained model, such as a GLB or USDZ.
     @objc public var urlString: String?
 
-    /// Model bytes already in memory. Must be a self-contained `.usdz` / `.reality`.
+    /// Bytes of a self-contained model. For glTF, include all buffers and images.
     @objc public var bytes: Data?
 
-    /// Extension used for the temporary file ``bytes`` is written to. Default `"usdz"`.
+    /// Extension for the temporary model file. Defaults to `"usdz"`. Use `"gltf"` for
+    /// JSON glTF so the loader can fall back to the extension when sniffing the bytes.
     @objc public var bytesFileExtension: String = "usdz"
 
     // MARK: Identity

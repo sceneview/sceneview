@@ -4,7 +4,6 @@
     <string name="demo_feel_loading">Preparing the material studio…</string>
     <string name="demo_feel_instruction">Press and hold the sample · Swipe sideways for the next one</string>
     <string name="demo_feel_pulse_button">Drop test</string>
-    <string name="demo_feel_depth_metric">%1$d mm</string>
     <string name="demo_feel_rigid_metric">Rigid</string>
     <string name="demo_feel_spec_foam">Viscoelastic · 0.35 N/mm</string>
     <string name="demo_feel_spec_gel">Elastomer · 0.65 N/mm</string>
@@ -23,9 +22,9 @@
     <string name="demo_feel_velvet_rest">Plush pile · Press softly and watch it part</string>
     <string name="demo_feel_leather_rest">Supple grain · Press: it gives, then smooths out</string>
     <string name="demo_feel_rigid_rest">Firm · Press as hard as you like: it does not give</string>
-    <string name="demo_feel_foam_press">Gives %1$d mm · slow to recover</string>
-    <string name="demo_feel_gel_response">Gives %1$d mm · springs back</string>
-    <string name="demo_feel_gel_rebound">Rebounds %1$d mm · springs back</string>
-    <string name="demo_feel_smooth_response">Gives %1$d mm · smooth recovery</string>
+    <string name="demo_feel_foam_press">Gives %1$s · slow to recover</string>
+    <string name="demo_feel_gel_response">Gives %1$s · springs back</string>
+    <string name="demo_feel_gel_rebound">Rebounds %1$s · springs back</string>
+    <string name="demo_feel_smooth_response">Gives %1$s · smooth recovery</string>
     <string name="demo_feel_rigid_response">Does not move</string>
 </resources>

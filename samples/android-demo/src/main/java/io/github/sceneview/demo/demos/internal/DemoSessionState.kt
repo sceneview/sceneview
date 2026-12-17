@@ -45,10 +45,14 @@ internal class SurfaceSessionState<F, N, A> : DemoSessionState() {
     var latestFrame: F? = null
     var anchorNode: N? = null
     var placedAnchor by mutableStateOf<A?>(null)
-    override fun clear() {
-        latestFrame = null
+    fun resetPlacement() {
         anchorNode = null
         placedAnchor = null
+    }
+
+    override fun clear() {
+        latestFrame = null
+        resetPlacement()
     }
 }
 
@@ -171,12 +175,12 @@ internal class StreetscapeSessionState<S, G> : DemoSessionState() {
     }
 }
 
-/** Feature demos must also forget the placement adapter's anchor and cached planes. */
+/** Feature demos must also forget the placement adapter's anchor and shadow receiver. */
 internal class FeaturePlacementSessionState<P, T> : DemoSessionState() {
     var placement by mutableStateOf<P?>(null)
-    var planes by mutableStateOf<List<T>>(emptyList())
+    var shadowPlane by mutableStateOf<T?>(null)
     override fun clear() {
         placement = null
-        planes = emptyList()
+        shadowPlane = null
     }
 }

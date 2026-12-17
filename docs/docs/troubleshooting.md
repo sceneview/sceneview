@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting SceneView — build errors, models not loading, AR and performance
-description: "Fixes for common SceneView problems: build errors, a model that does not load or a null ModelInstance, runtime errors, performance, and the usual mistakes."
+description: "Fixes for common SceneView problems: build errors, a model that does not load or a null ModelInstance, runtime errors, performance, battery drain and crashes around the screen lifecycle."
 ---
 
 # Troubleshooting
@@ -97,11 +97,11 @@ textures round-trip exactly.
 `npx @gltf-transform/cli png model.glb out.glb --formats webp` (re-encodes the WebP textures to PNG), or re-export from
 Blender with PNG/JPEG textures. PNG, JPEG, and KTX2 decode natively everywhere.
 
-### `UnsupportedGltfExtensionException` (AVIF textures, KHR meshopt)
+### `UnsupportedGltfExtensionException` (AVIF textures, KHR meshopt, `KHR_materials_dispersion`, `KHR_materials_specular`, `KHR_materials_volume`)
 
 A glTF file can list extensions in `extensionsRequired`: a viewer that does not implement one of
-them must refuse the file. Filament's `gltfio` does not check that list itself, so such a model
-loads **untextured or broken**. `ModelLoader` now checks it before any Filament call.
+them must refuse the file. Filament's `gltfio` does not check that list itself, so a model can
+render **untextured or broken**. `ModelLoader` checks the list before any Filament call.
 `awaitModelInstance` refuses such a model with `UnsupportedGltfExtensionException`, whose
 `extensions` names what is missing, and `rememberModelLoadState` gives `Failed`. Every other load
 (`createModel*`, `loadModel*`, the `load*Async` calls, `rememberModelInstance`) logs the
@@ -111,10 +111,19 @@ The usual culprits are `EXT_texture_avif` and `KHR_meshopt_compression` in expor
 generation or optimization pipelines. `ModelLoader.SUPPORTED_GLTF_EXTENSIONS` lists what works.
 gltfpack `-mi` output requires `EXT_mesh_gpu_instancing`, which gltfio does not read:
 `awaitModelInstance` and `rememberModelLoadState` refuse it, so re-export without `-mi`.
+
+Every Android loading API strips `KHR_materials_dispersion`, `KHR_materials_specular` and
+`KHR_materials_volume` from models it loads. A model that only lists them in `extensionsUsed`
+loads without their effects. If `extensionsRequired` names any of them, `awaitModelInstance`
+throws `UnsupportedGltfExtensionException` and `rememberModelLoadState` returns `Failed`.
+
 **Fix:** re-export without AVIF and without `KHR_meshopt_compression`: KTX2, PNG or JPEG textures
 (or WebP, which SceneView converts for you) and `EXT_meshopt_compression`, e.g.
 `npx @gltf-transform/cli optimize model.glb out.glb --texture-compress ktx2` or `--texture-compress webp`
 (`optimize` writes `EXT_meshopt_compression` by default).
+
+For the three material extensions, remove the affected names from `extensionsRequired` or use
+`loadModelInstance` or `rememberModelInstance` to load the model without their effects.
 
 ### Black screen / no rendering
 
@@ -233,6 +242,61 @@ If the AR session never initializes or immediately throws an exception:
   is not held in a long-lived reference. Let the composable lifecycle handle disposal, or call
   `modelLoader.destroyModel(instance.model)` (and `modelNode.destroy()` for a `ModelNode`) in
   imperative code.
+
+---
+
+## Lifecycle: background, closing the screen, destroyed nodes
+
+Most lifecycle reports from SceneView users were bugs that a later release fixed. Check your
+version first.
+
+### High CPU or battery drain while the scene is idle or in the background
+
+- Since 4.38.0, `SceneView` renders on demand by default (`FrameRatePolicy.OnDemand()`). It keeps
+  the display's cadence while something changes (a gesture, an animation, physics, a video, an
+  async load), then parks the render loop. Older releases drew every frame for as long as the
+  scene was composed ([#3108](https://github.com/sceneview/sceneview/issues/3108)).
+- Since 4.77.0, a paused `ARSceneView` (activity in the background) no longer wakes up every
+  16 ms, and a paused `SceneView` no longer wakes up every 100 ms
+  ([#5330](https://github.com/sceneview/sceneview/issues/5330)).
+
+If the loop still never parks on a current release, look for what keeps it awake:
+
+- `frameRatePolicy = FrameRatePolicy.Continuous()` draws every frame. Use it only if you need it.
+- A non-null `onAnimationFrame` driver keeps the loop awake. Pass `null` when you are done.
+  `SceneView(onFrame = …)` only observes presented frames and does not keep the loop awake. A
+  non-null `node.onFrame` does: set it to `null` when the node is done.
+- An active node (a playing animation, a physics body, a video) keeps it awake on purpose.
+
+`ARSceneView` takes no `frameRatePolicy` and never parks while resumed: a live camera feed is
+never idle.
+
+### Crash in `DisplayHelper.updateDisplayInfo` when closing a SceneView screen
+
+A `NullPointerException` inside Filament's `DisplayHelper` when the screen closes is a Filament
+race ([#2709](https://github.com/sceneview/sceneview/issues/2709)). The Filament update that
+fixes it ships with SceneView 4.23.0 and later: update SceneView.
+
+### A node moves, rotates or scales the wrong way after other nodes were destroyed
+
+Before 4.30.0, a node could keep a stale transform handle after another node was destroyed, so
+its transform reads and writes went to another entity: the node froze on screen, or another node moved, with no error
+([#2977](https://github.com/sceneview/sceneview/issues/2977),
+[#3123](https://github.com/sceneview/sceneview/issues/3123)). Update SceneView.
+
+Nodes declared inside `SceneView { }` are destroyed when they leave composition. Do not keep them
+in a `ViewModel` or another long-lived field to reuse them later: keep your own state (which
+model, where) and let the composable create the node again.
+
+### App not responding (ANR) when leaving a 3D screen
+
+Filament objects are released on the main thread when a SceneView screen goes away. On a slow
+device with a heavy scene this can take long enough to show up as an ANR, with
+`nDestroyRenderer` or `Engine.destroy` in the stack. The unbounded wait behind `nDestroyRenderer`
+was removed by 4.73.0 ([#4969](https://github.com/sceneview/sceneview/issues/4969)): update
+first. `Engine.destroy` can still block the main thread; that part is tracked in
+[#5240](https://github.com/sceneview/sceneview/issues/5240). If your Play vitals show such a stack
+on a current release, please add it there.
 
 ---
 

@@ -33,11 +33,12 @@ class HomeSceneCaptureTest {
     private class HomeTexture(context: Context) : TextureView(context) {
         var available = true
         var reads = 0
+        var failRead = false
         var fill = Color.LTGRAY
         var varied = true
         override fun isAvailable() = available
         override fun getBitmap(width: Int, height: Int): Bitmap {
-            check(available)
+            check(available && !failRead)
             reads++
             return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
                 eraseColor(fill)
@@ -53,7 +54,7 @@ class HomeSceneCaptureTest {
             bounds = Rect(0, 0, 64, 96)
             key = state.posterKey(false)
         }
-        capture.onFrame()
+        capture.onFrame(dark = false)
         capture.onGestureEnd()
         val goodFrame = requireNotNull(state.lastFrame)
         val surface = SurfaceTexture(0)
@@ -84,7 +85,7 @@ class HomeSceneCaptureTest {
             bounds = Rect(0, 0, 64, 96)
             key = state.posterKey(false)
         }
-        capture.onFrame()
+        capture.onFrame(dark = false)
         val surface = SurfaceTexture(0)
         try {
             val listener = requireNotNull(texture.surfaceTextureListener)
@@ -107,11 +108,105 @@ class HomeSceneCaptureTest {
         }
     }
 
+    @Test fun `a queued light buffer after a dark submission cannot switch chrome or consume the poster request`() {
+        val state = HomeModelViewerState()
+        val texture = HomeTexture(ApplicationProvider.getApplicationContext()).apply { layout(0, 0, 64, 96) }
+        val capture = HomeSceneCapture(state, texture).apply {
+            bounds = Rect(0, 0, 64, 96)
+            key = state.posterKey(false)
+        }
+        capture.onFrame(dark = false)
+        val surface = SurfaceTexture(0)
+        try {
+            val listener = requireNotNull(texture.surfaceTextureListener)
+            listener.onSurfaceTextureUpdated(surface)
+            val lightFrame = requireNotNull(state.lastFrame)
+            capture.key = state.posterKey(true)
+            listener.onSurfaceTextureUpdated(surface) // A light frame queued before the switch.
+            assertSame(lightFrame, state.lastFrame)
+            capture.onFrame(dark = true)
+            listener.onSurfaceTextureUpdated(surface) // Still light, despite the dark submission.
+            assertFalse(state.studioTheme.chromeDark(requestedDark = true, liveHome = true))
+            assertSame(lightFrame, state.lastFrame)
+            assertEquals(1, texture.reads)
+
+            // TextureView can skip buffers. A pause before the next update still sees light.
+            repeat(2) { capture.onFrame(dark = true) }
+            assertFalse(capture.capture())
+            assertFalse(state.studioTheme.chromeDark(requestedDark = true, liveHome = true))
+            texture.fill = Color.BLACK
+            listener.onSurfaceTextureUpdated(surface)
+            assertTrue(state.studioTheme.chromeDark(requestedDark = true, liveHome = true))
+            val darkFrame = requireNotNull(state.lastFrame)
+            assertTrue(darkFrame.key.dark)
+            assertEquals(Color.BLACK, darkFrame.bitmap.getPixel(0, 0))
+            assertEquals(2, texture.reads)
+        } finally {
+            capture.dispose()
+            surface.release()
+        }
+    }
+
+    @Test fun `a failed texture read is reported until a usable update arrives`() {
+        val state = HomeModelViewerState()
+        val texture = HomeTexture(ApplicationProvider.getApplicationContext()).apply {
+            layout(0, 0, 64, 96)
+            failRead = true
+        }
+        val capture = HomeSceneCapture(state, texture).apply {
+            bounds = Rect(0, 0, 64, 96)
+            key = state.posterKey(false)
+        }
+        capture.onFrame(dark = false)
+        val surface = SurfaceTexture(0)
+        try {
+            val listener = requireNotNull(texture.surfaceTextureListener)
+            listener.onSurfaceTextureUpdated(surface)
+            assertTrue(capture.readFailed)
+            assertFalse(capture.hasPresentedFrame)
+            texture.failRead = false
+            assertTrue(capture.capture())
+            assertTrue(capture.readFailed)
+            listener.onSurfaceTextureUpdated(surface)
+            assertFalse(capture.readFailed)
+            assertTrue(capture.hasPresentedFrame)
+        } finally {
+            capture.dispose()
+            surface.release()
+        }
+    }
+
+    @Test fun `failed pause gesture and teardown snapshots do not report a live read error`() {
+        val state = HomeModelViewerState()
+        val texture = HomeTexture(ApplicationProvider.getApplicationContext()).apply {
+            layout(0, 0, 64, 96)
+            failRead = true
+        }
+        val capture = HomeSceneCapture(state, texture).apply {
+            bounds = Rect(0, 0, 64, 96)
+            key = state.posterKey(false)
+        }
+        capture.onFrame(dark = false)
+        val surface = SurfaceTexture(0)
+        try {
+            assertFalse(capture.capture()) // onPause
+            assertFalse(capture.readFailed)
+            capture.onGestureEnd()
+            assertFalse(capture.readFailed)
+            requireNotNull(texture.surfaceTextureListener).onSurfaceTextureDestroyed(surface)
+            assertFalse(capture.readFailed)
+            capture.dispose()
+            assertFalse(capture.readFailed)
+        } finally {
+            surface.release()
+        }
+    }
+
     @Test fun `capture scales the scene viewport and waits for valid content`() {
         val state = HomeModelViewerState()
         val texture = HomeTexture(ApplicationProvider.getApplicationContext()).apply { layout(0, 0, 1080, 1920) }
         val capture = HomeSceneCapture(state, texture).apply { bounds = Rect(0, 0, 1080, 1920) }
-        capture.onFrame()
+        capture.onFrame(dark = false)
         capture.capture()
         assertNull(state.lastFrame)
         capture.key = state.posterKey(false)
@@ -137,7 +232,7 @@ class HomeSceneCaptureTest {
             }
         }
         rule.runOnIdle {
-            capture.onFrame()
+            capture.onFrame(dark = false)
             capture.key = state.posterKey(false)
             mounted = false
         }
@@ -165,7 +260,7 @@ class HomeSceneCaptureTest {
             bounds = Rect(0, 0, 1080, 1920)
             key = state.posterKey(false)
         }
-        capture.onFrame()
+        capture.onFrame(dark = false)
         val surface = SurfaceTexture(0)
         try {
             assertEquals(false, requireNotNull(texture.surfaceTextureListener).onSurfaceTextureDestroyed(surface))
@@ -184,7 +279,7 @@ class HomeSceneCaptureTest {
             bounds = Rect(0, 0, 1080, 1920)
             key = state.posterKey(false)
         }
-        capture.onFrame()
+        capture.onFrame(dark = false)
         val surface = SurfaceTexture(0)
         try {
             capture.onGestureEnd()

@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.ui.viewer
 
+import java.util.Locale
 import io.github.sceneview.demo.OpenedModelIntent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -8,16 +9,21 @@ import org.junit.Test
 /** #3543 — the two pure pieces behind the scale question. */
 class ModelUnitSheetTest {
 
-    @Test fun `a size is labelled in the unit a person would say it in`() {
-        assertEquals("2 mm", formatSize(0.002f))
-        assertEquals("2 m", formatSize(2f))
-        assertEquals("7 cm", formatSize(0.07f))
-        assertEquals("1.5 m", formatSize(1.54f))
-        assertEquals("155 m", formatSize(155f))
-        // Never "1.9999 m" on a button.
-        assertEquals("2 m", formatSize(1.9999f))
-        assertEquals("0 mm", formatSize(0f))
-        assertEquals("0 mm", formatSize(Float.NaN))
+    @Test fun `a unitless file keeps both scales readable in the app locale`() {
+        assertEquals("2 mm", formatSize(0.002f, Locale.UK))
+        assertEquals("0.08 in", formatSize(0.002f, Locale.US))
+        assertEquals("6 ft 7 in", formatSize(2f, Locale.US))
+        assertEquals("7 cm", formatSize(0.07f, Locale.UK))
+        assertEquals("1,54 m", formatSize(1.54f, Locale.FRANCE))
+        assertEquals("1.54 m", formatSize(1.54f, Locale.UK))
+        assertEquals("155 m", formatSize(155f, Locale.UK))
+        for (locale in listOf(Locale.UK, Locale.FRANCE)) {
+            assertEquals("2 m", formatSize(2f, locale))
+            assertEquals("2 m", formatSize(1.9999f, locale))
+        }
+        assertEquals("6 ft 7 in", formatSize(1.9999f, Locale.US))
+        assertEquals("0 mm", formatSize(0f, Locale.UK))
+        assertEquals("0 mm", formatSize(Float.NaN, Locale.UK))
     }
 
     @Test fun `only the three unit-less formats are asked about`() {

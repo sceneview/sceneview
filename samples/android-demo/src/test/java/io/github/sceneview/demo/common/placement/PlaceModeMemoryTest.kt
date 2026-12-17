@@ -49,17 +49,42 @@ class PlaceModeMemoryTest {
 
     @Test
     fun `the model Place had armed is armed again after the switch`() {
-        assertEquals("chair", placeModeArmedId(handoffId = null, rememberedId = "chair", defaultId = "first"))
+        assertEquals("chair", placeModeChoiceId(handoffId = null, rememberedId = "chair"))
     }
 
     @Test
-    fun `with nothing remembered the catalogue's first row is armed, as on a first visit`() {
-        assertEquals("first", placeModeArmedId(handoffId = null, rememberedId = null, defaultId = "first"))
+    fun `without a choice each surface opens on its own default`() {
+        val choice = placeModeChoiceId(handoffId = null, rememberedId = null)
+        val models = BUNDLED_PLACEMENT_MODELS
+        assertEquals(models.first(), models.placementForSurface(choice, wallMode = false))
+        assertEquals("models/khronos_lantern.glb", models.placementForSurface(choice, wallMode = true)?.assetLocation)
+        assertEquals(models.first(), models.placementForSurface(choice, wallMode = false))
+    }
+
+    @Test
+    fun `a picked tile wins on either surface even if it was already the default`() {
+        val models = BUNDLED_PLACEMENT_MODELS
+        for (picked in models) {
+            val choice = placeModeChoiceId(handoffId = null, rememberedId = picked.id)
+            assertEquals(picked, models.placementForSurface(choice, wallMode = true))
+            assertEquals(picked, models.placementForSurface(choice, wallMode = false))
+        }
+    }
+
+    @Test
+    fun `a missing pick falls back to the available surface default`() {
+        val lantern = BUNDLED_PLACEMENT_MODELS.single { it.assetLocation == "models/khronos_lantern.glb" }
+        val borrowed = lantern.copy(id = "streamed", source = PlacementModelSource.Streamed, pending = true)
+        val floor = BUNDLED_PLACEMENT_MODELS.first()
+        val models = listOf(floor, borrowed, lantern)
+        assertEquals(lantern, models.placementForSurface("gone", wallMode = true))
+        assertEquals(floor, models.dropLast(1).placementForSurface(lantern.id, wallMode = true))
+        assertEquals(null, emptyList<PlacementModel>().placementForSurface("gone", wallMode = true))
     }
 
     @Test
     fun `a View in AR handoff still names the model`() {
-        assertEquals("helmet", placeModeArmedId(handoffId = "helmet", rememberedId = "chair", defaultId = "first"))
+        assertEquals("helmet", placeModeChoiceId(handoffId = "helmet", rememberedId = "chair"))
     }
 
     @Test

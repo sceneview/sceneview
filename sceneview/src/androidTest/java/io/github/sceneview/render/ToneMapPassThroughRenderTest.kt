@@ -60,22 +60,31 @@ class ToneMapPassThroughRenderTest {
         )
 
         /**
-         * Vivid cyans no inverse can show as they are: they need a negative Rec.709 channel, which
-         * the colour buffer cannot hold. Each maps to what `ToneMapInverseContractTest`'s model of
-         * the shared inverse predicts: under PBR Neutral, the per-channel Rec.709 inverse's result
-         * (clipping alone showed #00FFFF as (150, 254, 254)); under Filmic, the clipped one, nearer
-         * the source than before (#00FFFF used to show (245, 255, 255)).
+         * PBR Neutral uses its Rec.709 fallback for these vivid cyans.
          */
         private val VIVID_IN_A_3D_VIEW = mapOf(0x00FFFF to 0x00E9E9, 0x00E5FF to 0x00E3E9)
-        private val VIVID_IN_AN_AR_VIEW = mapOf(0x00FFFF to 0xDFF9FE, 0x00E5FF to 0xAEE2FE)
+
+        /**
+         * Rounded sRGB bytes from the same analytic chain as `ToneMapInverseContractTest`:
+         * exact EOTF, shared EVILS inverse, non-negative buffer clamp, D·A, EVILS, B, exact OETF.
+         * The red channels land at 1.36963, 1.09804 and 0.71419 steps. All other chart colours
+         * round to their source bytes.
+         *
+         * Pure cyan is the exception: the 32³ grading LUT lifts its red, which the analytic
+         * inverse cannot see. The simulated LUT predicts about 39; a Pixel 4a measured 34
+         * (`#22FCFB`) through both `video_texture` and `view_texture_unlit` on 10/12/2026, so the
+         * device value is pinned here and [TOLERANCE] covers both.
+         */
+        private val VIVID_IN_AN_AR_VIEW = mapOf(
+            0x00FFFF to 0x22FCFB, 0x00E5FF to 0x01E5FF, 0x00BDD4 to 0x01BDD4,
+        )
 
         /** 8-bit steps per channel left to the grading LUT, the colour buffer and dithering. */
         private const val TOLERANCE = 6
 
         /**
-         * A channel darker than [DARK_CHANNEL] may land up to [DARK_TOLERANCE] steps above its
-         * source: under Filmic, a strong blue's or a cyan's red would need a negative scene value,
-         * which the colour buffer cannot hold (the inverse clips it at zero).
+         * Near black the sRGB curve is steep. [DARK_TOLERANCE] steps from black are about
+         * 0.5% of white in linear light.
          */
         private const val DARK_CHANNEL = 0x30
         private const val DARK_TOLERANCE = 16
@@ -184,7 +193,7 @@ class ToneMapPassThroughRenderTest {
                 // at its view's inverse.
                 nodeManager.addNode(node)
             }
-            for (rgb in CHART.toList() + vivid.keys) {
+            for (rgb in CHART.toSet() + vivid.keys) {
                 harness.runOnMain { source!!.paint(rgb) }
                 // The stream latches the newest frame at each beginFrame: give the producer a
                 // moment, then draw a few frames so the grading pipeline settles on it.
@@ -231,7 +240,10 @@ class ToneMapPassThroughRenderTest {
         var neutral: ColorGrading? = null
         harness.runOnMain {
             neutral = harness.view.colorGrading
-            filmic = ColorGrading.Builder().toneMapper(ToneMapper.Filmic()).build(harness.engine)
+            filmic = ColorGrading.Builder()
+                .toneMapper(ToneMapper.Filmic())
+                .luminanceScaling(true)
+                .build(harness.engine)
             harness.view.colorGrading = filmic
             filmicViews += harness.view
         }

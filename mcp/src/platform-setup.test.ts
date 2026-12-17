@@ -79,6 +79,8 @@ describe("getPlatformSetup", () => {
     expect(result).toContain("Exact Version 4.68.0");
     expect(result).toContain('exact: "4.68.0"');
     expect(result).toContain("RealityKit");
+    expect(result).toContain("SceneViewSwift 4.65.0");
+    expect(result).toContain('try await ModelNode.load("models/fox.glb")');
   });
 
   it("returns iOS AR setup with Info.plist", () => {
@@ -166,7 +168,7 @@ describe("getPlatformSetup", () => {
   // Same bug class as the Desktop guide, in the two bridges: props that read
   // plausibly and exist nowhere. `modelUrl`, `onModelLoaded`, `tapToPlace`,
   // `onAnchorCreated` and `PlaneDetection.horizontal` were never part of either
-  // bridge — the real surface is `initialModels`/`ModelNode(modelPath:)` in Dart
+  // bridge — use `controller.loadModel(ModelNode(modelPath: …))` in Dart
   // and `modelNodes={[{ src }]}` in TSX. A guide that invents props produces code
   // that fails at the first build, which is worse than no guide at all.
   it.each([
@@ -190,6 +192,20 @@ describe("getPlatformSetup", () => {
     }
   );
 
+  it("loads a shared GLB through the Flutter 3D controller and flags the iOS AR restriction", () => {
+    const viewer = getPlatformSetup("flutter", "3d");
+    expect(viewer).toContain("controller.loadModel(");
+    expect(viewer).toContain("models/chair.glb");
+    expect(viewer).not.toContain("initialModels:");
+    expect(getPlatformSetup("flutter", "ar")).toContain("UNSUPPORTED_FORMAT");
+  });
+
+  it.each(["3d", "ar"] as const)("avoids dart:io in the Flutter %s guide", (type: SetupType) => {
+    const result = getPlatformSetup("flutter", type);
+    expect(result).not.toContain("import 'dart:io'");
+    expect(result).not.toContain("Platform.isIOS");
+  });
+
   // A third bug class, and the nastiest of the three: props that DO exist and
   // DO compile, but are inert. `depthOcclusion` is declared on the RN bridge and
   // configured nowhere native (#909), so the invented-props test above cannot see
@@ -197,20 +213,6 @@ describe("getPlatformSetup", () => {
   // LiDAR occlusion that never happens, and the RN README says the opposite in
   // the same repo. Enabling an unbridged prop in an example is the assertion;
   // `false` plus the comment is the truthful form.
-  // The per-platform asset branch must use `defaultTargetPlatform`, not
-  // `dart:io`'s `Platform`. Importing dart:io makes the file uncompilable on
-  // Flutter web — which is why viewer_page.dart was moved off it in this very
-  // repo. A setup guide teaching the pattern the codebase just abandoned is
-  // drift with extra steps.
-  it.each(["3d", "ar"] as const)(
-    "branches on defaultTargetPlatform, never dart:io, in the Flutter %s guide",
-    (type: SetupType) => {
-      const result = getPlatformSetup("flutter", type);
-      expect(result).not.toContain("import 'dart:io'");
-      expect(result).not.toContain("Platform.isIOS");
-    }
-  );
-
   it.each(["3d", "ar"] as const)(
     "never enables the unbridged depthOcclusion prop in the RN %s guide",
     (type: SetupType) => {

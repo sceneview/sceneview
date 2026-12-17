@@ -1,6 +1,6 @@
 package io.github.sceneview.ar.arcore
 
-import io.github.sceneview.ar.node.computePointCloudAabb
+import io.github.sceneview.ar.node.computeAabb
 import io.github.sceneview.ar.node.pointCloudNextPowerOfTwo
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -71,11 +71,11 @@ class PointCloudGeometryTest {
         assertEquals(positionBefore, buffer.position())
     }
 
-    // ── computePointCloudAabb ─────────────────────────────────────────────────────────────────
+    // ── computeAabb ─────────────────────────────────────────────────────────────────
 
     @Test
     fun `empty positions yield a non-empty degenerate AABB`() {
-        val box = computePointCloudAabb(FloatArray(0))
+        val box = computeAabb(FloatArray(0))
         // Filament rejects an empty AABB — every half-extent must be strictly positive.
         assert(box.halfExtent.all { it > 0f }) { "half-extents must be > 0, got ${box.halfExtent.toList()}" }
     }
@@ -86,7 +86,7 @@ class PointCloudGeometryTest {
             -1f, -2f, -3f,
             4f, 5f, 6f,
         )
-        val box = computePointCloudAabb(positions)
+        val box = computeAabb(positions)
         assertEquals(1.5f, box.center[0], 1e-5f)
         assertEquals(1.5f, box.center[1], 1e-5f)
         assertEquals(1.5f, box.center[2], 1e-5f)
@@ -98,7 +98,7 @@ class PointCloudGeometryTest {
     @Test
     fun `coincident points produce a clamped non-empty AABB`() {
         // Two identical points collapse every extent to 0 — Filament would SIGABRT without the clamp.
-        val box = computePointCloudAabb(floatArrayOf(2f, 2f, 2f, 2f, 2f, 2f))
+        val box = computeAabb(floatArrayOf(2f, 2f, 2f, 2f, 2f, 2f))
         assert(box.halfExtent.all { it > 0f }) { "half-extents must be > 0, got ${box.halfExtent.toList()}" }
     }
 

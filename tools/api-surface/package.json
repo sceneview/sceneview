@@ -1,0 +1,9 @@
+{
+  "name": "sceneview-api-surface",
+  "private": true,
+  "description": "Generator and tests for api-surface/sceneview-api.kt (no dependencies)",
+  "type": "module",
+  "scripts": {
+    "test": "node --test surface.test.mjs"
+  }
+}

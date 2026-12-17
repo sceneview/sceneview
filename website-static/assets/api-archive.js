@@ -1,3 +1,4 @@
+// The site's 404 page sends links that lost their target somewhere real.
 // Older API reference versions are no longer hosted on sceneview.dev: only `latest` and the last
 // minor releases stay. GitHub Pages answers a missing page with this site's 404.html, which loads
 // this script. A versioned page goes to the same page of the current reference. When the current
@@ -8,7 +9,15 @@
   var MODULES = /^(sceneview|arsceneview)$/;
   var VERSION = /^\d+\.\d+\.\d+$/;
 
+  // Site assets removed because no page used them: a doc screenshot or illustration goes to the
+  // docs, a home-page scene asset to the home page.
+  var RETIRED = [
+    [/^\/docs\/(screenshots|assets\/images)\//, '/docs/'],
+    [/^\/(assets\/home\/scene|environments\/places|environments\/sky)\/|^\/assets\/demos\/materials\.webp$/, '/'],
+  ];
+
   function target(pathname, search, hash) {
+    for (var i = 0; i < RETIRED.length; i++) if (RETIRED[i][0].test(pathname)) return RETIRED[i][1];
     var m = /^\/api\/sceneview\/(\d+\.\d+\.\d+)(?:\/(sceneview|arsceneview))?(\/.*)?$/.exec(pathname);
     if (!m) return null;
     var mod = m[2] || 'sceneview';

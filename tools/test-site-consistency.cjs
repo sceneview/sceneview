@@ -6,6 +6,19 @@ const read = file => fs.readFileSync(file, 'utf8');
 // CI runs this file; the docs sidebar sponsors slot has its own (sponsors.json, partial, script).
 require('./test-sponsors-slot.cjs');
 
+test('AI discovery links distinguish the index from the full API reference', () => {
+  const pages = fs.readdirSync('website-static', {recursive: true})
+    .filter(file => file.endsWith('.html')).map(file => 'website-static/' + file);
+  for (const file of ['docs/overrides/main.html', ...pages]) {
+    const head = read(file).split('</head>')[0];
+    if (file.startsWith('website-static/') && !head.includes('rel="llms')) continue;
+    assert.match(head, /<link rel="llms" href="\/llms\.txt"[^>]*title="[^"]*Index"/i, file);
+    assert.match(head, /<link rel="llms-full" href="\/llms-full\.txt"[^>]*title="[^"]*Full API Reference"/i, file);
+  }
+  assert.ok(read('docs/docs/llms-full.txt').includes('[Full API reference](https://sceneview.dev/llms-full.txt)'));
+  assert.ok(read('llms.txt').includes('[API index](https://sceneview.dev/llms.txt)'));
+});
+
 test('documentation cannot instantiate the GitHub stats widget or copy stale chrome', () => {
   const source = read('docs/overrides/partials/source.html');
   assert.doesNotMatch(source, /data-md-component="source"/);
@@ -16,22 +29,101 @@ test('documentation cannot instantiate the GitHub stats widget or copy stale chr
   assert.doesNotMatch(css, /--page:\s*#/);
 });
 
+test('deployed pages load every local stylesheet and script with the deploy version (prepare-site)', () => {
+  // The CDN keeps CSS and JS for 4 h: without ?v=, a returning visitor got the new page with the old CSS or JS.
+  const os = require('node:os'), path = require('node:path'), {spawnSync} = require('node:child_process');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sceneview-asset-versions-'));
+  try {
+    const code = file => fs.statSync(file).isDirectory() || /\.(?:html|css|m?js)$/.test(file);
+    fs.cpSync('website-static', path.join(dir, 'site'), {recursive: true, filter: code});
+    fs.cpSync('samples/web-demo/site', path.join(dir, 'web-demo'), {recursive: true, filter: code});
+    const run = spawnSync('python3', ['tools/prepare-site.py', '--source', path.join(dir, 'site'), '--web-demo', path.join(dir, 'web-demo')],
+      {encoding: 'utf8', env: {...process.env, GITHUB_STARS: '', GITHUB_SHA: 'feedc0ffee12feedc0ffee12'}});
+    assert.equal(run.status, 0, run.stderr);
+    const local = url => !/^(?:[a-z][\w+.-]*:|\/\/)/i.test(url) && /\.(?:css|m?js)$/.test(url.split(/[?#]/)[0]);
+    let count = 0;
+    for (const tree of ['site', 'web-demo']) {
+      for (const file of fs.readdirSync(path.join(dir, tree), {recursive: true}).map(String).filter(f => /\.(?:html|css)$/.test(f))) {
+        const text = fs.readFileSync(path.join(dir, tree, file), 'utf8');
+        const urls = file.endsWith('.css')
+          ? [...text.matchAll(/@import\s+(?:url\()?\s*['"]?([^'")\s;]+)/g)].map(m => m[1])
+          : [...text.matchAll(/<(?:script|link)\b[^>]*>/gi)].flatMap(tag => [...tag[0].matchAll(/\s(?:src|href|data-scene-src)=["']([^"']+)/g)].map(m => m[1]));
+        for (const url of urls.filter(local)) {
+          count++;
+          assert.equal(new URL(url, 'https://sceneview.dev/').searchParams.get('v'), 'feedc0ffee12', `${tree}/${file}: ${url}`);
+        }
+      }
+    }
+    assert.ok(count > 200, `only ${count} stylesheet and script URLs checked`);
+  } finally { fs.rmSync(dir, {recursive: true, force: true}); }
+});
+
 test('public footer exposes developer resources and the demo list', () => {
   const html = read('website-static/index.html').match(/<footer[\s\S]*?<\/footer>/)[0];
-  for (const href of ['/docs/samples/','/api/sceneview/latest/sceneview/','/api/sceneview/latest/arsceneview/','/docs/migration/','/docs/contributing/','/docs/changelog/','/credits.html','/privacy.html','/production.html','/playground.html','/view.html','/geometry-demo.html','/web.html']) assert.ok(html.includes(`href="${href}"`),href);
-  assert.doesNotMatch(html, /scene-lab|rerun\/|Made with SceneView|All demos/);
+  for (const href of ['/docs/samples/','/api/sceneview/latest/sceneview/','/api/sceneview/latest/arsceneview/','/docs/migration/','/docs/contributing/','/docs/changelog/','/credits.html','/privacy.html','/production.html','/showcase.html','/view.html','/web-demo/','/web.html']) assert.ok(html.includes(`href="${href}"`),href);
+  assert.doesNotMatch(html, /playground\.html|geometry-demo\.html|scene-lab|rerun\/|Made with SceneView|All demos/);
 });
 
 test('mobile navigation toggles its accessible expanded state', () => {
   let click, expanded='false', label, open;
   const button = {getAttribute:()=>expanded,setAttribute:(key,value)=>key==='aria-expanded'?expanded=value:label=value,closest:()=>({classList:{toggle:(key,value)=>{open=value;}}})};
   vm.runInNewContext(read('website-static/assets/site-data.js'), {
-    document:{addEventListener:(event,fn)=>{click=fn;},querySelector:()=>null,querySelectorAll:()=>[]}
+    document:{addEventListener:(event,fn)=>{if (event === 'click') click=fn;},querySelector:()=>null,querySelectorAll:()=>[]}
   });
   click({target:{closest:selector=>selector === '.nav-toggle' ? button : null}});
   assert.equal(expanded,'true');assert.equal(open,true);assert.equal(label,'Close main navigation');
   click({target:{closest:selector=>selector === '.nav-toggle' ? button : null}});
   assert.equal(expanded,'false');assert.equal(open,false);assert.equal(label,'Open main navigation');
+});
+
+test('Escape closes the open phone menu or docs drawer and gives focus back to its button', () => {
+  let keydown, clicked = 0, focused = null, changed = false;
+  const menu = {click:()=>{clicked++;},focus:()=>{focused='menu';}};
+  const drawer = {checked:true,dispatchEvent:()=>{changed=true;}};
+  let menuOpen = true;
+  vm.runInNewContext(read('website-static/assets/site-data.js'), {
+    Event: function(type) { this.type = type; },
+    document:{addEventListener:(event,fn)=>{if (event === 'keydown') keydown=fn;},getElementById:id=>id === '__drawer' ? drawer : null,
+      querySelector:selector=>selector.startsWith('.nav-toggle') ? (menuOpen ? menu : null) : selector.startsWith('[data-docs-toggle') ? {focus:()=>{focused='drawer';}} : null,querySelectorAll:()=>[]}
+  });
+  keydown({key:'Enter'}); assert.equal(clicked,0);
+  keydown({key:'Escape'}); assert.equal(clicked,1); assert.equal(focused,'menu'); assert.equal(drawer.checked,true);
+  menuOpen = false;
+  keydown({key:'Escape'}); assert.equal(drawer.checked,false); assert.equal(changed,true); assert.equal(focused,'drawer');
+});
+
+test('Escape closes docs search first and returns focus to the actual desktop or phone opener', () => {
+  for (const viewport of ['desktop', 'phone']) {
+    const handlers = {}, changes = [];
+    let focused = null, menuClicks = 0;
+    const search = {id:'__search', checked:false, dispatchEvent:event=>changes.push(event)};
+    const drawer = {checked:true};
+    const opener = {dataset:{docsToggle:'__search'}, focus:()=>{focused=viewport;}};
+    vm.runInNewContext(read('website-static/assets/site-data.js'), {
+      Event: function(type, options) { this.type = type; this.bubbles = options.bubbles; },
+      document:{addEventListener:(type,fn)=>{handlers[type]=fn;},
+        getElementById:id=>id === '__search' ? search : drawer,
+        querySelector:selector=>selector.includes('search-query') ? {focus:()=>{focused='query';}}
+          : selector.startsWith('.nav-toggle') ? {click:()=>{menuClicks++;}} : null,
+        querySelectorAll:()=>[]}
+    });
+    const click = () => handlers.click({target:{closest:selector=>selector === '[data-docs-toggle]' ? opener : null}});
+    click();
+    assert.equal(search.checked,true);
+    assert.equal(focused,'query');
+    handlers.keydown({key:'Enter'});
+    handlers.keydown({key:'Escape',defaultPrevented:true});
+    assert.equal(search.checked,true);
+    handlers.keydown({key:'Escape'});
+    assert.equal(search.checked,false);
+    assert.equal(focused,viewport);
+    assert.equal(drawer.checked,true);
+    assert.equal(menuClicks,0);
+    assert.equal(changes.length,2);
+    assert.ok(changes.every(event=>event.type === 'change' && event.bubbles));
+    click(); click();
+    assert.equal(search.checked,false, 'click still closes search');
+  }
 });
 
 test('docs pages agree with each other, with the code and with the site', () => {
@@ -168,7 +260,7 @@ test('documentation buttons toggle the Material drawer and focus search', () => 
   const toggles = {__drawer:{id:"__drawer",checked:false,dispatchEvent(){}},__search:{id:"__search",checked:false,dispatchEvent(){}}};
   vm.runInNewContext(read('website-static/assets/site-data.js'), {
     Event: function(type) { this.type = type; },
-    document:{addEventListener:(event,fn)=>{click=fn;},getElementById:id=>toggles[id],querySelector:selector=>selector.includes('search-query') ? {focus:()=>{focused=true;}} : null,querySelectorAll:()=>[]}
+    document:{addEventListener:(event,fn)=>{if (event === 'click') click=fn;},getElementById:id=>toggles[id],querySelector:selector=>selector.includes('search-query') ? {focus:()=>{focused=true;}} : null,querySelectorAll:()=>[]}
   });
   for (const id of ['__drawer','__search']) {
     click({target:{closest:selector=>selector === '[data-docs-toggle]' ? {dataset:{docsToggle:id}} : null}});
@@ -322,7 +414,7 @@ test('documentation claims match their evidence', () => {
     for (const pattern of unproven) if (pattern.test(source)) hits.push(`${file}: ${pattern}`);
   }
   assert.deepEqual(hits, []);
-  // The root llms.txt (served as /llms.txt): no promise without a date, no unmeasured figure, no Apple pitch after end of life.
+  // The root llms.txt (served as /llms-full.txt): no promise without a date, no unmeasured figure, no Apple pitch after end of life.
   assert.doesNotMatch(read('llms.txt'), /coming soon|Cold start\*\*: ~|\+3\.2MB|~25MB empty|Bloom ~1ms|adds ~0\.5ms|iOS via SwiftUI|archived Sceneform in 2021|Platform matrix: \*\*iOS\*\* —/i);
   assert.doesNotMatch(read('docs/docs/llms-full.txt'), /\*\*45 demos\*\*|six catalogue sections/);
   // nodes.md covers the most-used composables, not all of them: its title and intro must say so.
@@ -376,7 +468,7 @@ test('docs pages carry no maintainer notes, stray punctuation or redirect stubs 
 test('public prose is written in American English', () => {
   // sceneview.dev and the docs read in US English. Only what a reader sees is
   // checked: code (<code>, <pre>, fenced blocks, `spans`), scripts, comments and URLs keep their identifiers
-  // (pixelsPerMetre, two-colour-cube.3mf), and the generated model credits keep their authors' titles.
+  // (depthMetersAt, two-colour-cube.3mf), and the generated model credits keep their authors' titles.
   const british = new RegExp('\\b(?:' + [
     'colour(?:s|ed|ing|ful|less)?', 'behaviour(?:s|al)?', 'favour(?:s|ed|ite|ites|able)?', 'honour(?:s|ed|ing)?',
     'neighbour(?:s|ing|hood)?', '(?:centi|milli|micro|kilo)?metres?', 'centre[sd]?', 'litres?', 'theatres?', 'grey',
@@ -434,3 +526,148 @@ test('public prose is written in American English', () => {
 
 // Older API reference versions: the 404 page sends their links to the current reference.
 require('./test-api-archive.cjs');
+
+test('docs search mounts: a [for=__search] label inside <header>, and its open state styled under .docs-tools', () => {
+  // Material's bundle looks up "header [for=__search]" when it mounts search; without one it
+  // sets .md-search hidden, and the Search buttons open nothing.
+  const header = read('docs/overrides/partials/header.html');
+  assert.match(header.slice(header.indexOf('<header'), header.indexOf('</header>')), /<label for="__search"/);
+  const css = read('docs/docs/stylesheets/extra.css');
+  assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \.md-search__output/);
+  assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \.md-search__scrollwrap \{ max-height:75vh; \}/);
+  assert.match(css, /\[data-md-toggle=search\]:checked ~ \.docs-tools \{ z-index:33;/);
+  // The / and s shortcuts focus the field first: it must stay focusable (no visibility:hidden).
+  assert.doesNotMatch(css, /\.docs-tools \.md-search:not\(:focus-within\) \{[^}]*visibility:hidden/);
+});
+
+// Pixel size of a WebP file (lossy, lossless or extended), or null for other formats.
+function webpSize(buf) {
+  if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.toString('ascii', 8, 12) !== 'WEBP') return null;
+  const chunk = buf.toString('ascii', 12, 16);
+  if (chunk === 'VP8X') return [1 + buf.readUIntLE(24, 3), 1 + buf.readUIntLE(27, 3)];
+  if (chunk === 'VP8 ') return [buf.readUInt16LE(26) & 0x3fff, buf.readUInt16LE(28) & 0x3fff];
+  if (chunk === 'VP8L') { const b = buf.readUInt32LE(21); return [1 + (b & 0x3fff), 1 + ((b >> 14) & 0x3fff)]; }
+  return null;
+}
+
+test('demo cards show captures of what they open, and generated illustrations only as illustrations', () => {
+  const pages = ['index.html', 'demos/index.html', 'showcase.html', 'geometry-demo.html'];
+  // Generated stills that posed as renders (sphere and prism, wireframe chair, jewel, phone
+  // projecting a prism, wireframe room, space probe); none of them may come back.
+  const generated = /thumb-(?:playground|open-model|geometry|showcase|scene-lab|ar-viewer)\.webp|demos\/geometry\.webp|web-catalogue(?:-dark)?\.webp/;
+  for (const page of pages) {
+    const html = read(`website-static/${page}`);
+    assert.doesNotMatch(html, generated, page);
+    assert.doesNotMatch(html, /alt="Illustration of/, page);
+    // Since 2026-12-13 the generated pictures of the Android demo app may show on the site, from
+    // /assets/demos/app/ only, and never described as a capture or as rendered by SceneView.
+    for (const [tag] of html.matchAll(/<img\b[^>]*\bsrc="\/assets\/demos\/app\/[^"]+"[^>]*>/g)) {
+      assert.doesNotMatch(tag, /alt="[^"]*(?:captured|screenshot|rendered by SceneView)/i, `${page}: ${tag}`);
+    }
+    for (const [tag, src] of html.matchAll(/<img\b[^>]*\bsrc="(\/assets\/demos\/[^"]+)"[^>]*>/g)) {
+      assert.ok(fs.existsSync(`website-static${src}`), `${page}: ${src}`);
+      const size = webpSize(fs.readFileSync(`website-static${src}`));
+      const attrs = [+(tag.match(/\bwidth="(\d+)"/) || [])[1], +(tag.match(/\bheight="(\d+)"/) || [])[1]];
+      if (size) assert.deepEqual(attrs, size, `${page}: ${src} width/height match the file`);
+    }
+  }
+  const demos = read('website-static/demos/index.html');
+  const thumb = href => (demos.match(new RegExp(`<a href="${href}"><img[^>]*src="([^"]+)"`)) || [])[1];
+  assert.equal(thumb('/web-demo/'), '/assets/demos/capture-web-demo.webp');
+  assert.equal(thumb('/view.html'), '/assets/demos/capture-open-model.webp');
+  assert.equal(thumb('/showcase.html'), '/assets/demos/capture-showcase.webp');
+  // The Android demo app section: one generated illustration per card, each opening its demo,
+  // and the page says they are illustrations, not screenshots.
+  const titles = Object.fromEntries([...read('website-static/open/index.html').split('const DEMO_TITLES = {')[1].split('};')[0].matchAll(/'([^']+)':\s*'([^']*)'/g)].map(m => [m[1], m[2]]));
+  const appCards = [...demos.matchAll(/<a class="bento-card__link" href="\/open\/\?demo=([\w-]+)"><img[^>]*src="\/assets\/demos\/app\/([\w-]+)\.webp"[\s\S]*?<h3>([^<]+)<\/h3>/g)];
+  assert.ok(appCards.length >= 19, 'the Android demo app section lists its demos');
+  // Object labels is Point & Ask's fallback, not a card in the app (ListedDemos.kt): no card here either.
+  assert.ok(!appCards.some(([, id]) => id === 'ar-ml-object-label'), 'no card for a fallback-only demo');
+  // The section opens the page, and its cards carry no pill: the group titles already say AR or 3D.
+  const androidSection = demos.split('id="android-app"')[1].split('</section>')[0];
+  assert.ok(demos.indexOf('id="android-app"') < demos.indexOf('id="browser-tools"'), 'the Android demos come first');
+  assert.doesNotMatch(androidSection, /bento-tag/);
+  for (const [, id, file, h3] of appCards) {
+    assert.equal(file, id);
+    // The site writes US English; the app titles one card in British spelling (Recognise).
+    assert.equal(h3.replace(/&amp;/g, '&'), titles[id].replace(/\bRecognise\b/, 'Recognize'), id);
+  }
+  assert.match(demos, /illustrations of what each demo does, not screenshots/);
+  for (const excluded of ['cosmos', 'contact-shadow-preview', 'animation', 'model-viewer']) {
+    assert.ok(!fs.existsSync(`website-static/assets/demos/app/${excluded}.webp`), excluded);
+  }
+  assert.doesNotMatch(demos, /href="\/(?:playground|geometry-demo|scene-lab)\.html"/);
+  // The AR session viewer's sample recording has no honest still yet: text only.
+  assert.match(demos, /<a href="\/rerun\/"><h3>AR session viewer<\/h3><\/a>/);
+  const showcase = read('website-static/showcase.html');
+  assert.match(showcase, /src="\/assets\/demos\/web-demo-open-light\.webp"[^>]*alt="The SceneView web demo as it opens/);
+  assert.match(showcase, /src="\/assets\/demos\/web-demo-open-dark\.webp"/);
+  assert.doesNotMatch(showcase, /href="\/geometry-demo\.html"/);
+  assert.match(read('website-static/geometry-demo.html'), /class="geometry-poster" src="\/assets\/demos\/geometry-demo-poster\.webp"/);
+  // The live canvas is transparent on the stage colour; a transparent poster matches it in both themes.
+  const poster = fs.readFileSync('website-static/assets/demos/geometry-demo-poster.webp');
+  assert.equal(poster.toString('ascii', 12, 16), 'VP8X');
+  assert.ok(poster[20] & 0x10, 'geometry poster has an alpha channel');
+  assert.doesNotMatch(read('website-static/assets/v2.css'), /\.geometry-poster\{[^}]*transform:scale/);
+});
+
+test('home cards that open an Android demo name it and say where it opens', () => {
+  const home = read('website-static/index.html');
+  const titles = Object.fromEntries([...read('website-static/open/index.html').split('const DEMO_TITLES = {')[1].split('};')[0].matchAll(/'([^']+)':\s*'([^']*)'/g)].map(m => [m[1], m[2]]));
+  const build = home.split('id="build-title"')[1].split('</section>')[0];
+  const cards = [...build.matchAll(/<a class="bento-card__link" href="\/open\/\?demo=([\w-]+)">([\s\S]*?)<\/a>/g)];
+  // Every card whose picture comes from the Android demo app opens that demo, not a docs page.
+  assert.deepEqual(cards.map(m => m[1]), ['ar-image', 'ar-placement', 'geometry', 'two-d-in-three-d']);
+  assert.doesNotMatch(build, /href="\/docs\/[^"]*">\s*<img[^>]*android-/);
+  for (const [, id, card] of cards) {
+    const h3 = card.match(/<h3>([\s\S]*?)<\/h3>/)[1].replace(/&amp;/g, '&');
+    assert.ok(titles[id] && h3.startsWith(titles[id]), `${id}: "${h3}" vs "${titles[id]}"`);
+    assert.match(card, /opens in the SceneView demo app on an Android phone/, id);
+    assert.match(card, /src="\/assets\/demos\/(?:android-[\w-]+|app\/[\w-]+)\.webp"[^>]*alt="[^"]*on Android"/, id);
+    if (card.includes('/assets/demos/app/')) assert.match(card, /alt="[^"]*an illustration of the [^"]+ demo/, id);
+  }
+  assert.match(home, /href="\/open\/\?demo=ar-rerun">Open 3D Scan on Android</);
+  // Six demo tiles beside "Try 3D and AR on Android", none repeating a card of the build section.
+  const androidDemo = home.split('id="android-demo"')[1].split('</section>')[0];
+  const tiles = [...androidDemo.matchAll(/<a href="\/open\/\?demo=([\w-]+)"><img src="\/assets\/demos\/app\/([\w-]+)\.webp"[^>]*alt="[^"]*: an illustration of the [^"]+ demo"><span>([^<]+)<\/span>/g)];
+  assert.equal(tiles.length, 6);
+  for (const [, id, file, label] of tiles) {
+    assert.equal(file, id);
+    assert.ok(!cards.some(m => m[1] === id), `${id} is already in the build section`);
+    assert.equal(label, titles[id].replace(/\bRecognise\b/, 'Recognize'), id);
+  }
+  assert.match(androidDemo, /Illustrations of demos in the Android app · <a href="\/demos\/#android-app">/);
+  assert.doesNotMatch(home, /60,000-star Cosmos|Contact Shadows/);
+  // On /open/?demo=<id> the illustration says what it is, and the desktop panel points to every demo.
+  const open = read('website-static/open/index.html');
+  assert.match(open, /<figcaption>Illustration of what this demo does in the Android app\.<\/figcaption>/);
+  assert.match(open.split('id="content-desktop"')[1].split('id="content-viewer"')[0], /href="\/demos\/#android-app">All Android demos</);
+  // Every image in the section is a capture of its destination, or a generated illustration of
+  // the Android demo it opens that says so (2026-12-13); never an old generated still.
+  assert.doesNotMatch(build, /demos-v4\/thumb-|Illustration of|cosmos-galaxy/);
+  assert.ok(!fs.existsSync('website-static/assets/home/cosmos-galaxy.webp'), 'the generated galaxy still is gone');
+  const desktop = read('website-static/open/index.html').match(/<div id="content-desktop"[\s\S]*?<\/div>/)[0];
+  assert.doesNotMatch(desktop, /retired|Apple/);
+  assert.match(desktop, /SceneView demo app on Android/);
+});
+
+test('on a phone the open docs drawer sits above the site header, so its back arrows can be reached', () => {
+  const css = read('docs/docs/stylesheets/extra.css');
+  const rule = css.match(/@media \(max-width:76\.234375em\) \{ \.md-sidebar--primary \{ z-index:(\d+); \} \.md-overlay \{ z-index:(\d+); \} \}/);
+  assert.ok(rule, 'drawer and overlay z-index rule');
+  const header = Number(read('website-static/assets/chrome.css').match(/\.masthead\{[^}]*z-index:(\d+)/)?.[1] ?? 30);
+  assert.ok(Number(rule[2]) > header && Number(rule[1]) > Number(rule[2]), `drawer ${rule[1]} > overlay ${rule[2]} > header ${header}`);
+  // The open search (opened with "/" while the drawer is open) and the share toast stay above the drawer.
+  const search = Number(css.match(/\[data-md-toggle=search\]:checked ~ \.docs-tools \{ z-index:(\d+);/)[1]);
+  const dialog = Number(css.match(/\.md-dialog \{ z-index:(\d+); \}/)[1]);
+  assert.ok(dialog > search && search > Number(rule[1]), `toast ${dialog} > search ${search} > drawer ${rule[1]}`);
+});
+
+test('docs images that show a light capture have their dark twin', () => {
+  const md = read('docs/docs/use-cases.md');
+  for (const image of md.matchAll(/\]\(\/assets\/demos\/([\w-]+)-light\.jpg#only-light\)/g)) {
+    assert.ok(md.includes(`/assets/demos/${image[1]}-dark.jpg#only-dark)`), image[1]);
+    assert.ok(fs.existsSync(`website-static/assets/demos/${image[1]}-dark.jpg`), image[1]);
+  }
+  assert.doesNotMatch(md, /-light\.jpg\)/);
+});

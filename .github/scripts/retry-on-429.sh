@@ -46,12 +46,19 @@ while :; do
   if grep -qE '^e: |Compilation error|FAILURE: Build completed with [0-9]+ failures' "$log"; then
     exit "$status"
   fi
-  if grep -q 'Received status code 429' "$log"; then
-    reason="HTTP 429 from a Maven repository"
-  elif grep -q 'could not resolve plugin artifact' "$log" &&
+  if grep -q 'could not resolve plugin artifact' "$log" &&
        [ "$(grep -E '^> Task :' "$log" | grep -cv '^> Task :buildSrc:')" = 0 ]; then
     # Plugin resolution failed while configuring: no project task has run.
     reason="a Gradle plugin could not be resolved"
+    # Gradle hides the marker request's HTTP status at lifecycle log level.
+    # Keep this flag on subsequent reruns too; "$@" preserves argument boundaries.
+    has_info=false
+    for argument in "$@"; do
+      if [ "$argument" = --info ]; then has_info=true; break; fi
+    done
+    if [ "$has_info" = false ]; then set -- "$@" --info; fi
+  elif grep -q 'Received status code 429' "$log"; then
+    reason="HTTP 429 from a Maven repository"
   else
     exit "$status"
   fi

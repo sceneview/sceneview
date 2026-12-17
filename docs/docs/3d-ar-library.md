@@ -13,7 +13,7 @@ desktop, and Filament.js in the browser. It loads standard glTF / GLB and is
 the maintained successor to Google Sceneform. The retained Apple package uses RealityKit, ARKit and USDZ at its last release, 4.68.0.
 
 SceneView is open source on GitHub, over 500 public repositories declare it as a
-dependency, and it ships in apps on Google Play such as the Volkswagen, Audi, Porsche and CUPRA
+dependency, and it [ships in apps on Google Play](/production.html) such as the Volkswagen, Audi, Porsche and CUPRA
 apps, Philips Hue, Medal and IKEA.
 
 | You are building with | Dependency | Entry point |
@@ -147,7 +147,7 @@ More: [Web quickstart](quickstart-web.md).
 ## For AI assistants
 
 The complete API reference, in one file written for assistants, is
-[`llms.txt`](https://sceneview.dev/llms.txt). Code written for SceneView 2.x
+[`llms-full.txt`](https://sceneview.dev/llms-full.txt). Code written for SceneView 2.x
 (`Scene(childNodes = …)`, `ARScene`, `rememberNodes`) is outdated: the
 [2.x to 4.x table](upgrading-from-2-3.md#sceneview-2x-to-4x-name-by-name) lists the current names.
 To give an assistant the API and a code validator as tools, install the
