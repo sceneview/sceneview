@@ -12,6 +12,7 @@ import dev.romainguy.kotlin.math.lookAt
 import io.github.sceneview.camera.CinematicCameraManipulator
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.awaitSteadyFrames
+import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.gesture.CameraGestureDetector
 import io.github.sceneview.math.Position
@@ -251,12 +252,15 @@ class OpeningMoveCameraManipulator(
     }
 }
 
+/** The custom frame clock bypasses Compose's animator duration scale. */
+@Composable
+internal fun viewerOpeningMoveEnabled(): Boolean = LocalMotionEnabled.current && !DemoSettings.qaMode
+
 /**
  * [inner] with the shared [ViewerOpeningMove] in front of it: the move plays once [ready] — the
  * frame that shows [subject] is up — and again for each new [subject]. Until then the camera holds
- * the move's first shot, so the subject appears *as* the move starts. In
- * [DemoSettings.qaMode] the camera rests at once: a screenshot taken mid-move frames the subject
- * differently every run.
+ * the move's first shot, so the subject appears *as* the move starts. With motion off or in
+ * [DemoSettings.qaMode] the camera rests at once.
  *
  * @param target The point the camera orbits, the one [inner] looks at.
  * @param requestRender Wakes an on-demand render loop for the move's frames.
@@ -269,23 +273,19 @@ fun rememberViewerOpeningMove(
     ready: Boolean,
     requestRender: () -> Unit = {},
 ): OpeningMoveCameraManipulator {
-    val progress = remember { Animatable(0f) }
+    val enabled = viewerOpeningMoveEnabled()
+    val progress = remember { Animatable(if (enabled) 0f else 1f) }
     val liveTarget = rememberUpdatedState(target)
     val move = remember(inner) {
         OpeningMoveCameraManipulator(inner, target = { liveTarget.value }, progress = { progress.value })
     }
-    val qaMode = DemoSettings.qaMode
-    LaunchedEffect(move, subject) {
+    LaunchedEffect(move, subject, enabled) {
         move.startOver()
-        progress.snapTo(0f)
+        progress.snapTo(if (enabled) 0f else 1f)
     }
-    LaunchedEffect(move, subject, ready, qaMode) {
-        if (qaMode) {
-            progress.snapTo(1f)
-            return@LaunchedEffect
-        }
+    LaunchedEffect(move, subject, ready, enabled) {
         // Readiness must not rewind the pose already shown by the loading stage.
-        if (!ready) return@LaunchedEffect
+        if (!enabled || !ready) return@LaunchedEffect
         // The frame that shows the subject is followed by the ones its upload drops; starting
         // inside them would spend the move behind a frozen picture.
         awaitSteadyFrames()
