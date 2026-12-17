@@ -143,6 +143,7 @@ import io.github.sceneview.demo.ui.viewer.CatalogueShelf
 import io.github.sceneview.demo.ui.viewer.AnimationBar
 import io.github.sceneview.demo.ui.viewer.humanizeAnimationClipName
 import io.github.sceneview.demo.ui.home.LocalHomeChromeState
+import io.github.sceneview.demo.ui.home.LocalHomeShowroomDark
 import io.github.sceneview.demo.ui.home.PublishHomeViewerSheet
 import io.github.sceneview.demo.ui.home.homeAnimateCaption
 import io.github.sceneview.demo.ui.viewer.EnvironmentSheet
@@ -606,8 +607,7 @@ private fun SingleModelSection(
     val materialLoader = rememberMaterialLoader(engine)
     // The viewer owns its view, so the studio showroom can grade it and fog it (ShowroomStage).
     val view = rememberView(engine)
-    val showroomDark = showroomIsDark()
-    val showroomPalette = if (showroomDark) SceneViewTokens.Showroom.Dark else SceneViewTokens.Showroom.Light
+    val requestedDark = LocalHomeShowroomDark.current ?: showroomIsDark()
     val showroom = rememberShowroomStage(engine, view, materialLoader)
     val showroomReflection = rememberShowroomReflection(engine, view)
     val modelPicker = remember { SingleModelPicker() }
@@ -626,8 +626,8 @@ private fun SingleModelSection(
     // On Fire" (CC0). `studio_warm_2k.hdr` is the grey softbox studio and `studio_2k.hdr` a
     // sunlit living room, so they read "Studio" and "Interior" — the names Material Studio
     // already gives the same two files.
-    val viewerEnvironments = remember(showroomDark) { listOf(
-        ViewerEnvironment(DemoSubjects.modelViewer.environmentPath(showroomDark), R.string.ui_showroom),
+    val viewerEnvironments = remember(requestedDark) { listOf(
+        ViewerEnvironment(DemoSubjects.modelViewer.environmentPath(requestedDark), R.string.ui_showroom),
         ViewerEnvironment("environments/chinese_garden_2k.hdr", R.string.ui_chinese_garden),
         ViewerEnvironment("environments/sky_on_fire_2k.hdr", R.string.demo_materials_env_sunset),
         ViewerEnvironment("environments/studio_warm_2k.hdr", R.string.demo_materials_env_studio),
@@ -924,7 +924,8 @@ private fun SingleModelSection(
     // the Fox's tail in the lens.
     // The ground behind the surface is the showroom's horizon band, the colour the scene's edges
     // meet, so a surface still attaching shows no dark frame.
-    Box(Modifier.fillMaxSize().background(showroomPalette.horizon)) {
+    val ground = if (showroomIsDark()) SceneViewTokens.Showroom.Dark else SceneViewTokens.Showroom.Light
+    Box(Modifier.fillMaxSize().background(ground.horizon)) {
     // Every bundled model — the Damaged Helmet included — is framed at its loaded glTF pose.
     // The helmet's root node already carries the +90° X quaternion that stands it upright under
     // glTF +Y-up/+Z-front, so its world AABB is right as loaded; an extra -90° X here tipped it
@@ -1096,6 +1097,9 @@ private fun SingleModelSection(
     val resolvedLighting = resolveViewerLighting(
         lighting, requestedEnvironment.assetPath, lightingFailed, fallbackEnvironment,
     )
+    val showroomDark = homeState?.studioTheme?.studioDark(requestedDark, lightingReady = resolvedLighting.canCapture)
+        ?: requestedDark
+    val showroomPalette = if (showroomDark) SceneViewTokens.Showroom.Dark else SceneViewTokens.Showroom.Light
     val viewerEnvironment = resolvedLighting.environment
     if (resolvedLighting.firstLoadComplete) firstEnvironmentLoaded = true
 
@@ -1715,6 +1719,8 @@ private fun SingleModelSection(
             }
             val stageOnFrame: (Long) -> Unit = remember(
                 onFrame,
+                homeCapture,
+                showroomDark,
                 showroom,
                 showroomReflection,
                 cameraNode,
@@ -1722,7 +1728,7 @@ private fun SingleModelSection(
             ) {
                 { nanos ->
                     onFrame(nanos)
-                    homeCapture?.onFrame()
+                    if (homeCapture?.onFrame(showroomDark) == true) renderInvalidator.requestRender()
                     if (showroom.onFrame(cameraNode.worldPosition)) renderInvalidator.requestRender()
                     // The floor's mirror image follows the eye one frame behind it.
                     if (showroomReflection.onFrame()) renderInvalidator.requestRender()
