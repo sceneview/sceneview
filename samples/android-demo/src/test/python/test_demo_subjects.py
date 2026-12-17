@@ -62,7 +62,7 @@ class DemoSubjectsTest(unittest.TestCase):
 
     def test_every_registered_environment_is_already_bundled(self):
         paths = set(re.findall(r'"(environments/[^"\n]+)"', REGISTRY.read_text()))
-        self.assertEqual(8, len(paths))
+        self.assertEqual(7, len(paths))
         manifest_paths = {
             row["path"].removeprefix("samples/android-demo/src/main/assets/")
             for row in MANIFEST["files"] if row["scope"] == "android"
@@ -77,13 +77,10 @@ class DemoSubjectsTest(unittest.TestCase):
             ("CameraAndGesturesDemo.kt", "cameraGestures"),
             ("SecondaryCameraDemo.kt", "secondaryCamera"),
             ("ContactShadowPreviewDemo.kt", "contactShadows"),
-            ("MaterialsDemo.kt", "materialOcclusion"),
         ]:
             with self.subTest(screen=filename):
                 source = (SOURCES / "demos" / filename).read_text()
                 self.assertIn(f"DemoSubjects.{subject}.environmentPath(", source)
-        variants = (SOURCES / "demos/MaterialsDemo.kt").read_text()
-        self.assertIn("DemoSubjects.materialVariants[selected].environmentPath(showroomIsDark())", variants)
         lighting = (SOURCES / "demos/internal/LightingStage.kt").read_text()
         self.assertIn("DemoSubjects.lighting.environmentPath()", lighting)
         self.assertIn("DemoSubjects.lighting.environment?.alternate", lighting)
@@ -116,7 +113,6 @@ class DemoSubjectsTest(unittest.TestCase):
             "cameraGestures": ("canon_at1", .15),
             "contactShadows": ("khronos_lantern", .5),
             "secondaryCamera": ("moto_helmet_v2", .35),
-            "materialOcclusion": ("shiba", .7),
             "pointAndAsk": ("canon_at1", .15),
             "arPlacement": ("air_jordan_1", .3),
             "arSurfaces": ("khronos_diffuse_transmission_plant", .6),
@@ -147,7 +143,7 @@ class DemoSubjectsTest(unittest.TestCase):
                 self.assertIn(f"`{path}`", credits)
 
     def test_variants_subjects_have_real_variant_mappings(self):
-        self.assertIn("val materialVariants = listOf(shoe, chronograph)", REGISTRY.read_text())
+        self.assertIn("val productPage = shoe.copy(environment = showroom)", REGISTRY.read_text())
         for stem, count in [("khronos_materials_variants_shoe", 3), ("khronos_chronograph_watch", 4)]:
             with self.subTest(model=stem):
                 header = glb_header(stem + ".glb")
@@ -157,9 +153,10 @@ class DemoSubjectsTest(unittest.TestCase):
                           for mapping in primitive.get("extensions", {}).get("KHR_materials_variants", {}).get("mappings", [])
                           for variant in mapping["variants"]}
                 self.assertEqual(set(range(count)), mapped)
-        source = (SOURCES / "demos/MaterialsDemo.kt").read_text()
+        source = (SOURCES / "demos/ProductPageDemo.kt").read_text()
         self.assertNotIn("Torched Graphite", source)
-        self.assertIn("DemoSubjects.materialVariants", source)
+        self.assertIn("DemoSubjects.productPage", source)
+        self.assertIn("materialVariantNames", source)
 
     def test_surprise_has_the_requested_twelve_subjects(self):
         source = REGISTRY.read_text()

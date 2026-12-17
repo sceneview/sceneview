@@ -53,9 +53,9 @@ private val CardPadding = 8.dp
 private val DemoEntry.railSubtitleRes: Int
     get() = when (id) {
         "cosmos" -> R.string.home_rail_cosmos_subtitle
-        "materials" -> R.string.home_rail_materials_subtitle
         "rolling-balls", "matter" -> R.string.home_rail_physics_subtitle
         "lighting" -> R.string.home_rail_lighting_subtitle
+        "product-page" -> R.string.home_rail_product_subtitle
         else -> if (generates3d()) R.string.home_rail_ai_subtitle else subtitleRes
     }
 

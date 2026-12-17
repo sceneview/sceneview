@@ -16,11 +16,11 @@ class BundledModelCreditsTest {
         val subjects = listOf(
             DemoSubjects.modelViewer, DemoSubjects.lighting, DemoSubjects.cameraPath,
             DemoSubjects.cameraGestures, DemoSubjects.contactShadows, DemoSubjects.secondaryCamera,
-            DemoSubjects.materialOcclusion, DemoSubjects.pointAndAsk, DemoSubjects.arPlacement,
+            DemoSubjects.productPage, DemoSubjects.pointAndAsk, DemoSubjects.arPlacement,
             DemoSubjects.arSurfaces, DemoSubjects.arCloudAnchor, DemoSubjects.arCollaborative,
             DemoSubjects.arGeospatial, DemoSubjects.arRecordPlayback, DemoSubjects.rerun,
             DemoSubjects.arDebug, DemoSubjects.spatialAnswer,
-        ) + DemoSubjects.surprise + DemoSubjects.materialVariants
+        ) + DemoSubjects.surprise
         subjects.forEach { subject ->
             assertTrue("${subject.displayName} attribution must be visible offline",
                 rows.any { it.path == subject.assetPath })
