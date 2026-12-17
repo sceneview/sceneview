@@ -1,2 +1,0 @@
-<!-- category: Tests -->
-- **AR replay ([#4493](https://github.com/sceneview/sceneview/issues/4493)).** The CI emulator checks ten translucent overlays in one AR Image session. It reports PixelCopy timeouts, the first valid copy delay and the longest gap across resume. Each overlay requires two valid copies during the pause, four in the first three seconds after resume and a fresh camera frame within six seconds. Black frames and session discontinuities fail the replay.
