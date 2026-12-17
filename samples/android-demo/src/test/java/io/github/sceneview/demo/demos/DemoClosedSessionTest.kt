@@ -248,9 +248,9 @@ class DemoClosedSessionStreetscapeTest {
 }
 
 class DemoClosedSessionFeaturePlacementTest {
-    @Test fun `feature adapter forgets native planes and placement before retry`() {
+    @Test fun `feature adapter forgets the native shadow plane and placement before retry`() {
         assertSessionLifecycle(FeaturePlacementSessionState<SessionHandle, SessionHandle>(),
-            { placement = it; planes = listOf(it) }, { listOfNotNull(placement) + planes })
+            { placement = it; shadowPlane = it }, { listOfNotNull(placement, shadowPlane) })
         val source = File("src/main/java/io/github/sceneview/demo/common/placement/FeaturePlacementScene.kt").readText()
         assertTrue(source.contains("sessionState.onFailure(failure)"))
         assertTrue(source.contains("state.resetPlacement(SystemClock.uptimeMillis())"))

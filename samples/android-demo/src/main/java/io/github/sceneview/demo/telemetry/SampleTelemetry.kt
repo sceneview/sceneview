@@ -22,7 +22,6 @@ import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.demos.AR_PLACEMENT_SURFACE_MODES
 import io.github.sceneview.demo.demos.COSMOS_MODES
 import io.github.sceneview.demo.demos.LightingRig
-import io.github.sceneview.demo.demos.MaterialsMode
 import io.github.sceneview.demo.demos.ModelViewerMode
 import io.github.sceneview.demo.demos.internal.GeospatialAnchorMode
 import io.github.sceneview.demo.fragments.ArCloudAnchorFragment
@@ -195,7 +194,6 @@ internal fun consumeEntryId(sampleId: String): String {
 }
 
 internal val SAMPLE_MODES: Map<String, List<String>> = mapOf(
-    "materials" to MaterialsMode.entries.map { it.analyticsMode },
     "model-viewer" to ModelViewerMode.entries.map { it.analyticsMode },
     "lighting" to LightingRig.entries.map { it.analyticsMode },
     // Indexed by the deep-link tab (place, wall, free-pose, one-call): free pose has no pill

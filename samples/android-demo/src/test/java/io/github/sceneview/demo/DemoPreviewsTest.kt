@@ -213,7 +213,6 @@ class DemoPreviewsTest {
             "camera-gestures" to (R.drawable.preview_camera_gestures_light to R.drawable.preview_camera_gestures_dark),
             "camera-path" to (R.drawable.preview_camera_path_light to R.drawable.preview_camera_path_dark),
             "model-thumbnails" to (R.drawable.preview_model_thumbnails_light to R.drawable.preview_model_thumbnails_dark),
-            "materials" to (R.drawable.preview_materials_light to R.drawable.preview_materials_dark),
             "animation-physics" to (R.drawable.preview_animation_physics_light to R.drawable.preview_animation_physics_dark),
             "contact-shadow-preview" to (R.drawable.preview_contact_shadow_preview_light to R.drawable.preview_contact_shadow_preview_dark),
             "ar-placement" to (R.drawable.preview_ar_placement_light to R.drawable.preview_ar_placement_dark),

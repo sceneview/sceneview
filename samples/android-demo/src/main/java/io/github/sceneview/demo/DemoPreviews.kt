@@ -78,7 +78,6 @@ object DemoPreviews {
         "geometry" to Preview.Image(R.drawable.preview_geometry_light, R.drawable.preview_geometry_dark),
         "lighting" to Preview.Image(R.drawable.preview_lighting_light, R.drawable.preview_lighting_dark),
         "lines-paths" to Preview.Image(R.drawable.preview_lines_paths_light, R.drawable.preview_lines_paths_dark),
-        "materials" to Preview.Image(R.drawable.preview_materials_light, R.drawable.preview_materials_dark),
         "matter" to Preview.Image(R.drawable.preview_matter_light, R.drawable.preview_matter_dark),
         "model-thumbnails" to Preview.Image(R.drawable.preview_model_thumbnails_light, R.drawable.preview_model_thumbnails_dark),
         "model-viewer" to Preview.Image(R.drawable.preview_model_viewer_light, R.drawable.preview_model_viewer_dark),

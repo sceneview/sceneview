@@ -121,6 +121,17 @@ class PlacementContinuityTest {
     }
 
     @Test
+    fun `Gothic Statue hands off to AR at its real 170 cm size`() {
+        val statue = BUNDLED_VIEWER_MODELS.first()
+        val handoff = requireNotNull(viewerPlacementHandoff(statue, statue.assetPath))
+        val row = requireNotNull(restored(handoff).placementRow())
+        assertEquals("models/polyhaven_gothic_statue.glb", row.assetLocation)
+        assertEquals(1.7f, row.realWorldSizeMeters, 0f)
+        assertFalse(row.sizeIsFallback)
+        assertFalse(row.usesStandIn)
+    }
+
+    @Test
     fun `identity includes the selected colourway and omits blank variants without losing the localized size`() {
         val shoe = BUNDLED_PLACEMENT_MODELS.single { it.id == "khronos_materials_variants_shoe" }
         val selected = shoe.copy(materialVariant = "street")
