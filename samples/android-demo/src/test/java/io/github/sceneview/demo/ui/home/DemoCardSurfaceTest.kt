@@ -57,7 +57,8 @@ class DemoCardSurfaceTest {
         rule.setContent {
             SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
                 surface = MaterialTheme.colorScheme.surfaceContainer
-                val demo = ALL_DEMOS.first { it.id == demoId }
+                val demo = ALL_DEMOS.firstOrNull { it.id == demoId }
+                    ?: ALL_DEMOS.first { it.id == "point-and-ask" }.copy(id = demoId)
                 Box(Modifier.width(320.dp).testTag("surface-probe")) {
                     when (kind) {
                         Kind.Row -> DemoListRow(demo, {})
@@ -69,7 +70,7 @@ class DemoCardSurfaceTest {
                 }
             }
         }
-        for (id in listOf("materials", "animation-physics", "ar-orbital", "point-and-ask")) {
+        for (id in listOf("materials", "animation-physics", "ar-orbital", "point-and-ask", "synthetic-missing-demo")) {
             for (cardKind in Kind.entries) {
                 rule.runOnIdle { demoId = id; kind = cardKind }
                 rule.onNodeWithText("New").assertDoesNotExist()

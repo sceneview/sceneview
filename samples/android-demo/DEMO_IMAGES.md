@@ -1,6 +1,6 @@
 # Demo images — migration inventory and capture handoff
 
-Current catalogue: **48 demos: 47 Image and 1 explicit Missing entries**. Casting inventory updated **2026-12-08** from `demos/internal/DemoSubjects.kt`. The `recapture 08/12, sujet …` markers below are a handoff to the parent session, which will replace cards and home posters from device captures; they do not claim a completed capture. This pass changes no image or asset. Earlier capture dates and verification reports describe historical sessions.
+Current catalogue: **48 demos: 48 Image and 0 explicit Missing entries**. Casting inventory updated **2026-12-17** from `demos/internal/DemoSubjects.kt` (#5759 & #5758 wave 2). Earlier capture dates and verification reports below preserve historical sessions.
 
 ## Historical set A captures — 2026-12-04
 
@@ -75,7 +75,7 @@ N is conditional on headline matching; an image being listed does not mean every
 | `contact-shadow-preview` | L: `preview_contact_shadow_preview_light/preview_contact_shadow_preview_dark` (P:79); H: —; N: table + SMEG toaster collage (N:156) | Two Lanterns (0.5 m each) comparing contact shadows, plus the wall clock | `preview_contact_shadow_preview_light.webp` / `preview_contact_shadow_preview_dark.webp` | **recapture 08/12, sujet Lantern** |
 | `meshy-voyage` | L in search: none yet; H: —; N: same entry | Meshy-generated explorer, beacon and rover; orbit then AR landing (`demos/MeshyVoyageDemo.kt`) | `preview_meshy_voyage.webp` (one image for both themes: ARCore replay camera) | **captured 12/12 on the Pixel 4a**: frame 32.8 s of the reel v4 AR take, explorer landed beside the glowing beacon, potted plant for scale, no UI, 800 × 640 |
 | `cosmos` | L: `preview_cosmos_light/preview_cosmos_dark` (P:46); H: same subject, dark preview (H:174); N: same preview (N:103) | Procedural galaxy; automatic voyage unless QA/spacetime mode (`demos/CosmosDemo.kt:179`) | `preview_cosmos_light.webp` / `preview_cosmos_dark.webp` | — |
-| `custom-geometry` | L: `preview_custom_geometry_light/preview_custom_geometry_dark` (P:80); H: —; N: same preview (N:103) | Procedural torus ribbon knot, generated vertices (`demos/CustomGeometryDemo.kt:66`) | `demo_image_custom_geometry.webp` | — |
+| `custom-geometry` | L: `preview_custom_geometry_light/preview_custom_geometry_dark` (P:80); H: —; N: same preview (N:103) | Procedural torus ribbon knot, generated vertices (`demos/CustomGeometryDemo.kt:66`) | `preview_custom_geometry_light.webp` / `preview_custom_geometry_dark.webp` | **generated 2026-12-17 (#5759, from `torus_knot.webp`)** |
 | `debug-overlay` | L: `preview_debug_overlay_light/preview_debug_overlay_dark` (P:81); H: —; N: same preview (N:103) | One procedural sphere initially; stress test adds a sphere grid (`demos/DebugOverlayDemo.kt:146`) | `preview_debug_overlay_light.webp` / `preview_debug_overlay_dark.webp` | — |
 | `matter` | L: `preview_matter_light/preview_matter_dark` (P:48); H: —; N: same preview (N:103) | Procedural memory-foam block, deformed by touch (`demos/FeelDemo.kt:332`) | `preview_matter_light.webp` / `preview_matter_dark.webp` | — |
 | `finger-drawing` | L: `preview_finger_drawing_light/preview_finger_drawing_dark` (P:82); H: —; N: same preview (N:103) | Empty procedural drawing stage, then user-drawn tubes (`demos/FingerDrawingDemo.kt`) | `preview_finger_drawing_light.webp` / `preview_finger_drawing_dark.webp` | — |
@@ -86,7 +86,7 @@ N is conditional on headline matching; an image being listed does not mean every
 | `model-thumbnails` | L: no image (L:99, A:205, N:107 icon fallback); H: —; N: app icon/orbit on gradient (N:107) | Bundled viewer grid, starting with Chronograph Watch; registry-backed Surprise subjects follow the original picker entries | `preview_model_thumbnails_light.webp` / `preview_model_thumbnails_dark.webp` | **recapture 08/12, sujet Chronograph Watch (viewer grid)** |
 | `model-viewer` | L: `preview_model_viewer_light/preview_model_viewer_dark` (P:90); X: same preview (X:601); H: live stage (H:169); N: same preview (N:103) | Chronograph Watch (0.05 m) first; bundled picker and twelve-subject Surprise | `preview_model_viewer_light.webp` / `preview_model_viewer_dark.webp` | **recapture 08/12, sujet Chronograph Watch** |
 | `picking-collision` | L: `preview_picking_collision_light/preview_picking_collision_dark` (P:91); H: —; N: same preview (N:103) | Five procedural shapes (three cubes, two spheres) and a live Compose card (`demos/PickingAndCollisionDemo.kt:282,411`) | `demo_image_picking_collision.webp` | — |
-| `point-and-ask` | A; L in search: `preview_point_and_ask_light/preview_point_and_ask_dark` (P:92); H: —; N: same preview (N:103) | Camera question flow; Drop 3D defaults to Canon AT-1 (0.15 m), with KitchenAid Stand Mixer and SMEG Toaster options | Existing no-image state | **missing — set A capture pending** |
+| `point-and-ask` | A; L in search: `preview_point_and_ask_light/preview_point_and_ask_dark` (P:92); H: —; N: same preview (N:103) | Camera question flow; Drop 3D defaults to Canon AT-1 (0.15 m), with KitchenAid Stand Mixer and SMEG Toaster options | `preview_point_and_ask_light.webp` / `preview_point_and_ask_dark.webp` | **wired 2026-12-17 (#5759, ready card from wave 1)** |
 | `product-page` | Canonical preview shared by Samples and search | Materials Variants Shoe (0.3 m) in a scroll-driven product page | `preview_product_page_light.webp` / `preview_product_page_dark.webp` | **captured — 2026-12-11, Pixel 4a (CI APK of `3e52961`, front three-quarter frame of the turntable, 800 × 640)** |
 | `rolling-balls` | L: `preview_rolling_balls_light/preview_rolling_balls_dark` (P:50); H: same subject, dark preview (H:174); N: same preview (N:103) | Procedural wooden board and rubber/glass/steel balls; Rubber selected (`demos/RollingBallsDemo.kt:206`) | `preview_rolling_balls_light.webp` / `preview_rolling_balls_dark.webp` | — |
 | `spatial-answer` | L: no image (L:99, A:205, N:107 icon fallback); H: —; N: app icon/orbit on gradient (N:107) | Procedural desk by default; Antique Ceramic Vase (0.4 m) for asset payloads (`DemoSubjects.spatialAnswer`) | neutral card background + existing name | **captured — 2026-12-12, Pixel 4a (CI APK of `d02c4620d66`, default state, 800 × 640)** |
@@ -189,14 +189,30 @@ Twelve AR demos had no card, and six more showed a replay capture with an office
 | `ar-raw-depth-point-cloud` | generated 2026-12-12 | Room reconstructed as a coloured depth point cloud |
 | `ar-rerun` | generated 2026-12-12 | Scanned room as a floating dollhouse with a camera path |
 | `ar-depth-of-field` | generated 2026-12-12 | Bladeless fan sharp against a blurred room (no longer a cutout) |
+| `point-and-ask` | generated 2026-12-12 (wired 2026-12-17, #5759) | Unbranded 1970s film camera (`DemoSubjects.pointAndAsk`) on a wooden table with cobalt tap dot and "Film camera, 1970s" pill |
+
+## AI-generated second-wave & Model Viewer cards (2026-12-17, #5759 & #5758)
+
+Ten light/dark pairs (`800 × 640`, WebP q82) generated image-to-image from the real references in `tools/demo-previews/refs/` using Gemini image generation (`GEMINI_API_KEY` was not configured for `gen.py`; raw files archived in `demos-privees/_5759-images/` outside the repository). Every subject stays faithful to what the demo actually loads.
+
+| Demo | Status | Ref & subject |
+|---|---|---|
+| `cosmos` | generated 2026-12-17 (light & dark pair) | `cosmos_galaxy.webp` — Observatory orbital view of the dark ringed planet carved by an icy silver-blue atmospheric crescent over pinpoint stars |
+| `ar-rerun` | generated 2026-12-17 (light & dark pair) | `ar_rerun_dollhouse.webp` — Floating scanned living-room dollhouse with cobalt orbit ring, sliced by a diagonal emerald scan wave revealing the triangulated wireframe mesh |
+| `animation-physics` | generated 2026-12-17 (light & dark pair) | `phoenix_animation.webp` — Exact `phoenix_bird.glb` mid-wingbeat with two subtle translucent chronophotographic motion-echo trails |
+| `camera-path` | generated 2026-12-17 (light & dark pair) | `camera_path_drone.webp` — Exact unbranded folding quadcopter banking over an urban rooftop (golden hour light / twilight dark) framed by a luminous cobalt flight spline |
+| `matter` | generated 2026-12-17 (light & dark pair) | `matter_foam.webp` — Macro raking-light study of six satin charcoal lead shot pellets sinking into a pale warm-ivory cellular memory-foam block |
+| `ar-face` | generated 2026-12-17 (light & dark pair) | `ar_face_mesh.webp` — Generic non-identifiable synthetic portrait wearing a sculpted translucent emerald-jade filigree AR mask and tracked 3D mesh; promoted to full-width spotlight at the top of Featured / AR |
+| `contact-shadow-preview` | generated 2026-12-17 (light & dark pair) | `contact_shadow_lanterns.webp` — Exact two `khronos_lantern.glb` lamppost lanterns (left grounded with dense velvety contact shadow, right floating shadowless) and `polyhaven_wall_clock.glb`, with text pills removed |
+| `custom-geometry` | generated 2026-12-17 (light & dark pair) | `torus_knot.webp` — Exact faceted `(2, 3)` `TorusKnot.vertices()` ribbon in brushed cobalt-blue anodized aluminum on a clean studio floor (no longer a cutout) |
+| `model-thumbnails` | generated 2026-12-17 (light & dark pair) | `model_thumbnails_grid.webp` — Floating 2×2 perspective swatch grid of the four real unbranded models (watch without dial text, sunglasses, blue sneaker, terracotta potted plant), zero text labels |
+| `model-viewer` | generated 2026-12-17 (light & dark pair, #5758) | `gothic_statue.webp` — Official Poly Haven CC0 Gothic Statue framed in front of the translucent frosted emerald-green glass panel with the SceneView isometric cube logo |
+
+`product-page` intentionally keeps its existing real **2026-12-11 Pixel 4a capture** (`preview_product_page_{light,dark}.webp`); the art direction calls for a real angled editorial Pixel 4a capture once verified on the device bench.
 
 ## Missing images — real-phone capture handoff
 
-Each row is an explicit `Preview.Missing`, not a generated substitute. Prefer a landscape-compatible 5:4 crop with the result in the centre and enough margin for square list crops; keep the phone frame and unrelated UI out of the media. Capture the full phone screen as evidence as well.
-
-| Demo | State to capture | Framing |
-|---|---|---|
-| `point-and-ask` | Capture a real camera question and its supported on-device answer; Drop 3D defaults to Canon AT-1. | Supported phone after a real question, object and answer visible; do not capture only the unavailable dialog. |
+All 48 registered demos now carry a canonical image (`0 explicit Missing entries`). Automated tests cover the text-only `Missing` UI state using a synthetic fixture (`synthetic-missing-demo`) in `MissingDemoMediaTest`, `DemoPreviewsTest` and `DemoCardSurfaceTest`. Real-device Pixel 4a visual proof in light and dark remains pending for the 2026-12-17 wave 2 cards and `product-page` editorial recapture.
 
 ## Remaining sofa references — set A audit
 
