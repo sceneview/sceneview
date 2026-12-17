@@ -19,9 +19,8 @@ import kotlin.math.abs
  *  - **Small changes are averaged** (relative change ≤ [jumpRatio]): an exponential moving
  *    average with weight [alpha] removes the per-frame noise on floors and walls.
  *  - **Large changes must be confirmed.** A jump beyond [jumpRatio] in either direction is only
- *    accepted when the next depth image jumps the same way. A one-image swing is ignored; a real
- *    change (an object moving in, the camera moving past an edge) lands one depth image late,
- *    ~33 ms at ARCore's 30 Hz.
+ *    accepted when the next distinct measurement jumps the same way. Reprojecting one raw
+ *    measurement across camera frames cannot confirm its own jump.
  *  - **Holes are held.** A texel that comes back `0` keeps its last value for [holdFrames]
  *    images before it is released to `0`.
  *
@@ -47,10 +46,11 @@ internal class DepthOcclusionFilter(
     var height = 0
         private set
 
-    /** Timestamp of the last depth image accepted by [update]. */
+    /** Upload timestamp of the last image accepted by [update]. */
     var lastTimestampNs = Long.MIN_VALUE
         private set
 
+    private var lastMeasurementTimestampNs = Long.MIN_VALUE
     private var state = FloatArray(0)
     private var age = ByteArray(0)
     private var pending = ByteArray(0)
@@ -76,16 +76,18 @@ internal class DepthOcclusionFilter(
         width = 0
         height = 0
         lastTimestampNs = Long.MIN_VALUE
+        lastMeasurementTimestampNs = Long.MIN_VALUE
     }
 
     /**
      * Feeds one depth image.
      *
-     * @param timestampNs `Image.timestamp` of the depth image. The same value twice in a row is
-     *   the same image: nothing is read and `false` is returned.
+     * @param timestampNs The camera timestamp for reprojected raw depth, otherwise
+     *   the depth image timestamp. A duplicate returns `false` without reading the image.
      * @param source the ARCore `DEPTH16` plane, unsigned 16-bit millimetres, little-endian.
      *   Read with absolute gets: its position and limit are left untouched.
      * @param rowStrideBytes the plane's row pitch, in bytes (≥ `2 × width`).
+     * @param measurementTimestampNs Depth image timestamp used to confirm jumps.
      * @return `true` when [output] holds new data to upload.
      */
     fun update(
@@ -94,6 +96,7 @@ internal class DepthOcclusionFilter(
         width: Int,
         height: Int,
         rowStrideBytes: Int,
+        measurementTimestampNs: Long = timestampNs,
     ): Boolean {
         require(width > 0 && height > 0) { "empty depth image ${width}x$height" }
         require(rowStrideBytes >= width * 2) { "row stride $rowStrideBytes < ${width * 2}" }
@@ -103,6 +106,8 @@ internal class DepthOcclusionFilter(
         val fresh = width != this.width || height != this.height
         if (fresh) resize(width, height)
         lastTimestampNs = timestampNs
+        val newMeasurement = measurementTimestampNs != lastMeasurementTimestampNs
+        lastMeasurementTimestampNs = measurementTimestampNs
 
         val src = source.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         val out = output
@@ -112,7 +117,7 @@ internal class DepthOcclusionFilter(
             for (x in 0 until width) {
                 val i = y * width + x
                 val raw = (src.getShort(row + x * 2).toInt() and MAX_U16).toFloat()
-                val value = if (fresh) raw else filter(i, raw)
+                val value = if (fresh) raw else filter(i, raw, newMeasurement)
                 state[i] = value
                 val mm = (value + HALF).toInt().coerceIn(0, MAX_DEPTH_MM)
                 if (mm == 0) holes++
@@ -124,7 +129,7 @@ internal class DepthOcclusionFilter(
     }
 
     /** One texel: [raw] is the new depth in mm (`0` = none), the state is the previous one. */
-    private fun filter(i: Int, raw: Float): Float {
+    private fun filter(i: Int, raw: Float, newMeasurement: Boolean): Float {
         val old = state[i]
         if (raw <= 0f) {
             pending[i] = 0
@@ -148,7 +153,7 @@ internal class DepthOcclusionFilter(
             return old + (raw - old) * alpha
         }
         val direction: Byte = if (change > 0f) 1 else -1
-        return if (pending[i] == direction) {
+        return if (newMeasurement && pending[i] == direction) {
             pending[i] = 0
             raw
         } else {

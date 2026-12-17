@@ -19,8 +19,8 @@ class PlaneRendererDepthOcclusionTest {
 
     private fun frame(
         now: Long, image: Long?, mm: Short, mode: Config.DepthMode = Config.DepthMode.AUTOMATIC,
-    ) = filter.updatePlaneDepth(mode, now, image, { it }) { _, timestamp ->
-        filter.update(timestamp, pixel.putShort(0, mm), 1, 1, 2)
+    ) = filter.updatePlaneDepth(mode, now, image, { it }) { _, uploadNs, measurementNs ->
+        filter.update(uploadNs, pixel.putShort(0, mm), 1, 1, 2, measurementTimestampNs = measurementNs)
     }
 
     @Test fun `raw reprojections update once per camera frame even with the same measurement`() {
@@ -32,6 +32,17 @@ class PlaneRendererDepthOcclusionTest {
         assertNull(frame(12, null, 0, raw))
         assertEquals(true, frame(13, 10, 5000, raw))
         assertEquals(5000, filter.output.getShort(0).toInt())
+    }
+
+    @Test fun `raw reprojections cannot confirm a near jump until a new measurement arrives`() {
+        val raw = Config.DepthMode.RAW_DEPTH_ONLY
+        frame(10, 10, 3000, raw)
+        for (now in 11L..14L) {
+            assertEquals(true, frame(now, 11, 500, raw))
+            assertEquals("camera frame $now", 3000, filter.output.getShort(0).toInt())
+        }
+        assertEquals(true, frame(15, 15, 510, raw))
+        assertEquals(510, filter.output.getShort(0).toInt())
     }
 
     @Test fun `missing or late automatic depth drops the old silhouette and reuses storage`() {

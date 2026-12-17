@@ -105,9 +105,14 @@ internal class PlaneDepthOcclusion(private val engine: Engine) {
         }.getOrNull()
         val fresh = depth.use { image ->
             val valid = image?.takeIf { it.width > 0 && it.height > 0 }
-            filter.updatePlaneDepth(mode, frame.timestamp, valid, { it.timestamp }) { current, timestamp ->
+            filter.updatePlaneDepth(
+                mode, frame.timestamp, valid, { it.timestamp },
+            ) { current, uploadNs, measurementNs ->
                 val plane = current.planes[0]
-                filter.update(timestamp, plane.buffer, current.width, current.height, plane.rowStride)
+                filter.update(
+                    uploadNs, plane.buffer, current.width, current.height, plane.rowStride,
+                    measurementTimestampNs = measurementNs,
+                )
             }
         } ?: return setActive(false)
         if (!fresh) return // Same camera frame and depth image, already uploaded.
@@ -180,14 +185,14 @@ internal inline fun <T : Any> DepthOcclusionFilter.updatePlaneDepth(
     frameTimestampNs: Long,
     image: T?,
     timestampNs: (T) -> Long,
-    update: (T, Long) -> Boolean,
+    update: (image: T, uploadNs: Long, measurementNs: Long) -> Boolean,
 ): Boolean? {
     if (image != null) {
-        // Raw depth is reprojected to each camera pose while retaining the measurement time.
-        // Automatic depth can instead return an earlier frame's unmodified image.
-        if (mode == Config.DepthMode.RAW_DEPTH_ONLY) return update(image, frameTimestampNs)
         val timestamp = timestampNs(image)
-        if (timestamp >= frameTimestampNs) return update(image, timestamp)
+        // Raw depth is reprojected to each camera pose while retaining the measurement time.
+        if (mode == Config.DepthMode.RAW_DEPTH_ONLY) return update(image, frameTimestampNs, timestamp)
+        // Automatic depth can instead return an earlier frame's unmodified image.
+        if (timestamp >= frameTimestampNs) return update(image, timestamp, timestamp)
     }
     reset()
     return null
