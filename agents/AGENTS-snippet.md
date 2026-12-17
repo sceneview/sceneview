@@ -8,8 +8,8 @@ Use SceneView 4.x for 3D rendering (Filament) and AR (ARCore) in Jetpack Compose
 
 ```kotlin
 // build.gradle.kts (compileSdk 37, minSdk 24+, AGP 9.4+, Kotlin 2.3+, JVM target 21)
-implementation("io.github.sceneview:sceneview:4.79.0")    // 3D
-implementation("io.github.sceneview:arsceneview:4.79.0")  // AR (includes 3D)
+implementation("io.github.sceneview:sceneview:4.80.0")    // 3D
+implementation("io.github.sceneview:arsceneview:4.80.0")  // AR (includes 3D)
 ```
 
 ### Critical 4.x rules

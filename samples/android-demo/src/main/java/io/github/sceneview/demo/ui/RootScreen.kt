@@ -73,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -150,7 +151,6 @@ import io.github.sceneview.demo.ui.home.HomeScene
 import io.github.sceneview.demo.ui.home.SamplesFilter
 import io.github.sceneview.demo.ui.home.HomeChromeState
 import io.github.sceneview.demo.ui.home.HomeDemoRail
-import io.github.sceneview.demo.ui.home.homeBottomChromeVisible
 import io.github.sceneview.demo.ui.home.homeDemoCatalogue
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import androidx.compose.runtime.collectAsState
@@ -380,6 +380,7 @@ internal fun RootScreen(
         }
     }
 
+    val bottomChromeVisible = homeChrome.bottomChromeVisible(homeVisible)
     Scaffold(
         contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
         snackbarHost = {
@@ -395,13 +396,13 @@ internal fun RootScreen(
             // Fade both home discovery surfaces together, then release their layout space.
             // The rail is outside SceneView's bounds, so horizontal drags cannot orbit it.
             AnimatedVisibility(
-                visible = homeBottomChromeVisible(
-                    homeVisible, homeChrome.viewerSheetOpen, homeChrome.settingsSheetOpen,
-                ),
+                visible = bottomChromeVisible,
                 enter = fadeIn(if (motionEnabled) tween(150) else snap()),
                 exit = fadeOut(if (motionEnabled) tween(150) else snap()),
             ) {
-                Column {
+                Column(Modifier.onSizeChanged { size ->
+                    if (homeVisible) homeChrome.railAndTabsPx = size.height
+                }) {
                     if (homeVisible) {
                         HomeDemoRail(
                             catalogue = homeCatalogue,
@@ -452,6 +453,9 @@ internal fun RootScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .onSizeChanged {
+                    homeChrome.onWindowSizeChanged(it, railVisible = homeVisible && bottomChromeVisible)
+                }
                 // Scaffold updates the rail height during measure, even on the first seek.
                 .padding(padding - PaddingValues(top = statusBand))
                 .clipToBounds(),
