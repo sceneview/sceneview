@@ -88,7 +88,7 @@ class DemoSubjectsTest(unittest.TestCase):
         self.assertIn("DemoSubjects.lighting.environmentPath()", lighting)
         self.assertIn("DemoSubjects.lighting.environment?.alternate", lighting)
 
-    def test_home_uses_the_watch_and_its_bounds_in_the_showroom(self):
+    def test_home_uses_the_model_viewer_hero_and_its_bounds_in_the_showroom(self):
         source = (SOURCES / "ui/home/HomeHeroScene.kt").read_text()
         for expression in [
             "HOME_HERO_MODEL: String = DemoSubjects.modelViewer.assetPath",
@@ -102,7 +102,7 @@ class DemoSubjectsTest(unittest.TestCase):
         for obsolete in ["NightSet", "NightLamps", "nightCameraPose", "scaleToUnits = 4.5f"]:
             self.assertNotIn(obsolete, source)
 
-    def test_default_poster_follows_the_selected_watch(self):
+    def test_default_poster_follows_the_selected_model(self):
         source = (SOURCES / "demos/HomeModelViewerState.kt").read_text()
         self.assertIn("selectedModel: BundledViewerModel = BUNDLED_VIEWER_MODELS.first()", source)
         self.assertIn("selectedModel, streamedFileUrl, environment", source)
@@ -110,7 +110,7 @@ class DemoSubjectsTest(unittest.TestCase):
 
     def test_screen_casting_and_physical_dimensions(self):
         expected = {
-            "modelViewer": ("khronos_chronograph_watch", .05),
+            "modelViewer": ("polyhaven_gothic_statue", 1.7),
             "lighting": ("khronos_chronograph_watch", .05),
             "cameraPath": ("dji_mavic_3_v2", .35),
             "cameraGestures": ("canon_at1", .15),
@@ -191,6 +191,20 @@ class DemoSubjectsTest(unittest.TestCase):
             self.assertIn(f"DemoSubjects.{screen}.realSizeMetres", source)
         self.assertIn("DemoSubjects.rerun.realSizeMetres",
                       (SOURCES / "demos/internal/RerunGlbWriter.kt").read_text())
+
+    def test_model_viewer_opens_gothic_statue_three_quarter_and_keeps_watch_selectable(self):
+        registry = REGISTRY.read_text()
+        self.assertIn(
+            'val modelViewer = DemoSubject("models/polyhaven_gothic_statue.glb", "Gothic Statue", '
+            '1.7f, environment = showroom, presentationYawDegrees = -15f)',
+            registry,
+        )
+        viewer = (SOURCES / "demos/ModelViewerDemo.kt").read_text()
+        picker = viewer[viewer.index("internal val BUNDLED_VIEWER_MODELS"):viewer.index("internal val CATALOGUE_MODELS_WITHOUT_CAR")]
+        self.assertIn("frontYaw = DemoSubjects.modelViewer.presentationYawDegrees", picker)
+        self.assertIn('"models/khronos_chronograph_watch.glb"', picker)
+        self.assertIn("R.string.demo_model_desc_gothic_statue", picker)
+        self.assertIn("R.string.demo_model_desc_watch", picker)
 
 
 if __name__ == "__main__":

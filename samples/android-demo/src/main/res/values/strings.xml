@@ -440,6 +440,7 @@
     <string name="demo_model_desc_shoe">Three material variants on one shoe</string>
     <string name="demo_model_desc_plant">Translucent leaves in motion</string>
     <string name="demo_model_desc_bundled">Surfaces and details in 3D</string>
+    <string name="demo_model_desc_gothic_statue">Carved stone, veil and heavy chains</string>
     <string name="demo_model_desc_watch">Metal, glass and moving second hand</string>
     <string name="demo_model_desc_phoenix">Skeletal flight animation</string>
     <plurals name="gallery_polygons">
