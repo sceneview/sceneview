@@ -2,8 +2,12 @@
 
 package io.github.sceneview.demo.ui.home
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
@@ -12,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -22,11 +27,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
+import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.demoColorScheme
 import io.github.sceneview.demo.theme.demoDarkTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -50,8 +60,48 @@ internal fun HomeChromeTheme(theme: HomeStudioTheme, liveHome: Boolean, content:
         }
     }
     CompositionLocalProvider(LocalHomeShowroomDark provides requestedDark) {
-        SceneViewDemoTheme(darkTheme = theme.chromeDark(requestedDark, liveHome), content = content)
+        SceneViewDemoTheme(darkTheme = theme.chromeDark(requestedDark, liveHome)) {
+            HomeChromeFade(theme, liveHome, content)
+        }
     }
+}
+
+// Provide the clock, not its value. Only the dock, rail and tabs read it on each frame.
+internal val LocalHomeChromeFade = compositionLocalOf<State<Float>?> { null }
+
+@Composable
+private fun HomeChromeFade(theme: HomeStudioTheme, liveHome: Boolean, content: @Composable () -> Unit) {
+    val target = if (liveHome && LocalMotionEnabled.current) theme.fadeTargetDark else null
+    // No clock until the first frame establishes a baseline. Leaving live Home or
+    // disabling motion drops any in-flight fade and uses the released colours immediately.
+    val fade = if (target == null) null else animateFloatAsState(
+        targetValue = if (target) 1f else 0f,
+        animationSpec = tween(SceneViewTokens.Duration.handoverMillis, easing = LinearEasing),
+        label = "home-chrome-dark",
+    )
+    CompositionLocalProvider(LocalHomeChromeFade provides fade, content = content)
+}
+
+@Composable
+internal fun homeChromeColor(role: (ColorScheme) -> Color): Color {
+    val fraction = LocalHomeChromeFade.current?.value ?: return role(MaterialTheme.colorScheme)
+    return lerp(role(demoColorScheme(false)), role(demoColorScheme(true)), fraction)
+}
+
+// Switching palettes avoids blending text into its background. Muted and accent roles
+// can still be too close to the fading surface, so use the same palette's ink there.
+@Composable
+internal fun homeChromeContentColor(background: Color? = null, role: (ColorScheme) -> Color): Color {
+    val fraction = LocalHomeChromeFade.current?.value ?: return role(MaterialTheme.colorScheme)
+    val scheme = demoColorScheme(fraction >= 0.5f)
+    val content = role(scheme)
+    return if (background == null) content else content.readableOn(background, scheme.onSurface)
+}
+
+internal fun Color.readableOn(background: Color, fallback: Color): Color {
+    val fg = luminance() + 0.05f
+    val bg = background.luminance() + 0.05f
+    return if (maxOf(fg, bg) >= 3f * minOf(fg, bg)) this else fallback
 }
 
 /** Home alone publishes its sheets to the root, whose bottom bar lives outside the scene. */
