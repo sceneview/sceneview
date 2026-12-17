@@ -1,0 +1,2 @@
+<!-- category: Changed -->
+- **Demo app: Product page catalogue card built from real Pixel 4a captures ([#5759](https://github.com/sceneview/sceneview/issues/5759)).** Replaced the flat turntable preview for Product page with light and dark 5:4 editorial cards composited directly from real Pixel 4a captures of the Product page screen (3D sneaker and Material 3 colour variant chips, without status bar), framed at an ~8° tilt with a soft drop shadow over light and dark studio backdrops.
