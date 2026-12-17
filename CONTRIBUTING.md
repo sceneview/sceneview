@@ -9,11 +9,11 @@ Thanks for your interest in contributing! This guide covers everything you need 
 ### Prerequisites
 
 - **JDK 21 or newer** to run the root Gradle build. Set `JAVA_HOME` in your shell
-  or select JDK 21 as the Gradle JDK in Android Studio. The Android demos target
-  Java 21. The published `sceneview`, `arsceneview` and `sceneview-core` libraries
-  still target JVM 11.
-  `sceneview-compose` and `samples/desktop-demo` declare `jvmToolchain(21)`. Gradle uses an
-  installed JDK 21 or downloads one through the Foojay resolver in `settings.gradle`.
+  or select JDK 21 as the Gradle JDK in Android Studio. The Android demos
+  (`samples/android-demo`, `android-tv-demo`) target JVM 21. The Android libraries
+  (`sceneview`, `arsceneview`) and the JVM target of `sceneview-core` emit JVM 11 bytecode.
+  `sceneview-compose` and `samples/desktop-demo` declare `jvmToolchain(21)`: Gradle uses an
+  installed JDK 21, or downloads one through the foojay resolver in `settings.gradle`.
 - **Android Studio** with an Android Gradle Plugin 9.5 release (the exact version is `agp` in
   `gradle/libs.versions.toml`)
 - **bash, python3 and curl** on the `PATH` for `tools/fetch-assets.sh`, which the Android,

@@ -26,7 +26,8 @@ dependencies {
 }
 ```
 
-The app module needs `compileSdk = 37`, `minSdk` 24 or higher, Kotlin 2.3 or newer and JVM target 21 (on AGP 8 / compileSdk 36, use 4.18.0).
+Use `compileSdk = 37`, `minSdk` 24 or higher and Kotlin 2.3+. Target JVM 21 for Filament's inline math.
+From 4.80.0, JVM 11 also works without those calls.
 The [quickstart requirements](quickstart.md#requirements) give the full Gradle block.
 
 ## Minimal AR screen: tap a plane to place a model
@@ -59,7 +60,7 @@ fun ArScreen() {
 `models/chair.glb` lives in `src/main/assets/`. `PlacementScene` brings the plane renderer, a
 center reticle, tap-to-place and an instant-placement fallback. For placement without a tap, use
 `AutoPlacementScene`; for full control, `ARSceneView { }` — both are in
-[`llms.txt`](https://sceneview.dev/llms.txt).
+[`llms-full.txt`](https://sceneview.dev/llms-full.txt).
 
 `arsceneview` already declares the `CAMERA` permission and ARCore as optional; the
 [AR manifest](quickstart.md#ar-manifest) section shows what an AR Required app adds.
