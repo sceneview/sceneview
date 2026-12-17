@@ -403,8 +403,6 @@
     <string name="ar_showroom_selected">Selected</string>
     <string name="ar_showroom_unselected">Not selected</string>
     <string name="ar_placement_stand_in">Showing a substitute model</string>
-    <string name="ar_placement_wall_model">TV</string>
-    <string name="ar_placement_wall_help">Place a TV automatically on a wall. Preview scale — not a real TV\'s size.</string>
     <string name="demo_ar_session_failed">AR could not start. Return to the catalog and reopen this demo to try again.</string>
     <string name="demo_spatial_answer">Spatial answer</string>
     <string name="demo_spatial_answer_subtitle">From dimensions to a 3D answer, then real-scale AR</string>

@@ -10,22 +10,15 @@ import org.w3c.dom.Element
 
 class FrenchArResourcesTest {
     @Test
-    fun placementModesMatchTheFrenchChooser() {
+    fun placementChooserAndFloorSearchUseFrenchSurfaceNames() {
         val french = File("src/main/res/values-fr")
         val chooser = strings(french.resolve("strings.xml"))
-        val modes = strings(french.resolve("strings_demo_modes.xml"))
         val preview = strings(french.resolve("strings_demo_plane_grid_preview.xml"))
         val placement = strings(french.resolve("strings_demo_ar_placement.xml"))
         assertEquals("Sol", chooser.getValue("ar_placement_floor"))
+        assertEquals("Mur", chooser.getValue("ar_placement_wall"))
         assertEquals("Sol", preview.getValue("plane_grid_preview_floor"))
         assertEquals("Sol toujours introuvable", placement.getValue("ar_place_handoff_no_floor_title"))
-        for (surface in listOf("floor", "wall")) {
-            assertEquals(
-                surface,
-                chooser.getValue("ar_placement_$surface"),
-                modes.getValue("demo_mode_$surface")
-            )
-        }
     }
 
     @Test

@@ -172,6 +172,12 @@ import java.util.concurrent.atomic.AtomicReference
 internal val PLAYBACK_DATASET_URI_ALLOWED_SCHEMES: Set<String> = setOf("content", "file")
 
 /**
+ * The node a gesture begun on empty space edits ([GestureDetector.emptySpaceEditTarget]);
+ * `AutoPlacementScene` provides the placed object. `null` everywhere else.
+ */
+internal val LocalEmptySpaceEditTarget = staticCompositionLocalOf<(() -> Node?)?> { null }
+
+/**
  * Returns true if [uri] is acceptable as a `playbackDatasetUri` (#1845).
  *
  * Extracted as a top-level pure function from the `require` inside [ARSceneView] so it can
@@ -1839,6 +1845,9 @@ fun ARSceneView(
     // mid-coast must not carry the object with the camera.
     val moveCoastSpace = remember(view) { ARMoveCoastSpace(view) }
     SideEffect { gestureDetector.moveCoastSpace = moveCoastSpace }
+    // AutoPlacementScene: a drag, twist or pinch begun on empty space edits the placed object.
+    val emptySpaceEditTarget = LocalEmptySpaceEditTarget.current
+    SideEffect { gestureDetector.emptySpaceEditTarget = emptySpaceEditTarget }
 
     val touchDispatcher: (MotionEvent) -> Unit = { event ->
         val hitResult = collisionSystem.hitTest(event).firstOrNull { it.node.isTouchable }

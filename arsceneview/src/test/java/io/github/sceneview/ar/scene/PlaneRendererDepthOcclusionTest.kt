@@ -152,8 +152,20 @@ class PlaneRendererDepthOcclusionTest {
                 source.contains("isDepthOcclusionEnabled"))
             assertFalse("$name must not opt in to grouped model occlusion",
                 source.contains("sceneUnderstanding ="))
-            assertFalse("$name must use ARSceneView's unchanged default camera stream",
-                source.contains("cameraStream ="))
+            val streams = Regex("""\bcameraStream\s*(?::[^=,\n]+)?=(?!=)[^\n]*""")
+                .findAll(source).map { it.value.trim() }.toList()
+            if (name == "PlacementScene.kt") {
+                assertTrue("PlacementScene must use ARSceneView's default camera stream", streams.isEmpty())
+            } else {
+                assertEquals(
+                    "AutoPlacementScene must forward the caller's stream unchanged",
+                    listOf(
+                        "cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),",
+                        "cameraStream = cameraStream,",
+                    ),
+                    streams,
+                )
+            }
         }
     }
 }

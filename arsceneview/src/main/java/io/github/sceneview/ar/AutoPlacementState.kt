@@ -160,6 +160,7 @@ class AutoPlacementState {
      * or a table, so it reads as resting on the surface rather than hovering above it — whatever
      * the estimated light. Off by default: the bounds-based pool cannot infer actual contact
      * points (for example chair legs) or lighting. `groundShadows` keeps the light-driven shadow.
+     * Enable this with [allowsOffPolygonFloorDrag] for a shadow beyond the detected polygon.
      * Never drawn for a wall placement.
      */
     var showsContactShadow: Boolean by mutableStateOf(false)
@@ -167,7 +168,8 @@ class AutoPlacementState {
     /**
      * Draw the detected surfaces while the object looks for one and while it moves, then fade them
      * once it stands still (#5209): the rule [guide] describes. On by default; set `false` for a
-     * scene that should never show the surfaces.
+     * scene that should never show the surfaces. On surfaces without a session callback, this
+     * setting also controls implicit depth. Fading the marks leaves the depth mode unchanged.
      */
     var showsPlaneGuide: Boolean by mutableStateOf(true)
 
@@ -200,6 +202,17 @@ class AutoPlacementState {
      * ```
      */
     var allowsScaling: Boolean by mutableStateOf(true)
+
+    /**
+     * Let a floor placement leave the detected plane polygon while it is dragged. Off by
+     * default: until ARCore sees the real floor, its lowest upward-facing plane may be a low
+     * table, and extending that plane would leave the object floating past the table edge.
+     *
+     * Enable this only when the host's placement policy knows the support is a floor. Moving
+     * between detected polygons remains available either way. Also set `showsContactShadow = true`
+     * for a soft shadow beyond the polygon, where the plane cannot catch a cast shadow.
+     */
+    var allowsOffPolygonFloorDrag: Boolean by mutableStateOf(false)
 
     /** Gesture-driven haptic events (snap, limit, invalid move); set by [ARHapticFeedback]. */
     internal var gestureHapticSink: ((io.github.sceneview.haptic.ARHapticEvent) -> Unit)? = null
@@ -250,12 +263,10 @@ class AutoPlacementState {
     }
 
     /**
-     * The double-tap on the placed object: selects it, then animates it back to exactly
+     * A double tap anywhere in [AutoPlacementScene] selects the placed object and returns it to
      * 100 % if it was resized — or, already at 100 %, back to the size the user had pinched
      * it to before (a toggle, not a one-way reset). Never resized, it plays the 100 %
      * rebound so the tap is acknowledged. While [allowsScaling] is `false` it only selects.
-     * Wire it to `onDoubleTap` when the tapped node is the placed model;
-     * [AutoPlacementScene] already does.
      */
     fun toggleBaseScale() {
         if (!hasPlacement || (phase != PlacementPhase.PLACED && phase != PlacementPhase.ADJUSTING)) return
@@ -293,8 +304,8 @@ class AutoPlacementState {
 
     /**
      * The object was selected by the user — a tap, a gesture, the double-tap — rather than by
-     * [place], which selects it so it can be dragged at once. Only then does [guide] keep the ring
-     * and the dimensions on (#5209).
+     * [place], which selects it so it can be dragged at once. User selection keeps dimensions
+     * visible. The ring follows adjustment independently (#5209).
      */
     internal var isSelectionShown: Boolean by mutableStateOf(false)
         private set
@@ -354,6 +365,9 @@ class AutoPlacementState {
 
     /** The scene releases its placement immediately, including while AR frames are paused. */
     internal var releasePlacement: (() -> Unit)? = null
+
+    /** The placed object's gesture node: a drag, twist or pinch begun on empty space edits it. */
+    internal var editTarget: io.github.sceneview.node.Node? = null
 
     /** Gesture permission is revoked immediately on tracking loss. */
     var isSelected: Boolean by mutableStateOf(false)

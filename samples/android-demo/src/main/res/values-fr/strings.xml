@@ -270,8 +270,6 @@
     <string name="ar_showroom_selected">Sélectionné</string>
     <string name="ar_showroom_unselected">Non sélectionné</string>
     <string name="ar_placement_stand_in">Modèle de remplacement affiché</string>
-    <string name="ar_placement_wall_model">Télévision</string>
-    <string name="ar_placement_wall_help">Placez automatiquement un téléviseur sur un mur. Échelle d\'aperçu – pas la taille d\'un vrai téléviseur.</string>
     <string name="demo_ar_session_failed">AR n\'a pas pu démarrer. Revenez au catalogue et rouvrez cette démo pour réessayer.</string>
     <string name="demo_spatial_answer">Réponse spatiale</string>
     <string name="demo_spatial_answer_subtitle">Des dimensions à une réponse 3D, puis AR à l\'échelle réelle</string>

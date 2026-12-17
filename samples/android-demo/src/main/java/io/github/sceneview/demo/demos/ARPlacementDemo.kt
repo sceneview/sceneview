@@ -11,20 +11,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.google.ar.core.ArCoreApk
 import io.github.sceneview.demo.AssetSourceState
-import io.github.sceneview.demo.DemoModePill
-import io.github.sceneview.demo.LocalDemoModeSwitch
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
@@ -34,19 +31,17 @@ import io.github.sceneview.demo.common.ForceTrackingFailureMenu
 import io.github.sceneview.demo.common.placement.BUNDLED_PLACEMENT_MODELS
 import io.github.sceneview.demo.common.placement.PlacementChooserScreen
 import io.github.sceneview.demo.common.placement.OPENED_FILE_PLACEMENT_ROW_ID
-import io.github.sceneview.demo.common.placement.PlaceModeMemory
 import io.github.sceneview.demo.common.placement.PlacementFlowPhase
 import io.github.sceneview.demo.common.placement.PlacementHandoff
 import io.github.sceneview.demo.common.placement.PlacementModel
 import io.github.sceneview.demo.common.placement.PlacementModelSource
 import io.github.sceneview.demo.common.placement.PlacementBackAction
 import io.github.sceneview.demo.common.placement.TapToPlaceExperience
+import io.github.sceneview.demo.common.placement.TapToPlaceState
 import io.github.sceneview.demo.common.placement.armed
-import io.github.sceneview.demo.common.placement.placeModeChoiceId
 import io.github.sceneview.demo.common.placement.placementBackAction
 import io.github.sceneview.demo.common.placement.rememberPlacementFlowState
 import io.github.sceneview.demo.common.placement.rememberPlacementPickerState
-import io.github.sceneview.demo.common.placement.rememberTapToPlaceState
 import io.github.sceneview.demo.common.placement.placementRow
 import io.github.sceneview.demo.sketchfab.AssetSourceProbe
 import io.github.sceneview.demo.sketchfab.SampleAssets
@@ -76,7 +71,7 @@ import java.util.concurrent.ConcurrentHashMap
  * objets en AR différents… il faut juste qu'il puisse avoir un input avant pour savoir quel
  * modèle."* Three things, in order of how much they mattered:
  *
- * 1. **An input up front.** You now choose the model on a still, themed screen
+ * 1. **An input up front.** You now choose the model in a live 3D showroom
  *    ([PlacementChooserScreen]) and *then* open the camera. Before this, every placement
  *    surface in the app dropped you into a viewfinder and asked afterwards, through a sheet
  *    floated over a camera that was still converging its first plane.
@@ -94,10 +89,7 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * ## The two phases
  *
- * [PlacementFlowPhase.CHOOSING] renders no AR at all — no ARCore session, no Filament
- * viewport. That is what makes the front half of this demo reviewable on `emulator-5554`,
- * where ARCore has no camera HAL
- * ([#2754](https://github.com/sceneview/sceneview/issues/2754)).
+ * [PlacementFlowPhase.CHOOSING] previews the model in 3D without starting an ARCore session.
  * [PlacementFlowPhase.PLACING] is the camera, entered with a subject already chosen — the
  * rule AR Model Viewer ("Will It Fit") arrived at independently and wrote down.
  *
@@ -106,40 +98,34 @@ import java.util.concurrent.ConcurrentHashMap
  *
  * ## What this file still contributes over the AR View tab
  *
- *  - **A richer catalogue** — the four bundled models of [BUNDLED_PLACEMENT_MODELS] plus the
+ *  - **A richer catalogue** — the bundled models of [BUNDLED_PLACEMENT_MODELS] plus the
  *    streamed CC-BY Sketchfab rows of `SampleAssets.byCategory["ar_placement"]` (#1152) whose
- *    own thumbnail is known — a row with no picture yet stays out of the grid rather than
+ *    own thumbnail is known — a row with no picture yet stays out of the carousel rather than
  *    showing a placeholder tile.
  *  - **The asset-source chip**, reporting where the *armed* row's bytes came from (#2953).
- *  - **The QA tracking-failure shim** ([ForceTrackingFailureMenu], #1881).
+ *  - **The QA override for the coaching reason** ([ForceTrackingFailureMenu], #1881).
  *
  * Model resolution happens in [TapToPlaceExperience], which offers the armed row to the
  * session with a generation ticket — the #2476 invariant, with a single call site.
  */
 @Composable
-internal fun ARPlacementDemo(
-    onBack: () -> Unit,
-    placeMemory: PlaceModeMemory? = null,
-    hostWallMode: Boolean? = null,
-    onWallModeChange: ((Boolean) -> Unit)? = null,
-    handoff: PlacementHandoff? = null,
-) {
+internal fun ARPlacementDemo(onBack: () -> Unit, handoff: PlacementHandoff? = null) {
     val context = LocalContext.current
     val sampleId = io.github.sceneview.demo.telemetry.LocalSampleId.current
 
-    // The surface is the card's Floor | Wall mode when a host passes it ([hostWallMode]); a
-    // standalone call keeps its own, read from the launch tab (`?tab=wall`).
-    var ownWallMode by androidx.compose.runtime.saveable.rememberSaveable {
-        val launchedOnWall = hostWallMode == null && DemoSettings.consumeInitialTab() == 1
-        mutableStateOf(if (placeMemory?.visitedOtherMode == true) placeMemory.wallMode else launchedOnWall)
+    var wallMode by androidx.compose.runtime.saveable.rememberSaveable {
+        mutableStateOf(DemoSettings.consumeInitialTab() == 1)
     }
-    val wallMode = hostWallMode ?: ownWallMode
 
     // The shared session owns the placement, its anchor and the camera/plane signals. The
     // demo reads it for Reset placement; the session writes it on every frame. Keyed on
     // `sessionKey` so the camera-error card's *Try again* can recreate the ARCore session.
     var sessionKey by remember { mutableStateOf(0) }
-    val state = key(sessionKey) { rememberTapToPlaceState() }
+    val state = remember(sessionKey) {
+        // Let furniture slide beyond the detected floor. If ARCore sees only a low table,
+        // it can look like the floor and the object can slide past its edge at table height.
+        TapToPlaceState().apply { controller.allowsOffPolygonFloorDrag = true }
+    }
 
     // A handoff can name a curated model, another bundled asset or a local file.
     // Replace a matching row in place so re-arming it keeps its original colourway.
@@ -153,25 +139,13 @@ internal fun ARPlacementDemo(
             else -> BUNDLED_PLACEMENT_MODELS.map { if (it.id == requestedRow.id) requestedRow else it }
         }
     }
-    // A fresh handoff skips the chooser. A remounted mode keeps its last selection and phase.
-    val rememberedModelId = placeMemory?.modelId
+    // A resolved handoff goes straight to the camera. Otherwise the showroom opens
+    // without an explicit choice so Floor and Wall can each show their own default.
     val flow = rememberPlacementFlowState(
-        when {
-            requestedRow != null && rememberedModelId == null -> PlacementFlowPhase.PLACING
-            else -> placeMemory?.openingPhase() ?: PlacementFlowPhase.CHOOSING
-        },
+        if (requestedRow != null) PlacementFlowPhase.PLACING else PlacementFlowPhase.CHOOSING,
     )
-    val picker = rememberPlacementPickerState(
-        placeModeChoiceId(
-            handoffId = requestedRow?.id?.takeIf { rememberedModelId == null },
-            rememberedId = rememberedModelId,
-        ),
-    )
-    SideEffect {
-        placeMemory?.modelId = picker.selectedId
-        placeMemory?.wallMode = wallMode
-        placeMemory?.surfacePhase = flow.phase
-    }
+    val picker = rememberPlacementPickerState(requestedRow?.id)
+
     // ARCore availability, for the chooser's CTA. Resolved here rather than inside the
     // chooser so the probe is not restarted every time the user swaps a model.
     val arSupported by produceState<Boolean?>(initialValue = null, context) {
@@ -273,8 +247,7 @@ internal fun ARPlacementDemo(
     // tap actually places. `loaded` is the FILE here, not a parsed `ModelInstance`: a tap
     // places whatever `armedFile` holds, so that is the moment the chip has something true
     // to say. See [AssetSourceProbe].
-    val assetSource = if (picker.selectedId == OPENED_FILE_PLACEMENT_ROW_ID
-    ) {
+    val assetSource = if (picker.selectedId == OPENED_FILE_PLACEMENT_ROW_ID) {
         // A local file may be opened or cached. No chip rather than a wrong one.
         null
     } else if (armedSlug == null) {
@@ -317,16 +290,11 @@ internal fun ARPlacementDemo(
             wallMode = wallMode,
             onWallModeChange = { next ->
                 if (next != wallMode) {
-                    if (onWallModeChange != null) {
-                        // The host's mode switch logs the change itself.
-                        onWallModeChange(next)
-                    } else {
-                        io.github.sceneview.demo.telemetry.logSampleModeChange(
-                            sampleId,
-                            AR_PLACEMENT_SURFACE_MODES[if (next) 1 else 0],
-                        )
-                        ownWallMode = next
-                    }
+                    io.github.sceneview.demo.telemetry.logSampleModeChange(
+                        sampleId,
+                        AR_PLACEMENT_SURFACE_MODES[if (next) 1 else 0],
+                    )
+                    wallMode = next
                 }
             },
         )
@@ -366,8 +334,7 @@ internal fun ARPlacementDemo(
                     style = MaterialTheme.typography.labelSmall,
                     modifier = Modifier.padding(top = SceneViewTokens.Space.sm),
                 )
-                // The QA tracking-failure shim: a debug affordance for a failure you can only
-                // stage while a session is running (#1881). It drives the tracking-lost state.
+                // Override the reason shown by coaching during a real tracking loss (#1881).
                 ForceTrackingFailureMenu()
             },
         ) {
@@ -407,17 +374,13 @@ internal fun ARPlacementScaffold(
     controls: @Composable ColumnScope.() -> Unit,
     scene: @Composable BoxScope.() -> Unit,
 ) {
-    val modeSwitch = LocalDemoModeSwitch.current
     DemoScaffold(
         title = if (modelHandoff && model != null) model.displayName
             else stringResource(R.string.demo_ar_placement_title),
         onBack = onBack,
         assetSource = assetSource.takeUnless { modelHandoff },
-        modeSwitch = modeSwitch.takeUnless { modelHandoff },
-        controls = {
-            if (modelHandoff && modeSwitch != null) DemoModePill(modeSwitch)
-            controls()
-        },
+        modeSwitch = null,
+        controls = controls,
         dock = listOfNotNull(
             DockItem(
                 icon = Icons.Filled.Category,

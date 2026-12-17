@@ -120,7 +120,8 @@ data class SceneUnderstanding(
  * set to `true` (#5134).
  *
  * [io.github.sceneview.ar.PlacementScene] and [io.github.sceneview.ar.AutoPlacementScene]
- * can temporarily hide the marks between gestures even when both settings allow them.
+ * can temporarily hide the marks between gestures even when both settings allow them,
+ * without changing this value or reconfiguring ARCore depth.
  */
 internal fun resolvePlaneVisibility(
     planeRenderer: Boolean,

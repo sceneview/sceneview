@@ -29,20 +29,21 @@ import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import io.github.sceneview.ar.ARCoreAvailability
+import io.github.sceneview.ar.ARCoreAvailabilityOverlay
 import io.github.sceneview.ar.ARCoreAvailabilityOverlayTags
 import io.github.sceneview.ar.ARCoreAvailabilityState
 import io.github.sceneview.demo.AssetSourceState
 import io.github.sceneview.demo.DemoBottomOverlayScope
 import io.github.sceneview.demo.DEMO_MODE_PILL_TAG
-import io.github.sceneview.demo.DemoMode
 import io.github.sceneview.demo.DemoModeSwitch
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoScaffoldTestTags
 import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.LocalDemoChromeBottomInset
 import io.github.sceneview.demo.LocalDemoModeSwitch
-import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.ForcedTrackingFailure
+import io.github.sceneview.demo.demos.ARPlacementScaffold
+import io.github.sceneview.demo.fragments.RollingBallsFragment
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import org.junit.After
 import org.junit.Assert.assertTrue
@@ -55,10 +56,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The placement screen's cards never share pixels with the scaffold's bottom chrome — the
- * dock and the Place / Free pose / One call pill above it — measured on the real screen: the
- * real [DemoScaffold], inside a mode switch, with the real [TapToPlaceStatusOverlays] in its
- * scene slot.
+ * [TapToPlaceStatusOverlays] must clear the dock even when [DemoScaffold] draws a
+ * three-way mode pill above it. The fixture uses a card that still has three modes.
  *
  * ## The regression this pins (#4509, #4503)
  *
@@ -273,7 +272,7 @@ class PlacementCardClearsChromeTest {
     }
 
     @Test
-    fun couldNotStartArCard_staysBetweenTheTitleAndThePill() {
+    fun couldNotStartArCard_staysBetweenTheTitleAndTheDock() {
         assertAvailabilityCardClearsChrome()
     }
 
@@ -284,9 +283,7 @@ class PlacementCardClearsChromeTest {
 
     @Test
     @Config(qualifiers = "w800dp-h360dp-land-xhdpi")
-    fun phoneHeldSideways_couldNotStartArCard_sitsBesideTheChrome() {
-        // What the emulator shows: the SDK centred this card in the scene, and sideways its
-        // "Try again" came up under the mode pill.
+    fun phoneHeldSideways_couldNotStartArCard_clearsTheChrome() {
         assertAvailabilityCardClearsChrome()
     }
 
@@ -300,7 +297,6 @@ class PlacementCardClearsChromeTest {
     @Test
     @Config(qualifiers = "w640dp-h360dp-land-xhdpi")
     fun narrowPhoneHeldSideways_couldNotStartArCard_atMaximumFontScale() {
-        // The corner beside the chrome is too narrow for the button's label here.
         assertAvailabilityCardClearsChrome(fontScale = 2.0f)
     }
 
@@ -340,24 +336,22 @@ class PlacementCardClearsChromeTest {
           host = LocalView.current
           ScaledDensity(fontScale) {
             SceneViewDemoTheme(darkTheme = darkTheme) {
-                CompositionLocalProvider(
-                    LocalDemoModeSwitch provides DemoModeSwitch(MODES, selected = 0, onSelect = {}),
+                ARPlacementScaffold(
+                    modelHandoff = false,
+                    model = null,
+                    hasPlacement = false,
+                    onBack = {},
+                    assetSource = AssetSourceState.Bundled,
+                    onModels = {},
+                    onReset = {},
+                    controls = {},
                 ) {
-                    DemoScaffold(
-                        title = "AR Placement",
-                        onBack = {},
-                        assetSource = AssetSourceState.Bundled,
-                        dock = listOf(
-                            DockItem(Icons.Outlined.WbSunny, "Models", onClick = {}),
-                            DockItem(Icons.Outlined.WbSunny, "Reset", onClick = {}),
-                        ),
-                    ) {
-                        Box(Modifier.fillMaxSize()) {
-                            PlacementAvailabilityOverlay(
-                                ARCoreAvailabilityState(ARCoreAvailability.SessionFailed, retry = {}),
-                            )
-                        }
-                    }
+                    // Match AutoPlacementScene's availability slot without starting ARCore.
+                    ARCoreAvailabilityOverlay(
+                        state = ARCoreAvailabilityState(ARCoreAvailability.SessionFailed, retry = {}),
+                        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+                        contentPadding = placementCoachingPadding(),
+                    )
                 }
             }
           }
@@ -370,14 +364,12 @@ class PlacementCardClearsChromeTest {
         val window = composeRule.onRoot().getUnclippedBoundsInRoot()
         val card = bounds(ARCoreAvailabilityOverlayTags.CARD)
         val action = bounds(ARCoreAvailabilityOverlayTags.ACTION)
-        val pill = bounds(DEMO_MODE_PILL_TAG)
         val dock = bounds(DemoScaffoldTestTags.DOCK)
         val identity = bounds(DemoScaffoldTestTags.IDENTITY_ROW)
-        val where = "card $card, action $action, mode pill $pill, dock $dock, " +
+        val where = "card $card, action $action, dock $dock, " +
             "identity row $identity, window $window"
         // `card` is the card's ground — the dark rectangle that is drawn, not the text inside
         // its padding: the SDK tags the ground (#4533).
-        assertTrue("the card shares pixels with the mode pill — $where", !card.overlaps(pill))
         assertTrue("the card shares pixels with the dock — $where", !card.overlaps(dock))
         assertTrue("the card runs under the identity row — $where", !card.overlaps(identity))
         assertTrue(
@@ -569,11 +561,6 @@ class PlacementCardClearsChromeTest {
         const val PROBE = "chrome-inset-probe"
         const val OVERLAY = "demo-bottom-overlay-content"
 
-        /** The three modes `ArPlacementFragment` hosts, with their real labels. */
-        val MODES = listOf(
-            DemoMode("place", R.string.demo_mode_floor),
-            DemoMode("wall", R.string.demo_mode_wall),
-            DemoMode("one-call", R.string.demo_mode_quick_place),
-        )
+        val MODES = RollingBallsFragment.modes
     }
 }

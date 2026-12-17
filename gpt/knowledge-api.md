@@ -1807,12 +1807,19 @@ Pass the same `scene` as `SceneView(scene = …)` and drive `cameraPosition` fro
 `AutoPlacementScene` is additive: one usable detected plane consumes one placement
 request. It uses normal camera tracking, upward-facing horizontal surfaces (`SURFACE`)
 or vertical planes (`WALL`), a center ray followed by visible polygon-validated plane
-centers, and a 0.25–3 m interaction range. No reticle: the detected surfaces show
-while the object looks for one and while it is dragged or turned. They start fading
-immediately on placement or release and disappear in about 0.4 s. The white manipulation
-ring has no black edging and appears only during adjustment; `state.guide.dimensions` says when to draw dimension marks (3 s after landing,
+centers, and a 0.25–3 m placement range. By default, surface drags stay inside detected
+polygons and within 3 m. If the host knows the object stands on the floor, it can set
+`state.allowsOffPolygonFloorDrag = true`. An eligible floor drag can then slide beyond
+the polygon at the object's height, up to 5 m away. Also set `state.showsContactShadow = true`
+for a soft shadow beyond the polygon, where the plane cannot catch a cast shadow.
+A low table can look like the floor until ARCore tracks the actual floor.
+
+Automatic placement has no reticle. The marks appear during discovery and adjustment,
+then fade over about 0.4 s from placement or release. The white footprint ring appears
+only during adjustment. Use `state.guide.dimensions` to time dimension marks (3 s after landing,
 while selected, while moved; always with `state.alwaysShowsDimensions = true`).
 `state.showsPlaneGuide = false` never shows the surfaces (#5209).
+By default, drag, twist and pinch can start anywhere in `AutoPlacementScene`. Double-tap anywhere to toggle between 100% and the last resized scale.
 
 ```kotlin
 import io.github.sceneview.ar.*
@@ -1834,6 +1841,21 @@ AutoPlacementScene(
 // Explicit reset retains the asset and the camera session:
 // placement.resetPlacement(android.os.SystemClock.uptimeMillis())
 ```
+
+The main overload forwards `cameraStream`, `surfaceType`, `isOpaque`,
+`sessionConfiguration`, `onSessionCreated`, `onSessionResumed`, `onSessionPaused`,
+`onSessionUpdated`, `onSessionFailure`, and `lifecycle` to `ARSceneView`. Its `sceneContent`
+slot is composed whether or not automatic placement succeeds; use it for independent anchors
+or markers. For a Compose background behind the AR viewport, use
+`surfaceType = SurfaceType.TextureSurface` with `isOpaque = false`.
+
+For surface placement, passing `sessionConfiguration` gives the callback control of depth.
+Set `config.depthMode = Config.DepthMode.AUTOMATIC` there if needed. Model occlusion also
+requires `cameraStream.isDepthOcclusionEnabled = true`. Without a callback, keeping
+`state.showsPlaneGuide = true` requests supported depth for the marks throughout placement.
+Fading the marks between gestures leaves ARCore depth enabled without occluding the model.
+Set `state.showsPlaneGuide = false` to skip this request. Wall placement requests depth
+for wall hits by default.
 
 **Coaching overlay (on by default).** `AutoPlacementScene(coaching = true)` draws
 `ARCoachingOverlay` — the Android twin of Apple's `ARCoachingOverlayView`: a card just above
