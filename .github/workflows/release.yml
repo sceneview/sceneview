@@ -219,6 +219,9 @@ jobs:
     if: github.event_name != 'workflow_dispatch' || !inputs.mcp_only
     permissions:
       contents: read
+    env:
+      SCENEVIEW_HTML: sceneview/build/dokka/html
+      ARSCENEVIEW_HTML: arsceneview/build/dokka/html
     # Cross-workflow serialisation (#1417). This job and docs.yml's `deploy`
     # job both push to the external `sceneview/sceneview.github.io` repo. On a
     # release tag both workflows fire concurrently and the second push is
@@ -263,86 +266,42 @@ jobs:
           # path is unchanged (`build/dokka/html/`).
           command: ./gradlew :sceneview:dokkaGenerateHtml :arsceneview:dokkaGenerateHtml --no-configuration-cache
 
-      # NOTE: there is intentionally NO `upload-artifact` for the Dokka
-      # output here. `docs.yml` consumes it via `download-artifact`, but
-      # `download-artifact` only resolves artifacts produced *within the
-      # same workflow run* — release.yml and docs.yml are separate runs,
-      # so the upload was dead weight. release.yml publishes the API docs
-      # itself in the gh-pages deploy steps below; on a docs-only run the
-      # `Preserve already-published Dokka API docs` step in docs.yml pulls
-      # `/api/` straight from the live site. See #1500.
-
-      # Arrange the just-generated Dokka HTML under a versioned tree so the
-      # gh-pages deploy below publishes it to a stable, browseable URL.
-      # Layout written into ./aggregated-dokka/ :
-      #   <version>/sceneview/index.html      ← :sceneview module API
-      #   <version>/arsceneview/index.html    ← :arsceneview module API
-      #   latest/sceneview/index.html         ← copy of the just-tagged version
-      #   latest/arsceneview/index.html
-      # Combined with `destination_dir: api/sceneview` + `keep_files: true`
-      # in the deploy step, this produces:
-      #   sceneview.dev/api/sceneview/<version>/sceneview/
-      #   sceneview.dev/api/sceneview/latest/sceneview/
-      # See #1252.
-      - name: Arrange Dokka HTML for gh-pages
-        id: arrange-dokka
+      - name: Prepare Dokka HTML
         run: |
-          set -euo pipefail
-          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
-            VERSION=$(grep '^VERSION_NAME=' gradle.properties | cut -d= -f2)
-          else
-            VERSION=${GITHUB_REF_NAME#v}
-          fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          # Dokka V2 (`dokkaGenerateHtml`) writes to `<module>/build/dokka/html/`.
-          SCENEVIEW_HTML="sceneview/build/dokka/html"
-          ARSCENEVIEW_HTML="arsceneview/build/dokka/html"
           if [ ! -f "$SCENEVIEW_HTML/index.html" ] || [ ! -f "$ARSCENEVIEW_HTML/index.html" ]; then
             echo "::error::Dokka HTML missing — expected $SCENEVIEW_HTML/index.html and $ARSCENEVIEW_HTML/index.html"
             exit 1
           fi
-          # Site links in the API header; never blocks a release if Dokka markup changes.
           python3 tools/add-dokka-navigation.py "$SCENEVIEW_HTML" "$ARSCENEVIEW_HTML" \
             || echo "::warning::Dokka site navigation not applied; the API reference ships without it"
-          for slot in "$VERSION" latest; do
-            mkdir -p "aggregated-dokka/$slot/sceneview" "aggregated-dokka/$slot/arsceneview"
-            cp -r "$SCENEVIEW_HTML/." "aggregated-dokka/$slot/sceneview/"
-            cp -r "$ARSCENEVIEW_HTML/." "aggregated-dokka/$slot/arsceneview/"
-          done
-          echo "Arranged Dokka HTML for v$VERSION (+ latest/) under aggregated-dokka/"
-          find aggregated-dokka -maxdepth 2 -type d | sort
 
-      # Publish the versioned Dokka tree to the marketing-site repo
-      # `sceneview/sceneview.github.io` so `sceneview.dev/api/sceneview/*`
-      # finally serves a browseable API reference (was 404 since v4.3.3).
-      #
-      # Auth: SSH `deploy_key` (secrets.PAGES_DEPLOY_KEY) — the SAME deploy key
-      # `docs.yml` already uses for the cross-repo Pages push, so no
-      # new secret is required.
-      #
-      # `keep_files: true` is critical: the target repo also hosts the
-      # marketing site + docs (deployed by docs.yml) and previously-released
-      # API versions — without it, actions-gh-pages would wipe everything not
-      # in `publish_dir`. With `destination_dir: api/sceneview`, only that
-      # subtree is touched; the site root and other `/api/sceneview/<ver>/`
-      # folders are preserved across deploys.
-      #
-      # Only runs on real tag pushes — on workflow_dispatch the working tree
-      # may not match a published tag, so we skip to avoid mislabelling
-      # `latest/`.
+      # Work on the live archive under the shared deploy lock. One commit
+      # adds the tag and removes expired snapshots only in api/sceneview (#5587).
+      - name: Check out published Dokka versions
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/checkout@v7
+        with:
+          repository: sceneview/sceneview.github.io
+          ref: main
+          path: pages
+          sparse-checkout: api/sceneview
+          ssh-key: ${{ secrets.PAGES_DEPLOY_KEY }}
+
       - name: Deploy Dokka to sceneview.dev
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          deploy_key: ${{ secrets.PAGES_DEPLOY_KEY }}
-          external_repository: sceneview/sceneview.github.io
-          publish_branch: main
-          publish_dir: ./aggregated-dokka
-          destination_dir: api/sceneview
-          keep_files: true
-          commit_message: "deploy: API docs for ${{ github.ref_name }}"
-          user_name: github-actions[bot]
-          user_email: github-actions[bot]@users.noreply.github.com
+        run: |
+          set -euo pipefail
+          python3 tools/prune_dokka.py pages "${GITHUB_REF_NAME#v}" "$SCENEVIEW_HTML" "$ARSCENEVIEW_HTML"
+
+          cd pages
+          git add -A -- api/sceneview
+          if git diff --cached --quiet; then
+            echo "Dokka archive already up to date."
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='github-actions[bot]@users.noreply.github.com' \
+            commit -m "deploy: API docs for $GITHUB_REF_NAME"
+          git push origin HEAD:main
 
   # The Dokka push above starts a legacy Pages build by itself; the blind
   # `POST /pages/builds` that used to follow it superseded that build (GitHub
