@@ -38,7 +38,11 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
     private var originalListener: TextureView.SurfaceTextureListener? = null
     private var captureListener: TextureView.SurfaceTextureListener? = null
 
-    /** Returns true if the theme switch needs another frame before the scene can idle. */
+    /**
+     * Called for every accepted frame, inside Compose's frame callback, so the chrome can switch
+     * in the same Choreographer frame. Returns true if the theme switch needs another frame
+     * before the scene can idle.
+     */
     fun onFrame(dark: Boolean): Boolean {
         // Resolve once the AndroidView has been attached, after its first presented frame.
         if (texture?.isAttachedToWindow != true) {
@@ -74,8 +78,6 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
                         hasPresentedFrame = true
                     }
                 }
-                // Keep following live frames during model swaps, when no poster can be saved.
-                if (hasPresentedFrame) state.studioTheme.onPresented()
             }
             override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
                 // AndroidView can detach before Compose dispatches effect disposal. Read the

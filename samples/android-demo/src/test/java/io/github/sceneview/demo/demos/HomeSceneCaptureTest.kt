@@ -108,7 +108,7 @@ class HomeSceneCaptureTest {
         }
     }
 
-    @Test fun `a queued light buffer after a dark submission cannot switch chrome or consume the poster request`() {
+    @Test fun `a queued light buffer cannot consume the dark poster request, and the chrome does not wait for it`() {
         val state = HomeModelViewerState()
         val texture = HomeTexture(ApplicationProvider.getApplicationContext()).apply { layout(0, 0, 64, 96) }
         val capture = HomeSceneCapture(state, texture).apply {
@@ -130,10 +130,15 @@ class HomeSceneCaptureTest {
             assertSame(lightFrame, state.lastFrame)
             assertEquals(1, texture.reads)
 
+            // The second dark frame releases the chrome: no texture update, no poster read-back.
+            capture.onFrame(dark = true)
+            assertTrue(state.studioTheme.chromeDark(requestedDark = true, liveHome = true))
+            assertEquals(1, texture.reads)
+
             // TextureView can skip buffers. A pause before the next update still sees light.
-            repeat(2) { capture.onFrame(dark = true) }
+            capture.onFrame(dark = true)
             assertFalse(capture.capture())
-            assertFalse(state.studioTheme.chromeDark(requestedDark = true, liveHome = true))
+            assertSame(lightFrame, state.lastFrame)
             texture.fill = Color.BLACK
             listener.onSurfaceTextureUpdated(surface)
             assertTrue(state.studioTheme.chromeDark(requestedDark = true, liveHome = true))
