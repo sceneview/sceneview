@@ -133,8 +133,9 @@ jobs:
           path: apks-raw
       - name: Flatten APKs
         run: mkdir -p apks && find apks-raw -name '*.apk' -exec cp {} apks/ \; && ls -l apks
-      # The bundled clip lasts 18 s. ARCore plays through a pause, so ten 1 + 3 s
-      # windows need a longer continuous recording, including warm-up on -gpu guest.
+      # ARCore plays through pauses. The 18 s bundled clip cannot cover guest warm-up
+      # and ten overlays (1 s paused + up to 6 s for camera recovery after each resume).
+      # Watch for playbackStatus=FINISHED if the longer recording runs out.
       - name: Cache the AR-Auto-Test overlay recording
         if: env.AR_OVERLAY_PAUSE == '1'
         uses: actions/cache@v6

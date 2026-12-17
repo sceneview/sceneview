@@ -24,10 +24,13 @@ internal class ReplayOverlaySamples(val index: Int, private val initialFresh: In
         private set
     var blackAfter = 0
         private set
+    var blackLate = 0
+        private set
     var freshAfter = 0
         private set
-    var cameraRecovered = false
+    var firstFreshMs: Long? = null
         private set
+    val cameraRecovered get() = firstFreshMs != null
     var pausedMs = 0L
         private set
 
@@ -38,8 +41,12 @@ internal class ReplayOverlaySamples(val index: Int, private val initialFresh: In
         // Until launch resets the lifecycle timestamps they belong to the previous overlay.
         if (baseline == 2 && resume != 0L && sample.time >= resume) {
             val elapsed = sample.time - resume
-            // The camera counter is read before PixelCopy and independent of its status.
-            if (elapsed < CAMERA_MS && sample.fresh > freshAtResume) cameraRecovered = true
+            if (!cameraRecovered && elapsed < CAMERA_MS) {
+                // Include the recovery sample in the diagnostic count, outside the surface grade.
+                if (elapsed >= AFTER_MS && !timeout && checkNotNull(sample.luma) < BLACK_LUMA) blackLate++
+                // The camera counter is read before PixelCopy and independent of its status.
+                if (sample.fresh > freshAtResume) firstFreshMs = elapsed
+            }
             if (elapsed >= AFTER_MS) {
                 pausedMs = resume - pause
                 // Close the surface window even if the camera needs more time to recover.
@@ -86,7 +93,8 @@ internal class ReplayOverlaySamples(val index: Int, private val initialFresh: In
         // Run 49759450548 saw as few as 4 under and 7 after, even without timeouts.
         const val MIN_UNDER = 2
         const val MIN_AFTER = 4
-        // In 43 guest overlays, four had only one fresh frame and one had none at 3 s.
+        // Four guest overlays had only one fresh frame at 3 s. The zero-frame row in
+        // run 49759450548 ended early after five copies due to a PixelCopy timeout.
         // Allow a second observation window only for camera progress.
         const val CAMERA_MS = 2 * AFTER_MS
         // Rec. 709 luma in [0,1]. Allow ~5 levels of 8-bit noise around the black clear
