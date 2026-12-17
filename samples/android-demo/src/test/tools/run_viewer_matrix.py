@@ -31,7 +31,9 @@ def aar(group,name,version):
  with zipfile.ZipFile(p) as z:out.write_bytes(z.read('classes.jar'))
  return out
 compiler=[jar('org.jetbrains.kotlin',x,'2.4.21') for x in ['kotlin-compiler-embeddable','kotlin-stdlib','kotlin-script-runtime','kotlin-reflect']]+[jar('org.jetbrains.kotlinx','kotlinx-coroutines-core-jvm'),jar('org.jetbrains','annotations')]
-cp=[compiler[1],jar('dev.romainguy','kotlin-math-jvm','1.8.0'),jar('io.github.sceneview','sceneview-core-android','4.79.0'),aar('io.github.sceneview','sceneview','4.79.0'),aar('androidx.compose.animation','animation-core-android','1.13.0'),aar('androidx.compose.runtime','runtime-android','1.13.0'),aar('androidx.compose.ui','ui-graphics-android','1.13.0'),aar('androidx.compose.ui','ui-util-android','1.13.0'),jar('androidx.collection','collection-jvm'),jar('junit','junit','4.13.2'),jar('org.hamcrest','hamcrest-core'),Path(os.environ.get('ANDROID_HOME', str(Path.home() / 'Library/Android/sdk'))) / 'platforms/android-36/android.jar']
+# The demo's Compose BOM 2026.09.00 pins these artifacts to 1.12.1.
+compose = '1.12.1'
+cp=[compiler[1],jar('dev.romainguy','kotlin-math-jvm','1.8.0'),jar('io.github.sceneview','sceneview-core-android','4.79.0'),aar('io.github.sceneview','sceneview','4.79.0'),aar('androidx.compose.animation','animation-core-android',compose),aar('androidx.compose.runtime','runtime-android',compose),aar('androidx.compose.ui','ui-graphics-android',compose),aar('androidx.compose.ui','ui-util-android',compose),aar('androidx.compose.ui','ui-unit-android',compose),jar('androidx.collection','collection-jvm'),jar('junit','junit','4.13.2'),jar('org.hamcrest','hamcrest-core'),Path(os.environ.get('ANDROID_HOME', str(Path.home() / 'Library/Android/sdk'))) / 'platforms/android-36/android.jar']
 cp += [aar('com.google.android.filament','filament-utils-android', '1.77.3')]
 cp += [jar('org.jetbrains.kotlinx','kotlinx-serialization-json-jvm'), jar('org.jetbrains.kotlinx','kotlinx-serialization-core-jvm'), jar('org.jetbrains.kotlinx','kotlinx-coroutines-core-jvm')]
 b=Path('samples/android-demo/src/main/java/io/github/sceneview/demo')
@@ -63,7 +65,6 @@ s=read_production(b/'DemoHelpers.kt');start=s.index('class EntranceCameraManipul
 (work/'Entrance.kt').write_text('package io.github.sceneview.demo\nimport io.github.sceneview.math.Position\nimport io.github.sceneview.demo.ui.viewer.ViewerOpeningMove\nimport kotlin.math.*\n'+s[start:end])
 start=s.index('internal fun clampOrbitEyeHeight(');end=s.index('\n}\n',start)+3
 with (work/'Clamp.kt').open('a') as f:f.write(s[start:end]+'\n'+'\n'.join(l for l in s.splitlines() if l.startswith('private const val ORBIT_HEIGHT_POLE_FRACTION') or l.startswith('const val VIEWER_') and 'ZOOM_FACTOR' in l))
-# Private framing helper is compiled verbatim and accessed reflectively by the matrix.
 s = read_production(b/'demos/ModelViewerDemo.kt')
 # The extracted predicate is behavior-preserving; baseline revisions use the inline condition.
 restore = re.search(r'internal fun shouldRestoreViewerOrbit[^\n]+\n    [^\n]+', s)
@@ -76,8 +77,28 @@ else:
 if 'snapshotModelKey:' not in restore:
  restore = restore.replace('restored: Boolean)', 'restored: Boolean, snapshotModelKey: Any?)')
 (work/'TabRestore.kt').write_text('package io.github.sceneview.demo.demos\n' + restore + '\n')
-start = s.index('private class EasedFraming {'); end = s.index('\n}\n', start) + 3
+# Older revisions kept the framing helper private. Replay either visibility verbatim.
+start = re.search(r'^(?:private|internal) class EasedFraming \{', s, re.MULTILINE).start()
+end = s.index('\n}\n', start) + 3
 (work/'EasedFraming.kt').write_text('package io.github.sceneview.demo.demos\nimport io.github.sceneview.demo.demos.internal.DemoMath\n' + s[start:end])
+# Before #5808 FramingBridge calls the three-argument retarget, which ignores
+# the snap input. For the intermediate revision replay the window predicate
+# and its inset-only grace period against the same sequence of frame events.
+policy = b/'demos/FramingState.kt'
+resize = re.search(r'^internal fun surfaceResized[^\n]+', s, re.MULTILINE)
+if resize:
+ adapter = policy.read_text().split('internal fun framingMode(')[0] + resize.group(0) + """
+internal fun framingMode(previous: FramingState, window: IntSize, viewport: IntSize, topInset: Dp, navigationBottom: Dp): FramingState {
+    val resized = surfaceResized(previous.window, window)
+    val insetsChanged = previous.topInset != topInset || previous.navigationBottom != navigationBottom
+    val snap = resized || (previous.framesLeft > 0 && insetsChanged)
+    return FramingState(window, viewport, topInset, navigationBottom,
+        if (resized) 3 else previous.framesLeft, if (snap) FramingMode.Snap else FramingMode.Ease)
+}
+"""
+ (work/policy.name).write_text(adapter)
+else:
+ (work/policy.name).write_text(read_production(policy) if 'framingMode(' in s else policy.read_text())
 s = read_production(b/'demos/AnimationPhysicsDemo.kt')
 key_expression = re.search(r'key = ([^\n]+),\n        (?:easeContentChanges = true|modelPolicy = [^\n]+)', s).group(1)
 # Compile the production key helper verbatim. Older revisions used the key inline;
@@ -130,7 +151,7 @@ s = read_production(b/'CameraRecenter.kt')
 start = s.index('class CameraRecenter {'); end = s.index('\n}\n', start) + 3
 (work/'CameraRecenter.kt').write_text('package io.github.sceneview.demo\nimport androidx.compose.runtime.*\n' + s[start:end])
 (work/'SteadyFrames.kt').write_text('package io.github.sceneview.demo\nfun awaitSteadyFrames() = Unit\n')
-sources=[work/f for f in ['TabRestore.kt','CameraRecenter.kt','HomeEntranceFixture.kt','SteadyFrames.kt','ViewerDoubleTap.kt','ViewerOpeningMove.kt','Theme.kt','Clamp.kt','Hero.kt','Continuous.kt','Entrance.kt','EasedFraming.kt','ScriptedCameraManipulator.kt','AnimationContentKey.kt']]+[b/f for f in ['HeroOrbitFraming.kt','ui/viewer/DoubleTapPolicy.kt','demos/internal/DemoMath.kt','demos/internal/DemoSubjects.kt','demos/internal/CameraRig.kt','demos/internal/StudioCameraManipulator.kt']]
+sources=[work/f for f in ['TabRestore.kt','CameraRecenter.kt','HomeEntranceFixture.kt','SteadyFrames.kt','ViewerDoubleTap.kt','ViewerOpeningMove.kt','Theme.kt','Clamp.kt','Hero.kt','Continuous.kt','Entrance.kt','EasedFraming.kt','FramingState.kt','ScriptedCameraManipulator.kt','AnimationContentKey.kt']]+[b/f for f in ['HeroOrbitFraming.kt','ui/viewer/DoubleTapPolicy.kt','demos/internal/DemoMath.kt','demos/internal/DemoSubjects.kt','demos/internal/CameraRig.kt','demos/internal/StudioCameraManipulator.kt']]
 if revision:
  for i, source in enumerate(sources):
   if not source.is_absolute():
@@ -138,7 +159,7 @@ if revision:
    copy.write_text(read_production(source))
    sources[i] = copy
  print('Production revision: ' + revision, flush=True)
-t=Path('samples/android-demo/src/test/java/io/github/sceneview/demo');tests=['ui/viewer/ViewerDoubleTapRev9Test.kt','ui/viewer/ViewerDoubleTapMatrixTest.kt','ui/viewer/ViewerDoubleTapRev10Test.kt','RecenterCoverageTest.kt','EntranceCameraManipulatorRecenterTest.kt','ContinuousCameraManipulatorTest.kt','HeroOrbitResumeTest.kt','ui/viewer/ViewerOpeningMoveTest.kt','ui/viewer/DoubleTapPolicyTest.kt','ui/viewer/ViewerDoubleTapCameraTest.kt','demos/internal/CameraRigTest.kt','demos/internal/StudioCameraManipulatorTest.kt']
+t=Path('samples/android-demo/src/test/java/io/github/sceneview/demo');tests=['ui/viewer/ViewerDoubleTapRev9Test.kt','ui/viewer/ViewerDoubleTapMatrixTest.kt','ui/viewer/ViewerDoubleTapRev10Test.kt','RecenterCoverageTest.kt','EntranceCameraManipulatorRecenterTest.kt','ContinuousCameraManipulatorTest.kt','HeroOrbitResumeTest.kt','ui/viewer/ViewerOpeningMoveTest.kt','ui/viewer/DoubleTapPolicyTest.kt','ui/viewer/ViewerDoubleTapCameraTest.kt','demos/internal/CameraRigTest.kt','demos/internal/StudioCameraManipulatorTest.kt','demos/FramingStateTest.kt']
 rev12 = ['ui/viewer/ViewerDoubleTapRev12Test.kt']
 rev13 = ['ui/viewer/ViewerDoubleTapRev13Test.kt']
 rev14 = ['ui/viewer/ViewerDoubleTapRev14Test.kt', 'ui/viewer/ViewerDoubleTapRev15Test.kt']

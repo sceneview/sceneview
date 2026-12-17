@@ -1,6 +1,9 @@
 package io.github.sceneview.demo.demos
 
 
+import io.github.sceneview.demo.demos.internal.MeasureUnitSystem
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -143,6 +146,7 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberRenderer
 import io.github.sceneview.rememberView
+import io.github.sceneview.safeDestroySkybox
 import io.github.sceneview.utils.screenToRay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -225,7 +229,7 @@ fun FeelDemo(onBack: () -> Unit) {
         Skybox.Builder().color(MatterStage.STUDIO_RED, MatterStage.STUDIO_GREEN,
             MatterStage.STUDIO_BLUE, 1f).build(engine)
     }
-    DisposableEffect(skybox) { onDispose { engine.destroySkybox(skybox) } }
+    DisposableEffect(skybox) { onDispose { engine.safeDestroySkybox(skybox) } }
     val hdr by key(environmentLoader) {
         produceState<Environment?>(null) {
             // Null means still loading. An empty environment means the bundled HDR failed,
@@ -832,7 +836,10 @@ private fun FeelControls(
             info.viewportStartOffset, info.viewportEndOffset, marginPx)
         if (delta != 0f) if (motion) chips.animateScrollBy(delta) else chips.scrollBy(delta)
     }
-    val depthMm = abs(depth).roundToInt()
+    val locale = LocalLocale.current.platformLocale
+    val displacement = formatMeasureLength(
+        abs(depth).roundToInt() / 1000f, MeasureUnitSystem.forLocale(locale), locale, millimeterPrecision = true,
+    )
     val fullMm = MatterSurfaces.visualDepth(selected.stopMm, selected) / FeelMaterial.WORLD_PER_MM
     val depthFraction = if (selected.rigid || fullMm <= 0f) {
         0f
@@ -879,7 +886,7 @@ private fun FeelControls(
                                 text = if (selected.rigid) {
                                     stringResource(R.string.demo_feel_rigid_metric)
                                 } else {
-                                    stringResource(R.string.demo_feel_depth_metric, depthMm)
+                                    displacement
                                 },
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     fontFamily = FontFamily.Monospace,
@@ -903,7 +910,7 @@ private fun FeelControls(
                         FeelMaterial.Marble, FeelMaterial.BrushedSteel -> R.string.demo_feel_rigid_response
                     }
                     Text(
-                        stringResource(R.string.demo_ar_rerun_plan_heading , stringResource(response, depthMm), materialSpec(selected)),
+                        stringResource(R.string.demo_ar_rerun_plan_heading , stringResource(response, displacement), materialSpec(selected)),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                     )

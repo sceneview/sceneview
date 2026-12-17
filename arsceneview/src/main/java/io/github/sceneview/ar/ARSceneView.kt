@@ -91,6 +91,7 @@ import io.github.sceneview.ar.arcore.isTracking
 import io.github.sceneview.ar.arcore.readUnlessClosed
 import io.github.sceneview.ar.camera.ARCameraStream
 import io.github.sceneview.ar.camera.CAMERA_COVER_REVEAL_FRAMES
+import io.github.sceneview.ar.camera.STALE_CAMERA_COVER_TIMEOUT_NANOS
 import io.github.sceneview.ar.camera.cameraCoverVisible
 import io.github.sceneview.ar.camera.freshCameraImage
 import io.github.sceneview.ar.camera.presentedCameraFrames
@@ -186,16 +187,6 @@ internal fun isAllowedPlaybackDatasetUri(uri: android.net.Uri?): Boolean =
 internal fun canTickARScene(sessionIsClosed: Boolean?): Boolean = sessionIsClosed == false
 
 /**
- * Whether this view's camera is live for [shouldPresentARFrame] (#5137): the host lifecycle is
- * resumed and no other `ARSceneView` holds the camera ([CameraArbiter]).
- *
- * Deliberately not `session.isResumed`: a non-fatal resume failure or a `session.pause()` made by
- * the app keeps the host resumed, and those states keep drawing their nodes as before.
- */
-internal fun isARCameraLive(hostIsResumed: Boolean, cameraInUseByAnotherSession: Boolean): Boolean =
-    hostIsResumed && !cameraInUseByAnotherSession
-
-/**
  * The lifecycle gate of `ARSceneView`'s render loop (#5330): suspends until [isResumed] reads
  * `true`. Returns `false` at once, without suspending or allocating, when the host is already
  * resumed (the per-frame hot path), and `true` after it had to wait.
@@ -213,42 +204,98 @@ internal suspend fun awaitHostResumed(isResumed: StateFlow<Boolean>): Boolean {
     return true
 }
 
+/** Selects a timestamp to hold while a live camera or active recording can supply another image. */
+internal fun cameraTimestampToHold(
+    boundCameraTimestamp: Long,
+    playbackStatus: PlaybackStatus?,
+): Long = if (playbackStatus == null || playbackStatus == PlaybackStatus.FINISHED) 0L else boundCameraTimestamp
+
 /**
- * Whether this tick's frame is submitted to the surface (#3108, #5137).
+ * Gates GPU submissions to the surface (#3108, #4493, #5137).
  *
- * A view whose camera stopped keeps the picture it last presented. ARCore stops the camera when
- * the host pauses the session, and a frame drawn after that samples an external texture ARCore no
- * longer feeds, which is driver-defined (#3373) and would explain the black reported on Back.
- * Inside a `NavHost` the default lifecycle pauses the session as the exit transition *starts*, and
- * the next vsync could still present such a frame, since the virtual content settle window (#3108)
- * is open during any live AR session. The same applies to a view whose camera another
- * `ARSceneView` took ([CameraArbiter]).
+ * Leave the last submitted buffer on the surface while a system overlay pauses the host.
+ * After a successful resume, hold it until a different camera image is bound, the viewport size
+ * changes, or the timeout expires. A fresh image is eligible on every tick until a submission
+ * succeeds. When resume fails, the open session can still draw its nodes.
  *
- * Before the first camera image there is no picture worth keeping, so a view that has not shown the
- * camera yet still presents virtual content as before. A new swap chain is owed a frame whatever
- * the camera state: it holds no pixels at all, so a resize while the camera is stopped presents one
- * frame over the stale camera texture rather than leave the surface empty.
+ * When the retained surface is destroyed, the startup cover handles the replacement surface.
+ * Outside a lifecycle interruption, preserve the normal rules for camera handover and new swap
+ * chains. A session the app paused itself can still draw its nodes while the host stays resumed.
  *
- * @param sessionIsClosed `null` without a session, see [canTickARScene].
- * @param cameraIsLive see [isARCameraLive].
- * @param hasCameraImage whether the camera stream has bound a camera image since it was built.
- * @param hasNewArFrame whether this tick's `session.update()` returned a new camera image.
- * @param sceneChanged whether virtual content changed (the settle window is open).
- * @param framesOwed frames owed to a surface that holds no pixels yet.
+ * Lifecycle, surface and render-loop callbacks all use this gate on the main thread.
  */
-@Suppress("LongParameterList")
-internal fun shouldPresentARFrame(
-    sessionIsClosed: Boolean?,
-    cameraIsLive: Boolean,
-    hasCameraImage: Boolean,
-    hasNewArFrame: Boolean,
-    sceneChanged: Boolean,
-    framesOwed: Int,
-): Boolean = when {
-    !canTickARScene(sessionIsClosed) -> false
-    framesOwed > 0 -> true
-    !cameraIsLive && hasCameraImage -> false
-    else -> hasNewArFrame || sceneChanged
+internal class ARFramePresentGate(private val nanoTime: () -> Long = System::nanoTime) {
+    private var hasPresentedCameraImage = false
+    private var pausedCameraTimestamp = 0L
+    private var resumedAtNanos = 0L
+    private var viewportWidth = 0
+    private var viewportHeight = 0
+
+    /** Even finished playback (no timestamp to hold) may have a last draw in flight. */
+    fun onHostPaused(boundCameraTimestamp: Long): Boolean {
+        pausedCameraTimestamp = if (hasPresentedCameraImage) boundCameraTimestamp else 0L
+        return hasPresentedCameraImage
+    }
+
+    fun onHostResumed(sessionIsResumed: Boolean) {
+        if (!sessionIsResumed) pausedCameraTimestamp = 0L
+        if (pausedCameraTimestamp != 0L) resumedAtNanos = nanoTime()
+    }
+
+    fun onPresented(boundCameraTimestamp: Long) {
+        hasPresentedCameraImage = boundCameraTimestamp != 0L
+        pausedCameraTimestamp = 0L
+    }
+
+    fun onSurfaceDestroyed() {
+        hasPresentedCameraImage = false
+        pausedCameraTimestamp = 0L
+    }
+
+    fun onSurfaceResized(width: Int, height: Int) {
+        if (width == viewportWidth && height == viewportHeight) return
+        viewportWidth = width
+        viewportHeight = height
+        pausedCameraTimestamp = 0L
+    }
+
+    /**
+     * Whether this tick's frame should be submitted to the surface.
+     *
+     * @param sessionIsClosed `null` without a session, see [canTickARScene].
+     * @param hostIsResumed whether the host lifecycle is resumed.
+     * @param cameraInUseByAnotherSession whether another SceneView currently holds the camera.
+     * @param hasCameraStream whether the view has a camera stream.
+     * @param boundCameraTimestamp timestamp of the camera image bound for drawing, or zero.
+     * @param hasNewArFrame whether this tick's `session.update()` returned a new camera image.
+     * @param sceneChanged whether virtual content changed (the settle window is open).
+     * @param framesOwed frames owed to a new or resized viewport.
+     */
+    @Suppress("LongParameterList")
+    fun shouldPresent(
+        sessionIsClosed: Boolean?,
+        hostIsResumed: Boolean,
+        cameraInUseByAnotherSession: Boolean,
+        hasCameraStream: Boolean,
+        boundCameraTimestamp: Long,
+        hasNewArFrame: Boolean,
+        sceneChanged: Boolean,
+        framesOwed: Int,
+    ): Boolean {
+        if (!hostIsResumed || !canTickARScene(sessionIsClosed)) return false
+        if (hasCameraStream && pausedCameraTimestamp != 0L) {
+            if (nanoTime() - resumedAtNanos < STALE_CAMERA_COVER_TIMEOUT_NANOS) {
+                return !cameraInUseByAnotherSession &&
+                    freshCameraImage(boundCameraTimestamp, pausedCameraTimestamp)
+            }
+            pausedCameraTimestamp = 0L
+        }
+        return when {
+            framesOwed > 0 -> true
+            cameraInUseByAnotherSession && boundCameraTimestamp != 0L -> false
+            else -> hasNewArFrame || sceneChanged
+        }
+    }
 }
 
 /**
@@ -343,11 +390,10 @@ internal class ChangeGate<T>(initial: T) {
  *                                 recordings capture at full camera resolution instead of ARCore's
  *                                 low-res 640×480 CPU-stream default (#1065). Pass `null` to keep
  *                                 ARCore's stock default config.
- * @param flashMode                ARCore v1.45+ Flash Mode — drives the device torch during the AR
- *                                 session for low-light tracking ([Config.FlashMode.OFF] /
- *                                 [Config.FlashMode.TORCH]). Default `OFF`. Support-gated —
- *                                 unsupported devices / front-camera configs silently downgrade
- *                                 to `OFF` (#1732).
+ * @param flashMode                SceneView passes [Config.FlashMode.OFF] (default) or
+ *                                 [Config.FlashMode.TORCH] directly to ARCore. Before offering
+ *                                 the torch, check `CameraCharacteristics.FLASH_INFO_AVAILABLE`
+ *                                 for the active camera (`session.cameraConfig.cameraId`).
  * @param planeFindingMode         Typed [Config.PlaneFindingMode] (#1766). Default
  *                                 `HORIZONTAL_AND_VERTICAL`.
  * @param depthMode                Typed [Config.DepthMode] (#1766). Default `DISABLED`.
@@ -455,7 +501,12 @@ internal class ChangeGate<T>(initial: T) {
  *                                 `NavHost` with transitions, pass [rememberHostLifecycle] so the
  *                                 camera stays live while the screen animates out instead of
  *                                 freezing on its last image. Once this lifecycle pauses, the
- *                                 last presented image stays on screen. While another
+ *                                 last presented image stays on screen. The camera can stay
+ *                                 active for up to two seconds while submitted draws finish.
+ *                                 Stopping releases it immediately. Resuming before that pause
+ *                                 cancels it without a session pause/resume pair. After a successful
+ *                                 resume, the same viewport can keep it for up to two seconds
+ *                                 while it waits to draw a fresh camera image. While another
  *                                 `ARSceneView` holds the camera, nodes keep ticking but nothing
  *                                 is drawn until the camera is back.
  * @param cameraPermissionOverlay  Optional overlay shown when camera permission is denied; pass `null` to suppress.
@@ -574,20 +625,15 @@ fun ARSceneView(
      */
     sessionCameraConfig: ((Session) -> CameraConfig)? = ::highestResolutionCameraConfig,
     /**
-     * Drives the device torch during the AR session — ARCore v1.45+ Flash Mode API (#1732).
+     * Requests a flash mode for the AR session (ARCore v1.45+, #1732).
      *
      * - [Config.FlashMode.OFF] (default): no torch.
-     * - [Config.FlashMode.TORCH]: ARCore keeps the back-camera LED on while the session is
-     *   running. Helps tracking in low-light scenes; battery cost is significant — toggle off
-     *   once the user re-enters daylight.
+     * - [Config.FlashMode.TORCH]: requests continuous illumination for low-light scenes.
      *
-     * **Support-gated.** Flash Mode requires (a) ARCore 1.45+ runtime on-device, and (b) a
-     * back-camera config — front-camera sessions never expose a torch. If the device or the
-     * current camera config does not support the requested mode, SceneView silently downgrades
-     * the session to `OFF` (matching the auto-fallback used for unsupported `depthMode`). Apps
-     * that want to surface the support state to the user can call
-     * [com.google.ar.core.Session.isSupported] with a config carrying the desired
-     * [Config.FlashMode] directly.
+     * SceneView passes the requested mode to ARCore without checking flash availability.
+     * On devices without flash hardware, ARCore's `setFlashMode` has no effect. Before
+     * offering the torch, check `CameraCharacteristics.FLASH_INFO_AVAILABLE` for
+     * `session.cameraConfig.cameraId`.
      */
     flashMode: Config.FlashMode = Config.FlashMode.OFF,
     /**
@@ -1156,6 +1202,15 @@ fun ARSceneView(
     val sessionProbeRef = remember { AtomicReference(sessionProbe) }
     sessionProbeRef.set(sessionProbe)
 
+    // Keep a thread-safe ref so lifecycle callbacks and the render loop always use the latest
+    // camera stream instance, even if it was recreated by a recomposition.
+    val cameraStreamRef = remember { AtomicReference<ARCameraStream?>(cameraStream) }
+    val currentEngine by rememberUpdatedState(engine)
+    val framePresentGate = remember { ARFramePresentGate() }
+    // The StateFlow suspends the render loop while paused without polling (#5330).
+    // Reading `.value` in the loop never recomposes the call.
+    val isResumed = remember { MutableStateFlow(false) }
+
     // Camera permission denial (#3308): `null` while granted or not yet answered, otherwise
     // whether the system has stopped asking. Cleared when a session finally comes up.
     var cameraPermissionState by remember { mutableStateOf<ARCameraPermissionState?>(null) }
@@ -1244,9 +1299,7 @@ fun ARSceneView(
                     // still force DISABLED inside `ARSession.configure()` regardless. Set BEFORE
                     // invoking the user callback so callers can opt back into another mode.
                     config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-                    // Apply the caller-requested Flash Mode (#1732). Support is verified inside
-                    // ArSession.configure (silently downgraded to OFF if unsupported). Set BEFORE
-                    // the user callback so callers can opt back into a different mode.
+                    // Set the requested flash mode first so sessionConfiguration can override it.
                     config.flashMode = flashModeRef.get() ?: Config.FlashMode.OFF
                     config.planeFindingMode = planeFindingModeRef.get()
                         ?: Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
@@ -1361,26 +1414,49 @@ fun ARSceneView(
         arCore.create(context, permissionHandler, sessionFeatures)
 
         val observer = object : DefaultLifecycleObserver {
-            override fun onResume(owner: LifecycleOwner) { arCore.resume(context, permissionHandler) }
-            override fun onPause(owner: LifecycleOwner) { arCore.pause() }
+            override fun onResume(owner: LifecycleOwner) {
+                arCore.resume(context, permissionHandler)
+                framePresentGate.onHostResumed(sessionIsResumed = arCore.session?.isResumed == true)
+                isResumed.value = true
+            }
+
+            override fun onPause(owner: LifecycleOwner) {
+                isResumed.value = false
+                val session = arCore.session
+                val boundTimestamp = cameraStreamRef.get()?.boundFrameTimestamp ?: 0L
+                // A finished recording may never supply another image to release the hold.
+                val playbackStatus = if (boundTimestamp != 0L && session != null) {
+                    readUnlessClosed<PlaybackStatus?>(session.isClosed, null) { session.playbackStatus }
+                } else null
+                val hasCameraDraw = framePresentGate.onHostPaused(
+                    cameraTimestampToHold(boundTimestamp, playbackStatus)
+                )
+                arCore.pauseForHost(if (hasCameraDraw) FilamentCameraDrawDrain(currentEngine) else null)
+            }
+
+            override fun onStop(owner: LifecycleOwner) {
+                arCore.session?.pendingHostPause?.force("stop")
+            }
+
+            override fun onDestroy(owner: LifecycleOwner) {
+                arCore.session?.pendingHostPause?.force("destroy")
+            }
         }
         lifecycle.addObserver(observer)
 
         onDispose {
+            isResumed.value = false
             lifecycle.removeObserver(observer)
             // Before `destroy()`: a late permission answer, or a permission state the host
             // kept, must not start a session for a scene that is gone (#4452).
             arCore.detachHost()
-            arCore.destroy()
+            arCore.destroy() // Forces any pending pause before detaching the session.
         }
     }
 
     // ── Flash mode reactivity (#1732) ─────────────────────────────────────────────────────────────
     //
-    // Allow apps to toggle the torch by recomposing with a new `flashMode` value. The session is
-    // reconfigured only when the actual value changes, so flipping unrelated state does not pay
-    // for an ARCore `configure()` call. Support gating + front-camera downgrade is centralised
-    // inside `ArSession.configure()`.
+    // Reconfigure only when the new flashMode differs from the session's current mode.
     //
     // `flashModeGate` (and its siblings below) additionally guards against this `LaunchedEffect`'s
     // own initial-composition run: `LaunchedEffect(key)` always executes once on mount, using
@@ -1594,9 +1670,6 @@ fun ARSceneView(
 
     // ── Camera stream lifecycle ───────────────────────────────────────────────────────────────────
 
-    // Keep a thread-safe ref so the render loop always uses the latest camera stream instance,
-    // even if it was recreated by a recomposition.
-    val cameraStreamRef = remember { AtomicReference<ARCameraStream?>(cameraStream) }
     val prevCameraStreamRef = remember { AtomicReference<ARCameraStream?>(null) }
     // Placed objects' contacts, registered through the scope and grounding the occlusion around
     // them; handed to whichever camera stream is current.
@@ -1655,22 +1728,6 @@ fun ARSceneView(
             cameraStream?.isDepthOcclusionEnabled = su.occlusion
             // su.physics: no-op today; wired when #1760/#1761 land.
         }
-    }
-
-    // ── Lifecycle-aware rendering ─────────────────────────────────────────────────────────────────
-
-    // A StateFlow, not an AtomicBoolean: the render loop suspends on it while paused rather than
-    // polling it (#5330), and reading `.value` never recomposes the call.
-    val isResumed = remember {
-        MutableStateFlow(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
-    }
-    DisposableEffect(lifecycle) {
-        val observer = object : DefaultLifecycleObserver {
-            override fun onResume(owner: LifecycleOwner) { isResumed.value = true }
-            override fun onPause(owner: LifecycleOwner) { isResumed.value = false }
-        }
-        lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
     }
 
     // ── Gesture detection ────────────────────────────────────────────────────────────────────────
@@ -1754,9 +1811,9 @@ fun ARSceneView(
     val lastArFrameTimestamp = remember { AtomicLong(0L) }
     // One logcat line per tracking transition, so a bug report shows where tracking stood (#4510).
     val trackingStateLog = remember { ARTrackingStateLog() }
-    // Frames owed to a surface that holds no pixels yet — first attach, app foregrounded, fold,
-    // split-screen resize. Separate from the timestamp test, because a brand-new swap chain needs
-    // a frame even on a vsync where ARCore returns a duplicate.
+    // Frames owed to a new or resized viewport — first attach, app foregrounded, fold, split-screen
+    // resize. Separate from the timestamp test, because a brand-new swap chain needs a frame even
+    // on a vsync where ARCore returns a duplicate.
     val arFramesOwed = remember { AtomicInteger(1) }
     // A host callback runs before Renderer.beginFrame, which can refuse the frame. Keep a
     // neutral cover until a camera image has actually been submitted, and a couple of presented
@@ -1812,8 +1869,8 @@ fun ARSceneView(
             arCore.session?.setDisplayGeometry(display.rotation, width, height)
             @Suppress("DEPRECATION")
             arPlaneRenderer.viewSize = Size(width, height)
-            // New swap chain, no pixels in it — owe it a frame even if ARCore has nothing new to
-            // say (see `arFramesOwed` below).
+            // A size change releases the hold so the viewport can draw at its new geometry.
+            framePresentGate.onSurfaceResized(width, height)
             arFramesOwed.set(1)
         }
         sceneRenderer.onSurfaceReady = { viewHeight ->
@@ -1828,6 +1885,8 @@ fun ARSceneView(
         }
         sceneRenderer.onSurfaceDestroyed = {
             cameraGestureDetectorRef.set(null)
+            // No presented buffer remains to protect. The startup cover handles the next surface.
+            framePresentGate.onSurfaceDestroyed()
             // Main thread (UiHelper callback). See `coverStaleImageTimestamp` above.
             coverStaleImageTimestamp.set(cameraStreamRef.get()?.boundFrameTimestamp ?: 0L)
             coverResetFirstPresentNanos.set(0L)
@@ -1875,22 +1934,24 @@ fun ARSceneView(
             // a 16 ms poll kept the main thread waking ~60x/s in the background (#5330).
             if (awaitHostResumed(isResumed)) lastFrameTimeNanos = 0L
             withFrameNanos { frameTimeNanos ->
+                // A lifecycle pause can arrive between queuing this vsync and running it.
+                if (!isResumed.value) return@withFrameNanos
                 var hasNewArFrame = false
                 var sceneChanged = false
                 val presented = sceneRenderer.renderFrame(
                     frameTimeNanos,
                     // Evaluated after the update block below, so `hasNewArFrame` and
                     // `sceneChanged` reflect the `session.update()` and the node ticks that
-                    // just ran. Gates the GPU submit only — the loop itself never parks.
+                    // just ran. While resumed, this gates the GPU submit only.
                     shouldPresent = {
                         val session = arCore.session
-                        shouldPresentARFrame(
+                        val stream = cameraStreamRef.get()
+                        framePresentGate.shouldPresent(
                             sessionIsClosed = session?.isClosed,
-                            cameraIsLive = isARCameraLive(
-                                hostIsResumed = isResumed.value,
-                                cameraInUseByAnotherSession = arCore.isCameraInUseByAnotherSession,
-                            ),
-                            hasCameraImage = cameraStreamRef.get()?.hasCameraFrame == true,
+                            hostIsResumed = isResumed.value,
+                            cameraInUseByAnotherSession = arCore.isCameraInUseByAnotherSession,
+                            hasCameraStream = stream != null,
+                            boundCameraTimestamp = stream?.boundFrameTimestamp ?: 0L,
                             hasNewArFrame = hasNewArFrame,
                             sceneChanged = sceneChanged,
                             framesOwed = arFramesOwed.get(),
@@ -2001,7 +2062,7 @@ fun ARSceneView(
                     )
                 }
 
-                // Pay the surface's debt down only on a frame that really reached it —
+                // Pay the surface's debt down only on a submitted frame —
                 // `Renderer.beginFrame` can refuse one for pacing, and settling on the attempt
                 // would leave a new swap chain blank.
                 val boundTimestamp = cameraStreamRef.get()?.boundFrameTimestamp ?: 0L
@@ -2014,6 +2075,7 @@ fun ARSceneView(
                     submitted = presented,
                 )
                 if (presented) {
+                    framePresentGate.onPresented(boundTimestamp)
                     frameRateGate.didRender(frameTimeNanos)
                     if (arFramesOwed.get() > 0) {
                         arFramesOwed.decrementAndGet()

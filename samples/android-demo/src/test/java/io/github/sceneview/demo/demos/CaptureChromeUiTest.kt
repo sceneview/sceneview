@@ -257,13 +257,20 @@ class CaptureChromeUiTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rGB")
     fun `the top is one pill, a red dot while recording, duration and floor area`() {
         composeRule.setContent { ScanHud(seconds = 23f, floorSquareMetres = 14f, recording = true) }
         composeRule.onNodeWithTag(SCAN_REC_DOT_TAG).assertIsDisplayed()
         composeRule.onNodeWithTag(SCAN_HUD_TAG).assertIsDisplayed()
-        composeRule.onNodeWithText("0:23", substring = true).assertIsDisplayed()
-        composeRule.onNodeWithText("14", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("0:23 · 14 m² scanned").assertIsDisplayed()
         composeRule.onNodeWithText(englishScanCopy.PAUSED, substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun `the recording pill shows the floor area in square feet in US English`() {
+        composeRule.setContent { ScanHud(seconds = 23f, floorSquareMetres = 14f, recording = true) }
+        composeRule.onNodeWithText("0:23 · 151 ft² scanned").assertIsDisplayed()
     }
 
     @Test

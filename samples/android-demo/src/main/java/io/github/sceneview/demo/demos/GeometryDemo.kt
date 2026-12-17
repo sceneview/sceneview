@@ -83,6 +83,7 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberRenderInvalidator
+import io.github.sceneview.safeDestroySkybox
 import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.ui.LabeledSlider
 
@@ -148,7 +149,7 @@ fun GeometryDemo(onBack: () -> Unit) {
     // Drawn by Filament: the surface is opaque, and its clear is black, not the stage colour.
     val stageBackdrop = remember(engine) { ViewerBackdrop.create(engine) }
     DisposableEffect(stageBackdrop) {
-        onDispose { engine.destroySkybox(stageBackdrop) }
+        onDispose { engine.safeDestroySkybox(stageBackdrop) }
     }
     // `copy` shares the environment's Filament handles; only the backdrop is this screen's.
     val environment = remember(studioLight, stageBackdrop) { studioLight.copy(skybox = stageBackdrop) }

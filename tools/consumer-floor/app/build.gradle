@@ -1,0 +1,33 @@
+plugins {
+    id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+    id "org.jetbrains.kotlin.plugin.compose"
+}
+def sv = property("sv")
+// sceneview-core: -Pcore when sv is a branch build published to mavenLocal, else the release sv names.
+def core = project.findProperty("core") ?: sv
+def sdk = property("sdk") as int
+def jvm = property("jvm") as String
+android {
+    namespace "io.github.sceneview.floor"
+    compileSdk sdk
+    defaultConfig { applicationId "io.github.sceneview.floor"; minSdk 24; targetSdk sdk; versionCode 1; versionName sv }
+    compileOptions {
+        sourceCompatibility JavaVersion.toVersion(jvm)
+        targetCompatibility JavaVersion.toVersion(jvm)
+    }
+    buildFeatures { compose true }
+}
+kotlin { compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(jvm) } }
+dependencies {
+    implementation "io.github.sceneview:sceneview:$sv"
+    implementation "io.github.sceneview:arsceneview:$sv"
+    implementation platform("androidx.compose:compose-bom:${property("bom")}")
+    implementation "androidx.compose.foundation:foundation"
+    implementation "androidx.activity:activity-compose:${property("activity")}"
+}
+configurations.configureEach {
+    resolutionStrategy.eachDependency { d ->
+        if (d.requested.group == "io.github.sceneview" && d.requested.name == "sceneview-core") d.useVersion core
+    }
+}

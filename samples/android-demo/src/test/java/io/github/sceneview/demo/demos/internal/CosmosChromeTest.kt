@@ -34,6 +34,20 @@ class CosmosChromeTest {
     }
 
     @Test
+    fun `the sheet waits for the opening frame and every galaxy layer unless Star or Gravity is selected`() {
+        val layers = CosmosMeshes.GALAXY_LAYERS
+        for (scene in listOf(CosmosScene.Galaxy, CosmosScene.Burst, CosmosScene.Flow)) {
+            assertFalse(shouldBuildSheet(scene, openingRendered = false, galaxyLayerCount = layers))
+            for (count in 0 until layers) {
+                assertFalse(shouldBuildSheet(scene, openingRendered = true, galaxyLayerCount = count))
+            }
+            assertTrue(shouldBuildSheet(scene, openingRendered = true, galaxyLayerCount = layers))
+        }
+        assertTrue(shouldBuildSheet(CosmosScene.Star, openingRendered = false, galaxyLayerCount = 0))
+        assertTrue(shouldBuildSheet(CosmosScene.Star, openingRendered = true, galaxyLayerCount = 1))
+    }
+
+    @Test
     fun `switching to Galaxy before the first frame stops waiting for Star`() {
         val initial = CosmosStop(CosmosScene.Star)
         assertFalse(initial.openingReady(CosmosScene.Star, starReady = false, sheetReady = false))
@@ -88,11 +102,11 @@ class CosmosChromeTest {
     }
 
     @Test
-    fun `the checked segment is what is on screen`() {
-        assertEquals(CosmosStop(CosmosScene.Star, spacetime = true), CosmosChrome.stopOnScreen(CosmosScene.Star, true))
-        assertEquals(CosmosStop(CosmosScene.Star), CosmosChrome.stopOnScreen(CosmosScene.Star, false))
+    fun `the checked segment follows the picked stop immediately`() {
+        assertEquals(CosmosStop(CosmosScene.Star, spacetime = true), CosmosChrome.stopPicked(CosmosScene.Star, true))
+        assertEquals(CosmosStop(CosmosScene.Star), CosmosChrome.stopPicked(CosmosScene.Star, false))
         // Spacetime belongs to the Star scene: a stale flag elsewhere checks the scene.
-        assertEquals(CosmosStop(CosmosScene.Flow), CosmosChrome.stopOnScreen(CosmosScene.Flow, true))
+        assertEquals(CosmosStop(CosmosScene.Flow), CosmosChrome.stopPicked(CosmosScene.Flow, true))
     }
 
     @Test
@@ -121,7 +135,7 @@ class CosmosChromeTest {
     @Test
     fun `manual captions stay in French after a gesture and throughout the Star close-ups`() {
         fun caption(stop: CosmosStop, focus: CosmosFocus = CosmosFocus.System) =
-            FrenchDemoStrings.get(CosmosChrome.status(stop.scene, null, stop.spacetime, focus))
+            FrenchDemoStrings.get(requireNotNull(CosmosChrome.caption(stop, stop, null, focus)))
 
         assertEquals(
             listOf(
@@ -140,23 +154,26 @@ class CosmosChromeTest {
 
     @Test
     fun `the status line follows the voyage, then the scene`() {
+        val star = CosmosStop(CosmosScene.Star)
+        val gravity = star.copy(spacetime = true)
+        val flow = CosmosChrome.stopPicked(CosmosScene.Flow, spacetime = true)
         val shot = R.string.ui_skimming_its_rings
         assertEquals(
             shot,
-            CosmosChrome.status(CosmosScene.Star, shot, spacetime = true, CosmosFocus.Planet),
+            CosmosChrome.caption(gravity, gravity, shot, CosmosFocus.Planet),
         )
         assertEquals(
             R.string.demo_cosmos_spacetime_legend,
-            CosmosChrome.status(CosmosScene.Star, null, spacetime = true, CosmosFocus.System),
+            CosmosChrome.caption(gravity, gravity, null, CosmosFocus.System),
         )
         assertEquals(
             R.string.ui_a_ringed_world_in_blue_starlight,
-            CosmosChrome.status(CosmosScene.Star, null, spacetime = false, CosmosFocus.Planet),
+            CosmosChrome.caption(star, star, null, CosmosFocus.Planet),
         )
         // Spacetime belongs to the Star scene: elsewhere the scene speaks for itself.
         assertEquals(
             R.string.ui_currents_swirling_into_whirlpools,
-            CosmosChrome.status(CosmosScene.Flow, null, spacetime = true, CosmosFocus.System),
+            CosmosChrome.caption(flow, flow, null, CosmosFocus.System),
         )
     }
 }

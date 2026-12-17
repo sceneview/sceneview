@@ -2,6 +2,7 @@
 
 package io.github.sceneview.demo.ui.home
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,7 +47,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentDataType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -168,7 +171,12 @@ fun HomeScreen(
         DemoContainerTransform.armedId = id.takeUnless { it == "cosmos" }
         onDemoClick(id)
     }
-    Column(modifier.fillMaxSize()) {
+    val focusManager = LocalFocusManager.current
+    // Let the field, buttons and cards handle their own taps. The empty space
+    // below the last grid item belongs to the catalogue too.
+    Column(modifier.fillMaxSize().pointerInput(focusManager) {
+        detectTapGestures { focusManager.clearFocus() }
+    }) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = home.contentPadding, vertical = SceneViewTokens.Space.sm),
             verticalAlignment = Alignment.CenterVertically,

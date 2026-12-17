@@ -3,6 +3,7 @@ package io.github.sceneview.demo.ar
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.provider.MediaStore
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -68,6 +69,9 @@ import java.util.regex.Pattern
  *   the screen — neither nothing (hidden, culled, off screen) nor everything (the camera inside
  *   a model scaled far too large: the "giant invisible model" defect);
  * - [ARReplayCheck.MODEL_BRIGHTNESS]: the screen area the models cover is not dark.
+ * - `OVERLAY_PAUSE` (#4493): an additional AR Image replay counts black surface samples under
+ *   ten translucent activities and for three seconds after each return. AR Fog now routes to
+ *   Lighting. AR Image has no plane overlay and shows no model without its reference marker.
  *
  * The SDK provides the spatial and brightness metrics. The harness's background texture
  * calculation also runs on the JVM.
@@ -83,6 +87,7 @@ import java.util.regex.Pattern
  *
  * - `-e ar_shard_index <i> -e ar_shard_count <n>`: run one shard of the sweep (#2643);
  * - `-e ar_demos id1,id2`: replay only these demo launch ids;
+ * - `-e ar_overlay_pause true`: also run the long clip staged by ar-replay-qa.sh on the AR Image shard;
  * - `-e ar_hide_models true`: hide every model — the deliberate failure that must make
  *   [ARReplayCheck.MODEL_COVERAGE] fail on the placement demos;
  * - `-e ar_corpus_dir <dir>`: where to look for real clips.
@@ -139,7 +144,7 @@ class ARReplayHarnessTest {
 
     @Test
     fun everyArDemo_replaysRecordedSession_andPassesItsChecks() {
-        val recordings = resolveRecordings()
+        val recordings = resolveRecordings().toMutableList()
         assumeTrue(
             "No ARCore recording: no clip in $corpusDir and the bundled $BUNDLED_RECORDING is " +
                 "not in the APK assets. It ships in the `debug` sourceSet " +
@@ -157,6 +162,20 @@ class ARReplayHarnessTest {
         val items = recordings.flatMap { rec -> launchIds.map { ReplayItem(it, rec) } }
             // Round-robin over (recording, demo), so heavy demos spread across shards.
             .filterIndexed { idx, _ -> idx % shardCount == shardIndex }
+            .toMutableList()
+        if (InstrumentationRegistry.getArguments().getString("ar_overlay_pause").toBoolean() &&
+            items.any { it.demoId == "ar-image" }
+        ) {
+            val clip = File(context.getExternalFilesDir("ar-recordings"), "overlay.mp4")
+            val source = InstrumentationRegistry.getInstrumentation().uiAutomation
+                .executeShellCommand("cat /data/local/tmp/ar-overlay.mp4")
+            ParcelFileDescriptor.AutoCloseInputStream(source).use { input ->
+                clip.outputStream().use { output -> input.copyTo(output) }
+            }
+            val recording = Recording(clip.name, clip, deployed = true)
+            recordings += recording
+            items += ReplayItem("ar-image", recording, overlay = true)
+        }
         // Written into the summary before the sweep starts: if the process is severed
         // mid-shard, `ar-replay-qa.sh` can still mark the items never reached (#2643).
         val planned = items.map { it.key }
@@ -343,7 +362,11 @@ class ARReplayHarnessTest {
             else -> null
         }
         val observationMillis = SystemClock.uptimeMillis() - start
-        val final = if (finalHoldMillis > 0 && shot != null && verdict != VERDICT_SKIPPED) {
+        // Start while playback is live. Keep the ordinary demo's final hold and captures intact.
+        val overlay = if (item.overlay && verdict == VERDICT_REPLAYED && cameraProbe != null) {
+            ReplayOverlayCheck(cameraProbe).run()
+        } else null
+        val final = if (!item.overlay && finalHoldMillis > 0 && shot != null && verdict != VERDICT_SKIPPED) {
             captureFinalImage(item.key, item.captureKey, probe)
         } else {
             null
@@ -354,8 +377,13 @@ class ARReplayHarnessTest {
         val runtimeFailure = ReplayHarnessPolicy.hasRuntimeFailure(log)
         // A crash during the final hold is still a crash, never a tracking-only retry.
         return DemoResult(
-            item, if (isDemoProcessAlive()) verdict else VERDICT_CRASHED,
-            observation, results, reason, final,
+            item, when {
+                !isDemoProcessAlive() -> VERDICT_CRASHED
+                overlay?.failure != null -> VERDICT_FAILED
+                else -> verdict
+            },
+            observation, results, overlay?.failure ?: reason, final,
+            overlay = overlay,
             observationEnd = observationEnd,
             observationMillis = observationMillis,
             runtimeFailure = runtimeFailure,
@@ -457,7 +485,9 @@ class ARReplayHarnessTest {
 
     private data class Recording(val name: String, val file: File, val deployed: Boolean)
 
-    private data class ReplayItem(val demoId: String, val recording: Recording, val attempt: Int = 1) {
+    private data class ReplayItem(
+        val demoId: String, val recording: Recording, val attempt: Int = 1, val overlay: Boolean = false,
+    ) {
         val captureKey: String get() = "$key-attempt$attempt"
         /** The demo id for the bundled clip, `id@clip` for a corpus clip. */
         val key: String
@@ -536,6 +566,7 @@ class ARReplayHarnessTest {
         val attempts: List<DemoResult> = emptyList(),
         val runtimeFailure: Boolean = false,
         val cameraGrade: CameraGrade? = null,
+        val overlay: ReplayOverlayCheck? = null,
         val hasCapture: Boolean = false,
     ) {
         val key: String get() = item.key
@@ -604,6 +635,13 @@ class ARReplayHarnessTest {
                 .put("metrics", metrics)
                 .put("checks", checks)
             if (r.reason != null) obj.put("reason", r.reason)
+            r.overlay?.let {
+                obj.put("overlayPause", it.json())
+                checks.put(
+                    JSONObject().put("check", "OVERLAY_PAUSE").put("passed", it.failure == null)
+                        .put("measured", it.measured).put("expected", it.expected),
+                )
+            }
             r.final?.let { f ->
                 obj.put(
                     "final",
