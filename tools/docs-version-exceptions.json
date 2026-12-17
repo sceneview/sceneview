@@ -120,6 +120,13 @@
   },
   {
     "file": "docs/docs/migration.md",
+    "line": 26,
+    "version": "4.81.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "## SceneView 4.80.x \u2192 4.81.0 (Android)"
+  },
+  {
+    "file": "docs/docs/migration.md",
     "line": 23,
     "version": "4.69.6",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",

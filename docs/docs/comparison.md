@@ -39,11 +39,15 @@ includes open pull requests in that field.
 
 === "SceneView"
 
+    This tap-to-place example uses the legacy `PlacementScene`. For automatic placement,
+    see the [placement migration guide](migration.md#from-placementscene-to-autoplacementscene).
+
     ```kotlin
     // build.gradle
     implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")
 
     // One composable
+    @Suppress("DEPRECATION")
     @Composable
     fun TapToPlaceScreen() {
         val engine = rememberEngine()
@@ -179,7 +183,7 @@ includes open pull requests in that field.
 
 | Sceneform | SceneView |
 |---|---|
-| `ArFragment` | `ARSceneView { }` composable, or `PlacementScene` for tap-to-place |
+| `ArFragment` | `AutoPlacementScene` places a model at authored size, with a 600 ms estimated-floor fallback. Use `ARSceneView { }` for custom AR |
 | `ModelRenderable.builder()` | `rememberModelInstance(modelLoader, path)` |
 | `AnchorNode(anchor).setParent(scene)` | `AnchorNode(anchor = a) { ... }` |
 | `TransformableNode` | `ModelNode(…, isEditable = true)` |

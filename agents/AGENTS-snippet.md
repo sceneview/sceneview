@@ -15,7 +15,7 @@ implementation("io.github.sceneview:arsceneview:4.80.0")  // AR (includes 3D)
 
 ### Critical 4.x rules
 
-- Use `SceneView { }` (3D) and `ARSceneView { }` or `PlacementScene` (AR). Never write 2.x APIs (`Scene(childNodes = ...)`, `ARScene`, `rememberNodes`).
+- Use `SceneView { }` for 3D, `AutoPlacementScene` for AR model placement, and `ARSceneView { }` for custom AR. Never write 2.x APIs (`Scene(childNodes = ...)`, `ARScene`, `rememberNodes`).
 - Nodes (`ModelNode`, `AnchorNode`, `LightNode`, ...) are member composables declared inside the content block; do not import `io.github.sceneview.node.*` or call `addChildNode`.
 - `rememberModelInstance(modelLoader, "models/file.glb")` returns `ModelInstance?` — always null-check (`?.let`), never `!!`. Use `rememberModelLoadState` to distinguish loading from errors.
 - Filament JNI calls must run on the main thread — never call `modelLoader.createModel*` or `materialLoader.*` in a background coroutine. Keep `rememberEngine()` and loaders at screen scope.

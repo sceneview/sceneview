@@ -44,7 +44,7 @@ fun ModelScreen() {
 Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
 No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
 
-- Use `SceneView` for 3D and `ARSceneView` for AR. Declare nodes inside the content block.
+- Use `SceneView` for 3D. To place a model in AR, use `AutoPlacementScene` with `AutoPlacementModel`; use `ARSceneView` for custom AR scenes. Declare nodes inside the content block.
 - Use `rememberModelInstance` instead of calling `modelLoader.createModelInstance` directly.
   It returns `null` while loading or on failure. The safe call above handles both cases.
 - Drag to orbit, pinch to zoom and use two fingers to pan. These gestures work by default.
@@ -164,28 +164,58 @@ fun My3DScreen() {
 }
 ```
 
-### ARSceneView — AR Viewport
+### AutoPlacementScene — place a model in AR
+
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ar.AutoPlacementModel
+import io.github.sceneview.ar.AutoPlacementScene
+import io.github.sceneview.ar.rememberAutoPlacementState
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
 @Composable
-fun MyARScreen() {
+fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
+    val instance = rememberModelInstance(modelLoader, "models/chair.glb")
+    val state = rememberAutoPlacementState()
 
-    ARSceneView(
+    AutoPlacementScene(
+        assetReady = instance != null,
         modifier = Modifier.fillMaxSize(),
+        state = state,
         engine = engine,
         modelLoader = modelLoader,
-        planeRenderer = true,
-        sessionConfiguration = { session, config ->
-            config.depthMode = Config.DepthMode.AUTOMATIC
-            config.instantPlacementMode = Config.InstantPlacementMode.LOCAL_Y_UP
-            config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-        }
-    ) {
-        // ARSceneScope DSL here
+    ) { placement ->
+        instance?.let { AutoPlacementModel(placement, state, it) }
     }
 }
 ```
+
+The model keeps its authored size and accepts gestures anywhere on screen. After 600 ms
+of tracked search without a usable plane, `SURFACE` tries an estimated floor. A world
+anchor holds the model as you pan. It can ease onto a plane or a refined world anchor.
+After five seconds of eligible tracking time without a match, it keeps its estimated
+height. Use `result.planeOrNull` even when `state.isSettled` is true. Set
+`state.estimatedFallbackMillis = null` to wait for a detected surface.
+
+Drags stay inside detected polygons within 3 m by default. For a known floor, set
+`state.allowsOffPolygonFloorDrag = true` to slide past its edge up to 5 m away.
+An estimated floor has no polygon and allows dragging up to 5 m either way.
+Set `state.showsContactShadow = true` for a soft shadow beyond the edge.
+`state.recenter()` queues a move in front of the camera. Tracking loss cancels it
+silently. After two seconds or five failed attempts, the model stays in place.
+Call `ARHapticFeedback(state)` to enable `ARHapticEvent.InvalidMove` feedback on failure.
+
+With no session callback, the surface guide requests supported depth for marks throughout
+the session while `state.showsPlaneGuide` is true. Gestures and fading leave the mode unchanged.
+Model occlusion requires explicit depth and camera stream occlusion. Automatic placement
+has no reticle. The manual `PlacementScene` reticle hides near visible anchors after placement.
+Use `surface = PlacementSurface.WALL` for walls. Use `ARSceneView { }` for custom AR scenes.
 
 ---
 
@@ -267,7 +297,7 @@ HitResultNode(xPx = screenCenterX, yPx = screenCenterY) { SphereNode(radius = 0.
 ReticleNode(xPx = screenCenterX, yPx = screenCenterY, onHitResultChanged = { hit -> }) { /* marker */ }
 PlaneDiscoveryGuide(cameraReady, isTracking, anyPlaneTracked, trackingFailureReason) — ARCore-Elements onboarding overlay: hand hint at 3 s, help at 8 s, 750 ms fade-out on first plane, contextual lost copy (#2241)
 PlacementReticle(xPx, yPx, snapToPlane=true, depthPoint=false, orientationSmoothing=0.75f, predicate=null, onHitResultChanged) — slerp-smoothed placement cursor, built-in cyan disc; snapToPlane=false = free placement (#2241)
-ShadowReceiverPlane(plane, shadowIntensity=0.6f) — invisible shadow catcher on a detected plane (shadowMultiplier material), placed models ground with a contact shadow (#2241). Never alongside planeRenderer=true — the plane renderer's own coplanar receiver would stack and double-darken (#2657); PlacementScene gates this for you
+ShadowReceiverPlane(plane, shadowIntensity=0.6f) — one light-driven receiver per tracked plane, independent of planeRenderer. Marks receive no shadows. AutoPlacementScene and PlacementScene already provide receivers with groundShadows=true.
 DepthHitResultNode(xPx = screenCenterX, yPx = screenCenterY) { /* rides any real surface */ }
 AugmentedImageNode(augmentedImage = image) { ModelNode(...) }
 AugmentedFaceNode(augmentedFace = face, meshMaterialInstance = faceMaterial)

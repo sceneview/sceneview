@@ -845,7 +845,7 @@ AutoPlacementScene(
     engine = engine,
     modelLoader = modelLoader,
 ) { result ->
-    model?.let { AutoPlacementModel(result, placement, it, scaleToUnits = 0.3f) }
+    model?.let { AutoPlacementModel(result, placement, it) }
 }
 ```
 

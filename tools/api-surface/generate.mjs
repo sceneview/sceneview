@@ -14,7 +14,7 @@ Node ModelNode CameraNode AnchorNode ARCameraNode
 io.github.sceneview.loaders.MaterialLoader io.github.sceneview.loaders.EnvironmentLoader`.split(/\s+/)
 );
 const calls = new Set(
-  `SceneView ARSceneView PlacementScene AutoPlacementScene AutoPlacementModel rememberAutoPlacementState
+  `SceneView ARSceneView AutoPlacementScene AutoPlacementModel rememberAutoPlacementState
 rememberHDREnvironment rememberKTXEnvironment rememberEngine rememberModelInstance rememberModelLoadState
 rememberModelLoader rememberEnvironment rememberMaterialLoader rememberEnvironmentLoader rememberView rememberARView
 rememberARCameraNode rememberARCameraStream rememberAREnvironment rememberCameraNode rememberMainLightNode
@@ -23,6 +23,9 @@ rememberRenderer rememberScene rememberCollisionSystem rememberFillLightNode rem
     /\s+/
   )
 );
+// Reproduce pre-deprecation snapshots such as v4.79.0. The source scanner
+// hides this call wherever @Deprecated is present, including at WARNING.
+calls.add("PlacementScene");
 
 export const exclusions = readFileSync(new URL("exclusions.txt", import.meta.url), "utf8")
   .split("\n")

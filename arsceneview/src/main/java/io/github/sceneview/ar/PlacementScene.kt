@@ -45,16 +45,12 @@ import io.github.sceneview.utils.SurfaceMirrorer
 import java.io.File
 
 /**
- * Manual-placement API. For automatic placement use [AutoPlacementScene].
+ * Legacy tap-to-place AR scene for products that place several objects by tap.
+ * Use [AutoPlacementScene] for automatic placement. See the
+ * [migration guide](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene).
  *
- * One-line tap-to-place AR scene — the Sceneform `ArFragment` parity bundle
- * ([#1765](https://github.com/sceneview/sceneview/issues/1765)).
- *
- * Every AR placement demo re-implements the same 30-50 lines of
- * plane-find-then-tap-to-place boilerplate: a center-screen reticle, an ARCore hit-test in the tap
- * gesture, anchor creation, an instant-placement fallback when no plane has converged yet.
- * `PlacementScene` bundles all of it behind a single composable so an app — or an AI generating
- * AR code from `llms.txt` — gets correct, complete tap-to-place behaviour in one call:
+ * This composable manages the center-screen reticle, hit tests, anchors and the manual
+ * instant-placement fallback. Use the named [onPlaced] block to declare each placed object.
  *
  * ```kotlin
  * PlacementScene(
@@ -166,6 +162,11 @@ import java.io.File
  *                              [PlacementController] so the caller can [PlacementController.clear]
  *                              all placements or read the live anchor list.
  */
+@Deprecated(
+    message = "Use AutoPlacementScene for automatic placement. " +
+        "See https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene.",
+    level = DeprecationLevel.WARNING,
+)
 @Composable
 fun PlacementScene(
     modifier: Modifier = Modifier,

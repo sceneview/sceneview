@@ -66,7 +66,7 @@ coding assistants.
 | Building with | Entry point | Start here |
 |---|---|---|
 | Jetpack Compose — 3D | `SceneView { }` | [Android quick start](#android) |
-| Jetpack Compose — AR | `AutoPlacementScene` + `AutoPlacementModel`; `PlacementScene` for tap placement | [AR quick start](#ar-android) |
+| Jetpack Compose — AR | `AutoPlacementScene` + `AutoPlacementModel` for model placement, `ARSceneView { }` for custom AR | [AR quick start](#ar-android) |
 | Android Views / XML | `SceneView { }` inside a `ComposeView` | [Android setup](https://sceneview.dev/docs/quickstart/) |
 | Compose Multiplatform (Android, desktop) | `SceneViewer(model = ModelSource.Asset(…))` in `commonMain` — viewer, no AR | [Multiplatform guide](https://sceneview.dev/docs/compose-multiplatform/) |
 | Web | `SceneView.modelViewer("canvas", "model.glb")` | [Web quick start](#web) |
@@ -146,29 +146,51 @@ keeps its bottom on the surface, and enables move, rotate and scale gestures:
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.ar.AutoPlacementScene
 import io.github.sceneview.ar.AutoPlacementModel
+import io.github.sceneview.ar.AutoPlacementScene
 import io.github.sceneview.ar.rememberAutoPlacementState
 import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
 @Composable
-fun ARModelScreen() {
+fun ARPlacementScreen() {
     val engine = rememberEngine()
-    val loader = rememberModelLoader(engine)
-    val model = rememberModelInstance(loader, "models/toy_car.glb")
-    val placement = rememberAutoPlacementState()
-    AutoPlacementScene(assetReady = model != null, state = placement,
-        engine = engine, modelLoader = loader, modifier = Modifier.fillMaxSize()) { result ->
-        model?.let { AutoPlacementModel(result, placement, it) }
+    val modelLoader = rememberModelLoader(engine)
+    val instance = rememberModelInstance(modelLoader, "models/toy_car.glb")
+    val state = rememberAutoPlacementState()
+
+    AutoPlacementScene(
+        assetReady = instance != null,
+        modifier = Modifier.fillMaxSize(),
+        state = state,
+        engine = engine,
+        modelLoader = modelLoader,
+    ) { placement ->
+        instance?.let { AutoPlacementModel(placement, state, it) }
     }
 }
 ```
 
-`AutoPlacementModel` uses the asset's real-world size by default; `scaleToUnits` overrides it.
-Detected surfaces fade after placement. For custom hit tests, anchors and session callbacks,
-use `ARSceneView`: [AR quick start](https://sceneview.dev/docs/quickstart/).
+`AutoPlacementModel` uses the asset's actual size by default. Pass `scaleToUnits` to fit
+it to a preview size. The surface guide fades after placement. Gestures, including double tap,
+work anywhere on screen.
+On detected planes, drags stay inside the plane polygons by default. If your app knows
+the object is on the floor, set `state.allowsOffPolygonFloorDrag = true` to let it slide
+past the edges at the same height, up to 5 m from the camera. Set
+`state.showsContactShadow = true` for a soft shadow beyond the edge. An estimated floor has no
+polygon and allows dragging up to 5 m from the camera even with the flag off.
+
+After 600 ms of tracked search without a usable surface, the scene tries ARCore Instant
+Placement on an estimated floor. The model can ease onto a plane or a refined world anchor.
+After five seconds of eligible tracking time without a match, it keeps its estimated height.
+Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call
+`state.recenter()` to queue a move in front of the camera on a tracked or estimated floor.
+
+See [automatic placement](docs/docs/cheatsheet.md#automatic-placement-recommended) and
+[the placement migration guide](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene).
+For custom hit tests, anchors and session callbacks, use
+[`ARSceneView`](https://sceneview.dev/docs/quickstart/).
 
 ### Web
 

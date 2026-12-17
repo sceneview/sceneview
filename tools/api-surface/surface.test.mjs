@@ -114,7 +114,11 @@ test("committed snapshot includes the Android quick start and common loader call
   ]) {
     assert.ok(text.includes(signature), signature);
   }
-  assert.equal(text.match(/fun AutoPlacementScene\(/g)?.length, 2);
+  // Both original overloads remain available alongside the newer sceneContent overload.
+  const placement = text.match(/fun AutoPlacementScene\(.*/g) ?? [];
+  const original = placement.filter((line) => !line.includes("sceneContent:"));
+  assert.equal(original.length, 2);
+  assert.equal(original.filter((line) => line.includes("onCameraPermissionStateChanged:")).length, 1);
   assert.equal(text.match(/fun ARSceneScope\.AutoPlacementModel\(/g)?.length, 2);
   assert.equal(text.match(/fun createColorInstance\(/g)?.length, 3);
   assert.equal(text.match(/fun createHDREnvironment\(/g)?.length, 4);
@@ -174,8 +178,11 @@ function checkCoverage(t, ref) {
   }
   // The list tracks the SDK branch. A new exclusion may have no entry in
   // the previous release, and a removed one may still exist there.
-  if (ref === "HEAD")
+  if (ref === "HEAD") {
+    assert.match(text, /fun AutoPlacementScene\(.*sceneContent:/);
+    assert.doesNotMatch(text, /fun (?:Wall)?PlacementScene\(/);
     assert.deepEqual(remaining.map(key).sort(), [...exclusions].sort(), "Review new or removed calls");
+  }
   assert.equal(text.match(/\bfun /g).length, functions);
   for (const part of text.split("\n\n").slice(1)) {
     const imports = part
