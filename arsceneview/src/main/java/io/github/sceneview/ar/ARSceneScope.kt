@@ -141,7 +141,12 @@ class ARSceneScope internal constructor(
         // onPlaced may still be loading a model or may render without an AnchorNode.
         return controller.awaitingNode.any { anchor ->
             if (anchor.trackingState != TrackingState.TRACKING) return@any false
-            val pose = controller.instantPlacements[anchor]?.refinement?.heldPose ?: anchor.pose
+            val placement = controller.instantPlacements[anchor]
+            val pose = if (placement?.point != null && !isSettledOn(placement.point)) {
+                placement.refinement.heldPose
+            } else {
+                anchor.pose
+            }
             reticleNearPlacement(target, pose)
         }
     }
