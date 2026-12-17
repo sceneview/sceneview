@@ -1,3 +1,10 @@
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+import org.gradle.api.attributes.Attribute
+import org.gradle.api.attributes.Category
+import org.gradle.api.attributes.Usage
+import org.gradle.api.attributes.java.TargetJvmEnvironment
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+
 plugins {
     id "com.android.application"
     id "org.jetbrains.kotlin.android"
@@ -29,5 +36,42 @@ dependencies {
 configurations.configureEach {
     resolutionStrategy.eachDependency { d ->
         if (d.requested.group == "io.github.sceneview" && d.requested.name == "sceneview-core") d.useVersion core
+    }
+}
+
+// Resolve the published desktop target separately, without Android attributes or a
+// publisher-specific OS/CPU. Inspect metadata only, without downloading the native jars.
+def desktopRuntime = configurations.create("desktopRuntime") {
+    canBeConsumed = false
+    canBeResolved = true
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category, Category.LIBRARY))
+        attribute(TargetJvmEnvironment.TARGET_JVM_ENVIRONMENT_ATTRIBUTE,
+            objects.named(TargetJvmEnvironment, TargetJvmEnvironment.STANDARD_JVM))
+        attribute(Attribute.of("org.jetbrains.kotlin.platform.type", KotlinPlatformType), KotlinPlatformType.jvm)
+    }
+}
+dependencies.add(desktopRuntime.name, "io.github.sceneview:sceneview-compose:$sv")
+
+tasks.register("checkDependencyMetadata") {
+    doLast {
+        def androidModules = configurations.debugRuntimeClasspath.incoming.resolutionResult.allComponents*.moduleVersion
+        def result = androidModules.find { it?.group == "com.github.kittinunf.result" && it.name == "result" }
+        assert result?.version == "3.0.1"
+        assert !androidModules.any { it?.group == "io.github.erkko68.filament" }
+
+        def graph = desktopRuntime.incoming.resolutionResult
+        graph.allDependencies.each {
+            if (it instanceof UnresolvedDependencyResult) throw it.failure
+        }
+        def filament = graph.allComponents.findAll { it.moduleVersion?.group == "io.github.erkko68.filament" }
+        def loader = filament.find { it.moduleVersion.name == "filament-jni-desktop" }
+        assert loader != null && loader.variants.size() == 1
+        def modules = filament.collect { it.moduleVersion.name }
+        assert "gltfio" in modules || "gltfio-jvm" in modules
+        // A generic consumer must still be able to run on both machines from #5815.
+        assert modules.containsAll(["filament-jni-runtime-macos-arm64", "filament-jni-runtime-linux-x64"])
+        println "Desktop JNI: ${loader.moduleVersion} (${loader.variants[0].displayName})"
     }
 }
