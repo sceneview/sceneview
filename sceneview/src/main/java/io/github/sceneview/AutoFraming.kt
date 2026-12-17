@@ -87,23 +87,81 @@ internal data class AutoFramingPlayback(
 )
 
 /** Cheap, stable invalidation key; unlike [resolveAutoFraming], this never samples clip poses. */
-internal fun autoFramingPlaybackSignature(contentRoots: List<Node>): List<AutoFramingPlayback> {
-    val playback = mutableListOf<AutoFramingPlayback>()
+internal fun autoFramingPlaybackSignature(contentRoots: List<Node>): List<AutoFramingPlayback> =
+    playbackSignatureOf(modelsUnder(contentRoots))
+
+/**
+ * [autoFramingPlaybackSignature] for a pass that asks on every rendering tick (#5319).
+ *
+ * The signature is built before the framing gate's latch check, so it runs on every frame of a
+ * settled scene too. Walking the whole tree there cost O(nodes × depth): every node's
+ * [Node.isVisible] walks its ancestors, and a model's own glTF sub-nodes were visited with the
+ * rest. The models under the roots are remembered instead, and found again only when the
+ * hierarchy changed — [FrameDispatchEpoch] moves on every [Node.childNodes] write — or when
+ * another set of roots is passed. A frame then reads each remembered model's visibility and
+ * playback: nothing at all for a scene without models.
+ *
+ * Main thread only, like the nodes it reads.
+ */
+internal class AutoFramingPlaybackTracker {
+    private var roots: List<Node> = emptyList()
+    private var epoch = 0
+    private var models: List<ModelNode>? = null
+
+    /** How many times the tree was walked; read by tests. */
+    var scans = 0
+        private set
+
+    fun signature(contentRoots: List<Node>): List<AutoFramingPlayback> {
+        // Read before the walk: a hierarchy change made during it is caught on the next call.
+        val current = FrameDispatchEpoch.current
+        val members = models?.takeIf { current == epoch && sameRoots(contentRoots) }
+            ?: modelsUnder(contentRoots).also {
+                models = it
+                roots = contentRoots.toList()
+                epoch = current
+                scans++
+            }
+        return playbackSignatureOf(members)
+    }
+
+    private fun sameRoots(contentRoots: List<Node>): Boolean =
+        contentRoots.size == roots.size && contentRoots.indices.all { contentRoots[it] === roots[it] }
+}
+
+/**
+ * Every [ModelNode] under [contentRoots], depth first, whatever its visibility: visibility can
+ * change without a hierarchy change, so [playbackSignatureOf] reads it on each call.
+ */
+private fun modelsUnder(contentRoots: List<Node>): List<ModelNode> {
+    val models = mutableListOf<ModelNode>()
 
     fun visit(node: Node) {
-        if (!node.isVisible) return
-        if (node is ModelNode) {
-            val (active, paused) = node.playingAnimations.entries.partition { it.value.speed != 0f }
-            playback += AutoFramingPlayback(
-                System.identityHashCode(node),
-                active.map { it.key },
-                paused.map { it.key },
-                node.lastAppliedAnimationClip,
-            )
-        }
+        if (node is ModelNode) models += node
         node.childNodes.forEach(::visit)
     }
     contentRoots.forEach(::visit)
+    return models
+}
+
+/**
+ * The playback of each visible model of [models], in order. A node's [Node.isVisible] already
+ * answers for its ancestors, so a model is visible exactly when every node on its path is — what
+ * a walk that stops at the first hidden node finds, for one read per model.
+ */
+private fun playbackSignatureOf(models: List<ModelNode>): List<AutoFramingPlayback> {
+    if (models.isEmpty()) return emptyList()
+    val playback = ArrayList<AutoFramingPlayback>(models.size)
+    models.forEach { node ->
+        if (!node.isVisible) return@forEach
+        val (active, paused) = node.playingAnimations.entries.partition { it.value.speed != 0f }
+        playback += AutoFramingPlayback(
+            System.identityHashCode(node),
+            active.map { it.key },
+            paused.map { it.key },
+            node.lastAppliedAnimationClip,
+        )
+    }
     return playback
 }
 
