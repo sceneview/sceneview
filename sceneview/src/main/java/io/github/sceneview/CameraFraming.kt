@@ -583,7 +583,7 @@ private fun normalizeOrDefault(v: Position): Position {
  */
 class SceneAutoFitState {
     private val gate = FramingGate()
-    private val playbackTracker = AutoFramingPlaybackTracker()
+    internal val playbackTracker = AutoFramingPlaybackTracker()
 
     /** `true` once the union diagonal has settled and the auto-fit pass has latched. */
     val didFit: Boolean get() = gate.latched
@@ -686,6 +686,7 @@ class SceneAutoFitState {
         // (the DSL node sync invalidates and resets the gate when content arrives), never a reason
         // to hold the render loop awake.
         if (contentRoots.isEmpty()) {
+            playbackTracker.clear()
             gate.recordNoContent()
             return false
         }
@@ -707,6 +708,7 @@ class SceneAutoFitState {
         val playback = if (fitMode == null) {
             playbackTracker.signature(contentRoots)
         } else {
+            playbackTracker.clear()
             emptyList()
         }
         val autoFitKey = autoFitFramingKey(
@@ -805,6 +807,7 @@ class SceneAutoFitState {
      * re-frames automatically via the diagonal-stability gate.
      */
     fun reset() {
+        playbackTracker.clear()
         gate.reset()
         fitDistance = 0f
     }

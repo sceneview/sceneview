@@ -993,7 +993,11 @@ fun SceneView(
     // into the `SideEffect` above: that block runs on every recomposition by design (it rewires
     // callbacks that are re-created each time), and asking for a frame from inside it would be the
     // removed blanket `SideEffect` under another name.
-    LaunchedEffect(cameraManipulator) { frameRateGate.requestRender() }
+    LaunchedEffect(cameraManipulator) {
+        // A manipulator suspends auto-fit. Drop its node references without re-arming the gate.
+        if (cameraManipulator != null) autoFitState.playbackTracker.clear()
+        frameRateGate.requestRender()
+    }
 
     // Common touch dispatcher — wired to both SurfaceView and TextureView via SceneRenderer.
     //

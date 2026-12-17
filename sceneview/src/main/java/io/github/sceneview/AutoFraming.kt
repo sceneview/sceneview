@@ -88,7 +88,7 @@ internal data class AutoFramingPlayback(
 
 /** Cheap, stable invalidation key; unlike [resolveAutoFraming], this never samples clip poses. */
 internal fun autoFramingPlaybackSignature(contentRoots: List<Node>): List<AutoFramingPlayback> =
-    playbackSignatureOf(modelsUnder(contentRoots))
+    playbackSignatureOf(modelBranchesUnder(contentRoots))
 
 /**
  * [autoFramingPlaybackSignature] for a pass that asks on every rendering tick (#5319).
@@ -98,15 +98,23 @@ internal fun autoFramingPlaybackSignature(contentRoots: List<Node>): List<AutoFr
  * [Node.isVisible] walks its ancestors, and a model's own glTF sub-nodes were visited with the
  * rest. The models under the roots are remembered instead, and found again only when the
  * hierarchy changed — [FrameDispatchEpoch] moves on every [Node.childNodes] write — or when
- * another set of roots is passed. A frame then reads each remembered model's visibility and
- * playback: nothing at all for a scene without models.
+ * another set of roots is passed. Keep the branching points too, so one hidden parent can
+ * prune a group of models. A scene without models does no visibility work.
  *
  * Main thread only, like the nodes it reads.
  */
 internal class AutoFramingPlaybackTracker {
     private var roots: List<Node> = emptyList()
     private var epoch = 0
-    private var models: List<ModelNode>? = null
+    private var branches: List<ModelBranch>? = null
+
+    /** Includes both the root snapshot and the cached paths, for retention tests. */
+    val hasCachedNodes: Boolean get() = roots.isNotEmpty() || !branches.isNullOrEmpty()
+
+    fun clear() {
+        roots = emptyList()
+        branches = null
+    }
 
     /** How many times the tree was walked; read by tests. */
     var scans = 0
@@ -115,9 +123,9 @@ internal class AutoFramingPlaybackTracker {
     fun signature(contentRoots: List<Node>): List<AutoFramingPlayback> {
         // Read before the walk: a hierarchy change made during it is caught on the next call.
         val current = FrameDispatchEpoch.current
-        val members = models?.takeIf { current == epoch && sameRoots(contentRoots) }
-            ?: modelsUnder(contentRoots).also {
-                models = it
+        val members = branches?.takeIf { current == epoch && sameRoots(contentRoots) }
+            ?: modelBranchesUnder(contentRoots).also {
+                branches = it
                 roots = contentRoots.toList()
                 epoch = current
                 scans++
@@ -129,40 +137,43 @@ internal class AutoFramingPlaybackTracker {
         contentRoots.size == roots.size && contentRoots.indices.all { contentRoots[it] === roots[it] }
 }
 
-/**
- * Every [ModelNode] under [contentRoots], depth first, whatever its visibility: visibility can
- * change without a hierarchy change, so [playbackSignatureOf] reads it on each call.
- */
-private fun modelsUnder(contentRoots: List<Node>): List<ModelNode> {
-    val models = mutableListOf<ModelNode>()
+private class ModelBranch(val node: Node, val children: List<ModelBranch>)
 
-    fun visit(node: Node) {
-        if (node is ModelNode) models += node
-        node.childNodes.forEach(::visit)
+/**
+ * Keep models and forks leading to models, including hidden ones that may become visible
+ * without a hierarchy change. Skip single-child paths: [Node.isVisible] checks ancestors.
+ */
+private fun modelBranchesUnder(contentRoots: List<Node>): List<ModelBranch> {
+    fun visit(node: Node): ModelBranch? {
+        val children = node.childNodes.mapNotNull(::visit)
+        if (node !is ModelNode && children.size <= 1) return children.singleOrNull()
+        return ModelBranch(node, children)
     }
-    contentRoots.forEach(::visit)
-    return models
+    return contentRoots.mapNotNull(::visit)
 }
 
-/**
- * The playback of each visible model of [models], in order. A node's [Node.isVisible] already
- * answers for its ancestors, so a model is visible exactly when every node on its path is — what
- * a walk that stops at the first hidden node finds, for one read per model.
- */
-private fun playbackSignatureOf(models: List<ModelNode>): List<AutoFramingPlayback> {
-    if (models.isEmpty()) return emptyList()
-    val playback = ArrayList<AutoFramingPlayback>(models.size)
-    models.forEach { node ->
-        if (!node.isVisible) return@forEach
-        val (active, paused) = node.playingAnimations.entries.partition { it.value.speed != 0f }
-        playback += AutoFramingPlayback(
-            System.identityHashCode(node),
-            active.map { it.key },
-            paused.map { it.key },
-            node.lastAppliedAnimationClip,
-        )
+private fun playbackSignatureOf(branches: List<ModelBranch>): List<AutoFramingPlayback> {
+    if (branches.isEmpty()) return emptyList()
+    // Allocate playback storage only when the first visible model is reached.
+    var playback: MutableList<AutoFramingPlayback>? = null
+
+    fun visit(branch: ModelBranch) {
+        val node = branch.node
+        if (!node.isVisible) return
+        if (node is ModelNode) {
+            val (active, paused) = node.playingAnimations.entries.partition { it.value.speed != 0f }
+            val entries = playback ?: mutableListOf<AutoFramingPlayback>().also { playback = it }
+            entries += AutoFramingPlayback(
+                System.identityHashCode(node),
+                active.map { it.key },
+                paused.map { it.key },
+                node.lastAppliedAnimationClip,
+            )
+        }
+        for (i in branch.children.indices) visit(branch.children[i])
     }
-    return playback
+    for (i in branches.indices) visit(branches[i])
+    return playback ?: emptyList()
 }
 
 /** Main-thread walk: model metadata, renderable AABBs and world transforms reach Filament JNI. */

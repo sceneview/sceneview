@@ -1,10 +1,13 @@
 package io.github.sceneview
 
 import com.google.android.filament.Engine
+import io.github.sceneview.node.CameraNode
 import io.github.sceneview.node.FilamentWithoutJni
 import io.github.sceneview.node.ModelNode
 import io.github.sceneview.node.Node
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +48,55 @@ class AutoFramingPlaybackTrackerTest {
     }
 
     private fun model() = ModelNode(FilamentWithoutJni.modelInstance(engine), autoAnimate = false)
+
+    @Test
+    fun `reset, empty roots and explicit fit each release the cached roots and models`() {
+        val camera = CameraNode(engine, nextEntity++)
+        val root = CountingNode().apply { childNodes = setOf(model()) }
+        val roots = listOf(root)
+        val state = SceneAutoFitState()
+
+        fun populate() {
+            state.maybeFit(camera, roots)
+            assertTrue(state.playbackTracker.hasCachedNodes)
+        }
+
+        populate()
+        state.reset() // SceneView also calls this when auto-fit is disabled.
+        assertFalse(state.playbackTracker.hasCachedNodes)
+
+        populate()
+        state.maybeFit(camera, emptyList())
+        assertFalse(state.playbackTracker.hasCachedNodes)
+        assertFalse(state.isFramingPending)
+
+        populate()
+        state.maybeFit(camera, roots, fitMode = FitMode.Corners)
+        assertFalse(state.playbackTracker.hasCachedNodes)
+    }
+
+    @Test
+    fun `a settled hidden group costs one visibility read per frame regardless of model count`() {
+        val models = List(128) { model() }
+        val group = CountingNode().apply { childNodes = models.toSet() }
+        val roots = listOf(group)
+        val tracker = AutoFramingPlaybackTracker()
+        assertEquals(models.size, tracker.signature(roots).size)
+
+        group.isVisible = false
+        visibilityReads = 0
+        repeat(10) {
+            assertSame(emptyList<AutoFramingPlayback>(), tracker.signature(roots))
+        }
+        assertEquals(10, visibilityReads)
+
+        group.isVisible = true
+        assertEquals(
+            models.map { System.identityHashCode(it) },
+            tracker.signature(roots).map { it.modelIdentity },
+        )
+        assertEquals(1, tracker.scans)
+    }
 
     @Test
     fun `a settled tree without models is not walked again`() {
