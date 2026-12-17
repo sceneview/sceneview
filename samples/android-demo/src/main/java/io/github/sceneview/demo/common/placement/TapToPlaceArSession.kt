@@ -100,6 +100,7 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.ForcedTrackingFailure
+import io.github.sceneview.demo.common.motionSensorSilentForced
 import io.github.sceneview.demo.common.rememberMotionSensorSilent
 import io.github.sceneview.demo.common.QaCameraBackdrop
 import io.github.sceneview.demo.common.qaCameraBackdropEnabled
@@ -230,6 +231,12 @@ fun TapToPlaceArSession(
         // The synthetic feed belongs behind the translucent viewport. Keeping it here also leaves
         // AutoPlacementScene's camera-permission and ARCore-availability cards above it.
         if (qaBackdrop) QaCameraBackdrop(seed = backdropSeed)
+
+        // Keep a working camera live. If ARCore cannot start, show only the pinned QA card.
+        if (motionSensorSilentForced() && state.arCoreAvailability != null) {
+            overlays(state)
+            return@Box
+        }
 
         // The SDK's one placement component, as every app gets it (#5262): placed on the first
         // usable surface, dragged anywhere on screen, twisted, pinched, double-tapped back to

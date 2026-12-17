@@ -114,6 +114,7 @@ class ARSessionDependenciesTest {
         anchorPoses.clear()
         planeCenters.clear()
         centerHit = null
+        probeHits = emptyList()
         worldAnchors.clear()
         trackableAnchors.clear()
         updatedAnchors = emptyList()
@@ -628,6 +629,22 @@ class ARSessionDependenciesTest {
     }
 
     @Test
+    fun `seated recenter accepts only the confirmed floor with instant placement disabled`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val frame = frame(session, 0L)
+        val floor = nativeObject(Plane::class.java, session)
+        planeCenters[floor] = Pose.makeTranslation(0f, -0.75f, -1.5f)
+        centerHit = floorHit(floor, -0.75f)
+        fun recenter(height: Float?) = floorCandidate(
+            frame, listOf(floor), IntSize(640, 480), InstantPlacementMode.DISABLED, resolvedHeight = height,
+        )
+        assertNull(recenter(null))
+        assertNull(recenter(-0.3f))
+        assertSame(floor, recenter(-0.76f)?.planeOrNull)
+    }
+
+    @Test
     fun `recenter rejects a central hit above the tracked floor`() {
         arCore.resume(context, null)
         val session = arCore.session!!
@@ -658,15 +675,27 @@ class ARSessionDependenciesTest {
         assertNull(floorCandidate(frame, planes, viewport, InstantPlacementMode.DISABLED))
 
         worldAnchors.addLast(nativeObject(Anchor::class.java, session))
-        val result = checkNotNull(target.createAnchor(session))
+        val state = AutoPlacementState()
+        val result = AutoPlacementResult(nativeObject(Anchor::class.java, session), planes.single(), Pose.IDENTITY)
+        result.relocateTo(checkNotNull(target.createAnchor(session)), state)
         assertTrue(result.unresolved)
         assertNull(result.pendingPoint)
-        val state = AutoPlacementState().apply { onPlacementAnchor(PlacementSource.ESTIMATED, settled = false) }
+
+        // A table covers the object's pixel. Only the floor behind it can resolve this move.
+        val table = nativeObject(Plane::class.java, session)
+        planeCenters[table] = Pose.makeTranslation(0f, -0.3f, -1f)
+        trackableAnchors[table] = nativeObject(Anchor::class.java, session)
+        probeHits = listOf(floorHit(table, -0.3f))
+        fun probe(now: Long) = result.resolveEstimate(session, state, now) {
+            result.planeUnderEstimate(frame, viewport, it)
+        }
+        for (now in 0L..4_950L step 150L) probe(now)
+        assertFalse(state.isSettled)
         // The polygon reaches the object on the last frame, inside the usual probe interval.
-        for (now in 0L..4_950L step 150L) result.resolveEstimate(session, state, now) { null }
         val floor = planes.single()
         trackableAnchors[floor] = nativeObject(Anchor::class.java, session)
-        result.resolveEstimate(session, state, 5_000L) { AutoPlacementCandidate(floor, it) }
+        probeHits = probeHits + floorHit(floor, -1f)
+        probe(5_000L)
         assertSame(floor, result.planeOrNull)
         assertTrue(state.isSettled)
         assertFalse(state.isEstimated)
@@ -1235,7 +1264,7 @@ class ARSessionDependenciesTest {
         @Implementation protected fun getTimestamp(): Long = open(real) { timestamps.getValue(real) }
         @Implementation protected fun getCamera(): Camera = open(real) { cameras.getValue(real) }
         @Implementation protected fun hitTest(x: Float, y: Float): List<HitResult> = open(real) {
-            if (x == 320f && y == 240f) listOfNotNull(centerHit) else emptyList()
+            if (x == 320f && y == 240f) listOfNotNull(centerHit) else probeHits
         }
         @Implementation protected fun getUpdatedAnchors(): Collection<Anchor> = open(real) { updatedAnchors }
         @Suppress("UNUSED_PARAMETER")
@@ -1354,6 +1383,7 @@ class ARSessionDependenciesTest {
         val anchorPoses = IdentityHashMap<Anchor, Pose>()
         val planeCenters = IdentityHashMap<Plane, Pose>()
         var centerHit: HitResult? = null
+        var probeHits: List<HitResult> = emptyList()
         val worldAnchors = ArrayDeque<Anchor>()
         val trackableAnchors = IdentityHashMap<Any, Anchor>()
         var updatedAnchors: Collection<Anchor> = emptyList()

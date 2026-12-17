@@ -26,4 +26,13 @@ class TapToPlaceArSessionSourceTest {
         assertTrue(source.contains("surfaceType = qaCameraBackdropSurfaceType(),"))
         assertTrue(source.contains("isOpaque = !qaCameraBackdropEnabled(),"))
     }
+
+    @Test
+    fun `forced gyroscope card replaces an unavailable SDK scene only in QA`() {
+        val beforeScene = source.substringAfter("if (qaBackdrop) QaCameraBackdrop").substringBefore("AutoPlacementScene(")
+        val forced = beforeScene.substringAfter("if (motionSensorSilentForced() && state.arCoreAvailability != null) {", "")
+            .substringBefore("}")
+        assertTrue(forced.contains("overlays(state)"))
+        assertTrue(forced.contains("return@Box"))
+    }
 }

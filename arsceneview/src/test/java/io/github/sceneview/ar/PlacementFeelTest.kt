@@ -34,6 +34,23 @@ class PlacementFeelTest {
     }
 
     @Test
+    fun `a seated camera can reuse the measured floor but cannot infer one from a table`() {
+        assertNull(PlacementMath.trackedFloorHeight(0.8f, 0f, null))
+        assertNull(PlacementMath.trackedFloorHeight(0.8f, 0.6f, 0f))
+        assertEquals(0.01f, PlacementMath.trackedFloorHeight(0.8f, 0.01f, 0f))
+        assertEquals(0.01f, PlacementMath.estimateFloorHeight(0.8f, 0.01f, 0f), 1e-6f)
+    }
+
+    @Test
+    fun `floor refinement stays within two centimetres and below the camera`() {
+        assertTrue(PlacementMath.matchesFloor(-0.01f, 0f, 0.8f))
+        assertFalse(PlacementMath.matchesFloor(0.02f, 0f, 0.8f))
+        assertFalse(PlacementMath.matchesFloor(0.6f, 0f, 0.8f))
+        assertFalse(PlacementMath.matchesFloor(0f, 0f, 0f))
+        assertFalse(PlacementMath.matchesFloor(0.01f, 0f, 0.005f))
+    }
+
+    @Test
     fun `the floor point is kept between the near share and the placement distance`() {
         val eye = Float3(0f, 1.5f, 0f)
         fun floorPoint(direction: Float3) =
