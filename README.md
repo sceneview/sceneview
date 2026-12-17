@@ -222,8 +222,8 @@ claude mcp add --transport stdio sceneview -- npx -y sceneview-mcp
 MCP can validate code, look up APIs, search models, analyze a project, generate a 3D model
 (Meshy, Tripo, TRELLIS or parametric), preview it with `view_3d_model`, and show a box of given dimensions in AR at real size with `show_in_space`.
 Code and documentation tools need no key; AI generation uses your provider key. Parametric generation needs no key.
-Without MCP: [complete API reference](https://sceneview.dev/llms.txt) (about 670 kB),
-[compact overview](https://sceneview.dev/llms-full.txt) (about 15 kB); the filenames reverse the usual convention.
+Without MCP, start with the [API index](https://sceneview.dev/llms.txt) (about 15 kB)
+or load the [complete API reference](https://sceneview.dev/llms-full.txt) (about 680 kB).
 
 ## Used in
 

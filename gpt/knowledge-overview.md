@@ -163,16 +163,9 @@ is also archived under `/api/sceneview/<version>/`.
 
 ---
 
-This file is an index **and**, after the index, the complete reference. The
-llmstxt.org convention reserves the short linked index for `llms.txt` and the
-full content for `llms-full.txt`; here the two names are the other way round,
-and they stay that way on purpose. `https://sceneview.dev/llms.txt` has
-served the full reference since it was first published: the sitemap, the docs,
-`AGENTS.md`, the per-tool rule files and the `sceneview-mcp` package all point
-at it, and external indexes already cite it. Renaming would break every one of
-those for no reader's benefit, so the missing index is added here instead of
-replacing what the URL serves. `https://sceneview.dev/llms-full.txt`
-serves a ~15 kB compact overview for a small context window.
+This is the [full API reference](https://sceneview.dev/llms-full.txt).
+For a shorter guide with links to individual topics, start with the
+[API index](https://sceneview.dev/llms.txt).
 
 ---
 

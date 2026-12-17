@@ -1,8 +1,16 @@
-# SceneView — Compact API Reference for AI Systems
+# SceneView — API Index for AI Assistants
 
 > Open-source 3D & AR SDK maintained for Android (Jetpack Compose, Filament + ARCore), web (Filament.js; WebXR is not in the published npm package yet), and Compose Multiplatform desktop (`sceneview-compose`).
 
-**Current Android release (4.x)**
+## Documentation
+
+- [Full API reference](https://sceneview.dev/llms-full.txt) — setup, signatures, node types and recipes in one file
+- [Android quickstart](https://sceneview.dev/docs/quickstart/) — render a model in Jetpack Compose
+- [Nodes](https://sceneview.dev/docs/nodes/) — composables and common mistakes
+- [Recipes](https://sceneview.dev/docs/recipes/) — examples for specific tasks
+- [AI coding agents](https://sceneview.dev/docs/ai-agents/) — configure the SceneView MCP server
+
+## Current Android release (4.x)
 
 ```kotlin
 // app/build.gradle.kts
@@ -42,8 +50,6 @@ No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying
 - Drag to orbit, pinch to zoom and use two fingers to pan. These gestures work by default.
 - Run all Filament JNI calls on the main thread.
 - In Android Views, XML layouts or fragments, host the composable in a `ComposeView`.
-
-For the complete API reference, node types and recipes, see `https://sceneview.dev/llms.txt`.
 
 ## When to use SceneView
 
@@ -338,7 +344,7 @@ val chrome = materialLoader.createColorInstance(Color.White, metallic = 1f, roug
 ## Sample Apps
 
 The showcase app bundles **46 demos** in two tabs, 3D and AR. A representative selection
-(deep-linkable as `sceneview://demo/<id>` — full registry in `llms.txt § Sample app demos`):
+(deep-linkable as `sceneview://demo/<id>` — full registry in `llms-full.txt § Sample app demos`):
 
 model-viewer, geometry, animation-physics, lighting, materials,
 lines-paths, two-d-in-three-d, camera-gestures, picking-collision,

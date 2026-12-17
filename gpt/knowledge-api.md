@@ -39,8 +39,8 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 
 ## Reference
 
-- [Full API reference](https://sceneview.dev/llms.txt): this file — setup, composables, every node type, threading rules, recipes
-- [Compact overview](https://sceneview.dev/llms-full.txt): the same ground in ~15 kB, when the full file will not fit
+- [Full API reference](https://sceneview.dev/llms-full.txt): this file — setup, composables, every node type, threading rules, recipes
+- [API index](https://sceneview.dev/llms.txt): quick links and a compact overview (~15 kB)
 - [Generated API docs — 3D](https://sceneview.dev/api/sceneview/latest/sceneview/): Dokka output for `sceneview`
 - [Generated API docs — AR](https://sceneview.dev/api/sceneview/latest/arsceneview/): Dokka output for `arsceneview`
 
