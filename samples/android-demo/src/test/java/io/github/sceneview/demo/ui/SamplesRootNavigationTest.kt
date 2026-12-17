@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.ui
 
+import android.content.Intent
 import android.content.res.Configuration as AndroidConfiguration
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedDispatcher
@@ -21,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
@@ -41,6 +43,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -60,6 +63,16 @@ class SamplesRootNavigationTest {
 
     @Test @Config(qualifiers = "w393dp-h851dp-notnight-440dpi")
     fun `three tabs, Home pill, gallery Back and Samples root Back in light`() = checkNavigation(false)
+
+    @Test fun `About Documentation opens the documentation index`() {
+        showRoot(true)
+        rule.onNodeWithTag("root-tab-About").performClick()
+        rule.onNodeWithText(rule.activity.getString(R.string.about_card_docs_title))
+            .performScrollTo().assertIsDisplayed().performClick()
+        val intent = shadowOf(rule.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals("https://sceneview.dev/docs/", intent.dataString)
+    }
 
     @Test
     @Config(qualifiers = "en-rUS-w393dp-h851dp-night-440dpi")
