@@ -1,6 +1,6 @@
 # Demo images — migration inventory and capture handoff
 
-Current catalogue: **47 demos: 47 Image and 0 explicit Missing entries**. Casting inventory updated **2026-12-17** from `demos/internal/DemoSubjects.kt` (#5759 & #5758 wave 2). Earlier capture dates and verification reports below preserve historical sessions.
+Current catalogue: **47 demos: 47 images and 0 explicit missing entries**. Casting inventory updated **2026-12-17** from `demos/internal/DemoSubjects.kt` (#5759 & #5758 wave 2). Earlier capture dates and verification reports below preserve historical sessions.
 
 ## Historical set A captures — 2026-12-04
 
