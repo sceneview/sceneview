@@ -43,6 +43,6 @@ fun ModelViewerScreen() {
 
 ### Reference and MCP
 
-- Full API reference: <https://sceneview.dev/llms.txt>
-- Compact overview: <https://sceneview.dev/llms-full.txt>
+- Full API reference: <https://sceneview.dev/llms-full.txt>
+- API index: <https://sceneview.dev/llms.txt>
 - MCP server (API reference, samples, `validate_code`): `npx -y sceneview-mcp`

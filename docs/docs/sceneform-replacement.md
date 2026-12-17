@@ -59,7 +59,7 @@ fun ArScreen() {
 `models/chair.glb` lives in `src/main/assets/`. `PlacementScene` brings the plane renderer, a
 center reticle, tap-to-place and an instant-placement fallback. For placement without a tap, use
 `AutoPlacementScene`; for full control, `ARSceneView { }` — both are in
-[`llms.txt`](https://sceneview.dev/llms.txt).
+[`llms-full.txt`](https://sceneview.dev/llms-full.txt).
 
 `arsceneview` already declares the `CAMERA` permission and ARCore as optional; the
 [AR manifest](quickstart.md#ar-manifest) section shows what an AR Required app adds.

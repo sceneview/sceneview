@@ -103,7 +103,8 @@ nav:
   - API:
     - API (3D — sceneview): https://sceneview.dev/api/sceneview/latest/sceneview/
     - API (AR — arsceneview): https://sceneview.dev/api/sceneview/latest/arsceneview/
-    - llms.txt (AI-first reference): https://sceneview.dev/llms.txt
+    - llms.txt (API index): https://sceneview.dev/llms.txt
+    - llms-full.txt (full reference): https://sceneview.dev/llms-full.txt
   - Samples:
     - Samples: samples.md
     - Try the Demo: try.md
