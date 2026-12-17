@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,6 +63,7 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
+import kotlin.math.hypot
 
 /**
  * AR showcase demo — **Surfaces** (#3507, #4307): what `ARSceneView` draws on the surfaces
@@ -296,10 +298,22 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
                                 // One decal in model space follows the anchor, twist and pinch.
                                 val half = bounds.halfExtent
                                 val center = bounds.center
+                                val size = Size(half[0] * 3f, 0f, half[2] * 3f)
+                                val model = parentNode
+                                // The anchor and yaw pivot are rigid. Only the model's uniform
+                                // fit and pinch scale convert the decal's half-diagonal to metres.
+                                var metresPerUnit by remember(model) { mutableFloatStateOf(model.scale.x) }
                                 ContactShadow(
-                                    size = Size(half[0] * 3f, 0f, half[2] * 3f),
+                                    size = size,
                                     position = Position(center[0], center[1] - half[1], center[2]),
-                                )
+                                    apply = { onFrame = { metresPerUnit = model.scale.x } },
+                                ) {
+                                    val decal = parentNode
+                                    this@ARSceneView.GroundContact(
+                                        center = { decal.takeIf { !it.isDestroyed && it.isVisible }?.worldPosition },
+                                        radius = shadowContactRadius(size.x, size.z, metresPerUnit),
+                                    )
+                                }
                             }
                         }
                     }
@@ -328,5 +342,8 @@ private fun Frame.floorHit(event: MotionEvent): HitResult? {
             result.distance <= MAX_PLACE_DISTANCE_METERS
     }
 }
+
+internal fun shadowContactRadius(width: Float, depth: Float, scale: Float): Float =
+    hypot(width, depth) * 0.5f * scale
 
 private const val MAX_PLACE_DISTANCE_METERS = 5.0f

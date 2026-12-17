@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.common.placement
 
 import io.github.sceneview.ar.PlacementPhase
+import io.github.sceneview.demo.demos.shadowContactRadius
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -16,7 +17,8 @@ class FeaturePlacementGroundShadowsTest {
         plane: TestPlane?,
         enabled: Boolean = true,
         phase: PlacementPhase = PlacementPhase.PLACED,
-    ) = selectGroundShadowPlane(enabled, phase, plane, TestPlane::parent, TestPlane::tracking)
+        preview: TestPlane? = null,
+    ) = selectGroundShadowPlane(enabled, phase, plane, preview, TestPlane::parent, TestPlane::tracking)
 
     @Test
     fun `only a standing or moving placement receives a cast shadow when enabled`() {
@@ -29,11 +31,24 @@ class FeaturePlacementGroundShadowsTest {
     }
 
     @Test
-    fun `the supporting plane owns the receiver and a moved placement changes its owner`() {
+    fun `only accepted poses switch support during a drag and cancellation restores the anchor`() {
         val floor = TestPlane()
         val table = TestPlane()
-        assertSame(floor, receiver(floor))
-        assertSame(table, receiver(table, phase = PlacementPhase.ADJUSTING))
+        val drag = GroundShadowDrag<Any, TestPlane>()
+        fun movingReceiver() = receiver(floor, phase = PlacementPhase.ADJUSTING, preview = drag.plane)
+
+        drag.begin(Any())
+        assertSame(floor, movingReceiver())
+        val acceptedPose = Any()
+        drag.move(acceptedPose) { TestPlane(parent = table) }
+        assertSame(table, movingReceiver())
+        drag.move(acceptedPose) { error("A rejected move must keep the previous candidate") }
+        assertSame(table, movingReceiver())
+        assertSame(floor, receiver(floor, preview = drag.plane))
+        drag.end()
+        // A pinch can keep the placement adjusting after cancelling the drag.
+        assertSame(floor, movingReceiver())
+        assertSame(table, receiver(table))
     }
 
     @Test
@@ -71,6 +86,7 @@ class FeaturePlacementGroundShadowsTest {
             "src/main/java/io/github/sceneview/demo/common/placement/FeaturePlacementScene.kt",
         ).readText()
         assertTrue(source.contains("supportingPlane = placement?.planeOrNull"))
+        assertTrue(source.contains("previewPlane = drag.plane"))
         assertTrue(source.contains("shadowPlane?.let { plane -> key(plane) { ShadowReceiverPlane(plane = plane) } }"))
     }
 
@@ -98,6 +114,16 @@ class FeaturePlacementGroundShadowsTest {
         assertTrue(source.contains("planeRenderer = showcase.planesVisible"))
         assertTrue(anchorContent.contains("applyContent = { isShadowCaster = false }"))
         assertEquals(1, Regex("""\bContactShadow\(""").findAll(anchorContent).count())
+        assertEquals(1, Regex("""\bGroundContact\(""").findAll(anchorContent).count())
+        assertTrue(anchorContent.contains("decal.takeIf { !it.isDestroyed && it.isVisible }?.worldPosition"))
+        assertTrue(anchorContent.contains("metresPerUnit = model.scale.x"))
+        assertTrue(anchorContent.contains("shadowContactRadius(size.x, size.z, metresPerUnit)"))
+    }
+
+    @Test
+    fun `the contact disc reaches the decal corners after fitting and pinching`() {
+        assertEquals(0.25f, shadowContactRadius(3f, 4f, 0.1f), 1e-6f)
+        assertEquals(0.5f, shadowContactRadius(3f, 4f, 0.2f), 1e-6f)
     }
 
     @Test
