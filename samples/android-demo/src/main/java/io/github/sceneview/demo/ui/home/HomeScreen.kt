@@ -51,6 +51,7 @@ import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -129,6 +130,7 @@ fun HomeScreen(
     val isScrolling by remember(gridState) { derivedStateOf { gridState.isScrollInProgress } }
     val lifecycleResumed = rememberLifecycleResumed()
     val motionEnabled = LocalMotionEnabled.current
+    val isInspectionMode = LocalInspectionMode.current
     val visibleKeys by remember(gridState) {
         derivedStateOf { gridState.layoutInfo.visibleItemsInfo.mapTo(HashSet()) { it.key } }
     }
@@ -265,6 +267,7 @@ fun HomeScreen(
                                 isVisible = itemKey in visibleKeys,
                                 isScrolling = isScrolling,
                                 isLifecycleResumed = lifecycleResumed,
+                                isInspectionMode = isInspectionMode,
                             ),
                             modifier = Modifier.demoContainerTransform(demo.id, ContainerRole.Card),
                         )
@@ -298,6 +301,7 @@ fun HomeScreen(
                                 isVisible = itemKey in visibleKeys,
                                 isScrolling = isScrolling,
                                 isLifecycleResumed = lifecycleResumed,
+                                isInspectionMode = isInspectionMode,
                             ),
                             modifier = Modifier.demoContainerTransform(demo.id, ContainerRole.Card),
                         )
@@ -332,6 +336,7 @@ fun HomeScreen(
                                 isVisible = itemKey in visibleKeys,
                                 isScrolling = isScrolling,
                                 isLifecycleResumed = lifecycleResumed,
+                                isInspectionMode = isInspectionMode,
                             ),
                         )
                     }

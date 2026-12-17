@@ -1,15 +1,18 @@
 package io.github.sceneview.demo.ui.home
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
@@ -17,12 +20,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -32,22 +37,30 @@ import kotlin.math.sin
  * Every other card stays completely static so the catalogue keeps a calm editorial rhythm
  * and holds 60 fps during scrolling on low-end hardware (Pixel 4a).
  */
-internal enum class DemoCardMotionKind {
-    /** Discreet luminous point travelling along the camera trajectory spline in Canvas. */
-    CameraPathSpline,
+internal enum class DemoCardMotionKind(val periodMillis: Int) {
+    /** Content-independent aerial camera glide and soft atmospheric sheen. */
+    CameraPathGlide(periodMillis = 6_400),
 
     /** Very slow orbital drift via GPU graphicsLayer scale, translation and rotation. */
-    CosmosOrbitalDrift,
+    CosmosOrbitalDrift(periodMillis = 18_000),
 
     /** Subtle wingbeat levitation and soft chronophotographic shimmer sweep in Compose GPU. */
-    AnimationWingbeat,
+    AnimationWingbeat(periodMillis = 3_200),
 }
 
 /** The exact three cards allowed to animate in the catalogue (art direction cap: 3). */
 internal val ANIMATED_CARD_MOTIONS: Map<String, DemoCardMotionKind> = mapOf(
-    "camera-path" to DemoCardMotionKind.CameraPathSpline,
+    "camera-path" to DemoCardMotionKind.CameraPathGlide,
     "cosmos" to DemoCardMotionKind.CosmosOrbitalDrift,
     "animation-physics" to DemoCardMotionKind.AnimationWingbeat,
+)
+
+/** Evaluated GPU layer transform for a single phase sample in `[0, 1]`. */
+internal data class DemoCardTransform(
+    val scale: Float,
+    val translationX: Float,
+    val translationY: Float,
+    val rotationZ: Float,
 )
 
 /**
@@ -55,7 +68,8 @@ internal val ANIMATED_CARD_MOTIONS: Map<String, DemoCardMotionKind> = mapOf(
  * - only the three curated demos animate;
  * - paused automatically while the grid is scrolling;
  * - paused when the card is off-screen or the host lifecycle is not resumed;
- * - disabled when Android system animations are off ([LocalMotionEnabled]) or in QA mode.
+ * - disabled when Android system animations are off ([LocalMotionEnabled]), in inspection/test
+ *   mode ([LocalInspectionMode]), or in QA mode.
  */
 internal fun shouldAnimateDemoCard(
     demoId: String,
@@ -64,12 +78,14 @@ internal fun shouldAnimateDemoCard(
     isScrolling: Boolean,
     isLifecycleResumed: Boolean,
     isQaMode: Boolean = DemoSettings.qaMode,
+    isInspectionMode: Boolean = false,
 ): Boolean = demoId in ANIMATED_CARD_MOTIONS &&
     motionEnabled &&
     isVisible &&
     !isScrolling &&
     isLifecycleResumed &&
-    !isQaMode
+    !isQaMode &&
+    !isInspectionMode
 
 /** Tracks whether the current [LocalLifecycleOwner] is at least [Lifecycle.State.RESUMED]. */
 @Composable
@@ -90,8 +106,12 @@ internal fun rememberLifecycleResumed(): Boolean {
 
 /**
  * Applies the card's 100% Compose GPU motion when [active] is true and [demoId] is one of the
- * three curated animated cards. Reads the clock exclusively during the draw/layer phase so
- * running animations trigger zero recompositions per frame and zero work while paused.
+ * three curated animated cards.
+ *
+ * Uses Compose's [rememberInfiniteTransition] (honouring Compose's test-clock policy so UI tests
+ * go idle cleanly) and only runs while [active] and motion are enabled. The animated phase is read
+ * exclusively inside the draw / layer phase so running animations trigger zero recompositions per
+ * frame and zero frame work while paused or scrolling.
  */
 @Composable
 internal fun Modifier.demoCardMotion(
@@ -99,192 +119,181 @@ internal fun Modifier.demoCardMotion(
     active: Boolean,
 ): Modifier {
     val kind = ANIMATED_CARD_MOTIONS[demoId] ?: return this
-    val motionAllowed = LocalMotionEnabled.current && !DemoSettings.qaMode
-    val runMotion = active && motionAllowed
-    val elapsedSeconds = remember(demoId) { mutableFloatStateOf(0f) }
+    val motionAllowed = LocalMotionEnabled.current &&
+        !LocalInspectionMode.current &&
+        !DemoSettings.qaMode
+    if (!motionAllowed) return this
 
-    LaunchedEffect(runMotion, motionAllowed) {
-        if (!motionAllowed) {
-            elapsedSeconds.floatValue = 0f
-            return@LaunchedEffect
-        }
-        if (!runMotion) return@LaunchedEffect
-        var lastNanos = 0L
-        while (true) {
-            withFrameNanos { frameNanos ->
-                if (lastNanos != 0L) {
-                    val deltaSeconds = ((frameNanos - lastNanos) / 1_000_000_000f)
-                        .coerceIn(0f, MAX_FRAME_DELTA_SECONDS)
-                    elapsedSeconds.floatValue = (elapsedSeconds.floatValue + deltaSeconds) % WRAP_SECONDS
-                }
-                lastNanos = frameNanos
-            }
-        }
+    val phaseState: State<Float>? = if (active) {
+        val transition = rememberInfiniteTransition(label = "demo-card-motion-$demoId")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = kind.periodMillis, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "demo-card-phase-$demoId",
+        )
+    } else {
+        null
     }
 
     return when (kind) {
         DemoCardMotionKind.CosmosOrbitalDrift -> this
             .clipToBounds()
-            .cosmosOrbitalLayer(elapsedSeconds, motionAllowed)
+            .gpuMotionLayer(kind, phaseState)
 
-        DemoCardMotionKind.CameraPathSpline -> this
+        DemoCardMotionKind.CameraPathGlide -> this
             .clipToBounds()
-            .cameraPathSplineOverlay(elapsedSeconds, motionAllowed)
+            .gpuMotionLayer(kind, phaseState)
+            .diagonalShimmerOverlay(
+                phaseState = phaseState,
+                color = CAMERA_PATH_SHIMMER,
+                peakAlpha = 0.09f,
+            )
 
         DemoCardMotionKind.AnimationWingbeat -> this
             .clipToBounds()
-            .animationWingbeatLayer(elapsedSeconds, motionAllowed)
+            .gpuMotionLayer(kind, phaseState)
+            .diagonalShimmerOverlay(
+                phaseState = phaseState,
+                color = WINGBEAT_SHIMMER,
+                peakAlpha = 0.11f,
+            )
     }
 }
 
-private fun Modifier.cosmosOrbitalLayer(
-    elapsedSeconds: MutableFloatState,
-    motionAllowed: Boolean,
+private fun Modifier.gpuMotionLayer(
+    kind: DemoCardMotionKind,
+    phaseState: State<Float>?,
 ): Modifier = graphicsLayer {
-    if (!motionAllowed) return@graphicsLayer
-    val angle = (elapsedSeconds.floatValue / COSMOS_PERIOD_SECONDS) * TWO_PI
-    // Subtle overscan (1.045f) prevents any card edge from showing during micro-drift.
-    val driftScale = 1.045f + 0.008f * sin(angle * 0.5f)
-    scaleX = driftScale
-    scaleY = driftScale
-    translationX = sin(angle) * 3.5f * density
-    translationY = cos(angle * 0.75f) * 2.5f * density
-    rotationZ = sin(angle * 0.5f) * 1.1f
+    if (size.width <= 0f || size.height <= 0f) return@graphicsLayer
+    val phase = phaseState?.value ?: 0f
+    val transform = evaluateDemoCardTransform(
+        kind = kind,
+        phase = phase,
+        widthPx = size.width,
+        heightPx = size.height,
+        density = density,
+    )
+    scaleX = transform.scale
+    scaleY = transform.scale
+    translationX = transform.translationX
+    translationY = transform.translationY
+    rotationZ = transform.rotationZ
 }
 
-private fun Modifier.cameraPathSplineOverlay(
-    elapsedSeconds: MutableFloatState,
-    motionAllowed: Boolean,
+private fun Modifier.diagonalShimmerOverlay(
+    phaseState: State<Float>?,
+    color: Color,
+    peakAlpha: Float,
 ): Modifier = drawWithContent {
     drawContent()
-    if (!motionAllowed || size.width <= 0f || size.height <= 0f) return@drawWithContent
-
-    val rawT = (elapsedSeconds.floatValue % CAMERA_PATH_PERIOD_SECONDS) / CAMERA_PATH_PERIOD_SECONDS
-    val t = smoothstep(rawT)
-
-    // Soft fading comet dots behind the leading spline traveler.
-    val trailSteps = 4
-    for (i in trailSteps downTo 1) {
-        val trailT = (t - i * 0.025f).coerceAtLeast(0f)
-        if (trailT <= 0f) continue
-        val pos = cameraPathRibbonPoint(size.width, size.height, trailT)
-        val fraction = 1f - (i.toFloat() / (trailSteps + 1))
-        drawCircle(
-            color = SPLINE_ACCENT.copy(alpha = 0.30f * fraction),
-            radius = (2.6f + 1.2f * fraction) * density,
-            center = pos,
-        )
-    }
-
-    val head = cameraPathRibbonPoint(size.width, size.height, t)
-    val glowRadius = 11f * density
-    drawCircle(
-        brush = Brush.radialGradient(
+    val progress = phaseState?.value ?: return@drawWithContent
+    if (size.width <= 0f || size.height <= 0f) return@drawWithContent
+    // Fade smoothly in and out across the cycle so loop wrap never snaps.
+    val envelope = sin(progress.coerceIn(0f, 1f) * PI).toFloat()
+    val alpha = peakAlpha * envelope
+    if (alpha <= 0.001f) return@drawWithContent
+    val sweepX = size.width * (-0.3f + progress * 1.6f)
+    val band = size.width * 0.28f
+    drawRect(
+        brush = Brush.linearGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.85f),
-                SPLINE_ACCENT.copy(alpha = 0.45f),
+                Color.Transparent,
+                color.copy(alpha = alpha),
                 Color.Transparent,
             ),
-            center = head,
-            radius = glowRadius,
+            start = Offset(sweepX - band, 0f),
+            end = Offset(sweepX + band, size.height),
         ),
-        radius = glowRadius,
-        center = head,
-    )
-    drawCircle(
-        color = Color.White,
-        radius = 3.2f * density,
-        center = head,
     )
 }
-
-private fun Modifier.animationWingbeatLayer(
-    elapsedSeconds: MutableFloatState,
-    motionAllowed: Boolean,
-): Modifier = this
-    .graphicsLayer {
-        if (!motionAllowed) return@graphicsLayer
-        val cycle = (elapsedSeconds.floatValue / WINGBEAT_PERIOD_SECONDS) * TWO_PI
-        val lift = sin(cycle)
-        val breathScale = 1.035f + 0.014f * lift
-        scaleX = breathScale
-        scaleY = breathScale
-        translationY = -lift * 2.5f * density
-        rotationZ = sin(cycle * 0.5f) * 0.9f
-    }
-    .drawWithContent {
-        drawContent()
-        if (!motionAllowed || size.width <= 0f || size.height <= 0f) return@drawWithContent
-        val progress = (elapsedSeconds.floatValue % WINGBEAT_PERIOD_SECONDS) / WINGBEAT_PERIOD_SECONDS
-        // Subtle warm chronophotographic shimmer gliding diagonally across the frame.
-        val sweepX = size.width * (-0.3f + progress * 1.6f)
-        val band = size.width * 0.28f
-        drawRect(
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    Color.Transparent,
-                    WINGBEAT_SHIMMER.copy(alpha = 0.11f),
-                    Color.Transparent,
-                ),
-                start = Offset(sweepX - band, 0f),
-                end = Offset(sweepX + band, size.height),
-            ),
-        )
-    }
 
 /**
- * Two-segment cubic Bézier tracing the luminous flight ribbon rendered in `preview_camera_path_*`
- * (sweeping from the lower-right foreground around the left arc behind the quadcopter toward the
- * upper-right skyline).
+ * Computes the minimum uniform scale factor that guarantees a rectangle of [width] × [height]
+ * completely covers its un-transformed bounds under any translation up to
+ * ([maxTranslationX], [maxTranslationY]) and any rotation up to [maxRotationDegrees].
  */
-internal fun cameraPathRibbonPoint(width: Float, height: Float, t: Float): Offset {
-    val clamped = t.coerceIn(0f, 1f)
-    return if (clamped < 0.5f) {
-        val u = clamped * 2f
-        cubicBezier(
-            p0 = Offset(width * 0.76f, height * 0.95f),
-            p1 = Offset(width * 0.16f, height * 0.86f),
-            p2 = Offset(width * 0.08f, height * 0.54f),
-            p3 = Offset(width * 0.44f, height * 0.46f),
-            t = u,
-        )
-    } else {
-        val u = (clamped - 0.5f) * 2f
-        cubicBezier(
-            p0 = Offset(width * 0.44f, height * 0.46f),
-            p1 = Offset(width * 0.78f, height * 0.38f),
-            p2 = Offset(width * 0.92f, height * 0.22f),
-            p3 = Offset(width * 0.50f, height * 0.14f),
-            t = u,
-        )
+internal fun minimumCoverScale(
+    width: Float,
+    height: Float,
+    maxTranslationX: Float,
+    maxTranslationY: Float,
+    maxRotationDegrees: Float,
+): Float {
+    if (width <= 0f || height <= 0f) return 1f
+    val halfW = width * 0.5f
+    val halfH = height * 0.5f
+    val radians = abs(maxRotationDegrees) * (PI / 180.0)
+    val c = cos(radians).toFloat()
+    val s = sin(radians).toFloat()
+    val needX = ((halfW + abs(maxTranslationX)) * c + (halfH + abs(maxTranslationY)) * s) / halfW
+    val needY = ((halfW + abs(maxTranslationX)) * s + (halfH + abs(maxTranslationY)) * c) / halfH
+    return maxOf(1f, needX, needY)
+}
+
+/**
+ * Evaluates a C∞ periodic GPU transform for [kind] at normalized [phase] in `[0, 1]`.
+ *
+ * Every curve starts and ends at zero translation/rotation with scale >= [minimumCoverScale] +
+ * [OVERSCAN_EPSILON], so neither a loop wrap nor any card aspect ratio (116 dp Fused row, 2:1
+ * banner, or 5:4 card) can ever expose the card background behind the image.
+ */
+internal fun evaluateDemoCardTransform(
+    kind: DemoCardMotionKind,
+    phase: Float,
+    widthPx: Float,
+    heightPx: Float,
+    density: Float,
+): DemoCardTransform {
+    val angle = (phase.coerceIn(0f, 1f)) * TWO_PI
+    val breath = (1f - cos(angle)) * 0.5f // smooth [0, 1] wave, 0 at phase 0 and 1
+    return when (kind) {
+        DemoCardMotionKind.CosmosOrbitalDrift -> {
+            val maxTx = 2.5f * density
+            val maxTy = 2.0f * density
+            val maxRot = 0.9f
+            val baseScale = minimumCoverScale(widthPx, heightPx, maxTx, maxTy, maxRot) + OVERSCAN_EPSILON
+            DemoCardTransform(
+                scale = baseScale + 0.014f * breath,
+                translationX = sin(angle) * maxTx,
+                translationY = sin(angle * 2f) * maxTy,
+                rotationZ = sin(angle) * maxRot,
+            )
+        }
+
+        DemoCardMotionKind.CameraPathGlide -> {
+            val maxTx = 3.0f * density
+            val maxTy = 1.5f * density
+            val maxRot = 0.75f
+            val baseScale = minimumCoverScale(widthPx, heightPx, maxTx, maxTy, maxRot) + OVERSCAN_EPSILON
+            DemoCardTransform(
+                scale = baseScale + 0.014f * breath,
+                translationX = sin(angle) * maxTx,
+                translationY = sin(angle * 2f) * maxTy,
+                rotationZ = -sin(angle) * maxRot,
+            )
+        }
+
+        DemoCardMotionKind.AnimationWingbeat -> {
+            val maxTx = 0f
+            val maxTy = 2.0f * density
+            val maxRot = 0.7f
+            val baseScale = minimumCoverScale(widthPx, heightPx, maxTx, maxTy, maxRot) + OVERSCAN_EPSILON
+            DemoCardTransform(
+                scale = baseScale + 0.016f * breath,
+                translationX = 0f,
+                translationY = -sin(angle) * maxTy,
+                rotationZ = sin(angle) * maxRot,
+            )
+        }
     }
-}
-
-/** Evaluates a cubic Bézier curve at parameter [t] in `[0, 1]`. */
-internal fun cubicBezier(p0: Offset, p1: Offset, p2: Offset, p3: Offset, t: Float): Offset {
-    val clamped = t.coerceIn(0f, 1f)
-    val u = 1f - clamped
-    val tt = clamped * clamped
-    val uu = u * u
-    val uuu = uu * u
-    val ttt = tt * clamped
-    return Offset(
-        x = uuu * p0.x + 3f * uu * clamped * p1.x + 3f * u * tt * p2.x + ttt * p3.x,
-        y = uuu * p0.y + 3f * uu * clamped * p1.y + 3f * u * tt * p2.y + ttt * p3.y,
-    )
-}
-
-private fun smoothstep(t: Float): Float {
-    val c = t.coerceIn(0f, 1f)
-    return c * c * (3f - 2f * c)
 }
 
 private const val TWO_PI = (2.0 * PI).toFloat()
-private const val COSMOS_PERIOD_SECONDS = 18f
-private const val CAMERA_PATH_PERIOD_SECONDS = 5.5f
-private const val WINGBEAT_PERIOD_SECONDS = 3.2f
-private const val MAX_FRAME_DELTA_SECONDS = 0.1f
-private const val WRAP_SECONDS = 3600f
+private const val OVERSCAN_EPSILON = 0.005f
 
-private val SPLINE_ACCENT = Color(0xFF7D9BFF)
+private val CAMERA_PATH_SHIMMER = Color(0xFF9BB6FF)
 private val WINGBEAT_SHIMMER = Color(0xFFFFD699)
