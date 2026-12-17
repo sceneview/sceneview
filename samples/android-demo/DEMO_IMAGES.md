@@ -117,8 +117,8 @@ The source of truth is `DemoPreviews.previews`. `resourceFor(id, dark)` selects 
 
 | Changed demo(s) | Decision after comparing the old images, implementation and real sources |
 |---|---|
-| Model Viewer; Camera paths; Camera & object controls; Lighting | Recapture both themes with Chronograph Watch, Mavic 3, Canon AT-1 and Chronograph Watch respectively; see the 08/12 markers above. |
-| Model thumbnails; Materials; Animation | Recapture the current viewer grid starting with Chronograph Watch; Materials now uses Shoe/Watch variants and Shiba occlusion. Phoenix/Plant animation subjects are unchanged. |
+| Model Viewer; Camera paths; Camera & object controls; Lighting | Recapture both themes with Gothic Statue, Mavic 3, Canon AT-1 and Chronograph Watch respectively; see the 08/12 markers above. |
+| Model thumbnails; Materials; Animation | Recapture the current viewer grid starting with Gothic Statue; Materials now uses Shoe/Watch variants and Shiba occlusion. Phoenix/Plant animation subjects are unchanged. |
 | AR depth of field | Keep the fan cutout and tinted theme surface. |
 | Select objects | Keep the actual five-shape golden, now scene-only, instead of the old generated many-sphere composition or the cropped panel. |
 | Custom geometry; Lines & curves | Use the actual generator renders with transparent background; the old light/dark pictures were AI relighting/recompositions. |
