@@ -50,9 +50,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
@@ -152,6 +154,7 @@ import io.github.sceneview.demo.ui.home.SamplesFilter
 import io.github.sceneview.demo.ui.home.HomeChromeState
 import io.github.sceneview.demo.ui.home.HomeChromeTheme
 import io.github.sceneview.demo.ui.home.HomeDemoRail
+import io.github.sceneview.demo.ui.home.homeChromeColor
 import io.github.sceneview.demo.ui.home.homeDemoCatalogue
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import androidx.compose.runtime.collectAsState
@@ -417,28 +420,48 @@ internal fun RootScreen(
                             modifier = Modifier.cleanHomeFrameOverlay(resolveQaCleanHomeFrame(DemoSettings.qaCleanHomeFrame)),
                         )
                     }
-                    NavigationBar(modifier = Modifier.testTag("root-tabs")) {
+                    NavigationBar(
+                        modifier = Modifier.testTag("root-tabs"),
+                        containerColor = homeChromeColor { it.surfaceContainer },
+                        contentColor = homeChromeColor { it.onSurface },
+                    ) {
+                        val colors = NavigationBarItemDefaults.colors(
+                            indicatorColor = homeChromeColor { it.secondaryContainer },
+                        )
+                        // Material animates LocalContentColor for selection. Give Home's icons
+                        // and labels the sampled colours directly to avoid a second animation.
+                        val directColors = selectedTab == RootTab.Home || !motionEnabled
                         RootTab.entries.forEach { tab ->
+                            val selected = selectedTab == tab
                             NavigationBarItem(
                                 modifier = Modifier.testTag("root-tab-${tab.name}"),
-                                selected = selectedTab == tab,
+                                selected = selected,
+                                colors = colors,
                                 onClick = { selectedTab = tab },
                                 // The existing unseen rule now points to About's update entry.
                                 icon = {
+                                    val tint = if (directColors) {
+                                        homeChromeColor { if (selected) it.onSecondaryContainer else it.onSurfaceVariant }
+                                    } else LocalContentColor.current
                                     if (tab == RootTab.About && whatsNewSince.hasUnseen) {
                                         BadgedBox(badge = {
                                             Badge(
-                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                containerColor = homeChromeColor { it.primary },
                                                 modifier = Modifier.testTag("about-updates-badge"),
                                             )
                                         }) {
-                                            Icon(tab.icon, contentDescription = null)
+                                            Icon(tab.icon, contentDescription = null, tint = tint)
                                         }
                                     } else {
-                                        Icon(tab.icon, contentDescription = null)
+                                        Icon(tab.icon, contentDescription = null, tint = tint)
                                     }
                                 },
-                                label = { Text(stringResource(tab.labelRes)) },
+                                label = {
+                                    val color = if (directColors) {
+                                        homeChromeColor { if (selected) it.secondary else it.onSurfaceVariant }
+                                    } else LocalContentColor.current
+                                    Text(stringResource(tab.labelRes), color = color)
+                                },
                             )
                         }
                     }

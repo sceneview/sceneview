@@ -17,12 +17,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -37,7 +40,10 @@ import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.StageChrome
+import io.github.sceneview.demo.theme.demoColorScheme
 import io.github.sceneview.demo.ui.GlassSurface
+import io.github.sceneview.demo.ui.LocalGlassGround
 import kotlin.math.ceil
 
 internal fun compactHomeDock(widthDp: Int): Boolean = widthDp < 380
@@ -47,10 +53,17 @@ internal fun homeAnimateCaption(): String = stringResource(
     if (compactHomeDock(LocalConfiguration.current.screenWidthDp)) R.string.home_dock_anim else R.string.viewer_dock_animate,
 )
 
+private val LightDock by lazy { StageChrome.light(demoColorScheme(false)) }
+
+@Composable
+private fun dockColor(role: (StageChrome) -> Color): Color {
+    val fraction = LocalHomeChromeFade.current?.value ?: return role(LocalStageChrome.current)
+    return lerp(role(LightDock), role(StageChrome.Media), fraction)
+}
+
 /** Keep the primary action inline and let the tools use two rows at large font sizes. */
 @Composable
 internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
-    val chrome = LocalStageChrome.current
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 14.dp)) {
         val measurer = rememberTextMeasurer()
         val toolStyle = MaterialTheme.typography.labelSmall
@@ -86,12 +99,7 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
             val share = (usableWidth(count) + count) / (count + 1)
             Triple(text, count, share.toDp())
         }
-        GlassSurface(
-            modifier = Modifier.fillMaxWidth().testTag(DemoScaffoldTestTags.DOCK),
-            shape = RoundedCornerShape(
-                if (columns == singleRow) SceneViewTokens.Radius.full else SceneViewTokens.Radius.lg,
-            ),
-        ) {
+        HomeDockGlass(singleRow = columns == singleRow) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = dockPadding),
                 verticalAlignment = Alignment.CenterVertically,
@@ -106,6 +114,7 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
                         }
                     }
                 }
+                val defaults = ButtonDefaults.buttonColors()
                 Button(
                     onClick = accent.onClick,
                     enabled = accent.enabled,
@@ -113,7 +122,14 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
                         .semantics { contentDescription = accent.label }.testTag(DemoScaffoldTestTags.DOCK_ACCENT),
                     shape = RoundedCornerShape(50),
                     contentPadding = PaddingValues(horizontal = buttonPadding),
-                    colors = ButtonDefaults.buttonColors(containerColor = chrome.accent, contentColor = chrome.onAccent),
+                    colors = defaults.copy(
+                        containerColor = dockColor { it.accent },
+                        contentColor = dockColor { it.onAccent },
+                        disabledContainerColor = homeChromeColor { it.onSurface }
+                            .copy(alpha = defaults.disabledContainerColor.alpha),
+                        disabledContentColor = homeChromeColor { it.onSurfaceVariant }
+                            .copy(alpha = defaults.disabledContentColor.alpha),
+                    ),
                 ) {
                     Icon(accent.icon, contentDescription = null, modifier = Modifier.size(iconSize))
                     Spacer(Modifier.size(gap))
@@ -124,18 +140,32 @@ internal fun HomeViewerDock(items: List<DockItem>, accent: DockItem) {
     }
 }
 
+// Keep the fade reads below BoxWithConstraints so each tick skips measuring the captions.
+@Composable
+private fun HomeDockGlass(singleRow: Boolean, content: @Composable () -> Unit) {
+    GlassSurface(
+        modifier = Modifier.fillMaxWidth().testTag(DemoScaffoldTestTags.DOCK),
+        shape = RoundedCornerShape(if (singleRow) SceneViewTokens.Radius.full else SceneViewTokens.Radius.lg),
+        ground = if (LocalHomeChromeFade.current == null) LocalGlassGround.current else dockColor { it.scrimDock },
+        glass = dockColor { it.glass },
+        onGlass = dockColor { it.onGlass },
+        edgeRing = dockColor { it.edgeRing },
+        edgeHalo = dockColor { it.edgeHalo },
+        content = content,
+    )
+}
+
 @Composable
 private fun HomeDockTool(item: DockItem, modifier: Modifier) {
-    val chrome = LocalStageChrome.current
     val color = when {
-        !item.enabled || item.dimmed -> chrome.onGlass.copy(alpha = 0.38f)
-        item.selected -> chrome.onAccent
-        else -> chrome.onGlass
+        !item.enabled || item.dimmed -> LocalContentColor.current.copy(alpha = 0.38f)
+        item.selected -> dockColor { it.onAccent }
+        else -> LocalContentColor.current
     }
     Column(
         modifier.heightIn(min = 48.dp)
             .clip(RoundedCornerShape(14.dp))
-            .then(if (item.selected && item.enabled) Modifier.background(chrome.accent) else Modifier)
+            .then(if (item.selected && item.enabled) Modifier.background(dockColor { it.accent }) else Modifier)
             .clickable(enabled = item.enabled, role = Role.Button, onClick = item.onClick)
             .semantics(mergeDescendants = true) { contentDescription = item.label },
         horizontalAlignment = Alignment.CenterHorizontally,

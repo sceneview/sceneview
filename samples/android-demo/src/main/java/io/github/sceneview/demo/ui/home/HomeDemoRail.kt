@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.previewPainter
+import io.github.sceneview.demo.theme.demoColorScheme
 import io.github.sceneview.demo.theme.demoDarkTheme
 import kotlin.math.ceil
 
@@ -81,6 +84,20 @@ private fun railCardWidth(demos: List<DemoEntry>, moreLabel: String?, railWidthP
     }
 }
 
+private val LightRail = Color(0xFFF7F5F1).copy(alpha = 0.88f)
+private val DarkRail = Color(0xFF191F2A).copy(alpha = 0.78f)
+
+@Composable
+private fun railBackground(dark: Boolean): Color {
+    val fraction = LocalHomeChromeFade.current?.value ?: return if (dark) DarkRail else LightRail
+    // Include the Scaffold behind the translucent rail so its theme release cannot flash through.
+    return lerp(
+        LightRail.compositeOver(demoColorScheme(false).background),
+        DarkRail.compositeOver(demoColorScheme(true).background),
+        fraction,
+    )
+}
+
 /** A separate root bottom-bar slot: a drag here can never reach the SceneView surface. */
 @Composable
 internal fun HomeDemoRail(
@@ -92,10 +109,10 @@ internal fun HomeDemoRail(
     val dark = MaterialTheme.demoDarkTheme
     Column(
         modifier.fillMaxWidth().heightIn(min = 114.dp)
-            .background(if (dark) Color(0xFF191F2A).copy(alpha = 0.78f) else Color(0xFFF7F5F1).copy(alpha = 0.88f))
+            .background(railBackground(dark))
             .testTag("home-demo-rail"),
     ) {
-        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+        HorizontalDivider(thickness = 1.dp, color = homeChromeColor { it.outlineVariant })
         Row(
             Modifier.fillMaxWidth().heightIn(min = 24.dp).padding(horizontal = RailInset),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -103,7 +120,7 @@ internal fun HomeDemoRail(
         ) {
             Text(
                 pluralStringResource(R.plurals.home_rail_explore, catalogue.totalCount, catalogue.totalCount),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = homeChromeColor { it.onSurfaceVariant },
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -112,7 +129,7 @@ internal fun HomeDemoRail(
             )
             Text(
                 stringResource(R.string.home_rail_browse),
-                color = MaterialTheme.colorScheme.primary,
+                color = homeChromeColor { it.primary },
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -137,14 +154,14 @@ internal fun HomeDemoRail(
                     item(key = "more") {
                         Box(
                             Modifier.size(cardWidth, CardHeight).clip(RoundedCornerShape(14.dp))
-                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .background(homeChromeColor { it.surfaceContainer })
                                 .clickable(role = Role.Button, onClick = onSamples)
                                 .testTag("home-rail-more").padding(CardPadding),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             Text(
                                 moreLabel,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = homeChromeColor { it.primary },
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 2,
@@ -162,7 +179,7 @@ internal fun HomeDemoRail(
 private fun HomeDemoRailCard(demo: DemoEntry, dark: Boolean, cardWidth: Dp, onClick: () -> Unit) {
     Box(
         Modifier.size(cardWidth, CardHeight).clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer)
+            .background(homeChromeColor { it.surfaceContainer })
             .clickable(role = Role.Button, onClick = onClick)
             .testTag("home-rail-${demo.id}"),
     ) {
