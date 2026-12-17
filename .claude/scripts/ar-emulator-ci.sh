@@ -171,7 +171,9 @@ if overlay is not None:
         values = [str(sample[k]) if sample.get(k) is not None else "—" for k in columns + details]
         rows.append(f"| {sample['overlay']} | " + " | ".join(values) + " |")
     if samples:
-        rows.append("| Total | " + " | ".join(str(sum(s[k] for s in samples)) for k in columns) + " | —" * len(details) + " |")
+        totals = [str(sum(s[k] for s in samples)) if all(s.get(k) is not None for s in samples) else "—"
+                  for k in columns]
+        rows.append("| Total | " + " | ".join(totals) + " | —" * len(details) + " |")
     if overlay.get("failure"):
         rows.extend(["", overlay["failure"]])
     overlay_failed = bool(overlay.get("failure")) or len(samples) != 10 or any(

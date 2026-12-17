@@ -140,6 +140,20 @@ class ReplayReportingTest(unittest.TestCase):
                 self.assertIn(f"| 4 | {counts} | 0 | 40 | 120 | 1 | 3 | 1050 | 15 | 40 | 35 | True |", table)
                 self.assertIn(f"| Total | {counts} | 0 | 400 | 1200 | 1 | 30 | 10500 | — | — | — | — |", table)
 
+    def test_previous_overlay_schema_keeps_verdict_and_marks_black_late_total_unavailable(self):
+        for legacy_rows, black_after in [(10, 1), (1, 0)]:
+            with self.subTest(legacy_rows=legacy_rows):
+                demo = self.overlay_demo()
+                rows = demo["overlayPause"]["rows"]
+                rows[0].update(blackLate=2, blackAfter=black_after)
+                for row in rows[-legacy_rows:]:
+                    del row["blackLate"], row["firstFreshMs"]
+                self.merge([self.demo(), demo])
+                code, kind, table = self.verdict(overlay=True)
+                self.assertEqual((1, "fail") if black_after else (0, "pass"), (code, kind))
+                self.assertIn("| 10 | 0 | 0 | — | 40 | 120 |", table)
+                self.assertIn(f"| Total | 0 | {black_after} | — | 400 | 1200 |", table)
+
     def test_healthy_overlay_counts_and_timings_from_run_49792609542(self):
         demo = self.overlay_demo()
         # Shard 3/5, overlay 1. Pause and camera fields are fixture defaults.
