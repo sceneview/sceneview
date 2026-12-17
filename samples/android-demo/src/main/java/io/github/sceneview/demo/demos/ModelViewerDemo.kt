@@ -143,6 +143,7 @@ import io.github.sceneview.demo.ui.viewer.CatalogueShelf
 import io.github.sceneview.demo.ui.viewer.AnimationBar
 import io.github.sceneview.demo.ui.viewer.humanizeAnimationClipName
 import io.github.sceneview.demo.ui.home.LocalHomeChromeState
+import io.github.sceneview.demo.ui.home.LocalHomeShowroomDark
 import io.github.sceneview.demo.ui.home.PublishHomeViewerSheet
 import io.github.sceneview.demo.ui.home.homeAnimateCaption
 import io.github.sceneview.demo.ui.viewer.EnvironmentSheet
@@ -606,11 +607,10 @@ private fun SingleModelSection(
     val materialLoader = rememberMaterialLoader(engine)
     // The viewer owns its view, so the studio showroom can grade it and fog it (ShowroomStage).
     val view = rememberView(engine)
-    val showroomDark = showroomIsDark()
-    val showroomPalette = if (showroomDark) SceneViewTokens.Showroom.Dark else SceneViewTokens.Showroom.Light
+    val requestedDark = LocalHomeShowroomDark.current ?: showroomIsDark()
     val showroom = rememberShowroomStage(engine, view, materialLoader)
     val showroomReflection = rememberShowroomReflection(engine, view)
-    var modelSheetOpen by remember { mutableStateOf(false) }
+    val modelPicker = remember { SingleModelPicker() }
     var environmentSheetOpen by remember { mutableStateOf(false) }
     // Height the open Lighting sheet covers from the bottom edge, as it measures itself (#4053).
     var environmentSheetCover by remember(environmentSheetOpen) { mutableStateOf(0.dp) }
@@ -626,8 +626,8 @@ private fun SingleModelSection(
     // On Fire" (CC0). `studio_warm_2k.hdr` is the grey softbox studio and `studio_2k.hdr` a
     // sunlit living room, so they read "Studio" and "Interior" — the names Material Studio
     // already gives the same two files.
-    val viewerEnvironments = remember(showroomDark) { listOf(
-        ViewerEnvironment(DemoSubjects.modelViewer.environmentPath(showroomDark), R.string.ui_showroom),
+    val viewerEnvironments = remember(requestedDark) { listOf(
+        ViewerEnvironment(DemoSubjects.modelViewer.environmentPath(requestedDark), R.string.ui_showroom),
         ViewerEnvironment("environments/chinese_garden_2k.hdr", R.string.ui_chinese_garden),
         ViewerEnvironment("environments/sky_on_fire_2k.hdr", R.string.demo_materials_env_sunset),
         ViewerEnvironment("environments/studio_warm_2k.hdr", R.string.demo_materials_env_studio),
@@ -924,7 +924,8 @@ private fun SingleModelSection(
     // the Fox's tail in the lens.
     // The ground behind the surface is the showroom's horizon band, the colour the scene's edges
     // meet, so a surface still attaching shows no dark frame.
-    Box(Modifier.fillMaxSize().background(showroomPalette.horizon)) {
+    val ground = if (showroomIsDark()) SceneViewTokens.Showroom.Dark else SceneViewTokens.Showroom.Light
+    Box(Modifier.fillMaxSize().background(ground.horizon)) {
     // Every bundled model — the Damaged Helmet included — is framed at its loaded glTF pose.
     // The helmet's root node already carries the +90° X quaternion that stands it upright under
     // glTF +Y-up/+Z-front, so its world AABB is right as loaded; an extra -90° X here tipped it
@@ -1096,6 +1097,9 @@ private fun SingleModelSection(
     val resolvedLighting = resolveViewerLighting(
         lighting, requestedEnvironment.assetPath, lightingFailed, fallbackEnvironment,
     )
+    val showroomDark = homeState?.studioTheme?.studioDark(requestedDark, lightingReady = resolvedLighting.canCapture)
+        ?: requestedDark
+    val showroomPalette = if (showroomDark) SceneViewTokens.Showroom.Dark else SceneViewTokens.Showroom.Light
     val viewerEnvironment = resolvedLighting.environment
     if (resolvedLighting.firstLoadComplete) firstEnvironmentLoaded = true
 
@@ -1191,7 +1195,7 @@ private fun SingleModelSection(
     // Back closes transient chrome before leaving the demo.
     val panels = ViewerPanels(
         animationBarOpen, animationNames,
-        sheetVisible = modelSheetOpen || environmentSheetOpen || unitSheetSuggestion != null,
+        sheetVisible = modelPicker.open || environmentSheetOpen || unitSheetSuggestion != null,
     )
     if (homeState != null) PublishHomeViewerSheet(panels.sheetVisible)
     // Register before DemoScaffold so its full-screen and settings handlers keep priority.
@@ -1200,7 +1204,7 @@ private fun SingleModelSection(
     val navigateBack = viewerBackAction(
         closePanel = if (panels.handlesBack) ({
             animationBarOpen = false
-            modelSheetOpen = false
+            modelPicker.open = false
             environmentSheetOpen = false
             if (unitSheetSuggestion != null) unitAnswered = true
         }) else null,
@@ -1283,7 +1287,7 @@ private fun SingleModelSection(
         },
         dock = listOf(
             DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {
-                modelSheetOpen = true; logControl("models")
+                modelPicker.open = true; logControl("models")
             }),
             DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {
                 environmentSheetOpen = true; logControl("lighting")
@@ -1715,6 +1719,8 @@ private fun SingleModelSection(
             }
             val stageOnFrame: (Long) -> Unit = remember(
                 onFrame,
+                homeCapture,
+                showroomDark,
                 showroom,
                 showroomReflection,
                 cameraNode,
@@ -1722,7 +1728,7 @@ private fun SingleModelSection(
             ) {
                 { nanos ->
                     onFrame(nanos)
-                    homeCapture?.onFrame()
+                    if (homeCapture?.onFrame(showroomDark) == true) renderInvalidator.requestRender()
                     if (showroom.onFrame(cameraNode.worldPosition)) renderInvalidator.requestRender()
                     // The floor's mirror image follows the eye one frame behind it.
                     if (showroomReflection.onFrame()) renderInvalidator.requestRender()
@@ -1914,7 +1920,7 @@ private fun SingleModelSection(
                     title = stringResource(R.string.viewer_file_failed),
                     message = stringResource(R.string.viewer_file_failed_body),
                     onRetry = { fileAttempt++ },
-                    onChooseModel = { modelSheetOpen = true },
+                    onChooseModel = { modelPicker.open = true },
                 )
             } else if (poster != null) {
                 Image(
@@ -1935,21 +1941,13 @@ private fun SingleModelSection(
             }
         }
     }
-    if (modelSheetOpen) ModelPickerSheet(
-        models = BUNDLED_VIEWER_MODELS,
-        // A streamed or opened model is not one of the cards: outline none rather than the
-        // bundled model it replaced.
+    modelPicker.Sheet(
+        homeState = homeState,
         selectedKey = selectedModel.key.takeIf { streamedFileUrl == null },
-        currentScene = null,
-        scenes = if (homeState != null) emptyList() else ViewerScene.available(),
         snapshotEngine = engine,
-        onSelect = {
+        onModeChange = onModeChange,
+        onSelectModel = {
             HdPackPerfProbe.start(it.key)
-            homeState?.eye = null
-            homeState?.cameraSnapshot = null
-            homeState?.cameraSnapshotModelKey = null
-            homeState?.entranceProgress = null
-            homeState?.fitProgress = null
             if (it.key != selectedModel.key || streamedFileUrl != null || openedFile != null) {
                 roundTripRef.value?.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance)
             }
@@ -1962,10 +1960,6 @@ private fun SingleModelSection(
             val hdId = it.hdAssetId
             if (it.assetPath == null && hdId != null) HdPack.fetchOnWifi(context, hdId)
         },
-        onScene = { modelSheetOpen = false; onModeChange(it.mode()) },
-        onDismiss = { modelSheetOpen = false },
-        catalogueShelves = emptyList(),
-        museumModels = emptyList(),
     )
     if (hdDialogOpen && hdStore != null) {
         HdPackDownloadDialog(
@@ -2025,6 +2019,39 @@ private fun SingleModelSection(
         onDismiss = { environmentSheetOpen = false },
         onCoveredHeightChange = { environmentSheetCover = it },
     )
+    }
+}
+
+/** The single-model section owns one picker across model swaps, including a repeat pick. */
+internal class SingleModelPicker {
+    var open by mutableStateOf(false)
+
+    @Composable
+    fun Sheet(
+        homeState: HomeModelViewerState?,
+        selectedKey: String?,
+        snapshotEngine: com.google.android.filament.Engine?,
+        onModeChange: (ModelViewerMode) -> Unit,
+        onSelectModel: (BundledViewerModel) -> Unit,
+    ) {
+        if (!open) return
+        ModelPickerSheet(
+            models = BUNDLED_VIEWER_MODELS,
+            selectedKey = selectedKey,
+            currentScene = null,
+            scenes = if (homeState != null) emptyList() else ViewerScene.available(),
+            snapshotEngine = snapshotEngine,
+            onSelect = {
+                homeState?.eye = null
+                homeState?.cameraSnapshot = null
+                homeState?.cameraSnapshotModelKey = null
+                homeState?.entranceProgress = null
+                homeState?.fitProgress = null
+                onSelectModel(it)
+            },
+            onScene = { open = false; onModeChange(it.mode()) },
+            onDismiss = { open = false },
+        )
     }
 }
 

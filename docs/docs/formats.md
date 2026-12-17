@@ -118,6 +118,6 @@ unsupported model to GLB for Android or Web before loading it.
 
 ## See also
 
-- [`llms.txt`](https://sceneview.dev/llms.txt) — the 3MF section in the machine-readable API reference
+- [`llms-full.txt`](https://sceneview.dev/llms-full.txt) — the 3MF section in the machine-readable API reference
 - [Nodes Reference](nodes.md) — what to do with a model once it is loaded
 - [Quickstart](quickstart.md) — the shortest path to a rendered model

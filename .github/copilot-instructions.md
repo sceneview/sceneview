@@ -93,6 +93,6 @@ For AI-assisted SceneView development:
 
 - Docs: https://sceneview.dev
 - GitHub: https://github.com/sceneview/sceneview
-- API Reference: https://sceneview.dev/llms.txt
+- API Reference: https://sceneview.dev/llms-full.txt
 - Maven: `io.github.sceneview:sceneview:4.80.0`
 - npm: `sceneview-mcp`, `sceneview-web`
