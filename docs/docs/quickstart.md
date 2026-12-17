@@ -55,20 +55,27 @@ asset. Step 4 creates the engine and loaders explicitly so the screen can share 
 
 ## Requirements
 
-**SceneView 4.80.0** requires the following settings in your app.
+The Gradle example below targets JVM 21. Starting with SceneView 4.80.0, you can
+also target JVM 11. The Android libraries declare `minCompileSdk` 35 and emit
+Kotlin 2.2 metadata, but Filament still sets higher requirements for your app.
 
 | Setting | Value | Why |
 |---|---|---|
-| `compileSdk` | **37** | The published AARs declare `minCompileSdk=37`; `checkDebugAarMetadata` fails below it. |
+| `compileSdk` | **37** | Filament 1.76+ requires 37. |
 | `minSdk` | **24** or higher | The SDK's own `minSdk`. |
-| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.2. |
-| Kotlin | **2.3** or newer | SceneView is compiled with Kotlin 2.4.21; a 2.3 compiler reads its metadata, 2.2 refuses it. |
-| JVM target (Java and Kotlin) | **21** | SceneView and its `kotlin-math` dependency ship Java 21 bytecode with public `inline` functions. Any `Position`/`Float3` arithmetic inlines them, and Kotlin refuses to inline JVM 21 bytecode into a lower target. |
-| JDK | **21** or newer | Needed to compile Java at target 21. JVM unit tests that load SceneView classes also need a JDK 21 runtime. |
+| Android Gradle Plugin | **9.4.1** | Tested by `consumer-floor.yml` with `compileSdk` 37. |
+| Kotlin | **2.3** or newer | Filament requires Kotlin 2.3+. CI uses 2.3.20. |
+| App JVM target (Java and Kotlin) | **11** or **21** | CI builds `rememberNode` and `Position` arithmetic at both targets. |
+| Gradle JDK | **21** | CI runs Gradle on JDK 21 for both app targets. |
+| Filament inline math | **JVM target 21** | These functions contain JVM 21 bytecode. Set both app targets to 21 if you call them. |
 
-**Older toolchain?** On compileSdk 36 with AGP 8.9+, use SceneView **4.34.0** (Kotlin 2.3) or **4.18.0** (Kotlin 2.2), still with JVM target 21; both build the screens on this page, checked in CI by `consumer-floor.yml`. On Kotlin 2.1 or older, move Kotlin first. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned.
+**Older toolchain?** On compileSdk 36 with AGP 8.9.1 and JVM target 21, use
+SceneView **4.34.0** for Kotlin 2.3 or **4.18.0** for Kotlin 2.2.
+On Kotlin 2.1 or older, upgrade Kotlin first. Avoid SceneView 2.x. Its API differs and
+versions through 2.2.1 lack 16 KB page alignment.
 
-In the app module's `build.gradle.kts`:
+In the app module's `build.gradle.kts`, use the settings below. For target 11,
+replace both `VERSION_21` values with `VERSION_11` and `JVM_21` with `JVM_11`.
 
 ```kotlin
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -99,8 +106,7 @@ kotlin {
 2. Choose the **Empty Activity** template (the one that generates a `ComponentActivity` with `setContent`).
 3. Set the minimum SDK to **API 24**.
 4. Finish the wizard and let Gradle sync.
-5. Apply the [Requirements](#requirements) above to the app module: `compileSdk = 37` and JVM
-   target 21.
+5. Set `compileSdk = 37` and match the Java and Kotlin targets as shown in [Requirements](#requirements).
 
 You should have a working Compose app that displays "Hello Android" or similar.
 

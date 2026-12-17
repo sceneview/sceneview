@@ -26,7 +26,7 @@ duplicated here, so nothing here can go stale against it.
 | Every node composable, with signatures and gotchas | [`docs/docs/nodes.md`](docs/docs/nodes.md) — also at <https://sceneview.github.io/docs/nodes/> |
 | **Common mistakes**, with symptom and fix | [`docs/docs/nodes.md` § *Common mistakes*](docs/docs/nodes.md#common-mistakes) |
 | Migrating from Sceneform | [`docs/docs/migration.md`](docs/docs/migration.md) — the full guide. Root `MIGRATION.md` is only a pointer to it |
-| The full API reference, one file | <https://sceneview.github.io/llms.txt> |
+| The full API reference, one file | <https://sceneview.dev/llms-full.txt> |
 
 ### When SceneView is not the right choice
 

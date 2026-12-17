@@ -58,6 +58,17 @@ jobs:
             bom: 2026.09.00
             activity: 1.13.0
             expect: pass
+          # The JVM 11 claim in README.md and quickstart.md, on the published artifacts (#5826).
+          - name: "AGP 9.4.1 · compileSdk 37 · Kotlin 2.3.20 · JVM 11"
+            sv: current  # VERSION_NAME in gradle.properties, read at run time
+            agp: 9.4.1
+            gradle: 9.9.2
+            kotlin: 2.3.20
+            sdk: 37
+            jvm: 11
+            bom: 2026.09.00
+            activity: 1.13.0
+            expect: pass
           - name: "AGP 8.9.1 · compileSdk 36 · Kotlin 2.3.20 · JVM 21"
             sv: 4.34.0
             agp: 8.9.1
@@ -133,7 +144,9 @@ jobs:
             echo "::error::This row was expected to fail and now builds: the floor moved. Update the matrix in README.md and llms.txt, then set expect: pass here."
             exit 1
           fi
-          grep -m3 -E "requires libraries and applications that depend on it to compile against version|requires Android Gradle plugin|incompatible version of Kotlin|source must not be null|Cannot inline bytecode" build.log \
+          # AGP wraps its messages across lines: match on a whitespace-collapsed copy, and require
+          # the exact compileSdk 37 wall rather than the prefix AGP shares with other SDK diagnostics.
+          tr -s '[:space:]' ' ' < build.log | grep -m3 -oE "Dependency '[^']+' requires libraries and applications that depend on it to compile against version 37 or later|requires Android Gradle plugin|incompatible version of Kotlin|source must not be null|Cannot inline bytecode" \
             || { echo "::error::Failed, but not on a toolchain requirement — look at build.log."; exit 1; }
           echo "Fails on the known toolchain wall, as expected."
 

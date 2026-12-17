@@ -150,6 +150,7 @@ import io.github.sceneview.demo.ui.home.HomeScreen
 import io.github.sceneview.demo.ui.home.HomeScene
 import io.github.sceneview.demo.ui.home.SamplesFilter
 import io.github.sceneview.demo.ui.home.HomeChromeState
+import io.github.sceneview.demo.ui.home.HomeChromeTheme
 import io.github.sceneview.demo.ui.home.HomeDemoRail
 import io.github.sceneview.demo.ui.home.homeDemoCatalogue
 import io.github.sceneview.demo.demos.HomeModelViewerState
@@ -381,6 +382,8 @@ internal fun RootScreen(
     }
 
     val bottomChromeVisible = homeChrome.bottomChromeVisible(homeVisible)
+    val liveScene = sceneActive && lifecycleState == Lifecycle.State.RESUMED && !inspectionMode
+    HomeChromeTheme(homeSceneState.studioTheme, liveHome = homeVisible && liveScene) {
     Scaffold(
         contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
         snackbarHost = {
@@ -464,7 +467,7 @@ internal fun RootScreen(
             // its lifecycle at CREATED, pausing rendering without disposing the viewer.
             HomeScene(
                 state = homeSceneState,
-                active = sceneActive && lifecycleState == Lifecycle.State.RESUMED && !inspectionMode,
+                active = liveScene,
                 visible = homeVisible,
                 onSamples = openSamples,
                 chromeState = homeChrome,
@@ -560,6 +563,7 @@ internal fun RootScreen(
             }
             }
         }
+    }
     }
 }
 

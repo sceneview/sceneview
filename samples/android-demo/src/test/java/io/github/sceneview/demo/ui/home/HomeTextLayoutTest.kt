@@ -10,7 +10,10 @@ import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.SemanticsActions
@@ -19,6 +22,7 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.filter
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -123,6 +127,28 @@ class HomeTextLayoutTest {
                         b.top - a.bottom >= 3.dp || a.top - b.bottom >= 3.dp)
             }
         }
+    }
+
+    @Test
+    @Config(qualifiers = "fr-w393dp-h851dp-night-440dpi")
+    fun railWaitsForTheStudioThemeEvenWhenAndroidIsAlreadyDark() {
+        val catalogue = homeDemoCatalogue(listedDemos(ALL_DEMOS, xrDevice = false))
+        var presentedDark by mutableStateOf(false)
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.3f)) {
+                SceneViewDemoTheme(darkTheme = presentedDark) {
+                    HomeDemoRail(catalogue, onDemoClick = {}, onSamples = {})
+                }
+            }
+        }
+        // Sample the empty left inset, away from previews, labels and the divider.
+        fun railLuminance(): Float {
+            val pixels = rule.onNodeWithTag("home-demo-rail").captureToImage().toPixelMap()
+            return pixels[2, pixels.height / 2].luminance()
+        }
+        assertTrue(railLuminance() > 0.5f)
+        rule.runOnIdle { presentedDark = true }
+        assertTrue(railLuminance() < 0.5f)
     }
 
     @Test fun frenchRailLabelsFitInPortrait() = checkRail()
