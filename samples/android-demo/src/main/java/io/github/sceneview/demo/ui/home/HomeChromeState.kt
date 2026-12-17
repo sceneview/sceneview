@@ -79,6 +79,8 @@ internal fun PublishHomeViewerSheet(requested: Boolean) {
 internal class HomeSheetMotion(private val sheet: SheetState) {
     private data class Release(val anchor: SheetValue, val offset: Float)
 
+    // The top edge of the surface, before content insets or scrolling move its children.
+    val offsetPx get() = sheet.requireOffset()
     var size by mutableStateOf(IntSize.Zero)
     var hasShown by mutableStateOf(false)
     private var touchedDuringOpening by mutableStateOf(false)
@@ -97,7 +99,7 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
             railAndTabsPx = railAndTabsPx,
             sheetWidthPx = size.width,
             settledHeightPx = if (partial) minOf(height, window.height * peekFraction) else height,
-            visibleTopPx = if (opening) null else sheet.requireOffset(),
+            visibleTopPx = if (opening) null else offsetPx,
         )
     }
 
@@ -107,13 +109,13 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             if (!hasShown) touchedDuringOpening = true
             release = null
-            val downOffset = sheet.requireOffset()
+            val downOffset = offsetPx
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
             } while (event.changes.any { it.pressed })
             // Material can also drag from beside the clickable handle, outside both
             // observers. A tap must never supply a release for that later drag.
-            val upOffset = sheet.requireOffset()
+            val upOffset = offsetPx
             if (upOffset != downOffset) release = Release(sheet.currentValue, upOffset)
         }
     }
@@ -123,7 +125,7 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
     val returnedToOpen by derivedStateOf {
         val released = release ?: return@derivedStateOf false
         sheet.currentValue != SheetValue.Hidden && !sheet.isAnimationRunning &&
-            (sheet.currentValue != released.anchor || sheet.requireOffset() < released.offset)
+            (sheet.currentValue != released.anchor || offsetPx < released.offset)
     }
 
     fun clearRelease() {
@@ -133,7 +135,7 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
     fun openingDismissed(hiddenOffsetPx: Int): Boolean {
         return !hasShown && release != null && hiddenOffsetPx > 0 &&
             sheet.currentValue == SheetValue.Hidden && sheet.targetValue == SheetValue.Hidden &&
-            !sheet.isAnimationRunning && sheet.requireOffset() >= hiddenOffsetPx
+            !sheet.isAnimationRunning && offsetPx >= hiddenOffsetPx
     }
 
     // Hidden is also the initial value. Once shown, keep the controls visible through
@@ -144,7 +146,7 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
             sheet.targetValue != SheetValue.Hidden -> false
             sheet.currentValue == SheetValue.Hidden -> hasShown
             sheet.isAnimationRunning -> true
-            else -> release?.let { sheet.requireOffset() > it.offset } == true
+            else -> release?.let { offsetPx > it.offset } == true
         }
     }
 }
