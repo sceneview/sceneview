@@ -158,6 +158,15 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-gradle
 
+      - name: Check that the root build explains the JDK requirement on Java 17
+        run: |
+          if JAVA_HOME="${JAVA_HOME_17_X64:?}" ./gradlew --no-daemon help >jdk17.log 2>&1; then
+            echo "::error::The root build unexpectedly accepted JDK 17."
+            exit 1
+          fi
+          grep -F "Building SceneView from source requires JDK 21 or newer. Gradle is running on Java 17." jdk17.log \
+            || { cat jdk17.log; exit 1; }
+
       # The root build signs every publication, mavenLocal included. A throwaway key made in
       # this step, used once and never stored, lets that signing run without any repository
       # secret. It stays in this step's shell on purpose: written to GITHUB_ENV, it would be
