@@ -170,3 +170,19 @@ describe("show_in_space MCP resource delivery", () => {
     }
   });
 });
+
+describe("published Kotlin API surface", () => {
+  it("serves the same snapshot through resources and tools", async () => {
+    const client = await connect({});
+    const uri = "sceneview://api-surface";
+    const { resources } = await client.listResources();
+    expect(resources.find((r) => r.uri === "sceneview://api")?.description).toContain(uri);
+    const { contents } = await client.readResource({ uri });
+    const result = await client.callTool({ name: "get_api_surface", arguments: {} });
+    expect(contents[0].mimeType).toBe("text/x-kotlin");
+    if (!("text" in contents[0])) throw new Error("Missing Kotlin text");
+    expect(contents[0].text).toMatch(/^\/\/ SceneView v\d+\.\d+\.\d+/);
+    expect(result.content).toEqual([{ type: "text", text: contents[0].text }]);
+    await client.close();
+  });
+});

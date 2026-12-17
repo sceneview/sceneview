@@ -1,13 +1,44 @@
 <p align="center"><a href="https://sceneview.dev/"><img src="website-static/assets/brand/sceneview-hero-banner.png" alt="SceneView — Declarative 3D & AR for Jetpack Compose & Web (Apache 2.0)" width="100%"> </a></p>
 
-<p align="center"><a href="https://central.sonatype.com/artifact/io.github.sceneview/sceneview"><img src="https://img.shields.io/maven-central/v/io.github.sceneview/sceneview?label=Android%203D&logo=android&color=34a853" alt="Android 3D"></a> <a href="https://central.sonatype.com/artifact/io.github.sceneview/arsceneview"><img src="https://img.shields.io/maven-central/v/io.github.sceneview/arsceneview?label=Android%20AR&logo=android&color=34a853" alt="Android AR"></a> <a href="https://www.npmjs.com/package/sceneview-web"><img src="https://img.shields.io/npm/v/sceneview-web?label=sceneview-web&logo=javascript&color=f7df1e" alt="sceneview-web"></a> <a href="https://www.npmjs.com/package/sceneview-mcp"><img src="https://img.shields.io/npm/v/sceneview-mcp?label=MCP&logo=npm&color=d97706" alt="MCP Server"></a> <a href="https://github.com/sceneview/sceneview/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/sceneview/sceneview/ci.yml?branch=main&label=CI&logo=github" alt="CI"></a> <a href="https://github.com/sceneview/sceneview/blob/main/LICENSE"><img src="https://img.shields.io/github/license/sceneview/sceneview?color=blue" alt="License"></a> <a href="https://github.com/sceneview/sceneview"><img src="https://img.shields.io/github/stars/sceneview/sceneview?style=flat&color=yellow&logo=github" alt="GitHub Stars"></a></p>
-
 > **Declarative 3D & AR for Jetpack Compose — and the web.**
 
-**Current release: SceneView 4.x** — `implementation("io.github.sceneview:sceneview:4.79.0")`
-(`io.github.sceneview:arsceneview:4.79.0` for AR). This repository was `SceneView/sceneview-android`;
-old links redirect here. It needs compileSdk 37, AGP 9.4+, Kotlin 2.3+ and JVM target 21; on an older
-toolchain, pick the row that matches (every row is built in CI by `consumer-floor.yml`):
+**Current release: SceneView 4.x** — `implementation("io.github.sceneview:sceneview:4.80.0")`
+(`io.github.sceneview:arsceneview:4.80.0` for AR). Put `toy_car.glb` in `app/src/main/assets/models/`.
+Drag to orbit, pinch to zoom and use two fingers to pan.
+
+```kotlin
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun ModelScreen() {
+    SceneView {
+        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
+        }
+    }
+}
+```
+
+Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
+No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
+
+Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
+`Scene`, `ARScene`, `rememberNodes` and `childNodes`.
+[Upgrade from 2.x or 3.x](https://sceneview.dev/docs/upgrading-from-2-3/).
+SceneView 2.2.1 and older ship native libraries without the
+[16 KB page alignment](https://developer.android.com/guide/practices/page-sizes) required by Google Play.
+
+<p align="center"><a href="https://central.sonatype.com/artifact/io.github.sceneview/sceneview"><img src="https://img.shields.io/maven-central/v/io.github.sceneview/sceneview?label=Android%203D&logo=android&color=34a853" alt="Android 3D"></a> <a href="https://central.sonatype.com/artifact/io.github.sceneview/arsceneview"><img src="https://img.shields.io/maven-central/v/io.github.sceneview/arsceneview?label=Android%20AR&logo=android&color=34a853" alt="Android AR"></a> <a href="https://www.npmjs.com/package/sceneview-web"><img src="https://img.shields.io/npm/v/sceneview-web?label=sceneview-web&logo=javascript&color=f7df1e" alt="sceneview-web"></a> <a href="https://www.npmjs.com/package/sceneview-mcp"><img src="https://img.shields.io/npm/v/sceneview-mcp?label=MCP&logo=npm&color=d97706" alt="MCP Server"></a> <a href="https://github.com/sceneview/sceneview/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/sceneview/sceneview/ci.yml?branch=main&label=CI&logo=github" alt="CI"></a> <a href="https://github.com/sceneview/sceneview/blob/main/LICENSE"><img src="https://img.shields.io/github/license/sceneview/sceneview?color=blue" alt="License"></a> <a href="https://github.com/sceneview/sceneview"><img src="https://img.shields.io/github/stars/sceneview/sceneview?style=flat&color=yellow&logo=github" alt="GitHub Stars"></a></p>
+
+This repository was `SceneView/sceneview-android`. Old links redirect here.
+
+**Android build requirements**
+
+The current release needs compileSdk 37, AGP 9.4+, Kotlin 2.3+ and JVM target 21.
+For older projects, choose the row that matches your toolchain. CI checks the supported
+combinations in `consumer-floor.yml`.
 
 | Your project | SceneView |
 |---|---|
@@ -21,27 +52,6 @@ The build errors that mean "pick another row", and their fix:
 - `FileAnalysisException … IllegalArgumentException: source must not be null`, or `Module was compiled with an incompatible version of Kotlin. The binary version of its metadata is 2.4.0`: Kotlin is too old for this release. Move Kotlin to 2.3, or take `4.18.0` on Kotlin 2.2.
 - `Dependency '…' requires libraries and applications that depend on it to compile against version 37 or later of the Android APIs`, or `requires Android Gradle plugin 9.1.0 or higher`: set `compileSdk = 37` with AGP 9.4+, or take `4.34.0`.
 - `Cannot inline bytecode built with JVM target 21 into bytecode that is being built with JVM target 11`: set Java and Kotlin JVM target 21 (every row needs it; `kotlin-math` operators are inline).
-
-Do not fall back to 2.2.1 or older: its Filament is not 16 KB aligned, and Google Play blocks app
-updates that ship it from 1 February 2027. Most code written for
-2.x (`Scene(childNodes = …)`, `ARScene(childNodes = …)`) still compiles, with deprecation warnings: [upgrade to the 4.x form](https://sceneview.dev/docs/upgrading-from-2-3/).
-
-```kotlin
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import io.github.sceneview.SceneView
-import io.github.sceneview.rememberModelInstance
-
-@Composable
-fun ModelScreen() {
-    SceneView(modifier = Modifier.fillMaxSize()) {
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
-        }
-    }
-}
-```
 
 Render glTF/GLB models, physically based materials, ARCore shadows, and depth occlusion straight
 inside Android Compose or the browser without embedding a game engine. SceneView is the maintained
@@ -75,7 +85,7 @@ The apps are built from [the samples](samples/README.md).
 
 ```kotlin
 // app/build.gradle.kts
-implementation("io.github.sceneview:sceneview:4.79.0")
+implementation("io.github.sceneview:sceneview:4.80.0")
 ```
 
 Requires `compileSdk = 37`, `minSdk = 24` or higher, AGP 9.4.0+, Kotlin 2.3+ and JVM target 21
@@ -120,7 +130,7 @@ For loading indicators and failure handling, use `rememberModelLoadState`:
 Replace the 3D dependency with the AR module, which includes it:
 
 ```kotlin
-implementation("io.github.sceneview:arsceneview:4.79.0")
+implementation("io.github.sceneview:arsceneview:4.80.0")
 ```
 
 Add the [camera permission and AR manifest entries](https://sceneview.dev/docs/quickstart/#ar-manifest).
@@ -159,8 +169,8 @@ use `ARSceneView`: [AR quick start](https://sceneview.dev/docs/quickstart/).
 
 ```html
 <canvas id="viewer" style="width: 100%; height: 480px"></canvas>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.79.0/website-static/js/filament/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.79.0/website-static/js/sceneview.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.80.0/website-static/js/filament/filament.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.80.0/website-static/js/sceneview.js"></script>
 <script> SceneView.modelViewer("viewer", "model.glb") </script>
 ```
 
@@ -169,7 +179,7 @@ The web renderer uses a separate Filament version from Android. See the [web gui
 
 ## Coming from SceneView 2.x
 
-Use the 4.x composable API for new code; compatibility shims keep many 2.x calls compiling with warnings.
+Replace the old scene and node APIs with these 4.x composables.
 
 | 2.x | 4.x |
 |---|---|
@@ -186,12 +196,12 @@ Use the 4.x composable API for new code; compatibility shims keep many 2.x calls
 
 | Platform | Status | Install | Demo / capture |
 |---|---|---|---|
-| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.79.0` / `io.github.sceneview:arsceneview:4.79.0` | [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) · <img src="website-static/assets/demos/runs-on-android.jpg" alt="SceneView Android Demo rendering a PBR chronograph watch in Jetpack Compose" height="160"> |
+| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.80.0` / `io.github.sceneview:arsceneview:4.80.0` | [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) · <img src="website-static/assets/demos/runs-on-android.jpg" alt="SceneView Android Demo rendering a PBR chronograph watch in Jetpack Compose" height="160"> |
 | Web | Alpha | `npm install sceneview-web` or [script tags](#web) | [Web demo](https://sceneview.dev/web-demo/) · <img src="website-static/assets/demos/runs-on-web.jpg" alt="SceneView Web Demo rendering Mars Perseverance Rover in Filament.js WebGL2" height="100"> |
-| Compose Multiplatform / desktop (JVM) | Alpha — viewer subset | `io.github.sceneview:sceneview-compose:4.79.0` | [Desktop sample](samples/desktop-demo/) |
+| Compose Multiplatform / desktop (JVM) | Alpha — viewer subset | `io.github.sceneview:sceneview-compose:4.80.0` | [Desktop sample](samples/desktop-demo/) |
 | Android TV | Alpha | Android 3D artifact | [TV sample](samples/android-tv-demo/) |
 | Android XR | Preview — opt-in | AR artifact + XR dependency | [XR setup](https://sceneview.dev/docs/android-xr/) |
-| KMP core (math, collision, geometry, physics) | Shared library | `io.github.sceneview:sceneview-core:4.79.0`; JS: `io.github.sceneview:sceneview-core-js:4.79.0` | [Architecture](https://sceneview.dev/docs/architecture/) |
+| KMP core (math, collision, geometry, physics) | Shared library | `io.github.sceneview:sceneview-core:4.80.0`; JS: `io.github.sceneview:sceneview-core-js:4.80.0` | [Architecture](https://sceneview.dev/docs/architecture/) |
 | SwiftUI, Flutter, React Native | End of life at 4.68.0 | [What this means](DEPRECATION.md) | [Retained documentation](https://sceneview.dev/docs/end-of-life/) |
 
 ## Use with AI
@@ -212,8 +222,8 @@ claude mcp add --transport stdio sceneview -- npx -y sceneview-mcp
 MCP can validate code, look up APIs, search models, analyze a project, generate a 3D model
 (Meshy, Tripo, TRELLIS or parametric), preview it with `view_3d_model`, and show a box of given dimensions in AR at real size with `show_in_space`.
 Code and documentation tools need no key; AI generation uses your provider key. Parametric generation needs no key.
-Without MCP: [complete API reference](https://sceneview.dev/llms.txt) (about 670 kB),
-[compact overview](https://sceneview.dev/llms-full.txt) (about 15 kB); the filenames reverse the usual convention.
+Without MCP, start with the [API index](https://sceneview.dev/llms.txt) (about 15 kB)
+or load the [complete API reference](https://sceneview.dev/llms-full.txt) (about 680 kB).
 
 ## Used in
 

@@ -5,21 +5,41 @@ description: "Set up SceneView in your Android project in 10 minutes. Add a 3D m
 
 # Quickstart
 
-**Time:** ~10 minutes |
-**Goal:** Go from an empty Android Studio project to a 3D model you can orbit with touch gestures.
-
-The scene you will write is one composable:
+In about 10 minutes, you can build a 3D model viewer with **SceneView 4.80.0**.
+Drag to orbit the model, pinch to zoom and use two fingers to pan.
 
 ```kotlin
-SceneView(modifier = Modifier.fillMaxSize()) {
-    // engine and modelLoader come from the SceneView scope
-    rememberModelInstance(modelLoader, "models/toy_car.glb")
-        ?.let { ModelNode(modelInstance = it, scaleToUnits = 1.0f) }
+// app/build.gradle.kts
+dependencies {
+    implementation("io.github.sceneview:sceneview:4.80.0") // 3D
+    // For AR, use this instead. It includes 3D.
+    // implementation("io.github.sceneview:arsceneview:4.80.0")
 }
 ```
 
-SceneView brings its own engine and model loader. Step 4 creates them itself, so one engine can serve the whole screen.
-Check the requirements below, then follow Steps 1 to 5.
+```kotlin
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
+
+@Composable
+fun ModelScreen() {
+    SceneView {
+        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)
+        }
+    }
+}
+```
+
+Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composable.
+No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
+
+Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
+`Scene`, `ARScene`, `rememberNodes` and `childNodes`.
+
+Check the requirements below, then follow Steps 1 to 5. Step 3 supplies the Toy Car
+asset. Step 4 creates the engine and loaders explicitly so the screen can share them.
 
 ![The Khronos Toy Car rendered by SceneView](/assets/home/vp-car.webp){ width="480" height="240" }
 
@@ -35,7 +55,7 @@ Check the requirements below, then follow Steps 1 to 5.
 
 ## Requirements
 
-SceneView {{ sceneview_version }} sets these floors on the app that depends on it.
+**SceneView 4.80.0** requires the following settings in your app.
 
 | Setting | Value | Why |
 |---|---|---|
@@ -92,7 +112,7 @@ Open your **app-level** `build.gradle.kts` and add SceneView:
 
 ```kotlin
 dependencies {
-    implementation("io.github.sceneview:sceneview:{{ sceneview_version }}")
+    implementation("io.github.sceneview:sceneview:4.80.0")
 }
 ```
 

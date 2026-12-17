@@ -11,10 +11,10 @@ import kotlin.math.sqrt
  * Where the Star scene's camera is looking: the whole system, the star up close, or the
  * ringed world it follows along its orbit.
  */
-internal enum class CosmosFocus(val caption: String) {
-    System("Tap the ringed world to fly to it"),
-    Star("A hot blue star and its magnetic loops"),
-    Planet("A ringed world in blue starlight"),
+internal enum class CosmosFocus {
+    System,
+    Star,
+    Planet,
 }
 
 /**

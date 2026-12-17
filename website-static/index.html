@@ -16,8 +16,8 @@
 <link rel="icon" href="/favicon.svg">
 <meta name="author" content="SceneView">
 <meta name="robots" content="index, follow">
-<link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Reference for AI">
-<link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Compact API Overview">
+<link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Index">
+<link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Full API Reference">
 <meta name="ai-ready" content="true">
 <meta name="mcp-server" content="npx -y sceneview-mcp">
 <meta name="llms-txt" content="https://sceneview.dev/llms.txt">
@@ -99,7 +99,7 @@
     { "@type": "Question", "name": "Which 3D formats does SceneView support?",
       "acceptedAnswer": { "@type": "Answer", "text": "glTF and GLB, rendered by Filament on Android, desktop and the web. USDZ remains available through the end-of-life SceneViewSwift {{SCENEVIEW_EOL_VERSION}} package. STL, OBJ, PLY and 3MF files are converted on load." } },
     { "@type": "Question", "name": "Can AI coding assistants use SceneView?",
-      "acceptedAnswer": { "@type": "Answer", "text": "Yes. SceneView publishes an MCP server (sceneview-mcp) and an llms.txt file, so any assistant that supports the Model Context Protocol can read the current API instead of guessing it. The docs give the setup for each client." } },
+      "acceptedAnswer": { "@type": "Answer", "text": "Yes. SceneView publishes an MCP server (sceneview-mcp) and an API index (llms.txt), so any assistant that supports the Model Context Protocol can read the current API instead of guessing it. The docs give the setup for each client." } },
     { "@type": "Question", "name": "What is SceneView's license?",
       "acceptedAnswer": { "@type": "Answer", "text": "Apache 2.0. The sample 3D models keep their own licenses, listed on the credits page." } }
   ]
@@ -160,6 +160,7 @@
 <div class="hero-install-dock" data-hero-install>
 <div class="hero-install-tabs" role="tablist" aria-label="Install target">
 <button type="button" role="tab" id="ht-android" aria-controls="hp-android" aria-selected="true" data-label="Android" data-href="/docs/quickstart/">Android</button>
+<button type="button" role="tab" id="ht-android-ar" aria-controls="hp-android-ar" aria-selected="false" tabindex="-1" data-label="Android AR" data-href="/docs/quickstart/">Android AR</button>
 <button type="button" role="tab" id="ht-web" aria-controls="hp-web" aria-selected="false" tabindex="-1" data-label="Web" data-href="/docs/quickstart-web/">Web</button>
 <button type="button" role="tab" id="ht-desktop" aria-controls="hp-desktop" aria-selected="false" tabindex="-1" data-label="Desktop" data-href="/docs/compose-multiplatform/">Desktop</button>
 <a class="hero-install-qs" href="/docs/quickstart/" data-hero-quickstart><span data-hero-quickstart-label>Android quickstart</span>&nbsp;→</a>
@@ -167,6 +168,10 @@
 <div class="hero-install-panel" role="tabpanel" id="hp-android" aria-labelledby="ht-android">
 <code data-version-text>implementation(<wbr>"io.github.<wbr>sceneview:<wbr>sceneview:<wbr><span>{{SCENEVIEW_VERSION}}")</span></code>
 <button class="hero-copy-btn" type="button" data-copy-text='implementation("io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}")'>Copy</button>
+</div>
+<div class="hero-install-panel" role="tabpanel" id="hp-android-ar" aria-labelledby="ht-android-ar" hidden>
+<code data-version-text>implementation(<wbr>"io.github.<wbr>sceneview:<wbr>arsceneview:<wbr><span>{{SCENEVIEW_VERSION}}")</span></code>
+<button class="hero-copy-btn" type="button" data-copy-text='implementation("io.github.sceneview:arsceneview:{{SCENEVIEW_VERSION}}")'>Copy</button>
 </div>
 <div class="hero-install-panel" role="tabpanel" id="hp-web" aria-labelledby="ht-web" hidden>
 <code data-version-text>&lt;script src="https://cdn.jsdelivr.net/npm/filament@{{FILAMENT_WEB_VERSION}}/filament.js"&gt;&lt;/script&gt; &lt;script src="https://cdn.jsdelivr.net/npm/sceneview-web@{{SCENEVIEW_VERSION}}/sceneview-web.js"&gt;&lt;/script&gt;</code>
@@ -182,8 +187,17 @@
 
 <div class="hero-stage-shell" id="hero-stage-shell" data-stage-mode="circuit">
 <div class="hero-relight-code">
-<div class="hero-relight-code-bar"><span>Jetpack Compose</span><button class="hero-copy-btn" type="button" data-copy-text="val engine = rememberEngine()&#10;val modelLoader = rememberModelLoader(engine)&#10;val environmentLoader = rememberEnvironmentLoader(engine)&#10;&#10;SceneView(&#10;    engine = engine,&#10;    modelLoader = modelLoader,&#10;    environmentLoader = environmentLoader,&#10;    environment = rememberEnvironment(environmentLoader) {&#10;        environmentLoader.createHDREnvironment(&quot;sky_2k.hdr&quot;)&#10;            ?: createEnvironment(environmentLoader)&#10;    },&#10;    mainLightNode = rememberMainLightNode(engine) {&#10;        intensity = 100_000f&#10;    }&#10;) {&#10;    rememberModelInstance(modelLoader, &quot;circuit.glb&quot;)&#10;        ?.let { ModelNode(it, scaleToUnits = 1f) }&#10;}">Copy</button></div>
-<pre tabindex="0"><code><span class="k">val</span> engine = <span class="f">rememberEngine</span>()
+<div class="hero-relight-code-bar"><span>Jetpack Compose · SceneView {{SCENEVIEW_VERSION}}</span><button class="hero-copy-btn" type="button" data-copy-text="import io.github.sceneview.SceneView&#10;import io.github.sceneview.createEnvironment&#10;import io.github.sceneview.rememberEngine&#10;import io.github.sceneview.rememberEnvironment&#10;import io.github.sceneview.rememberEnvironmentLoader&#10;import io.github.sceneview.rememberMainLightNode&#10;import io.github.sceneview.rememberModelInstance&#10;import io.github.sceneview.rememberModelLoader&#10;&#10;val engine = rememberEngine()&#10;val modelLoader = rememberModelLoader(engine)&#10;val environmentLoader = rememberEnvironmentLoader(engine)&#10;&#10;SceneView(&#10;    engine = engine,&#10;    modelLoader = modelLoader,&#10;    environmentLoader = environmentLoader,&#10;    environment = rememberEnvironment(environmentLoader) {&#10;        environmentLoader.createHDREnvironment(&quot;sky_2k.hdr&quot;)&#10;            ?: createEnvironment(environmentLoader)&#10;    },&#10;    mainLightNode = rememberMainLightNode(engine) {&#10;        intensity = 100_000f&#10;    }&#10;) {&#10;    rememberModelInstance(modelLoader, &quot;circuit.glb&quot;)&#10;        ?.let { ModelNode(it, scaleToUnits = 1f) }&#10;}">Copy</button></div>
+<pre tabindex="0"><code><span class="k">import</span> io.github.sceneview.SceneView
+<span class="k">import</span> io.github.sceneview.createEnvironment
+<span class="k">import</span> io.github.sceneview.rememberEngine
+<span class="k">import</span> io.github.sceneview.rememberEnvironment
+<span class="k">import</span> io.github.sceneview.rememberEnvironmentLoader
+<span class="k">import</span> io.github.sceneview.rememberMainLightNode
+<span class="k">import</span> io.github.sceneview.rememberModelInstance
+<span class="k">import</span> io.github.sceneview.rememberModelLoader
+
+<span class="k">val</span> engine = <span class="f">rememberEngine</span>()
 <span class="k">val</span> modelLoader = <span class="f">rememberModelLoader</span>(engine)
 <span class="k">val</span> environmentLoader = <span class="f">rememberEnvironmentLoader</span>(engine)
 
@@ -232,7 +246,13 @@
 <button type="button" data-copy>Copy code</button>
 </div>
 <div role="tabpanel" id="cp-compose" aria-labelledby="ct-compose">
-<pre tabindex="0"><code id="home-scene-code">SceneView(modifier = Modifier.fillMaxSize()) {
+<pre tabindex="0"><code id="home-scene-code">import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberModelInstance
+
+SceneView(modifier = Modifier.fillMaxSize()) {
     // engine and modelLoader come
     // from the SceneView scope
     rememberModelInstance(
@@ -500,11 +520,11 @@
 <div>
 <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>AI-Native SDK Docs</span></div>
 <h2 id="ai-title">MCP server for AI coding assistants</h2>
-<p class="lead">SceneView publishes a dedicated Model Context Protocol server (<code>sceneview-mcp</code>) and an <code>llms.txt</code> spec so Antigravity, Gemini, Claude, Cursor, and Codex can read the current 4.x API instead of guessing old signatures.</p>
+<p class="lead">SceneView publishes a dedicated Model Context Protocol server (<code>sceneview-mcp</code>) and a <a href="/llms-full.txt">full API reference</a> so Antigravity, Gemini, Claude, Cursor, and Codex can read the current 4.x API instead of guessing old signatures.</p>
 <div class="actions">
 <a class="btn btn--secondary" href="/docs/ai-agents/">Setup guide per client</a>
 <a class="btn btn--secondary" href="/ai-3d.html">AI + 3D workflow</a>
-<a class="btn btn--secondary" href="/llms.txt">Read llms.txt</a>
+<a class="btn btn--secondary" href="/llms.txt">Read the API index</a>
 </div>
 </div>
 <div class="card mcp-panel">
@@ -643,7 +663,7 @@
 <details><summary>Is SceneView the successor of Sceneform?</summary><p>Yes. When Google archived Sceneform, the community kept it going as <code>com.gorisse.thomas.sceneform</code>, and SceneView grew out of that line with a Compose-first API on Filament. The <a href="/docs/migration/">migration guide</a> covers the move from Sceneform.</p></details>
 <details><summary>How is SceneView different from Unity or a game engine?</summary><p>SceneView is a UI library, not an engine you embed. A 3D scene is a Compose component or web canvas inside your existing app, with the same state, navigation and build. A game engine fits full games and editor-driven content; SceneView fits product viewers, AR placement and 3D inside an app’s own UI.</p></details>
 <details><summary>Which 3D formats does SceneView support?</summary><p>glTF and GLB, rendered by Filament on Android, desktop and the web. USDZ remains available through the end-of-life SceneViewSwift {{SCENEVIEW_EOL_VERSION}} package. STL, OBJ, PLY and 3MF files are converted on load.</p></details>
-<details><summary>Can AI coding assistants use SceneView?</summary><p>Yes. SceneView publishes an MCP server (<code>sceneview-mcp</code>) and an <code>llms.txt</code> file, so any assistant that supports the Model Context Protocol can read the current API instead of guessing it. The <a href="/docs/ai-agents/">docs</a> give the setup for each client.</p></details>
+<details><summary>Can AI coding assistants use SceneView?</summary><p>Yes. SceneView publishes an MCP server (<code>sceneview-mcp</code>) and an API index (<code>llms.txt</code>), so any assistant that supports the Model Context Protocol can read the current API instead of guessing it. The <a href="/docs/ai-agents/">docs</a> give the setup for each client.</p></details>
 <details><summary>What is SceneView’s license?</summary><p>Apache 2.0. The sample 3D models keep their own licenses, listed on the <a href="/credits.html">credits page</a>.</p></details>
 </div>
 <p><a href="/docs/comparison/">Compare with Unity, Sceneform and raw ARCore&nbsp;→</a></p>

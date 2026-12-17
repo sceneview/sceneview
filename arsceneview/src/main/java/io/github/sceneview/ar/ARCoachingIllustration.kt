@@ -10,7 +10,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp
 import kotlin.math.abs
 
 /*
@@ -144,9 +143,8 @@ private fun DrawScope.drawPlane(
     plane: CoachPlane,
     colors: CoachIllustrationColors,
     alpha: Float,
-    tint: Float = 0f,
 ) {
-    val line = lerp(colors.line, colors.accent, tint)
+    val line = colors.line
     val hair = CoachSpec.HAIRLINE.toPx()
     val path = plane.path()
     drawPath(path, line.copy(alpha = 0.10f * alpha))

@@ -181,6 +181,14 @@ for module in sceneview arsceneview sceneview-core sceneview-compose; do
     fi
 done
 
+# consumer-floor.yml reads the current release from gradle.properties at run time
+# (`sv: current`), so no workflow file carries VERSION_NAME: release-fast pushes the
+# bump with GITHUB_TOKEN, which may not change a workflow. Historical rows stay pinned.
+FLOOR_PROPS="$REPO_ROOT/tools/consumer-floor/gradle.properties"
+if [ -f "$FLOOR_PROPS" ]; then
+    add_check "tools/consumer-floor/gradle.properties (sv)" "$(sed -n 's/^sv=//p' "$FLOOR_PROPS")"
+fi
+
 # ─── 2. npm packages ────────────────────────────────────────────────────
 echo -e "${CYAN}--- npm Packages ---${NC}"
 # NOTE: mcp/package.json is EXCLUDED from this check entirely.
@@ -463,7 +471,20 @@ done
 
 # ─── 5. Docs site (MkDocs) ──────────────────────────────────────────────
 echo -e "${CYAN}--- Docs Site ---${NC}"
-for docfile in docs/docs/index.md docs/docs/quickstart.md docs/docs/llms-full.txt docs/docs/cheatsheet.md docs/docs/platforms.md docs/docs/migration.md docs/docs/android-xr.md docs/prompts/cinematic-hero.md; do
+# GitHub shows raw Markdown, so these two guides pin the release in both
+# Gradle and **SceneView X.Y.Z** labels. Keep the 2.x/3.x "before" examples.
+# migration.md uses the MkDocs token and has ONLY historical literal coordinates.
+ANDROID_GUIDES="docs/docs/quickstart.md docs/docs/upgrading-from-2-3.md"
+for docfile in $ANDROID_GUIDES; do
+    F="$REPO_ROOT/$docfile"
+    [ -f "$F" ] || continue
+    for V in $(grep -oE '(io\.github\.sceneview:(ar)?sceneview:|\*\*SceneView )[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' "$F" \
+        | grep -vE ':[23]\.' | sed -E 's/^.*[: ]//' | sort -u || true); do
+        add_check "$docfile (Android release)" "$V"
+    done
+done
+MAVEN_DOCS="docs/docs/index.md docs/docs/llms-full.txt docs/docs/cheatsheet.md docs/docs/platforms.md docs/docs/android-xr.md docs/prompts/cinematic-hero.md"
+for docfile in $MAVEN_DOCS; do
     F="$REPO_ROOT/$docfile"
     if [ -f "$F" ]; then
         V=$(grep -m1 'io\.github\.sceneview:sceneview:' "$F" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' | head -1 || echo "NOT FOUND")
@@ -975,7 +996,7 @@ fi
 for cdnfile in README.md docs/docs/index.md docs/docs/3d-ar-library.md website-static/index.html website-static/web.html; do
     F="$REPO_ROOT/$cdnfile"
     if [ -f "$F" ]; then
-        V=$(grep -oE 'sceneview(-web)?@v?[0-9]+\.[0-9]+\.[0-9]+' "$F" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || echo "NOT FOUND")
+        V=$(grep -oE 'sceneview(-web)?@v?[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?' "$F" | sed -E 's/^.*@v?//' | head -1 || echo "NOT FOUND")
         if [ "$V" != "NOT FOUND" ]; then
             add_check "$cdnfile (CDN @version)" "$V"
         fi
@@ -1293,6 +1314,10 @@ if [ "$FIX_MODE" = "--fix" ] && [ "$ERRORS" -gt 0 ]; then
         fi
     done
 
+    if [ -f "$FLOOR_PROPS" ]; then
+        _sed_inplace "s/^sv=.*/sv=$SOURCE_VERSION/" "$FLOOR_PROPS"
+    fi
+
     # Fix npm package.json files (skip mcp — it has its own version cycle)
     for pkg in sceneview-web react-native/react-native-sceneview; do
         EXPECTED="$SOURCE_VERSION"
@@ -1495,8 +1520,16 @@ if changed:
         # wildcard-match unintended substrings. The replacement side stays
         # $SOURCE_VERSION (a plain semver, never used as a pattern).
         OLD_V_RE="${OLD_V//./\\.}"
+        for docfile in $ANDROID_GUIDES; do
+            F="$REPO_ROOT/$docfile"
+            if [ -f "$F" ] && grep -Fq "**SceneView $OLD_V**" "$F"; then
+                _sed_inplace "s/\*\*SceneView $OLD_V_RE\*\*/**SceneView $SOURCE_VERSION**/g" "$F"
+                echo -e "  Fixed: $docfile (release label $OLD_V -> $SOURCE_VERSION)"
+            fi
+        done
         # Fix docs that contain Maven artifact version refs
-        for docfile in llms.txt README.md CLAUDE.md docs/docs/index.md docs/docs/quickstart.md docs/docs/llms-full.txt docs/docs/cheatsheet.md docs/docs/platforms.md docs/docs/migration.md docs/docs/android-xr.md docs/prompts/cinematic-hero.md; do
+        for docfile in llms.txt README.md CLAUDE.md $MAVEN_DOCS $ANDROID_GUIDES; do
+            case "$docfile:$OLD_V" in docs/docs/upgrading-from-2-3.md:[23].*) continue ;; esac
             F="$REPO_ROOT/$docfile"
             if [ -f "$F" ] && grep -q "io\.github\.sceneview:.*$OLD_V_RE" "$F" 2>/dev/null; then
                 _sed_inplace "s/io\.github\.sceneview:\([^:]*\):$OLD_V_RE/io.github.sceneview:\1:$SOURCE_VERSION/g" "$F"
@@ -1943,19 +1976,21 @@ if changed:
 
     # llms.txt — prose label + npm package prose + CDN snippet + flutter snippet.
     LLMS="$REPO_ROOT/llms.txt"
+    # Consume the entire prerelease suffix when promoting an RC to stable.
+    LLMS_SEMVER="${SEMVER}\\(-[a-zA-Z0-9.][a-zA-Z0-9.]*\\)\\{0,1\\}"
     if [ -f "$LLMS" ]; then
-        if grep -qE "Maven artifacts \(version [0-9]+\.[0-9]+\.[0-9]+\)" "$LLMS" && \
+        if grep -qE "Maven artifacts \(version [0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?\)" "$LLMS" && \
            ! grep -q "Maven artifacts (version $SOURCE_VERSION)" "$LLMS"; then
-            _sed_inplace "s/Maven artifacts (version $SEMVER)/Maven artifacts (version $SOURCE_VERSION)/" "$LLMS"
+            _sed_inplace "s/Maven artifacts (version $LLMS_SEMVER)/Maven artifacts (version $SOURCE_VERSION)/" "$LLMS"
             echo -e "  Fixed: llms.txt (prose version label -> $SOURCE_VERSION)"
         fi
         if grep -qE "Package: .sceneview-web. v[0-9]+\.[0-9]+\.[0-9]+" "$LLMS" && \
-           ! grep -q "Package: \`sceneview-web\` v$SOURCE_VERSION" "$LLMS"; then
-            _sed_inplace "s/Package: \(.\)sceneview-web\(.\) v$SEMVER/Package: \1sceneview-web\2 v$SOURCE_VERSION/" "$LLMS"
+           ! grep -Fq "Package: \`sceneview-web\` v$SOURCE_VERSION " "$LLMS"; then
+            _sed_inplace "s/Package: \(.\)sceneview-web\(.\) v$LLMS_SEMVER/Package: \1sceneview-web\2 v$SOURCE_VERSION/" "$LLMS"
             echo -e "  Fixed: llms.txt (sceneview-web package prose -> $SOURCE_VERSION)"
         fi
         if grep -q "sceneview-web@" "$LLMS" && ! grep -q "sceneview-web@$SOURCE_VERSION" "$LLMS"; then
-            _sed_inplace "s|sceneview-web@$SEMVER|sceneview-web@$SOURCE_VERSION|g" "$LLMS"
+            _sed_inplace "s|sceneview-web@$LLMS_SEMVER|sceneview-web@$SOURCE_VERSION|g" "$LLMS"
             echo -e "  Fixed: llms.txt (sceneview-web@ CDN snippet -> $SOURCE_VERSION)"
         fi
         # NO `--fix` for llms.txt's `flutter_sceneview: ^X.Y.Z` — same reason

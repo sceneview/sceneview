@@ -90,6 +90,10 @@ guest_memory before
 # attempt): 420 s per demo plus 300 s of launch and pull overhead. A flat 1500 s let a few stalled
 # demos kill ar-replay-qa.sh before it merged and wrote the shard summary.
 SWEEP_TIMEOUT=$(( $(echo "$DEMOS" | tr ',' '\n' | grep -c .) * 420 + 300 ))
+if [[ "${AR_OVERLAY_PAUSE:-0}" == 1 ]]; then
+  SWEEP_TIMEOUT=$((SWEEP_TIMEOUT + 480))
+  cp overlay-fixture/LICENSE "$OUT/AR-Auto-Test-LICENSE"
+fi
 echo "[ar-emulator-ci] sweep timeout: ${SWEEP_TIMEOUT}s"
 set +e
 # 25 s: at about one frame a second the placed model shows 30-45 s after launch (run
@@ -144,6 +148,38 @@ for e in d.get("demos", []):
         good += 1
         if m.get("firstPlaneFrame") is not None and (m.get("trackedAnchors") or 0) >= 1:
             anchored += 1
+overlay = next((e["overlayPause"] for e in d.get("demos", []) if "overlayPause" in e), None)
+overlay_failed = False
+if overlay is not None:
+    samples = overlay["rows"]
+    min_under, min_after = overlay.get("minUnder", 2), overlay.get("minAfter", 4)
+    camera_ms = overlay.get("cameraMs", 6000)
+    rows.extend(["", "### #4493 · AR Image · emulator playback",
+                 f"Black = mean surface luma below {overlay['blackBelow']} (0–1). "
+                 f"Require {min_under} valid samples under each overlay and {min_after} in the first 3 s "
+                 f"after resume. The camera must advance within {camera_ms} ms. Timeouts do not count as copies. "
+                 "First delay and max gap are diagnostic. The gap includes the transition from the last copy "
+                 "under the overlay and the tail of the 3 s window.", "",
+                 "| Overlay | Black under | Black after | Samples under | Samples after | Skipped | Fresh after (3 s) | Pause (ms) | First after (ms) | Max gap (ms) | Camera recovered |",
+                 "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"])
+    columns = ("blackUnder", "blackAfter", "under", "after", "skipped", "freshAfter", "pausedMs")
+    details = ("firstAfterMs", "maxGapMs", "cameraRecovered")
+    for sample in samples:
+        sample.setdefault("skipped", 0)  # Older harness summaries predate skipped copies.
+        values = [str(sample[k]) if sample.get(k) is not None else "—" for k in columns + details]
+        rows.append(f"| {sample['overlay']} | " + " | ".join(values) + " |")
+    if samples:
+        rows.append("| Total | " + " | ".join(str(sum(s[k] for s in samples)) for k in columns) + " | — | — | — |")
+    if overlay.get("failure"):
+        rows.extend(["", overlay["failure"]])
+    overlay_failed = bool(overlay.get("failure")) or len(samples) != 10 or any(
+        s["blackUnder"] or s["blackAfter"] or s["under"] < min_under or s["after"] < min_after
+        # Legacy summaries only have freshAfter and the harness verdict.
+        or ("cameraMs" in overlay and s.get("cameraRecovered") is not True)
+        for s in samples)
+elif os.environ.get("AR_OVERLAY_PAUSE") == "1":
+    rows.extend(["", "**#4493 · overlay measurement missing**"])
+    overlay_failed = True
 text = "\n".join([f"### AR replay on the emulator ({os.environ.get('AR_MATRIX_LABEL', '')})",
                   f"harness rc={rc} · replayed={d.get('replayed')} skipped={d.get('skipped')} "
                   f"failed={d.get('failed')} total={d.get('total')} retried={d.get('flakyRetried', 0)} · **replayed: {good}** "
@@ -166,6 +202,9 @@ if crashed or failed:
 if lost:
     print(f"not measured: harness shards lost {lost} (adb connection severed)")
     kind("infra"); sys.exit(1)
+if overlay_failed:
+    print("red: overlay replay failed or incomplete (#4493)")
+    kind("fail"); sys.exit(1)
 unreplayed = [e.get("key", e.get("id")) for e in d.get("demos", [])
               if e.get("verdict") != "alive" and (e.get("replayedFrames") or 0) < 5]
 if require and unreplayed:

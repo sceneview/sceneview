@@ -27,17 +27,17 @@ import io.github.sceneview.ar.node.ARFogConfig
 import io.github.sceneview.components.RenderableComponent
 import io.github.sceneview.components.RenderableInstance
 import io.github.sceneview.loaders.MaterialLoader
-import io.github.sceneview.managers.safeDestroy
 import io.github.sceneview.material.materialOrNull
 import io.github.sceneview.material.setExternalTexture
 import io.github.sceneview.material.setParameter
 import io.github.sceneview.material.setTexture
 import io.github.sceneview.math.Transform
-import io.github.sceneview.renderableGeneration
 import io.github.sceneview.safeDestroyIndexBuffer
-import io.github.sceneview.safeRecycleEntity
+import io.github.sceneview.safeDestroyRenderable
 import io.github.sceneview.safeDestroyTexture
 import io.github.sceneview.safeDestroyVertexBuffer
+import io.github.sceneview.safeRecycleEntity
+import io.github.sceneview.texture.TextureSamplerExternal
 import io.github.sceneview.utils.OpenGL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -113,37 +113,10 @@ open class ARCameraStream(
      */
     internal var attachedScene: Scene? = null
 
-    /**
-     * Cached [RenderableManager] instance handle for [entity] (#2328 / #2402 MED-1).
-     *
-     * `0` means "not yet looked up". The camera-stream renderable is built once on this entity (the
-     * `RenderableManager.Builder(1)…build(engine, entity)` init block below) and its handle is
-     * stable for the stream's lifetime, so we pay the `getInstance` JNI thunk once instead of on
-     * every
-     * `materialInstance` read / `setPriority` / per-frame [cameraTexture] swap that the
-     * [RenderableComponent] getters funnel through. This is the same lazy-once cache
-     * [io.github.sceneview.node.RenderableNode] applies — [ARCameraStream] is the other production
-     * [RenderableComponent] implementer, and without this override it paid the uncached interface
-     * default. A `0` result (renderable not built yet) is never frozen — it re-looks-up next read.
-     *
-     * Threading: read only from the render/main thread (a Filament JNI requirement), so the single
-     * un-synchronised field is race-free.
-     */
-    private var _renderableInstance: RenderableInstance = 0
-    private var _renderableInstanceGeneration = -1
+    // A native teardown or a direct Filament call can move the quad even without a SceneView
+    // generation change (#5805). Resolve by entity before every component read or write.
     override val renderableInstance: RenderableInstance
-        get() {
-            // RenderableManager compacts its packed array on removal, so destroying any other
-            // renderable (an AR anchor node's model going away, a glTF asset teardown) can
-            // reindex this handle. The generation compare catches it in O(1) — same fix as
-            // RenderableNode (#3123).
-            val currentGeneration = engine.renderableGeneration()
-            if (_renderableInstance == 0 || _renderableInstanceGeneration != currentGeneration) {
-                _renderableInstance = renderableManager.getInstance(entity)
-                _renderableInstanceGeneration = currentGeneration
-            }
-            return _renderableInstance
-        }
+        get() = renderableManager.getInstance(entity)
 
     /**
      * Passing multiple textures allows for a multithreaded rendering pipeline
@@ -161,15 +134,18 @@ open class ARCameraStream(
     }
 
     /**
-     * We apply the multithreaded actual rendering (Frame) texture
+     * The current ARCore frame texture. As ARCore rotates textures, the stream updates the
+     * material bound to primitive 0 through [setMaterialInstanceAt] or [materialInstance].
+     * A material bound directly via [RenderableManager.setMaterialInstanceAt] bypasses the
+     * stream's cached binding and will not receive subsequent camera textures.
      */
     var cameraTexture: Texture = checkNotNull(cameraTextures[cameraTextureIds[0]]) {
             "Camera texture not found for ID ${cameraTextureIds[0]}"
         }
         set(value) {
             if (field != value) {
+                cameraMaterial.setParameter(kCameraTextureParameter, value, cameraSampler)
                 field = value
-                materialInstance.setExternalTexture(kCameraTextureParameter, value)
             }
         }
 
@@ -252,6 +228,11 @@ open class ARCameraStream(
             setExternalTexture(kCameraTextureParameter, cameraTexture)
         }
     }
+
+    // The material itself survives a component move. Reuse it and its sampler for the rotating
+    // textures instead of allocating a Filament wrapper and a sampler on every frame.
+    private var cameraMaterial = standardMaterial.defaultInstance
+    private val cameraSampler = TextureSamplerExternal()
 
     /**
      * ### Depth occlusion material
@@ -396,12 +377,15 @@ open class ARCameraStream(
     }
 
     /**
-     * Every binding path ([setMaterialInstances], the [materialInstance] and [materialInstances]
-     * setters) ends here, so this is where the EIS flag learns which instance to drive (#5091).
+     * Use this method or the stream's [materialInstance], [materialInstances] or
+     * [setMaterialInstances] to keep [cameraTexture] and EIS updates on the bound instance.
      */
     override fun setMaterialInstanceAt(primitiveIndex: Int, materialInstance: MaterialInstance) {
         super.setMaterialInstanceAt(primitiveIndex, materialInstance)
-        if (primitiveIndex == 0) stabilizationFlag.bind(materialInstance)
+        if (primitiveIndex == 0) {
+            cameraMaterial = materialInstance
+            stabilizationFlag.bind(materialInstance)
+        }
     }
 
     /**
@@ -693,9 +677,9 @@ open class ARCameraStream(
                 RenderableManager.PrimitiveType.TRIANGLES,
                 vertexBuffer,
                 indexBuffer)
-            .material(0, standardMaterial.defaultInstance)
+            .material(0, cameraMaterial)
             .build(engine, entity)
-        stabilizationFlag.bind(standardMaterial.defaultInstance)
+        stabilizationFlag.bind(cameraMaterial)
 
         // Hidden until the first ARCore frame (#3373). The external OES textures created above
         // have no image attached until ARCore writes into them, so sampling them is
@@ -719,9 +703,8 @@ open class ARCameraStream(
         private set
 
     /**
-     * `Frame.timestamp` of the camera image last bound to the quad; `0` before the first one.
-     * `ARSceneView` compares it across a stop/start to tell a fresh image from the stale one the
-     * texture still holds.
+     * `Frame.timestamp` of the last camera image prepared for drawing; `0` before the first one.
+     * `ARSceneView` uses it to wait for a fresh image after a pause or surface loss.
      */
     internal var boundFrameTimestamp: Long = 0L
         private set
@@ -741,7 +724,6 @@ open class ARCameraStream(
             textureName = frame.cameraTextureName,
             textures = cameraTextures,
         ) ?: return
-        boundFrameTimestamp = timestamp
 
         // EIS transforms are valid only while EIS is configured. OFF retains main's 2D path.
         coordinateUploads.acquire()?.let { upload ->
@@ -774,9 +756,12 @@ open class ARCameraStream(
         // Both the real camera texture and the real UVs are now bound, so the quad is safe to
         // draw. Reveal it once (#3373).
         if (!hasCameraFrame) {
-            hasCameraFrame = true
             setLayerVisible(true)
+            hasCameraFrame = true
         }
+        // A coordinate update failure can leave a newly bound texture with the previous UVs.
+        // Keep the old timestamp in that case. The post-resume hold has a timeout.
+        boundFrameTimestamp = timestamp
 
         // The depth texture feeds both the depth-occlusion material AND the people-occlusion
         // material (the latter keeps the depth path so static geometry still occludes). Upload
@@ -983,7 +968,7 @@ open class ARCameraStream(
         // removed the entity on a camera-stream swap.
         attachedScene?.let { runCatching { it.remove(entity) } }
         attachedScene = null
-        renderableManager.safeDestroy(entity)
+        engine.safeDestroyRenderable(entity)
         engine.safeDestroyVertexBuffer(vertexBuffer)
         engine.safeDestroyIndexBuffer(indexBuffer)
         materialLoader.destroyMaterial(standardMaterial)

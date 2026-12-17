@@ -15,6 +15,7 @@ import dev.romainguy.kotlin.math.inverse
 import io.github.sceneview.EngineDestroyQueue
 import io.github.sceneview.Entity
 import io.github.sceneview.core.splat.SplatCloud
+import io.github.sceneview.destroyRenderable
 import io.github.sceneview.isValid
 import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Position
@@ -259,6 +260,8 @@ open class SplatNode(
                     // Filament 1.72.1 — RenderableManager only exposes getInstanceCount) —
                     // rebuild the renderable in place on the same entity. The
                     // rebuild resets the layer mask, so re-assert visibility below.
+                    // Invalidate other nodes' cached slots before replacing this batch (#5805).
+                    engine.destroyRenderable(entity)
                     buildBatchRenderable(entity, index, visible)
                     batchBuiltCounts[index] = visible
                 }
