@@ -2,6 +2,7 @@ package io.github.sceneview
 
 import com.google.android.filament.Box
 import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Transform
 import io.github.sceneview.model.AnimationEnvelope
 import org.junit.Assert.assertEquals
@@ -108,7 +109,25 @@ class CameraFitToBoundsTest {
     fun autoCentredRootFramesTheTranslatedModelInPortraitAndLandscape() {
         val root = Transform(position = -model.center)
         // Project the known final geometry independently of the bounds used to aim the camera.
-        assertFramedWith28mmLens(model.transformed(root), expectedWorld = model.copy(center = Position()))
+        val bounds = BoundsAccumulator().apply { add(model, root) }.bounds
+        assertFramedWith28mmLens(bounds, expectedWorld = model.copy(center = Position()))
+    }
+
+    @Test
+    fun rotatedRootDoesNotInflateWideSiblingInEitherOrder() {
+        val small = Aabb(halfExtent = Position(0.25f))
+        val rolled = Transform(position = Position(5f, 0f, 0f), rotation = Rotation(z = 45f))
+        val wide = Aabb(halfExtent = Position(4f, 0.5f, 0.5f))
+        val roots = listOf(small to rolled, wide to Transform(position = Position()))
+        fun measure(order: List<Pair<Aabb, Transform>>) = BoundsAccumulator().apply {
+            for ((box, world) in order) add(box, world)
+        }.bounds
+
+        val bounds = measure(roots)
+        assertEquals(-4f, bounds.min.x, 1e-5f)
+        assertEquals(5f + 0.25f * sqrt(2f), bounds.max.x, 1e-5f)
+        assertEquals(1f, bounds.extents.y, 1e-5f)
+        assertEquals(bounds, measure(roots.reversed()))
     }
 
     private fun assertFramedWith28mmLens(bounds: Aabb, expectedWorld: Aabb) {

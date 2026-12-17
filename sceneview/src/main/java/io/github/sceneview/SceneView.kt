@@ -1083,9 +1083,6 @@ fun SceneView(
             lastViewportRef.set(CameraViewportSeed.packViewport(vp.width, vp.height))
             cameraManipulator?.setViewport(vp.width, vp.height)
             cameraNode.updateProjection()
-            // The first fit may have used a provisional aspect. Resizing leaves the content
-            // diagonal unchanged, so re-arm the fit before requesting the next frame.
-            autoFitState.reset()
             // The viewport just changed: whatever was on screen is the wrong size, and a parked
             // loop would keep it. Both callbacks run on the main thread (UiHelper), so writing
             // snapshot state here is safe and wakes the park through the normal apply path.
