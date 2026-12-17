@@ -153,29 +153,30 @@ overlay_failed = False
 if overlay is not None:
     samples = overlay["rows"]
     min_under, min_after = overlay.get("minUnder", 2), overlay.get("minAfter", 4)
-    camera_ms = overlay.get("cameraMs", 6000)
+    camera_ms = overlay.get("cameraMs", "—")
     rows.extend(["", "### #4493 · AR Image · emulator playback",
                  f"Black = mean surface luma below {overlay['blackBelow']} (0–1). "
                  f"Require {min_under} valid samples under each overlay and {min_after} in the first 3 s "
                  f"after resume. The camera must advance within {camera_ms} ms. Timeouts do not count as copies. "
+                 "Black late counts black copies from 3 s until camera recovery or the deadline, for diagnosis only. "
+                 "First fresh is the delay from resume to the first camera advance observed, even on a timeout. "
                  "First delay and max gap are diagnostic. The gap includes the transition from the last copy "
                  "under the overlay and the tail of the 3 s window.", "",
-                 "| Overlay | Black under | Black after | Samples under | Samples after | Skipped | Fresh after (3 s) | Pause (ms) | First after (ms) | Max gap (ms) | Camera recovered |",
-                 "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"])
-    columns = ("blackUnder", "blackAfter", "under", "after", "skipped", "freshAfter", "pausedMs")
-    details = ("firstAfterMs", "maxGapMs", "cameraRecovered")
+                 "| Overlay | Black under | Black after | Black late | Samples under | Samples after | Skipped | Fresh after (3 s) | Pause (ms) | First after (ms) | Max gap (ms) | First fresh (ms) | Camera recovered |",
+                 "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|"])
+    columns = ("blackUnder", "blackAfter", "blackLate", "under", "after", "skipped", "freshAfter", "pausedMs")
+    details = ("firstAfterMs", "maxGapMs", "firstFreshMs", "cameraRecovered")
     for sample in samples:
         sample.setdefault("skipped", 0)  # Older harness summaries predate skipped copies.
         values = [str(sample[k]) if sample.get(k) is not None else "—" for k in columns + details]
         rows.append(f"| {sample['overlay']} | " + " | ".join(values) + " |")
     if samples:
-        rows.append("| Total | " + " | ".join(str(sum(s[k] for s in samples)) for k in columns) + " | — | — | — |")
+        rows.append("| Total | " + " | ".join(str(sum(s[k] for s in samples)) for k in columns) + " | —" * len(details) + " |")
     if overlay.get("failure"):
         rows.extend(["", overlay["failure"]])
     overlay_failed = bool(overlay.get("failure")) or len(samples) != 10 or any(
         s["blackUnder"] or s["blackAfter"] or s["under"] < min_under or s["after"] < min_after
-        # Legacy summaries only have freshAfter and the harness verdict.
-        or ("cameraMs" in overlay and s.get("cameraRecovered") is not True)
+        or s.get("cameraRecovered") is not True
         for s in samples)
 elif os.environ.get("AR_OVERLAY_PAUSE") == "1":
     rows.extend(["", "**#4493 · overlay measurement missing**"])
