@@ -99,17 +99,48 @@ class HomeSceneCaptureTest {
             assertFalse(capture.hasPresentedFrame)
             listener.onSurfaceTextureUpdated(surface)
             assertTrue(capture.hasPresentedFrame)
-            capture.key = state.posterKey(true)
-            listener.onSurfaceTextureUpdated(surface) // A light frame queued before the switch.
-            assertFalse(requireNotNull(state.lastFrame).key.dark)
-            capture.onFrame(dark = true)
-            assertFalse(state.studioTheme.chromeDark(requestedDark = true, liveHome = true))
-            listener.onSurfaceTextureUpdated(surface)
-            assertTrue(state.studioTheme.chromeDark(requestedDark = true, liveHome = true))
-            assertTrue(requireNotNull(state.lastFrame).key.dark)
             listener.onSurfaceTextureDestroyed(surface)
             assertFalse(capture.hasPresentedFrame)
             assertNotNull(state.lastFrame)
+        } finally {
+            capture.dispose()
+            surface.release()
+        }
+    }
+
+    @Test fun `a queued light buffer after a dark submission cannot switch chrome or consume the poster request`() {
+        val state = HomeModelViewerState()
+        val texture = HomeTexture(ApplicationProvider.getApplicationContext()).apply { layout(0, 0, 64, 96) }
+        val capture = HomeSceneCapture(state, texture).apply {
+            bounds = Rect(0, 0, 64, 96)
+            key = state.posterKey(false)
+        }
+        capture.onFrame(dark = false)
+        val surface = SurfaceTexture(0)
+        try {
+            val listener = requireNotNull(texture.surfaceTextureListener)
+            listener.onSurfaceTextureUpdated(surface)
+            val lightFrame = requireNotNull(state.lastFrame)
+            capture.key = state.posterKey(true)
+            listener.onSurfaceTextureUpdated(surface) // A light frame queued before the switch.
+            assertSame(lightFrame, state.lastFrame)
+            capture.onFrame(dark = true)
+            listener.onSurfaceTextureUpdated(surface) // Still light, despite the dark submission.
+            assertFalse(state.studioTheme.chromeDark(requestedDark = true, liveHome = true))
+            assertSame(lightFrame, state.lastFrame)
+            assertEquals(1, texture.reads)
+
+            // TextureView can skip buffers. A pause before the next update still sees light.
+            repeat(2) { capture.onFrame(dark = true) }
+            assertFalse(capture.capture())
+            assertFalse(state.studioTheme.chromeDark(requestedDark = true, liveHome = true))
+            texture.fill = Color.BLACK
+            listener.onSurfaceTextureUpdated(surface)
+            assertTrue(state.studioTheme.chromeDark(requestedDark = true, liveHome = true))
+            val darkFrame = requireNotNull(state.lastFrame)
+            assertTrue(darkFrame.key.dark)
+            assertEquals(Color.BLACK, darkFrame.bitmap.getPixel(0, 0))
+            assertEquals(2, texture.reads)
         } finally {
             capture.dispose()
             surface.release()
