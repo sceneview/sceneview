@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -23,6 +24,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.theme.LocalMotionEnabled
+import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -34,6 +36,9 @@ import kotlin.math.sin
  * Every other card stays completely static so the catalogue keeps a calm editorial rhythm
  * and holds 60 fps during scrolling on low-end hardware (Pixel 4a).
  */
+/** How often a card re-reads a zero animator scale before resuming its motion. */
+private const val MOTION_SCALE_POLL_MILLIS = 250L
+
 internal enum class DemoCardMotionKind(val periodMillis: Int) {
     /** Content-independent aerial camera glide and soft atmospheric sheen. */
     CameraPathGlide(periodMillis = 6_400),
@@ -128,11 +133,19 @@ internal fun Modifier.demoCardMotion(
         LaunchedEffect(demoId) {
             var last = Long.MIN_VALUE
             while (true) {
+                // Android's live animator duration scale, as Compose animations apply it: 0 means
+                // animations are off, so the card holds its phase and does no frame work.
+                val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+                if (scale <= 0f) {
+                    last = Long.MIN_VALUE
+                    delay(MOTION_SCALE_POLL_MILLIS)
+                    continue
+                }
                 // Infinite-animation frames honour Compose's InfiniteAnimationPolicy, so UI tests
                 // still go idle while a curated card is on screen.
                 withInfiniteAnimationFrameNanos { now ->
                     if (last != Long.MIN_VALUE) {
-                        val delta = (now - last) / 1_000_000f / kind.periodMillis
+                        val delta = (now - last) / 1_000_000f / (kind.periodMillis * scale)
                         phase.floatValue = (phase.floatValue + delta) % 1f
                     }
                     last = now
