@@ -7,7 +7,7 @@
 // so the job captured nothing despite its name.
 //
 // The suite launches the app in a simulator and captures a screenshot of:
-//   1. the launch screen (Explore tab) and every tab in the tab bar, and
+//   1. the launch screen (Showcase tab) and every tab in the tab bar, and
 //   2. a representative subset of WORKING 3D demos, each reached headlessly via
 //      the app's `-demo <id>` launch argument — the same deep-link path the App
 //      Store screenshot pipeline uses (see
@@ -49,6 +49,7 @@ final class SceneViewDemoUITests: XCTestCase {
     /// only ever enters the window under this pin: tests read the chips, never
     /// a named demo (#4272).
     private static let freshnessBuild = ["-demo_freshness_build", "4.52.0"]
+    private static let tabTitles = ["Showcase", "AR View", "About"]
 
     private static func makeApp() -> XCUIApplication {
         let app = XCUIApplication()
@@ -91,27 +92,26 @@ final class SceneViewDemoUITests: XCTestCase {
         // An app screenshot queries the entire accessibility tree, which can
         // time out while the tab's main thread is busy (#5510).
         attach(XCUIScreen.main.screenshot(), "01-launch")
-        // Iterate by index so the pass never depends on a tab's title/label —
-        // the tab set (Explore, AR View, Samples, About) can change without
-        // breaking the smoke. The button's `label` still names the PNG.
-        let count = tabBar.buttons.count
-        for i in 0..<count {
-            let button = tabBar.buttons.element(boundBy: i)
-            guard button.exists else { continue }
-            let name = String(format: "%02d-tab-%@", i + 2, slug(button.label))
-            button.tap()
-            _ = app.wait(for: .runningForeground, timeout: 3)
+        // Avoid repeatedly enumerating the accessibility tree by index while
+        // the 3D stage starts up. Showcase is already selected on launch.
+        for (i, title) in Self.tabTitles.enumerated() {
+            let button = tabBar.buttons[title]
+            guard button.waitForExistence(timeout: 15) else {
+                XCTFail("the \(title) tab is missing")
+                return
+            }
+            if title != "Showcase" { button.tap() }
+            XCTAssertTrue(wait(for: button, "selected == true", timeout: 10),
+                          "the \(title) tab did not become selected")
+            if title == "About" {
+                // The in-app tips must stay reachable under About's identity block.
+                XCTAssertTrue(app.descendants(matching: .any)["about-support"].waitForExistence(timeout: 10),
+                              "the About tab has no Support SceneView card")
+            }
             Thread.sleep(forTimeInterval: 1.5)
+            let name = String(format: "%02d-tab-%@", i + 2, slug(title))
             capture(app, name, screenshot: XCUIScreen.main.screenshot())
         }
-
-        // The support card sits right under About's identity block, as on
-        // Android: its tips are In-App Purchases, kept reachable for good.
-        let about = tabBar.buttons["About"]
-        XCTAssertTrue(about.exists, "the About tab is missing")
-        about.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["about-support"].waitForExistence(timeout: 10),
-                      "the About tab has no Support SceneView card")
     }
 
     /// A representative subset of WORKING 3D demos, each launched headlessly
@@ -182,8 +182,10 @@ final class SceneViewDemoUITests: XCTestCase {
         XCTAssertGreaterThan(surveyMotion, 0.1, "Survey must animate on first open")
 
         for clip in ["Walk", "Run"] {
-            app.buttons[clip].tap()
-            XCTAssertTrue(app.buttons[clip].isSelected)
+            let button = app.buttons[clip]
+            button.tap()
+            XCTAssertTrue(wait(for: button, "selected == true"),
+                          "\(clip) did not become selected")
             Thread.sleep(forTimeInterval: 0.5)
             let first = try stagePixels()
             Thread.sleep(forTimeInterval: 0.3)
@@ -454,7 +456,7 @@ final class SceneViewDemoUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
         capture(app, "featured-01-home")
 
-        let tabs = ["Showcase", "AR View", "About"].map { app.tabBars.buttons[$0] }
+        let tabs = Self.tabTitles.map { app.tabBars.buttons[$0] }
         func assertTabsOnScreen(_ moment: String) {
             for tab in tabs {
                 XCTAssertTrue(tab.exists && tab.isHittable, "a tab is folded away \(moment)")

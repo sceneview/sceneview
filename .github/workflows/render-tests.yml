@@ -7,7 +7,7 @@ on:
   # touches something `:sceneview:connectedDebugAndroidTest` can see, and the
   # `web-render` job when it touches a web path (the `paths:` list below,
   # split per job by the `changes` job). The Simulator runs on PRs that edit
-  # the iOS UI tests themselves (#5510). All three report test failures.
+  # the iOS UI tests or this workflow (#5510). All three report test failures.
   # Before #3216 the library job had no pre-merge run at all, so a
   # PR that added or broke an androidTest merged on a green that never
   # executed it, and the red surfaced on `main` attributed to whichever push
@@ -124,6 +124,9 @@ jobs:
   # broken filter can cost minutes but never skip a suite silently.
   changes:
     name: Detect changed paths
+    permissions:
+      contents: read
+      pull-requests: read
     if: >-
       ${{ github.event_name == 'pull_request' || github.event_name == 'push'
       || github.event_name == 'workflow_dispatch' || inputs.base-sha != '' }}
@@ -169,6 +172,7 @@ jobs:
               - 'samples/ios-demo/**'
               - 'assets/manifest.json'
             ios_ui:
+              - *shared
               - 'samples/ios-demo/SceneViewDemoUITests/**'
             web:
               - *shared
