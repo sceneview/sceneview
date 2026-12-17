@@ -11,7 +11,9 @@ import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -53,11 +55,19 @@ import io.github.sceneview.demo.demos.internal.SurfaceShowcaseState
 import io.github.sceneview.demo.demos.internal.surfaceShowcaseBanner
 import io.github.sceneview.demo.common.rememberCatalogueProduct
 import io.github.sceneview.demo.rememberArPlaybackDataset
+import io.github.sceneview.gesture.NodeEditingListener
+import io.github.sceneview.gesture.NodeScaleEdit
+import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Size
+import io.github.sceneview.model.model
+import io.github.sceneview.model.restPoseBoundingBox
+import io.github.sceneview.node.Node
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
+import kotlin.math.hypot
 
 /**
  * AR showcase demo — **Surfaces** (#3507, #4307): what `ARSceneView` draws on the surfaces
@@ -278,6 +288,7 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
                         },
                     ) {
                         subject.instance?.let {
+                            val bounds = remember(it) { it.model.restPoseBoundingBox }
                             // Drag goes up to the anchor, the twist stops at the pivot, the
                             // pinch stays on the model (#3735).
                             PivotedModelNode(
@@ -285,14 +296,39 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
                                 assetRotation = Rotation(),
                                 scaleToUnits = widthMetres,
                                 groundBase = true,
-                            )
+                                // The surface guides can overlap when they come back during a
+                                // drag. Keep the shadow out of the plane renderer's shadow map.
+                                applyContent = { isShadowCaster = false },
+                            ) {
+                                // One decal in model space follows the anchor, twist and pinch.
+                                val half = bounds.halfExtent
+                                val center = bounds.center
+                                val size = Size(half[0] * 3f, 0f, half[2] * 3f)
+                                val model = parentNode
+                                // The anchor and yaw pivot are rigid. Only the model's uniform
+                                // fit and pinch scale convert the decal's half-diagonal to metres.
+                                var metresPerUnit by remember(model) { mutableFloatStateOf(model.scale.x) }
+                                DisposableEffect(model) {
+                                    val listener = object : NodeEditingListener {
+                                        override fun onScaleEdited(node: Node, edit: NodeScaleEdit) {
+                                            if (edit.applied) metresPerUnit = edit.scale.x
+                                        }
+                                    }
+                                    model.addEditingListener(listener)
+                                    onDispose { model.removeEditingListener(listener) }
+                                }
+                                ContactShadow(
+                                    size = size,
+                                    position = Position(center[0], center[1] - half[1], center[2]),
+                                ) {
+                                    val decal = parentNode
+                                    this@ARSceneView.GroundContact(
+                                        center = { decal.takeIf { !it.isDestroyed && it.isVisible }?.worldPosition },
+                                        radius = shadowContactRadius(size.x, size.z, metresPerUnit),
+                                    )
+                                }
+                            }
                         }
-                    }
-                    if (widthMetres != null) {
-                        GroundContact(
-                            center = { sessionState.anchorNode?.takeUnless { it.isDestroyed }?.worldPosition },
-                            radius = widthMetres / 2f,
-                        )
                     }
                 }
             }
@@ -314,9 +350,13 @@ private fun Frame.floorHit(event: MotionEvent): HitResult? {
         plane is Plane &&
             plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
             plane.trackingState == TrackingState.TRACKING &&
+            plane.subsumedBy == null &&
             plane.isPoseInPolygon(result.hitPose) &&
             result.distance <= MAX_PLACE_DISTANCE_METERS
     }
 }
+
+internal fun shadowContactRadius(width: Float, depth: Float, scale: Float): Float =
+    hypot(width, depth) * 0.5f * scale
 
 private const val MAX_PLACE_DISTANCE_METERS = 5.0f
