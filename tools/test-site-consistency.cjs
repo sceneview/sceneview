@@ -6,6 +6,19 @@ const read = file => fs.readFileSync(file, 'utf8');
 // CI runs this file; the docs sidebar sponsors slot has its own (sponsors.json, partial, script).
 require('./test-sponsors-slot.cjs');
 
+test('AI discovery links distinguish the index from the full API reference', () => {
+  const pages = fs.readdirSync('website-static', {recursive: true})
+    .filter(file => file.endsWith('.html')).map(file => 'website-static/' + file);
+  for (const file of ['docs/overrides/main.html', ...pages]) {
+    const head = read(file).split('</head>')[0];
+    if (file.startsWith('website-static/') && !head.includes('rel="llms')) continue;
+    assert.match(head, /<link rel="llms" href="\/llms\.txt"[^>]*title="[^"]*Index"/i, file);
+    assert.match(head, /<link rel="llms-full" href="\/llms-full\.txt"[^>]*title="[^"]*Full API Reference"/i, file);
+  }
+  assert.ok(read('docs/docs/llms-full.txt').includes('[Full API reference](https://sceneview.dev/llms-full.txt)'));
+  assert.ok(read('llms.txt').includes('[API index](https://sceneview.dev/llms.txt)'));
+});
+
 test('documentation cannot instantiate the GitHub stats widget or copy stale chrome', () => {
   const source = read('docs/overrides/partials/source.html');
   assert.doesNotMatch(source, /data-md-component="source"/);
@@ -401,7 +414,7 @@ test('documentation claims match their evidence', () => {
     for (const pattern of unproven) if (pattern.test(source)) hits.push(`${file}: ${pattern}`);
   }
   assert.deepEqual(hits, []);
-  // The root llms.txt (served as /llms.txt): no promise without a date, no unmeasured figure, no Apple pitch after end of life.
+  // The root llms.txt (served as /llms-full.txt): no promise without a date, no unmeasured figure, no Apple pitch after end of life.
   assert.doesNotMatch(read('llms.txt'), /coming soon|Cold start\*\*: ~|\+3\.2MB|~25MB empty|Bloom ~1ms|adds ~0\.5ms|iOS via SwiftUI|archived Sceneform in 2021|Platform matrix: \*\*iOS\*\* —/i);
   assert.doesNotMatch(read('docs/docs/llms-full.txt'), /\*\*45 demos\*\*|six catalogue sections/);
   // nodes.md covers the most-used composables, not all of them: its title and intro must say so.

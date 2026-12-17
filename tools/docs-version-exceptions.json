@@ -386,24 +386,24 @@
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 29,
-    "version": "9.4.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.2. |"
+    "line": 58,
+    "version": "4.80.0",
+    "reason": "SceneView release that lowered the Android library build requirements.",
+    "context": "The Gradle example below targets JVM 21. Starting with SceneView 4.80.0, you can"
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 29,
-    "version": "9.5.2",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.2. |"
+    "line": 66,
+    "version": "9.4.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Android Gradle Plugin | **9.4.1** | Tested by `consumer-floor.yml` with `compileSdk` 37. |"
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 30,
-    "version": "2.4.21",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Kotlin | **2.3** or newer | SceneView is compiled with Kotlin 2.4.21; a 2.3 compiler reads its metadata, 2.2 refuses it. |"
+    "line": 67,
+    "version": "2.3.20",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Kotlin | **2.3** or newer | Filament requires Kotlin 2.3+. CI uses 2.3.20. |"
   },
   {
     "file": "docs/docs/recipes/android-mobile-jetpack-xr-bridge.md",
@@ -428,10 +428,10 @@
   },
   {
     "file": "docs/docs/sceneform-replacement.md",
-    "line": 29,
-    "version": "4.18.0",
-    "reason": "Pinned SceneView compatibility release for the older AGP 8 / compileSdk 36 toolchain.",
-    "context": "The app module needs `compileSdk = 37`, `minSdk` 24 or higher, Kotlin 2.3 or newer and JVM target 21 (on AGP 8 / compileSdk 36, use 4.18.0)."
+    "line": 30,
+    "version": "4.80.0",
+    "reason": "SceneView release that lowered the Android library build requirements.",
+    "context": "From 4.80.0, JVM 11 also works without those calls."
   },
   {
     "file": "docs/docs/showcase.md",
@@ -1268,17 +1268,17 @@
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 301,
-    "version": "9.4.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| Android Gradle Plugin | 9.4.0 or newer |"
+    "line": 337,
+    "version": "9.4.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Android Gradle Plugin | 9.4.1 (tested in CI) |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 302,
-    "version": "2.4.21",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Kotlin | 2.3 or newer (compiled with 2.4.21) |"
+    "line": 340,
+    "version": "4.80.0",
+    "reason": "SceneView release that lowered the Android library build requirements.",
+    "context": "| JVM target (Java and Kotlin) | 21, or 11 from 4.80.0 if you don't use Filament's inline math |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1772,23 +1772,30 @@
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 49,
+    "line": 72,
+    "version": "8.9.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "**Older toolchain?** On compileSdk 36 with AGP 8.9.1 and JVM target 21, use"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 73,
     "version": "4.34.0",
-    "reason": "Pinned SceneView compatibility release for the compileSdk 36 / AGP 8.9 toolchain, built in CI by consumer-floor.yml.",
-    "context": "**Older toolchain?** On compileSdk 36 with AGP 8.9+, use SceneView **4.34.0** (Kotlin 2.3) or **4.18.0** (Kotlin 2.2), still with JVM target 21; both build the screens on this page, checked in CI by `consumer-floor.yml`. On Kotlin 2.1 or older, move Kotlin first. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned."
+    "reason": "Historical SceneView compatibility version.",
+    "context": "SceneView **4.34.0** for Kotlin 2.3 or **4.18.0** for Kotlin 2.2."
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 49,
+    "line": 73,
     "version": "4.18.0",
-    "reason": "Pinned SceneView compatibility release for the compileSdk 36 / AGP 8.9 toolchain, built in CI by consumer-floor.yml.",
-    "context": "**Older toolchain?** On compileSdk 36 with AGP 8.9+, use SceneView **4.34.0** (Kotlin 2.3) or **4.18.0** (Kotlin 2.2), still with JVM target 21; both build the screens on this page, checked in CI by `consumer-floor.yml`. On Kotlin 2.1 or older, move Kotlin first. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned."
+    "reason": "Historical SceneView compatibility version.",
+    "context": "SceneView **4.34.0** for Kotlin 2.3 or **4.18.0** for Kotlin 2.2."
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 49,
+    "line": 75,
     "version": "2.2.1",
-    "reason": "Historical release named as the last one that is not 16 KB aligned (Filament 1.52).",
-    "context": "**Older toolchain?** On compileSdk 36 with AGP 8.9+, use SceneView **4.34.0** (Kotlin 2.3) or **4.18.0** (Kotlin 2.2), still with JVM target 21; both build the screens on this page, checked in CI by `consumer-floor.yml`. On Kotlin 2.1 or older, move Kotlin first. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned."
+    "reason": "Historical SceneView compatibility version.",
+    "context": "versions through 2.2.1 lack 16 KB page alignment."
   }
 ]
