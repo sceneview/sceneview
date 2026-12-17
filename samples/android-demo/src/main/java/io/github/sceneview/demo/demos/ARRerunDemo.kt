@@ -179,6 +179,7 @@ import io.github.sceneview.demo.demos.internal.RerunSessionStore
 import io.github.sceneview.demo.demos.internal.RerunSetupStep
 import io.github.sceneview.demo.demos.internal.RerunShareCopy
 import io.github.sceneview.demo.demos.internal.RerunStatusUx
+import io.github.sceneview.demo.demos.internal.RerunStoredSession
 import io.github.sceneview.demo.demos.internal.RerunSyntheticBedroom
 import io.github.sceneview.demo.demos.internal.RerunSyntheticCupboard
 import io.github.sceneview.demo.demos.internal.RescanRefusal
@@ -243,6 +244,7 @@ import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import io.github.sceneview.demo.ui.GlassIconButton
 import io.github.sceneview.demo.ui.GlassPill
@@ -251,6 +253,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -316,7 +319,6 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
 
     // A tap before the bundled room is read opens its replay as soon as it is ready.
     var exampleRead by remember { mutableStateOf(false) }
-    var exampleAsked by remember { mutableStateOf(false) }
     // The room feeds the example replay and the staged QA capture states.
     var sample by remember { mutableStateOf<RerunReplayMedia?>(null) }
     LaunchedEffect(Unit) {
@@ -337,7 +339,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     }
     // What the landing says about the last file opened: why it did not open, or that it is opening.
     var notice by remember { mutableStateOf<String?>(null) }
-    var openingFile by remember { mutableStateOf(false) }
+    val opens = remember { RerunLandingOpens(scope) { screen } }
 
     // What the replay shows: the sample, or one of your scans — the same view either way.
     var showingScan by remember { mutableStateOf(qaState in PLAN_QA_STATES) }
@@ -361,7 +363,6 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     var exporting by remember {
         mutableStateOf(qaReplay == RerunReplayQaState.ReplayExport || qaState == QA_STATE_MODEL_EXPORT)
     }
-    var opening by remember { mutableStateOf<Job?>(null) }
     // Bumped on every open, so reopening the same replay frames and plays it afresh.
     var openCount by remember { mutableIntStateOf(0) }
     val media = if (showingScan) scanMedia else sample
@@ -473,8 +474,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
         if (opened == null) dollhouseFailed = true else dollhouseMedia = opened
     }
     val openDollhouse = { id: String?, title: String, media: RerunReplayMedia? ->
-        opening?.cancel()
-        opening = null
+        opens.cancel()
         dollhouseRequest = id
         dollhouseTitle = title
         dollhouseMedia = media
@@ -487,8 +487,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     }
 
     fun clearScanResult() {
-        opening?.cancel()
-        opening = null
+        opens.cancel()
         (modelSource as? RerunModelSource.Live)?.release()
         modelSource = null
         liveModels.forget()
@@ -562,9 +561,9 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
         resultModel = null
         screen = RerunScreen.Replay
     }
-    LaunchedEffect(exampleRead, exampleAsked) {
-        if (exampleRead && exampleAsked) {
-            exampleAsked = false
+    LaunchedEffect(exampleRead, opens.exampleAsked) {
+        if (exampleRead && opens.exampleAsked) {
+            opens.exampleAsked = false
             if (screen == RerunScreen.Landing) openSample()
         }
     }
@@ -590,24 +589,20 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
         screen = if (hasResult) RerunScreen.Model else RerunScreen.Replay
     }
     val openStored = { id: String, title: String, kind: ScanScope ->
-        scanKind = kind
-        // The capture's picture and figures belong to the scan just finished, not to this one
-        // (Codex's review of u26: scan A's picture under scan B's title).
-        scanMeasure = null
-        scanStill = null
-        scanMedia = null
-        scanTitle = title
-        scanPack = null
-        scanId = id
-        showingScan = true
-        resultModel = null
-        mode = RerunMode.Scene
-        opening?.cancel()
-        opening = scope.launch {
+        opens.openStored(readModel = { withContext(Dispatchers.IO) { store.model(id) } }) { keptModel ->
+            // Reset the previous capture's picture and figures only after the model lookup.
+            scanKind = kind
+            scanMeasure = null
+            scanStill = null
+            scanMedia = null
+            scanTitle = title
+            scanPack = null
+            scanId = id
+            showingScan = true
+            mode = RerunMode.Scene
             // A scan with its model opens on it at once; the recording is read meanwhile. Without
             // one — or with one that no longer reads — the replay's cover says "Opening your scan…"
             // while its files are read, then the model is built again from them.
-            val keptModel = withContext(Dispatchers.IO) { store.model(id) }
             val kept = keptModel != null
             resultModel = keptModel
             modelSource = null
@@ -615,6 +610,8 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
             screen = if (kept) RerunScreen.Model else RerunScreen.Replay
             val capture = withContext(Dispatchers.IO) { store.capture(id) }
             val opened = capture?.let { runCatching { loadRerunSession(it) }.getOrNull() }
+            // runCatching also catches cancellation when the user has left the replay.
+            ensureActive()
             when {
                 capture != null && opened != null -> {
                     if (screen == RerunScreen.Model && kept) {
@@ -652,14 +649,13 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     // A file opened here ("Open file") or handed over by another app: kept as a session, then
     // replayed — or, when it is not one this app reads, the landing says why.
     val importFile = { uri: Uri, done: () -> Unit ->
-        notice = null
-        openingFile = true
-        scope.launch {
-            val result = try { importSession(context, store, uri) } finally { done() }
-            openingFile = false
-            sessionsVersion++
-            result
-                .onSuccess { openStored(it.id, it.title, it.scope) }
+        if (screen == RerunScreen.Landing) notice = null
+        opens.importFile(
+            read = { importSession(context, store, uri) },
+            done = done,
+            refresh = { sessionsVersion++ },
+        ) { result ->
+            result.onSuccess { openStored(it.id, it.title, it.scope) }
                 .onFailure { failure ->
                     notice = (failure as? RerunImportFailure)?.let { scanCopy.importFailure(it, it.message.orEmpty()) }
                         ?: scanCopy.OPEN_FAILED
@@ -741,7 +737,8 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
     LaunchedEffect(inbox) {
         val delivery = inbox ?: return@LaunchedEffect
         if (!RerunInbox.claim(delivery, activity)) return@LaunchedEffect
-        toLanding()
+        // A shared file can reach this activity after the user has started a capture.
+        if (screen != RerunScreen.Live && screen != RerunScreen.Choose) toLanding()
         importFile(delivery.uri) { RerunInbox.read(delivery) }
     }
 
@@ -751,19 +748,25 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
             state = RerunLandingState(
                 sessions = sessions,
                 notice = notice,
-                openingFile = openingFile || exampleAsked,
+                openingFile = opens.openingFile,
+                openingExample = opens.exampleAsked,
                 savingScan = RerunScanBuilds.saving > 0,
             ),
             actions = RerunLandingActions(
                 onRecord = {
+                    opens.cancel()
                     notice = null
                     screen = RerunScreen.Choose
                 },
                 onWatchSample = {
+                    opens.cancel()
                     notice = null
-                    if (exampleRead) openSample() else exampleAsked = true
+                    if (exampleRead) openSample() else opens.exampleAsked = true
                 },
-                onOpenFile = { pickFile.launch(arrayOf("*/*")) },
+                onOpenFile = {
+                    opens.cancel()
+                    pickFile.launch(arrayOf("*/*"))
+                },
                 onOpen = {
                     notice = null
                     openStored(it.id, it.info.title, it.info.scope)
@@ -1018,6 +1021,56 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
  * capture, what is scanned (#4647); after a whole home, its summary and each room's plan.
  */
 internal enum class RerunScreen { Landing, Choose, Live, Replay, Dollhouse, Model, Plan, Home, HomePlan }
+
+/** Only the latest request from the current visit to the landing may open a scan. Main thread. */
+internal class RerunLandingOpens(
+    private val scope: CoroutineScope,
+    private val screen: () -> RerunScreen,
+) {
+    private var pending by mutableStateOf<Any?>(null)
+    private var stored: Job? = null
+    val openingFile get() = pending != null
+    var exampleAsked by mutableStateOf(false)
+
+    /** Let file IO finish so the scan is kept, but give up its right to navigate. */
+    fun cancel() {
+        pending = null
+        exampleAsked = false
+        stored?.cancel()
+        stored = null
+    }
+
+    fun importFile(
+        read: suspend () -> Result<RerunStoredSession>,
+        done: () -> Unit,
+        refresh: () -> Unit,
+        show: (Result<RerunStoredSession>) -> Unit,
+    ): Job {
+        val request = Any()
+        if (screen() == RerunScreen.Landing) {
+            cancel()
+            pending = request
+        }
+        return scope.launch {
+            val result = try { read() } finally { done() }
+            refresh()
+            if (pending !== request) return@launch
+            pending = null
+            if (screen() == RerunScreen.Landing) show(result)
+        }
+    }
+
+    fun openStored(
+        readModel: suspend () -> RerunScanModel?,
+        show: suspend CoroutineScope.(RerunScanModel?) -> Unit,
+    ): Job {
+        cancel()
+        return scope.launch {
+            val model = readModel()
+            if (screen() == RerunScreen.Landing) show(model)
+        }.also { stored = it }
+    }
+}
 
 /** The retained garden asset maps ground and has no walls for a floor plan. */
 internal val EXAMPLE_SCOPE = ScanScope.Area
