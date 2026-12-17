@@ -1,7 +1,6 @@
 package io.github.sceneview.demo.common.placement
 
 import android.os.SystemClock
-import android.view.MotionEvent
 import androidx.compose.runtime.*
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.Modifier
@@ -10,6 +9,7 @@ import androidx.compose.ui.unit.IntSize
 import com.google.android.filament.Engine
 import com.google.ar.core.*
 import io.github.sceneview.ar.*
+import io.github.sceneview.ar.arcore.distanceTo
 import io.github.sceneview.ar.camera.ARCameraStream
 import io.github.sceneview.ar.node.AnchorNode
 import io.github.sceneview.ar.rememberHostLifecycle
@@ -20,6 +20,7 @@ import io.github.sceneview.demo.demos.internal.onFailure
 import io.github.sceneview.node.Node
 import io.github.sceneview.rememberOnGestureListener
 import java.io.File
+import kotlin.math.abs
 
 /** App adapter for feature sessions that need configuration hooks unavailable on AutoPlacementScene.
  * The SDK still owns candidate validation, state transitions and manipulation; no tap places content.
@@ -55,7 +56,7 @@ internal fun FeaturePlacementScene(
     val sessionState = remember(state) { FeaturePlacementSessionState<AutoPlacementResult, Plane>() }
     var placement by sessionState::placement
     var shadowPlane by sessionState::shadowPlane
-    val drag = remember(placement) { GroundShadowDrag<Pose, Plane>() }
+    val drag = remember(placement) { GroundShadowDrag() }
     val ready by rememberUpdatedState(assetReady)
     LaunchedEffect(state, assetReady) {
         if (assetReady) state.requestPlacement() else state.withdrawRequest()
@@ -102,13 +103,9 @@ internal fun FeaturePlacementScene(
             },
             onDoubleTap = { _, node -> if (node != null) state.toggleBaseScale() },
             onMoveBegin = { _, _, node ->
-                if (groundShadows) drag.begin(node.dragAnchor(placement)?.pose)
-            },
-            onMove = { _, event, node ->
-                if (groundShadows && state.isAdjusting) {
-                    node.dragAnchor(placement)?.let { anchor ->
-                        drag.move(anchor.pose) { anchor.frame?.dragPlane(event) }
-                    }
+                if (groundShadows) {
+                    val anchor = node.placementAnchor(placement)
+                    drag.begin { anchor?.takeIf { !it.isDestroyed && !it.updateAnchorPose }?.pose }
                 }
             },
             onMoveEnd = { _, _, _ -> drag.end() },
@@ -134,9 +131,7 @@ internal fun FeaturePlacementScene(
                 groundShadows = groundShadows,
                 phase = state.phase,
                 supportingPlane = placement?.planeOrNull,
-                previewPlane = drag.plane,
-                subsumedBy = { it.subsumedBy },
-                isTracking = { it.trackingState == TrackingState.TRACKING },
+                previewPlane = drag.previewPlane { session.getAllTrackables(Plane::class.java) },
             )
             if (effect == FrameEffect.PLACE) placement?.let(onPlaced)
         },
@@ -150,56 +145,62 @@ internal fun FeaturePlacementScene(
     }
 }
 
-private fun Node?.dragAnchor(placement: AutoPlacementResult?): AnchorNode? =
+private fun Node?.placementAnchor(placement: AutoPlacementResult?): AnchorNode? =
     generateSequence(this) { it.parent }.filterIsInstance<AnchorNode>().firstOrNull()
-        ?.takeIf { !it.isDestroyed && !it.updateAnchorPose && it.anchor === placement?.anchor }
+        ?.takeIf { it.anchor === placement?.anchor }
 
-// AutomaticAnchorNode keeps pending private. Repeat its horizontal hit choice on the same
-// frame at the finger only after the SDK accepted the offset and visibility of the target.
-private fun Frame.dragPlane(event: MotionEvent): Plane? =
-    hitTest(event).firstNotNullOfOrNull { hit ->
-        val plane = hit.trackable as? Plane ?: return@firstNotNullOfOrNull null
-        plane.takeIf {
-            it.subsumedBy == null && UsableSurfacePolicy.accept(
-                it.type == Plane.Type.HORIZONTAL_UPWARD_FACING,
-                it.trackingState == TrackingState.TRACKING,
-                it.isPoseInPolygon(hit.hitPose), hit.distance,
-            )
+// AutomaticAnchorNode accepts only targets inside the support polygon. A table and the
+// floor can both contain the projected point, so use the plane nearest the accepted pose.
+private fun Collection<Plane>.supportAt(pose: Pose): Plane? =
+    asSequence()
+        .filter {
+            it.trackingState == TrackingState.TRACKING && it.subsumedBy == null &&
+                it.type == Plane.Type.HORIZONTAL_UPWARD_FACING && it.isPoseInPolygon(pose)
         }
-    }
+        .minByOrNull { abs(it.centerPose.distanceTo(pose)) }
 
-/** Gesture listeners run after the node. Rejected hits leave its last accepted pose unchanged. */
-internal class GroundShadowDrag<P : Any, T : Any> {
-    private var lastPose: P? = null
-    var plane: T? = null
-        private set
+/**
+ * Both touch and inertia write the accepted pose to the anchor node. Only touch dispatches
+ * scene move events, so sample the node until the SDK delivers the deferred move end.
+ */
+internal class GroundShadowDrag {
+    private var readPose: (() -> Pose?)? = null
+    private var lastPose: Pose? = null
+    private var plane: Plane? = null
 
-    fun begin(pose: P?) {
-        lastPose = pose
+    fun begin(readPose: () -> Pose?) {
+        this.readPose = readPose
+        lastPose = readPose()
         plane = null
     }
 
-    fun move(pose: P, hitPlane: () -> T?) {
-        if (lastPose == null || lastPose === pose) return
-        lastPose = pose
-        plane = hitPlane()
+    fun previewPlane(planes: () -> Collection<Plane>): Plane? {
+        val pose = readPose?.invoke() ?: return null
+        // A rejected move leaves the pose unchanged. Avoid another plane query in that case.
+        if (pose !== lastPose) {
+            lastPose = pose
+            plane = planes().supportAt(pose)
+        }
+        return plane
     }
 
-    fun end() = begin(null)
+    fun end() {
+        readPose = null
+        lastPose = null
+        plane = null
+    }
 }
 
 /** Follow ARCore's subsumption chain so only the current supporting plane catches a shadow. */
-internal fun <T : Any> selectGroundShadowPlane(
+internal fun selectGroundShadowPlane(
     groundShadows: Boolean,
     phase: PlacementPhase,
-    supportingPlane: T?,
-    previewPlane: T?,
-    subsumedBy: (T) -> T?,
-    isTracking: (T) -> Boolean,
-): T? {
+    supportingPlane: Plane?,
+    previewPlane: Plane?,
+): Plane? {
     if (!groundShadows || (phase != PlacementPhase.PLACED && phase != PlacementPhase.ADJUSTING)) {
         return null
     }
     val plane = previewPlane?.takeIf { phase == PlacementPhase.ADJUSTING } ?: supportingPlane ?: return null
-    return generateSequence(plane, subsumedBy).last().takeIf(isTracking)
+    return generateSequence(plane) { it.subsumedBy }.last().takeIf { it.trackingState == TrackingState.TRACKING }
 }

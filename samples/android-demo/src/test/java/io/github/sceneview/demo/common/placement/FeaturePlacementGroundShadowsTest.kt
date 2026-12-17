@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.common.placement
 
+import com.google.ar.core.Plane
+import com.google.ar.core.Pose
+import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.PlacementPhase
 import io.github.sceneview.demo.demos.shadowContactRadius
 import org.junit.Assert.assertEquals
@@ -11,14 +14,24 @@ import org.junit.Test
 import java.io.File
 
 class FeaturePlacementGroundShadowsTest {
-    private class TestPlane(val tracking: Boolean = true, val parent: TestPlane? = null)
+    private class TestPlane(
+        private val tracking: Boolean = true,
+        private val parent: TestPlane? = null,
+        private val height: Float = 0f,
+    ) : Plane() {
+        override fun getTrackingState() = if (tracking) TrackingState.TRACKING else TrackingState.PAUSED
+        override fun getSubsumedBy() = parent
+        override fun getType() = Type.HORIZONTAL_UPWARD_FACING
+        override fun getCenterPose(): Pose = Pose.makeTranslation(0f, height, 0f)
+        override fun isPoseInPolygon(pose: Pose) = true
+    }
 
     private fun receiver(
         plane: TestPlane?,
         enabled: Boolean = true,
         phase: PlacementPhase = PlacementPhase.PLACED,
-        preview: TestPlane? = null,
-    ) = selectGroundShadowPlane(enabled, phase, plane, preview, TestPlane::parent, TestPlane::tracking)
+        preview: Plane? = null,
+    ) = selectGroundShadowPlane(enabled, phase, plane, preview)
 
     @Test
     fun `only a standing or moving placement receives a cast shadow when enabled`() {
@@ -34,20 +47,42 @@ class FeaturePlacementGroundShadowsTest {
     fun `only accepted poses switch support during a drag and cancellation restores the anchor`() {
         val floor = TestPlane()
         val table = TestPlane()
-        val drag = GroundShadowDrag<Any, TestPlane>()
-        fun movingReceiver() = receiver(floor, phase = PlacementPhase.ADJUSTING, preview = drag.plane)
+        val drag = GroundShadowDrag()
+        var pose = Pose.IDENTITY
+        fun movingReceiver() = receiver(
+            floor, phase = PlacementPhase.ADJUSTING,
+            preview = drag.previewPlane { error("No new pose to resolve") },
+        )
 
-        drag.begin(Any())
+        drag.begin { pose }
         assertSame(floor, movingReceiver())
-        val acceptedPose = Any()
-        drag.move(acceptedPose) { TestPlane(parent = table) }
+        pose = Pose.makeTranslation(1f, 0f, 0f)
+        val preview = drag.previewPlane { listOf(table) }
         assertSame(table, movingReceiver())
-        drag.move(acceptedPose) { error("A rejected move must keep the previous candidate") }
-        assertSame(table, movingReceiver())
-        assertSame(floor, receiver(floor, preview = drag.plane))
+        assertSame(floor, receiver(floor, preview = preview))
         drag.end()
         // A pinch can keep the placement adjusting after cancelling the drag.
         assertSame(floor, movingReceiver())
+    }
+
+    @Test
+    fun `a new anchor pose during inertia switches support without a scene move event`() {
+        val floor = TestPlane()
+        val table = TestPlane(height = 0.8f)
+        var anchorPose = Pose.IDENTITY
+        val drag = GroundShadowDrag()
+        fun frame() = receiver(
+            floor, phase = PlacementPhase.ADJUSTING,
+            preview = drag.previewPlane { listOf(floor, table) },
+        )
+
+        drag.begin { anchorPose }
+        anchorPose = Pose.makeTranslation(1f, 0f, 0f)
+        assertSame(floor, frame())
+        // After release only the SDK moves the anchor, until its deferred move end.
+        anchorPose = Pose.makeTranslation(2f, 0.8f, 0f)
+        assertSame(table, frame())
+        drag.end()
         assertSame(table, receiver(table))
     }
 
@@ -86,7 +121,8 @@ class FeaturePlacementGroundShadowsTest {
             "src/main/java/io/github/sceneview/demo/common/placement/FeaturePlacementScene.kt",
         ).readText()
         assertTrue(source.contains("supportingPlane = placement?.planeOrNull"))
-        assertTrue(source.contains("previewPlane = drag.plane"))
+        assertTrue(source.substringAfter("onSessionUpdated = { session, frame ->")
+            .contains("previewPlane = drag.previewPlane"))
         assertTrue(source.contains("shadowPlane?.let { plane -> key(plane) { ShadowReceiverPlane(plane = plane) } }"))
     }
 
@@ -116,7 +152,10 @@ class FeaturePlacementGroundShadowsTest {
         assertEquals(1, Regex("""\bContactShadow\(""").findAll(anchorContent).count())
         assertEquals(1, Regex("""\bGroundContact\(""").findAll(anchorContent).count())
         assertTrue(anchorContent.contains("decal.takeIf { !it.isDestroyed && it.isVisible }?.worldPosition"))
-        assertTrue(anchorContent.contains("metresPerUnit = model.scale.x"))
+        assertFalse(anchorContent.contains("onFrame ="))
+        assertTrue(anchorContent.contains("mutableFloatStateOf(model.scale.x)"))
+        assertTrue(anchorContent.contains("if (edit.applied) metresPerUnit = edit.scale.x"))
+        assertTrue(anchorContent.contains("onDispose { model.removeEditingListener(listener) }"))
         assertTrue(anchorContent.contains("shadowContactRadius(size.x, size.z, metresPerUnit)"))
     }
 

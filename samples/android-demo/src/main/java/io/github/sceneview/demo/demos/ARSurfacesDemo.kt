@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,11 +55,14 @@ import io.github.sceneview.demo.demos.internal.SurfaceShowcaseState
 import io.github.sceneview.demo.demos.internal.surfaceShowcaseBanner
 import io.github.sceneview.demo.common.rememberCatalogueProduct
 import io.github.sceneview.demo.rememberArPlaybackDataset
+import io.github.sceneview.gesture.NodeEditingListener
+import io.github.sceneview.gesture.NodeScaleEdit
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
 import io.github.sceneview.model.model
 import io.github.sceneview.model.restPoseBoundingBox
+import io.github.sceneview.node.Node
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
@@ -303,10 +307,18 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
                                 // The anchor and yaw pivot are rigid. Only the model's uniform
                                 // fit and pinch scale convert the decal's half-diagonal to metres.
                                 var metresPerUnit by remember(model) { mutableFloatStateOf(model.scale.x) }
+                                DisposableEffect(model) {
+                                    val listener = object : NodeEditingListener {
+                                        override fun onScaleEdited(node: Node, edit: NodeScaleEdit) {
+                                            if (edit.applied) metresPerUnit = edit.scale.x
+                                        }
+                                    }
+                                    model.addEditingListener(listener)
+                                    onDispose { model.removeEditingListener(listener) }
+                                }
                                 ContactShadow(
                                     size = size,
                                     position = Position(center[0], center[1] - half[1], center[2]),
-                                    apply = { onFrame = { metresPerUnit = model.scale.x } },
                                 ) {
                                     val decal = parentNode
                                     this@ARSceneView.GroundContact(
