@@ -629,19 +629,41 @@ class ARSessionDependenciesTest {
     }
 
     @Test
-    fun `seated recenter accepts only the confirmed floor with instant placement disabled`() {
+    fun `recenter cannot confirm a tabletop from its own placement height`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val frame = frame(session, 0L)
+        val table = nativeObject(Plane::class.java, session)
+        planeCenters[table] = Pose.makeTranslation(0f, -0.3f, -1.5f)
+        centerHit = floorHit(table, -0.3f)
+        trackableAnchors[table] = nativeObject(Anchor::class.java, session)
+        val previous = checkNotNull(findAutoPlacementSurface(frame, listOf(table), 640, 480)?.createAnchor(session))
+        assertNull(floorCandidate(frame, listOf(table), IntSize(640, 480), InstantPlacementMode.DISABLED, previous))
+    }
+
+    @Test
+    fun `seated recenter finds the confirmed floor even with a lower tracked plane`() {
         arCore.resume(context, null)
         val session = arCore.session!!
         val frame = frame(session, 0L)
         val floor = nativeObject(Plane::class.java, session)
+        val lower = nativeObject(Plane::class.java, session)
+        val viewport = IntSize(640, 480)
+        centerHit = floorHit(floor, -1f)
+        trackableAnchors[floor] = nativeObject(Anchor::class.java, session)
+        val previous = checkNotNull(findAutoPlacementSurface(frame, listOf(floor), 640, 480)?.createAnchor(session))
+        anchorPoses[previous.anchor] = Pose.makeTranslation(0f, -0.76f, -1.5f)
         planeCenters[floor] = Pose.makeTranslation(0f, -0.75f, -1.5f)
+        planeCenters[lower] = Pose.makeTranslation(0f, -0.9f, -1.5f)
         centerHit = floorHit(floor, -0.75f)
-        fun recenter(height: Float?) = floorCandidate(
-            frame, listOf(floor), IntSize(640, 480), InstantPlacementMode.DISABLED, resolvedHeight = height,
-        )
-        assertNull(recenter(null))
-        assertNull(recenter(-0.3f))
-        assertSame(floor, recenter(-0.76f)?.planeOrNull)
+        val planes = listOf(lower, floor)
+        assertNull(floorCandidate(frame, planes, viewport, InstantPlacementMode.DISABLED))
+        val target = floorCandidate(frame, planes, viewport, InstantPlacementMode.DISABLED, previous)
+        assertSame(floor, target?.planeOrNull)
+        trackableAnchors[floor] = nativeObject(Anchor::class.java, session)
+        val moved = checkNotNull(target?.createAnchor(session))
+        assertTrue(moved.usesMeasuredFloorHeight)
+        assertFalse(moved.unresolved)
     }
 
     @Test
@@ -697,6 +719,7 @@ class ARSessionDependenciesTest {
         probeHits = probeHits + floorHit(floor, -1f)
         probe(5_000L)
         assertSame(floor, result.planeOrNull)
+        assertTrue(result.usesMeasuredFloorHeight)
         assertTrue(state.isSettled)
         assertFalse(state.isEstimated)
     }

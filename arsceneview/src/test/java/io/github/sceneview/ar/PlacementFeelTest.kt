@@ -22,8 +22,10 @@ class PlacementFeelTest {
 
     @Test
     fun `the floor is a low plane or an estimate below the camera`() {
-        assertEquals(0.1f, PlacementMath.estimateFloorHeight(1.5f, 0.1f), 1e-6f)
-        assertEquals(0.2f, PlacementMath.estimateFloorHeight(1.5f, 0.8f), 1e-6f)
+        val low = PlacementMath.trackedFloorHeight(1.5f, sequenceOf(0.2f, 0.1f))
+        val table = PlacementMath.trackedFloorHeight(1.5f, sequenceOf(0.8f))
+        assertEquals(0.1f, PlacementMath.estimateFloorHeight(1.5f, low), 1e-6f)
+        assertEquals(0.2f, PlacementMath.estimateFloorHeight(1.5f, table), 1e-6f)
         assertEquals(0.2f, PlacementMath.estimateFloorHeight(1.5f, null), 1e-6f)
     }
 
@@ -35,10 +37,11 @@ class PlacementFeelTest {
 
     @Test
     fun `a seated camera can reuse the measured floor but cannot infer one from a table`() {
-        assertNull(PlacementMath.trackedFloorHeight(0.8f, 0f, null))
-        assertNull(PlacementMath.trackedFloorHeight(0.8f, 0.6f, 0f))
-        assertEquals(0.01f, PlacementMath.trackedFloorHeight(0.8f, 0.01f, 0f))
-        assertEquals(0.01f, PlacementMath.estimateFloorHeight(0.8f, 0.01f, 0f), 1e-6f)
+        val table = PlacementMath.trackedFloorHeight(0.8f, sequenceOf(0.6f))
+        assertNull(table)
+        assertEquals(0.6f, PlacementMath.estimateFloorHeight(0.8f, table, resolvedHeight = 0.6f), 1e-6f)
+        assertNull(PlacementMath.trackedFloorHeight(0.8f, sequenceOf(0.6f), confirmedFloorY = 0f))
+        assertEquals(0.01f, PlacementMath.trackedFloorHeight(0.8f, sequenceOf(-0.3f, 0.01f), confirmedFloorY = 0f))
     }
 
     @Test

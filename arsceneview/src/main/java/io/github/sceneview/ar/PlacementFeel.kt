@@ -40,15 +40,18 @@ internal object PlacementMath {
     fun matchesFloor(y: Float, floorY: Float, cameraY: Float): Boolean =
         y < cameraY && floorY < cameraY && abs(y - floorY) < 0.02f
 
-    // The standing-height heuristic is only needed to infer a new floor.
-    fun trackedFloorHeight(cameraY: Float, lowestPlaneY: Float?, resolvedHeight: Float?): Float? =
-        lowestPlaneY?.takeIf {
-            cameraY - it >= FLOOR_BELOW_CAMERA_M ||
-                (resolvedHeight != null && matchesFloor(it, resolvedHeight, cameraY))
+    // A lower plane (e.g. a step) must not hide a floor we already measured.
+    fun trackedFloorHeight(cameraY: Float, planeHeights: Sequence<Float>, confirmedFloorY: Float? = null): Float? {
+        var lowest: Float? = null
+        for (y in planeHeights) {
+            if (confirmedFloorY != null && matchesFloor(y, confirmedFloorY, cameraY)) return y
+            if (cameraY - y >= FLOOR_BELOW_CAMERA_M && (lowest == null || y < lowest)) lowest = y
         }
+        return lowest
+    }
 
-    fun estimateFloorHeight(cameraY: Float, lowestPlaneY: Float?, resolvedHeight: Float? = null): Float =
-        trackedFloorHeight(cameraY, lowestPlaneY, resolvedHeight)
+    fun estimateFloorHeight(cameraY: Float, trackedFloorY: Float?, resolvedHeight: Float? = null): Float =
+        trackedFloorY
             ?: resolvedHeight?.takeIf { it < cameraY }
             ?: (cameraY - PlacementFeel.PHONE_HEIGHT_GUESS_M)
 
