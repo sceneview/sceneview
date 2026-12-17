@@ -330,12 +330,6 @@ fun ARSurfacesDemo(onBack: () -> Unit) {
                             }
                         }
                     }
-                    if (widthMetres != null) {
-                        GroundContact(
-                            center = { sessionState.anchorNode?.takeUnless { it.isDestroyed }?.worldPosition },
-                            radius = widthMetres / 2f,
-                        )
-                    }
                 }
             }
             // #3341: silent while the SDK's "AR unavailable" card carries the reason.
