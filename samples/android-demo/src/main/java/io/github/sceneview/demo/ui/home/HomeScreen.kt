@@ -199,7 +199,7 @@ fun HomeScreen(
             )
             Text(
                 when {
-                    !searching -> pluralStringResource(R.plurals.samples_demo_count, demos.size, demos.size)
+                    !searching -> pluralStringResource(R.plurals.samples_demo_count, visible.size, visible.size)
                     resultCount == 0 -> stringResource(R.string.samples_no_results)
                     else -> pluralStringResource(R.plurals.samples_result_count, resultCount, resultCount)
                 },
@@ -209,7 +209,7 @@ fun HomeScreen(
             )
             SamplesMenu(onMenuSupportClick)
         }
-        SearchRow(query, onQueryChange, demos.size)
+        SearchRow(query, onQueryChange, visible.size)
         LazyRow(
             modifier = Modifier.testTag(HomeTestTags.FILTERS),
             contentPadding = PaddingValues(horizontal = home.contentPadding),
