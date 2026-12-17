@@ -9,6 +9,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -51,6 +52,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.R
+import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.home.outlineSubtle
 import io.github.sceneview.rememberEngine
@@ -258,10 +260,13 @@ private fun ModelPickerModal(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val inherited = MaterialTheme.motionScheme
-    val motion = remember(inherited) {
+    // QA mode, inspection and a zeroed transition scale hold the chrome still (Motion.kt).
+    val motionEnabled = LocalMotionEnabled.current
+    val motion = remember(inherited, motionEnabled) {
         object : MotionScheme by inherited {
             override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> =
-                tween(SceneViewTokens.Duration.shortMillis, easing = FastOutLinearInEasing)
+                if (motionEnabled) tween(SceneViewTokens.Duration.shortMillis, easing = FastOutLinearInEasing)
+                else snap()
         }
     }
     MaterialTheme(motionScheme = motion) {
