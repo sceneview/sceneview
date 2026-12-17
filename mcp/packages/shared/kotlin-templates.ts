@@ -225,7 +225,8 @@ export async function collectKotlinTemplates(): Promise<KotlinTemplateCollection
         if (files.length === 0 || seen.has(key)) continue;
         seen.add(key);
 
-        // One package per answer: files of the same answer may reference each other.
+        // As in tools/extract-doc-snippets.js, isolate complete examples by package
+        // and keep their own imports. Files in one answer may reference each other.
         const id = `${identifier(vertical)}_${identifier(tool.name)}_v${String(seen.size).padStart(3, "0")}`;
         const kotlinPackage = `io.github.sceneview.mcptemplates.${id}`;
         files.forEach((source, fileIndex) => {

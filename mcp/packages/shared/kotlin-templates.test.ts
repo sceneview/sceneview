@@ -147,6 +147,7 @@ describe("collectKotlinTemplates", () => {
     const files = collection.templates.map((t) => `${t.id}_${t.fileIndex}`);
     expect(new Set(files).size).toBe(files.length);
     for (const template of collection.templates) {
+      expect(template.kotlinPackage).toBe(`io.github.sceneview.mcptemplates.${template.id}`);
       expect(template.source).toMatch(new RegExp(`^package ${template.kotlinPackage.replace(/\./g, "\\.")}$`, "m"));
       expect(template.source.match(/^package /gm)).toHaveLength(1);
       expect(template.source).toMatch(/^import io\.github\.sceneview\./m);

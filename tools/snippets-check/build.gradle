@@ -14,12 +14,16 @@
 //
 //   ./gradlew :snippets-check:compileDebugKotlin
 //
-// (the generate task runs automatically first).
+// Doc snippets are generated automatically. Pass -PmcpTemplatesDir=<dir> to
+// also compile the Kotlin files emitted by mcp/packages/shared/emit-kotlin-templates.ts
+// (#4441). Relative paths start at the repository root.
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
 }
+
+def mcpTemplatesDir = providers.gradleProperty("mcpTemplatesDir").orNull
 
 android {
     namespace = 'io.github.sceneview.docsnippets'
@@ -45,6 +49,9 @@ android {
         main {
             kotlin.srcDirs += "$buildDir/generated/snippets"
             kotlin.srcDirs += "src/llm2x/kotlin"
+            if (mcpTemplatesDir) {
+                kotlin.srcDir rootProject.file(mcpTemplatesDir)
+            }
         }
     }
 }

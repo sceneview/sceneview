@@ -2,8 +2,9 @@
  * Writes the vertical packages' Kotlin templates to a directory that
  * `:snippets-check` compiles when given `-PmcpTemplatesDir=<dir>` (#4441).
  *
- *   cd mcp && npx tsx packages/shared/emit-kotlin-templates.ts --out <dir>
- *   ./gradlew :snippets-check:compileDebugKotlin -PmcpTemplatesDir=<dir>
+ *   out=$(mktemp -d)
+ *   (cd mcp && npx tsx packages/shared/emit-kotlin-templates.ts --out "$out/templates")
+ *   ./gradlew :snippets-check:compileDebugKotlin -PmcpTemplatesDir="$out/templates"
  *
  * `<dir>` is emptied first. Each file starts with a comment naming the tool and
  * the arguments that produced it, and `manifest.json` lists them all, so a
