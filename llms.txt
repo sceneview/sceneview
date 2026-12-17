@@ -2053,21 +2053,40 @@ Pass the same `scene` as `SceneView(scene = …)` and drive `cameraPosition` fro
 
 ### Automatic placement (recommended)
 
-`AutoPlacementScene` is additive: one usable detected plane consumes one placement
-request. It uses normal camera tracking, upward-facing horizontal surfaces (`SURFACE`)
-or vertical planes (`WALL`), a center ray followed by visible polygon-validated plane
-centers, and a 0.25–3 m placement range. By default, surface drags stay inside detected
-polygons and within 3 m. If the host knows the object stands on the floor, it can set
-`state.allowsOffPolygonFloorDrag = true`. An eligible floor drag can then slide beyond
-the polygon at the object's height, up to 5 m away. Also set `state.showsContactShadow = true`
+`AutoPlacementScene` places one object per request. With camera tracking active, it checks
+the center ray, then visible plane centers inside their polygons, at 0.25–3 m. The default
+`SURFACE` flow looks for upward-facing horizontal planes. With instant placement enabled,
+it tries an estimated floor after 600 ms of tracked search without a usable plane.
+Set `state.estimatedFallbackMillis = null` to wait for a detected surface. The `WALL`
+flow waits for a wall.
+
+A world anchor holds the estimate when you pan away. The model eases onto a detected
+plane under the object or a refined world anchor. If neither is available after five
+seconds of active refinement, the object stays at its guessed height. Gestures, interrupted
+moves, tracking loss and session pauses do not count. Both a refined world anchor and a
+timed-out estimate have `state.isEstimated == true` and `state.isSettled == true`.
+Only `result.planeOrNull != null` confirms a measured plane. Read `result.anchor` at
+the point of use because refinement, dragging and Recenter can replace it.
+
+Call `state.recenter()` to queue a move in front of the camera on a tracked or estimated
+floor. It returns `false` for walls, without camera tracking or without a placement.
+Losing camera tracking cancels a queued move. If the request expires after two seconds
+or exhausts its retries, the object stays put and `ARHapticFeedback` signals
+`ARHapticEvent.InvalidMove`.
+
+An estimated floor has no polygon and allows dragging up to 5 m away. On detected
+horizontal planes, drags stay inside polygons and within 3 m by default. If the host
+knows the object stands on the floor, it can set `state.allowsOffPolygonFloorDrag = true`.
+An eligible floor drag can then slide beyond the polygon at the object's height, up to 5 m
+away, while the plane is tracking and has not been subsumed. A low table can look like
+the floor until ARCore tracks the actual floor. Set `state.showsContactShadow = true`
 for a soft shadow beyond the polygon, where the plane cannot catch a cast shadow.
-A low table can look like the floor until ARCore tracks the actual floor.
 
 Automatic placement has no reticle. The marks appear during discovery and adjustment,
 then fade over about 0.4 s from placement or release. The white footprint ring appears
-only during adjustment. Use `state.guide.dimensions` to time dimension marks (3 s after landing,
-while selected, while moved; always with `state.alwaysShowsDimensions = true`).
-`state.showsPlaneGuide = false` never shows the surfaces (#5209).
+only during adjustment. Use `state.guide.dimensions` to show dimension marks for 3 s after
+landing and while selected or moving. Set `state.alwaysShowsDimensions = true` to keep
+them visible or `state.showsPlaneGuide = false` to hide the surface marks.
 By default, drag, twist and pinch can start anywhere in `AutoPlacementScene`. Double-tap anywhere to toggle between 100% and the last resized scale.
 
 ```kotlin
@@ -2083,7 +2102,7 @@ AutoPlacementScene(
     engine = engine,
     modelLoader = modelLoader,
     surface = PlacementSurface.SURFACE, // WALL accepts vertical planes directly
-    onPlaced = { result -> /* result.anchor, result.plane, result.pose */ },
+    onPlaced = { result -> /* result.anchor, result.planeOrNull, result.pose */ },
 ) { result ->
     model?.let { AutoPlacementModel(result, placement, it, scaleToUnits = 0.3f) }
 }
@@ -2097,6 +2116,10 @@ The main overload forwards `cameraStream`, `surfaceType`, `isOpaque`,
 slot is composed whether or not automatic placement succeeds; use it for independent anchors
 or markers. For a Compose background behind the AR viewport, use
 `surfaceType = SurfaceType.TextureSurface` with `isOpaque = false`.
+
+Surface placement uses `Config.InstantPlacementMode.LOCAL_Y_UP`. An `InstantPlacementPoint`
+can refine an estimate without requesting the Depth API. Gestures and Recenter leave both
+session modes unchanged.
 
 For surface placement, passing `sessionConfiguration` gives the callback control of depth.
 Set `config.depthMode = Config.DepthMode.AUTOMATIC` there if needed. Model occlusion also
@@ -7775,16 +7798,16 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 
 ### Models & cameras
 
+- `product-page` — Product page. A 3D product that turns as you scroll.
 - `model-viewer` — Model Viewer. Explore a model in 3D or in your room.
-- `animation-physics` — Product animation. Explore a moving product from every angle.
+- `animation-physics` — Animation. Play, pause, scrub and blend two clips on the Phoenix.
 - `camera-path` — Camera paths. Play, pause and scrub a cinematic camera move.
 - `camera-gestures` — Camera & object controls. Orbit with inertia, fly to a subject, named views.
 - `picking-collision` — Select objects. Tap objects to select and inspect them.
 - `splat-preview` — Photographic 3D. Explore a photographic capture made of Gaussian splats.
 
-### Materials & scenes
+### Scenes
 
-- `materials` — Materials. Compare metal, glass, fabric and glow.
 - `lighting` — Lighting. Studio light, daylight, reflections, fog and shading.
 - `contact-shadow-preview` — Contact shadows. Compare objects with and without a contact shadow.
 - `custom-geometry` — Custom geometry. A knot generated vertex by vertex.
@@ -7797,6 +7820,7 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 
 - `matter` — Matter. Six surfaces. Touch, press and explore their character.
 - `cosmos` — Cosmos. Watch a galaxy, a star and particle storms glow.
+- `meshy-voyage` — Meshy Voyage. From orbit to your floor, with Meshy models at real scale.
 - `rolling-balls` — Rolling balls. Tilt a wooden board and send the balls rolling.
 - `finger-drawing` — Draw in 3D. Paint in the air, then walk around it.
 
@@ -8624,12 +8648,11 @@ struct AutomaticPlacement: View {
 Legacy `ARSceneView.onTapOnPlane` and `showPlacementReticle` remain **manual-placement**
 APIs with unchanged behavior. Android's `PlacementScene`, `WallPlacement` /
 `WallPlacementScene` and reticle are likewise manual. Prefer automatic placement in new
-examples. To show the model before a plane is detected, opt in to instant placement below.
+examples.
 
 ### iOS: Instant placement
 
-Off by default, and iOS only for now: Android's `AutoPlacementScene` has no instant placement
-yet (it hard-codes ARCore's `InstantPlacementMode.DISABLED`). Without it, nothing appears until
+On iOS, instant placement is off by default. Without it, the object appears once
 ARKit detects a plane. Opt in when the first seconds matter more than
 the first pose:
 

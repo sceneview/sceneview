@@ -344,6 +344,8 @@ class PlacementCardClearsChromeTest {
                     assetSource = AssetSourceState.Bundled,
                     onModels = {},
                     onReset = {},
+                    canRecenter = false,
+                    onRecenter = {},
                     controls = {},
                 ) {
                     // Match AutoPlacementScene's availability slot without starting ARCore.

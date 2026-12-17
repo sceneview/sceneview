@@ -32,7 +32,7 @@ open class AnchorNode(
 
     private var isAnchorSessionClosed = false
 
-    /** The tap's trackable and independent world anchor, retained while depth converges. */
+    /** A tap awaiting depth or the short transition to an automatically resolved anchor. */
     internal var instantPlacement: InstantPlacement? = null
         set(value) {
             if (field === value) return
@@ -158,10 +158,11 @@ open class AnchorNode(
             if (placement != null) {
                 // Run every frame, even when ARCore reports no anchor update, so the
                 // refinement animation completes after a stationary FULL_TRACKING pose.
-                if (placement.point.trackingState == TrackingState.TRACKING) {
+                val point = placement.point
+                if (point == null || point.trackingState == TrackingState.TRACKING) {
                     val refinement = placement.refinement
                     pose = refinement.update(
-                        fullTracking = placement.point.trackingMethod ==
+                        fullTracking = point == null || point.trackingMethod ==
                             InstantPlacementPoint.TrackingMethod.FULL_TRACKING,
                         anchorPose = anchor.pose,
                         timestampNs = frame.timestamp,

@@ -7,13 +7,16 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.sceneview.demo.AssetSourceState
 import io.github.sceneview.demo.DEMO_MODE_PILL_TAG
 import io.github.sceneview.demo.common.placement.BUNDLED_PLACEMENT_MODELS
+import io.github.sceneview.demo.common.placement.PlacementPhase
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +31,8 @@ import org.robolectric.annotation.GraphicsMode
 class ARPlacementDemoTest {
     @get:Rule val composeRule = createComposeRule()
     private var hasPlacement by mutableStateOf(false)
+    private var phase by mutableStateOf(PlacementPhase.TRACKING_LOST)
+    private var recenterRequests = 0
     private val subject = BUNDLED_PLACEMENT_MODELS.first()
 
     @Test
@@ -46,6 +51,26 @@ class ARPlacementDemoTest {
         composeRule.runOnIdle { hasPlacement = true }
         composeRule.onNodeWithText("Reset").assertIsDisplayed().assertIsEnabled().performClick()
         composeRule.onNodeWithText("Reset").assertDoesNotExist()
+    }
+
+    @Test
+    fun recenter_onlyEnablesWhenPlacedOrAdjusting_andKeepsResetAvailable() {
+        show(modelHandoff = false)
+        composeRule.onNodeWithText("Recenter").assertDoesNotExist()
+        composeRule.runOnIdle { hasPlacement = true }
+        val recenter = composeRule.onNodeWithContentDescription("Recenter the model in front of you")
+        for (current in PlacementPhase.entries) {
+            composeRule.runOnIdle { phase = current }
+            when (current) {
+                PlacementPhase.PLACED, PlacementPhase.ADJUSTING -> recenter.assertIsEnabled()
+                else -> recenter.assertIsNotEnabled()
+            }
+        }
+        composeRule.runOnIdle { phase = PlacementPhase.PLACED }
+        composeRule.onNodeWithText("Recenter").assertIsDisplayed().assertIsEnabled().performClick()
+        composeRule.runOnIdle { assertEquals(1, recenterRequests) }
+        composeRule.onNodeWithText("Reset").assertIsEnabled().performClick()
+        composeRule.onNodeWithText("Recenter").assertDoesNotExist()
     }
 
     @Test
@@ -70,6 +95,8 @@ class ARPlacementDemoTest {
                     assetSource = AssetSourceState.Bundled,
                     onModels = {},
                     onReset = { hasPlacement = false },
+                    canRecenter = phase.canRecenter,
+                    onRecenter = { recenterRequests++ },
                     controls = {},
                     scene = {},
                 )

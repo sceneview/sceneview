@@ -108,11 +108,21 @@ Android options.
 
 ## Automatic placement (recommended)
 
-`AutoPlacementScene` is additive: one usable detected plane consumes one placement
-request. It uses normal camera tracking, upward-facing horizontal surfaces (`SURFACE`)
-or vertical planes (`WALL`), a center ray followed by visible polygon-validated plane
-centers, and a 0.25–3 m interaction range. No reticle: the detected surfaces show while the
-object looks for one and while it is moved, then fade once it stands (`state.guide`).
+`AutoPlacementScene` places one object per request. With camera tracking active, it checks
+the center ray, then visible plane centers inside their polygons, at 0.25–3 m. By default,
+`SURFACE` tries an estimated floor after 600 ms of tracked search without a usable upward-facing
+plane. Set `placement.estimatedFallbackMillis = null` to wait for a detected surface.
+`WALL` always waits for a wall.
+
+A world anchor holds the estimate when you pan away. The model eases onto a plane under
+the object or a refined world anchor. After five seconds without refinement it keeps the
+estimated height. A settled estimate has both `placement.isEstimated` and `placement.isSettled`
+set to `true`. Use `result.planeOrNull` even for `SURFACE` and read `result.anchor` at the
+point of use because refinement, dragging and Recenter can replace it.
+
+Call `placement.recenter()` to queue a move in front of the camera on a tracked or estimated
+floor. It returns `false` for walls, without a placement or when camera tracking is lost.
+There is no reticle. Surface marks appear during discovery and adjustment, then fade (`placement.guide`).
 
 ```kotlin
 import io.github.sceneview.ar.*
@@ -136,8 +146,11 @@ AutoPlacementScene(
 ```
 
 `AutoPlacementModel` grounds the complete model bounds, preserves the contact pivot
-while rotating/scaling, and constrains dragging to supported plane geometry. By default
-it keeps the asset's authored meters (**Actual size**, as AR Quick Look and Scene Viewer);
+while rotating/scaling, and allows dragging up to 5 m on an estimated floor. On detected
+horizontal planes, drags stay inside polygons within 3 m by default.
+
+By default, the model keeps its authored size in meters (**Actual size**, as in AR Quick Look
+and Scene Viewer).
 `scaleToUnits = 0.3f` fits the longest dimension into 0.3 m (**Preview size**, the default
 up to 4.72) for assets whose units are unknown. Without `scaleToUnits`, a model longer
 than 10 m (a file in centimeters) first shows fitted into 1 m, not at real size;

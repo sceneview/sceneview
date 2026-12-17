@@ -407,12 +407,11 @@ struct AutomaticPlacement: View {
 Legacy `ARSceneView.onTapOnPlane` and `showPlacementReticle` remain **manual-placement**
 APIs with unchanged behavior. Android's `PlacementScene`, `WallPlacement` /
 `WallPlacementScene` and reticle are likewise manual. Prefer automatic placement in new
-examples. To show the model before a plane is detected, opt in to instant placement below.
+examples.
 
 ### iOS: Instant placement
 
-Off by default, and iOS only for now: Android's `AutoPlacementScene` has no instant placement
-yet (it hard-codes ARCore's `InstantPlacementMode.DISABLED`). Without it, nothing appears until
+On iOS, instant placement is off by default. Without it, the object appears once
 ARKit detects a plane. Opt in when the first seconds matter more than
 the first pose:
 

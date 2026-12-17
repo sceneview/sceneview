@@ -34,10 +34,29 @@ class AutoPlacementPlaneFindingTest {
         assertEquals(null, autoPlacementDepthMode(PlacementSurface.SURFACE))
     }
 
-    @Test fun `gesture visibility only affects drawing and never enters the session depth key`() {
+    @Test fun `instant placement needs no depth when the surface guide is off or the app owns depth`() {
+        val surface = PlacementSurface.SURFACE
+        assertEquals(Config.InstantPlacementMode.LOCAL_Y_UP, autoPlacementInstantPlacementMode(surface))
+        fun assertDepthDisabled(guide: Boolean, hasCallback: Boolean) {
+            val request = planeDepthConfigurationKey(
+                depthMode = autoPlacementDepthMode(surface),
+                planeDepthOcclusion = true,
+                planesVisible = guide,
+                hasSessionConfiguration = hasCallback,
+            )
+            assertEquals(Config.DepthMode.DISABLED, request.resolve { error("Unexpected depth probe") })
+        }
+        assertDepthDisabled(guide = false, hasCallback = false)
+        assertDepthDisabled(guide = true, hasCallback = true)
+    }
+
+    @Test fun `gesture visibility only affects drawing and never changes depth or instant placement`() {
         val root = File("src/main/java/io/github/sceneview/ar")
         val placement = root.resolve("AutoPlacementScene.kt").readText()
         assertTrue(placement.contains("planeRenderer = state.showsPlaneGuide,"))
+        assertTrue(placement.contains("depthMode = autoPlacementDepthMode(surface),"))
+        assertTrue(placement.contains("instantPlacementMode = autoPlacementInstantPlacementMode(surface),"))
+        assertTrue(placement.contains("sessionConfiguration = sessionConfiguration,"))
         assertTrue(placement.contains("LocalPlacementGuideVisible provides state.guide.planes"))
 
         val scene = root.resolve("ARSceneView.kt").readText()
