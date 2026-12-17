@@ -2,13 +2,11 @@ package io.github.sceneview.model
 
 import com.google.android.filament.Box
 import io.github.sceneview.Aabb
-import io.github.sceneview.FitMode
-import io.github.sceneview.framingProbes
 import io.github.sceneview.loaders.GltfAnimationData
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
-import io.github.sceneview.math.times
 import io.github.sceneview.toAabb
+import io.github.sceneview.transformed
 import io.github.sceneview.union
 import java.util.WeakHashMap
 
@@ -36,13 +34,8 @@ class AnimationEnvelope(poses: List<Box>) {
      * Pass a model node's `worldTransform` (read on the main thread) before world-space framing.
      * This operation itself is pure Kotlin and preserves the separation between poses.
      */
-    fun transformed(transform: Transform): AnimationEnvelope = AnimationEnvelope(poseBounds.map { box ->
-        val corners = box.framingProbes(FitMode.Corners).map { transform * it }
-        if (corners.isEmpty()) box.toBox() else Aabb.fromMinMax(
-            Position(corners.minOf { it.x }, corners.minOf { it.y }, corners.minOf { it.z }),
-            Position(corners.maxOf { it.x }, corners.maxOf { it.y }, corners.maxOf { it.z })
-        ).toBox()
-    })
+    fun transformed(transform: Transform): AnimationEnvelope =
+        AnimationEnvelope(poseBounds.map { it.transformed(transform).toBox() })
 }
 
 private fun Aabb.toBox() = Box(center.x, center.y, center.z, halfExtent.x, halfExtent.y, halfExtent.z)
@@ -50,17 +43,17 @@ private fun Aabb.toBox() = Box(center.x, center.y, center.z, halfExtent.x, halfE
 /**
  * Estimates a skinned clip's occupied volume without an Animator or another native instance.
  *
- * `ModelLoader` retains only node transforms and animation accessor arrays before releasing the
- * source buffers. Sampling is lazy, pure Kotlin, safe on a worker thread after loading, and cached
+ * `ModelLoader` retains node transforms, animation accessor arrays and at most one local point
+ * per joint. Sampling is lazy, pure Kotlin, safe on a worker thread after loading, and cached
  * per model, clip and sample count (the most recent eight requests). [samples] is clamped to 2–120;
  * samples are evenly spaced from zero through the clip's last key, endpoints included.
  * Preparation is bounded to 4 MiB of keyframe floats, 4096 source nodes and 256 clips; models
- * exceeding those limits fall back. The bundled Fox retains 43,628 bytes of primitive arrays,
- * excluding object headers and strings (JVM fixture, 2026-11-28; not an Android heap measurement).
+ * exceeding those limits fall back.
  *
  * Each pose encloses its joints and renderable origins plus the rest mesh's overhang beyond their
- * rest extent on each of the six faces. This **flesh-margin heuristic** is not vertex skinning: it
- * does not prove containment of moving flesh, morph targets or unsampled extrema. Rigid animated
+ * rest extent on each face. It also follows the farthest vertex weighted solely to each joint,
+ * so a rotating tip can extend beyond the rest margin. These probes cannot guarantee containment
+ * of every moving vertex, morph target or unsampled extremum. Rigid animated
  * renderables and their animated ancestors are sampled with the skeleton. LINEAR rotations use
  * shortest-path slerp; STEP and CUBICSPLINE follow glTF interpolation.
  *

@@ -5605,18 +5605,19 @@ SceneView(
 ) { /* The character at the same world transform used above. */ }
 ```
 
-`ModelLoader` copies only joint ancestor transforms and animation input/output arrays before
-releasing source data; no mesh/texture buffers or native instances are retained. Sampling happens
+`ModelLoader` keeps node transforms, animation input/output arrays and at most one local point
+per joint. It releases the source mesh and texture buffers. Sampling happens
 only on request, with 2–120 evenly spaced times (including both endpoints), and the last eight
 clip/sample-count results per model are cached. The rest box is always included as a separate pose.
 LINEAR rotations use shortest-path slerp; STEP and CUBICSPLINE use glTF interpolation.
 
 The flesh margin on each face is `max(0, rest mesh overhang beyond rest joints)`, added to that
-face of every sampled joint box. This is a **heuristic**, not animated vertex bounds: morphs,
-rigid attachments, flesh moving beyond the fixed margin, and extrema between samples are not
-proved to fit. Unknown clips, absent skins/animations, or unreadable inputs fall back to the
+face of every sampled joint box. The box also follows the farthest vertex weighted solely to each
+joint when readable. This captures moving tips such as wing feathers that rotate beyond the rest
+margin. Other vertices, morphs and extrema between samples may still escape the box.
+Unknown clips, absent skins/animations, or unreadable inputs fall back to the
 rest-pose box. Sparse, meshopt-compressed and embedded data-URI animation accessors currently
-fall back too. No defaults change: an envelope and Silhouette are both explicit choices.
+fall back too. Automatic selection applies to `autoFitContent` as described above.
 
 This step is Android-only because it uses Android's glTF load lifecycle and existing rest-pose
 bounds. Web and other platforms keep their existing APIs pending their own parser integration

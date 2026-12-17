@@ -8,9 +8,8 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Compact, detached animation inputs. No JSON, buffer, vertices, inverse binds or Filament calls
- * survive [read]. Joint origins already live in model space through the hierarchy; inverse binds
- * are needed for vertices, not for joint positions. Flesh is estimated at sampling time.
+ * Compact, detached animation inputs. Only the node transforms, animation tracks and at most one
+ * local tip per joint survive [read]. No mesh buffers or inverse bind matrices are retained.
  */
 internal class GltfAnimationData private constructor(
     private val nodes: List<Node>,
@@ -22,7 +21,7 @@ internal class GltfAnimationData private constructor(
 ) {
     private class Node(
         val parent: Int, val translation: FloatArray, val rotation: FloatArray,
-        val scale: FloatArray, val matrix: DoubleArray?,
+        val scale: FloatArray, val matrix: DoubleArray?, val tip: FloatArray?,
     )
     private class Clip(
         val name: String,
@@ -99,17 +98,19 @@ internal class GltfAnimationData private constructor(
             val arrays = clips.flatMap { it.tracks }.flatMap { listOf(it.times, it.values) }.toSet()
             return arrays.sumOf { it.size * 4 } + order.size * 4 + joints.size * 4 +
                 coverageNodes.size * 4 +
-                nodes.sumOf { (it.translation.size + it.rotation.size + it.scale.size) * 4 + (it.matrix?.size ?: 0) * 8 }
+                nodes.sumOf {
+                    (it.translation.size + it.rotation.size + it.scale.size + (it.tip?.size ?: 0)) * 4 +
+                        (it.matrix?.size ?: 0) * 8
+                }
         }
 
     /** Joint origins for a particular clip/time, available to analytic JVM tests. */
-    internal fun jointPositions(clip: Int, time: Float): List<FloatArray> =
-        positions(listOfNotNull(clips.getOrNull(clip)?.let { it to time }), joints)
+    internal fun jointPositions(clip: Int, time: Float): List<FloatArray> {
+        val world = worldMatrices(listOfNotNull(clips.getOrNull(clip)?.let { it to time }))
+        return joints.map { index -> FloatArray(3) { world[index]!![12 + it].toFloat() } }
+    }
 
-    private fun positions(
-        animations: List<Pair<Clip, Float>>,
-        outputNodes: IntArray = coverageNodes,
-    ): List<FloatArray> {
+    private fun worldMatrices(animations: List<Pair<Clip, Float>>): Array<DoubleArray?> {
         val translations = nodes.map { it.translation }.toTypedArray()
         val rotations = nodes.map { it.rotation }.toTypedArray()
         val scales = nodes.map { it.scale }.toTypedArray()
@@ -129,9 +130,21 @@ internal class GltfAnimationData private constructor(
             val local = node.matrix ?: trs(translations[index], rotations[index], scales[index])
             world[index] = if (node.parent < 0) local else multiply(world[node.parent]!!, local)
         }
-        return outputNodes.map { index -> FloatArray(3) { world[index]!![12 + it].toFloat() }.also { p ->
-            require(p.all { it.isFinite() })
-        } }
+        return world
+    }
+
+    private fun extent(world: Array<DoubleArray?>): FloatArray {
+        val box = FloatArray(6) { if (it < 3) Float.POSITIVE_INFINITY else Float.NEGATIVE_INFINITY }
+        for (index in coverageNodes) {
+            val m = world[index]!!
+            for (axis in 0..2) {
+                val value = m[12 + axis].toFloat()
+                require(value.isFinite())
+                box[axis] = minOf(box[axis], value)
+                box[axis + 3] = maxOf(box[axis + 3], value)
+            }
+        }
+        return box
     }
 
     fun sample(clip: Int, samples: Int, rest: Box): AnimationEnvelope? {
@@ -178,14 +191,27 @@ internal class GltfAnimationData private constructor(
     }
 
     private fun envelope(poses: List<List<Pair<Clip, Float>>>, rest: Box): AnimationEnvelope {
-        val restJoints = extent(positions(emptyList()))
+        val restJoints = extent(worldMatrices(emptyList()))
         val center = rest.center
         val half = rest.halfExtent
         val lowMargin = FloatArray(3) { maxOf(0f, restJoints[it] - (center[it] - half[it])) }
         val highMargin = FloatArray(3) { maxOf(0f, center[it] + half[it] - restJoints[3 + it]) }
         return AnimationEnvelope(listOf(rest) + poses.map { animations ->
-            val box = extent(positions(animations))
+            val world = worldMatrices(animations)
+            val box = extent(world)
             for (axis in 0..2) { box[axis] -= lowMargin[axis]; box[axis + 3] += highMargin[axis] }
+            // Extend the padded joint box only where a moving tip actually escapes it.
+            for (index in joints) {
+                val tip = nodes[index].tip ?: continue
+                val m = world[index]!!
+                for (axis in 0..2) {
+                    val value = (m[axis] * tip[0] + m[4 + axis] * tip[1] +
+                        m[8 + axis] * tip[2] + m[12 + axis]).toFloat()
+                    if (!value.isFinite()) continue
+                    box[axis] = minOf(box[axis], value)
+                    box[axis + 3] = maxOf(box[axis + 3], value)
+                }
+            }
             Box(
                 (box[0] + box[3]) / 2, (box[1] + box[4]) / 2, (box[2] + box[5]) / 2,
                 (box[3] - box[0]) / 2, (box[4] - box[1]) / 2, (box[5] - box[2]) / 2,
@@ -194,12 +220,18 @@ internal class GltfAnimationData private constructor(
     }
 
     companion object {
-        /** Bounded preparation, copying only transform and animation inputs while buffers exist. */
-        fun read(json: JSONObject, readAccessor: (Int) -> FloatArray?): GltfAnimationData? {
+        fun withinLimits(nodeCount: Int, clipCount: Int) = nodeCount in 1..4096 && clipCount in 1..256
+
+        /** Retain only detached animation inputs and the local tip of each contributing joint. */
+        fun read(
+            json: JSONObject,
+            readAccessor: (Int) -> FloatArray?,
+            tips: Map<Int, GltfRestPose.JointTip>,
+        ): GltfAnimationData? {
             val skins = json.optJSONArray("skins") ?: return null
             val animations = json.optJSONArray("animations")?.takeIf { it.length() > 0 } ?: return null
             val source = json.optJSONArray("nodes") ?: return null
-            require(source.length() in 1..4096 && animations.length() <= 256)
+            require(withinLimits(source.length(), animations.length()))
             val joints = linkedSetOf<Int>()
             val renderables = linkedSetOf<Int>()
             for (n in 0 until source.length()) {
@@ -282,6 +314,7 @@ internal class GltfAnimationData private constructor(
                         require(m.length() == 16)
                         DoubleArray(16) { m.getDouble(it).also { v -> require(v.isFinite()) } }
                     },
+                    tips[n]?.point,
                 )
             }
             val accessors = json.getJSONArray("accessors")
@@ -356,10 +389,6 @@ internal class GltfAnimationData private constructor(
             val value = optJSONArray(key) ?: return default
             require(value.length() == default.size)
             return FloatArray(default.size) { value.getDouble(it).toFloat().also { v -> require(v.isFinite()) } }
-        }
-
-        private fun extent(points: List<FloatArray>) = FloatArray(6) { c ->
-            if (c < 3) points.minOf { it[c] } else points.maxOf { it[c - 3] }
         }
 
         private fun trs(t: FloatArray, r: FloatArray, s: FloatArray): DoubleArray {

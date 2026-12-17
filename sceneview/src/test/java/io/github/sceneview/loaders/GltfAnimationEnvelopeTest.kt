@@ -52,6 +52,19 @@ class GltfAnimationEnvelopeTest {
         assertTrue(envelope.poses.all { it.halfExtent[0] < envelope.bounds.halfExtent[0] })
     }
 
+    @Test fun `a rotating tip can extend beyond the rest margin on another axis`() {
+        // At half of Turn the parent has rotated 60 degrees about Z. The farthest vertex
+        // (1.25, 0.25, -0.25) follows it past the highest joint plus the 0.25 rest margin.
+        val data = rig().framingData().second!!
+        val turn = data.clipIndex("Turn")
+        val halfway = data.sample(turn, 3, rest)!!.poses[2].toAabb()
+        val tipY = 1.25 * sin(Math.PI / 3) + 0.25 * cos(Math.PI / 3)
+        assertEquals(tipY, halfway.max.y.toDouble(), 1e-5)
+        // The same point must also follow a changing scale when clips are composed.
+        val composed = data.sampleComposed(listOf(turn, data.clipIndex("Grow")), 5, rest)!!
+        assertTrue(composed.bounds.toAabb().max.x >= 2.5f - 1e-5f)
+    }
+
     @Test fun `fixture rest box is computed from its skinned vertices`() {
         assertArrayEquals(floatArrayOf(-0.25f, -0.25f, -0.25f, 1.25f, 0.25f, 0.25f),
             rig().restPoseBounds(), 1e-5f)
@@ -199,10 +212,11 @@ class GltfAnimationEnvelopeTest {
         val bytes = file!!.readBytes()
         val source = ByteBuffer.wrap(bytes)
         val parsed = GltfLimits.parse(source)
-        val b = parsed.restPoseBounds()!!
+        val (bounds, animation) = parsed.framingData()
+        val b = bounds!!
         val box = Box((b[0]+b[3])/2, (b[1]+b[4])/2, (b[2]+b[5])/2,
             (b[3]-b[0])/2, (b[4]-b[1])/2, (b[5]-b[2])/2)
-        val data = parsed.animationData()!!
+        val data = animation!!
         for (name in listOf("Walk", "Run")) {
             val envelope = data.sample(data.clipIndex(name), 24, box)!!
             assertContains(envelope.bounds, box)

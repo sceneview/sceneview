@@ -1100,6 +1100,9 @@ fun SceneView(
             lastViewportRef.set(CameraViewportSeed.packViewport(vp.width, vp.height))
             cameraManipulator?.setViewport(vp.width, vp.height)
             cameraNode.updateProjection()
+            // The union diagonal is unchanged when the surface acquires its real aspect.
+            // Refit even without clipped padding, without polling the viewport on every tick.
+            autoFitState.reset()
             // The viewport just changed: whatever was on screen is the wrong size, and a parked
             // loop would keep it. Both callbacks run on the main thread (UiHelper), so writing
             // snapshot state here is safe and wakes the park through the normal apply path.
