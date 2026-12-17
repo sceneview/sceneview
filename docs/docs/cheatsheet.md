@@ -263,7 +263,7 @@ ARSceneView(
             is ARSessionFailure.CameraNotAvailable -> { /* camera busy — close other camera apps */ }
             // ... see ARSessionFailure for the full sealed hierarchy. Prefer an exhaustive
             // `when` with NO `else` branch so the compiler flags new failure modes;
-            // an `else ->` silently swallows future subtypes (llms.txt § Error Handling).
+            // an `else ->` silently swallows future subtypes (llms-full.txt § Error Handling).
             else -> { /* fallback while prototyping only */ }
         }
     },

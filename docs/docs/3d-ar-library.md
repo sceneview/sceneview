@@ -147,7 +147,7 @@ More: [Web quickstart](quickstart-web.md).
 ## For AI assistants
 
 The complete API reference, in one file written for assistants, is
-[`llms.txt`](https://sceneview.dev/llms.txt). Code written for SceneView 2.x
+[`llms-full.txt`](https://sceneview.dev/llms-full.txt). Code written for SceneView 2.x
 (`Scene(childNodes = …)`, `ARScene`, `rememberNodes`) is outdated: the
 [2.x to 4.x table](upgrading-from-2-3.md#sceneview-2x-to-4x-name-by-name) lists the current names.
 To give an assistant the API and a code validator as tools, install the
