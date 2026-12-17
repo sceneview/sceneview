@@ -779,6 +779,10 @@ export function generateScene(description: string): GeneratedScene {
         const scaleToUnits = elem.properties.scaleToUnits;
         const scaleArgument = scaleToUnits ? `, scaleToUnits = ${scaleToUnits}f` : "";
         lines.push(`${indent}${varName}?.let { instance ->`);
+        if (!scaleToUnits) {
+          const limit = autoPlaceModel ? " Models over 10 m initially fit into 1 m." : "";
+          lines.push(`${indent}    // Use the model's authored size in meters.${limit}`);
+        }
         if (autoPlaceModel) {
           lines.push(
             `${indent}    AutoPlacementModel(placement, placementState, instance${scaleArgument})`

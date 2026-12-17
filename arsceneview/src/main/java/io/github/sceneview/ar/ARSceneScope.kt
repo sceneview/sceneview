@@ -130,14 +130,25 @@ class ARSceneScope internal constructor(
 
     private val rootNodes = _nodes
 
-    // A drag replaces the original ARCore anchor. Use the node's current pose, including
-    // while it moves and during instant-placement refinement, without retaining old anchors.
-    internal fun hasAnchorNear(target: Pose): Boolean {
+    internal fun hasAnchorNear(target: Pose, controller: PlacementController): Boolean {
         for (index in rootNodes.indices) {
             val node = rootNodes[index] as? AnchorNodeImpl ?: continue
+            // Once attached, follow only the node. Refinement moves it and a drag can
+            // replace its anchor, leaving the original tap in the controller's list.
+            if (controller.awaitingNode.isNotEmpty()) controller.awaitingNode.remove(node.anchor)
             if (reticleNearPlacement(target, node.pose) && node.isVisible) return true
         }
-        return false
+        // onPlaced may still be loading a model or may render without an AnchorNode.
+        return controller.awaitingNode.any { anchor ->
+            if (anchor.trackingState != TrackingState.TRACKING) return@any false
+            val placement = controller.instantPlacements[anchor]
+            val pose = if (placement?.point != null && !isSettledOn(placement.point)) {
+                placement.refinement.heldPose
+            } else {
+                anchor.pose
+            }
+            reticleNearPlacement(target, pose)
+        }
     }
 
     /**

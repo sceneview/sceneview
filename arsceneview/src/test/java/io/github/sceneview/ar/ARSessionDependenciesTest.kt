@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.IntSize
@@ -441,6 +442,65 @@ class ARSessionDependenciesTest {
         node.releaseSessionAnchor()
         assertEquals(listOf(TrackingState.STOPPED), changes)
         assertEquals(listOf(node.anchor), detached)
+    }
+
+    private fun reticleScope(roots: SnapshotStateList<Node> = mutableStateListOf()) =
+        ARSceneScope(
+            engine = engine,
+            modelLoader = allocateWithoutJni(io.github.sceneview.loaders.ModelLoader::class.java),
+            materialLoader = allocateWithoutJni(io.github.sceneview.loaders.MaterialLoader::class.java),
+            environmentLoader = allocateWithoutJni(io.github.sceneview.loaders.EnvironmentLoader::class.java),
+            _nodes = roots,
+        )
+
+    @Test
+    fun `reticle avoids a tap before its node attaches then follows the moved node only`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val controller = PlacementController()
+        val roots = mutableStateListOf<Node>()
+        val scope = reticleScope(roots)
+        val tap = nativeObject(Anchor::class.java, session)
+        val near = Pose.makeTranslation(0.1f, 0f, 0f)
+        val away = Pose.makeTranslation(1f, 0f, 0f)
+        controller.add(tap)
+        assertTrue(scope.hasAnchorNear(near, controller))
+        assertFalse(scope.hasAnchorNear(away, controller))
+
+        val node = AnchorNode(engine, tap).also { nodes += it }
+        roots += node
+        assertTrue(scope.hasAnchorNear(near, controller))
+        node.anchor = nativeObject(Anchor::class.java, session).also { anchorPoses[it] = away }
+        assertFalse(scope.hasAnchorNear(near, controller))
+        assertTrue(scope.hasAnchorNear(away, controller))
+
+        controller.add(nativeObject(Anchor::class.java, session))
+        assertTrue(scope.hasAnchorNear(near, controller))
+        controller.clear()
+        assertFalse(scope.hasAnchorNear(near, controller))
+    }
+
+    @Test
+    fun `reticle follows the refined instant anchor without an AnchorNode`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        val scope = reticleScope()
+        val controller = PlacementController()
+        val point = sessionObject(InstantPlacementPoint::class.java, session)
+        val tap = nativeObject(Anchor::class.java, session)
+        val held = nativeObject(Anchor::class.java, session)
+        controller.instantPlacements[tap] = InstantPlacement(tap, point, held)
+        controller.add(tap)
+
+        anchorPoses[tap] = Pose.makeTranslation(0.5f, 0f, 0f)
+        assertTrue(scope.hasAnchorNear(held.pose, controller))
+        assertFalse(scope.hasAnchorNear(tap.pose, controller))
+
+        instantMethod = InstantPlacementPoint.TrackingMethod.FULL_TRACKING
+        anchorPoses[tap] = Pose.makeTranslation(0.8f, 0f, 0f)
+        assertTrue(scope.hasAnchorNear(tap.pose, controller))
+        assertFalse(scope.hasAnchorNear(held.pose, controller))
+        controller.clear()
     }
 
     @Test
