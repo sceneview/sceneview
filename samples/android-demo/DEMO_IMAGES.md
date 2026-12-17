@@ -197,16 +197,16 @@ Ten light/dark pairs (`800 × 640`, WebP q82) generated image-to-image from the 
 
 | Demo | Status | Ref & subject |
 |---|---|---|
-| `cosmos` | generated 2026-12-17 (light & dark pair) | `cosmos_galaxy.webp` — Observatory orbital view of the dark ringed planet carved by an icy silver-blue atmospheric crescent over pinpoint stars |
+| `cosmos` | generated 2026-12-17 (light & dark pair) | `cosmos_galaxy.webp` — Refined observatory view of the real procedural 60,000-star spiral galaxy (warm ivory core, icy silver-blue star arms, velvety obsidian space, no planet and no purple neon) |
 | `ar-rerun` | generated 2026-12-17 (light & dark pair) | `ar_rerun_dollhouse.webp` — Floating scanned living-room dollhouse with cobalt orbit ring, sliced by a diagonal emerald scan wave revealing the triangulated wireframe mesh |
 | `animation-physics` | generated 2026-12-17 (light & dark pair) | `phoenix_animation.webp` — Exact `phoenix_bird.glb` mid-wingbeat with two subtle translucent chronophotographic motion-echo trails |
 | `camera-path` | generated 2026-12-17 (light & dark pair) | `camera_path_drone.webp` — Exact unbranded folding quadcopter banking over an urban rooftop (golden hour light / twilight dark) framed by a luminous cobalt flight spline |
 | `matter` | generated 2026-12-17 (light & dark pair) | `matter_foam.webp` — Macro raking-light study of six satin charcoal lead shot pellets sinking into a pale warm-ivory cellular memory-foam block |
-| `ar-face` | generated 2026-12-17 (light & dark pair) | `ar_face_mesh.webp` — Generic non-identifiable synthetic portrait wearing a sculpted translucent emerald-jade filigree AR mask and tracked 3D mesh; promoted to full-width spotlight at the top of Featured / AR |
+| `ar-face` | generated 2026-12-17 (light & dark pair) | `ar_face_mesh.webp` — Preserves the exact generic synthetic face already merged on `main` (PR #5753, `4b0a1ecd`, 2026-12-12 Codex synthetic generation — no real person photographed), upgraded with a sculpted translucent emerald-jade filigree AR mask and tracked 3D mesh; promoted to full-width spotlight at the top of Featured / AR |
 | `contact-shadow-preview` | generated 2026-12-17 (light & dark pair) | `contact_shadow_lanterns.webp` — Exact two `khronos_lantern.glb` lamppost lanterns (left grounded with dense velvety contact shadow, right floating shadowless) and `polyhaven_wall_clock.glb`, with text pills removed |
 | `custom-geometry` | generated 2026-12-17 (light & dark pair) | `torus_knot.webp` — Exact faceted `(2, 3)` `TorusKnot.vertices()` ribbon in brushed cobalt-blue anodized aluminum on a clean studio floor (no longer a cutout) |
 | `model-thumbnails` | generated 2026-12-17 (light & dark pair) | `model_thumbnails_grid.webp` — Floating 2×2 perspective swatch grid of the four real unbranded models (watch without dial text, sunglasses, blue sneaker, terracotta potted plant), zero text labels |
-| `model-viewer` | generated 2026-12-17 (light & dark pair, #5758) | `gothic_statue.webp` — Official Poly Haven CC0 Gothic Statue framed in front of the translucent frosted emerald-green glass panel with the SceneView isometric cube logo |
+| `model-viewer` | generated 2026-12-17 (light & dark pair, #5758) | `gothic_statue.webp` — Full-body Poly Haven CC0 Gothic Statue (crown to bare foot and sculpted stone base, with floor margin) framed in front of a translucent frosted emerald-green glass panel carrying the exact three-face separated SceneView cube logo from `branding/logo.svg` |
 
 `product-page` intentionally keeps its existing real **2026-12-11 Pixel 4a capture** (`preview_product_page_{light,dark}.webp`); the art direction calls for a real angled editorial Pixel 4a capture once verified on the device bench.
 

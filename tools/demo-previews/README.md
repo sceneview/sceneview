@@ -38,7 +38,7 @@ does not load (#3438).
 | `phoenix_animation.webp` | The animated Phoenix (`phoenix_bird.glb`) `animation-physics` opens on | Previous Pixel 4a `preview_animation_physics_light.webp` capture, WebP q88 (#5759). |
 | `camera_path_drone.webp` | The folding quadcopter (`dji_mavic_3_v2.glb`) `camera-path` loads | Previous Pixel 4a `preview_camera_path_dark.webp` capture, WebP q88 (#5759). |
 | `matter_foam.webp` | The deformable memory-foam block `matter` renders | Previous `preview_matter_dark.webp` card, WebP q88 (#5759). |
-| `ar_face_mesh.webp` | Generic synthetic non-identifiable face with ARCore face mesh overlay (`ar-face`) | Previous `preview_ar_face_dark.webp` card, WebP q88 (#5759). |
+| `ar_face_mesh.webp` | Generic synthetic non-identifiable face with ARCore face mesh overlay (`ar-face`) | Previous `preview_ar_face_dark.webp` card from PR #5753 (`4b0a1ecd`, generated synthetically on 2026-12-12 by Codex image tool — no real person photographed), WebP q88 (#5759). |
 | `contact_shadow_lanterns.webp` | Two `khronos_lantern.glb` wooden lamppost lanterns and `polyhaven_wall_clock.glb` (`contact-shadow-preview`) | Previous Pixel 4a `preview_contact_shadow_preview_light.webp` capture, WebP q88 (#5759). |
 | `model_thumbnails_grid.webp` | The four bundled models (`ModelThumbnailsDemo`) | Previous Pixel 4a `preview_model_thumbnails_light.webp` capture, WebP q88 (#5759). |
 

@@ -375,6 +375,6 @@ internal fun homeListColumns(widthDp: Int): Int {
  */
 internal val FEATURED_MEDIA_ALIGNMENT: Map<String, Alignment> = mapOf(
     "ar-rerun" to Alignment.CenterStart,
-    // Keep the portrait's eyes and sculpted translucent emerald AR mask centered in both 5:4 and 2:1 banner crops.
-    "ar-face" to BiasAlignment(0f, -0.22f),
+    // Keep the portrait's eyes, sculpted translucent emerald AR mask, and smile centered in both 5:4 and 2:1 banner crops.
+    "ar-face" to BiasAlignment(0f, -0.04f),
 )
