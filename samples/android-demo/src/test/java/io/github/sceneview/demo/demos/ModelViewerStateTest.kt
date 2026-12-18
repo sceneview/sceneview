@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+import android.animation.ValueAnimator
 import android.net.Uri
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
@@ -11,12 +12,16 @@ import io.github.sceneview.demo.EntranceCameraManipulator
 import io.github.sceneview.demo.OpenedModel
 import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.ui.viewer.OpeningMoveCameraManipulator
+import io.github.sceneview.demo.ui.viewer.ViewerDoubleTapCamera
+import io.github.sceneview.demo.ui.viewer.rememberViewerDoubleTap
 import io.github.sceneview.demo.ui.viewer.rememberViewerOpeningMove
 import io.github.sceneview.math.Position
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -42,9 +47,11 @@ class ModelViewerStateTest {
         OpenedModel(Uri.fromFile(files.newFile(name)).toString(), "bracket.stl")
 
     @Test
-    fun backFromParkKeepsTheReopenedFileAndItsUnit() {
+    fun conversionFinishesInParkAndBackUsesTheNewScaleForAr() {
         val original = staged("original.stl")
         val converted = staged("converted.glb")
+        val conversion = CompletableDeferred<OpenedModel>()
+        var convertingName: String? = null
         DemoSettings.openedModel = original
         lateinit var viewer: ModelViewerState
         rule.setContent { viewer = rememberModelViewerState(null) }
@@ -54,14 +61,23 @@ class ModelViewerStateTest {
             val file = viewer.file
             assertEquals(original, file.openedFile.value)
             assertFalse(file.unitAnswered.value)
-            file.unitAnswered.value = true
-            file.loadedUnit.value = ThreeMfUnit.METER
-            file.openedFile.value = converted
-            file.streamedFileUrl.value = converted.location
+            file.reopenAt(ThreeMfUnit.METER) { name ->
+                convertingName = name
+                conversion.await()
+            }
+        }
+        rule.runOnIdle {
+            assertEquals(original.displayName, convertingName)
+            assertTrue(viewer.file.converting)
+            assertFalse(viewer.file.unitAnswered.value)
             viewer.mode.value = ModelViewerMode.Multi
         }
         rule.runOnIdle {
             assertEquals(ModelViewerMode.Multi, viewer.mode.value)
+            conversion.complete(converted)
+        }
+        rule.runOnIdle {
+            assertEquals(converted, viewer.file.openedFile.value)
             viewer.mode.value = ModelViewerMode.Single
         }
         rule.runOnIdle {
@@ -70,6 +86,52 @@ class ModelViewerStateTest {
             assertEquals(converted.location, file.streamedFileUrl.value)
             assertEquals(ThreeMfUnit.METER, file.loadedUnit.value)
             assertTrue(file.unitAnswered.value)
+            assertFalse(file.converting)
+            val handoff = viewerPlacementHandoff(
+                viewer.selectedModel.value, file.streamedFileUrl.value, file.openedFile.value,
+                longestSideMeters = 2f,
+            )
+            assertEquals(converted.location, handoff?.location)
+            assertEquals(2f, handoff?.openedSizeMeters)
+        }
+    }
+
+    @Test
+    fun recreationDuringConversionLeavesTheOriginalUnitUnanswered() {
+        val original = staged("part.stl")
+        DemoSettings.openedModel = original
+        val restoration = StateRestorationTester(rule)
+        val conversion = CompletableDeferred<OpenedModel>()
+        lateinit var viewer: ModelViewerState
+        restoration.setContent { viewer = rememberModelViewerState(null) }
+        rule.runOnIdle { viewer.file.reopenAt(ThreeMfUnit.METER) { conversion.await() } }
+        rule.runOnIdle { assertTrue(viewer.file.converting) }
+        restoration.emulateSavedInstanceStateRestore()
+        rule.runOnIdle {
+            assertEquals(original, viewer.file.openedFile.value)
+            assertEquals(ThreeMfUnit.Default, viewer.file.loadedUnit.value)
+            assertFalse(viewer.file.converting)
+            assertFalse(viewer.file.unitAnswered.value)
+        }
+    }
+
+    @Test
+    fun pickingAModelInParkDiscardsALateConversion() {
+        DemoSettings.openedModel = staged("part.stl")
+        val conversion = CompletableDeferred<OpenedModel>()
+        lateinit var viewer: ModelViewerState
+        rule.setContent { viewer = rememberModelViewerState(null) }
+        rule.runOnIdle { viewer.file.reopenAt(ThreeMfUnit.METER) { conversion.await() } }
+        rule.runOnIdle { viewer.mode.value = ModelViewerMode.Multi }
+        rule.runOnIdle {
+            viewer.select(BUNDLED_VIEWER_MODELS.first())
+            viewer.mode.value = ModelViewerMode.Single
+            conversion.complete(staged("late.glb"))
+        }
+        rule.runOnIdle {
+            assertNull(viewer.file.openedFile.value)
+            assertNull(viewer.file.streamedFileUrl.value)
+            assertEquals(ThreeMfUnit.Default, viewer.file.loadedUnit.value)
         }
     }
 
@@ -129,6 +191,38 @@ class ModelViewerStateTest {
             assertNull(viewer.file.openedFile.value)
             assertEquals(opened, DemoSettings.openedModel)
             assertEquals(1, DemoSettings.initialTab)
+        }
+    }
+
+    @Test
+    fun reducingMotionAfterTheFirstFrameSnapsTheNextModelIntoPlace() {
+        DemoSettings.qaMode = false
+        assertTrue(ValueAnimator.areAnimatorsEnabled())
+        val motion = mutableStateOf(true)
+        val first = Position(0f, 0f, 2f)
+        val second = Position(0f, 0f, 6f)
+        val eye = mutableStateOf(first)
+        val target = Position(0f)
+        val source = EntranceCameraManipulator(eye = { eye.value }, target = { target }, progress = { 1f })
+        lateinit var camera: ViewerDoubleTapCamera
+        rule.setContent {
+            CompositionLocalProvider(LocalMotionEnabled provides motion.value) {
+                camera = rememberViewerDoubleTap(
+                    screen = "model-viewer", source = source,
+                    homeEye = { eye.value }, homeTarget = { target }, key = eye.value,
+                )
+            }
+        }
+        val originalCamera = rule.runOnIdle {
+            assertEquals(first, camera.getTransform().position)
+            motion.value = false
+            eye.value = second
+            camera
+        }
+        rule.runOnIdle {
+            assertSame(originalCamera, camera)
+            assertFalse(camera.isFlying)
+            assertEquals(second, camera.getTransform().position)
         }
     }
 

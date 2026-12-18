@@ -212,6 +212,7 @@ import io.github.sceneview.sample.ui.LabeledSlider
 import io.github.sceneview.utils.readBuffer
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberRenderInvalidator
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -331,7 +332,31 @@ internal class ViewerFileState(
     val streamedFileUrl: MutableState<String?>,
     val loadedUnit: MutableState<ThreeMfUnit>,
     val unitAnswered: MutableState<Boolean>,
-)
+    private val scope: CoroutineScope,
+) {
+    // Only the result is saveable. If recreation cancels the work, offer the choice again.
+    var converting by mutableStateOf(false)
+        private set
+
+    fun reopenAt(unit: ThreeMfUnit, convert: suspend (String) -> OpenedModel?) {
+        val original = openedFile.value ?: return
+        if (converting) return
+        converting = true
+        scope.launch {
+            try {
+                val reopened = convert(original.displayName) ?: return@launch
+                // A pick in either section supersedes this file, even while conversion runs.
+                if (openedFile.value != original) return@launch
+                loadedUnit.value = unit
+                streamedFileUrl.value = reopened.location
+                openedFile.value = reopened
+                unitAnswered.value = true
+            } finally {
+                converting = false
+            }
+        }
+    }
+}
 
 @Composable
 internal fun rememberModelViewerState(homeState: HomeModelViewerState?): ModelViewerState {
@@ -364,8 +389,10 @@ internal fun rememberModelViewerState(homeState: HomeModelViewerState?): ModelVi
             homeState.streamedFileUrl = stream
         }
     }
+    // Park disposes the single-model scene, but the viewer still owns the file conversion.
+    val scope = rememberCoroutineScope()
     return remember {
-        val file = ViewerFileState(openedFile, streamedFileUrl, loadedUnit, unitAnswered)
+        val file = ViewerFileState(openedFile, streamedFileUrl, loadedUnit, unitAnswered, scope)
         ModelViewerState(mode, selectedModel, file)
     }
 }
@@ -724,9 +751,9 @@ private fun SingleModelSection(
         }
     }
 
-    var openedFile by file.openedFile
-    var streamedFileUrl by file.streamedFileUrl
-    var loadedUnit by file.loadedUnit
+    val openedFile by file.openedFile
+    val streamedFileUrl by file.streamedFileUrl
+    val loadedUnit by file.loadedUnit
     var unitAnswered by file.unitAnswered
     var fileAttempt by remember { mutableStateOf(0) }
     var fileRejected by remember(openedFile, fileAttempt) { mutableStateOf(false) }
@@ -754,7 +781,6 @@ private fun SingleModelSection(
             availability == ArCoreApk.Availability.SUPPORTED_APK_TOO_OLD
     }
     SideEffect { if (arSupported != null) homeState?.arSupported = arSupported }
-    val scope = rememberCoroutineScope()
 
     // The streamed model is loaded via the URL overload. This MUST be called
     // unconditionally — wrapping a @Composable in `streamedFileUrl?.let { }`
@@ -1021,7 +1047,7 @@ private fun SingleModelSection(
             hdLocation = readyHdLocation,
             longestSideMeters = footprint?.let { 2f * maxOf(it.x, it.y, it.z) },
         )
-    }
+    }.takeUnless { openedFile != null && file.converting }
 
     val stageFloorY = bounds?.let { it.center.y - it.halfExtent.y } ?: 0f
     val stageRadius = bounds?.let { length(it.halfExtent) } ?: 1f
@@ -1199,7 +1225,7 @@ private fun SingleModelSection(
         ModelUnitGuess.suggestFromLoaded(maxOf(extents.x, extents.y, extents.z), loadedUnit)
     }
     val unitSheetSuggestion = unitSheetSuggestion(
-        suggestedUnit, modelPresented, unitAnswered, qaMode = DemoSettings.qaMode,
+        suggestedUnit, modelPresented, unitAnswered || file.converting, qaMode = DemoSettings.qaMode,
     )
     LaunchedEffect(bounds, recenterGeneration, modelPresented, animateEntrance) {
         if (bounds == null) return@LaunchedEffect
@@ -2007,24 +2033,9 @@ private fun SingleModelSection(
             suggested = unitSheetSuggestion,
             loadedUnit = loadedUnit,
             onOpenAt = { unit ->
-                unitAnswered = true
-                val name = openedFile?.displayName ?: return@ModelUnitSheet
-                scope.launch {
-                    val reopened = withContext(Dispatchers.IO) {
+                file.reopenAt(unit) { name ->
+                    withContext(Dispatchers.IO) {
                         OpenedModelIntent.reopenAt(context, name, unit)
-                    }
-                    // Still the opened file on stage, not one a pick is already replacing.
-                    if (reopened != null && openedFile?.displayName == name) {
-                        loadedUnit = unit
-                        streamedFileUrl = reopened.location
-                        // The re-converted file IS the opened file from now on: View in AR must
-                        // take this one, not the staged original the loader reads in millimetres,
-                        // or a file reopened in metres reaches AR a thousand times too small.
-                        openedFile = reopened
-                        // The file is a different size now: drop the zoom override and re-fly the
-                        // camera, or the model lands framed for the size it no longer is.
-                        setDistance(null)
-                        recenterGeneration++
                     }
                 }
             },
