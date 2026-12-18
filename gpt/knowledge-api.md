@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.81.1)
+  Source of truth: /llms.txt  (SceneView 4.82.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — API Reference
 
 > Composables, node types, resource loading, camera, math, and per-platform APIs.
-> Auto-generated from `llms.txt` (SceneView 4.81.1). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.82.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Docs
 
@@ -78,7 +78,7 @@ The home page carries live 3D, but every word on it is static HTML: an agent rea
 
 ## Start here — complete Android screens
 
-These examples compile as they are against `io.github.sceneview:arsceneview:4.81.1` (CI builds every
+These examples compile as they are against `io.github.sceneview:arsceneview:4.82.0` (CI builds every
 Kotlin block of this file). Put the `.glb` under `src/main/assets/models/`.
 
 **A 3D model the user turns with a finger.** The default camera orbits on one-finger drag, zooms on
@@ -320,8 +320,8 @@ fun SceneView(
     autoCenterContent: Boolean = true,   // library-level auto-center — see note below
     autoFitContent: Boolean = false,     // auto-frame camera to content — see "Auto-fit camera framing"
     framingPadding: Float = DEFAULT_FRAMING_PADDING,   // 0.15 — air around auto-fit content, additive fraction (NOT iOS's multiplier)
-    fitMode: FitMode = FitMode.Corners, // opt-in Silhouette for organic subjects; see framing below
-    animationEnvelope: AnimationEnvelope? = null, // opt-in world-space poses for auto-fit
+    fitMode: FitMode? = null, // null = coverage-aware Silhouette + clip/composed envelope, Corners otherwise
+    animationEnvelope: AnimationEnvelope? = null, // world-space poses overriding the automatic envelope
     contentPadding: PaddingValues = PaddingValues(0.dp),   // animate this, never resize the composable
     clipToContentPadding: Boolean = false,                 // opaque cover only: skip hidden pixels
     renderer: Renderer = rememberRenderer(engine),
@@ -5358,8 +5358,8 @@ On the axis that binds, the projected box spans exactly `±widthFill` (or `±hei
 of the half-view; on the other it is centered and spans less. The camera is assumed
 upright (world `+Y` up); looking straight down, "right" is world `+X`.
 
-**Opt-in silhouette framing (Android, #5032).** `FitMode.Corners` is the default
-and keeps the existing fit unchanged. Use `FitMode.Silhouette` for a **character or
+**Silhouette framing (Android, #5032).** `FitMode.Corners` is the default for
+every raw-box entry point and keeps the existing fit unchanged. Use `FitMode.Silhouette` for a **character or
 creature seen at three quarters from above**: the near bottom corner of its box can
 sit far below its feet, leaving unnecessary space. Silhouette fits six probes: the
 four endpoints shared by the horizontal mid-lines of the side faces, plus the
@@ -5381,21 +5381,48 @@ SceneView(
 ) { /* Character or creature nodes. */ }
 ```
 
-`fitCameraToBounds`, `CameraNode.fitToBounds`, `CameraNode.frameToBounds`,
-`SceneView` (and its deprecated `Scene` alias), and both `SceneAutoFitState.maybeFit`
-overloads accept `fitMode: FitMode = FitMode.Corners`. `frameToBounds` retains its
+`fitCameraToBounds`, `CameraNode.fitToBounds` and `CameraNode.frameToBounds` accept
+`fitMode: FitMode = FitMode.Corners`. `SceneView` (and its deprecated `Scene` alias) and
+both `SceneAutoFitState.maybeFit` overloads accept `fitMode: FitMode? = null` (automatic, below). `frameToBounds` retains its
 historical yaw-invariant swept-box distance in Corners mode without an envelope;
 Silhouette or an explicit envelope uses the
 directional probe fit, converting padding to `1 / (1 + max(0, padding))` fill.
 Auto-fit uses the camera's current direction in Silhouette mode and re-arms when
-`fitMode` or `animationEnvelope` changes. There is no automatic selection by model type.
+`fitMode` or `animationEnvelope` changes.
 
-**Opt-in animation envelopes (Android, #5032).** For a skinned character, call
-`Model.animationEnvelope(clip: Int = 0, samples: Int = 24)` or the overload taking
-`clip: String`. Import `io.github.sceneview.model.animationEnvelope`. The result is
+**Automatic auto-fit for animated characters (Android, #5032).** With `autoFitContent = true`
+and `fitMode = null` (the default), auto-fit uses `FitMode.Silhouette` plus the envelope of
+the playing clip (all clips sampled separately when none is playing, at most the last 8,
+24 samples each) when every
+model in the content is **fully skinned and animated** (every mesh has a skin,
+`skinCount > 0`, `animationCount > 0`) and nothing else renders. Any static model, rigid part
+or geometry in the content keeps `FitMode.Corners`; purely static content retains its historical
+swept-box framing. The explicit envelope API samples rigid renderable origins beside joints. When
+several clips contribute channels, auto-fit samples their composed transforms; a later clip that
+writes every earlier channel replaces that retained clip. Paused entries do not replace the last
+pose actually written. Unsupported relevant channels (including animated morph weights and rigid
+rotation or scale) select
+`FitMode.Corners` and retain the measured pose alongside the sampled envelope. Pass
+`fitMode = FitMode.Corners` to opt out; pass an explicit `animationEnvelope` to replace the
+computed one.
+
+```kotlin
+// A rigged, animated character: Silhouette + its clips' envelope, nothing to configure.
+SceneView(autoFitContent = true, cameraManipulator = null) {
+    rememberModelInstance(modelLoader, "models/fox.glb")?.let { ModelNode(modelInstance = it) }
+}
+```
+
+**Animation envelopes (Android, #5032).** For a skinned character, call
+`Model.animationEnvelope(clip: Int = 0, samples: Int = 24)`, the overload taking
+`clip: String`, or `Model.animationEnvelope(clips: Collection<Int>, samples: Int = 24)`
+for several clips (poses kept separate, rest box once). Import `io.github.sceneview.model.animationEnvelope`. The result is
 an `AnimationEnvelope` with `poses: List<Box>` and `bounds: Box`. It keeps the rest
 box and each sampled pose separate: a head and tail reaching their extremes at different
 times must not become one imaginary silhouette. `bounds` is only their union for measuring size.
+The single-clip integer and name overloads are also available directly as
+`modelInstance.animationEnvelope(...)` and `modelNode.animationEnvelope(...)`; the latter still
+returns model-space poses, so transform them by `modelNode.worldTransform` before camera framing.
 
 ```kotlin
 import io.github.sceneview.FitMode
@@ -5440,18 +5467,19 @@ SceneView(
 ) { /* The character at the same world transform used above. */ }
 ```
 
-`ModelLoader` copies only joint ancestor transforms and animation input/output arrays before
-releasing source data; no mesh/texture buffers or native instances are retained. Sampling happens
+`ModelLoader` keeps node transforms, animation input/output arrays and at most one local point
+per joint. It releases the source mesh and texture buffers. Sampling happens
 only on request, with 2–120 evenly spaced times (including both endpoints), and the last eight
 clip/sample-count results per model are cached. The rest box is always included as a separate pose.
 LINEAR rotations use shortest-path slerp; STEP and CUBICSPLINE use glTF interpolation.
 
 The flesh margin on each face is `max(0, rest mesh overhang beyond rest joints)`, added to that
-face of every sampled joint box. This is a **heuristic**, not animated vertex bounds: morphs,
-rigid attachments, flesh moving beyond the fixed margin, and extrema between samples are not
-proved to fit. Unknown clips, absent skins/animations, or unreadable inputs fall back to the
+face of every sampled joint box. The box also follows the farthest vertex weighted solely to each
+joint when readable. This captures moving tips such as wing feathers that rotate beyond the rest
+margin. Other vertices, morphs and extrema between samples may still escape the box.
+Unknown clips, absent skins/animations, or unreadable inputs fall back to the
 rest-pose box. Sparse, meshopt-compressed and embedded data-URI animation accessors currently
-fall back too. No defaults change: an envelope and Silhouette are both explicit choices.
+fall back too. Automatic selection applies to `autoFitContent` as described above.
 
 This step is Android-only because it uses Android's glTF load lifecycle and existing rest-pose
 bounds. Web and other platforms keep their existing APIs pending their own parser integration
@@ -6021,7 +6049,7 @@ cube.updateCollisionShape()              // opt back in: re-derive, and resume t
 ## Compose Multiplatform (sceneview-compose)
 
 One composable from `commonMain`, several renderers underneath. Artifact:
-`io.github.sceneview:sceneview-compose:4.81.1` — on Maven Central since 4.27.0, released
+`io.github.sceneview:sceneview-compose:4.82.0` — on Maven Central since 4.27.0, released
 in lock-step with `sceneview`. 4.26.0 and earlier do NOT contain this module — never
 emit a version below 4.27.0 for it.
 
@@ -6228,7 +6256,7 @@ Full rationale: `docs/docs/compose-multiplatform.md`.
 
 ## SceneView Web (Kotlin/JS + Filament.js)
 
-Package: `sceneview-web` v4.81.1 — npm `sceneview-web`
+Package: `sceneview-web` v4.82.0 — npm `sceneview-web`
 Renderer: **Filament.js (WebGL2/WASM)** — same Filament engine as SceneView Android, compiled to WebAssembly.
 Requires: Chrome 79+, Edge 79+, Firefox 78+ (WebGL2). Safari 15+ (WebGL2).
 
