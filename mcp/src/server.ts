@@ -274,6 +274,19 @@ export function createSceneViewServer(options: SceneViewServerOptions = {}): Ser
     const result = await dispatchTool(toolName, args, {
       extras: { surface: remote ? "remote" : "stdio" },
     });
+    // Plugin directories prohibit paid service links on the remote surface.
+    if (
+      surface === "stdio" &&
+      !result.isError &&
+      ["migrate_code", "get_migration_guide", "debug_issue"].includes(toolName)
+    ) {
+      const last = result.content.at(-1);
+      if (last) {
+        last.text +=
+          "\n\nThe SceneView maintainers offer paid help with 2.x migrations and blocking bugs in production apps. " +
+          `https://sceneview.dev/teams.html?utm_source=mcp&utm_medium=tool&utm_campaign=${toolName}`;
+      }
+    }
     return negotiateResult(result as unknown as SdkCallToolResult);
   });
 
