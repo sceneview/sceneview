@@ -16,6 +16,12 @@ SceneView is open source (Apache 2.0) and [ships in apps on Google Play](/produc
 Volkswagen, Audi, Porsche and CUPRA apps, Philips Hue, Medal and IKEA.
 [Sceneform Maintained](https://github.com/sceneview/sceneform-android) is SceneView's predecessor.
 
+!!! warning "Google Play 16 KB deadline — February 1, 2027"
+    From **February 1, 2027**, Google Play blocks updates of apps targeting Android 15+ that do not
+    support 16 KB memory pages ([Android guide](https://developer.android.com/guide/practices/page-sizes)).
+    Google's archived Sceneform releases and Sceneform 1.23 use 4 KB native libraries. Updating to
+    maintained **Sceneform 1.24** (16 KB compliant) or migrating to SceneView 4.x on your own is free.
+
 !!! tip "Fixed-price migration by the maintainers"
     Moving an existing production app off Sceneform? Buy a fixed-price
     [$500 Migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798)
