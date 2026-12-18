@@ -235,9 +235,9 @@ npx sceneview-mcp --http
 
 Configuration: `PORT` (default `3333`), `HOST` (default `127.0.0.1` — set `HOST=0.0.0.0` to expose it, and put HTTPS in front), `OPENAI_APPS_CHALLENGE_TOKEN` (the value OpenAI gives you when you submit the domain). CORS allows any origin. Set `SCENEVIEW_TELEMETRY=0` to disable telemetry.
 
-By default the anonymous HTTP endpoint lists 29 tools. Setting `SKETCHFAB_API_KEY` on the server
+By default the anonymous HTTP endpoint lists 28 tools. Setting `SKETCHFAB_API_KEY` on the server
 also enables `search_models` for everyone using that endpoint. HTTP always omits
-`render_3d_preview`, `create_3d_artifact`, `generate_scene` and `analyze_project`.
+`render_3d_preview`, `create_3d_artifact`, `generate_scene`, `generate_3d_model` and `analyze_project`.
 Run `npx sceneview-mcp` to use them. A local stdio client lists all 34 tools.
 
 **Inline 3D viewer.** `view_3d_model` returns `structuredContent` plus `_meta.ui.resourceUri = ui://widget/3d-viewer.html`; the widget (SceneView.js + Filament.js, served by `resources/read` with the `text/html;profile=mcp-app` mime type and its `_meta.ui.csp`) renders the model inline in ChatGPT and any MCP Apps host.
