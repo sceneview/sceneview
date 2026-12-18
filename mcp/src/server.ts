@@ -293,13 +293,13 @@ export function createSceneViewServer(options: SceneViewServerOptions = {}): Ser
  * One factual line pointing a team stuck in production to the maintainers' paid
  * help, appended by the stdio server only (plugin directories prohibit paid
  * service links on the remote surface). Migration tools point to the fixed-price
- * migration audit; debug_issue points to the general offer.
+ * migration diagnostic; debug_issue points to the general offer.
  */
 export function maintainerHelpLine(toolName: string): string {
   const utm = `utm_source=mcp&utm_medium=tool&utm_campaign=${toolName}`;
   return toolName === "debug_issue"
     ? "The SceneView maintainers also take on blocking bugs in production apps as paid work: " +
         `https://sceneview.dev/teams.html?${utm}`
-    : "Migrating a production app from 2.x? The SceneView maintainers do a fixed-price migration audit: " +
+    : "Migrating a production app from 2.x? The SceneView maintainers offer a fixed-price migration diagnostic: " +
         `https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798?${utm}`;
 }
