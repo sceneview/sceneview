@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: SceneView
   source: https://github.com/sceneview/sceneview
-  last-updated: '2026-11-19'
+  last-updated: '2026-12-16'
   keywords:
   - sceneview
   - 3d
@@ -34,8 +34,8 @@ Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained
 SceneView is a declarative 3D and AR SDK. One mental model across every platform:
 
 - **Android** — `SceneView { … }` (3D) and `ARSceneView { … }` (AR) composables.
-  Filament renderer. Artifacts: `io.github.sceneview:sceneview:4.79.0` and
-  `io.github.sceneview:arsceneview:4.79.0`.
+  Filament renderer. Artifacts: `io.github.sceneview:sceneview:4.81.0` and
+  `io.github.sceneview:arsceneview:4.81.0`.
 - **Apple (iOS / macOS / visionOS), end of life at 4.68.0** — `SceneView { }` and `ARSceneView { }` SwiftUI
   views from the [`sceneview`](https://github.com/sceneview/sceneview) monorepo
   via Swift Package Manager (tag `4.68.0`). RealityKit renderer.
@@ -122,8 +122,8 @@ fun RealSizeStlViewer() {
 }
 ```
 
-For AR at real size, use the same instance in `PlacementScene`'s named `onPlaced` callback:
-`AnchorNode(anchor = anchor) { ModelNode(modelInstance = instance, scaleToUnits = null) }`.
+For AR, load the same asset before calling `AutoPlacementScene` and show it with
+`AutoPlacementModel`. The model keeps its authored dimensions in meters by default. Follow the [placement recipe](references/recipes.md#place-a-model-in-ar).
 
 **Unsupported on Android:** STEP, FBX and USDZ (and unknown inputs) are refused before Filament
 parses them, with `io.github.sceneview.core.model.UnsupportedModelFormat(extension)`: thrown by
@@ -217,55 +217,24 @@ fun ModelViewerDemo() {
 }
 ```
 
-AR tap-to-place is the same shape with `ARSceneView`. Verified against
-`samples/android-demo/.../ARPlacementDemo.kt`:
+Use `AutoPlacementScene` and `AutoPlacementModel` to place a model in AR.
+The model keeps its authored size and accepts gestures anywhere on screen. After 600 ms
+of tracked search without a usable plane, `SURFACE` tries an estimated floor. A world
+anchor holds the model as you pan. It can ease onto a plane or a refined world anchor.
+After five seconds of eligible tracking time without a match, it keeps its estimated
+height. Use `result.planeOrNull` even when `state.isSettled` is true. Set
+`state.estimatedFallbackMillis = null` to wait for a detected surface.
 
-```kotlin
-@Composable
-fun ARPlacementDemo() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val placedAnchors = remember { mutableStateListOf<Anchor>() }
-    var latestFrame by remember { mutableStateOf<Frame?>(null) }
+Drags stay inside detected polygons within 3 m by default. For a known floor, set
+`state.allowsOffPolygonFloorDrag = true` to slide past its edge up to 5 m away.
+An estimated floor has no polygon and allows dragging up to 5 m either way.
+Set `state.showsContactShadow = true` for a soft shadow beyond the edge.
+`state.recenter()` queues a move in front of the camera. Tracking loss cancels it
+silently. After two seconds or five failed attempts, the model stays in place.
+Call `ARHapticFeedback(state)` to enable `ARHapticEvent.InvalidMove` feedback on failure.
 
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        planeRenderer = true,
-        sessionConfiguration = { _, config ->
-            config.planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
-            config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-        },
-        onSessionUpdated = { _, frame -> latestFrame = frame },
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { event, node ->
-                if (node != null) return@rememberOnGestureListener
-                val frame = latestFrame ?: return@rememberOnGestureListener
-                val hit = frame.hitTest(event).firstOrNull {
-                    it.trackable is Plane && (it.trackable as Plane).isPoseInPolygon(it.hitPose)
-                }
-                hit?.createAnchor()?.let { placedAnchors.add(it) }
-            }
-        ),
-    ) {
-        placedAnchors.forEach { anchor ->
-            key(anchor) {
-                AnchorNode(anchor = anchor) {
-                    rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
-                        ModelNode(modelInstance = instance, scaleToUnits = 0.3f, isEditable = true)
-                    }
-                }
-            }
-        }
-    }
-}
-```
-
-Note: `ARSceneView` takes a `sessionConfiguration: (Session, Config) -> Unit`
-lambda — there is NO `rememberARSession()` helper, do NOT invent one.
-`AnchorNode` takes a `com.google.ar.core.Anchor` instance; create one via
-`hit.createAnchor()` after a hit-test on the latest `Frame`.
+Use `surface = PlacementSurface.WALL` for walls. The
+[placement recipe](references/recipes.md#place-a-model-in-ar) shows the complete screen.
 
 ## Critical rules (verified — do not break)
 

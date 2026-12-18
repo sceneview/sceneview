@@ -61,6 +61,10 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
     val materialLoader = rememberMaterialLoader(engine)
     val stream = rememberARCameraStream(materialLoader)
     val state = rememberAutoPlacementState()
+    // Occlusion can hide the entire subject behind real geometry on an estimated floor.
+    if (feature == PlacementFeature.DEPTH || feature == PlacementFeature.PEOPLE) {
+        SideEffect { state.estimatedFallbackMillis = null }
+    }
     val control = remember { FeatureComparisonControl(feature != PlacementFeature.STABILIZATION) }
     val haptic = rememberHapticFeedback()
     val playback = rememberArPlaybackDataset()
@@ -121,6 +125,7 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
     // Depth/semantics acquisition remains configured. These setters safely swap the
     // existing Filament material, including while a depth upload is in flight.
     SideEffect {
+        state.showsContactShadow = true
         val rendering = control.supported == true && control.enabled
         stream?.isDepthOcclusionEnabled = rendering && feature == PlacementFeature.DEPTH
         stream?.isPersonOcclusionEnabled = rendering && feature == PlacementFeature.PEOPLE
@@ -255,10 +260,13 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
                 }
             }
         } else {
-            FeaturePlacementScene(
+            AutoPlacementScene(
                 assetReady = model != null && supported,
+                // This screen draws the coaching below, with its own cue rules.
+                coaching = false,
                 state = state, engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
                 modifier = Modifier.fillMaxSize(), cameraStream = stream, playbackDataset = playback,
+                lifecycle = rememberHostLifecycle(),
                 sessionConfiguration = { active, config ->
                     config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
                     if (feature.isSupported(active)) {
@@ -305,13 +313,13 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
                 // armchair's soft contact shadow grounds it; the occlusion's ground contact keeps
                 // that one whole.
                 groundShadows = false,
-            ) { placement ->
-                placement?.let { result -> model?.let { instance ->
+            ) { result ->
+                model?.let { instance ->
                     AutoPlacementModel(result, state, instance,
                         scaleToUnits = DemoMath.PLACEMENT_SUBJECT_SIZE_METRES,
                         assetRotation = DemoMath.placementRotationFor(DemoMath.PLACEMENT_SUBJECT_ASSET),
                         onInvalidMove = { invalidMove = it })
-                } }
+                }
             }
             // Silent while a card explains that AR could not start (#3986).
             ARCoachingOverlay(

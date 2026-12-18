@@ -1,8 +1,8 @@
 // :snippets-check — compile-only guard for the AI-first doc snippets (#2759).
 //
 // Its generated source set comes from the ```kotlin blocks of `llms.txt`,
-// `README.md`, the Android quickstart, AR recipes, Android XR guide, `agents/sceneview/SKILL.md`,
-// `agents/sceneview/references/*.md`, `agents/cursor/sceneview.mdc`, and
+// `README.md`, the Android quickstart, recipes, Compose Multiplatform and Android XR guides,
+// `agents/sceneview/SKILL.md`, `agents/sceneview/references/*.md`, `agents/cursor/sceneview.mdc`, and
 // `agents/AGENTS-snippet.md`.
 // A second, hand-written source set keeps representative cold LLM answers compiling
 // against the deprecated 2.x compatibility layer. Compiling both proves that documented
@@ -14,12 +14,16 @@
 //
 //   ./gradlew :snippets-check:compileDebugKotlin
 //
-// (the generate task runs automatically first).
+// Doc snippets are generated automatically. Pass -PmcpTemplatesDir=<dir> to
+// also compile the Kotlin files emitted by mcp/packages/shared/emit-kotlin-templates.ts
+// (#4441). Relative paths start at the repository root.
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.compose.compiler)
 }
+
+def mcpTemplatesDir = providers.gradleProperty("mcpTemplatesDir").orNull
 
 android {
     namespace = 'io.github.sceneview.docsnippets'
@@ -45,6 +49,9 @@ android {
         main {
             kotlin.srcDirs += "$buildDir/generated/snippets"
             kotlin.srcDirs += "src/llm2x/kotlin"
+            if (mcpTemplatesDir) {
+                kotlin.srcDir rootProject.file(mcpTemplatesDir)
+            }
         }
     }
 }
@@ -67,11 +74,7 @@ tasks.register('generateDocSnippets', Exec) {
         "$rootDir/llms.txt",
         "$rootDir/README.md",
         "$rootDir/docs/docs/quickstart.md",
-        "$rootDir/docs/docs/recipes/tap-to-place-ar-compose.md",
-        "$rootDir/docs/docs/recipes/ar-plane-detection-compose.md",
-        "$rootDir/docs/docs/recipes/arcore-geospatial-compose.md",
-        "$rootDir/docs/docs/recipes/ar-furniture-placement-compose.md",
-        "$rootDir/docs/docs/recipes/ar-product-viewer-unity-or-native.md",
+        rootProject.fileTree('docs/docs/recipes') { include '**/*.md' },
         "$rootDir/docs/docs/compose-multiplatform.md",
         "$rootDir/docs/docs/android-xr.md",
         "$rootDir/agents/sceneview/SKILL.md",

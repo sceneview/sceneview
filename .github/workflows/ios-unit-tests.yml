@@ -4,7 +4,7 @@ name: iOS unit tests
 # The unit tests of the iOS demo (`SceneViewDemoTests`) and of the
 # SceneViewSwift package stopped running in CI when #5009 retired ios.yml with
 # the iOS deprecation. iOS demo fixes kept landing with tests that no workflow
-# compiled; render-tests.yml runs only the UI tests, and never on a PR (#3216).
+# compiled. The separate render-tests.yml runs UI tests on PRs editing that suite.
 # This brings back the cheap half of ios.yml: logic tests on the PRs that touch
 # the iOS sources, no screenshots, no device build.
 on:

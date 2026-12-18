@@ -61,7 +61,7 @@ import io.github.sceneview.demo.demos.internal.GeometryDemoState
 import io.github.sceneview.demo.demos.internal.GeometryFinish
 import io.github.sceneview.demo.demos.internal.GeometryLayout
 import io.github.sceneview.demo.demos.internal.GeometryShape
-import io.github.sceneview.demo.demos.internal.MaterialTrait
+import io.github.sceneview.demo.demos.internal.StudioMaterial
 import io.github.sceneview.demo.demos.internal.studioFinish
 import io.github.sceneview.demo.driving
 import io.github.sceneview.demo.rememberContinuousCameraManipulator
@@ -76,6 +76,8 @@ import io.github.sceneview.loaders.MaterialLoader
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.math.Size
+import io.github.sceneview.math.colorOf
+import io.github.sceneview.math.toLinearSpace
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironmentLoader
@@ -391,7 +393,7 @@ private fun rememberShapeMaterials(
                         color = shape.color,
                         colorIsLinear = false,
                         reflectance = UNIFORM_REFLECTANCE,
-                        trait = MaterialTrait.None,
+                        clearCoat = 0f,
                     ),
                     metallic = metallic,
                     roughness = roughness,
@@ -407,6 +409,24 @@ private fun rememberShapeMaterials(
         onDispose { }
     }
     return materials
+}
+
+/** Applies the live parameters on the main thread during composition's apply step. */
+private fun MaterialInstance.push(
+    material: StudioMaterial,
+    metallic: Float = material.metallic,
+    roughness: Float = material.roughness,
+) {
+    val base = colorOf(material.color).let { if (material.colorIsLinear) it else it.toLinearSpace() }
+    setParameter("color", base.x, base.y, base.z, 1f)
+    setParameter("metallic", metallic)
+    setParameter("roughness", roughness)
+    setParameter("reflectance", material.reflectance)
+    setParameter("clearCoat", material.clearCoat)
+    setParameter("clearCoatRoughness", material.clearCoatRoughness)
+    setParameter("sheenColor", 0f, 0f, 0f)
+    setParameter("sheenRoughness", material.clearCoatRoughness)
+    setParameter("emissive", 0f, 0f, 0f)
 }
 
 /**

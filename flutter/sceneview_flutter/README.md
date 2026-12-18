@@ -143,9 +143,13 @@ which is where `SceneViewSwift.podspec` lives:
 > compile error in your own build — loud and at build time, never a runtime
 > surprise, but yours to notice.
 
-> **iOS model format.** RealityKit loads `.usdz` and `.reality` natively. Pass
-> `.usdz` model paths to `loadModel(...)` on iOS — a `.glb` path fails to load
-> (the failure is logged; the rest of the scene is unaffected).
+> **iOS 3D models.** Call `controller.loadModel` in `onViewCreated`. The iOS bridge
+> ignores `initialModels`. It forwards `loadModel` to `SceneViewerHostView`, which
+> uses SceneViewSwift's glTF 2.0 importer for `.glb` and `.gltf` since 4.65.0.
+> Add the model and any external buffers and images to the iOS app bundle,
+> or use a self-contained model for an HTTP(S) URL. Files that require Draco or
+> meshopt compression must be re-exported without it. RealityKit loads USD and
+> `.reality`. [AR placement](#ar-tap-to-place) has a separate format check.
 
 ## Usage
 
@@ -168,7 +172,15 @@ SceneView(
 ### AR Scene
 
 ```dart
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter_sceneview/flutter_sceneview.dart';
+
+final chair = ModelNode(
+  modelPath: defaultTargetPlatform == TargetPlatform.iOS
+      ? 'models/chair.usdz'
+      : 'models/chair.glb',
+  scale: 0.5,
+);
 
 final controller = SceneViewController();
 
@@ -176,20 +188,20 @@ ARSceneView(
   controller: controller,
   planeDetection: true,
   onViewCreated: () {
-    controller.loadModel(const ModelNode(modelPath: 'models/andy.glb'));
+    controller.loadModel(chair);
   },
 )
 ```
 
 ### AR tap-to-place
 
-One line: every tap on a detected surface anchors a copy of the model there.
+Reuse `chair` from the AR example above. Each tap on a detected surface anchors a copy.
 The user can then drag it with one finger, twist with two fingers to rotate it,
 and pinch to scale it.
 
 ```dart
 ARSceneView(
-  placeOnTap: const ModelNode(modelPath: 'models/chair.glb', scale: 0.5),
+  placeOnTap: chair,
 )
 ```
 
@@ -205,7 +217,7 @@ ARSceneView(
   onPlaneTap: (ARHitResult hit) async {
     placed.add(await controller.placeModel(
       hit,
-      const ModelNode(modelPath: 'models/chair.glb', scale: 0.5),
+      chair,
       rotatable: false, // editable / draggable / rotatable / scalable, all true by default
     ));
   },
@@ -220,10 +232,13 @@ await controller.removePlacedModel(placed.removeLast());
   hit point, facing the camera.
 - Pinch scale is clamped to 0.25x–4x of the placed size. Dragging slides the
   model along detected planes and re-anchors it where it is released.
-- Formats: glTF/GLB on Android (asset path or `https://` URL), USDZ/Reality on
-  iOS (bundle resource name).
-- `placeModel` throws a `PlatformException`: `NOT_TRACKING` (Android, camera not
-  tracking yet), `UNSUPPORTED_FORMAT` (iOS, not USDZ/Reality), `LOAD_FAILED`.
+- Android accepts glTF/GLB assets and HTTPS URLs. On iOS, use a bundle resource
+  or HTTP(S) URL ending in `.usdz`, `.usd`, `.usda`, `.usdc` or `.reality`.
+  The iOS AR bridge also accepts extensionless names.
+- The iOS AR bridge rejects other extensions, including `.glb` and `.gltf`, before
+  loading. `placeModel` throws a `PlatformException` with code `UNSUPPORTED_FORMAT`.
+  AR `loadModel` logs the rejection and skips the model. Other placement errors
+  include `NOT_TRACKING` (Android), `NOT_READY` (iOS) and `LOAD_FAILED`.
 - `ARHitResult` carries the world position (`x`, `y`, `z`), the rotation
   quaternion (`qx`, `qy`, `qz`, `qw`, +Y along the plane normal), `planeType`
   and `distance` from the camera.
@@ -235,7 +250,7 @@ await controller.removePlacedModel(placed.removeLast());
 
 | Method                                | Description                                              |
 |----------------------------------------|----------------------------------------------------------|
-| `loadModel(ModelNode)`                 | Load a glTF/GLB model into the scene                     |
+| `loadModel(ModelNode)`                 | Load a model in a format supported by the current view   |
 | `clearScene()`                         | Remove all models from the scene, placed models included |
 | `placeModel(ARHitResult, ModelNode)`   | Anchor a model at an AR plane hit, with drag / rotate / scale gestures; returns a `PlacedModel` |
 | `removePlacedModel(PlacedModel)`       | Remove one model placed with `placeModel`                |
@@ -297,7 +312,7 @@ declare `NSPhotoLibraryAddUsageDescription` in `Info.plist` to use
 
 | Property    | Type     | Default | Description                         |
 |-------------|----------|---------|-------------------------------------|
-| `modelPath` | `String` | —       | Asset path or URL to GLB/GLTF file  |
+| `modelPath` | `String` | —       | Asset path or URL to the model      |
 | `x`         | `double` | `0.0`   | X position in world space           |
 | `y`         | `double` | `0.0`   | Y position in world space           |
 | `z`         | `double` | `0.0`   | Z position in world space           |
@@ -331,7 +346,7 @@ Method channels bridge Dart commands (`loadModel`, `clearScene`, `setEnvironment
   two paths report from different places: the 3D viewer logs
   `[SceneViewSwift] SceneViewerHostView failed to load model '<path>': <error>`,
   while AR logs `[flutter_sceneview] Cannot load AR model '<path>': <reason>`
-  for a format RealityKit cannot parse, and
+  for an extension rejected by the AR bridge, and
   `[flutter_sceneview] Failed to load AR model '<path>': <error>` for anything else
 - Only Android and iOS are supported; other platforms show a fallback message
 

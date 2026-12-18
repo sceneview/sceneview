@@ -29,52 +29,17 @@
   },
   {
     "file": "docs/docs/android-xr.md",
-    "line": 17,
-    "version": "1.0.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| **Jetpack SceneCore** | 3D scene graph, entities, environments | `androidx.xr.scenecore:scenecore:1.0.0` |"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 18,
-    "version": "1.0.0-rc01",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| **Compose for XR** | Spatial Compose composables | `androidx.xr.compose:compose:1.0.0-rc01` |"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 20,
-    "version": "1.0.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| **XR Runtime** | Session management, capabilities | `androidx.xr.runtime:runtime:1.0.0` |"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 344,
-    "version": "1.0.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.scenecore:scenecore:1.0.0\")"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 345,
+    "line": 28,
     "version": "1.0.0-rc01",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
     "context": "implementation(\"androidx.xr.compose:compose:1.0.0-rc01\")"
   },
   {
     "file": "docs/docs/android-xr.md",
-    "line": 344,
+    "line": 29,
     "version": "1.0.0",
     "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
     "context": "implementation(\"androidx.xr.scenecore:scenecore:1.0.0\")"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 345,
-    "version": "1.0.0-rc01",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "implementation(\"androidx.xr.compose:compose:1.0.0-rc01\")"
   },
   {
     "file": "docs/docs/architecture.md",
@@ -152,6 +117,13 @@
     "version": "4.69.9",
     "reason": "Frozen package or demo release, November 2026; source: DEPRECATION.md.",
     "context": "The Apple demo app separately ended at 4.69.9. Existing installations keep working."
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 26,
+    "version": "4.81.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "## SceneView 4.80.x \u2192 4.81.0 (Android)"
   },
   {
     "file": "docs/docs/migration.md",
@@ -421,24 +393,24 @@
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 29,
-    "version": "9.4.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.2. |"
+    "line": 58,
+    "version": "4.80.0",
+    "reason": "SceneView release that lowered the Android library build requirements.",
+    "context": "The Gradle example below targets JVM 21. Starting with SceneView 4.80.0, you can"
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 29,
-    "version": "9.5.2",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Android Gradle Plugin | **9.4.0** or newer | The first AGP that officially supports `compileSdk 37`. SceneView itself builds with AGP 9.5.2. |"
+    "line": 66,
+    "version": "9.4.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Android Gradle Plugin | **9.4.1** | Tested by `consumer-floor.yml` with `compileSdk` 37. |"
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 30,
-    "version": "2.4.21",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Kotlin | **2.3** or newer | SceneView is compiled with Kotlin 2.4.21; a 2.3 compiler reads its metadata, 2.2 refuses it. |"
+    "line": 67,
+    "version": "2.3.20",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Kotlin | **2.3** or newer | Filament requires Kotlin 2.3+. CI uses 2.3.20. |"
   },
   {
     "file": "docs/docs/recipes/android-mobile-jetpack-xr-bridge.md",
@@ -463,10 +435,10 @@
   },
   {
     "file": "docs/docs/sceneform-replacement.md",
-    "line": 29,
-    "version": "4.18.0",
-    "reason": "Pinned SceneView compatibility release for the older AGP 8 / compileSdk 36 toolchain.",
-    "context": "The app module needs `compileSdk = 37`, `minSdk` 24 or higher, Kotlin 2.3 or newer and JVM target 21 (on AGP 8 / compileSdk 36, use 4.18.0)."
+    "line": 30,
+    "version": "4.80.0",
+    "reason": "SceneView release that lowered the Android library build requirements.",
+    "context": "From 4.80.0, JVM 11 also works without those calls."
   },
   {
     "file": "docs/docs/showcase.md",
@@ -1303,17 +1275,17 @@
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 301,
-    "version": "9.4.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| Android Gradle Plugin | 9.4.0 or newer |"
+    "line": 337,
+    "version": "9.4.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "| Android Gradle Plugin | 9.4.1 (tested in CI) |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 302,
-    "version": "2.4.21",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "| Kotlin | 2.3 or newer (compiled with 2.4.21) |"
+    "line": 340,
+    "version": "4.80.0",
+    "reason": "SceneView release that lowered the Android library build requirements.",
+    "context": "| JVM target (Java and Kotlin) | 21, or 11 from 4.80.0 if you don't use Filament's inline math |"
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
@@ -1603,41 +1575,6 @@
     "context": "are end of life: 4.68.0 is the last release, and published versions stay installable. See"
   },
   {
-    "file": "docs/docs/android-xr.md",
-    "line": 5,
-    "version": "1.1.0-alpha02",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "`androidx.xr.arcore:arcore:1.1.0-alpha02` as a `compileOnly` dependency: add it to your app to use them."
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 22,
-    "version": "1.1.0-alpha02",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "| **ARCore for XR** | Planes, anchors, hand tracking | `androidx.xr.arcore:arcore:1.1.0-alpha02` (the version SceneView compiles against) |"
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 350,
-    "version": "1.1.0-alpha03",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "// Optional: spatial anchors, planes. It pulls XR Runtime 1.1.0-alpha03, which Gradle picks over 1.0.0."
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 350,
-    "version": "1.0.0",
-    "reason": "External dependency, toolchain requirement or recorded external verification; not the SceneView release.",
-    "context": "// Optional: spatial anchors, planes. It pulls XR Runtime 1.1.0-alpha03, which Gradle picks over 1.0.0."
-  },
-  {
-    "file": "docs/docs/android-xr.md",
-    "line": 351,
-    "version": "1.1.0-alpha02",
-    "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
-    "context": "implementation(\"androidx.xr.arcore:arcore:1.1.0-alpha02\")"
-  },
-  {
     "file": "docs/docs/faq.md",
     "line": 12,
     "version": "4.68.0",
@@ -1671,6 +1608,34 @@
     "version": "4.70.0",
     "reason": "Frozen end-of-life package or sample release; must not track current Android releases.",
     "context": "## SceneView 4.69.x to 4.70.0 (Android) \u2014 camera permission recovery `SettingsWithRequest`"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 26,
+    "version": "4.80.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "## SceneView 4.79.x \u2192 4.80.0 (Android)"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 28,
+    "version": "1.6.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "SceneView now declares `dev.romainguy:kotlin-math` 1.6.0, Compose BOM 2026.06.01"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 28,
+    "version": "2026.06.01",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "SceneView now declares `dev.romainguy:kotlin-math` 1.6.0, Compose BOM 2026.06.01"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 29,
+    "version": "1.18.0",
+    "reason": "Historical migration boundary, API introduction or dependency comparison.",
+    "context": "and `androidx.core:core-ktx` 1.18.0. If your app relied on SceneView to supply"
   },
   {
     "file": "docs/docs/migration.md",
@@ -1814,23 +1779,30 @@
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 49,
+    "line": 72,
+    "version": "8.9.1",
+    "reason": "Consumer toolchain tested by consumer-floor.yml.",
+    "context": "**Older toolchain?** On compileSdk 36 with AGP 8.9.1 and JVM target 21, use"
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 73,
     "version": "4.34.0",
-    "reason": "Pinned SceneView compatibility release for the compileSdk 36 / AGP 8.9 toolchain, built in CI by consumer-floor.yml.",
-    "context": "**Older toolchain?** On compileSdk 36 with AGP 8.9+, use SceneView **4.34.0** (Kotlin 2.3) or **4.18.0** (Kotlin 2.2), still with JVM target 21; both build the screens on this page, checked in CI by `consumer-floor.yml`. On Kotlin 2.1 or older, move Kotlin first. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned."
+    "reason": "Historical SceneView compatibility version.",
+    "context": "SceneView **4.34.0** for Kotlin 2.3 or **4.18.0** for Kotlin 2.2."
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 49,
+    "line": 73,
     "version": "4.18.0",
-    "reason": "Pinned SceneView compatibility release for the compileSdk 36 / AGP 8.9 toolchain, built in CI by consumer-floor.yml.",
-    "context": "**Older toolchain?** On compileSdk 36 with AGP 8.9+, use SceneView **4.34.0** (Kotlin 2.3) or **4.18.0** (Kotlin 2.2), still with JVM target 21; both build the screens on this page, checked in CI by `consumer-floor.yml`. On Kotlin 2.1 or older, move Kotlin first. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned."
+    "reason": "Historical SceneView compatibility version.",
+    "context": "SceneView **4.34.0** for Kotlin 2.3 or **4.18.0** for Kotlin 2.2."
   },
   {
     "file": "docs/docs/quickstart.md",
-    "line": 49,
+    "line": 75,
     "version": "2.2.1",
-    "reason": "Historical release named as the last one that is not 16 KB aligned (Filament 1.52).",
-    "context": "**Older toolchain?** On compileSdk 36 with AGP 8.9+, use SceneView **4.34.0** (Kotlin 2.3) or **4.18.0** (Kotlin 2.2), still with JVM target 21; both build the screens on this page, checked in CI by `consumer-floor.yml`. On Kotlin 2.1 or older, move Kotlin first. Do not fall back to 2.x: its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned."
+    "reason": "Historical SceneView compatibility version.",
+    "context": "versions through 2.2.1 lack 16 KB page alignment."
   }
 ]

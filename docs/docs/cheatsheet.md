@@ -108,61 +108,110 @@ Android options.
 
 ## Automatic placement (recommended)
 
-`AutoPlacementScene` is additive: one usable detected plane consumes one placement
-request. It uses normal camera tracking, upward-facing horizontal surfaces (`SURFACE`)
-or vertical planes (`WALL`), a center ray followed by visible polygon-validated plane
-centers, and a 0.25–3 m interaction range. No reticle: the detected surfaces show while the
-object looks for one and while it is moved, then fade once it stands (`state.guide`).
+`AutoPlacementScene` places one object per request once the asset and camera tracking
+are ready. The default `SURFACE` flow checks the center ray and visible plane centers
+for a floor or table 0.25–3 m away. After 600 ms of tracked search without a usable
+plane it tries an estimated floor. Set `state.estimatedFallbackMillis = null` to wait
+for a detected plane. `WALL` always waits for a wall.
+
+Drag, twist and pinch anywhere on screen. Double-tap to switch between 100% and the
+last resized scale. Automatic placement has no reticle. The footprint ring appears only
+during adjustment. Surface marks fade over about 0.4 s after placement or release.
 
 ```kotlin
-import io.github.sceneview.ar.*
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ar.AutoPlacementModel
+import io.github.sceneview.ar.AutoPlacementScene
+import io.github.sceneview.ar.rememberAutoPlacementState
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
-val engine = rememberEngine()
-val modelLoader = rememberModelLoader(engine)
-val model = rememberModelInstance(modelLoader, "models/khronos_toy_car.glb")
-val placement = rememberAutoPlacementState()
-AutoPlacementScene(
-    assetReady = model != null,
-    state = placement,
-    engine = engine,
-    modelLoader = modelLoader,
-    surface = PlacementSurface.SURFACE, // WALL accepts vertical planes, depth hits, and floor-seam walls
-    onPlaced = { result -> /* result.anchor, result.planeOrNull, result.pose */ },
-) { result ->
-    model?.let { AutoPlacementModel(result, placement, it, scaleToUnits = 0.3f) }
+@Composable
+fun ARPlacementScreen() {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    val instance = rememberModelInstance(modelLoader, "models/chair.glb")
+    val state = rememberAutoPlacementState()
+
+    AutoPlacementScene(
+        assetReady = instance != null,
+        modifier = Modifier.fillMaxSize(),
+        state = state,
+        engine = engine,
+        modelLoader = modelLoader,
+    ) { placement ->
+        instance?.let { AutoPlacementModel(placement, state, it) }
+    }
 }
-// Explicit reset retains the asset and the camera session:
-// placement.resetPlacement(android.os.SystemClock.uptimeMillis())
 ```
 
-`AutoPlacementModel` grounds the complete model bounds, preserves the contact pivot
-while rotating/scaling, and constrains dragging to supported plane geometry. By default
-it keeps the asset's authored meters (**Actual size**, as AR Quick Look and Scene Viewer);
-`scaleToUnits = 0.3f` fits the longest dimension into 0.3 m (**Preview size**, the default
-up to 4.72) for assets whose units are unknown. Without `scaleToUnits`, a model longer
-than 10 m (a file in centimeters) first shows fitted into 1 m, not at real size;
-`size = PlacementSize.RealWorld` trusts the authored meters. Scale limits are 25–400% of that base by default;
-set `AutoPlacementState.scaleRange` (default `0.25f..4f`) to widen them, e.g. `0.25f..16f` for a
-1:16 miniature that may be pinched up to real size. `AutoPlacementState.cameraHeight` is the
-tracked camera's world height in meters (`null` until it tracks).
+**Read the current anchor.** A world anchor holds an estimate when you pan away. The
+model eases onto a refined world anchor or a plane under the object. After five seconds
+of eligible tracking time without either, it keeps its estimated height. Gestures,
+interrupted moves, tracking loss, session pauses and frame gaps over 250 ms pause the clock.
+A refined world anchor or timed-out estimate can be both `state.isEstimated` and
+`state.isSettled`. The Cloud Anchors demo never hosts an estimate.
 
-To name the choice, pass `size = PlacementSize.RealWorld` (authored meters, never rescaled:
-a 1 m cube is 1 m) or `size = PlacementSize.FitInto(0.3f)` (longest authored axis, before
-`assetRotation`, fitted into that many meters) instead of `scaleToUnits`. Either way the
-bottom-center rests on the contact point and the model's dimensions are published in meters:
-`AutoPlacementState.baseSize` (width, height, depth at 100 % of the axis-aligned box after
-`assetRotation`, so with `FitInto` its largest side is the target only for multiples of 90°:
-a 1 m cube at `FitInto(1f)` turned 45° about Y is about 1.41 × 1 × 1.41 m; `null` until the
-frame after the model appears, and for an empty asset), `placedSize` (`baseSize * scaleFactor`,
-following the pinch) and `isAtRealWorldSize` (authored size — `RealWorld`, or the default when the 10 m rule does not apply — and exactly 100 %). Let the user pick
+`onPlaced` fires once. Read `result.anchor` and `result.planeOrNull` at the point of use
+because refinement, dragging and Recenter can replace them. Even for `SURFACE`,
+`result.plane` throws when the placement is estimated.
+
+**Recenter.** `state.recenter()` queues a move in front of the camera on a tracked or
+estimated floor. It returns `false` for walls, missing placements or unavailable tracking.
+Camera tracking loss cancels a queued move silently. After two seconds or five failed
+attempts, the object stays put. Call `ARHapticFeedback(state)` for
+`ARHapticEvent.InvalidMove` feedback on failure.
+
+**Floor dragging.** Detected surfaces limit drags to polygons within 3 m. Set
+`state.allowsOffPolygonFloorDrag = true` only for floors. The object can then slide
+past the edge at the same height up to 5 m away on the lowest tracked upward-facing
+plane at least 1 m below the camera. A low table can qualify before the floor is visible.
+An estimated floor has no polygon and allows dragging up to 5 m either way.
+
+**Shadows and depth.** `groundShadows = true` supplies one `ShadowReceiverPlane` per
+tracked plane after placement, including during adjustment. The marks receive no shadows.
+Set `state.showsContactShadow = true` for a soft shadow under floor or tabletop models,
+including beyond the polygon. This is off by default.
+
+On supported devices, `state.showsPlaneGuide = true` requests depth for surface marks
+throughout the session. Fading the marks stops sampling without changing ARCore depth.
+A `sessionConfiguration` callback takes over and starts with depth disabled for `SURFACE`.
+For model occlusion, set `config.depthMode = Config.DepthMode.AUTOMATIC` there and
+enable `cameraStream.isDepthOcclusionEnabled`.
+
+`AutoPlacementModel` keeps the model in contact with the surface as it rotates and scales.
+By default, `scaleToUnits` is `null` and the model keeps its authored dimensions in meters
+(**Actual size**). If the longest side exceeds 10 m, as when a file uses centimeters by
+mistake, the default fits it into 1 m. Pass `size = PlacementSize.RealWorld` to keep even
+large models at actual size. For a 30 cm preview, pass `size = PlacementSize.FitInto(0.3f)`
+or `scaleToUnits = 0.3f`.
+
+`state.scaleRange` defaults to `0.25f..4f` (25–400% of the base size). `state.cameraHeight`
+is the camera's world height in meters, or `null` until tracking starts.
+
+Pass either `size` or `scaleToUnits`. The fit uses the longest authored axis before
+`assetRotation`. The bottom-center stays on the contact point.
+
+- `state.baseSize` gives the width, height and depth in meters of the axis-aligned box
+  after `assetRotation` at 100% scale. A 1 m cube at `FitInto(1f)` turned 45° about Y
+  measures about 1.41 × 1 × 1.41 m. The value is `null` until the frame after the model
+  appears and for empty assets.
+- `state.placedSize` is `baseSize * scaleFactor` and follows the pinch.
+- `state.isAtRealWorldSize` is true at exactly 100% of authored size, with
+  `PlacementSize.RealWorld` or the default when the 10 m rule does not apply.
+
+Let the user pick
 a size with `state.baseSize?.let { state.scaleTo(2f / it.y) }` (2 m tall). `scaleTo` clamps to
 `scaleRange` (25–400 % by default) without notice and does nothing while `allowsScaling` is
 `false`: a 0.3 m preview asked for 2 m needs ×6.7 and stops at 1.2 m, so widen `scaleRange`
 (e.g. `0.25f..16f`) first.
 
-For asynchronous selection, call `placement.selectModel()` before loading and attach
-only while `placement.acceptsAsset(ticket)` is true. Keep the previous rendered model
-until its replacement succeeds. Observe `placement.phase`; use `requestPlacement()`,
+For asynchronous selection, save `val ticket = state.selectModel()` before loading and attach
+only while `state.acceptsAsset(ticket)` is true. Keep the previous rendered model
+until its replacement succeeds. Observe `state.phase`; use `requestPlacement()`,
 `resetPlacement(nowMillis)` and `keepScanning(nowMillis)` for explicit actions. Reset
 removes the wrapper-owned anchor without restarting the camera. Interruption freezes
 manipulation and recovers the existing placement; it does not arm a new request.
@@ -179,46 +228,55 @@ The no-surface and recovery deadlines are both ten seconds. A controller manages
 object; repeated requests while placed are ignored. Multi-object hosts explicitly own
 separate requests/controllers; tapping empty space never places.
 
-**Manual-placement compatibility:** `PlacementScene`, `WallPlacementScene`
-(`WallPlacement`), `ReticleNode` and the placement-reticle options remain
-manual-placement APIs. Their published defaults and tap behavior are unchanged. Use
-them for deliberate manual interactions or diagnostics; new placement flows should
-use `AutoPlacementScene`.
-
+**Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
+warning. Existing flows that need multiple objects placed by tap can keep using them.
+The manual `PlacementScene` reticle hides within 15 cm of a visible anchor after placement
+and returns when aimed elsewhere. With `planeRenderer = true` and no session callback,
+implicit depth stays active for the marks throughout the session on supported devices.
+See [From PlacementScene to AutoPlacementScene](migration.md#from-placementscene-to-autoplacementscene).
 
 ### Direct wall placement
 
-Use `surface = PlacementSurface.WALL`: plane finding runs in `HORIZONTAL_AND_VERTICAL`
-mode with `DepthMode.AUTOMATIC` enabled (no placement tap). It accepts vertical planes
-(including hits up to 1 m outside the polygon), depth hits on upright surfaces, and walls
-inferred from the floor↔wall seam. For depth or floor-seam hits there is no ARCore plane
-(`result.planeOrNull` is `null`; reading `result.plane` throws).
-New plane detections never move a standing object; drag to a valid alternative wall or
-reset explicitly. Tracking loss retains that placement and enters recovery.
+Pass `surface = PlacementSurface.WALL` to place on a wall without a tap. The scene uses
+`HORIZONTAL_AND_VERTICAL` plane finding and requests `DepthMode.AUTOMATIC` where supported.
+It accepts vertical planes (including hits up to 1 m outside the polygon), depth hits on
+upright surfaces, and walls inferred from the floor–wall seam. Read `result.planeOrNull` in
+`onPlaced`. It returns `null` for depth hits, inferred walls and estimated floors. Reading
+`result.plane` in those cases throws.
+
+The 600 ms estimated-floor fallback and `recenter()` apply only to horizontal placement.
+New plane detections leave the object in place. Drag it to another valid wall or reset
+explicitly. Tracking loss retains the placement for recovery.
 
 Author wall models with **+Y up and +Z front** (or supply `assetRotation`).
 `AutoPlacementModel` puts the bounding box's back and bottom at the contact pivot and
 faces its front toward the camera side of the wall, even if the detected normal points
-away. Drag projects the grab offset into the destination wall and validates its polygon;
-twist rotates in the wall plane; pinch preserves contact within `scaleRange` (25–400% of the base size by default).
+away. Drag projects the grab offset onto the destination wall and checks the polygon
+when the wall has one. Twist rotates in the wall plane. Pinch preserves contact within
+`scaleRange` (25–400% of the base size by default).
 The anchor frame retains the Android surface convention: +Y is the wall normal and
 −Z points up. `directWallPose(point, normal, towardViewer)` is an additive pure helper
 returning the authored +Y-up/+Z-front frame at the exact wall point; it requires a finite
 normal with a nonzero horizontal component. Legacy `wallAnchorPose`, `wallFacingRotation`,
 `floorWallSeam` and `WallPlacementPhase` keep their floor/seam semantics unchanged.
 
-For procedural geometry, `AutoPlacementNode(result, placement) { opacity -> … }` uses
+For procedural geometry, `AutoPlacementNode(placement, state) { opacity -> … }` uses
 that same gesture hierarchy. Supply content already sized (demo: 0.3 m longest dimension),
 with bottom at y=0 and back at z=0. Mark selectable children editable, but disable their
 individual position/rotation/scale editing so gestures reach the contact pivot. Apply
 `opacity` to transparent materials for the 300 ms placement/tracking fade.
 
 Selected-object accessibility alternatives share the gesture constraints:
-`placement.moveBy(x, y)` moves in meters right/up on a wall, `rotateBy(degrees)` twists
+`state.moveBy(x, y)` moves in meters right/up on a wall, `rotateBy(degrees)` twists
 around its normal, and `scaleTo(factor)` changes its base-size multiplier.
 `scaleFactor` is observable. Keep these controls in a sheet, with **Reset placement**.
 
 ## ARSceneView (low-level / manual placement)
+
+With no `depthMode` or `sessionConfiguration`, supported devices request depth for visible
+marks. Set `planeDepthOcclusion = false` to opt out. Raw hit tests can include `DepthPoint`.
+To occlude models, explicitly enable depth and set `sceneUnderstanding = SceneUnderstanding(occlusion = true)`.
+For ground shadows, add one `ShadowReceiverPlane` per tracked plane regardless of mark visibility.
 
 Camera-image ML pipelines place a result by casting a world ray, not through the screen:
 capture `camera.pose` and `camera.imageIntrinsics` with the CPU image, map the detector's
@@ -250,12 +308,12 @@ ARSceneView(
             is ARSessionFailure.CameraNotAvailable -> { /* camera busy — close other camera apps */ }
             // ... see ARSessionFailure for the full sealed hierarchy. Prefer an exhaustive
             // `when` with NO `else` branch so the compiler flags new failure modes;
-            // an `else ->` silently swallows future subtypes (llms.txt § Error Handling).
+            // an `else ->` silently swallows future subtypes (llms-full.txt § Error Handling).
             else -> { /* fallback while prototyping only */ }
         }
     },
     // Return true only to consume the event: it then never reaches the nodes' gestures nor
-    // onGestureListener. Place models from onGestureListener's onSingleTapConfirmed instead.
+    // onGestureListener. For a custom tap-driven flow, use onSingleTapConfirmed.
     onTouchEvent = { event, hitResult -> false }
 ) {
     // ARSceneScope — declare AR nodes here

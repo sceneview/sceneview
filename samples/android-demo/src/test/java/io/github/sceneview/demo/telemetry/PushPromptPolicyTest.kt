@@ -32,7 +32,7 @@ class PushPromptPolicyTest {
     @Test
     fun `waits for the third return even after two demos have been opened`() {
         assertFalse(returnFromDemo("cosmos"))
-        assertFalse(returnFromDemo("materials"))
+        assertFalse(returnFromDemo("geometry"))
         assertTrue(returnFromDemo("cosmos"))
     }
 
@@ -40,12 +40,12 @@ class PushPromptPolicyTest {
     fun `three returns from the same demo are insufficient`() {
         repeat(3) { assertFalse(returnFromDemo("cosmos")) }
         assertEquals(3, store.homeReturns)
-        assertTrue(returnFromDemo("materials"))
+        assertTrue(returnFromDemo("geometry"))
     }
 
     @Test
     fun `opening a second demo is enough for diversity but does not count as a return`() {
-        policy.onDemoOpened("materials")
+        policy.onDemoOpened("geometry")
         val nextSession = PushPromptPolicy(store) { now }
         nextSession.onDemoOpened("cosmos")
         assertEquals(0, store.homeReturns)
@@ -56,13 +56,13 @@ class PushPromptPolicyTest {
     @Test
     fun `never when push is ineligible`() {
         assertFalse(returnFromDemo("cosmos", eligible = false))
-        repeat(4) { assertFalse(returnFromDemo("materials", eligible = false)) }
+        repeat(4) { assertFalse(returnFromDemo("geometry", eligible = false)) }
     }
 
     @Test
     fun `not now hides it for seven days`() {
         returnFromDemo("cosmos")
-        repeat(2) { returnFromDemo("materials") }
+        repeat(2) { returnFromDemo("geometry") }
         policy.onShown()
         policy.onLater()
         assertFalse(returnFromDemo("cosmos"))
@@ -76,7 +76,7 @@ class PushPromptPolicyTest {
     fun `not now starts the returns over - an expired snooze alone never shows it`() {
         // A dismissal starts the return count over even if the store already had enough.
         store.homeReturns = 5
-        store.openedDemoIds = setOf("cosmos", "materials")
+        store.openedDemoIds = setOf("cosmos", "geometry")
         policy.onLater()
         assertEquals(0, store.homeReturns)
         now += PushPromptPolicy.SNOOZE_MILLIS
@@ -87,7 +87,7 @@ class PushPromptPolicyTest {
     @Test
     fun `showing resets the return count`() {
         returnFromDemo("cosmos")
-        repeat(2) { returnFromDemo("materials") }
+        repeat(2) { returnFromDemo("geometry") }
         policy.onShown()
         assertEquals(0, store.homeReturns)
         policy.onLater()
@@ -99,7 +99,7 @@ class PushPromptPolicyTest {
     fun `shown at most three times, then never again`() {
         repeat(PushPromptPolicy.MAX_SHOWS) {
             assertFalse(returnFromDemo("cosmos"))
-            assertFalse(returnFromDemo("materials"))
+            assertFalse(returnFromDemo("geometry"))
             assertTrue(returnFromDemo("cosmos"))
             policy.onShown()
             policy.onLater()
@@ -112,7 +112,7 @@ class PushPromptPolicyTest {
     @Test
     fun `an answer at the system dialog settles it for good`() {
         returnFromDemo("cosmos")
-        repeat(2) { returnFromDemo("materials") }
+        repeat(2) { returnFromDemo("geometry") }
         policy.onShown()
         policy.onAnswered()
         repeat(10) { assertFalse(returnFromDemo("cosmos")) }
@@ -122,28 +122,28 @@ class PushPromptPolicyTest {
     fun `unanswered telemetry no longer blocks the normal return threshold`() {
         assertFalse(TelemetryConsent.collectionAllowed(ConsentState.Unknown, inZone = true))
         assertFalse(returnFromDemo("cosmos"))
-        assertFalse(returnFromDemo("materials"))
+        assertFalse(returnFromDemo("geometry"))
         assertTrue(returnFromDemo("cosmos"))
     }
 
     @Test
     fun `returns during another ask count toward the next quiet session`() {
         assertFalse(returnFromDemo("cosmos", sessionAvailable = false))
-        assertFalse(returnFromDemo("materials", sessionAvailable = false))
+        assertFalse(returnFromDemo("geometry", sessionAvailable = false))
         assertTrue(returnFromDemo("cosmos"))
     }
 
     @Test
     fun `another ask blocks the prompt for the whole session`() {
         assertFalse(returnFromDemo("cosmos", sessionAvailable = false))
-        repeat(4) { assertFalse(returnFromDemo("materials", sessionAvailable = false)) }
+        repeat(4) { assertFalse(returnFromDemo("geometry", sessionAvailable = false)) }
     }
 
     @Test
     fun `outside the zone the return threshold is unchanged`() {
         assertTrue(TelemetryConsent.collectionAllowed(ConsentState.Unknown, inZone = false))
         assertFalse(returnFromDemo("cosmos"))
-        assertFalse(returnFromDemo("materials"))
+        assertFalse(returnFromDemo("geometry"))
         assertTrue(returnFromDemo("cosmos"))
     }
 }

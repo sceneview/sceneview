@@ -77,6 +77,14 @@ internal object CosmosChrome {
         }
     }
 
+    /** Only the voyage fades through black. A manual pick can show the new scene immediately. */
+    @StringRes
+    fun pillText(
+        @StringRes caption: Int?,
+        @StringRes lastCaption: Int?,
+        voyagePlaying: Boolean,
+    ): Int? = caption ?: lastCaption.takeIf { voyagePlaying }
+
     /**
      * The scene switch's test tag for [stop]: `cosmos_scene_galaxy` … `cosmos_scene_flow`, and
      * `cosmos_spacetime` for the Star scene's second view.
@@ -91,6 +99,13 @@ internal data class CosmosStop(val scene: CosmosScene, val spacetime: Boolean = 
     fun openingReady(current: CosmosScene, starReady: Boolean, sheetReady: Boolean): Boolean =
         current != scene || scene != CosmosScene.Star || (starReady && (!spacetime || sheetReady))
 }
+
+/**
+ * Star and Gravity need the sheet immediately. Elsewhere, let the first frame render and
+ * finish building the galaxy before the horizon bake occupies the worker threads.
+ */
+internal fun shouldBuildSheet(scene: CosmosScene, openingRendered: Boolean, galaxyLayerCount: Int): Boolean =
+    scene == CosmosScene.Star || (openingRendered && galaxyLayerCount == CosmosMeshes.GALAXY_LAYERS)
 
 /** Count only frames where the subject is legible, halfway through the scene fade. */
 private const val CAPTION_REVEAL_THRESHOLD = 0.5f

@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import com.google.ar.core.Anchor
 import com.google.ar.core.TrackingFailureReason
 import io.github.sceneview.ar.ARCoreAvailability
 
@@ -40,15 +39,6 @@ data class PlacementSpec(
     val sizeIsMeasured: Boolean = false,
 )
 
-/** The one committed placement: an ARCore anchor, and the asset standing on it. */
-internal data class PlacedModel(
-    val id: Int,
-    val placement: io.github.sceneview.ar.AutoPlacementResult,
-    val spec: PlacementSpec,
-) {
-    val anchor: Anchor get() = placement.anchor
-}
-
 /** Which edit gesture is live on the placed model. */
 enum class PlacementGesture { MOVING, ROTATING, SCALING }
 
@@ -57,7 +47,7 @@ enum class PlacementGesture { MOVING, ROTATING, SCALING }
  * [rememberTapToPlaceState], written by the session, read by the overlays and the dock.
  *
  * The *decisions* live in [AutoPlacementController] (pure, JVM-tested); this class only
- * exposes what the UI needs to draw, plus the ARCore anchor the controller cannot hold.
+ * exposes what the UI needs to draw. The SDK owns the anchor.
  */
 @Stable
 class TapToPlaceState internal constructor() {
@@ -120,8 +110,6 @@ class TapToPlaceState internal constructor() {
     /** The asset currently offered to the session, or `null` while it is still resolving. */
     internal var spec: PlacementSpec? by mutableStateOf(null)
 
-    internal var placed: PlacedModel? by mutableStateOf(null)
-    internal var nextId: Int = 0
     internal var modelInstance: io.github.sceneview.model.ModelInstance? by mutableStateOf(null)
     internal var assetRetry: Int by mutableStateOf(0)
     var modelLoading: Boolean by mutableStateOf(false)
@@ -130,7 +118,7 @@ class TapToPlaceState internal constructor() {
         internal set
 
     /** `0` or `1` — one object per session. Kept as a count for the dock's enabled state. */
-    val placedCount: Int get() = if (placed != null) 1 else 0
+    val placedCount: Int get() = if (controller.hasPlacement) 1 else 0
 
     /**
      * Offer a resolved asset. Refused when [ticket] is stale — a dismissed session or a
@@ -140,12 +128,8 @@ class TapToPlaceState internal constructor() {
         if (!controller.acceptsAsset(ticket)) return false
         this.spec = spec
         scaleLabel = scaleLabelMode(spec.sizeIsMeasured)
-        // A placed object swaps its asset in place; an unplaced session asks for one.
-        if (placed != null) {
-            placed = placed?.copy(spec = spec)
-        } else {
-            controller.requestPlacement()
-        }
+        // A placed object swaps its asset in place.
+        if (!controller.hasPlacement) controller.requestPlacement()
         return true
     }
 
@@ -167,7 +151,7 @@ class TapToPlaceState internal constructor() {
     /** Remove the anchor, keep the asset, scan again (§2.2 *Restarting placement*). */
     fun resetPlacement(nowMillis: Long = android.os.SystemClock.uptimeMillis()) {
         searchStartedAtMillis = null
-        detachPlacement()
+        clearGestureFeedback()
         // Removing the old ModelNode destroys its instance's Filament components. Keep
         // the selected spec, but reload before the frame loop can commit another anchor.
         modelInstance = null
@@ -189,7 +173,7 @@ class TapToPlaceState internal constructor() {
      */
     fun clearAll() {
         searchStartedAtMillis = null
-        detachPlacement()
+        clearGestureFeedback()
         spec = null
         controller.dismiss()
         phase = controller.phase
@@ -198,9 +182,7 @@ class TapToPlaceState internal constructor() {
         motionSensorSilent = false
     }
 
-    private fun detachPlacement() {
-        placed?.let { runCatching { it.anchor.detach() } }
-        placed = null
+    private fun clearGestureFeedback() {
         activeGesture = null
         scalePercent = null
         isRealWorldSize = false

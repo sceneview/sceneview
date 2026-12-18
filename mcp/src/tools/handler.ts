@@ -26,6 +26,7 @@ import {
   formatAndroidDocsSearch,
   searchAndroidDocs,
 } from "../android-docs.js";
+import { getApiSurface, SURFACE_HINT } from "../api-surface.js";
 import {
   type ArtifactType,
   formatArtifactResponse,
@@ -57,7 +58,12 @@ import {
 import { formatMigrationResult, migrateCode } from "../migrate-code.js";
 import { MIGRATION_GUIDE } from "../migration.js";
 import { findNodeSection, listNodeTypes, parseNodeSections } from "../node-reference.js";
-import { getPlatformSetup, type Platform, type SetupType } from "../platform-setup.js";
+import {
+  APPLE_GLTF_ROW,
+  getPlatformSetup,
+  type Platform,
+  type SetupType,
+} from "../platform-setup.js";
 import { buildPreviewUrl, formatPreviewResponse, validatePreviewInput } from "../preview.js";
 import { getSample, SAMPLE_IDS, SAMPLES } from "../samples.js";
 import { formatSearchResults, searchModels } from "../search-models.js";
@@ -206,6 +212,9 @@ export async function dispatchTool(
       return { content: withDisclaimer([{ type: "text", text: header + rows }]) };
     }
 
+    case "get_api_surface":
+      return getApiSurface(args);
+
     // ── get_setup ─────────────────────────────────────────────────────────────
     case "get_setup": {
       const type = args?.type as "3d" | "ar";
@@ -216,6 +225,7 @@ export async function dispatchTool(
               type: "text",
               text: [
                 `## SceneView — 3D setup`,
+                SURFACE_HINT,
                 ``,
                 `### build.gradle.kts`,
                 `\`\`\`kotlin`,
@@ -237,6 +247,7 @@ export async function dispatchTool(
               type: "text",
               text: [
                 `## SceneView — AR setup`,
+                SURFACE_HINT,
                 ``,
                 `### build.gradle.kts`,
                 `\`\`\`kotlin`,
@@ -255,6 +266,8 @@ export async function dispatchTool(
                 `    <meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />`,
                 `</application>`,
                 `\`\`\``,
+                ``,
+                `For automatic model placement, see \`get_sample("ar-model-viewer")\`.`,
               ].join("\n"),
             },
           ]),
@@ -428,7 +441,7 @@ export async function dispatchTool(
                 `|--------|---------|`,
                 `| USDZ   | Native — recommended for iOS |`,
                 `| .reality | Native — RealityKit format |`,
-                `| glTF/GLB | Planned via GLTFKit2 |`,
+                APPLE_GLTF_ROW,
                 ``,
                 `No manifest or permission changes needed for 3D-only scenes.`,
               ].join("\n"),
@@ -802,7 +815,12 @@ export async function dispatchTool(
           status: "End of life at 4.68.0",
           version: "4.68.0",
           dependency: "SceneViewSwift (SPM)",
-          features: ["3D", "AR (ARKit)", `${IOS_NODE_TYPE_COUNT} node types`, "USDZ models"],
+          features: [
+            "3D",
+            "AR (ARKit)",
+            `${IOS_NODE_TYPE_COUNT} node types`,
+            "USDZ and glTF/GLB models",
+          ],
         },
         {
           platform: "macOS",
@@ -811,7 +829,7 @@ export async function dispatchTool(
           status: "End of life at 4.68.0",
           version: "4.68.0",
           dependency: "SceneViewSwift (SPM)",
-          features: ["3D", "Orbit camera", "USDZ models"],
+          features: ["3D", "Orbit camera", "USDZ and glTF/GLB models"],
         },
         {
           platform: "visionOS",
@@ -820,7 +838,12 @@ export async function dispatchTool(
           status: "End of life at 4.68.0",
           version: "4.68.0",
           dependency: "SceneViewSwift (SPM)",
-          features: ["3D", "Immersive spaces", "Hand tracking (planned)"],
+          features: [
+            "3D",
+            "Immersive spaces",
+            "Hand tracking (planned)",
+            "USDZ and glTF/GLB models",
+          ],
         },
         {
           platform: "Web",

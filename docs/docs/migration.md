@@ -23,6 +23,251 @@ support the project on [Open Collective](https://opencollective.com/sceneview).
 
 ---
 
+## SceneView 4.80.x → 4.81.0 (Android)
+
+### Plane marks, depth and shadows ([#5605](https://github.com/sceneview/sceneview/pull/5605))
+
+**Breaking change for custom AR scenes.** Plane marks no longer receive shadows.
+They keep a fixed size in meters, stay inside the tracked polygon and disappear when
+ARCore pauses or merges the plane. The renderer draws no dark border or surface fill.
+
+In a plain `ARSceneView`, add one `ShadowReceiverPlane` per tracked plane to restore
+shadows from a shadow-casting directional light. The receivers work with the marks
+visible or hidden.
+
+```kotlin
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.google.ar.core.Session
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.arcore.rememberDetectedPlanes
+
+@Composable
+fun SceneWithGroundShadows() {
+    var arSession by remember { mutableStateOf<Session?>(null) }
+    ARSceneView(onSessionCreated = { arSession = it }) {
+        val planes by rememberDetectedPlanes(session = arSession)
+        planes.forEach { plane ->
+            key(plane) { ShadowReceiverPlane(plane = plane) }
+        }
+        // Add your shadow-casting models here.
+    }
+}
+```
+
+`AutoPlacementScene` and `PlacementScene` already provide receivers with the default
+`groundShadows = true`. Adding another receiver can darken the same shadow twice.
+The separate soft shadow under a floor or tabletop model is now off by default.
+To restore it, set `state.showsContactShadow = true` on the state shared by
+`AutoPlacementScene` and `AutoPlacementModel`. Wall placements never draw it.
+
+**Check your session settings.** With no `depthMode` or `sessionConfiguration`,
+`ARSceneView` and the deprecated `ARScene` alias now request `AUTOMATIC` depth on
+supported devices to hide marks behind real objects. Depth costs processing time and
+battery. Changing the mode can briefly interrupt tracking.
+
+- To keep visible marks without requesting depth, pass `planeDepthOcclusion = false`.
+  This also skips the marks' depth test if you explicitly enable depth for another feature.
+  Turning off `planeRenderer` or `SceneUnderstanding.planeVisualization` releases only
+  the implicit request.
+- In `PlacementScene` and horizontal `AutoPlacementScene`, the implicit request lasts
+  for the session while `planeRenderer` or `state.showsPlaneGuide`, respectively, is true.
+  The marks fade after placement and return during adjustment. Sampling stops once they
+  fade, but gestures leave ARCore's depth mode unchanged. Set the corresponding flag to
+  `false` to disable the guide and its request. Wall placement explicitly requests depth
+  for wall hits.
+- A `sessionConfiguration` callback starts with the requested mode or `DISABLED`.
+  Even if you only change an unrelated option, set `config.depthMode` in the callback
+  if you need depth. Leave it disabled to keep a horizontal guide without depth.
+- Raw `frame.hitTest(x, y)` results can now include `DepthPoint` because ARCore shares
+  depth across the session. For plane placement, require a tracked, unsubsumed `Plane`
+  and a hit inside its polygon. The default drag handler skips implicit depth hits.
+
+**Model occlusion requires explicit depth.** Implicit depth only hides marks, even with
+`SceneUnderstanding.Full` or a camera stream that has occlusion enabled. To hide models
+behind real objects, enable both settings in `ARSceneView`.
+
+```kotlin
+ARSceneView(
+    depthMode = Config.DepthMode.AUTOMATIC,
+    sceneUnderstanding = SceneUnderstanding(occlusion = true),
+) { /* Model nodes */ }
+```
+
+Import `com.google.ar.core.Config` and `io.github.sceneview.ar.scene.SceneUnderstanding`.
+In `AutoPlacementScene`, set `config.depthMode` in `sessionConfiguration` and enable
+`cameraStream.isDepthOcclusionEnabled` on the supplied stream.
+
+### Automatic placement defaults
+
+**Check for a measured plane.** Once the asset is ready, `SURFACE` checks the center
+ray and visible plane centers for an upward-facing plane 0.25–3 m away. After 600 ms
+of tracked search without a usable plane, it tries an estimated floor using ARCore
+Instant Placement. This adds no Depth API request. Set `state.estimatedFallbackMillis = null`
+to require a detected surface for initial placement. `WALL` always waits for a wall.
+
+A world anchor holds the estimate while you pan. The model eases onto a refined world
+anchor or a plane under the object. If neither succeeds within five seconds of eligible
+tracking time, it stays at the estimated height. Gestures, interrupted moves, camera or
+anchor tracking loss, session pauses and frame gaps over 250 ms pause the clock.
+
+- Use `result.planeOrNull`. Even in `SURFACE`, `result.plane` throws for an estimate.
+  `onPlaced` fires once. Read `result.anchor` when you need it because refinement,
+  dragging and Recenter can replace it.
+- A refined world anchor or a timed-out estimate can have both `state.isSettled` and
+  `state.isEstimated` set to `true`. The Cloud Anchors demo disables the fallback and
+  sets `config.instantPlacementMode = Config.InstantPlacementMode.DISABLED`. It only
+  maps and hosts when `state.isSettled && !state.isEstimated`.
+
+**Screen-wide gestures.** Drag, twist or pinch anywhere on screen. Double-tap
+to switch between 100% and the last resized scale. A tap on empty space deselects.
+Automatic placement has no reticle. The footprint ring appears only during adjustment.
+
+Detected surfaces limit drags to tracked polygons within 3 m. If you know the support
+is the floor, set `state.allowsOffPolygonFloorDrag = true` to slide past its edge at
+the same height, up to 5 m away. The floor must be the lowest tracked upward-facing
+plane at least 1 m below the camera. A low table can qualify before ARCore detects
+the floor. Enable `state.showsContactShadow` for a soft shadow beyond the edge.
+An estimated floor has no polygon and allows dragging up to 5 m with either setting.
+
+**Recenter queues a move.** `state.recenter()` returns `true` when queued and `false`
+for walls, missing placements or unavailable tracking. A center hit must match the
+tracked floor height. Disabling instant placement also disables estimated moves.
+Losing camera tracking cancels the request silently. After two seconds or five failed
+attempts, the original anchor stays in place. Call `ARHapticFeedback(state)` in
+your composable to receive `ARHapticEvent.InvalidMove` feedback on failure.
+
+### From `PlacementScene` to `AutoPlacementScene`
+
+`PlacementScene` and `WallPlacementScene` are deprecated at warning level. Existing
+binaries still link and products that require several objects placed by tap can keep using
+the legacy composables. If warnings fail your build, add `@Suppress("DEPRECATION")`
+at those call sites during migration.
+
+In manual `PlacementScene`, the center reticle hides when the hit is within 15 cm of
+a visible `AnchorNode` after placement and returns when aimed elsewhere. The distance
+follows the anchor, so a model offset can shift the visible object. Set `showReticle = false`
+for a custom cursor or `fadePlaneOnFirstPlacement = false` to keep the marks visible.
+
+Before, the named `onPlaced` block composed a model for each anchor created by tapping.
+
+```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ar.PlacementScene
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
+@Suppress("DEPRECATION")
+@Composable
+fun ManualPlacementScreen() {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+
+    PlacementScene(
+        modifier = Modifier.fillMaxSize(),
+        engine = engine,
+        modelLoader = modelLoader,
+        onPlaced = { anchor ->
+            AnchorNode(anchor = anchor) {
+                rememberModelInstance(modelLoader, "models/chair.glb")?.let { instance ->
+                    ModelNode(modelInstance = instance, isEditable = true)
+                }
+            }
+        },
+    )
+}
+```
+
+With `AutoPlacementScene`, load the model before setting `assetReady`. Pass the same
+`AutoPlacementState` to the scene and model. `AutoPlacementModel` owns grounding and
+manipulation. Remove the old `AnchorNode` wrapper for this model.
+
+```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ar.AutoPlacementModel
+import io.github.sceneview.ar.AutoPlacementScene
+import io.github.sceneview.ar.rememberAutoPlacementState
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
+@Composable
+fun ARPlacementScreen() {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    val instance = rememberModelInstance(modelLoader, "models/chair.glb")
+    val state = rememberAutoPlacementState()
+
+    AutoPlacementScene(
+        assetReady = instance != null,
+        modifier = Modifier.fillMaxSize(),
+        state = state,
+        engine = engine,
+        modelLoader = modelLoader,
+    ) { placement ->
+        instance?.let { AutoPlacementModel(placement, state, it) }
+    }
+}
+```
+
+For a wall, set `surface = PlacementSurface.WALL`. Review any manual mount height, seam
+callbacks and `PlacementController`-based actions when migrating, since automatic placement
+owns one object and chooses the wall contact point. Use `sceneContent` for other anchors
+and `onPlaced` for one-shot placement notifications.
+
+## SceneView 4.79.x → 4.80.0 (Android)
+
+This release has three breaking changes.
+
+### Build floor and dependencies ([#5701](https://github.com/sceneview/sceneview/pull/5701))
+
+**What your app needs to use this release.** These are the settings the `consumer-floor` CI job builds a
+client app with:
+
+- `compileSdk` 37 and Kotlin 2.3. Filament, which SceneView depends on, requires both. An app on
+  `compileSdk` 36 with Kotlin 2.2 fails only on Filament's requirements, not on SceneView's.
+- JVM target 11 or 21: both build.
+
+**What changed in SceneView's own artifacts.** `sceneview` and `arsceneview` now declare
+`minCompileSdk` 35, Kotlin 2.2 metadata and JVM 11 bytecode. SceneView no longer raises your app's
+floor by itself; Filament still does, and your app's floor will drop when Filament's does.
+
+**Dependencies.**
+SceneView now declares `dev.romainguy:kotlin-math` 1.6.0, Compose BOM 2026.06.01
+and `androidx.core:core-ktx` 1.18.0. If your app relied on SceneView to supply
+kotlin-math 1.7+, Compose 1.12 or Core 1.19, declare the versions you use in
+your app's `dependencies` block.
+
+**Building SceneView from source** is separate from all of the above: it uses the toolchain pinned
+in `gradle/libs.versions.toml` and `compileSdk` 37.
+
+### AR camera colors and custom color grading ([#5435](https://github.com/sceneview/sceneview/pull/5435))
+
+`createARView` now uses Filmic tone mapping with Filament's luminance scaling, paired with its exact
+inverse in the camera, video, view-texture, semantics-overlay and splat materials. Shadows darken the
+camera image without an orange halo, and bright saturated models keep more of their color.
+
+- If you do not set a `ColorGrading` on your AR view, nothing to do.
+- If you set a custom Filmic `ColorGrading`, add `.luminanceScaling(true)` to its builder. Without it,
+  camera colors shift: a camera pixel `#2196F2` displays as RGB 0/151/217.
+
+### `ModelNode.stopAnimation()` is a member ([#5663](https://github.com/sceneview/sceneview/pull/5663))
+
+`ModelNode` now has a final, deprecated `stopAnimation()` member, so the no-argument call compiles
+without an import. Its warning points to `playingAnimations.clear()`.
+
+- If a subclass of `ModelNode` declares its own `stopAnimation()`, it no longer compiles. Rename
+  or remove it, and call `playingAnimations.clear()` where you need to stop every animation.
+
 ## SceneView 4.69.x to 4.70.0 (Android) — camera permission recovery `SettingsWithRequest`
 
 Replace `ARCameraPermissionRecovery.RequestWithSettings` (4.69.6 and 4.69.7) with

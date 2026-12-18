@@ -4,8 +4,7 @@
 # AR Tracking, AR Understanding, AR Anchors); this file stays one QA grouping —
 # see the note in catalog.yaml.
 #
-# `ar-instant-placement` was folded into `ar-placement` (#3405) — its subject is a
-# mode of that demo now, and its deep link resolves through DEMO_ID_ALIASES.
+# `ar-instant-placement` is a legacy link to `ar-placement` (#3405).
 #
 # `ar-terrain` and `ar-rooftop` were folded into `ar-geospatial-anchors` (#2239).
 # Both legs are KEPT: each drives its retired id, and ALIAS_INITIAL_TAB lands them
@@ -24,11 +23,11 @@
 # `lighting`. `ar-ml-object-label` lost its card but not its route: it is Point & Ask's
 # on-device fallback, so its leg still opens the ML Kit object labels.
 #
-# Samples step 0 (2026-10-02) retired `ar-pose` and `placement-scene` (→ `ar-placement`,
-# Free pose and One call modes), `ar-record-playback` (→ `ar-rerun`, Session MP4 mode), `ar-collaborative`
-# (→ `ar-cloud-anchor`, Collaborative mode) and `ar-hand-tracking` / `ar-xr-face`
-# (→ `ar-xr`). Their legs are KEPT on the retired ids: each one proves its deep-link
-# alias still opens the mode that holds the old content.
+# The retired `ar-pose` and `placement-scene` links both open the AR Placement
+# chooser with Floor selected. Keep both legs to exercise the aliases.
+# Other retired ids still select a mode in their destination demo. `ar-record-playback`
+# opens Session MP4 in `ar-rerun`, `ar-collaborative` opens Collaborative in
+# `ar-cloud-anchor`, and `ar-hand-tracking` and `ar-xr-face` open `ar-xr`.
 #
 # Run a fast subset of the device-QA harness:
 #   maestro test .maestro/android/ar.yaml
@@ -54,19 +53,6 @@ appId: io.github.sceneview.demo.qa
     env:
       DEMO_ID: ar-placement
       DEMO_NAME: AR Placement
-# One call's SDK availability card cannot be reached through ARCore on an emulator (#4525).
-- launchApp:
-    appId: io.github.sceneview.demo.qa
-    clearState: false
-    stopApp: true
-    arguments:
-      demo: ar-placement
-      tab: one-call
-      qa_mode: true
-      qa_state: ar_start_failed
-- assertVisible: "Couldn't start AR"
-- assertVisible: "Try again"
-- takeScreenshot: "ar-placement-one-call-start-failed"
 - runFlow:
     file: flows/demo.yaml
     env:
@@ -96,7 +82,7 @@ appId: io.github.sceneview.demo.qa
     file: flows/demo.yaml
     env:
       DEMO_ID: ar-pose
-      DEMO_NAME: AR Pose
+      DEMO_NAME: AR Placement (ar-pose alias)
 - runFlow:
     file: flows/demo.yaml
     env:
@@ -215,7 +201,7 @@ appId: io.github.sceneview.demo.qa
     file: flows/demo.yaml
     env:
       DEMO_ID: placement-scene
-      DEMO_NAME: One-Call AR
+      DEMO_NAME: AR Placement (placement-scene alias)
 - runFlow:
     file: flows/demo.yaml
     env:

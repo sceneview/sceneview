@@ -3,7 +3,6 @@ package io.github.sceneview.demo.ui.home
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -42,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.DemoEntry
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.previewPainter
+import io.github.sceneview.demo.theme.demoDarkTheme
 import kotlin.math.ceil
 
 private val RailInset = 14.dp
@@ -53,9 +53,9 @@ private val CardPadding = 8.dp
 private val DemoEntry.railSubtitleRes: Int
     get() = when (id) {
         "cosmos" -> R.string.home_rail_cosmos_subtitle
-        "materials" -> R.string.home_rail_materials_subtitle
         "rolling-balls", "matter" -> R.string.home_rail_physics_subtitle
         "lighting" -> R.string.home_rail_lighting_subtitle
+        "product-page" -> R.string.home_rail_product_subtitle
         else -> if (generates3d()) R.string.home_rail_ai_subtitle else subtitleRes
     }
 
@@ -89,7 +89,7 @@ internal fun HomeDemoRail(
     onSamples: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = MaterialTheme.demoDarkTheme
     Column(
         modifier.fillMaxWidth().heightIn(min = 114.dp)
             .background(if (dark) Color(0xFF191F2A).copy(alpha = 0.78f) else Color(0xFFF7F5F1).copy(alpha = 0.88f))

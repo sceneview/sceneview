@@ -181,6 +181,14 @@ for module in sceneview arsceneview sceneview-core sceneview-compose; do
     fi
 done
 
+# consumer-floor.yml reads the current release from gradle.properties at run time
+# (`sv: current`), so no workflow file carries VERSION_NAME: release-fast pushes the
+# bump with GITHUB_TOKEN, which may not change a workflow. Historical rows stay pinned.
+FLOOR_PROPS="$REPO_ROOT/tools/consumer-floor/gradle.properties"
+if [ -f "$FLOOR_PROPS" ]; then
+    add_check "tools/consumer-floor/gradle.properties (sv)" "$(sed -n 's/^sv=//p' "$FLOOR_PROPS")"
+fi
+
 # ─── 2. npm packages ────────────────────────────────────────────────────
 echo -e "${CYAN}--- npm Packages ---${NC}"
 # NOTE: mcp/package.json is EXCLUDED from this check entirely.
@@ -1305,6 +1313,10 @@ if [ "$FIX_MODE" = "--fix" ] && [ "$ERRORS" -gt 0 ]; then
             fi
         fi
     done
+
+    if [ -f "$FLOOR_PROPS" ]; then
+        _sed_inplace "s/^sv=.*/sv=$SOURCE_VERSION/" "$FLOOR_PROPS"
+    fi
 
     # Fix npm package.json files (skip mcp — it has its own version cycle)
     for pkg in sceneview-web react-native/react-native-sceneview; do

@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.demoStrings
+import io.github.sceneview.demo.common.DemoStrings
+import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -54,7 +57,6 @@ import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
-import java.util.Locale
 
 /**
  * **Custom Geometry** — a mesh whose every vertex is computed in Kotlin at runtime.
@@ -186,7 +188,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
         contentIssue = firstFrame.contentIssue,
         // The live proof that the mesh is generated, not loaded: the counts move with the
         // Segments slider, under the user's thumb.
-        peekHeader = meshCountsLabel(parameters.segments),
+        peekHeader = meshCountsLabel(parameters.segments, demoStrings()),
         onResetSettings = {
             segmentsSlider = TorusKnot.DEFAULT_SEGMENTS.toFloat()
             twistSlider = TorusKnot.DEFAULT_TWIST_TURNS
@@ -371,7 +373,7 @@ internal fun CustomGeometryControls(
         valueRange = 0f..TorusKnot.MAX_TWIST_TURNS,
         // Stepped, and not by taste: the ribbon only joins up at half-turn multiples.
         steps = TorusKnot.twistSliderSteps,
-        valueText = "%.1f turns".format(Locale.US, twistTurns),
+        valueText = stringResource(R.string.demo_custom_geometry_turns, twistTurns),
     )
 
     LabeledSlider(
@@ -384,12 +386,14 @@ internal fun CustomGeometryControls(
 }
 
 /** Live mesh size, shown as the scaffold's status pill. */
-private fun meshCountsLabel(segments: Int): String = String.format(
-    Locale.US,
-    "%,d vertices · %,d triangles",
-    TorusKnot.vertexCount(segments),
-    TorusKnot.triangleCount(segments),
-)
+internal fun meshCountsLabel(segments: Int, strings: DemoStrings): String {
+    val locale = strings.locale
+    return strings.get(
+        R.string.demo_custom_geometry_counts,
+        ArDebugFormat.count(TorusKnot.vertexCount(segments), locale),
+        ArDebugFormat.count(TorusKnot.triangleCount(segments), locale),
+    )
+}
 
 /** Content description of the dock's wireframe toggle — also its UI-test handle. */
 internal val WIREFRAME_LABEL: String @Composable get() = stringResource(R.string.ui_wireframe)

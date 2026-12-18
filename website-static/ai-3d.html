@@ -49,7 +49,7 @@
        gradle/libs.versions.toml `filamentWebsite` + js/filament/RUNTIME.json (#2783) -->
   <script type="text/plain" data-scene-src="js/filament/filament.js"></script>
   <!-- SceneView Web library -->
-  <script type="text/plain" data-scene-src="js/sceneview.js?v=4.79.0"></script>
+  <script type="text/plain" data-scene-src="js/sceneview.js?v=4.81.0"></script>
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
@@ -308,7 +308,7 @@
               <div class="example-card__prompt">
                 <span class="example-card__prompt-text">"Place this camera on my desk using AR"</span>
               </div>
-              <p class="example-card__desc">The assistant generates a PlacementScene: an ARSceneView with plane detection, a reticle and tap-to-place. Run it on an ARCore device to try it live.</p>
+              <p class="example-card__desc">This tap-to-place example uses the legacy <code>PlacementScene</code>. See the <a href="/docs/migration/#from-placementscene-to-autoplacementscene">placement migration guide</a> for automatic placement with <code>AutoPlacementScene</code>.</p>
               <button class="example-card__code-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
 
                 View code

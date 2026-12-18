@@ -19,16 +19,17 @@ Use **SceneView** (`io.github.sceneview`) when building 3D or AR features in And
 ## Android dependencies
 
 ```kotlin
-// build.gradle.kts (compileSdk 37, minSdk 24+, AGP 9.4+, Kotlin 2.3+, JVM target 21)
-implementation("io.github.sceneview:sceneview:4.79.0")    // 3D only
-implementation("io.github.sceneview:arsceneview:4.79.0")  // AR (includes 3D)
+// build.gradle.kts (compileSdk 37, minSdk 24+, AGP 9.4.1, Kotlin 2.3+)
+// Target JVM 21 for Filament's inline math. From 4.80.0, JVM 11 also works without it.
+implementation("io.github.sceneview:sceneview:4.81.0")    // 3D only
+implementation("io.github.sceneview:arsceneview:4.81.0")  // AR (includes 3D)
 ```
 
 For AGP 8 / compileSdk 36 / Kotlin 2.2 projects, use `4.18.0`.
 
 ## Critical 4.x rules
 
-1. **Use 4.x composables only:** `SceneView { }` for 3D, `ARSceneView { }` or `PlacementScene` for AR. Never write 2.x APIs (`Scene(childNodes = ...)`, `ARScene`, `rememberNodes`, `childNodes += node`).
+1. **Use 4.x composables only:** `SceneView { }` for 3D, `AutoPlacementScene` for AR model placement, and `ARSceneView { }` for custom AR. Never write 2.x APIs (`Scene(childNodes = ...)`, `ARScene`, `rememberNodes`, `childNodes += node`).
 2. **Declare nodes inside the trailing block:** `ModelNode`, `AnchorNode`, `LightNode`, `CubeNode`, and other nodes are member composables of `SceneScope` / `ARSceneScope`. Do not import `io.github.sceneview.node.ModelNode` or create nodes imperatively.
 3. **Null-check `rememberModelInstance`:** It returns `ModelInstance?` (`null` while loading or on failure). Always guard with `?.let { ... }`, never `!!`. Use `rememberModelLoadState` to distinguish loading from errors.
 4. **Main thread only for Filament JNI:** Never call `modelLoader.createModel*` or `materialLoader.*` from a background coroutine. Keep `rememberEngine()` and loaders at screen scope, not inside list items.
@@ -55,32 +56,40 @@ fun ModelViewerScreen() {
 }
 ```
 
-## Minimal AR tap-to-place (Compose)
+## Automatic AR placement (Compose)
 
 ```kotlin
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import io.github.sceneview.ar.PlacementScene
+import io.github.sceneview.ar.AutoPlacementModel
+import io.github.sceneview.ar.AutoPlacementScene
+import io.github.sceneview.ar.rememberAutoPlacementState
+import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun ARPlacementScreen() {
-    PlacementScene(
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    val instance = rememberModelInstance(modelLoader, "models/helmet.glb")
+    val state = rememberAutoPlacementState()
+
+    AutoPlacementScene(
+        assetReady = instance != null,
         modifier = Modifier.fillMaxSize(),
-        onPlaced = { anchor ->
-            AnchorNode(anchor = anchor) {
-                rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
-                    ModelNode(modelInstance = instance, scaleToUnits = 0.3f, isEditable = true)
-                }
-            }
-        },
-    )
+        state = state,
+        engine = engine,
+        modelLoader = modelLoader,
+    ) { placement ->
+        instance?.let { AutoPlacementModel(placement, state, it) }
+    }
 }
 ```
 
 ## Reference and MCP server
 
-- Full API reference: <https://sceneview.dev/llms.txt>
-- Compact overview (~15 kB): <https://sceneview.dev/llms-full.txt>
+- Full API reference: <https://sceneview.dev/llms-full.txt>
+- API index: <https://sceneview.dev/llms.txt>
 - MCP server (API lookup, samples, code validation): `npx -y sceneview-mcp`

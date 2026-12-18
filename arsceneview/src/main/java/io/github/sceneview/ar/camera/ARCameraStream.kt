@@ -20,6 +20,7 @@ import com.google.ar.core.Frame
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import dev.romainguy.kotlin.math.Float3
+import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.semanticImage
 import io.github.sceneview.ar.depth.DepthOcclusionFilter
 import io.github.sceneview.ar.depth.GroundContacts
@@ -174,7 +175,7 @@ open class ARCameraStream(
     var depthTexture: Texture =
         Texture.Builder().width(1).height(1)
             .sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.RG8)
-            .levels(1).build(engine)
+            .levels(1).build(engine).also { it.clearDepthPixel() }
         private set
 
     // Current dimensions of [depthTexture]. (0, 0) means "still the 1×1 placeholder, never
@@ -206,7 +207,7 @@ open class ARCameraStream(
     internal fun ensureDepthTexture(width: Int, height: Int) {
         if (depthWidth == width && depthHeight == height) return
 
-        engine.safeDestroyTexture(depthTexture)
+        val previous = depthTexture
         depthTexture = Texture.Builder().width(width).height(height)
             .sampler(Texture.Sampler.SAMPLER_2D)
             .format(Texture.InternalFormat.RG8)
@@ -217,6 +218,7 @@ open class ARCameraStream(
             .setTexture(kDepthTextureParameter, depthTexture, depthSampler)
         personOcclusionMaterial.defaultInstance
             .setTexture(kDepthTextureParameter, depthTexture, depthSampler)
+        engine.safeDestroyTexture(previous)
     }
 
     /**
@@ -394,9 +396,9 @@ open class ARCameraStream(
      * This will process the incoming DepthImage to occlude virtual objects behind real world
      * objects.
      *
-     * If the [Session] is not configured properly the standard camera material is used.
-     * Valid [Session] configuration for the DepthMode are [Config.DepthMode.AUTOMATIC] and
-     * [Config.DepthMode.RAW_DEPTH_ONLY]
+     * In ARSceneView, request [Config.DepthMode.AUTOMATIC] or [Config.DepthMode.RAW_DEPTH_ONLY]
+     * explicitly via `depthMode` or `sessionConfiguration`. Depth requested implicitly for plane
+     * marks leaves this flag intact and supplies no depth pixels to the camera material.
      *
      * Disable this value to apply the standard camera material to the CameraStream.
      *
@@ -703,9 +705,8 @@ open class ARCameraStream(
         private set
 
     /**
-     * `Frame.timestamp` of the camera image last bound to the quad; `0` before the first one.
-     * `ARSceneView` compares it across a stop/start to tell a fresh image from the stale one the
-     * texture still holds.
+     * `Frame.timestamp` of the last camera image prepared for drawing; `0` before the first one.
+     * `ARSceneView` uses it to wait for a fresh image after a pause or surface loss.
      */
     internal var boundFrameTimestamp: Long = 0L
         private set
@@ -725,7 +726,6 @@ open class ARCameraStream(
             textureName = frame.cameraTextureName,
             textures = cameraTextures,
         ) ?: return
-        boundFrameTimestamp = timestamp
 
         // EIS transforms are valid only while EIS is configured. OFF retains main's 2D path.
         coordinateUploads.acquire()?.let { upload ->
@@ -758,18 +758,22 @@ open class ARCameraStream(
         // Both the real camera texture and the real UVs are now bound, so the quad is safe to
         // draw. Reveal it once (#3373).
         if (!hasCameraFrame) {
-            hasCameraFrame = true
             setLayerVisible(true)
+            hasCameraFrame = true
         }
+        // A coordinate update failure can leave a newly bound texture with the previous UVs.
+        // Keep the old timestamp in that case. The post-resume hold has a timeout.
+        boundFrameTimestamp = timestamp
 
-        // The depth texture feeds both the depth-occlusion material AND the people-occlusion
-        // material (the latter keeps the depth path so static geometry still occludes). Upload
-        // depth whenever either path is active.
-        if (isDepthOcclusionEnabled || isPersonOcclusionEnabled) {
+        // Both materials sample depth. Keep the public flags and the person mask intact when
+        // only the plane renderer asked for depth. Clear any previous explicit frame as well.
+        val planeOnly = (session as? ARSession)?.planeOnlyDepth == true
+        if (usesModelDepth(isDepthOcclusionEnabled, isPersonOcclusionEnabled, planeOnly)) {
             updateDepth(session, frame)
+        } else if (planeOnly) {
+            clearModelDepth()
         } else if (depthFilter.width != 0) {
-            // Occlusion off: the next time it is turned on, start from the live depth rather
-            // than from whatever the room looked like when it was turned off.
+            // Keep the allocation across ordinary app toggles, but restart temporal filtering.
             depthFilter.reset()
         }
 
@@ -841,7 +845,10 @@ open class ARCameraStream(
             when (session.config.depthMode) {
                 Config.DepthMode.AUTOMATIC -> frame.acquireDepthImage16Bits()
                 Config.DepthMode.RAW_DEPTH_ONLY -> frame.acquireRawDepthImage16Bits()
-                else -> null
+                else -> {
+                    clearModelDepth()
+                    return
+                }
             }
         }.getOrNull() ?: return
         val changed = depthImage.use { image ->
@@ -864,6 +871,22 @@ open class ARCameraStream(
             PixelBufferDescriptor(upload, Texture.Format.RG, Texture.Type.UBYTE, 1, 0, 0, 0, null) {
                 depthUploadBuffers.offer(upload)
             }
+        )
+    }
+
+    private fun clearModelDepth() {
+        if (depthFilter.width != 0) depthFilter.reset()
+        if (depthWidth <= 1) return
+        ensureDepthTexture(1, 1)
+        depthTexture.clearDepthPixel()
+    }
+
+    // Filament 1.77.3 still requires the nested descriptor for Texture.setImage.
+    @Suppress("DEPRECATION")
+    private fun Texture.clearDepthPixel() {
+        setImage(
+            engine, 0,
+            PixelBufferDescriptor(ByteBuffer.allocateDirect(2), Texture.Format.RG, Texture.Type.UBYTE, 1),
         )
     }
 
@@ -1094,3 +1117,6 @@ private fun disableGroundContact(material: com.google.android.filament.Material)
     material.defaultInstance.setParameter(kGroundContactParameter, 0f, 0f, 0f, 0f)
     material.defaultInstance.setParameter(kGroundNormalParameter, 0f, 0f, 0f, 0f)
 }
+
+internal fun usesModelDepth(depth: Boolean, people: Boolean, planeOnly: Boolean): Boolean =
+    (depth || people) && !planeOnly

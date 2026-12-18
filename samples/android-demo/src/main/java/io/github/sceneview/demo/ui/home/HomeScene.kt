@@ -65,12 +65,16 @@ internal fun HomeScene(
         }
     },
 ) {
-    val lifecycle = rememberHomeSceneLifecycle(visible)
-    CompositionLocalProvider(LocalHomeChromeState provides chromeState) {
+    val owner = rememberHomeSceneLifecycleOwner(visible)
+    // Park the viewer and scaffold Back handlers alongside the renderer under Samples or About.
+    CompositionLocalProvider(
+        LocalLifecycleOwner provides owner,
+        LocalHomeChromeState provides chromeState,
+    ) {
         Box(Modifier.fillMaxSize().testTag("home-model-viewer")
             .then(if (visible) Modifier else Modifier.clearAndSetSemantics {})) {
             if (active) {
-                viewer(lifecycle)
+                viewer(owner.lifecycle)
             } else {
                 // Same chrome while Navigation owns the transition, without a second live engine.
                 DemoScaffold(
@@ -150,7 +154,7 @@ private class HomeSceneLifecycleOwner : LifecycleOwner {
 
 /** Parking below RESUMED stops Filament without detaching its surface or losing the orbit. */
 @Composable
-private fun rememberHomeSceneLifecycle(visible: Boolean): Lifecycle {
+private fun rememberHomeSceneLifecycleOwner(visible: Boolean): LifecycleOwner {
     val parent = LocalLifecycleOwner.current.lifecycle
     val owner = remember { HomeSceneLifecycleOwner() }
     DisposableEffect(parent, owner, visible) {
@@ -165,5 +169,5 @@ private fun rememberHomeSceneLifecycle(visible: Boolean): Lifecycle {
         onDispose { parent.removeObserver(observer) }
     }
     DisposableEffect(owner) { onDispose { owner.registry.currentState = Lifecycle.State.DESTROYED } }
-    return owner.lifecycle
+    return owner
 }
