@@ -23,13 +23,13 @@ import java.util.Locale
  *
  * Allocation-free per frame.
  */
-internal class VoyageState(playing: Boolean) {
+internal class VoyageState(autoplayEnabled: Boolean, motionAvailable: Boolean = true) {
     /** The dock offers Pause even when a gesture or scene pick temporarily hands back the camera. */
-    var autoplayEnabled by mutableStateOf(playing)
+    var autoplayEnabled by mutableStateOf(autoplayEnabled)
         private set
 
     /** Whether the voyage is currently driving a shot. */
-    var playing = playing
+    var playing = autoplayEnabled && motionAvailable
         private set
 
     /** Whether the shot on screen was reached through a jump: its first seconds finish it. */

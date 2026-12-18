@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -60,6 +61,7 @@ import io.github.sceneview.demo.theme.LocalStageChrome
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.ui.GlassPill
+import io.github.sceneview.demo.ui.GlassSurface
 import io.github.sceneview.sample.ui.LabeledSlider
 
 internal enum class CosmosTimeScale(val label: String, val multiplier: Float) {
@@ -149,6 +151,23 @@ internal fun CosmosScaffold(
                 animate = motionAvailable,
                 onPick = onPick,
             )
+            if (!motionAvailable) {
+                GlassSurface(
+                    modifier = Modifier.padding(horizontal = SceneViewTokens.Space.md),
+                    shape = RoundedCornerShape(SceneViewTokens.Radius.md),
+                ) {
+                    Text(
+                        text = stringResource(R.string.demo_cosmos_dock_motion_off),
+                        modifier = Modifier.padding(
+                            horizontal = SceneViewTokens.Space.md,
+                            vertical = SceneViewTokens.Space.sm,
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = LocalStageChrome.current.onGlass,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
         },
         controls = {
             LabeledSlider(

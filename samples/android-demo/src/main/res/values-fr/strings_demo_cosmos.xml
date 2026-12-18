@@ -16,6 +16,7 @@
     <string name="demo_cosmos_spacetime_legend">Gravité : chaque masse plie l’espace-temps</string>
     <string name="demo_cosmos_speed_label">Déformation temporelle : %1$s</string>
     <string name="demo_cosmos_speed_unavailable">Déformation temporelle indisponible tant que les animations sont désactivées</string>
+    <string name="demo_cosmos_dock_motion_off">Animations désactivées. Lecture automatique et réglage de la vitesse indisponibles.</string>
     <string name="demo_cosmos_motion_off_note">Indisponible tant que les animations sont désactivées</string>
     <string name="demo_cosmos_recenter">Recentrer</string>
     <string name="demo_cosmos_recenter_label">Centrer la caméra sur le sujet</string>

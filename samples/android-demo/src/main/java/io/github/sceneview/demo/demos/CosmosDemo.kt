@@ -938,18 +938,24 @@ internal fun initialCosmosStop(): CosmosStop = initialDemoMode(
 )
 
 /** Each new renderer opens on the last selection, with fresh camera and frame clocks. */
-internal class CosmosSceneState(val opening: CosmosStop, autoplayEnabled: Boolean) {
+internal class CosmosSceneState(
+    val opening: CosmosStop,
+    motionAvailable: Boolean,
+    autoplayEnabled: Boolean = opening.scene == CosmosScene.Galaxy,
+) {
     val scene = mutableStateOf(opening.scene)
     val spacetime = mutableStateOf(opening.spacetime)
-    val voyage = VoyageState(playing = autoplayEnabled)
+    val voyage = VoyageState(autoplayEnabled = autoplayEnabled, motionAvailable = motionAvailable)
     val requested get() = CosmosChrome.stopPicked(scene.value, spacetime.value)
 
     companion object {
-        val Saver = listSaver<CosmosSceneState, Any>(
+        // Save the user's choice. The new renderer has its own motion setting.
+        fun saver(motionAvailable: Boolean) = listSaver<CosmosSceneState, Any>(
             save = { listOf(it.scene.value.name, it.spacetime.value, it.voyage.autoplayEnabled) },
             restore = { (name, spacetime, autoplay) ->
                 CosmosSceneState(
                     opening = CosmosStop(CosmosScene.valueOf(name as String), spacetime as Boolean),
+                    motionAvailable = motionAvailable,
                     autoplayEnabled = autoplay as Boolean,
                 )
             },
@@ -960,10 +966,10 @@ internal class CosmosSceneState(val opening: CosmosStop, autoplayEnabled: Boolea
 @Composable
 internal fun rememberCosmosSceneState(): CosmosSceneState {
     val motionAvailable = CosmosChrome.motionAvailable(LocalMotionEnabled.current, DemoSettings.qaMode)
-    return rememberSaveable(saver = CosmosSceneState.Saver) {
+    val saver = remember(motionAvailable) { CosmosSceneState.saver(motionAvailable) }
+    return rememberSaveable(saver = saver) {
         // Consume a launch tab only when there is no saved selection to restore.
-        val initial = initialCosmosStop()
-        CosmosSceneState(initial, autoplayEnabled = motionAvailable && initial.scene == CosmosScene.Galaxy)
+        CosmosSceneState(initialCosmosStop(), motionAvailable = motionAvailable)
     }
 }
 

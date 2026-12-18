@@ -119,6 +119,7 @@ class CosmosChromeTest {
         for (id in listOf(
             R.string.demo_cosmos_autoplay_unavailable,
             R.string.demo_cosmos_speed_unavailable,
+            R.string.demo_cosmos_dock_motion_off,
             R.string.demo_cosmos_motion_off_note,
         )) {
             assertTrue(EnglishDemoStrings.get(id).isNotBlank())

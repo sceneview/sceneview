@@ -14,7 +14,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -59,16 +60,50 @@ class CosmosMotionControlsTest {
     }
 
     @Test
-    fun openingGalaxyWithMotionOff_doesNotStartAutoplay() {
+    fun galaxyRestoresDefaultAutoplayWhenMotionReturnsButKeepsAnExplicitPause() {
+        val restoration = StateRestorationTester(composeRule)
+        var motionEnabled = false
         lateinit var state: CosmosSceneState
-        composeRule.setContent {
-            CompositionLocalProvider(LocalMotionEnabled provides false) {
+        restoration.setContent {
+            CompositionLocalProvider(LocalMotionEnabled provides motionEnabled) {
                 state = rememberCosmosSceneState()
             }
         }
         composeRule.runOnIdle {
             assertEquals(CosmosStop(CosmosScene.Galaxy), state.requested)
+            assertFalse(state.voyage.playing)
+            motionEnabled = true
+        }
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.runOnIdle {
+            assertTrue(state.voyage.autoplayEnabled)
+            assertTrue(state.voyage.playing)
+            state.voyage.stop(CosmosFlight(CosmosRig()))
+        }
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.runOnIdle {
             assertFalse(state.voyage.autoplayEnabled)
+            assertFalse(state.voyage.playing)
+        }
+    }
+
+    @Test
+    fun restoringGalaxyWithMotionOffHoldsTheVoyageWithoutClearingAutoplay() {
+        val restoration = StateRestorationTester(composeRule)
+        var motionEnabled = true
+        lateinit var state: CosmosSceneState
+        restoration.setContent {
+            CompositionLocalProvider(LocalMotionEnabled provides motionEnabled) {
+                state = rememberCosmosSceneState()
+            }
+        }
+        composeRule.runOnIdle {
+            assertTrue(state.voyage.playing)
+            motionEnabled = false
+        }
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.runOnIdle {
+            assertTrue(state.voyage.autoplayEnabled)
             assertFalse(state.voyage.playing)
         }
     }
@@ -80,7 +115,7 @@ class CosmosMotionControlsTest {
         var autoplayPlayCalls = 0
         var speedCycleCalls = 0
         var recenterCalls = 0
-        val voyage = VoyageState(playing = false)
+        val voyage = VoyageState(autoplayEnabled = false)
 
         composeRule.setContent {
             CompositionLocalProvider(LocalMotionEnabled provides false) {
@@ -117,6 +152,8 @@ class CosmosMotionControlsTest {
         }
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithText(context.getString(R.string.demo_cosmos_dock_motion_off))
+            .assertIsDisplayed()
         val autoplayUnavailable = context.getString(R.string.demo_cosmos_autoplay_unavailable)
         composeRule.onNodeWithContentDescription(autoplayUnavailable)
             .assertIsDisplayed()
@@ -246,6 +283,8 @@ class CosmosMotionControlsTest {
         }
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithText(context.getString(R.string.demo_cosmos_dock_motion_off))
+            .assertIsDisplayed()
         composeRule.onNodeWithContentDescription(context.getString(R.string.demo_cosmos_autoplay_unavailable))
             .assertIsNotEnabled()
         composeRule.onNodeWithContentDescription(context.getString(R.string.demo_cosmos_speed_unavailable))
@@ -263,7 +302,7 @@ class CosmosMotionControlsTest {
         var selected by mutableStateOf(CosmosStop(CosmosScene.Star, spacetime = true))
         var animating by mutableStateOf(true)
         var timeScale by mutableStateOf(CosmosTimeScale.Normal)
-        val voyage = VoyageState(playing = false)
+        val voyage = VoyageState(autoplayEnabled = false)
         val flight = CosmosFlight(CosmosRig())
 
         composeRule.setContent {
@@ -298,6 +337,8 @@ class CosmosMotionControlsTest {
         }
         composeRule.waitForIdle()
 
+        composeRule.onNodeWithText(context.getString(R.string.demo_cosmos_dock_motion_off))
+            .assertDoesNotExist()
         composeRule.onNodeWithContentDescription(context.getString(R.string.demo_cosmos_autoplay_play))
             .assertIsEnabled()
             .performClick()
