@@ -1,6 +1,5 @@
 package io.github.sceneview.utils
 
-import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
@@ -9,45 +8,39 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
-import org.junit.Before
 import org.junit.Test
+import java.io.Closeable
 import java.io.IOException
-import java.net.InetSocketAddress
+import java.io.OutputStream
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.SocketException
 import java.net.URL
+import kotlin.concurrent.thread
 
 class FileLoaderHttpTest {
     private val bytes = ByteArray(150_000) { it.toByte() }
-    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-    private val baseUrl = "http://127.0.0.1:${server.address.port}"
-
-    @Before
-    fun startServer() {
-        server.createContext("/model") { exchange ->
-            exchange.sendResponseHeaders(200, bytes.size.toLong())
-            exchange.responseBody.use { it.write(bytes) }
+    private val server = LoopbackServer { path ->
+        when {
+            path == "/model" -> respond("200 OK", bytes)
+            path == "/chunked" -> respond("200 OK", bytes, length = null)
+            path == "/oversized" -> respond("200 OK", length = Int.MAX_VALUE.toLong() + 1)
+            path == "/redirect" -> respond("302 Found", location = "/model")
+            path.startsWith("/hops/") -> {
+                val statuses = listOf(
+                    "301 Moved Permanently", "302 Found", "303 See Other",
+                    "307 Temporary Redirect", "308 Permanent Redirect", "302 Found"
+                )
+                val hops = path.substringAfterLast('/').toInt()
+                respond(statuses[hops - 1], location = if (hops == 1) "/model" else "${hops - 1}")
+            }
+            else -> respond("404 Not Found")
         }
-        server.createContext("/missing") { exchange ->
-            exchange.sendResponseHeaders(404, -1)
-            exchange.close()
-        }
-        server.createContext("/chunked") { exchange ->
-            exchange.sendResponseHeaders(200, 0)
-            exchange.responseBody.use { it.write(bytes) }
-        }
-        server.createContext("/oversized") { exchange ->
-            exchange.sendResponseHeaders(200, Int.MAX_VALUE.toLong() + 1)
-            exchange.close()
-        }
-        server.createContext("/redirect") { exchange ->
-            exchange.responseHeaders.add("Location", "/model")
-            exchange.sendResponseHeaders(302, -1)
-            exchange.close()
-        }
-        server.start()
     }
+    private val baseUrl = server.baseUrl
 
     @After
-    fun stopServer() = server.stop(0)
+    fun stopServer() = server.close()
 
     @Test
     fun successfulResponseReturnsBytesAndReportsProgress() {
@@ -74,30 +67,18 @@ class FileLoaderHttpTest {
 
     @Test
     fun followsRedirectToAnotherPortThenResolvesRelativeLocationThere() {
-        val origin = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
-        origin.createContext("/start") { exchange ->
-            exchange.responseHeaders.add("Location", "$baseUrl/redirect")
-            exchange.sendResponseHeaders(308, -1)
-            exchange.close()
+        val origin = LoopbackServer { path ->
+            if (path == "/start") respond("308 Permanent Redirect", location = "$baseUrl/redirect")
+            else respond("404 Not Found")
         }
-        origin.start()
-        try {
-            val url = "http://127.0.0.1:${origin.address.port}/start"
+        origin.use {
+            val url = "${origin.baseUrl}/start"
             assertArrayEquals(bytes, runBlocking { FileLoader.httpFetcher.fetch(url, null) })
-        } finally {
-            origin.stop(0)
         }
     }
 
     @Test
     fun followsFiveRedirectsButRejectsASixth() {
-        val statuses = listOf(301, 302, 303, 307, 308, 302)
-        server.createContext("/hops/") { exchange ->
-            val hops = exchange.requestURI.path.substringAfterLast('/').toInt()
-            exchange.responseHeaders.add("Location", if (hops == 1) "/model" else "${hops - 1}")
-            exchange.sendResponseHeaders(statuses[hops - 1], -1)
-            exchange.close()
-        }
         assertArrayEquals(bytes, runBlocking { FileLoader.httpFetcher.fetch("$baseUrl/hops/5", null) })
         val error = assertThrows(IOException::class.java) {
             runBlocking { FileLoader.httpFetcher.fetch("$baseUrl/hops/6", null) }
@@ -143,4 +124,56 @@ class FileLoaderHttpTest {
         }
         assertEquals(1, chunks)
     }
+}
+
+private class LoopbackServer(handle: OutputStream.(String) -> Unit) : Closeable {
+    private val listener = ServerSocket(0, 0, InetAddress.getByName("127.0.0.1"))
+    val baseUrl = "http://127.0.0.1:${listener.localPort}"
+
+    private val worker = thread(isDaemon = true) {
+        while (!listener.isClosed) {
+            val client = try {
+                listener.accept()
+            } catch (e: SocketException) {
+                if (listener.isClosed) break else throw e
+            }
+            client.use {
+                it.soTimeout = 5_000
+                val reader = it.getInputStream().bufferedReader(Charsets.US_ASCII)
+                val request = reader.readLine() ?: return@use
+                while (!reader.readLine().isNullOrEmpty()) {
+                    // Consume headers through the blank line.
+                }
+                try {
+                    it.getOutputStream().handle(request.substringAfter(' ').substringBefore(' '))
+                } catch (_: SocketException) {
+                    // Cancellation can close the client while the body is still being written.
+                }
+            }
+        }
+    }
+
+    override fun close() {
+        listener.close()
+        worker.join()
+    }
+}
+
+private fun OutputStream.respond(
+    status: String,
+    body: ByteArray = ByteArray(0),
+    length: Long? = body.size.toLong(),
+    location: String? = null
+) {
+    val headers = buildString {
+        append("HTTP/1.1 $status\r\nConnection: close\r\n")
+        if (location != null) append("Location: $location\r\n")
+        if (length != null) append("Content-Length: $length\r\n")
+        else append("Transfer-Encoding: chunked\r\n")
+        append("\r\n")
+    }
+    write(headers.toByteArray(Charsets.US_ASCII))
+    if (length == null) write("${body.size.toString(16)}\r\n".toByteArray(Charsets.US_ASCII))
+    write(body)
+    if (length == null) write("\r\n0\r\n\r\n".toByteArray(Charsets.US_ASCII))
 }
