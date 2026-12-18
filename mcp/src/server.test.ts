@@ -14,7 +14,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { ClientCapabilities } from "@modelcontextprotocol/sdk/types.js";
 import { describe, expect, it } from "vitest";
 import { buildDiscoverResult, SERVER_INSTRUCTIONS } from "./discover.js";
-import { createSceneViewServer, type ServerSurface } from "./server.js";
+import { createSceneViewServer, maintainerHelpLine, type ServerSurface } from "./server.js";
 import {
   MCP_APP_MIME_TYPE,
   UI_EXTENSION_ID,
@@ -45,7 +45,7 @@ type CallResult = { _meta?: { ui?: { resourceUri?: string } }; content?: unknown
 const VIEWER_ARGS = { modelUrl: "https://example.com/chair.glb" };
 
 describe("maintainer help for production teams", () => {
-  const url = "https://sceneview.dev/teams.html";
+  const urls = ["https://sceneview.dev/teams.html", "opencollective.com/sceneview"];
 
   it.each([
     { name: "migrate_code", arguments: { code: "SceneView()" } },
@@ -58,11 +58,11 @@ describe("maintainer help for production teams", () => {
       const result = await local.callTool(request);
       const original = await remote.callTool(request);
       expect(original.isError).toBeFalsy();
-      expect(JSON.stringify(original)).not.toContain(url);
+      for (const url of urls) expect(JSON.stringify(original)).not.toContain(url);
       const [{ text }] = original.content as { text: string }[];
-      const line =
-        "The SceneView maintainers offer paid help with 2.x migrations and blocking bugs in production apps. " +
-        `${url}?utm_source=mcp&utm_medium=tool&utm_campaign=${request.name}`;
+      const line = maintainerHelpLine(request.name);
+      expect(line).toContain(`utm_campaign=${request.name}`);
+      expect(line).toContain(request.name === "debug_issue" ? urls[0] : urls[1]);
       expect(result.content).toEqual([{ type: "text", text: `${text}\n\n${line}` }]);
     } finally {
       await Promise.all([local.close(), remote.close()]);
@@ -77,11 +77,11 @@ describe("maintainer help for production teams", () => {
         arguments: { code: "SceneView()" },
       });
       expect(validation.isError).toBeFalsy();
-      expect(JSON.stringify(validation)).not.toContain(url);
+      for (const url of urls) expect(JSON.stringify(validation)).not.toContain(url);
       for (const name of ["migrate_code", "debug_issue"]) {
         const error = await client.callTool({ name, arguments: {} });
         expect(error.isError).toBe(true);
-        expect(JSON.stringify(error)).not.toContain(url);
+        for (const url of urls) expect(JSON.stringify(error)).not.toContain(url);
       }
     } finally {
       await client.close();
