@@ -13,6 +13,7 @@ import org.junit.Before
 import org.junit.Test
 import java.io.IOException
 import java.net.InetSocketAddress
+import java.net.URL
 
 class FileLoaderHttpTest {
     private val bytes = ByteArray(150_000) { it.toByte() }
@@ -69,6 +70,48 @@ class FileLoaderHttpTest {
     fun followsRelativeRedirect() {
         val result = runBlocking { FileLoader.httpFetcher.fetch("$baseUrl/redirect", null) }
         assertArrayEquals(bytes, result)
+    }
+
+    @Test
+    fun followsRedirectToAnotherPortThenResolvesRelativeLocationThere() {
+        val origin = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        origin.createContext("/start") { exchange ->
+            exchange.responseHeaders.add("Location", "$baseUrl/redirect")
+            exchange.sendResponseHeaders(308, -1)
+            exchange.close()
+        }
+        origin.start()
+        try {
+            val url = "http://127.0.0.1:${origin.address.port}/start"
+            assertArrayEquals(bytes, runBlocking { FileLoader.httpFetcher.fetch(url, null) })
+        } finally {
+            origin.stop(0)
+        }
+    }
+
+    @Test
+    fun followsFiveRedirectsButRejectsASixth() {
+        val statuses = listOf(301, 302, 303, 307, 308, 302)
+        server.createContext("/hops/") { exchange ->
+            val hops = exchange.requestURI.path.substringAfterLast('/').toInt()
+            exchange.responseHeaders.add("Location", if (hops == 1) "/model" else "${hops - 1}")
+            exchange.sendResponseHeaders(statuses[hops - 1], -1)
+            exchange.close()
+        }
+        assertArrayEquals(bytes, runBlocking { FileLoader.httpFetcher.fetch("$baseUrl/hops/5", null) })
+        val error = assertThrows(IOException::class.java) {
+            runBlocking { FileLoader.httpFetcher.fetch("$baseUrl/hops/6", null) }
+        }
+        assertTrue(error.message.orEmpty().contains("Too many redirects"))
+    }
+
+    @Test
+    fun allowsHttpToHttpsButRejectsDowngradesAndNonHttpTargets() {
+        val http = URL("$baseUrl/model")
+        val https = FileLoader.resolveRedirect(http, "https://cdn.example.com/model")
+        assertEquals("https://cdn.example.com/model", https.toString())
+        assertThrows(IOException::class.java) { FileLoader.resolveRedirect(https, http.toString()) }
+        assertThrows(IOException::class.java) { FileLoader.resolveRedirect(http, "file:///model") }
     }
 
     @Test

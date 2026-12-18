@@ -21,6 +21,7 @@ import java.nio.FloatBuffer
 object FileLoader {
 
     private const val ASSET_FILE_PATH_ROOT = "android_asset"
+    private const val MAX_HTTP_REDIRECTS = 5
     // A server can advertise an arbitrary Content-Length before sending a single byte.
     private const val MAX_HTTP_PREALLOCATION = 16 * 1024 * 1024
 
@@ -33,34 +34,57 @@ object FileLoader {
     @Volatile
     var httpFetcher: HttpFetcher = HttpFetcher { url, onProgress ->
         withContext(Dispatchers.IO) {
-            val connection = URL(url).openConnection() as HttpURLConnection
-            try {
-                connection.instanceFollowRedirects = true
-                connection.connectTimeout = 15_000
-                connection.readTimeout = 30_000
-                val status = connection.responseCode
-                if (status !in 200..299) {
-                    throw IOException("HTTP $status downloading from ${connection.url.host}")
-                }
+            var current = URL(url)
+            for (redirects in 0..MAX_HTTP_REDIRECTS) {
                 ensureActive()
-                val length = connection.contentLengthLong
-                if (length > MAX_ARRAY_SIZE) throw IOException("HTTP response too large: $length bytes")
-                connection.inputStream.use { stream ->
-                    val bytes = stream.readFully(
-                        sizeHint = length.toInt(),
-                        maxInitialCapacity = MAX_HTTP_PREALLOCATION,
-                        onProgress = onProgress,
-                        checkCancelled = { ensureActive() }
-                    )
-                    if (length >= 0 && bytes.size.toLong() != length) {
-                        throw IOException("Expected $length bytes but received ${bytes.size}")
+                val connection = current.openConnection() as HttpURLConnection
+                try {
+                    // Android may not follow HTTP to HTTPS automatically.
+                    connection.instanceFollowRedirects = false
+                    connection.connectTimeout = 15_000
+                    connection.readTimeout = 30_000
+                    when (val status = connection.responseCode) {
+                        301, 302, 303, 307, 308 -> {
+                            if (redirects == MAX_HTTP_REDIRECTS) break
+                            current = resolveRedirect(current, connection.getHeaderField("Location"))
+                            continue
+                        }
+                        in 200..299 -> Unit
+                        else -> throw IOException("HTTP $status downloading from ${current.host}")
                     }
-                    bytes
+                    ensureActive()
+                    val length = connection.contentLengthLong
+                    if (length > MAX_ARRAY_SIZE) throw IOException("HTTP response too large: $length bytes")
+                    return@withContext connection.inputStream.use { stream ->
+                        val bytes = stream.readFully(
+                            sizeHint = length.toInt(),
+                            maxInitialCapacity = MAX_HTTP_PREALLOCATION,
+                            onProgress = onProgress,
+                            checkCancelled = { ensureActive() }
+                        )
+                        if (length >= 0 && bytes.size.toLong() != length) {
+                            throw IOException("Expected $length bytes but received ${bytes.size}")
+                        }
+                        bytes
+                    }
+                } finally {
+                    connection.disconnect()
                 }
-            } finally {
-                connection.disconnect()
             }
+            throw IOException("Too many redirects downloading from ${current.host}")
         }
+    }
+
+    internal fun resolveRedirect(current: URL, location: String?): URL {
+        if (location.isNullOrBlank()) throw IOException("Missing redirect Location")
+        val target = URL(current, location)
+        if (target.protocol != "http" && target.protocol != "https") {
+            throw IOException("Unsupported redirect protocol: ${target.protocol}")
+        }
+        if (current.protocol == "https" && target.protocol == "http") {
+            throw IOException("Refusing HTTPS to HTTP redirect")
+        }
+        return target
     }
 
     /**
