@@ -283,14 +283,18 @@ or load the [complete API reference](https://sceneview.dev/llms-full.txt) (about
 - [Architecture](https://sceneview.dev/docs/architecture/) — Android uses a shared engine per process and suspends rendering in the background.
 - [Samples](samples/README.md) (including Android Auto and recipes).
 - [Contributing](CONTRIBUTING.md) · [Repository agent instructions](AGENTS.md) · [Changelog](CHANGELOG.md) · [Discord](https://discord.gg/UbNDDBTNqb).
-- [For companies](https://sceneview.dev/companies.html) · [Production use](https://sceneview.dev/production.html).
+- [For companies](https://sceneview.dev/companies.html) · [Production kits](https://sceneview.dev/kits.html) · [Paid support](https://sceneview.dev/teams.html) · [Production use](https://sceneview.dev/production.html).
 
 Maintained by [Thomas Gorisse](https://github.com/ThomasGorisse).
 
-## Sponsors
+## Production Kits & Commercial Support
 
-<!-- Same message as the website home page (#fund) and companies.html#sponsor: edit the three together.
-     Optional, never insistent (no guilt, no "almost nobody"). Generic on purpose: no company is named. Open Collective first, GitHub Sponsors second, nothing else. -->
+The SceneView SDK is and stays 100% open source under Apache 2.0. For teams shipping commercial apps on a deadline:
+
+- **[Production 3D & AR Kits for Jetpack Compose](https://sceneview.dev/kits.html)** — complete, drop-in Compose starter modules (3D product viewer, variant switcher, `AutoPlacementScene`, 3D dimensions, AR capture & CI) with a one-time commercial license starting at $149.
+- **[Paid Support, 2.3 LTS & Sceneform Migrations](https://sceneview.dev/teams.html)** — guaranteed response times for production incidents ($299–$600), 90-day 2.3 LTS ($1,800), and Sceneform → SceneView 4.x migration diagnostics ($500).
+
+## Sponsors
 
 If SceneView helps you build, consider supporting its maintenance.
 
@@ -298,7 +302,7 @@ Recurring contributions fund bug fixes, Filament updates, documentation and rele
 
 **[Support SceneView on Open Collective](https://opencollective.com/sceneview)** · or through [GitHub Sponsors](https://github.com/sponsors/sceneview)
 
-Sponsorship supports shared maintenance. It does not include a support contract or priority on issues. Thank you to everyone who contributes code, reports bugs, improves the docs or sponsors SceneView.
+Sponsorship supports shared maintenance (for guaranteed response times or priority fixes, see [Paid Support](https://sceneview.dev/teams.html)). Thank you to everyone who contributes code, reports bugs, improves the docs or sponsors SceneView.
 
 Questions about SceneView in your product: [hello@sceneview.dev](mailto:hello@sceneview.dev).
 

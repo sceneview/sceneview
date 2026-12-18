@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Production 3D & AR Kits for Jetpack Compose
+    url: https://sceneview.dev/kits.html
+    about: Ready-to-ship Compose 3D product viewer, AR placement and measurement modules (one-time license)
+  - name: Commercial Support, 2.3 LTS & Sceneform Migrations
+    url: https://sceneview.dev/teams.html
+    about: Guaranteed response times, priority bug fixes and migration diagnostics for production apps
   - name: Question / How-to
     url: https://github.com/sceneview/sceneview/discussions
     about: Ask a question or start a discussion about Android, Web or Desktop
