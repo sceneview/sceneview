@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'mcp/packages/**'
+      - 'mcp/scripts/generate-recipes.js'
       - 'tools/snippets-check/**'
       - 'samples/recipes/**'
       - 'sceneview/**'
@@ -15,6 +16,7 @@ on:
     branches: [main]
     paths:
       - 'mcp/packages/**'
+      - 'mcp/scripts/generate-recipes.js'
       - 'tools/snippets-check/**'
       - 'samples/recipes/**'
       - 'sceneview/**'
@@ -41,6 +43,10 @@ jobs:
       - uses: ./.github/actions/setup-mcp
         with:
           node-version: '22'
+
+      - name: Verify MCP generated recipes match samples/recipes
+        working-directory: mcp
+        run: node scripts/generate-recipes.js --check
 
       - name: Emit Kotlin templates and manifest
         working-directory: mcp
