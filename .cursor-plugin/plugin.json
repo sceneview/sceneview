@@ -1,7 +1,7 @@
 {
   "name": "sceneview",
   "displayName": "SceneView 3D & AR",
-  "version": "4.80.0",
+  "version": "4.81.0",
   "description": "Build 3D and AR with SceneView for Android (Jetpack Compose, Filament, ARCore) and the web (Filament.js, WebXR): API skills, a Kotlin rule and the sceneview-mcp server.",
   "author": {
     "name": "SceneView"

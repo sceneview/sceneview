@@ -16,8 +16,8 @@
 <link rel="icon" href="/favicon.svg">
 <meta name="author" content="SceneView">
 <meta name="robots" content="index, follow">
-<link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Reference for AI">
-<link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Compact API Overview">
+<link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Index">
+<link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Full API Reference">
 <meta name="ai-ready" content="true">
 <meta name="mcp-server" content="npx -y sceneview-mcp">
 <meta name="llms-txt" content="https://sceneview.dev/llms.txt">
@@ -190,6 +190,7 @@
 <pre><code>// AR dependency (includes 3D SceneView)
 implementation("io.github.sceneview:arsceneview:{{SCENEVIEW_VERSION}}")</code></pre>
 </div>
+<p>This tap-to-place example uses the legacy <code>PlacementScene</code>. For automatic placement with <code>AutoPlacementScene</code>, see the <a href="/docs/migration/#from-placementscene-to-autoplacementscene">placement migration guide</a>.</p>
 <div class="code-block">
 <div class="code-bar"><span>MeshyArPlacement.kt · SceneView {{SCENEVIEW_VERSION}}</span><button type="button" data-copy>Copy</button></div>
 <pre><code>import androidx.compose.foundation.layout.fillMaxSize

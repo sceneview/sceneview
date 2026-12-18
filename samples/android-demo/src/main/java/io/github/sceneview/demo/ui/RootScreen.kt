@@ -150,6 +150,7 @@ import io.github.sceneview.demo.ui.home.HomeScreen
 import io.github.sceneview.demo.ui.home.HomeScene
 import io.github.sceneview.demo.ui.home.SamplesFilter
 import io.github.sceneview.demo.ui.home.HomeChromeState
+import io.github.sceneview.demo.ui.home.HomeChromeTheme
 import io.github.sceneview.demo.ui.home.HomeDemoRail
 import io.github.sceneview.demo.ui.home.homeDemoCatalogue
 import io.github.sceneview.demo.demos.HomeModelViewerState
@@ -381,6 +382,8 @@ internal fun RootScreen(
     }
 
     val bottomChromeVisible = homeChrome.bottomChromeVisible(homeVisible)
+    val liveScene = sceneActive && lifecycleState == Lifecycle.State.RESUMED && !inspectionMode
+    HomeChromeTheme(homeSceneState.studioTheme, liveHome = homeVisible && liveScene) {
     Scaffold(
         contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
         snackbarHost = {
@@ -464,7 +467,7 @@ internal fun RootScreen(
             // its lifecycle at CREATED, pausing rendering without disposing the viewer.
             HomeScene(
                 state = homeSceneState,
-                active = sceneActive && lifecycleState == Lifecycle.State.RESUMED && !inspectionMode,
+                active = liveScene,
                 visible = homeVisible,
                 onSamples = openSamples,
                 chromeState = homeChrome,
@@ -561,6 +564,7 @@ internal fun RootScreen(
             }
         }
     }
+    }
 }
 
 /**
@@ -620,11 +624,7 @@ private fun curatedSamplesForExplore(): List<DemoEntry> {
         "geometry",
         "lighting",
         "ar-placement",
-        // #2239 Batch 5 — `multi-model` consolidated into `model-viewer` (already
-        // first in this list). Repointed to the live `materials` umbrella so the
-        // carousel keeps its 6-card diversity rather than silently shrinking when
-        // a retired id is dropped by `mapNotNull` (the Batch 3 footgun).
-        "materials",
+        "product-page",
         // #2239 Batch 3 — `animation` consolidated into `animation-physics`.
         "animation-physics",
     )
@@ -744,7 +744,7 @@ internal fun AboutTabContent(
             AboutActionRow(
                 icon = Icons.Outlined.MenuBook,
                 title = stringResource(R.string.about_card_docs_title),
-                onClick = { openLink("https://sceneview.dev") },
+                onClick = { openLink("https://sceneview.dev/docs/") },
             )
             AboutRowDivider()
             AboutActionRow(

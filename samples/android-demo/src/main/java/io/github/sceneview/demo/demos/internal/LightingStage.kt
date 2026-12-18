@@ -300,7 +300,7 @@ object LightingStage {
     val environments: List<EnvironmentOption> = listOf(
         EnvironmentOption(
             id = "studio",
-            label = R.string.demo_materials_env_studio,
+            label = R.string.demo_environment_studio,
             file = DemoSubjects.lighting.environmentPath(),
             swatchTop = Color(0xFFF2EFE8),
             swatchBottom = Color(0xFF6E6A63),
@@ -328,7 +328,7 @@ object LightingStage {
         ),
         EnvironmentOption(
             id = "sunset",
-            label = R.string.demo_materials_env_sunset,
+            label = R.string.demo_environment_sunset,
             // A real sunset (#4052). `sunset_2k.hdr` is an overcast seascape despite its name.
             file = "environments/sky_on_fire_2k.hdr",
             swatchTop = Color(0xFFFFB874),
@@ -384,13 +384,13 @@ object LightingStage {
 
     /** Short name of the period an hour falls in — the Sun rig's live readout. */
     fun periodLabel(hour: Float, strings: DemoStrings): String = when {
-        hour < NIGHT_END_HOUR -> strings.get(R.string.demo_materials_env_night)
+        hour < NIGHT_END_HOUR -> strings.get(R.string.demo_environment_night)
         hour < GOLDEN_MORNING_END_HOUR -> strings.get(R.string.ui_sunrise)
         hour < 11f -> strings.get(R.string.ui_morning)
         hour < 14f -> strings.get(R.string.ui_midday)
         hour < GOLDEN_EVENING_START_HOUR -> strings.get(R.string.ui_afternoon)
         hour < NIGHT_START_HOUR -> strings.get(R.string.ui_golden_hour)
-        else -> strings.get(R.string.demo_materials_env_night)
+        else -> strings.get(R.string.demo_environment_night)
     }
 
     /**

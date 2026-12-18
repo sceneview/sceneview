@@ -143,6 +143,7 @@ import io.github.sceneview.demo.ui.viewer.CatalogueShelf
 import io.github.sceneview.demo.ui.viewer.AnimationBar
 import io.github.sceneview.demo.ui.viewer.humanizeAnimationClipName
 import io.github.sceneview.demo.ui.home.LocalHomeChromeState
+import io.github.sceneview.demo.ui.home.LocalHomeShowroomDark
 import io.github.sceneview.demo.ui.home.PublishHomeViewerSheet
 import io.github.sceneview.demo.ui.home.homeAnimateCaption
 import io.github.sceneview.demo.ui.viewer.EnvironmentSheet
@@ -231,7 +232,7 @@ import io.github.sceneview.model.restPoseBoundingBox
  * Each sub-mode showcases one facet of loading + displaying glTF models:
  *
  * - **Single Model** (default) — the canonical full-screen 3D model viewer:
- *   Chronograph Watch by default, auto-fit hero orbit and offline "Surprise me" picks. (The original `model-viewer` demo — the flagship example.)
+ *   Gothic Statue by default, auto-fit hero orbit and offline "Surprise me" picks. (The original `model-viewer` demo — the flagship example.)
  * - **Multi-Model** — a themed "Park" scene composed from three streamed glTF
  *   assets with per-model visibility chips and a spin toggle. (Formerly
  *   `multi-model`.)
@@ -353,7 +354,11 @@ internal fun viewerPlacementHandoff(
     } else {
         selected.displayName
     }
-    return PlacementHandoff(location, name, usesStandIn = standIn)
+    return PlacementHandoff(
+        location, name, usesStandIn = standIn,
+        fitSizeMeters = DemoSubjects.modelViewer.realSizeMetres
+            .takeIf { !standIn && location == DemoSubjects.modelViewer.assetPath },
+    )
 }
 
 /** Saves a bundled viewer model by its picker [BundledViewerModel.key]; unknown keys restore nothing. */
@@ -364,23 +369,29 @@ internal val BundledViewerModelSaver = Saver<BundledViewerModel, String>(
 
 /** The approved showcase, in picker order. Every model opens offline. */
 internal val BUNDLED_VIEWER_MODELS = listOf(
-    bundledSubject(DemoSubjects.modelViewer.assetPath, DemoSubjects.modelViewer.displayName, R.string.demo_model_desc_watch),
+    bundledSubject(
+        DemoSubjects.modelViewer.assetPath,
+        DemoSubjects.modelViewer.displayName,
+        R.string.demo_model_desc_gothic_statue,
+        frontYaw = DemoSubjects.modelViewer.presentationYawDegrees,
+    ),
     bundledSubject("models/khronos_car_concept.glb", "Car Concept", R.string.demo_model_desc_car_concept),
+    bundledSubject("models/khronos_chronograph_watch.glb", "Chronograph Watch", R.string.demo_model_desc_watch),
     bundledSubject("models/khronos_sunglasses.glb", "Sunglasses", R.string.demo_model_desc_sunglasses),
     bundledSubject("models/khronos_materials_variants_shoe.glb", "Materials Variants Shoe", R.string.demo_model_desc_shoe),
     bundledSubject("models/khronos_diffuse_transmission_plant.glb", "Diffuse Transmission Plant", R.string.demo_model_desc_plant),
     bundledSubject("models/phoenix_bird.glb", "Phoenix", R.string.demo_model_desc_phoenix),
 ) + DemoSubjects.surprise.filter { subject ->
     subject.assetPath !in setOf(
-        DemoSubjects.modelViewer.assetPath, "models/khronos_sunglasses.glb",
-        "models/khronos_materials_variants_shoe.glb", "models/khronos_diffuse_transmission_plant.glb",
-        "models/phoenix_bird.glb",
+        DemoSubjects.modelViewer.assetPath, "models/khronos_chronograph_watch.glb",
+        "models/khronos_sunglasses.glb", "models/khronos_materials_variants_shoe.glb",
+        "models/khronos_diffuse_transmission_plant.glb", "models/phoenix_bird.glb",
     )
 }.map { bundledSubject(it.assetPath, it.displayName, R.string.demo_model_desc_bundled) }
 
 /**
  * The picker list without the Car Concept: only this screen's picker still offers the car, so the
- * thumbnail grid (and its preview card) opens on the watch and the other catalogue pieces.
+ * thumbnail grid (and its preview card) opens on Gothic Statue and the other catalogue pieces.
  */
 internal val CATALOGUE_MODELS_WITHOUT_CAR = BUNDLED_VIEWER_MODELS.filterNot { it.assetPath == "models/khronos_car_concept.glb" }
 
@@ -392,11 +403,12 @@ private fun bundledSubject(
     assetPath: String,
     title: String,
     @StringRes description: Int,
+    frontYaw: Float = CATALOGUE_FRONT_YAW,
 ) = BundledViewerModel(
     assetPath = assetPath,
     displayName = title,
     description = description,
-    frontYaw = CATALOGUE_FRONT_YAW,
+    frontYaw = frontYaw,
 )
 
 /** Bundled subjects open three-quarter like their picker thumbnails. */
@@ -558,8 +570,8 @@ private fun ModeSelector(
 // ─── Single Model section ─────────────────────────────────────────────────────
 // The original `model-viewer` demo — the flagship full-screen 3D model viewer.
 //
-// **Default state.** Opens the first bundled entry, the mid-century lounge chair (Poly
-// Haven, CC0): bundled, it renders at once, with or without a Sketchfab API key. The CAMERA
+// **Default state.** Opens the first bundled entry, Gothic Statue (Poly Haven, CC0):
+// bundled, it renders at once, with or without a Sketchfab API key. The CAMERA
 // orbits the model so lights, reflections and IBL hit the same surface every frame.
 //
 // **"Surprise me" button.** When the user taps the extended FAB at the
@@ -606,11 +618,10 @@ private fun SingleModelSection(
     val materialLoader = rememberMaterialLoader(engine)
     // The viewer owns its view, so the studio showroom can grade it and fog it (ShowroomStage).
     val view = rememberView(engine)
-    val showroomDark = showroomIsDark()
-    val showroomPalette = if (showroomDark) SceneViewTokens.Showroom.Dark else SceneViewTokens.Showroom.Light
+    val requestedDark = LocalHomeShowroomDark.current ?: showroomIsDark()
     val showroom = rememberShowroomStage(engine, view, materialLoader)
     val showroomReflection = rememberShowroomReflection(engine, view)
-    var modelSheetOpen by remember { mutableStateOf(false) }
+    val modelPicker = remember { SingleModelPicker() }
     var environmentSheetOpen by remember { mutableStateOf(false) }
     // Height the open Lighting sheet covers from the bottom edge, as it measures itself (#4053).
     var environmentSheetCover by remember(environmentSheetOpen) { mutableStateOf(0.dp) }
@@ -626,12 +637,12 @@ private fun SingleModelSection(
     // On Fire" (CC0). `studio_warm_2k.hdr` is the grey softbox studio and `studio_2k.hdr` a
     // sunlit living room, so they read "Studio" and "Interior" — the names Material Studio
     // already gives the same two files.
-    val viewerEnvironments = remember(showroomDark) { listOf(
-        ViewerEnvironment(DemoSubjects.modelViewer.environmentPath(showroomDark), R.string.ui_showroom),
+    val viewerEnvironments = remember(requestedDark) { listOf(
+        ViewerEnvironment(DemoSubjects.modelViewer.environmentPath(requestedDark), R.string.ui_showroom),
         ViewerEnvironment("environments/chinese_garden_2k.hdr", R.string.ui_chinese_garden),
-        ViewerEnvironment("environments/sky_on_fire_2k.hdr", R.string.demo_materials_env_sunset),
-        ViewerEnvironment("environments/studio_warm_2k.hdr", R.string.demo_materials_env_studio),
-        ViewerEnvironment("environments/studio_2k.hdr", R.string.demo_materials_env_interior),
+        ViewerEnvironment("environments/sky_on_fire_2k.hdr", R.string.demo_environment_sunset),
+        ViewerEnvironment("environments/studio_warm_2k.hdr", R.string.demo_environment_studio),
+        ViewerEnvironment("environments/studio_2k.hdr", R.string.demo_environment_interior),
         ViewerEnvironment("environments/outdoor_cloudy_2k.hdr", R.string.ui_outdoor_cloudy),
         ViewerEnvironment("environments/night_sky_2k.hdr", R.string.ui_night_sky),
         ViewerEnvironment("environments/rooftop_night_2k.hdr", R.string.ui_rooftop_night),
@@ -924,7 +935,8 @@ private fun SingleModelSection(
     // the Fox's tail in the lens.
     // The ground behind the surface is the showroom's horizon band, the colour the scene's edges
     // meet, so a surface still attaching shows no dark frame.
-    Box(Modifier.fillMaxSize().background(showroomPalette.horizon)) {
+    val ground = if (showroomIsDark()) SceneViewTokens.Showroom.Dark else SceneViewTokens.Showroom.Light
+    Box(Modifier.fillMaxSize().background(ground.horizon)) {
     // Every bundled model — the Damaged Helmet included — is framed at its loaded glTF pose.
     // The helmet's root node already carries the +90° X quaternion that stands it upright under
     // glTF +Y-up/+Z-front, so its world AABB is right as loaded; an extra -90° X here tipped it
@@ -1096,6 +1108,9 @@ private fun SingleModelSection(
     val resolvedLighting = resolveViewerLighting(
         lighting, requestedEnvironment.assetPath, lightingFailed, fallbackEnvironment,
     )
+    val showroomDark = homeState?.studioTheme?.studioDark(requestedDark, lightingReady = resolvedLighting.canCapture)
+        ?: requestedDark
+    val showroomPalette = if (showroomDark) SceneViewTokens.Showroom.Dark else SceneViewTokens.Showroom.Light
     val viewerEnvironment = resolvedLighting.environment
     if (resolvedLighting.firstLoadComplete) firstEnvironmentLoaded = true
 
@@ -1191,7 +1206,7 @@ private fun SingleModelSection(
     // Back closes transient chrome before leaving the demo.
     val panels = ViewerPanels(
         animationBarOpen, animationNames,
-        sheetVisible = modelSheetOpen || environmentSheetOpen || unitSheetSuggestion != null,
+        sheetVisible = modelPicker.open || environmentSheetOpen || unitSheetSuggestion != null,
     )
     if (homeState != null) PublishHomeViewerSheet(panels.sheetVisible)
     // Register before DemoScaffold so its full-screen and settings handlers keep priority.
@@ -1200,7 +1215,7 @@ private fun SingleModelSection(
     val navigateBack = viewerBackAction(
         closePanel = if (panels.handlesBack) ({
             animationBarOpen = false
-            modelSheetOpen = false
+            modelPicker.open = false
             environmentSheetOpen = false
             if (unitSheetSuggestion != null) unitAnswered = true
         }) else null,
@@ -1283,7 +1298,7 @@ private fun SingleModelSection(
         },
         dock = listOf(
             DockItem(Icons.Outlined.Category, stringResource(R.string.demo_model_picker_title), {
-                modelSheetOpen = true; logControl("models")
+                modelPicker.open = true; logControl("models")
             }),
             DockItem(Icons.Outlined.WbSunny, stringResource(R.string.home_scene_light), {
                 environmentSheetOpen = true; logControl("lighting")
@@ -1715,6 +1730,8 @@ private fun SingleModelSection(
             }
             val stageOnFrame: (Long) -> Unit = remember(
                 onFrame,
+                homeCapture,
+                showroomDark,
                 showroom,
                 showroomReflection,
                 cameraNode,
@@ -1722,7 +1739,7 @@ private fun SingleModelSection(
             ) {
                 { nanos ->
                     onFrame(nanos)
-                    homeCapture?.onFrame()
+                    if (homeCapture?.onFrame(showroomDark) == true) renderInvalidator.requestRender()
                     if (showroom.onFrame(cameraNode.worldPosition)) renderInvalidator.requestRender()
                     // The floor's mirror image follows the eye one frame behind it.
                     if (showroomReflection.onFrame()) renderInvalidator.requestRender()
@@ -1914,7 +1931,7 @@ private fun SingleModelSection(
                     title = stringResource(R.string.viewer_file_failed),
                     message = stringResource(R.string.viewer_file_failed_body),
                     onRetry = { fileAttempt++ },
-                    onChooseModel = { modelSheetOpen = true },
+                    onChooseModel = { modelPicker.open = true },
                 )
             } else if (poster != null) {
                 Image(
@@ -1935,21 +1952,13 @@ private fun SingleModelSection(
             }
         }
     }
-    if (modelSheetOpen) ModelPickerSheet(
-        models = BUNDLED_VIEWER_MODELS,
-        // A streamed or opened model is not one of the cards: outline none rather than the
-        // bundled model it replaced.
+    modelPicker.Sheet(
+        homeState = homeState,
         selectedKey = selectedModel.key.takeIf { streamedFileUrl == null },
-        currentScene = null,
-        scenes = if (homeState != null) emptyList() else ViewerScene.available(),
         snapshotEngine = engine,
-        onSelect = {
+        onModeChange = onModeChange,
+        onSelectModel = {
             HdPackPerfProbe.start(it.key)
-            homeState?.eye = null
-            homeState?.cameraSnapshot = null
-            homeState?.cameraSnapshotModelKey = null
-            homeState?.entranceProgress = null
-            homeState?.fitProgress = null
             if (it.key != selectedModel.key || streamedFileUrl != null || openedFile != null) {
                 roundTripRef.value?.modelChanged(io.github.sceneview.demo.ui.viewer.ViewerModelPolicy.AuthoredEntrance)
             }
@@ -1962,10 +1971,6 @@ private fun SingleModelSection(
             val hdId = it.hdAssetId
             if (it.assetPath == null && hdId != null) HdPack.fetchOnWifi(context, hdId)
         },
-        onScene = { modelSheetOpen = false; onModeChange(it.mode()) },
-        onDismiss = { modelSheetOpen = false },
-        catalogueShelves = emptyList(),
-        museumModels = emptyList(),
     )
     if (hdDialogOpen && hdStore != null) {
         HdPackDownloadDialog(
@@ -2025,6 +2030,39 @@ private fun SingleModelSection(
         onDismiss = { environmentSheetOpen = false },
         onCoveredHeightChange = { environmentSheetCover = it },
     )
+    }
+}
+
+/** The single-model section owns one picker across model swaps, including a repeat pick. */
+internal class SingleModelPicker {
+    var open by mutableStateOf(false)
+
+    @Composable
+    fun Sheet(
+        homeState: HomeModelViewerState?,
+        selectedKey: String?,
+        snapshotEngine: com.google.android.filament.Engine?,
+        onModeChange: (ModelViewerMode) -> Unit,
+        onSelectModel: (BundledViewerModel) -> Unit,
+    ) {
+        if (!open) return
+        ModelPickerSheet(
+            models = BUNDLED_VIEWER_MODELS,
+            selectedKey = selectedKey,
+            currentScene = null,
+            scenes = if (homeState != null) emptyList() else ViewerScene.available(),
+            snapshotEngine = snapshotEngine,
+            onSelect = {
+                homeState?.eye = null
+                homeState?.cameraSnapshot = null
+                homeState?.cameraSnapshotModelKey = null
+                homeState?.entranceProgress = null
+                homeState?.fitProgress = null
+                onSelectModel(it)
+            },
+            onScene = { open = false; onModeChange(it.mode()) },
+            onDismiss = { open = false },
+        )
     }
 }
 

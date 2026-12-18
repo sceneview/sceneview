@@ -118,26 +118,8 @@ const val MATERIALS_SHOWCASE_HDR: String = "environments/studio_warm_2k.hdr"
  * Image-based lighting for the material showcases — [MATERIALS_SHOWCASE_HDR],
  * IBL only, **no skybox**.
  *
- * ## Why no skybox (#2874) — measured, not assumed
- *
- * Drawing the skybox is what made the demo's *backdrop* unreproducible, and
- * switching HDRIs does not fix it. Two cold launches of the `materials` demo,
- * same build, same device, captured with a drawn `studio_warm` skybox came back
- * with the same subject in front of two completely different backgrounds: the
- * studio's dark surround in one, its bright white sweep in the other. The cause
- * is not the asset — it is that the hero camera orbits 360° every 18 s, so the
- * capture sees whatever part of the environment sphere the orbit happens to be
- * facing. Any photographic HDRI has that property; the fix is to stop painting
- * it behind the subject.
- *
- * With IBL only, the subject sits on the demo's own flat surface background —
- * identical at every yaw — while the *materials themselves* still read the
- * environment: clearcoat highlights, sheen falloff and transmission all sample
- * the same studio IBL as before. What is lost is a photo behind the model; what
- * is gained is a backdrop that two captures agree on. The camera is NOT part of
- * that guarantee: the section's idle orbit is time-driven and starts when the
- * model finishes loading, so two captures still differ in yaw unless the app is
- * launched with `--ez qa_mode true`, which pins it.
+ * A flat backdrop stays consistent as the camera moves, while the materials
+ * still reflect the studio lighting.
  *
  * Falls back to the neutral default while the HDR decodes, so the first frames
  * never flash black; pass [firstFrame] so "Scene ready" waits until it lands.

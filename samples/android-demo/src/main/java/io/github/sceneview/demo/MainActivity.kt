@@ -938,7 +938,8 @@ fun SceneViewDemoApp(activity: MainActivity? = null) {
                     navArgument("answer") { type = NavType.StringType; nullable = true; defaultValue = null },
                 ),
             ) { backStackEntry ->
-                val id = backStackEntry.arguments?.getString("id") ?: return@composable
+                val routeId = backStackEntry.arguments?.getString("id") ?: return@composable
+                val id = DeepLinkRouter.MATERIALS_REDIRECTS[routeId] ?: routeId
                 if (id == "cosmos" && cosmosReturn == ColdCosmosReturn.Opening &&
                     transition.currentState == EnterExitState.Visible && transition.targetState == EnterExitState.Visible
                 ) {

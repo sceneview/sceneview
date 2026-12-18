@@ -56,6 +56,7 @@ class ReplayOverlaySamplesTest {
         assertEquals(2, row.under)
         assertEquals(4, row.after)
         assertEquals(533L, row.firstAfterMs)
+        assertEquals(0L, row.firstFreshMs)
         assertEquals(867L, row.maxGapMs)
         assertEquals(0, row.blackUnder + row.blackAfter)
         assertEquals(1000L, row.pausedMs)
@@ -68,7 +69,9 @@ class ReplayOverlaySamplesTest {
         repeat(11) { copy(1000L + 90 * it) }
         copy(2450)
         repeat(9) { copy(3317L + 200 * it) }
-        assertEquals(Step.DONE, copy(5100))
+        assertEquals(Step.DONE, copy(5100, luma = 0.0))
+        assertEquals(0, row.blackLate)
+        assertEquals(450L, row.firstFreshMs)
         assertEquals(450L, row.firstAfterMs)
         assertEquals(867L, row.maxGapMs)
         assertEquals(0, row.skipped)
@@ -127,13 +130,18 @@ class ReplayOverlaySamplesTest {
         copy(1000)
         copy(1800)
         repeat(4) { copy(2200L + 750 * it, fresh = 72) }
-        assertEquals(Step.CONTINUE, copy(5000, fresh = 72))
+        assertEquals(Step.CONTINUE, copy(5000, fresh = 72, luma = 0.0))
+        assertEquals(1, row.blackLate)
+        assertNull(row.firstFreshMs)
     }
 
     @Test
     fun cameraCanRecoverWithoutExtendingSurfaceMeasurements() {
         staleCameraAtThreeSeconds()
+        assertEquals(Step.CONTINUE, copy(5600, PixelCopy.ERROR_TIMEOUT, fresh = 72))
         assertEquals(Step.DONE, copy(6500, fresh = 73, luma = 0.0))
+        assertEquals(4500L, row.firstFreshMs)
+        assertEquals(2, row.blackLate)
         assertEquals(0, row.freshAfter)
         assertEquals(0, row.blackAfter)
         assertEquals(4, row.after)
@@ -144,7 +152,9 @@ class ReplayOverlaySamplesTest {
     @Test
     fun cameraProbeAdvancesIndependentlyOfPixelCopyStatus() {
         staleCameraAtThreeSeconds()
-        assertEquals(Step.DONE, copy(5600, PixelCopy.ERROR_TIMEOUT, fresh = 73))
+        assertEquals(Step.DONE, copy(7999, PixelCopy.ERROR_TIMEOUT, fresh = 73))
+        assertEquals(5999L, row.firstFreshMs)
+        assertEquals(1, row.blackLate)
         assertEquals(0, row.freshAfter)
         assertEquals(4, row.after)
         assertNull(row.failure)
@@ -154,7 +164,9 @@ class ReplayOverlaySamplesTest {
     fun cameraStillStaleAfterTwoWindowsFails() {
         staleCameraAtThreeSeconds()
         assertEquals(Step.CONTINUE, copy(7600, fresh = 72))
-        assertEquals(Step.DONE, copy(8100, fresh = 73))
+        assertEquals(Step.DONE, copy(8000, fresh = 73, luma = 0.0))
+        assertNull(row.firstFreshMs)
+        assertEquals(1, row.blackLate)
         assertEquals(0, row.freshAfter)
         assertNotNull(row.failure)
     }

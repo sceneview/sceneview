@@ -7,14 +7,15 @@ Use SceneView 4.x for 3D rendering (Filament) and AR (ARCore) in Jetpack Compose
 ### Dependencies
 
 ```kotlin
-// build.gradle.kts (compileSdk 37, minSdk 24+, AGP 9.4+, Kotlin 2.3+, JVM target 21)
-implementation("io.github.sceneview:sceneview:4.80.0")    // 3D
-implementation("io.github.sceneview:arsceneview:4.80.0")  // AR (includes 3D)
+// build.gradle.kts (compileSdk 37, minSdk 24+, AGP 9.4.1, Kotlin 2.3+)
+// Target JVM 21 for Filament's inline math. From 4.80.0, JVM 11 also works without it.
+implementation("io.github.sceneview:sceneview:4.81.0")    // 3D
+implementation("io.github.sceneview:arsceneview:4.81.0")  // AR (includes 3D)
 ```
 
 ### Critical 4.x rules
 
-- Use `SceneView { }` (3D) and `ARSceneView { }` or `PlacementScene` (AR). Never write 2.x APIs (`Scene(childNodes = ...)`, `ARScene`, `rememberNodes`).
+- Use `SceneView { }` for 3D, `AutoPlacementScene` for AR model placement, and `ARSceneView { }` for custom AR. Never write 2.x APIs (`Scene(childNodes = ...)`, `ARScene`, `rememberNodes`).
 - Nodes (`ModelNode`, `AnchorNode`, `LightNode`, ...) are member composables declared inside the content block; do not import `io.github.sceneview.node.*` or call `addChildNode`.
 - `rememberModelInstance(modelLoader, "models/file.glb")` returns `ModelInstance?` — always null-check (`?.let`), never `!!`. Use `rememberModelLoadState` to distinguish loading from errors.
 - Filament JNI calls must run on the main thread — never call `modelLoader.createModel*` or `materialLoader.*` in a background coroutine. Keep `rememberEngine()` and loaders at screen scope.
@@ -43,6 +44,6 @@ fun ModelViewerScreen() {
 
 ### Reference and MCP
 
-- Full API reference: <https://sceneview.dev/llms.txt>
-- Compact overview: <https://sceneview.dev/llms-full.txt>
+- Full API reference: <https://sceneview.dev/llms-full.txt>
+- API index: <https://sceneview.dev/llms.txt>
 - MCP server (API reference, samples, `validate_code`): `npx -y sceneview-mcp`

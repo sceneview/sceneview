@@ -2,6 +2,7 @@ package io.github.sceneview
 
 import io.github.sceneview.math.Position
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.atan
@@ -20,6 +21,26 @@ class CameraFramingTest {
     private fun box(extentX: Float, extentY: Float, extentZ: Float, center: Position = Position()) =
         Aabb(center = center, halfExtent = Position(extentX / 2f, extentY / 2f, extentZ / 2f))
 
+    @Test
+    fun settledFitSurvivesResizeUntilTheVisibleAspectChanges() {
+        val gate = FramingGate()
+        val padding = ViewportPadding(bottom = 100f)
+        fun resize(width: Int, height: Int): Boolean {
+            val aspect = paddedViewport(width, height, padding).aspect
+            return gate.rearmOnChange(AutoFitKey(padding, aspect, FitMode.Corners, null))
+        }
+
+        resize(1600, 1000)
+        repeat(2) { gate.recordFraming(2f) }
+        assertTrue(gate.latched)
+        assertFalse(resize(1600, 1000))
+        assertFalse(resize(800, 550)) // Visible area halves from 1600 × 900 to 800 × 450.
+        assertTrue(gate.latched)
+        assertTrue(resize(800, 500))
+        assertTrue(gate.shouldRun(hasContent = true))
+        assertTrue(gate.shouldFrame(2f))
+    }
+
     // ── verticalFovDegreesForFocalLength ──────────────────────────────────────────────────────
 
     @Test
@@ -27,6 +48,7 @@ class CameraFramingTest {
         // 28 mm on a full-frame 24 mm sensor → vfov = 2·atan(24/(2·28)) ≈ 46.4°.
         val vfov = verticalFovDegreesForFocalLength(28.0)
         assertEquals(46.4, vfov, 0.3)
+        assertEquals(vfov, framingVerticalFovDegrees(focalLengthMeters = 0.028), 1e-6)
     }
 
     @Test

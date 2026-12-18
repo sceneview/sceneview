@@ -95,7 +95,7 @@ import io.github.sceneview.rememberModelLoadState
 import io.github.sceneview.toAabb
 import kotlinx.coroutines.launch
 
-private val productSubject = DemoSubjects.materialVariants.first()
+private val productSubject = DemoSubjects.productPage
 internal val ProductPageProfile = CinematicCameraProfile.HeroProduct
 
 @OptIn(ExperimentalMaterial3Api::class)

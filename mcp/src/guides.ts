@@ -5,6 +5,7 @@
  */
 
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
+import { SAMPLES } from "./samples.js";
 
 // ─── Platform Roadmap ─────────────────────────────────────────────────────────
 
@@ -527,16 +528,51 @@ val availability = ArCoreApk.getInstance().checkAvailability(context)
 if (availability.isSupported) { /* show AR */ }
 \`\`\`
 
-## 3. Session Configuration Options
+## 3. Place a Model Automatically
+
+Use \`AutoPlacementScene\` with \`AutoPlacementModel\`. It places the asset at its authored size
+(\`scaleToUnits = null\`, **Actual size**; a model longer than 10 m first shows fitted into 1 m)
+and takes gestures anywhere on screen.
+After 600 ms of tracked search without a usable plane, \`SURFACE\` tries an estimated floor.
+The model can ease onto a plane or a refined world anchor. After five seconds of eligible
+tracking time without a match, it keeps its estimated height. Use \`result.planeOrNull\`
+even when \`state.isSettled\` is true. Set \`state.estimatedFallbackMillis = null\` to wait
+for a detected surface. Use \`surface = PlacementSurface.WALL\` for walls.
+
+Drags stay inside detected polygons within 3 m by default. On a known floor, set
+\`state.allowsOffPolygonFloorDrag = true\` to slide past the edge up to 5 m away and
+\`state.showsContactShadow = true\` for a soft shadow there. An estimated floor allows
+dragging up to 5 m with either setting.
+
+\`state.recenter()\` queues a move in front of the camera. Tracking loss cancels it silently.
+After two seconds or five failed attempts, the object stays put. If you call
+\`ARHapticFeedback(state)\`, it signals \`ARHapticEvent.InvalidMove\`.
+
+\`\`\`kotlin
+${SAMPLES["ar-model-viewer"].code}
+\`\`\`
+
+## 4. Custom AR Session Configuration
+
+Use \`AutoPlacementScene\`'s \`sessionConfiguration\` and \`onSessionUpdated\` for ARCore access,
+and \`sceneContent\` for nodes independent of placement. With no callback, the surface
+guide requests supported depth for the marks throughout the session. Fading the marks
+after gestures leaves depth configured. Set \`state.showsPlaneGuide = false\` to opt out.
+A surface callback starts with depth disabled. For model occlusion, explicitly request
+depth and enable \`cameraStream.isDepthOcclusionEnabled\`.
+
+Use \`ARSceneView\` directly for a custom cursor or image tracking. Its marks receive no
+shadows. Add one \`ShadowReceiverPlane\` per tracked plane for light-driven shadows.
 
 \`\`\`kotlin
 ARSceneView(
     engine = engine,
     modelLoader = modelLoader,
+    sceneUnderstanding = io.github.sceneview.ar.scene.SceneUnderstanding(occlusion = true),
     sessionConfiguration = { session, config ->
 
         // ── Depth ─────────────────────────────────────────────
-        // Enables occlusion (virtual objects hidden behind real ones)
+        // Request depth explicitly. SceneUnderstanding enables camera occlusion above.
         config.depthMode =
             if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
                 Config.DepthMode.AUTOMATIC
@@ -576,52 +612,7 @@ ARSceneView(
 }
 \`\`\`
 
-## 4. Common AR Patterns
-
-### Tap-to-Place with Anchor
-\`\`\`kotlin
-import com.google.ar.core.Anchor
-import com.google.ar.core.Frame
-import com.google.ar.core.Plane
-import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.rememberOnGestureListener
-// …plus androidx.compose.runtime.* and the io.github.sceneview entry points (ARSceneView, rememberEngine, …)
-
-var anchor by remember { mutableStateOf<Anchor?>(null) }
-var latestFrame by remember { mutableStateOf<Frame?>(null) }
-
-ARSceneView(
-    engine = engine,
-    modelLoader = modelLoader,
-    planeRenderer = true,
-    onSessionUpdated = { _, frame -> latestFrame = frame },
-    // A confirmed single tap, never a raw ACTION_UP: the end of a drag or a pinch on the
-    // placed model must not move it. Leaving onTouchEvent unset keeps the model's gestures.
-    onGestureListener = rememberOnGestureListener(
-        onSingleTapConfirmed = { event, node ->
-            if (node == null) { // empty space, not the placed model
-                latestFrame?.hitTest(event)
-                    ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
-                    ?.createAnchorOrNull()
-                    // Replacing the state key disposes the old AnchorNode, which detaches its anchor.
-                    ?.let { anchor = it }
-            }
-        }
-    )
-) {
-    anchor?.let { a ->
-        AnchorNode(anchor = a) {
-            modelInstance?.let { instance ->
-                ModelNode(
-                    modelInstance = instance,
-                    scaleToUnits = 0.5f,
-                    isEditable = true  // pinch-to-scale + drag-to-rotate
-                )
-            }
-        }
-    }
-}
-\`\`\`
+## 5. Other AR Patterns
 
 ### Surface Cursor (HitResultNode)
 \`\`\`kotlin
@@ -661,21 +652,9 @@ ARSceneView(
 }
 \`\`\`
 
-## 5. Permissions
+## 6. Permissions
 
-Camera permission must be requested at runtime (Android 6.0+). SceneView does **not** handle this — you must request it before showing ARSceneView:
-
-\`\`\`kotlin
-val cameraPermission = rememberLauncherForActivityResult(
-    ActivityResultContracts.RequestPermission()
-) { granted -> if (granted) showAR = true }
-
-LaunchedEffect(Unit) {
-    cameraPermission.launch(Manifest.permission.CAMERA)
-}
-
-if (showAR) {
-    ARSceneView(engine = engine, modelLoader = modelLoader) { /* ... */ }
-}
-\`\`\`
+In a ComponentActivity, SceneView's default permission handler requests camera access
+when the AR scene starts. The library manifest supplies the camera permission declaration.
+The AR scene shows recovery controls if access is denied.
 `;

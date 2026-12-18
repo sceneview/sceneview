@@ -29,11 +29,9 @@ import io.github.sceneview.demo.theme.SceneViewTokens
  * screen that keeps chrome on while it is up.
  *
  * The SDK centres that card in the scene. Under a [io.github.sceneview.demo.DemoScaffold] with
- * a mode pill the scene runs behind the pill and the dock, so on a phone held sideways the
- * card's "Try again" came up under "Place / Free pose / One call" (#4509). Here the card is
- * centred in what the chrome leaves: between the identity row and the bottom chrome, or — in a
- * short window, where that band is thinner than the card — in the corner beside the centred
- * chrome, exactly as the placement cards do ([coachStackSlot]).
+ * a mode pill the scene runs behind the pill and the dock, so the pill could cover "Try again"
+ * in landscape (#4509). Centre the card between the identity row and the bottom controls.
+ * In short windows, [coachStackSlot] can put it in the corner beside the controls.
  */
 @Composable
 internal fun BoxScope.PlacementAvailabilityOverlay(state: ARCoreAvailabilityState) {

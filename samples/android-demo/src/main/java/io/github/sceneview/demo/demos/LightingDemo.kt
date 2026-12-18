@@ -493,7 +493,7 @@ fun LightingDemo(onBack: () -> Unit) {
         dock = listOf(
             DockItem(
                 icon = if (orbiting) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                label = stringResource(R.string.demo_materials_animate),
+                label = stringResource(R.string.demo_geometry_animate),
                 selected = orbiting,
                 onClick = { orbiting = !orbiting },
             ),

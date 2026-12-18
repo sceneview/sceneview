@@ -10,6 +10,7 @@ import {
   LATEST_FLUTTER_PUB_RELEASE,
   LATEST_SCENEVIEW_RELEASE,
 } from "./generated/version.js";
+import { SAMPLES } from "./samples.js";
 
 export type Platform = "android" | "ios" | "web" | "flutter" | "react-native" | "desktop" | "tv";
 export type SetupType = "3d" | "ar";
@@ -114,102 +115,58 @@ const ANDROID_AR = `## SceneView Android — AR Setup
 \`\`\`kotlin
 // build.gradle.kts (app module)
 dependencies {
-    implementation("io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}")
+    implementation("${SAMPLES["ar-model-viewer"].dependency}")
     // arsceneview includes sceneview transitively
 }
 \`\`\`
 
 ### 2. AndroidManifest.xml
 
-\`\`\`xml
-<uses-permission android:name="android.permission.CAMERA" />
-<uses-feature android:name="android.hardware.camera.ar" android:required="true" />
+The \`arsceneview\` manifest already declares \`android.permission.CAMERA\` and sets
+\`com.google.ar.core\` to \`optional\`. For an AR Optional app, add these under \`<manifest>\`:
 
-<application>
-    <!-- arsceneview declares "optional": overriding it needs xmlns:tools="http://schemas.android.com/tools" on <manifest> -->
-    <meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />
-</application>
+\`\`\`xml
+<uses-feature android:name="android.hardware.camera" android:required="false" />
+<uses-feature android:name="android.hardware.camera.ar" android:required="false" />
+\`\`\`
+
+Only for an AR Required app, set \`android.hardware.camera.ar\` to \`android:required="true"\`,
+declare \`xmlns:tools="http://schemas.android.com/tools"\` on \`<manifest>\` and override
+the metadata inside \`<application>\`:
+
+\`\`\`xml
+<meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />
 \`\`\`
 
 ### 3. Camera Permission at Runtime
 
+SceneView's default handler requests camera access and checks ARCore installation in a
+\`ComponentActivity\`. Without one, handle both before showing the scene.
+
+### 4. Place a Model Automatically
+
+\`arsceneview\` provides \`AutoPlacementScene\` and \`AutoPlacementModel\`. They place a loaded
+GLB at its authored size by default (assets over 10 m on their longest side initially fit into 1 m).
+With no usable surface after 600 ms of tracked search, the horizontal flow tries an estimated floor
+(\`state.estimatedFallbackMillis = null\` waits for a detected surface). \`state.recenter()\` returns
+true when it queues a move in front of the camera. Read \`result.planeOrNull\` on the placement
+result (\`placement.planeOrNull\` below). Even a settled placement can lack a plane.
+Enable \`state.showsContactShadow = true\` for a soft shadow under floor or tabletop models.
+
 \`\`\`kotlin
-val cameraPermission = rememberLauncherForActivityResult(
-    ActivityResultContracts.RequestPermission()
-) { granted -> if (granted) showAR = true }
-
-LaunchedEffect(Unit) {
-    cameraPermission.launch(Manifest.permission.CAMERA)
-}
-\`\`\`
-
-### 4. Basic AR Scene
-
-\`\`\`kotlin
-import com.google.ar.core.Anchor
-import com.google.ar.core.Config
-import com.google.ar.core.Frame
-import com.google.ar.core.Plane
-import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.rememberOnGestureListener
-// …plus androidx.compose.runtime.* and the io.github.sceneview entry points (ARSceneView, rememberEngine, …)
-
-@Composable
-fun MyARScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    var anchor by remember { mutableStateOf<Anchor?>(null) }
-    var latestFrame by remember { mutableStateOf<Frame?>(null) }
-
-    val modelInstance = rememberModelInstance(modelLoader, "models/robot.glb")
-
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        planeRenderer = true,
-        sessionConfiguration = { session, config ->
-            config.depthMode =
-                if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
-                    Config.DepthMode.AUTOMATIC else Config.DepthMode.DISABLED
-            config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-            config.planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
-        },
-        onSessionUpdated = { _, frame -> latestFrame = frame },
-        // A confirmed single tap, never a raw ACTION_UP: the end of a drag or a pinch on the
-        // placed model must not move it. Leaving onTouchEvent unset keeps the model's gestures.
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { event, node ->
-                if (node == null) { // empty space, not the placed model
-                    latestFrame?.hitTest(event)
-                        ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
-                        ?.createAnchorOrNull()
-                        // Replacing the state key disposes the old AnchorNode, which detaches its anchor.
-                        ?.let { anchor = it }
-                }
-            }
-        )
-    ) {
-        anchor?.let { a ->
-            AnchorNode(anchor = a) {
-                modelInstance?.let { instance ->
-                    ModelNode(
-                        modelInstance = instance,
-                        scaleToUnits = 0.5f,
-                        isEditable = true
-                    )
-                }
-            }
-        }
-    }
-}
+${SAMPLES["ar-model-viewer"].code}
 \`\`\`
 
 ### 5. Session Configuration Options
 
+In a custom \`ARSceneView\`, visible marks request supported depth when you omit both
+\`depthMode\` and \`sessionConfiguration\`. Set \`planeDepthOcclusion = false\` to opt out.
+The implicit request only hides marks. For model occlusion, set
+\`depthMode = Config.DepthMode.AUTOMATIC\` and \`sceneUnderstanding = SceneUnderstanding(occlusion = true)\`.
+
 | Option | Values | Default |
 |--------|--------|---------|
-| \`depthMode\` | \`DISABLED\`, \`AUTOMATIC\` | \`DISABLED\` |
+| \`depthMode\` | \`DISABLED\`, \`AUTOMATIC\`, \`RAW_DEPTH_ONLY\` | \`null\` (adaptive for marks, \`DISABLED\` with a callback) |
 | \`lightEstimationMode\` | \`DISABLED\`, \`AMBIENT_INTENSITY\`, \`ENVIRONMENTAL_HDR\` | \`ENVIRONMENTAL_HDR\` |
 | \`planeFindingMode\` | \`DISABLED\`, \`HORIZONTAL\`, \`VERTICAL\`, \`HORIZONTAL_AND_VERTICAL\` | \`HORIZONTAL_AND_VERTICAL\` |
 | \`instantPlacementMode\` | \`DISABLED\`, \`LOCAL_Y_UP\` | \`DISABLED\` |

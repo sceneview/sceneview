@@ -4,12 +4,15 @@ package io.github.sceneview.demo.ui.home
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.SheetValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -22,8 +25,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntSize
+import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.theme.demoDarkTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+
+// The viewer must receive the request even while the dock, rail and tabs still match the texture.
+internal val LocalHomeShowroomDark = compositionLocalOf<Boolean?> { null }
+
+@Composable
+internal fun HomeChromeTheme(theme: HomeStudioTheme, liveHome: Boolean, content: @Composable () -> Unit) {
+    val requestedDark = MaterialTheme.demoDarkTheme
+    SideEffect { theme.onRequest(requestedDark) }
+    // Start the fallback at the first accepted frame. Further submissions keep the same
+    // switch ID, so only a texture update or a reversal cancels this wait.
+    LaunchedEffect(theme) {
+        snapshotFlow { theme.pendingSwitch }.collectLatest { switch ->
+            if (switch != null) {
+                delay(CHROME_SWITCH_TIMEOUT_MS)
+                theme.onSwitchTimeout(switch)
+            }
+        }
+    }
+    CompositionLocalProvider(LocalHomeShowroomDark provides requestedDark) {
+        SceneViewDemoTheme(darkTheme = theme.chromeDark(requestedDark, liveHome), content = content)
+    }
+}
 
 /** Home alone publishes its sheets to the root, whose bottom bar lives outside the scene. */
 internal class HomeChromeState {
@@ -79,6 +108,8 @@ internal fun PublishHomeViewerSheet(requested: Boolean) {
 internal class HomeSheetMotion(private val sheet: SheetState) {
     private data class Release(val anchor: SheetValue, val offset: Float)
 
+    // The top edge of the surface, before content insets or scrolling move its children.
+    val offsetPx get() = sheet.requireOffset()
     var size by mutableStateOf(IntSize.Zero)
     var hasShown by mutableStateOf(false)
     private var touchedDuringOpening by mutableStateOf(false)
@@ -97,7 +128,7 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
             railAndTabsPx = railAndTabsPx,
             sheetWidthPx = size.width,
             settledHeightPx = if (partial) minOf(height, window.height * peekFraction) else height,
-            visibleTopPx = if (opening) null else sheet.requireOffset(),
+            visibleTopPx = if (opening) null else offsetPx,
         )
     }
 
@@ -107,13 +138,13 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
             awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             if (!hasShown) touchedDuringOpening = true
             release = null
-            val downOffset = sheet.requireOffset()
+            val downOffset = offsetPx
             do {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
             } while (event.changes.any { it.pressed })
             // Material can also drag from beside the clickable handle, outside both
             // observers. A tap must never supply a release for that later drag.
-            val upOffset = sheet.requireOffset()
+            val upOffset = offsetPx
             if (upOffset != downOffset) release = Release(sheet.currentValue, upOffset)
         }
     }
@@ -123,7 +154,7 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
     val returnedToOpen by derivedStateOf {
         val released = release ?: return@derivedStateOf false
         sheet.currentValue != SheetValue.Hidden && !sheet.isAnimationRunning &&
-            (sheet.currentValue != released.anchor || sheet.requireOffset() < released.offset)
+            (sheet.currentValue != released.anchor || offsetPx < released.offset)
     }
 
     fun clearRelease() {
@@ -133,7 +164,7 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
     fun openingDismissed(hiddenOffsetPx: Int): Boolean {
         return !hasShown && release != null && hiddenOffsetPx > 0 &&
             sheet.currentValue == SheetValue.Hidden && sheet.targetValue == SheetValue.Hidden &&
-            !sheet.isAnimationRunning && sheet.requireOffset() >= hiddenOffsetPx
+            !sheet.isAnimationRunning && offsetPx >= hiddenOffsetPx
     }
 
     // Hidden is also the initial value. Once shown, keep the controls visible through
@@ -144,7 +175,7 @@ internal class HomeSheetMotion(private val sheet: SheetState) {
             sheet.targetValue != SheetValue.Hidden -> false
             sheet.currentValue == SheetValue.Hidden -> hasShown
             sheet.isAnimationRunning -> true
-            else -> release?.let { sheet.requireOffset() > it.offset } == true
+            else -> release?.let { offsetPx > it.offset } == true
         }
     }
 }

@@ -147,6 +147,8 @@ class ARCameraStreamTest {
             val plane = object : Plane() {
                 override fun getType() = Type.HORIZONTAL_UPWARD_FACING
                 override fun getTrackingState() = TrackingState.TRACKING
+                // PlaneVisualizer also checks subsumption. This plane has no native session.
+                override fun getSubsumedBy(): Plane? = null
                 override fun getCenterPose(): Pose = Pose.IDENTITY
                 override fun getPolygon(): FloatBuffer =
                     FloatBuffer.wrap(floatArrayOf(-1f, -1f, -1f, 1f, 1f, 1f, 1f, -1f))
