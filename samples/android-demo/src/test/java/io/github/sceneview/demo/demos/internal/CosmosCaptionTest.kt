@@ -19,7 +19,7 @@ class CosmosCaptionTest {
 
     @Test
     fun `picking Star during autoplay drops the collision text before the first Star frame`() {
-        val voyage = VoyageState(playing = true)
+        val voyage = VoyageState(autoplayEnabled = true)
         val collision = CosmosChrome.caption(burst, burst, null, CosmosFocus.System)
         assertEquals(R.string.ui_a_particle_collision_traced, collision)
         voyage.pick(CosmosFlight(CosmosRig()))
