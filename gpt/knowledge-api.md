@@ -4564,7 +4564,9 @@ as in **Start here** above.
 
 **While a location switch loads:** the returned value is `null` only for the *first* load of a given key. When `assetFileLocation`/`fileLocation` changes, `produceState` retains the last value, so the previous `ModelInstance` is returned until the new one is ready — a caller that shows a loading state on `null` sees no loading gap during a switch. To observe `null` during the switch, wrap the call in `key(location) { rememberModelInstance(...) }` (the Animation & Physics sample does this) ([#3900](https://github.com/sceneview/sceneview/issues/3900)).
 
-The `fileLocation` overload auto-detects URLs (http/https) and routes through Fuel HTTP client for download. Use it for remote model loading:
+On Android, the `fileLocation` overload downloads HTTP(S) URLs with `HttpURLConnection` on `Dispatchers.IO`. For a custom client, set `io.github.sceneview.utils.FileLoader.httpFetcher` to a `FileLoader.HttpFetcher { url, onProgress -> … }` that returns a `ByteArray` or throws on failure. It runs only on cache misses. Report progress with `onProgress?.invoke(fraction)` when the size is known.
+
+Load a remote model with the default client like this:
 ```kotlin
 val model = rememberModelInstance(modelLoader, "https://example.com/model.glb")
 ```

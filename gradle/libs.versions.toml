@@ -106,7 +106,6 @@ filamentKmp = "0.11.0"
 arCore = "1.57.0"
 
 # Networking
-fuel = "2.3.1"
 okhttp = "5.5.0"
 kotlinxSerialization = "1.13.0"
 
@@ -235,7 +234,6 @@ filament-android = { group = "com.google.android.filament", name = "filament-and
 filament-gltfio = { group = "com.google.android.filament", name = "gltfio-android", version.ref = "filament" }
 filament-utils = { group = "com.google.android.filament", name = "filament-utils-android", version.ref = "filament" }
 filament-kmp-compose = { group = "io.github.erkko68.filament", name = "filament-compose", version.ref = "filamentKmp" }
-filament-kmp-gltfio = { group = "io.github.erkko68.filament", name = "gltfio", version.ref = "filamentKmp" }
 
 # AR
 arcore = { group = "com.google.ar", name = "core", version.ref = "arCore" }
@@ -246,10 +244,6 @@ arcore = { group = "com.google.ar", name = "core", version.ref = "arCore" }
 androidx-xr-arcore = { group = "androidx.xr.arcore", name = "arcore", version.ref = "jetpackXrArCore" }
 androidx-xr-scenecore = { group = "androidx.xr.scenecore", name = "scenecore", version.ref = "jetpackXrSceneCore" }
 androidx-xr-compose = { group = "androidx.xr.compose", name = "compose", version.ref = "jetpackXrCompose" }
-
-# Fuel (HTTP client)
-fuel = { group = "com.github.kittinunf.fuel", name = "fuel", version.ref = "fuel" }
-fuel-coroutines = { group = "com.github.kittinunf.fuel", name = "fuel-coroutines", version.ref = "fuel" }
 
 # OkHttp (HTTP client used by Sketchfab service in android-demo)
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }

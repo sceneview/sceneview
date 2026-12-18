@@ -4564,10 +4564,14 @@ public final class io/github/sceneview/utils/FileKt {
 public final class io/github/sceneview/utils/FileLoader {
 	public static final field $stable I
 	public static final field INSTANCE Lio/github/sceneview/utils/FileLoader;
-	public final fun getFuelManager ()Lcom/github/kittinunf/fuel/core/FuelManager;
+	public final fun getHttpFetcher ()Lio/github/sceneview/utils/FileLoader$HttpFetcher;
 	public final fun loadFileBuffer (Landroid/content/Context;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun readFileBuffer (Landroid/content/Context;Ljava/lang/String;)Ljava/nio/ByteBuffer;
-	public final fun setFuelManager (Lcom/github/kittinunf/fuel/core/FuelManager;)V
+	public final fun setHttpFetcher (Lio/github/sceneview/utils/FileLoader$HttpFetcher;)V
+}
+
+public abstract interface class io/github/sceneview/utils/FileLoader$HttpFetcher {
+	public abstract fun fetch (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class io/github/sceneview/utils/GlRenderer {
