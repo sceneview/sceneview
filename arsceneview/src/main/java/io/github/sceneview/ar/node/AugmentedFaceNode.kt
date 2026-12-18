@@ -148,7 +148,6 @@ open class AugmentedFaceNode(
     )
 
     private var meshTopology: FaceTopology? = null
-    private var lastMeshTimestamp: Long? = null
     private val meshUploads = ArMeshUploads<FaceMesh>(
         label = "AugmentedFaceNode",
         maxStreams = 4,
@@ -156,6 +155,7 @@ open class AugmentedFaceNode(
         onDeferredUpload = { requestRender() },
         upload = ::uploadFaceMesh,
     )
+    private val meshState = FaceMeshUploadState<AugmentedFace>(meshUploads)
 
     /**
      * The region nodes at the tip of the nose, the detected face's left side of the forehead,
@@ -224,12 +224,9 @@ open class AugmentedFaceNode(
         if (isDestroyed) return
         // Session invalidation clears trackable before native close. The constructor's
         // augmentedFace reference is retained for API compatibility, but is no longer usable.
-        val augmentedFace = trackable
-        if (augmentedFace == null || augmentedFace.trackingState != TrackingState.TRACKING) {
-            lastMeshTimestamp = null
-            meshUploads.discardPending()
-            return
-        }
+        val augmentedFace = trackable?.takeIf { it.trackingState == TrackingState.TRACKING }
+        meshState.face = augmentedFace
+        if (augmentedFace == null) return
 
         // Vertices are relative to the center pose. Move the current mesh and attachments
         // immediately, even when Filament is still consuming the previous buffers.
@@ -243,7 +240,7 @@ open class AugmentedFaceNode(
         if (isDestroyed || trackable !== augmentedFace) return
         // The constructor has no frame yet. Only deduplicate timestamped submissions.
         val timestamp = frame?.timestamp
-        if (timestamp != null && timestamp == lastMeshTimestamp) return
+        if (meshState.isDuplicate(timestamp)) return
 
         // Guard: buffers are not yet populated in the very first TRACKING frame.
         // Building Filament buffers with size 0 triggers a native abort.
@@ -265,7 +262,7 @@ open class AugmentedFaceNode(
                 normals = if (computeTangents) augmentedFace.meshNormals.copyForMeshUpload() else null,
             )
         )
-        lastMeshTimestamp = timestamp
+        meshState.lastTimestamp = timestamp
     }
 
     private fun uploadFaceMesh(mesh: FaceMesh, upload: ArMeshUpload) {
@@ -486,6 +483,20 @@ open class AugmentedFaceNode(
  */
 internal val kFaceVisibleCameraTrackingStates: Set<TrackingState> =
     TrackingState.values().toSet()
+
+/** A replacement face can share the previous face's frame timestamp, but never its pending mesh. */
+internal class FaceMeshUploadState<F : Any>(private val uploads: ArMeshUploads<*>) {
+    var lastTimestamp: Long? = null
+    var face: F? = null
+        set(value) {
+            if (field === value) return
+            field = value
+            lastTimestamp = null
+            uploads.discardPending()
+        }
+
+    fun isDuplicate(timestamp: Long?) = timestamp != null && timestamp == lastTimestamp
+}
 
 /**
  * Pure logic for [AugmentedFaceNode]'s identity-tangent buffer cache (#1758).

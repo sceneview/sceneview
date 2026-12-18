@@ -1,6 +1,8 @@
 package io.github.sceneview.ar
 
+import io.github.sceneview.ar.node.FaceMeshUploadState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -61,6 +63,39 @@ class ArMeshUploadsTest {
             assertEquals(path, listOf(first, latest), issued)
             assertTrue(path, releases.isEmpty())
         }
+    }
+
+    @Test
+    fun replacingTrackingFaceInSameFrameDropsPendingMeshAndResetsTimestamp() {
+        val issued = mutableListOf<String>()
+        lateinit var release: Runnable
+        val uploads = ArMeshUploads<String>(
+            label = "face",
+            maxStreams = 1,
+            targetAlive = { true },
+            onDeferredUpload = {},
+            upload = { mesh, batch ->
+                issued += mesh
+                batch.stream { release = it }
+            },
+        )
+        val state = FaceMeshUploadState<Any>(uploads)
+        val firstFace = Any()
+        state.face = firstFace
+        uploads.submit("first in flight")
+        uploads.submit("first pending")
+        state.lastTimestamp = 42L
+
+        state.face = firstFace
+        assertTrue(state.isDuplicate(42L))
+        assertTrue(uploads.hasPending)
+
+        state.face = Any()
+        assertFalse(state.isDuplicate(42L))
+        assertFalse(uploads.hasPending)
+        uploads.submit("replacement")
+        release.run()
+        assertEquals(listOf("first in flight", "replacement"), issued)
     }
 
     @Test
