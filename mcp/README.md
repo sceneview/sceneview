@@ -327,7 +327,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 |---|---|
 | `search_models` | Searches Sketchfab for free 3D models (BYOK — set `SKETCHFAB_API_KEY`) |
 | `generate_3d_model` | Generates a brand-new GLB at real-world scale (metres): deterministic parametric primitives with no key, or a text prompt / image via TRELLIS.2 on Runware, Tripo AI or Meshy (BYOK — set `RUNWARE_API_KEY`, `TRIPO_API_KEY` or `MESHY_API_KEY`). Optional `targetSize` and `save_to_path` |
-| `analyze_project` | Scans a local SceneView project on disk — detects platform, extracts version, flags outdated deps and known anti-patterns |
+| `analyze_project` | Scans a local project for outdated dependencies and known anti-patterns, and estimates migration size to SceneView 4.x |
 | `search_android_docs` | Searches Google's stock Android docs knowledge base (needs the `android` CLI on PATH) |
 | `fetch_android_doc` | Fetches a full Android docs entry by its `kb://...` URI (needs the `android` CLI on PATH) |
 
@@ -450,10 +450,13 @@ Call it like `generate_3d_model({ prompt: "a low-poly cactus in a striped pot" }
 
 Because the MCP server runs on the user's machine, `analyze_project` can read their project files directly. Given a `path` (default: `process.cwd()`), it:
 
-- Detects the project type by looking for `build.gradle(.kts)` with `io.github.sceneview:sceneview` (Android), `Package.swift` with `SceneViewSwift` (iOS), or `package.json` with `sceneview-web` (Web).
-- Extracts the SceneView dependency version and compares it against the latest release known to this MCP build, flagging outdated projects.
-- Walks up to **30** source files (`.kt`, `.kts`, `.swift`, `.js`, `.ts`) and up to **500 KB** total, scanning for well-known anti-patterns: Filament/ModelLoader calls inside background coroutines, the `LightNode(...) { ... }` trailing-lambda bug, deprecated 2.x APIs (`ArSceneView`, `TransformableNode`, `PlacementNode`, `ViewRenderable`, `loadModelAsync`), and `com.google.ar.sceneform.*` imports.
-- Returns a structured `{ projectType, sceneViewVersion, latestVersion, isOutdated, warnings, suggestions }` report, plus a Markdown summary.
+- Detects SceneView and Sceneform projects and compares the detected SceneView version with the latest release known to this MCP build.
+- Reads up to **30 files** and **500 KB** in total, including build scripts and manifests. Checks for threading violations, the `LightNode(...) { ... }` trailing-lambda bug and deprecated 2.x APIs.
+- Reports literal Gradle coordinates for Sceneform and SceneView 1.x–3.x, Java and Kotlin Sceneform import lines, affected source files and counts of `.sfa` and `.sfb` assets to convert to glTF/GLB. The scanner never runs Gradle or reads asset contents.
+
+**Migration size** counts each affected source file once plus each asset to convert. The estimate is **none** with no migration findings, **small** for a legacy dependency alone or 1–3 files, **medium** for 4–15 and **large** for 16 or more. A truncated scan can underestimate the work. Medium and large reports end with a link to the maintainers' optional fixed-price diagnostic.
+
+The scan runs locally over stdio and sends no telemetry. To disable the MCP server's separate startup telemetry too, set `SCENEVIEW_TELEMETRY=0`.
 
 The tool is read-only, never writes to disk, and gracefully handles missing directories. Use it when the user asks "is my project up to date?" or as a quick sanity check before generating new code for an existing codebase.
 

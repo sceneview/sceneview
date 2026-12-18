@@ -1009,7 +1009,10 @@ export async function dispatchTool(
       try {
         const analysis = await analyzeProject({ path: analyzePath });
         const report = formatAnalysisReport(analysis);
-        return { content: withDisclaimer([{ type: "text", text: report }]) };
+        return {
+          content: withDisclaimer([{ type: "text", text: report }]),
+          structuredContent: { migrationSize: analysis.migration.size },
+        };
       } catch (err) {
         return {
           content: [

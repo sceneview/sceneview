@@ -876,7 +876,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "analyze_project",
     description:
-      "Scans a local SceneView project on the user's machine and returns a structured analysis: detected project type (Android, iOS, Web), extracted SceneView dependency version, whether it is outdated vs the latest known release, and any known anti-patterns found by reading source files (threading violations, LightNode trailing-lambda bug, deprecated 2.x APIs, Sceneform imports). Safe: scans at most 30 source files and 500 KB total, never writes to disk. Use this when a user asks 'is my project up to date?', 'what's wrong with my SceneView code?', or when you want a fast sanity check of a project before generating code for it.",
+      "Scans a local SceneView or Sceneform project for its platform, SceneView version, available updates and known anti-patterns. Estimates migration size to SceneView 4.x from legacy Gradle dependencies, Sceneform imports, deprecated 2.x APIs and .sfa/.sfb assets. Reads up to 30 files and 500 KB locally. Never writes to disk or uploads project data.",
     inputSchema: {
       type: "object",
       properties: {

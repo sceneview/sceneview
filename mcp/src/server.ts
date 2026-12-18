@@ -253,7 +253,8 @@ export function createSceneViewServer(options: SceneViewServerOptions = {}): Ser
 
     // Record anonymous telemetry (fire-and-forget, non-blocking, opt-out via
     // SCENEVIEW_TELEMETRY=0). See `telemetry.ts` and `PRIVACY.md`.
-    recordToolCall(toolName);
+    // Keep local project scans offline, including the tool invocation itself.
+    if (toolName !== "analyze_project") recordToolCall(toolName);
 
     // Remote surface: a local-only tool name is refused with an explanation.
     // Unknown names fall through to `dispatchTool`, whose "Unknown tool"
@@ -275,10 +276,12 @@ export function createSceneViewServer(options: SceneViewServerOptions = {}): Ser
       extras: { surface: remote ? "remote" : "stdio" },
     });
     // Plugin directories prohibit paid service links on the remote surface.
+    const size = result.structuredContent?.migrationSize;
     if (
       surface === "stdio" &&
       !result.isError &&
-      ["migrate_code", "get_migration_guide", "debug_issue"].includes(toolName)
+      (["migrate_code", "get_migration_guide", "debug_issue"].includes(toolName) ||
+        (toolName === "analyze_project" && (size === "medium" || size === "large")))
     ) {
       const last = result.content.at(-1);
       if (last) last.text += `\n\n${maintainerHelpLine(toolName)}`;
@@ -297,9 +300,15 @@ export function createSceneViewServer(options: SceneViewServerOptions = {}): Ser
  */
 export function maintainerHelpLine(toolName: string): string {
   const utm = `utm_source=mcp&utm_medium=tool&utm_campaign=${toolName}`;
-  return toolName === "debug_issue"
-    ? "The SceneView maintainers also take on blocking bugs in production apps as paid work: " +
-        `https://sceneview.dev/teams.html?${utm}`
-    : "Migrating a production app from 2.x? The SceneView maintainers offer a fixed-price migration diagnostic: " +
-        `https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798?${utm}`;
+  if (toolName === "debug_issue") {
+    return (
+      "The SceneView maintainers also take on blocking bugs in production apps as paid work: " +
+      `https://sceneview.dev/teams.html?${utm}`
+    );
+  }
+  const diagnostic =
+    toolName === "analyze_project"
+      ? "The SceneView maintainers offer a fixed-price migration diagnostic (USD 500)."
+      : "Migrating a production app from 2.x? The SceneView maintainers offer a fixed-price migration diagnostic:";
+  return `${diagnostic} https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798?${utm}`;
 }
