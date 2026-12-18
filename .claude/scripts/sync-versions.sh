@@ -655,6 +655,11 @@ if [ -f "$CURSOR_PLUGIN_JSON" ]; then
     V=$(python3 -c "import json; print(json.load(open('$CURSOR_PLUGIN_JSON'))['version'])" 2>/dev/null || echo "MISSING")
     add_check ".cursor-plugin/plugin.json" "$V"
 fi
+AGY_PLUGIN_JSON="$REPO_ROOT/plugins/antigravity/sceneview/.antigravity-plugin/plugin.json"
+if [ -f "$AGY_PLUGIN_JSON" ]; then
+    V=$(python3 -c "import json; print(json.load(open('$AGY_PLUGIN_JSON'))['version'])" 2>/dev/null || echo "MISSING")
+    add_check "plugins/antigravity/sceneview/.antigravity-plugin/plugin.json" "$V"
+fi
 
 # ─── 8. iOS demo ────────────────────────────────────────────────────────
 IOS_ABOUT="$REPO_ROOT/SceneViewSwift/Examples/SceneViewDemo/SceneViewDemo/Views/AboutView.swift"
@@ -1340,8 +1345,8 @@ with open('$PKG_JSON', 'w') as f:
         fi
     done
 
-    # Fix the Claude Code, Codex/ChatGPT and Cursor plugin manifests (track VERSION_NAME).
-    for PLUGIN_JSON_REL in .claude-plugin/plugin.json .codex-plugin/plugin.json .cursor-plugin/plugin.json; do
+    # Fix the Claude Code, Codex/ChatGPT, Cursor and Antigravity plugin manifests (track VERSION_NAME).
+    for PLUGIN_JSON_REL in .claude-plugin/plugin.json .codex-plugin/plugin.json .cursor-plugin/plugin.json plugins/antigravity/sceneview/.antigravity-plugin/plugin.json; do
         PLUGIN_JSON="$REPO_ROOT/$PLUGIN_JSON_REL"
         if [ -f "$PLUGIN_JSON" ]; then
             CURRENT=$(python3 -c "import json; print(json.load(open('$PLUGIN_JSON'))['version'])" 2>/dev/null)
