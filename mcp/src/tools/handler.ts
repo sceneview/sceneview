@@ -154,6 +154,9 @@ export async function dispatchTool(
             ...gradleDeps.map((dep) => `implementation("${dep}")`),
             `\`\`\``,
           ];
+      if (sample.requirements?.length) {
+        depBlock.push(``, `**Also needs:**`, ...sample.requirements.map((r) => `- ${r}`));
+      }
       const codeLang = isIos ? "swift" : "kotlin";
       const codeLabel = isIos ? "**Swift (SwiftUI):**" : "**Kotlin (Jetpack Compose):**";
       const metaLines: string[] = [];

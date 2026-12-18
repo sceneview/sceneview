@@ -88,6 +88,7 @@ export function extractAndroidBlocks(markdown) {
   let buf = [];
   let kotlinCode = null;
   const extraDependencies = [];
+  const requirements = [];
 
   for (; i < lines.length; i++) {
     const line = lines[i];
@@ -114,6 +115,10 @@ export function extractAndroidBlocks(markdown) {
         if (blockLang === "kotlin" && kotlinCode === null) {
           kotlinCode = body;
         } else if (blockLang === "gradle" && kotlinCode === null) {
+          // Setup notes the recipe writes as Gradle comments, e.g. "// minSdk 26+".
+          for (const note of body.matchAll(/^\s*\/\/\s*(.*\bminSdk\b.*)$/gm)) {
+            requirements.push(note[1].trim());
+          }
           for (const depMatch of body.matchAll(/\bimplementation\(\s*["']([^"']+)["']\s*\)/g)) {
             const coord = depMatch[1];
             if (!coord.startsWith("io.github.sceneview:") && !extraDependencies.includes(coord)) {
@@ -128,7 +133,14 @@ export function extractAndroidBlocks(markdown) {
     buf.push(line);
   }
 
-  return { kotlinCode, extraDependencies };
+  // The snippet-check module provides Material 3; an app may not have it.
+  if (kotlinCode && /\bimport\s+androidx\.compose\.material3\./.test(kotlinCode)) {
+    requirements.push(
+      "Jetpack Compose Material 3 (`androidx.compose.material3:material3`); SceneView does not bring it.",
+    );
+  }
+
+  return { kotlinCode, extraDependencies, requirements };
 }
 
 /**
@@ -143,7 +155,7 @@ export function parseRecipeMarkdown(markdown, id) {
   const intent = extractField(normalized, "Intent");
   const prompt = extractField(normalized, "Prompt");
   const demo = extractDemo(normalized);
-  const { kotlinCode, extraDependencies } = extractAndroidBlocks(normalized);
+  const { kotlinCode, extraDependencies, requirements } = extractAndroidBlocks(normalized);
 
   if (!kotlinCode?.trim()) {
     throw new Error(`${id}.md: expected a non-empty \`\`\`kotlin block under ## Android`);
@@ -163,6 +175,7 @@ export function parseRecipeMarkdown(markdown, id) {
     code: kotlinCode,
     isAr,
     extraDependencies,
+    requirements,
   };
 }
 
@@ -229,6 +242,7 @@ export function renderRecipesModule(recipes) {
     "  readonly code: string;",
     "  readonly isAr: boolean;",
     "  readonly extraDependencies: readonly string[];",
+    "  readonly requirements?: readonly string[];",
     "}",
     "",
   ].join("\n");

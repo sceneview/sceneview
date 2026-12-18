@@ -10,7 +10,7 @@
 
 import { DEBUG_CATEGORIES } from "../debug-issue.js";
 import { PLATFORM_IDS } from "../platform-setup.js";
-import { SAMPLE_IDS, SAMPLES } from "../samples.js";
+import { ACCEPTED_SAMPLE_IDS, SAMPLE_IDS, SAMPLES } from "../samples.js";
 import { WIDGET_3D_VIEWER_URI, WIDGET_SHOW_IN_SPACE_URI } from "../widgets.js";
 import type { ToolDefinition } from "./types.js";
 
@@ -24,7 +24,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       properties: {
         scenario: {
           type: "string",
-          enum: SAMPLE_IDS,
+          enum: ACCEPTED_SAMPLE_IDS,
           description: `The scenario to fetch:\n${SAMPLE_IDS.map((id) => `- "${id}": ${SAMPLES[id].description}`).join("\n")}`,
         },
       },

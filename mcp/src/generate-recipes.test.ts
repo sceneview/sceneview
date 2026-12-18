@@ -130,6 +130,7 @@ describe("generate-recipes", () => {
         ].join("\n"),
         isAr: true,
         extraDependencies: ["com.google.mlkit:genai-prompt:1.0.0-beta5"],
+        requirements: [],
       },
     ]);
   });

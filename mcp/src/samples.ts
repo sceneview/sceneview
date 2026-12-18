@@ -53,6 +53,8 @@ export interface Sample {
   dependency: string;
   /** Extra Gradle dependencies required beyond the SceneView artifact */
   extraDependencies?: string[];
+  /** Setup the code needs beyond its dependencies, e.g. a minimum SDK or Material 3 */
+  requirements?: string[];
   /** Optional SPM dependency URL for iOS samples */
   spmDependency?: string;
   prompt: string;
@@ -1897,6 +1899,7 @@ export function buildSamples(
       ...(recipe.extraDependencies.length > 0
         ? { extraDependencies: [...recipe.extraDependencies] }
         : {}),
+      ...(recipe.requirements?.length ? { requirements: [...recipe.requirements] } : {}),
       prompt: recipe.prompt ?? recipe.intent ?? "",
       code: recipe.code,
       compiledInCi: true,
@@ -1934,6 +1937,8 @@ const built = buildSamples(HANDWRITTEN_SAMPLES, GENERATED_RECIPES, RECIPE_SAMPLE
 export const SAMPLES: Record<SampleId, Sample> = built.samples;
 export const RECIPE_ID_ALIASES: Record<string, SampleId> = built.aliases;
 export const SAMPLE_IDS: SampleId[] = Object.keys(SAMPLES);
+/** Canonical ids plus recipe-file aliases: what `get_sample` accepts. */
+export const ACCEPTED_SAMPLE_IDS: string[] = [...SAMPLE_IDS, ...Object.keys(RECIPE_ID_ALIASES)];
 
 export function getSample(id: string): Sample | undefined {
   const canonicalId = RECIPE_ID_ALIASES[id] ?? id;
