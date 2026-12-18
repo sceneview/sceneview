@@ -74,6 +74,21 @@ class SamplesRootNavigationTest {
         assertEquals("https://sceneview.dev/docs/", intent.dataString)
     }
 
+    @Test fun `About For companies opens support and Sceneform migrations with campaign attribution`() {
+        showRoot(true)
+        rule.onNodeWithTag("root-tab-About").performClick()
+        val title = rule.activity.getString(R.string.about_companies_title)
+        val subtitle = rule.activity.getString(R.string.about_companies_subtitle)
+        rule.onNodeWithText(title).performScrollTo().assertIsDisplayed()
+            .assertTextEquals(title, subtitle).performClick()
+        val intent = shadowOf(rule.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        assertEquals(
+            "https://sceneview.dev/teams.html?utm_source=android-demo&utm_medium=app&utm_campaign=about",
+            intent.dataString,
+        )
+    }
+
     @Test
     @Config(qualifiers = "en-rUS-w393dp-h851dp-night-440dpi")
     fun `visible Home tabs and About title follow locale changes`() {

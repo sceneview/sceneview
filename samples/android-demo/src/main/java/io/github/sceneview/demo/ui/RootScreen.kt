@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled._3dRotation
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -757,6 +758,15 @@ internal fun AboutTabContent(
                 icon = Icons.Outlined.Code,
                 title = stringResource(R.string.about_source_title),
                 onClick = { openLink("https://github.com/sceneview/sceneview") },
+            )
+            AboutRowDivider()
+            AboutActionRow(
+                icon = Icons.Outlined.Business,
+                title = stringResource(R.string.about_companies_title),
+                subtitle = stringResource(R.string.about_companies_subtitle),
+                onClick = {
+                    openLink("https://sceneview.dev/teams.html?utm_source=android-demo&utm_medium=app&utm_campaign=about")
+                },
             )
         }
         AboutGroup(title = stringResource(R.string.about_group_app)) {
