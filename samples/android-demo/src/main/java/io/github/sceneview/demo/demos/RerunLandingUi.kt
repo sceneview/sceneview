@@ -63,6 +63,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -115,6 +116,7 @@ internal class RerunLandingState(
     val openingFile: Boolean,
     /** A scan still being saved after its capture screen was left (#4500): it is listed when done. */
     val savingScan: Boolean = false,
+    val openingExample: Boolean = false,
 )
 
 /** What the landing's controls do. */
@@ -202,7 +204,7 @@ private fun LandingPage(state: RerunLandingState, actions: RerunLandingActions) 
             )
             Text(text = scanCopy.LANDING_BODY, style = Type.body.copy(color = stage.onGlassMuted))
         }
-        RecordRoomCard(onClick = actions.onRecord)
+        RecordRoomCard(enabled = !state.openingFile, onClick = actions.onRecord)
         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
             GlassAction(
                 icon = Icons.Rounded.PlayArrow,
@@ -220,7 +222,7 @@ private fun LandingPage(state: RerunLandingState, actions: RerunLandingActions) 
         // What happened to the file just opened: under the button that opened it, not
         // inside the list of sessions.
         state.notice?.let { NoticeCard(it, onDismiss = actions.onDismissNotice) }
-        if (state.openingFile) OpeningCard(scanCopy.OPENING_FILE)
+        if (state.openingFile || state.openingExample) OpeningCard(scanCopy.OPENING_FILE)
     }
 }
 
@@ -229,16 +231,17 @@ private fun LandingPage(state: RerunLandingState, actions: RerunLandingActions) 
  * promise under it, on the accent fill.
  */
 @Composable
-internal fun RecordRoomCard(onClick: () -> Unit) {
+internal fun RecordRoomCard(enabled: Boolean = true, onClick: () -> Unit) {
     val scanCopy = ScanCopy(demoStrings())
     val shape = RoundedCornerShape(Radius.lg)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = RecordCardHeight)
+            .alpha(if (enabled) 1f else MUTED_ALPHA)
             .clip(shape)
             .background(stage.accent)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = Space.md)
             .testTag(RECORD_ROOM_TAG),
         verticalAlignment = Alignment.CenterVertically,
