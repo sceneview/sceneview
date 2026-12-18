@@ -2,7 +2,7 @@
 
 **Intent:** "Load an animated model and control its animation playback"
 
-**Prompt:** "Display an animated 3D GLB model in Jetpack Compose with a button to play and pause its animations."
+**Prompt:** "Display an animated 3D GLB model in Jetpack Compose with a button to stop and restart its animations."
 
 **Demo:** `animation-physics`
 

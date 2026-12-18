@@ -52,6 +52,7 @@ fun ProductPage() {
     val heroHeight = 360.dp
     Box(Modifier.fillMaxSize()) {
         CinematicHero(listState = listState, height = heroHeight, profile = CinematicCameraProfile.HeroProduct) {
+            // Inside the hero, `modelLoader` is the scene's own (SceneScope), bound to its engine.
             rememberModelInstance(modelLoader, "models/chair.glb")?.let { instance ->
                 ModelNode(modelInstance = instance, scaleToUnits = 1f, autoAnimate = false)
             }
@@ -60,7 +61,8 @@ fun ProductPage() {
             // Keep the first item as a transparent spacer matching heroHeight so scrolling drives the 3D hero.
             item { Spacer(Modifier.fillMaxWidth().height(heroHeight)) }
             item {
-                Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(20.dp)) {
+                // At least one screen tall, so the page always scrolls and the hero always orbits.
+                Column(Modifier.fillParentMaxHeight().fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(20.dp)) {
                     Text("Lounge Chair", style = MaterialTheme.typography.headlineMedium)
                     Text("Scroll to inspect in 3D, or place it at real size in your room.", Modifier.padding(vertical = 8.dp))
                     Button(onClick = { showAr = true }, modifier = Modifier.fillMaxWidth()) { Text("View in your space") }
