@@ -43,6 +43,26 @@ class AutoFramingTest {
     }
 
     @Test
+    fun `a fully overridden concurrent translation does not widen the framing envelope`() {
+        val playing = linkedMapOf(
+            0 to ModelNode.PlayingAnimation(),
+            1 to ModelNode.PlayingAnimation(),
+        )
+        val tracker = AnimationCompositionTracker()
+        tracker.record(playing) { _, _ -> true } // Both clips write the same joint's translation.
+
+        fun pose(x: Float) = Box(x, 0f, 0f, 0.5f, 0.5f, 0.5f)
+        val translations = listOf(100f, 1f)
+        val clips = autoFitClips(playing.keys, translations.size, tracker.retainedClips.singleOrNull())
+        val envelope = mergeEnvelopes(clips.map {
+            AnimationEnvelope(listOf(pose(0f), pose(translations[it])))
+        })!!
+
+        assertEquals(1.5f, envelope.bounds.toAabb().max.x, 0f)
+        assertEquals(tracker.retainedClips, clips)
+    }
+
+    @Test
     fun `sequential clips retain a composed pose`() {
         val tracker = AnimationCompositionTracker()
         tracker.record(mapOf(0 to ModelNode.PlayingAnimation()))

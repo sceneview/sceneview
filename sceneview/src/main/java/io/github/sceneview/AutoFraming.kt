@@ -34,6 +34,9 @@ internal fun autoFitClips(
 ): List<Int> {
     if (animationCount <= 0 || max <= 0) return emptyList()
     val source = when {
+        // Multi-clip compositions are sampled separately. If only the last active clip
+        // survives, it has overwritten all earlier channels.
+        retainedClip != null && retainedClip == playing.lastOrNull() -> listOf(retainedClip)
         playing.isNotEmpty() -> playing
         // A paused entry writes no transforms. Keep the pose Filament actually displays instead
         // of selecting the paused clip merely because it is present in the public map.
@@ -231,7 +234,7 @@ internal fun resolveAutoFraming(
         val clips = if (composed) retainedClips else autoFitClips(
             activeClips,
             modelNode.animationCount,
-            modelNode.lastAppliedAnimationClip,
+            retainedClips.singleOrNull(),
             playbackPresent = modelNode.playingAnimations.isNotEmpty(),
         )
         Selection(
