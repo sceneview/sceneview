@@ -80,7 +80,7 @@ describe("model tools on the anonymous HTTP surface", () => {
     const { tools } = await remote.listTools();
     expect(tools.map((t) => t.name)).not.toContain(name);
     expect(
-      await remote.callTool({ name, arguments: { parts: [{ shape: "sphere", radius: 1 }] } }),
+      await remote.callTool({ name, arguments: { parts: [{ shape: "sphere", radius: 1 }] } })
     ).toMatchObject({
       isError: true,
       content: [{ text: expect.stringContaining("not served by this remote endpoint") }],
