@@ -380,6 +380,10 @@ jobs:
               - '.claude-plugin/plugin.json'
               - 'plugins/antigravity/**'
               - 'tools/sync-antigravity-plugin.sh'
+              - 'tools/generate-recipes-index.mjs'
+              - 'tools/test-recipes-index.mjs'
+              - 'samples/recipes/**'
+              - 'llms.txt'
               - 'branding/exports/logo/logo-256.png'
             # The Pages-build check and the Maven 429 rerun, with their
             # offline suite (stubbed curl/date/sleep, no network, no secrets).
@@ -675,11 +679,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
       - name: Check agent-rule Maven pins and self-test version sync
         run: bash .claude/scripts/test-sync-versions-agent-rules.sh
 
       - name: Check retired package pins and exact SwiftPM rules
         run: bash .claude/scripts/test-sync-versions-eol.sh
+
+      # Keep the generated copyable-samples index in llms.txt and the skill
+      # reference in sync with samples/recipes/*.md.
+      - name: Check copyable-recipes index matches samples/recipes
+        run: |
+          node --test tools/test-recipes-index.mjs
+          node tools/generate-recipes-index.mjs --check
 
       # The Antigravity plugin copies the skills (it loads files from its own
       # folder only). A skill edited without re-running the sync fails here.
