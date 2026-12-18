@@ -261,6 +261,8 @@
     <string name="push_default_title">New in SceneView Demo</string>
     <string name="push_default_body">A new sample just landed. Tap to try it.</string>
     <string name="about_source_title">Source on GitHub</string>
+    <string name="about_companies_title">For companies</string>
+    <string name="about_companies_subtitle">Support and Sceneform migrations</string>
     <string name="about_release_notes">Release notes</string>
     <string name="about_license_title">License: Apache-2.0</string>
     <string name="about_credits_attribution">Credits &amp; model attribution</string>
