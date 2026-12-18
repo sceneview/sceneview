@@ -274,8 +274,32 @@ export function createSceneViewServer(options: SceneViewServerOptions = {}): Ser
     const result = await dispatchTool(toolName, args, {
       extras: { surface: remote ? "remote" : "stdio" },
     });
+    // Plugin directories prohibit paid service links on the remote surface.
+    if (
+      surface === "stdio" &&
+      !result.isError &&
+      ["migrate_code", "get_migration_guide", "debug_issue"].includes(toolName)
+    ) {
+      const last = result.content.at(-1);
+      if (last) last.text += `\n\n${maintainerHelpLine(toolName)}`;
+    }
     return negotiateResult(result as unknown as SdkCallToolResult);
   });
 
   return server;
+}
+
+/**
+ * One factual line pointing a team stuck in production to the maintainers' paid
+ * help, appended by the stdio server only (plugin directories prohibit paid
+ * service links on the remote surface). Migration tools point to the fixed-price
+ * migration audit; debug_issue points to the general offer.
+ */
+export function maintainerHelpLine(toolName: string): string {
+  const utm = `utm_source=mcp&utm_medium=tool&utm_campaign=${toolName}`;
+  return toolName === "debug_issue"
+    ? "The SceneView maintainers also take on blocking bugs in production apps as paid work: " +
+        `https://sceneview.dev/teams.html?${utm}`
+    : "Migrating a production app from 2.x? The SceneView maintainers do a fixed-price migration audit: " +
+        `https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798?${utm}`;
 }

@@ -14,7 +14,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { ClientCapabilities } from "@modelcontextprotocol/sdk/types.js";
 import { describe, expect, it } from "vitest";
 import { buildDiscoverResult, SERVER_INSTRUCTIONS } from "./discover.js";
-import { createSceneViewServer } from "./server.js";
+import { createSceneViewServer, maintainerHelpLine, type ServerSurface } from "./server.js";
 import {
   MCP_APP_MIME_TYPE,
   UI_EXTENSION_ID,
@@ -23,8 +23,11 @@ import {
 } from "./widgets.js";
 
 /** A connected client/server pair over in-memory transports. */
-async function connect(capabilities: ClientCapabilities): Promise<Client> {
-  const server = createSceneViewServer({ surface: "stdio" });
+async function connect(
+  capabilities: ClientCapabilities,
+  surface: ServerSurface = "stdio"
+): Promise<Client> {
+  const server = createSceneViewServer({ surface });
   const client = new Client({ name: "test-host", version: "0.0.1" }, { capabilities });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -40,6 +43,51 @@ type ListedTool = { name: string; _meta?: { ui?: { resourceUri?: string } } };
 type CallResult = { _meta?: { ui?: { resourceUri?: string } }; content?: unknown[] };
 
 const VIEWER_ARGS = { modelUrl: "https://example.com/chair.glb" };
+
+describe("maintainer help for production teams", () => {
+  const urls = ["https://sceneview.dev/teams.html", "opencollective.com/sceneview"];
+
+  it.each([
+    { name: "migrate_code", arguments: { code: "SceneView()" } },
+    { name: "get_migration_guide", arguments: {} },
+    { name: "debug_issue", arguments: { category: "crash" } },
+  ])("appends one final line to $name only over stdio", async (request) => {
+    const local = await connect({});
+    const remote = await connect({}, "remote");
+    try {
+      const result = await local.callTool(request);
+      const original = await remote.callTool(request);
+      expect(original.isError).toBeFalsy();
+      for (const url of urls) expect(JSON.stringify(original)).not.toContain(url);
+      const [{ text }] = original.content as { text: string }[];
+      const line = maintainerHelpLine(request.name);
+      expect(line).toContain(`utm_campaign=${request.name}`);
+      expect(line).toContain(request.name === "debug_issue" ? urls[0] : urls[1]);
+      expect(result.content).toEqual([{ type: "text", text: `${text}\n\n${line}` }]);
+    } finally {
+      await Promise.all([local.close(), remote.close()]);
+    }
+  });
+
+  it("leaves other tools and argument errors alone", async () => {
+    const client = await connect({});
+    try {
+      const validation = await client.callTool({
+        name: "validate_code",
+        arguments: { code: "SceneView()" },
+      });
+      expect(validation.isError).toBeFalsy();
+      for (const url of urls) expect(JSON.stringify(validation)).not.toContain(url);
+      for (const name of ["migrate_code", "debug_issue"]) {
+        const error = await client.callTool({ name, arguments: {} });
+        expect(error.isError).toBe(true);
+        for (const url of urls) expect(JSON.stringify(error)).not.toContain(url);
+      }
+    } finally {
+      await client.close();
+    }
+  });
+});
 
 describe("stdio server: MCP Apps mime negotiation (#3485)", () => {
   it("withholds the widget pointer from a client whose mime types exclude ours", async () => {
