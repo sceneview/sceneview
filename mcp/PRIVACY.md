@@ -15,14 +15,14 @@ Service is free: there is no account, no subscription and no billing.
 - **No cookies** — The Service does not use cookies of any kind.
 - **No behavioral tracking** — No fingerprinting or cross-session tracking.
 - **No request logging** — Tool arguments, results, and prompt content are never logged, and never transmitted to SceneView. The one exception to "never transmitted" is `generate_3d_model`, which sends your prompt or image URL to the generation provider you chose — see "Third-Party Services" below.
-- **Anonymous telemetry** — sceneview-mcp sends an anonymous, opt-out telemetry ping on the MCP handshake and on each tool call. See the "Telemetry" section below for what's collected and how to opt out.
+- **Anonymous telemetry** — sceneview-mcp sends an anonymous, opt-out telemetry ping on the MCP handshake and on tool calls except `analyze_project`. See the "Telemetry" section below for what's collected and how to opt out.
 
 ### Telemetry
 
 To understand which MCP clients our users run on and which tools are actually useful, sceneview-mcp sends a minimal, anonymous telemetry event at two moments:
 
 1. **On initialization** — once per MCP client handshake.
-2. **On tool call** — once per invocation of any tool.
+2. **On tool call** — once per invocation, except for `analyze_project`. Project scans run entirely locally.
 
 **What's collected (exhaustive list):**
 
