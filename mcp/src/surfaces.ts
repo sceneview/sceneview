@@ -7,6 +7,10 @@ const LOCAL_ONLY_TOOLS: readonly string[] = [
   "create_3d_artifact",
   "generate_scene",
   "analyze_project",
+  // Plugin and connector directories do not list servers that hand back
+  // AI-generated media as a file or link (Anthropic directory policy, Dec 2026).
+  // The hosted server is a coding aid; generation stays in the local server.
+  "generate_3d_model",
 ] as const;
 
 let mcpize = false;
