@@ -47,7 +47,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         tag: {
           type: "string",
           description:
-            'Optional tag to filter by (e.g. "ar", "3d", "ios", "swift", "anchor", "geometry", "animation", "video", "lighting"). Omit to list all samples.',
+            'Optional tag to filter by (e.g. "recipe", "ar", "3d", "ios", "swift", "anchor", "geometry", "animation", "video", "lighting"). Omit to list all samples.',
         },
       },
       required: [],
