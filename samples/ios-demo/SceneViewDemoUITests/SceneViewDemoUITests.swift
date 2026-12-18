@@ -702,25 +702,31 @@ final class SceneViewDemoUITests: XCTestCase {
 
     /// Take photo and Record video in Model Viewer's settings sheet (`SceneRecorder`): each
     /// writes a file of the scene alone and offers it in a toast (Share / Play).
+    @MainActor
     func testSceneCaptureFlow() {
         let app = Self.makeApp()
         app.launchArguments += ["-demo", "model-viewer", "-qa_mode", "1"]
-        func openViewerSettings() {
+        func openViewerSettings() -> Bool {
             app.launch()
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30), "app never reached the foreground")
             let fab = app.buttons["demo-settings-fab"]
             XCTAssertTrue(fab.waitForExistence(timeout: 20), "settings FAB never appeared")
             XCTAssertTrue(waitForDisappearance(of: app.progressIndicators.firstMatch, timeout: 20),
                           "Model Viewer did not finish loading")
-            XCTAssertTrue(waitUntilHittable(fab, timeout: 10), "settings FAB is covered")
+            guard waitUntilHittable(fab, timeout: 10) else {
+                XCTFail("settings FAB is covered")
+                return false
+            }
             fab.tap()
+            return true
         }
 
-        openViewerSettings()
+        guard openViewerSettings() else { return }
         let photo = app.buttons["demo-photo"]
         XCTAssertTrue(photo.waitForExistence(timeout: 10), "Take photo row missing")
         XCTAssertTrue(app.buttons["demo-record"].exists, "Record video row missing")
         snapshot(app, "capture-01-sheet")
+        guard waitUntilHittable(photo, timeout: 10) else { return XCTFail("Take photo is not tappable") }
         photo.tap()
         let photoSaved = app.staticTexts["Photo saved on this device"]
         XCTAssertTrue(photoSaved.waitForExistence(timeout: 10),
@@ -728,30 +734,37 @@ final class SceneViewDemoUITests: XCTestCase {
         snapshot(app, "capture-02-photo-toast")
 
         let share = app.buttons["demo-capture-share"]
-        if share.exists {
+        if waitUntilHittable(share, timeout: 10) {
             share.tap()
             Thread.sleep(forTimeInterval: 3)
             snapshot(app, "capture-03-share-sheet")
         } else {
-            XCTFail("Share action missing")
+            XCTFail("Share action missing or covered after the photo screenshot")
         }
 
         // Start recording in a fresh viewer. The system share sheet can
         // outlive a dismissal gesture, and the viewer has its own Close button.
-        openViewerSettings()
+        guard openViewerSettings() else { return }
         let record = app.buttons["demo-record"]
-        XCTAssertTrue(record.waitForExistence(timeout: 10), "Record video row missing")
+        guard waitUntilHittable(record, timeout: 10) else { return XCTFail("Record video is not tappable") }
         record.tap()
         let stop = app.buttons["demo-record-stop"]
-        XCTAssertTrue(stop.waitForExistence(timeout: 10), "Stop pill never appeared")
+        guard stop.waitForExistence(timeout: 10) else { return XCTFail("Stop pill never appeared") }
         Thread.sleep(forTimeInterval: 3)
-        snapshot(app, "capture-04-recording")
+        // The recorder stops at 60 seconds. Avoid a full app tree query during recording.
+        attach(XCUIScreen.main.screenshot(), "capture-04-recording")
+        guard waitUntilHittable(stop, timeout: 10) else { return XCTFail("Stop pill is no longer tappable") }
         stop.tap()
         let videoSaved = app.staticTexts["Video saved on this device"]
         XCTAssertTrue(videoSaved.waitForExistence(timeout: 15),
                       "no video toast; failure shown: \(app.staticTexts["Could not record or open the video on this device"].exists)")
-        XCTAssertTrue(app.buttons["demo-capture-play"].exists, "Play action missing")
+        let play = app.buttons["demo-capture-play"]
+        XCTAssertTrue(waitUntilHittable(play, timeout: 10), "Play action missing or covered")
         snapshot(app, "capture-05-video-toast")
+        let dismiss = app.buttons["demo-capture-dismiss"]
+        guard waitUntilHittable(dismiss, timeout: 10) else { return XCTFail("Cannot dismiss the capture result") }
+        dismiss.tap()
+        XCTAssertTrue(waitForDisappearance(of: play, timeout: 5), "Play stayed on screen after dismissal")
     }
 
     /// AR Placement's size read-out on the Simulator: `-ar-state-preview live` keeps the screen
