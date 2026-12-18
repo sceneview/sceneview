@@ -1,17 +1,12 @@
 // ─── Tool surfaces ────────────────────────────────────────────────────────────
 //
-// Every SceneView MCP tool is free. There is no paid tier, no API key, no
-// gateway: the hosted worker that once served a "Pro" tier was deleted in
-// August 2026 and both of its URLs (`/mcp` and `/pricing`) have answered 404
-// ever since, so the upsell that pointed at them was removed.
-//
-// The anonymous HTTP endpoint withholds the generation tools; MCPize serves
-// them. Both withhold analyze_project because its report would describe the
-// host's filesystem.
-const GENERATION_TOOLS: readonly string[] = [
+// MCPize supplies per-user credentials and serves the scene generation tools.
+// Both hosted transports withhold analyze_project to protect the host's disk.
+const LOCAL_ONLY_TOOLS: readonly string[] = [
   "render_3d_preview",
   "create_3d_artifact",
   "generate_scene",
+  "analyze_project",
 ] as const;
 
 let mcpize = false;
@@ -25,12 +20,21 @@ export function configureMcpizeTools(tools: { name: string }[]): void {
   mcpize = true;
 }
 
+/** Only the MCPize bridge can bill a generation to the individual caller. */
+export function remoteAllowsKeyedGeneration(): boolean {
+  return mcpize;
+}
+
 /** Whether the remote server must withhold the tool before dispatch. */
 export function isLocalOnlyTool(toolName: string): boolean {
-  return !mcpize && (toolName === "analyze_project" || GENERATION_TOOLS.includes(toolName));
+  if (mcpize) return false;
+  // With nodejs_compat the Worker exposes its binding through the same
+  // process.env lookup that searchModels uses. Check it at request time.
+  if (toolName === "search_models") return !process.env.SKETCHFAB_API_KEY?.trim();
+  return LOCAL_ONLY_TOOLS.includes(toolName);
 }
 
 /** Names the remote server must withhold before dispatch. */
 export function getLocalOnlyToolNames(): string[] {
-  return [...GENERATION_TOOLS, "analyze_project"].filter(isLocalOnlyTool);
+  return [...LOCAL_ONLY_TOOLS, "search_models"].filter(isLocalOnlyTool);
 }

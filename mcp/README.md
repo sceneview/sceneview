@@ -208,16 +208,12 @@ https://mcp.sceneview.dev/mcp
 Any client that accepts a Streamable HTTP MCP URL can use it. In claude.ai, that is
 **Settings → Connectors → Add custom connector**.
 
-**Authless and read-only.** There is no sign-in, no API key and no account: every tool is a pure
-function of the SDK's own documentation, samples and API surface, so there is nothing to
-authenticate and nothing of yours stored. All tools are annotated `readOnlyHint` except
-`generate_3d_model`, which can call an external generation service and write a GLB to a local
-path you name (`save_to_path`), and is therefore marked open-world and not read-only.
+**Authless and read-only.** The hosted connector requires no sign-in or API key.
+`generate_3d_model` supports only `provider: "parametric"` over HTTP. Pass a list of
+`parts` to get a GLB back in `structuredContent.glbBase64`.
 
-**Prefer it local?** `npx -y sceneview-mcp` runs the exact same server over stdio. The local
-route is the one that reads your project from disk (`analyze_project`) and the one that accepts
-your own `SKETCHFAB_API_KEY` / `TRIPO_API_KEY` / `RUNWARE_API_KEY` / `MESHY_API_KEY`; the hosted connector, being shared and anonymous,
-cannot.
+Run `npx -y sceneview-mcp` locally over stdio to scan a project, write a GLB to disk,
+or use your own keys for Sketchfab search and AI generation with Runware, Tripo or Meshy.
 
 ### Remote server (Streamable HTTP)
 
@@ -237,9 +233,12 @@ npx sceneview-mcp --http
 | `GET /.well-known/openai-apps-challenge` | OpenAI domain verification — returns `OPENAI_APPS_CHALLENGE_TOKEN` as `text/plain`, `404` when unset |
 | anything else | `404` |
 
-Configuration: `PORT` (default `3333`), `HOST` (default `127.0.0.1` — set `HOST=0.0.0.0` to expose it, and put HTTPS in front), `OPENAI_APPS_CHALLENGE_TOKEN` (the value OpenAI gives you when you submit the domain). CORS allows any origin. The usual `SKETCHFAB_API_KEY` / `TRIPO_API_KEY` / `RUNWARE_API_KEY` / `MESHY_API_KEY` / `SCENEVIEW_TELEMETRY=0` knobs apply.
+Configuration: `PORT` (default `3333`), `HOST` (default `127.0.0.1` — set `HOST=0.0.0.0` to expose it, and put HTTPS in front), `OPENAI_APPS_CHALLENGE_TOKEN` (the value OpenAI gives you when you submit the domain). CORS allows any origin. Set `SCENEVIEW_TELEMETRY=0` to disable telemetry.
 
-The anonymous HTTP endpoint serves every tool except four: `analyze_project`, whose scan would read the server's filesystem, and the generation tools `render_3d_preview`, `create_3d_artifact` and `generate_scene`. Run `npx sceneview-mcp` to use them: a local stdio client lists all 34 tools.
+By default the anonymous HTTP endpoint lists 29 tools. Setting `SKETCHFAB_API_KEY` on the server
+also enables `search_models` for everyone using that endpoint. HTTP always omits
+`render_3d_preview`, `create_3d_artifact`, `generate_scene` and `analyze_project`.
+Run `npx sceneview-mcp` to use them. A local stdio client lists all 34 tools.
 
 **Inline 3D viewer.** `view_3d_model` returns `structuredContent` plus `_meta.ui.resourceUri = ui://widget/3d-viewer.html`; the widget (SceneView.js + Filament.js, served by `resources/read` with the `text/html;profile=mcp-app` mime type and its `_meta.ui.csp`) renders the model inline in ChatGPT and any MCP Apps host.
 
@@ -258,7 +257,7 @@ Point the ChatGPT connector / OpenAI `mcp` tool at `https://<your-host>/mcp`.
 **Already hosted.** You do not have to run it yourself to get a public URL: the same code is
 deployed at `https://mcp.sceneview.dev/mcp` (`GET /health` answers `{"status":"ok"}`), which is
 what the [remote connector](#use-as-a-remote-connector) above points at. Self-host HTTP to manage
-your own keys or rate limits. To run `analyze_project` against a local checkout, configure your
+your own Sketchfab key or rate limits. To run `analyze_project` against a local checkout, configure your
 local MCP client to launch `npx sceneview-mcp` over stdio. HTTP disables project scans even on localhost.
 
 ---
