@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.80.0)
+  Source of truth: /llms.txt  (SceneView 4.81.0)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — Recipes & Sample Index
 
 > Copy-paste recipes and the full demo/sample catalog.
-> Auto-generated from `llms.txt` (SceneView 4.80.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.81.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Recipes — "I want to..."
 
@@ -75,37 +75,10 @@ fun ModelViewer() {
 }
 ```
 
-### AR tap-to-place on a surface
+### Place a model in AR
 
-```kotlin
-@Composable
-fun ARTapToPlace() {
-    var anchor by remember { mutableStateOf<Anchor?>(null) }
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val model = rememberModelInstance(modelLoader, "models/chair.glb")
-
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        planeRenderer = true,
-        onSessionUpdated = { _, frame ->
-            if (anchor == null) {
-                anchor = frame.getUpdatedPlanes()
-                    .firstOrNull { it.type == Plane.Type.HORIZONTAL_UPWARD_FACING }
-                    ?.let { plane -> plane.createAnchorOrNull(plane.centerPose) }
-            }
-        }
-    ) {
-        anchor?.let { a ->
-            AnchorNode(anchor = a) {
-                model?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f) }
-            }
-        }
-    }
-}
-```
+See [AR model placement](#ar-model-placement) for the starter screen and
+[automatic placement](#automatic-placement-recommended) for session hooks and walls.
 
 ### Point & Ask — AI explains the AR scene (on-device, offline)
 
@@ -905,16 +878,16 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 
 ### Models & cameras
 
+- `product-page` — Product page. A 3D product that turns as you scroll.
 - `model-viewer` — Model Viewer. Explore a model in 3D or in your room.
-- `animation-physics` — Product animation. Explore a moving product from every angle.
+- `animation-physics` — Animation. Play, pause, scrub and blend two clips on the Phoenix.
 - `camera-path` — Camera paths. Play, pause and scrub a cinematic camera move.
 - `camera-gestures` — Camera & object controls. Orbit with inertia, fly to a subject, named views.
 - `picking-collision` — Select objects. Tap objects to select and inspect them.
 - `splat-preview` — Photographic 3D. Explore a photographic capture made of Gaussian splats.
 
-### Materials & scenes
+### Scenes
 
-- `materials` — Materials. Compare metal, glass, fabric and glow.
 - `lighting` — Lighting. Studio light, daylight, reflections, fog and shading.
 - `contact-shadow-preview` — Contact shadows. Compare objects with and without a contact shadow.
 - `custom-geometry` — Custom geometry. A knot generated vertex by vertex.
@@ -927,6 +900,7 @@ by `samples/android-demo/scripts/collate-demos.sh` — never edit between the ma
 
 - `matter` — Matter. Six surfaces. Touch, press and explore their character.
 - `cosmos` — Cosmos. Watch a galaxy, a star and particle storms glow.
+- `meshy-voyage` — Meshy Voyage. From orbit to your floor, with Meshy models at real scale.
 - `rolling-balls` — Rolling balls. Tilt a wooden board and send the balls rolling.
 - `finger-drawing` — Draw in 3D. Paint in the air, then walk around it.
 

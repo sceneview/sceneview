@@ -47,17 +47,18 @@ class DemoCardSurfaceTest {
     private fun checkCards(dark: Boolean) {
         val resources = ApplicationProvider.getApplicationContext<android.content.Context>().resources
         runBlocking {
-            listOf("materials", "animation-physics", "ar-orbital").forEach { id ->
+            listOf("model-viewer", "animation-physics", "ar-orbital").forEach { id ->
                 DemoPreviews.resourceFor(id, dark)?.let { DemoPreviews.bitmap(resources, it) }
             }
         }
-        var demoId by mutableStateOf("materials")
+        var demoId by mutableStateOf("model-viewer")
         var kind by mutableStateOf(Kind.Row)
         var surface = Color.Unspecified
         rule.setContent {
             SceneViewDemoTheme(darkTheme = dark, dynamicColor = false) {
                 surface = MaterialTheme.colorScheme.surfaceContainer
-                val demo = ALL_DEMOS.first { it.id == demoId }
+                val demo = ALL_DEMOS.firstOrNull { it.id == demoId }
+                    ?: ALL_DEMOS.first { it.id == "point-and-ask" }.copy(id = demoId)
                 Box(Modifier.width(320.dp).testTag("surface-probe")) {
                     when (kind) {
                         Kind.Row -> DemoListRow(demo, {})
@@ -69,7 +70,7 @@ class DemoCardSurfaceTest {
                 }
             }
         }
-        for (id in listOf("materials", "animation-physics", "ar-orbital", "point-and-ask")) {
+        for (id in listOf("model-viewer", "animation-physics", "ar-orbital", "point-and-ask", "synthetic-missing-demo")) {
             for (cardKind in Kind.entries) {
                 rule.runOnIdle { demoId = id; kind = cardKind }
                 rule.onNodeWithText("New").assertDoesNotExist()

@@ -54,7 +54,10 @@ class HomeCatalogueContractTest {
         val home = read("ui/home/HomeScreen.kt")
         assertFalse(home.contains("HomeFeaturedPager("))
         assertFalse(home.contains("HomeHeroStage("))
-        assertFalse(home.contains("HomeRowStyle.Banner"))
+        // Only the Face effects AR spotlight uses Banner + full-width span; every other row stays Fused.
+        assertTrue(home.contains("internal const val AR_SPOTLIGHT_DEMO_ID = \"ar-face\""))
+        assertTrue(home.contains("val spotlight = !searching && demo.id == AR_SPOTLIGHT_DEMO_ID"))
+        assertTrue(home.contains("style = if (spotlight) HomeRowStyle.Banner else HomeRowStyle.Fused"))
         assertTrue(home.indexOf("HomeSupportEntry(") > home.indexOf("sections.categories.forEach"))
         assertTrue(home.indexOf("HomeTeamCard(") > home.indexOf("sections.categories.forEach"))
         assertTrue(home.indexOf("BrowseOnlineRow(") > home.indexOf("sections.featured.forEach"))

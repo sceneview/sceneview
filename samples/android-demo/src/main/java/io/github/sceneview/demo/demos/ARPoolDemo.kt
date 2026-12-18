@@ -62,7 +62,6 @@ import androidx.compose.ui.unit.dp
 import com.google.android.filament.Engine
 import com.google.android.filament.MaterialInstance
 import com.google.android.filament.RenderableManager.PrimitiveType
-import com.google.ar.core.Config
 import com.google.ar.core.TrackingFailureReason
 import io.github.sceneview.FrameRatePolicy
 import io.github.sceneview.NodeScope
@@ -74,6 +73,8 @@ import io.github.sceneview.ar.ARCoreAvailability
 import io.github.sceneview.ar.ARHapticFeedback
 import io.github.sceneview.ar.ArGuidanceCue
 import io.github.sceneview.ar.AutoPlacementNode
+import io.github.sceneview.ar.AutoPlacementScene
+import io.github.sceneview.ar.rememberHostLifecycle
 import io.github.sceneview.ar.AutoPlacementState
 import io.github.sceneview.ar.PlacementPhase
 import io.github.sceneview.ar.camera.ARCameraStream
@@ -90,7 +91,6 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.DemoStatusBanner
 import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.QaCameraBackdrop
-import io.github.sceneview.demo.common.placement.FeaturePlacementScene
 import io.github.sceneview.demo.common.placement.PLACEMENT_GESTURE_HINT_MS
 import io.github.sceneview.demo.common.placement.PlacementActionCard
 import io.github.sceneview.demo.common.placement.PlacementCard
@@ -151,8 +151,8 @@ internal const val POOL_PREVIEW_QA_STATE = "pool_preview"
  * 3. The coping covers the seam, and the hull casts shadows: the ground shades the inside
  *    of the pool the way real ground would.
  *
- * Depth occlusion stays **off** on purpose: ARCore's depth is the surface of the lawn, which
- * is in front of everything dug under it, so it would erase the pool.
+ * Only the plane marks use implicit depth. Occluding the pool with ARCore depth would
+ * erase everything dug under the lawn.
  *
  * Real size is locked with `AutoPlacementState.allowsScaling = false`: drag and twist move
  * and turn the pool, pinch and double-tap never resize it. Placement, coaching and recovery
@@ -240,7 +240,12 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
     val stream = rememberARCameraStream(materialLoader) {
         createARCameraStream(materialLoader).apply { isOccluderMeshEnabled = true }
     }
-    val state = remember { AutoPlacementState().apply { allowsScaling = false } }
+    val state = remember {
+        AutoPlacementState().apply {
+            allowsScaling = false
+            estimatedFallbackMillis = null
+        }
+    }
     val materials = rememberPoolMaterials(materialLoader)
     // Hoisted as a State: only the few composables that read it recompose while night falls.
     val night = animateFloatAsState(if (choices.night) 1f else 0f, motionFade(), label = "pool-night")
@@ -297,6 +302,8 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
     }
     val placed = preview || state.phase == PlacementPhase.PLACED || state.phase == PlacementPhase.ADJUSTING
     val hasPool = preview || state.hasPlacement
+    // The ground plane spans the open hull above the water, even during a drag.
+    SideEffect { state.showsPlaneGuide = !hasPool }
     val dimensions = poolDimensions(spec, demoStrings())
     val header = when {
         qaState == POOL_MINIATURE_QA_STATE -> stringResource(R.string.ar_pool_dimensions_miniature, dimensions)
@@ -381,13 +388,13 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
             PoolPreviewScene(engine, modelLoader, materialLoader, spec, materials, night)
             return@DemoScaffold
         }
-        FeaturePlacementScene(
+        AutoPlacementScene(
             assetReady = true,
+            // This screen draws the coaching below, silent behind its cards.
+            coaching = false,
             state = state, engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
             modifier = Modifier.fillMaxSize(), cameraStream = stream, playbackDataset = playback,
-            sessionConfiguration = { _, config ->
-                config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-            },
+            lifecycle = rememberHostLifecycle(),
             onSessionResumed = {
                 cameraFailed = false
                 startupTimedOut = false
@@ -396,11 +403,9 @@ private fun PoolSession(choices: PoolChoices, onBack: () -> Unit, onRestart: () 
             onSessionFailed = { cameraFailed = true },
             onARCoreAvailability = { availability = it },
             onTrackingFailureChanged = { trackingFailure = it },
-        ) { placement ->
-            placement?.let { result ->
-                AutoPlacementNode(result, state, onInvalidMove = { invalidMove = it }) { opacity ->
-                    PoolNodes(spec, materials, night, opacity, poolScale)
-                }
+        ) { result ->
+            AutoPlacementNode(result, state, onInvalidMove = { invalidMove = it }) { opacity ->
+                PoolNodes(spec, materials, night, opacity, poolScale)
             }
         }
         // Silent while a card explains that AR could not start (#3986).

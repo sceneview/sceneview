@@ -5,14 +5,14 @@ description: "Move an Android app from SceneView 2.x or 3.x to 4.x: API changes 
 
 # Upgrading from SceneView 2.x or 3.x to 4.x
 
-Target **SceneView 4.80.0**. Replace your old dependency with the 3D or AR artifact.
+Target **SceneView 4.81.0**. Replace your old dependency with the 3D or AR artifact.
 
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.sceneview:sceneview:4.80.0") // 3D
+    implementation("io.github.sceneview:sceneview:4.81.0") // 3D
     // For AR, use this instead. It includes 3D.
-    // implementation("io.github.sceneview:arsceneview:4.80.0")
+    // implementation("io.github.sceneview:arsceneview:4.81.0")
 }
 ```
 
@@ -47,7 +47,7 @@ For the historical 2.x patch path, see [Step 1](#step-1-230-231-to-234).
     pages. From **1 February 2027**, Google Play blocks updates of apps targeting Android 15+ that do
     not support 16 KB memory pages ([Android guide](https://developer.android.com/guide/practices/page-sizes)).
     2.3.0 and every later release are 16 KB aligned. If your app is on 2.2.x or older, move to
-    **SceneView 4.80.0** before that date. See the [Quickstart](quickstart.md#requirements) for older toolchains.
+    **SceneView 4.81.0** before that date. See the [Quickstart](quickstart.md#requirements) for older toolchains.
 
 Go straight from 2.3.4 to the latest 4.x. Do not stop at 3.x: 3.0.0 ships Filament **1.56.0**,
 older than the 1.68.2 of 2.3.2 to 2.3.4.
@@ -58,7 +58,7 @@ Use the right column for new code. [Step 2](#step-2-234-to-4x) shows before and 
 
 | SceneView 2.x | SceneView 4.x |
 |---|---|
-| `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at **SceneView 4.80.0** (see [older toolchains](quickstart.md#requirements)) |
+| `sceneview:2.3.0`, `arsceneview:2.3.0` (any 2.x or 3.x) | `io.github.sceneview:sceneview` and `io.github.sceneview:arsceneview` at **SceneView 4.81.0** (see [older toolchains](quickstart.md#requirements)) |
 | `github.com/SceneView/sceneview-android` | `github.com/sceneview/sceneview` — the same repository, renamed; old links redirect. Docs: `https://sceneview.dev/` |
 | `Scene(…)` (`io.github.sceneview.Scene`) | `SceneView(…) { … }` (`io.github.sceneview.SceneView`); `Scene` is deprecated |
 | `ARScene(…)` (`io.github.sceneview.ar.ARScene`) | `ARSceneView(…) { … }` (`io.github.sceneview.ar.ARSceneView`); `ARScene` is deprecated |
@@ -70,7 +70,7 @@ Use the right column for new code. [Step 2](#step-2-234-to-4x) shows before and 
 | `AnchorNode(engine = engine, anchor = anchor)` + `anchorNode.addChildNode(modelNode)` | `AnchorNode(anchor = anchor) { ModelNode(…) }` — children go in the parent's trailing block |
 | `childNodes -= node; node.destroy()`, `childNodes.clear()` | remove the item from the state the block reads; a node that leaves composition is destroyed |
 | `node.apply { isEditable = true; isScaleEditable = false }` on a constructed node | `ModelNode(…, isEditable = true, apply = { isScaleEditable = false })` |
-| tap to place: `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { e, _ -> frame.hitTest(e.x, e.y)…createAnchorOrNull() … childNodes += AnchorNode(…) })` | `PlacementScene(onPlaced = { anchor -> AnchorNode(anchor = anchor) { ModelNode(…) } })` (`io.github.sceneview.ar.PlacementScene`). With your own hit test in `ARSceneView`, keep the anchors in state (`mutableStateListOf<Anchor>()`) and declare `AnchorNode(anchor = it) { … }` in the block |
+| tap to place: `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { e, _ -> frame.hitTest(e.x, e.y)…createAnchorOrNull() … childNodes += AnchorNode(…) })` | `AutoPlacementScene(assetReady = instance != null, state = state) { placement -> instance?.let { AutoPlacementModel(placement, state, it) } }`. See [From PlacementScene to AutoPlacementScene](migration.md#from-placementscene-to-autoplacementscene). |
 | `ARSceneView(view = rememberView(engine))`, `ARScene(view = rememberView(engine))` | omit `view =`, or pass `rememberARView(engine)` (`io.github.sceneview.rememberARView`): `rememberView` gives the 3D look (PBR Neutral, SSAO, bloom) and oversaturates the camera feed |
 | `cameraManipulator = rememberCameraManipulator()` to get orbit and zoom | nothing: `SceneView` orbits on drag, zooms on pinch and pans on two fingers by default |
 | `environment = environmentLoader.createHDREnvironment("environments/x.hdr")!!` | `environment = rememberEnvironment(environmentLoader) { environmentLoader.createHDREnvironment("environments/x.hdr") ?: createEnvironment(environmentLoader) }` |
@@ -99,7 +99,7 @@ Read from each release's published POM on Maven Central.
 | **2.3.4** | 1.68.2 | 1.52.0 | 2.2.21 | ANR and ARCore-update fixes |
 | 3.0.0 | 1.56.0 | 1.53.0 | 2.1.21 | Compose rewrite |
 | 4.0.0 | 1.71.0 | 1.53.0 | 2.3.20 | |
-| **SceneView 4.80.0** | 1.77.3 | 1.57.0 | 2.4.21 | Current release |
+| **SceneView 4.81.0** | 1.77.3 | 1.57.0 | 2.4.21 | Current release |
 
 `sceneview` exposes Filament and `arsceneview` exposes ARCore as `api` dependencies: your app gets
 these versions transitively. If your build also declares `com.google.ar:core` or
@@ -328,7 +328,7 @@ most 1 s and resize at most 250 ms. That is a reason to take Step 2.
 
 ### 2.1 Build requirements
 
-Check these requirements before upgrading to **SceneView 4.80.0**.
+Check these requirements before upgrading to **SceneView 4.81.0**.
 
 | Setting | Value |
 |---|---|
@@ -348,8 +348,8 @@ implementation("io.github.sceneview:sceneview:2.3.4")
 implementation("io.github.sceneview:arsceneview:2.3.4")
 
 // After
-implementation("io.github.sceneview:sceneview:4.80.0")
-implementation("io.github.sceneview:arsceneview:4.80.0")
+implementation("io.github.sceneview:sceneview:4.81.0")
+implementation("io.github.sceneview:arsceneview:4.81.0")
 ```
 
 ### 2.2 Filament 1.68.2 → 1.77.3, ARCore 1.52.0 → 1.57.0

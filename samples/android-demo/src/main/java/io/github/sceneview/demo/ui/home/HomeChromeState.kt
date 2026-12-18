@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.IntSize
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.demoDarkTheme
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 
 // The viewer must receive the request even while the dock, rail and tabs still match the texture.
@@ -36,6 +38,17 @@ internal val LocalHomeShowroomDark = compositionLocalOf<Boolean?> { null }
 @Composable
 internal fun HomeChromeTheme(theme: HomeStudioTheme, liveHome: Boolean, content: @Composable () -> Unit) {
     val requestedDark = MaterialTheme.demoDarkTheme
+    SideEffect { theme.onRequest(requestedDark) }
+    // Start the fallback at the first accepted frame. Further submissions keep the same
+    // switch ID, so only a texture update or a reversal cancels this wait.
+    LaunchedEffect(theme) {
+        snapshotFlow { theme.pendingSwitch }.collectLatest { switch ->
+            if (switch != null) {
+                delay(CHROME_SWITCH_TIMEOUT_MS)
+                theme.onSwitchTimeout(switch)
+            }
+        }
+    }
     CompositionLocalProvider(LocalHomeShowroomDark provides requestedDark) {
         SceneViewDemoTheme(darkTheme = theme.chromeDark(requestedDark, liveHome), content = content)
     }

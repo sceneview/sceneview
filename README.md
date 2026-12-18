@@ -2,8 +2,8 @@
 
 > **Declarative 3D & AR for Jetpack Compose — and the web.**
 
-**Current release: SceneView 4.x** — `implementation("io.github.sceneview:sceneview:4.80.0")`
-(`io.github.sceneview:arsceneview:4.80.0` for AR). Put `toy_car.glb` in `app/src/main/assets/models/`.
+**Current release: SceneView 4.x** — `implementation("io.github.sceneview:sceneview:4.81.0")`
+(`io.github.sceneview:arsceneview:4.81.0` for AR). Put `toy_car.glb` in `app/src/main/assets/models/`.
 Drag to orbit, pinch to zoom and use two fingers to pan.
 
 ```kotlin
@@ -66,7 +66,7 @@ coding assistants.
 | Building with | Entry point | Start here |
 |---|---|---|
 | Jetpack Compose — 3D | `SceneView { }` | [Android quick start](#android) |
-| Jetpack Compose — AR | `AutoPlacementScene` + `AutoPlacementModel`; `PlacementScene` for tap placement | [AR quick start](#ar-android) |
+| Jetpack Compose — AR | `AutoPlacementScene` + `AutoPlacementModel` for model placement, `ARSceneView { }` for custom AR | [AR quick start](#ar-android) |
 | Android Views / XML | `SceneView { }` inside a `ComposeView` | [Android setup](https://sceneview.dev/docs/quickstart/) |
 | Compose Multiplatform (Android, desktop) | `SceneViewer(model = ModelSource.Asset(…))` in `commonMain` — viewer, no AR | [Multiplatform guide](https://sceneview.dev/docs/compose-multiplatform/) |
 | Web | `SceneView.modelViewer("canvas", "model.glb")` | [Web quick start](#web) |
@@ -90,7 +90,7 @@ The apps are built from [the samples](samples/README.md).
 
 ```kotlin
 // app/build.gradle.kts
-implementation("io.github.sceneview:sceneview:4.80.0")
+implementation("io.github.sceneview:sceneview:4.81.0")
 ```
 
 Use `minSdk` 24 or higher, `compileSdk` 37, AGP 9.4.1 and Kotlin 2.3.20.
@@ -135,7 +135,7 @@ For loading indicators and failure handling, use `rememberModelLoadState`:
 Replace the 3D dependency with the AR module, which includes it:
 
 ```kotlin
-implementation("io.github.sceneview:arsceneview:4.80.0")
+implementation("io.github.sceneview:arsceneview:4.81.0")
 ```
 
 Add the [camera permission and AR manifest entries](https://sceneview.dev/docs/quickstart/#ar-manifest).
@@ -146,36 +146,58 @@ keeps its bottom on the surface, and enables move, rotate and scale gestures:
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.ar.AutoPlacementScene
 import io.github.sceneview.ar.AutoPlacementModel
+import io.github.sceneview.ar.AutoPlacementScene
 import io.github.sceneview.ar.rememberAutoPlacementState
 import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
 @Composable
-fun ARModelScreen() {
+fun ARPlacementScreen() {
     val engine = rememberEngine()
-    val loader = rememberModelLoader(engine)
-    val model = rememberModelInstance(loader, "models/toy_car.glb")
-    val placement = rememberAutoPlacementState()
-    AutoPlacementScene(assetReady = model != null, state = placement,
-        engine = engine, modelLoader = loader, modifier = Modifier.fillMaxSize()) { result ->
-        model?.let { AutoPlacementModel(result, placement, it) }
+    val modelLoader = rememberModelLoader(engine)
+    val instance = rememberModelInstance(modelLoader, "models/toy_car.glb")
+    val state = rememberAutoPlacementState()
+
+    AutoPlacementScene(
+        assetReady = instance != null,
+        modifier = Modifier.fillMaxSize(),
+        state = state,
+        engine = engine,
+        modelLoader = modelLoader,
+    ) { placement ->
+        instance?.let { AutoPlacementModel(placement, state, it) }
     }
 }
 ```
 
-`AutoPlacementModel` uses the asset's real-world size by default; `scaleToUnits` overrides it.
-Detected surfaces fade after placement. For custom hit tests, anchors and session callbacks,
-use `ARSceneView`: [AR quick start](https://sceneview.dev/docs/quickstart/).
+`AutoPlacementModel` uses the asset's actual size by default. Pass `scaleToUnits` to fit
+it to a preview size. The surface guide fades after placement. Gestures, including double tap,
+work anywhere on screen.
+On detected planes, drags stay inside the plane polygons by default. If your app knows
+the object is on the floor, set `state.allowsOffPolygonFloorDrag = true` to let it slide
+past the edges at the same height, up to 5 m from the camera. Set
+`state.showsContactShadow = true` for a soft shadow beyond the edge. An estimated floor has no
+polygon and allows dragging up to 5 m from the camera even with the flag off.
+
+After 600 ms of tracked search without a usable surface, the scene tries ARCore Instant
+Placement on an estimated floor. The model can ease onto a plane or a refined world anchor.
+After five seconds of eligible tracking time without a match, it keeps its estimated height.
+Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call
+`state.recenter()` to queue a move in front of the camera on a tracked or estimated floor.
+
+See [automatic placement](docs/docs/cheatsheet.md#automatic-placement-recommended) and
+[the placement migration guide](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene).
+For custom hit tests, anchors and session callbacks, use
+[`ARSceneView`](https://sceneview.dev/docs/quickstart/).
 
 ### Web
 
 ```html
 <canvas id="viewer" style="width: 100%; height: 480px"></canvas>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.80.0/website-static/js/filament/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.80.0/website-static/js/sceneview.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.81.0/website-static/js/filament/filament.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/sceneview/sceneview@v4.81.0/website-static/js/sceneview.js"></script>
 <script> SceneView.modelViewer("viewer", "model.glb") </script>
 ```
 
@@ -201,12 +223,12 @@ Replace the old scene and node APIs with these 4.x composables.
 
 | Platform | Status | Install | Demo / capture |
 |---|---|---|---|
-| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.80.0` / `io.github.sceneview:arsceneview:4.80.0` | [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) · <img src="website-static/assets/demos/runs-on-android.jpg" alt="SceneView Android Demo rendering a PBR chronograph watch in Jetpack Compose" height="160"> |
+| Android 3D / AR | Stable | `io.github.sceneview:sceneview:4.81.0` / `io.github.sceneview:arsceneview:4.81.0` | [Google Play](https://play.google.com/store/apps/details?id=io.github.sceneview.demo) · <img src="website-static/assets/demos/runs-on-android.jpg" alt="SceneView Android Demo rendering a PBR chronograph watch in Jetpack Compose" height="160"> |
 | Web | Alpha | `npm install sceneview-web` or [script tags](#web) | [Web demo](https://sceneview.dev/web-demo/) · <img src="website-static/assets/demos/runs-on-web.jpg" alt="SceneView Web Demo rendering Mars Perseverance Rover in Filament.js WebGL2" height="100"> |
-| Compose Multiplatform / desktop (JVM) | Alpha — viewer subset | `io.github.sceneview:sceneview-compose:4.80.0` | [Desktop sample](samples/desktop-demo/) |
+| Compose Multiplatform / desktop (JVM) | Alpha — viewer subset | `io.github.sceneview:sceneview-compose:4.81.0` | [Desktop sample](samples/desktop-demo/) |
 | Android TV | Alpha | Android 3D artifact | [TV sample](samples/android-tv-demo/) |
 | Android XR | Preview — opt-in | AR artifact + XR dependency | [XR setup](https://sceneview.dev/docs/android-xr/) |
-| KMP core (math, collision, geometry, physics) | Shared library | `io.github.sceneview:sceneview-core:4.80.0`; JS: `io.github.sceneview:sceneview-core-js:4.80.0` | [Architecture](https://sceneview.dev/docs/architecture/) |
+| KMP core (math, collision, geometry, physics) | Shared library | `io.github.sceneview:sceneview-core:4.81.0`; JS: `io.github.sceneview:sceneview-core-js:4.81.0` | [Architecture](https://sceneview.dev/docs/architecture/) |
 | SwiftUI, Flutter, React Native | End of life at 4.68.0 | [What this means](DEPRECATION.md) | [Retained documentation](https://sceneview.dev/docs/end-of-life/) |
 
 ## Use with AI

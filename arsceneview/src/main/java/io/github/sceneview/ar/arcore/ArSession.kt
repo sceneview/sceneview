@@ -105,6 +105,9 @@ class ARSession(
     var frame: Frame? = null
         private set
 
+    // Owned by the session so swapping camera streams cannot promote plane depth to model depth.
+    internal var planeOnlyDepth = false
+
     override fun configure(config: Config) {
         // Every fallback below MUST run before `super.configure(config)` hands the config to
         // ARCore. They exist to keep an unsupported combination from reaching `nativeConfigure`,

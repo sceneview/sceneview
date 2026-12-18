@@ -112,6 +112,7 @@
     <string name="ar_dock_models_caption">Models</string>
     <string name="ar_dock_reset_label">Reset placement</string>
     <string name="ar_dock_reset_caption">Reset</string>
+    <string name="ar_dock_recenter_label">Recenter the model in front of you</string>
     <string name="ar_status_scanning">Scanning for surfaces…</string>
     <!-- Placement coaching copy lives in strings_demo_ar_placement.xml (`ar_place_*`). -->
     <string name="ar_permission_required_title">Camera permission is required to run AR</string>
@@ -179,7 +180,7 @@
     <!-- Catalog section headers — one per DemoCategory key, drawn as a full-span
          header on Home and as the category label in search results. -->
     <string name="category_view_3d">Models &amp; cameras</string>
-    <string name="category_create">Materials &amp; scenes</string>
+    <string name="category_create">Scenes</string>
     <string name="category_play">Play &amp; feel</string>
     <string name="category_place_ar">Place in AR</string>
     <string name="category_understand">Scan &amp; understand</string>
@@ -403,8 +404,6 @@
     <string name="ar_showroom_selected">Selected</string>
     <string name="ar_showroom_unselected">Not selected</string>
     <string name="ar_placement_stand_in">Showing a substitute model</string>
-    <string name="ar_placement_wall_model">TV</string>
-    <string name="ar_placement_wall_help">Place a TV automatically on a wall. Preview scale — not a real TV\'s size.</string>
     <string name="demo_ar_session_failed">AR could not start. Return to the catalog and reopen this demo to try again.</string>
     <string name="demo_spatial_answer">Spatial answer</string>
     <string name="demo_spatial_answer_subtitle">From dimensions to a 3D answer, then real-scale AR</string>
@@ -434,12 +433,12 @@
     <string name="demo_model_car_concept">Car Concept</string>
     <string name="demo_model_phoenix">Phoenix</string>
     <string name="demo_model_plant">Diffuse Transmission Plant</string>
-    <string name="demo_materials_mode_variants">Variants</string>
     <string name="demo_model_desc_car_concept">Graphite clearcoat and pearl paint</string>
     <string name="demo_model_desc_sunglasses">Iridescent lenses and metal frame</string>
     <string name="demo_model_desc_shoe">Three material variants on one shoe</string>
     <string name="demo_model_desc_plant">Translucent leaves in motion</string>
     <string name="demo_model_desc_bundled">Surfaces and details in 3D</string>
+    <string name="demo_model_desc_gothic_statue">Carved stone, veil and heavy chains</string>
     <string name="demo_model_desc_watch">Metal, glass and moving second hand</string>
     <string name="demo_model_desc_phoenix">Skeletal flight animation</string>
     <plurals name="gallery_polygons">

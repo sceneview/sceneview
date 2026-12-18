@@ -38,7 +38,10 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
     private var originalListener: TextureView.SurfaceTextureListener? = null
     private var captureListener: TextureView.SurfaceTextureListener? = null
 
-    /** Returns true if the theme switch needs another frame before the scene can idle. */
+    /**
+     * Records the palette of each accepted frame. Returns true while the poster still needs
+     * more submissions before the scene can idle.
+     */
     fun onFrame(dark: Boolean): Boolean {
         // Resolve once the AndroidView has been attached, after its first presented frame.
         if (texture?.isAttachedToWindow != true) {
@@ -74,8 +77,6 @@ internal class HomeSceneCapture(private val state: HomeModelViewerState, private
                         hasPresentedFrame = true
                     }
                 }
-                // Keep following live frames during model swaps, when no poster can be saved.
-                if (hasPresentedFrame) state.studioTheme.onPresented()
             }
             override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
                 // AndroidView can detach before Compose dispatches effect disposal. Read the

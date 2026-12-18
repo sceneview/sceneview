@@ -7,7 +7,7 @@ description: "Use PlacementScene in SceneView {{ sceneview_version }} to hit-tes
 
 ## Answer
 
-Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` and use `PlacementScene` in your Compose screen.
+Add `implementation("io.github.sceneview:arsceneview:{{ sceneview_version }}")` and use the legacy `PlacementScene` for manual tap-to-place. For automatic placement with `AutoPlacementScene`, follow the [placement migration guide](../migration.md#from-placementscene-to-autoplacementscene).
 Set `instantPlacement = false` to wait for a detected plane. In `onPlaced`, put your model inside an `AnchorNode` at the tap.
 Do not use `arsceneview:2.2.1` or older: it pulls Filament 1.52, and Google Play blocks app updates that ship it from 1 February 2027 (16 KB memory pages).
 SceneView 2.x called the underlying composable `ARScene`. In 4.x it is `ARSceneView`, and you declare nodes in its content block.
@@ -30,6 +30,7 @@ import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
+@Suppress("DEPRECATION")
 @Composable
 fun TapToPlaceArScreen() {
     val engine = rememberEngine()
@@ -50,6 +51,12 @@ fun TapToPlaceArScreen() {
     )
 }
 ```
+
+The center reticle belongs to manual `PlacementScene`. After placement, it hides within
+15 cm of a visible anchor and returns when aimed elsewhere. The plane marks fade and
+return during a drag. With `planeRenderer = true` and no session callback, supported
+devices keep depth active for the marks throughout the session, even while the marks
+are hidden. Set `planeRenderer = false` to disable both the marks and their depth request.
 
 ## Multi-anchor hit-testing with `ARSceneView`
 

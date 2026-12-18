@@ -8,7 +8,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[5]
 APP = ROOT / "samples/android-demo"
 ASSETS = APP / "src/main/assets"
-MODELS = ["khronos_car_concept", "khronos_sunglasses", "khronos_materials_variants_shoe",
+MODELS = ["polyhaven_gothic_statue", "khronos_car_concept", "khronos_sunglasses", "khronos_materials_variants_shoe",
           "khronos_diffuse_transmission_plant", "khronos_chronograph_watch", "phoenix_bird", "khronos_lantern", "khronos_iridescent_dish",
           "dji_mavic_3_v2", "moto_helmet_v2", "vespa_et3", "canon_at1", "shiba",
           "kitchenaid_stand_mixer", "air_jordan_1", "smeg_toaster", "polyhaven_antique_ceramic_vase"]
@@ -70,6 +70,27 @@ class ShowcaseAssetsTest(unittest.TestCase):
     def test_lighting_has_no_spheres_or_seat_markers(self):
         source = (APP / "src/main/java/io/github/sceneview/demo/demos/LightingDemo.kt").read_text()
         self.assertNotIn("SphereNode(", source)
+
+    def test_gothic_statue_is_android_compatible_and_within_budget(self):
+        files = json.loads((ROOT / "assets/manifest.json").read_text())["files"]
+        entry = next(f for f in files if f["scope"] == "android" and f["path"].endswith("/polyhaven_gothic_statue.glb"))
+        self.assertEqual("CC0-1.0", entry["license"])
+        self.assertEqual("Benny Weimer", entry["author"])
+        self.assertEqual("https://polyhaven.com/a/gothic_statue", entry["source"])
+        self.assertGreaterEqual(entry["size"], 4_000_000)
+        self.assertLessEqual(entry["size"], 6_500_000)
+        statue = gltf("polyhaven_gothic_statue")
+        self.assertNotIn("EXT_texture_webp", statue.get("extensionsUsed", []))
+        self.assertTrue(statue.get("images"))
+        self.assertTrue(all(i.get("mimeType") in ("image/png", "image/jpeg") for i in statue["images"]))
+        tris = sum(
+            statue["accessors"][prim["indices"]]["count"] // 3
+            for mesh in statue["meshes"]
+            for prim in mesh["primitives"]
+            if "indices" in prim
+        )
+        self.assertGreaterEqual(tris, 27_000)
+        self.assertLessEqual(tris, 29_000)
 
     def test_no_android_preview_reference_can_display_a_seat(self):
         bad = []

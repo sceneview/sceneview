@@ -3,7 +3,6 @@ package io.github.sceneview
 import com.google.android.filament.Box
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
-import io.github.sceneview.math.times
 import io.github.sceneview.math.toPosition
 import io.github.sceneview.model.AnimationEnvelope
 import io.github.sceneview.node.CameraNode
@@ -69,7 +68,6 @@ fun verticalFovDegreesForFocalLength(focalLength: Double): Double {
 }
 
 // Filament accepts millimetres in setLensProjection but reports metres in getFocalLength.
-// Keep the public millimetre helper usable with an authored lens (e.g. ModelSnapshot).
 internal fun framingVerticalFovDegrees(focalLengthMeters: Double): Double =
     verticalFovDegreesForFocalLength(focalLengthMeters * 1000.0)
 
@@ -89,11 +87,7 @@ fun Box.toAabb(): Aabb = Aabb(
 /** Re-box all eight corners before fitting, even when the fit itself uses silhouette probes. */
 internal fun Aabb.transformed(transform: Transform): Aabb {
     if (isEmpty) return this
-    val corners = framingProbes(FitMode.Corners).map { transform * it }
-    return Aabb.fromMinMax(
-        Position(corners.minOf { it.x }, corners.minOf { it.y }, corners.minOf { it.z }),
-        Position(corners.maxOf { it.x }, corners.maxOf { it.y }, corners.maxOf { it.z })
-    )
+    return BoundsAccumulator().apply { add(this@transformed, transform) }.bounds
 }
 
 /**
@@ -238,18 +232,18 @@ internal fun elevationDegreesForDirection(direction: Position): Double {
  *
  * @param content    Subtree whose bounds drive the framing — typically a `ModelNode` or the
  *                   `SceneView` content root.
- * @param relativeTo Node whose local axes define the box before it is transformed to world space.
- *                   Defaults to [content] itself.
+ * @param relativeTo Retained for compatibility. Framing always uses world-space bounds.
  * @param padding    Extra framing margin — see [fitDistanceForBounds].
  * @return The orbit distance from the content centroid, or `0` when the content has no measurable
  *         bounds yet (async load not finished).
  */
+@Suppress("UNUSED_PARAMETER")
 fun CameraNode.fitDistanceForContent(
     content: Node,
     relativeTo: Node = content,
     padding: Float = DEFAULT_FRAMING_PADDING
 ): Float {
-    val bounds = computeContentBounds(content, relativeTo).transformed(relativeTo.worldTransform)
+    val bounds = computeContentBounds(listOf(content))
     return fitDistanceForBounds(
         bounds = bounds,
         verticalFovDegrees = framingVerticalFovDegrees(focalLength),
@@ -270,7 +264,7 @@ fun CameraNode.fitDistanceForContent(
  *
  * **Threading:** writes a Filament transform — must run on the main (render) thread.
  *
- * @param bounds    Content bounding box, in this camera's parent space.
+ * @param bounds    Content bounding box, in world space.
  * @param direction Unit look direction from camera to content. Default front view `(0, 0, -1)`.
  * @param padding   Extra framing margin — see [fitDistanceForBounds].
  * @param fitMode [FitMode.Corners] preserves the historical swept-box distance. [FitMode.Silhouette]
@@ -329,18 +323,19 @@ fun CameraNode.frameToBounds(
  * **Threading:** reads/writes Filament state — must run on the main (render) thread.
  *
  * @param content    Subtree to frame — typically the model's `ModelNode`.
- * @param relativeTo Node defining the box axes before conversion to world space. Defaults to [content].
+ * @param relativeTo Retained for compatibility. Framing always uses world-space bounds.
  * @param direction  Unit look direction from camera to content. Default front view `(0, 0, -1)`.
  * @param padding    Extra framing margin — see [fitDistanceForBounds].
  * @return `true` if the camera was repositioned, `false` when [content] had no bounds yet.
  */
+@Suppress("UNUSED_PARAMETER")
 fun CameraNode.frameToContent(
     content: Node,
     relativeTo: Node = content,
     direction: Position = Position(0f, 0f, -1f),
     padding: Float = DEFAULT_FRAMING_PADDING
 ): Boolean = frameToBounds(
-    bounds = computeContentBounds(content, relativeTo).transformed(relativeTo.worldTransform),
+    bounds = computeContentBounds(listOf(content)),
     direction = direction,
     padding = padding
 )
@@ -624,8 +619,8 @@ class SceneAutoFitState {
     /**
      * Runs the auto-fit pass against [contentRoot] for [cameraNode]. No-op once the gate has
      * latched on a settled union, or while the content bounds are still empty / degenerate (async
-     * loads not finished). A [CameraNode.contentPadding] that changed since the last pass un-latches
-     * it: the content is framed again, inside the new visible area. On a frame where the union diagonal materially changed the camera is
+     * loads not finished). Changes to [CameraNode.contentPadding] or the effective viewport
+     * aspect re-arm the pass. On a frame where the union diagonal materially changed the camera is
      * repositioned via [CameraNode.frameToBounds] and the computed [fitDistance] is recorded; the
      * gate latches once that diagonal settles across consecutive frames.
      *
@@ -672,8 +667,8 @@ class SceneAutoFitState {
     /**
      * Runs the auto-fit pass against the union bounds of every node in [contentRoots]. Used when
      * `SceneView`'s content is registered directly with the node manager (no intermediate
-     * content-root node, i.e. `autoCenterContent = false`). The union is measured in the
-     * first root's local space, then transformed to world space for the camera.
+     * content-root node, i.e. `autoCenterContent = false`). Each renderable contributes its
+     * corners directly in world space, independent of root order.
      * [fitMode] and the world-space [animationEnvelope] have the same automatic-selection contract
      * as the single-root overload; an envelope describes the entire subject to frame.
      *
@@ -706,14 +701,8 @@ class SceneAutoFitState {
             gate.recordNoContent()
             return false
         }
-        // The framing is computed for the camera's visible area. A padding that changed since the
-        // last pass — a panel sliding over the view — leaves the content's diagonal untouched, so
-        // the latch has to be told (#4310). Changing the probe mode also re-arms the pass.
-        // Clipping can change the integer aspect without changing the requested padding (a
-        // toggle or a surface resize); the unclipped key keeps its previous behavior.
-        val framingKey = if (cameraNode.clipToContentPadding) {
-            cameraNode.contentPadding to cameraNode.getViewPortAspect()
-        } else cameraNode.contentPadding
+        // Compare the visible aspect used for framing, including padding or viewport clipping.
+        val aspect = cameraNode.getViewPortAspect()
         // An automatically computed envelope follows auto-centred content in world space. Include
         // only that intermediate root's position: arbitrary animation or gesture movement with
         // auto-centering disabled must remain a one-shot fit.
@@ -728,11 +717,16 @@ class SceneAutoFitState {
             emptyList()
         }
         val autoFitKey = autoFitFramingKey(
-            framingKey, fitMode, animationEnvelope, tracksAutomaticCenter,
+            cameraNode.contentPadding, aspect, fitMode, animationEnvelope, tracksAutomaticCenter,
             contentRoots.first().worldPosition, playback
         )
         if (gate.rearmOnChange(autoFitKey)) fitDistance = 0f
         if (!gate.shouldRun(hasContent = true)) return false
+        val worldBounds = computeContentBounds(contentRoots)
+        if (worldBounds.isEmpty) {
+            gate.recordNoContent()
+            return false
+        }
         // Resolve automatic mode only after the gate admits this frame. In particular, do not
         // sample envelopes after a settled gate has latched, and never put the newly allocated
         // envelope in the re-arm key above: automatic mode is keyed on the caller's stable null.
@@ -743,17 +737,6 @@ class SceneAutoFitState {
         val resolvedEnvelope = animationEnvelope ?: automatic?.animationEnvelope
         val includeMeasuredPose = animationEnvelope == null &&
             automatic?.includeMeasuredPose == true
-        // Auto-center translates the content root by minus its local centroid. The camera
-        // lives outside that root, so both fitting paths need the resulting world bounds.
-        val reference = contentRoots.first()
-        val worldBounds = contentRoots
-            .map { computeContentBounds(it, relativeTo = reference) }
-            .union()
-            .transformed(reference.worldTransform)
-        if (worldBounds.isEmpty) {
-            gate.recordNoContent()
-            return false
-        }
         if (resolvedFitMode == FitMode.Silhouette || resolvedEnvelope != null || includeMeasuredPose) {
             val framingEnvelope = if (includeMeasuredPose) {
                 val measured = AnimationEnvelope(listOf(Box(
@@ -789,7 +772,7 @@ class SceneAutoFitState {
         val distance = fitDistanceForBounds(
             bounds = worldBounds,
             verticalFovDegrees = framingVerticalFovDegrees(cameraNode.focalLength),
-            aspect = cameraNode.getViewPortAspect(),
+            aspect = aspect,
             padding = padding
         )
         if (distance <= 0f) {
@@ -821,8 +804,10 @@ class SceneAutoFitState {
     }
 }
 
+/** Inputs that can change the fit while the content diagonal stays the same. */
 internal data class AutoFitFramingKey(
-    val viewport: Any,
+    val contentPadding: ViewportPadding,
+    val aspect: Double,
     val fitMode: FitMode?,
     val animationEnvelope: AnimationEnvelope?,
     val automaticCenterPosition: Position?,
@@ -830,14 +815,16 @@ internal data class AutoFitFramingKey(
 )
 
 internal fun autoFitFramingKey(
-    viewport: Any,
+    contentPadding: ViewportPadding,
+    aspect: Double,
     fitMode: FitMode?,
     animationEnvelope: AnimationEnvelope?,
     tracksAutomaticCenter: Boolean,
     contentPosition: Position,
     playback: List<AutoFramingPlayback>,
 ) = AutoFitFramingKey(
-    viewport = viewport,
+    contentPadding = contentPadding,
+    aspect = aspect,
     fitMode = fitMode,
     animationEnvelope = animationEnvelope,
     automaticCenterPosition = contentPosition.takeIf {

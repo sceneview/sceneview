@@ -4615,6 +4615,31 @@
       "defaultScale": 1.0
     },
     {
+      "id": "polyhaven_gothic_statue",
+      "name": "Gothic Statue",
+      "_comment": "Android demo, Model Viewer (hero subject, #5758): Poly Haven \"Gothic Statue\" at 2k (27 739 triangles preserved), normalized to 1.70 m floor-anchored +Y-up/+Z-front with tools/normalize-glb.py, Draco mesh compression, 2k 4:4:4 JPEG textures re-encoded at quality 90.",
+      "source": "polyhaven",
+      "sourceId": "gothic_statue",
+      "sourceUrl": "https://polyhaven.com/a/gothic_statue",
+      "author": "Benny Weimer",
+      "license": "CC0-1.0",
+      "shippedAs": [
+        "polyhaven_gothic_statue.glb"
+      ],
+      "formats": {},
+      "tags": [
+        "statue",
+        "sculpture",
+        "gothic",
+        "stone",
+        "real-scale"
+      ],
+      "usedIn": [
+        "android-demo"
+      ],
+      "defaultScale": 1.0
+    },
+    {
       "id": "android_car_concept",
       "name": "Car Concept (Android demo)",
       "source": "khronos",

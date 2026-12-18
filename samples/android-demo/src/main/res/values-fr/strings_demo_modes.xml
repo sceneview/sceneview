@@ -1,8 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="demo_mode_floor">Sol</string>
-    <string name="demo_mode_wall">Mur</string>
-    <string name="demo_mode_quick_place">Placement rapide</string>
     <string name="demo_mode_camera">Appareil photo</string>
     <string name="demo_mode_pip">PiP</string>
     <string name="demo_mode_balls">Balles</string>

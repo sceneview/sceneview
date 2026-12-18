@@ -14,6 +14,7 @@ import com.google.ar.core.TrackingState
 import io.github.sceneview.NodeScope
 import io.github.sceneview.SceneScope
 import io.github.sceneview.ar.AutoPlacementModel
+import io.github.sceneview.ar.AutoPlacementResult
 import io.github.sceneview.ar.PlacementSize
 import io.github.sceneview.ar.ARSceneScope
 import io.github.sceneview.demo.demos.internal.ArPlacement
@@ -31,7 +32,8 @@ import io.github.sceneview.node.Node as NodeImpl
 /** Canonical app adapter for the SDK's grounded, surface-constrained model hierarchy. */
 @Composable
 internal fun ARSceneScope.PlacedModelNode(
-    placed: PlacedModel,
+    placement: AutoPlacementResult,
+    spec: PlacementSpec,
     modelInstance: ModelInstance?,
     controller: io.github.sceneview.ar.AutoPlacementState,
     onScaleChanged: (Int, Boolean, Boolean) -> Unit,
@@ -39,17 +41,17 @@ internal fun ARSceneScope.PlacedModelNode(
 ) {
     modelInstance?.let {
         AutoPlacementModel(
-            placement = placed.placement,
+            placement = placement,
             state = controller,
             modelInstance = it,
             // A measured file arrives at its authored size, untouched; a catalogue row is a
             // preview fitted into its nominal size.
-            size = if (placed.spec.sizeIsMeasured) {
+            size = if (spec.sizeIsMeasured) {
                 PlacementSize.RealWorld
             } else {
-                PlacementSize.FitInto(placed.spec.realWorldSizeMeters)
+                PlacementSize.FitInto(spec.realWorldSizeMeters)
             },
-            assetRotation = DemoMath.placementRotationFor(placed.spec.assetLocation),
+            assetRotation = DemoMath.placementRotationFor(spec.assetLocation),
             onInvalidMove = onDragOffSurface,
             onScaleChanged = onScaleChanged,
         )

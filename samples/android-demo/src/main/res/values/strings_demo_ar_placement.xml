@@ -9,11 +9,10 @@
      went again when placement became automatic (no cursor, no tap — plan §2.1). -->
 <resources>
     <string name="demo_ar_placement_title">Place a model</string>
-    <string name="demo_ar_placement_subtitle">Place objects on a floor or mount a TV on a wall</string>
+    <string name="demo_ar_placement_subtitle">Place a model on the floor or on a wall</string>
 
     <!-- Pre-AR chooser (#3405). The whole point of this screen is that the subject is
          chosen before the camera opens, so its copy is about the choice, not about AR. -->
-    <string name="ar_placement_chooser_headline">Choose an object to place in your space</string>
     <string name="ar_placement_teaches">Choose a floor or wall object, then point the camera where you want it. It appears on the first surface found. Move, rotate and resize it to see how it fits.</string>
     <string name="ar_placement_cta">Place in AR</string>
     <string name="ar_placement_cta_named">Place %1$s in AR</string>

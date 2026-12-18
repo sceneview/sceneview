@@ -121,7 +121,7 @@ class SampleAssetsTest {
         // running on an empty list — better to fail at CI time.
         val expected = setOf(
             "solar", "gallery", "animation", "park",
-            "ar_placement", "physics", "materials",
+            "ar_placement", "physics",
         )
         val missing = expected - SampleAssets.byCategory.keys
         assertTrue(

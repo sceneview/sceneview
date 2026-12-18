@@ -171,7 +171,7 @@
       'collision': 'Select objects',
       'view-node': 'Select objects',
       'physics': 'Rolling balls',
-      'materials': 'Materials',
+      'materials': 'Model Viewer',
       'cosmos': 'Cosmos',
       'post-processing': 'Lighting',
       'custom-mesh': 'Custom geometry',
@@ -196,7 +196,7 @@
       // card; the app resolves the old id through DeepLinkRouter.DEMO_ID_ALIASES and
       // pre-selects that mode via ALIAS_INITIAL_TAB.
       'ar-streetscape': 'Location anchors',
-      // Samples step 0 — the Free pose mode of `ar-placement`.
+      // On Android this legacy link opens the AR Placement chooser on Floor.
       'ar-pose': 'Place a model',
       'ar-rerun': '3D Scan',
       // Samples step 0 — the Session MP4 mode of `ar-rerun`.
@@ -236,6 +236,10 @@
     const params = new URLSearchParams(location.search);
     const demoParam = (params.get('demo') || '').trim().toLowerCase();
     const demoId = ALLOWED_DEMOS.has(demoParam) ? demoParam : null;
+    // Mirrors DeepLinkRouter: tab 3 (also "03"), "variants" or "material-variants".
+    const legacyTab = (params.get('tab') || '').trim().toLowerCase();
+    const legacyVariantsTab = (/^[+-]?\d+$/.test(legacyTab) && Number(legacyTab) === 3) ||
+      legacyTab === 'variants' || legacyTab === 'material-variants';
     if (demoId && DEMO_ILLUSTRATIONS[demoId] && !params.get('url') && !params.get('model')) {
       const pic = document.getElementById('demo-illustration');
       pic.src = '/assets/demos/app/' + demoId + '.webp';
@@ -326,7 +330,9 @@
 
     function appSchemeUrl(id) {
       return APP_SCHEME + encodeURIComponent(id) +
-        (id === 'spatial-answer' && answerParam !== null ? '?answer=' + encodeURIComponent(answerParam) : '');
+        (id === 'spatial-answer' && answerParam !== null ? '?answer=' + encodeURIComponent(answerParam) : '') +
+        // The app's router sends a retired Materials link with its Variants tab to Product page (#5764).
+        (id === 'materials' && legacyVariantsTab ? '?tab=' + encodeURIComponent(legacyTab) : '');
     }
 
     function prepareAppButtons(id, android) {
@@ -396,7 +402,7 @@
     // call — never to create a viewer — so the site's own Filament build
     // (`filamentWebsite`, a different pin from the one the bundle compiles
     // against) is the only renderer on the page, and the two never meet.
-    const VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.80.0'];
+    const VIEWER_SCRIPTS = ['/js/filament/filament.js', '/js/sceneview.js?v=4.81.0'];
     const THREEMF_SCRIPT = '/js/sceneview-web.js?v=4.79.0';
 
     let viewerScriptsPromise = null;
@@ -707,6 +713,7 @@
       // resort, but that path is only hit when the registry is stale —
       // ALLOWED_DEMOS already filters anything we don't know about, so in
       // practice the lookup always wins.
+      if (id === 'materials' && legacyVariantsTab) return 'Product page';
       return DEMO_TITLES[id] || id.split('-').map(w =>
         w.length > 2 ? w[0].toUpperCase() + w.slice(1) : w.toUpperCase()
       ).join(' ');

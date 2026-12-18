@@ -525,7 +525,7 @@ class FramingGateTest {
         repeat(FramingGate.MAX_FRAMING_PASSES * 10) { frame ->
             val movedRootPosition = Position(frame.toFloat(), 0f, 0f)
             val key = autoFitFramingKey(
-                ViewportPadding.Zero, null, null,
+                ViewportPadding.Zero, 1.0, null, null,
                 tracksAutomaticCenter = false,
                 contentPosition = movedRootPosition,
                 playback = emptyList(),
@@ -544,7 +544,7 @@ class FramingGateTest {
         val gate = FramingGate()
         val model = System.identityHashCode(Any())
         val resting = AutoFitFramingKey(
-            ViewportPadding.Zero, null, null, null,
+            ViewportPadding.Zero, 1.0, null, null, null,
             listOf(AutoFramingPlayback(model, emptyList()))
         )
         val playing = resting.copy(
