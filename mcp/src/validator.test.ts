@@ -314,6 +314,12 @@ describe("api/light-node-trailing-lambda", () => {
     const code = `LightNode(engine = engine, type = LightManager.Type.SUN, apply = { intensity(100_000f) })`;
     expect(hasRule(code, RULE)).toBe(false);
   });
+
+  it("does NOT fire on rememberMainLightNode / rememberFillLightNode trailing lambdas", () => {
+    const code = `mainLightNode = rememberMainLightNode(engine) { intensity = 9_000f },
+fillLightNode = rememberFillLightNode(engine) { intensity = 3_500f },`;
+    expect(hasRule(code, RULE)).toBe(false);
+  });
 });
 
 // ─── lifecycle/manual-engine-create ──────────────────────────────────────────
