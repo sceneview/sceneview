@@ -62,7 +62,9 @@ internal data class RecordingDetails(
  * Reads [RecordingDetails] off the main thread and keeps them per file version, so scrolling
  * the gallery or coming back to it never decodes a frame twice.
  */
-internal class RecordingLibrary {
+internal class RecordingLibrary(
+    private val reader: ((File) -> RecordingDetails)? = null,
+) {
     private val cache = ConcurrentHashMap<String, RecordingDetails>()
 
     fun cached(file: File): RecordingDetails? = cache[keyOf(file)]
@@ -70,7 +72,7 @@ internal class RecordingLibrary {
     suspend fun details(file: File): RecordingDetails {
         val key = keyOf(file)
         cache[key]?.let { return it }
-        val details = withContext(Dispatchers.IO) { read(file) }
+        val details = reader?.invoke(file) ?: withContext(Dispatchers.IO) { read(file) }
         cache[key] = details
         return details
     }
