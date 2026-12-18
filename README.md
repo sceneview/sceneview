@@ -289,7 +289,7 @@ Maintained by [Thomas Gorisse](https://github.com/ThomasGorisse).
 
 ## Paid support for production apps
 
-The SDK and help on issues stay free. Teams shipping SceneView in production can also buy the maintainers' time, contracted and invoiced by Open Source Collective: a fixed-price [migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798) for apps on 2.x or Sceneform (payable online), an Incident or a 90-day 2.3 LTS. Prices and scope: [sceneview.dev/teams.html](https://sceneview.dev/teams.html).
+The SDK and help on issues stay free. Teams shipping SceneView in production can also buy the maintainers' time, contracted and invoiced by Open Source Collective: a fixed-price [$500 migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798) for apps on 2.x or Sceneform (payable online), a follow-up [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802), an Incident ($600) or a 90-day 2.3 LTS ($1,800). Prices and scope: [sceneview.dev/teams.html](https://sceneview.dev/teams.html).
 
 ## Sponsors
 
