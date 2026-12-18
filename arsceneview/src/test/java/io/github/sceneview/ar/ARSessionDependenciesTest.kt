@@ -1562,6 +1562,10 @@ class ARSessionDependenciesTest {
     @Implements(AugmentedFace::class)
     class NativeAugmentedFace : NativeTrackable() {
         @RealObject private lateinit var real: AugmentedFace
+        @Implementation protected fun getCenterPose(): Pose = open(real) { Pose.IDENTITY }
+        @Implementation protected fun getRegionPose(type: AugmentedFace.RegionType): Pose =
+            open(real) { Pose.IDENTITY }
+
         // An initial TRACKING frame may have empty mesh buffers. Exercise real node updates
         // without GPU allocation; every face read still checks the native session lifetime.
         @Implementation protected fun getMeshTriangleIndices(): ShortBuffer = open(real) {

@@ -1938,6 +1938,16 @@ public final class io/github/sceneview/geometries/GeometryKt {
 	public static final fun setVertices (Lcom/google/android/filament/VertexBuffer;Lcom/google/android/filament/Engine;Ljava/util/List;)Lcom/google/android/filament/Box;
 }
 
+public final class io/github/sceneview/geometries/LatestWinsUploadGate {
+	public static final field $stable I
+	public fun <init> (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;)V
+	public synthetic fun <init> (Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun discardPending ()V
+	public final fun getHasPending ()Z
+	public final fun isIdle ()Z
+	public final fun submit (Ljava/lang/Object;)V
+}
+
 public final class io/github/sceneview/geometries/Line : io/github/sceneview/geometries/Geometry {
 	public static final field $stable I
 	public static final field Companion Lio/github/sceneview/geometries/Line$Companion;
@@ -2028,6 +2038,12 @@ public final class io/github/sceneview/geometries/Plane$Companion {
 	public final fun getUV_COORDINATES ()Ljava/util/List;
 	public final fun getVertices (Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float2;)Ljava/util/List;
 	public static synthetic fun getVertices$default (Lio/github/sceneview/geometries/Plane$Companion;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float3;Ldev/romainguy/kotlin/math/Float2;ILjava/lang/Object;)Ljava/util/List;
+}
+
+public final class io/github/sceneview/geometries/ReleaseCountdown {
+	public static final field $stable I
+	public fun <init> (ILkotlin/jvm/functions/Function0;)V
+	public final fun release ()V
 }
 
 public final class io/github/sceneview/geometries/Shape : io/github/sceneview/geometries/Geometry {

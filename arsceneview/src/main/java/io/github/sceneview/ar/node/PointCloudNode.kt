@@ -14,7 +14,10 @@ import com.google.ar.core.Config
 import com.google.ar.core.Frame
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
+import io.github.sceneview.ar.ArMeshUpload
+import io.github.sceneview.ar.ArMeshUploads
 import io.github.sceneview.ar.arcore.buildPointCloudPositions
+import io.github.sceneview.isValid
 import io.github.sceneview.node.MeshNode
 import io.github.sceneview.safeDestroyIndexBuffer
 import io.github.sceneview.safeDestroyVertexBuffer
@@ -95,8 +98,8 @@ open class PointCloudNode(
     builder = builder,
 ) {
     /**
-     * Number of points rendered after the most recent successful [update]. `0` until the first
-     * point cloud is acquired. Render-thread only.
+     * Number of points in the most recent successful [update]. `0` until the first point cloud
+     * is acquired. Rendering can briefly lag behind this count. Render-thread only.
      */
     @get:MainThread
     var pointCount: Int = 0
@@ -127,6 +130,14 @@ open class PointCloudNode(
     private var ownedVertexBuffer: VertexBuffer = vertexBuffer
     private var ownedIndexBuffer: IndexBuffer = indexBuffer
 
+    private val meshUploads = ArMeshUploads<FloatArray>(
+        label = "PointCloudNode",
+        maxStreams = 2,
+        targetAlive = { !isDestroyed && engine.isValid },
+        onDeferredUpload = { requestRender() },
+        upload = ::uploadPoints,
+    )
+
     /**
      * Pulls the latest feature point cloud off [frame], filters it by [confidenceThreshold], and
      * uploads the surviving points to Filament.
@@ -155,7 +166,7 @@ open class PointCloudNode(
             }
         }.getOrNull() ?: return
 
-        uploadPoints(positions)
+        meshUploads.submit(positions)
         lastRebuildTimestampMs = now
         pointCount = positions.size / 3
         onPointCloudUpdated?.invoke(pointCount)
@@ -172,7 +183,7 @@ open class PointCloudNode(
      * old** so the renderable never references a freed native handle (the #1805 use-after-free
      * invariant proven by [DepthMeshNode]).
      */
-    private fun uploadPoints(positions: FloatArray) {
+    private fun uploadPoints(positions: FloatArray, upload: ArMeshUpload) {
         val requestedCount = positions.size / 3
 
         // Allocate replacement buffers WITHOUT swapping the owned* fields yet: if the upload
@@ -185,25 +196,31 @@ open class PointCloudNode(
             allocatedPointCount
         }
         val newVertexBuffer = if (grow) createVertexBuffer(engine, newCapacity) else null
-        val newIndexBuffer = if (grow) createIndexBuffer(engine, newCapacity) else null
+        val newIndexBuffer = try {
+            if (grow) createIndexBuffer(engine, newCapacity) else null
+        } catch (failure: Throwable) {
+            newVertexBuffer?.let { engine.safeDestroyVertexBuffer(it) }
+            throw failure
+        }
         val targetVertexBuffer = newVertexBuffer ?: ownedVertexBuffer
         val targetIndexBuffer = newIndexBuffer ?: ownedIndexBuffer
 
         try {
-            // Fresh direct buffers per upload — Filament copies asynchronously on the render
-            // command stream, so reusing a cached buffer risks a torn upload (DepthMeshNode #1841).
-            val vertexBytesNeeded = positions.size * Float.SIZE_BYTES
-            val vertexBytes = ByteBuffer.allocateDirect(vertexBytesNeeded).order(ByteOrder.nativeOrder())
-            vertexBytes.asFloatBuffer().put(positions)
-            targetVertexBuffer.setBufferAt(engine, 0, vertexBytes, 0, vertexBytesNeeded)
+            if (requestedCount > 0) {
+                val vertexBytesNeeded = positions.size * Float.SIZE_BYTES
+                val vertexBytes = ByteBuffer.allocateDirect(vertexBytesNeeded)
+                    .order(ByteOrder.nativeOrder())
+                vertexBytes.asFloatBuffer().put(positions)
+                upload.vertices(engine, targetVertexBuffer, 0, vertexBytes, vertexBytesNeeded)
 
-            // POINTS still need an index buffer — a trivial 0,1,2,...,n-1 sequence.
-            val indexBytesNeeded = requestedCount * Int.SIZE_BYTES
-            val indexBytes = ByteBuffer.allocateDirect(maxOf(indexBytesNeeded, Int.SIZE_BYTES))
-                .order(ByteOrder.nativeOrder())
-            val intView = indexBytes.asIntBuffer()
-            for (i in 0 until requestedCount) intView.put(i)
-            targetIndexBuffer.setBuffer(engine, indexBytes, 0, indexBytesNeeded)
+                // POINTS still need an index buffer — a trivial 0,1,2,...,n-1 sequence.
+                val indexBytesNeeded = requestedCount * Int.SIZE_BYTES
+                val indexBytes = ByteBuffer.allocateDirect(indexBytesNeeded)
+                    .order(ByteOrder.nativeOrder())
+                val intView = indexBytes.asIntBuffer()
+                for (i in 0 until requestedCount) intView.put(i)
+                upload.indices(engine, targetIndexBuffer, indexBytes, indexBytesNeeded)
+            }
 
             // Rebind to the (possibly new) buffers and tell Filament how many points to draw.
             // Done BEFORE freeing the old buffers to close the #1805 use-after-free window.
@@ -216,7 +233,6 @@ open class PointCloudNode(
                 0,
                 requestedCount,
             )
-            renderableManager.setAxisAlignedBoundingBox(renderableInstance, computeAabb(positions))
         } catch (t: Throwable) {
             // Upload threw — keep the old buffers reachable, free only the new ones (#1840).
             newVertexBuffer?.let { engine.safeDestroyVertexBuffer(it) }
@@ -234,12 +250,14 @@ open class PointCloudNode(
             engine.safeDestroyVertexBuffer(staleVertex)
             engine.safeDestroyIndexBuffer(staleIndex)
         }
+        renderableManager.setAxisAlignedBoundingBox(renderableInstance, computeAabb(positions))
     }
 
     override fun destroy() {
         // Once only (#4259): a second call would free handles, material instances and an
         // entity id that may already belong to another node.
         if (isDestroyed) return
+        meshUploads.discardPending()
         // Destroy the renderable BEFORE the buffers so Filament's bookkeeping does not yelp about
         // a renderable still referencing a freed VertexBuffer (DepthMeshNode #1123 pattern).
         super.destroy()
