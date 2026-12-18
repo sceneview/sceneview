@@ -77,15 +77,37 @@ final class SceneViewDemoUITests: XCTestCase {
         return String(mapped)
     }
 
+    @MainActor
+    private func selectTab(_ title: String, in tabBar: XCUIElement) -> Bool {
+        let button = tabBar.buttons[title]
+        // Tap even the default Showcase tab. A launch overlay may consume
+        // the first tap, so check readiness again before retrying.
+        for _ in 0..<2 {
+            guard button.waitForExistence(timeout: 30) else {
+                XCTFail("the \(title) tab is missing")
+                return false
+            }
+            guard waitUntilHittable(button, timeout: 30) else {
+                XCTFail("the \(title) tab never became hittable")
+                return false
+            }
+            button.tap()
+            if wait(for: button, "selected == true", timeout: 30) { return true }
+        }
+        XCTFail("the \(title) tab did not become selected after two taps")
+        return false
+    }
+
     /// Launch, then walk the tab bar. Anchored on the tab bar (not any demo
     /// id), so it always produces launch + one PNG per tab (≥4 total on iOS).
+    @MainActor
     func testLaunchAndTabScreenshots() {
         let app = Self.makeApp()
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30),
                       "app never reached the foreground")
         let tabBar = app.tabBars.firstMatch
-        guard tabBar.waitForExistence(timeout: 15) else {
+        guard tabBar.waitForExistence(timeout: 30) else {
             XCTFail("no tab bar found after launch")
             return
         }
@@ -93,16 +115,9 @@ final class SceneViewDemoUITests: XCTestCase {
         // time out while the tab's main thread is busy (#5510).
         attach(XCUIScreen.main.screenshot(), "01-launch")
         // Avoid repeatedly enumerating the accessibility tree by index while
-        // the 3D stage starts up. Showcase is already selected on launch.
+        // the 3D stage starts up.
         for (i, title) in Self.tabTitles.enumerated() {
-            let button = tabBar.buttons[title]
-            guard button.waitForExistence(timeout: 15) else {
-                XCTFail("the \(title) tab is missing")
-                return
-            }
-            if title != "Showcase" { button.tap() }
-            XCTAssertTrue(wait(for: button, "selected == true", timeout: 10),
-                          "the \(title) tab did not become selected")
+            guard selectTab(title, in: tabBar) else { continue }
             if title == "About" {
                 // The in-app tips must stay reachable under About's identity block.
                 XCTAssertTrue(app.descendants(matching: .any)["about-support"].waitForExistence(timeout: 10),
