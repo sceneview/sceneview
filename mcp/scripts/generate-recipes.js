@@ -136,7 +136,7 @@ export function extractAndroidBlocks(markdown) {
   // The snippet-check module provides Material 3; an app may not have it.
   if (kotlinCode && /\bimport\s+androidx\.compose\.material3\./.test(kotlinCode)) {
     requirements.push(
-      "Jetpack Compose Material 3 (`androidx.compose.material3:material3`); SceneView does not bring it.",
+      "Jetpack Compose Material 3 (`androidx.compose.material3:material3`); SceneView does not bring it."
     );
   }
 
