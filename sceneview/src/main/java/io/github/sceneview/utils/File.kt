@@ -6,13 +6,14 @@ import android.content.res.AssetManager
 import android.content.res.Resources
 import android.net.Uri
 import androidx.annotation.RawRes
-import com.github.kittinunf.fuel.core.FuelManager
-import com.github.kittinunf.fuel.coroutines.awaitByteArray
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -20,11 +21,47 @@ import java.nio.FloatBuffer
 object FileLoader {
 
     private const val ASSET_FILE_PATH_ROOT = "android_asset"
+    // A server can advertise an arbitrary Content-Length before sending a single byte.
+    private const val MAX_HTTP_PREALLOCATION = 16 * 1024 * 1024
 
-    /**
-     * Pass your own [FuelManager] and change it properties for specific http/https configuration.
-     */
-    var fuelManager: FuelManager = FuelManager()
+    fun interface HttpFetcher {
+        /** Return the response bytes or throw on failure. Report progress from 0 to 1 when known. */
+        suspend fun fetch(url: String, onProgress: ((Float) -> Unit)?): ByteArray
+    }
+
+    /** Called on [Dispatchers.IO] for HTTP(S) cache misses. Save the original to restore it later. */
+    @Volatile
+    var httpFetcher: HttpFetcher = HttpFetcher { url, onProgress ->
+        withContext(Dispatchers.IO) {
+            val connection = URL(url).openConnection() as HttpURLConnection
+            try {
+                connection.instanceFollowRedirects = true
+                connection.connectTimeout = 15_000
+                connection.readTimeout = 30_000
+                val status = connection.responseCode
+                if (status !in 200..299) {
+                    throw IOException("HTTP $status downloading from ${connection.url.host}")
+                }
+                ensureActive()
+                val length = connection.contentLengthLong
+                if (length > MAX_ARRAY_SIZE) throw IOException("HTTP response too large: $length bytes")
+                connection.inputStream.use { stream ->
+                    val bytes = stream.readFully(
+                        sizeHint = length.toInt(),
+                        maxInitialCapacity = MAX_HTTP_PREALLOCATION,
+                        onProgress = onProgress,
+                        checkCancelled = { ensureActive() }
+                    )
+                    if (length >= 0 && bytes.size.toLong() != length) {
+                        throw IOException("Expected $length bytes but received ${bytes.size}")
+                    }
+                    bytes
+                }
+            } finally {
+                connection.disconnect()
+            }
+        }
+    }
 
     /**
      * Load a file content buffer from different sources.
@@ -52,13 +89,7 @@ object FileLoader {
         return withContext(Dispatchers.IO) {
             when (uri.scheme) {
                 "http", "https" -> FileCache.getOrPut(context.fileCacheDir, fileLocation) {
-                    fuelManager.get(fileLocation)
-                        .apply {
-                            if (onProgress != null) {
-                                responseProgress { read, total -> if (total > 0) onProgress(minOf(1f, read.toFloat() / total)) }
-                            }
-                        }
-                        .awaitByteArray()
+                    httpFetcher.fetch(fileLocation, onProgress).also { ensureActive() }
                 }
 
                 // Checked between chunks: a load abandoned mid-read (its screen rotated away)
@@ -77,7 +108,6 @@ object FileLoader {
      * - A relative asset file location *models/mymodel.glb*
      * - An android resource from the res folder *context.getResourceUri(R.raw.mymodel)*
      * - A file path, bare or as a URI: *myModelFile.absolutePath* or *Uri.fromFile(myModelFile).toString()*
-     * - An http or https url *https://mydomain.com/mymodel.glb*
      */
     fun readFileBuffer(context: Context, fileLocation: String): ByteBuffer? =
         readFileBuffer(context, fileLocation, onProgress = null)
@@ -175,28 +205,32 @@ private const val READ_CHUNK = 64 * 1024
  * held 100 MB of Java heap. A wrong hint still reads everything, at the cost of one copy.
  *
  * [onProgress] gets the fraction read so far, after each chunk, when [sizeHint] is known (> 0).
+ * [maxInitialCapacity] limits the initial allocation for untrusted hints without changing progress.
  * [checkCancelled] runs after each chunk and stops the read by throwing.
  * Does not close the stream.
  */
 internal fun InputStream.readFully(
     sizeHint: Int = available(),
     onProgress: ((Float) -> Unit)? = null,
+    maxInitialCapacity: Int = MAX_ARRAY_SIZE,
     checkCancelled: (() -> Unit)? = null,
 ): ByteArray {
     val expected = sizeHint.coerceAtLeast(0)
-    var buffer = ByteArray(if (expected > 0) expected else DEFAULT_BUFFER_SIZE)
+    var buffer = ByteArray(if (expected > 0) minOf(expected, maxInitialCapacity) else DEFAULT_BUFFER_SIZE)
     var size = 0
     while (true) {
         if (size == buffer.size) {
-            // Full: either the hint was exact (the next read says -1) or the stream is longer.
+            // Probe for EOF before growing a full buffer.
             val next = read()
             if (next < 0) break
-            buffer = buffer.copyOf(grownCapacity(buffer.size))
+            val capacity = grownCapacity(size)
+            buffer = buffer.copyOf(if (expected > size) minOf(expected, capacity) else capacity)
             buffer[size++] = next.toByte()
+        } else {
+            val n = read(buffer, size, minOf(buffer.size - size, READ_CHUNK))
+            if (n < 0) break
+            size += n
         }
-        val n = read(buffer, size, minOf(buffer.size - size, READ_CHUNK))
-        if (n < 0) break
-        size += n
         if (onProgress != null && expected > 0) onProgress(minOf(1f, size.toFloat() / expected))
         checkCancelled?.invoke()
     }

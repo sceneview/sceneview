@@ -6,19 +6,16 @@ from pathlib import Path
 
 version = sys.argv[1]
 repository = Path.home() / ".m2/repository/io/github/sceneview"
-result = "com.github.kittinunf.result:result"
 pins = {
     "org.jetbrains.kotlin:kotlin-stdlib": "2.2.20",
     "androidx.compose:compose-bom": "2026.06.01",
     "dev.romainguy:kotlin-math": "1.6.0",
     "androidx.core:core-ktx": "1.18.0",
-    result: "3.0.1",
 }
-fuel = {"com.github.kittinunf.fuel:fuel", "com.github.kittinunf.fuel:fuel-coroutines"}
 desktop = {"io.github.erkko68.filament:filament-compose-jvm"}
 common = {"org.jetbrains.kotlin:kotlin-stdlib", "androidx.compose:compose-bom"}
 required = {
-    "sceneview": common | fuel | {"dev.romainguy:kotlin-math", result},
+    "sceneview": common | {"dev.romainguy:kotlin-math"},
     "arsceneview": common | {"androidx.core:core-ktx"},
     "sceneview-compose": set(),
     "sceneview-compose-desktop": desktop,
@@ -40,13 +37,11 @@ for module, coordinates in required.items():
     found = set()
     for dep in dependencies:
         coordinate = coordinate_of(dep)
-        if coordinate in fuel | {result} or coordinate.startswith("io.github.erkko68.filament:"):
+        if coordinate.startswith(("com.github.kittinunf.", "com.github.kittinunf:")):
+            sys.exit(f"::error::Unexpected {coordinate} in {module} (#5815)")
+        if coordinate.startswith("io.github.erkko68.filament:"):
             if coordinate not in coordinates or dep.findtext("scope", namespaces=ns) != "runtime":
                 sys.exit(f"::error::Unexpected {coordinate} in {module} or incorrect runtime scope")
-        if coordinate in fuel:
-            exclusions = {coordinate_of(e) for e in dep.findall("exclusions/exclusion", ns)}
-            if result not in exclusions:
-                sys.exit(f"::error::{module} admits Result 3.1.0 via {coordinate}")
         found.add(coordinate)
         # Compose desktop uses its own Kotlin and math versions.
         if module.startswith("sceneview-compose") or coordinate not in pins:

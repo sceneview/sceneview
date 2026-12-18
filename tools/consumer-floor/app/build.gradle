@@ -56,15 +56,19 @@ dependencies.add(desktopRuntime.name, "io.github.sceneview:sceneview-compose:$sv
 
 tasks.register("checkDependencyMetadata") {
     doLast {
-        def androidModules = configurations.debugRuntimeClasspath.incoming.resolutionResult.allComponents*.moduleVersion
-        def result = androidModules.find { it?.group == "com.github.kittinunf.result" && it.name == "result" }
-        assert result?.version == "3.0.1"
-        assert !androidModules.any { it?.group == "io.github.erkko68.filament" }
-
+        def androidGraph = configurations.debugRuntimeClasspath.incoming.resolutionResult
         def graph = desktopRuntime.incoming.resolutionResult
-        graph.allDependencies.each {
-            if (it instanceof UnresolvedDependencyResult) throw it.failure
+        [androidGraph, graph].each { runtime ->
+            runtime.allDependencies.each {
+                if (it instanceof UnresolvedDependencyResult) throw it.failure
+            }
+            def unexpected = runtime.allComponents*.moduleVersion.findAll {
+                it?.group == "com.github.kittinunf" || it?.group?.startsWith("com.github.kittinunf.")
+            }
+            assert unexpected.empty : "Unexpected dependencies (#5815): $unexpected"
         }
+        assert !androidGraph.allComponents.any { it.moduleVersion?.group == "io.github.erkko68.filament" }
+
         def filament = graph.allComponents.findAll { it.moduleVersion?.group == "io.github.erkko68.filament" }
         def loader = filament.find { it.moduleVersion.name == "filament-jni-desktop" }
         assert loader != null && loader.variants.size() == 1

@@ -189,7 +189,7 @@ jobs:
             :sceneview:publishToMavenLocal :arsceneview:publishToMavenLocal \
             -PVERSION_NAME="$base-branch" -PsigningInMemoryKeyPassword= --no-configuration-cache --stacktrace
 
-      - name: Check versions, scopes and exclusions in the published POMs
+      - name: Check versions, scopes and dependencies in the published POMs
         run: python3 tools/consumer-floor/check-poms.py "$BASE_VERSION-branch"
 
       - uses: gradle/actions/setup-gradle@v6
