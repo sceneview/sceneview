@@ -17,9 +17,9 @@ name: CI
 #   - changes-verdict  reds the run when `changes` did not conclude, so
 #                    `skipped` legs cannot read as green (#3148); required check
 #   - changelog-lint changelog.d/ fragment format   (gated on `changelog`)
-#   - build          libraries + sample APKs        (gated on `android`)
+#   - build          libraries + sample APKs        (`push-build` on main pushes, otherwise `android`)
 #   - lint           Android lint                   (gated on `android`)
-#   - unit-test      JVM unit tests (PR-blocking gate) (gated on `android`)
+#   - unit-test      JVM unit tests (Android, What's new assets, main releases)
 #   - web-desktop    Kotlin/JS + Compose Desktop     (gated on `web`)
 #   - flutter-demo   plugin analyze+test, demo APK  (gated on `flutter`)
 #   - compile-kmp    iOS Kotlin/Native targets       (gated on `kmp`)
@@ -30,18 +30,9 @@ name: CI
 
 on:
   push:
+    # Even a docs-only release must reach unit-test to check the head message.
+    # Keep the cache writer's path exclusions in push-build below.
     branches: [main]
-    # NOTE: intentionally a NARROW ignore list — only paths that no job here
-    # exercises. The per-job `changes` filter (not a workflow-level ignore)
-    # decides whether each job runs for everything else.
-    paths-ignore:
-      - 'website-static/**'
-      - 'docs/**'
-      - 'marketing/**'
-      - 'branding/**'
-      - '*.md'
-      - 'llms*.txt'
-      - 'LICENSE'
   pull_request:
     branches: [main]
     # No paths-ignore on PRs: the jobs below are the required checks on `main`,
@@ -117,10 +108,8 @@ jobs:
   # ── Path-filter gate ─────────────────────────────────────────────────────
   # Single path-detection job for the whole PR. Computes which areas of the
   # repo a PR touched so the build jobs below can each skip when nothing in
-  # their scope changed. The workflow-level `paths-ignore` above already
-  # drops pure docs/website PRs; this finer per-job gate stops, for example,
-  # a Flutter-only change from rebuilding the Android libraries or a web-only
-  # change from rebuilding the Flutter demo. See #1295 / #1370.
+  # their scope changed. For example, a Flutter-only PR can skip rebuilding
+  # the Android libraries. See #1295 / #1370.
   #
   # A job that gets `if:`-skipped reports the "skipped" conclusion, which
   # GitHub treats as success for branch-protection required checks — the
@@ -139,6 +128,8 @@ jobs:
     timeout-minutes: 10
     outputs:
       android: ${{ steps.filter.outputs.android }}
+      push-build: ${{ steps.filter.outputs.push-build }}
+      demo-changelog: ${{ steps.filter.outputs.demo-changelog }}
       library: ${{ steps.filter.outputs.library }}
       web: ${{ steps.filter.outputs.web }}
       flutter: ${{ steps.filter.outputs.flutter }}
@@ -228,6 +219,7 @@ jobs:
           # pushes cannot collapse into one diff. The all-zero `before` sha
           # used when GitHub cannot name a parent falls back to `main`.
           base: ${{ inputs.base-sha || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'main' }}
+          predicate-quantifier: some-with-excludes
           filters: |
             shared: &shared
               - '.github/workflows/ci.yml'
@@ -244,6 +236,18 @@ jobs:
             # broke every Play deploy from `main` at `buildReleasePreBundle`.
             build-system:
               - *shared
+            # Keep warming the Gradle cache on main for any non-doc change,
+            # including mixed pushes where only one file needs the build.
+            push-build:
+              - '**'
+              - '!website-static/**'
+              - '!docs/**'
+              - '!marketing/**'
+              - '!branding/**'
+              - '!*.md'
+              - '!llms*.txt'
+              - '!LICENSE'
+              - '!changelog.d/**'
             library:
               - *shared
               - 'sceneview/**'
@@ -356,6 +360,11 @@ jobs:
             # filter exists to be.
             changelog:
               - 'changelog.d/**'
+            # BundleChangelogAsset in samples/android-demo/build.gradle combines
+            # both inputs into the What's new asset read by WhatsNewAssetIntegrityTest.
+            demo-changelog:
+              - 'CHANGELOG.md'
+              - 'changelog.d/**'
             # The programs that submit to Apple and their offline tests. Not
             # under `shared` either: nothing in the Gradle build reaches them.
             # This workflow file is listed so a change to the job re-runs it.
@@ -388,6 +397,7 @@ jobs:
               - '.github/actions/setup-gradle/**'
               - 'settings.gradle'
               - '.github/scripts/test_gradle_dependency_policy.py'
+              - '.github/scripts/test_ci_workflow.py'
               - '.github/scripts/pages-build-ensure.sh'
               - '.github/scripts/retry-on-429.sh'
               - '.github/scripts/test-pages-build-ensure.sh'
@@ -437,6 +447,8 @@ jobs:
         env:
           VERDICTS: |
             android=${{ steps.filter.outputs.android }}
+            push-build=${{ steps.filter.outputs.push-build }}
+            demo-changelog=${{ steps.filter.outputs.demo-changelog }}
             library=${{ steps.filter.outputs.library }}
             web=${{ steps.filter.outputs.web }}
             flutter=${{ steps.filter.outputs.flutter }}
@@ -665,6 +677,9 @@ jobs:
       - name: Check repository routing and CI network settings without Gradle
         run: python3 .github/scripts/test_gradle_dependency_policy.py
 
+      - name: Check CI path filters and unit test triggers
+        run: python3 .github/scripts/test_ci_workflow.py
+
   # ── Agent-rule Maven versions ──────────────────────────────────────────
   agent-rules-versions:
     name: Agent rules Maven version tests
@@ -816,7 +831,10 @@ jobs:
   build:
     name: Build libraries & samples
     needs: changes
-    if: github.event_name == 'push' || inputs.force-all || needs.changes.outputs.android == 'true'
+    if: >-
+      inputs.force-all ||
+      (github.event_name == 'push' && needs.changes.outputs.push-build == 'true') ||
+      (github.event_name != 'push' && needs.changes.outputs.android == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 40
     outputs:
@@ -1030,7 +1048,11 @@ jobs:
   unit-test:
     name: Unit tests
     needs: changes
-    if: inputs.force-all || needs.changes.outputs.android == 'true'
+    if: >-
+      inputs.force-all || needs.changes.outputs.android == 'true' ||
+      needs.changes.outputs.demo-changelog == 'true' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+       startsWith(github.event.head_commit.message, 'release: '))
     runs-on: ubuntu-latest
     # 30 min: the plain `testDebugUnitTest` suite (no JaCoCo instrumentation
     # / report pass) completes well under 20 min even on a slow runner. The
