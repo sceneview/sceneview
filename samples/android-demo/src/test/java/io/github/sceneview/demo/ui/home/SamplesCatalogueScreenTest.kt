@@ -457,10 +457,14 @@ class SamplesCatalogueScreenTest {
                     }
                 }
                 count.assertTextEquals(when {
-                    text.isEmpty() -> catalogueCount
+                    text.isEmpty() -> resources.getQuantityString(R.plurals.samples_demo_count, expected.size, expected.size)
                     expected.isEmpty() -> resources.getString(R.string.samples_no_results)
                     else -> resources.getQuantityString(R.plurals.samples_result_count, expected.size, expected.size)
                 })
+                if (text.isEmpty()) {
+                    val hint = resources.getQuantityString(R.plurals.samples_search_placeholder, expected.size, expected.size)
+                    rule.onNodeWithText(hint, useUnmergedTree = true).assertIsDisplayed()
+                }
                 allChip.assertTextEquals(allLabel)
                 expected.forEach { demo ->
                     grid.performScrollToNode(hasTestTag(HomeTestTags.row(demo.id)))
