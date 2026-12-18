@@ -210,6 +210,16 @@ internal object GltfLimits {
             return byName.takeIf { declared }
         }
 
+        /** Collect joint tips while computing the rest pose, without decoding mesh buffers twice. */
+        fun framingData(resource: (String) -> Buffer? = { null }): Pair<FloatArray?, GltfAnimationData?> {
+            val animations = json?.optJSONArray("animations")?.length() ?: 0
+            val nodes = json?.optJSONArray("nodes")?.length() ?: 0
+            if (!GltfAnimationData.withinLimits(nodes, animations)) return restPoseBounds(resource) to null
+            val tips = mutableMapOf<Int, GltfRestPose.JointTip>()
+            val bounds = restPoseBounds(resource, tips)
+            return bounds to readAnimationData(resource, if (bounds != null) tips else emptyMap())
+        }
+
         /**
          * The rest-pose bounds of its skinned meshes, skinning included, as
          * `[minX, minY, minZ, maxX, maxY, maxZ]` (see [GltfRestPose]); `null` when it has none, or
@@ -218,12 +228,15 @@ internal object GltfLimits {
          * @param resource the external resource a relative URI names, as in [violations].
          */
         @Suppress("TooGenericExceptionCaught", "SwallowedException")
-        fun restPoseBounds(resource: (uri: String) -> Buffer? = { null }): FloatArray? {
+        fun restPoseBounds(
+            resource: (uri: String) -> Buffer? = { null },
+            tips: MutableMap<Int, GltfRestPose.JointTip>? = null,
+        ): FloatArray? {
             val json = json ?: return null
             if (json.optJSONArray("skins")?.length()?.takeIf { it > 0 } == null) return null
             return try {
                 val gltf = Gltf(json, glb, bin, resource)
-                GltfRestPose.bounds(json, gltf::accessorFloats)
+                GltfRestPose.bounds(json, gltf::accessorFloats, tips)
             } catch (_: RuntimeException) {
                 null
             } catch (_: OutOfMemoryError) {
@@ -231,11 +244,16 @@ internal object GltfLimits {
             }
         }
 
-        /** Copies only animation inputs; never retains the source buffers or samples a pose. */
-        fun animationData(resource: (uri: String) -> Buffer? = { null }): GltfAnimationData? {
+        /** The animation part of [framingData], including joint tips when available. */
+        fun animationData(resource: (String) -> Buffer? = { null }) = framingData(resource).second
+
+        private fun readAnimationData(
+            resource: (uri: String) -> Buffer?,
+            tips: Map<Int, GltfRestPose.JointTip>,
+        ): GltfAnimationData? {
             val json = json ?: return null
             return try {
-                GltfAnimationData.read(json, Gltf(json, glb, bin, resource)::accessorFloats)
+                GltfAnimationData.read(json, Gltf(json, glb, bin, resource)::accessorFloats, tips)
             } catch (_: JSONException) {
                 null
             } catch (_: RuntimeException) {
