@@ -744,7 +744,7 @@ internal fun AboutTabContent(
             AboutActionRow(
                 icon = Icons.Outlined.MenuBook,
                 title = stringResource(R.string.about_card_docs_title),
-                onClick = { openLink("https://sceneview.dev") },
+                onClick = { openLink("https://sceneview.dev/docs/") },
             )
             AboutRowDivider()
             AboutActionRow(
