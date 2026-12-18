@@ -38,7 +38,7 @@ Shared display sites (relative to `src/main/java/io/github/sceneview/demo/`):
 - **X**: Explore’s “Try a sample” carousel, `ui/explore/ExploreTabScreen.kt:601` → `ui/home/DemoMediaCard.kt:120`. Its six ids come from `ui/RootScreen.kt:523`: Model Viewer, Geometry, Lighting, Place a model, Product page and Animation. It inherits the canonical images without another override.
 - **P**: `DemoPreviews.kt`; P line numbers below identify the old image mapping (light/dark pairs). L/A/N chose light or dark according to theme; H chose dark.
 - **Push**: `telemetry/DemoPushNotifier.kt:60-65`: notification glyph `ic_notification`, text only, **no demo picture** for any row. This remains unchanged.
-- **Home-only stage**: `ui/home/HomeHeroScene.kt` now reads `DemoSubjects.modelViewer` (Gothic Statue, #5758). Its `home_scene_poster_*` images await recapture; see the handoff below.
+- **Home-only stage**: `ui/home/HomeHeroScene.kt` now reads `DemoSubjects.modelViewer` (Gothic Statue, #5758). Its `home_scene_poster_*` images were recaptured on 18/12 (Pixel 4a, Gothic Statue).
 - **Other**: Panels' framed Geometry image, `demos/TwoDInThreeDDemo.kt:424`, directly used `preview_geometry_light`. It now reads the same canonical table.
 
 N is conditional on headline matching; an image being listed does not mean every release contains that demo. A dash in H means the demo is not in the carousel. AR routing is determined by `DemoEntry.isArDemo`, including AR diagnostics outside the AR sections.
@@ -99,7 +99,7 @@ The card ids above use hyphens; their `preview_*` drawable names use underscores
 
 | Images | Subject and capture handoff |
 |---|---|
-| `home_scene_poster_*` (all themes and viewport variants) | recapture 17/12, sujet Gothic Statue (`DemoSubjects.modelViewer`, #5758) |
+| `home_scene_poster_*` (light and dark, 1080×1740) | **captured — 2026-12-18, Pixel 4a**, Gothic Statue (`DemoSubjects.modelViewer`, #5758), CI APK of main `7673088dce` with `qa_clean_home_frame` |
 
 ## Image provenance and decisions
 
