@@ -1,6 +1,6 @@
 <!--
   GENERATED FILE — DO NOT EDIT.
-  Source of truth: /llms.txt  (SceneView 4.81.0)
+  Source of truth: /llms.txt  (SceneView 4.81.1)
   Regenerate:      node tools/generate-gpt-knowledge.js
   Drift is caught in CI (ci.yml -> repo-hygiene). Edit llms.txt instead.
   See issue #2724.
@@ -9,7 +9,7 @@
 # SceneView — API Reference
 
 > Composables, node types, resource loading, camera, math, and per-platform APIs.
-> Auto-generated from `llms.txt` (SceneView 4.81.0). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
+> Auto-generated from `llms.txt` (SceneView 4.81.1). This is a slice of the machine-readable API reference — the same content an AI reads to generate SceneView code.
 
 ## Docs
 
@@ -78,7 +78,7 @@ The home page carries live 3D, but every word on it is static HTML: an agent rea
 
 ## Start here — complete Android screens
 
-These examples compile as they are against `io.github.sceneview:arsceneview:4.81.0` (CI builds every
+These examples compile as they are against `io.github.sceneview:arsceneview:4.81.1` (CI builds every
 Kotlin block of this file). Put the `.glb` under `src/main/assets/models/`.
 
 **A 3D model the user turns with a finger.** The default camera orbits on one-finger drag, zooms on
@@ -4564,7 +4564,9 @@ as in **Start here** above.
 
 **While a location switch loads:** the returned value is `null` only for the *first* load of a given key. When `assetFileLocation`/`fileLocation` changes, `produceState` retains the last value, so the previous `ModelInstance` is returned until the new one is ready — a caller that shows a loading state on `null` sees no loading gap during a switch. To observe `null` during the switch, wrap the call in `key(location) { rememberModelInstance(...) }` (the Animation & Physics sample does this) ([#3900](https://github.com/sceneview/sceneview/issues/3900)).
 
-The `fileLocation` overload auto-detects URLs (http/https) and routes through Fuel HTTP client for download. Use it for remote model loading:
+On Android, the `fileLocation` overload downloads HTTP(S) URLs with `HttpURLConnection` on `Dispatchers.IO`. For a custom client, set `io.github.sceneview.utils.FileLoader.httpFetcher` to a `FileLoader.HttpFetcher { url, onProgress -> … }` that returns a `ByteArray` or throws on failure. It runs only on cache misses. Report progress with `onProgress?.invoke(fraction)` when the size is known.
+
+Load a remote model with the default client like this:
 ```kotlin
 val model = rememberModelInstance(modelLoader, "https://example.com/model.glb")
 ```
@@ -6019,7 +6021,7 @@ cube.updateCollisionShape()              // opt back in: re-derive, and resume t
 ## Compose Multiplatform (sceneview-compose)
 
 One composable from `commonMain`, several renderers underneath. Artifact:
-`io.github.sceneview:sceneview-compose:4.81.0` — on Maven Central since 4.27.0, released
+`io.github.sceneview:sceneview-compose:4.81.1` — on Maven Central since 4.27.0, released
 in lock-step with `sceneview`. 4.26.0 and earlier do NOT contain this module — never
 emit a version below 4.27.0 for it.
 
@@ -6226,7 +6228,7 @@ Full rationale: `docs/docs/compose-multiplatform.md`.
 
 ## SceneView Web (Kotlin/JS + Filament.js)
 
-Package: `sceneview-web` v4.81.0 — npm `sceneview-web`
+Package: `sceneview-web` v4.81.1 — npm `sceneview-web`
 Renderer: **Filament.js (WebGL2/WASM)** — same Filament engine as SceneView Android, compiled to WebAssembly.
 Requires: Chrome 79+, Edge 79+, Firefox 78+ (WebGL2). Safari 15+ (WebGL2).
 

@@ -9,8 +9,8 @@ Use SceneView 4.x for 3D rendering (Filament) and AR (ARCore) in Jetpack Compose
 ```kotlin
 // build.gradle.kts (compileSdk 37, minSdk 24+, AGP 9.4.1, Kotlin 2.3+)
 // Target JVM 21 for Filament's inline math. From 4.80.0, JVM 11 also works without it.
-implementation("io.github.sceneview:sceneview:4.81.0")    // 3D
-implementation("io.github.sceneview:arsceneview:4.81.0")  // AR (includes 3D)
+implementation("io.github.sceneview:sceneview:4.81.1")    // 3D
+implementation("io.github.sceneview:arsceneview:4.81.1")  // AR (includes 3D)
 ```
 
 ### Critical 4.x rules

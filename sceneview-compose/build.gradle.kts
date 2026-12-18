@@ -102,9 +102,10 @@ kotlin {
         getByName("desktopMain") {
             dependsOn(androidAndDesktopMain)
             dependencies {
-                // Renderer only — never `api`. Same guardrail as androidMain.
+                // filament-compose already exports gltfio. Keep a single renderer dependency
+                // off consumer compile classpaths and let the consuming JVM select its JNI
+                // runtime. Pinning the publisher's OS/CPU would break other hosts (#5815).
                 implementation(libs.filament.kmp.compose)
-                implementation(libs.filament.kmp.gltfio)
             }
         }
 

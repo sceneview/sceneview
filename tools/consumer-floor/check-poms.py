@@ -1,4 +1,4 @@
-"""Check the versions declared by the two Android publications before Gradle resolves conflicts."""
+"""Check published dependencies before Gradle resolves conflicts or selects variants."""
 
 import sys
 import xml.etree.ElementTree as ET
@@ -12,28 +12,43 @@ pins = {
     "dev.romainguy:kotlin-math": "1.6.0",
     "androidx.core:core-ktx": "1.18.0",
 }
+desktop = {"io.github.erkko68.filament:filament-compose-jvm"}
 common = {"org.jetbrains.kotlin:kotlin-stdlib", "androidx.compose:compose-bom"}
 required = {
     "sceneview": common | {"dev.romainguy:kotlin-math"},
     "arsceneview": common | {"androidx.core:core-ktx"},
+    "sceneview-compose": set(),
+    "sceneview-compose-desktop": desktop,
 }
+
+ns = {"": "http://maven.apache.org/POM/4.0.0"}
+
+
+def coordinate_of(element):
+    return f"{element.findtext('groupId', namespaces=ns)}:{element.findtext('artifactId', namespaces=ns)}"
+
 
 for module, coordinates in required.items():
     pom = repository / module / version / f"{module}-{version}.pom"
     root = ET.parse(pom).getroot()
     # Gradle publishes platform imports under dependencyManagement.
-    ns = {"": "http://maven.apache.org/POM/4.0.0"}
     dependencies = root.findall("dependencies/dependency", ns)
     dependencies += root.findall("dependencyManagement/dependencies/dependency", ns)
     found = set()
     for dep in dependencies:
-        coordinate = f"{dep.findtext('groupId', namespaces=ns)}:{dep.findtext('artifactId', namespaces=ns)}"
-        if coordinate not in pins:
+        coordinate = coordinate_of(dep)
+        if coordinate.startswith(("com.github.kittinunf.", "com.github.kittinunf:")):
+            sys.exit(f"::error::Unexpected {coordinate} in {module} (#5815)")
+        if coordinate.startswith("io.github.erkko68.filament:"):
+            if coordinate not in coordinates or dep.findtext("scope", namespaces=ns) != "runtime":
+                sys.exit(f"::error::Unexpected {coordinate} in {module} or incorrect runtime scope")
+        found.add(coordinate)
+        # Compose desktop uses its own Kotlin and math versions.
+        if module.startswith("sceneview-compose") or coordinate not in pins:
             continue
         actual = dep.findtext("version", namespaces=ns)
         if actual != pins[coordinate]:
             sys.exit(f"::error::{module} declares {coordinate}:{actual}, expected {pins[coordinate]}")
-        found.add(coordinate)
         print(f"{module} declares {coordinate}:{actual}")
     missing = coordinates - found
     if missing:

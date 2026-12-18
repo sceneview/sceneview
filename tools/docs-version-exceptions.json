@@ -1366,55 +1366,6 @@
   },
   {
     "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 430,
-    "version": "2.3.1",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "4.x uses Fuel 2.3.1, like 2.3.0. If you moved to `FileLoader.httpLoader` for 2.3.1 to 2.3.4"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 430,
-    "version": "2.3.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "4.x uses Fuel 2.3.1, like 2.3.0. If you moved to `FileLoader.httpLoader` for 2.3.1 to 2.3.4"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 430,
-    "version": "2.3.1",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "4.x uses Fuel 2.3.1, like 2.3.0. If you moved to `FileLoader.httpLoader` for 2.3.1 to 2.3.4"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 430,
-    "version": "2.3.4",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "4.x uses Fuel 2.3.1, like 2.3.0. If you moved to `FileLoader.httpLoader` for 2.3.1 to 2.3.4"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 432,
-    "version": "2.3.0",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "`FileLoader.loadFileBuffer` throws again, as in 2.3.0: put back the `try`/`catch` if you replaced"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 436,
-    "version": "2.3.1",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "// Before (2.3.1 to 2.3.4)"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
-    "line": 436,
-    "version": "2.3.4",
-    "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "// Before (2.3.1 to 2.3.4)"
-  },
-  {
-    "file": "docs/docs/upgrading-from-2-3.md",
     "line": 454,
     "version": "4.40.0",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
@@ -1551,7 +1502,7 @@
     "line": 475,
     "version": "2.3.4",
     "reason": "Historical migration boundary, API introduction or dependency comparison.",
-    "context": "| 2.3.4 | `FileLoader.httpLoader` \u2192 `FileLoader.fuelManager`; failed URL loads throw again | 2.6 |"
+    "context": "| 2.3.4 | Use `FileLoader.httpFetcher` for custom HTTP clients. Failed URL loads throw again. | 2.6 |"
   },
   {
     "file": "docs/docs/visionos-spatial.md",

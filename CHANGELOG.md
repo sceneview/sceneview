@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+## v4.81.1 — not published (tagged 2026-12-18, cancelled before Maven Central; everything below ships in 4.82.0)
+
+### Changed
+
+- **`sceneview-mcp` 4.8.0 released to npm**: AR answers use one standard placement, `AutoPlacementScene` (automatic placement at authored size, Instant Placement on an estimated floor, `recenter()`), and the validator flags the old tap-to-place patterns. The embedded API reference is that of SceneView 4.81.0 (#5776).
+
+### Fixed
+
+- **Demo app: Home's dock, rail and navigation bar no longer turn dark before the 3D studio.** The chrome now switches on the first texture update after the studio submits the new palette, with a 250 ms fallback, and the rail keeps its card pictures while their other theme variant loads.
+- **Android placement and MCP guidance ([#5870](https://github.com/sceneview/sceneview/issues/5870)).** The tap-to-place reticle hides near a new anchor even while its model loads. The MCP Android AR guide distinguishes optional and required AR setup, and generated Kotlin explains when models keep their authored size.
+- **Release pipeline**: tagging a release now also redeploys sceneview.dev, so the site, `llms.txt` and the quickstart announce the new version as soon as it ships.
+- Demo app: Back from Samples or About now returns to Home on the first press even when its animation controls are open. Documentation in About opens the docs directly.
+- **Demo app: The Samples count and search hint now match the selected 3D or AR filter.** In the online gallery, deleting back to one letter clears the previous search results.
+- **Android camera auto-fit framed models wrongly since 4.10.0.** With `SceneView(autoFitContent = true)` or `CameraNode.fitToBounds`, the camera could sit far too close and crop the model, or frame it off-centre or too far back, depending on the lens focal length and on how the content was centred or rotated. The focal length was read in metres as if it were millimetres. Auto-fit now uses the right unit, measures each mesh in world space, and refits on resize only when the visible aspect ratio changes.
+- **Demo app: the top-left Back arrow during MP4 playback now returns to the recordings gallery first.** Tapping the top-left arrow while replaying an AR recording matches Android system Back: it closes the active replay and returns to the gallery, and a second tap leaves the demo.
+
+### Tests
+
+- **Android loading and teardown tests ([#5832](https://github.com/sceneview/sceneview/issues/5832)).** Model loading tests now track ownership across cancellation and flush queued texture uploads to limit emulator memory use. Light estimator readers now coordinate with teardown and verify that the destruction flag stays set.
+
 ## v4.81.0 — 2026-12-17
 
 ### Added

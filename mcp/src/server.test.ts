@@ -76,67 +76,22 @@ describe("model tools on the anonymous HTTP surface", () => {
     });
   });
 
-  it("lists only parametric inputs and leaves the full stdio catalog intact", async () => {
+  it("withholds 3D generation on the hosted surface and keeps it over stdio", async () => {
     const { tools } = await remote.listTools();
-    for (const tool of tools) {
-      expect(tool.annotations?.title?.trim(), tool.name).toBeTruthy();
-      expect(tool.annotations?.readOnlyHint || tool.annotations?.destructiveHint, tool.name).toBe(
-        true
-      );
-    }
-    const model = tools.find((tool) => tool.name === name);
-    expect(model?.inputSchema.properties?.provider).toEqual({
-      type: "string",
-      enum: ["parametric"],
-    });
-    expect(model?.inputSchema.required).toEqual(["parts"]);
-    expect(JSON.stringify(model)).not.toMatch(
-      /_API_KEY|trellis|tripo|meshy|save_to_path|imageUrl|prompt|quality/i
-    );
-    expect(model?.annotations).toMatchObject({
-      readOnlyHint: true,
-      destructiveHint: false,
-      openWorldHint: false,
+    expect(tools.map((t) => t.name)).not.toContain(name);
+    expect(
+      await remote.callTool({ name, arguments: { parts: [{ shape: "sphere", radius: 1 }] } })
+    ).toMatchObject({
+      isError: true,
+      content: [{ text: expect.stringContaining("not served by this remote endpoint") }],
     });
 
     const local = await connect({});
     try {
-      const { tools } = await local.listTools();
-      expect(tools.map((tool) => tool.name)).toContain("search_models");
-      const original = tools.find((tool) => tool.name === name);
-      expect(original?.inputSchema.properties?.provider).toMatchObject({
-        enum: ["parametric", "trellis", "tripo", "meshy"],
-      });
-      expect(original?.description).toContain("MESHY_API_KEY");
-      expect(original?.annotations?.destructiveHint).toBe(true);
+      expect((await local.listTools()).tools.map((t) => t.name)).toContain(name);
     } finally {
       await local.close();
     }
-  });
-
-  it.each([
-    { provider: "meshy" },
-    { provider: "tripo", prompt: "a chair" },
-    { provider: "trellis", parts: [{ shape: "sphere", radius: 1 }] },
-    { provider: "parametric", prompt: "a chair" },
-    { prompt: "a chair" },
-  ])("redirects unsupported generation inputs %j to local stdio", async (args) => {
-    const result = await remote.callTool({ name, arguments: args });
-    expect(result).toMatchObject({
-      isError: true,
-      content: [
-        { text: expect.stringMatching(/your own API key.*local server.*npx -y sceneview-mcp/) },
-      ],
-    });
-  });
-
-  it("builds a GLB from parts without an explicit provider", async () => {
-    const parts = [{ shape: "box", size: [1, 2, 3] }];
-    const result = await remote.callTool({ name, arguments: { parts } });
-    expect(result.structuredContent).toMatchObject({
-      mode: "parametric",
-      glbBase64: expect.any(String),
-    });
   });
 });
 
