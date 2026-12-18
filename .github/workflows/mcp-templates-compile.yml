@@ -7,16 +7,18 @@ on:
     paths:
       - 'mcp/packages/**'
       - 'tools/snippets-check/**'
-      - 'sceneview/src/main/**'
-      - 'arsceneview/src/main/**'
+      - 'samples/recipes/**'
+      - 'sceneview/**'
+      - 'arsceneview/**'
       - '.github/workflows/mcp-templates-compile.yml'
   push:
     branches: [main]
     paths:
       - 'mcp/packages/**'
       - 'tools/snippets-check/**'
-      - 'sceneview/src/main/**'
-      - 'arsceneview/src/main/**'
+      - 'samples/recipes/**'
+      - 'sceneview/**'
+      - 'arsceneview/**'
       - '.github/workflows/mcp-templates-compile.yml'
   workflow_dispatch:
 
@@ -46,7 +48,7 @@ jobs:
 
       - uses: ./.github/actions/setup-gradle
 
-      - name: Compile templates against the library API
+      - name: Compile templates and Android recipes against the library API
         run: |
           bash .github/scripts/retry-on-429.sh ./gradlew :snippets-check:compileDebugKotlin \
             -PmcpTemplatesDir="$RUNNER_TEMP/mcp-templates" --stacktrace

@@ -17,9 +17,11 @@
  *
  * WHAT IT DOES
  * ------------
- * Parses the ```kotlin fenced blocks of each source, classifies every block:
+ * For samples/recipes, compile the first Kotlin block under ## Android as a
+ * standalone file with its own imports. Later blocks illustrate variations.
+ * For other sources, classify every Kotlin block:
  *
- *   - `compile`  — emitted as its own .kt file. All blocks on a recipe page
+ *   - `compile`  — emitted as its own .kt file. All blocks on a docs recipe page
  *                  share one package so later steps can use earlier declarations.
  *                  Keep top-level names unique across the page. Declaring the
  *                  same class or function signature twice breaks compilation.
@@ -78,19 +80,23 @@ const repoRoot = resolve(toolsDir, "..");
 
 // ─── Sources ────────────────────────────────────────────────────────────────
 // slug → repo-relative path. The slug becomes part of the generated package.
-const recipesDir = "docs/docs/recipes";
+function recipeSources(dir, prefix, options) {
+  return readdirSync(join(repoRoot, dir), { recursive: !options.sampleRecipe })
+    .filter((name) => name.endsWith(".md"))
+    .sort()
+    .map((name) => ({
+      slug: prefix + name.slice(0, -3).replace(/[^a-zA-Z0-9]/g, "_"),
+      path: `${dir}/${name}`,
+      ...options,
+    }));
+}
+
 const SOURCES = [
   { slug: "llms", path: "llms.txt" },
   { slug: "readme", path: "README.md" },
   { slug: "quickstart", path: "docs/docs/quickstart.md" },
-  ...readdirSync(join(repoRoot, recipesDir), { recursive: true })
-    .filter((name) => name.endsWith(".md"))
-    .sort()
-    .map((name) => ({
-      slug: "recipe_" + name.slice(0, -3).replace(/[^a-zA-Z0-9]/g, "_"),
-      path: `${recipesDir}/${name}`,
-      sharedPackage: true,
-    })),
+  ...recipeSources("docs/docs/recipes", "recipe_", { sharedPackage: true }),
+  ...recipeSources("samples/recipes", "sample_", { sampleRecipe: true }),
   { slug: "cmp", path: "docs/docs/compose-multiplatform.md" },
   { slug: "androidxr", path: "docs/docs/android-xr.md" },
   { slug: "skill", path: "agents/sceneview/SKILL.md" },
@@ -253,7 +259,7 @@ const NON_ANDROID_SECTIONS = [
   { prefix: "## SceneViewSwift", platform: "swift" },
 ];
 
-/** @returns {{info:string, line:number, code:string, platform:string}[]} */
+/** @returns {{info:string, line:number, code:string, platform:string, section:string}[]} */
 function parseKotlinBlocks(text) {
   const lines = text.split("\n");
   const blocks = [];
@@ -261,6 +267,7 @@ function parseKotlinBlocks(text) {
   let info = "";
   let start = 0;
   let buf = [];
+  let section = "";
   let sectionPlatform = "android"; // platform of the enclosing ## section
   let platform = "android"; // effective platform (a ### sub-heading can override)
   let i = 0;
@@ -273,6 +280,7 @@ function parseKotlinBlocks(text) {
   for (; i < lines.length; i++) {
     const line = lines[i];
     if (!inBlock && line.startsWith("## ") && !line.startsWith("### ")) {
+      section = line;
       const hit = NON_ANDROID_SECTIONS.find((s) => line.startsWith(s.prefix));
       sectionPlatform = hit ? hit.platform : "android";
       platform = sectionPlatform;
@@ -292,7 +300,7 @@ function parseKotlinBlocks(text) {
       }
     } else if (line.startsWith("```")) {
       inBlock = false;
-      blocks.push({ info, line: start, code: buf.join("\n"), platform });
+      blocks.push({ info, line: start, code: buf.join("\n"), platform, section });
     } else {
       buf.push(line);
     }
@@ -478,7 +486,7 @@ function contextPrelude(bodyText) {
   return picked.map(([, decl]) => decl);
 }
 
-function emit(block, { slug, sharedPackage }, index) {
+function emit(block, { slug, sharedPackage, sampleRecipe = false }, index) {
   const suffix = String(index).padStart(3, "0");
   const pkg = sharedPackage ? `docsnippets.${slug}` : `docsnippets.${slug}.b${suffix}`;
   // Distinct filenames also keep Kotlin's generated JVM file classes unique.
@@ -489,7 +497,7 @@ function emit(block, { slug, sharedPackage }, index) {
   // fragment's first lines, before any code).
   const hoisted = [];
   const body = [];
-  let completeFile = false;
+  let completeFile = sampleRecipe;
   let inHeader = true;
   for (const l of codeLines) {
     if (inHeader && /^package\s+/.test(l.trim())) {
@@ -507,9 +515,10 @@ function emit(block, { slug, sharedPackage }, index) {
     }
   }
 
-  const stubbed = stubUninitializedProps(stubBodylessFuns(body));
+  // Recipes must compile as pasted, without signature stubs or a synthetic scope.
+  const stubbed = sampleRecipe ? body : stubUninitializedProps(stubBodylessFuns(body));
   const firstCode = stubbed.find((l) => l.trim() !== "" && !/^\/\//.test(l.trim()));
-  const topLevel = firstCode !== undefined && TOP_LEVEL_RE.test(firstCode.trim());
+  const topLevel = sampleRecipe || (firstCode !== undefined && TOP_LEVEL_RE.test(firstCode.trim()));
 
   // A block's own explicit import evicts a same-simple-name explicit import
   // from the preamble (two explicit imports of one simple name is an error;
@@ -581,12 +590,20 @@ function main() {
 
   for (const src of SOURCES) {
     const text = readFileSync(join(repoRoot, src.path), "utf8");
-    const blocks = parseKotlinBlocks(text);
+    let blocks = parseKotlinBlocks(text);
+    if (src.sampleRecipe) {
+      const sample = blocks.find((block) => /^## Android\b/.test(block.section));
+      if (!sample?.code.trim()) {
+        throw new Error(`${src.path}: expected a Kotlin example under ## Android`);
+      }
+      blocks = [sample];
+    }
     const perSource = { total: blocks.length, compile: 0, notest: 0, ellipsis: 0, nonkotlin: 0, otherplatform: 0, blocks: [] };
 
     blocks.forEach((block, i) => {
       block.sourcePath = src.path;
-      const cls = classify(block);
+      // Never silently skip a sample through the doc fragment heuristics.
+      const cls = src.sampleRecipe ? { category: "compile" } : classify(block);
       perSource[cls.category]++;
       perSource.blocks.push({ index: i, line: block.line, ...cls });
       report.push(
