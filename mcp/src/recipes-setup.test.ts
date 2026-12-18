@@ -16,7 +16,7 @@ describe("served recipes carry their setup", () => {
 
   it("a recipe importing Material 3 says SceneView does not bring it", () => {
     const withM3 = Object.values(SAMPLES).filter(
-      (s) => s.compiledInCi && /import\s+androidx\.compose\.material3\./.test(s.code),
+      (s) => s.compiledInCi && /import\s+androidx\.compose\.material3\./.test(s.code)
     );
     expect(withM3.length).toBeGreaterThan(0);
     for (const s of withM3) {
@@ -27,8 +27,8 @@ describe("served recipes carry their setup", () => {
 
 describe("get_sample schema accepts recipe aliases", () => {
   const def = TOOL_DEFINITIONS.find((t) => t.name === "get_sample");
-  const accepted = (def?.inputSchema as unknown as { properties: { scenario: { enum: string[] } } }).properties
-    .scenario.enum;
+  const schema = def?.inputSchema as unknown as { properties: { scenario: { enum: string[] } } };
+  const accepted = schema.properties.scenario.enum;
 
   it("lists every alias next to the canonical ids", () => {
     for (const alias of Object.keys(RECIPE_ID_ALIASES)) {
