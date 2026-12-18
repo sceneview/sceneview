@@ -12,7 +12,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { ClientCapabilities } from "@modelcontextprotocol/sdk/types.js";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildDiscoverResult, SERVER_INSTRUCTIONS } from "./discover.js";
 import { createSceneViewServer, maintainerHelpLine, type ServerSurface } from "./server.js";
 import {
@@ -43,6 +43,102 @@ type ListedTool = { name: string; _meta?: { ui?: { resourceUri?: string } } };
 type CallResult = { _meta?: { ui?: { resourceUri?: string } }; content?: unknown[] };
 
 const VIEWER_ARGS = { modelUrl: "https://example.com/chair.glb" };
+
+describe("model tools on the anonymous HTTP surface", () => {
+  const name = "generate_3d_model";
+  let remote: Client;
+
+  beforeEach(async () => {
+    vi.stubEnv("SKETCHFAB_API_KEY", undefined);
+    remote = await connect({}, "remote");
+  });
+
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await remote.close();
+  });
+
+  it("withholds search from listing and dispatch until the server has a binding", async () => {
+    const search = { name: "search_models", arguments: {} };
+    const { tools } = await remote.listTools();
+    expect(tools.map((t) => t.name)).not.toContain(search.name);
+    expect(tools.some((tool) => tool.description?.includes(search.name))).toBe(false);
+    expect(await remote.callTool(search)).toMatchObject({
+      isError: true,
+      content: [{ text: expect.stringContaining("not served by this remote endpoint") }],
+    });
+
+    vi.stubEnv("SKETCHFAB_API_KEY", "test-token");
+    expect((await remote.listTools()).tools.map((t) => t.name)).toContain(search.name);
+    // Missing query reaches the handler without making a Sketchfab request.
+    expect(await remote.callTool(search)).toMatchObject({
+      content: [{ text: expect.stringContaining("Missing required parameter") }],
+    });
+  });
+
+  it("lists only parametric inputs and leaves the full stdio catalog intact", async () => {
+    const { tools } = await remote.listTools();
+    for (const tool of tools) {
+      expect(tool.annotations?.title?.trim(), tool.name).toBeTruthy();
+      expect(tool.annotations?.readOnlyHint || tool.annotations?.destructiveHint, tool.name).toBe(
+        true
+      );
+    }
+    const model = tools.find((tool) => tool.name === name);
+    expect(model?.inputSchema.properties?.provider).toEqual({
+      type: "string",
+      enum: ["parametric"],
+    });
+    expect(model?.inputSchema.required).toEqual(["parts"]);
+    expect(JSON.stringify(model)).not.toMatch(
+      /_API_KEY|trellis|tripo|meshy|save_to_path|imageUrl|prompt|quality/i
+    );
+    expect(model?.annotations).toMatchObject({
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    });
+
+    const local = await connect({});
+    try {
+      const { tools } = await local.listTools();
+      expect(tools.map((tool) => tool.name)).toContain("search_models");
+      const original = tools.find((tool) => tool.name === name);
+      expect(original?.inputSchema.properties?.provider).toMatchObject({
+        enum: ["parametric", "trellis", "tripo", "meshy"],
+      });
+      expect(original?.description).toContain("MESHY_API_KEY");
+      expect(original?.annotations?.destructiveHint).toBe(true);
+    } finally {
+      await local.close();
+    }
+  });
+
+  it.each([
+    { provider: "meshy" },
+    { provider: "tripo", prompt: "a chair" },
+    { provider: "trellis", parts: [{ shape: "sphere", radius: 1 }] },
+    { provider: "parametric", prompt: "a chair" },
+    { prompt: "a chair" },
+  ])("redirects unsupported generation inputs %j to local stdio", async (args) => {
+    const result = await remote.callTool({ name, arguments: args });
+    expect(result).toMatchObject({
+      isError: true,
+      content: [
+        { text: expect.stringMatching(/your own API key.*local server.*npx -y sceneview-mcp/) },
+      ],
+    });
+  });
+
+  it("builds a GLB from parts without an explicit provider", async () => {
+    const parts = [{ shape: "box", size: [1, 2, 3] }];
+    const result = await remote.callTool({ name, arguments: { parts } });
+    expect(result.structuredContent).toMatchObject({
+      mode: "parametric",
+      glbBase64: expect.any(String),
+    });
+  });
+});
 
 describe("maintainer help for production teams", () => {
   const urls = ["https://sceneview.dev/teams.html", "opencollective.com/sceneview"];
