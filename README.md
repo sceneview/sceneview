@@ -283,9 +283,13 @@ or load the [complete API reference](https://sceneview.dev/llms-full.txt) (about
 - [Architecture](https://sceneview.dev/docs/architecture/) — Android uses a shared engine per process and suspends rendering in the background.
 - [Samples](samples/README.md) (including Android Auto and recipes).
 - [Contributing](CONTRIBUTING.md) · [Repository agent instructions](AGENTS.md) · [Changelog](CHANGELOG.md) · [Discord](https://discord.gg/UbNDDBTNqb).
-- [For companies](https://sceneview.dev/companies.html) · [Production use](https://sceneview.dev/production.html).
+- [For companies](https://sceneview.dev/companies.html) · [Paid support](https://sceneview.dev/teams.html) · [Production use](https://sceneview.dev/production.html).
 
 Maintained by [Thomas Gorisse](https://github.com/ThomasGorisse).
+
+## Paid support for production apps
+
+The SDK and help on issues stay free. Teams shipping SceneView in production can also buy the maintainers' time, contracted and invoiced by Open Source Collective: a fixed-price [migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798) for apps on 2.x or Sceneform (payable online), an Incident or a 90-day 2.3 LTS. Prices and scope: [sceneview.dev/teams.html](https://sceneview.dev/teams.html).
 
 ## Sponsors
 
