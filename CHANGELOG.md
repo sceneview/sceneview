@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## v4.81.1 — 2026-12-18
+## v4.81.1 — not published (tagged 2026-12-18, cancelled before Maven Central; everything below ships in 4.82.0)
 
 ### Changed
 
