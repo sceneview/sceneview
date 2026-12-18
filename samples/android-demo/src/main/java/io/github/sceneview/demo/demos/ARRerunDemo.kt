@@ -18,6 +18,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -248,6 +249,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import io.github.sceneview.demo.ui.GlassIconButton
 import io.github.sceneview.demo.ui.GlassPill
+import io.github.sceneview.demo.ui.LocalNavAnimatedScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
@@ -663,9 +665,6 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
         }
         Unit
     }
-    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { importFile(it) {} }
-    }
     // QA's floor plan: the ray-cast room, kept as a scan would be, then opened on its plan.
     if (qaState in PLAN_QA_STATES) {
         LaunchedEffect(Unit) {
@@ -730,16 +729,9 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
         home = home.next()
         screen = RerunScreen.Live
     }
-    // A file handed to this activity only: another MainActivity still showing 3D Scan behind it
-    // must not import it too (#4680).
-    val inbox = DemoSettings.rerunInbox
-    val activity = LocalActivity.current
-    LaunchedEffect(inbox) {
-        val delivery = inbox ?: return@LaunchedEffect
-        if (!RerunInbox.claim(delivery, activity)) return@LaunchedEffect
+    val pickFile = rememberRerunFilePicker(importFile) {
         // A shared file can reach this activity after the user has started a capture.
         if (screen != RerunScreen.Live && screen != RerunScreen.Choose) toLanding()
-        importFile(delivery.uri) { RerunInbox.read(delivery) }
     }
 
     when (screen) {
@@ -763,10 +755,7 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
                     notice = null
                     if (exampleRead) openSample() else opens.exampleAsked = true
                 },
-                onOpenFile = {
-                    opens.cancel()
-                    pickFile.launch(arrayOf("*/*"))
-                },
+                onOpenFile = pickFile,
                 onOpen = {
                     notice = null
                     openStored(it.id, it.info.title, it.info.scope)
@@ -1013,6 +1002,38 @@ fun ARRerunDemo(onBack: () -> Unit, startInDollhouse: Boolean = false) {
             },
         )
     }
+}
+
+/** Both file sources stay registered across the demo's screens, including during a capture. */
+@Composable
+internal fun rememberRerunFilePicker(
+    importFile: (Uri, () -> Unit) -> Unit,
+    onShared: () -> Unit,
+): () -> Unit {
+    // A file handed to this activity only: another MainActivity still showing 3D Scan behind it
+    // must not import it too (#4680).
+    val activity = LocalActivity.current
+    // An outgoing destination can still be composed while its replacement enters.
+    val target = LocalNavAnimatedScope.current?.transition?.targetState
+    if (activity != null && (target == null || target == EnterExitState.Visible)) {
+        DisposableEffect(activity) {
+            val unregister = RerunInbox.register(activity)
+            onDispose { unregister() }
+        }
+        val inbox = DemoSettings.rerunInbox
+        LaunchedEffect(activity, inbox) {
+            val delivery = inbox ?: return@LaunchedEffect
+            if (!RerunInbox.claim(delivery, activity)) return@LaunchedEffect
+            onShared()
+            importFile(delivery.uri) { RerunInbox.read(delivery) }
+        }
+    }
+
+    val pickFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { importFile(it) {} }
+    }
+    // Only a selected URI supersedes the pending request, through importFile.
+    return { pickFile.launch(arrayOf("*/*")) }
 }
 
 /**
