@@ -425,11 +425,8 @@ fun PointCloudScreen() {
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
-import io.github.sceneview.createEnvironment
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
-import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
@@ -437,7 +434,6 @@ import io.github.sceneview.rememberModelLoader
 fun GltfCameraScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
     val modelInstance = rememberModelInstance(modelLoader, "models/scene_with_cameras.glb")
     val cameraNode = rememberCameraNode(engine)
 
@@ -445,10 +441,7 @@ fun GltfCameraScreen() {
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         modelLoader = modelLoader,
-        cameraNode = cameraNode,
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr") ?: createEnvironment(environmentLoader)
-        }
+        cameraNode = cameraNode
     ) {
         modelInstance?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
@@ -527,13 +520,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
-import io.github.sceneview.createEnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
-import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import kotlin.math.cos
@@ -543,7 +532,6 @@ import kotlin.math.sin
 fun CameraAnimationScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
     var isOrbiting by remember { mutableStateOf(true) }
     var angle by remember { mutableFloatStateOf(0f) }
 
@@ -573,12 +561,7 @@ fun CameraAnimationScreen() {
             modifier = Modifier.weight(1f).fillMaxWidth(),
             engine = engine,
             modelLoader = modelLoader,
-            cameraNode = cameraNode,
-            environment = rememberEnvironment(environmentLoader) {
-                environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                    ?: createEnvironment(environmentLoader)
-            },
-            mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+            cameraNode = cameraNode
         ) {
             rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
                 ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
@@ -891,8 +874,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneView
-import io.github.sceneview.createEnvironment
+import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
@@ -902,6 +886,7 @@ import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberScene
 
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun ReflectionProbeScreen() {
     val engine = rememberEngine()
@@ -910,9 +895,9 @@ fun ReflectionProbeScreen() {
     val scene = rememberScene(engine)
     val cameraNode = rememberCameraNode(engine)
     var cameraPosition by remember { mutableStateOf(Position()) }
-    val environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/studio.hdr") ?: createEnvironment(environmentLoader)
-    }
+    // null while it loads, or if the file is missing: the built-in light is used then.
+    val studio = rememberHDREnvironment(environmentLoader, "environments/studio.hdr")
+    val environment = studio ?: rememberEnvironment(environmentLoader)
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
@@ -1105,12 +1090,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
-import io.github.sceneview.createEnvironment
 import io.github.sceneview.math.Scale
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
-import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
@@ -1119,7 +1101,6 @@ import io.github.sceneview.rememberOnGestureListener
 fun GestureInteractionScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
     var enlarged by remember { mutableStateOf(false) }
     var infoText by remember { mutableStateOf("Tap a model to select it") }
 
@@ -1129,10 +1110,6 @@ fun GestureInteractionScreen() {
             engine = engine,
             modelLoader = modelLoader,
             cameraManipulator = rememberCameraManipulator(),
-            environment = rememberEnvironment(environmentLoader) {
-                environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                    ?: createEnvironment(environmentLoader)
-            },
             onGestureListener = rememberOnGestureListener(
                 onSingleTapConfirmed = { event, node ->
                     infoText = if (node != null) "Selected: \${node.name}" else "Tap a model to select it"
@@ -1273,20 +1250,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.google.android.filament.LightManager
 import io.github.sceneview.SceneView
-import io.github.sceneview.createEnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Rotation
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
-import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 
 @Composable
 fun NodeHierarchyScreen() {
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
     var earthAngle by remember { mutableFloatStateOf(0f) }
     var marsAngle by remember { mutableFloatStateOf(0f) }
 
@@ -1306,11 +1279,7 @@ fun NodeHierarchyScreen() {
         cameraManipulator = rememberCameraManipulator(
             orbitHomePosition = Position(x = 0f, y = 4f, z = 8f),
             targetPosition = Position(0f, 0f, 0f)
-        ),
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        }
+        )
     ) {
         // Sun (center)
         val sunMat = remember(materialLoader) {
@@ -1817,19 +1786,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
-import io.github.sceneview.createEnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
-import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberMainLightNode
 
 @Composable
 fun ImageNodeScreen() {
     val engine = rememberEngine()
-    val environmentLoader = rememberEnvironmentLoader(engine)
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
@@ -1837,14 +1801,9 @@ fun ImageNodeScreen() {
         cameraManipulator = rememberCameraManipulator(
             orbitHomePosition = Position(x = 0f, y = 1f, z = 4f),
             targetPosition = Position(0f, 0.5f, 0f)
-        ),
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+        )
     ) {
-        // Image from assets file
+        // Image from src/main/assets: the file must be there, a missing one throws
         ImageNode(
             imageFileLocation = "images/logo.png",
             size = Size(1f, 1f),
@@ -1894,14 +1853,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
-import io.github.sceneview.createEnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
-import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
@@ -1911,7 +1866,6 @@ fun BillboardSpriteScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
     // The markers read its position: the scene must use the same camera.
     val cameraNode = rememberCameraNode(engine)
 
@@ -1937,12 +1891,7 @@ fun BillboardSpriteScreen() {
         cameraManipulator = rememberCameraManipulator(
             orbitHomePosition = Position(x = 0f, y = 2f, z = 5f),
             targetPosition = Position(0f, 0.5f, 0f)
-        ),
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+        )
     ) {
         // A model with billboard markers above it
         rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
@@ -1994,13 +1943,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
-import io.github.sceneview.createEnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
-import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
@@ -2008,7 +1953,6 @@ import io.github.sceneview.rememberModelLoader
 fun AnimationStateScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
     var currentAnim by remember { mutableStateOf("Idle") }
 
     Column {
@@ -2019,12 +1963,7 @@ fun AnimationStateScreen() {
             cameraManipulator = rememberCameraManipulator(
                 orbitHomePosition = Position(x = 0f, y = 1f, z = 3f),
                 targetPosition = Position(0f, 0.8f, 0f)
-            ),
-            environment = rememberEnvironment(environmentLoader) {
-                environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                    ?: createEnvironment(environmentLoader)
-            },
-            mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+            )
         ) {
             rememberModelInstance(modelLoader, "models/character.glb")?.let { instance ->
                 ModelNode(
@@ -2087,21 +2026,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.SceneView
-import io.github.sceneview.createEnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
-import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberMaterialLoader
 
 @Composable
 fun SpringAnimationScreen() {
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
     var expanded by remember { mutableStateOf(false) }
 
     // Spring-animated positions
@@ -2129,12 +2063,7 @@ fun SpringAnimationScreen() {
             cameraManipulator = rememberCameraManipulator(
                 orbitHomePosition = Position(x = 0f, y = 2f, z = 6f),
                 targetPosition = Position(0f, 0.5f, 0f)
-            ),
-            environment = rememberEnvironment(environmentLoader) {
-                environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                    ?: createEnvironment(environmentLoader)
-            },
-            mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+            )
         ) {
             // Floor
             val floorMat = remember(materialLoader) {

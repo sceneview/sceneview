@@ -13,11 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
-import io.github.sceneview.createEnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
-import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
@@ -25,7 +22,6 @@ import io.github.sceneview.rememberModelLoader
 fun MultiModelScene() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
 
     val chair = rememberModelInstance(modelLoader, "models/chair.glb")
     val table = rememberModelInstance(modelLoader, "models/table.glb")
@@ -35,10 +31,6 @@ fun MultiModelScene() {
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         modelLoader = modelLoader,
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/studio_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
     ) {
         chair?.let {
             ModelNode(modelInstance = it, scaleToUnits = 0.8f, position = Position(x = -0.5f))

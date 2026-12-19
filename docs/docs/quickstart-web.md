@@ -70,6 +70,7 @@ const model = await viewer.addModelNode("https://raw.githubusercontent.com/Khron
 model.setPosition(0, 1, 0);
 model.setRotation(0, 45, 0); // Euler degrees
 model.setScaleUniform(1.5);
+viewer.fitToModels(); // nodes are not framed by themselves
 ```
 
 `addNode`, `addCubeNode(size)`, `addSphereNode(radius)` and

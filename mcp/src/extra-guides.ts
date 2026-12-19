@@ -84,19 +84,19 @@ Without **IBL (Image-Based Lighting)**, metallic surfaces appear black. \`SceneV
 
 \`\`\`kotlin
 val environmentLoader = rememberEnvironmentLoader(engine)
+val studioLight = rememberEnvironment(environmentLoader) // built in, no file
+// null while it loads, or if the file is missing
+val hdr = rememberHDREnvironment(environmentLoader, "environments/studio_2k.hdr")
 SceneView(
     engine = engine,
     environmentLoader = environmentLoader,
-    environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/studio_2k.hdr")
-            ?: createEnvironment(environmentLoader)
-    },
+    environment = hdr ?: studioLight,
 ) {
     SphereNode(radius = 0.5f)
 }
 \`\`\`
 
-Never call \`createHDREnvironment\` directly as the \`environment\` argument: it would load the file again on every recomposition.
+Never call \`createHDREnvironment\` directly as the \`environment\` argument: it would load the file again on every recomposition. It also throws when the file is not in the assets, where \`rememberHDREnvironment\` logs it and returns \`null\`.
 
 ## Tips
 

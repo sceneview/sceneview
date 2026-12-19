@@ -279,44 +279,35 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "render_3d_preview",
     description:
-      "Generates an interactive 3D preview link. Accepts a model URL, a SceneView code snippet, or both. Returns a URL to sceneview.dev/preview that renders the model in the browser with orbit controls, AR support, and sharing. For model URLs: embeds a model-viewer link directly. For code snippets: shows the 3D preview with the code in a companion panel. Use this when you want to show a 3D model to the user — paste the link in your response and they can click to see it live.",
+      "Returns a link to sceneview.dev/view, a web page that shows a 3D model from its URL: orbit, zoom, and AR on a phone. The page downloads the model from its own host. Use it to give the user a link to open or share. It shows a model, not code.",
     inputSchema: {
       type: "object",
       properties: {
         modelUrl: {
           type: "string",
           description:
-            "Public URL to a .glb or .gltf model file. Must be HTTPS and CORS-enabled. If omitted, a default model is used.",
+            "Public https URL to a .glb, .gltf or .3mf file. Its host must allow cross-origin requests (CORS), as GitHub raw links do.",
         },
-        codeSnippet: {
+        usdzUrl: {
           type: "string",
           description:
-            "SceneView code snippet (Kotlin or Swift) to display alongside the 3D preview in a companion panel. Useful when showing generated code together with a live preview.",
-        },
-        autoRotate: {
-          type: "boolean",
-          description: "Auto-rotate the model (default: true).",
-        },
-        ar: {
-          type: "boolean",
-          description: "Enable AR mode on supported devices (default: true).",
+            "Public https URL to a .usdz of the same model. AR on iPhone and iPad needs it.",
         },
         title: {
           type: "string",
-          description: "Custom title shown above the preview.",
+          description: "Heading of the answer. The page shows the name of the file.",
         },
       },
-      required: [],
+      required: ["modelUrl"],
     },
     outputSchema: {
       type: "object",
       properties: {
         previewUrl: { type: "string" },
         modelUrl: { type: "string" },
-        hasCode: { type: "boolean" },
         title: { type: "string" },
       },
-      required: ["previewUrl", "modelUrl", "hasCode", "title"],
+      required: ["previewUrl", "modelUrl", "title"],
       additionalProperties: false,
     },
     annotations: {
@@ -371,7 +362,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
             autoRotate: { type: "boolean", description: "Auto-rotate the model (default: true)" },
             backgroundColor: {
               type: "string",
-              description: "Background color as hex (default: '#1a1a2e')",
+              description: "Background color as hex (default: '#0d1117')",
             },
           },
           description: "Visual options for the 3D artifact.",
@@ -381,8 +372,16 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
           items: {
             type: "object",
             properties: {
-              position: { type: "string", description: 'Hotspot 3D position, e.g. "0.5 1.2 0.3"' },
-              normal: { type: "string", description: 'Hotspot surface normal, e.g. "0 1 0"' },
+              position: {
+                type: "string",
+                description:
+                  'Position in the model\'s own space, in meters: "x y z", e.g. "0.5 1.2 0.3"',
+              },
+              normal: {
+                type: "string",
+                description:
+                  'Direction out of the surface there, e.g. "0 1 0". The hotspot hides when it points away',
+              },
               label: { type: "string", description: "Hotspot label" },
               description: { type: "string", description: "Hotspot description" },
             },
@@ -536,7 +535,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "generate_scene",
     description:
-      'Generates a complete, compilable SceneView{} or ARSceneView{} Kotlin composable from a natural language description. Parses 40+ object types (furniture, vehicles, animals, food, buildings, nature), quantities ("two chairs", "3 spheres"), environment (indoor/outdoor/dark), and mode (3D or AR). Returns working Kotlin code with proper engine setup, model loading, lighting, and ground plane. Use this when a user says "build me a scene with..." or describes a 3D scene they want to create.',
+      'Generates a complete Kotlin screen from a natural language description: `SceneView { }` in 3D, `AutoPlacementScene { }` in AR. Parses 40+ object types (furniture, vehicles, animals, food, buildings, nature), quantities ("two chairs", "3 spheres"), outdoor or dark light, and mode (3D or AR). Shapes are drawn as they are; other objects load a .glb file that you add to the project. Use this when a user says "build me a scene with..." or describes a 3D scene they want to create.',
     inputSchema: {
       type: "object",
       properties: {
@@ -870,7 +869,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "analyze_project",
     description:
-      "Scans a local SceneView or Sceneform project for its platform, SceneView version, available updates and known anti-patterns. Estimates migration size to SceneView 4.x from legacy Gradle dependencies, Sceneform imports, deprecated 2.x APIs and .sfa/.sfb assets. Reads up to 30 files and 500 KB locally. Never writes to disk or uploads project data.",
+      "Scans a local SceneView or Sceneform project for its platform, SceneView version, available updates and known anti-patterns. Reads build scripts and version catalogs. Says which SceneView, Sceneform and Android Gradle Plugin versions break Google Play's 16 KB page rule, with the free upgrade when there is one. Estimates migration size to SceneView 4.x from legacy Gradle dependencies, Sceneform imports, deprecated 2.x APIs and .sfa/.sfb assets. Reads up to 30 files and 500 KB locally. Never writes to disk or uploads project data.",
     inputSchema: {
       type: "object",
       properties: {

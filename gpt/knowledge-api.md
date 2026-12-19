@@ -440,18 +440,12 @@ Minimal usage:
 fun My3DScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
 
+    // Orbit camera, key light and environment are built in
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator(),
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+        modelLoader = modelLoader
     ) {
         rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
@@ -1150,14 +1144,14 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
 
 `LightManager.Type` values: `DIRECTIONAL`, `POINT`, `SPOT`, `FOCUSED_SPOT`, `SUN`.
 
-**One directional light at a time (Android):** Filament lights a scene with its strongest `DIRECTIONAL` or `SUN` light and ignores the others. `SceneView` already has one, `mainLightNode`, 10,000 lux: a stronger `LightNode` takes its place, and a weaker one does nothing, like the default `fillLightNode`. Change `mainLightNode` for the key light, and add `POINT` or `SPOT` lights for the rest.
+**One directional light at a time (Android):** Filament lights a scene with its strongest `DIRECTIONAL` or `SUN` light and ignores the others. `SceneView` already has one, `mainLightNode`, 10,000 lux: a stronger `LightNode` takes its place, and a weaker one does nothing, like the default `fillLightNode`. At 100,000 lux, the noon sun, light materials wash out with the default camera exposure. Change `mainLightNode` for the key light, and add `POINT` or `SPOT` lights for the rest.
 
 ```kotlin
 SceneView {
     // Simple — use explicit params (recommended):
     LightNode(
         type = LightManager.Type.SUN,
-        intensity = 100_000f,
+        intensity = 30_000f,
         direction = Direction(0f, -1f, 0f),
         apply = { castShadows(true) }
     )
@@ -5353,6 +5347,17 @@ class EnvironmentLoader(engine: Engine, context: Context, ...) {   // from remem
 }
 ```
 
+**A file that is not in the assets closes the app.** `createHDREnvironment("environments/x.hdr")` and
+`createKTX1Environment` throw `FileNotFoundException` then: the `?: createEnvironment(environmentLoader)`
+often written after the first one only covers a file that cannot be decoded. In a composable, use
+`rememberHDREnvironment`, which logs both cases, returns `null` and decodes off the main thread:
+
+```kotlin
+val studioLight = rememberEnvironment(environmentLoader) // built in, no file
+val hdr = rememberHDREnvironment(environmentLoader, "environments/studio_2k.hdr")
+SceneView(environmentLoader = environmentLoader, environment = hdr ?: studioLight)
+```
+
 The cubemaps behind an environment belong to it. Filament frees neither with the `IndirectLight` or
 `Skybox` that samples it, so `EnvironmentLoader.destroyEnvironment` and
 `Engine.safeDestroyEnvironment` release them after the light and the skybox — which is what every
@@ -5496,8 +5501,8 @@ SceneView(cameraNode = rememberCameraNode(engine) {
     lookAt(Position(0f, 0f, 0f))
 })
 
-// Main light shortcut (apply block is LightNode.() -> Unit)
-SceneView(mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f })
+// Main light shortcut (apply block is LightNode.() -> Unit). The default is 10,000 lux
+SceneView(mainLightNode = rememberMainLightNode(engine) { intensity = 30_000f })
 
 // Lift the shadow side with a point light: a second directional light has no effect
 SceneView(mainLightNode = rememberMainLightNode(engine) { intensity = 30_000f }) {

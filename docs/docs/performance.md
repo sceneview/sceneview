@@ -250,7 +250,7 @@ increases per-fragment shading cost.
 
 ```kotlin
 val mainLight = rememberMainLightNode(engine) {
-    intensity = 100_000f
+    intensity = 20_000f
     // Shadows on the main light only
 }
 ```
@@ -261,10 +261,9 @@ val mainLight = rememberMainLightNode(engine) {
     use cases better than 5+ point lights.
 
 ```kotlin
-val environment = rememberEnvironment(environmentLoader) {
-    environmentLoader.createHDREnvironment("environments/studio.hdr")
-        ?: createEnvironment(environmentLoader)
-}
+// Decoded off the main thread; null while it loads, or if the file is missing
+val environment = rememberHDREnvironment(environmentLoader, "environments/studio.hdr")
+    ?: rememberEnvironment(environmentLoader)
 ```
 
 ### Post-processing

@@ -95,6 +95,23 @@ sceneview = { module = "io.github.sceneview:sceneview", version = "${LATEST_SCEN
     expect(issue.message).toContain("io.github.sceneview:sceneview:4.18.0");
   });
 
+  it("offers the free 16 KB upgrade to an app on 2.0.1 to 2.2.1, and accepts it", () => {
+    const at = (coordinate: string) => {
+      const issue = validateCode(`implementation("io.github.sceneview:${coordinate}")`)[0];
+      return `${issue.severity} ${issue.message}`;
+    };
+    for (const version of ["2.0.1", "2.1.1", "2.2.1"]) {
+      expect(at(`arsceneview:${version}`)).toMatch(
+        /^error .*`io.github.sceneview:arsceneview:2.3.4`/
+      );
+    }
+    for (const version of ["1.2.0", "2.0.0", "2.3.0", "3.6.0"]) {
+      expect(at(`sceneview:${version}`)).toMatch(/^error /);
+      expect(at(`sceneview:${version}`)).not.toContain("2.3.4");
+    }
+    expect(at("sceneview:2.3.4")).toMatch(/^info .*existing 2\.x app/);
+  });
+
   it("only informs about an older 4.x, and says nothing of the latest", () => {
     const at = (version: string) =>
       validateCode(`implementation("io.github.sceneview:sceneview:${version}")`).map(
@@ -465,6 +482,36 @@ describe("api/light-color-type", () => {
     expect(hasRule(`${COMPOSE}SceneView { FogNode(view = view, color = Color.White) }`, RULE)).toBe(
       false
     );
+  });
+});
+
+describe("api/hdr-file-must-exist", () => {
+  const RULE = "api/hdr-file-must-exist";
+  const scene = (environment: string) =>
+    `SceneView(environmentLoader = environmentLoader, environment = ${environment}) { }`;
+
+  it("flags an HDR asset that only looks like it has a fallback", () => {
+    for (const environment of [
+      'environmentLoader.createHDREnvironment("environments/sky_2k.hdr")!!',
+      'rememberEnvironment(environmentLoader) { environmentLoader.createHDREnvironment("environments/sky_2k.hdr") ?: createEnvironment(environmentLoader) }',
+      'environmentLoader.createHDREnvironment(assetFileLocation = "environments/sky_2k.hdr") ?: studio',
+    ]) {
+      const issue = validateCode(scene(environment)).find(({ rule }) => rule === RULE);
+      expect(issue?.message, environment).toContain(
+        'rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr") ?:'
+      );
+    }
+  });
+
+  it("accepts the built-in light, the helper that falls back, and a file the app has", () => {
+    for (const code of [
+      scene("rememberEnvironment(environmentLoader)"),
+      scene('rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr") ?: studio'),
+      "val environment = environmentLoader.createHDREnvironment(downloadedFile)",
+      "val environment = environmentLoader.createHDREnvironment(R.raw.sky)",
+    ]) {
+      expect(hasRule(code, RULE), code).toBe(false);
+    }
   });
 });
 

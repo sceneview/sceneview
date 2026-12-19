@@ -45,8 +45,13 @@ Do not use search.maven.org for the version. Its stale index lists a 2.x release
 **SceneView 2.2.1 and older cannot ship app updates on Google Play from 1 February 2027.** They pull
 Filament 1.52 or older, whose `libfilament-jni.so` is aligned on 4 KB pages, and Google Play blocks
 updates of apps targeting Android 15+ that do not support 16 KB memory pages
-(`https://developer.android.com/guide/practices/page-sizes`). Never write `sceneview:2.2.1` or
-`arsceneview:2.2.1`; write the current version above.
+(`https://developer.android.com/guide/practices/page-sizes`). New code, or an app on 2.0.0 or older:
+write the current version above, never `sceneview:2.2.1` or `arsceneview:2.2.1`.
+
+**An existing app on 2.0.1 to 2.2.1 that only needs 16 KB pages can change the version to `2.3.4`.**
+It is free and keeps the 2.x API, without new features. The build needs JVM target 21 and Kotlin 2.1 or
+newer; with `arsceneview`, also `compileSdk` 36 and AGP 8.9.1 or newer. The few edits an app may need:
+`https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22`.
 
 **SceneView 2.x → 4.x:**
 
@@ -67,7 +72,7 @@ updates of apps targeting Android 15+ that do not support 16 KB memory pages
 | tap to place: `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { e, _ -> frame.hitTest(e.x, e.y)…createAnchorOrNull() … childNodes += AnchorNode(…) })` | `AutoPlacementScene(assetReady = instance != null, state = state) { placement -> instance?.let { AutoPlacementModel(placement, state, it) } }`. See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene). |
 | `ARSceneView(view = rememberView(engine))`, `ARScene(view = rememberView(engine))` | omit `view =`, or pass `rememberARView(engine)` (`io.github.sceneview.rememberARView`): `rememberView` gives the 3D look (PBR Neutral, SSAO, bloom) and oversaturates the camera feed |
 | `cameraManipulator = rememberCameraManipulator()` to get orbit and zoom | nothing: `SceneView` orbits on drag, zooms on pinch and pans on two fingers by default |
-| `environment = environmentLoader.createHDREnvironment("environments/x.hdr")!!` | `environment = rememberEnvironment(environmentLoader) { environmentLoader.createHDREnvironment("environments/x.hdr") ?: createEnvironment(environmentLoader) }` |
+| `environment = environmentLoader.createHDREnvironment("environments/x.hdr")!!` | `environment = rememberHDREnvironment(environmentLoader, "environments/x.hdr") ?: rememberEnvironment(environmentLoader)` (`import io.github.sceneview.environment.rememberHDREnvironment`) |
 | depth occlusion, "the property name depends on your version" | `ARSceneView(depthMode = Config.DepthMode.AUTOMATIC, sceneUnderstanding = SceneUnderstanding(occlusion = true))` (`io.github.sceneview.ar.scene.SceneUnderstanding`) |
 | `sessionConfiguration = { session, config -> config.planeFindingMode = …; config.depthMode = … }` | still works; `ARSceneView(planeFindingMode = …, depthMode = …, instantPlacementMode = …, focusMode = …)` is the short form |
 
@@ -295,7 +300,7 @@ kotlin {
 - `incompatible version of Kotlin` or `source must not be null` — use Kotlin 2.3.20. Kotlin 2.2 can read SceneView 4.80.0 metadata, but Filament needs Kotlin 2.3+.
 - `Cannot inline bytecode built with JVM target 21` — set both Java and Kotlin targets to 21 for Filament's inline math. With SceneView 4.80.0, `rememberNode` and `Position` arithmetic work at target 11.
 
-Do not fall back to 2.x. Its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned.
+Do not fall back to 2.x for new code. Its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned.
 
 ### Imports — copy these, do not guess packages
 Most nodes (`ModelNode`, `AnchorNode`, `CubeNode`, `LightNode`…) are members of the `SceneView { }` /
@@ -773,18 +778,12 @@ Minimal usage:
 fun My3DScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
 
+    // Orbit camera, key light and environment are built in
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator(),
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+        modelLoader = modelLoader
     ) {
         rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
@@ -1483,14 +1482,14 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
 
 `LightManager.Type` values: `DIRECTIONAL`, `POINT`, `SPOT`, `FOCUSED_SPOT`, `SUN`.
 
-**One directional light at a time (Android):** Filament lights a scene with its strongest `DIRECTIONAL` or `SUN` light and ignores the others. `SceneView` already has one, `mainLightNode`, 10,000 lux: a stronger `LightNode` takes its place, and a weaker one does nothing, like the default `fillLightNode`. Change `mainLightNode` for the key light, and add `POINT` or `SPOT` lights for the rest.
+**One directional light at a time (Android):** Filament lights a scene with its strongest `DIRECTIONAL` or `SUN` light and ignores the others. `SceneView` already has one, `mainLightNode`, 10,000 lux: a stronger `LightNode` takes its place, and a weaker one does nothing, like the default `fillLightNode`. At 100,000 lux, the noon sun, light materials wash out with the default camera exposure. Change `mainLightNode` for the key light, and add `POINT` or `SPOT` lights for the rest.
 
 ```kotlin
 SceneView {
     // Simple — use explicit params (recommended):
     LightNode(
         type = LightManager.Type.SUN,
-        intensity = 100_000f,
+        intensity = 30_000f,
         direction = Direction(0f, -1f, 0f),
         apply = { castShadows(true) }
     )
@@ -5686,6 +5685,17 @@ class EnvironmentLoader(engine: Engine, context: Context, ...) {   // from remem
 }
 ```
 
+**A file that is not in the assets closes the app.** `createHDREnvironment("environments/x.hdr")` and
+`createKTX1Environment` throw `FileNotFoundException` then: the `?: createEnvironment(environmentLoader)`
+often written after the first one only covers a file that cannot be decoded. In a composable, use
+`rememberHDREnvironment`, which logs both cases, returns `null` and decodes off the main thread:
+
+```kotlin
+val studioLight = rememberEnvironment(environmentLoader) // built in, no file
+val hdr = rememberHDREnvironment(environmentLoader, "environments/studio_2k.hdr")
+SceneView(environmentLoader = environmentLoader, environment = hdr ?: studioLight)
+```
+
 The cubemaps behind an environment belong to it. Filament frees neither with the `IndirectLight` or
 `Skybox` that samples it, so `EnvironmentLoader.destroyEnvironment` and
 `Engine.safeDestroyEnvironment` release them after the light and the skybox — which is what every
@@ -5829,8 +5839,8 @@ SceneView(cameraNode = rememberCameraNode(engine) {
     lookAt(Position(0f, 0f, 0f))
 })
 
-// Main light shortcut (apply block is LightNode.() -> Unit)
-SceneView(mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f })
+// Main light shortcut (apply block is LightNode.() -> Unit). The default is 10,000 lux
+SceneView(mainLightNode = rememberMainLightNode(engine) { intensity = 30_000f })
 
 // Lift the shadow side with a point light: a second directional light has no effect
 SceneView(mainLightNode = rememberMainLightNode(engine) { intensity = 30_000f }) {
@@ -8102,8 +8112,9 @@ fun InteractiveModel() {
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneView
-import io.github.sceneview.createEnvironment
+import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
@@ -8111,23 +8122,23 @@ import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun CustomEnvironment() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/helmet.glb")
-    val environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/sunset.hdr")
-            ?: createEnvironment(environmentLoader)
-    }
+    val studioLight = rememberEnvironment(environmentLoader) // built in, no file
+    // null while it loads, or if the file is missing
+    val sunset = rememberHDREnvironment(environmentLoader, "environments/sunset.hdr")
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine, modelLoader = modelLoader,
         environmentLoader = environmentLoader,
-        environment = environment,
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+        environment = sunset ?: studioLight,
+        mainLightNode = rememberMainLightNode(engine) { intensity = 20_000f }
     ) {
         model?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
     }
@@ -10287,6 +10298,8 @@ sv.setFog({ color: [0.05, 0.075, 0.13], density: 0.016, distance: 14, heightFall
             maximumOpacity: 0.82, cutOffDistance: 620 });                              // or true / false
 sv.setVignette({ midPoint: 0.62, roundness: 0.5, feather: 0.8 });                      // or true / false
 
+// Frame the car: the GLB holds the whole circuit, so the automatic framing stands far outside, in the dark.
+sv.setCameraOrbit({ angle: 0.62, height: 0.92, radius: 6.5, target: [0, 0.62, 0.25] });
 sv.setPixelRatio(1.25);              // cap on devicePixelRatio (0.5-3, default 1.5): softer picture, faster frame
 sv.setOrbitLimits({ minHeight: 0.22, maxHeight: 4.5, minRadius: 3.6, maxRadius: 16 }); // the drag stays above the floor
 await sv.whenReady();                // every texture decoded and the creation-time environment applied
@@ -11874,7 +11887,7 @@ import { SceneView, ARSceneView, ModelNode } from '@sceneview-sdk/react-native';
 // 3D scene
 <SceneView
   style={{ flex: 1 }}
-  environment="environments/studio.hdr"
+  environment="environments/studio.hdr" // your file: Android closes the app if it is missing
   modelNodes={[{ src: 'models/robot.glb', position: [0, 0, -2], scale: 0.5 }]}
   geometryNodes={[{ type: 'box', size: [1, 1, 1], color: '#FF5500', position: [0, 0.5, -2] }]}
   lightNodes={[{ type: 'directional', intensity: 100000 }]}

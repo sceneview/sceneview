@@ -304,8 +304,8 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | `validate_code` | Checks generated code against 30+ rules before presenting it to the user. For Kotlin, the names and arguments come from the real public API, with did-you-mean suggestions |
 | `migrate_code` | Automatically migrates SceneView 2.x / 3.x code with detailed changelog |
 | `get_migration_guide` | Every breaking change with before/after code |
-| `generate_scene` | Turns a scene description into a compilable `SceneView { }` or `ARSceneView { }` Kotlin composable |
-| `render_3d_preview` | Returns a sceneview.dev/preview link that shows a model URL or a code snippet in the browser |
+| `generate_scene` | Turns a scene description into a compilable `SceneView { }` or `AutoPlacementScene { }` Kotlin composable |
+| `render_3d_preview` | Returns a sceneview.dev/view link that shows a model URL in the browser, with AR on a phone |
 | `create_3d_artifact` | Returns a self-contained HTML page with an interactive 3D viewer, 3D chart or product 360 |
 
 #### API reference
@@ -326,7 +326,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 |---|---|
 | `search_models` | Searches Sketchfab for free 3D models (BYOK — set `SKETCHFAB_API_KEY`) |
 | `generate_3d_model` | Generates a brand-new GLB at real-world scale (metres): deterministic parametric primitives with no key, or a text prompt / image via TRELLIS.2 on Runware, Tripo AI or Meshy (BYOK — set `RUNWARE_API_KEY`, `TRIPO_API_KEY` or `MESHY_API_KEY`). Optional `targetSize` and `save_to_path` |
-| `analyze_project` | Scans a local project for outdated dependencies and known anti-patterns, and estimates migration size to SceneView 4.x |
+| `analyze_project` | Scans a local project for outdated dependencies, 16 KB page blockers and known anti-patterns, and estimates migration size to SceneView 4.x |
 | `search_android_docs` | Searches Google's stock Android docs knowledge base (needs the `android` CLI on PATH) |
 | `fetch_android_doc` | Fetches a full Android docs entry by its `kb://...` URI (needs the `android` CLI on PATH) |
 
@@ -450,8 +450,9 @@ Call it like `generate_3d_model({ prompt: "a low-poly cactus in a striped pot" }
 Because the MCP server runs on the user's machine, `analyze_project` can read their project files directly. Given a `path` (default: `process.cwd()`), it:
 
 - Detects SceneView and Sceneform projects and compares the detected SceneView version with the latest release known to this MCP build.
-- Reads up to **30 files** and **500 KB** in total, including build scripts and manifests. Checks for threading violations, the `LightNode(...) { ... }` trailing-lambda bug and deprecated 2.x APIs.
+- Reads up to **30 files** and **500 KB** in total, including build scripts, version catalogs and manifests. Checks for threading violations, the `LightNode(...) { ... }` trailing-lambda bug and deprecated 2.x APIs.
 - Reports literal Gradle coordinates for Sceneform and SceneView 1.x–3.x, Java and Kotlin Sceneform import lines, affected source files and counts of `.sfa` and `.sfb` assets to convert to glTF/GLB. The scanner never runs Gradle or reads asset contents.
+- Says which SceneView, Sceneform and Android Gradle Plugin versions break Google Play's 16 KB page rule, and the free upgrade when there is one: Sceneform 1.24.1, or SceneView 2.3.4 for an app on 2.0.1 to 2.2.1. Other native libraries need a check of the built APK or AAB: https://sceneview.dev/16kb/.
 
 **Migration size** counts each affected source file once plus each asset to convert. The estimate is **none** with no migration findings, **small** for a legacy dependency alone or 1–3 files, **medium** for 4–15 and **large** for 16 or more. A truncated scan can underestimate the work. Medium and large reports end with a link to the maintainers' optional fixed-price diagnostic.
 

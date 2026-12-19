@@ -24,6 +24,7 @@ const ALSO_REFUSED = new Set([
   "api/shared-model-instance",
   "api/parameter-read-once",
   "api/ignored-scale",
+  "api/hdr-file-must-exist",
   "ar/anchor-detached-on-dispose",
 ]);
 
@@ -52,7 +53,10 @@ describe("published Kotlin passes validate_code", () => {
   it("in every tool answer", async () => {
     const answers = await collectToolAnswers();
     const errors = answers.flatMap((answer) =>
-      errorsIn(answer.markdown).map((error) => `${answer.file}: ${error}`)
+      errorsIn(answer.markdown)
+        // `migrate_code` answers with the caller's code, which has its files.
+        .filter((e) => !(answer.file.startsWith("migrate_code") && e.startsWith("api/hdr-file")))
+        .map((error) => `${answer.file}: ${error}`)
     );
     expect(errors).toEqual([]);
   });

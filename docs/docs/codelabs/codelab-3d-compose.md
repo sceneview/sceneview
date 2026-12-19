@@ -149,7 +149,7 @@ The model is already lit by SceneView's default directional lights and neutral I
 SceneView(
     // ...
     mainLightNode = rememberMainLightNode(engine) {
-        intensity = 100_000.0f
+        intensity = 20_000.0f // the default is 10,000
     }
 ) {
     // ...
@@ -159,14 +159,13 @@ SceneView(
 ### HDR environment lighting
 
 ```kotlin
-val environment = rememberEnvironment(environmentLoader) {
-    environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-        ?: createEnvironment(environmentLoader)
-}
+val studioLight = rememberEnvironment(environmentLoader) // the built-in light
+// null while it loads, or if the file is missing
+val sky = rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr")
 
 SceneView(
     // ...
-    environment = environment,
+    environment = sky ?: studioLight,
 ) {
     // ...
 }
@@ -286,8 +285,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneView
-import io.github.sceneview.createEnvironment
+import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberCameraNode
@@ -299,6 +299,7 @@ import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
 
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun ModelViewerScreen() {
     val engine = rememberEngine()
@@ -306,18 +307,16 @@ fun ModelViewerScreen() {
     val environmentLoader = rememberEnvironmentLoader(engine)
 
     val modelInstance = rememberModelInstance(modelLoader, "models/toy_car.glb")
-    val environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-            ?: createEnvironment(environmentLoader)
-    }
+    val studioLight = rememberEnvironment(environmentLoader)
+    val sky = rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr")
 
     Box(modifier = Modifier.fillMaxSize()) {
         SceneView(
             modifier = Modifier.fillMaxSize(),
             engine = engine,
             modelLoader = modelLoader,
-            environment = environment,
-            mainLightNode = rememberMainLightNode(engine) { intensity = 100_000.0f },
+            environment = sky ?: studioLight,
+            mainLightNode = rememberMainLightNode(engine) { intensity = 20_000.0f },
             cameraNode = rememberCameraNode(engine) { position = Position(z = 2.5f) },
             cameraManipulator = rememberCameraManipulator(
                 orbitHomePosition = Position(z = 2.5f)

@@ -90,7 +90,9 @@ Target JVM 21 for Java and Kotlin if you call Filament's inline math. From 4.80.
 JVM 11 also works for SceneView's inline functions and `Position` arithmetic.
 
 For compileSdk 36 and AGP 8.9.1, use `4.34.0` with Kotlin 2.3 or `4.18.0` with Kotlin 2.2.
-CI tests both with JVM target 21. Avoid 2.x. Releases through 2.2.1 lack 16 KB page alignment.
+CI tests both with JVM target 21. Avoid 2.x for new code: releases through 2.2.1 lack 16 KB page alignment.
+An existing app on 2.0.1 to 2.2.1 that only needs 16 KB pages can change the version to `2.3.4` and keep the
+2.x API, for free: https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22
 
 ### AndroidManifest.xml (AR apps only)
 `arsceneview` already declares the `CAMERA` permission and `com.google.ar.core` = `optional`.
@@ -132,11 +134,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.sceneview.SceneView
-import io.github.sceneview.createEnvironment
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
-import io.github.sceneview.rememberEnvironmentLoader
-import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
@@ -144,18 +142,12 @@ import io.github.sceneview.rememberModelLoader
 fun My3DScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
 
+    // Orbit camera, key light and environment are built in
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader,
-        environmentLoader = environmentLoader,
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+        modelLoader = modelLoader
     ) {
         rememberModelInstance(modelLoader, "models/helmet.glb")?.let { instance ->
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f, autoAnimate = true)

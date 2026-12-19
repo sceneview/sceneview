@@ -505,20 +505,18 @@ export async function dispatchTool(
     // ── render_3d_preview ──────────────────────────────────────────────────
     case "render_3d_preview": {
       const modelUrl = args?.modelUrl as string | undefined;
-      const codeSnippet = args?.codeSnippet as string | undefined;
-      const autoRotate = args?.autoRotate as boolean | undefined;
-      const ar = args?.ar as boolean | undefined;
+      const usdzUrl = args?.usdzUrl as string | undefined;
       const title = args?.title as string | undefined;
 
-      const validationError = validatePreviewInput(modelUrl, codeSnippet);
-      if (validationError) {
+      const validationError = validatePreviewInput(modelUrl, usdzUrl);
+      if (validationError || !modelUrl) {
         return {
           content: [{ type: "text", text: `Error: ${validationError}` }],
           isError: true,
         };
       }
 
-      const result = buildPreviewUrl({ modelUrl, codeSnippet, autoRotate, ar, title });
+      const result = buildPreviewUrl({ modelUrl, usdzUrl, title });
       const text = formatPreviewResponse(result);
 
       return {

@@ -686,17 +686,16 @@ val engine = rememberEngine()
 val modelLoader = rememberModelLoader(engine)
 val environmentLoader = rememberEnvironmentLoader(engine)
 
-val environment = rememberEnvironment(environmentLoader) {
-    environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-        ?: createEnvironment(environmentLoader)
-}
+val studioLight = rememberEnvironment(environmentLoader) // built in, no file
+// null while it loads, or if the file is missing
+val sky = rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr")
 
 SceneView(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
     modelLoader = modelLoader,
-    environment = environment,
-    mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+    environment = sky ?: studioLight,
+    mainLightNode = rememberMainLightNode(engine) { intensity = 20_000f }
 ) {
     // nodes here
 }

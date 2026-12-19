@@ -187,30 +187,21 @@
 
 <div class="hero-stage-shell" id="hero-stage-shell" data-stage-mode="circuit">
 <div class="hero-relight-code">
-<div class="hero-relight-code-bar"><span>Jetpack Compose · SceneView {{SCENEVIEW_VERSION}}</span><button class="hero-copy-btn" type="button" data-copy-text="import io.github.sceneview.SceneView&#10;import io.github.sceneview.createEnvironment&#10;import io.github.sceneview.rememberEngine&#10;import io.github.sceneview.rememberEnvironment&#10;import io.github.sceneview.rememberEnvironmentLoader&#10;import io.github.sceneview.rememberMainLightNode&#10;import io.github.sceneview.rememberModelInstance&#10;import io.github.sceneview.rememberModelLoader&#10;&#10;val engine = rememberEngine()&#10;val modelLoader = rememberModelLoader(engine)&#10;val environmentLoader = rememberEnvironmentLoader(engine)&#10;&#10;SceneView(&#10;    engine = engine,&#10;    modelLoader = modelLoader,&#10;    environmentLoader = environmentLoader,&#10;    environment = rememberEnvironment(environmentLoader) {&#10;        environmentLoader.createHDREnvironment(&quot;sky_2k.hdr&quot;)&#10;            ?: createEnvironment(environmentLoader)&#10;    },&#10;    mainLightNode = rememberMainLightNode(engine) {&#10;        intensity = 100_000f&#10;    }&#10;) {&#10;    rememberModelInstance(modelLoader, &quot;circuit.glb&quot;)&#10;        ?.let { ModelNode(it, scaleToUnits = 1f) }&#10;}">Copy</button></div>
+<div class="hero-relight-code-bar"><span>Jetpack Compose · SceneView {{SCENEVIEW_VERSION}}</span><button class="hero-copy-btn" type="button" data-copy-text="import io.github.sceneview.SceneView&#10;import io.github.sceneview.rememberEngine&#10;import io.github.sceneview.rememberMainLightNode&#10;import io.github.sceneview.rememberModelInstance&#10;import io.github.sceneview.rememberModelLoader&#10;&#10;val engine = rememberEngine()&#10;val modelLoader = rememberModelLoader(engine)&#10;&#10;SceneView(&#10;    engine = engine,&#10;    modelLoader = modelLoader,&#10;    mainLightNode = rememberMainLightNode(engine) {&#10;        intensity = 20_000f&#10;    }&#10;) {&#10;    rememberModelInstance(modelLoader, &quot;circuit.glb&quot;)&#10;        ?.let { ModelNode(it, scaleToUnits = 1f) }&#10;}">Copy</button></div>
 <pre tabindex="0"><code><span class="k">import</span> io.github.sceneview.SceneView
-<span class="k">import</span> io.github.sceneview.createEnvironment
 <span class="k">import</span> io.github.sceneview.rememberEngine
-<span class="k">import</span> io.github.sceneview.rememberEnvironment
-<span class="k">import</span> io.github.sceneview.rememberEnvironmentLoader
 <span class="k">import</span> io.github.sceneview.rememberMainLightNode
 <span class="k">import</span> io.github.sceneview.rememberModelInstance
 <span class="k">import</span> io.github.sceneview.rememberModelLoader
 
 <span class="k">val</span> engine = <span class="f">rememberEngine</span>()
 <span class="k">val</span> modelLoader = <span class="f">rememberModelLoader</span>(engine)
-<span class="k">val</span> environmentLoader = <span class="f">rememberEnvironmentLoader</span>(engine)
 
 <span class="f">SceneView</span>(
     engine = engine,
     modelLoader = modelLoader,
-    environmentLoader = environmentLoader,
-    environment = <span class="f">rememberEnvironment</span>(environmentLoader) {
-        environmentLoader.<span class="f">createHDREnvironment</span>(<span class="s">"sky_2k.hdr"</span>)
-            ?: <span class="f">createEnvironment</span>(environmentLoader)
-    },
     mainLightNode = <span class="f">rememberMainLightNode</span>(engine) {
-        intensity = 100_000f
+        intensity = 20_000f
     }
 ) {
     <span class="f">rememberModelInstance</span>(modelLoader, <span class="s">"circuit.glb"</span>)

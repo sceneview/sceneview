@@ -633,14 +633,15 @@ export function generateScene(description: string): GeneratedScene {
     });
   }
 
-  // AR uses ARCore light estimation unless the description asks for custom lighting.
-  if ((!parsed.isAR || parsed.hasCustomLight || parsed.isOutdoor) && !parsed.isDark) {
+  // AR uses ARCore light estimation unless the description asks for custom lighting. In 3D the
+  // sun is `mainLightNode`: Filament lights a scene with one directional light.
+  if (parsed.isAR && (parsed.hasCustomLight || parsed.isOutdoor) && !parsed.isDark) {
     elements.push({
       type: "light",
       nodeType: "LightNode",
       properties: {
-        type: parsed.isOutdoor ? "LightManager.Type.SUN" : "LightManager.Type.SUN",
-        intensity: parsed.isOutdoor ? "110_000f" : "100_000f",
+        type: "LightManager.Type.SUN",
+        intensity: "30_000f",
         castShadows: "true",
       },
       comment: parsed.isOutdoor ? "Sunlight" : "Main directional light",
@@ -725,9 +726,6 @@ export function generateScene(description: string): GeneratedScene {
   if (hasGeometry) {
     lines.push("    val materialLoader = rememberMaterialLoader(engine)");
   }
-  if (!isAR) {
-    lines.push("    val environmentLoader = rememberEnvironmentLoader(engine)");
-  }
   lines.push("");
 
   // Model instance declarations
@@ -773,12 +771,12 @@ export function generateScene(description: string): GeneratedScene {
     lines.push("        engine = engine,");
     if (hasModel) lines.push("        modelLoader = modelLoader,");
     lines.push("        cameraManipulator = rememberCameraManipulator(),");
-    if (!parsed.isDark) {
-      lines.push("        environment = rememberEnvironment(environmentLoader) {");
-      lines.push('            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")');
-      lines.push("                ?: createEnvironment(environmentLoader)");
-      lines.push("        },");
-      lines.push("        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }");
+    // SceneView brings its own key light and environment. An HDR file that the project does not
+    // have would close the app when the scene opens.
+    if (parsed.isDark) {
+      lines.push("        mainLightNode = null, // the dim light below replaces the default sun");
+    } else if (parsed.isOutdoor || parsed.hasCustomLight) {
+      lines.push("        mainLightNode = rememberMainLightNode(engine) { intensity = 30_000f },");
     }
     lines.push("    ) {");
   }
@@ -913,9 +911,9 @@ export function generateScene(description: string): GeneratedScene {
       'AR requires camera permission and ARCore. See `get_platform_setup("android", "ar")` for setup and `get_sample("ar-model-viewer")` for the single-model example.'
     );
   }
-  if (elements.length <= 2 && !hasModel && !hasGeometry) {
+  if (parsed.objects.length === 0 && !parsed.hasText) {
     notes.push(
-      "Only a light was generated. The description didn't match any known objects. Try mentioning specific objects like 'table', 'chair', 'sphere', 'cube', etc."
+      "The description matches no known object, so the scene is empty. Try mentioning specific objects like 'table', 'chair', 'sphere', 'cube', etc."
     );
   }
   if (parsed.isAnimated) {

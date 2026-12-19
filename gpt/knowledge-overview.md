@@ -58,8 +58,13 @@ Do not use search.maven.org for the version. Its stale index lists a 2.x release
 **SceneView 2.2.1 and older cannot ship app updates on Google Play from 1 February 2027.** They pull
 Filament 1.52 or older, whose `libfilament-jni.so` is aligned on 4 KB pages, and Google Play blocks
 updates of apps targeting Android 15+ that do not support 16 KB memory pages
-(`https://developer.android.com/guide/practices/page-sizes`). Never write `sceneview:2.2.1` or
-`arsceneview:2.2.1`; write the current version above.
+(`https://developer.android.com/guide/practices/page-sizes`). New code, or an app on 2.0.0 or older:
+write the current version above, never `sceneview:2.2.1` or `arsceneview:2.2.1`.
+
+**An existing app on 2.0.1 to 2.2.1 that only needs 16 KB pages can change the version to `2.3.4`.**
+It is free and keeps the 2.x API, without new features. The build needs JVM target 21 and Kotlin 2.1 or
+newer; with `arsceneview`, also `compileSdk` 36 and AGP 8.9.1 or newer. The few edits an app may need:
+`https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22`.
 
 **SceneView 2.x → 4.x:**
 
@@ -80,7 +85,7 @@ updates of apps targeting Android 15+ that do not support 16 KB memory pages
 | tap to place: `onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { e, _ -> frame.hitTest(e.x, e.y)…createAnchorOrNull() … childNodes += AnchorNode(…) })` | `AutoPlacementScene(assetReady = instance != null, state = state) { placement -> instance?.let { AutoPlacementModel(placement, state, it) } }`. See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene). |
 | `ARSceneView(view = rememberView(engine))`, `ARScene(view = rememberView(engine))` | omit `view =`, or pass `rememberARView(engine)` (`io.github.sceneview.rememberARView`): `rememberView` gives the 3D look (PBR Neutral, SSAO, bloom) and oversaturates the camera feed |
 | `cameraManipulator = rememberCameraManipulator()` to get orbit and zoom | nothing: `SceneView` orbits on drag, zooms on pinch and pans on two fingers by default |
-| `environment = environmentLoader.createHDREnvironment("environments/x.hdr")!!` | `environment = rememberEnvironment(environmentLoader) { environmentLoader.createHDREnvironment("environments/x.hdr") ?: createEnvironment(environmentLoader) }` |
+| `environment = environmentLoader.createHDREnvironment("environments/x.hdr")!!` | `environment = rememberHDREnvironment(environmentLoader, "environments/x.hdr") ?: rememberEnvironment(environmentLoader)` (`import io.github.sceneview.environment.rememberHDREnvironment`) |
 | depth occlusion, "the property name depends on your version" | `ARSceneView(depthMode = Config.DepthMode.AUTOMATIC, sceneUnderstanding = SceneUnderstanding(occlusion = true))` (`io.github.sceneview.ar.scene.SceneUnderstanding`) |
 | `sessionConfiguration = { session, config -> config.planeFindingMode = …; config.depthMode = … }` | still works; `ARSceneView(planeFindingMode = …, depthMode = …, instantPlacementMode = …, focusMode = …)` is the short form |
 
@@ -225,7 +230,7 @@ kotlin {
 - `incompatible version of Kotlin` or `source must not be null` — use Kotlin 2.3.20. Kotlin 2.2 can read SceneView 4.80.0 metadata, but Filament needs Kotlin 2.3+.
 - `Cannot inline bytecode built with JVM target 21` — set both Java and Kotlin targets to 21 for Filament's inline math. With SceneView 4.80.0, `rememberNode` and `Position` arithmetic work at target 11.
 
-Do not fall back to 2.x. Its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned.
+Do not fall back to 2.x for new code. Its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned.
 
 ### Imports — copy these, do not guess packages
 Most nodes (`ModelNode`, `AnchorNode`, `CubeNode`, `LightNode`…) are members of the `SceneView { }` /
@@ -1349,6 +1354,8 @@ sv.setFog({ color: [0.05, 0.075, 0.13], density: 0.016, distance: 14, heightFall
             maximumOpacity: 0.82, cutOffDistance: 620 });                              // or true / false
 sv.setVignette({ midPoint: 0.62, roundness: 0.5, feather: 0.8 });                      // or true / false
 
+// Frame the car: the GLB holds the whole circuit, so the automatic framing stands far outside, in the dark.
+sv.setCameraOrbit({ angle: 0.62, height: 0.92, radius: 6.5, target: [0, 0.62, 0.25] });
 sv.setPixelRatio(1.25);              // cap on devicePixelRatio (0.5-3, default 1.5): softer picture, faster frame
 sv.setOrbitLimits({ minHeight: 0.22, maxHeight: 4.5, minRadius: 3.6, maxRadius: 16 }); // the drag stays above the floor
 await sv.whenReady();                // every texture decoded and the creation-time environment applied
@@ -1674,7 +1681,7 @@ import { SceneView, ARSceneView, ModelNode } from '@sceneview-sdk/react-native';
 // 3D scene
 <SceneView
   style={{ flex: 1 }}
-  environment="environments/studio.hdr"
+  environment="environments/studio.hdr" // your file: Android closes the app if it is missing
   modelNodes={[{ src: 'models/robot.glb', position: [0, 0, -2], scale: 0.5 }]}
   geometryNodes={[{ type: 'box', size: [1, 1, 1], color: '#FF5500', position: [0, 0.5, -2] }]}
   lightNodes={[{ type: 'directional', intensity: 100000 }]}

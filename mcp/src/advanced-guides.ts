@@ -520,7 +520,7 @@ fun ForestScene() {
 LightNode(
     type = LightManager.Type.DIRECTIONAL,
     apply = {
-        intensity(100_000f)
+        intensity(30_000f)
         direction(0f, -1f, -1f)
         castShadows(true) // adds one depth pass
     }
@@ -528,10 +528,9 @@ LightNode(
 
 // Use small HDR environments
 val environmentLoader = rememberEnvironmentLoader(engine)
-val environment = rememberEnvironment(environmentLoader) {
-    environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-        ?: createEnvironment(environmentLoader)
-}
+// Decoded off the main thread; null while it loads, or if the file is missing
+val environment = rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr")
+    ?: rememberEnvironment(environmentLoader)
 // NOT: sky_4k.hdr or sky_8k.hdr (wastes GPU memory on mobile)
 \`\`\`
 

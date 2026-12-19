@@ -33,13 +33,11 @@ val materialLoader = rememberMaterialLoader(engine)
 val environmentLoader = rememberEnvironmentLoader(engine)
 
 val model = rememberModelInstance(modelLoader, "models/file.glb")  // null while loading
-val env = rememberEnvironment(environmentLoader) {
-    environmentLoader.createHDREnvironment("environments/sky.hdr")
-        ?: createEnvironment(environmentLoader)
-}
+val env = rememberHDREnvironment(environmentLoader, "environments/sky.hdr")  // null while loading, or if the file is missing
+    ?: rememberEnvironment(environmentLoader)                                // the built-in studio light
 
 val cameraManipulator = rememberCameraManipulator()  // optional: SceneView orbits by default; pass one to tune it (inertia = Inertia.None stops dead)
-val mainLight = rememberMainLightNode(engine) { intensity = 100_000f }
+val mainLight = rememberMainLightNode(engine) { intensity = 20_000f }  // lux, 10,000 by default
 val cameraNode = rememberCameraNode(engine) { position = Position(0f, 2f, 5f) }
 val viewNodeManager = rememberViewNodeManager()
 ```
@@ -67,7 +65,7 @@ SceneView(
     cameraNode = rememberCameraNode(engine) { position = Position(0f, 2f, 5f) },  // the orbit starts there
     // cameraManipulator = null,              // orbit, pan and zoom by default; null turns them off
     environment = rememberEnvironment(environmentLoader),
-    mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f },
+    mainLightNode = rememberMainLightNode(engine) { intensity = 20_000f },
     surfaceType = SurfaceType.Surface,        // or TextureSurface
     isOpaque = true,
     viewNodeWindowManager = viewNodeManager,  // for ViewNode
@@ -516,9 +514,10 @@ LaunchedEffect(modelLoader) {
 // With a callback
 modelLoader.loadModelInstanceAsync("models/file.glb") { instance -> }
 
-// Environment, on the main thread
-environmentLoader.createHDREnvironment("environments/sky.hdr")
-environmentLoader.createKTX1Environment(iblAssetFile = "environments/studio_ibl.ktx")
+// Environment: null while it loads, or if the file is missing. Then use the built-in one
+val hdr = rememberHDREnvironment(environmentLoader, "environments/sky.hdr")
+val ktx = rememberKTXEnvironment(environmentLoader, iblAssetFile = "environments/studio_ibl.ktx")
+val environment = hdr ?: rememberEnvironment(environmentLoader)
 
 // Material
 materialLoader.createColorInstance(Color.Red)
