@@ -108,6 +108,18 @@ test('retired platforms: sections go with their sub-sections, columns go, anythi
   assert.throws(() => renderRecipePage({ ...recipe, demo: 'nope' }, '**Demo:** `nope`\n', context), /missing from DEMO_TITLES/);
 });
 
+test('what the generator cannot carry over is an error, never a silent loss', () => {
+  const recipe = { id: 'x', title: 'X', intent: 'Do x', prompt: 'Do x.', demo: null, url: 'u' };
+  const context = { ids: ['x'], versions: { sceneview: '4.1.0', filamentWeb: '1.0.0' }, demoTitles: {} };
+  const render = (body, header = '') => renderRecipePage(recipe, `# Recipe: X\n\n${header}**Demo:** \`none\`\n\n${body}\n`, context);
+  assert.throws(() => render('a', 'A note.\n\n'), /move this line below the Demo line/);
+  assert.throws(() => render('![shot](shot.png)'), /links as \[text\]/);
+  assert.throws(() => render('[a](y.kt "title")'), /links as \[text\]/);
+  assert.throws(() => render('[a]: y.md'), /links as \[text\]/);
+  assert.throws(() => render('filament@0.9.0/filament.js'), /pins filament@0\.9\.0, the repository is at 1\.0\.0/);
+  assert.match(render('filament@1.0.0/filament.js'), /filament@\{\{ filament_web_version \}\}\/filament\.js/);
+});
+
 test('sidebar labels leave out what follows a dash or sits in parentheses', () => {
   assert.equal(navLabel('Contact Shadow (procedural, works on walls)'), 'Contact Shadow');
   assert.equal(navLabel('Point & Ask — explain what the camera sees (on-device AI)'), 'Point & Ask');

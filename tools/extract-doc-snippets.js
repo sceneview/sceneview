@@ -18,7 +18,8 @@
  * WHAT IT DOES
  * ------------
  * For samples/recipes, compile the first Kotlin block under ## Android as a
- * standalone file with its own imports. Later blocks illustrate variations.
+ * standalone file with its own imports, and each later block that is a complete
+ * file. The other blocks are excerpts that illustrate variations.
  * The site pages generated from them (`recipe:` in the front matter) are the same
  * code, held to it by generate-recipes-index.mjs --check: they are left out.
  * On the pages of docs/docs that SOURCES does not name, compile the blocks that are
@@ -90,7 +91,7 @@ const repoRoot = resolve(toolsDir, "..");
 function markdownPages(dir, prefix, options) {
   return readdirSync(join(repoRoot, dir), { recursive: !options.sampleRecipe })
     .filter((name) => name.endsWith(".md"))
-    .filter((name) => !/^---\n(?:(?!---\n).*\n)*?recipe: /.test(readFileSync(join(repoRoot, dir, name), "utf8")))
+    .filter((name) => !readFileSync(join(repoRoot, dir, name), "utf8").startsWith("---\n# Generated from samples/recipes/"))
     .sort()
     .map((name) => ({
       slug: prefix + name.slice(0, -3).replace(/[^a-zA-Z0-9]/g, "_"),
@@ -621,7 +622,7 @@ function main() {
       if (!sample?.code.trim()) {
         throw new Error(`${src.path}: expected a Kotlin example under ## Android`);
       }
-      blocks = [sample];
+      blocks = blocks.filter((block) => block === sample || COMPLETE_FILE_RE.test(block.code));
     }
     if (src.completeFilesOnly) blocks = blocks.filter(({ code }) => COMPLETE_FILE_RE.test(code));
     const perSource = { total: blocks.length, compile: 0, notest: 0, ellipsis: 0, nonkotlin: 0, otherplatform: 0, blocks: [] };

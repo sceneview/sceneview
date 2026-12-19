@@ -28,8 +28,11 @@ const BLOB = 'https://github.com/sceneview/sceneview/blob/main';
 /** Recipes that a hand-written page of the site already covers: linked to, not generated. */
 export const HANDWRITTEN = { 'blender-to-sceneview': 'blender-pipeline' };
 
+/** First line of a generated page; tools/extract-doc-snippets.js reads it too. */
+const GENERATED = '# Generated from';
+
 const RETIRED_HEADING = /^(?:iOS|macOS|visionOS|Apple|Swift)\b/;
-const RETIRED = /\b(?:iOS|macOS|visionOS|SwiftUI|SceneViewSwift|RealityKit|ARKit)\b|\.usdz\b|```swift/;
+const RETIRED = /\b(?:iOS|macOS|visionOS|Swift|SwiftUI|SceneViewSwift|RealityKit|ARKit|Apple|Xcode|iPhone|iPad|Vision Pro|USDZ)\b|\.usdz\b|```swift/;
 
 /** Calls `visit(line, inFence)` for each line; a null result drops the line. */
 function mapLines(markdown, visit) {
@@ -92,12 +95,20 @@ export function dropRetiredColumns(markdown) {
   });
 }
 
+/** Only inline links without a title are rewritten: any other relative link would break on the site. */
+function checkLinks(line) {
+  if (/!\[[^\]]*\]\((?!https?:)|\]\((?!https?:|#)[^)\s]+\s|^\s*\[[^\]]+\]:\s+(?!https?:)/.test(line)) {
+    throw new Error(`A recipe links as [text](target) and uses absolute image URLs: "${line.trim()}"`);
+  }
+  return line;
+}
+
 /** Links work from the page's own folder: a recipe to its page, a repository file to GitHub. */
 function rewriteLinks(markdown, ids) {
   return mapLines(markdown, (line, inFence) =>
     inFence
       ? line
-      : line.replace(/\]\((?![a-z][\w+.-]*:|[/#])([^)\s#]+)(#[^)\s]*)?\)/g, (_, target, hash = '') => {
+      : checkLinks(line).replace(/\]\((?![a-z][\w+.-]*:|[/#])([^)\s#]+)(#[^)\s]*)?\)/g, (_, target, hash = '') => {
           const id = target.match(/^([\w-]+)\.md$/)?.[1];
           if (id && ids.includes(id)) return `](${HANDWRITTEN[id] ?? id}.md${hash})`;
           return `](${BLOB}/${posix.normalize(`samples/recipes/${target}`)}${hash})`;
@@ -106,10 +117,13 @@ function rewriteLinks(markdown, ids) {
 }
 
 /** Current release numbers become the tokens that docs/hooks/markdown_pages.py resolves. */
-function tokenizeVersions(markdown, { sceneview, filamentWeb }) {
-  return markdown
-    .replaceAll(`sceneview-web@${sceneview}/`, 'sceneview-web@{{ sceneview_version }}/')
-    .replaceAll(`filament@${filamentWeb}/`, 'filament@{{ filament_web_version }}/');
+function tokenizeVersions(markdown, { sceneview, filamentWeb }, file) {
+  const pins = { 'sceneview-web': [sceneview, 'sceneview_version'], filament: [filamentWeb, 'filament_web_version'] };
+  return markdown.replace(/\b(sceneview-web|filament)@([\w.-]+)/g, (_, name, version) => {
+    const [current, token] = pins[name];
+    if (version !== current) throw new Error(`${file} pins ${name}@${version}, the repository is at ${current}: update the recipe`);
+    return `${name}@{{ ${token} }}`;
+  });
 }
 
 /** "Contact Shadow (procedural, works on walls)" is "Contact Shadow" in the sidebar. */
@@ -125,9 +139,12 @@ export function renderRecipePage(recipe, markdown, { ids, versions, demoTitles }
   if (!start || !recipe.intent || !recipe.prompt) {
     throw new Error(`samples/recipes/${recipe.id}.md needs Intent, Prompt and Demo lines, in this order`);
   }
+  const header = source.slice(0, start.index).split('\n');
+  const extra = header.find((line) => line.trim() && !/^(?:# |\*\*(?:Intent|Prompt):\*\* )/.test(line));
+  if (extra) throw new Error(`samples/recipes/${recipe.id}.md: move this line below the Demo line: "${extra}"`);
   let body = source.slice(start.index + start[0].length).trim();
   body = dropRetiredColumns(dropRetiredSections(body));
-  body = tokenizeVersions(rewriteLinks(body, ids), versions).trim();
+  body = tokenizeVersions(rewriteLinks(body, ids), versions, `samples/recipes/${recipe.id}.md`).trim();
 
   const retired = body.split('\n').find((line) => RETIRED.test(line));
   if (retired) {
@@ -137,7 +154,8 @@ export function renderRecipePage(recipe, markdown, { ids, versions, demoTitles }
   }
 
   const code = body.match(/^```kotlin\n([\s\S]*?)^```/m)?.[1] ?? '';
-  const artifact = /\barsceneview\b|^import io\.github\.sceneview\.ar\./m.test(code) ? 'arsceneview' : 'sceneview';
+  // plane_renderer*.filamat ship in arsceneview's assets.
+  const artifact = /materials\/plane_renderer|^import io\.github\.sceneview\.ar\./m.test(code) ? 'arsceneview' : 'sceneview';
   if (recipe.demo && !demoTitles[recipe.demo]) {
     throw new Error(`Demo \`${recipe.demo}\` of samples/recipes/${recipe.id}.md is missing from DEMO_TITLES in ${OPEN_PAGE}`);
   }
@@ -146,7 +164,7 @@ export function renderRecipePage(recipe, markdown, { ids, versions, demoTitles }
     : '';
 
   return `---
-# Generated from samples/recipes/${recipe.id}.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
+${GENERATED} samples/recipes/${recipe.id}.md by tools/generate-recipes-index.mjs. Edit the recipe, not this page.
 recipe: samples/recipes/${recipe.id}.md
 title: ${JSON.stringify(recipe.title)}
 description: ${JSON.stringify(`${sentence(recipe.intent).replaceAll('`', '')} A complete Jetpack Compose sample for SceneView {{ sceneview_version }}, imports included.`)}
@@ -198,7 +216,8 @@ export function syncRecipePages({ repoRoot, recipes, check = false }) {
   const demoTitles = Object.fromEntries([...titles.matchAll(/'([^']+)':\s*'([^']*)'/g)].map((m) => [m[1], m[2]]));
   const ids = recipes.map((recipe) => recipe.id);
   const generated = recipes.filter((recipe) => !HANDWRITTEN[recipe.id]);
-  const isGenerated = (file) => /^---\n(?:(?!---\n).*\n)*?recipe: /.test(read(file));
+  const isGenerated = (file) =>
+    read(file).startsWith(`---\n${GENERATED}`) && read(file).includes(`\nrecipe: samples/recipes/${posix.basename(file)}\n`);
 
   const wanted = new Map();
   for (const recipe of generated) {

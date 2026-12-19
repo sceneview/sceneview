@@ -26,7 +26,7 @@ A block that shows no import takes its names from the packages listed in [`llms-
 
 ## Complete samples
 
-One Kotlin file each, imports included, compiled against the current SDK. Each page also gives the prompt that asks a coding agent for the same screen.
+One Kotlin file each, imports included, compiled against the current SDK. Shorter excerpts after it show variations. Each page also gives the prompt that asks a coding agent for the same screen.
 
 <!-- recipe-pages:start -->
 

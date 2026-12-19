@@ -397,6 +397,7 @@ jobs:
               - 'tools/test-recipe-pages.mjs'
               - 'docs/docs/recipes/**'
               - 'website-static/open/index.html'
+              - 'gradle/libs.versions.toml'
               - 'docs/docs/recipes.md'
               - 'docs/mkdocs.yml'
               - 'samples/recipes/**'
