@@ -181,8 +181,9 @@ internal const val CPU_IMAGE_LOG_TAG = "SceneView.CpuImage"
  * Wraps [Frame.acquireDepthImage16Bits] — exposed publicly (#1771) so apps can drive
  * custom occlusion, physics raycasts, AR overlays gated on depth confidence, etc.
  *
- * Returns `null` if depth is not yet available (`NotYetAvailableException` from ARCore).
- * Requires [com.google.ar.core.Config.DepthMode.AUTOMATIC] enabled on the session.
+ * Returns `null` when ARCore has no smoothed depth: not computed yet, or the session runs another
+ * mode than [com.google.ar.core.Config.DepthMode.AUTOMATIC]. A running session that switches from
+ * `RAW_DEPTH_ONLY` keeps raw depth alone for a while: see [ARSession.configure].
  *
  * **The returned [Image] is caller-owned** — close it via `use { }` or an explicit
  * `image.close()` in a `finally` block. Failing to close will leak the native handle and
@@ -193,6 +194,8 @@ internal const val CPU_IMAGE_LOG_TAG = "SceneView.CpuImage"
 fun Frame.depthImage(): Image? = try {
     acquireDepthImage16Bits()
 } catch (_: NotYetAvailableException) {
+    null
+} catch (_: IllegalStateException) {
     null
 }
 

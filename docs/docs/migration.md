@@ -83,8 +83,15 @@ battery. Changing the mode can briefly interrupt tracking.
   From 4.81.0 to 4.82.0 it also switched depth off on the running session, which could
   crash ARCore ([#5931](https://github.com/sceneview/sceneview/issues/5931)): update, or pass
   `planeDepthOcclusion = false`.
+- Changing `depthMode` yourself on a running session could crash ARCore the same way. Depth
+  still turns on at once, but a mode that runs now stays in ARCore until the session resumes
+  from a pause of at least a second, or closes; `session.config` reads the mode you asked for.
+  After a switch from `RAW_DEPTH_ONLY` to `AUTOMATIC`, ARCore therefore still has raw depth
+  alone: `frame.acquireDepthImage16Bits()` throws `IllegalStateException`, and
+  `Frame.depthImage()` returns `null`. To switch for good at once, wrap the view in
+  `key(depthMode) { ARSceneView(depthMode = depthMode) { … } }`.
 - In `PlacementScene` and horizontal `AutoPlacementScene`, the implicit request lasts
-  for the session while `planeRenderer` or `state.showsPlaneGuide`, respectively, is true.
+  for the session once `planeRenderer` or `state.showsPlaneGuide`, respectively, has been true.
   The marks fade after placement and return during adjustment. Sampling stops once they
   fade, but gestures leave ARCore's depth mode unchanged. Set the corresponding flag to
   `false` from the start to skip the guide and its request. Wall placement explicitly requests depth

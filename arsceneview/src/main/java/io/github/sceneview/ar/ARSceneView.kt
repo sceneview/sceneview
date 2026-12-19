@@ -375,10 +375,10 @@ internal data class PlaneDepthRequest(
      *
      * SceneView never switches depth off on its own there (#5931). ARCore can kill the process when
      * depth goes off while its depth thread works on a frame: a signal in `libarcore_c.so`, thread
-     * `ms_depth`, within 139 ms of `configure`, 10 times in 70 on a Pixel 4a. Most AR apps hide the
+     * `ms_depth`, 10 times in 70 on a Pixel 4a, within 48 ms of `configure`. Most AR apps hide the
      * plane marks after a placement, so the marks only stop being drawn and sampled: the depth
      * they asked for stays on until the session closes, and still belongs to the marks alone.
-     * A typed mode or a callback keeps the last word.
+     * A typed mode or a callback keeps the last word; [ARSession.configure] makes it safe.
      */
     inline fun onRunningSession(
         current: Config.DepthMode,
@@ -744,9 +744,11 @@ fun ARSceneView(
      * `DepthPoint` hits. Filter for `Plane`, or pass [Config.DepthMode.DISABLED] or
      * `planeDepthOcclusion = false` from the start to avoid depth processing and its battery cost.
      *
-     * Do not switch a running session back to `DISABLED`: ARCore can kill the process while its
-     * depth thread works on a frame. Choose the mode when the scene enters the composition, or wrap
-     * the `ARSceneView` in `key(depthMode) { … }` so the change gets a new session.
+     * Once depth runs, ARCore keeps its mode until the session resumes from a pause of at least a
+     * second, or closes ([ARSession.configure] says why). Meanwhile, back to `DISABLED`, SceneView
+     * stops using depth but ARCore computes it; from `RAW_DEPTH_ONLY` to `AUTOMATIC`, SceneView
+     * uses raw depth. To switch for good at once, wrap the `ARSceneView` in
+     * `key(depthMode) { … }`, which gives it a new session.
      *
      * A [sessionConfiguration] callback receives the typed mode or `DISABLED` and owns the final
      * choice. To occlude models, explicitly enable depth here or in the callback and enable
@@ -832,9 +834,9 @@ fun ARSceneView(
      * **⚠️ Mid-session config changes are accepted but not free.** This callback is reactive —
      * editing it re-runs [Session.configure] on the live session. Most `Config` knobs
      * reconfigure cheaply, but some force a camera-pipeline restart with a visible frame drop
-     * and brief tracking loss — notably toggling [Config.DepthMode] or any change that switches
-     * the camera config (see [sessionCameraConfig]). Switching depth off this way can also kill the
-     * process inside ARCore (see [depthMode]). When in doubt, wrap the `ARSceneView` in
+     * and brief tracking loss — notably turning [Config.DepthMode] on or any change that switches
+     * the camera config (see [sessionCameraConfig]). A depth mode that already runs does not
+     * change at once (see [depthMode]). When in doubt, wrap the `ARSceneView` in
      * `key(...) { … }` keyed on the changing value so Compose rebuilds the session cleanly.
      */
     sessionConfiguration: ((session: Session, Config) -> Unit)? = null,
@@ -3118,7 +3120,7 @@ fun ARSceneView(
  */
 internal val LocalPlaneShadowReceiver = staticCompositionLocalOf { PlaneVisualDefaults.SHADOW_RECEIVER }
 
-/** Temporary visibility of placement marks. The host's planeRenderer flag controls implicit depth. */
+/** Temporary visibility of placement marks. The host's planeRenderer flag requests implicit depth, once. */
 internal val LocalPlacementGuideVisible = compositionLocalOf { true }
 
 /**

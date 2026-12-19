@@ -21,6 +21,7 @@ import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import dev.romainguy.kotlin.math.Float3
 import io.github.sceneview.ar.arcore.ARSession
+import io.github.sceneview.ar.arcore.readableDepthMode
 import io.github.sceneview.ar.arcore.semanticImage
 import io.github.sceneview.ar.depth.DepthOcclusionFilter
 import io.github.sceneview.ar.depth.GroundContacts
@@ -842,7 +843,7 @@ open class ARCameraStream(
      */
     private fun updateDepth(session: Session, frame: Frame) {
         val depthImage = runCatching {
-            when (session.config.depthMode) {
+            when (session.readableDepthMode(session.config)) {
                 Config.DepthMode.AUTOMATIC -> frame.acquireDepthImage16Bits()
                 Config.DepthMode.RAW_DEPTH_ONLY -> frame.acquireRawDepthImage16Bits()
                 else -> {
