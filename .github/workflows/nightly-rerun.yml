@@ -6,7 +6,8 @@ name: Nightly rerun
 # nothing about the code, so this asks for it again.
 #
 # A leg that ran and did not pass is never rerun: `nightly_legs.py` refuses as
-# soon as one is present, and stops after four attempts.
+# soon as one is present. It stops after four attempts, and when another night
+# is running.
 #
 # This cannot live in nightly-ci.yml: a run can only be rerun once it is over.
 

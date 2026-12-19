@@ -1,7 +1,7 @@
 """Offline tests for nightly_legs.py: real job shapes, no network."""
 import unittest
 
-from nightly_legs import MAX_ATTEMPTS, describe, rerun_decision, wait_before
+from nightly_legs import MAX_ATTEMPTS, another_night_running, describe, rerun_decision, wait_before
 
 NO_RUNNER = [
     {"message": "The job was not acquired by Runner of type hosted even after multiple attempts"},
@@ -60,6 +60,14 @@ class Wait(unittest.TestCase):
         waits = [wait_before({"run_attempt": n}, 900) for n in range(1, MAX_ATTEMPTS)]
         self.assertEqual(waits, [0, 900, 1800])
         self.assertLess(max(waits), 45 * 60)
+
+
+class AnotherNight(unittest.TestCase):
+    def test_a_night_under_way_is_seen_but_the_night_itself_and_finished_ones_are_not(self):
+        mine, over = {"id": 5, "status": "completed"}, {"id": 4, "status": "completed"}
+        self.assertFalse(another_night_running(mine, [mine, over]))
+        for status in ("queued", "in_progress"):
+            self.assertTrue(another_night_running(mine, [{"id": 6, "status": status}, mine, over]))
 
 
 class Describe(unittest.TestCase):

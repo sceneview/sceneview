@@ -225,7 +225,7 @@ jobs:
             "" \
             "$(night 1)" \
             "" \
-            "A leg marked *never started* says nothing about the code: GitHub had no runner, and \`nightly-rerun.yml\` gave up after several attempts." \
+            "A leg marked *never started* says nothing about the code: GitHub had no runner for it. \`nightly-rerun.yml\` asks again, unless another leg ran and failed." \
             "" \
             "If the full-ci leg hung, the unit-test job uploads a thread-dump artifact since #2716 — check the run's artifacts for the culprit test." \
             "" \

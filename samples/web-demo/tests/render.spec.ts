@@ -120,7 +120,7 @@ test.describe('SceneView Web Demo Rendering', () => {
 
   test('every tab activates its matching panel', async ({ page }) => {
     // 66 s on the slowest of 29 nightly runners, 26 s on the fastest (#5328).
-    // A page that hangs still fails within each assertion's own 10 s.
+    // A hung page still fails: 10 s per assertion, 180 s for the whole test.
     test.slow();
     await page.goto('/?studio=false');
 

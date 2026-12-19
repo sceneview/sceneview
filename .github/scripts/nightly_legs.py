@@ -23,7 +23,7 @@ import sys
 import time
 
 NOT_ACQUIRED = "was not acquired by Runner"
-# The first run plus three reruns: the observed shortages lasted hours at most.
+# The first run plus three reruns: about 90 minutes of asking in all.
 MAX_ATTEMPTS = 4
 GOOD = ("success", "skipped", "neutral")
 
@@ -72,6 +72,12 @@ def rerun_decision(run, jobs, annotations_of):
     return True, "legs that never started: " + "; ".join(job["name"] for job in bad)
 
 
+def another_night_running(run, runs):
+    """Every night shares one concurrency group that cancels the run in progress,
+    so a rerun would kill a night that is under way."""
+    return any(other["id"] != run["id"] and other.get("status") != "completed" for other in runs)
+
+
 def wait_before(run, step):
     """The other legs gave the shortage half an hour to clear before the first
     rerun. The next ones wait one step, then two."""
@@ -96,6 +102,10 @@ def main(argv):
     print(f"{'Rerunning' if again else 'Not rerunning'} {run.get('html_url', run_id)}: {reason}")
     if again and os.environ.get("DRY_RUN") != "1":
         time.sleep(wait_before(run, int(os.environ.get("RETRY_WAIT", "0"))))
+        nights = gh_api(f"repos/{repo}/actions/workflows/{run['workflow_id']}/runs?per_page=20")
+        if another_night_running(run, nights["workflow_runs"]):
+            print("Left alone after all: another night is running, and a rerun would cancel it.")
+            return 0
         subprocess.run(["gh", "run", "rerun", run_id, "--failed", "--repo", repo], check=True)
     return 0
 
