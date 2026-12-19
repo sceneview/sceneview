@@ -37,8 +37,8 @@
 <link rel="stylesheet" href="/assets/v2.css?v=5.7">
 <script src="/assets/v2.js?v=5.7" defer></script>
 <script src="/assets/site-data.js?v=5.7" defer></script>
-<script src="/assets/16kb-analyzer.js?v=1.2" defer></script>
-<script src="/assets/16kb-ui.js?v=1.2" defer></script>
+<script src="/assets/16kb-analyzer.js?v=1.3" defer></script>
+<script src="/assets/16kb-ui.js?v=1.3" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -64,7 +64,7 @@
 
 <section class="section" aria-labelledby="checker-title">
 <h2 id="checker-title">Check locally in your browser</h2>
-<p class="note">Your binary and Gradle files never leave your computer. Only ZIP headers, <code>BundleConfig.pb</code>, and the first bytes of each 64-bit <code>.so</code> are read in memory. Note: static binary checks cannot detect C/C++ code that hardcodes 4096 at runtime — always verify on a 16 KB Android 15+ emulator or device.</p>
+<p class="note">Your binary and Gradle files never leave your computer. Only ZIP headers, <code>BundleConfig.pb</code>, and the first bytes of each 64-bit <code>.so</code> are read in memory. Nothing extracted from your file or pasted text (file names, SDKs, libraries, verdicts, or counts) is ever sent over the network — analytics only counts that a check or report export happened. Note: static binary checks cannot detect C/C++ code that hardcodes 4096 at runtime — always verify on a 16 KB Android 15+ emulator or device.</p>
 
 <div class="kb16-workspace">
 <div class="card kb16-panel">

@@ -64,9 +64,10 @@
     return n + " " + (n === 1 ? singular : pluralForm);
   }
 
-  function track(eventName, params) {
+  function trackCountOnly(eventName) {
+    // Privacy guarantee: never send file contents, SDK names, verdicts, counts, or pasted text.
     if (typeof window.gtag === "function") {
-      window.gtag("event", eventName, params || {});
+      window.gtag("event", eventName);
     }
   }
 
@@ -317,7 +318,7 @@
             }, 2000);
           });
         }
-        track("kb16_copy_report", { mode: lastResult.mode, verdict: lastResult.verdict });
+        trackCountOnly("kb16_report_export");
       });
     }
 
@@ -336,7 +337,7 @@
         setTimeout(function () {
           URL.revokeObjectURL(url);
         }, 1000);
-        track("kb16_download_report", { mode: lastResult.mode, verdict: lastResult.verdict });
+        trackCountOnly("kb16_report_export");
       });
     }
   }
@@ -366,15 +367,7 @@
           " inspected, 0 bytes uploaded).";
       }
       renderResult(res);
-      track("kb16_archive_checked", {
-        kind: res.archiveKind,
-        verdict: res.verdict,
-        elf_fails: res.summary.elfFailCount,
-        relro_fails: res.summary.relroFailCount,
-        zip_fails: res.summary.zipAlignFailCount,
-        aab_fail: res.summary.aabAlignFail ? 1 : 0,
-        sdks: res.detectedSdks.join(","),
-      });
+      trackCountOnly("kb16_check");
     } catch (err) {
       if (runId !== activeRunId) return;
       var msg = err instanceof Error ? err.message : String(err);
@@ -401,11 +394,7 @@
         " locally.";
     }
     renderResult(res);
-    track("kb16_gradle_checked", {
-      verdict: res.verdict,
-      path: res.recommendations.path,
-      findings: res.findings.length,
-    });
+    trackCountOnly("kb16_check");
   }
 
   if (filePicker) {
