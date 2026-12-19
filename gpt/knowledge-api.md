@@ -4389,6 +4389,8 @@ Requires `Config.GeospatialMode.ENABLED`, the ARCore Cloud API key + `ACCESS_FIN
 ```kotlin
 import android.os.Handler
 import android.os.Looper
+import com.google.ar.core.Anchor.TerrainAnchorState
+import dev.romainguy.kotlin.math.Quaternion
 import io.github.sceneview.ar.node.TerrainAnchorNode
 
 // engine = rememberEngine(), modelLoader = rememberModelLoader(engine), as everywhere above.
@@ -4470,6 +4472,8 @@ Same pattern as `TerrainAnchorNode` above — resolve once, remembered future, c
 ```kotlin
 import android.os.Handler
 import android.os.Looper
+import com.google.ar.core.Anchor.RooftopAnchorState
+import dev.romainguy.kotlin.math.Quaternion
 import io.github.sceneview.ar.node.RooftopAnchorNode
 
 val mainHandler = remember { Handler(Looper.getMainLooper()) }

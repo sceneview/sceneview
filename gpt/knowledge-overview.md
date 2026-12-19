@@ -319,6 +319,13 @@ its import.
 - `io.github.sceneview.ar.collaborative`: `CollaborativeSession`, `LoopbackCollaborativeTransport`, `NearbyCollaborativeTransport`
 - `io.github.sceneview.ar.rerun`: `RerunBridge`
 
+**Not ours, and easy to take from the wrong package:**
+- `dev.romainguy.kotlin.math`: `Float2`, `Float3`, `Float4`, `Quaternion`, `Ray`, `RotationsOrder`, `normalize`. `io.github.sceneview.collision` also has a `Quaternion` and a `Ray`: other types, which the examples below never mean.
+- `com.google.ar.core`: `Anchor`, `Config`, `Frame`, `HitResult`, `Plane`, `Pose`, `Session`, `TrackingFailureReason`, `TrackingState`. `Plane` is a detected surface; the mesh is `io.github.sceneview.geometries.Plane`.
+- `com.google.ar.core.Anchor`: `RooftopAnchorState`, `TerrainAnchorState`
+- `com.google.ar.core.AugmentedImage`: `TrackingMethod`
+- `com.google.android.filament`: `LightManager`, `MaterialInstance`, `RenderableManager`, `Texture`, `View`. A bounding box is `com.google.android.filament.Box`; `Box` alone is the Compose layout.
+
 ### AndroidManifest.xml (AR apps)
 `arsceneview` already declares the `CAMERA` permission and `com.google.ar.core` = `optional`.
 An **AR Optional** app (it also works without AR) declares the AR camera and the camera as

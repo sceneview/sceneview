@@ -6,6 +6,8 @@ description: "Quick reference for SceneView's most-used Android APIs: composable
 # API Cheatsheet
 
 A quick reference for SceneView's most-used APIs. Print it, pin it, keep it next to your keyboard.
+Nodes need no import inside `SceneView { }` and `ARSceneView { }`. The package of every other name is
+in [`llms-full.txt`](https://sceneview.dev/llms-full.txt), under “Imports”.
 
 !!! note "Apple package: end of life at 4.68.0"
     See [end-of-life policy](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) for the status of the retired SwiftUI and RealityKit package.

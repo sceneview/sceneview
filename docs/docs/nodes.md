@@ -12,7 +12,7 @@ A scannable, AI-first reference for the most-used node types exposed by `SceneVi
 3. **Copy-paste example** — a complete, runnable snippet
 4. **Gotchas** — lifecycle, recomposition, threading traps
 
-All examples assume you are inside a `SceneView { … }` or `ARSceneView { … }` block (for AR nodes). Import the `io.github.sceneview.*` / `io.github.sceneview.ar.*` packages as needed.
+All examples assume you are inside a `SceneView { … }` or `ARSceneView { … }` block (for AR nodes). The nodes need no import there. Everything else does: the package of each name is in [`llms-full.txt`](https://sceneview.dev/llms-full.txt), under “Imports”.
 
 Artifact versions: `io.github.sceneview:sceneview:{{ sceneview_version }}` and `io.github.sceneview:arsceneview:{{ sceneview_version }}`.
 

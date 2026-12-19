@@ -72,10 +72,14 @@ const SESSION_SETUP = new Set([
   "sessionCameraConfig",
   "sessionConfiguration",
 ]);
-/** Kotlin, Compose, kotlin-math, ARCore or Filament has one too, and the examples mean that one. */
-const NOT_OURS = new Set(
-  "Box HitResult Path Plane Quaternion Ray Shape .build .toByteArray .use".split(" ")
-);
+/** We have one too, but the examples mean that of Compose, of Kotlin, or of the package given here. */
+const NOT_OURS = new Map([
+  ..."Box Path Shape .build .toByteArray .use".split(" ").map((name) => [name]),
+  ["HitResult", "com.google.ar.core"],
+  ["Plane", "com.google.ar.core"],
+  ["Quaternion", "dev.romainguy.kotlin.math"],
+  ["Ray", "dev.romainguy.kotlin.math"],
+]);
 const OTHER_PLATFORM = /Swift|\biOS\b|\bWeb\b|Kotlin\/JS|Flutter|React Native/;
 
 const kotlinFiles = (dir) =>
@@ -395,13 +399,14 @@ if (process.argv.length === 2) {
 
 // ── Packages ─────────────────────────────────────────────────────────────────
 
-const PACKAGE_LINE = /^- `(io\.github\.sceneview[\w.]*)`[^:]*: (.+)$/gm;
+const PACKAGE_LINE = /^- `((?:io\.github\.sceneview|com\.google|dev\.romainguy)[\w.]*)`[^:]*: (.+)$/gm;
 if (process.argv.length === 2) {
   const text = readFileSync(join(root, "llms.txt"), "utf8");
   const stated = new Set(text.match(/(?<=^import )io\.github\.sceneview[\w.]+/gm));
   for (const [, pkg, names] of text.matchAll(PACKAGE_LINE)) {
     for (const [, name] of names.matchAll(/`(\w+)`/g)) {
       stated.add(`${pkg}.${name}`);
+      if (!pkg.startsWith("io.github.sceneview")) continue;
       const there = [name, `.${name}`].some((key) => importable.get(key)?.includes(pkg));
       if (!there) problems.push(`llms.txt "Imports" puts \`${name}\` in \`${pkg}\`: it is not there`);
     }
@@ -435,7 +440,14 @@ if (process.argv.length === 2) {
     ].map(([, name]) => name);
     for (const name of new Set(used)) {
       const packages = [...new Set(importable.get(name))];
-      if (!packages.length || NOT_OURS.has(name) || own.has(name) || inScene.has(name)) continue;
+      if (!packages.length || own.has(name) || inScene.has(name)) continue;
+      if (NOT_OURS.has(name)) {
+        const theirs = `${NOT_OURS.get(name)}.${name}`;
+        if (NOT_OURS.get(name) && !stated.has(theirs) && !code.includes(`import ${theirs}`)) {
+          push(missing, NOT_OURS.get(name), name);
+        }
+        continue;
+      }
       if (members.has(name) || properties.has(name)) continue;
       if (packages.some((pkg) => ROOT_PACKAGE.test(pkg))) continue;
       const bare = name.replace(/^\./, "");

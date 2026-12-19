@@ -6,6 +6,7 @@ description: "Copy-paste code patterns for SceneView: model loading, animations,
 # Recipes / Cookbook
 
 Copy-paste patterns for common SceneView tasks, using **SceneView {{ sceneview_version }}** and Jetpack Compose.
+A block that shows no import takes its names from the packages listed in [`llms-full.txt`](https://sceneview.dev/llms-full.txt), under “Imports”.
 
 ![SceneView Android demo home screen with the demo catalog](/assets/demos/android-demo-2.jpg)
 { .guide-portrait }
