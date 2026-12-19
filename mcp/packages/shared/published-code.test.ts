@@ -1,14 +1,14 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { collectToolAnswers } from "./emit-tool-answers.js";
 import { LLMS_TXT } from "../../src/generated/llms-txt.js";
 import { validateCode } from "../../src/validator.js";
 
 /**
- * The Kotlin this server answers, and the Kotlin of `llms.txt`, must pass its own validator.
+ * The Kotlin this server answers, and the Kotlin of every public page, must pass its own validator.
  *
- * It takes a second and needs no Android SDK. The full check, compiling the same blocks, is
- * `:snippets-check` in `mcp-templates-compile.yml` and `snippets-check.yml`.
+ * It takes a second and needs no Android SDK. The full check is `:snippets-check`, in
+ * `mcp-templates-compile.yml` and `snippets-check.yml`: it compiles the answers and some pages.
  */
 function kotlinBlocks(markdown: string): string[] {
   return [...markdown.matchAll(/^[ \t]*```kotlin([^\n]*)\n([\s\S]*?)^[ \t]*```/gm)]
@@ -19,7 +19,25 @@ function kotlinBlocks(markdown: string): string[] {
 }
 
 /** Warnings for a user's code, but a mistake in an example. */
-const ALSO_REFUSED = new Set(["symbols/missing-import", "api/shared-model-instance"]);
+const ALSO_REFUSED = new Set([
+  "symbols/missing-import",
+  "api/shared-model-instance",
+  "api/parameter-read-once",
+  "api/ignored-scale",
+]);
+
+const ROOT = new URL("../../../", import.meta.url);
+
+/** These pages show older versions or other libraries on purpose. */
+const SHOWS_OTHER_CODE = /(?:migration|upgrading-from-2-3|comparison|changelog)\.md$/;
+
+/** `docs/docs/llms-full.txt` is the overview served at sceneview.dev/llms.txt. */
+const PAGES = ["docs/docs", "agents"]
+  .flatMap((folder) =>
+    readdirSync(new URL(folder, ROOT), { recursive: true }).map((file) => `${folder}/${file}`)
+  )
+  .concat("README.md", "samples/README.md")
+  .filter((page) => /\.(?:md|mdc|txt)$/.test(page) && !SHOWS_OTHER_CODE.test(page));
 
 function errorsIn(markdown: string): string[] {
   return kotlinBlocks(markdown).flatMap((code) =>
@@ -42,9 +60,11 @@ describe("published Kotlin passes validate_code", () => {
     expect(errorsIn(LLMS_TXT)).toEqual([]);
   });
 
-  // `llms-full.txt` in the repository is the overview served at sceneview.dev/llms.txt.
-  it.each(["llms-full.txt", "nodes.md", "recipes.md"])("in docs/docs/%s", (page) => {
-    const file = new URL(`../../../docs/docs/${page}`, import.meta.url);
-    expect(errorsIn(readFileSync(file, "utf8"))).toEqual([]);
+  it("in every public page", () => {
+    const errors = PAGES.flatMap((page) =>
+      errorsIn(readFileSync(new URL(page, ROOT), "utf8")).map((error) => `${page}: ${error}`)
+    );
+    expect(errors).toEqual([]);
+    expect(PAGES.length).toBeGreaterThan(60);
   });
 });

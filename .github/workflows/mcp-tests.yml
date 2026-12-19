@@ -36,6 +36,9 @@ on:
       # `published-code.test.ts` and `published-js.test.ts` read these: the code we
       # publish against the validator, and the JavaScript against its declarations.
       - 'llms.txt'
+      - 'docs/docs/**'
+      - 'README.md'
+      - 'samples/README.md'
       - 'agents/**'
       - 'sceneview-web/README.md'
       - 'sceneview-web/sceneview-web.d.ts'
@@ -53,6 +56,9 @@ on:
       - 'mcp/**'
       - 'samples/recipes/**'
       - 'llms.txt'
+      - 'docs/docs/**'
+      - 'README.md'
+      - 'samples/README.md'
       - 'agents/**'
       - 'sceneview-web/README.md'
       - 'sceneview-web/sceneview-web.d.ts'
