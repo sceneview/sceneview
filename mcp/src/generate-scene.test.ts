@@ -220,6 +220,32 @@ describe("version interpolation (#3054)", () => {
     expect(code).toContain("position = Position(0.3f, 1.025f, 0f)");
   });
 
+  it("gives each color its own variable", () => {
+    const { code } = generateScene("a bottle on a desk");
+    const names = [...code.matchAll(/val (\w+) = remember\(materialLoader\)/g)].map(
+      ([, name]) => name
+    );
+    expect(names.length).toBeGreaterThan(1);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("spins the shapes, not the furniture under them", () => {
+    const { code } = generateScene("two spinning cubes on a desk");
+    expect(code.match(/rotation = Rotation\(y = rotationAngle\)/g)).toHaveLength(2);
+    expect(generateScene("a spinning desk").code).not.toContain("rotationAngle");
+  });
+
+  it("counts through an adjective and an -es plural", () => {
+    const count = (description: string, comment: string) =>
+      generateScene(description).code.split(`// ${comment}\n`).length - 1;
+    expect(count("three red cubes", "Box")).toBe(3);
+    expect(count("3 small boxes", "Box")).toBe(3);
+    expect(count("a 2 m cube", "Box")).toBe(1);
+    expect(count("a 3 meter table", "Table top")).toBe(1);
+    expect(count("two chairs and a table", "Table top")).toBe(1);
+    expect(count("two chairs near a table", "Table top")).toBe(1);
+  });
+
   it("uses the angle it animates", () => {
     expect(generateScene("a spinning cube").code).toContain(
       "rotation = Rotation(y = rotationAngle)"
