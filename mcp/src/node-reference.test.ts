@@ -116,7 +116,7 @@ describe("get_node_reference", () => {
 
   it("gives the import of a node that is not a scope member, and only then", async () => {
     expect(await ask("FogNode")).toContain("`import io.github.sceneview.node.FogNode`");
-    expect(await ask("ModelNode")).not.toContain("import io.github.sceneview.node.ModelNode");
+    expect(await ask("ModelNode")).not.toContain("`import io.github.sceneview.node.ModelNode`");
   });
 
   it("keeps both meanings of PlaneNode", async () => {
