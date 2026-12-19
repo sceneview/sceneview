@@ -365,8 +365,19 @@ enum GlassBandCache {
 
     @MainActor private static let cache = NSCache<NSString, UIImage>()
     private static let context = CIContext(options: [.cacheIntermediates: false])
-    /// One band at a time, and off Swift's shared threads: each one blocks on the GPU.
-    private static let queue = DispatchQueue(label: "io.github.sceneview.demo.glass-band", qos: .userInitiated)
+    private static let painter = Painter()
+
+    /// Draws one band at a time, off Swift's shared threads since each one blocks
+    /// on the GPU. A band nobody waits for any more is skipped: the first layout
+    /// pass asks for every card at a size it never shows.
+    private actor Painter {
+        private let queue = DispatchSerialQueue(label: "io.github.sceneview.demo.glass-band", qos: .userInitiated)
+        nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+        func draw(_ spec: Spec) -> UIImage? {
+            Task.isCancelled ? nil : GlassBandCache.draw(spec)
+        }
+    }
 
     @MainActor
     static func cached(_ spec: Spec) -> UIImage? {
@@ -376,9 +387,7 @@ enum GlassBandCache {
     @MainActor
     static func band(_ spec: Spec) async -> UIImage? {
         if let hit = cached(spec) { return hit }
-        let band = await withCheckedContinuation { continuation in
-            queue.async { continuation.resume(returning: draw(spec)) }
-        }
+        let band = await painter.draw(spec)
         if let band { cache.setObject(band, forKey: spec.key) }
         return band
     }
