@@ -217,9 +217,7 @@ fun AugmentedImageScreen() {
     tags: ["ar", "anchor", "cloud-anchor"],
     dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create an AR screen that can host a cloud anchor (saving its ID) and resolve it later on another device. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import android.os.Handler
-import android.os.Looper
-import androidx.compose.foundation.layout.Arrangement
+    code: `import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -264,7 +262,6 @@ fun CloudAnchorScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val marker = rememberModelInstance(modelLoader, "models/marker.glb")
-    val mainThread = remember { Handler(Looper.getMainLooper()) }
     var session by remember { mutableStateOf<Session?>(null) }
     var latestFrame by remember { mutableStateOf<Frame?>(null) }
     var anchor by remember { mutableStateOf<Anchor?>(null) }
@@ -276,7 +273,7 @@ fun CloudAnchorScreen() {
     // Google bills each request: cancel the one in progress when the user leaves.
     DisposableEffect(Unit) { onDispose { request?.cancel() } }
 
-    // ARCore throws while it is not tracking.
+    // Both calls throw, for example while the camera is not tracking.
     fun start(status: String, call: () -> Future?) {
         message = status
         request = try {
@@ -287,16 +284,10 @@ fun CloudAnchorScreen() {
         }
     }
 
-    // It can answer on another thread.
+    // ARCore answers on the main thread.
     fun finish(state: Anchor.CloudAnchorState, onSuccess: () -> Unit) {
-        mainThread.post {
-            request = null
-            if (state == Anchor.CloudAnchorState.SUCCESS) {
-                onSuccess()
-            } else {
-                message = "Failed: \$state"
-            }
-        }
+        request = null
+        if (state == Anchor.CloudAnchorState.SUCCESS) onSuccess() else message = "Failed: \$state"
     }
 
     Column {

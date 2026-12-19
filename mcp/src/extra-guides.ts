@@ -126,24 +126,25 @@ fun TappableModelScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val modelInstance = rememberModelInstance(modelLoader, "models/button.glb")
-    var tapped by remember { mutableStateOf(false) }
+    var taps by remember { mutableIntStateOf(0) }
 
-    SceneView(engine = engine, modelLoader = modelLoader) {
-        modelInstance?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = 0.5f,
-                centerOrigin = Position(y = -0.5f),
-                // Node properties go in \`apply\`; the trailing { } lambda is for child nodes.
-                apply = {
-                    isTouchable = true // already the default, shown for clarity
-                    onSingleTapConfirmed = { _ ->
-                        tapped = true
-                        true // handled
+    Column {
+        SceneView(modifier = Modifier.weight(1f), engine = engine, modelLoader = modelLoader) {
+            modelInstance?.let { instance ->
+                ModelNode(
+                    modelInstance = instance,
+                    scaleToUnits = 0.5f,
+                    // Node properties go in \`apply\`; the trailing { } lambda is for child nodes.
+                    apply = {
+                        onSingleTapConfirmed = { _ ->
+                            taps++
+                            true // handled
+                        }
                     }
-                }
-            )
+                )
+            }
         }
+        Text("Tapped $taps times")
     }
 }
 \`\`\`
