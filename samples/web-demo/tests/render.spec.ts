@@ -119,6 +119,9 @@ test.describe('SceneView Web Demo Rendering', () => {
   });
 
   test('every tab activates its matching panel', async ({ page }) => {
+    // 66 s on the slowest of 29 nightly runners, 26 s on the fastest (#5328).
+    // A page that hangs still fails within each assertion's own 10 s.
+    test.slow();
     await page.goto('/?studio=false');
 
     const overlay = page.locator('#loading-overlay');
@@ -154,6 +157,7 @@ test.describe('SceneView Web Demo Rendering', () => {
   });
 
   test('catalog tabs expose working controls (issue #1362)', async ({ page }) => {
+    test.slow(); // up to 46 s on the slowest nightly runner (#5328)
     await page.goto('/?studio=false');
 
     const overlay = page.locator('#loading-overlay');
