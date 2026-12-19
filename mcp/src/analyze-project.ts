@@ -96,8 +96,19 @@ interface MigrationEstimate {
   sfb: number;
 }
 
+export interface PageSize16kbReport {
+  /** Static Gradle scans never claim full-app compatibility — only binary checks can. */
+  status: "incompatible" | "needs-check" | "not-applicable";
+  agpVersion: string | null;
+  blockers: string[];
+  unresolved: string[];
+  recommendedPath: "none" | "sceneform-1.24-free" | "migrate-sceneview-4x" | "upgrade-agp";
+}
+
 export interface AnalysisResult {
   migration: MigrationEstimate;
+  /** Android 16 KB page-size readiness (Google Play deadline: Feb 1, 2027). */
+  pageSize16kb: PageSize16kbReport;
   /** Detected project type, or `"unknown"` if nothing matched. */
   projectType: ProjectType;
   /** The extracted SceneView dependency version, or `null` if none found. */
@@ -266,6 +277,7 @@ function languageOf(filePath: string): DetectedLanguage | null {
 }
 
 const GRADLE_FILES = new Set(["build.gradle", "build.gradle.kts"]);
+const isVersionCatalog = (name: string) => name.endsWith(".versions.toml");
 const ROOT_MANIFESTS = new Set(["pubspec.yaml", "package.json", "Package.swift"]);
 
 /** Count assets by name during the bounded walk. Never read their contents. */
@@ -285,13 +297,12 @@ async function collectProjectFiles(
     return;
   }
 
-  // Visit manifests before source trees that could exhaust the scan budget.
+  // Visit manifests and `gradle/` (version catalogs) before source trees that could exhaust the scan budget.
   const isManifest = (name: string) =>
-    GRADLE_FILES.has(name) || (depth === 0 && ROOT_MANIFESTS.has(name));
-  entries.sort(
-    (a, b) =>
-      Number(isManifest(b.name)) - Number(isManifest(a.name)) || a.name.localeCompare(b.name)
-  );
+    GRADLE_FILES.has(name) || isVersionCatalog(name) || (depth === 0 && ROOT_MANIFESTS.has(name));
+  const priority = (e: { name: string; isDirectory: () => boolean }) =>
+    isManifest(e.name) ? 2 : e.isDirectory() && e.name === "gradle" ? 1 : 0;
+  entries.sort((a, b) => priority(b) - priority(a) || a.name.localeCompare(b.name));
 
   for (const entry of entries) {
     if (out.length >= MAX_FILES_SCANNED) return;
@@ -338,33 +349,466 @@ async function readFileSafe(file: string, remaining: number): Promise<Buffer | n
   }
 }
 
+interface AppModulePackaging {
+  file: string;
+  useLegacyPackaging: boolean;
+}
+
+interface CatalogLibraryEntry {
+  module: string;
+  version?: string;
+  rawVersion?: string;
+}
+
+interface CatalogPluginEntry {
+  id: string;
+  version?: string;
+  rawVersion?: string;
+}
+
+interface VersionCatalog {
+  libraries: Map<string, CatalogLibraryEntry>;
+  plugins: Map<string, CatalogPluginEntry>;
+  bundles: Map<string, string[]>;
+}
+
 interface GradleDetection {
   sceneViewFile?: string;
   version?: string;
+  agpVersion?: string;
+  appModules: AppModulePackaging[];
+  legacyPackagingFiles: string[];
+  unresolvedSceneViewCoords: string[];
 }
 
-/** Inspect literal Maven coordinates without evaluating Gradle or resolving variables. */
-function scanGradle(
+const STRICT_SEMVER_RE = /^v?(\d+)\.(\d+)(?:\.(\d+))?(?:-[A-Za-z0-9.-]+)?(?:\+[A-Za-z0-9.-]+)?$/;
+
+function normalizeCatalogAlias(alias: string): string {
+  return alias.trim().replace(/[-_]+/g, ".");
+}
+
+function stripBuildComments(source: string, allowHash = false): string {
+  let out = "";
+  let i = 0;
+  const n = source.length;
+  let quote: string | null = null;
+  while (i < n) {
+    const ch = source[i];
+    const next = i + 1 < n ? source[i + 1] : "";
+    if (quote) {
+      out += ch;
+      if (ch === "\\" && i + 1 < n) {
+        out += next;
+        i += 2;
+        continue;
+      }
+      if (ch === quote || ch === "\n") quote = null;
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      out += ch;
+      i++;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < n && !(source[i] === "*" && i + 1 < n && source[i + 1] === "/")) {
+        if (source[i] === "\n") out += "\n";
+        i++;
+      }
+      i += 2;
+      continue;
+    }
+    if ((ch === "/" && next === "/") || (allowHash && ch === "#")) {
+      while (i < n && source[i] !== "\n") i++;
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+function compareSemverTriple(a: string, b: string): number | null {
+  const parse = (v: string): [number, number, number] | null => {
+    const m = v.trim().match(STRICT_SEMVER_RE);
+    if (!m) return null;
+    return [parseInt(m[1], 10), parseInt(m[2], 10), m[3] !== undefined ? parseInt(m[3], 10) : 0];
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+  if (!pa || !pb) return null;
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] !== pb[i]) return pa[i] - pb[i];
+  }
+  return 0;
+}
+
+/**
+ * Record a dependency actually used in a Gradle build file.
+ * Strict rule: never resolve variables across files. Only literal concrete semver
+ * versions (written directly in the coordinate or resolved inside a referenced
+ * version-catalog entry) can trigger a concrete version check.
+ */
+function recordUsedCoordinate(
   file: string,
-  contents: string,
+  module: string,
+  version: string | undefined,
   gradle: GradleDetection,
   migration: MigrationEstimate
 ): void {
-  const coordinates =
-    /["'](com\.google\.ar\.sceneform(?:\.[\w.-]+)?:[\w.-]+|io\.github\.sceneview:[\w.-]+)(?::([^"'\s]+))?["']/g;
-  const code = contents.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
-  for (const [, module, version] of code.matchAll(coordinates)) {
-    const coordinate = version ? `${module}:${version}` : module;
-    if (module.startsWith("com.google.ar.sceneform")) {
+  const trimmed = version?.trim();
+  const concrete = trimmed && STRICT_SEMVER_RE.test(trimmed) ? trimmed : undefined;
+  const coordinate = trimmed ? `${module}:${trimmed}` : module;
+  if (
+    module.startsWith("com.google.ar.sceneform") ||
+    module.startsWith("com.gorisse.thomas.sceneform")
+  ) {
+    if (!migration.sceneformDependencies.includes(coordinate)) {
       migration.sceneformDependencies.push(coordinate);
-    } else {
-      gradle.sceneViewFile ??= file;
-      if (version && /^\d+\.\d+\.\d+/.test(version)) gradle.version ??= version;
-      if (version && /^[123]\./.test(version)) {
+    }
+  } else if (module === "com.android.tools.build:gradle") {
+    if (concrete) gradle.agpVersion ??= concrete;
+  } else if (module.startsWith("io.github.sceneview:")) {
+    gradle.sceneViewFile ??= file;
+    if (concrete && /^\d+\.\d+\.\d+/.test(concrete)) gradle.version ??= concrete;
+    else if (trimmed && !concrete && !gradle.unresolvedSceneViewCoords.includes(coordinate)) {
+      gradle.unresolvedSceneViewCoords.push(coordinate);
+    }
+    const cmp4 = concrete ? compareSemverTriple(concrete, "4.0.0") : null;
+    if (cmp4 !== null && cmp4 < 0) {
+      if (!migration.legacySceneViewDependencies.includes(coordinate)) {
         migration.legacySceneViewDependencies.push(coordinate);
       }
     }
   }
+}
+
+/**
+ * Parse a Gradle Version Catalog (`*.versions.toml`) into lookup tables ONLY.
+ * Catalog entries are never treated as active dependencies unless a scanned
+ * `build.gradle(.kts)` actually references their alias.
+ */
+function parseVersionCatalog(contents: string, catalog: VersionCatalog): void {
+  const stripped = stripBuildComments(contents, true);
+  const versions = new Map<string, string>();
+
+  let section = "";
+  for (const line of stripped.split("\n")) {
+    const secM = line.match(/^\s*\[([\w.-]+)\]\s*$/);
+    if (secM) {
+      section = secM[1];
+      continue;
+    }
+
+    if (section === "versions") {
+      const simple = line.match(/^\s*([\w.-]+)\s*=\s*["']([^"']+)["']/);
+      if (simple) {
+        versions.set(simple[1], simple[2]);
+        continue;
+      }
+      const rich = line.match(
+        /^\s*([\w.-]+)\s*=\s*\{[^}]*\b(?:strictly|require|prefer)\s*=\s*["']([^"']+)["']/
+      );
+      if (rich) versions.set(rich[1], rich[2]);
+      continue;
+    }
+
+    if (section === "libraries") {
+      const aliasM = line.match(/^\s*([\w.-]+)\s*=/);
+      if (!aliasM) continue;
+      const key = normalizeCatalogAlias(aliasM[1]);
+
+      // Shorthand form: alias = "group:artifact:version"
+      const shortM = line.match(/^\s*[\w.-]+\s*=\s*["']([^:"']+:[^:"']+)(?::([^"'\s]+))?["']/);
+      if (shortM) {
+        const rawVer = shortM[2];
+        catalog.libraries.set(key, {
+          module: shortM[1],
+          version: rawVer && STRICT_SEMVER_RE.test(rawVer) ? rawVer : undefined,
+          rawVersion: rawVer,
+        });
+        continue;
+      }
+
+      // Table form: { module = "g:a", ... } or { group = "g", name = "a", ... }
+      let module: string | null = null;
+      const modM = line.match(/\bmodule\s*=\s*["']([^:"']+:[^"']+)["']/);
+      if (modM) {
+        module = modM[1];
+      } else {
+        const groupM = line.match(/\bgroup\s*=\s*["']([^"']+)["']/);
+        const nameM = line.match(/\bname\s*=\s*["']([^"']+)["']/);
+        if (groupM && nameM) module = `${groupM[1]}:${nameM[1]}`;
+      }
+      if (!module) continue;
+
+      const refM = line.match(/\bversion\.ref\s*=\s*["']([^"']+)["']/);
+      const valM = line.match(/\bversion\s*=\s*["']([^"']+)["']/);
+      const richM = line.match(
+        /\bversion\s*=\s*\{[^}]*\b(?:strictly|require|prefer)\s*=\s*["']([^"']+)["']/
+      );
+      const rawVer = refM ? versions.get(refM[1]) : (valM?.[1] ?? richM?.[1]);
+      catalog.libraries.set(key, {
+        module,
+        version: rawVer && STRICT_SEMVER_RE.test(rawVer) ? rawVer : undefined,
+        rawVersion: rawVer,
+      });
+      continue;
+    }
+
+    if (section === "plugins") {
+      const aliasM = line.match(/^\s*([\w.-]+)\s*=/);
+      if (!aliasM) continue;
+      const key = normalizeCatalogAlias(aliasM[1]);
+
+      const shortM = line.match(/^\s*[\w.-]+\s*=\s*["']([^:"']+):([^"'\s]+)["']/);
+      if (shortM) {
+        const rawVer = shortM[2];
+        catalog.plugins.set(key, {
+          id: shortM[1],
+          version: STRICT_SEMVER_RE.test(rawVer) ? rawVer : undefined,
+          rawVersion: rawVer,
+        });
+        continue;
+      }
+
+      const idM = line.match(/\bid\s*=\s*["']([^"']+)["']/);
+      if (!idM) continue;
+      const refM = line.match(/\bversion\.ref\s*=\s*["']([^"']+)["']/);
+      const valM = line.match(/\bversion\s*=\s*["']([^"']+)["']/);
+      const richM = line.match(
+        /\bversion\s*=\s*\{[^}]*\b(?:strictly|require|prefer)\s*=\s*["']([^"']+)["']/
+      );
+      const rawVer = refM ? versions.get(refM[1]) : (valM?.[1] ?? richM?.[1]);
+      catalog.plugins.set(key, {
+        id: idM[1],
+        version: rawVer && STRICT_SEMVER_RE.test(rawVer) ? rawVer : undefined,
+        rawVersion: rawVer,
+      });
+      continue;
+    }
+
+    if (section === "bundles") {
+      const bundleM = line.match(/^\s*([\w.-]+)\s*=\s*\[([^\]]*)\]/);
+      if (!bundleM) continue;
+      const key = normalizeCatalogAlias(bundleM[1]);
+      const items = [...bundleM[2].matchAll(/["']([^"']+)["']/g)].map((m) =>
+        normalizeCatalogAlias(m[1])
+      );
+      catalog.bundles.set(key, items);
+    }
+  }
+}
+
+/** Inspect literal Maven coordinates, referenced catalog aliases, and AGP plugins. */
+function scanGradle(
+  file: string,
+  contents: string,
+  catalog: VersionCatalog,
+  gradle: GradleDetection,
+  migration: MigrationEstimate
+): void {
+  const code = stripBuildComments(contents, false);
+  const hasLegacyPkg = /\buseLegacyPackaging\s*(?:=|\s)\s*true\b/i.test(code);
+  if (hasLegacyPkg) gradle.legacyPackagingFiles.push(file);
+
+  let isAppModule = false;
+  for (const line of code.split("\n")) {
+    const applyFalse = /\bapply\s*\(?\s*false\s*\)?/.test(line);
+
+    // Direct plugin application: id("com.android.application"), apply plugin: 'com.android.application'
+    if (
+      /com\.android\.application/.test(line) &&
+      !applyFalse &&
+      (/\bid\b/.test(line) || /\bapply\s+plugin\b/.test(line))
+    ) {
+      isAppModule = true;
+    }
+    if (/\bapplicationId\s*(?:=|\s)\s*["']/.test(line)) {
+      isAppModule = true;
+    }
+
+    // Catalog plugin application: alias(libs.plugins.android.application) [apply false]
+    for (const m of line.matchAll(/\balias\s*\(\s*libs\.plugins\.([\w.]+)\s*\)/g)) {
+      const pluginKey = normalizeCatalogAlias(m[1]);
+      const entry = catalog.plugins.get(pluginKey);
+      if (entry) {
+        if (entry.id === "com.android.application" && !applyFalse) {
+          isAppModule = true;
+        }
+        if (
+          (entry.id === "com.android.application" || entry.id === "com.android.library") &&
+          entry.version
+        ) {
+          gradle.agpVersion ??= entry.version;
+        }
+      }
+    }
+  }
+
+  if (isAppModule) {
+    gradle.appModules.push({ file, useLegacyPackaging: hasLegacyPkg });
+  }
+
+  // Direct Maven coordinates in this Gradle file
+  const coordinates =
+    /["']((?:com\.google\.ar\.sceneform(?:\.[\w.-]+)?|com\.gorisse\.thomas\.sceneform|io\.github\.sceneview|com\.android\.tools\.build):[\w.-]+)(?::([^"'\s]+))?["']/g;
+  for (const [, module, version] of code.matchAll(coordinates)) {
+    recordUsedCoordinate(file, module, version, gradle, migration);
+  }
+
+  // Direct AGP version in plugins DSL: id("com.android.application") version "8.3.2"
+  if (!gradle.agpVersion) {
+    const agpPlugin = code.match(
+      /id\s*\(?\s*["']com\.android\.(?:application|library)["']\s*\)?\s*(?:version\s*\(?|apply\s+false\s+)?["']([^"'\s]+)["']/
+    );
+    if (agpPlugin && STRICT_SEMVER_RE.test(agpPlugin[1])) gradle.agpVersion = agpPlugin[1];
+  }
+
+  // Referenced version-catalog bundles: libs.bundles.<alias>
+  for (const m of code.matchAll(/\blibs\.bundles\.([\w.]+)\b/g)) {
+    const bundleLibs = catalog.bundles.get(normalizeCatalogAlias(m[1]));
+    if (!bundleLibs) continue;
+    for (const libKey of bundleLibs) {
+      const entry = catalog.libraries.get(libKey);
+      if (entry) {
+        recordUsedCoordinate(file, entry.module, entry.rawVersion, gradle, migration);
+      }
+    }
+  }
+
+  // Referenced version-catalog libraries: libs.<alias> (skip libs.plugins.* / libs.versions.* / libs.bundles.*)
+  for (const m of code.matchAll(/\blibs\.([\w.]+)\b/g)) {
+    const rawPath = m[1];
+    if (
+      rawPath.startsWith("plugins.") ||
+      rawPath.startsWith("versions.") ||
+      rawPath.startsWith("bundles.")
+    ) {
+      continue;
+    }
+    const entry = catalog.libraries.get(normalizeCatalogAlias(rawPath));
+    if (entry) {
+      recordUsedCoordinate(file, entry.module, entry.rawVersion, gradle, migration);
+    }
+  }
+}
+
+function evaluatePageSize16kb(
+  projectType: ProjectType,
+  gradle: GradleDetection,
+  migration: MigrationEstimate,
+  truncated: boolean
+): PageSize16kbReport {
+  if (projectType !== "android") {
+    return {
+      status: "not-applicable",
+      agpVersion: null,
+      blockers: [],
+      unresolved: [],
+      recommendedPath: "none",
+    };
+  }
+
+  const blockers: string[] = [];
+  const unresolved: string[] = [];
+  let hasGoogleSceneform = false;
+  let hasSceneform123 = false;
+  let hasSceneformOlder = false;
+  let hasLegacySceneView = false;
+
+  for (const dep of migration.sceneformDependencies) {
+    if (dep.startsWith("com.google.ar.sceneform")) {
+      hasGoogleSceneform = true;
+      blockers.push(
+        `\`${dep}\` bundles 4 KB-aligned native binaries (blocked from Feb 1, 2027). Free 16 KB upgrade: use \`com.gorisse.thomas.sceneform:sceneform:1.24.1\` and follow the upgrade list (https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171; packages keep their names, convert \`.sfb\` models to \`.glb\` with \`tools/sfb2glb.py\`, set \`minSdk\` 24, and use AGP 8.5.1+), or move to SceneView 4.x.`
+      );
+    } else if (dep.startsWith("com.gorisse.thomas.sceneform:")) {
+      const ver = dep.split(":")[2];
+      const cmp124 = ver ? compareSemverTriple(ver, "1.24.0") : null;
+      if (cmp124 === null) {
+        unresolved.push(
+          `\`${dep}\` does not have a literal concrete version — check your built APK/AAB (Sceneform 1.24.0+ / 1.24.1 is 16 KB aligned; 1.23.0 and older are 4 KB).`
+        );
+      } else if (cmp124 < 0) {
+        const cmp123 = compareSemverTriple(ver, "1.23.0");
+        if (cmp123 !== null && cmp123 >= 0) {
+          hasSceneform123 = true;
+          blockers.push(
+            `\`${dep}\` bundles 4 KB-aligned Filament/ARCore binaries; free 16 KB upgrade: change the version to \`com.gorisse.thomas.sceneform:sceneform:1.24.1\` (with AGP 8.5.1+, JDK 17, \`compileSdk\` 34+).`
+          );
+        } else {
+          hasSceneformOlder = true;
+          blockers.push(
+            `\`${dep}\` bundles 4 KB-aligned binaries; free 16 KB upgrade to \`com.gorisse.thomas.sceneform:sceneform:1.24.1\` (note \`LightProbe\`, \`Sun\`, and \`Node.getParent()\` changes; AGP 8.5.1+), or move to SceneView 4.x.`
+          );
+        }
+      }
+    }
+  }
+
+  for (const dep of migration.legacySceneViewDependencies) {
+    const ver = dep.split(":")[2];
+    const cmp23 = ver ? compareSemverTriple(ver, "2.3.0") : null;
+    if (cmp23 !== null && cmp23 < 0) {
+      hasLegacySceneView = true;
+      blockers.push(
+        `\`${dep}\` bundles 4 KB-aligned Filament/ARCore binaries (SceneView 2.3.0+ and 4.x are 16 KB aligned).`
+      );
+    }
+  }
+
+  for (const coord of gradle.unresolvedSceneViewCoords) {
+    unresolved.push(
+      `\`${coord}\` does not have a literal concrete version — check your built APK/AAB (SceneView 2.3.0+ and 4.x are 16 KB aligned).`
+    );
+  }
+
+  let hasAgpBlocker = false;
+  if (gradle.agpVersion) {
+    const cmpAgp = compareSemverTriple(gradle.agpVersion, "8.5.1");
+    if (cmpAgp !== null && cmpAgp < 0) {
+      const uncoveredAppModules = gradle.appModules.filter((m) => !m.useLegacyPackaging);
+      if (uncoveredAppModules.length > 0) {
+        hasAgpBlocker = true;
+        const partialNote =
+          gradle.legacyPackagingFiles.length > 0
+            ? ` (\`useLegacyPackaging = true\` was seen elsewhere, but not in ${uncoveredAppModules.map((m) => `\`${path.basename(path.dirname(m.file))}/${path.basename(m.file)}\``).join(", ")})`
+            : "";
+        blockers.push(
+          `AGP \`${gradle.agpVersion}\` is below \`8.5.1\`: uncompressed \`.so\` files stay 4 KB zip-aligned in APKs and AABs (\`PAGE_ALIGNMENT_4K\`) unless \`useLegacyPackaging = true\` is set on the application module${partialNote}.`
+        );
+      } else if (!truncated && gradle.appModules.length > 0) {
+        unresolved.push(
+          `AGP \`${gradle.agpVersion}\` with \`useLegacyPackaging = true\` compresses \`.so\` files (APK ZIP alignment not required, larger install size); verify the built release APK/AAB.`
+        );
+      } else {
+        unresolved.push(
+          `AGP \`${gradle.agpVersion}\` is below \`8.5.1\`; if this project builds an APK/AAB without \`useLegacyPackaging = true\`, upgrade AGP to \`8.5.1+\` and verify the built APK/AAB.`
+        );
+      }
+    }
+  }
+
+  let recommendedPath: PageSize16kbReport["recommendedPath"] = "none";
+  if (hasLegacySceneView) {
+    recommendedPath = "migrate-sceneview-4x";
+  } else if (hasGoogleSceneform || hasSceneform123 || hasSceneformOlder) {
+    recommendedPath = "sceneform-1.24-free";
+  } else if (hasAgpBlocker) {
+    recommendedPath = "upgrade-agp";
+  }
+
+  return {
+    status: blockers.length > 0 ? "incompatible" : "needs-check",
+    agpVersion: gradle.agpVersion ?? null,
+    blockers,
+    unresolved,
+    recommendedPath,
+  };
 }
 
 /** Extract `X.Y.Z` from a `Package.swift` `SceneViewSwift` dependency. */
@@ -519,6 +963,13 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
       sfa: 0,
       sfb: 0,
     },
+    pageSize16kb: {
+      status: "not-applicable",
+      agpVersion: null,
+      blockers: [],
+      unresolved: [],
+      recommendedPath: "none",
+    },
     projectType: "unknown",
     sceneViewVersion: null,
     latestVersion: LATEST_SCENEVIEW_VERSION,
@@ -558,8 +1009,18 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
   const { migration } = result;
   const files: string[] = [];
   await collectProjectFiles(scannedPath, 0, files, migration);
-  const gradle: GradleDetection = {};
+  const catalog: VersionCatalog = {
+    libraries: new Map(),
+    plugins: new Map(),
+    bundles: new Map(),
+  };
+  const gradle: GradleDetection = {
+    appModules: [],
+    legacyPackagingFiles: [],
+    unresolvedSceneViewCoords: [],
+  };
   const manifests = new Map<string, { path: string; contents: string }>();
+  const gradleFilesToScan: Array<{ file: string; contents: string }> = [];
   for (const file of files) {
     const bytes = await readFileSafe(file, MAX_BYTES_SCANNED - result.bytesScanned);
     if (!bytes) continue;
@@ -567,16 +1028,26 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
     result.bytesScanned += bytes.length;
     const contents = bytes.toString("utf8");
     const name = path.basename(file);
-    if (GRADLE_FILES.has(name)) scanGradle(file, contents, gradle, migration);
+    if (isVersionCatalog(name)) parseVersionCatalog(contents, catalog);
+    if (GRADLE_FILES.has(name)) gradleFilesToScan.push({ file, contents });
     if (ROOT_MANIFESTS.has(name)) manifests.set(name, { path: file, contents });
     const lang = languageOf(file);
     if (lang) scanFileForAntiPatterns(file, lang, contents, result);
     if (result.bytesScanned >= MAX_BYTES_SCANNED) break;
   }
+  for (const item of gradleFilesToScan) {
+    scanGradle(item.file, item.contents, catalog, gradle, migration);
+  }
   result.truncated = files.length >= MAX_FILES_SCANNED || result.bytesScanned >= MAX_BYTES_SCANNED;
   migration.size = estimateMigration(migration);
   const detection = detectProject(manifests, gradle, migration);
   result.projectType = detection.projectType;
+  result.pageSize16kb = evaluatePageSize16kb(
+    detection.projectType,
+    gradle,
+    migration,
+    result.truncated
+  );
   result.sceneViewVersion = detection.sceneViewVersion;
   const retired = ["ios", "flutter", "react-native"].includes(detection.projectType);
   result.latestVersion = retired ? LAST_RETIRED_PLATFORM_VERSION : LATEST_SCENEVIEW_VERSION;
@@ -750,6 +1221,33 @@ export function formatAnalysisReport(result: AnalysisResult): string {
   lines.push(`- Deprecated SceneView 2.x APIs: ${count(m.deprecatedApiFiles, "source file")}`);
   lines.push(`- Sceneform assets to convert to glTF/GLB: ${m.sfa} .sfa, ${m.sfb} .sfb`);
   lines.push("");
+
+  if (result.pageSize16kb.status !== "not-applicable") {
+    lines.push("### 16 KB page-size readiness (Google Play Feb 1, 2027)");
+    if (result.pageSize16kb.status === "incompatible") {
+      lines.push(
+        `Google Play blocks updates targeting Android 15+ without 16 KB alignment starting February 1, 2027. Recommended path: \`${result.pageSize16kb.recommendedPath}\`.`
+      );
+      for (const blocker of result.pageSize16kb.blockers) {
+        lines.push(`- ${blocker}`);
+      }
+    } else if (result.pageSize16kb.unresolved.length > 0) {
+      lines.push(
+        "Manual check required for 16 KB readiness (unresolved versions or legacy packaging):"
+      );
+    } else {
+      lines.push(
+        "No known 4 KB Sceneform, SceneView, or AGP versions were found in the scanned build files, but static build files cannot prove 16 KB readiness across all native SDKs or packaging."
+      );
+    }
+    for (const note of result.pageSize16kb.unresolved) {
+      lines.push(`- ${note}`);
+    }
+    lines.push(
+      "- Verify your built release APK or AAB locally (zero upload) at https://sceneview.dev/16kb/."
+    );
+    lines.push("");
+  }
 
   if (result.warnings.length === 0) {
     lines.push(`### Warnings`);
