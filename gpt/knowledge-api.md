@@ -1726,6 +1726,8 @@ Renders a triangulated 2D polygon in 3D space. Supports holes, Delaunay refineme
 
 ### PhysicsNode — simple rigid-body physics
 ```kotlin
+import io.github.sceneview.node.PhysicsNode  // needed for floorProvider and gravity only
+
 @Composable fun PhysicsNode(
     node: Node,
     restitution: Float = 0.6f,
@@ -1791,6 +1793,30 @@ SceneView {
     ModelNode(modelInstance = instance!!)
 }
 ```
+
+### FogNode — distance fog on virtual content
+
+```kotlin
+@Composable fun SceneScope.FogNode(
+    view: View,                        // the Filament view given to SceneView(view = …)
+    density: Float = 0.05f,            // [0, 1]
+    height: Float = 1.0f,              // falloff: a higher value thins the fog faster above y = 0
+    color: Color = Color(0xFFCCDDFF),  // androidx.compose.ui.graphics.Color
+    enabled: Boolean = true
+)
+```
+
+Fog is a property of the view, so create the view yourself and pass it twice:
+
+```kotlin
+val view = rememberView(engine)
+SceneView(engine = engine, view = view) {
+    FogNode(view = view, density = 0.1f)
+    CubeNode(size = Size(1f))
+}
+```
+
+It applies between 0.5 m and 40 m from the camera. For the camera image in AR, see `ARFogNode`.
 
 ### SecondaryCamera — secondary camera (formerly CameraNode)
 ```kotlin
@@ -4966,6 +4992,8 @@ engine lifecycle.
 | `rememberOnGestureListener(...)` | `OnGestureListener` | Gesture callbacks for tap/drag/pinch |
 | `rememberViewNodeManager()` | `ViewNode.WindowManager` | Required for ViewNode composables |
 | `rememberSceneRecorder()` | `SceneRecorder` | Photo (PixelCopy, JPEG/PNG) and MP4 video (1080p30, optional mic, time limit, watermark) of the rendered scene — pass `recorder.surfaceMirrorer` to the scene (see "Capture the scene") |
+| `rememberDebugStats()` | `DebugStats` | `@ExperimentalSceneViewApi`. Frame rate counter: call `stats.onFrame(it)` from the scene's `onFrame` and show `DebugOverlay(stats)` next to the scene, in the same `Box` |
+| `rememberInfiniteTransition().animatePosition(initialValue, targetValue, animationSpec)` | `State<Position>` | Compose animation of a vector, `import io.github.sceneview.animation.Transition.animatePosition`; also `animateRotation`, `animateScale`, `animateQuaternion`, `animateFloat3`, and all five on `updateTransition(…)` |
 | `rememberSurfaceMirrorer()` | `SurfaceMirrorer` | Lower level: mirror frames to your own encoder surface, no MediaProjection (see "Capture the scene") |
 | `rememberView(engine)` | `View` | Filament view (one per viewport), PBR Neutral tone mapper; disposal frees the view and the `ColorGrading` it built, never one you set (#5232) |
 | `rememberARView(engine)` | `View` | AR-tuned view (Filmic with luminance scaling, paired with the camera materials' inverse, #1434, #5435); disposal frees it like `rememberView` |

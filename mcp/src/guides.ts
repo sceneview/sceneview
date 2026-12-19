@@ -41,7 +41,7 @@ KMP shares **logic**, not **rendering**. Each platform uses its native renderer.
 - **3D rendering** via Google Filament: PBR materials, HDR environments, glTF/GLB models, post-processing.
 - **AR** via ARCore: plane detection, hit testing, anchors, cloud anchors, augmented images, depth, light estimation, point cloud.
 - **Compose-native DSL**: all nodes are \`@Composable\` functions inside \`SceneView { }\` or \`ARSceneView { }\`.
-- **48+ node types**: ModelNode, LightNode, AnchorNode, CameraNode, TextNode, PathNode, ViewNode, PlaneNode, SphereNode, CylinderNode, CubeNode, DynamicSkyNode, FogNode, ReflectionProbeNode, PhysicsNode, BillboardNode, LineNode, and more.
+- **Node types**: ModelNode, LightNode, AnchorNode, CameraNode, TextNode, PathNode, ViewNode, PlaneNode, SphereNode, CylinderNode, CubeNode, DynamicSkyNode, FogNode, ReflectionProbeNode, PhysicsNode, BillboardNode, LineNode, and more.
 
 ## Apple — End of life at 4.68.0 (SceneViewSwift)
 
@@ -150,36 +150,6 @@ const MEMORY_PRACTICES = `## Memory Management Best Practices
 
 const THREADING_PRACTICES = `## Threading Best Practices
 
-### Swift / RealityKit Threading Rules
-
-**RealityKit is \`@MainActor\`-bound.** All entity mutations must happen on the main thread.
-
-#### Safe Patterns (Swift)
-- **In SwiftUI:** Use \`.task { }\` — it is \`@MainActor\`-isolated by default.
-- **Standalone functions:** Annotate with \`@MainActor\` when modifying entities.
-- **Model loading:** \`ModelNode.load()\` is \`async throws\` — call it with \`try await\` inside a \`.task { }\` block.
-
-#### Anti-Patterns (Swift)
-\`\`\`swift
-// WRONG — detached task is not @MainActor
-Task.detached {
-    let model = try await ModelNode.load("car.usdz")
-    model.entity.position = .init(x: 0, y: 1, z: 0) // Race condition!
-}
-
-// CORRECT — .task { } is @MainActor in SwiftUI
-.task {
-    do {
-        let model = try await ModelNode.load("car.usdz")
-        model.entity.position = .init(x: 0, y: 1, z: 0) // Safe — main actor
-    } catch {
-        print("Load failed: \\(error)")
-    }
-}
-\`\`\`
-
----
-
 ### Android / Filament Threading Rules
 
 ### The Golden Rule
@@ -216,6 +186,36 @@ suspend fun loadOwnBytes(context: Context, modelLoader: ModelLoader, path: Strin
 - \`Session.update()\` must run on the main thread (SceneView handles this via \`onSessionUpdated\`).
 - \`createAnchorOrNull()\` on an ARCore hit from \`frame.hitTest(event)\` is safe on the main thread (gesture callbacks such as \`onSingleTapConfirmed\` run on main).
 - Cloud anchor hosting/resolving is async — SceneView's \`CloudAnchorNode\` handles the callbacks correctly.
+
+---
+
+### Swift / RealityKit Threading Rules
+
+**RealityKit is \`@MainActor\`-bound.** All entity mutations must happen on the main thread.
+
+#### Safe Patterns (Swift)
+- **In SwiftUI:** Use \`.task { }\` — it is \`@MainActor\`-isolated by default.
+- **Standalone functions:** Annotate with \`@MainActor\` when modifying entities.
+- **Model loading:** \`ModelNode.load()\` is \`async throws\` — call it with \`try await\` inside a \`.task { }\` block.
+
+#### Anti-Patterns (Swift)
+\`\`\`swift
+// WRONG — detached task is not @MainActor
+Task.detached {
+    let model = try await ModelNode.load("car.usdz")
+    model.entity.position = .init(x: 0, y: 1, z: 0) // Race condition!
+}
+
+// CORRECT — .task { } is @MainActor in SwiftUI
+.task {
+    do {
+        let model = try await ModelNode.load("car.usdz")
+        model.entity.position = .init(x: 0, y: 1, z: 0) // Safe — main actor
+    } catch {
+        print("Load failed: \\(error)")
+    }
+}
+\`\`\`
 `;
 
 export const BEST_PRACTICES: Record<string, string> = {
@@ -346,91 +346,6 @@ ${ANDROID_TOOLCHAIN}
 
 export const AR_SETUP_GUIDE =
   withKotlinImports(`# SceneView AR — Complete Setup Guide (Android + iOS)
-
----
-
-# iOS AR Setup (ARKit + RealityKit)
-
-> **End of life:** SceneViewSwift 4.68.0 (November 2026) is the last release. No new releases; published versions stay installable. Do not start new code on it. See https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md
-
-## 1. SPM Dependency
-
-\`\`\`swift
-.package(url: "https://github.com/sceneview/sceneview", exact: "4.68.0")
-\`\`\`
-
-## 2. Info.plist — Camera Permission
-
-\`\`\`xml
-<key>NSCameraUsageDescription</key>
-<string>This app uses the camera for augmented reality.</string>
-\`\`\`
-
-Without this entry, the app will crash on camera access.
-
-## 3. Minimum Platform
-
-AR requires **iOS 18.0+**. ARKit is not available on macOS or visionOS via \`ARSceneView\` (visionOS uses \`ARKitSession\` directly).
-
-## 4. Basic AR Template
-
-\`\`\`swift
-import SwiftUI
-import SceneViewSwift
-import RealityKit
-
-struct MyARView: View {
-    @State private var model: ModelNode?
-
-    var body: some View {
-        ARSceneView(
-            planeDetection: .horizontal,
-            showCoachingOverlay: true,
-            onTapOnPlane: { position, arView in
-                guard let model else { return }
-                let anchor = AnchorNode.world(position: position)
-                anchor.add(model.entity.clone(recursive: true))
-                arView.scene.addAnchor(anchor.entity)
-            }
-        )
-        .edgesIgnoringSafeArea(.all)
-        .task {
-            model = try? await ModelNode.load("models/object.usdz")
-            model?.scaleToUnits(0.3)
-        }
-    }
-}
-\`\`\`
-
-## 5. AR Configuration Options
-
-| Parameter | Options | Default |
-|-----------|---------|---------|
-| \`planeDetection\` | \`.none\`, \`.horizontal\`, \`.vertical\`, \`.both\` | \`.horizontal\` |
-| \`showPlaneOverlay\` | \`true\` / \`false\` | \`true\` |
-| \`showCoachingOverlay\` | \`true\` / \`false\` | \`true\` |
-| \`imageTrackingDatabase\` | \`Set<ARReferenceImage>?\` | \`nil\` |
-
-## 6. Image Tracking (iOS)
-
-\`\`\`swift
-let images = AugmentedImageNode.createImageDatabase([
-    AugmentedImageNode.ReferenceImage(
-        name: "poster",
-        cgImage: UIImage(named: "poster_ref")!.cgImage!,
-        physicalWidth: 0.3
-    )
-])
-
-ARSceneView(
-    imageTrackingDatabase: images,
-    onImageDetected: { name, anchor, arView in
-        let cube = GeometryNode.cube(size: 0.1, color: .blue)
-        anchor.add(cube.entity)
-        arView.scene.addAnchor(anchor.entity)
-    }
-)
-\`\`\`
 
 ---
 
@@ -679,4 +594,89 @@ ARSceneView(
 In a ComponentActivity, SceneView's default permission handler requests camera access
 when the AR scene starts. The library manifest supplies the camera permission declaration.
 The AR scene shows recovery controls if access is denied.
+
+---
+
+# iOS AR Setup (ARKit + RealityKit)
+
+> **End of life:** SceneViewSwift 4.68.0 (November 2026) is the last release. No new releases; published versions stay installable. Do not start new code on it. See https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md
+
+## 1. SPM Dependency
+
+\`\`\`swift
+.package(url: "https://github.com/sceneview/sceneview", exact: "4.68.0")
+\`\`\`
+
+## 2. Info.plist — Camera Permission
+
+\`\`\`xml
+<key>NSCameraUsageDescription</key>
+<string>This app uses the camera for augmented reality.</string>
+\`\`\`
+
+Without this entry, the app will crash on camera access.
+
+## 3. Minimum Platform
+
+AR requires **iOS 18.0+**. ARKit is not available on macOS or visionOS via \`ARSceneView\` (visionOS uses \`ARKitSession\` directly).
+
+## 4. Basic AR Template
+
+\`\`\`swift
+import SwiftUI
+import SceneViewSwift
+import RealityKit
+
+struct MyARView: View {
+    @State private var model: ModelNode?
+
+    var body: some View {
+        ARSceneView(
+            planeDetection: .horizontal,
+            showCoachingOverlay: true,
+            onTapOnPlane: { position, arView in
+                guard let model else { return }
+                let anchor = AnchorNode.world(position: position)
+                anchor.add(model.entity.clone(recursive: true))
+                arView.scene.addAnchor(anchor.entity)
+            }
+        )
+        .edgesIgnoringSafeArea(.all)
+        .task {
+            model = try? await ModelNode.load("models/object.usdz")
+            model?.scaleToUnits(0.3)
+        }
+    }
+}
+\`\`\`
+
+## 5. AR Configuration Options
+
+| Parameter | Options | Default |
+|-----------|---------|---------|
+| \`planeDetection\` | \`.none\`, \`.horizontal\`, \`.vertical\`, \`.both\` | \`.horizontal\` |
+| \`showPlaneOverlay\` | \`true\` / \`false\` | \`true\` |
+| \`showCoachingOverlay\` | \`true\` / \`false\` | \`true\` |
+| \`imageTrackingDatabase\` | \`Set<ARReferenceImage>?\` | \`nil\` |
+
+## 6. Image Tracking (iOS)
+
+\`\`\`swift
+let images = AugmentedImageNode.createImageDatabase([
+    AugmentedImageNode.ReferenceImage(
+        name: "poster",
+        cgImage: UIImage(named: "poster_ref")!.cgImage!,
+        physicalWidth: 0.3
+    )
+])
+
+ARSceneView(
+    imageTrackingDatabase: images,
+    onImageDetected: { name, anchor, arView in
+        let cube = GeometryNode.cube(size: 0.1, color: .blue)
+        anchor.add(cube.entity)
+        arView.scene.addAnchor(anchor.entity)
+    }
+)
+\`\`\`
 `);

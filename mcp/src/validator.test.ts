@@ -943,12 +943,71 @@ describe("symbols/unknown-type", () => {
   });
 });
 
+describe("symbols/missing-import", () => {
+  const RULE = "symbols/missing-import";
+  const file = (imports: string) => `
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
+${imports}
+@Composable
+fun SkyScreen() {
+    val engine = rememberEngine()
+    SceneView(engine = engine) {
+        DynamicSkyNode(timeOfDay = 8f)
+        CubeNode(position = Position(y = 1f))
+    }
+}`;
+
+  it("lists the SceneView imports that a whole file misses", () => {
+    const [issue] = validateCode(file("")).filter(({ rule }) => rule === RULE);
+    expect(issue.message).toContain("`import io.github.sceneview.rememberEngine`");
+    expect(issue.message).toContain("`import io.github.sceneview.node.DynamicSkyNode`");
+    expect(issue.message).toContain("`import io.github.sceneview.math.Position`");
+    expect(issue.message).not.toContain("CubeNode");
+  });
+
+  it("accepts explicit and wildcard imports", () => {
+    const imports = [
+      "import io.github.sceneview.*",
+      "import io.github.sceneview.math.Position",
+      "import io.github.sceneview.node.*",
+    ];
+    expect(hasRule(file(imports.join("\n")), RULE)).toBe(false);
+  });
+
+  it("ignores an excerpt, the user's own functions and the names of other libraries", () => {
+    expect(hasRule("SceneView(engine = rememberEngine()) { }", RULE)).toBe(false);
+    const own = `
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.geometry.Size
+@Composable
+fun DebugOverlay() { draw(Size(1f, 1f)) }
+@Composable
+fun Screen() { DebugOverlay() }`;
+    expect(hasRule(own, RULE)).toBe(false);
+  });
+});
+
 describe("symbols/unknown-import", () => {
   const RULE = "symbols/unknown-import";
 
   it("rejects an import of a nonexistent SceneView class", () => {
     const code = `import io.github.sceneview.node.ShadowNode`;
     expect(hasRule(code, RULE)).toBe(true);
+  });
+
+  it("gives the right package of a function imported from the wrong one", () => {
+    const [issue] = validateCode("import io.github.sceneview.DynamicSkyNode").filter(
+      ({ rule }) => rule === RULE
+    );
+    expect(issue.message).toContain("`import io.github.sceneview.node.DynamicSkyNode`");
+  });
+
+  it("says that a scope node needs no import", () => {
+    const [issue] = validateCode("import io.github.sceneview.CubeNode").filter(
+      ({ rule }) => rule === RULE
+    );
+    expect(issue.message).toContain("needs no import");
   });
 
   it("accepts class, composable-member and wildcard imports", () => {

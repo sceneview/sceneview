@@ -58,7 +58,13 @@ import {
 } from "../guides.js";
 import { formatMigrationResult, migrateCode } from "../migrate-code.js";
 import { MIGRATION_GUIDE } from "../migration.js";
-import { findNodeSection, listNodeTypes, parseNodeSections } from "../node-reference.js";
+import {
+  currentName,
+  findMentions,
+  findNodeSection,
+  listNodeTypes,
+  parseNodeSections,
+} from "../node-reference.js";
 import {
   APPLE_GLTF_ROW,
   getPlatformSetup,
@@ -69,6 +75,7 @@ import { buildPreviewUrl, formatPreviewResponse, validatePreviewInput } from "..
 import { getSample, SAMPLE_IDS, SAMPLES } from "../samples.js";
 import { formatSearchResults, searchModels } from "../search-models.js";
 import { buildSpatialAnswerSpec, spatialAnswerUrl } from "../spatial-answer-link.js";
+import { importsOf, isScopeMember } from "../symbols.js";
 import { formatValidationReport, validateCode } from "../validator.js";
 import { WEB_SETUP } from "../web-setup.js";
 import { WIDGET_3D_VIEWER_URI, WIDGET_SHOW_IN_SPACE_URI } from "../widgets.js";
@@ -353,33 +360,40 @@ export async function dispatchTool(
         };
       }
 
-      const section = findNodeSection(NODE_SECTIONS, nodeType);
+      const asked = nodeType.trim();
+      const name = currentName(asked) ?? asked;
+      const section = findNodeSection(NODE_SECTIONS, name);
+      const lines = [`## \`${section?.name ?? name}\` — API Reference`, ``];
+      if (name !== asked) lines.push(`\`${asked}\` is now \`${name}\`.`, ``);
+      const imports = isScopeMember(section?.name ?? name) ? [] : importsOf(section?.name ?? name);
+      if (imports.length === 1) lines.push(`Import: \`import ${imports[0]}\``, ``);
 
-      if (!section) {
-        const available = listNodeTypes(NODE_SECTIONS).join(", ");
-        return {
-          content: [
-            {
-              type: "text",
-              text: [
-                `No reference found for node type \`${nodeType}\`.`,
-                ``,
-                `**Available node types:**`,
-                available,
-              ].join("\n"),
-            },
-          ],
-        };
+      if (section) {
+        lines.push(section.content);
+      } else {
+        // No section of its own: the exact signature, then where llms.txt shows it.
+        const signature = getApiSurface({ name });
+        const mentions = findMentions(API_DOCS, name);
+        if (signature.isError && !mentions.length && imports.length !== 1) {
+          return {
+            content: [
+              {
+                type: "text",
+                text: [
+                  `No reference found for node type \`${asked}\`.`,
+                  ``,
+                  `**Available node types:**`,
+                  listNodeTypes(NODE_SECTIONS).join(", "),
+                ].join("\n"),
+              },
+            ],
+          };
+        }
+        if (!signature.isError) lines.push("```kotlin", signature.content[0].text, "```", ``);
+        lines.push(mentions.join("\n\n"));
       }
 
-      return {
-        content: withDisclaimer([
-          {
-            type: "text",
-            text: [`## \`${section.name}\` — API Reference`, ``, section.content].join("\n"),
-          },
-        ]),
-      };
+      return { content: withDisclaimer([{ type: "text", text: lines.join("\n") }]) };
     }
 
     // ── get_platform_roadmap ────────────────────────────────────────────────
@@ -619,30 +633,25 @@ export async function dispatchTool(
           status: "End of life at 4.68.0",
           version: "4.68.0",
           dependency: "SceneViewSwift (SPM)",
-          features: [
-            "3D",
-            "Immersive spaces",
-            "Hand tracking (planned)",
-            "USDZ and glTF/GLB models",
-          ],
+          features: ["3D", "Immersive spaces", "USDZ and glTF/GLB models"],
         },
         {
           platform: "Web",
           renderer: "Filament.js (WASM)",
-          framework: "Kotlin/JS",
+          framework: "JavaScript",
           status: "Alpha",
           version: LATEST_SCENEVIEW_RELEASE,
           dependency: "sceneview-web (npm)",
-          features: ["3D", "WebXR AR/VR", "GLB models", "WebGL2"],
+          features: ["3D", "GLB models", "Procedural shapes", "WebGL2", "No AR"],
         },
         {
           platform: "Desktop",
-          renderer: "Software / Filament JNI",
-          framework: "Compose Desktop",
+          renderer: "Filament",
+          framework: "Compose Multiplatform",
           status: "Alpha",
           version: LATEST_SCENEVIEW_RELEASE,
-          dependency: "sceneview-desktop (local)",
-          features: ["3D", "Software renderer", "Wireframe"],
+          dependency: `io.github.sceneview:sceneview-compose:${LATEST_SCENEVIEW_RELEASE}`,
+          features: ["One model viewer, `SceneViewer`", "Orbit camera", "No AR"],
         },
         {
           platform: "Flutter",

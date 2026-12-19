@@ -20,7 +20,7 @@ function kotlinBlocks(markdown: string): string[] {
 function errorsIn(markdown: string): string[] {
   return kotlinBlocks(markdown).flatMap((code) =>
     validateCode(code)
-      .filter((issue) => issue.severity === "error")
+      .filter(({ severity, rule }) => severity === "error" || rule === "symbols/missing-import")
       .map((issue) => `${issue.rule}: ${issue.message}\n  ${code.split("\n")[(issue.line ?? 1) - 1]}`)
   );
 }

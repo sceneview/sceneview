@@ -160,7 +160,7 @@ const MIGRATION_RULES: MigrationRule[] = [
     pattern: /\bimport\s+(com\.google\.ar\.sceneform\.[\w.*]+)/g,
     replacement: "/* removed import: $1 */",
     explanation:
-      "Sceneform is gone and SceneView has no class with the same import. Node composables need no import inside `SceneView { }`; every top-level function is in `io.github.sceneview` or `io.github.sceneview.ar`.",
+      "Sceneform is gone and SceneView has no class with the same import. Most nodes need no import inside `SceneView { }`. The entry points and their `remember…` helpers are in `io.github.sceneview` or `io.github.sceneview.ar`; `validate_code` names the imports that miss.",
   },
 
   // ── addChildNode → composable DSL ──────────────────────────────────────

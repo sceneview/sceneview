@@ -181,9 +181,9 @@ const ANTI_PATTERNS: AntiPatternDetector[] = [
     languages: new Set(["kotlin"]),
     pattern: /\bLightNode\s*\([^)]*\)\s*\{/,
     message:
-      "`LightNode`'s configuration block is a **named parameter** `apply`, not a trailing " +
-      "lambda. Write `LightNode(engine = engine, type = ..., apply = { intensity(100_000f) })`. " +
-      "Without `apply =` the block is silently ignored.",
+      "The trailing lambda of `LightNode` declares child nodes: light settings do not resolve " +
+      "there. Use the parameters, `LightNode(type = LightManager.Type.DIRECTIONAL, intensity = " +
+      "10_000f)`, or the named one, `apply = { castShadows(true) }`.",
   },
 
   // ─── Deprecated 2.x APIs ───────────────────────────────────────────────────
@@ -193,17 +193,15 @@ const ANTI_PATTERNS: AntiPatternDetector[] = [
     languages: new Set(["kotlin"]),
     pattern: /\bArSceneView\s*\(/,
     message:
-      "`ArSceneView` was renamed to `ARSceneView` in SceneView 3.0. Update the call site " +
-      "(capital R). Run `migrate_code` for an automatic rewrite.",
+      "`ArSceneView(…)` is now the `ARSceneView(…)` composable (capital R). Run `migrate_code` " +
+      "for an automatic rewrite.",
   },
   {
     id: "migration/transformable-node-removed",
     migration: "deprecated-api",
     languages: new Set(["kotlin"]),
     pattern: /\bTransformableNode\b/,
-    message:
-      "`TransformableNode` was removed in SceneView 3.0. Set `isEditable = true` on a " +
-      "`ModelNode` or `GeometryNode` instead.",
+    message: "`TransformableNode` was removed. Set `isEditable = true` on a `ModelNode` instead.",
   },
   {
     id: "migration/placement-node-removed",
@@ -211,8 +209,8 @@ const ANTI_PATTERNS: AntiPatternDetector[] = [
     languages: new Set(["kotlin"]),
     pattern: /\bPlacementNode\b/,
     message:
-      "`PlacementNode` was removed in SceneView 3.0. Use `AnchorNode` + `HitResultNode` " +
-      "inside an `ARSceneView` instead.",
+      "`PlacementNode` was removed. Use `AutoPlacementScene` with `AutoPlacementModel`, or " +
+      "`AnchorNode` inside an `ARSceneView`.",
   },
   {
     id: "migration/view-renderable-removed",
@@ -220,8 +218,7 @@ const ANTI_PATTERNS: AntiPatternDetector[] = [
     languages: new Set(["kotlin"]),
     pattern: /\bViewRenderable\b/,
     message:
-      "`ViewRenderable` was removed in SceneView 3.0. Use `ViewNode` with a `@Composable` " +
-      "content lambda instead.",
+      "`ViewRenderable` was removed. Use `ViewNode` with a `@Composable` content lambda instead.",
   },
   {
     id: "migration/load-model-async",
@@ -229,9 +226,9 @@ const ANTI_PATTERNS: AntiPatternDetector[] = [
     languages: new Set(["kotlin"]),
     pattern: /\bmodelLoader\s*\.\s*loadModelAsync\s*\(/,
     message:
-      "`modelLoader.loadModelAsync` was removed in SceneView 3.0. Use " +
-      "`rememberModelInstance(modelLoader, path)` in composables, or " +
-      "`modelLoader.loadModelInstanceAsync(path)` in imperative code.",
+      "`modelLoader.loadModelAsync(path) { model -> }` returns a model that still has to be " +
+      "instantiated. Use `rememberModelInstance(modelLoader, path)` in composables, or the " +
+      "suspend function `modelLoader.loadModelInstance(path)` in a coroutine.",
   },
   {
     id: "migration/sceneform-import",
@@ -239,8 +236,8 @@ const ANTI_PATTERNS: AntiPatternDetector[] = [
     languages: new Set(["kotlin", "java"]),
     pattern: SCENEFORM_IMPORT,
     message:
-      "`com.google.ar.sceneform.*` was deprecated by Google in 2021. Replace with " +
-      "`io.github.sceneview.*` imports — SceneView is the official successor.",
+      "Google no longer maintains `com.google.ar.sceneform.*`. Replace with " +
+      "`io.github.sceneview.*` imports: SceneView is its successor.",
   },
   {
     id: "migration/scene-view-renamed",
@@ -611,7 +608,7 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
           "Published versions remain available for existing projects."
         : `You are on SceneView ${detection.sceneViewVersion}. The latest known release is ` +
           `${result.latestVersion}. Consider upgrading — run \`get_migration_guide\` for ` +
-          "the 2.x → 3.x migration notes, or `migrate_code` for automatic Kotlin rewrites.",
+          "the steps to 4.x, or `migrate_code` for automatic Kotlin rewrites.",
     });
   }
 
@@ -631,7 +628,7 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
       type: "suggestion/run-migrate-code",
       message:
         "Deprecated 2.x APIs were detected. Run the `migrate_code` tool on the offending " +
-        "files for an automatic rewrite to 3.x.",
+        "files for an automatic rewrite to 4.x.",
     });
   }
   if (result.warnings.some((w) => w.type === "threading/filament-off-main-thread")) {

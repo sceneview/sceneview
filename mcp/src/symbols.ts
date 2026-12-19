@@ -81,7 +81,25 @@ export function isKnownTypeName(name: string): boolean {
 
 /** Top-level function (any case) — composables and extension helpers. */
 export function isKnownTopLevelFunction(name: string): boolean {
-  return name in SYMBOLS.topLevel;
+  return Object.hasOwn(SYMBOLS.topLevel, name);
+}
+
+/** A member of `SceneScope`, `ARSceneScope`…: callable in the scene block without an import. */
+export function isScopeMember(name: string): boolean {
+  return Object.entries(SYMBOLS.classes).some(
+    ([fqcn, { members }]) => fqcn.endsWith("Scope") && members.includes(name)
+  );
+}
+
+/** Every import path the public API has for this simple name: functions, classes, typealiases. */
+export function importsOf(name: string): string[] {
+  const packages = Object.hasOwn(SYMBOLS.topLevel, name) ? SYMBOLS.topLevel[name] : [];
+  return [
+    ...new Set([
+      ...packages.map((pkg) => `${pkg}.${name}`),
+      ...(classBySimpleName().get(name) ?? []),
+    ]),
+  ];
 }
 
 /** Every real `remember*` composable helper — suggestion pool for typos. */
@@ -106,8 +124,8 @@ export function resolveImport(path: string): "class" | "package" | "member" | nu
   const parent = path.slice(0, lastDot);
   const leaf = path.slice(lastDot + 1);
   // `import io.github.sceneview.ar.rememberARCameraStream` — a top-level
-  // function imported from a package.
-  if (SYMBOLS.packages.includes(parent) && leaf in SYMBOLS.topLevel) {
+  // function, imported from the package that declares it.
+  if (Object.hasOwn(SYMBOLS.topLevel, leaf) && SYMBOLS.topLevel[leaf].includes(parent)) {
     return "member";
   }
   // A nested class member — accept when the parent class exists and

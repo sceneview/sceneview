@@ -10,8 +10,10 @@ import {
 import { composableParameters } from "./signatures.js";
 import {
   didYouMean,
+  importsOf,
   isKnownTopLevelFunction,
   isKnownTypeName,
+  isScopeMember,
   knownTypeNames,
   manualPlacementReplacement,
   membersOfClass,
@@ -35,6 +37,9 @@ interface Rule {
 function findLines(lines: string[], pattern: RegExp): number[] {
   return lines.map((l, i) => (pattern.test(l) ? i + 1 : -1)).filter((n) => n !== -1);
 }
+
+/** Vector types of `io.github.sceneview.math` that a scene writes as calls: `Position(y = 1f)`. */
+const VECTORS = new Set(["Direction", "Position", "Rotation", "Scale", "Size"]);
 
 // Symbols the snippet declares itself (`fun MyShowcaseScene(…)`, `class ShelfNode(…) :
 // Node(engine)`) exist by definition — they are the caller's own wrappers, not calls into
@@ -579,7 +584,7 @@ const RULES: Rule[] = [
           severity: "error",
           rule: "migration/sceneform-import",
           message:
-            "Sceneform imports detected (`com.google.ar.sceneform.*`). Sceneform was deprecated by Google in 2021. Use `io.github.sceneview.*` imports instead — SceneView is the official successor.",
+            "Sceneform imports detected (`com.google.ar.sceneform.*`). Google no longer maintains Sceneform. Use `io.github.sceneview.*` imports instead: SceneView is its successor.",
           line,
         });
       });
@@ -719,15 +724,61 @@ const RULES: Rule[] = [
         const ok = isWildcard ? resolved === "package" : resolved !== null;
         if (ok) return;
         const leaf = path.slice(path.lastIndexOf(".") + 1);
-        const suggestion = didYouMean(leaf, knownTypeNames());
+        const real = isWildcard ? [] : importsOf(leaf);
+        const suggestion =
+          isScopeMember(leaf) && !isKnownTopLevelFunction(leaf)
+            ? ` Remove it: inside \`SceneView { }\`, \`${leaf}\` needs no import.`
+            : real.length
+              ? ` Write ${real.map((fqn) => `\`import ${fqn}\``).join(" or ")}.`
+              : `${didYouMean(leaf, knownTypeNames())} Check the class name and package against \`llms.txt\`.`;
         issues.push({
           severity: "error",
           rule: "symbols/unknown-import",
-          message: `\`import ${path}${isWildcard ? ".*" : ""}\` does not exist in the SceneView public API.${suggestion} Check the class name and package against \`llms.txt\`.`,
+          message: `\`import ${path}${isWildcard ? ".*" : ""}\` does not exist in the SceneView public API.${suggestion}`,
           line: i + 1,
         });
       });
       return issues;
+    },
+  },
+
+  {
+    // A whole file that calls a SceneView function without importing it. Only a warning: the
+    // name may come from another file of the same package.
+    id: "symbols/missing-import",
+    severity: "warning",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      // An excerpt leaves imports out. A file with a composable cannot leave this one out.
+      if (!/^\s*import androidx\.compose\.runtime\.(?:Composable|\*)\s*$/m.test(blanked)) return [];
+      const imports = [...blanked.matchAll(/^\s*import\s+([\w.]+?)(\.\*)?(?:\s+as\s+\w+)?\s*$/gm)];
+      const named = new Set(imports.map(([, path]) => path.slice(path.lastIndexOf(".") + 1)));
+      const packages = new Set(imports.flatMap(([, path, all]) => (all ? [path] : [])));
+      packages.add(/^\s*package\s+([\w.]+)/m.exec(blanked)?.[1] ?? "");
+      const localNames = locallyDeclaredNames(blanked);
+      const missing = new Map<string, number>();
+      for (const match of blanked.matchAll(
+        /(?<![\w.@]|:\s{0,4})([A-Z]\w*|remember[A-Z]\w*)\s*[({]/g
+      )) {
+        const name = match[1];
+        if (missing.has(name) || named.has(name) || localNames.has(name)) continue;
+        if (isScopeMember(name) || manualPlacementReplacement(name)) continue;
+        const candidates =
+          isKnownTopLevelFunction(name) || VECTORS.has(name) ? importsOf(name) : [];
+        if (candidates.length !== 1) continue;
+        if (packages.has(candidates[0].slice(0, candidates[0].lastIndexOf(".")))) continue;
+        missing.set(candidates[0], lineOf(code, match.index ?? 0));
+      }
+      if (!missing.size) return [];
+      const list = [...missing.keys()].sort().map((fqn) => `\`import ${fqn}\``);
+      return [
+        {
+          severity: "warning",
+          rule: "symbols/missing-import",
+          message: `SceneView names used without their import. Add ${list.join(", ")}.`,
+          line: Math.min(...missing.values()),
+        },
+      ];
     },
   },
 

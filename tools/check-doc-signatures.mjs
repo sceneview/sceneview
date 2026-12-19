@@ -15,6 +15,10 @@
  *
  * Types and defaults are compared as text, after removing qualifiers and resolving constants.
  * Blocks under a Swift or Web heading, and ```kotlin notest blocks, are not read.
+ *
+ * It also wants the import line of every public composable that is not in one of the two packages
+ * where llms.txt says to look: an agent guesses the package it does not read. `:snippets-check`
+ * cannot see this, because it imports every package itself.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
@@ -223,6 +227,33 @@ for (const file of process.argv.length > 2 ? process.argv.slice(2) : DOCS) {
         .map((candidate) => differences(listing, candidate, partial))
         .sort((a, b) => sum(a) - sum(b))[0];
       problems.push(...best.map(({ text }) => `${where} \`${listing.name}\`: ${text}`));
+    }
+  }
+}
+
+// ── Imports ──────────────────────────────────────────────────────────────────
+
+const ROOT_PACKAGE = /^io\.github\.sceneview(?:\.ar|\.compose)?$/;
+if (process.argv.length === 2) {
+  const imported = new Set(
+    readFileSync(join(root, "llms.txt"), "utf8").match(/(?<=^import )[\w.]+/gm)
+  );
+  for (const [name, overloads] of functions) {
+    const inScope = overloads.filter(({ owner }) => owner.endsWith("Scope"));
+    for (const { args, attrs, owner, pkg } of overloads) {
+      if (!attrs.includes("@Composable") || ROOT_PACKAGE.test(pkg)) continue;
+      // `SceneView { }` already has it, unless the function to import takes more parameters.
+      const names = args.map((arg) => parameter(arg)?.name);
+      const covers = (member) => {
+        const own = new Set(member.args.map((arg) => parameter(arg)?.name));
+        return names.every((each) => own.has(each));
+      };
+      if (inScope.some(covers)) continue;
+      // A function of an `object` is imported through it.
+      const path = `${owner.endsWith("Kt") ? pkg : owner}.${name}`;
+      if (imported.has(path)) continue;
+      imported.add(path); // Once for all the overloads.
+      problems.push(`llms.txt "Imports" misses \`import ${path}\``);
     }
   }
 }

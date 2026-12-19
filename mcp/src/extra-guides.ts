@@ -239,7 +239,7 @@ SceneView {
 }
 \`\`\`
 
-Gravity is the \`gravity\` parameter, a vector in m/s². In AR, \`floorProvider = rememberDepthCollider()\` bounces off the real surfaces.
+Two more parameters need \`import io.github.sceneview.node.PhysicsNode\`: \`gravity\`, a vector in m/s², and \`floorProvider\`. In AR, \`floorProvider = rememberDepthCollider()\` bounces off the real surfaces.
 
 ## Bounding Box
 

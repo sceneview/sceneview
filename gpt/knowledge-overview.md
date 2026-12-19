@@ -223,12 +223,14 @@ kotlin {
 Do not fall back to 2.x. Its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned.
 
 ### Imports — copy these, do not guess packages
-Every top-level SceneView function lives in `io.github.sceneview` (3D) or `io.github.sceneview.ar` (AR). Node
-composables (`ModelNode`, `AnchorNode`, `CubeNode`, `LightNode`…) are members of the `SceneView { }` /
+Most nodes (`ModelNode`, `AnchorNode`, `CubeNode`, `LightNode`…) are members of the `SceneView { }` /
 `ARSceneView { }` content scope. They need **no import**.
 `io.github.sceneview.node.ModelNode` and `io.github.sceneview.ar.node.AnchorNode` are the
 underlying classes. Do not import them for these composables. There are no top-level
 `io.github.sceneview.ModelNode` or `io.github.sceneview.ar.AnchorNode` functions.
+
+The entry points and the `remember…` helpers of their parameters are in `io.github.sceneview` (3D)
+or `io.github.sceneview.ar` (AR):
 ```kotlin
 import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneView
@@ -242,6 +244,52 @@ import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.ar.arcore.createAnchorOrNull   // Trackable / HitResult extensions
 import io.github.sceneview.ar.arcore.getUpdatedPlanes
+import io.github.sceneview.math.Direction
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Scale
+import io.github.sceneview.math.Size
+```
+
+**Every other composable is in its own package, some nodes included.** Each of these needs its import:
+```kotlin
+import io.github.sceneview.animation.Transition.animateFloat3
+import io.github.sceneview.animation.Transition.animatePosition
+import io.github.sceneview.animation.Transition.animateQuaternion
+import io.github.sceneview.animation.Transition.animateRotation
+import io.github.sceneview.animation.Transition.animateScale
+import io.github.sceneview.animation.rememberModelAnimationState
+import io.github.sceneview.audio.AudioListener
+import io.github.sceneview.audio.SpatialAudioNode
+import io.github.sceneview.audio.rememberAudioSource
+import io.github.sceneview.camera.rememberCameraPathPlayer
+import io.github.sceneview.camera.rememberCinematicCameraManipulator
+import io.github.sceneview.capture.rememberSceneRecorder
+import io.github.sceneview.environment.rememberHDREnvironment
+import io.github.sceneview.environment.rememberKTXEnvironment
+import io.github.sceneview.gesture.NodeEditingOverlay
+import io.github.sceneview.gesture.rememberNodeEditingFeedback
+import io.github.sceneview.haptic.rememberHapticFeedback
+import io.github.sceneview.node.DynamicSkyNode
+import io.github.sceneview.node.FogNode
+import io.github.sceneview.node.PhysicsNode   // only to pass `gravity` or `floorProvider`
+import io.github.sceneview.snapshot.rememberModelSnapshot
+import io.github.sceneview.snapshot.rememberModelThumbnail
+import io.github.sceneview.utils.DebugOverlay
+import io.github.sceneview.utils.rememberDebugStats
+import io.github.sceneview.ar.arcore.rememberCameraGeospatialPose
+import io.github.sceneview.ar.arcore.rememberDetectedPlanes
+import io.github.sceneview.ar.arcore.rememberEarthState
+import io.github.sceneview.ar.arcore.rememberRuntimeAugmentedImageDatabase
+import io.github.sceneview.ar.collaborative.rememberCollaborativeSession
+import io.github.sceneview.ar.node.ARFogNode
+import io.github.sceneview.ar.postprocessing.arDepthOfField
+import io.github.sceneview.ar.recording.rememberARPlaybackStatus
+import io.github.sceneview.ar.recording.rememberARRecordInterpreter
+import io.github.sceneview.ar.recording.rememberARRecorder
+import io.github.sceneview.ar.rerun.rememberRerunBridge
+import io.github.sceneview.ar.xr.XrFaceNode
+import io.github.sceneview.ar.xr.XrHandNode
 ```
 
 ### AndroidManifest.xml (AR apps)
