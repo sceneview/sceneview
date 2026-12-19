@@ -6,8 +6,10 @@ import com.google.ar.core.CameraConfig
 import com.google.ar.core.CameraConfigFilter
 import com.google.ar.core.PlaybackStatus
 import com.google.ar.core.RecordingConfig
+import com.google.ar.core.RecordingStatus
 import com.google.ar.core.Session
 import com.google.ar.core.exceptions.RecordingFailedException
+import com.google.ar.core.exceptions.SessionNotPausedException
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -297,31 +299,95 @@ class ARRecorderTest {
         assertEquals(ARRecorder.State.IDLE, recorder.state)
     }
 
-    // ── Double-start path (relies on ARCore throwing) ────────────────────────
+    // ── Double-start path ──────────────────────────────────────────────────
 
     @Test
-    fun `start while already RECORDING surfaces RecordingFailedException as ERROR`() {
+    fun `start while already RECORDING returns ERROR without a second native start`() {
         val recorder = ARRecorder()
-        // First start succeeds; second start triggers the configured failure on
-        // session.startRecording() — exactly the path the production class catches.
-        val session = FakeSession(
-            // After the first call, flip to throwing.
-            startRecordingException = lazy { RecordingFailedException("already recording") },
-            failOnStartRecordingFromCall = 2,
-        )
+        val session = FakeSession()
         recorder.attach(session)
         assertTrue(recorder.start(outFile))
 
         val secondAttempt = recorder.start(outFile)
 
         assertFalse(secondAttempt)
+        assertEquals(1, session.startRecordingCount)
         assertEquals(ARRecorder.State.ERROR, recorder.state)
         val msg = recorder.errorMessage
         assertNotNull(msg)
         assertTrue(
-            "expected message to surface the underlying failure, got: $msg",
+            "expected message to explain the duplicate start, got: $msg",
             msg!!.contains("already recording", ignoreCase = true),
         )
+    }
+
+    @Test
+    fun `native auto stop permits another take with or without a resumed frame`() {
+        for (pollFrame in listOf(false, true)) {
+            val recorder = ARRecorder()
+            val session = FakeSession(isRunning = true)
+            val nextFile = File(tempDir, "next.mp4")
+            assertTrue(recorder.start(session, outFile))
+            assertEquals(RecordingStatus.OK, session.recordingStatus)
+            assertEquals(true, ShadowRecordingConfig.lastInstance!!.autoStopOnPause)
+
+            session.pause()
+            assertEquals(RecordingStatus.NONE, session.recordingStatus)
+            session.resume()
+            if (pollFrame) {
+                recorder.recordFrame(session)
+                assertEquals(ARRecorder.State.IDLE, recorder.state)
+                assertNull(recorder.errorMessage)
+                assertEquals(outFile, recorder.recordingFile)
+            }
+
+            assertTrue(recorder.start(session, nextFile))
+            assertEquals(ARRecorder.State.RECORDING, recorder.state)
+            assertEquals(nextFile, recorder.recordingFile)
+            assertEquals(2, session.startRecordingCount)
+            assertEquals(0, session.stopRecordingCount)
+            assertEquals(listOf("start", "pause", "resume", "start"), session.events)
+            recorder.stop()
+        }
+    }
+
+    @Test
+    fun `native auto stop releases a duplicate start error even after clearError`() {
+        for (clearError in listOf(false, true)) {
+            val recorder = ARRecorder()
+            val session = FakeSession(isRunning = true)
+            assertTrue(recorder.start(session, outFile))
+            assertFalse(recorder.start(outFile))
+            if (clearError) recorder.clearError()
+
+            session.pause()
+            session.resume()
+            recorder.recordFrame(session)
+
+            assertEquals(ARRecorder.State.IDLE, recorder.state)
+            assertNull(recorder.errorMessage)
+            assertTrue(recorder.start(outFile))
+            assertEquals(2, session.startRecordingCount)
+            recorder.stop()
+        }
+    }
+
+    @Test
+    fun `an unreadable native status cannot release the duplicate start guard`() {
+        val recorder = ARRecorder()
+        val session = FakeSession()
+        assertTrue(recorder.start(session, outFile))
+        session.recordingStatusException = IllegalStateException("status unavailable")
+
+        recorder.recordFrame(session)
+        assertFalse(recorder.start(outFile))
+        recorder.clearError()
+        assertFalse(recorder.start(outFile))
+
+        assertEquals(1, session.startRecordingCount)
+        assertEquals(outFile, recorder.recordingFile)
+        session.recordingStatusException = null
+        recorder.stop()
     }
 
     // ── ARCore exception paths ──────────────────────────────────────────────
@@ -706,7 +772,7 @@ class ARRecorderTest {
      */
     internal class FakeSession(
         private val playbackStatus: PlaybackStatus = PlaybackStatus.NONE,
-        private val startRecordingException: Lazy<RecordingFailedException>? = null,
+        private val startRecordingException: Lazy<Exception>? = null,
         /**
          * 1-based call index at which [startRecording] starts throwing. `null` means never.
          * Lets us simulate "first call OK, second call fails" for the double-start scenario.
@@ -718,11 +784,19 @@ class ARRecorderTest {
         /** When true, [getSupportedCameraConfigs] throws — simulates a JNI failure. */
         private val getSupportedCameraConfigsThrows: Boolean = false,
         /** The config in effect before recording — what a `recordingResolution` swap must restore. */
-        initialCameraConfig: CameraConfig? = null,
+        initialCameraConfig: CameraConfig? = supportedCameraConfigs.firstOrNull(),
+        /** The real setter rejects a running session before changing any config. */
+        var isRunning: Boolean = false,
         /** Current recording status — what `Session.getRecordingStatus()` reports. */
         var recordingStatusValue: com.google.ar.core.RecordingStatus =
             com.google.ar.core.RecordingStatus.NONE,
     ) : Session() {
+
+        val events = mutableListOf<String>()
+        var cameraConfigException: RuntimeException? = null
+        var openCameraImages: Int = 0
+        var recordingStatusException: RuntimeException? = null
+        private var isClosed: Boolean = false
 
         var startRecordingCount: Int = 0
             private set
@@ -738,9 +812,15 @@ class ARRecorderTest {
 
         override fun getPlaybackStatus(): PlaybackStatus = playbackStatus
 
-        override fun getRecordingStatus(): com.google.ar.core.RecordingStatus = recordingStatusValue
+        override fun getRecordingStatus(): RecordingStatus {
+            // A real read after close can crash JNI; do not let the recorder swallow it.
+            if (isClosed) throw AssertionError("reading a closed session")
+            recordingStatusException?.let { throw it }
+            return recordingStatusValue
+        }
 
         override fun startRecording(config: RecordingConfig?) {
+            events += "start"
             startRecordingCount += 1
             lastConfig = config
             val failFrom = failOnStartRecordingFromCall
@@ -748,11 +828,15 @@ class ARRecorderTest {
             if (ex != null && failFrom != null && startRecordingCount >= failFrom) {
                 throw ex.value
             }
+            recordingStatusValue = RecordingStatus.OK
         }
 
         override fun stopRecording() {
+            if (isClosed) throw AssertionError("stopping a closed session")
+            events += "stop"
             stopRecordingCount += 1
             stopRecordingException?.let { throw it.value }
+            recordingStatusValue = RecordingStatus.NONE
         }
 
         override fun getSupportedCameraConfigs(filter: CameraConfigFilter?): List<CameraConfig> {
@@ -763,12 +847,38 @@ class ARRecorderTest {
         }
 
         override fun setCameraConfig(cameraConfig: CameraConfig?) {
+            if (isRunning) throw SessionNotPausedException()
+            cameraConfigException?.let { throw it }
+            events += "camera:${cameraConfig!!.imageSize}"
             lastSetCameraConfig = cameraConfig
             currentCameraConfig = cameraConfig
         }
 
+        override fun pause() {
+            events += "pause"
+            isRunning = false
+            // ARRecorder always enables RecordingConfig.setAutoStopOnPause(true).
+            if (recordingStatusValue == RecordingStatus.OK) {
+                recordingStatusValue = RecordingStatus.NONE
+            }
+        }
+
+        override fun resume() {
+            events += "resume"
+            check(!isRunning) { "session is already running" }
+            check(openCameraImages == 0) { "acquired camera images are still open" }
+            isRunning = true
+        }
+
         override fun getCameraConfig(): CameraConfig =
             currentCameraConfig ?: throw IllegalStateException("no camera config set")
+
+        override fun close() {
+            events += "close"
+            isClosed = true
+            isRunning = false
+            recordingStatusValue = RecordingStatus.NONE
+        }
     }
 
     /**

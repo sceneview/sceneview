@@ -90,6 +90,25 @@ class ARRecorderCompletenessTest {
     }
 
     @Test
+    fun `native IO failure remains observable after a duplicate start error`() {
+        val recorder = ARRecorder()
+        val session = ARRecorderTest.FakeSession()
+        assertTrue(recorder.start(session, outFile))
+        assertFalse(recorder.start(outFile))
+        assertEquals(ARRecorder.State.ERROR, recorder.state)
+
+        session.recordingStatusValue = RecordingStatus.IO_ERROR
+        recorder.recordFrame(session)
+        assertEquals(ARRecorder.State.IO_ERROR, recorder.state)
+
+        // A real native failure releases the active-recording guard.
+        recorder.clearError()
+        assertTrue(recorder.start(session, outFile))
+        assertEquals(2, session.startRecordingCount)
+        recorder.stop()
+    }
+
+    @Test
     fun `recordFrame does NOT transition to IO_ERROR while idle`() {
         val recorder = ARRecorder()
         val session = ARRecorderTest.FakeSession()
