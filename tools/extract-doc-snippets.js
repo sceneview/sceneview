@@ -65,6 +65,7 @@
  * -----
  *   node tools/extract-doc-snippets.js                # write into tools/snippets-check/build/generated
  *   node tools/extract-doc-snippets.js --out <dir>    # custom output dir
+ *   node tools/extract-doc-snippets.js --answers <dir> # also the MCP server's answers (emit-tool-answers.ts)
  *   node tools/extract-doc-snippets.js --list         # human-readable classification report, no writes
  *
  * Pure Node, zero dependencies. Deterministic: same inputs → same outputs.
@@ -588,8 +589,18 @@ function main() {
   const emitted = [];
   const report = [];
 
-  for (const src of SOURCES) {
-    const text = readFileSync(join(repoRoot, src.path), "utf8");
+  const answersIdx = args.indexOf("--answers");
+  const answersDir = answersIdx !== -1 ? resolve(args[answersIdx + 1]) : null;
+  const answers = answersDir
+    ? readdirSync(answersDir)
+        .filter((name) => name.endsWith(".md"))
+        .sort()
+        .map((name) => ({ slug: `mcp_${name.slice(0, -3)}`, path: name, dir: answersDir }))
+    : [];
+  if (answersDir && answers.length === 0) throw new Error(`${answersDir}: no MCP answer to compile`);
+
+  for (const src of [...SOURCES, ...answers]) {
+    const text = readFileSync(join(src.dir ?? repoRoot, src.path), "utf8");
     let blocks = parseKotlinBlocks(text);
     if (src.sampleRecipe) {
       const sample = blocks.find((block) => /^## Android\b/.test(block.section));

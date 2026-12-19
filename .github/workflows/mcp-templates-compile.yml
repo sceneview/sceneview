@@ -6,7 +6,9 @@ on:
     branches: [main]
     paths:
       - 'mcp/packages/**'
-      - 'mcp/scripts/generate-recipes.js'
+      - 'mcp/src/**'
+      - 'mcp/scripts/**'
+      - 'tools/extract-doc-snippets.js'
       - 'tools/snippets-check/**'
       - 'samples/recipes/**'
       - 'sceneview/**'
@@ -16,7 +18,9 @@ on:
     branches: [main]
     paths:
       - 'mcp/packages/**'
-      - 'mcp/scripts/generate-recipes.js'
+      - 'mcp/src/**'
+      - 'mcp/scripts/**'
+      - 'tools/extract-doc-snippets.js'
       - 'tools/snippets-check/**'
       - 'samples/recipes/**'
       - 'sceneview/**'
@@ -52,12 +56,18 @@ jobs:
         working-directory: mcp
         run: npx tsx packages/shared/emit-kotlin-templates.ts --out "$RUNNER_TEMP/mcp-templates"
 
+      # What the main server answers: samples, guides, troubleshooting, generated scenes.
+      - name: Emit the sceneview-mcp answers
+        working-directory: mcp
+        run: npx tsx packages/shared/emit-tool-answers.ts --out "$RUNNER_TEMP/mcp-answers"
+
       - uses: ./.github/actions/setup-gradle
 
-      - name: Compile templates and Android recipes against the library API
+      - name: Compile templates, server answers and Android recipes against the library API
         run: |
           bash .github/scripts/retry-on-429.sh ./gradlew :snippets-check:compileDebugKotlin \
-            -PmcpTemplatesDir="$RUNNER_TEMP/mcp-templates" --stacktrace
+            -PmcpTemplatesDir="$RUNNER_TEMP/mcp-templates" \
+            -PmcpAnswersDir="$RUNNER_TEMP/mcp-answers" --stacktrace
 
       - name: Upload Kotlin sources and manifest.json
         if: failure()
