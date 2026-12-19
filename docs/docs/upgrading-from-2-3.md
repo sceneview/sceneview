@@ -46,14 +46,19 @@ Inside `SceneView`, the scope provides `modelLoader` and the `ModelNode` composa
 No node import is needed. `io.github.sceneview.node.ModelNode` is the underlying class.
 
 [Step 2](#step-2-234-to-4x) covers the API changes and build requirements.
-For the historical 2.x patch path, see [Step 1](#step-1-230-231-to-234).
+To stay on 2.x, see [Step 1](#step-1-230-231-to-234).
 
 !!! warning "SceneView 2.2.1 and older: Google Play deadline"
     SceneView 2.2.1 and older pull Filament 1.52 or older, whose native library is aligned on 4 KB
     pages. From **1 February 2027**, Google Play blocks updates of apps targeting Android 15+ that do
     not support 16 KB memory pages ([Android guide](https://developer.android.com/guide/practices/page-sizes)).
-    2.3.0 and every later release are 16 KB aligned. If your app is on 2.2.x or older, move to
-    **SceneView 4.82.1** before that date. See the [Quickstart](quickstart.md#requirements) for older toolchains.
+    2.3.0 and every later release are 16 KB aligned. Before that date, an app on 2.0.1 to 2.2.1 has two free ways out:
+
+    - change the version to **2.3.4** and keep the 2.x API: [From 2.0, 2.1 or 2.2](#from-20-21-or-22);
+    - move to **SceneView 4.82.1**, the only line that gets new features: [Step 2](#step-2-234-to-4x). See the
+      [Quickstart](quickstart.md#requirements) for older toolchains.
+
+    From 2.0.0 or older, go straight to 4.x.
 
 Go straight from 2.3.4 to the latest 4.x. Do not stop at 3.x: 3.0.0 ships Filament **1.56.0**,
 older than the 1.68.2 of 2.3.2 to 2.3.4.
@@ -126,6 +131,35 @@ what your build file says matches what ships.
    1.52.0: sections 1.3 (your own materials), 1.4 and 1.6 apply, 1.2 and 1.5 are already done.
 2. **2.3.4 → 4.x.** The Compose-only API. More work, covered here in summary and in detail in the
    [Migration Guide](migration.md#sceneview-2x-to-3x).
+
+### From 2.0, 2.1 or 2.2
+
+This is the shortest way to 16 KB pages. 2.3.4 keeps the 2.x API, Views and Compose: the seven official
+samples of 2.1.0, 2.1.1, 2.2.0 and 2.2.1 build on it without a source change. 2.0.1 to 2.0.4 may need a
+small edit, such as `rememberNodes(a, b)` → `rememberNodes { add(a); add(b) }`. 2.0.0 has an earlier API:
+go to 4.x instead.
+
+Change the version ([1.1](#11-dependency)) and raise the build floors ([1.2](#12-build-requirements)). Then
+check what your app uses:
+
+- **Compose with Kotlin 1.9.** From Kotlin 2.0, the Compose compiler comes with Kotlin: apply the
+  `org.jetbrains.kotlin.plugin.compose` Gradle plugin at your Kotlin version, and delete
+  `composeOptions { kotlinCompilerExtensionVersion = … }`.
+- **Your own `.filamat` materials, `KTX1Loader` or textures.** See [1.3](#13-filament-1560-1682).
+- **Your own camera manipulator.** Since 2.3.0, `SceneView` takes its own interface. Wrap Filament's `Manipulator`:
+
+    ```kotlin
+    import io.github.sceneview.gesture.CameraGestureDetector
+
+    sceneView.cameraManipulator = CameraGestureDetector.DefaultCameraManipulator(manipulator)
+    ```
+
+- **`ViewNode2(imageReaderMaxImages = …)`.** Remove that parameter.
+- **`FileLoader.fuelManager`.** See [1.5](#15-fileloaderfuelmanager-fileloaderhttploader-231).
+- **Screen kept on.** See [1.6](#16-keep-screen-on-232).
+
+Check the release APK or AAB with the [16 KB readiness checker](/16kb/): your other native libraries need
+16 KB builds too.
 
 ### 1.1 Dependency
 

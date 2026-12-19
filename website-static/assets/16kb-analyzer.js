@@ -82,7 +82,7 @@
     "libarsceneview_jni.so": {
       sdk: "sceneview",
       label: "SceneView / ARSceneView bridge",
-      note: "Upgrade to SceneView 4.x (or 2.3 LTS) for 16 KB aligned native libraries.",
+      note: "Upgrade to SceneView 2.3.4 (2.x API) or 4.x for 16 KB aligned native libraries.",
     },
   };
 
@@ -697,7 +697,7 @@
       return {
         sdk: "sceneview",
         label: "SceneView native library",
-        note: "Upgrade to SceneView 4.x for 16 KB aligned native libraries.",
+        note: "Upgrade to SceneView 2.3.4 (2.x API) or 4.x for 16 KB aligned native libraries.",
       };
     }
     if (/^libsceneform/i.test(filename)) {
@@ -1121,7 +1121,10 @@
         "If your app uses com.gorisse.thomas.sceneform:sceneform (1.23 or earlier): changing the version to 1.24.1 is free (requires JDK 17, compileSdk 34+, Kotlin 1.9+, and AGP 8.5.1+ for uncompressed 16 KB packaging)."
       );
       out.bullets.push(
-        "If your app uses SceneView 2.2 or older: paste your build.gradle to see exact dependencies, or move to SceneView 4.x (free guide or fixed-price $500 diagnostic + $1,900 Migration PR)."
+        "If your app uses SceneView 2.0.1–2.2.1: changing the version to 2.3.4 is free and keeps the 2.x API (JVM target 21, Kotlin 2.1+; for AR, compileSdk 36 and AGP 8.9.1+). Steps: sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22."
+      );
+      out.bullets.push(
+        "If your app uses SceneView 2.0.0 or older: move to SceneView 4.x (free guide or fixed-price $500 diagnostic + $1,900 Migration PR). Not sure which one? Paste your build.gradle to see exact dependencies."
       );
     } else if (ctx.elfFailures.length === 0 && ctx.relroFailures.length > 0) {
       out.path = "third-party-sdk";
@@ -1471,13 +1474,23 @@
             "Version is a range, variable, or not resolved statically — drop your built APK/AAB above to verify. SceneView 2.3.0+ and 4.x are 16 KB aligned; 2.2.1 and older (including 0.x/1.x) are 4 KB.",
         });
       }
+      // 2.0.1 is the first release whose API 2.3.4 still has; 2.0.0 was closer to 1.x.
+      const cmp201 = compareSemver(concrete, "2.0.1");
       const cmp23 = compareSemver(concrete, "2.3.0");
-      if (cmp23 !== null && cmp23 < 0) {
+      if (cmp201 !== null && cmp201 < 0) {
         return Object.assign(base, {
           status: "fail",
           category: "sceneview-legacy",
           reason:
-            "SceneView 2.2.1 and older bundle 4 KB-aligned Filament/ARCore libraries. Blocked on Play from Feb 1, 2027. Upgrading to 4.x involves Compose API changes (Scene/ARScene -> SceneView/ARSceneView).",
+            "SceneView 2.0.0 and older bundles 4 KB-aligned Filament/ARCore libraries. Blocked on Play from Feb 1, 2027. The API changed since: upgrade to SceneView 4.x.",
+        });
+      }
+      if (cmp23 !== null && cmp23 < 0) {
+        return Object.assign(base, {
+          status: "fail",
+          category: "sceneview-20-22",
+          reason:
+            "SceneView 2.0.1–2.2.1 bundles a 4 KB-aligned Filament library. Blocked on Play from Feb 1, 2027. Free 16 KB upgrade: change the version to 2.3.4, which keeps the 2.x API.",
         });
       }
       const cmp4 = compareSemver(concrete, "4.0.0");
@@ -1669,12 +1682,26 @@
     } else if (cats.has("sceneview-legacy")) {
       out.path = "migrate-sceneview-4x";
       out.showPaidMigration = true;
-      out.headline = "SceneView 2.2 or older ships 4 KB native libraries and fails 16 KB.";
+      out.headline = "SceneView 2.0.0 and older ships 4 KB native libraries and fails 16 KB.";
       out.bullets.push(
-        "Upgrading from 2.x to 4.x updates the Compose API (Scene/ARScene/rememberNodes -> SceneView/ARSceneView). Free guide: sceneview.dev/docs/upgrading-from-2-3/."
+        "The API changed in 2.0.1, so move straight to SceneView 4.x (Jetpack Compose). Free quickstart: sceneview.dev/docs/quickstart/."
       );
       out.bullets.push(
-        "Need it done quickly with verified ARCore device captures? Start with the $500 Migration diagnostic, then the $1,900 Migration PR — or request 2.3 LTS ($1,800 / 90 days) if you must stay on 2.x."
+        "Need it done quickly with verified ARCore device captures? Start with the $500 Migration diagnostic, then the $1,900 Migration PR."
+      );
+    } else if (cats.has("sceneview-20-22")) {
+      out.path = "sceneview-2.3.4-free";
+      out.showPaidMigration = true;
+      out.headline = "SceneView 2.0.1–2.2.1 has a free 16 KB upgrade: change the version to 2.3.4.";
+      const artifact = ctx.findings.some((f) => f.category === "sceneview-20-22" && f.artifact === "arsceneview")
+        ? "arsceneview"
+        : "sceneview";
+      out.snippet = `implementation("io.github.sceneview:${artifact}:2.3.4")`;
+      out.bullets.push(
+        "2.3.4 keeps the 2.x API: the official 2.1 and 2.2 samples build on it without a source change. Set the Java and Kotlin targets to 21 and use Kotlin 2.1 or newer; AR also needs compileSdk 36 and AGP 8.9.1 or newer. Recompile your own .filamat materials. Steps: sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22."
+      );
+      out.bullets.push(
+        "New features ship only in SceneView 4.x, which changes the Compose API (Scene/ARScene/rememberNodes -> SceneView/ARSceneView). The guide is free; a fixed-price migration starts with a $500 diagnostic, and 2.3 LTS is $1,800 for 90 days if you must stay on 2.x."
       );
     } else if (agpFail && ctx.failures.length === 1) {
       out.path = "upgrade-agp";
