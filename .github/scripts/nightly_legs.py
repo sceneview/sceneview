@@ -13,12 +13,14 @@ Usage:
                                  started; a leg that ran and failed is never
                                  rerun, so this cannot turn a real red green
 
-Needs `gh` with GH_TOKEN, and REPO set to owner/name.
+Needs `gh` with GH_TOKEN, and REPO set to owner/name. RETRY_WAIT is the number
+of seconds to let a shortage clear before each rerun after the first.
 """
 import json
 import os
 import subprocess
 import sys
+import time
 
 NOT_ACQUIRED = "was not acquired by Runner"
 # The first run plus three reruns: the observed shortages lasted hours at most.
@@ -70,6 +72,12 @@ def rerun_decision(run, jobs, annotations_of):
     return True, "legs that never started: " + "; ".join(job["name"] for job in bad)
 
 
+def wait_before(run, step):
+    """The other legs gave the shortage half an hour to clear before the first
+    rerun. The next ones wait one step, then two."""
+    return (run.get("run_attempt", 1) - 1) * step
+
+
 def main(argv):
     if len(argv) != 3 or argv[1] not in ("legs", "rerun"):
         print(__doc__)
@@ -87,6 +95,7 @@ def main(argv):
     again, reason = rerun_decision(run, jobs, annotations_of)
     print(f"{'Rerunning' if again else 'Not rerunning'} {run.get('html_url', run_id)}: {reason}")
     if again and os.environ.get("DRY_RUN") != "1":
+        time.sleep(wait_before(run, int(os.environ.get("RETRY_WAIT", "0"))))
         subprocess.run(["gh", "run", "rerun", run_id, "--failed", "--repo", repo], check=True)
     return 0
 

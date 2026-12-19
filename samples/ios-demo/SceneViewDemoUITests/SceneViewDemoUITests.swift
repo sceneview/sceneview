@@ -149,8 +149,8 @@ final class SceneViewDemoUITests: XCTestCase {
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 30),
                           "app never reached the foreground for -demo \(id)")
             // Let the scene load its model and settle its first frames, then wait
-            // for the spinner to go. A fixed 5 s captured Model Viewer without
-            // its model on the runner, every night, and passed (#5328).
+            // for the spinner of a demo that shows one. A fixed 5 s captured
+            // Model Viewer without its model, every night, and passed (#5328).
             Thread.sleep(forTimeInterval: 5)
             XCTAssertTrue(waitForDisappearance(of: app.progressIndicators.firstMatch, timeout: 60),
                           "\(id) never finished loading")

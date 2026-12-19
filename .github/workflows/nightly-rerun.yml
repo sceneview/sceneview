@@ -41,17 +41,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
       RUN_ID: ${{ inputs.run_id || github.event.workflow_run.id }}
-      ATTEMPT: ${{ github.event.workflow_run.run_attempt || 1 }}
+      RETRY_WAIT: ${{ github.event_name == 'workflow_run' && 900 || 0 }}
     steps:
       - uses: actions/checkout@v7
         with:
           sparse-checkout: .github/scripts
-
-      # The other legs already gave the shortage half an hour to clear before
-      # the first rerun. Later ones wait 15, then 30 minutes more.
-      - name: Let the shortage clear
-        if: github.event_name == 'workflow_run'
-        run: sleep $(( (ATTEMPT - 1) * 900 ))
 
       - name: Rerun the night if its only bad legs never started
         run: python3 .github/scripts/nightly_legs.py rerun "$RUN_ID"

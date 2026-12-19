@@ -1,7 +1,7 @@
 """Offline tests for nightly_legs.py: real job shapes, no network."""
 import unittest
 
-from nightly_legs import MAX_ATTEMPTS, describe, rerun_decision
+from nightly_legs import MAX_ATTEMPTS, describe, rerun_decision, wait_before
 
 NO_RUNNER = [
     {"message": "The job was not acquired by Runner of type hosted even after multiple attempts"},
@@ -53,6 +53,13 @@ class RerunDecision(unittest.TestCase):
 
     def test_a_green_night_is_left_alone(self):
         self.assertFalse(rerun_decision({"conclusion": "success"}, [OK, SKIPPED], no_runner)[0])
+
+
+class Wait(unittest.TestCase):
+    def test_the_first_rerun_is_immediate_and_the_last_fits_the_job_timeout(self):
+        waits = [wait_before({"run_attempt": n}, 900) for n in range(1, MAX_ATTEMPTS)]
+        self.assertEqual(waits, [0, 900, 1800])
+        self.assertLess(max(waits), 45 * 60)
 
 
 class Describe(unittest.TestCase):
