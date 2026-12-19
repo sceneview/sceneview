@@ -90,6 +90,84 @@ export function splitArguments(
   return args;
 }
 
+/** The text of the named argument `name` of a call, or `undefined`. */
+export function argumentOf(blanked: string, call: KotlinCall, name: string): string | undefined {
+  for (const { start, end } of splitArguments(blanked, call.open, call.close)) {
+    const match = new RegExp(`^\\s*${name}\\s*=(?!=)`).exec(blanked.slice(start, end));
+    if (match) return blanked.slice(start + match[0].length, end);
+  }
+  return undefined;
+}
+
+export interface ComposeState {
+  name: string;
+  /** Whether `text` reads it. */
+  readBy(text: string): boolean;
+  /** Whether `text` reads it, or a state that its value comes from. */
+  drives(text: string): boolean;
+}
+
+/**
+ * The values of the snippet that change over time: `var size by remember { mutableFloatStateOf(1f) }`,
+ * `val size = remember { … }` read as `size.value`, and `val half = size / 2`, which follows them.
+ */
+export function composeStates(blanked: string): ComposeState[] {
+  const states: ComposeState[] = [];
+  const source =
+    /\b(?:mutable(?:Int|Long|Float|Double)?StateOf|derivedStateOf|produceState|collectAsState\w*|observeAsState|animate[A-Z]\w*)\b/;
+  for (const match of blanked.matchAll(/\bva[lr]\s+(\w+)\s*(?::[^=\n]*?)?\s*(=|\bby\b)(?!=)/g)) {
+    const [, name, operator] = match;
+    const value = blanked.slice(
+      match.index + match[0].length,
+      endOfStatement(blanked, match.index + match[0].length)
+    );
+    const isState = source.test(value);
+    const parents = isState ? [] : states.filter((state) => state.readBy(value));
+    // `remember { }` keeps its first value.
+    if (!isState && (!parents.length || operator === "by" || /\bremember\w*\b/.test(value)))
+      continue;
+    const property = isState && operator === "=" ? "\\s*\\.\\s*(?:\\w+V|v)alue" : "";
+    // Not an assignment, nor the name of an argument.
+    const read = new RegExp(`(?<![\\w.])${name}${property}\\b(?!\\s*=(?!=))`);
+    const readBy = (text: string) => read.test(text);
+    const drives = (text: string) => readBy(text) || parents.some((parent) => parent.drives(text));
+    states.push({ name, readBy, drives });
+  }
+  return states;
+}
+
+/** Offset of the line end that closes every bracket opened since `from`. A chained `.call()` goes on. */
+function endOfStatement(blanked: string, from: number): number {
+  let i = from;
+  for (; i < blanked.length; i++) {
+    if (blanked[i] === "\n" && !/^\s*\??\./.test(blanked.slice(i, i + 80))) break;
+    if (!CLOSING[blanked[i]]) continue;
+    const close = closingBracket(blanked, i);
+    if (close < 0) break;
+    i = close;
+  }
+  return i;
+}
+
+/** What comes before each open brace around `offset`, and before the call on its own line. */
+export function headersAround(blanked: string, offset: number): string[] {
+  const before = (end: number) =>
+    blanked.slice(
+      Math.max(...["\n", "{", "}", ";"].map((c) => blanked.lastIndexOf(c, end - 1))) + 1,
+      end
+    );
+  const headers = [before(offset)];
+  for (let i = offset - 1, depth = 0; i >= 0; i--) {
+    const c = blanked[i];
+    if (c === ")" || c === "}" || c === "]") depth++;
+    else if (CLOSING[c]) {
+      if (depth > 0) depth--;
+      else if (c === "{") headers.push(before(i));
+    }
+  }
+  return headers;
+}
+
 export function lineOf(code: string, offset: number): number {
   return code.slice(0, offset).split("\n").length;
 }

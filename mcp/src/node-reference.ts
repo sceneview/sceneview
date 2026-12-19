@@ -101,7 +101,8 @@ export function currentName(nodeType: string): string | undefined {
 
 /**
  * The paragraphs, table rows and code blocks of llms.txt that show `name`, for a name without a
- * section of its own. Its declaration comes first, then its table rows, calls, and plain mentions.
+ * section of its own. Its declaration comes first, then its table rows, calls, plain mentions, and
+ * last the code of the other platforms.
  */
 export function findMentions(llmsTxt: string, name: string, limit = 3): string[] {
   if (!/^\w+$/.test(name)) return [];
@@ -114,8 +115,9 @@ export function findMentions(llmsTxt: string, name: string, limit = 3): string[]
   const found: { rank: number; text: string }[] = [];
   // A fenced block is one piece, empty lines included.
   for (const [piece] of llmsTxt.matchAll(/^```[^\n]*\n[\s\S]*?^```$|^\S(?:.+\n?)*/gm)) {
-    const rank = ranks.findIndex((pattern) => pattern.test(piece));
+    let rank = ranks.findIndex((pattern) => pattern.test(piece));
     if (rank < 0) continue;
+    if (/^```(?:swift|html|jsx?|tsx?|dart)\b/.test(piece)) rank += ranks.length;
     const rows = piece.split("\n").filter((row) => new RegExp(`\\b${name}\\b`).test(row));
     found.push({ rank, text: piece.startsWith("|") ? rows.join("\n") : piece.trimEnd() });
   }
@@ -125,13 +127,4 @@ export function findMentions(llmsTxt: string, name: string, limit = 3): string[]
     .sort((a, b) => a.rank - b.rank || a.text.length - b.text.length)
     .slice(0, limit)
     .map(({ text }) => text);
-}
-
-/**
- * Returns a sorted array of all known node-type names.
- */
-export function listNodeTypes(sections: Map<string, NodeSection>): string[] {
-  return Array.from(sections.values())
-    .map((s) => s.name)
-    .sort();
 }

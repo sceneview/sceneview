@@ -21,7 +21,8 @@ implementation("io.github.sceneview:arsceneview:4.82.0")  // AR (includes 3D)
 - Filament JNI calls must run on the main thread — never call `modelLoader.createModel*` or `materialLoader.*` in a background coroutine. Keep `rememberEngine()` and loaders at screen scope.
 - Supported mesh formats (`.glb`, `.gltf`, `.3mf`, `.stl`, `.obj`, `.ply`) all use `rememberModelInstance`; omit `scaleToUnits` (or pass `null`) for real-world size.
 - `LightNode` takes `intensity`, `direction`, `position`, `color` at top level and named `apply = { ... }` for Filament builder extras.
-- `ARSceneView` has no `rememberARSession()` — configure via `planeFindingMode`, `depthMode`, or `sessionConfiguration = { session, config -> ... }`. Never pass `view = rememberView(engine)` to `ARSceneView`.
+- `ARSceneView` has no `rememberARSession()` — configure via `planeFindingMode`, `depthMode`, or `sessionConfiguration = { session, config -> ... }`. Never pass `view = rememberView(engine)` to `ARSceneView`, and never switch `depthMode` back to `DISABLED` while the session runs: ARCore can kill the process.
+- Some parameters are read once, so state wired to them does nothing: `scaleToUnits`, `autoAnimate` and `animationSpeed` of `ModelNode`, `sessionConfiguration` of `ARSceneView`. Resize with a parent `Node(scale = Scale(factor))`; rebuild the rest with `key(value) { ... }`.
 
 ### Minimal Compose 3D viewer
 

@@ -238,16 +238,20 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * )
      * ```
      * When [animationName] changes the previous animation is stopped and the new one starts.
-     * When [animationName] is `null` the [autoAnimate] behaviour applies instead.
+     * When it becomes `null` the animation stops: [autoAnimate] does not start the others then.
      *
      * @param modelInstance  The loaded model instance to render.
      * @param autoAnimate    Automatically play all animations in the model when [animationName]
-     *                       is `null`. Default `true`.
+     *                       is `null`. Default `true`. Read once, when the node is created.
      * @param animationName  Name of the glTF animation to play. `null` defers to [autoAnimate].
      *                       Changing this value from Compose state switches animations reactively.
-     * @param animationLoop  Whether [animationName] loops. Default `true`.
-     * @param animationSpeed Playback speed multiplier for [animationName]. Default `1f`.
+     * @param animationLoop  Whether [animationName] loops. Default `true`. Read when
+     *                       [animationName] changes.
+     * @param animationSpeed Playback speed multiplier for [animationName]. Default `1f`. Read when
+     *                       [animationName] changes.
      * @param scaleToUnits   Uniformly scales the model to fit within a cube of this size (meters).
+     *                       Read once, when the node is created: to resize a model from Compose
+     *                       state, change the scale of a parent [Node].
      *                       **Note:** when set, the [scale] parameter is ignored — the model's scale
      *                       is computed from its bounding box. Use `null` to control scale manually.
      * @param centerOrigin   Origin alignment relative to the model's bounding box, applied once on

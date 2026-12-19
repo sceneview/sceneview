@@ -62,7 +62,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_api_surface",
     description:
-      "Read exact Android Kotlin signatures from the published SDK before writing code. Includes Compose scopes, parameter names, defaults, imports and selected node constructors. Omit filters for the compact reference.",
+      "Read exact Android Kotlin signatures from the published SDK before writing code: Compose scopes, parameter names, defaults and imports. Pass a name to get any declaration, or to learn that SceneView has none. Omit filters for the compact reference.",
     inputSchema: {
       type: "object",
       properties: {

@@ -35,7 +35,8 @@ For AGP 8 / compileSdk 36 / Kotlin 2.2 projects, use `4.18.0`.
 4. **Main thread only for Filament JNI:** Never call `modelLoader.createModel*` or `materialLoader.*` from a background coroutine. Keep `rememberEngine()` and loaders at screen scope, not inside list items.
 5. **Same loader for all supported mesh formats:** `.glb`, `.gltf`, `.3mf`, `.stl`, `.obj`, and `.ply` meshes all load via `rememberModelInstance(modelLoader, location)`. Omit `scaleToUnits` (or pass `null`) to keep real-world size.
 6. **`LightNode` builder extras:** Pass `intensity`, `direction`, `position`, and `color` as top-level parameters; use the named parameter `apply = { ... }` (not a trailing lambda) for Filament `LightManager.Builder` extras.
-7. **`ARSceneView` configuration:** There is no `rememberARSession()`. Configure ARCore with `planeFindingMode`, `depthMode`, or `sessionConfiguration = { session, config -> ... }`. Omit `view` (or pass `rememberARView(engine)`), never `rememberView(engine)`.
+7. **`ARSceneView` configuration:** There is no `rememberARSession()`. Configure ARCore with `planeFindingMode`, `depthMode`, or `sessionConfiguration = { session, config -> ... }`. Omit `view` (or pass `rememberARView(engine)`), never `rememberView(engine)`. Never switch `depthMode` back to `DISABLED` while the session runs: ARCore can kill the process.
+8. **Parameters read once:** `ModelNode` reads `scaleToUnits`, `autoAnimate` and `animationSpeed` when it creates the node, and `ARSceneView` reads `sessionConfiguration` when it creates the session. State wired to them does nothing. Resize with a parent `Node(scale = Scale(factor))`; rebuild the rest with `key(value) { ... }`.
 
 ## Minimal 3D viewer (Compose)
 

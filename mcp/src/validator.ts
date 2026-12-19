@@ -1,12 +1,16 @@
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 import {
+  argumentOf,
   blankCommentsAndStrings,
   closingBracket,
+  composeStates,
   findCalls,
+  headersAround,
   LIGHT_BUILDER_CALL,
   lineOf,
   splitArguments,
 } from "./kotlin-scan.js";
+import { readOnceParameters } from "./read-once.js";
 import { composableParameters } from "./signatures.js";
 import {
   didYouMean,
@@ -40,6 +44,18 @@ function findLines(lines: string[], pattern: RegExp): number[] {
 
 /** Vector types of `io.github.sceneview.math` that a scene writes as calls: `Position(y = 1f)`. */
 const VECTORS = new Set(["Direction", "Position", "Rotation", "Scale", "Size"]);
+
+/** What to write instead, for the parameters that a screen most often drives. */
+const READ_ONCE_FIXES: Record<string, string> = {
+  scaleToUnits:
+    "Scale a parent: `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`.",
+  autoAnimate:
+    'For one clip, pass `autoAnimate = false, animationName = if (playing) "Walk" else null`. For all of them, see "Animated model with play/pause" in `sceneview://api`.',
+  animationSpeed:
+    "It applies when `animationName` changes. To change it at once, keep the node with `apply = { modelNode = this }` and call its `setAnimationSpeed(index, speed)`.",
+  sessionConfiguration:
+    "Use the typed parameter instead, such as `planeFindingMode`, `focusMode` or `flashMode`: those follow state.",
+};
 
 // Symbols the snippet declares itself (`fun MyShowcaseScene(…)`, `class ShelfNode(…) :
 // Node(engine)`) exist by definition — they are the caller's own wrappers, not calls into
@@ -324,6 +340,110 @@ const RULES: Rule[] = [
             line: lineOf(code, open + use),
           });
           break;
+        }
+      }
+      return issues;
+    },
+  },
+
+  // ─── A state in a parameter that the composable reads once ───────────────
+  {
+    // It compiles, and the slider or the toggle does nothing.
+    id: "api/parameter-read-once",
+    severity: "warning",
+    check(code) {
+      const issues: ValidationIssue[] = [];
+      const blanked = blankCommentsAndStrings(code);
+      const states = composeStates(blanked);
+      if (!states.length) return issues;
+      const localNames = locallyDeclaredNames(code);
+      // What a `key` reads, or what loads something else, `rememberModelInstance(modelLoader,
+      // paths[index])`, creates the node again.
+      const keys = findCalls(blanked, "remember\\w*|key").map(({ open, close }) =>
+        blanked.slice(open, close)
+      );
+      for (const call of findCalls(blanked, "[A-Za-z]\\w*")) {
+        const readOnce = localNames.has(call.name) ? undefined : readOnceParameters(call.name);
+        if (!readOnce) continue;
+        const args = splitArguments(blanked, call.open, call.close).map(({ start, end }) => {
+          const text = blanked.slice(start, end);
+          const name = /^\s*(\w+)\s*=(?!=)/.exec(text);
+          return { name: name?.[1] ?? "", value: text.slice(name?.[0].length ?? 0) };
+        });
+        // So does a state that another argument follows.
+        const rebuilds = [
+          ...keys,
+          ...headersAround(blanked, call.start),
+          ...args.filter(({ name }) => !readOnce.has(name)).map(({ value }) => value),
+        ];
+        for (const { name, value } of args) {
+          if (!readOnce.has(name)) continue;
+          for (const state of states) {
+            if (!state.readBy(value) || rebuilds.some(state.drives)) continue;
+            // `onHosted = { id, _ -> cloudAnchorId = id }`: the call sets it, nobody drives it.
+            const set = new RegExp(`(?<![\\w.])${state.name}(?:\\.\\w+)?\\s*=(?!=)`);
+            if (args.some((arg) => set.test(arg.value))) continue;
+            issues.push({
+              severity: "warning",
+              rule: "api/parameter-read-once",
+              message: `\`${call.name}\` reads \`${name}\` once, when it is created: changing \`${state.name}\` later has no effect. ${READ_ONCE_FIXES[name] ?? `Rebuild it: \`key(${state.name}) { ${call.name}(…) }\`.`}`,
+              line: lineOf(code, call.start),
+            });
+          }
+        }
+      }
+      return issues;
+    },
+  },
+
+  // ─── `scale` beside `scaleToUnits` ───────────────────────────────────────
+  {
+    id: "api/ignored-scale",
+    severity: "warning",
+    check(code) {
+      const issues: ValidationIssue[] = [];
+      const blanked = blankCommentsAndStrings(code);
+      for (const call of findCalls(blanked, "ModelNode")) {
+        const units = argumentOf(blanked, call, "scaleToUnits");
+        if (!units || /\bnull\b/.test(units) || !argumentOf(blanked, call, "scale")) continue;
+        issues.push({
+          severity: "warning",
+          rule: "api/ignored-scale",
+          message:
+            "`ModelNode` ignores `scale` while `scaleToUnits` is set. Change `scaleToUnits`, or scale a parent: `Node(scale = Scale(factor)) { ModelNode(…) }`.",
+          line: lineOf(code, call.start),
+        });
+      }
+      return issues;
+    },
+  },
+
+  // ─── Depth switched off while the ARCore session runs ────────────────────
+  {
+    // It can crash the process on a thread of ARCore, where no `try` catches it.
+    id: "ar/depth-off-on-running-session",
+    severity: "warning",
+    check(code) {
+      const issues: ValidationIssue[] = [];
+      const blanked = blankCommentsAndStrings(code);
+      const keys = findCalls(blanked, "key").map(({ open, close }) => blanked.slice(open, close));
+      for (const call of findCalls(blanked, "ARScene(?:View)?")) {
+        const mode = argumentOf(blanked, call, "depthMode") ?? "";
+        const rebuilds = [...keys, ...headersAround(blanked, call.start)];
+        for (const state of composeStates(blanked)) {
+          if (!state.readBy(mode) || rebuilds.some(state.drives)) continue;
+          // The mode is written in the argument, or where the state takes its value.
+          const set = new RegExp(
+            `(?<![\\w.])${state.name}(?:\\.\\w+)?\\s*=(?!=)[^\\n]*\\bDISABLED\\b`
+          );
+          if (!/\bDISABLED\b/.test(mode) && !set.test(blanked)) continue;
+          issues.push({
+            severity: "warning",
+            rule: "ar/depth-off-on-running-session",
+            message: `Switching \`depthMode\` to \`DISABLED\` while the session runs can kill the process inside ARCore (\`libarcore_c.so\`). Leave depth on and toggle \`sceneUnderstanding = SceneUnderstanding(occlusion = …)\`, or start a new session: \`key(${state.name}) { ${call.name}(…) }\`.`,
+            line: lineOf(code, call.start),
+          });
+          break; // Once per scene.
         }
       }
       return issues;

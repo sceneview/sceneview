@@ -188,6 +188,15 @@ Use \`onSessionFailure = { failure -> … }\` on \`ARSceneView\` (a typed \`ARSe
 - If a composable leaves the tree, its nodes are destroyed.
 - Do not keep a node or a model instance in a ViewModel or a singleton.
 
+### Native Crash in AR, Outside Filament
+
+The backtrace names \`libarcore_c.so\`, often on the thread \`ms_depth\`: depth was switched off while
+the ARCore session ran.
+- SceneView 4.81.0 to 4.82.0 did it when the plane marks were hidden, for example with
+  \`planeRenderer = anchor == null\`. Update to 4.82.1 or later, or pass \`planeDepthOcclusion = false\`.
+- In your code, never change \`depthMode\` to \`DISABLED\` from state. Toggle
+  \`SceneUnderstanding.occlusion\`, or wrap the scene in \`key(depthMode) { … }\`.
+
 ### NullPointerException
 
 - \`rememberModelInstance\` returns null while loading — always null-check.
@@ -210,7 +219,7 @@ Use \`onSessionFailure = { failure -> … }\` on \`ARSceneView\` (a typed \`ARSe
 
 1. Read the native reason printed just above the backtrace:
    \`\`\`
-   adb logcat | grep -iE "filament|panic|SIGABRT"
+   adb logcat | grep -iE "filament|panic|fatal signal|libarcore"
    \`\`\`
 
 2. Run with the Android Studio memory profiler to detect leaks.`,
@@ -589,8 +598,12 @@ export function getDebugGuide(category: DebugCategory): string {
 export function autoDetectIssue(description: string): DebugCategory | null {
   const lower = description.toLowerCase();
 
-  // Threading issues → crash category (very common, check early)
+  // Threading issues → crash category (very common, check early). A crash is one whatever else the
+  // sentence names: "crashes when the planes hide" is not a detection problem.
   if (
+    /\bcrash|\bsig(?:abrt|segv)\b|\bsegfault|\btombstone|\bfatal signal|lib(?:arcore|filament)/.test(
+      lower
+    ) ||
     lower.includes("wrong thread") ||
     lower.includes("off main thread") ||
     lower.includes("dispatchers.io") ||
@@ -650,14 +663,10 @@ export function autoDetectIssue(description: string): DebugCategory | null {
     return "ar-not-working";
   }
   if (
-    lower.includes("crash") ||
-    lower.includes("sigabrt") ||
-    lower.includes("native crash") ||
     lower.includes("fatal") ||
     lower.includes("exception") ||
     lower.includes("destroy") ||
     lower.includes("double free") ||
-    lower.includes("segfault") ||
     (lower.includes("oom") && !lower.includes("zoom")) ||
     lower.includes("out of memory") ||
     lower.includes("nullpointerexception") ||

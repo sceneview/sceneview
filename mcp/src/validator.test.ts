@@ -313,6 +313,122 @@ ARSceneView {
   });
 });
 
+describe("api/parameter-read-once", () => {
+  const RULE = "api/parameter-read-once";
+  const screen = (state: string, node: string) => `
+@Composable
+fun Viewer() {
+    val model = rememberModelInstance(modelLoader, "models/a.glb")
+    ${state}
+    SceneView(modelLoader = modelLoader) {
+        ${node}
+    }
+}`;
+  const size = "var size by remember { mutableFloatStateOf(1f) }";
+  const model = (args: string) => `model?.let { ModelNode(modelInstance = it, ${args}) }`;
+
+  it("flags a state that drives nothing", () => {
+    for (const state of [
+      size,
+      'val size by animateFloatAsState(\n        if (big) 2f else 1f,\n        label = "size"\n    )',
+      "val size by viewModel.size\n        .collectAsStateWithLifecycle()",
+      "var big by remember { mutableStateOf(false) }\n    val size = if (big) 2f else 1f",
+    ]) {
+      expect(hasRule(screen(state, model("scaleToUnits = size")), RULE), state).toBe(true);
+    }
+    const holder = "val playing = remember { mutableStateOf(true) }";
+    expect(hasRule(screen(holder, model("autoAnimate = playing.value")), RULE)).toBe(true);
+    const toggle = `
+var fixed by remember { mutableStateOf(false) }
+ARSceneView(sessionConfiguration = { _, config ->
+    config.focusMode = if (fixed) Config.FocusMode.FIXED else Config.FocusMode.AUTO
+})`;
+    expect(hasRule(toggle, RULE)).toBe(true);
+  });
+
+  it("says what to write instead", () => {
+    const issue = validateCode(screen(size, model("scaleToUnits = size"))).find(
+      (i) => i.rule === RULE
+    );
+    expect(issue?.message).toContain("changing `size` later has no effect");
+    expect(issue?.message).toContain("Node(scale = Scale(factor))");
+  });
+
+  it("accepts a value that does not change, and a node that is created again", () => {
+    for (const [state, node] of [
+      [size, `key(size) { ${model("scaleToUnits = size")} }`],
+      [size, `Node(scale = Scale(size)) { ${model("scaleToUnits = 1f")} }`],
+      ["val size by lazy { 1f }", model("scaleToUnits = size")],
+      [
+        "var size by remember { mutableStateOf<Float?>(null) }",
+        `if (size != null) ${model("scaleToUnits = size")}`,
+      ],
+      // The same state picks the clip, and a new clip reads the speed again.
+      [
+        'var clip by remember { mutableStateOf("Walk") }',
+        model('animationName = clip, animationSpeed = if (clip == "Run") 2f else 1f'),
+      ],
+      // Another model is another node.
+      [
+        "var index by remember { mutableIntStateOf(0) }",
+        "rememberModelInstance(modelLoader, paths[index])?.let { ModelNode(modelInstance = it, scaleToUnits = sizes[index]) }",
+      ],
+      // The call sets the state: it is a result.
+      [
+        "var id by remember { mutableStateOf<String?>(null) }",
+        "CloudAnchorNode(anchor = anchor, cloudAnchorId = id, onHosted = { hosted, _ -> id = hosted })",
+      ],
+    ]) {
+      expect(hasRule(screen(state, node), RULE), node).toBe(false);
+    }
+  });
+});
+
+describe("api/ignored-scale", () => {
+  it("flags scale beside scaleToUnits, and accepts either alone", () => {
+    const node = (args: string) => `SceneView { ModelNode(modelInstance = model, ${args}) }`;
+    const RULE = "api/ignored-scale";
+    expect(hasRule(node("scaleToUnits = 1f, scale = Scale(2f)"), RULE)).toBe(true);
+    expect(hasRule(node("scaleToUnits = null, scale = Scale(2f)"), RULE)).toBe(false);
+    expect(hasRule(node("scaleToUnits = 1f"), RULE)).toBe(false);
+    expect(hasRule(node("scale = Scale(2f)"), RULE)).toBe(false);
+  });
+});
+
+describe("ar/depth-off-on-running-session", () => {
+  const RULE = "ar/depth-off-on-running-session";
+  const AUTO = "Config.DepthMode.AUTOMATIC";
+  const OFF = "Config.DepthMode.DISABLED";
+
+  it("flags a state that switches depth off", () => {
+    for (const code of [
+      `var on by remember { mutableStateOf(true) }
+ARSceneView(depthMode = if (on) ${AUTO} else ${OFF}) { }`,
+      `var on by remember { mutableStateOf(true) }
+val mode = if (on) ${AUTO} else ${OFF}
+ARSceneView(depthMode = mode) { }`,
+      `var mode by remember { mutableStateOf(${AUTO}) }
+Button(onClick = { mode = ${OFF} }) { }
+ARSceneView(depthMode = mode) { }`,
+    ]) {
+      expect(hasRule(code, RULE), code).toBe(true);
+    }
+  });
+
+  it("accepts a fixed mode, a new session, and a state that never disables it", () => {
+    for (const code of [
+      `ARSceneView(depthMode = ${OFF}) { }`,
+      `ARSceneView(depthMode = if (session.isDepthModeSupported(${AUTO})) ${AUTO} else ${OFF}) { }`,
+      `var on by remember { mutableStateOf(true) }
+key(on) { ARSceneView(depthMode = if (on) ${AUTO} else ${OFF}) { } }`,
+      `var raw by remember { mutableStateOf(true) }
+ARSceneView(depthMode = if (raw) Config.DepthMode.RAW_DEPTH_ONLY else ${AUTO}) { }`,
+    ]) {
+      expect(hasRule(code, RULE), code).toBe(false);
+    }
+  });
+});
+
 describe("composable/model-instance-null-check", () => {
   const RULE = "composable/model-instance-null-check";
 

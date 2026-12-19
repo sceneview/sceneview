@@ -1254,7 +1254,8 @@ All content inside `SceneView { }` or `ARSceneView { }` is a `SceneScope`. Avail
 
 **Parameters follow recomposition, except the ones a "Read once by" line names.** Those are used
 when the node is created. A later value is ignored without an error or a log: a slider or a toggle
-wired to one compiles and does nothing. `apply` runs once too. To change such a value later:
+wired to one compiles and does nothing. `apply` runs once too (`SpatialAudioNode` alone runs it at
+every recomposition). To change such a value later:
 - rebuild the node: `key(value) { ModelNode(…) }`;
 - or keep the node (`apply = { modelNode = this }`) and change it there, as in "Animated model with
   play/pause";
@@ -7248,7 +7249,7 @@ SceneView(
 - **Phase 1 listener is caller-driven.** `AudioListener()` documents the intent but `SceneScope` does not expose the camera, so you must call `setSpatialAudioListenerPose(position, forward, up)` from a `SceneView` `onFrame` callback as shown above. Automatic camera tracking is phase 2. `AudioListenerSource.Anchor` is reserved for phase 2 and falls back to the camera in phase 1.
 - `setSpatialAudioListenerPose` takes the `(position, forward, up)` basis on every platform (Android / Web).
 - `AudioFalloff` has three variants: `Inverse(refDistance, maxDistance, rolloffFactor)`, `Linear(refDistance, maxDistance)`, and `None`.
-- The composable's `apply` lambda exposes an `AudioController` (`play()` / `pause()` / `stop()` / `seekTo()`) for imperative control from outside the tree.
+- The composable's `apply` lambda exposes an `AudioController` (`play()` / `pause()` / `stop()` / `seekTo()`). It runs at every recomposition: only keep the controller there (`apply = { controller = this }`), and call it from a click or an effect.
 - The node reads its `position` *parameter* on recomposition — pass an animated position as Compose state (e.g. from a `withFrameNanos` loop). A parent node moved imperatively does not move the sound.
 
 ### iOS (SwiftUI)

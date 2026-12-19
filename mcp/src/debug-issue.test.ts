@@ -230,6 +230,18 @@ describe("autoDetectIssue", () => {
     expect(autoDetectIssue("Crash when using Dispatchers.IO with model loading")).toBe("crash");
   });
 
+  it("treats a crash as a crash, whatever else the sentence names", () => {
+    for (const description of [
+      "The app crashes when the planes hide after I place an anchor",
+      "Fatal signal 11 (SIGSEGV) in tid 1234 (ms_depth), libarcore_c.so",
+      "SIGSEGV in AR after placement",
+    ]) {
+      expect(autoDetectIssue(description), description).toBe("crash");
+    }
+    expect(getDebugGuide("crash")).toContain("planeDepthOcclusion = false");
+    expect(autoDetectIssue("Planes are not detected")).toBe("ar-not-working");
+  });
+
   it("detects more model-not-showing variants", () => {
     expect(autoDetectIssue("Model is null after loading")).toBe("model-not-showing");
     expect(autoDetectIssue("Nothing shows up in the scene")).toBe("model-not-showing");

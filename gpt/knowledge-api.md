@@ -956,7 +956,8 @@ All content inside `SceneView { }` or `ARSceneView { }` is a `SceneScope`. Avail
 
 **Parameters follow recomposition, except the ones a "Read once by" line names.** Those are used
 when the node is created. A later value is ignored without an error or a log: a slider or a toggle
-wired to one compiles and does nothing. `apply` runs once too. To change such a value later:
+wired to one compiles and does nothing. `apply` runs once too (`SpatialAudioNode` alone runs it at
+every recomposition). To change such a value later:
 - rebuild the node: `key(value) { ModelNode(…) }`;
 - or keep the node (`apply = { modelNode = this }`) and change it there, as in "Animated model with
   play/pause";

@@ -102,6 +102,13 @@ export function importsOf(name: string): string[] {
   ];
 }
 
+/** The classes with a member of this name: `playAnimation` → `io.github.sceneview.node.ModelNode`. */
+export function classesWithMember(name: string): string[] {
+  return Object.keys(SYMBOLS.classes).filter((fqcn) =>
+    SYMBOLS.classes[fqcn].members.includes(name)
+  );
+}
+
 /** Every real `remember*` composable helper — suggestion pool for typos. */
 export function rememberHelperNames(): string[] {
   return Object.keys(SYMBOLS.topLevel).filter((name) => name.startsWith("remember"));

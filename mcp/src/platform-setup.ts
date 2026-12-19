@@ -153,9 +153,16 @@ ${SAMPLES["ar-model-viewer"].code}
 ### 5. Session Configuration Options
 
 In a custom \`ARSceneView\`, visible marks request supported depth when you omit both
-\`depthMode\` and \`sessionConfiguration\`. Set \`planeDepthOcclusion = false\` to opt out.
+\`depthMode\` and \`sessionConfiguration\`, and keep it until the session closes. Set
+\`planeDepthOcclusion = false\` from the start to opt out.
 The implicit request only hides marks. For model occlusion, set
 \`depthMode = Config.DepthMode.AUTOMATIC\` and \`sceneUnderstanding = SceneUnderstanding(occlusion = true)\`.
+
+The \`Config\` parameters follow state, except one change: never switch \`depthMode\` back to
+\`DISABLED\` while the session runs. ARCore can kill the process. Toggle
+\`SceneUnderstanding.occlusion\` instead, or start a new session:
+\`key(depthMode) { ARSceneView(depthMode = depthMode) { … } }\`. \`sessionConfiguration\` and
+\`sessionCameraConfig\` are read once, when the session is created.
 
 | Option | Values | Default |
 |--------|--------|---------|

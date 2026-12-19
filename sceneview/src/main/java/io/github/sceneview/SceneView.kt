@@ -101,7 +101,8 @@ import io.github.sceneview.node.setEnvironmentLight
  * destroyed when they leave, with no manual lifecycle management required.
  *
  * 3D content is reactive: pass Compose state into node parameters and the scene updates on the
- * next frame exactly like any other composable.
+ * next frame exactly like any other composable. A few parameters are read once, when the node is
+ * created, such as `scaleToUnits` of `ModelNode`: the "Read once by" lines of `llms.txt` name them.
  *
  * ### Minimal usage
  * ```kotlin

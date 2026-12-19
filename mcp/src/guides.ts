@@ -465,8 +465,8 @@ ${SAMPLES["ar-model-viewer"].code}
 
 Use \`AutoPlacementScene\`'s \`sessionConfiguration\` and \`onSessionUpdated\` for ARCore access,
 and \`sceneContent\` for nodes independent of placement. With no callback, the surface
-guide requests supported depth for the marks throughout the session. Fading the marks
-after gestures leaves depth configured. Set \`state.showsPlaneGuide = false\` to opt out.
+guide requests supported depth for the marks and keeps it until the session closes. Set
+\`state.showsPlaneGuide = false\` from the start to opt out.
 A surface callback starts with depth disabled. For model occlusion, explicitly request
 depth and enable \`cameraStream.isDepthOcclusionEnabled\`.
 

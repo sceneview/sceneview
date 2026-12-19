@@ -62,7 +62,6 @@ import {
   currentName,
   findMentions,
   findNodeSection,
-  listNodeTypes,
   parseNodeSections,
 } from "../node-reference.js";
 import {
@@ -72,10 +71,17 @@ import {
   type SetupType,
 } from "../platform-setup.js";
 import { buildPreviewUrl, formatPreviewResponse, validatePreviewInput } from "../preview.js";
+import { readOnceParameters } from "../read-once.js";
 import { getSample, SAMPLE_IDS, SAMPLES } from "../samples.js";
 import { formatSearchResults, searchModels } from "../search-models.js";
 import { buildSpatialAnswerSpec, spatialAnswerUrl } from "../spatial-answer-link.js";
-import { importsOf, isScopeMember } from "../symbols.js";
+import {
+  classesWithMember,
+  didYouMean,
+  importsOf,
+  isScopeMember,
+  knownTypeNames,
+} from "../symbols.js";
 import { formatValidationReport, validateCode } from "../validator.js";
 import { WEB_SETUP } from "../web-setup.js";
 import { WIDGET_3D_VIEWER_URI, WIDGET_SHOW_IN_SPACE_URI } from "../widgets.js";
@@ -107,6 +113,52 @@ const NODE_SECTIONS = parseNodeSections(API_DOCS);
  */
 function canReadLocalDisk(ctx: DispatchContext): boolean {
   return ctx.extras?.surface !== "remote" && !ctx.userId && !ctx.apiKeyId;
+}
+
+/**
+ * What the reference says about `asked`: its section, or its signature and the places that show
+ * it. `undefined` for a name that SceneView does not declare.
+ */
+function referenceOf(asked: string): string | undefined {
+  const name = currentName(asked) ?? asked;
+  const section = findNodeSection(NODE_SECTIONS, name);
+  const lines = [`## \`${section?.name ?? name}\` — API Reference`, ``];
+  if (name !== asked) lines.push(`\`${asked}\` is now \`${name}\`.`, ``);
+  const imports = isScopeMember(section?.name ?? name) ? [] : importsOf(section?.name ?? name);
+  if (imports.length === 1) lines.push(`Import: \`import ${imports[0]}\``, ``);
+  if (section) return [...lines, section.content].join("\n");
+
+  const signature = getApiSurface({ name });
+  const mentions = findMentions(API_DOCS, name);
+  const owners = classesWithMember(name);
+  if (signature.isError && !mentions.length && !imports.length && !owners.length) return undefined;
+  if (!signature.isError) lines.push("```kotlin", signature.content[0].text, "```", ``);
+  else if (!imports.length && owners.length && owners.length <= 5) {
+    lines.push(`Member of ${owners.map((owner) => `\`${owner}\``).join(", ")}.`, ``);
+  }
+  return [...lines, mentions.join("\n\n")].join("\n");
+}
+
+/** An agent that asks for a missing name and gets no clear answer writes it anyway. */
+function unknownName(name: string): string {
+  return [
+    `No reference found for \`${name}\`: SceneView ${LATEST_SCENEVIEW_RELEASE} has no such declaration on Android.${didYouMean(name, knownTypeNames())}`,
+    `If it is not from ARCore, Filament, Compose or your own code, do not write it: it would not compile. Read \`sceneview://api\` for what exists.`,
+  ].join("\n\n");
+}
+
+/** The compact surface holds about half of the composables. The reference answers for the others. */
+function outsideSurface(name: string, pkg: unknown): ToolResult {
+  const current = currentName(name);
+  const elsewhere = pkg || current ? getApiSurface({ name: current ?? name }) : undefined;
+  if (elsewhere && !elsewhere.isError) {
+    const why = current ? `${name} is now ${current}` : `Not in ${pkg}`;
+    return { content: [{ type: "text", text: `// ${why}:\n${elsewhere.content[0].text}` }] };
+  }
+  const reference = referenceOf(name);
+  return reference
+    ? { content: [{ type: "text", text: reference }] }
+    : { isError: true, content: [{ type: "text", text: unknownName(name) }] };
 }
 
 // ─── Public dispatch entrypoint ──────────────────────────────────────────────
@@ -258,8 +310,17 @@ export async function dispatchTool(
       return { content: withDisclaimer([{ type: "text", text: header + rows }]) };
     }
 
-    case "get_api_surface":
-      return getApiSurface(args);
+    case "get_api_surface": {
+      const surface = getApiSurface(args);
+      const name = typeof args?.name === "string" ? args.name.trim() : "";
+      if (!name) return surface;
+      if (surface.isError) return outsideSurface(name, args?.package);
+      // A signature alone cannot say it.
+      const ignored = readOnceParameters(name);
+      if (!ignored) return surface;
+      const note = `// Read once by ${name}, a later value is ignored: ${[...ignored].join(", ")}. Wrap the call in key(value) { } to rebuild it.`;
+      return { content: [{ type: "text", text: `${surface.content[0].text}\n\n${note}` }] };
+    }
 
     // ── get_setup ─────────────────────────────────────────────────────────────
     case "get_setup": {
@@ -360,40 +421,9 @@ export async function dispatchTool(
         };
       }
 
-      const asked = nodeType.trim();
-      const name = currentName(asked) ?? asked;
-      const section = findNodeSection(NODE_SECTIONS, name);
-      const lines = [`## \`${section?.name ?? name}\` — API Reference`, ``];
-      if (name !== asked) lines.push(`\`${asked}\` is now \`${name}\`.`, ``);
-      const imports = isScopeMember(section?.name ?? name) ? [] : importsOf(section?.name ?? name);
-      if (imports.length === 1) lines.push(`Import: \`import ${imports[0]}\``, ``);
-
-      if (section) {
-        lines.push(section.content);
-      } else {
-        // No section of its own: the exact signature, then where llms.txt shows it.
-        const signature = getApiSurface({ name });
-        const mentions = findMentions(API_DOCS, name);
-        if (signature.isError && !mentions.length && imports.length !== 1) {
-          return {
-            content: [
-              {
-                type: "text",
-                text: [
-                  `No reference found for node type \`${asked}\`.`,
-                  ``,
-                  `**Available node types:**`,
-                  listNodeTypes(NODE_SECTIONS).join(", "),
-                ].join("\n"),
-              },
-            ],
-          };
-        }
-        if (!signature.isError) lines.push("```kotlin", signature.content[0].text, "```", ``);
-        lines.push(mentions.join("\n\n"));
-      }
-
-      return { content: withDisclaimer([{ type: "text", text: lines.join("\n") }]) };
+      const reference = referenceOf(nodeType.trim());
+      if (!reference) return { content: [{ type: "text", text: unknownName(nodeType.trim()) }] };
+      return { content: withDisclaimer([{ type: "text", text: reference }]) };
     }
 
     // ── get_platform_roadmap ────────────────────────────────────────────────

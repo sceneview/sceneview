@@ -274,7 +274,7 @@ around its normal, and `scaleTo(factor)` changes its base-size multiplier.
 ## ARSceneView (low-level / manual placement)
 
 With no `depthMode` or `sessionConfiguration`, supported devices request depth for visible
-marks. Set `planeDepthOcclusion = false` to opt out. Raw hit tests can include `DepthPoint`.
+marks until the session closes. Set `planeDepthOcclusion = false` from the start to opt out. Raw hit tests can include `DepthPoint`.
 To occlude models, explicitly enable depth and set `sceneUnderstanding = SceneUnderstanding(occlusion = true)`.
 For ground shadows, add one `ShadowReceiverPlane` per tracked plane regardless of mark visibility.
 

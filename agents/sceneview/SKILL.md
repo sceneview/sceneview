@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: SceneView
   source: https://github.com/sceneview/sceneview
-  last-updated: '2026-12-16'
+  last-updated: '2026-12-19'
   keywords:
   - sceneview
   - 3d
@@ -294,6 +294,17 @@ Use `surface = PlacementSurface.WALL` for walls. The
 8. **Don't recompose-thrash the loaders.** `rememberEngine` / `rememberModelLoader`
    / `rememberMaterialLoader` / `rememberEnvironmentLoader` belong at the top of
    the screen-level composable, NOT inside scroll lists or item composables.
+
+9. **Some parameters are read once; state wired to them compiles and does nothing.**
+   `ModelNode` reads `scaleToUnits`, `centerOrigin`, `autoAnimate`, `animationLoop` and
+   `animationSpeed` when it creates the node. `ARSceneView` reads `sessionConfiguration` and
+   `sessionCameraConfig` when it creates the session. To resize a model, scale a parent:
+   `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`. To play and
+   pause a clip, pass `autoAnimate = false, animationName = if (playing) "Walk" else null`. For
+   the others, rebuild: `key(value) { … }`. Each listing of `llms.txt` names its own ("Read once by").
+
+10. **Never switch `depthMode` back to `DISABLED` while an AR session runs.** ARCore can kill the
+    process. Toggle `SceneUnderstanding.occlusion`, or start a new session with `key(depthMode) { … }`.
 
 ## Performance / hot paths
 
