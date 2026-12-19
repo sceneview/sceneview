@@ -166,10 +166,13 @@ class ARSession(
             isDepthModeSupported(running.depthMode)
         if (keepDepth) config.depthMode = running.depthMode
 
-        super.configure(config)
-
-        isDepthKeptRunning = keepDepth
-        if (keepDepth) config.depthMode = Config.DepthMode.DISABLED
+        try {
+            super.configure(config)
+            isDepthKeptRunning = keepDepth
+        } finally {
+            // The app's own object: ARCore can refuse it, and the app try again with it.
+            if (keepDepth) config.depthMode = Config.DepthMode.DISABLED
+        }
         onConfigChanged(this, config)
     }
 
@@ -192,9 +195,9 @@ class ARSession(
     /** Only native resume failures are returned; geometry and host callbacks may throw. */
     internal fun resumeReportingFailure(): Exception? {
         check(!isClosed) { "Cannot resume a closed ARCore session (#4026)" }
-        // The pause may have been long enough to take depth off for good.
-        if (isDepthKeptRunning) configure(getConfig())
         try {
+            // The pause may have been long enough to take depth off for good.
+            if (isDepthKeptRunning) configure(getConfig())
             super.resume()
         } catch (exception: Exception) {
             isResumed = false
@@ -219,8 +222,8 @@ class ARSession(
         synchronized(closeGate) {
             if (isClosed) return
             super.pause()
-            isResumed = false
             pausedAtMillis = SystemClock.uptimeMillis()
+            isResumed = false
         }
 
         onPaused(this)
