@@ -1,12 +1,17 @@
 package io.github.sceneview.demo.ui.home
 
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import io.github.sceneview.demo.demos.HomeModelViewerState
+import io.github.sceneview.demo.demos.ViewerPanels
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
+import io.github.sceneview.demo.ui.RootTab
 import io.github.sceneview.math.Position
 import org.junit.Assert.*
 import org.junit.Rule
@@ -80,6 +85,34 @@ class HomeHeroEngineTest {
             assertEquals(1, made)
             assertEquals(0, released)
         }
+    }
+
+    @Test fun `Back from Samples or About returns to Home before closing its animation bar`() {
+        val state = HomeModelViewerState()
+        var tab by mutableStateOf(RootTab.Home)
+        var barOpen by mutableStateOf(true)
+        lateinit var back: OnBackPressedDispatcher
+        rule.setContent {
+            back = requireNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
+            // RootScreen registers first. Keep the viewer mounted, replacing only the GPU scene.
+            BackHandler(enabled = tab != RootTab.Home) { tab = RootTab.Home }
+            HomeScene(state, active = true, visible = tab == RootTab.Home, onSamples = {}) {
+                val panels = ViewerPanels(barOpen, listOf("Walk"), sheetVisible = false)
+                BackHandler(enabled = panels.backEnabled(standalone = false, modelSwapped = false)) {
+                    barOpen = false
+                }
+            }
+        }
+        for (destination in listOf(RootTab.Samples, RootTab.About)) {
+            rule.runOnIdle { tab = destination }
+            rule.runOnIdle { back.onBackPressed() }
+            rule.runOnIdle {
+                assertEquals("First Back from $destination", RootTab.Home, tab)
+                assertTrue(barOpen)
+            }
+        }
+        rule.runOnIdle { back.onBackPressed() }
+        rule.runOnIdle { assertFalse(barOpen) }
     }
 
     @Test fun `no renderer exists while navigation shows the poster`() {

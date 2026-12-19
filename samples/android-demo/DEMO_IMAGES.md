@@ -1,12 +1,12 @@
 # Demo images — migration inventory and capture handoff
 
-Current catalogue: **48 demos: 47 Image and 1 explicit Missing entries**. Casting inventory updated **2026-12-08** from `demos/internal/DemoSubjects.kt`. The `recapture 08/12, sujet …` markers below are a handoff to the parent session, which will replace cards and home posters from device captures; they do not claim a completed capture. This pass changes no image or asset. Earlier capture dates and verification reports describe historical sessions.
+Current catalogue: **47 demos: 47 images and 0 explicit missing entries**. Casting inventory updated **2026-12-17** from `demos/internal/DemoSubjects.kt` (#5759 & #5758 wave 2). Earlier capture dates and verification reports below preserve historical sessions.
 
 ## Historical set A captures — 2026-12-04
 
 Source for all ten pairs: **Pixel 4a**, **CI APK of `main` at `0e5c2b9`**, captured **2026-12-04** by the parent session, without UI and cropped to **800 × 640**. The supplied files remain unchanged, except `ar-placement` and `ar-surfaces` (replaced on 2026-12-07, see below), under `src/main/res/drawable-nodpi/`, named `preview_<id>_{light,dark}.webp` (hyphens become underscores).
 
-- **Full-screen 3D, distinct light/dark captures:** `model-viewer`, `lighting`, `camera-gestures`, `camera-path`, `model-thumbnails`, `materials`, `animation-physics`, `contact-shadow-preview`.
+- **Full-screen 3D, distinct light/dark captures:** `model-viewer`, `lighting`, `camera-gestures`, `camera-path`, `model-thumbnails`, `animation-physics`, `contact-shadow-preview`.
 - **ARCore replay of `bundled-pixel9-sample.mp4`, identical camera image in both themes:** `ar-placement`, `ar-surfaces` (both replaced on 2026-12-07: an office chair was in frame).
 - **Camera stabilization:** Capture on a real floor: the ARCore replay leaves the car floating without a shadow.
 - **Cloud Anchor:** replay leaves the car floating without a shadow; capture a real hosted session.
@@ -35,10 +35,10 @@ Shared display sites (relative to `src/main/java/io/github/sceneview/demo/`):
 - **A**: AR grid **and Featured**, `ui/ArViewTab.kt:727` → existing `ui/home/DemoMediaCard.kt:120`, fallback `:205`. Same preview lookup as L.
 - **H**: home carousel, `ui/home/HomeFeatured.kt:169-174`: Model Viewer is a live stage window; Cosmos, Photographic 3D and Rolling balls request the dark preview.
 - **N**: What's new release history **and** since-last-test sheet, `whatsnew/WhatsNewFeatureCard.kt:98-107`. If a headline resolves to this demo, N uses the shared preview except for the collages/live scene listed below. `ui/home/HomeListRow.kt:171` also uses the chosen leading demo's preview for the What's new entry row.
-- **X**: Explore’s “Try a sample” carousel, `ui/explore/ExploreTabScreen.kt:601` → `ui/home/DemoMediaCard.kt:120`. Its six ids come from `ui/RootScreen.kt:523`: Model Viewer, Geometry, Lighting, Place a model, Materials and Animation. It inherits the canonical images without another override.
+- **X**: Explore’s “Try a sample” carousel, `ui/explore/ExploreTabScreen.kt:601` → `ui/home/DemoMediaCard.kt:120`. Its six ids come from `ui/RootScreen.kt:523`: Model Viewer, Geometry, Lighting, Place a model, Product page and Animation. It inherits the canonical images without another override.
 - **P**: `DemoPreviews.kt`; P line numbers below identify the old image mapping (light/dark pairs). L/A/N chose light or dark according to theme; H chose dark.
 - **Push**: `telemetry/DemoPushNotifier.kt:60-65`: notification glyph `ic_notification`, text only, **no demo picture** for any row. This remains unchanged.
-- **Home-only stage**: `ui/home/HomeHeroScene.kt` now reads `DemoSubjects.modelViewer` (Chronograph Watch). Its `home_scene_poster_*` images await recapture; see the handoff below.
+- **Home-only stage**: `ui/home/HomeHeroScene.kt` now reads `DemoSubjects.modelViewer` (Gothic Statue, #5758). Its `home_scene_poster_*` images were recaptured on 18/12 (Pixel 4a, Gothic Statue).
 - **Other**: Panels' framed Geometry image, `demos/TwoDInThreeDDemo.kt:424`, directly used `preview_geometry_light`. It now reads the same canonical table.
 
 N is conditional on headline matching; an image being listed does not mean every release contains that demo. A dash in H means the demo is not in the carousel. AR routing is determined by `DemoEntry.isArDemo`, including AR diagnostics outside the AR sections.
@@ -75,19 +75,18 @@ N is conditional on headline matching; an image being listed does not mean every
 | `contact-shadow-preview` | L: `preview_contact_shadow_preview_light/preview_contact_shadow_preview_dark` (P:79); H: —; N: table + SMEG toaster collage (N:156) | Two Lanterns (0.5 m each) comparing contact shadows, plus the wall clock | `preview_contact_shadow_preview_light.webp` / `preview_contact_shadow_preview_dark.webp` | **recapture 08/12, sujet Lantern** |
 | `meshy-voyage` | L in search: none yet; H: —; N: same entry | Meshy-generated explorer, beacon and rover; orbit then AR landing (`demos/MeshyVoyageDemo.kt`) | `preview_meshy_voyage.webp` (one image for both themes: ARCore replay camera) | **captured 12/12 on the Pixel 4a**: frame 32.8 s of the reel v4 AR take, explorer landed beside the glowing beacon, potted plant for scale, no UI, 800 × 640 |
 | `cosmos` | L: `preview_cosmos_light/preview_cosmos_dark` (P:46); H: same subject, dark preview (H:174); N: same preview (N:103) | Procedural galaxy; automatic voyage unless QA/spacetime mode (`demos/CosmosDemo.kt:179`) | `preview_cosmos_light.webp` / `preview_cosmos_dark.webp` | — |
-| `custom-geometry` | L: `preview_custom_geometry_light/preview_custom_geometry_dark` (P:80); H: —; N: same preview (N:103) | Procedural torus ribbon knot, generated vertices (`demos/CustomGeometryDemo.kt:66`) | `demo_image_custom_geometry.webp` | — |
+| `custom-geometry` | L: `preview_custom_geometry_light/preview_custom_geometry_dark` (P:80); H: —; N: same preview (N:103) | Procedural torus ribbon knot, generated vertices (`demos/CustomGeometryDemo.kt:66`) | `preview_custom_geometry_light.webp` / `preview_custom_geometry_dark.webp` | **generated 2026-12-17 (#5759, from `torus_knot.webp`)** |
 | `debug-overlay` | L: `preview_debug_overlay_light/preview_debug_overlay_dark` (P:81); H: —; N: same preview (N:103) | One procedural sphere initially; stress test adds a sphere grid (`demos/DebugOverlayDemo.kt:146`) | `preview_debug_overlay_light.webp` / `preview_debug_overlay_dark.webp` | — |
 | `matter` | L: `preview_matter_light/preview_matter_dark` (P:48); H: —; N: same preview (N:103) | Procedural memory-foam block, deformed by touch (`demos/FeelDemo.kt:332`) | `preview_matter_light.webp` / `preview_matter_dark.webp` | — |
 | `finger-drawing` | L: `preview_finger_drawing_light/preview_finger_drawing_dark` (P:82); H: —; N: same preview (N:103) | Empty procedural drawing stage, then user-drawn tubes (`demos/FingerDrawingDemo.kt`) | `preview_finger_drawing_light.webp` / `preview_finger_drawing_dark.webp` | — |
 | `geometry` | L: `preview_geometry_light/preview_geometry_dark` (P:86); X: same preview (X:601); H: —; N: same preview (N:103) | Seven procedural shapes (`demos/GeometryDemo.kt`) | `preview_geometry_light.webp` / `preview_geometry_dark.webp` | — |
 | `lighting` | L: `preview_lighting_light/preview_lighting_dark` (P:87); X: same preview (X:601); H: —; N: same preview (N:103) | Chronograph Watch (0.05 m physical size, enlarged to a one-unit lighting subject), dial-facing; no probe balls or source-marker spheres | `preview_lighting_light.webp` / `preview_lighting_dark.webp` | **recapture 08/12, sujet Chronograph Watch** |
 | `lines-paths` | L: `preview_lines_paths_light/preview_lines_paths_dark` (P:88); H: —; N: same preview (N:103) | Procedural eight-point smooth loop, marker, trail and dashed ground track (`demos/LinesPathsDemo.kt:301`) | `demo_image_lines_paths.webp` | — |
-| `materials` | L: `preview_materials_light/preview_materials_dark` (P:89); X: same preview (X:601); H: —; N: same preview (N:103) | Gallery with Plant transmission; Materials Variants Shoe / Chronograph Watch variants; Shiba occlusion | `preview_materials_light.webp` / `preview_materials_dark.webp` | **captured — 2026-12-04, Pixel 4a** |
-| `model-thumbnails` | L: no image (L:99, A:205, N:107 icon fallback); H: —; N: app icon/orbit on gradient (N:107) | Bundled viewer grid, starting with Chronograph Watch; registry-backed Surprise subjects follow the original picker entries | `preview_model_thumbnails_light.webp` / `preview_model_thumbnails_dark.webp` | **recapture 08/12, sujet Chronograph Watch (viewer grid)** |
-| `model-viewer` | L: `preview_model_viewer_light/preview_model_viewer_dark` (P:90); X: same preview (X:601); H: live stage (H:169); N: same preview (N:103) | Chronograph Watch (0.05 m) first; bundled picker and twelve-subject Surprise | `preview_model_viewer_light.webp` / `preview_model_viewer_dark.webp` | **recapture 08/12, sujet Chronograph Watch** |
+| `model-thumbnails` | L: no image (L:99, A:205, N:107 icon fallback); H: —; N: app icon/orbit on gradient (N:107) | Bundled viewer grid, starting with Gothic Statue; registry-backed Surprise subjects follow the original picker entries | `preview_model_thumbnails_light.webp` / `preview_model_thumbnails_dark.webp` | **recapture 17/12, sujet Gothic Statue (viewer grid, #5758)** |
+| `model-viewer` | L: `preview_model_viewer_light/preview_model_viewer_dark` (P:90); X: same preview (X:601); H: live stage (H:169); N: same preview (N:103) | Gothic Statue (1.7 m) first; bundled picker (watch still selectable) and twelve-subject Surprise | `preview_model_viewer_light.webp` / `preview_model_viewer_dark.webp` | **recapture 17/12, sujet Gothic Statue (#5758 — follow-up card delegation)** |
 | `picking-collision` | L: `preview_picking_collision_light/preview_picking_collision_dark` (P:91); H: —; N: same preview (N:103) | Five procedural shapes (three cubes, two spheres) and a live Compose card (`demos/PickingAndCollisionDemo.kt:282,411`) | `demo_image_picking_collision.webp` | — |
-| `point-and-ask` | A; L in search: `preview_point_and_ask_light/preview_point_and_ask_dark` (P:92); H: —; N: same preview (N:103) | Camera question flow; Drop 3D defaults to Canon AT-1 (0.15 m), with KitchenAid Stand Mixer and SMEG Toaster options | Existing no-image state | **missing — set A capture pending** |
-| `product-page` | Canonical preview shared by Samples and search | Materials Variants Shoe (0.3 m) in a scroll-driven product page | `preview_product_page_light.webp` / `preview_product_page_dark.webp` | **captured — 2026-12-11, Pixel 4a (CI APK of `3e52961`, front three-quarter frame of the turntable, 800 × 640)** |
+| `point-and-ask` | A; L in search: `preview_point_and_ask_light/preview_point_and_ask_dark` (P:92); H: —; N: same preview (N:103) | Camera question flow; Drop 3D defaults to Canon AT-1 (0.15 m), with KitchenAid Stand Mixer and SMEG Toaster options | `preview_point_and_ask_light.webp` / `preview_point_and_ask_dark.webp` | **wired 2026-12-17 (#5759, ready card from wave 1)** |
+| `product-page` | Canonical preview shared by Samples and search | Materials Variants Shoe (0.3 m) in a scroll-driven product page | `preview_product_page_light.webp` / `preview_product_page_dark.webp` | **captured — 2026-12-17, Pixel 4a (debug APK of `main` at `ee1643a355`, Device QA run `50090757703`), real Product Page screen without status bar (`y = 550–2020`, sneaker + Material 3 colour chips) composited at an ~8° editorial tilt with soft studio shadow over light/dark studio backdrops, 800 × 640 WebP q85 (#5759)** |
 | `rolling-balls` | L: `preview_rolling_balls_light/preview_rolling_balls_dark` (P:50); H: same subject, dark preview (H:174); N: same preview (N:103) | Procedural wooden board and rubber/glass/steel balls; Rubber selected (`demos/RollingBallsDemo.kt:206`) | `preview_rolling_balls_light.webp` / `preview_rolling_balls_dark.webp` | — |
 | `spatial-answer` | L: no image (L:99, A:205, N:107 icon fallback); H: —; N: app icon/orbit on gradient (N:107) | Procedural desk by default; Antique Ceramic Vase (0.4 m) for asset payloads (`DemoSubjects.spatialAnswer`) | neutral card background + existing name | **captured — 2026-12-12, Pixel 4a (CI APK of `d02c4620d66`, default state, 800 × 640)** |
 | `spatial-audio` | L: `preview_spatial_audio_light/preview_spatial_audio_dark` (P:93); H: —; N: same preview (N:103) | Procedural moving emitter sphere, orbit and translucent wave shells (`demos/SpatialAudioDemo.kt:319`) | neutral card background + existing name | **captured — 2026-12-12, Pixel 4a (CI APK of `d02c4620d66`, default state, 800 × 640)** |
@@ -100,7 +99,7 @@ The card ids above use hyphens; their `preview_*` drawable names use underscores
 
 | Images | Subject and capture handoff |
 |---|---|
-| `home_scene_poster_*` (all themes and viewport variants) | recapture 08/12, sujet Chronograph Watch (`DemoSubjects.modelViewer`) |
+| `home_scene_poster_*` (light and dark, 1080×1740) | **captured — 2026-12-18, Pixel 4a**, Gothic Statue (`DemoSubjects.modelViewer`, #5758), CI APK of main `7673088dce` with `qa_clean_home_frame` |
 
 ## Image provenance and decisions
 
@@ -108,7 +107,7 @@ The source of truth is `DemoPreviews.previews`. `resourceFor(id, dark)` selects 
 
 - Model posters render the actual opening GLBs; provenance: `tools/demo-previews/README.md`, “Model thumbnails”.
 - Rerun: `preview_ar_rerun_light.webp` and `preview_ar_rerun_dark.webp` are cropped to 520×640 from the original 800×640 captures, without the camera inset. The source scene is unchanged.
-- Genuine captures retained with their theme pairs: Cosmos, Matter, Catch the flyers, Geometry, Panels, Draw in 3D, Materials, Performance test, Rolling balls, Photographic 3D, Rerun and Room model. Identical pixels in a pair are allowed when the scene itself does not change theme.
+- Genuine captures retained with their theme pairs: Cosmos, Matter, Catch the flyers, Geometry, Panels, Draw in 3D, Performance test, Rolling balls, Photographic 3D, Rerun and Room model. Identical pixels in a pair are allowed when the scene itself does not change theme.
 - Ask in AR remains Missing: capture its current camera answer and measured footprint without a sofa mesh. Pool uses the real emulator `pool_preview` captures, not a real-camera AR photo.
 - `tools/prepare_demo_images.py` within this module reproducibly crops and removes only matching uniform backdrop pixels from the real Custom geometry/Lines & curves offline generator renders and Select objects golden. No AI, relighting or invented geometry. The output has alpha, lossless WebP encoding and a shared display margin. The Select objects crop contains all five shapes and no piece of the UI panel.
 - Unused old generated preview resources remain in the repository for other workflows; the canonical table does not reference them. No image generation tool was used.
@@ -117,8 +116,8 @@ The source of truth is `DemoPreviews.previews`. `resourceFor(id, dark)` selects 
 
 | Changed demo(s) | Decision after comparing the old images, implementation and real sources |
 |---|---|
-| Model Viewer; Camera paths; Camera & object controls; Lighting | Recapture both themes with Chronograph Watch, Mavic 3, Canon AT-1 and Chronograph Watch respectively; see the 08/12 markers above. |
-| Model thumbnails; Materials; Animation | Recapture the current viewer grid starting with Chronograph Watch; Materials now uses Shoe/Watch variants and Shiba occlusion. Phoenix/Plant animation subjects are unchanged. |
+| Model Viewer; Camera paths; Camera & object controls; Lighting | Recapture both themes with Gothic Statue, Mavic 3, Canon AT-1 and Chronograph Watch respectively; see the 08/12 markers above. |
+| Model thumbnails; Animation | Recapture the current viewer grid starting with Gothic Statue. Phoenix/Plant animation subjects are unchanged. |
 | AR depth of field | Keep the fan cutout and tinted theme surface. |
 | Select objects | Keep the actual five-shape golden, now scene-only, instead of the old generated many-sphere composition or the cropped panel. |
 | Custom geometry; Lines & curves | Use the actual generator renders with transparent background; the old light/dark pictures were AI relighting/recompositions. |
@@ -189,14 +188,30 @@ Twelve AR demos had no card, and six more showed a replay capture with an office
 | `ar-raw-depth-point-cloud` | generated 2026-12-12 | Room reconstructed as a coloured depth point cloud |
 | `ar-rerun` | generated 2026-12-12 | Scanned room as a floating dollhouse with a camera path |
 | `ar-depth-of-field` | generated 2026-12-12 | Bladeless fan sharp against a blurred room (no longer a cutout) |
+| `point-and-ask` | generated 2026-12-12 (wired 2026-12-17, #5759) | Unbranded 1970s film camera (`DemoSubjects.pointAndAsk`) on a wooden table with cobalt tap dot and "Film camera, 1970s" pill |
+
+## AI-generated second-wave & Model Viewer cards (2026-12-17, #5759 & #5758)
+
+Ten light/dark pairs (`800 × 640`, WebP q82) generated image-to-image from the real references in `tools/demo-previews/refs/` using Gemini image generation (`GEMINI_API_KEY` was not configured for `gen.py`; raw files archived in `demos-privees/_5759-images/` outside the repository). Every subject stays faithful to what the demo actually loads.
+
+| Demo | Status | Ref & subject |
+|---|---|---|
+| `cosmos` | generated 2026-12-17 (light & dark pair) | `cosmos_galaxy.webp` — Refined observatory view of the real procedural 60,000-star spiral galaxy (warm ivory core, icy silver-blue star arms, velvety obsidian space, no planet and no purple neon) |
+| `ar-rerun` | generated 2026-12-17 (light & dark pair) | `ar_rerun_dollhouse.webp` — Floating scanned living-room dollhouse with cobalt orbit ring, sliced by a diagonal emerald scan wave revealing the triangulated wireframe mesh |
+| `animation-physics` | generated 2026-12-17 (light & dark pair) | `phoenix_animation.webp` — Exact `phoenix_bird.glb` mid-wingbeat with two subtle translucent chronophotographic motion-echo trails |
+| `camera-path` | generated 2026-12-17 (light & dark pair) | `camera_path_drone.webp` — Exact unbranded folding quadcopter banking over an urban rooftop (golden hour light / twilight dark) framed by a luminous cobalt flight spline |
+| `matter` | generated 2026-12-17 (light & dark pair) | `matter_foam.webp` — Macro raking-light study of six satin charcoal lead shot pellets sinking into a pale warm-ivory cellular memory-foam block |
+| `ar-face` | generated 2026-12-17 (light & dark pair) | `ar_face_mesh.webp` — Preserves the exact generic synthetic face already merged on `main` (PR #5753, `4b0a1ecd`, 2026-12-12 Codex synthetic generation — no real person photographed), upgraded with a sculpted translucent emerald-jade filigree AR mask and tracked 3D mesh; promoted to full-width spotlight at the top of Featured / AR |
+| `contact-shadow-preview` | generated 2026-12-17 (light & dark pair) | `contact_shadow_lanterns.webp` — Exact two `khronos_lantern.glb` lamppost lanterns (left grounded with dense velvety contact shadow, right floating shadowless) and `polyhaven_wall_clock.glb`, with text pills removed |
+| `custom-geometry` | generated 2026-12-17 (light & dark pair) | `torus_knot.webp` — Exact faceted `(2, 3)` `TorusKnot.vertices()` ribbon in brushed cobalt-blue anodized aluminum on a clean studio floor (no longer a cutout) |
+| `model-thumbnails` | generated 2026-12-17 (light & dark pair) | `model_thumbnails_grid.webp` — Floating 2×2 perspective swatch grid of the four real unbranded models (watch without dial text, sunglasses, blue sneaker, terracotta potted plant), zero text labels |
+| `model-viewer` | generated 2026-12-17 (light & dark pair, #5758) | `gothic_statue.webp` — Full-body Poly Haven CC0 Gothic Statue (crown to bare foot and sculpted stone base, with floor margin) framed in front of a translucent frosted emerald-green glass panel carrying the exact three-face separated SceneView cube logo from `branding/logo.svg` |
+
+`product-page` (`preview_product_page_{light,dark}.webp`, 2026-12-17, #5759) is **not generated**: both cards are composited directly from the real **2026-12-17 Pixel 4a captures** of the Product Page screen (`debug` APK of `main` at `ee1643a355`, Device QA run `50090757703`; raw captures `pp-light.png` / `pp-dark.png`, 1080 × 2340). The status bar, top app bar, clipped Size card and gesture bar are cropped out (`y = 550–2020`), leaving the real 3D showroom sneaker (`khronos_materials_variants_shoe.glb`), title, subtitle and Material 3 `Midnight` / `Beach` / `Street` variant chips, supersampled 4× at an ~8° editorial tilt (with subtle studio perspective and a soft multi-layer drop shadow) over light/dark studio backdrops and encoded at `800 × 640` WebP q85 (working files archived in `demos-privees/_5759-images/product-page/`).
 
 ## Missing images — real-phone capture handoff
 
-Each row is an explicit `Preview.Missing`, not a generated substitute. Prefer a landscape-compatible 5:4 crop with the result in the centre and enough margin for square list crops; keep the phone frame and unrelated UI out of the media. Capture the full phone screen as evidence as well.
-
-| Demo | State to capture | Framing |
-|---|---|---|
-| `point-and-ask` | Capture a real camera question and its supported on-device answer; Drop 3D defaults to Canon AT-1. | Supported phone after a real question, object and answer visible; do not capture only the unavailable dialog. |
+All 47 registered demos now carry a canonical image (`0 explicit Missing entries`). Automated tests cover the text-only `Missing` UI state using a synthetic fixture (`synthetic-missing-demo`) in `MissingDemoMediaTest`, `DemoPreviewsTest` and `DemoCardSurfaceTest`. Real-device Pixel 4a visual proof in light and dark remains pending for the updated `product-page` editorial cards inside the Samples list.
 
 ## Remaining sofa references — set A audit
 

@@ -7,15 +7,21 @@ import android.util.Log
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -25,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -43,8 +50,11 @@ import io.github.sceneview.demo.DemoPreviewPlaceholder
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoSettings
 import io.github.sceneview.demo.DockItem
+import io.github.sceneview.demo.FIRST_FRAME_SCRIM_TIMEOUT_MS
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.ArCameraStagePermissionGate
+import io.github.sceneview.demo.common.DemoStatusCard
+import io.github.sceneview.demo.common.DemoStatusTone
 import io.github.sceneview.demo.common.rememberArCameraPermission
 import io.github.sceneview.demo.demos.internal.MeshyAssets
 import io.github.sceneview.demo.demos.internal.MeshyVoyage
@@ -52,6 +62,8 @@ import io.github.sceneview.demo.demos.internal.meshyCaptureFrame
 import io.github.sceneview.demo.demos.internal.rememberMeshyGlow
 import io.github.sceneview.demo.rememberArPlaybackDataset
 import io.github.sceneview.demo.rememberFirstFrameState
+import io.github.sceneview.demo.theme.SceneViewTokens
+import io.github.sceneview.demo.ui.GlassActionPill
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoadState
@@ -59,7 +71,7 @@ import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.model.model
 import io.github.sceneview.model.restPoseBoundingBox
 import io.github.sceneview.toAabb
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import java.io.File
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -90,20 +102,31 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    var files by remember { mutableStateOf<List<File>>(emptyList()) }
+    val assets by remember(context) { MeshyAssets.load(context.applicationContext) }.collectAsState(initial = null)
+    val files = (assets as? MeshyAssets.Ready)?.files.orEmpty()
+    val download = assets as? MeshyAssets.Downloading
+    val downloadFailed = assets == MeshyAssets.Failed
+    val downloadLabel = download?.let {
+        stringResource(R.string.demo_meshy_voyage_downloading, it.model, it.total)
+    }
+    // Mirror FirstFrameCover's 12 s timeout so the status pill can take over download
+    // progress when the scaffold replaces the loading label with its stalled-scene card.
+    var coverTimedOut by remember { mutableStateOf(false) }
+    if (files.isEmpty() && !downloadFailed) {
+        LaunchedEffect(Unit) {
+            delay(FIRST_FRAME_SCRIM_TIMEOUT_MS)
+            coverTimedOut = true
+        }
+    }
     var failed by remember { mutableStateOf(false) }
     val glow = rememberMeshyGlow(engine, materialLoader) { failed = true }
-    LaunchedEffect(Unit) {
-        try { files = MeshyAssets.load(context.applicationContext) }
-        catch (cancelled: CancellationException) { throw cancelled }
-        catch (_: Exception) { failed = true }
-    }
 
     var seconds by remember { mutableFloatStateOf(0f) }
     var playing by remember { mutableStateOf(true) }
     var focus by remember { mutableIntStateOf(0) }
     var studioReady by remember { mutableStateOf(false) }
     var floorRunning by remember { mutableStateOf(false) }
+    var placementReady by remember { mutableStateOf(false) }
     var placed by remember { mutableStateOf(false) }
     var placedAt by remember { mutableStateOf<Float?>(null) }
     var floorUnavailable by remember { mutableStateOf(false) }
@@ -249,32 +272,65 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
         }
     }
 
+    // The camera can be ready behind the streaks. Keep guidance hidden until the orbit disappears.
+    val warpVisible by remember { derivedStateOf { warpAlpha.value > 0f } }
+    val spaceVisible = if (capture) placedAt == null else !ar || warpVisible
+    val status = MeshyVoyage.statusRes(
+        act, placed, permission.granted, floorUnavailable,
+        floorSceneReady = floorFrame.sceneReady.value, placementReady = placementReady,
+        spaceVisible = spaceVisible,
+    )
+    val canEnterAr = MeshyVoyage.canEnterAr(act, orbitReady)
     DemoScaffold(
         title = stringResource(R.string.demo_meshy_voyage_title), onBack = onBack,
-        firstFrameRendered = cover, contentIssue = issue,
-        loadingLabel = stringResource(R.string.demo_meshy_voyage_loading),
+        firstFrameRendered = if (downloadFailed) null else cover,
+        contentIssue = if (downloadFailed) null else issue,
+        hasScene = !downloadFailed,
+        loadingLabel = downloadLabel ?: stringResource(R.string.demo_meshy_voyage_loading),
         chromeHidden = capture, dockHidden = capture, modeSwitch = null,
         actionsMenu = true,
         monitorArMotionSensors = ar && !capture,
         onReset = onRetry,
         controls = { Text(stringResource(R.string.demo_meshy_voyage_controls)) },
-        topOverlay = if (!capture && placed && MeshyVoyage.showCard(sinceLanding, cardStart)) ({ MeshyCreditCard() }) else null,
-        dock = if (capture) emptyList() else listOf(
-            DockItem(Icons.Filled.PlayArrow, stringResource(R.string.demo_meshy_voyage_replay), onRetry,
-                caption = stringResource(R.string.demo_meshy_voyage_replay)),
-            DockItem(Icons.Filled.ViewInAr, stringResource(R.string.demo_meshy_voyage_place_ar), {
-                if (!ar && orbitReady) { playing = true; seconds = MeshyVoyage.ORBIT_END }
-            }, caption = stringResource(R.string.demo_meshy_voyage_place_ar)),
+        topOverlay = if (!capture && status != null && placed && MeshyVoyage.showCard(sinceLanding, cardStart)) {
+            { MeshyCreditCard() }
+        } else null,
+        dock = if (capture) emptyList() else listOfNotNull(
+            DockItem(Icons.Filled.PlayArrow, stringResource(R.string.demo_meshy_voyage_replay), onRetry),
+            if (ar) null else DockItem(
+                Icons.Filled.ViewInAr, stringResource(R.string.demo_meshy_voyage_place_ar),
+                onClick = { playing = true; seconds = MeshyVoyage.ORBIT_END },
+                enabled = canEnterAr,
+            ),
         ),
-        bottomOverlay = if (capture) null else ({
+        bottomOverlay = if (capture || downloadFailed || status == null) null else ({
             MeshyControls(
-                status = stringResource(if (ar && !placed) R.string.demo_meshy_voyage_find_floor else act.titleRes),
+                status = downloadLabel?.takeIf { coverTimedOut } ?: stringResource(status),
                 focus = if (playing) MeshyVoyage.shotIndex(seconds) else focus,
                 canFocus = !ar && seconds < MeshyVoyage.ORBIT_END,
                 onFocus = { focus = it; playing = false },
             )
         }),
     ) {
+        if (downloadFailed) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(SceneViewTokens.Stage.background),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    modifier = Modifier.padding(SceneViewTokens.Space.lg),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.sm),
+                ) {
+                    DemoStatusCard(
+                        text = stringResource(R.string.demo_meshy_voyage_download_failed),
+                        tone = DemoStatusTone.Blocked,
+                    )
+                    GlassActionPill(Icons.Filled.Refresh, stringResource(R.string.demo_loading_retry), onRetry)
+                }
+            }
+            return@DemoScaffold
+        }
         Spacer(Modifier.matchParentSize().onSizeChanged { viewport = it })
         // Keep the full-size camera TextureView directly beneath the opaque orbit TextureView.
         // The cut removes the cover, leaving the same AR surface and session in place.
@@ -293,13 +349,14 @@ private fun MeshyExperience(onBack: () -> Unit, onRetry: () -> Unit, playback: F
                     onPlacement = {
                         placed = it
                         if (!capture) placedAt = if (it) seconds else null
-                    }, onRunning = { floorRunning = it },
+                    },
+                    onPlacementReady = { placementReady = it },
+                    onRunning = { floorRunning = it },
                     onUnavailable = { floorUnavailable = it },
                     onCameraResumed = rehideSystemBars,
                 )
             }
         }
-        val spaceVisible = if (capture) placedAt == null else !ar || warpAlpha.value > 0f
         if (spaceVisible && !finished) {
             MeshyOrbitScene(
                 engine, modelLoader, materialLoader, orbitModels.takeIf { metadataValid }.orEmpty(), glow,

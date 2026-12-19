@@ -84,7 +84,7 @@ internal fun MeshyFloorScene(
     stageStartedAtMillis: Long,
     isAwaitingCaptureCut: () -> Boolean, onRevealFrame: (Long) -> Unit,
     onLandingProjection: (MeshyVoyage.LandingProjection?) -> Unit,
-    onPlacement: (Boolean) -> Unit, onRunning: (Boolean) -> Unit,
+    onPlacement: (Boolean) -> Unit, onPlacementReady: (Boolean) -> Unit, onRunning: (Boolean) -> Unit,
     onUnavailable: (Boolean) -> Unit, onCameraResumed: () -> Unit,
 ) {
     val replayCapture = replayClock != null
@@ -278,6 +278,7 @@ internal fun MeshyFloorScene(
         onDispose {
             // AnchorNode detaches its anchor when it leaves composition.
             onPlacement(false)
+            onPlacementReady(false)
             onRunning(false)
         }
     }
@@ -294,6 +295,9 @@ internal fun MeshyFloorScene(
                     }
                     previous = now
                     wasTracking = tracking
+                    if (!capture) {
+                        onPlacementReady(assetsReady && tracking && cameraReady && !modelLoader.isLoading)
+                    }
                     onRunning(assetsReady && tracking && floorPlacement?.anchor?.trackingState == TrackingState.TRACKING)
                 }
             }
@@ -397,10 +401,13 @@ internal fun MeshyFloorScene(
             if (!capture && warpEnded && assetsReady && !modelLoader.isLoading) {
                 if (floorPlacement != null) beaconPlaced = true
                 else latestFrame?.takeIf { it.camera.trackingState == TrackingState.TRACKING }?.let { frame ->
-                    if (floorHit(frame, event.x, event.y)?.let { placeHit(it, frame, "plane") } != true &&
-                        viewportWidth > 0 && viewportHeight > 0) {
-                        instantPlacement(frame, viewportWidth * 0.5f, viewportHeight * 0.52f)
-                    }
+                    MeshyVoyage.placeAtTap(
+                        event.x, event.y,
+                        placeOnFloor = { x, y ->
+                            floorHit(frame, x, y)?.let { placeHit(it, frame, "plane") } == true
+                        },
+                        placeInstant = { x, y -> instantPlacement(frame, x, y) },
+                    )
                 }
             }
         }),

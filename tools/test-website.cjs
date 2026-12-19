@@ -22,8 +22,8 @@ const rule = (css, selector) => {
 };
 
 test('the five primary pages share one navigation and accurate platform labels', () => {
-  const expected = ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'];
-  for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html']) {
+  const expected = ['/', '/demos/', '/docs/', '/production.html', '/teams.html'];
+  for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'teams.html']) {
     const html = read(file);
     const nav = html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
     assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), expected, file);
@@ -175,7 +175,7 @@ test('the demo and reference pages are real pages again, reachable from the curr
   // The pages with the old header lead to the five current entries, nothing retired.
   for (const file of ['view.html', 'web.html', 'platforms-showcase.html', 'showcase.html', 'use-cases.html', 'companies.html', 'ai-3d.html']) {
     const nav = read(file).match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1];
-    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'], file);
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/teams.html'], file);
   }
   // Every main page's footer links the core demos and developer docs cleanly.
   for (const file of ['index.html', 'playground.html', 'docs.html', 'production.html', 'sponsors.html', 'teams.html']) {
@@ -491,7 +491,7 @@ test('both site generations share static chrome and every home poster fits the b
   for (const file of pages) {
     const html = read(file);
     assert.equal(html.match(/<footer\b[^>]*>[\s\S]*?<\/footer>/)[0], footer, file);
-    assert.deepEqual([...html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1].matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/sponsors.html'], file);
+    assert.deepEqual([...html.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)[1].matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/', '/demos/', '/docs/', '/production.html', '/teams.html'], file);
     assert.doesNotMatch(html, /mona-sans|instrument-serif|plus-jakarta|fonts\.googleapis/);
   }
   for (const name of readdirSync(resolve(root, 'assets/posters'))) assert.ok(statSync(resolve(root, 'assets/posters', name)).size <= 150000, name);
@@ -1212,7 +1212,7 @@ test('home-demo re-observes on persisted pageshow if user left before scrolling'
     window:{addEventListener(t, cb){winEvents[t]=cb;}},
     IntersectionObserver:IO, ResizeObserver:class{observe(){} disconnect(){}},
     SVSceneGate:{still:()=>false, async wait(){}, async load(){}},
-    SceneView:{async create(){created++; return {setPixelRatio(){}, setCameraOrbit(){}, setAutoRotate(){}, async addModel(){return {remove(){}, boundingBox:{min:[0,0,0],max:[1,1,1]}, setTransform(){}, ready:Promise.resolve()};}};}}
+    SceneView:{async create(){created++; return {setPixelRatio(){}, setCameraOrbit(){}, setOrbitLimits(){}, setAutoRotate(){}, async addModel(){return {remove(){}, boundingBox:{min:[0,0,0],max:[1,1,1]}, setTransform(){}, ready:Promise.resolve()};}};}}
   };
   runInNewContext(read('assets/home-demo.js'), scope);
   assert.equal(observed, 1);
@@ -1366,7 +1366,7 @@ test('shopify-demo initializes QR, switches products, handles bfcache, and build
   const win = { location: { href: '' }, addEventListener(t, cb) { winEvents[t] = cb; }, matchMedia: () => ({ matches: false }) };
   const gate = { still: () => false, async wait(){}, async load(){} };
   win.SVSceneGate = gate;
-  win.SceneView = { async create() { return { setPixelRatio(){}, setCameraOrbit(){}, setAutoRotate(){}, requestRender(){}, dispose(){}, async addModel() { return { remove(){}, boundingBox: { min: [0,0,0], max: [1,1,1] }, setTransform(){}, ready: Promise.resolve() }; } }; } };
+  win.SceneView = { async create() { return { setPixelRatio(){}, setCameraOrbit(){}, setOrbitLimits(){}, setAutoRotate(){}, requestRender(){}, dispose(){}, async addModel() { return { remove(){}, boundingBox: { min: [0,0,0], max: [1,1,1] }, setTransform(){}, ready: Promise.resolve() }; } }; } };
   runInNewContext(read('shopify/shopify-demo.js'), {
     document: { getElementById: id => byId[id] || null, querySelectorAll: sel => sel.includes('shopify-pill') ? pills : [] },
     window: win, SVSceneGate: gate, IntersectionObserver: IO, ResizeObserver: class { observe(){} disconnect(){} },

@@ -5,15 +5,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   analyzeProject,
   formatAnalysisReport,
   LATEST_SCENEVIEW_VERSION,
+  MAX_BYTES_SCANNED,
   MAX_FILES_SCANNED,
 } from "./analyze-project.js";
 import { startHttpServer } from "./http.js";
-import { createSceneViewServer } from "./server.js";
+import { createSceneViewServer, type ServerSurface } from "./server.js";
+import * as telemetry from "./telemetry.js";
 import { dispatchTool } from "./tools/index.js";
 
 // Resolve the on-disk fixture directory. Fixtures live in `src/__fixtures__`
@@ -407,15 +409,158 @@ describe("analyze_project — dispatcher refuses any non-local caller", () => {
   });
 });
 
-describe("analyze_project — local stdio server is unchanged", () => {
-  async function connect(): Promise<Client> {
-    const server = createSceneViewServer({ surface: "stdio" });
-    const client = new Client({ name: "test-host", version: "0.0.1" }, { capabilities: {} });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
-    return client;
+async function connect(surface: ServerSurface = "stdio"): Promise<Client> {
+  const server = createSceneViewServer({ surface });
+  const client = new Client({ name: "test-host", version: "0.0.1" }, { capabilities: {} });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+  return client;
+}
+
+describe("analyze_project — migration size", () => {
+  let root: string;
+
+  beforeEach(async () => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), "sv-migration-"));
+  });
+  afterEach(async () => {
+    await fs.rm(root, { recursive: true, force: true });
+  });
+
+  async function write(name: string, contents = "") {
+    const file = path.join(root, name);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, contents);
   }
 
+  async function report(surface: ServerSurface = "stdio") {
+    const client = await connect(surface);
+    try {
+      const result = await client.callTool({ name: "analyze_project", arguments: { path: root } });
+      expect(Boolean(result.isError)).toBe(surface === "remote");
+      return (result.content as TextResult["content"]).map((block) => block.text).join("\n");
+    } finally {
+      await client.close();
+    }
+  }
+
+  it("sizes Sceneform alone, counts Java imports and assets, and ends only the local report with the offer", async () => {
+    await write(
+      "app/build.gradle",
+      `dependencies {
+      implementation 'com.google.ar.sceneform:core:1.17.1'
+      implementation 'com.google.ar.sceneform.ux:sceneform-ux:1.17.1'
+    }`
+    );
+    await write(
+      "app/Main.java",
+      "import com.google.ar.sceneform.Node;\nimport com.google.ar.sceneform.ux.ArFragment;\n"
+    );
+    for (let i = 0; i < 15; i++) await write(`app/assets/model${i}.sfb`);
+
+    const record = vi.spyOn(telemetry, "recordToolCall");
+    const local = await report();
+    expect(record).not.toHaveBeenCalled();
+    record.mockRestore();
+    expect(local).toContain("**Project type:** android");
+    expect(local).not.toContain("scan/version-unresolved");
+    expect(local).toContain("### Migration size");
+    expect(local).toContain("**Estimate for SceneView 4.x:** large");
+    expect(local).toContain(
+      "Sceneform Gradle dependencies (2): `com.google.ar.sceneform:core:1.17.1`, `com.google.ar.sceneform.ux:sceneform-ux:1.17.1`"
+    );
+    expect(local).toContain("Sceneform imports: 2 lines in 1 source file");
+    expect(local).toContain("Deprecated SceneView 2.x APIs: 0 source files");
+    expect(local).toContain("glTF/GLB: 0 .sfa, 15 .sfb");
+    expect(local.match(/fixed-price migration diagnostic/g)).toHaveLength(1);
+    expect(local.split("\n").at(-1)).toContain("USD 500");
+    expect(
+      local.endsWith(
+        "https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798?utm_source=mcp&utm_medium=tool&utm_campaign=analyze_project"
+      )
+    ).toBe(true);
+
+    const remote = await report("remote");
+    expect(remote).toContain("not served by this remote endpoint");
+    expect(remote).not.toMatch(/Migration size|diagnostic|opencollective/);
+    expect(remote).not.toContain(root);
+  });
+
+  it("reports none on 4.x, ignoring comments, skipped directories and symlinks", async () => {
+    await write(
+      "build.gradle.kts",
+      `// implementation("io.github.sceneview:arsceneview:2.2.1")
+      implementation("io.github.sceneview:sceneview:${LATEST_SCENEVIEW_VERSION}")`
+    );
+    await write("Screen.kt", "// import com.google.ar.sceneform.Node\nSceneView { }");
+    await write("build/build.gradle", "implementation 'com.google.ar.sceneform:core:1.17.1'");
+    await write("build/Old.kt", "import com.google.ar.sceneform.Node");
+    await write(".cache/old.sfb");
+    await fs.symlink("build", path.join(root, "app"), "dir");
+    await fs.symlink("build/build.gradle", path.join(root, "build.gradle"));
+    await fs.symlink("build/Old.kt", path.join(root, "Old.kt"));
+    await fs.symlink(".cache/old.sfb", path.join(root, "old.sfb"));
+    const text = await report();
+    expect(text).toContain("**Estimate for SceneView 4.x:** none");
+    expect(text).not.toMatch(/diagnostic|opencollective/);
+  });
+
+  it("does not mistake a Sceneform class import for a second SceneView API finding", async () => {
+    await write("Legacy.kt", "import com.google.ar.sceneform.ux.TransformableNode");
+    const scan = await analyzeProject({ path: root });
+    expect(scan.migration).toMatchObject({
+      size: "small",
+      sceneformFiles: 1,
+      importLines: 1,
+      deprecatedApiFiles: 0,
+    });
+  });
+
+  it("reports all legacy Gradle versions even with no affected sources", async () => {
+    await write("build.gradle.kts", 'implementation("io.github.sceneview:sceneview:1.2.0")');
+    await write("viewer/build.gradle", "api 'io.github.sceneview:arsceneview:2.2.1'");
+    await write(
+      "sample/build.gradle.kts",
+      'implementation("io.github.sceneview:sceneview:3.0.0-rc.1")'
+    );
+    const text = await report();
+    expect(text).toContain("**Estimate for SceneView 4.x:** small");
+    for (const coordinate of ["sceneview:1.2.0", "arsceneview:2.2.1", "sceneview:3.0.0-rc.1"]) {
+      expect(text).toContain(`io.github.sceneview:${coordinate}`);
+    }
+    expect(text).not.toContain("opencollective");
+  });
+
+  it.each([
+    [3, "small"],
+    [4, "medium"],
+    [15, "medium"],
+    [16, "large"],
+  ] as const)("counts overlapping Kotlin findings once at %i files (%s)", async (count, size) => {
+    await write("build.gradle.kts", 'implementation("io.github.sceneview:arsceneview:2.2.1")');
+    await write("Both.kt", "import com.google.ar.sceneform.Node\nArSceneView()\nPlacementNode()");
+    await write("Other.kt", "modelLoader.loadModelAsync()\nTransformableNode()");
+    for (let i = 0; i < count - 2; i++) await write(`model${i}.sfa`);
+    const text = await report();
+    expect(text).toContain("Deprecated SceneView 2.x APIs: 2 source files");
+    expect(text).toContain(`**Estimate for SceneView 4.x:** ${size}`);
+    expect(text.includes("fixed-price migration diagnostic")).toBe(size !== "small");
+  });
+
+  it("bounds build and source reads together and never reads asset contents", async () => {
+    const big = " ".repeat(MAX_BYTES_SCANNED);
+    await write("build.gradle", "implementation 'com.google.ar.sceneform:core:1.17.1'");
+    await write("a.sfb", big);
+    await write("b.kt", `import com.google.ar.sceneform.Node\n${big}\nPlacementNode()`);
+    const scan = await analyzeProject({ path: root });
+    expect(scan.bytesScanned).toBe(MAX_BYTES_SCANNED);
+    expect(scan.filesScanned).toBe(2);
+    expect(scan.truncated).toBe(true);
+    expect(scan.migration).toMatchObject({ sfb: 1, importLines: 1, deprecatedApiFiles: 0 });
+  });
+});
+
+describe("analyze_project — local stdio server", () => {
   it("lists the tool and scans the given path", async () => {
     const client = await connect();
     const { tools } = await client.listTools();

@@ -232,7 +232,7 @@ class AskDrawingTest {
         val strokes = floor.writing.strokes.drop(dashCount)
         val leftTick = strokes.first()
         assertTrue(leftTick.points.all { abs(it.x + 1f) < 1e-4f })
-        val line = strokes.filter { s -> s.points.all { abs(it.y - s.points.first().y) < 0.01f } && s.points.size > 10 }
+        val line = strokes.filter { s -> s.kind == InkKind.Doodle && s.points.all { abs(it.y - s.points.first().y) < 0.01f } && s.points.size > 10 }
         val y = line.first().points.first().y
         val ink = line.flatMap { it.points }
         assertEquals(-1f, ink.minOf { it.x }, 1e-4f)
@@ -242,7 +242,7 @@ class AskDrawingTest {
         // The label sits in the break, on the line.
         val label = strokes.filter { s -> s.kind == InkKind.Text && s.points.all { abs(it.y - y) < 0.15f } }.flatMap { it.points }
         assertTrue(label.isNotEmpty())
-        val gap = SofaFit.lengthGap()
+        val gap = SofaFit.lengthGap(EnglishDemoStrings)
         assertTrue(label.all { abs(it.x) < gap })
         assertTrue(label.minOf { it.y } < y && label.maxOf { it.y } > y)
         assertTrue(ink.none { abs(it.x) < gap - 1e-4f })
@@ -279,14 +279,23 @@ class AskDrawingTest {
 
     @Test fun `the verdict writes a number only when one was measured`() {
         // Walls 1.2 m left and 1.1 m right of the centre: 2.3 m across, 30 cm more than the sofa.
-        assertEquals("Fits. *30 cm* to spare.", SofaFit.verdict(1.2f, 1.1f, strings = EnglishDemoStrings))
-        assertEquals("Too tight: *15 cm* short.", SofaFit.verdict(0.9f, 0.95f, strings = EnglishDemoStrings))
+        assertEquals("Fits. *1 ft* to spare.", SofaFit.verdict(1.2f, 1.1f, strings = EnglishDemoStrings))
+        assertEquals("Too tight: *6 in* short.", SofaFit.verdict(0.9f, 0.95f, strings = EnglishDemoStrings))
         assertEquals("Fits, *only just.*", SofaFit.verdict(1.01f, 1.0f, strings = EnglishDemoStrings))
         // Nothing hit, or one wall clear of the sofa's end: no number.
-        assertEquals("2 m by 90 cm, *right here.*", SofaFit.verdict(null, null, strings = EnglishDemoStrings))
+        assertEquals("6 ft 7 in by 2 ft 11 in, *right here.*", SofaFit.verdict(null, null, strings = EnglishDemoStrings))
         assertEquals("Fits. *Lots of room.*", SofaFit.verdict(1.5f, null, strings = EnglishDemoStrings))
         // One wall cutting into it: how far to slide it.
-        assertEquals("Fits. Slide it *20 cm* over.", SofaFit.verdict(null, 0.8f, strings = EnglishDemoStrings))
+        assertEquals("Fits. Slide it *8 in* over.", SofaFit.verdict(null, 0.8f, strings = EnglishDemoStrings))
+    }
+
+    @Test fun metricSofaDimensionsAndClearancesStayInTheSentence() {
+        assertEquals("2 m by 90 cm, *right here.*", SofaFit.verdict(null, null, BritishDemoStrings))
+        assertEquals("2 m sur 90 cm, *juste ici.*", SofaFit.verdict(null, null, FrenchDemoStrings))
+        assertEquals("Fits. *30 cm* to spare.", SofaFit.verdict(1.2f, 1.1f, BritishDemoStrings))
+        assertEquals("Ça tient. *30 cm* de marge.", SofaFit.verdict(1.2f, 1.1f, FrenchDemoStrings))
+        assertEquals("Too tight: *15 cm* short.", SofaFit.verdict(0.9f, 0.95f, BritishDemoStrings))
+        assertEquals("Fits. Slide it *20 cm* over.", SofaFit.verdict(null, 0.8f, BritishDemoStrings))
     }
 
     @Test fun `the sofa answer writes its verdict above the footprint, upright`() {
@@ -294,17 +303,22 @@ class AskDrawingTest {
             camera, north, FloorRead(0f, true),
             sofa = SofaSpot(Float3(0f, 0f, -1.8f), left = 1.2f, right = 1.1f),
         )
+        val metric = ScriptedAnswerProvider.sofaAnswer(room, strings = BritishDemoStrings)
+        assertEquals("Fits. *30 cm* to spare.", metric.text)
+        val sheets = metric.plan!!.sheets
+        assertTrue("30" in sheets.single { it.facing == SheetFacing.Billboard }.writing.lines.flatten())
+        assertTrue(sheets.single { it.facing == SheetFacing.Floor }.writing.lines.flatten().containsAll(listOf("2", "m", "90", "cm")))
         val answer = ScriptedAnswerProvider.sofaAnswer(room, strings = EnglishDemoStrings)
-        assertEquals("Fits. *30 cm* to spare.", answer.text)
+        assertEquals("Fits. *1 ft* to spare.", answer.text)
         val plan = answer.plan!!
         val verdict = plan.sheets.single { it.facing == SheetFacing.Billboard }
-        assertTrue(verdict.writing.lines.flatten().contains("30"))
+        assertTrue(verdict.writing.lines.flatten().containsAll(listOf("1", "ft")))
         assertTrue(verdict.offset.y > 0.3f)
         // The verdict comes last, once the footprint is drawn.
         val floor = plan.sheets.single { it.facing == SheetFacing.Floor }
         assertTrue(verdict.writing.starts.first() >= floor.writing.totalSeconds)
         // The measures on the floor are the sofa's own, given in the question.
-        assertTrue(floor.writing.lines.flatten().containsAll(listOf("2", "m", "90", "cm")))
+        assertTrue(floor.writing.lines.flatten().containsAll(listOf("6", "ft", "7", "in", "2", "11")))
     }
 
     // ── How do I bleed this radiator? ────────────────────────────────────────────────────────

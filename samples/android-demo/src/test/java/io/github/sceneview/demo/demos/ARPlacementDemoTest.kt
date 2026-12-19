@@ -1,6 +1,5 @@
 package io.github.sceneview.demo.demos
 
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,10 +13,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import io.github.sceneview.demo.AssetSourceState
 import io.github.sceneview.demo.DEMO_MODE_PILL_TAG
-import io.github.sceneview.demo.DemoModeSwitch
-import io.github.sceneview.demo.LocalDemoModeSwitch
 import io.github.sceneview.demo.common.placement.BUNDLED_PLACEMENT_MODELS
-import io.github.sceneview.demo.fragments.ArPlacementFragment
+import io.github.sceneview.demo.common.placement.PlacementPhase
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -34,7 +31,8 @@ import org.robolectric.annotation.GraphicsMode
 class ARPlacementDemoTest {
     @get:Rule val composeRule = createComposeRule()
     private var hasPlacement by mutableStateOf(false)
-    private var selectedMode = 0
+    private var phase by mutableStateOf(PlacementPhase.TRACKING_LOST)
+    private var recenterRequests = 0
     private val subject = BUNDLED_PLACEMENT_MODELS.first()
 
     @Test
@@ -56,48 +54,52 @@ class ARPlacementDemoTest {
     }
 
     @Test
-    fun handoff_keepsWallAndQuickPlaceInsideSettings() {
-        show(modelHandoff = true)
-        composeRule.onNodeWithContentDescription("Demo settings").performClick()
-        composeRule.onNodeWithTag(DEMO_MODE_PILL_TAG).assertIsDisplayed()
-        composeRule.onNodeWithText("Wall").assertIsDisplayed().performClick()
-        assertEquals(1, selectedMode)
-        composeRule.onNodeWithText("Quick place").assertIsDisplayed().performClick()
-        assertEquals(2, selectedMode)
+    fun recenter_onlyEnablesWhenPlacedOrAdjusting_andKeepsResetAvailable() {
+        show(modelHandoff = false)
+        composeRule.onNodeWithText("Recenter").assertDoesNotExist()
+        composeRule.runOnIdle { hasPlacement = true }
+        val recenter = composeRule.onNodeWithContentDescription("Recenter the model in front of you")
+        for (current in PlacementPhase.entries) {
+            composeRule.runOnIdle { phase = current }
+            when (current) {
+                PlacementPhase.PLACED, PlacementPhase.ADJUSTING -> recenter.assertIsEnabled()
+                else -> recenter.assertIsNotEnabled()
+            }
+        }
+        composeRule.runOnIdle { phase = PlacementPhase.PLACED }
+        composeRule.onNodeWithText("Recenter").assertIsDisplayed().assertIsEnabled().performClick()
+        composeRule.runOnIdle { assertEquals(1, recenterRequests) }
+        composeRule.onNodeWithText("Reset").assertIsEnabled().performClick()
+        composeRule.onNodeWithText("Recenter").assertDoesNotExist()
     }
 
     @Test
-    fun catalogue_keepsDemoTitleSourceModeBarAndDisabledReset() {
+    fun catalogue_keepsDemoTitleSourceAndDisabledReset_withNoModePill() {
         show(modelHandoff = false)
         composeRule.onNodeWithText("Place a model").assertExists()
         composeRule.onNodeWithText(subject.displayName).assertDoesNotExist()
         composeRule.onNodeWithText("Built-in model").assertIsDisplayed()
-        composeRule.onNodeWithTag(DEMO_MODE_PILL_TAG).assertIsDisplayed()
+        // One screen, no mode switch (#5262): Floor | Wall lives on the chooser.
+        composeRule.onNodeWithTag(DEMO_MODE_PILL_TAG).assertDoesNotExist()
         composeRule.onNodeWithText("Reset").assertIsDisplayed().assertIsNotEnabled()
     }
 
     private fun show(modelHandoff: Boolean) {
         composeRule.setContent {
             SceneViewDemoTheme {
-                CompositionLocalProvider(
-                    LocalDemoModeSwitch provides DemoModeSwitch(
-                        modes = ArPlacementFragment.modes,
-                        selected = 0,
-                        onSelect = { selectedMode = it },
-                    ),
-                ) {
-                    ARPlacementScaffold(
-                        modelHandoff = modelHandoff,
-                        model = subject,
-                        hasPlacement = hasPlacement,
-                        onBack = {},
-                        assetSource = AssetSourceState.Bundled,
-                        onModels = {},
-                        onReset = { hasPlacement = false },
-                        controls = {},
-                        scene = {},
-                    )
-                }
+                ARPlacementScaffold(
+                    modelHandoff = modelHandoff,
+                    model = subject,
+                    hasPlacement = hasPlacement,
+                    onBack = {},
+                    assetSource = AssetSourceState.Bundled,
+                    onModels = {},
+                    onReset = { hasPlacement = false },
+                    canRecenter = phase.canRecenter,
+                    onRecenter = { recenterRequests++ },
+                    controls = {},
+                    scene = {},
+                )
             }
         }
     }

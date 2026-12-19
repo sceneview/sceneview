@@ -20,4 +20,5 @@
     <string name="demo_splat_preview_file_loading">Opening raccoon_family.spz…</string>
     <!-- Status pill above the controls sheet. %1$s = point count, %2$s = file size. -->
     <string name="demo_splat_preview_peek">Phone capture · %1$s points · %2$s</string>
+    <string name="demo_splat_preview_megabytes">%1$.1f MB</string>
 </resources>

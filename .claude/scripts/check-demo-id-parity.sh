@@ -330,6 +330,14 @@ for row_id in stale_rows:
         f"id (renamed, removed, or a typo) — remove or fix the row."
     )
 
+# A retired Android card can still have a live iOS scene (Materials, #5757).
+for row in manifest_data.get("iosOnly", []):
+    scene_id = row.get("iosId")
+    if scene_id in android_ids or scene_id in manifest_by_id:
+        errors.append(f"iOS-only scene '{scene_id}' also appears in the Android catalogue or ledger.")
+    if scene_id not in ios_real:
+        errors.append(f"iOS-only scene '{scene_id}' has no live iOS scene.")
+
 # ─── Section headers + tallies: the COMMENTS must not lie (#2857 follow-up) ──
 # `yaml.safe_load` drops comments, so everything above validates only the
 # DATA. The file's `# ─── working (30) ───` section banners and their tallies

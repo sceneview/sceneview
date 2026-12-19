@@ -1,13 +1,17 @@
 package io.github.sceneview.demo.demos.internal
 
 import android.content.Context
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.coroutines.executeAsync
@@ -24,14 +28,28 @@ internal object MeshyAssets {
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
 
-    suspend fun load(context: Context): List<File> = withContext(Dispatchers.IO) {
-        val directory = File(context.cacheDir, "meshy-voyage/guide-media-2026-12").also { it.mkdirs() }
-        names.map { name ->
+    sealed interface State
+    data class Downloading(val model: Int, val total: Int) : State
+    data class Ready(val files: List<File>) : State
+    data object Failed : State
+
+    fun load(context: Context): Flow<State> = load({ context.cacheDir }, ::download)
+
+    fun load(cacheDir: () -> File, fetch: suspend (String, File) -> Unit): Flow<State> = flow<State> {
+        val directory = File(cacheDir(), "meshy-voyage/guide-media-2026-12").also { it.mkdirs() }
+        val files = names.mapIndexed { index, name ->
             val destination = File(directory, name)
-            if (!validGlb(destination)) download("$RELEASE/$name", destination)
+            if (!validGlb(destination)) {
+                emit(Downloading(index + 1, names.size))
+                fetch("$RELEASE/$name", destination)
+            }
             destination
         }
-    }
+        emit(Ready(files))
+    }.catch { error ->
+        if (error is CancellationException || error !is Exception) throw error
+        emit(Failed)
+    }.flowOn(Dispatchers.IO)
 
     private suspend fun download(url: String, destination: File) = coroutineScope {
         val call = client.newCall(Request.Builder().url(url).build())

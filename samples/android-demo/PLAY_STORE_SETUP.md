@@ -59,9 +59,7 @@ re-captured both classes, so they now carry the same three demos in the same
 order. `model-viewer` is framed at 4.0 m on the tablet classes against 4.5 m on
 phone; see the note below.
 
-Several ids stay out of every class: `materials` was not reproducible launch to
-launch, and its demo side is fixed as of #2874 — eligible again, but nobody has
-captured it and judged the frame yet; `geometry` no
+Several ids stay out of every class: `geometry` no
 longer clips (fixed in #2873) but its 2 × 2 cluster leaves the frame centre
 empty, which the capture script's centre-patch variance guard reads as blank;
 `double-pendulum` renders as a tiny linkage in a mostly-black frame. The

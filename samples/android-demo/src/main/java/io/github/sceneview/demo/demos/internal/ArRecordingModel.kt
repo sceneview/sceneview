@@ -10,7 +10,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import java.util.Locale
 import java.util.UUID
-import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 import kotlin.math.sqrt
 
@@ -332,14 +331,6 @@ fun formatFileSize(bytes: Long, locale: Locale = Locale.getDefault()): String {
     }
 }
 
-/** How far the phone moved: "35 cm" under a metre, "1.2 m" above ("1,2 m" in French). */
-fun formatDistance(meters: Float, locale: Locale = Locale.getDefault()): String {
-    val m = if (meters.isFinite()) meters.coerceAtLeast(0f) else 0f
-    return if (m < 1f) "${(m * 100).roundToInt()} cm" else String.format(locale, "%.1f m", m)
-}
-
-private fun formatCount(n: Int, locale: Locale): String = String.format(locale, "%,d", n)
-
 // ── What a recording contains ────────────────────────────────────────────────────────────
 
 /**
@@ -417,12 +408,18 @@ fun liveCaptureStats(strings: DemoStrings,
     surfaces: Int,
     placements: Int,
     placementsLabel: String = strings.get(R.string.ui_placed),
-    locale: Locale = Locale.getDefault(),
+    locale: Locale = strings.locale,
 ): List<LiveStat> = listOf(
-    LiveStat(formatCount(frames, locale), if (frames == 1) strings.get(R.string.demo_lighting_section_frame) else strings.get(R.string.ui_frames)),
-    LiveStat(formatDistance(metersMoved, locale), strings.get(R.string.ui_moved)),
-    LiveStat(formatCount(surfaces, locale), if (surfaces == 1) strings.get(R.string.ui_surface) else strings.get(R.string.ar_surfaces_dock_surfaces_caption)),
-    LiveStat(formatCount(placements, locale), placementsLabel),
+    LiveStat(
+        ArDebugFormat.count(frames, locale),
+        strings.get(if (frames == 1) R.string.demo_lighting_section_frame else R.string.ui_frames),
+    ),
+    LiveStat(formatMeasureLength(metersMoved, locale), strings.get(R.string.ui_moved)),
+    LiveStat(
+        ArDebugFormat.count(surfaces, locale),
+        strings.get(if (surfaces == 1) R.string.ui_surface else R.string.ar_surfaces_dock_surfaces_caption),
+    ),
+    LiveStat(ArDebugFormat.count(placements, locale), placementsLabel),
 )
 
 // ── Take quality ─────────────────────────────────────────────────────────────────────────

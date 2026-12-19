@@ -2,7 +2,7 @@
 
 `/docs/nodes/` is also served as `/docs/nodes.md`, and every page's <head> points at it with
 `<link rel="describedby" type="text/markdown">`. An agent can then fetch the one section it
-needs instead of the whole `llms.txt`. The Markdown is the page's source as written (front
+needs instead of the whole `llms-full.txt`. The Markdown is the page's source as written (front
 matter removed): the docs use no include syntax, so nothing is left unresolved.
 """
 

@@ -35,7 +35,6 @@ package io.github.sceneview.demo.sketchfab
  *  - `ar_placement` — household-scale items for `ARPlacementDemo` /
  *    `ARPlacementDemo` (which absorbed `ARInstantPlacementDemo` in #3405).
  *  - `physics` — crash-test bodies for `PhysicsDemo`.
- *  - `materials` — PBR-material showcase models for `MaterialsDemo`.
  *
  * **Adding a new entry — checklist.** This list is small and reviewed by hand
  * because each entry implies a permanent third-party dependency on a model
@@ -395,32 +394,6 @@ object SampleAssets {
             category = "physics",
             tags = listOf("pottery"),
         ),
-
-        // ── Materials (MaterialsDemo) ──────────────────────────────────────
-        // PBR material showcase — scanned insect, transparency, fabric.
-        SketchfabSlug(
-            uid = "b13a625c2e3b4b6aa26a27711a0cac39",
-            displayName = "Iridescent Beetle",
-            author = "disc3d",
-            licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/phoenix_bird.glb",
-            scaleToUnits = 0.15f,
-            hasBakedAnimation = false,
-            category = "materials",
-            tags = listOf("scan", "iridescence"),
-        ),
-        SketchfabSlug(
-            uid = "72a1583116e049e1adce28b2baf5527c",
-            displayName = "Crystal Glass Decanter",
-            author = "Antrea",
-            licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
-            fallbackBundledPath = "models/khronos_iridescent_dish.glb",
-            scaleToUnits = 0.35f,
-            hasBakedAnimation = false,
-            category = "materials",
-            tags = listOf("transmission", "glass"),
-        ),
-
     )
 
     /** Lookup by Sketchfab uid (the primary key). */

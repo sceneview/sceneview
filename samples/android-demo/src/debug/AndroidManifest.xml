@@ -25,6 +25,11 @@
             android:name=".DemoHostActivity"
             android:exported="true"
             android:theme="@style/Theme.SceneViewDemo" />
+        <!-- Pause the replay host without obscuring it or destroying its surface (#4493). -->
+        <activity
+            android:name=".ReplayOverlayActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <!-- Debug-only visual QA of the SDK's AR coaching overlay, no ARCore session needed.
              See ARCoachingPreviewActivity.kt. -->
         <activity
@@ -59,6 +64,11 @@
              See RenderPresetQaActivity.kt. -->
         <activity
             android:name=".RenderPresetQaActivity"
+            android:exported="true"
+            android:theme="@style/Theme.SceneViewDemo" />
+        <!-- Default camera auto-fit on animated and static content (#5032). -->
+        <activity
+            android:name=".AutoFitQaActivity"
             android:exported="true"
             android:theme="@style/Theme.SceneViewDemo" />
     </application>

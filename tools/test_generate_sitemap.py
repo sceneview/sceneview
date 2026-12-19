@@ -99,8 +99,8 @@ class SitemapTest(unittest.TestCase):
         self.assertEqual([
             ("https://sceneview.dev/", "2026-04-11"),
             ("https://sceneview.dev/docs/", "2026-04-11"),
-            ("https://sceneview.dev/llms-full.txt", "2026-04-11"),
-            ("https://sceneview.dev/llms.txt", "2026-11-18"),
+            ("https://sceneview.dev/llms-full.txt", "2026-11-18"),
+            ("https://sceneview.dev/llms.txt", "2026-04-11"),
             ("https://sceneview.dev/nested/", "2026-04-11"),
             ("https://sceneview.dev/shopify/check/", "2026-04-11"),
             ("https://sceneview.dev/shopify/flat/", "2026-04-11"),
@@ -114,8 +114,8 @@ class SitemapTest(unittest.TestCase):
             ("web-demo/", "samples/web-demo/site/index.html"),
             ("web-demo/", "samples/web-demo/site/js/app.js"),
             ("web-demo/", "website-static/js/sceneview.js"),
-            ("llms.txt", "llms.txt"),
-            ("llms-full.txt", "docs/docs/llms-full.txt"),
+            ("llms-full.txt", "llms.txt"),
+            ("llms.txt", "docs/docs/llms-full.txt"),
         )
         for day, (route, source) in enumerate(sources, start=19):
             with self.subTest(source=source):

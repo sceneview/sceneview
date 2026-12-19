@@ -10,7 +10,7 @@
 
 import { DEBUG_CATEGORIES } from "../debug-issue.js";
 import { PLATFORM_IDS } from "../platform-setup.js";
-import { SAMPLE_IDS, SAMPLES } from "../samples.js";
+import { ACCEPTED_SAMPLE_IDS, SAMPLE_IDS, SAMPLES } from "../samples.js";
 import { WIDGET_3D_VIEWER_URI, WIDGET_SHOW_IN_SPACE_URI } from "../widgets.js";
 import type { ToolDefinition } from "./types.js";
 
@@ -24,7 +24,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       properties: {
         scenario: {
           type: "string",
-          enum: SAMPLE_IDS,
+          enum: ACCEPTED_SAMPLE_IDS,
           description: `The scenario to fetch:\n${SAMPLE_IDS.map((id) => `- "${id}": ${SAMPLES[id].description}`).join("\n")}`,
         },
       },
@@ -47,7 +47,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         tag: {
           type: "string",
           description:
-            'Optional tag to filter by (e.g. "ar", "3d", "ios", "swift", "anchor", "geometry", "animation", "video", "lighting"). Omit to list all samples.',
+            'Optional tag to filter by (e.g. "recipe", "ar", "3d", "ios", "swift", "anchor", "geometry", "animation", "video", "lighting"). Omit to list all samples.',
         },
       },
       required: [],
@@ -57,6 +57,32 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       openWorldHint: false,
       destructiveHint: false,
       title: "List code samples",
+    },
+  },
+  {
+    name: "get_api_surface",
+    description:
+      "Read exact Android Kotlin signatures from the published SDK before writing code. Includes Compose scopes, parameter names, defaults, imports and selected node constructors. Omit filters for the compact reference.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: {
+          type: ["string", "null"],
+          description:
+            "Exact declaration name, e.g. ModelNode or rememberModelInstance. Returns all overloads.",
+        },
+        package: {
+          type: ["string", "null"],
+          description: "Exact Kotlin package, e.g. io.github.sceneview for SceneScope members.",
+        },
+      },
+      required: [],
+    },
+    annotations: {
+      readOnlyHint: true,
+      openWorldHint: false,
+      destructiveHint: false,
+      title: "Get Kotlin API signatures",
     },
   },
   {
@@ -850,7 +876,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "analyze_project",
     description:
-      "Scans a local SceneView project on the user's machine and returns a structured analysis: detected project type (Android, iOS, Web), extracted SceneView dependency version, whether it is outdated vs the latest known release, and any known anti-patterns found by reading source files (threading violations, LightNode trailing-lambda bug, deprecated 2.x APIs, Sceneform imports). Safe: scans at most 30 source files and 500 KB total, never writes to disk. Use this when a user asks 'is my project up to date?', 'what's wrong with my SceneView code?', or when you want a fast sanity check of a project before generating code for it.",
+      "Scans a local SceneView or Sceneform project for its platform, SceneView version, available updates and known anti-patterns. Estimates migration size to SceneView 4.x from legacy Gradle dependencies, Sceneform imports, deprecated 2.x APIs and .sfa/.sfb assets. Reads up to 30 files and 500 KB locally. Never writes to disk or uploads project data.",
     inputSchema: {
       type: "object",
       properties: {

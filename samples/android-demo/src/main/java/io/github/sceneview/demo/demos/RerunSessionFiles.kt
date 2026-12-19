@@ -428,6 +428,16 @@ internal object RerunInbox {
         return RerunFileKind.of(name, head) != null
     }
 
+    // Only the scan screen receives files. The same demo id can also show Session MP4.
+    // Keep one owner per composed receiver so overlapping transitions can unregister independently.
+    private val receivers = mutableListOf<Int>()
+
+    fun register(activity: Activity): () -> Unit {
+        val owner = System.identityHashCode(activity)
+        receivers.add(owner)
+        return { receivers.remove(owner) }
+    }
+
     /**
      * Hands [uri] to the 3D Scan of [activity] — the activity the intent reached — and to no
      * other. The process can hold more than one MainActivity: "Open in SceneView" picked from the
@@ -435,12 +445,14 @@ internal object RerunInbox {
      * 3D Scan behind it. Both compose 3D Scan; with a process-wide inbox both read the file in the
      * same frame and it was imported twice (#4680).
      */
-    fun post(activity: Activity, uri: Uri) {
+    fun post(activity: Activity, uri: Uri, openDemo: () -> Unit) {
         val delivery = RerunInboxDelivery(uri, System.identityHashCode(activity))
         // One file waits at a time: the one it replaces will never be read.
         DemoSettings.rerunInbox?.let { unread.remove(it) }
         unread += delivery
         DemoSettings.rerunInbox = delivery
+        // Reopening the demo would dispose the receiver and any live recording with it.
+        if (delivery.owner !in receivers) openDemo()
     }
 
     /**
