@@ -660,6 +660,7 @@ android { packaging { jniLibs { useLegacyPackaging = true } } }
     expect(scan.sceneViewVersion).toBe("2.2.1");
     expect(scan.pageSize16kb.status).toBe("incompatible");
     expect(scan.pageSize16kb.agpVersion).toBe("8.3.2");
+    expect(scan.pageSize16kb.recommendedPath).toBe("sceneview-2.3.4-free");
     expect(scan.pageSize16kb.blockers.some((b) => b.includes("2.2.1"))).toBe(true);
     expect(scan.pageSize16kb.blockers.some((b) => b.includes("app/build.gradle.kts"))).toBe(true);
 
@@ -670,7 +671,51 @@ android { packaging { jniLibs { useLegacyPackaging = true } } }
     );
     const scan0x = await analyzeProject({ path: root });
     expect(scan0x.pageSize16kb.status).toBe("incompatible");
+    expect(scan0x.pageSize16kb.recommendedPath).toBe("migrate-sceneview-4x");
     expect(scan0x.pageSize16kb.blockers.some((b) => b.includes("0.10.2"))).toBe(true);
+  });
+
+  it.each([
+    ["2.0.0", "migrate-sceneview-4x"],
+    ["2.0.1", "sceneview-2.3.4-free"],
+    ["2.1.1", "sceneview-2.3.4-free"],
+    ["2.2.1", "sceneview-2.3.4-free"],
+    ["2.3.0", "none"],
+  ])("sends SceneView %s to the 16 KB path %s", async (version, recommended) => {
+    await write(
+      "app/build.gradle.kts",
+      `dependencies { implementation("io.github.sceneview:sceneview:${version}") }`
+    );
+    const { pageSize16kb } = await analyzeProject({ path: root });
+    expect(pageSize16kb.recommendedPath).toBe(recommended);
+    const advice = pageSize16kb.blockers.join("\n");
+    expect(advice.includes("io.github.sceneview:sceneview:2.3.4")).toBe(
+      recommended === "sceneview-2.3.4-free"
+    );
+    // ARCore is already 16 KB aligned in these releases.
+    expect(advice).not.toContain("ARCore");
+  });
+
+  it("reads a version-catalog bundle written on several lines", async () => {
+    await write(
+      "gradle/libs.versions.toml",
+      `[libraries]
+core = "androidx.core:core-ktx:1.17.0"
+ar-sceneview = "io.github.sceneview:arsceneview:2.2.1"
+
+[bundles]
+base = ["core"]
+ar = [
+  "core", # comment
+  "ar-sceneview",
+]
+last = ["core"]
+`
+    );
+    await write("app/build.gradle.kts", "dependencies { implementation(libs.bundles.ar) }");
+    const scan = await analyzeProject({ path: root });
+    expect(scan.sceneViewVersion).toBe("2.2.1");
+    expect(scan.pageSize16kb.recommendedPath).toBe("sceneview-2.3.4-free");
   });
 
   it("never resolves variables across modules and treats $var and version ranges as needs-check", async () => {

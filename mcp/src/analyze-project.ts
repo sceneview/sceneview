@@ -102,7 +102,12 @@ export interface PageSize16kbReport {
   agpVersion: string | null;
   blockers: string[];
   unresolved: string[];
-  recommendedPath: "none" | "sceneform-1.24-free" | "migrate-sceneview-4x" | "upgrade-agp";
+  recommendedPath:
+    | "none"
+    | "sceneform-1.24-free"
+    | "sceneview-2.3.4-free"
+    | "migrate-sceneview-4x"
+    | "upgrade-agp";
 }
 
 export interface AnalysisResult {
@@ -496,10 +501,13 @@ function parseVersionCatalog(contents: string, catalog: VersionCatalog): void {
   const versions = new Map<string, string>();
 
   let section = "";
+  // A bundle often spans several lines: keep its text until the closing bracket.
+  let openBundle = "";
   for (const line of stripped.split("\n")) {
     const secM = line.match(/^\s*\[([\w.-]+)\]\s*$/);
     if (secM) {
       section = secM[1];
+      openBundle = "";
       continue;
     }
 
@@ -592,8 +600,13 @@ function parseVersionCatalog(contents: string, catalog: VersionCatalog): void {
     }
 
     if (section === "bundles") {
-      const bundleM = line.match(/^\s*([\w.-]+)\s*=\s*\[([^\]]*)\]/);
-      if (!bundleM) continue;
+      const text = openBundle ? `${openBundle}\n${line}` : line;
+      const bundleM = text.match(/^\s*([\w.-]+)\s*=\s*\[([^\]]*)\]/);
+      if (!bundleM) {
+        openBundle = /^\s*[\w.-]+\s*=\s*\[[^\]]*$/.test(text) ? text : "";
+        continue;
+      }
+      openBundle = "";
       const key = normalizeCatalogAlias(bundleM[1]);
       const items = [...bundleM[2].matchAll(/["']([^"']+)["']/g)].map((m) =>
         normalizeCatalogAlias(m[1])
@@ -718,7 +731,8 @@ function evaluatePageSize16kb(
   let hasGoogleSceneform = false;
   let hasSceneform123 = false;
   let hasSceneformOlder = false;
-  let hasLegacySceneView = false;
+  let hasSceneView2x = false;
+  let hasOlderSceneView = false;
 
   for (const dep of migration.sceneformDependencies) {
     if (dep.startsWith("com.google.ar.sceneform")) {
@@ -753,10 +767,18 @@ function evaluatePageSize16kb(
   for (const dep of migration.legacySceneViewDependencies) {
     const ver = dep.split(":")[2];
     const cmp23 = ver ? compareSemverTriple(ver, "2.3.0") : null;
-    if (cmp23 !== null && cmp23 < 0) {
-      hasLegacySceneView = true;
+    if (cmp23 === null || cmp23 >= 0) continue;
+    // 2.0.1 is the first release whose API 2.3.4 still has; 2.0.0 was closer to 1.x.
+    const cmp201 = compareSemverTriple(ver, "2.0.1");
+    if (cmp201 !== null && cmp201 >= 0) {
+      hasSceneView2x = true;
       blockers.push(
-        `\`${dep}\` bundles 4 KB-aligned Filament/ARCore binaries (SceneView 2.3.0+ and 4.x are 16 KB aligned).`
+        `\`${dep}\` pulls a 4 KB-aligned Filament library (blocked from Feb 1, 2027). Free 16 KB upgrade: change the version to \`${dep.split(":").slice(0, 2).join(":")}:2.3.4\`, which keeps the 2.x API (JVM target 21, Kotlin 2.1+; for AR, \`compileSdk\` 36 and AGP 8.9.1+). Steps: https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22. Move to SceneView 4.x for new features.`
+      );
+    } else {
+      hasOlderSceneView = true;
+      blockers.push(
+        `\`${dep}\` bundles 4 KB-aligned native binaries (blocked from Feb 1, 2027). Its API is older than 2.0.1, so move to SceneView 4.x: https://sceneview.dev/docs/quickstart/.`
       );
     }
   }
@@ -794,8 +816,10 @@ function evaluatePageSize16kb(
   }
 
   let recommendedPath: PageSize16kbReport["recommendedPath"] = "none";
-  if (hasLegacySceneView) {
+  if (hasOlderSceneView) {
     recommendedPath = "migrate-sceneview-4x";
+  } else if (hasSceneView2x) {
+    recommendedPath = "sceneview-2.3.4-free";
   } else if (hasGoogleSceneform || hasSceneform123 || hasSceneformOlder) {
     recommendedPath = "sceneform-1.24-free";
   } else if (hasAgpBlocker) {
