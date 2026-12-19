@@ -349,7 +349,7 @@ fun LightNode(
     intensity: Float? = null,
     direction: Direction? = null,
     position: Position = Position(0f),
-    color: Color? = null,
+    color: Color? = null,   // io.github.sceneview.math.Color: colorOf(1f, 0.9f, 0.8f) or colorOf(composeColor)
     apply: LightManager.Builder.() -> Unit = {},
     nodeApply: io.github.sceneview.node.LightNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null

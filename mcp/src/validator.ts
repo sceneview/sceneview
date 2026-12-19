@@ -176,7 +176,7 @@ const VECTORS = new Set(["Direction", "Position", "Rotation", "Scale", "Size"]);
 
 /** The composables that run `apply` once. `SpatialAudioNode` runs it at every recomposition. */
 const APPLY_ONCE =
-  /^(?:(?!SpatialAudio)\w*Node|SecondaryCamera|ContactShadow|ShadowReceiverPlane|PlacementReticle)$/;
+  /^(?:(?!SpatialAudio)[A-Z]\w*Node|SecondaryCamera|ContactShadow|ShadowReceiverPlane|PlacementReticle|remember(?:AR)?CameraNode)$/;
 
 /** The parameters that move or light the node in place. */
 const LIVE = new Set(
@@ -540,6 +540,11 @@ const RULES: Rule[] = [
             value: name?.[1] === "apply" ? withoutInnerLambdas(value) : value,
           };
         });
+        // `rememberCameraNode(engine) { … }`: for a node, the trailing block declares children.
+        if (call.lambda && /^remember\w*CameraNode$/.test(call.name)) {
+          const block = blanked.slice(call.lambda.open, call.lambda.close + 1);
+          args.push({ name: "apply", value: withoutInnerLambdas(block) });
+        }
         const headers = headersAround(blanked, call.start);
         const valuesOf = (kept: (name: string) => boolean) =>
           args.filter(({ name }) => kept(name)).map(({ value }) => value);
@@ -937,6 +942,53 @@ const RULES: Rule[] = [
         });
       }
       return issues;
+    },
+  },
+
+  // ─── Compose's Color where a light takes SceneView's ─────────────────────
+  {
+    id: "api/light-color-type",
+    severity: "error",
+    check(code) {
+      if (!/^\s*import androidx\.compose\.ui\.graphics\.Color\s*$/m.test(code)) return [];
+      const blanked = blankCommentsAndStrings(code);
+      return findCalls(blanked, "LightNode").flatMap((call): ValidationIssue[] =>
+        !/^\s*Color\s*[(.]/.test(argumentOf(blanked, call, "color") ?? "")
+          ? []
+          : [
+              {
+                severity: "error",
+                rule: "api/light-color-type",
+                message:
+                  "`LightNode` takes `io.github.sceneview.math.Color`, not Compose's `Color`: write `color = colorOf(Color(…))`, with `import io.github.sceneview.math.colorOf`.",
+                line: lineOf(code, call.start),
+              },
+            ]
+      );
+    },
+  },
+
+  // ─── An anchor detached after its session ────────────────────────────────
+  {
+    // Compose forgets effects in reverse order: `ARSceneView` has closed its session by then.
+    id: "ar/anchor-detached-on-dispose",
+    severity: "warning",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      return [...blanked.matchAll(/\bonDispose\s*\{/g)].flatMap(({ index }): ValidationIssue[] => {
+        const open = blanked.indexOf("{", index);
+        const block = blanked.slice(open, closingBracket(blanked, open));
+        if (!/[aA]nchor\w*\s*\??\.\s*detach\s*\(/.test(block)) return [];
+        return [
+          {
+            severity: "warning",
+            rule: "ar/anchor-detached-on-dispose",
+            message:
+              "Remove this `detach()`: `ARSceneView` closes its session first when the screen leaves, and detaching an anchor of a closed session can crash the app in native code. An `AnchorNode` detaches its own anchor, and closing the session releases the others.",
+            line: lineOf(code, index),
+          },
+        ];
+      });
     },
   },
 

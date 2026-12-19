@@ -24,6 +24,7 @@ const ALSO_REFUSED = new Set([
   "api/shared-model-instance",
   "api/parameter-read-once",
   "api/ignored-scale",
+  "ar/anchor-detached-on-dispose",
 ]);
 
 const ROOT = new URL("../../../", import.meta.url);

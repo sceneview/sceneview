@@ -356,6 +356,7 @@ ARSceneView(sessionConfiguration = { _, config ->
       // Moving the light does not run `apply` again.
       [size, light("position = Position(y = size), apply = { intensity(size) }")],
       [size, "CubeNode(apply = { isEditable = size > 1f })"],
+      [size, "val cameraNode = rememberCameraNode(engine) { position = Position(z = size) }"],
     ]) {
       const found = validateCode(screen(state, node)).filter((i) => i.rule === RULE);
       expect(found.map((i) => i.message).join(), node).toContain("reads `apply` once");
@@ -442,6 +443,46 @@ describe("api/drag-without-surface", () => {
       model,
     ]) {
       expect(hasRule(code, RULE)).toBe(false);
+    }
+  });
+});
+
+describe("api/light-color-type", () => {
+  const RULE = "api/light-color-type";
+  const COMPOSE = "import androidx.compose.ui.graphics.Color\n";
+  const light = (color: string) =>
+    `SceneView { LightNode(type = LightManager.Type.SUN, color = ${color}) }`;
+
+  it("flags Compose's Color", () => {
+    expect(hasRule(COMPOSE + light("Color.Yellow"), RULE)).toBe(true);
+    expect(hasRule(COMPOSE + light("Color(0xFFFFE0B0)"), RULE)).toBe(true);
+  });
+
+  it("accepts colorOf, SceneView's Color and another node", () => {
+    expect(hasRule(COMPOSE + light("colorOf(Color.Yellow)"), RULE)).toBe(false);
+    const own = "import io.github.sceneview.math.Color\n";
+    expect(hasRule(own + light("Color(1f, 0.9f, 0.8f, 1f)"), RULE)).toBe(false);
+    expect(hasRule(`${COMPOSE}SceneView { FogNode(view = view, color = Color.White) }`, RULE)).toBe(
+      false
+    );
+  });
+});
+
+describe("ar/anchor-detached-on-dispose", () => {
+  const RULE = "ar/anchor-detached-on-dispose";
+
+  it("flags an anchor detached when the screen leaves", () => {
+    for (const body of ["anchor?.detach()", "panels.forEach { it.anchor.detach() }"]) {
+      expect(hasRule(`DisposableEffect(Unit) { onDispose { ${body} } }`, RULE), body).toBe(true);
+    }
+  });
+
+  it("accepts an anchor dropped while the session runs, and another cleanup", () => {
+    for (const code of [
+      "Button(onClick = { anchor?.detach(); anchor = null }) { Text(text) }",
+      "DisposableEffect(Unit) { onDispose { recorder.detach() } }",
+    ]) {
+      expect(hasRule(code, RULE), code).toBe(false);
     }
   });
 });

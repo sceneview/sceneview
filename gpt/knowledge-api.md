@@ -1141,7 +1141,7 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
     intensity: Float? = null,              // lux (directional/sun) or lumens (point/spot)
     direction: Direction? = null,          // for directional/spot/sun
     position: Position = Position(x = 0f),
-    color: Color? = null,                  // linear RGB light colour (null = white)
+    color: Color? = null,                  // SceneView's, linear: colorOf(1f, 0.9f, 0.8f) or colorOf(composeColor). null = white
     apply: LightManager.Builder.() -> Unit = {},   // falloff (POINT and SPOT reach 1 m without it), castShadows, spotLightCone, …
     nodeApply: LightNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
@@ -1150,7 +1150,7 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
 
 `LightManager.Type` values: `DIRECTIONAL`, `POINT`, `SPOT`, `FOCUSED_SPOT`, `SUN`.
 
-**One directional light at a time (Android):** Filament lights a scene with its strongest `DIRECTIONAL` or `SUN` light and ignores the others. `SceneView` already has one, `mainLightNode`, 10,000 lux: a stronger `LightNode` takes its place, a weaker one does nothing, and neither does the default `fillLightNode`. Change `mainLightNode` for the key light, and add `POINT` or `SPOT` lights for the rest.
+**One directional light at a time (Android):** Filament lights a scene with its strongest `DIRECTIONAL` or `SUN` light and ignores the others. `SceneView` already has one, `mainLightNode`, 10,000 lux: a stronger `LightNode` takes its place, and a weaker one does nothing, like the default `fillLightNode`. Change `mainLightNode` for the key light, and add `POINT` or `SPOT` lights for the rest.
 
 ```kotlin
 SceneView {
@@ -2627,6 +2627,11 @@ ARSceneView(
     }
 }
 ```
+
+`AnchorNode` owns its anchor and detaches it when it leaves the scene. To remove an object, drop its
+anchor from your state. Do not call `detach()` in `onDispose`: `ARSceneView` closes its session first,
+and the late call can crash the app in native code. To hide an object for a while, keep the node and pass
+`isVisible = false` to its content: a detached anchor never shows again.
 
 ### PoseNode — position at ARCore Pose
 ```kotlin
@@ -5415,7 +5420,7 @@ engine lifecycle.
 | `rememberEnvironment(environmentLoader, key = hdrPath) { ... }` | `Environment` | Pass `key` when the factory depends on a changing value (e.g. an HDR path from a slider) — the lambda is otherwise memoized once and the skybox never swaps |
 | `rememberHDREnvironment(environmentLoader, "env.hdr")` | `Environment?` | `@ExperimentalSceneViewApi` — async HDR load from assets; `null` only on the initial load, then retains the current environment until a path replacement is fully ready |
 | `rememberKTXEnvironment(environmentLoader, iblAssetFile, skyboxAssetFile)` | `Environment?` | `@ExperimentalSceneViewApi` — async pre-filtered KTX1 IBL/skybox load; retains the current environment until both replacement resources are ready |
-| `rememberCameraNode(engine) { ... }` | `CameraNode` | Custom camera with apply block |
+| `rememberCameraNode(engine) { ... }` | `CameraNode` | Custom camera; the block runs once, when the node is created |
 | `rememberMainLightNode(engine) { ... }` | `LightNode` | Primary directional light (key) with apply block — shadows ON by default; apply block is reactive (re-runs on recomposition, so Compose-state-driven intensity/direction/color update live) |
 | `rememberFillLightNode(engine) { ... }` | `LightNode` | Directional light opposite the main light, 3,000 lux; no effect while a stronger directional light is in the scene (see LightNode); apply block is reactive (same as `rememberMainLightNode`) |
 | `rememberCameraManipulator(orbitRadius, targetPosition?, inertia?, key?)` | `CameraManipulator?` | Orbit/pan/zoom camera controller, distance-first (recommended): the camera starts `orbitRadius` meters from the target along the default 3/4 viewing angle — `orbitRadius = 2.78f` is the stock framing. Keyed on `orbitRadius`, `targetPosition` and `key`: a new value rebuilds the manipulator and `SceneView` glides the camera there (~0.6 s) instead of cutting — derive the radius once, don't animate it. Change `key` to reset the view (rebuild at the starting framing, camera glides back). Optional `inertia` (default `Inertia.Default`; `Inertia.None` = no coast). See "Camera" |

@@ -419,8 +419,13 @@ function stubBodylessFuns(lines) {
 // Interface listings are left alone (bodyless members are their legal form).
 function stubUninitializedProps(lines) {
   if (lines.some((l) => /^\s*(public\s+|private\s+|internal\s+)?interface\s/.test(l))) return lines;
+  let depth = 0; // of the parentheses opened on the lines above
   return lines.map((line) => {
     const { code, comment } = splitComment(line);
+    const inParameters = depth > 0;
+    depth += (code.match(/\(/g) || []).length - (code.match(/\)/g) || []).length;
+    // The last parameter of a class header, or a property that Kotlin lets wait.
+    if ((inParameters && depth === 0) || /\blateinit\b/.test(code)) return line;
     const isExtension =
       /^\s*((override|open|public|internal|protected|private|lateinit)\s+)*(val|var)\s+[\w`]+(<[^>]*>)?\.[\w`]+\s*:/.test(code);
     const isPlain =
@@ -452,23 +457,27 @@ const CONTEXT_PRELUDE = [
   ["materialLoader", "val materialLoader = rememberMaterialLoader(engine)"],
   ["environmentLoader", "val environmentLoader = rememberEnvironmentLoader(engine)"],
   ["node", "val node = Node(engine)"],
-  // Type-pinned placeholders (TODO() is never executed — compile-only module).
-  ["cameraNode", "val cameraNode: CameraNode = TODO()"],
-  ["modelNode", "val modelNode: ModelNode = TODO()"],
-  ["modelInstance", "val modelInstance: ModelInstance = TODO()"],
+  // Type-pinned placeholders, never executed (compile-only module).
+  ["cameraNode", "val cameraNode: CameraNode = placeholder()"],
+  ["modelNode", "val modelNode: ModelNode = placeholder()"],
+  ["modelInstance", "val modelInstance: ModelInstance = placeholder()"],
   ["context", "val context = LocalContext.current"],
   ["view", "val view = rememberView(engine)"],
   // The parameter of `onSessionUpdated`.
-  ["frame", "val frame: com.google.ar.core.Frame = TODO()"],
+  ["frame", "val frame: com.google.ar.core.Frame = placeholder()"],
   // Declared by the block just above, in the same section.
   ["bridge", "val bridge = rememberRerunBridge()"],
   ["recorder", "val recorder = rememberARRecorder()"],
-  ["depthCollider", "val depthCollider: DepthCollider = TODO()"],
+  ["depthCollider", "val depthCollider: DepthCollider = placeholder()"],
   // The reader's own picture, recording and geometry.
-  ["bitmap", "val bitmap: Bitmap = TODO()"],
+  ["bitmap", "val bitmap: Bitmap = placeholder()"],
   ["file", 'val file = File("session-recording.mp4")'],
-  ["hull", "val hull: io.github.sceneview.geometries.Geometry = TODO()"],
+  ["hull", "val hull: io.github.sceneview.geometries.Geometry = placeholder()"],
 ];
+
+// Not a bare `TODO()`: what follows one is dead code, where Kotlin checks neither smart casts
+// nor initialization.
+const PLACEHOLDER_FUN = "private fun <T> placeholder(): T = TODO()";
 
 function contextPrelude(bodyText) {
   const declares = (name) =>
@@ -492,7 +501,7 @@ function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = f
   const codeLines = block.code.split("\n");
 
   // Hoist the block's own leading imports (they may appear anywhere in a
-  // fragment's first lines, before any code).
+  // fragment's first lines, before any code; comments are not code).
   const hoisted = [];
   const body = [];
   const completeFile = sampleRecipe || ownImports || COMPLETE_FILE_RE.test(block.code);
@@ -505,10 +514,8 @@ function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = f
     } else if (inHeader && /^import\s+/.test(l.trim())) {
       hoisted.push(l.trim());
     } else {
-      if (l.trim() !== "" || !inHeader) {
-        if (l.trim() !== "") inHeader = false;
-        body.push(l);
-      }
+      if (l.trim() !== "" && !/^(?:\/\/|\/\*|\*)/.test(l.trim())) inHeader = false;
+      if (l.trim() !== "" || !inHeader) body.push(l);
     }
   }
 
@@ -548,14 +555,16 @@ function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = f
   // SceneScope/ARSceneScope — llms.txt shows them as the caller writes them
   // inside a SceneView/ARSceneView trailing lambda. Wrapping every fragment in
   // `with(arSceneScope)` reproduces that documented context (ARSceneScope
-  // extends SceneScope, so both families resolve). TODO() placeholder — this
-  // module is compile-only, nothing ever runs.
+  // extends SceneScope, so both families resolve). This module is compile-only,
+  // nothing ever runs.
   const content = topLevel
     ? stubbed.join("\n")
     : [
+        PLACEHOLDER_FUN,
+        "",
         "@Composable",
         `private fun Snippet_${slug}_${index}() {`,
-        "    val arSceneScope: ARSceneScope = TODO()",
+        "    val arSceneScope: ARSceneScope = placeholder()",
         ...prelude.map((l) => `    ${l}`),
         "    with(arSceneScope) {",
         ...stubbed.map((l) => (l === "" ? l : `        ${l}`)),

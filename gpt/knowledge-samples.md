@@ -195,8 +195,6 @@ val panels = remember { mutableStateListOf<AnswerPanel>() }
 var latestFrame by remember { mutableStateOf<Frame?>(null) }
 var isTracking by remember { mutableStateOf(false) }
 var nextId by remember { mutableIntStateOf(0) }
-// ARCore anchors cost per frame while attached — always detach them.
-DisposableEffect(Unit) { onDispose { panels.forEach { it.anchor.detach() } } }
 
 ARSceneView(
     planeRenderer = true,  // show where a tap will pin
@@ -231,7 +229,7 @@ ARSceneView(
 ) {
     panels.forEach { panel ->
         key(panel.id) {
-            AnchorNode(anchor = panel.anchor) {          // follows ARCore's refined pose
+            AnchorNode(anchor = panel.anchor) {          // follows ARCore's refined pose, and detaches it on leaving
                 ViewNode(
                     windowManager = viewNodeManager,
                     unlit = true,                        // UI card: ignore scene lighting
@@ -1120,7 +1118,7 @@ fun DemoScaffold(
 
 **Bottom overlays go in the slot, never in `scene` at a bare `Alignment.BottomCenter` ([#2779](https://github.com/sceneview/sceneview/issues/2779)).** The FAB is scaffold chrome and its very existence depends on `controls`, so a demo placing its own bottom-center overlay cannot know whether — or by how much — it must get out of the way. Pixel 9 device QA found demos rendering status text straight under the FAB, words masked. The slot's receiver carries the one number that fixes it:
 
-```kotlin
+```kotlin notest the demo app's own scaffold, not a library API
 DemoScaffold(
     title = stringResource(R.string.demo_my_title),
     onBack = onBack,

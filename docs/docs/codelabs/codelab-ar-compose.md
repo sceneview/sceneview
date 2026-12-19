@@ -253,7 +253,7 @@ ARSceneView(
     onGestureListener = rememberOnGestureListener(
         onSingleTapConfirmed = { event, _ ->
             // Tap to clear the anchor; the next plane update re-anchors the model at the plane center
-            anchor?.detach()
+            // The AnchorNode leaves the scene and detaches its anchor
             anchor = null
         }
     )
@@ -356,7 +356,7 @@ fun ARViewerScreen() {
             },
             onGestureListener = rememberOnGestureListener(
                 onSingleTapConfirmed = { _, _ ->
-                    anchor?.detach(); anchor = null
+                    anchor = null
                 }
             )
         ) {

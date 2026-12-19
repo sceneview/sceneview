@@ -46,7 +46,8 @@ Full signature is in `llms.txt § Core Composables`.
 
 It takes the loaders, lights, `environment`, `view`, gestures and `surfaceMirrorer` of `SceneView`, and
 `cameraNode = rememberARCameraNode(engine)`, the phone's camera, to read its position. It has **no** `cameraManipulator`, `onFrame`, `onAnimationFrame`, `frameRatePolicy`, `autoCenterContent`
-or `autoFitContent`: the phone is the camera. It adds:
+or `autoFitContent`: the phone is the camera. It asks for the camera permission itself, checks that
+ARCore is installed, and shows its own card after a refusal. It adds:
 
 ```kotlin
 ARSceneView(
@@ -195,7 +196,7 @@ plumbed by default in `SceneView`'s param list above) — not a node type. See
 
 | Node | Where verified | Notes |
 | --- | --- | --- |
-| `AnchorNode(anchor: Anchor) { … }` | `ARPlacementDemo.kt` | Wraps a `com.google.ar.core.Anchor` |
+| `AnchorNode(anchor: Anchor) { … }` | `ARPlacementDemo.kt` | Wraps a `com.google.ar.core.Anchor` and detaches it when the node leaves: to remove an object, drop its anchor from your state. Never `detach()` in `onDispose`, the session is already closed. To hide it, keep the node and pass `isVisible = false` to its content |
 | `AugmentedImageNode(augmentedImage = …) { … }` | `ARImageDemo.kt` | Tracked image marker — takes the detected `AugmentedImage` trackable. +Y points out of the image: a video or a picture laid on it takes `rotation = Rotation(x = -90f)` |
 | `AugmentedFaceNode(augmentedFace, meshMaterialInstance)` | `ARFaceDemo.kt` | Face mesh overlay — takes the detected `AugmentedFace` trackable. Its `content` stays at the scene's origin: for glasses or a hat, place a `Node` at the pose of the face, `face.centerPose` |
 | `HitResultNode(xPx, yPx) { … }` | `llms.txt § HitResultNode` | Continuous screen-coordinate surface cursor; for one-shot taps prefer `frame.hitTest(event)` + `AnchorNode` |
