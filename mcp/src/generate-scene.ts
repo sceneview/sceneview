@@ -6,7 +6,7 @@ import { kotlinImports } from "./kotlin-imports.js";
  * Generates a SceneView or AutoPlacementScene composable from a text description.
  * Maps common objects/concepts to SceneView node types and builds compilable code.
  *
- * All generated code targets SceneView v4.0.0 API and is verified against llms.txt.
+ * CI compiles what it returns for the descriptions in packages/shared/emit-tool-answers.ts.
  */
 
 export interface SceneElement {
@@ -32,6 +32,8 @@ interface ObjectMapping {
   nodeType: string;
   geometryType?: "cube" | "sphere" | "cylinder" | "plane";
   defaultScale: number;
+  /** Width, height and depth in meters, for a cube that stands for something else. */
+  size?: [number, number, number];
   defaultPosition: [number, number, number];
   /** For geometry nodes: color name from Compose Color */
   color?: string;
@@ -45,9 +47,10 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 1.0,
-    defaultPosition: [0, 0.4, 0],
+    size: [1.2, 0.05, 0.7],
+    defaultPosition: [0, 0.75, 0],
     color: "Color(0.55f, 0.35f, 0.17f)",
-    comment: "Table (flat cube)",
+    comment: "Table top",
   },
   {
     keywords: ["chair"],
@@ -61,7 +64,8 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 1.2,
-    defaultPosition: [0, 0.35, 0],
+    size: [1.4, 0.05, 0.7],
+    defaultPosition: [0, 0.75, 0],
     color: "Color(0.55f, 0.35f, 0.17f)",
     comment: "Desk",
   },
@@ -70,6 +74,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 1.5,
+    size: [1, 1.5, 0.3],
     defaultPosition: [2, 0.75, 0],
     color: "Color(0.55f, 0.35f, 0.17f)",
     comment: "Shelf",
@@ -79,6 +84,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 2.0,
+    size: [1.6, 0.5, 2],
     defaultPosition: [0, 0.25, 0],
     color: "Color.White",
     comment: "Bed",
@@ -88,6 +94,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 1.8,
+    size: [1.8, 0.7, 0.9],
     defaultPosition: [0, 0.35, 0],
     color: "Color(0.3f, 0.3f, 0.6f)",
     comment: "Sofa",
@@ -135,6 +142,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 3.0,
+    size: [4, 3, 0.1],
     defaultPosition: [0, 1.5, -3],
     color: "Color.LightGray",
     comment: "Wall",
@@ -296,6 +304,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 2.0,
+    size: [2, 1, 0.05],
     defaultPosition: [3, 0.5, 0],
     color: "Color(0.55f, 0.35f, 0.17f)",
     comment: "Fence",
@@ -321,6 +330,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 1.2,
+    size: [1.2, 0.7, 0.05],
     defaultPosition: [0, 0.8, -2],
     color: "Color.Black",
     comment: "TV/Screen (flat cube)",
@@ -330,6 +340,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 2.0,
+    size: [0.9, 2, 0.05],
     defaultPosition: [0, 1, -3],
     color: "Color(0.55f, 0.35f, 0.17f)",
     comment: "Door",
@@ -339,6 +350,7 @@ const OBJECT_MAPPINGS: ObjectMapping[] = [
     nodeType: "CubeNode",
     geometryType: "cube",
     defaultScale: 1.0,
+    size: [1, 1, 0.05],
     defaultPosition: [2, 1.5, -3],
     color: "Color(0.7f, 0.85f, 1f)",
     comment: "Window",
@@ -515,6 +527,11 @@ function spreadPositions(
   return positions;
 }
 
+/** Small shapes stand side by side, on the table or desk when there is one, else on the ground. */
+function standsInRow(mapping: ObjectMapping): boolean {
+  return !!mapping.geometryType && !mapping.size && mapping.defaultScale <= 0.5;
+}
+
 /** Generate a material variable name from a color expression */
 function colorToVarName(color: string): string {
   return (
@@ -534,11 +551,20 @@ export function generateScene(description: string): GeneratedScene {
   let hasModel = false;
   let hasGeometry = false;
 
+  const table = parsed.objects.find(({ mapping }) => /^(table|desk)$/.test(mapping.keywords[0]));
+  const support = table ? table.mapping.defaultPosition[1] + table.mapping.size![1] / 2 : 0;
+  const rowCount = parsed.objects
+    .filter(({ mapping }) => standsInRow(mapping))
+    .reduce((total, { count }) => total + count, 0);
+  let rowIndex = 0;
+
   // Generate elements for each parsed object
   for (const obj of parsed.objects) {
     const positions = spreadPositions(obj.count, obj.mapping.defaultPosition, 1.5);
     for (let i = 0; i < obj.count; i++) {
-      const pos = positions[i];
+      const pos: [number, number, number] = standsInRow(obj.mapping)
+        ? [(rowIndex++ - (rowCount - 1) / 2) * 0.6, support + obj.mapping.defaultScale / 2, 0]
+        : positions[i];
       if (obj.mapping.nodeType === "ModelNode") {
         hasModel = true;
         elements.push({
@@ -561,9 +587,10 @@ export function generateScene(description: string): GeneratedScene {
           nodeType: obj.mapping.nodeType,
           properties: {
             size: String(obj.mapping.defaultScale),
+            ...(obj.mapping.size ? { sizes: obj.mapping.size.map((v) => `${v}f`).join(", ") } : {}),
             color,
             geometryType: obj.mapping.geometryType || "cube",
-            position: `Position(${pos[0].toFixed(1)}f, ${pos[1].toFixed(1)}f, ${pos[2].toFixed(1)}f)`,
+            position: `Position(${pos.map((v) => `${Number(v.toFixed(3))}f`).join(", ")})`,
           },
           comment: obj.mapping.comment,
         });
@@ -642,18 +669,15 @@ export function generateScene(description: string): GeneratedScene {
   // Build model instance declarations
   const modelElements = elements.filter((e) => e.type === "model");
   const autoPlaceModel = isAR && modelElements.length === 1 && !hasGeometry && !parsed.hasText;
-  const uniqueModels = new Map<string, string>();
-  modelElements.forEach((e) => {
+  // One ModelInstance per ModelNode: two nodes on one instance move the same entities.
+  const instances = new Map<SceneElement, string>();
+  for (const e of modelElements) {
     const path = e.properties.modelPath;
-    if (!uniqueModels.has(path)) {
-      const varName =
-        path
-          .replace("models/", "")
-          .replace(".glb", "")
-          .replace(/[^a-zA-Z0-9]/g, "") + "Instance";
-      uniqueModels.set(path, varName);
-    }
-  });
+    const name = path.replace(/^models\/|\.glb$/g, "").replace(/[^a-zA-Z0-9]/g, "");
+    const copies = modelElements.filter((other) => other.properties.modelPath === path);
+    const number = copies.length > 1 ? String(copies.indexOf(e) + 1) : "";
+    instances.set(e, `${name}${number}Instance`);
+  }
 
   // Collect unique material colors for geometry nodes
   const uniqueColors = new Map<string, string>();
@@ -683,13 +707,17 @@ export function generateScene(description: string): GeneratedScene {
   lines.push("");
 
   // Model instance declarations
-  for (const [path, varName] of uniqueModels) {
-    lines.push(`    val ${varName} = rememberModelInstance(modelLoader, "${path}")`);
+  for (const [element, varName] of instances) {
+    lines.push(
+      `    val ${varName} = rememberModelInstance(modelLoader, "${element.properties.modelPath}")`
+    );
   }
-  if (uniqueModels.size > 0) lines.push("");
+  if (instances.size > 0) lines.push("");
 
   // Animation state if needed
-  if (parsed.isAnimated && !isAR) {
+  const spins =
+    parsed.isAnimated && !isAR && geometryElements.some((e) => e.nodeType !== "PlaneNode");
+  if (spins) {
     lines.push("    var rotationAngle by remember { mutableFloatStateOf(0f) }");
     lines.push("    LaunchedEffect(Unit) {");
     lines.push("        while (true) {");
@@ -701,7 +729,7 @@ export function generateScene(description: string): GeneratedScene {
 
   // SceneView or automatic AR placement
   if (isAR) {
-    const assetReady = [...uniqueModels.values()].map((name) => `${name} != null`).join(" && ");
+    const assetReady = [...instances.values()].map((name) => `${name} != null`).join(" && ");
     lines.push("    val placementState = rememberAutoPlacementState()");
     lines.push("");
     lines.push("    AutoPlacementScene(");
@@ -750,7 +778,7 @@ export function generateScene(description: string): GeneratedScene {
 
     switch (elem.type) {
       case "model": {
-        const varName = uniqueModels.get(elem.properties.modelPath)!;
+        const varName = instances.get(elem)!;
         const scaleToUnits = elem.properties.scaleToUnits;
         const scaleArgument = scaleToUnits ? `, scaleToUnits = ${scaleToUnits}f` : "";
         lines.push(`${indent}${varName}?.let { instance ->`);
@@ -781,41 +809,31 @@ export function generateScene(description: string): GeneratedScene {
       case "geometry": {
         const nodeType = elem.nodeType;
         const matVar = uniqueColors.get(elem.properties.color || "Color.Gray") || "grayMat";
-        const geoType = elem.properties.geometryType;
         const size = parseFloat(elem.properties.size);
+        const transform: string[] = [];
+        if (elem.properties.position !== "Position(0f, 0f, 0f)") {
+          transform.push(`position = ${elem.properties.position}`);
+        }
+        if (spins && nodeType !== "PlaneNode")
+          transform.push("rotation = Rotation(y = rotationAngle)");
+        const sized = (...shape: string[]) =>
+          lines.push(
+            `${indent}${nodeType}(`,
+            [...shape, `materialInstance = ${matVar}`, ...transform]
+              .map((argument) => `${indent}    ${argument}`)
+              .join(",\n"),
+            `${indent})`
+          );
 
         if (nodeType === "PlaneNode") {
-          lines.push(`${indent}${nodeType}(`);
           // x and z: a quad in x and y stands upright, whatever its normal.
-          lines.push(`${indent}    size = Size(x = ${size.toFixed(1)}f, z = ${size.toFixed(1)}f),`);
-          lines.push(`${indent}    materialInstance = ${matVar}`);
-          lines.push(`${indent})`);
+          sized(`size = Size(x = ${size.toFixed(1)}f, z = ${size.toFixed(1)}f)`);
         } else if (nodeType === "SphereNode") {
-          lines.push(`${indent}${nodeType}(`);
-          lines.push(`${indent}    radius = ${(size / 2).toFixed(2)}f,`);
-          lines.push(`${indent}    materialInstance = ${matVar},`);
-          if (elem.properties.position !== "Position(0.0f, 0.0f, 0.0f)") {
-            lines.push(`${indent}    position = ${elem.properties.position}`);
-          }
-          lines.push(`${indent})`);
+          sized(`radius = ${(size / 2).toFixed(2)}f`);
         } else if (nodeType === "CylinderNode") {
-          lines.push(`${indent}${nodeType}(`);
-          lines.push(`${indent}    radius = ${(size / 2).toFixed(2)}f,`);
-          lines.push(`${indent}    height = ${size.toFixed(1)}f,`);
-          lines.push(`${indent}    materialInstance = ${matVar},`);
-          if (elem.properties.position !== "Position(0.0f, 0.0f, 0.0f)") {
-            lines.push(`${indent}    position = ${elem.properties.position}`);
-          }
-          lines.push(`${indent})`);
+          sized(`radius = ${(size / 2).toFixed(2)}f`, `height = ${size.toFixed(1)}f`);
         } else {
-          // CubeNode
-          lines.push(`${indent}${nodeType}(`);
-          lines.push(`${indent}    size = Size(${size.toFixed(1)}f),`);
-          if (elem.properties.position !== "Position(0.0f, 0.0f, 0.0f)") {
-            lines.push(`${indent}    center = ${elem.properties.position},`);
-          }
-          lines.push(`${indent}    materialInstance = ${matVar}`);
-          lines.push(`${indent})`);
+          sized(`size = Size(${elem.properties.sizes ?? `${size.toFixed(1)}f`})`);
         }
         break;
       }
@@ -834,6 +852,9 @@ export function generateScene(description: string): GeneratedScene {
       case "light": {
         lines.push(`${indent}LightNode(`);
         lines.push(`${indent}    type = ${elem.properties.type},`);
+        if (elem.properties.position) {
+          lines.push(`${indent}    position = ${elem.properties.position},`);
+        }
         lines.push(`${indent}    apply = {`);
         lines.push(`${indent}        intensity(${elem.properties.intensity})`);
         lines.push(`${indent}        castShadows(${elem.properties.castShadows})`);
@@ -841,9 +862,6 @@ export function generateScene(description: string): GeneratedScene {
           lines.push(`${indent}        falloff(${elem.properties.falloff})`);
         }
         lines.push(`${indent}    }`);
-        if (elem.properties.position) {
-          lines.push(`${indent}    // position = ${elem.properties.position}`);
-        }
         lines.push(`${indent})`);
         break;
       }
@@ -875,7 +893,7 @@ export function generateScene(description: string): GeneratedScene {
   }
   if (parsed.isAnimated) {
     notes.push(
-      "Animation is enabled. For model animations, the GLB file must contain embedded animations. For geometry, rotation is applied via LaunchedEffect."
+      "Animation is enabled. A model plays the animations of its GLB file, if it has any. Shapes spin on themselves."
     );
   }
 

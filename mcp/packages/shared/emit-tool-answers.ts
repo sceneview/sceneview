@@ -30,6 +30,8 @@ const FREE_FORM: Readonly<Record<string, Record<string, unknown>[]>> = {
     "a car showroom with environment lighting",
     "a text label above a cylinder",
     "an animated character walking",
+    "two spinning cubes and a bottle on a desk at night",
+    "AR scene with two robots next to a ball",
   ].map((description) => ({ description })),
   migrate_code: [
     {

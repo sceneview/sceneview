@@ -946,7 +946,6 @@ Follows a fixed ARCore `Anchor`. Once placed, the node stays pinned to that real
 
 ```kotlin
 var anchors by remember { mutableStateOf(listOf<Anchor>()) }
-val drone = rememberModelInstance(modelLoader, "models/drone.glb")
 // Latest ARCore Frame: a plain holder, not state, so it does not recompose every frame.
 val latestFrame = remember { arrayOfNulls<Frame>(1) }
 
@@ -972,7 +971,10 @@ ARSceneView(
 ) {
     anchors.forEach { anchor ->
         AnchorNode(anchor = anchor) {
-            drone?.let { ModelNode(modelInstance = it, scaleToUnits = 0.3f) }
+            // One ModelInstance per node: two nodes on the same one draw a ghost.
+            rememberModelInstance(modelLoader, "models/drone.glb")?.let {
+                ModelNode(modelInstance = it, scaleToUnits = 0.3f)
+            }
         }
     }
 }
@@ -1071,7 +1073,10 @@ ARSceneView(
             augmentedImage = image,
             applyImageScale = true          // scale to match the real image's physical size
         ) {
-            drone?.let { ModelNode(modelInstance = it, scaleToUnits = 0.3f) }
+            // One ModelInstance per node: two nodes on the same one draw a ghost.
+            rememberModelInstance(modelLoader, "models/drone.glb")?.let {
+                ModelNode(modelInstance = it, scaleToUnits = 0.3f)
+            }
         }
     }
 }

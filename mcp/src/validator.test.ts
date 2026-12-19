@@ -282,6 +282,37 @@ describe("ar/node-not-anchor", () => {
 
 // ─── composable/model-instance-null-check ────────────────────────────────────
 
+describe("api/shared-model-instance", () => {
+  const RULE = "api/shared-model-instance";
+  const scene = (loop: string) => `
+val chair = rememberModelInstance(modelLoader, "models/chair.glb")
+ARSceneView {
+    ${loop}
+}`;
+
+  it("flags an instance that a loop gives to several nodes", () => {
+    const node = "chair?.let { ModelNode(modelInstance = it) }";
+    expect(hasRule(scene(`anchors.forEach { AnchorNode(anchor = it) { ${node} } }`), RULE)).toBe(
+      true
+    );
+    expect(hasRule(scene(`for (a in anchors) { AnchorNode(anchor = a) { ${node} } }`), RULE)).toBe(
+      true
+    );
+    expect(hasRule(scene(`repeat(3) { ModelNode(modelInstance = chair!!) }`), RULE)).toBe(true);
+  });
+
+  it("accepts an instance per node, and a single node", () => {
+    const own = `rememberModelInstance(modelLoader, "a.glb")?.let { ModelNode(modelInstance = it) }`;
+    expect(hasRule(scene(`anchors.forEach { AnchorNode(anchor = it) { ${own} } }`), RULE)).toBe(
+      false
+    );
+    expect(hasRule(scene("chair?.let { ModelNode(modelInstance = it) }"), RULE)).toBe(false);
+    const one =
+      "anchors.forEach { if (it == last) chair?.let { c -> ModelNode(modelInstance = c) } }";
+    expect(hasRule(scene(one), RULE)).toBe(false);
+  });
+});
+
 describe("composable/model-instance-null-check", () => {
   const RULE = "composable/model-instance-null-check";
 

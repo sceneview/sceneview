@@ -286,6 +286,50 @@ const RULES: Rule[] = [
     },
   },
 
+  // ─── One ModelInstance handed to several nodes by a loop ──────────────────
+  {
+    id: "api/shared-model-instance",
+    severity: "warning",
+    check(code) {
+      const issues: ValidationIssue[] = [];
+      const blanked = blankCommentsAndStrings(code);
+      const loops = [
+        ...blanked.matchAll(
+          /(?:\bfor\s*\([^{}]*\)|\.forEach(?:Indexed)?|\brepeat\s*\([^{}]*\))\s*\{/g
+        ),
+      ].map((loop) => {
+        const open = loop.index + loop[0].length - 1;
+        return { open, close: closingBracket(blanked, open) };
+      });
+      for (const found of blanked.matchAll(/\bval\s+(\w+)\s*(?:=|by)\s*rememberModelInstance\(/g)) {
+        const name = found[1];
+        for (const { open, close } of loops) {
+          if (open < found.index || close < 0) continue;
+          const body = blanked.slice(open, close);
+          const use = body.search(
+            new RegExp(`\\b${name}\\s*\\?\\.let\\b|\\bmodelInstance\\s*=\\s*${name}\\b`)
+          );
+          // Behind a condition, the loop may well show it once.
+          if (
+            use < 0 ||
+            !body.includes("ModelNode(") ||
+            /\b(?:if|when)\b/.test(body.slice(0, use))
+          ) {
+            continue;
+          }
+          issues.push({
+            severity: "warning",
+            rule: "api/shared-model-instance",
+            message: `This loop gives \`${name}\`, one \`ModelInstance\`, to several \`ModelNode\`s. They move the same entities and draw a ghost. Load one per node, inside the loop: \`rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it) }\`.`,
+            line: lineOf(code, open + use),
+          });
+          break;
+        }
+      }
+      return issues;
+    },
+  },
+
   // ─── LightNode trailing lambda instead of named `apply =` ────────────────
   {
     id: "api/light-node-trailing-lambda",

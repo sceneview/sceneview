@@ -199,4 +199,31 @@ describe("version interpolation (#3054)", () => {
     );
     expect(formatGeneratedScene(arScene)).not.toContain("LATEST_SCENEVIEW_RELEASE");
   });
+
+  it("gives each model node its own instance", () => {
+    const { code } = generateScene("two chairs");
+    const instances = [...code.matchAll(/val (\w+) = rememberModelInstance/g)].map(
+      ([, name]) => name
+    );
+    expect(instances).toEqual(["chair1Instance", "chair2Instance"]);
+    for (const name of instances) expect(code.split(`${name}?.let`)).toHaveLength(2);
+  });
+
+  it("lays the ground flat: a quad in x and y would stand upright", () => {
+    expect(generateScene("a chair").code).toContain("size = Size(x = 10.0f, z = 10.0f)");
+  });
+
+  it("puts the shapes on the table, side by side", () => {
+    const { code } = generateScene("a cube and a sphere on a table");
+    expect(code).toContain("size = Size(1.2f, 0.05f, 0.7f)");
+    expect(code).toContain("position = Position(-0.3f, 1.025f, 0f)");
+    expect(code).toContain("position = Position(0.3f, 1.025f, 0f)");
+  });
+
+  it("uses the angle it animates", () => {
+    expect(generateScene("a spinning cube").code).toContain(
+      "rotation = Rotation(y = rotationAngle)"
+    );
+    expect(generateScene("a spinning chair").code).not.toContain("rotationAngle");
+  });
 });

@@ -157,6 +157,7 @@ export const HANDWRITTEN_SAMPLES: Record<SampleId, Sample> = {
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -175,7 +176,6 @@ fun AugmentedImageScreen() {
     val context = LocalContext.current
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/rabbit.glb")
     var augmentedImages by remember { mutableStateOf<Map<String, AugmentedImage>>(emptyMap()) }
 
     ARSceneView(
@@ -196,10 +196,13 @@ fun AugmentedImageScreen() {
             }
         }
     ) {
-        for ((_, image) in augmentedImages) {
-            AugmentedImageNode(augmentedImage = image) {
-                modelInstance?.let { instance ->
-                    ModelNode(modelInstance = instance, scaleToUnits = 0.1f)
+        // One ModelInstance per detected image: two nodes on the same one draw a ghost.
+        for ((name, image) in augmentedImages) {
+            key(name) {
+                AugmentedImageNode(augmentedImage = image) {
+                    rememberModelInstance(modelLoader, "models/rabbit.glb")?.let { instance ->
+                        ModelNode(modelInstance = instance, scaleToUnits = 0.1f)
+                    }
                 }
             }
         }
@@ -2079,6 +2082,7 @@ fun SpringAnimationScreen() {
     code: `import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -2103,7 +2107,6 @@ fun ARSurfaceCursorScreen() {
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val view = LocalView.current
-    val modelInstance = rememberModelInstance(modelLoader, "models/chair.glb")
     var placedAnchors by remember { mutableStateOf(listOf<Anchor>()) }
     var latestFrame by remember { mutableStateOf<Frame?>(null) }
 
@@ -2146,15 +2149,17 @@ fun ARSurfaceCursorScreen() {
             )
         }
 
-        // Placed models
+        // Placed models: one ModelInstance per node, two nodes on the same one draw a ghost.
         for (anchor in placedAnchors) {
-            AnchorNode(anchor = anchor) {
-                modelInstance?.let { instance ->
-                    ModelNode(
-                        modelInstance = instance,
-                        scaleToUnits = 0.5f,
-                        isEditable = true
-                    )
+            key(anchor) {
+                AnchorNode(anchor = anchor) {
+                    rememberModelInstance(modelLoader, "models/chair.glb")?.let { instance ->
+                        ModelNode(
+                            modelInstance = instance,
+                            scaleToUnits = 0.5f,
+                            isEditable = true
+                        )
+                    }
                 }
             }
         }
