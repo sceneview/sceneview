@@ -46,14 +46,15 @@ const kotlinFiles = (dir) =>
 /** name → functions; CONSTANT → [{ file, value }]. */
 const functions = new Map();
 const constants = new Map();
+const internal = new Set();
 const push = (map, key, value) => map.set(key, [...(map.get(key) ?? []), value]);
 
 for (const file of SOURCE_DIRS.flatMap((dir) => kotlinFiles(join(root, dir)))) {
   const source = readFileSync(file, "utf8");
   for (const item of declarations(source, file, { every: true })) {
-    if (item.args && !item.hidden?.match(/private|protected|internal/)) {
-      push(functions, item.name, item);
-    }
+    if (!item.args) continue;
+    if (item.hidden?.match(/private|protected|internal/)) internal.add(item.name);
+    else push(functions, item.name, item);
   }
   for (const [, name, value] of source.matchAll(
     /^\s*(?:public |internal |private )?(?:const )?val (k[A-Z]\w+|[A-Z][A-Z0-9_]+)(?:\s*:\s*[\w.<>?]+)?\s*=\s*(.+?)\s*(?:\/\/.*)?$/gm
@@ -98,6 +99,8 @@ const vectors = (text) =>
 function sameDefault(doc, source, depth = 0) {
   const [a, b] = [doc, source].map((text) => vectors(simplify(text)));
   if (a === b || (/^\{(?:…|\.\.\.)\}$/.test(a) && b.startsWith("{"))) return true;
+  // A default that calls an internal function cannot be quoted: the doc gives its public equivalent.
+  if (internal.has(/^\w+(?=\()/.exec(b)?.[0])) return true;
   const last = (text) => text.split(".").pop();
   if (/^[\w.]+$/.test(a) && /^[\w.]+$/.test(b) && last(a) === last(b) && !/^\d/.test(a)) return true;
   const path = /^(?:([\w.]+)\.)?(k[A-Z]\w+|[A-Z][A-Z0-9_]+)$/.exec(b);

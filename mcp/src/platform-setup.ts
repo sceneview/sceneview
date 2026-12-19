@@ -12,6 +12,7 @@ import {
   LATEST_SCENEVIEW_RELEASE,
 } from "./generated/version.js";
 import { SAMPLES } from "./samples.js";
+import { WEB_SETUP } from "./web-setup.js";
 
 export type Platform = "android" | "ios" | "web" | "flutter" | "react-native" | "desktop" | "tv";
 export type SetupType = "3d" | "ar";
@@ -341,86 +342,6 @@ struct ARContentView: View {
 
 - \`.onSessionStarted { arView in ... }\` — called once when the AR session starts`;
 
-const WEB_3D = `## SceneView Web — Browser 3D Setup
-
-SceneView Web uses **Filament.js** — the same rendering engine as Android, compiled to WebAssembly (WebGL2).
-
-### 1. Install
-
-\`\`\`bash
-npm install sceneview-web
-\`\`\`
-
-The npm package is the prebuilt browser bundle (global \`sceneview\` namespace).
-For the Kotlin API (\`io.github.sceneview.web.SceneView\`), depend on the module
-itself from a Kotlin/JS Gradle build — \`sceneview-web\` ships on npm only and has
-no Maven coordinate, so it cannot be resolved as a Gradle module dependency:
-\`\`\`kotlin
-kotlin {
-    js(IR) { browser(); binaries.executable() }
-    sourceSets {
-        jsMain.dependencies {
-            implementation(project(":sceneview-web"))
-        }
-    }
-}
-\`\`\`
-
-### 2. HTML
-
-\`\`\`html
-<canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>
-<script src="your-app.js"></script>
-\`\`\`
-
-### 3. Kotlin/JS Code
-
-\`\`\`kotlin
-import io.github.sceneview.web.SceneView
-import kotlinx.browser.document
-import org.w3c.dom.HTMLCanvasElement
-
-fun main() {
-    val canvas = document.getElementById("scene-canvas") as HTMLCanvasElement
-    canvas.width = canvas.clientWidth
-    canvas.height = canvas.clientHeight
-
-    SceneView.create(
-        canvas = canvas,
-        configure = {
-            camera {
-                eye(0.0, 1.5, 5.0)
-                target(0.0, 0.0, 0.0)
-                fov(45.0)
-            }
-            light {
-                directional()
-                intensity(100_000.0)
-            }
-            model("https://sceneview.dev/models/platforms/moto_helmet_v2.glb") // Motorcycle Helmet by sayedgamal655, CC-BY 4.0
-            autoRotate()
-        },
-        onReady = { sceneView ->
-            sceneView.startRendering()
-        }
-    )
-}
-\`\`\`
-
-### 4. Supported Features
-
-- Same Filament PBR renderer as Android (WASM)
-- glTF 2.0 / GLB model loading
-- IBL environment lighting (KTX)
-- Orbit camera with mouse/touch/pinch
-- Auto-rotation, directional/point/spot lights
-
-### 5. Limitations
-
-- No AR (requires native sensors)
-- WebGL2 required (~95% of browsers)
-- glTF/GLB format only`;
-
 const FLUTTER_3D = `## SceneView Flutter — 3D Setup
 
 SceneView Flutter uses **PlatformView** to embed native SceneView (Android: Filament, iOS: RealityKit).
@@ -749,7 +670,7 @@ dependencies {
 
 ### 2. Basic Desktop Scene
 
-\`\`\`kotlin
+\`\`\`kotlin notest Compose Desktop classes
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.Window
@@ -785,8 +706,6 @@ SceneView on Android TV uses the same Filament renderer as mobile Android, with 
 \`\`\`kotlin
 dependencies {
     implementation("io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}")
-    implementation("androidx.leanback:leanback:1.0.0")
-    implementation("androidx.tv:tv-foundation:1.0.0-alpha10")
 }
 \`\`\`
 
@@ -800,11 +719,34 @@ dependencies {
 ### 3. Basic TV Scene with D-pad Controls
 
 \`\`\`kotlin
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
 @Composable
 fun TVModelViewer() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    var rotation by remember { mutableFloatStateOf(0f) }
+    var angle by remember { mutableFloatStateOf(0f) }
 
     // D-pad rotation control
     val focusRequester = remember { FocusRequester() }
@@ -816,9 +758,10 @@ fun TVModelViewer() {
             .focusRequester(focusRequester)
             .focusable()
             .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when (event.key) {
-                    Key.DirectionLeft -> { rotation -= 15f; true }
-                    Key.DirectionRight -> { rotation += 15f; true }
+                    Key.DirectionLeft -> { angle -= 15f; true }
+                    Key.DirectionRight -> { angle += 15f; true }
                     else -> false
                 }
             }
@@ -831,7 +774,8 @@ fun TVModelViewer() {
             rememberModelInstance(modelLoader, "models/car.glb")?.let { instance ->
                 ModelNode(
                     modelInstance = instance,
-                    scaleToUnits = 2.0f
+                    scaleToUnits = 2.0f,
+                    rotation = Rotation(y = angle)
                 )
             }
         }
@@ -862,10 +806,10 @@ const SETUPS: Record<Platform, PlatformSetup> = {
     guideAr: IOS_AR,
   },
   web: {
-    name: "Web (Kotlin/JS + Filament.js)",
+    name: "Web (JavaScript + Filament.js)",
     renderer: "Filament.js (WebGL2 / WASM)",
     status: "Alpha",
-    guide3d: WEB_3D,
+    guide3d: WEB_SETUP,
     guideAr: null,
   },
   flutter: {

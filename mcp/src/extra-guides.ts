@@ -4,11 +4,8 @@
  * Material, collision, model optimization, and web rendering guides.
  */
 
-import {
-  FILAMENT_WEB_NPM_VERSION,
-  FILAMENT_WEBSITE_VERSION,
-  LATEST_SCENEVIEW_RELEASE,
-} from "./generated/version.js";
+import { FILAMENT_WEB_NPM_VERSION } from "./generated/version.js";
+import { WEB_MODEL_VIEWER_PAGE } from "./web-setup.js";
 
 // ─── Material Guide ─────────────────────────────────────────────────────────
 
@@ -215,7 +212,7 @@ SceneView(
     onGestureListener = rememberOnGestureListener(
         onLongPress = { event, _ ->
             collisionSystem.hitTest(event).forEach { hit ->
-                println("\${hit.node?.name} at \${hit.distance} m")
+                println("\${hit.node?.name} at \${hit.getDistance()} m")
             }
         }
     ),
@@ -377,134 +374,97 @@ export const WEB_RENDERING_GUIDE = `# SceneView Web Rendering Guide (Filament.js
 
 ## Architecture
 
-SceneView Web uses **Filament.js v${FILAMENT_WEBSITE_VERSION}** (the runtime vendored with \`sceneview.js\`; the Kotlin/JS build pins the npm \`filament\` package at v${FILAMENT_WEB_NPM_VERSION}) — Google's Filament engine compiled to WebAssembly. This is the **same PBR rendering engine** as SceneView Android, ensuring visual parity.
+SceneView Web is the \`sceneview-web\` npm package: JavaScript over **Filament.js v${FILAMENT_WEB_NPM_VERSION}**, the rendering engine of SceneView Android compiled to WebAssembly.
 
 \`\`\`
 Browser → WebGL2 → Filament.js (WASM) → GPU
 \`\`\`
 
-**Bundle size:** ~215KB JS + 3.3MB WASM (~3.5MB total)
+Write JavaScript or TypeScript. The Kotlin/JS classes behind the package are on no registry.
 
 ## Quick Start
 
-### Using sceneview.js (npm or local)
 \`\`\`html
-<!-- Option 1: npm CDN -->
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@${LATEST_SCENEVIEW_RELEASE}/sceneview-web.js"></script>
-
-<!-- Option 2: local hosting (recommended for production) -->
-<!-- Copy js/filament/ directory to your server for faster WASM loading -->
-<script src="js/filament/filament.js"></script>
-<script src="sceneview.js"></script>
-
-<canvas id="viewer" style="width:100%;height:400px"></canvas>
-<script>
-  // One-liner: creates viewer with KTX IBL, orbit controls, auto-rotate
-  sceneview.modelViewer("viewer", "model.glb");
-</script>
+${WEB_MODEL_VIEWER_PAGE}
 \`\`\`
 
-### Using Kotlin/JS (Gradle)
-\`\`\`kotlin
-SceneView.create(canvas) {
-    camera {
-        eye(0.0, 1.5, 5.0)
-        target(0.0, 0.0, 0.0)
-    }
-    // IBL environment loaded automatically!
-    model("models/helmet.glb")
-    autoRotate(true)
-}
+With a bundler: \`npm install sceneview-web\`, then \`import { modelViewer } from "sceneview-web"\`. The functions are the same.
+
+## The API
+
+Every factory returns a \`Promise\` of a viewer. Most viewer methods return nothing: do not chain them.
+
+\`\`\`js
+// canvasId, autoRotate, cameraControls, cameraX, cameraY, cameraZ, fov (degrees), lightIntensity (lux)
+const viewer = await sceneview.createViewerFull("viewer", false, true, 0, 1.5, 5, 45, 15000);
+
+viewer.setAutoCenterContent(false); // else the first frames center the model and reset the zoom limits
+await viewer.loadModel("https://sceneview.dev/models/platforms/Duck.glb");
+viewer.fitToModels(1.2);          // 1.2 leaves more air, 0.8 is tighter; sets zoom limits of its own
+viewer.setZoomLimits(1, 10);      // meters
+viewer.setAutoRotate(true);
+viewer.setAutoRotateSpeed(0.5);   // radians per second
+viewer.setBackgroundColor(0, 0, 0, 0); // transparent: the page shows through
 \`\`\`
+
+### Several objects: nodes
+
+\`\`\`js
+const viewer = await sceneview.createViewer("viewer");
+const duck = await viewer.addModelNode("https://sceneview.dev/models/platforms/Duck.glb");
+duck.setPosition(-1, 0, 0);
+duck.setRotation(0, 45, 0);       // degrees
+
+const ball = viewer.addSphereNode(0.4); // radius in meters
+ball.setPosition(1, 0, 0);
+viewer.fitToModels();             // nodes are not framed by themselves
+
+const canvas = document.getElementById("viewer");
+canvas.addEventListener("click", (event) => {
+  const scale = canvas.width / canvas.clientWidth;
+  const [hit] = viewer.hitTest(event.offsetX * scale, event.offsetY * scale);
+  hit?.setScaleUniform(1.2);
+});
+\`\`\`
+
+The package has no setter for a material, a color, or the intensity of a light added with \`addLightNode\`, and no control over model animations. Put colors and materials in the GLB.
 
 ## IBL Environment Lighting
 
-**Critical for PBR quality.** Without IBL, metallic surfaces appear black.
+**Critical for PBR quality.** Without an environment, metallic surfaces appear black. The viewer loads a neutral IBL from sceneview.dev by itself. To use yours, or to make no request to another host, pass KTX1 files made by Filament's \`cmgen\`:
 
-SceneView Web loads a **default neutral IBL** automatically (same as Android) using **KTX format** for real PBR reflections. You can override it:
-
-\`\`\`kotlin
-SceneView.create(canvas) {
-    environment(
-        iblUrl = "environments/studio_ibl.ktx",
-        skyboxUrl = "environments/studio_skybox.ktx" // optional
-    )
-    model("model.glb")
-}
+\`\`\`js
+const viewer = await sceneview.createViewer("viewer");
+viewer.setEnvironment("/environments/studio_ibl.ktx");
+// or, with the background:
+viewer.setEnvironmentWithSkybox("/environments/studio_ibl.ktx", "/environments/studio_skybox.ktx");
 \`\`\`
 
-To disable IBL:
-\`\`\`kotlin
-SceneView.create(canvas) {
-    noEnvironment()
-    light { directional(); intensity(120_000.0) }
-    model("model.glb")
-}
-\`\`\`
+An \`.hdr\` file does not load here.
 
-## Rendering Quality Settings
+## Quality
 
-SceneView Web enables these quality features by default:
-
-| Feature | Default | Effect |
-|---------|---------|--------|
-| **SSAO** | Enabled | Soft contact shadows between surfaces |
-| **Bloom** | Enabled (subtle) | Glow on bright/emissive surfaces |
-| **TAA** | Enabled | Temporal anti-aliasing for smooth edges |
-| **IBL** | Neutral environment | Physically-correct reflections |
-
-### Custom Quality Settings
-
-Access the Filament View directly for advanced tuning:
-
-\`\`\`kotlin
-SceneView.create(canvas) { /* ... */ }.let { sv ->
-    // Disable SSAO for low-end devices
-    sv.view.setAmbientOcclusionOptions(js("({enabled: false})"))
-
-    // Stronger bloom
-    sv.view.setBloomOptions(js("({enabled: true, strength: 0.3, levels: 6})"))
-}
-\`\`\`
-
-## Camera Exposure
-
-Camera exposure controls overall brightness. The default is tuned for IBL-lit scenes:
-
-| Scenario | Aperture | Shutter | ISO | Look |
-|----------|----------|---------|-----|------|
-| **Studio** (default) | 16.0 | 1/125 | 100 | Balanced, neutral |
-| **Bright outdoor** | 16.0 | 1/250 | 100 | Darker, contrasty |
-| **Indoor/dim** | 2.8 | 1/60 | 800 | Brighter, softer |
-| **Night** | 1.4 | 1/30 | 3200 | Very bright |
-
-\`\`\`kotlin
-camera {
-    exposure(aperture = 16.0, shutterSpeed = 1.0 / 125.0, sensitivity = 100.0)
-}
-\`\`\`
+On by default, and not configurable from JavaScript: SSAO (soft contact shadows), a subtle Bloom, TAA (temporal anti-aliasing). The camera exposure is fixed too (f/12, 1/200 s, ISO 200), as on Android. To make a scene brighter, raise \`lightIntensity\` in \`createViewerFull\`; about 10,000 to 20,000 lux fits this exposure, and 100,000 burns the model out.
 
 ## Filament.js vs model-viewer
 
-| Feature | SceneView (Filament.js) | model-viewer |
-|---------|------------------------|--------------|
-| **Engine** | Filament v${FILAMENT_WEBSITE_VERSION} WASM | Filament WASM (same engine) |
-| **Bundle size** | ~215KB JS + 3.3MB WASM | ~800 KB (subset) |
-| **Procedural geometry** | Yes (cubes, spheres, etc.) | No |
-| **Custom materials** | Yes (full Filament API) | Limited |
-| **Multi-model scenes** | Yes | No |
-| **AR (WebXR)** | Yes | Yes |
-| **Performance** | Full control | Optimized defaults |
-| **API** | Programmatic (JS/Kotlin) | Web component (\`<model-viewer>\`) |
+| Feature | SceneView Web | model-viewer |
+|---------|---------------|--------------|
+| **Engine** | Filament.js, as on Android | three.js |
+| **Several models** | Yes, as nodes | Yes |
+| **Procedural geometry** | Cubes and spheres | No |
+| **Gaussian splats** | Yes (PLY, SPZ) | No |
+| **AR** | No | Yes (WebXR, Scene Viewer, Quick Look) |
+| **API** | JavaScript | Web component (\`<model-viewer>\`) |
 
-**When to use model-viewer:** Single model viewing with minimal code.
-**When to use SceneView Web:** Complex scenes, procedural content, multi-model, custom materials, or Android visual parity.
+**When to use model-viewer:** one model on a page, or AR from a web page.
+**When to use SceneView Web:** the same rendering as your Android app, a scene of several nodes, splats.
 
 ## Performance Tips for Web
 
-1. **Lazy-load WASM** — Filament.js is ~3.5MB total (215KB JS + 3.3MB WASM), defer loading until needed
-2. **Use Draco-compressed GLB** — reduces download time significantly
-3. **Limit draw calls** — fewer materials = fewer calls = better FPS
-4. **Canvas size matters** — on mobile, render at \`devicePixelRatio * 0.75\` for 2x FPS
-5. **Dispose when hidden** — call \`sceneView.destroy()\` when the viewer is off-screen
+1. **Load it late** — the WebAssembly file is several megabytes: create the viewer when its canvas nears the screen
+2. **Compress the model** — Draco and meshopt geometry both load
+3. **Limit draw calls** — fewer materials and meshes are faster
+4. **Stop what is hidden** — call \`viewer.stopRendering()\` off-screen, \`viewer.startRendering()\` when it comes back
+5. **Release it** — call \`viewer.dispose()\` when the page drops the canvas
 `;

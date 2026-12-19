@@ -69,6 +69,7 @@ import { getSample, SAMPLE_IDS, SAMPLES } from "../samples.js";
 import { formatSearchResults, searchModels } from "../search-models.js";
 import { buildSpatialAnswerSpec, spatialAnswerUrl } from "../spatial-answer-link.js";
 import { formatValidationReport, validateCode } from "../validator.js";
+import { WEB_SETUP } from "../web-setup.js";
 import { WIDGET_3D_VIEWER_URI, WIDGET_SHOW_IN_SPACE_URI } from "../widgets.js";
 import type { DispatchContext, ToolResult, ToolTextContent } from "./types.js";
 
@@ -140,6 +141,7 @@ export async function dispatchTool(
         };
       }
       const isIos = sample.language === "swift";
+      const isWeb = sample.language === "html";
       const gradleDeps = [sample.dependency, ...(sample.extraDependencies ?? [])];
       const depBlock = isIos
         ? [
@@ -148,17 +150,25 @@ export async function dispatchTool(
             `.package(url: "${sample.spmDependency ?? sample.dependency}", exact: "4.68.0")`,
             `\`\`\``,
           ]
-        : [
-            `**Gradle dependency:**`,
-            `\`\`\`kotlin`,
-            ...gradleDeps.map((dep) => `implementation("${dep}")`),
-            `\`\`\``,
-          ];
+        : isWeb
+          ? [
+              `**npm package:** \`${sample.dependency}\`, loaded by the page below. With a bundler, see \`get_web_setup\`.`,
+            ]
+          : [
+              `**Gradle dependency:**`,
+              `\`\`\`kotlin`,
+              ...gradleDeps.map((dep) => `implementation("${dep}")`),
+              `\`\`\``,
+            ];
       if (sample.requirements?.length) {
         depBlock.push(``, `**Also needs:**`, ...sample.requirements.map((r) => `- ${r}`));
       }
-      const codeLang = isIos ? "swift" : "kotlin";
-      const codeLabel = isIos ? "**Swift (SwiftUI):**" : "**Kotlin (Jetpack Compose):**";
+      const codeLang = sample.language ?? "kotlin";
+      const codeLabel = isIos
+        ? "**Swift (SwiftUI):**"
+        : isWeb
+          ? "**HTML page:**"
+          : "**Kotlin (Jetpack Compose):**";
       const metaLines: string[] = [];
       if (sample.compiledInCi) {
         metaLines.push(`**Status:** Compiled in CI against SceneView (\`:snippets-check\`).`);
@@ -578,96 +588,7 @@ export async function dispatchTool(
 
     // ── get_web_setup ────────────────────────────────────────────────────────
     case "get_web_setup": {
-      return {
-        content: withDisclaimer([
-          {
-            type: "text",
-            text: [
-              `## SceneView Web — Browser 3D Setup`,
-              ``,
-              `SceneView Web uses **Filament.js** — the same rendering engine as Android, compiled to WebAssembly (WebGL2).`,
-              ``,
-              `### 1. Install`,
-              ``,
-              `\`\`\`bash`,
-              `npm install sceneview-web`,
-              `\`\`\``,
-              ``,
-              `The npm package is the prebuilt browser bundle (global \`sceneview\` namespace).`,
-              `For the Kotlin API (\`io.github.sceneview.web.SceneView\`), depend on the module`,
-              `itself from a Kotlin/JS Gradle build — \`sceneview-web\` ships on npm only and has`,
-              `no Maven coordinate, so it cannot be resolved as a Gradle module dependency:`,
-              `\`\`\`kotlin`,
-              `// build.gradle.kts`,
-              `kotlin {`,
-              `    js(IR) { browser(); binaries.executable() }`,
-              `    sourceSets {`,
-              `        jsMain.dependencies {`,
-              `            implementation(project(":sceneview-web"))`,
-              `        }`,
-              `    }`,
-              `}`,
-              `\`\`\``,
-              ``,
-              `### 2. HTML`,
-              ``,
-              `\`\`\`html`,
-              `<canvas id="scene-canvas" style="width:100%;height:100vh"></canvas>`,
-              `<script src="your-app.js"></script>`,
-              `\`\`\``,
-              ``,
-              `### 3. Kotlin/JS Code`,
-              ``,
-              `\`\`\`kotlin`,
-              `import io.github.sceneview.web.SceneView`,
-              `import kotlinx.browser.document`,
-              `import org.w3c.dom.HTMLCanvasElement`,
-              ``,
-              `fun main() {`,
-              `    val canvas = document.getElementById("scene-canvas") as HTMLCanvasElement`,
-              `    canvas.width = canvas.clientWidth`,
-              `    canvas.height = canvas.clientHeight`,
-              ``,
-              `    SceneView.create(`,
-              `        canvas = canvas,`,
-              `        configure = {`,
-              `            camera {`,
-              `                eye(0.0, 1.5, 5.0)`,
-              `                target(0.0, 0.0, 0.0)`,
-              `                fov(45.0)`,
-              `            }`,
-              `            light {`,
-              `                directional()`,
-              `                intensity(100_000.0)`,
-              `            }`,
-              `            model("https://sceneview.dev/models/platforms/moto_helmet_v2.glb") // Motorcycle Helmet by sayedgamal655, CC-BY 4.0`,
-              `            autoRotate()`,
-              `        },`,
-              `        onReady = { sceneView ->`,
-              `            sceneView.startRendering()`,
-              `        }`,
-              `    )`,
-              `}`,
-              `\`\`\``,
-              ``,
-              `### 4. Features`,
-              ``,
-              `- Same Filament PBR renderer as Android (WASM)`,
-              `- glTF 2.0 / GLB model loading`,
-              `- IBL environment lighting (KTX)`,
-              `- Orbit camera with mouse/touch/pinch controls`,
-              `- Auto-rotation`,
-              `- Directional, point, and spot lights`,
-              ``,
-              `### 5. Limitations`,
-              ``,
-              `- No AR (requires native sensors)`,
-              `- WebGL2 required (~95% of browsers)`,
-              `- glTF/GLB format only (same as Android)`,
-            ].join("\n"),
-          },
-        ]),
-      };
+      return { content: withDisclaimer([{ type: "text", text: WEB_SETUP }]) };
     }
 
     // ── render_3d_preview ──────────────────────────────────────────────────

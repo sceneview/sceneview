@@ -227,10 +227,10 @@ describe("Extra guide tools — integration via MCP handler", () => {
       expect(text).toContain("WebGL2");
     });
 
-    it("includes sceneview.js quick start", async () => {
+    it("includes the sceneview-web quick start", async () => {
       const result = await callTool("get_web_rendering_guide");
       const text = (result.content as Array<{ type: string; text: string }>)[0].text;
-      expect(text).toContain("sceneview.js");
+      expect(text).toContain("sceneview-web.js");
       expect(text).toContain("modelViewer");
     });
 

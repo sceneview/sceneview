@@ -194,19 +194,20 @@ Task.detached {
 - **In a coroutine:** \`modelLoader.loadModelInstance(path)\` is a suspend function, returns \`null\` on failure, and makes its JNI calls on the main thread.
 - **Manual threading:** Wrap in \`withContext(Dispatchers.Main) { }\`.
 
-### Anti-Patterns
+### Your Own Bytes
 \`\`\`kotlin
-// WRONG — Filament JNI call on IO thread → crash
-viewModelScope.launch(Dispatchers.IO) {
-    val model = modelLoader.createModelInstance(buffer) // SIGABRT!
-}
+import android.content.Context
+import com.google.android.filament.gltfio.FilamentInstance
+import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.utils.readBuffer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
-// CORRECT — load data on IO, create model on Main
-viewModelScope.launch(Dispatchers.IO) {
-    val buffer = loadFromNetwork(url)
-    withContext(Dispatchers.Main) {
-        val model = modelLoader.createModelInstance(buffer) // Safe
-    }
+suspend fun loadOwnBytes(context: Context, modelLoader: ModelLoader, path: String): FilamentInstance {
+    // Reading the file can run on IO.
+    val buffer = withContext(Dispatchers.IO) { context.assets.readBuffer(path) }
+    // Every create* call reaches Filament: on another thread than Main, the app crashes (SIGABRT).
+    return withContext(Dispatchers.Main) { modelLoader.createModelInstance(buffer) }
 }
 \`\`\`
 
@@ -556,10 +557,18 @@ Use \`ARSceneView\` directly for a custom cursor or image tracking. Its marks re
 shadows. Add one \`ShadowReceiverPlane\` per tracked plane for light-driven shadows.
 
 \`\`\`kotlin
+import android.graphics.BitmapFactory
+import com.google.ar.core.AugmentedImageDatabase
+import com.google.ar.core.Config
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.scene.SceneUnderstanding
+
+val context = LocalContext.current
+
 ARSceneView(
     engine = engine,
     modelLoader = modelLoader,
-    sceneUnderstanding = io.github.sceneview.ar.scene.SceneUnderstanding(occlusion = true),
+    sceneUnderstanding = SceneUnderstanding(occlusion = true),
     sessionConfiguration = { session, config ->
 
         // ── Depth ─────────────────────────────────────────────
@@ -592,7 +601,8 @@ ARSceneView(
         // ── Augmented Images ──────────────────────────────────
         // Register reference images for detection
         val imageDb = AugmentedImageDatabase(session)
-        imageDb.addImage("my-image", bitmap, 0.15f) // 15cm physical width
+        val poster = context.assets.open("images/poster.jpg").use(BitmapFactory::decodeStream)
+        imageDb.addImage("poster", poster, 0.15f) // 15cm physical width
         config.augmentedImageDatabase = imageDb
 
         // ── Focus Mode ────────────────────────────────────────
@@ -607,6 +617,9 @@ ARSceneView(
 
 ### Surface Cursor (HitResultNode)
 \`\`\`kotlin
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+
 var viewSize by remember { mutableStateOf(IntSize.Zero) }
 
 ARSceneView(
@@ -631,12 +644,19 @@ ARSceneView(
 
 ### Augmented Image Detection
 \`\`\`kotlin
+import android.graphics.BitmapFactory
+import com.google.ar.core.AugmentedImage
+import io.github.sceneview.ar.arcore.addAugmentedImage
+import io.github.sceneview.ar.arcore.getUpdatedAugmentedImages
+
+val context = LocalContext.current
 var images by remember { mutableStateOf<Map<String, AugmentedImage>>(emptyMap()) }
 
 ARSceneView(
     engine = engine,
     sessionConfiguration = { session, config ->
-        config.addAugmentedImage(session, "poster", posterBitmap)
+        val poster = context.assets.open("images/poster.jpg").use(BitmapFactory::decodeStream)
+        config.addAugmentedImage(session, "poster", poster)
     },
     onSessionUpdated = { _, frame ->
         frame.getUpdatedAugmentedImages().forEach { img ->
@@ -646,7 +666,7 @@ ARSceneView(
 ) {
     for ((_, image) in images) {
         AugmentedImageNode(augmentedImage = image) {
-            ModelNode(modelInstance = instance, scaleToUnits = 0.1f)
+            modelInstance?.let { ModelNode(modelInstance = it, scaleToUnits = 0.1f) }
         }
     }
 }

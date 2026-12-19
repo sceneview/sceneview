@@ -265,6 +265,7 @@ function parseKotlinBlocks(text) {
   const lines = text.split("\n");
   const blocks = [];
   let inBlock = false;
+  let indent = 0;
   let info = "";
   let start = 0;
   let buf = [];
@@ -291,19 +292,20 @@ function parseKotlinBlocks(text) {
       platform = /^###\s+Web\b/.test(line) ? "web" : sectionPlatform;
     }
     if (!inBlock) {
-      const m = line.match(/^```kotlin\b(.*)$/);
+      const m = line.match(/^([ \t]*)```kotlin\b(.*)$/);
       if (m) {
         inBlock = true;
+        indent = m[1].length; // A fence inside a list item.
         // MkDocs SuperFences rejects free text after the language name.
-        info = m[1].trim() || lines[i - 1]?.match(/^<!-- (notest\b.*?) -->$/)?.[1] || "";
+        info = m[2].trim() || lines[i - 1]?.match(/^<!-- (notest\b.*?) -->$/)?.[1] || "";
         start = i + 2; // 1-indexed line of the first code line
         buf = [];
       }
-    } else if (line.startsWith("```")) {
+    } else if (line.trimStart().startsWith("```")) {
       inBlock = false;
       blocks.push({ info, line: start, code: buf.join("\n"), platform, section });
     } else {
-      buf.push(line);
+      buf.push(line.slice(Math.min(indent, line.length - line.trimStart().length)));
     }
   }
   return blocks;
@@ -487,7 +489,7 @@ function contextPrelude(bodyText) {
   return picked.map(([, decl]) => decl);
 }
 
-function emit(block, { slug, sharedPackage, sampleRecipe = false }, index) {
+function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = false }, index) {
   const suffix = String(index).padStart(3, "0");
   const pkg = sharedPackage ? `docsnippets.${slug}` : `docsnippets.${slug}.b${suffix}`;
   // Distinct filenames also keep Kotlin's generated JVM file classes unique.
@@ -498,7 +500,7 @@ function emit(block, { slug, sharedPackage, sampleRecipe = false }, index) {
   // fragment's first lines, before any code).
   const hoisted = [];
   const body = [];
-  let completeFile = sampleRecipe;
+  let completeFile = sampleRecipe || ownImports;
   let inHeader = true;
   for (const l of codeLines) {
     if (inHeader && /^package\s+/.test(l.trim())) {
@@ -595,7 +597,13 @@ function main() {
     ? readdirSync(answersDir)
         .filter((name) => name.endsWith(".md"))
         .sort()
-        .map((name) => ({ slug: `mcp_${name.slice(0, -3)}`, path: name, dir: answersDir }))
+        .map((name) => ({
+          slug: `mcp_${name.slice(0, -3)}`,
+          path: name,
+          dir: answersDir,
+          // A sample is pasted as a file: it has to bring its imports.
+          ownImports: name.startsWith("get_sample_"),
+        }))
     : [];
   if (answersDir && answers.length === 0) throw new Error(`${answersDir}: no MCP answer to compile`);
 

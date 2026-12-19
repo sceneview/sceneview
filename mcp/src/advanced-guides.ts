@@ -61,6 +61,12 @@ modelInstance?.let { instance ->
 Position, rotation and scale are composable parameters: give them an animated state.
 
 \`\`\`kotlin
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+
 @Composable
 fun SpinningModelScreen() {
     val engine = rememberEngine()
@@ -91,6 +97,10 @@ fun SpinningModelScreen() {
 \`scaleToUnits\` is read once, when the node is created: animate the \`scale\` of a parent \`Node\` instead.
 
 \`\`\`kotlin
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+
 var isExpanded by remember { mutableStateOf(false) }
 val scale by animateFloatAsState(
     targetValue = if (isExpanded) 2.0f else 1.0f,
@@ -106,15 +116,15 @@ Node(scale = Scale(scale)) {
 }
 \`\`\`
 
-\`Spring\` here is \`androidx.compose.animation.core.Spring\`.
-
 ## 3. Follow a Moving Target
 
 \`Node.transform(…, smooth = true)\` eases the node to a new pose. Keep a reference to the node, and do not also pass \`position\`: the composable writes it directly.
 
 \`\`\`kotlin
+import io.github.sceneview.node.Node
+
 // A plain holder, not Compose state: \`apply\` runs during composition.
-val nodeRef = remember { arrayOfNulls<io.github.sceneview.node.Node>(1) }
+val nodeRef = remember { arrayOfNulls<Node>(1) }
 var target by remember { mutableStateOf(Position(y = 1f)) }
 
 ModelNode(modelInstance = instance, scaleToUnits = 0.3f, apply = { nodeRef[0] = this })
@@ -333,6 +343,9 @@ fun DragToRotateScreen() {
 \`HitResultNode\` follows the surface under one screen point. \`xPx\` and \`yPx\` are required, in pixels: pass the center of the view.
 
 \`\`\`kotlin
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+
 @Composable
 fun SurfaceCursorAR() {
     val engine = rememberEngine()
@@ -388,6 +401,8 @@ export const PERFORMANCE_TIPS = `# SceneView Performance Optimization Guide
 There is no automatic LOD: the glTF loader ignores LOD extensions. Export two files and switch on the camera distance.
 
 \`\`\`kotlin
+import dev.romainguy.kotlin.math.length
+
 val high = rememberModelInstance(modelLoader, "models/building_high.glb")
 val low = rememberModelInstance(modelLoader, "models/building_low.glb")
 val cameraNode = rememberCameraNode(engine)
@@ -403,8 +418,6 @@ SceneView(
     low?.let { ModelNode(modelInstance = it, scaleToUnits = 5f, isVisible = isFar) }
 }
 \`\`\`
-
-\`length\` is \`dev.romainguy.kotlin.math.length\`.
 
 ### Texture Compression
 
@@ -454,10 +467,10 @@ Default \`rememberEngine()\` calls share one engine per process: each screen can
 ### Limit Concurrent Model Loads
 
 \`\`\`kotlin
-val visibleItems = items.take(4) // only load visible models
-visibleItems.forEach { item ->
-    val model = rememberModelInstance(modelLoader, item.path)
-    model?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f) }
+val paths = listOf("models/chair.glb", "models/table.glb", "models/lamp.glb", "models/sofa.glb", "models/rug.glb")
+// Load what is on screen, not the whole catalog.
+paths.take(4).forEach { path ->
+    rememberModelInstance(modelLoader, path)?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f) }
 }
 \`\`\`
 

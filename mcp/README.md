@@ -291,7 +291,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | `get_api_surface` | Read `sceneview://api-surface` or filter the published Kotlin signatures by exact `name` or `package` |
 | `get_setup` | Gradle + manifest setup for Android 3D or AR |
 | `get_ios_setup` | SPM dependency, Info.plist, SwiftUI for iOS / macOS / visionOS (`SceneViewSwift` 4.68.0, end of life) |
-| `get_web_setup` | Kotlin/JS + Filament.js (WASM) for browser-based 3D |
+| `get_web_setup` | The `sceneview-web` npm package (JavaScript, Filament.js WASM) for browser-based 3D |
 | `get_ar_setup` | Permissions, session options, plane detection, image tracking |
 | `get_platform_setup` | Unified setup guide for any platform (Android, iOS, Web, Flutter, RN, Desktop, TV) |
 

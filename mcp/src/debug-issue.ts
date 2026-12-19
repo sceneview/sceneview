@@ -75,6 +75,8 @@ const DEBUG_GUIDES: Record<DebugCategory, { title: string; guide: string }> = {
 If this shows the model, the issue is in your code.
 
 \`\`\`kotlin
+import android.util.Log
+
 @Composable
 fun DebugModelViewer() {
     val engine = rememberEngine()
@@ -222,6 +224,8 @@ Use \`onSessionFailure = { failure -> … }\` on \`ARSceneView\` (a typed \`ARSe
 
 1. **Log the FPS.** \`onFrame\` receives a timestamp, not a duration: compare two of them. \`SceneView\` draws on demand, so a still scene reports no frame at all, which is normal.
    \`\`\`kotlin
+   import android.util.Log
+
    val lastFrame = remember { longArrayOf(0L) }
    SceneView(
        engine = engine,
@@ -322,6 +326,8 @@ SceneView brings Filament. Remove your own \`com.google.android.filament\` depen
 ### Diagnostic Code
 
 \`\`\`kotlin
+import android.util.Log
+
 SceneView(
     modifier = Modifier.fillMaxSize(),
     engine = engine,
@@ -517,6 +523,8 @@ SceneView(
 
 1. **Model has no animations** — check in a 3D viewer (Blender, gltf-viewer), or log them:
    \`\`\`kotlin
+   import android.util.Log
+
    modelInstance?.animator?.let { animator ->
        for (i in 0 until animator.animationCount) {
            Log.d("SV", "Animation $i: \${animator.getAnimationName(i)}")
@@ -552,16 +560,17 @@ ModelNode(
 
 For smooth node transforms (not skeletal animation):
 \`\`\`kotlin
+import io.github.sceneview.node.Node
+
 // Keep a reference to the node and ask it to interpolate. Don't also pass \`position\`:
 // the composable assigns it directly.
 // A plain holder, not Compose state: \`apply\` runs during composition.
-val shipNode = remember { arrayOfNulls<io.github.sceneview.node.Node>(1) }
-ModelNode(
-    modelInstance = instance,
-    apply = { shipNode[0] = this }
-)
-LaunchedEffect(instance, targetPosition) {
-    shipNode[0]?.transform(position = targetPosition, smooth = true, smoothSpeed = 5.0f)
+val shipNode = remember { arrayOfNulls<Node>(1) }
+var target by remember { mutableStateOf(Position()) } // set it to move the ship
+
+ModelNode(modelInstance = instance, apply = { shipNode[0] = this })
+LaunchedEffect(instance, target) {
+    shipNode[0]?.transform(position = target, smooth = true, smoothSpeed = 5.0f)
 }
 \`\`\``,
   },

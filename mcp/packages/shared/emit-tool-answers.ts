@@ -56,7 +56,8 @@ export interface ToolAnswer {
   markdown: string;
 }
 
-export async function collectToolAnswers(): Promise<ToolAnswer[]> {
+/** Answers that carry a block in one of `languages`. */
+export async function collectToolAnswers(languages = ["kotlin"]): Promise<ToolAnswer[]> {
   const answers: ToolAnswer[] = [];
   for (const tool of TOOL_DEFINITIONS) {
     if (SKIPPED.has(tool.name) || tool.annotations?.openWorldHint !== false) continue;
@@ -67,7 +68,7 @@ export async function collectToolAnswers(): Promise<ToolAnswer[]> {
       const result = await dispatchTool(tool.name, args);
       if (result.isError) continue;
       const markdown = result.content.map((part) => ("text" in part ? part.text : "")).join("\n");
-      if (!markdown.includes("```kotlin") || seen.has(markdown)) continue;
+      if (!languages.some((name) => markdown.includes(`\`\`\`${name}`)) || seen.has(markdown)) continue;
       seen.add(markdown);
       const label = Object.values(args).map((value) => String(value)).join("_");
       const suffix = FREE_FORM[tool.name] ? String(seen.size) : label;

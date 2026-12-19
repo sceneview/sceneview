@@ -264,7 +264,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_web_setup",
     description:
-      "Returns the complete Web setup guide for SceneView Web — npm install, Kotlin/JS Gradle config, HTML canvas setup, and basic Filament.js integration code. SceneView Web uses the same Filament rendering engine as Android, compiled to WebAssembly. Use this when a user wants to set up SceneView for browsers.",
+      "Returns the complete Web setup guide for SceneView Web — a complete HTML page, the npm install with a bundler, what the `sceneview-web` package does and its limits (no AR). It is a JavaScript package over Filament.js, the rendering engine of SceneView Android compiled to WebAssembly. Use this when a user wants to set up SceneView for browsers.",
     inputSchema: {
       type: "object",
       properties: {},
@@ -708,7 +708,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
   {
     name: "get_web_rendering_guide",
     description:
-      "Returns a comprehensive guide for SceneView Web (Filament.js WASM) — architecture, quick start (sceneview.js npm or Kotlin/JS), IBL environment lighting (critical for PBR quality), rendering quality settings (SSAO, bloom, TAA), camera exposure tuning, Filament.js vs model-viewer comparison, and web performance tips. Use this when a user asks about web 3D rendering, Filament.js, browser viewing, WebGL, or wants to display 3D models in a web page.",
+      "Returns a comprehensive guide for SceneView Web (Filament.js WASM) — quick start (the `sceneview-web` npm package, in JavaScript), the viewer and its nodes, picking, IBL environment lighting (critical for PBR quality), what is fixed (SSAO, bloom, TAA, exposure), a comparison with model-viewer, and web performance tips. Use this when a user asks about web 3D rendering, Filament.js, browser viewing, WebGL, or wants to display 3D models in a web page.",
     inputSchema: {
       type: "object",
       properties: {},
