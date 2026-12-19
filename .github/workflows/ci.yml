@@ -432,6 +432,7 @@ jobs:
               - 'tools/prune_dokka.py'
               - 'tools/test_prune_dokka.py'
               - 'tools/prepare-site.py'
+              - 'tools/test-prepare-site.py'
               - 'DEPRECATION.md'
               - 'CHANGELOG.md'
               # Published as /docs/contributing/ and /llms.txt, and checked by
@@ -785,6 +786,7 @@ jobs:
           node tools/check-docs-coherence.mjs
           node --test tools/test-website-coherence.cjs tools/test-scene-gate.cjs tools/test-docs-coherence.cjs tools/test-home-journey.cjs tools/test-site-consistency.cjs
           python3 tools/test-docs-changelog.py
+          python3 tools/test-prepare-site.py
 
       - name: Test Dokka archive retention
         run: python3 -m unittest discover -s tools -p 'test_prune_dokka.py' -v
