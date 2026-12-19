@@ -104,9 +104,13 @@ class ModelLoadStateComposeTest {
             }
             compose.waitUntil(30_000) { states.lastOrNull() is ModelLoadState.Ready }
             val firstInstance = (states.last() as ModelLoadState.Ready).instance
-            val switchedAt = states.size
 
-            compose.runOnIdle { location = second }
+            // Counted on the UI thread with the switch itself: a recomposition that repeats the first
+            // Ready can still land after waitUntil returns, and it is not a state of the second file.
+            val switchedAt = compose.runOnIdle {
+                location = second
+                states.size
+            }
             compose.waitUntil(30_000) {
                 (states.lastOrNull() as? ModelLoadState.Ready)?.instance?.let { it !== firstInstance } == true
             }
