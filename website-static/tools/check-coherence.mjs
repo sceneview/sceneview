@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Public HTML and every local stylesheet it loads, including recursive @imports.
 // Short refresh redirects and generated docs/api trees are the only exclusions.
-import {readFileSync, readdirSync} from 'node:fs';
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {dirname, resolve, relative, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -126,6 +126,13 @@ function checkPage(file) {
     // The adoption cards' app checks are written from assets/data/apps.json (tools/test-website.cjs keeps them
     // equal): they name the checked third-party app build, not a SceneView version.
     .replace(/<small class="app-check">[^<]*<\/small>/g, blank)
+    // Fixed non-SceneView build/predecessor thresholds (never a SceneView version):
+    // - AGP 8.5.1 (16 KB ZIP/AAB alignment floor; 8.5.0 is non-compliant)
+    // - AGP 8.9.1 (arsceneview 4.x minimum AGP floor)
+    // - Sceneform 1.24.1 (free 16 KB release restoring Google Sceneform 1.15–1.17.1 APIs)
+    .replace(/\b(?:AGP|Android Gradle Plugin)\b[^.\n]{0,25}\b(?:8\.5\.1|8\.9\.1)\+?/g, blank)
+    .replace(/\b(?:Sceneform(?:\s+Maintained)?|com\.gorisse\.thomas\.sceneform(?::sceneform)?|use|to)\b[^.\n]{0,25}\b1\.24\.1\b/gi, blank)
+    .replace(/\b1\.15[–-]1\.17\.1\b/g, blank)
     .replace(/<[^>]*>/g, blank);
   // No other manual versions are exempt: installation snippets use build placeholders too.
   for (const m of visible.matchAll(/\b\d+\.\d+\.\d+\b/g)) report(file, source, m.index, 'handwritten version in visible copy');
@@ -166,6 +173,22 @@ function walk(dir) {
   }
 }
 walk(root);
+// A custom property nobody defines voids its whole declaration: the box just loses its padding, and nothing says so.
+const defined = new Set(), used = [];
+function collectTokens(dir) {
+  for (const entry of readdirSync(dir, {withFileTypes: true})) {
+    if (['docs', 'api', 'node_modules', '.git', 'tools'].includes(entry.name) && entry.isDirectory()) continue;
+    const file = resolve(dir, entry.name);
+    if (entry.isDirectory()) { collectTokens(file); continue; }
+    if (!/\.(?:css|html|js)$/.test(entry.name)) continue;
+    const source = readFileSync(file, 'utf8');
+    for (const m of source.matchAll(/(--[a-z][\w-]*)\s*:|setProperty\(\s*['"`](--[\w-]+)/gi)) defined.add(m[1] ?? m[2]);
+    for (const m of source.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)) used.push([m[1], file, source, m.index]);
+  }
+}
+if (existsSync(resolve(root, 'assets/design-tokens.css'))) collectTokens(root);
+for (const [name, file, source, offset] of used)
+  if (!defined.has(name)) report(file, source, offset, `${name} is not defined, so this declaration does nothing`);
 for (const name of ['sitemap.xml', 'robots.txt', 'llms.txt']) {
   try { checkDomain(resolve(root, name), readFileSync(resolve(root, name), 'utf8')); }
   catch (error) { if (name !== 'llms.txt' || error.code !== 'ENOENT') throw error; }

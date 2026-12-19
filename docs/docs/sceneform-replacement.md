@@ -16,16 +16,19 @@ SceneView is open source (Apache 2.0) and [ships in apps on Google Play](/produc
 Volkswagen, Audi, Porsche and CUPRA apps, Philips Hue, Medal and IKEA.
 [Sceneform Maintained](https://github.com/sceneview/sceneform-android) is SceneView's predecessor.
 
-!!! warning "Google Play 16 KB deadline — February 1, 2027"
+!!! warning "Google Play 16 KB deadline — February 1, 2027 (both Sceneform upgrades are free)"
     From **February 1, 2027**, Google Play blocks updates of apps targeting Android 15+ that do not
     support 16 KB memory pages ([Android guide](https://developer.android.com/guide/practices/page-sizes)).
-    Google's archived Sceneform releases and Sceneform 1.23 use 4 KB native libraries. Updating to
-    maintained **Sceneform 1.24** (16 KB compliant) or migrating to SceneView 4.x on your own is free.
+    **Still on Sceneform? Both upgrades are free.** On `com.gorisse.thomas.sceneform`, change the version to **1.24.1**.
+    On Google's `com.google.ar.sceneform` (1.15–1.17.1), use **1.24.1** and follow the [upgrade list](https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171):
+    the packages keep their names, `.sfb` models must be converted to `.glb` (`tools/sfb2glb.py`), and `minSdk` 24 is required.
+    In both cases, use Android Gradle Plugin 8.5.1 or newer, and check your other native libraries locally with the free [Android 16 KB readiness checker](/16kb/) (zero upload).
+    Move to **SceneView 4.x** below when you want Jetpack Compose, modern Filament PBR, and active AR features.
 
 !!! tip "Fixed-price migration by the maintainers"
     Moving an existing production app off Sceneform? Buy a fixed-price
     [$500 Migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798)
-    (written plan within 10 business days) then a [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802) (after the diagnostic)
+    (written plan within 10 business days — [read a sample report](/migration-diagnostic-sample.html)) then a [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802) (after the diagnostic)
     via Open Source Collective, or see [For teams](/teams.html).
 
 ## Dependency
