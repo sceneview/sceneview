@@ -28,7 +28,7 @@ Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
 `Scene`, `ARScene`, `rememberNodes` and `childNodes`.
 [Upgrade from 2.x or 3.x](https://sceneview.dev/docs/upgrading-from-2-3/).
 SceneView 2.2.1 and older ship native libraries without the
-[16 KB page alignment](https://developer.android.com/guide/practices/page-sizes) required by Google Play.
+[16 KB page alignment](https://developer.android.com/guide/practices/page-sizes) required by Google Play from February 1, 2027 ([free browser 16 KB checker](https://sceneview.dev/16kb/)).
 
 <p align="center"><a href="https://central.sonatype.com/artifact/io.github.sceneview/sceneview"><img src="https://img.shields.io/maven-central/v/io.github.sceneview/sceneview?label=Android%203D&logo=android&color=34a853" alt="Android 3D"></a> <a href="https://central.sonatype.com/artifact/io.github.sceneview/arsceneview"><img src="https://img.shields.io/maven-central/v/io.github.sceneview/arsceneview?label=Android%20AR&logo=android&color=34a853" alt="Android AR"></a> <a href="https://www.npmjs.com/package/sceneview-web"><img src="https://img.shields.io/npm/v/sceneview-web?label=sceneview-web&logo=javascript&color=f7df1e" alt="sceneview-web"></a> <a href="https://www.npmjs.com/package/sceneview-mcp"><img src="https://img.shields.io/npm/v/sceneview-mcp?label=MCP&logo=npm&color=d97706" alt="MCP Server"></a> <a href="https://github.com/sceneview/sceneview/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/sceneview/sceneview/ci.yml?branch=main&label=CI&logo=github" alt="CI"></a> <a href="https://github.com/sceneview/sceneview/blob/main/LICENSE"><img src="https://img.shields.io/github/license/sceneview/sceneview?color=blue" alt="License"></a> <a href="https://github.com/sceneview/sceneview"><img src="https://img.shields.io/github/stars/sceneview/sceneview?style=flat&color=yellow&logo=github" alt="GitHub Stars"></a></p>
 
@@ -289,7 +289,7 @@ Maintained by [Thomas Gorisse](https://github.com/ThomasGorisse).
 
 ## Paid support for production apps
 
-The SDK and help on issues stay free. Teams shipping SceneView in production can also buy the maintainers' time, contracted and invoiced by Open Source Collective: a fixed-price [$500 migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798) for apps on 2.x or Sceneform (payable online), a follow-up [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802), an Incident ($600) or a 90-day 2.3 LTS ($1,800). Prices and scope: [sceneview.dev/teams.html](https://sceneview.dev/teams.html).
+The SDK and help on issues stay free. Preparing for Google Play's February 1, 2027 16 KB deadline? Check your APK/AAB or `build.gradle` locally with the free [16 KB readiness checker](https://sceneview.dev/16kb/). Teams shipping SceneView or Sceneform in production can also buy fixed-scope work from the maintainers, contracted and invoiced by Open Source Collective: a [$500 migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798) ([sample report](https://sceneview.dev/migration-diagnostic-sample.html)), a follow-up [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802), an Incident ($600) or a 90-day 2.3 LTS ($1,800). Prices and scope: [sceneview.dev/teams.html](https://sceneview.dev/teams.html).
 
 ## Sponsors
 
