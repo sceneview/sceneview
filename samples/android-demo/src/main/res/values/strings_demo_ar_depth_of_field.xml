@@ -15,7 +15,6 @@
     <string name="portrait_status_subject">Focused on the desktop fan, %1$s away. The room behind it blurs</string>
     <string name="portrait_status_point">Focused at %1$s. Tap the desktop fan to focus on it again</string>
     <string name="portrait_status_unsupported">This phone has no ARCore Depth, so the room cannot blur</string>
-    <string name="portrait_distance_metres">%1$.2f m</string>
     <!-- Settings sheet. -->
     <string name="portrait_how_title">How it works</string>
     <string name="portrait_how_body">Tap your desk to place the fan. Like a phone camera\'s portrait mode: the desktop fan stays sharp and the room blurs with its distance, read from ARCore Depth. Walk around it and the focus follows the desktop fan. Tap the room to focus there instead, tap the desktop fan to come back. Switch to Original to compare.</string>

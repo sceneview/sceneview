@@ -81,6 +81,17 @@ class DepthOcclusionFilterTest {
     }
 
     @Test
+    fun `a jump first seen on a reprojection also needs a second measurement`() {
+        val filter = DepthOcclusionFilter()
+        filter.feed(1, 400)
+        filter.update(2, image(5000), 1, 1, 2, measurementTimestampNs = 1)
+        filter.update(3, image(5000), 1, 1, 2, measurementTimestampNs = 1)
+        assertEquals(400, filter.out())
+        filter.update(4, image(4900), 1, 1, 2, measurementTimestampNs = 2)
+        assertEquals(4900, filter.out())
+    }
+
+    @Test
     fun `a hole keeps the last depth for holdFrames images, then is released`() {
         val filter = DepthOcclusionFilter(holdFrames = 2)
         filter.feed(1, 1200)

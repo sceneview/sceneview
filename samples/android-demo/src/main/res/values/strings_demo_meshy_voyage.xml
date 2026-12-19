@@ -3,9 +3,12 @@
     <string name="demo_meshy_voyage_title">Meshy Voyage</string>
     <string name="demo_meshy_voyage_subtitle">From orbit to your floor, with Meshy models at real scale</string>
     <string name="demo_meshy_voyage_loading">Preparing Meshy Voyage…</string>
+    <string name="demo_meshy_voyage_downloading">Downloading model %1$d of %2$d</string>
+    <string name="demo_meshy_voyage_download_failed">Couldn’t download the models. Check your connection and try again.</string>
     <string name="demo_meshy_voyage_controls">Models generated with the Meshy API (meshy.ai).</string>
     <string name="demo_meshy_voyage_replay">Voyage</string>
     <string name="demo_meshy_voyage_place_ar">Place in AR</string>
+    <string name="demo_meshy_voyage_move_slowly">Move your phone slowly to find the floor</string>
     <string name="demo_meshy_voyage_find_floor">Find a floor · tap to land</string>
     <string name="demo_meshy_voyage_act_orbit">Forged in Orbit</string>
     <string name="demo_meshy_voyage_act_warp">Warp to Reality</string>

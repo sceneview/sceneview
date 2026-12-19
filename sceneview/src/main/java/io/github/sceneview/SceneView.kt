@@ -167,12 +167,18 @@ import io.github.sceneview.node.setEnvironmentLight
  *                              so subsequent user zoom / pan is never fought. Default `false` so
  *                              callers that position [cameraNode] explicitly keep full control;
  *                              opt in for model-viewer style scenes.
- * @param animationEnvelope   Optional world-space pose boxes for [autoFitContent]. Compute with
- *                            `Model.animationEnvelope`, then transform by the model node's world
- *                            transform after centering/scaling. No poses are sampled by default.
- * @param fitMode              Points fitted by [autoFitContent]. Defaults to [FitMode.Corners],
- *                              preserving historical framing. Opt in to [FitMode.Silhouette] for
- *                              organic subjects; it can crop box-shaped products at their corners.
+ * @param animationEnvelope   Optional world-space pose boxes for [autoFitContent]. In automatic
+ *                            mode this overrides the computed envelope without changing mode
+ *                            selection. Compute with `Model.animationEnvelope`, then transform by
+ *                            the model node's world transform after centering/scaling.
+ * @param fitMode              Points fitted by [autoFitContent]. Automatic (`null`) selects
+ *                              [FitMode.Silhouette] and the playing clip's envelope (or all clips
+ *                              sampled separately, up to eight, when none plays) when every
+ *                              rendered model is fully skinned and animated and nothing else renders.
+ *                              Retained or concurrent clip channels are sampled as a composed pose;
+ *                              a fully overriding clip replaces the earlier one. Other content or
+ *                              incomplete channel coverage uses [FitMode.Corners] while retaining
+ *                              measured bounds. Pass [FitMode.Corners] to opt out.
  * @param framingPadding        Extra air the [autoFitContent] pass leaves around the content, as a
  *                              *fraction* of the fit distance — `0.15` (the default,
  *                              [DEFAULT_FRAMING_PADDING]) adds 15% of distance, `0` frames the
@@ -381,7 +387,14 @@ fun SceneView(
      * [autoFitContent] is `true`.
      */
     framingPadding: Float = DEFAULT_FRAMING_PADDING,
-    fitMode: FitMode = FitMode.Corners,
+    /**
+     * `null` automatically uses silhouette fitting and sampled clip envelopes only when all
+     * rendered content is fully skinned and animated and its channels can be sampled;
+     * retained clip channels are composed. Otherwise it uses corners. Pass [FitMode.Corners]
+     * to opt out of automatic selection.
+     */
+    fitMode: FitMode? = null,
+    /** Overrides the computed world-space envelope without disabling automatic mode selection. */
     animationEnvelope: AnimationEnvelope? = null,
     /**
      * The part of this view that something else covers — a bottom sheet, a side panel, a toolbar —
@@ -980,7 +993,11 @@ fun SceneView(
     // into the `SideEffect` above: that block runs on every recomposition by design (it rewires
     // callbacks that are re-created each time), and asking for a frame from inside it would be the
     // removed blanket `SideEffect` under another name.
-    LaunchedEffect(cameraManipulator) { frameRateGate.requestRender() }
+    LaunchedEffect(cameraManipulator) {
+        // A manipulator suspends auto-fit. Drop its node references without re-arming the gate.
+        if (cameraManipulator != null) autoFitState.playbackTracker.clear()
+        frameRateGate.requestRender()
+    }
 
     // Common touch dispatcher — wired to both SurfaceView and TextureView via SceneRenderer.
     //
@@ -1318,7 +1335,7 @@ fun SceneView(
                             !centreGliding
                         ) {
                             if (currentAutoCenterContent.value) {
-                                autoFitState.maybeFit(
+                                autoFitState.maybeFitAutoCentered(
                                     cameraNode, contentRoot, padding = currentFramingPadding.value,
                                     fitMode = currentFitMode.value,
                                     animationEnvelope = currentAnimationEnvelope.value
@@ -1760,9 +1777,9 @@ fun rememberView(engine: Engine, creator: () -> View = { createView(engine) }) =
  * Creates and remembers a Filament [View] tuned for AR (used as the default in `ARSceneView`).
  *
  * Uses [createARView] instead of [createView] — the AR view keeps bloom and ambient occlusion off
- * so the camera background is not tinted, while still applying the Filmic tone mapper that the
- * camera-stream shader's `Inverse_Tonemap_Filmic` needs in order to round-trip back to the
- * original camera pixels.
+ * so the camera background is not tinted, while still applying the luminance-scaled Filmic tone mapper
+ * (`luminanceScaling(true)`) whose analytic inverse the camera-stream shader applies, so camera
+ * pixels round-trip back to their original colors.
  *
  * Disposal frees the view and the [com.google.android.filament.ColorGrading] that [createARView]
  * built for it, even if you replaced it with `view.colorGrading = …`, so an [Engine] that outlives
@@ -2532,7 +2549,7 @@ fun SceneView(
     autoCenterContent: Boolean = true,
     autoFitContent: Boolean = false,
     framingPadding: Float = DEFAULT_FRAMING_PADDING,
-    fitMode: FitMode = FitMode.Corners,
+    fitMode: FitMode? = null,
     animationEnvelope: AnimationEnvelope? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     clipToContentPadding: Boolean = false,
@@ -2618,7 +2635,7 @@ fun SceneView(
     autoCenterContent: Boolean = true,
     autoFitContent: Boolean = false,
     framingPadding: Float = DEFAULT_FRAMING_PADDING,
-    fitMode: FitMode = FitMode.Corners,
+    fitMode: FitMode? = null,
     animationEnvelope: AnimationEnvelope? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     clipToContentPadding: Boolean = false,
@@ -2700,7 +2717,7 @@ fun Scene(
     autoCenterContent: Boolean = true,
     autoFitContent: Boolean = false,
     framingPadding: Float = DEFAULT_FRAMING_PADDING,
-    fitMode: FitMode = FitMode.Corners,
+    fitMode: FitMode? = null,
     animationEnvelope: AnimationEnvelope? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     clipToContentPadding: Boolean = false,

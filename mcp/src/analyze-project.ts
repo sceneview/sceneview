@@ -12,7 +12,7 @@
  * produce a tailored report.
  *
  * Hard safety limits:
- *   - at most {@link MAX_FILES_SCANNED} source files read
+ *   - at most {@link MAX_FILES_SCANNED} files read, including manifests
  *   - at most {@link MAX_BYTES_SCANNED} bytes read in total
  *   - at most {@link MAX_DIR_DEPTH} directory levels traversed
  *
@@ -20,7 +20,7 @@
  * knows the scan was truncated — we never throw.
  */
 
-import { promises as fs, type Stats } from "node:fs";
+import { constants, promises as fs, type Stats } from "node:fs";
 import path from "node:path";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 
@@ -36,10 +36,10 @@ import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 export const LATEST_SCENEVIEW_VERSION = LATEST_SCENEVIEW_RELEASE;
 const LAST_RETIRED_PLATFORM_VERSION = "4.68.0";
 
-/** Hard cap on the number of source files inspected per call. */
+/** Hard cap on the number of files inspected per call. */
 export const MAX_FILES_SCANNED = 30;
 
-/** Hard cap on total bytes read across all source files per call (500 KB). */
+/** Hard cap on total bytes read across all files per call (500 KB). */
 export const MAX_BYTES_SCANNED = 500 * 1024;
 
 /** Max directory tree depth traversed from the project root. */
@@ -61,9 +61,6 @@ const SKIP_DIRS = new Set<string>([
   "out",
   "target",
 ]);
-
-/** File extensions we consider "source" for anti-pattern scanning. */
-const SOURCE_EXTENSIONS = new Set<string>([".kt", ".kts", ".swift", ".js", ".mjs", ".ts", ".tsx"]);
 
 // ─── Public types ────────────────────────────────────────────────────────────
 
@@ -87,7 +84,20 @@ export interface AnalysisSuggestion {
   message: string;
 }
 
+interface MigrationEstimate {
+  size: "none" | "small" | "medium" | "large";
+  sceneformDependencies: string[];
+  legacySceneViewDependencies: string[];
+  sceneformFiles: number;
+  importLines: number;
+  deprecatedApiFiles: number;
+  affectedSourceFiles: number;
+  sfa: number;
+  sfb: number;
+}
+
 export interface AnalysisResult {
+  migration: MigrationEstimate;
   /** Detected project type, or `"unknown"` if nothing matched. */
   projectType: ProjectType;
   /** The extracted SceneView dependency version, or `null` if none found. */
@@ -102,9 +112,9 @@ export interface AnalysisResult {
   suggestions: AnalysisSuggestion[];
   /** The absolute path that was actually scanned (after resolution / default). */
   scannedPath: string;
-  /** Number of files actually read during the anti-pattern scan. */
+  /** Number of files read during the project scan. */
   filesScanned: number;
-  /** Total bytes actually read during the anti-pattern scan. */
+  /** Total bytes read during the project scan. */
   bytesScanned: number;
   /** When `true`, the scan was truncated because a hard limit was reached. */
   truncated: boolean;
@@ -120,7 +130,9 @@ export interface AnalyzeProjectInput {
 interface AntiPatternDetector {
   id: string;
   /** Which languages this detector applies to — others are skipped for speed. */
-  languages: ReadonlySet<"kotlin" | "swift" | "js">;
+  languages: ReadonlySet<DetectedLanguage>;
+  /** Only the general import rule counts Sceneform lines, even for ArFragment. */
+  migration?: "sceneform-import" | "deprecated-api";
   /** Regex that, if matched, triggers the detector. */
   pattern: RegExp;
   /** Human-readable explanation returned in the warning. */
@@ -132,6 +144,8 @@ interface AntiPatternDetector {
    */
   fileGuard?: (fileContents: string) => boolean;
 }
+
+const SCENEFORM_IMPORT = /^\s*import\s+(?:static\s+)?com\.google\.ar\.sceneform\./;
 
 /**
  * The curated list of anti-patterns we scan for. This is a deliberately
@@ -175,6 +189,7 @@ const ANTI_PATTERNS: AntiPatternDetector[] = [
   // ─── Deprecated 2.x APIs ───────────────────────────────────────────────────
   {
     id: "migration/ar-scene-view-rename",
+    migration: "deprecated-api",
     languages: new Set(["kotlin"]),
     pattern: /\bArSceneView\s*\(/,
     message:
@@ -183,6 +198,7 @@ const ANTI_PATTERNS: AntiPatternDetector[] = [
   },
   {
     id: "migration/transformable-node-removed",
+    migration: "deprecated-api",
     languages: new Set(["kotlin"]),
     pattern: /\bTransformableNode\b/,
     message:
@@ -191,6 +207,7 @@ const ANTI_PATTERNS: AntiPatternDetector[] = [
   },
   {
     id: "migration/placement-node-removed",
+    migration: "deprecated-api",
     languages: new Set(["kotlin"]),
     pattern: /\bPlacementNode\b/,
     message:
@@ -199,6 +216,7 @@ const ANTI_PATTERNS: AntiPatternDetector[] = [
   },
   {
     id: "migration/view-renderable-removed",
+    migration: "deprecated-api",
     languages: new Set(["kotlin"]),
     pattern: /\bViewRenderable\b/,
     message:
@@ -207,6 +225,7 @@ const ANTI_PATTERNS: AntiPatternDetector[] = [
   },
   {
     id: "migration/load-model-async",
+    migration: "deprecated-api",
     languages: new Set(["kotlin"]),
     pattern: /\bmodelLoader\s*\.\s*loadModelAsync\s*\(/,
     message:
@@ -216,16 +235,17 @@ const ANTI_PATTERNS: AntiPatternDetector[] = [
   },
   {
     id: "migration/sceneform-import",
-    languages: new Set(["kotlin"]),
-    pattern: /\bimport\s+com\.google\.ar\.sceneform\b/,
+    migration: "sceneform-import",
+    languages: new Set(["kotlin", "java"]),
+    pattern: SCENEFORM_IMPORT,
     message:
       "`com.google.ar.sceneform.*` was deprecated by Google in 2021. Replace with " +
       "`io.github.sceneview.*` imports — SceneView is the official successor.",
   },
   {
     id: "migration/scene-view-renamed",
-    languages: new Set(["kotlin"]),
-    pattern: /\bimport\s+com\.google\.ar\.sceneform\.ux\.ArFragment\b/,
+    languages: new Set(["kotlin", "java"]),
+    pattern: /^\s*import\s+(?:static\s+)?com\.google\.ar\.sceneform\.ux\.ArFragment\b/,
     message:
       "`ArFragment` (Sceneform) removed. Replace with `ARSceneView { … }` composable from " +
       "`io.github.sceneview.ar`.",
@@ -234,22 +254,26 @@ const ANTI_PATTERNS: AntiPatternDetector[] = [
 
 // ─── Core scanner ────────────────────────────────────────────────────────────
 
-type DetectedLanguage = "kotlin" | "swift" | "js";
+type DetectedLanguage = "kotlin" | "java" | "swift" | "js";
 
 function languageOf(filePath: string): DetectedLanguage | null {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === ".kt" || ext === ".kts") return "kotlin";
+  if (ext === ".java") return "java";
   if (ext === ".swift") return "swift";
   if (ext === ".js" || ext === ".mjs" || ext === ".ts" || ext === ".tsx") return "js";
   return null;
 }
 
-/** Walk `dir` depth-first and collect source files, respecting skip-dirs and depth. */
-async function collectSourceFiles(
-  rootDir: string,
+const GRADLE_FILES = new Set(["build.gradle", "build.gradle.kts"]);
+const ROOT_MANIFESTS = new Set(["pubspec.yaml", "package.json", "Package.swift"]);
+
+/** Count assets by name during the bounded walk. Never read their contents. */
+async function collectProjectFiles(
   dir: string,
   depth: number,
-  out: string[]
+  out: string[],
+  migration: MigrationEstimate
 ): Promise<void> {
   if (depth > MAX_DIR_DEPTH) return;
   if (out.length >= MAX_FILES_SCANNED) return;
@@ -261,8 +285,13 @@ async function collectSourceFiles(
     return;
   }
 
-  // Deterministic order for reproducible tests.
-  entries.sort((a, b) => a.name.localeCompare(b.name));
+  // Visit manifests before source trees that could exhaust the scan budget.
+  const isManifest = (name: string) =>
+    GRADLE_FILES.has(name) || (depth === 0 && ROOT_MANIFESTS.has(name));
+  entries.sort(
+    (a, b) =>
+      Number(isManifest(b.name)) - Number(isManifest(a.name)) || a.name.localeCompare(b.name)
+  );
 
   for (const entry of entries) {
     if (out.length >= MAX_FILES_SCANNED) return;
@@ -270,12 +299,15 @@ async function collectSourceFiles(
 
     if (entry.isDirectory()) {
       if (SKIP_DIRS.has(entry.name) || entry.name.startsWith(".")) continue;
-      await collectSourceFiles(rootDir, abs, depth + 1, out);
+      await collectProjectFiles(abs, depth + 1, out, migration);
       continue;
     }
 
     if (!entry.isFile()) continue;
-    if (SOURCE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+    const ext = path.extname(entry.name).toLowerCase();
+    if (ext === ".sfa") migration.sfa++;
+    else if (ext === ".sfb") migration.sfb++;
+    else if (isManifest(entry.name) || languageOf(entry.name)) {
       out.push(abs);
     }
   }
@@ -290,33 +322,49 @@ interface ProjectDetection {
   sourceFile: string | null;
 }
 
-async function readFileSafe(filePath: string): Promise<string | null> {
+/** A large file can use the remaining budget, never exceed it. */
+async function readFileSafe(file: string, remaining: number): Promise<Buffer | null> {
   try {
-    return await fs.readFile(filePath, "utf-8");
+    const handle = await fs.open(file, constants.O_RDONLY | constants.O_NOFOLLOW);
+    try {
+      const buffer = Buffer.alloc(Math.min((await handle.stat()).size, remaining));
+      const { bytesRead } = await handle.read(buffer);
+      return buffer.subarray(0, bytesRead);
+    } finally {
+      await handle.close();
+    }
   } catch {
     return null;
   }
 }
 
-async function tryRead(
-  dir: string,
-  ...relativeCandidates: string[]
-): Promise<{ path: string; contents: string } | null> {
-  for (const rel of relativeCandidates) {
-    const abs = path.join(dir, rel);
-    const contents = await readFileSafe(abs);
-    if (contents != null) return { path: abs, contents };
-  }
-  return null;
+interface GradleDetection {
+  sceneViewFile?: string;
+  version?: string;
 }
 
-/** Extract `X.Y.Z` from a Gradle-style `io.github.sceneview:sceneview:X.Y.Z` reference. */
-function extractGradleVersion(contents: string): string | null {
-  const match = contents.match(
-    /io\.github\.sceneview:(?:sceneview|arsceneview|sceneview-core)[:"']?\s*[:"']?\s*(?:version\s*=\s*["'])?(\d+\.\d+\.\d+(?:-[\w.]+)?)/
-  );
-  if (match) return match[1];
-  return null;
+/** Inspect literal Maven coordinates without evaluating Gradle or resolving variables. */
+function scanGradle(
+  file: string,
+  contents: string,
+  gradle: GradleDetection,
+  migration: MigrationEstimate
+): void {
+  const coordinates =
+    /["'](com\.google\.ar\.sceneform(?:\.[\w.-]+)?:[\w.-]+|io\.github\.sceneview:[\w.-]+)(?::([^"'\s]+))?["']/g;
+  const code = contents.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
+  for (const [, module, version] of code.matchAll(coordinates)) {
+    const coordinate = version ? `${module}:${version}` : module;
+    if (module.startsWith("com.google.ar.sceneform")) {
+      migration.sceneformDependencies.push(coordinate);
+    } else {
+      gradle.sceneViewFile ??= file;
+      if (version && /^\d+\.\d+\.\d+/.test(version)) gradle.version ??= version;
+      if (version && /^[123]\./.test(version)) {
+        migration.legacySceneViewDependencies.push(coordinate);
+      }
+    }
+  }
 }
 
 /** Extract `X.Y.Z` from a `Package.swift` `SceneViewSwift` dependency. */
@@ -356,10 +404,14 @@ function extractNpmVersion(
   return null;
 }
 
-async function detectProject(rootDir: string): Promise<ProjectDetection> {
+function detectProject(
+  manifests: Map<string, { path: string; contents: string }>,
+  gradle: GradleDetection,
+  migration: MigrationEstimate
+): ProjectDetection {
   // Detect bridges before their native host projects so their package release
   // remains independent of the maintained Android SDK.
-  const pubspec = await tryRead(rootDir, "pubspec.yaml");
+  const pubspec = manifests.get("pubspec.yaml");
   const flutterDependency = pubspec?.contents.match(
     /^([ \t]+)flutter_sceneview:[ \t]*([^\n]*)(?:\n((?:\1[ \t]+[^\n]*(?:\n|$))*))?/m
   );
@@ -374,7 +426,7 @@ async function detectProject(rootDir: string): Promise<ProjectDetection> {
       sourceFile: pubspec.path,
     };
   }
-  const packageJson = await tryRead(rootDir, "package.json");
+  const packageJson = manifests.get("package.json");
   if (packageJson && /"@sceneview-sdk\/react-native"\s*:/.test(packageJson.contents)) {
     return {
       projectType: "react-native",
@@ -383,32 +435,22 @@ async function detectProject(rootDir: string): Promise<ProjectDetection> {
     };
   }
 
-  // Android: build.gradle or build.gradle.kts anywhere reachable from root.
-  // We first check the root for speed, then one level down for typical module layouts.
-  const androidCandidates = [
-    "build.gradle.kts",
-    "build.gradle",
-    "app/build.gradle.kts",
-    "app/build.gradle",
-    "sample/build.gradle.kts",
-    "sample/build.gradle",
-  ];
-  for (const rel of androidCandidates) {
-    const read = await tryRead(rootDir, rel);
-    if (
-      read &&
-      /io\.github\.sceneview:(sceneview|arsceneview|sceneview-core)/.test(read.contents)
-    ) {
-      return {
-        projectType: "android",
-        sceneViewVersion: extractGradleVersion(read.contents),
-        sourceFile: read.path,
-      };
-    }
+  if (
+    gradle.sceneViewFile ||
+    migration.sceneformDependencies.length ||
+    migration.sceneformFiles ||
+    migration.sfa ||
+    migration.sfb
+  ) {
+    return {
+      projectType: "android",
+      sceneViewVersion: gradle.version ?? null,
+      sourceFile: gradle.sceneViewFile ?? null,
+    };
   }
 
   // iOS: Package.swift at root mentioning SceneViewSwift.
-  const packageSwift = await tryRead(rootDir, "Package.swift");
+  const packageSwift = manifests.get("Package.swift");
   if (packageSwift && /SceneViewSwift|sceneview\/sceneview/i.test(packageSwift.contents)) {
     return {
       projectType: "ios",
@@ -466,6 +508,17 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
   const scannedPath = path.resolve(rawPath);
 
   const result: AnalysisResult = {
+    migration: {
+      size: "none",
+      sceneformDependencies: [],
+      legacySceneViewDependencies: [],
+      sceneformFiles: 0,
+      importLines: 0,
+      deprecatedApiFiles: 0,
+      affectedSourceFiles: 0,
+      sfa: 0,
+      sfb: 0,
+    },
     projectType: "unknown",
     sceneViewVersion: null,
     latestVersion: LATEST_SCENEVIEW_VERSION,
@@ -481,7 +534,7 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
   // Verify the path exists and is a directory.
   let stat: Stats;
   try {
-    stat = await fs.stat(scannedPath);
+    stat = await fs.lstat(scannedPath);
   } catch (err) {
     result.warnings.push({
       file: scannedPath,
@@ -501,8 +554,28 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
     return result;
   }
 
-  // Step 1: project type + version.
-  const detection = await detectProject(scannedPath);
+  // Share one file and byte budget across dependency detection and source checks.
+  const { migration } = result;
+  const files: string[] = [];
+  await collectProjectFiles(scannedPath, 0, files, migration);
+  const gradle: GradleDetection = {};
+  const manifests = new Map<string, { path: string; contents: string }>();
+  for (const file of files) {
+    const bytes = await readFileSafe(file, MAX_BYTES_SCANNED - result.bytesScanned);
+    if (!bytes) continue;
+    result.filesScanned++;
+    result.bytesScanned += bytes.length;
+    const contents = bytes.toString("utf8");
+    const name = path.basename(file);
+    if (GRADLE_FILES.has(name)) scanGradle(file, contents, gradle, migration);
+    if (ROOT_MANIFESTS.has(name)) manifests.set(name, { path: file, contents });
+    const lang = languageOf(file);
+    if (lang) scanFileForAntiPatterns(file, lang, contents, result);
+    if (result.bytesScanned >= MAX_BYTES_SCANNED) break;
+  }
+  result.truncated = files.length >= MAX_FILES_SCANNED || result.bytesScanned >= MAX_BYTES_SCANNED;
+  migration.size = estimateMigration(migration);
+  const detection = detectProject(manifests, gradle, migration);
   result.projectType = detection.projectType;
   result.sceneViewVersion = detection.sceneViewVersion;
   const retired = ["ios", "flutter", "react-native"].includes(detection.projectType);
@@ -518,9 +591,9 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
         "Gradle files, `SceneViewSwift` in `Package.swift`, `flutter_sceneview` in `pubspec.yaml`, " +
         "and `sceneview-web` or `@sceneview-sdk/react-native` in `package.json`.",
     });
-  } else if (!detection.sceneViewVersion) {
+  } else if (detection.sourceFile && !detection.sceneViewVersion) {
     result.warnings.push({
-      file: detection.sourceFile ?? scannedPath,
+      file: detection.sourceFile,
       type: "scan/version-unresolved",
       message:
         "SceneView dependency was found but the version could not be extracted. This usually " +
@@ -542,62 +615,18 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
     });
   }
 
-  // Step 2: anti-pattern scan (only if we have a known project type).
-  if (detection.projectType !== "unknown") {
-    const sourceFiles: string[] = [];
-    await collectSourceFiles(scannedPath, scannedPath, 0, sourceFiles);
-
-    const truncatedByFileCount = sourceFiles.length >= MAX_FILES_SCANNED;
-    let totalBytes = 0;
-
-    for (const file of sourceFiles) {
-      if (result.filesScanned >= MAX_FILES_SCANNED) {
-        result.truncated = true;
-        break;
-      }
-      if (totalBytes >= MAX_BYTES_SCANNED) {
-        result.truncated = true;
-        break;
-      }
-
-      const contents = await readFileSafe(file);
-      if (contents == null) continue;
-      const byteLen = Buffer.byteLength(contents, "utf-8");
-      // Would this file push us over the byte cap? If yes, still scan once
-      // (a single giant file shouldn't silently fail) then stop the loop.
-      totalBytes += byteLen;
-      result.filesScanned += 1;
-      result.bytesScanned = totalBytes;
-
-      const lang = languageOf(file);
-      if (!lang) continue;
-
-      scanFileForAntiPatterns(file, lang, contents, result.warnings);
-
-      if (totalBytes >= MAX_BYTES_SCANNED) {
-        result.truncated = true;
-        break;
-      }
-    }
-
-    if (truncatedByFileCount) {
-      result.truncated = true;
-    }
-
-    if (result.truncated) {
-      result.warnings.push({
-        file: scannedPath,
-        type: "scan/truncated",
-        message:
-          `Scan truncated at ${result.filesScanned} files / ${result.bytesScanned} bytes ` +
-          `(limits: ${MAX_FILES_SCANNED} files, ${MAX_BYTES_SCANNED} bytes). Some files may ` +
-          "not have been inspected — run `validate_code` on specific snippets for a deeper check.",
-      });
-    }
+  if (result.truncated) {
+    result.warnings.push({
+      file: scannedPath,
+      type: "scan/truncated",
+      message:
+        `Scan truncated at ${result.filesScanned} files / ${result.bytesScanned} bytes ` +
+        `(limits: ${MAX_FILES_SCANNED} files, ${MAX_BYTES_SCANNED} bytes). Some files may ` +
+        "not have been inspected — run `validate_code` on specific snippets for a deeper check.",
+    });
   }
 
-  // Step 3: tailored suggestions.
-  if (result.warnings.some((w) => w.type.startsWith("migration/"))) {
+  if (migration.deprecatedApiFiles) {
     result.suggestions.push({
       type: "suggestion/run-migrate-code",
       message:
@@ -615,6 +644,7 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
     });
   }
   if (
+    migration.size === "none" &&
     result.projectType !== "unknown" &&
     result.warnings.filter((w) => !w.type.startsWith("scan/")).length === 0
   ) {
@@ -634,14 +664,20 @@ function scanFileForAntiPatterns(
   file: string,
   language: DetectedLanguage,
   contents: string,
-  warnings: AnalysisWarning[]
+  { warnings, migration }: AnalysisResult
 ): void {
+  let importLines = 0;
+  let deprecated = false;
   const lines = contents.split("\n");
   for (const detector of ANTI_PATTERNS) {
     if (!detector.languages.has(language)) continue;
     if (detector.fileGuard && !detector.fileGuard(contents)) continue;
     for (let i = 0; i < lines.length; i++) {
       if (detector.pattern.test(lines[i])) {
+        // Sceneform imports can mention names shared with old SceneView APIs.
+        if (detector.migration === "deprecated-api" && SCENEFORM_IMPORT.test(lines[i])) continue;
+        if (detector.migration === "sceneform-import") importLines++;
+        if (detector.migration === "deprecated-api") deprecated = true;
         warnings.push({
           file,
           line: i + 1,
@@ -651,6 +687,25 @@ function scanFileForAntiPatterns(
       }
     }
   }
+  migration.importLines += importLines;
+  if (importLines) migration.sceneformFiles++;
+  if (deprecated) migration.deprecatedApiFiles++;
+  if (importLines || deprecated) migration.affectedSourceFiles++;
+}
+
+/**
+ * Each affected source counts once, plus one file per asset to convert.
+ * A legacy dependency alone is small. Otherwise 0 = none, 1–3 = small,
+ * 4–15 = medium and 16+ = large.
+ */
+function estimateMigration(m: MigrationEstimate): MigrationEstimate["size"] {
+  const files = m.affectedSourceFiles + m.sfa + m.sfb;
+  if (files > 15) return "large";
+  if (files > 3) return "medium";
+  if (files || m.sceneformDependencies.length || m.legacySceneViewDependencies.length) {
+    return "small";
+  }
+  return "none";
 }
 
 // ─── Formatting helper (used by the MCP handler) ────────────────────────────
@@ -669,6 +724,32 @@ export function formatAnalysisReport(result: AnalysisResult): string {
     `**Scan:** ${result.filesScanned} file(s), ${result.bytesScanned} byte(s)${result.truncated ? " (truncated)" : ""}`
   );
   lines.push(``);
+
+  const m = result.migration;
+  const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+  const coordinates = (deps: string[]) => deps.map((dep) => `\`${dep}\``).join(", ");
+  lines.push("### Migration size");
+  lines.push(
+    `**Estimate for SceneView 4.x:** ${m.size}${result.truncated ? " (partial scan)" : ""}`
+  );
+  if (m.affectedSourceFiles || m.sfa || m.sfb) {
+    lines.push(
+      `The scan found ${count(m.affectedSourceFiles, "distinct source file")} to update and ${count(m.sfa + m.sfb, "asset")} to convert.`
+    );
+  }
+  lines.push("");
+  lines.push(
+    `- Sceneform Gradle dependencies (${m.sceneformDependencies.length}): ${coordinates(m.sceneformDependencies) || "none"}`
+  );
+  lines.push(
+    `- SceneView 1.x–3.x dependencies: ${coordinates(m.legacySceneViewDependencies) || "none"}`
+  );
+  lines.push(
+    `- Sceneform imports: ${count(m.importLines, "line")} in ${count(m.sceneformFiles, "source file")}`
+  );
+  lines.push(`- Deprecated SceneView 2.x APIs: ${count(m.deprecatedApiFiles, "source file")}`);
+  lines.push(`- Sceneform assets to convert to glTF/GLB: ${m.sfa} .sfa, ${m.sfb} .sfb`);
+  lines.push("");
 
   if (result.warnings.length === 0) {
     lines.push(`### Warnings`);

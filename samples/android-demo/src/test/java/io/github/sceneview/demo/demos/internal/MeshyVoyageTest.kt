@@ -11,6 +11,71 @@ import kotlin.math.sqrt
 /** No Android or Filament calls: schedule, camera table, captions and metre-scale maths. */
 class MeshyVoyageTest {
     @Test
+    fun `instant fallback uses the same off-centre tap as the floor hit`() {
+        for (tap in listOf(125.5f to 1530f, 880f to 962.25f)) {
+            val attempts = mutableListOf<Pair<Float, Float>>()
+            MeshyVoyage.placeAtTap(
+                tap.first, tap.second,
+                placeOnFloor = { x, y -> attempts += x to y; false },
+                placeInstant = { x, y -> attempts += x to y },
+            )
+            assertEquals(listOf(tap, tap), attempts)
+        }
+    }
+
+    @Test
+    fun `successful floor placement skips the instant fallback`() {
+        MeshyVoyage.placeAtTap(
+            137f, 1200f,
+            placeOnFloor = { _, _ -> true },
+            placeInstant = { _, _ -> error("Already placed") },
+        )
+    }
+
+    @Test
+    fun `place in AR is enabled only in a ready orbit and cannot restart the warp`() {
+        val orbit = MeshyVoyage.act(0f)
+        assertFalse(MeshyVoyage.canEnterAr(orbit, orbitReady = false))
+        assertTrue(MeshyVoyage.canEnterAr(orbit, orbitReady = true))
+        assertFalse(MeshyVoyage.canEnterAr(MeshyVoyage.act(MeshyVoyage.ORBIT_END), orbitReady = true))
+        assertFalse(MeshyVoyage.canEnterAr(MeshyVoyage.act(MeshyVoyage.AR_START), orbitReady = true))
+    }
+
+    private fun status(
+        act: MeshyVoyage.Act = MeshyVoyage.Act.Floor, placed: Boolean = false,
+        granted: Boolean = true, unavailable: Boolean = false,
+        floorSceneReady: Boolean = true, placementReady: Boolean = false,
+        spaceVisible: Boolean = act != MeshyVoyage.Act.Floor,
+    ) = MeshyVoyage.statusRes(act, placed, granted, unavailable, floorSceneReady, placementReady, spaceVisible)
+
+    @Test
+    fun `floor guidance waits for the camera before asking for movement or a tap`() {
+        assertNull(status(floorSceneReady = false))
+        assertNull(status(floorSceneReady = false, placementReady = true))
+    }
+
+    @Test
+    fun `a ready camera shows floor guidance only after the last warp streak fades`() {
+        assertNull(status(spaceVisible = true, placementReady = false))
+        assertNull(status(spaceVisible = true, placementReady = true))
+        assertEquals(R.string.demo_meshy_voyage_move_slowly, status(spaceVisible = false, placementReady = false))
+        assertEquals(R.string.demo_meshy_voyage_find_floor, status(spaceVisible = false, placementReady = true))
+    }
+
+    @Test
+    fun `recovery takes priority over floor status without hiding the orbit or warp`() {
+        for (act in listOf(MeshyVoyage.Act.Orbit, MeshyVoyage.Act.Warp)) {
+            assertEquals(act.titleRes, status(act, granted = false, unavailable = true, floorSceneReady = false))
+        }
+        for (ready in listOf(false, true)) {
+            assertNull(status(granted = false, placementReady = ready))
+            assertNull(status(unavailable = true, placementReady = ready))
+        }
+        assertEquals(MeshyVoyage.Act.Floor.titleRes, status(placed = true))
+        assertNull(status(placed = true, unavailable = true))
+    }
+
+    @Test
     fun `instant placement waits for 1000 ms of fresh tracking in capture`() {
         var tracking = MeshyVoyage.trackingMillis(0L, 3_000L, false)
         assertEquals(0L, tracking)

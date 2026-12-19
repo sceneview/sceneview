@@ -15,9 +15,9 @@
 
     <string name="ar_pool_size">Size</string>
     <!-- One size option: length × width, in whole metres. -->
-    <string name="ar_pool_size_option">%1$d × %2$d m</string>
+    <string name="ar_pool_size_option">%1$s × %2$s</string>
     <!-- Status pill once placed: length × width, surface area and water volume. -->
-    <string name="ar_pool_dimensions">%1$d × %2$d m · %3$d m² · %4$d m³</string>
+    <string name="ar_pool_dimensions">%1$s × %2$s · %3$s · %4$s</string>
     <!-- QA only: the pool is drawn at a sixth of its size to fit an indoor recording. -->
     <string name="ar_pool_dimensions_miniature">%1$s · shown at 1:6</string>
     <string name="ar_pool_dimensions_tabletop">1:10 model · %1$s</string>

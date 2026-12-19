@@ -21,6 +21,7 @@ import io.github.sceneview.demo.DemoPreviews
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.whatsnew.WhatsNewCategory
 import io.github.sceneview.demo.whatsnew.WhatsNewFeatureCard
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -42,8 +43,8 @@ class MissingDemoMediaTest {
     fun missingCardsInDarkTheme() = checkSurfaces(true)
 
     @Test fun missingCardSharesAnIllustratedPeersHeightWithoutReservingMedia() {
-        val missing = ALL_DEMOS.first { it.id == "point-and-ask" }
-        assertTrue("pick a demo that is still Missing", DemoPreviews.previews[missing.id] is DemoPreviews.Preview.Missing)
+        val missing = syntheticMissingDemo()
+        assertNull("synthetic fixture must have no preview", DemoPreviews.previews[missing.id])
         val illustrated = ALL_DEMOS.first { it.id == "ar-orbital" }
         assertTrue(DemoPreviews.previews[illustrated.id] is DemoPreviews.Preview.Image)
         val peers = listOf(missing, illustrated)
@@ -66,7 +67,7 @@ class MissingDemoMediaTest {
     }
 
     private fun checkSurfaces(dark: Boolean) {
-        val demo = ALL_DEMOS.first { it.id == "ar-cloud-anchor" }
+        val demo = syntheticMissingDemo()
         val context = ApplicationProvider.getApplicationContext<Context>()
         val title = context.getString(demo.titleRes)
         var surface by mutableStateOf(SurfaceKind.Row)
@@ -100,6 +101,9 @@ class MissingDemoMediaTest {
             }
         }
     }
+
+    private fun syntheticMissingDemo() =
+        ALL_DEMOS.first { it.id == "point-and-ask" }.copy(id = "synthetic-missing-demo")
 
     private enum class SurfaceKind { Row, Banner, Grid, News, Browse }
 }

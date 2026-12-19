@@ -26,7 +26,7 @@
     <string name="category_short_view_3d">Modèles et caméras</string>
     <string name="category_short_place_ar">Placer en AR</string>
     <string name="category_short_dev_tools">Outils de développement</string>
-    <string name="category_short_create">Matériaux &amp; scènes</string>
+    <string name="category_short_create">Scènes</string>
     <string name="category_short_understand">Scanner et comprendre</string>
     <string name="home_samples">Démos</string>
     <string name="home_scene_gesture_hint">Glisser pour tourner · Pincer pour zoomer</string>

@@ -2,6 +2,13 @@
 (() => {
   let searchOpener;
   document.addEventListener('click', event => {
+    const checkoutLink = event.target.closest('a[data-oc-checkout]');
+    if (checkoutLink && typeof window !== 'undefined' && typeof window.gtag === 'function') {
+      window.gtag('event', 'oc_checkout_click', {
+        tier: checkoutLink.dataset.ocCheckout,
+        source_page: typeof location !== 'undefined' ? location.pathname : '',
+      });
+    }
     const docsButton = event.target.closest('[data-docs-toggle]');
     if (docsButton) {
       const toggle = document.getElementById(docsButton.dataset.docsToggle);

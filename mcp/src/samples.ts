@@ -1,44 +1,7 @@
+import { GENERATED_RECIPES, type GeneratedRecipe } from "./generated/recipes.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 
-export type SampleId =
-  | "model-viewer"
-  | "ar-model-viewer"
-  | "ar-augmented-image"
-  | "ar-cloud-anchor"
-  | "ar-point-cloud"
-  | "ar-face-mesh"
-  | "gltf-camera"
-  | "camera-manipulator"
-  | "camera-animation"
-  | "autopilot-demo"
-  | "physics-demo"
-  | "dynamic-sky"
-  | "line-path"
-  | "text-labels"
-  | "reflection-probe"
-  | "post-processing"
-  | "video-texture"
-  | "multi-model-scene"
-  | "gesture-interaction"
-  | "environment-lighting"
-  | "procedural-geometry"
-  | "compose-ui-3d"
-  | "node-hierarchy"
-  | "ios-model-viewer"
-  | "ios-ar-model-viewer"
-  | "ios-ar-augmented-image"
-  | "ios-geometry-shapes"
-  | "ios-lighting"
-  | "ios-physics"
-  | "ios-text-labels"
-  | "ios-video-player"
-  | "image-node"
-  | "billboard-sprite"
-  | "animation-state"
-  | "spring-animation"
-  | "ar-surface-cursor"
-  | "web-model-viewer"
-  | "web-environment";
+export type SampleId = string;
 
 export type SampleTag =
   | "3d"
@@ -75,7 +38,12 @@ export type SampleTag =
   | "image"
   | "billboard"
   | "spring"
-  | "cursor";
+  | "cursor"
+  | "recipe"
+  | "shadow"
+  | "ai"
+  | "exposure"
+  | "pipeline";
 
 export interface Sample {
   id: SampleId;
@@ -83,126 +51,99 @@ export interface Sample {
   description: string;
   tags: SampleTag[];
   dependency: string;
+  /** Extra Gradle dependencies required beyond the SceneView artifact */
+  extraDependencies?: string[];
+  /** Setup the code needs beyond its dependencies, e.g. a minimum SDK or Material 3 */
+  requirements?: string[];
   /** Optional SPM dependency URL for iOS samples */
   spmDependency?: string;
   prompt: string;
   code: string;
   /** Programming language of the sample code */
   language?: "kotlin" | "swift" | "kotlin-js";
+  /** True when backed by samples/recipes/*.md and compiled in CI by :snippets-check */
+  compiledInCi?: boolean;
+  /** Recipe filename slug under samples/recipes/<recipeId>.md */
+  recipeId?: string;
+  /** Android demo app screen id from the recipe's **Demo:** header, if any */
+  demoId?: string;
+  /** GitHub link to the canonical recipe Markdown file */
+  sourceUrl?: string;
 }
 
-export const SAMPLES: Record<SampleId, Sample> = {
+export interface RecipeSampleOverride {
+  /** Preserve an existing sample id when it differs from the recipe filename slug. */
+  readonly sampleId?: string;
+  /** Curated tags for `list_samples` filtering. */
+  readonly tags: SampleTag[];
+}
+
+/**
+ * Per-recipe sample metadata: maps recipes that replace existing hand-written
+ * samples back to their stable sample IDs (so callers and docs keep working)
+ * and supplies curated tags. Any new recipe added under `samples/recipes/*.md`
+ * works automatically without an entry here.
+ */
+export const RECIPE_SAMPLE_OVERRIDES: Record<string, RecipeSampleOverride> = {
+  "animated-model": {
+    tags: ["3d", "model", "animation", "recipe"],
+  },
+  "ar-face": {
+    sampleId: "ar-face-mesh",
+    tags: ["ar", "face-tracking", "model", "recipe"],
+  },
+  "ar-tap-to-place": {
+    sampleId: "ar-model-viewer",
+    tags: ["ar", "model", "anchor", "plane-detection", "placement", "gestures", "recipe"],
+  },
+  "blender-to-sceneview": {
+    tags: ["3d", "model", "pipeline", "recipe"],
+  },
+  "camera-exposure": {
+    tags: ["ar", "camera", "exposure", "recipe"],
+  },
+  "contact-shadow": {
+    tags: ["3d", "model", "shadow", "recipe"],
+  },
+  "editable-model": {
+    tags: ["3d", "model", "gestures", "environment", "recipe"],
+  },
+  "environment-lighting": {
+    tags: ["3d", "environment", "lighting", "model", "recipe"],
+  },
+  "ground-shadow-catcher": {
+    tags: ["3d", "model", "shadow", "recipe"],
+  },
   "model-viewer": {
-    id: "model-viewer",
-    title: "3D Model Viewer",
-    description:
-      "Full-screen 3D scene with a GLB model, HDR environment, orbit camera, and animation controls",
-    tags: ["3d", "model", "environment", "camera", "animation"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an Android Compose screen that loads a GLB model and displays it with HDR lighting, orbit camera, and animation playback. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
-fun ModelViewerScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr") ?: createEnvironment(environmentLoader)
-        },
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f },
-        cameraManipulator = rememberCameraManipulator()
-    ) {
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = 1.0f,
-                autoAnimate = true,
-                isEditable = true
-            )
-        }
-    }
-}`,
+    tags: ["3d", "model", "environment", "camera", "animation", "recipe"],
   },
-
-  "ar-model-viewer": {
-    id: "ar-model-viewer",
-    title: "AR Tap-to-Place Model Viewer",
-    description:
-      "AR scene with plane detection. Tap a surface to place a 3D model with pinch-to-scale and drag-to-rotate gestures.",
-    tags: ["ar", "model", "anchor", "plane-detection", "placement", "gestures"],
-    dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an AR screen that detects surfaces and lets the user tap to place a GLB model. Support pinch-to-scale and drag-to-rotate. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import com.google.ar.core.Anchor
-import com.google.ar.core.Config
-import com.google.ar.core.Frame
-import com.google.ar.core.Plane
-import io.github.sceneview.ar.ARSceneView
-import io.github.sceneview.ar.arcore.createAnchorOrNull
-import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelInstance
-import io.github.sceneview.rememberModelLoader
-import io.github.sceneview.rememberOnGestureListener
-
-@Composable
-fun ARModelViewerScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/toy_car.glb")
-    var anchor by remember { mutableStateOf<Anchor?>(null) }
-    var latestFrame by remember { mutableStateOf<Frame?>(null) }
-
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        planeRenderer = true,
-        sessionConfiguration = { session, config ->
-            config.depthMode =
-                if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))
-                    Config.DepthMode.AUTOMATIC else Config.DepthMode.DISABLED
-            config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-        },
-        onSessionUpdated = { _, frame -> latestFrame = frame },
-        // A confirmed single tap, never a raw ACTION_UP: the end of a drag or a pinch on the
-        // placed model must not move it. Leaving onTouchEvent unset keeps the model's gestures.
-        onGestureListener = rememberOnGestureListener(
-            onSingleTapConfirmed = { event, node ->
-                if (node == null) { // empty space, not the placed model
-                    latestFrame?.hitTest(event)
-                        ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
-                        ?.createAnchorOrNull()
-                        // Replacing the state key disposes the old AnchorNode, which detaches its anchor.
-                        ?.let { anchor = it }
-                }
-            }
-        )
-    ) {
-        anchor?.let { a ->
-            AnchorNode(anchor = a) {
-                modelInstance?.let { instance ->
-                    ModelNode(
-                        modelInstance = instance,
-                        scaleToUnits = 0.5f,
-                        isEditable = true
-                    )
-                }
-            }
-        }
-    }
-}`,
+  "multi-model": {
+    sampleId: "multi-model-scene",
+    tags: ["3d", "model", "multi-model", "environment", "recipe"],
   },
+  physics: {
+    sampleId: "physics-demo",
+    tags: ["3d", "physics", "geometry", "animation", "recipe"],
+  },
+  "point-and-ask": {
+    tags: ["ar", "camera", "ai", "recipe"],
+  },
+  "procedural-geometry": {
+    tags: ["3d", "geometry", "model", "recipe"],
+  },
+  "product-page": {
+    tags: ["ar", "model", "placement", "camera", "recipe"],
+  },
+  "text-labels": {
+    tags: ["3d", "text", "geometry", "recipe"],
+  },
+};
 
+/**
+ * Hand-written samples that do not have a CI-compiled counterpart in
+ * `samples/recipes/*.md` yet (20 Android + 8 iOS + 2 Web).
+ */
+export const HANDWRITTEN_SAMPLES: Record<SampleId, Sample> = {
   "ar-augmented-image": {
     id: "ar-augmented-image",
     title: "AR Augmented Image",
@@ -316,52 +257,6 @@ fun PointCloudScreen() {
         }
     ) {
         // Render point cloud model instances at detected positions
-    }
-}`,
-  },
-
-  "ar-face-mesh": {
-    id: "ar-face-mesh",
-    title: "AR Face Mesh",
-    description:
-      "AR face tracking with AugmentedFaceNode — applies a textured mesh overlay to detected faces using the front camera.",
-    tags: ["ar", "face-tracking", "model"],
-    dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an AR screen that uses the front camera to detect faces and overlay a 3D mesh on them. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
-fun ARFaceMeshScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-    var trackedFaces by remember { mutableStateOf(listOf<AugmentedFace>()) }
-
-    val faceMaterial = remember(materialLoader) {
-        materialLoader.createColorInstance(
-            color = Color(0.8f, 0.6f, 0.4f, 0.5f),
-            metallic = 0f,
-            roughness = 0.9f
-        )
-    }
-
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        sessionFeatures = setOf(Session.Feature.FRONT_CAMERA),
-        sessionConfiguration = { _, config ->
-            config.augmentedFaceMode = Config.AugmentedFaceMode.MESH3D
-        },
-        onSessionUpdated = { session, _ ->
-            trackedFaces = session.getAllTrackables(AugmentedFace::class.java)
-                .filter { it.trackingState == TrackingState.TRACKING }
-        }
-    ) {
-        trackedFaces.forEach { face ->
-            AugmentedFaceNode(
-                augmentedFace = face,
-                meshMaterialInstance = faceMaterial
-            )
-        }
     }
 }`,
   },
@@ -566,101 +461,6 @@ fun AutopilotScreen() {
 }`,
   },
 
-  "physics-demo": {
-    id: "physics-demo",
-    title: "Physics Simulation",
-    description:
-      "Animated physics simulation with spheres falling under gravity and bouncing off a floor, using onFrame for per-frame updates.",
-    tags: ["3d", "physics", "geometry", "animation"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with spheres that fall under gravity and bounce on a floor using per-frame animation. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
-fun PhysicsDemoScreen() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-    var restitution by remember { mutableFloatStateOf(0.7f) }
-
-    // Simple physics state: y-positions and velocities for 5 spheres
-    data class Ball(var y: Float, var vy: Float, val x: Float, val color: Color)
-    val balls = remember {
-        mutableStateListOf(
-            Ball(3.0f, 0f, -1.0f, Color.Red),
-            Ball(4.0f, 0f, -0.5f, Color.Blue),
-            Ball(3.5f, 0f,  0.0f, Color.Green),
-            Ball(4.5f, 0f,  0.5f, Color.Yellow),
-            Ball(5.0f, 0f,  1.0f, Color.Cyan)
-        )
-    }
-
-    // Per-frame gravity + bounce
-    LaunchedEffect(restitution) {
-        while (true) {
-            withFrameNanos { _ ->
-                val dt = 0.016f
-                val gravity = -9.8f
-                val floorY = 0.15f
-                for (ball in balls) {
-                    ball.vy += gravity * dt
-                    ball.y += ball.vy * dt
-                    if (ball.y < floorY) {
-                        ball.y = floorY
-                        ball.vy = -ball.vy * restitution
-                    }
-                }
-            }
-        }
-    }
-
-    Column {
-        SceneView(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            engine = engine,
-            cameraManipulator = rememberCameraManipulator(
-                orbitHomePosition = Position(x = 0f, y = 3f, z = 6f),
-                targetPosition = Position(0f, 1f, 0f)
-            ),
-            environment = rememberEnvironment(environmentLoader) {
-                environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                    ?: createEnvironment(environmentLoader)
-            },
-            mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
-        ) {
-            // Floor
-            val floorMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color.DarkGray, roughness = 0.9f)
-            }
-            PlaneNode(size = Size(6f, 6f), materialInstance = floorMat)
-
-            // Bouncing spheres
-            for (ball in balls) {
-                val mat = remember(materialLoader, ball.color) {
-                    materialLoader.createColorInstance(ball.color, roughness = 0.4f)
-                }
-                SphereNode(
-                    radius = 0.15f,
-                    materialInstance = mat,
-                    position = Position(x = ball.x, y = ball.y, z = 0f)
-                )
-            }
-        }
-        // Bounciness slider
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Bounciness: \${String.format("%.1f", restitution)}")
-            Slider(
-                value = restitution,
-                onValueChange = { restitution = it },
-                valueRange = 0f..1f,
-                modifier = Modifier.weight(1f).padding(start = 8.dp)
-            )
-        }
-    }
-}`,
-  },
-
   "dynamic-sky": {
     id: "dynamic-sky",
     title: "Dynamic Sky & Lighting",
@@ -826,70 +626,6 @@ fun LinePathScreen() {
 }`,
   },
 
-  "text-labels": {
-    id: "text-labels",
-    title: "Text Labels",
-    description:
-      "Camera-facing 3D text labels using TextNode — floating labels above geometry spheres representing planets.",
-    tags: ["3d", "text", "geometry"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with floating text labels above colored spheres representing planets. Use TextNode for the labels. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
-fun TextLabelsScreen() {
-    val engine = rememberEngine()
-    val cameraNode = rememberCameraNode(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-
-    data class Planet(val name: String, val color: Color, val x: Float)
-    val planets = listOf(
-        Planet("Earth", Color.Blue, -1.5f),
-        Planet("Mars", Color.Red, 0f),
-        Planet("Venus", Color(1f, 0.8f, 0.3f), 1.5f)
-    )
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        cameraNode = cameraNode,
-        cameraManipulator = rememberCameraManipulator(
-            orbitHomePosition = Position(x = 0f, y = 1.5f, z = 5f),
-            targetPosition = Position(0f, 0.5f, 0f)
-        ),
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
-    ) {
-        for (planet in planets) {
-            // Planet sphere
-            val mat = remember(materialLoader, planet.color) {
-                materialLoader.createColorInstance(planet.color, roughness = 0.6f)
-            }
-            SphereNode(
-                radius = 0.3f,
-                materialInstance = mat,
-                position = Position(x = planet.x, y = 0.3f, z = 0f)
-            )
-
-            // Text label above the planet
-            TextNode(
-                text = planet.name,
-                fontSize = 48f,
-                textColor = android.graphics.Color.WHITE,
-                backgroundColor = 0xCC000000.toInt(),
-                widthMeters = 0.6f,
-                heightMeters = 0.2f,
-                position = Position(x = planet.x, y = 0.9f, z = 0f),
-                // Without a provider a TextNode does not turn toward the camera.
-                cameraPositionProvider = { cameraNode.worldPosition }
-            )
-        }
-    }
-}`,
-  },
-
   "reflection-probe": {
     id: "reflection-probe",
     title: "Reflection Probe",
@@ -1002,74 +738,6 @@ fun VideoTextureScreen() {
 }`,
   },
 
-  "multi-model-scene": {
-    id: "multi-model-scene",
-    title: "Multi-Model Scene",
-    description:
-      "Scene with multiple 3D models loaded independently, positioned and scaled to create a complete environment.",
-    tags: ["3d", "model", "multi-model", "environment"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene that loads multiple GLB models (a car, a building, and trees) and positions them to form a street scene. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
-fun MultiModelScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator(
-            orbitHomePosition = Position(x = 0f, y = 3f, z = 8f),
-            targetPosition = Position(0f, 0f, 0f)
-        ),
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
-    ) {
-        // Ground plane
-        val groundMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.DarkGray, roughness = 0.9f)
-        }
-        PlaneNode(size = Size(20f, 20f), materialInstance = groundMat)
-
-        // Car in the center
-        rememberModelInstance(modelLoader, "models/car.glb")?.let { car ->
-            ModelNode(
-                modelInstance = car,
-                scaleToUnits = 2.0f,
-                position = Position(x = 0f, y = 0f, z = 0f),
-                autoAnimate = true
-            )
-        }
-
-        // Building on the left
-        rememberModelInstance(modelLoader, "models/building.glb")?.let { building ->
-            ModelNode(
-                modelInstance = building,
-                scaleToUnits = 5.0f,
-                position = Position(x = -6f, y = 0f, z = -3f)
-            )
-        }
-
-        // Trees along the right side
-        for (i in 0..2) {
-            rememberModelInstance(modelLoader, "models/tree.glb")?.let { tree ->
-                ModelNode(
-                    modelInstance = tree,
-                    scaleToUnits = 3.0f,
-                    position = Position(x = 5f, y = 0f, z = i * -3f)
-                )
-            }
-        }
-    }
-}`,
-  },
-
   "gesture-interaction": {
     id: "gesture-interaction",
     title: "Gesture Interaction",
@@ -1131,159 +799,6 @@ fun GestureInteractionScreen() {
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f), RoundedCornerShape(8.dp))
                 .padding(12.dp),
             style = MaterialTheme.typography.bodyMedium
-        )
-    }
-}`,
-  },
-
-  "environment-lighting": {
-    id: "environment-lighting",
-    title: "Environment & Lighting",
-    description:
-      "Complete lighting setup — HDR environment (IBL + skybox), main directional light, point light, and spot light with LightNode.",
-    tags: ["3d", "environment", "lighting", "model"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with full HDR environment lighting (IBL + skybox), a directional sun light, a red point light, and a blue spot light. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
-fun EnvironmentLightingScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator(
-            orbitHomePosition = Position(x = 0f, y = 2f, z = 5f),
-            targetPosition = Position(0f, 0f, 0f)
-        ),
-        // HDR environment provides both IBL (indirect lighting) and skybox (background)
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        // Main directional light (sun)
-        mainLightNode = rememberMainLightNode(engine) {
-            intensity = 100_000f
-            // castShadows is true by default for the main light
-        }
-    ) {
-        // Floor to receive shadows
-        val floorMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.LightGray, roughness = 0.8f)
-        }
-        PlaneNode(size = Size(10f, 10f), materialInstance = floorMat)
-
-        // Model
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f, position = Position(y = 0.5f))
-        }
-
-        // Red point light on the left
-        LightNode(
-            type = LightManager.Type.POINT,
-            apply = {
-                color(1.0f, 0.2f, 0.2f)
-                intensity(200_000f)
-                falloff(5.0f)
-            },
-            position = Position(x = -2f, y = 2f, z = 1f)
-        )
-
-        // Blue spot light on the right
-        LightNode(
-            type = LightManager.Type.SPOT,
-            apply = {
-                color(0.2f, 0.4f, 1.0f)
-                intensity(300_000f)
-                falloff(8.0f)
-                castShadows(true)
-            },
-            position = Position(x = 2f, y = 3f, z = 1f)
-        )
-    }
-}`,
-  },
-
-  "procedural-geometry": {
-    id: "procedural-geometry",
-    title: "Procedural Geometry",
-    description:
-      "Procedural shapes — CubeNode, SphereNode, CylinderNode, PlaneNode — with PBR materials (metallic, roughness, color).",
-    tags: ["3d", "geometry", "model"],
-    dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene showing procedural geometry shapes (cube, sphere, cylinder, plane) with different PBR materials. No model files needed. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `@Composable
-fun ProceduralGeometryScreen() {
-    val engine = rememberEngine()
-    val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        cameraManipulator = rememberCameraManipulator(
-            orbitHomePosition = Position(x = 0f, y = 2f, z = 6f),
-            targetPosition = Position(0f, 0.5f, 0f)
-        ),
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        },
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
-    ) {
-        // Floor
-        val floorMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.DarkGray, roughness = 0.9f)
-        }
-        PlaneNode(size = Size(8f, 8f), materialInstance = floorMat)
-
-        // Red matte cube
-        val redMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.Red, metallic = 0f, roughness = 0.6f)
-        }
-        CubeNode(
-            size = Size(0.6f),
-            center = Position(0f, 0.3f, 0f),
-            materialInstance = redMat,
-            position = Position(x = -2f)
-        )
-
-        // Chrome sphere
-        val chromeMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.Gray, metallic = 1f, roughness = 0.05f, reflectance = 0.9f)
-        }
-        SphereNode(
-            radius = 0.4f,
-            materialInstance = chromeMat,
-            position = Position(x = -0.7f, y = 0.4f)
-        )
-
-        // Green cylinder
-        val greenMat = remember(materialLoader) {
-            materialLoader.createColorInstance(Color.Green, metallic = 0.2f, roughness = 0.4f)
-        }
-        CylinderNode(
-            radius = 0.25f,
-            height = 0.8f,
-            materialInstance = greenMat,
-            position = Position(x = 0.7f, y = 0.4f)
-        )
-
-        // Gold sphere
-        val goldMat = remember(materialLoader) {
-            materialLoader.createColorInstance(
-                Color(1f, 0.84f, 0f),
-                metallic = 1f,
-                roughness = 0.3f
-            )
-        }
-        SphereNode(
-            radius = 0.35f,
-            materialInstance = goldMat,
-            position = Position(x = 2f, y = 0.35f)
         )
     }
 }`,
@@ -2341,8 +1856,91 @@ fun main() {
   },
 };
 
-export const SAMPLE_IDS = Object.keys(SAMPLES) as SampleId[];
+export function buildSamples(
+  handwritten: Record<SampleId, Sample>,
+  recipes: readonly GeneratedRecipe[],
+  overrides: Record<string, RecipeSampleOverride> = RECIPE_SAMPLE_OVERRIDES
+): { samples: Record<SampleId, Sample>; aliases: Record<string, SampleId> } {
+  const samples: Record<SampleId, Sample> = {};
+  const aliases: Record<string, SampleId> = {};
+  const seenRecipeIds = new Set<string>();
+
+  for (const recipe of recipes) {
+    const normalizedRecipeId = recipe.id.toLowerCase();
+    if (seenRecipeIds.has(normalizedRecipeId)) {
+      throw new Error(`Duplicate recipe id "${recipe.id}"`);
+    }
+    seenRecipeIds.add(normalizedRecipeId);
+
+    const override = overrides[recipe.id];
+    const sampleId = override?.sampleId ?? recipe.id;
+
+    if (sampleId in samples) {
+      throw new Error(
+        `Sample id collision: recipe "${recipe.id}" maps to "${sampleId}", which is already registered.`
+      );
+    }
+    if (sampleId in handwritten) {
+      throw new Error(
+        `Sample id collision: recipe "${recipe.id}" resolves to "${sampleId}", which collides with a hand-written sample. Remove "${sampleId}" from HANDWRITTEN_SAMPLES or map it via RECIPE_SAMPLE_OVERRIDES.`
+      );
+    }
+
+    const dependency = recipe.isAr
+      ? `io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}`
+      : `io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}`;
+
+    const sample: Sample = {
+      id: sampleId,
+      title: recipe.title,
+      description: recipe.intent ?? recipe.prompt ?? recipe.title,
+      tags: override ? [...override.tags] : [recipe.isAr ? "ar" : "3d", "recipe"],
+      dependency,
+      ...(recipe.extraDependencies.length > 0
+        ? { extraDependencies: [...recipe.extraDependencies] }
+        : {}),
+      ...(recipe.requirements?.length ? { requirements: [...recipe.requirements] } : {}),
+      prompt: recipe.prompt ?? recipe.intent ?? "",
+      code: recipe.code,
+      compiledInCi: true,
+      recipeId: recipe.id,
+      ...(recipe.demo ? { demoId: recipe.demo } : {}),
+      sourceUrl: recipe.sourceUrl,
+    };
+
+    samples[sampleId] = sample;
+    if (recipe.id !== sampleId) {
+      aliases[recipe.id] = sampleId;
+    }
+  }
+
+  for (const [id, sample] of Object.entries(handwritten)) {
+    if (id in samples) {
+      throw new Error(`Sample id collision: hand-written sample "${id}" collides with a recipe.`);
+    }
+    samples[id] = sample;
+  }
+
+  for (const [alias, target] of Object.entries(aliases)) {
+    if (alias in samples && alias !== target) {
+      throw new Error(
+        `Recipe alias collision: "${alias}" (for "${target}") collides with an existing sample id.`
+      );
+    }
+  }
+
+  return { samples, aliases };
+}
+
+const built = buildSamples(HANDWRITTEN_SAMPLES, GENERATED_RECIPES, RECIPE_SAMPLE_OVERRIDES);
+
+export const SAMPLES: Record<SampleId, Sample> = built.samples;
+export const RECIPE_ID_ALIASES: Record<string, SampleId> = built.aliases;
+export const SAMPLE_IDS: SampleId[] = Object.keys(SAMPLES);
+/** Canonical ids plus recipe-file aliases: what `get_sample` accepts. */
+export const ACCEPTED_SAMPLE_IDS: string[] = [...SAMPLE_IDS, ...Object.keys(RECIPE_ID_ALIASES)];
 
 export function getSample(id: string): Sample | undefined {
-  return SAMPLES[id as SampleId];
+  const canonicalId = RECIPE_ID_ALIASES[id] ?? id;
+  return SAMPLES[canonicalId];
 }

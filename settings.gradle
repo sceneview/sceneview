@@ -1,4 +1,12 @@
 pluginManagement {
+    // Check the Gradle JVM before resolving plugins. The Android demos target Java 21.
+    if (!JavaVersion.current().isCompatibleWith(JavaVersion.VERSION_21)) {
+        throw new GradleException(
+            "Building SceneView from source requires JDK 21 or newer. Gradle is running on Java ${JavaVersion.current()}. " +
+            "Set JAVA_HOME or Android Studio's Gradle JDK to JDK 21."
+        )
+    }
+
     // Share the routing policy with dependencyResolutionManagement below.
     // These Google Maven namespaces include plugin markers and transitives.
     // Do NOT route all com.google.* here: Filament, Guava, Gson and Protobuf

@@ -173,7 +173,9 @@ class DemoAnalyticsTest {
     }
 
     @Test
-    fun `outbound links are classified by host`() {
+    fun `outbound links are classified by destination`() {
+        assertEquals(LinkTarget.Companies, LinkTarget.of("https://sceneview.dev/teams.html?utm_source=android-demo"))
+        assertEquals(LinkTarget.Docs, LinkTarget.of("https://sceneview.dev/docs/"))
         assertEquals(LinkTarget.GitHub, LinkTarget.of("https://github.com/sceneview/sceneview"))
         assertEquals(LinkTarget.GitHub, LinkTarget.of("https://gist.github.com/x"))
         assertEquals(LinkTarget.Docs, LinkTarget.of("https://sceneview.dev/playground.html"))
@@ -188,18 +190,18 @@ class DemoAnalyticsTest {
     fun `sample open includes received entry id and optional umbrella mode`() {
         assertEquals(
             mapOf(
-                "sample_id" to "materials",
-                "entry_id" to "texture-streaming",
+                "sample_id" to "lighting",
+                "entry_id" to "movable-light",
                 "category" to "create",
                 "source" to "deeplink",
-                "mode" to "inspect",
+                "mode" to "studio",
             ),
             AnalyticsEvent.SampleOpen(
-                sampleId = "materials",
+                sampleId = "lighting",
                 category = "create",
                 source = OpenSource.DeepLink,
-                entryId = "texture-streaming",
-                mode = "inspect",
+                entryId = "movable-light",
+                mode = "studio",
             ).params(),
         )
         val withoutMode = AnalyticsEvent.SampleOpen("geometry", "create", OpenSource.Home).params()
@@ -238,8 +240,6 @@ class DemoAnalyticsTest {
 
     @Test
     fun `umbrella initial modes and mode interaction use the shared values`() {
-        assertEquals("gallery", initialSampleMode("materials", null))
-        assertEquals("inspect", initialSampleMode("materials", 1))
         assertEquals("single_model", initialSampleMode("model-viewer", null))
         assertEquals("multi_model", initialSampleMode("model-viewer", 1))
         assertEquals("image", initialSampleMode("lighting", null))
@@ -247,8 +247,9 @@ class DemoAnalyticsTest {
         assertEquals("sun", initialSampleMode("lighting", 2))
         assertEquals("place", initialSampleMode("ar-placement", null))
         assertEquals("wall", initialSampleMode("ar-placement", 1))
-        assertEquals("free-pose", initialSampleMode("ar-placement", 2))
-        assertEquals("one-call", initialSampleMode("ar-placement", 3))
+        // The Free pose and One call launch tabs of before #5262 open the floor placement.
+        assertEquals("place", initialSampleMode("ar-placement", 2))
+        assertEquals("place", initialSampleMode("ar-placement", 3))
         assertEquals("terrain", initialSampleMode("ar-geospatial-anchors", null))
         assertEquals("rooftop", initialSampleMode("ar-geospatial-anchors", 1))
         assertEquals("streetscape", initialSampleMode("ar-geospatial-anchors", 2))
@@ -262,12 +263,12 @@ class DemoAnalyticsTest {
         assertEquals("mode_x", modeControl("x"))
         assertEquals(
             "mode_x",
-            AnalyticsEvent.SampleInteraction("materials", modeControl("x")).params()["control"],
+            AnalyticsEvent.SampleInteraction("lighting", modeControl("x")).params()["control"],
         )
         assertEquals(
             AnalyticsEvent.MAX_VALUE,
             (
-                AnalyticsEvent.SampleInteraction("materials", modeControl("x".repeat(200)))
+                AnalyticsEvent.SampleInteraction("lighting", modeControl("x".repeat(200)))
                     .params()["control"] as String
             ).length,
         )
@@ -291,14 +292,14 @@ class DemoAnalyticsTest {
 
     @Test
     fun `pending entry id cannot leak to an unrelated sample`() {
-        Telemetry.nextEntryId = "materials" to "texture-streaming"
-        assertEquals("texture-streaming", consumeEntryId("materials"))
-        Telemetry.nextEntryId = "materials" to "texture-streaming"
+        Telemetry.nextEntryId = "lighting" to "movable-light"
+        assertEquals("movable-light", consumeEntryId("lighting"))
+        Telemetry.nextEntryId = "lighting" to "movable-light"
         assertEquals("cosmos", consumeEntryId("cosmos"))
         assertEquals(null, Telemetry.nextEntryId)
-        Telemetry.nextEntryId = "materials" to "texture-streaming"
-        Telemetry.nextEntryId = "materials" to "materials"
-        assertEquals("materials", consumeEntryId("materials"))
+        Telemetry.nextEntryId = "lighting" to "movable-light"
+        Telemetry.nextEntryId = "lighting" to "lighting"
+        assertEquals("lighting", consumeEntryId("lighting"))
     }
 
     @Test

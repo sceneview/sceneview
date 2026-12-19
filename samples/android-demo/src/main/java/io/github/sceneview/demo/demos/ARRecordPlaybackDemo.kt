@@ -125,14 +125,38 @@ import java.time.LocalDateTime
  */
 @Composable
 fun ARRecordPlaybackDemo(onBack: () -> Unit) {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    val materialLoader = rememberMaterialLoader(engine)
+    ARRecordPlaybackScreen(onBack = onBack) { take, replayFile, availabilityOverlay ->
+        TakeScene(
+            take = take,
+            replayFile = replayFile,
+            engine = engine,
+            modelLoader = modelLoader,
+            materialLoader = materialLoader,
+            availabilityOverlay = availabilityOverlay,
+        )
+    }
+}
+
+/**
+ * The AR Recording screen without owning Filament's engine directly, so JVM Robolectric tests
+ * can exercise its real scaffold, gallery, replay state and back navigation with a stub scene.
+ */
+@Composable
+internal fun ARRecordPlaybackScreen(
+    onBack: () -> Unit,
+    recordingsDir: File? = null,
+    loadBundledRecordings: Boolean = true,
+    library: RecordingLibrary? = null,
+    scene: @Composable (take: TakeState, replayFile: File?, availabilityOverlay: Boolean) -> Unit,
+) {
     val recordingStrings = io.github.sceneview.demo.common.demoStrings()
     val context = LocalContext.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val materialLoader = rememberMaterialLoader(engine)
-    val library = remember { RecordingLibrary() }
+    val resolvedLibrary = remember(library) { library ?: RecordingLibrary() }
     val today = remember { LocalDate.now() }
 
     val qa = RecordingQaState.of(DemoSettings.qaDemoState?.takeIf { qaStateOverridesAllowed() })
@@ -155,18 +179,20 @@ fun ARRecordPlaybackDemo(onBack: () -> Unit) {
     var lastSaved by remember { mutableStateOf<SavedTake?>(null) }
     var newestName by remember { mutableStateOf<String?>(null) }
 
-    val recordingsDir = remember(context) {
-        requireNotNull(context.getExternalFilesDir("ar-recordings")).also { it.mkdirs() }
+    val resolvedRecordingsDir = remember(context, recordingsDir) {
+        (recordingsDir ?: requireNotNull(context.getExternalFilesDir("ar-recordings"))).also { it.mkdirs() }
     }
     val recordings = remember { mutableStateListOf<File>() }
     fun refreshRecordings() {
         recordings.clear()
-        if (qa != RecordingQaState.Empty) recordings.addAll(listRecordings(recordingsDir))
+        if (qa != RecordingQaState.Empty) recordings.addAll(listRecordings(resolvedRecordingsDir))
     }
     // The debug build ships a sample take (#934) so the gallery is never empty on a fresh
     // install — and so the emulator, which cannot record, has something to show.
-    LaunchedEffect(recordingsDir) {
-        extractBundledRecordings(context, recordingsDir)
+    LaunchedEffect(resolvedRecordingsDir, loadBundledRecordings) {
+        if (loadBundledRecordings) {
+            extractBundledRecordings(context, resolvedRecordingsDir)
+        }
         refreshRecordings()
     }
     LaunchedEffect(step, replayFile) { refreshRecordings() }
@@ -189,7 +215,7 @@ fun ARRecordPlaybackDemo(onBack: () -> Unit) {
     val playbackStatus by rememberARPlaybackStatus(if (replaying) take.arSession else null)
     val replayFinished = replaying && playbackStatus == PlaybackStatus.FINISHED
     val replayDurationMillis by produceState(0L, replayFile) {
-        value = replayFile?.let { library.details(it).durationMillis } ?: 0L
+        value = replayFile?.let { resolvedLibrary.details(it).durationMillis } ?: 0L
     }
 
     // Recording clock and file size, polled rather than per frame.
@@ -217,7 +243,7 @@ fun ARRecordPlaybackDemo(onBack: () -> Unit) {
         take.placementTrack = take.recorder.addTrack(PlacementTrack.TRACK_ID, PlacementTrack.MIME_TYPE)
         take.interpreter.reset()
         take.writeSchedule.reset()
-        val file = File(recordingsDir, recordingFileName(LocalDateTime.now()))
+        val file = File(resolvedRecordingsDir, recordingFileName(LocalDateTime.now()))
         take.recordingFile = file
         take.recordingStartedMillis = SystemClock.elapsedRealtime()
         lastSaved = null
@@ -269,13 +295,22 @@ fun ARRecordPlaybackDemo(onBack: () -> Unit) {
 
     fun delete(file: File) {
         file.delete()
-        library.forget(file)
+        resolvedLibrary.forget(file)
         refreshRecordings()
     }
 
-    // Back from a replay returns to the gallery rather than leaving the demo. Declared before
-    // the scaffold so the settings sheet's own back handler still wins while it is open.
-    BackHandler(enabled = replaying) { replayFile = null }
+    fun handleBack() {
+        if (replayFile != null) {
+            replayFile = null
+        } else {
+            onBack()
+        }
+    }
+
+    // Both the top-left arrow and system Back close an active replay to return to the gallery
+    // first, then leave the demo from the gallery. Declared before the scaffold so the settings
+    // sheet's and full-screen mode's own back handlers still win while they are open.
+    BackHandler(enabled = replaying, onBack = ::handleBack)
 
     val showsCamera = step == RecordingStep.Record || replaying
     val qaReplayPreview = replayFile == null && step == RecordingStep.Recordings &&
@@ -286,7 +321,7 @@ fun ARRecordPlaybackDemo(onBack: () -> Unit) {
     DemoScaffold(
         monitorArMotionSensors = showsCamera && !replaying,
         title = stringResource(R.string.demo_ar_record_playback_title),
-        onBack = onBack,
+        onBack = ::handleBack,
         // A forced QA state keeps the Record step and its cards capturable: the emulator
         // never starts AR (#2754).
         arSessionFailed = showsCamera && take.sessionFailed && qa == null,
@@ -383,7 +418,7 @@ fun ARRecordPlaybackDemo(onBack: () -> Unit) {
                     take = take,
                     isRecording = isRecording,
                     lastSaved = lastSaved,
-                    library = library,
+                    library = resolvedLibrary,
                     onStart = ::startRecording,
                     onStop = ::stopRecording,
                     onReplay = ::openReplay,
@@ -396,18 +431,11 @@ fun ARRecordPlaybackDemo(onBack: () -> Unit) {
         when {
             qaReplayPreview -> QaCameraBackdrop(seed = QA_SEED, modifier = Modifier.fillMaxSize())
             showsCamera -> key(step, replayFile?.absolutePath, replayGeneration) {
-                TakeScene(
-                    take = take,
-                    replayFile = replayFile,
-                    engine = engine,
-                    modelLoader = modelLoader,
-                    materialLoader = materialLoader,
-                    availabilityOverlay = qa == null,
-                )
+                scene(take, replayFile, qa == null)
             }
             else -> RecordingsGallery(
                 recordings = recordings,
-                library = library,
+                library = resolvedLibrary,
                 newestName = newestName,
                 onReplay = ::openReplay,
                 onShare = ::share,
@@ -621,7 +649,7 @@ private data class SavedTake(
  * read by both the scene and the overlay slots.
  */
 @Stable
-private class TakeState(
+internal class TakeState(
     val recorder: ARRecorder,
     val interpreter: ARRecordInterpreter,
 ) {

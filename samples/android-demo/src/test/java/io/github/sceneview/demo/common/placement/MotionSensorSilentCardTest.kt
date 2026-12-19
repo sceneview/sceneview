@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import io.github.sceneview.demo.AssetSourceState
 import io.github.sceneview.demo.DEMO_MODE_PILL_TAG
-import io.github.sceneview.demo.DemoMode
 import io.github.sceneview.demo.DemoModeSwitch
 import io.github.sceneview.demo.DemoScaffold
 import io.github.sceneview.demo.DemoScaffoldTestTags
@@ -33,6 +32,7 @@ import io.github.sceneview.demo.DockItem
 import io.github.sceneview.demo.LocalDemoModeSwitch
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.common.ForcedTrackingFailure
+import io.github.sceneview.demo.fragments.RollingBallsFragment
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
 import org.junit.After
@@ -50,9 +50,9 @@ import java.time.Duration
 
 /**
  * The card an AR session shows once the phone's gyroscope is known to deliver nothing (#4522),
- * on the real screen: the real [DemoScaffold] inside AR Placement's mode switch, with the real
- * [TapToPlaceStatusOverlays] in its scene slot, in the state such a session is stuck in —
- * frames arriving, never tracking, phase `INITIALIZING`.
+ * rendered in [DemoScaffold] with a three-way mode switch. [TapToPlaceStatusOverlays]
+ * shows the stalled session in its scene slot, with frames arriving but no tracking in
+ * phase `INITIALIZING`.
  *
  * What is held: the card replaces "Getting ready" rather than joining it, it carries no
  * button, and it stays clear of the chrome in portrait, sideways and at the largest text.
@@ -272,10 +272,6 @@ class MotionSensorSilentCardTest {
         val CARD_PADDING = SceneViewTokens.Space.md
         val CAMERA_STAND_IN = Color(0xFF7C7F86)
 
-        val MODES = listOf(
-            DemoMode("place", R.string.demo_mode_floor),
-            DemoMode("wall", R.string.demo_mode_wall),
-            DemoMode("one-call", R.string.demo_mode_quick_place),
-        )
+        val MODES = RollingBallsFragment.modes
     }
 }

@@ -45,6 +45,19 @@ class ReadFullyTest {
     }
 
     @Test
+    fun `a capped allocation still reports progress over the full response`() {
+        val stream = Chunked(bytes, hint = bytes.size)
+        val progress = mutableListOf<Float>()
+        val read = stream.readFully(maxInitialCapacity = 8192, onProgress = progress::add)
+
+        assertArrayEquals(bytes, read)
+        assertEquals(8192, stream.arrays.first().size)
+        assertEquals(4096f / bytes.size, progress.first(), 0f)
+        assertEquals(1f, progress.last(), 0f)
+        assertSame(stream.arrays.last(), read)
+    }
+
+    @Test
     fun `a cancelled read stops after the chunk it was on`() {
         // A load abandoned mid-read (its screen rotated away) must not finish a file nobody uses.
         val stream = Chunked(bytes, hint = bytes.size)

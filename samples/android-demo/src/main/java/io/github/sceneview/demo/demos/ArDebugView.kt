@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.scanPathLength
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import io.github.sceneview.demo.R
 import io.github.sceneview.demo.demos.internal.DemoSubjects
@@ -143,7 +145,6 @@ import io.github.sceneview.utils.SurfaceMirrorer
 import io.github.sceneview.utils.readBuffer
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -948,6 +949,7 @@ internal fun ArDebugSceneView(
     /** More of the scene, in the session's world space: the live 3D map's floor. */
     content: (@Composable SceneScope.() -> Unit)? = null,
 ) {
+    val locale by rememberUpdatedState(LocalLocale.current.platformLocale)
     val shown by rememberUpdatedState(onShown)
     val wallsDrawn by rememberUpdatedState(drawWalls)
     val observer by rememberUpdatedState(observe)
@@ -1186,6 +1188,7 @@ internal fun ArDebugSceneView(
                         measureOnTop = orbit.overhead || measureOnTop,
                         measureAlone = measureWithoutPlanes,
                     ),
+                    locale = locale,
                     eye = CameraRig.eye(orbit.pose).let { Vec3(it.x, it.y, it.z) },
                 )
                 objectPick?.sync(style)
@@ -1197,7 +1200,7 @@ internal fun ArDebugSceneView(
                     clock.statsAtNanos = frameTimeNanos
                     // A replay with a dense cloud counts its surfels, as the sessions list does.
                     val points = replay?.pointCountAt(frame.time) ?: frame.mapPointCount
-                    session.count(frame, points)
+                    session.count(frame, points, locale = locale)
                 }
                 // A replay names the room it found, as a floor plan would: the one its dimensions
                 // draw ([ReplayLayers.measure]), so the two never disagree — and on the frame the
@@ -1211,7 +1214,7 @@ internal fun ArDebugSceneView(
                                 (walls?.wallCount ?: PlaneWallSource.wallCount(livePlanesOf(frame), floorY)) >=
                                 ArDebugSession.MIN_ROOM_WALLS
                         }
-                        ?.scanSummary(Locale.getDefault())
+                        ?.scanSummary(locale)
                     if (session.stats.room != room) session.stats = session.stats.copy(room = room)
                 }
                 // onFrame only fires for a frame that reached the surface (#3444): counting them is
@@ -1422,6 +1425,7 @@ internal fun ArDebugPip(
  */
 @Composable
 internal fun ArDebugLegend(session: ArDebugSession, modifier: Modifier = Modifier) {
+    val locale = LocalLocale.current.platformLocale
     val stats = session.stats
     val palette = LocalStageChrome.current.debug
     Column(
@@ -1433,19 +1437,19 @@ internal fun ArDebugLegend(session: ArDebugSession, modifier: Modifier = Modifie
         verticalArrangement = Arrangement.spacedBy(Space.sm),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            val path = ArDebugFormat.distance(stats.pathMetres)
+            val path = scanPathLength(stats.pathMetres, locale)
             // The live view keeps one Path chip: its frusta go with it.
             LegendChip(
                 stringResource(R.string.ui_path), path, palette.trailNew, session, DebugGroup.Trail, Modifier.weight(1f),
                 linked = DebugGroup.Cameras,
             )
-            val points = ArDebugFormat.count(stats.mapPoints)
+            val points = ArDebugFormat.count(stats.mapPoints, locale)
             LegendChip(stringResource(R.string.ui_points), points, palette.livePoint, session, DebugGroup.Points, Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-            val planes = ArDebugFormat.count(stats.planes)
+            val planes = ArDebugFormat.count(stats.planes, locale)
             LegendChip(stringResource(R.string.ui_planes), planes, palette.floorOutline, session, DebugGroup.Planes, Modifier.weight(1f))
-            val anchors = ArDebugFormat.count(stats.anchors)
+            val anchors = ArDebugFormat.count(stats.anchors, locale)
             LegendChip(stringResource(R.string.demo_mode_anchors), anchors, palette.anchor, session, DebugGroup.Anchors, Modifier.weight(1f))
         }
     }

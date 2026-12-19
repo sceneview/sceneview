@@ -18,7 +18,7 @@ for (const part of ['header', 'footer']) {
 const header = read('docs/overrides/partials/header.html');
 check(header.includes('"partials/search.html"'), 'Material search must remain available');
 const links = [...header.match(/<nav aria-label="Main navigation">([\s\S]*?)<\/nav>/)?.[1].matchAll(/href="([^"]+)"/g) || []].map(m=>m[1]);
-check(JSON.stringify(links) === JSON.stringify(['/', '/demos/', '/docs/', '/production.html', '/sponsors.html']), 'Docs must use the five shared site links');
+check(JSON.stringify(links) === JSON.stringify(['/', '/demos/', '/docs/', '/production.html', '/teams.html']), 'Docs must use the five shared site links');
 check(/href="\/docs\/" aria-current="page"/.test(header), 'Docs link must be active');
 check(read('docs/overrides/main.html').includes('/assets/theme.js'), 'Docs must load the shared theme controller');
 check(/text:\s*Inter\s*\n\s*code:\s*JetBrains Mono/.test(config), 'Only Inter and JetBrains Mono are allowed');
@@ -28,6 +28,17 @@ const key = (file, version, context) => JSON.stringify([file,version,context]);
 for (const item of exceptions) {
  check(!!item.reason, `${item.file}: version exception needs a reason`);
  const k = key(item.file,item.version,item.context); expected.set(k,(expected.get(k)||0)+1);
+}
+// GitHub renders these guides without the MkDocs hook. Only accept the
+// release labels and coordinates managed by sync-versions.sh. Normalize
+// them before matching historical versions elsewhere on the same line.
+function normalizeRelease(name, source) {
+ if (!['docs/docs/quickstart.md','docs/docs/upgrading-from-2-3.md'].includes(name)) return source;
+ const version = read('gradle.properties').match(/^VERSION_NAME=(\S+)/m)?.[1];
+ check(!!version, 'Missing VERSION_NAME in gradle.properties');
+ return source.replaceAll(`**SceneView ${version}**`, '{{ sceneview_version }}')
+  .replaceAll(`io.github.sceneview:sceneview:${version}"`, 'io.github.sceneview:sceneview:{{ sceneview_version }}"')
+  .replaceAll(`io.github.sceneview:arsceneview:${version}"`, 'io.github.sceneview:arsceneview:{{ sceneview_version }}"');
 }
 let pages=0, versions=0;
 function walk(dir) {
@@ -50,7 +61,7 @@ function walk(dir) {
    check(!/(?:implementation|api|compileOnly)\s*\(\s*project\s*\(\s*["']?:sceneview-/.test(block[2]), `${name}: monorepo project dependency in installation block`);
   }
   let fence=false;
-  for(const [i,line] of source.split('\n').entries()) {
+  for(const [i,line] of normalizeRelease(name, source).split('\n').entries()) {
    if(/^\s*(?:```|~~~)/.test(line))fence=!fence;
    if(!fence) {
     check(!/^\s*#\d{3,}\b/.test(line), `${name}:${i+1}: issue number parsed as a heading`);

@@ -2,6 +2,7 @@
 
 package io.github.sceneview.demo.ui.home
 
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +48,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentDataType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -61,6 +66,7 @@ import io.github.sceneview.demo.R
 import io.github.sceneview.demo.categoryDisplayNameRes
 import io.github.sceneview.demo.telemetry.SearchTerm
 import io.github.sceneview.demo.teamcard.HomeTeamCard
+import io.github.sceneview.demo.theme.LocalMotionEnabled
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.ui.ContainerRole
 import io.github.sceneview.demo.ui.DemoContainerTransform
@@ -121,6 +127,13 @@ fun HomeScreen(
 ) {
     val home = SceneViewTokens.Home
     val gridState = rememberLazyGridState()
+    val isScrolling by remember(gridState) { derivedStateOf { gridState.isScrollInProgress } }
+    val lifecycleResumed = rememberLifecycleResumed()
+    val motionEnabled = LocalMotionEnabled.current
+    val isInspectionMode = LocalInspectionMode.current
+    val visibleKeys by remember(gridState) {
+        derivedStateOf { gridState.layoutInfo.visibleItemsInfo.mapTo(HashSet()) { it.key } }
+    }
     val searchEntries = demos.map { demo ->
         HomeSearchEntry(
             id = demo.id,
@@ -146,12 +159,13 @@ fun HomeScreen(
     )
     val showGallery = filter == SamplesFilter.All &&
         filterDemos(listOf(galleryEntry), query).isNotEmpty()
+    val resultCount = visible.size + if (showGallery) 1 else 0
     val currentOnSearchSettled by rememberUpdatedState(onSearchSettled)
-    val currentVisibleCount by rememberUpdatedState(visible.size)
+    val currentResultCount by rememberUpdatedState(resultCount)
     LaunchedEffect(query, filter) {
         if (query.isBlank()) return@LaunchedEffect
         delay(SearchTerm.SETTLE_MS)
-        currentOnSearchSettled(query, currentVisibleCount)
+        currentOnSearchSettled(query, currentResultCount)
     }
     var appliedQuery by rememberSaveable { mutableStateOf(query) }
     var appliedFilter by rememberSaveable { mutableStateOf(filter) }
@@ -163,11 +177,16 @@ fun HomeScreen(
         }
     }
     val openDemo: (String) -> Unit = { id ->
-        if (searching) currentOnSearchSettled(query, visible.size)
+        if (searching) currentOnSearchSettled(query, resultCount)
         DemoContainerTransform.armedId = id.takeUnless { it == "cosmos" }
         onDemoClick(id)
     }
-    Column(modifier.fillMaxSize()) {
+    val focusManager = LocalFocusManager.current
+    // Let the field, buttons and cards handle their own taps. The empty space
+    // below the last grid item belongs to the catalogue too.
+    Column(modifier.fillMaxSize().pointerInput(focusManager) {
+        detectTapGestures { focusManager.clearFocus() }
+    }) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = home.contentPadding, vertical = SceneViewTokens.Space.sm),
             verticalAlignment = Alignment.CenterVertically,
@@ -180,9 +199,9 @@ fun HomeScreen(
             )
             Text(
                 when {
-                    !searching -> pluralStringResource(R.plurals.samples_demo_count, demos.size, demos.size)
-                    visible.isEmpty() -> stringResource(R.string.samples_no_results)
-                    else -> pluralStringResource(R.plurals.samples_result_count, visible.size, visible.size)
+                    !searching -> pluralStringResource(R.plurals.samples_demo_count, visible.size, visible.size)
+                    resultCount == 0 -> stringResource(R.string.samples_no_results)
+                    else -> pluralStringResource(R.plurals.samples_result_count, resultCount, resultCount)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -190,7 +209,7 @@ fun HomeScreen(
             )
             SamplesMenu(onMenuSupportClick)
         }
-        SearchRow(query, onQueryChange, demos.size)
+        SearchRow(query, onQueryChange, visible.size)
         LazyRow(
             modifier = Modifier.testTag(HomeTestTags.FILTERS),
             contentPadding = PaddingValues(horizontal = home.contentPadding),
@@ -232,9 +251,24 @@ fun HomeScreen(
                     SectionHeader(stringResource(R.string.home_section_featured), HomeTestTags.FEATURED_SECTION)
                 }
                 sections.featured.forEach { demo ->
-                    item(key = "demo-${demo.id}") {
+                    val spotlight = !searching && demo.id == AR_SPOTLIGHT_DEMO_ID
+                    val itemKey = "demo-${demo.id}"
+                    item(
+                        key = itemKey,
+                        span = if (spotlight) ({ GridItemSpan(maxLineSpan) }) else null,
+                    ) {
                         DemoListRow(
-                            demo, onClick = { openDemo(demo.id) }, style = HomeRowStyle.Fused,
+                            demo,
+                            onClick = { openDemo(demo.id) },
+                            style = if (spotlight) HomeRowStyle.Banner else HomeRowStyle.Fused,
+                            motionActive = shouldAnimateDemoCard(
+                                demoId = demo.id,
+                                motionEnabled = motionEnabled,
+                                isVisible = itemKey in visibleKeys,
+                                isScrolling = isScrolling,
+                                isLifecycleResumed = lifecycleResumed,
+                                isInspectionMode = isInspectionMode,
+                            ),
                             modifier = Modifier.demoContainerTransform(demo.id, ContainerRole.Card),
                         )
                     }
@@ -245,7 +279,7 @@ fun HomeScreen(
                     BrowseOnlineRow(onClick = onBrowseOnlineClick, modifier = Modifier.testTag(HomeTestTags.ONLINE))
                 }
             }
-            if (visible.isEmpty() && !showGallery) {
+            if (resultCount == 0) {
                 item(key = "empty", span = { GridItemSpan(maxLineSpan) }) {
                     EmptySearchState(query = query, onClear = { onQueryChange("") })
                 }
@@ -255,9 +289,20 @@ fun HomeScreen(
                     SectionHeader(stringResource(categoryDisplayNameRes(category)), HomeTestTags.sectionHeader(category))
                 }
                 rows.forEach { demo ->
-                    item(key = "demo-${demo.id}") {
+                    val itemKey = "demo-${demo.id}"
+                    item(key = itemKey) {
                         DemoListRow(
-                            demo, onClick = { openDemo(demo.id) }, style = HomeRowStyle.Fused,
+                            demo,
+                            onClick = { openDemo(demo.id) },
+                            style = HomeRowStyle.Fused,
+                            motionActive = shouldAnimateDemoCard(
+                                demoId = demo.id,
+                                motionEnabled = motionEnabled,
+                                isVisible = itemKey in visibleKeys,
+                                isScrolling = isScrolling,
+                                isLifecycleResumed = lifecycleResumed,
+                                isInspectionMode = isInspectionMode,
+                            ),
                             modifier = Modifier.demoContainerTransform(demo.id, ContainerRole.Card),
                         )
                     }
@@ -279,8 +324,21 @@ fun HomeScreen(
                     SectionHeader(stringResource(R.string.samples_labs), HomeTestTags.LABS)
                 }
                 sections.labs.forEach { demo ->
-                    item(key = "demo-${demo.id}") {
-                        DemoListRow(demo, onClick = { openDemo(demo.id) }, style = HomeRowStyle.Fused)
+                    val itemKey = "demo-${demo.id}"
+                    item(key = itemKey) {
+                        DemoListRow(
+                            demo,
+                            onClick = { openDemo(demo.id) },
+                            style = HomeRowStyle.Fused,
+                            motionActive = shouldAnimateDemoCard(
+                                demoId = demo.id,
+                                motionEnabled = motionEnabled,
+                                isVisible = itemKey in visibleKeys,
+                                isScrolling = isScrolling,
+                                isLifecycleResumed = lifecycleResumed,
+                                isInspectionMode = isInspectionMode,
+                            ),
+                        )
                     }
                 }
             }
@@ -364,5 +422,6 @@ private fun EmptySearchState(query: String, onClear: () -> Unit) {
 }
 
 const val HERO_DEMO_ID = "model-viewer"
-internal val FEATURED_IDS = listOf("ar-rerun", "cosmos", "ar-placement", "model-viewer", "materials")
+internal const val AR_SPOTLIGHT_DEMO_ID = "ar-face"
+internal val FEATURED_IDS = listOf(AR_SPOTLIGHT_DEMO_ID, "ar-rerun", "cosmos", "ar-placement", "model-viewer", "product-page")
 internal val LEGACY_FEATURED_DEMO_IDS = listOf(HERO_DEMO_ID, "cosmos", "splat-preview", "rolling-balls")
