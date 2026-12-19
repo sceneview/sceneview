@@ -186,7 +186,7 @@ import PackageDescription
 
 let package = Package(
     name: "MyApp",
-    platforms: [.iOS(.v18), .macOS(.v15), .visionOS(.v1)],
+    platforms: [.iOS("18.0"), .macOS("15.0"), .visionOS("2.0")],
     dependencies: [
         .package(url: "https://github.com/sceneview/sceneview", exact: "4.68.0")
     ],
@@ -207,7 +207,7 @@ let package = Package(
 |----------|---------|
 | iOS      | 18.0    |
 | macOS    | 15.0    |
-| visionOS | 1.0     |
+| visionOS | 2.0     |
 
 ### 3. Basic SwiftUI Integration
 
@@ -225,6 +225,7 @@ struct ContentView: View {
                 root.addChild(model.entity)
             }
         }
+        .contentID(model != nil)  // the closure above runs once: run it again when the model is there
         .cameraControls(.orbit)
         .task {
             do {
@@ -338,7 +339,28 @@ struct ARContentView: View {
 | \`onTapOnPlane\` | \`((SIMD3<Float>, ARView) -> Void)?\` | \`nil\` |
 | \`onImageDetected\` | \`((String, AnchorNode, ARView) -> Void)?\` | \`nil\` |
 
-### 6. View Modifiers
+### 6. Image Tracking
+
+\`\`\`swift
+let images = AugmentedImageNode.createImageDatabase([
+    AugmentedImageNode.ReferenceImage(
+        name: "poster",
+        cgImage: UIImage(named: "poster_reference")!.cgImage!,
+        physicalWidth: 0.3  // meters
+    )
+])
+
+ARSceneView(
+    imageTrackingDatabase: images,
+    onImageDetected: { name, anchor, arView in
+        let cube = GeometryNode.cube(size: 0.1, color: .blue)
+        anchor.add(cube.entity)
+        arView.scene.addAnchor(anchor.entity)
+    }
+)
+\`\`\`
+
+### 7. View Modifiers
 
 - \`.onSessionStarted { arView in ... }\` — called once when the AR session starts`;
 

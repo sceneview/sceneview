@@ -1,0 +1,3 @@
+<!-- category: Fixed -->
+- **What coding agents read about SceneView now compiles ([#5916](https://github.com/sceneview/sceneview/pull/5916)).** The guides, samples and setup answers of `sceneview-mcp` named classes that do not exist, samples had no imports, `validate_code` reported correct code, and `migrate_code` could break it. They are rewritten against 4.82.0. `llms.txt` and the web skill now describe the published JavaScript package instead of Kotlin/JS classes that no registry serves.
+- **CI compiles every Kotlin answer of the MCP server, compares the API listings of `llms.txt` with the source, and type-checks the published JavaScript ([#5916](https://github.com/sceneview/sceneview/pull/5916)).**

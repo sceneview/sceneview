@@ -160,7 +160,7 @@ For a shorter guide with links to individual topics, start with the
 Every page below is also served as Markdown: replace the trailing `/` with `.md` (`https://sceneview.dev/docs/nodes.md`). Fetch the one page you need instead of this whole file.
 
 - [Quickstart (Android)](https://sceneview.dev/docs/quickstart/): add the dependency and render a first model with Jetpack Compose
-- [Quickstart (Apple)](https://sceneview.dev/docs/quickstart-ios/): retained documentation for end-of-life SceneViewSwift 4.68.0
+- [Quickstart (Apple)](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/quickstart-ios.md): end-of-life SceneViewSwift 4.68.0
 - [Quickstart (Web)](https://sceneview.dev/docs/quickstart-web/): the `sceneview-web` npm package — Alpha
 - [Nodes reference](https://sceneview.dev/docs/nodes/): every node composable, its signature, and the mistakes it invites
 - [API cheatsheet](https://sceneview.dev/docs/cheatsheet/): the declarative API on one page
@@ -2968,7 +2968,7 @@ The extension calls `Frame.acquireDepthImage16Bits()` and **must not** be invoke
 from a background coroutine. See also: `DepthMeshNode` (depth → renderable mesh)
 and `rememberDepthCollider` (depth → physics collider).
 
-**Cross-platform:** Android-only. The iOS counterpart is `ARView.raycast(from:allowing:.any)` — see [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md) (#1813). Web tracked in #1778.
+**Cross-platform:** Android-only. The iOS counterpart is `ARView.raycast(from: point, allowing: .estimatedPlane, alignment: .any)` — see [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md) (#1813). Web tracked in #1778.
 
 ```kotlin
 data class DepthHitResult(
@@ -3484,7 +3484,7 @@ must run on the AR frame / GL-main thread. The composable handles this for you (
 `node.latestSnapshot` consumers from a background coroutine. See also: `Frame.hitTestDepth`
 (raycast against the same depth image) and `rememberDepthCollider` (depth → physics collider).
 
-**Cross-platform:** Android-only. iOS equivalent is `ARMeshAnchor` via `ARWorldTrackingConfiguration.sceneReconstruction = .mesh` (LiDAR-only). SceneViewSwift: pass `ARSessionConfiguration(sceneReconstruction: .mesh)` to `ARSceneView`, or call `SceneReconstructionNode.enableReconstruction(in:)` on a bare `ARView` (see "iOS: ARSceneView (low-level / manual placement)") — see [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md) (#1813). Web tracked in #1778.
+**Cross-platform:** Android-only. iOS equivalent is `ARMeshAnchor` via `ARWorldTrackingConfiguration.sceneReconstruction = .mesh` (LiDAR-only). SceneViewSwift: pass `ARSessionConfiguration(sceneReconstruction: .mesh)` to `ARSceneView`, or call `SceneReconstructionNode.enableReconstruction(in:)` on a bare `ARView` (see "iOS: ARSceneView (low-level / manual placement)") — see [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md) (#1813). Web tracked in #1778.
 
 ```kotlin
 @Composable fun ARSceneScope.rememberDepthMesh(
@@ -3586,7 +3586,7 @@ Thin physics wrapper over `DepthMeshNode` (#1739) — same edge-discontinuity cu
 triangles across depth jumps. See also: `DepthMeshNode` (the underlying renderable mesh) and
 `Frame.hitTestDepth` (single-ray raycast against the same depth image).
 
-**Cross-platform:** Android-only. iOS equivalent rebuilds `CollisionComponent`s per `ARMeshAnchor` (LiDAR-only, requires Scene Reconstruction). SceneViewSwift: pass `ARSessionConfiguration(sceneReconstruction: .mesh)` to `ARSceneView`, or call `SceneReconstructionNode.enableReconstruction(in:)` on a bare `ARView` (see "iOS: ARSceneView (low-level / manual placement)") — see [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md) (#1813). Web tracked in #1778.
+**Cross-platform:** Android-only. iOS equivalent rebuilds `CollisionComponent`s per `ARMeshAnchor` (LiDAR-only, requires Scene Reconstruction). SceneViewSwift: pass `ARSessionConfiguration(sceneReconstruction: .mesh)` to `ARSceneView`, or call `SceneReconstructionNode.enableReconstruction(in:)` on a bare `ARView` (see "iOS: ARSceneView (low-level / manual placement)") — see [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md) (#1813). Web tracked in #1778.
 
 ```kotlin
 @Composable fun ARSceneScope.rememberDepthCollider(
@@ -3664,9 +3664,7 @@ Inspired by Google's [arcore-depth-lab](https://github.com/googlesamples/arcore-
 `View.DepthOfFieldOptions.enabled` is `false`, which is the state `arDepthOfField` lands in when
 `ARDepthOfFieldOptions.enabled = false`. No measurable frame-budget impact on disabled frames.
 
-**Cross-platform:** Android-only. iOS equivalent is `RealityKit`'s camera DoF via
-`PerspectiveCameraComponent.depthOfFieldOptions` — porting tracked in the iOS parity umbrella.
-Web tracked separately.
+**Cross-platform:** Android-only. RealityKit's camera has no depth of field.
 
 ```kotlin
 data class ARDepthOfFieldOptions(
@@ -3961,8 +3959,8 @@ image to Google's on-device **MediaPipe Pose Landmarker** and exposes the result
 two renderer-agnostic value types in `io.github.sceneview.ar.body`:
 
 ```kotlin notest type-shape listing — mirrors the shipped io.github.sceneview.ar.body types (RawLandmark is nested in the real BodyPose)
-// 17 ARKit-parity joint names (ARSkeleton.JointName upper tier) — reads the same on
-// Android and SceneViewSwift. ROOT/SPINE/NECK are synthesised midpoints.
+// 17 joints, named after ARKit's ARSkeleton.JointName. SceneViewSwift has no such type.
+// ROOT/SPINE/NECK are synthesised midpoints.
 enum class Joint { ROOT, SPINE, NECK, HEAD,
     LEFT_SHOULDER, LEFT_ELBOW, LEFT_HAND, RIGHT_SHOULDER, RIGHT_ELBOW, RIGHT_HAND,
     LEFT_HIP, LEFT_KNEE, LEFT_FOOT, RIGHT_HIP, RIGHT_KNEE, RIGHT_FOOT }
@@ -4033,7 +4031,7 @@ DisposableEffect(cloudAnchorId) { onDispose { resolveFuture.cancel() } }
 
 **Privacy disclosure (required).** ARCore Cloud Anchors upload feature points from the user's surroundings to Google. Surface a clear in-app disclosure and link to the ARCore data policy (https://developers.google.com/ar/data-privacy) before hosting.
 
-**Cross-platform:** iOS ships the **Future + cancel-on-dispose lifecycle** as `SceneViewSwift.CloudAnchorNode.host(ttlDays:completion:operation:)` / `.resolve(cloudAnchorId:completion:operation:)`, each returning a cancelable `CloudAnchorFuture` — cancel it from SwiftUI `.onDisappear` (the analog of Android's `DisposableEffect { onDispose { future.cancel() } }`), #1859. To keep the core library dependency-free, the actual `GARSession.hostCloudAnchor` round-trip (Google's `arcore-ios-sdk` Swift Package) is supplied by the app through the `operation` closure; `CloudAnchorFuture` owns only the portable, single-fire cancellation gate (never fires after `cancel()`/dealloc). See [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md) (#1813). Web has no Cloud Anchor runtime.
+**Cross-platform:** iOS ships the **Future + cancel-on-dispose lifecycle** as `SceneViewSwift.CloudAnchorNode.host(ttlDays:completion:operation:)` / `.resolve(cloudAnchorId:completion:operation:)`, each returning a cancelable `CloudAnchorFuture` — cancel it from SwiftUI `.onDisappear` (the analog of Android's `DisposableEffect { onDispose { future.cancel() } }`), #1859. To keep the core library dependency-free, the actual `GARSession.hostCloudAnchor` round-trip (Google's `arcore-ios-sdk` Swift Package) is supplied by the app through the `operation` closure; `CloudAnchorFuture` owns only the portable, single-fire cancellation gate (never fires after `cancel()`/dealloc). See [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md) (#1813). Web has no Cloud Anchor runtime.
 
 ### CloudAnchorRegistry — local persistence helper for hosted Cloud Anchor IDs
 
@@ -4478,7 +4476,7 @@ Demo: the **Streetscape** mode of the `ar-geospatial-anchors` card (`samples/and
 
 ### SceneMeshNode — classified building / terrain mesh (ARKit ARMeshAnchor parity)
 
-A `StreetscapeGeometryNode` subclass that exposes a unified `MeshClassification` enum for every face of the underlying mesh, providing ARKit `ARMeshAnchor` parity on Android. On ARCore the label is coarse (one classification per geometry — `TERRAIN` or `BUILDING`); on ARKit it is per-face (fine-grained indoor labels). The `onClassifiedFace` callback uses the same per-face signature on both platforms so classification-driven rendering code compiles unchanged.
+A `StreetscapeGeometryNode` subclass that exposes a unified `MeshClassification` enum for every face of the underlying mesh, providing ARKit `ARMeshAnchor` parity on Android. On ARCore the label is coarse (one classification per geometry — `TERRAIN` or `BUILDING`); on ARKit it is per-face (fine-grained indoor labels). `onClassifiedFace` is Android-only: SceneViewSwift has no equivalent.
 
 `MeshClassification` values: `FLOOR`, `WALL`, `CEILING`, `TABLE`, `SEAT`, `WINDOW`, `DOOR`, `TERRAIN`, `BUILDING`, `UNLABELED`.
 
@@ -4635,7 +4633,7 @@ The composable calls `update()` in a `SideEffect` when it recomposes. The host m
 
 **Pure mesh math** (`XrFaceMesh`) is JVM-testable and runtime-free: `XrFaceMesh.isValid` (buffer-layout sanity check), `vertexAt`, `centroid`, `extent`, `regionDistance`, `lerp`, `trackedRegionCount`. The `XrFaceRegion` enum, `XrFaceMeshData` and `XrFaceMesh` carry no `androidx.xr.arcore` dependency, so they are safe on a phone-only build. The Face mode of the `ar-xr` demo draws a static reference face mesh. It does not exercise live tracking.
 
-**Cross-platform parity:** hand tracking on visionOS is covered by `HandTrackingProvider` in `SceneViewSwift`, face mesh by `ARFaceTrackingConfiguration`. Updates to `docs/docs/cheatsheet-ios.md` mirror this section ([#1904](https://github.com/sceneview/sceneview/issues/1904)).
+**Cross-platform parity:** on visionOS, hand tracking is ARKit's own `HandTrackingProvider`, not a SceneViewSwift type; on iOS, the face is `ARSceneView(faceTracking: true)`.
 
 ---
 
@@ -6647,9 +6645,10 @@ See [`ARRecordInterpreter.kt`](https://github.com/sceneview/sceneview/blob/main/
 
 ### iOS — `ARRecorder` (record-only via ReplayKit, v4.3.0+)
 
-iOS gets the record half via `ReplayKit.RPScreenRecorder`. There is no replay half because ARKit has no deterministic playback API (see `cheatsheet-ios.md` parity table, #1036). The MP4 plays back in the Photos app or any QuickTime player; it cannot be fed back into `ARSession`.
+iOS gets the record half via `ReplayKit.RPScreenRecorder`. There is no replay half because ARKit has no deterministic playback API (see the parity table of [cheatsheet-ios.md](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md), #1036). The MP4 plays back in the Photos app or any QuickTime player; it cannot be fed back into `ARSession`.
 
 ```swift
+import SwiftUI
 import SceneViewSwift
 
 struct MyARScreen: View {
@@ -8518,9 +8517,8 @@ Gotchas:
   one file, so a `.gltf` referencing an external `.bin` or texture loads incomplete — and
   does so with no error raised at all, since an incomplete parse is not a failed one.
 - `ModelSource.Url` accepts absolute http/https only. That check is in `commonMain`, so
-  it holds on every platform. The connect/read timeouts and the 64 MB cap are **Android
-  only** — they live in the Android downloader; on iOS the URL is handed to the
-  app-supplied bridge, which owns its own fetching policy.
+  it holds on every platform. On iOS the app-supplied bridge does the download; the host view
+  of SceneViewSwift applies a 60 s timeout and the same 64 MB cap.
 - Pixel output differs per platform: lighting maps approximately between Filament and
   RealityKit, and materials do not carry across engines. For a reproducible look, ship an
   HDR environment and use it everywhere.
@@ -8788,11 +8786,11 @@ ARSceneView(
     planeDetection: .horizontal,
     showPlaneOverlay: true,
     showCoachingOverlay: true,
-    showPlacementReticle: Bool = false,      // continuous smoothed placement cursor (#894)
-    groundingShadows: Bool = true,           // contact shadows on tap-placed models (#894)
+    showPlacementReticle: true,              // continuous smoothed placement cursor (#894), off by default
+    groundingShadows: true,                  // contact shadows on tap-placed models (#894)
     onTapOnPlane: { position, arView in /* manual tap; SIMD3<Float> world-space */ }
 )
-.content { arView in /* add content */ }
+.onSessionStarted { arView in /* add content */ }
 ```
 
 Signature:
@@ -9075,7 +9073,7 @@ public enum GeometryMaterial: Sendable {
 ### iOS: LightNode
 
 ```swift
-public struct LightNode: Sendable {
+@MainActor public struct LightNode {
     public static func directional(color: LightNode.Color = .white, intensity: Float = 1000, castsShadow: Bool = true) -> LightNode
     public static func point(color: LightNode.Color = .white, intensity: Float = 1000, attenuationRadius: Float = 10.0) -> LightNode
     public static func spot(color: LightNode.Color = .white, intensity: Float = 1000, innerAngle: Float = .pi/6, outerAngle: Float = .pi/4, attenuationRadius: Float = 10.0) -> LightNode
@@ -9133,13 +9131,19 @@ let poster = try await ImageNode.load("poster.png").size(width: 1.0, height: 0.7
 
 **VideoNode** — video playback:
 ```swift
-let video = VideoNode.load("intro.mp4").size(width: 1.6, height: 0.9)
-video.play() / .pause() / .stop() / .seek(to: 30.0) / .volume(0.5)
+let video = VideoNode.load("intro.mp4", width: 1.6, height: 0.9)
+video.play()
+video.seek(to: 30.0)
+video.volume(0.5)
+video.pause()
+video.stop()
 ```
 
-**CameraNode** — programmatic camera:
+**Camera** — drive `SceneView`'s own camera with `.cameraPose(_:)`. A `CameraNode` in the scene does not
+replace it:
 ```swift
-CameraNode().position(.init(x: 0, y: 1.5, z: 3)).lookAt(.zero).fieldOfView(60)
+SceneView { GeometryNode.cube(size: 0.3) }
+    .cameraPose(SceneCameraPose(azimuth: 0.5, elevation: 0.3, distance: 3))  // radians, radians, meters
 ```
 
 **ContactShadowNode** — procedural grounding pool (floor, table or wall), tunable intensity:
@@ -9152,7 +9156,7 @@ ARSceneView(onTapOnPlane: place).placementShadow(.contact(intensity: 0.5))
 
 **iOS parity status (#1036):**
 
-Full canonical reference in `docs/docs/cheatsheet-ios.md`. Three buckets:
+Full reference, frozen at the last release: [cheatsheet-ios.md](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md). Three buckets:
 
 ### Deprecated on iOS (v4.0.10+ — compile-warning, no-op runtime)
 
@@ -9163,11 +9167,11 @@ These APIs ship as `@available(*, deprecated, message: …)` factories and silen
 | `CameraNode.depthOfField(...)` | `PerspectiveCameraComponent` has no DOF | Custom Metal post-process (out of scope) |
 | `CameraNode.exposure(_:)` | `PerspectiveCameraComponent` has no `exposureCompensation` (verified Xcode 26.x build, #1019) | `ARSceneView(cameraExposure:)` (AR) or `.renderQuality(_:)` IBL tune (3D) |
 | `LightNode.shadowColor(_:)` | `DirectionalLightComponent.Shadow` has no `color` property | `.castsShadow(_:)` + `.shadowMaximumDistance(_:)` |
-| `FogNode.heightBased(...)` / `FogNode.heightFalloff` | `UnlitMaterial` cannot vary opacity by world height; no per-view fog API in RealityKit (#1380) | `FogNode.exponential(density:color:)` |
+| `FogNode.heightBased(...)` / `FogNode.heightFalloff` | `UnlitMaterial` cannot vary opacity by world height; no per-view fog API in RealityKit (#1380) | Nothing: the whole `FogNode` is deprecated on iOS |
 
 ### Android-only — no port planned or pending
 
-These symbols do not exist on iOS (no `@available(*, deprecated)` factory — they have no Swift declaration at all). Code targeting cross-platform must guard with `#if !os(iOS) && !os(macOS) && !os(visionOS)`.
+These symbols do not exist on iOS: they have no Swift declaration at all.
 
 | Symbol | Why iOS can't | iOS path |
 |---|---|---|
@@ -9202,15 +9206,8 @@ PhysicsNode.applyImpulse(to: cube.entity, impulse: .init(x: 0, y: 10, z: 0))
 
 **DynamicSkyNode** — time-of-day lighting:
 ```swift
-DynamicSkyNode.noon() / .sunrise() / .sunset() / .night()
-DynamicSkyNode(timeOfDay: 14, turbidity: 3, sunIntensity: 1200)
-```
-
-**FogNode** — atmospheric fog:
-```swift
-FogNode.linear(start: 1.0, end: 20.0).color(.cool)
-FogNode.exponential(density: 0.15)
-// FogNode.heightBased(...) is deprecated on iOS (RealityKit parity gap, #1380) — use .exponential instead
+let noon = DynamicSkyNode.noon()   // also .sunrise(), .sunset(), .night()
+let afternoon = DynamicSkyNode(timeOfDay: 14, turbidity: 3, sunIntensity: 1200)
 ```
 
 **ReflectionProbeNode** — local environment reflections:
@@ -9285,16 +9282,17 @@ root.addChild(view.entity)
 
 **SceneSnapshot** — capture scene as image (iOS):
 ```swift
-let image = await SceneSnapshot.capture(from: arView)
-SceneSnapshot.saveToPhotoLibrary(image)
-let data = SceneSnapshot.pngData(image) // or jpegData(image, quality: 0.9)
+if let image = await SceneSnapshot.capture(from: arView) {
+    SceneSnapshot.saveToPhotoLibrary(image)
+    let data = SceneSnapshot.pngData(image) // or jpegData(image, quality: 0.9)
+}
 ```
 
 ### Platform Mapping
 
 | Concept | Android (Compose) | Apple (SwiftUI) |
 |---|---|---|
-| 3D scene | `SceneView { }` | `SceneView { root in }` or `SceneView(@NodeBuilder) { ... }` |
+| 3D scene | `SceneView { }` | `SceneView { root in … }`, or `SceneView { GeometryNode.cube() }` for a fixed list of nodes |
 | AR scene | `ARSceneView { }` | `ARSceneView(planeDetection:onTapOnPlane:)` |
 | Load model | `rememberModelInstance(loader, "m.glb")` | `ModelNode.load("m.usdz")` |
 | Load remote model | `rememberModelInstance(loader, "https://…/m.glb")` | `ModelNode.load(from: URL(string: "https://…/m.usdz")!)` |
@@ -9306,7 +9304,7 @@ let data = SceneSnapshot.pngData(image) // or jpegData(image, quality: 0.9)
 | Sphere | `SphereNode(radius)` | `GeometryNode.sphere(radius:)` |
 | Cylinder | `CylinderNode(radius, height)` | `GeometryNode.cylinder(radius:height:)` |
 | Plane | `PlaneNode(size)` | `GeometryNode.plane(width:depth:)` |
-| Cone | `ConeNode(radius, height)` | `GeometryNode.cone(radius:height:)` |
+| Cone | `ConeNode(radius, height)` | `GeometryNode.cone(height:radius:)` |
 | Torus | `TorusNode(majorRadius, minorRadius)` | `GeometryNode.torus(majorRadius:minorRadius:)` |
 | Capsule | `CapsuleNode(radius, height)` | `GeometryNode.capsule(radius:height:)` |
 | Light | `LightNode(type, apply = { })` | `LightNode.directional(color:intensity:)` |
@@ -9319,7 +9317,7 @@ let data = SceneSnapshot.pngData(image) // or jpegData(image, quality: 0.9)
 | Material (unlit) | `materialLoader.createUnlitColorInstance(Color.Red)` | `CustomMaterial.unlit(color: .red)` |
 | Tap | `onGestureListener(onSingleTapConfirmed = ...)` | `.onEntityTapped { }` / `NodeGesture.onTap(entity)` |
 | Drag | `onGestureListener(onMoveBegin = ...)` | `NodeGesture.onDrag(entity) { translation in }` |
-| Secondary camera | `SecondaryCamera(apply = { })` | `CameraNode()` |
+| Second view | a second `SceneView` | a second `SceneView` |
 | Billboard | `BillboardNode(text)` | `BillboardNode.text(_:fontSize:color:)` |
 | Reflection probe | `ReflectionProbeNode(scene, env)` | `ReflectionProbeNode.box(size:)` |
 | Renderer | Filament | RealityKit |
@@ -9939,7 +9937,8 @@ scene raycast on iOS/macOS.
 nothing set it, so `.onEntityTapped` and every `NodeGesture` handler silently never
 fired. `SceneView` now applies it to the whole content subtree, `ModelNode.load` applies
 it under `enableCollision`, and `NodeGesture` registration applies it to the entity. If
-you build entities outside those paths, call `.makeInputTargetable()` yourself.
+you build entities outside those paths, do it yourself:
+`entity.generateCollisionShapes(recursive: true)` then `entity.components.set(InputTargetComponent())`.
 
 **Swapping the model in a scene (`contentID`, v4.26.0+).** The content closure
 runs once, when the scene is created. To show a different model, change
@@ -10080,10 +10079,11 @@ SceneView { /* ... */ }
 
 ```swift
 let cube = GeometryNode.cube(size: 0.3, color: .blue)
+let startScale = cube.scale
 cube.entity
     .onTap { print("Cube tapped!") }
     .onDrag { translation in cube.position += translation }
-    .onScale { magnification in cube.scale *= magnification }
+    .onScale { magnification in cube.scale = startScale * magnification }   // counted from the start of the pinch
     .onRotate { angle in cube.rotation = simd_quatf(angle: angle, axis: [0, 1, 0]) }
     .onLongPress { print("Cube held 0.5s") }
 ```
@@ -10229,7 +10229,7 @@ Image tracking:
 let images = AugmentedImageNode.createImageDatabase([
     AugmentedImageNode.ReferenceImage(
         name: "poster",
-        image: UIImage(named: "poster_reference")!,
+        cgImage: UIImage(named: "poster_reference")!.cgImage!,
         physicalWidth: 0.3  // 30 cm
     )
 ])
@@ -10460,7 +10460,7 @@ Gotchas worth knowing:
 #### LightNode — light source
 
 ```swift
-public struct LightNode: Sendable {
+@MainActor public struct LightNode {
     public static func directional(
         color: LightNode.Color = .white,
         intensity: Float = 1000,      // lux
@@ -10613,7 +10613,7 @@ public struct AugmentedImageNode: Sendable {
     public func removeAll()
 
     public struct ReferenceImage: Sendable {
-        public init(name: String, image: UIImage, physicalWidth: CGFloat)
+        public init(name: String, image: UIImage, physicalWidth: CGFloat) throws   // no CGImage behind it
         public init(name: String, cgImage: CGImage, physicalWidth: CGFloat)
     }
 
@@ -10632,11 +10632,10 @@ public struct TextNode: Sendable {
         text: String,
         fontSize: Float = 0.05,         // meters (world space)
         color: SimpleMaterial.Color = .white,
-        font: String = "Helvetica",
-        alignment: CTTextAlignment = .center,
-        depth: Float = 0.005,
-        isMetallic: Bool = false
+        depth: Float = 0.01,
+        alignment: CTTextAlignment = .center
     )
+    public init(text: String, font: MeshResource.Font, color: SimpleMaterial.Color = .white, depth: Float = 0.01)
 
     public func position(_ position: SIMD3<Float>) -> TextNode
     public func scale(_ uniform: Float) -> TextNode
@@ -10650,8 +10649,8 @@ public struct VideoNode: @unchecked Sendable {
     public let entity: Entity
     public let player: AVPlayer
 
-    public static func load(_ path: String) -> VideoNode        // bundle resource
-    public static func load(url: URL) -> VideoNode              // file or http URL
+    public static func load(_ name: String, width: Float = 1.6, height: Float = 0.9, loop: Bool = false) -> VideoNode        // bundle resource
+    public static func load(contentsOf url: URL, width: Float = 1.6, height: Float = 0.9, loop: Bool = false) -> VideoNode   // file or http URL
 
     public func position(_ position: SIMD3<Float>) -> VideoNode
     public func size(width: Float, height: Float) -> VideoNode
@@ -10698,7 +10697,7 @@ without reloading the HDR or blanking the skybox (#4010).
 > (`SceneFactories.kt`). `1.0` there is one lux — effectively black. The two
 > platforms are tuned to match on the key-light-to-IBL *ratio*, not on absolute
 > values, and iOS's exponent-0 baseline sits around 1000 lux equivalent. Web has
-> no intensity knob at all: `environment(iblUrl, skyboxUrl)` takes none.
+> no intensity knob at all: `setEnvironment(iblUrl)` takes none.
 > The sibling `ReflectionProbeNode.intensity` is a **separate** property, but it
 > now speaks the same linear multiplier and converts the same way (#2956) — so
 > "never pre-apply a `log2`" holds across the whole Apple IBL surface. A probe's
@@ -10739,6 +10738,9 @@ public protocol EntityProvider {
 // Conformers: GeometryNode, ModelNode, LightNode, MeshNode, TextNode,
 // ImageNode, BillboardNode, CameraNode, LineNode, PathNode, PhysicsNode,
 // DynamicSkyNode, FogNode, ReflectionProbeNode, VideoNode, ShapeNode, ViewNode
+// Not conformers: TubeNode, ContactShadowNode, SpatialAudioNode, AnchorNode, AugmentedImageNode.
+// The builder takes a fixed list: no `if`, no `for`. For those, use `SceneView { root in … }`
+// and `root.addChild(node.entity)`.
 ```
 
 ---

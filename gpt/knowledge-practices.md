@@ -645,9 +645,10 @@ See [`ARRecordInterpreter.kt`](https://github.com/sceneview/sceneview/blob/main/
 
 ### iOS — `ARRecorder` (record-only via ReplayKit, v4.3.0+)
 
-iOS gets the record half via `ReplayKit.RPScreenRecorder`. There is no replay half because ARKit has no deterministic playback API (see `cheatsheet-ios.md` parity table, #1036). The MP4 plays back in the Photos app or any QuickTime player; it cannot be fed back into `ARSession`.
+iOS gets the record half via `ReplayKit.RPScreenRecorder`. There is no replay half because ARKit has no deterministic playback API (see the parity table of [cheatsheet-ios.md](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md), #1036). The MP4 plays back in the Photos app or any QuickTime player; it cannot be fed back into `ARSession`.
 
 ```swift
+import SwiftUI
 import SceneViewSwift
 
 struct MyARScreen: View {

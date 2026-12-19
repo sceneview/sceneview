@@ -1270,6 +1270,7 @@ struct ModelViewerScreen: View {
                 root.addChild(model.entity)
             }
         }
+        .contentID(model != nil)  // the closure above runs once: run it again when the model is there
         .environment(.studio)
         .cameraControls(.orbit)
         .onEntityTapped { entity in
@@ -1354,7 +1355,7 @@ struct AugmentedImageScreen: View {
             imageTrackingDatabase: AugmentedImageNode.createImageDatabase([
                 AugmentedImageNode.ReferenceImage(
                     name: "poster",
-                    image: UIImage(named: "poster_reference")!,
+                    cgImage: UIImage(named: "poster_reference")!.cgImage!,
                     physicalWidth: 0.3  // 30 cm
                 )
             ]),
@@ -1639,6 +1640,7 @@ struct VideoPlayerScreen: View {
                     root.addChild(videoNode.entity)
                 }
             }
+            .contentID(videoNode != nil)  // the closure above runs once: run it again when the node is there
             .cameraControls(.orbit)
             .onAppear {
                 videoNode = VideoNode.load(

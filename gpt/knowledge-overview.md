@@ -508,11 +508,11 @@ ARSceneView(
     planeDetection: .horizontal,
     showPlaneOverlay: true,
     showCoachingOverlay: true,
-    showPlacementReticle: Bool = false,      // continuous smoothed placement cursor (#894)
-    groundingShadows: Bool = true,           // contact shadows on tap-placed models (#894)
+    showPlacementReticle: true,              // continuous smoothed placement cursor (#894), off by default
+    groundingShadows: true,                  // contact shadows on tap-placed models (#894)
     onTapOnPlane: { position, arView in /* manual tap; SIMD3<Float> world-space */ }
 )
-.content { arView in /* add content */ }
+.onSessionStarted { arView in /* add content */ }
 ```
 
 Signature:
@@ -795,7 +795,7 @@ public enum GeometryMaterial: Sendable {
 ### iOS: LightNode
 
 ```swift
-public struct LightNode: Sendable {
+@MainActor public struct LightNode {
     public static func directional(color: LightNode.Color = .white, intensity: Float = 1000, castsShadow: Bool = true) -> LightNode
     public static func point(color: LightNode.Color = .white, intensity: Float = 1000, attenuationRadius: Float = 10.0) -> LightNode
     public static func spot(color: LightNode.Color = .white, intensity: Float = 1000, innerAngle: Float = .pi/6, outerAngle: Float = .pi/4, attenuationRadius: Float = 10.0) -> LightNode
@@ -853,13 +853,19 @@ let poster = try await ImageNode.load("poster.png").size(width: 1.0, height: 0.7
 
 **VideoNode** — video playback:
 ```swift
-let video = VideoNode.load("intro.mp4").size(width: 1.6, height: 0.9)
-video.play() / .pause() / .stop() / .seek(to: 30.0) / .volume(0.5)
+let video = VideoNode.load("intro.mp4", width: 1.6, height: 0.9)
+video.play()
+video.seek(to: 30.0)
+video.volume(0.5)
+video.pause()
+video.stop()
 ```
 
-**CameraNode** — programmatic camera:
+**Camera** — drive `SceneView`'s own camera with `.cameraPose(_:)`. A `CameraNode` in the scene does not
+replace it:
 ```swift
-CameraNode().position(.init(x: 0, y: 1.5, z: 3)).lookAt(.zero).fieldOfView(60)
+SceneView { GeometryNode.cube(size: 0.3) }
+    .cameraPose(SceneCameraPose(azimuth: 0.5, elevation: 0.3, distance: 3))  // radians, radians, meters
 ```
 
 **ContactShadowNode** — procedural grounding pool (floor, table or wall), tunable intensity:
@@ -872,7 +878,7 @@ ARSceneView(onTapOnPlane: place).placementShadow(.contact(intensity: 0.5))
 
 **iOS parity status (#1036):**
 
-Full canonical reference in `docs/docs/cheatsheet-ios.md`. Three buckets:
+Full reference, frozen at the last release: [cheatsheet-ios.md](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md). Three buckets:
 
 ### Deprecated on iOS (v4.0.10+ — compile-warning, no-op runtime)
 
@@ -883,11 +889,11 @@ These APIs ship as `@available(*, deprecated, message: …)` factories and silen
 | `CameraNode.depthOfField(...)` | `PerspectiveCameraComponent` has no DOF | Custom Metal post-process (out of scope) |
 | `CameraNode.exposure(_:)` | `PerspectiveCameraComponent` has no `exposureCompensation` (verified Xcode 26.x build, #1019) | `ARSceneView(cameraExposure:)` (AR) or `.renderQuality(_:)` IBL tune (3D) |
 | `LightNode.shadowColor(_:)` | `DirectionalLightComponent.Shadow` has no `color` property | `.castsShadow(_:)` + `.shadowMaximumDistance(_:)` |
-| `FogNode.heightBased(...)` / `FogNode.heightFalloff` | `UnlitMaterial` cannot vary opacity by world height; no per-view fog API in RealityKit (#1380) | `FogNode.exponential(density:color:)` |
+| `FogNode.heightBased(...)` / `FogNode.heightFalloff` | `UnlitMaterial` cannot vary opacity by world height; no per-view fog API in RealityKit (#1380) | Nothing: the whole `FogNode` is deprecated on iOS |
 
 ### Android-only — no port planned or pending
 
-These symbols do not exist on iOS (no `@available(*, deprecated)` factory — they have no Swift declaration at all). Code targeting cross-platform must guard with `#if !os(iOS) && !os(macOS) && !os(visionOS)`.
+These symbols do not exist on iOS: they have no Swift declaration at all.
 
 | Symbol | Why iOS can't | iOS path |
 |---|---|---|
@@ -922,15 +928,8 @@ PhysicsNode.applyImpulse(to: cube.entity, impulse: .init(x: 0, y: 10, z: 0))
 
 **DynamicSkyNode** — time-of-day lighting:
 ```swift
-DynamicSkyNode.noon() / .sunrise() / .sunset() / .night()
-DynamicSkyNode(timeOfDay: 14, turbidity: 3, sunIntensity: 1200)
-```
-
-**FogNode** — atmospheric fog:
-```swift
-FogNode.linear(start: 1.0, end: 20.0).color(.cool)
-FogNode.exponential(density: 0.15)
-// FogNode.heightBased(...) is deprecated on iOS (RealityKit parity gap, #1380) — use .exponential instead
+let noon = DynamicSkyNode.noon()   // also .sunrise(), .sunset(), .night()
+let afternoon = DynamicSkyNode(timeOfDay: 14, turbidity: 3, sunIntensity: 1200)
 ```
 
 **ReflectionProbeNode** — local environment reflections:
@@ -1005,16 +1004,17 @@ root.addChild(view.entity)
 
 **SceneSnapshot** — capture scene as image (iOS):
 ```swift
-let image = await SceneSnapshot.capture(from: arView)
-SceneSnapshot.saveToPhotoLibrary(image)
-let data = SceneSnapshot.pngData(image) // or jpegData(image, quality: 0.9)
+if let image = await SceneSnapshot.capture(from: arView) {
+    SceneSnapshot.saveToPhotoLibrary(image)
+    let data = SceneSnapshot.pngData(image) // or jpegData(image, quality: 0.9)
+}
 ```
 
 ### Platform Mapping
 
 | Concept | Android (Compose) | Apple (SwiftUI) |
 |---|---|---|
-| 3D scene | `SceneView { }` | `SceneView { root in }` or `SceneView(@NodeBuilder) { ... }` |
+| 3D scene | `SceneView { }` | `SceneView { root in … }`, or `SceneView { GeometryNode.cube() }` for a fixed list of nodes |
 | AR scene | `ARSceneView { }` | `ARSceneView(planeDetection:onTapOnPlane:)` |
 | Load model | `rememberModelInstance(loader, "m.glb")` | `ModelNode.load("m.usdz")` |
 | Load remote model | `rememberModelInstance(loader, "https://…/m.glb")` | `ModelNode.load(from: URL(string: "https://…/m.usdz")!)` |
@@ -1026,7 +1026,7 @@ let data = SceneSnapshot.pngData(image) // or jpegData(image, quality: 0.9)
 | Sphere | `SphereNode(radius)` | `GeometryNode.sphere(radius:)` |
 | Cylinder | `CylinderNode(radius, height)` | `GeometryNode.cylinder(radius:height:)` |
 | Plane | `PlaneNode(size)` | `GeometryNode.plane(width:depth:)` |
-| Cone | `ConeNode(radius, height)` | `GeometryNode.cone(radius:height:)` |
+| Cone | `ConeNode(radius, height)` | `GeometryNode.cone(height:radius:)` |
 | Torus | `TorusNode(majorRadius, minorRadius)` | `GeometryNode.torus(majorRadius:minorRadius:)` |
 | Capsule | `CapsuleNode(radius, height)` | `GeometryNode.capsule(radius:height:)` |
 | Light | `LightNode(type, apply = { })` | `LightNode.directional(color:intensity:)` |
@@ -1039,7 +1039,7 @@ let data = SceneSnapshot.pngData(image) // or jpegData(image, quality: 0.9)
 | Material (unlit) | `materialLoader.createUnlitColorInstance(Color.Red)` | `CustomMaterial.unlit(color: .red)` |
 | Tap | `onGestureListener(onSingleTapConfirmed = ...)` | `.onEntityTapped { }` / `NodeGesture.onTap(entity)` |
 | Drag | `onGestureListener(onMoveBegin = ...)` | `NodeGesture.onDrag(entity) { translation in }` |
-| Secondary camera | `SecondaryCamera(apply = { })` | `CameraNode()` |
+| Second view | a second `SceneView` | a second `SceneView` |
 | Billboard | `BillboardNode(text)` | `BillboardNode.text(_:fontSize:color:)` |
 | Reflection probe | `ReflectionProbeNode(scene, env)` | `ReflectionProbeNode.box(size:)` |
 | Renderer | Filament | RealityKit |

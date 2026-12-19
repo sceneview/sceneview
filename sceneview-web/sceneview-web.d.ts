@@ -13,13 +13,13 @@ export interface ViewerOptions {
   autoRotate?: boolean;
   /** Enable orbit/pinch camera controls. Default `true`. */
   cameraControls?: boolean;
-  /** Initial camera position (world space). Default `(0, 1, 3)`. */
+  /** Initial camera position (world space). Default `(0, 1.5, 5)`. */
   cameraX?: number;
   cameraY?: number;
   cameraZ?: number;
   /** Vertical field of view in degrees. Default `45`; applied to every projection update and model fit. */
   fov?: number;
-  /** Main-light intensity in lux. Default `60_000`. */
+  /** Main-light intensity in lux. Default `15_000`. */
   lightIntensity?: number;
 }
 

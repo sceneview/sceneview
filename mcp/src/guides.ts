@@ -415,7 +415,7 @@ struct MyARView: View {
 let images = AugmentedImageNode.createImageDatabase([
     AugmentedImageNode.ReferenceImage(
         name: "poster",
-        image: UIImage(named: "poster_ref")!,
+        cgImage: UIImage(named: "poster_ref")!.cgImage!,
         physicalWidth: 0.3
     )
 ])

@@ -166,4 +166,4 @@ iOS / macOS / visionOS export `SceneView { }` and `ARSceneView { }` from
 the `SceneViewSwift` package with SwiftUI semantics (`@NodeBuilder`,
 modifier-style configuration). The API names overlap but the SwiftUI
 shape differs — never copy a Kotlin snippet verbatim to Swift. See
-[`docs/docs/cheatsheet-ios.md`](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md).
+[`cheatsheet-ios.md` at the last release](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md).
