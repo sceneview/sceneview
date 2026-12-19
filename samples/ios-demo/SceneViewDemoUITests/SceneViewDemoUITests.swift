@@ -188,10 +188,17 @@ final class SceneViewDemoUITests: XCTestCase {
 
     /// From 0, one flat colour, to 255: the lightest pixel minus the darkest.
     private func contrast(_ rgba: [UInt8]) -> Int {
-        let levels = stride(from: 0, to: rgba.count, by: 4).map { pixel in
-            (Int(rgba[pixel]) + Int(rgba[pixel + 1]) + Int(rgba[pixel + 2])) / 3
+        var darkest = 255
+        var lightest = 0
+        for pixel in stride(from: 0, to: rgba.count, by: 4) {
+            let red = Int(rgba[pixel])
+            let green = Int(rgba[pixel + 1])
+            let blue = Int(rgba[pixel + 2])
+            let level = (red + green + blue) / 3
+            darkest = min(darkest, level)
+            lightest = max(lightest, level)
         }
-        return (levels.max() ?? 0) - (levels.min() ?? 0)
+        return lightest - darkest
     }
 
     /// Exercise the real renderer: advancing animation must change the character pixels,
