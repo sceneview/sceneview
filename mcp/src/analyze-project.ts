@@ -97,7 +97,8 @@ interface MigrationEstimate {
 }
 
 export interface PageSize16kbReport {
-  status: "compatible" | "incompatible" | "needs-check" | "not-applicable";
+  /** Static Gradle scans never claim full-app compatibility — only binary checks can. */
+  status: "incompatible" | "needs-check" | "not-applicable";
   agpVersion: string | null;
   blockers: string[];
   unresolved: string[];
@@ -354,18 +355,70 @@ async function readFileSafe(file: string, remaining: number): Promise<Buffer | n
   }
 }
 
+interface AppModulePackaging {
+  file: string;
+  useLegacyPackaging: boolean;
+}
+
 interface GradleDetection {
   sceneViewFile?: string;
   version?: string;
   agpVersion?: string;
-  useLegacyPackaging?: boolean;
+  appModules: AppModulePackaging[];
+  legacyPackagingFiles: string[];
   bundleUncompressedDisabled?: boolean;
   vars: Map<string, string>;
 }
 
+const STRICT_SEMVER_RE = /^v?(\d+)\.(\d+)(?:\.(\d+))?(?:-[A-Za-z0-9.-]+)?(?:\+[A-Za-z0-9.-]+)?$/;
+
+function stripBuildComments(source: string, allowHash = false): string {
+  let out = "";
+  let i = 0;
+  const n = source.length;
+  let quote: string | null = null;
+  while (i < n) {
+    const ch = source[i];
+    const next = i + 1 < n ? source[i + 1] : "";
+    if (quote) {
+      out += ch;
+      if (ch === "\\" && i + 1 < n) {
+        out += next;
+        i += 2;
+        continue;
+      }
+      if (ch === quote || ch === "\n") quote = null;
+      i++;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      out += ch;
+      i++;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < n && !(source[i] === "*" && i + 1 < n && source[i + 1] === "/")) {
+        if (source[i] === "\n") out += "\n";
+        i++;
+      }
+      i += 2;
+      continue;
+    }
+    if ((ch === "/" && next === "/") || (allowHash && ch === "#")) {
+      while (i < n && source[i] !== "\n") i++;
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
 function compareSemverTriple(a: string, b: string): number | null {
   const parse = (v: string): [number, number, number] | null => {
-    const m = v.trim().match(/^v?(\d+)\.(\d+)(?:\.(\d+))?/);
+    const m = v.trim().match(STRICT_SEMVER_RE);
     if (!m) return null;
     return [parseInt(m[1], 10), parseInt(m[2], 10), m[3] !== undefined ? parseInt(m[3], 10) : 0];
   };
@@ -381,11 +434,11 @@ function compareSemverTriple(a: string, b: string): number | null {
 function resolveVersionVar(raw: string | undefined, vars: Map<string, string>): string | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim();
-  if (/^\d+\.\d+/.test(trimmed)) return trimmed;
+  if (STRICT_SEMVER_RE.test(trimmed)) return trimmed;
   const m = trimmed.match(/^\$\{?([\w_.-]+)\}?$/);
   if (m) {
     const resolved = vars.get(m[1]);
-    if (resolved && /^\d+\.\d+/.test(resolved)) return resolved;
+    if (resolved && STRICT_SEMVER_RE.test(resolved)) return resolved;
   }
   return trimmed;
 }
@@ -398,6 +451,7 @@ function recordMavenCoordinate(
   migration: MigrationEstimate
 ): void {
   const resolved = resolveVersionVar(version, gradle.vars);
+  const concrete = resolved && STRICT_SEMVER_RE.test(resolved) ? resolved : undefined;
   const coordinate = resolved ? `${module}:${resolved}` : module;
   if (
     module.startsWith("com.google.ar.sceneform") ||
@@ -407,11 +461,12 @@ function recordMavenCoordinate(
       migration.sceneformDependencies.push(coordinate);
     }
   } else if (module === "com.android.tools.build:gradle") {
-    if (resolved && /^\d+\.\d+/.test(resolved)) gradle.agpVersion ??= resolved;
+    if (concrete) gradle.agpVersion ??= concrete;
   } else if (module.startsWith("io.github.sceneview:")) {
     gradle.sceneViewFile ??= file;
-    if (resolved && /^\d+\.\d+\.\d+/.test(resolved)) gradle.version ??= resolved;
-    if (resolved && /^[123]\./.test(resolved)) {
+    if (concrete && /^\d+\.\d+\.\d+/.test(concrete)) gradle.version ??= concrete;
+    const cmp4 = concrete ? compareSemverTriple(concrete, "4.0.0") : null;
+    if (cmp4 !== null && cmp4 < 0) {
       if (!migration.legacySceneViewDependencies.includes(coordinate)) {
         migration.legacySceneViewDependencies.push(coordinate);
       }
@@ -420,16 +475,32 @@ function recordMavenCoordinate(
 }
 
 /** Extract simple Groovy/KTS version variable assignments for resolution. */
-function collectGradleVars(contents: string, vars: Map<string, string>): void {
-  const code = contents.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
+function collectGradleVars(contents: string, vars: Map<string, string>, allowHash = false): void {
+  const code = stripBuildComments(contents, allowHash);
   for (const m of code.matchAll(/(?:val|var|def|ext\.)\s*([\w_]+)\s*=\s*["']([^"']+)["']/g)) {
-    vars.set(m[1], m[2]);
+    if (STRICT_SEMVER_RE.test(m[2])) vars.set(m[1], m[2]);
   }
-  for (const m of code.matchAll(
-    /^\s*([\w_.-]+)\s*=\s*["']?(\d+\.\d+(?:\.\d+)?(?:-[\w.]+)?)["']?\s*$/gm
-  )) {
-    vars.set(m[1], m[2]);
+  for (const m of code.matchAll(/^\s*([\w_.-]+)\s*=\s*["']?([^"'\s#]+)["']?\s*$/gm)) {
+    if (STRICT_SEMVER_RE.test(m[2])) vars.set(m[1], m[2]);
   }
+}
+
+/** True when a Gradle build file applies `com.android.application` (not `apply false`). */
+function isAndroidApplicationBuildFile(code: string): boolean {
+  const lines = code.split("\n");
+  for (const line of lines) {
+    if (
+      /com\.android\.application/.test(line) &&
+      !/\bapply\s*\(?\s*false\s*\)?/.test(line) &&
+      (/\bid\b/.test(line) || /\bapply\s+plugin\b/.test(line) || /\balias\s*\(/.test(line))
+    ) {
+      return true;
+    }
+    if (/\bapplicationId\s*(?:=|\s)\s*["']/.test(line)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Inspect literal Maven coordinates and AGP plugins without evaluating Gradle. */
@@ -440,9 +511,11 @@ function scanGradle(
   migration: MigrationEstimate
 ): void {
   collectGradleVars(contents, gradle.vars);
-  const code = contents.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
-  if (/\buseLegacyPackaging\s*(?:=|\s)\s*true\b/i.test(code)) {
-    gradle.useLegacyPackaging = true;
+  const code = stripBuildComments(contents, false);
+  const hasLegacyPkg = /\buseLegacyPackaging\s*(?:=|\s)\s*true\b/i.test(code);
+  if (hasLegacyPkg) gradle.legacyPackagingFiles.push(file);
+  if (isAndroidApplicationBuildFile(code)) {
+    gradle.appModules.push({ file, useLegacyPackaging: hasLegacyPkg });
   }
   const coordinates =
     /["']((?:com\.google\.ar\.sceneform(?:\.[\w.-]+)?|com\.gorisse\.thomas\.sceneform|io\.github\.sceneview|com\.android\.tools\.build):[\w.-]+)(?::([^"'\s]+))?["']/g;
@@ -451,9 +524,9 @@ function scanGradle(
   }
   if (!gradle.agpVersion) {
     const agpPlugin = code.match(
-      /id\s*\(?\s*["']com\.android\.(?:application|library)["']\s*\)?\s*(?:version\s*\(?|apply\s+false\s+)?["']?(\d+\.\d+(?:\.\d+)?)["']?/
+      /id\s*\(?\s*["']com\.android\.(?:application|library)["']\s*\)?\s*(?:version\s*\(?|apply\s+false\s+)?["']([^"'\s]+)["']/
     );
-    if (agpPlugin) gradle.agpVersion = agpPlugin[1];
+    if (agpPlugin && STRICT_SEMVER_RE.test(agpPlugin[1])) gradle.agpVersion = agpPlugin[1];
   }
 }
 
@@ -464,7 +537,7 @@ function scanVersionCatalog(
   gradle: GradleDetection,
   migration: MigrationEstimate
 ): void {
-  const stripped = contents.replace(/^\s*#.*$/gm, "");
+  const stripped = stripBuildComments(contents, true);
   const versions = new Map<string, string>();
   const versionsSection = stripped.match(/\[versions\]([\s\S]*?)(?:\n\[|$)/);
   if (versionsSection) {
@@ -518,13 +591,15 @@ function scanVersionCatalog(
       );
       if (pluginM) {
         const ver = pluginM[1] ? versions.get(pluginM[1]) : pluginM[2];
-        if (ver && /^\d+\.\d+/.test(ver)) gradle.agpVersion = ver;
+        if (ver && STRICT_SEMVER_RE.test(ver)) gradle.agpVersion = ver;
         continue;
       }
       const pluginShort = line.match(
-        /^\s*[\w.-]+\s*=\s*["']com\.android\.(?:application|library):(\d+\.\d+(?:\.\d+)?)["']/
+        /^\s*[\w.-]+\s*=\s*["']com\.android\.(?:application|library):([^"'\s]+)["']/
       );
-      if (pluginShort) gradle.agpVersion = pluginShort[1];
+      if (pluginShort && STRICT_SEMVER_RE.test(pluginShort[1])) {
+        gradle.agpVersion = pluginShort[1];
+      }
     }
   }
 }
@@ -532,7 +607,8 @@ function scanVersionCatalog(
 function evaluatePageSize16kb(
   projectType: ProjectType,
   gradle: GradleDetection,
-  migration: MigrationEstimate
+  migration: MigrationEstimate,
+  truncated: boolean
 ): PageSize16kbReport {
   if (projectType !== "android") {
     return {
@@ -550,7 +626,6 @@ function evaluatePageSize16kb(
   let hasSceneform123 = false;
   let hasSceneformOlder = false;
   let hasLegacySceneView = false;
-  let hasCompliantDep = false;
 
   for (const dep of migration.sceneformDependencies) {
     if (dep.startsWith("com.google.ar.sceneform")) {
@@ -562,13 +637,10 @@ function evaluatePageSize16kb(
       const ver = dep.split(":")[2];
       const cmp124 = ver ? compareSemverTriple(ver, "1.24.0") : null;
       if (cmp124 === null) {
-        // Never treat an unresolved variable (e.g. `$sceneformVersion`) as incompatible!
         unresolved.push(
-          `\`${dep}\` version could not be resolved statically — verify it resolves to \`1.24.0\` or newer (1.24.0+ is 16 KB aligned; 1.23.0 and older are 4 KB).`
+          `\`${dep}\` version could not be resolved to a concrete version — verify your built APK/AAB (Sceneform 1.24.0+ is 16 KB aligned; 1.23.0 and older are 4 KB).`
         );
-      } else if (cmp124 >= 0) {
-        hasCompliantDep = true;
-      } else {
+      } else if (cmp124 < 0) {
         const cmp123 = compareSemverTriple(ver, "1.23.0");
         if (cmp123 !== null && cmp123 >= 0) {
           hasSceneform123 = true;
@@ -593,21 +665,21 @@ function evaluatePageSize16kb(
       blockers.push(
         `\`${dep}\` bundles 4 KB-aligned Filament/ARCore binaries (SceneView 2.3.0+ and 4.x are 16 KB aligned).`
       );
-    } else if (cmp23 !== null) {
-      hasCompliantDep = true;
     }
-  }
-
-  if (gradle.version) {
-    const cmp23 = compareSemverTriple(gradle.version, "2.3.0");
-    if (cmp23 !== null && cmp23 >= 0) hasCompliantDep = true;
   }
 
   let hasAgpBlocker = false;
   if (gradle.agpVersion) {
     const cmpAgp = compareSemverTriple(gradle.agpVersion, "8.5.1");
     if (cmpAgp !== null && cmpAgp < 0) {
-      if (gradle.useLegacyPackaging) {
+      // Only treat useLegacyPackaging as covering the build when EVERY scanned application
+      // module enables it (and the scan was not truncated). A sample module setting it
+      // must never silence the warning for an app module that does not.
+      const allAppModulesUseLegacy =
+        !truncated &&
+        gradle.appModules.length > 0 &&
+        gradle.appModules.every((m) => m.useLegacyPackaging);
+      if (allAppModulesUseLegacy) {
         const cmp81 = compareSemverTriple(gradle.agpVersion, "8.1.0");
         if (cmp81 !== null && cmp81 < 0 && !gradle.bundleUncompressedDisabled) {
           unresolved.push(
@@ -620,8 +692,13 @@ function evaluatePageSize16kb(
         }
       } else {
         hasAgpBlocker = true;
+        const uncovered = gradle.appModules.filter((m) => !m.useLegacyPackaging);
+        const partialNote =
+          gradle.legacyPackagingFiles.length > 0 && uncovered.length > 0
+            ? ` (\`useLegacyPackaging = true\` was seen elsewhere, but not in ${uncovered.map((m) => `\`${path.basename(path.dirname(m.file))}/${path.basename(m.file)}\``).join(", ")})`
+            : "";
         blockers.push(
-          `AGP \`${gradle.agpVersion}\` is below \`8.5.1\`: uncompressed \`.so\` files stay 4 KB zip-aligned in APKs and AABs (\`PAGE_ALIGNMENT_4K\`) unless \`useLegacyPackaging = true\` is enabled.`
+          `AGP \`${gradle.agpVersion}\` is below \`8.5.1\`: uncompressed \`.so\` files stay 4 KB zip-aligned in APKs and AABs (\`PAGE_ALIGNMENT_4K\`) unless \`useLegacyPackaging = true\` is set on the application module${partialNote}.`
         );
       }
     }
@@ -636,17 +713,8 @@ function evaluatePageSize16kb(
     recommendedPath = "upgrade-agp";
   }
 
-  const status: PageSize16kbReport["status"] =
-    blockers.length > 0
-      ? "incompatible"
-      : unresolved.length > 0
-        ? "needs-check"
-        : hasCompliantDep
-          ? "compatible"
-          : "needs-check";
-
   return {
-    status,
+    status: blockers.length > 0 ? "incompatible" : "needs-check",
     agpVersion: gradle.agpVersion ?? null,
     blockers,
     unresolved,
@@ -852,7 +920,11 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
   const { migration } = result;
   const files: string[] = [];
   await collectProjectFiles(scannedPath, 0, files, migration);
-  const gradle: GradleDetection = { vars: new Map<string, string>() };
+  const gradle: GradleDetection = {
+    appModules: [],
+    legacyPackagingFiles: [],
+    vars: new Map<string, string>(),
+  };
   const manifests = new Map<string, { path: string; contents: string }>();
   const gradleFilesToScan: Array<{ file: string; contents: string }> = [];
   for (const file of files) {
@@ -863,8 +935,12 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
     const contents = bytes.toString("utf8");
     const name = path.basename(file);
     if (name === "gradle.properties") {
-      collectGradleVars(contents, gradle.vars);
-      if (/\bandroid\.bundle\.enableUncompressedNativeLibs\s*=\s*false\b/i.test(contents)) {
+      collectGradleVars(contents, gradle.vars, true);
+      if (
+        /\bandroid\.bundle\.enableUncompressedNativeLibs\s*=\s*false\b/i.test(
+          stripBuildComments(contents, true)
+        )
+      ) {
         gradle.bundleUncompressedDisabled = true;
       }
     }
@@ -885,7 +961,12 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
   migration.size = estimateMigration(migration);
   const detection = detectProject(manifests, gradle, migration);
   result.projectType = detection.projectType;
-  result.pageSize16kb = evaluatePageSize16kb(detection.projectType, gradle, migration);
+  result.pageSize16kb = evaluatePageSize16kb(
+    detection.projectType,
+    gradle,
+    migration,
+    result.truncated
+  );
   result.sceneViewVersion = detection.sceneViewVersion;
   const retired = ["ios", "flutter", "react-native"].includes(detection.projectType);
   result.latestVersion = retired ? LAST_RETIRED_PLATFORM_VERSION : LATEST_SCENEVIEW_VERSION;
@@ -1060,7 +1141,7 @@ export function formatAnalysisReport(result: AnalysisResult): string {
   lines.push(`- Sceneform assets to convert to glTF/GLB: ${m.sfa} .sfa, ${m.sfb} .sfb`);
   lines.push("");
 
-  if (result.pageSize16kb.status === "incompatible" || result.pageSize16kb.unresolved.length > 0) {
+  if (result.pageSize16kb.status !== "not-applicable") {
     lines.push("### 16 KB page-size readiness (Google Play Feb 1, 2027)");
     if (result.pageSize16kb.status === "incompatible") {
       lines.push(
@@ -1069,15 +1150,21 @@ export function formatAnalysisReport(result: AnalysisResult): string {
       for (const blocker of result.pageSize16kb.blockers) {
         lines.push(`- ${blocker}`);
       }
+    } else if (result.pageSize16kb.unresolved.length > 0) {
+      lines.push(
+        "Manual check required for 16 KB readiness (unresolved versions or legacy packaging):"
+      );
     } else {
       lines.push(
-        "Manual check required for 16 KB readiness (unresolved variables or legacy packaging):"
+        "No known 4 KB Sceneform, SceneView, or AGP versions were found in the scanned build files, but static build files cannot prove 16 KB readiness across all native SDKs or packaging."
       );
     }
     for (const note of result.pageSize16kb.unresolved) {
       lines.push(`- ${note}`);
     }
-    lines.push("- Verify your built APK/AAB locally (zero upload) at https://sceneview.dev/16kb/.");
+    lines.push(
+      "- Verify your built release APK or AAB locally (zero upload) at https://sceneview.dev/16kb/."
+    );
     lines.push("");
   }
 

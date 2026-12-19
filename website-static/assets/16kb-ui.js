@@ -58,6 +58,11 @@
   var statusEl = document.getElementById("kb16-status");
 
   var lastResult = null;
+  var activeRunId = 0;
+
+  function plural(n, singular, pluralForm) {
+    return n + " " + (n === 1 ? singular : pluralForm);
+  }
 
   function track(eventName, params) {
     if (typeof window.gtag === "function") {
@@ -86,8 +91,8 @@
     if (verdict === "no-native-64") {
       return '<span class="kb16-badge kb16-badge--pass">No native code (16 KB compatible)</span>';
     }
-    if (verdict === "deps-ok") {
-      return '<span class="kb16-badge kb16-badge--warn">Checked deps OK — verify APK/AAB</span>';
+    if (verdict === "verify-apk") {
+      return '<span class="kb16-badge kb16-badge--warn">Verify your APK or AAB</span>';
     }
     if (verdict === "fail") {
       return '<span class="kb16-badge kb16-badge--fail">Not 16 KB ready</span>';
@@ -97,6 +102,7 @@
 
   function statusBadge(status) {
     if (status === "pass") return '<span class="kb16-pill kb16-pill--pass">PASS</span>';
+    if (status === "ok-dep") return '<span class="kb16-pill kb16-pill--pass">16 KB VERSION</span>';
     if (status === "fail" || status === "fail-elf") {
       return '<span class="kb16-pill kb16-pill--fail">FAIL (4 KB ELF)</span>';
     }
@@ -131,6 +137,24 @@
     );
   }
 
+  function renderError(fileName, message) {
+    lastResult = null;
+    if (!resultsHost) return;
+    resultsHost.innerHTML =
+      '<div class="card kb16-result-panel">' +
+      '<div class="kb16-result-head"><div>' +
+      '<span class="kb16-badge kb16-badge--warn">Could not inspect archive</span>' +
+      "<h3>" + escapeHtml(fileName) + " could not be read completely.</h3>" +
+      '<p class="note">' + escapeHtml(message) + "</p>" +
+      "</div></div>" +
+      '<ul class="kb16-bullets">' +
+      "<li>A truncated, corrupted, or encrypted archive cannot be trusted as 16 KB compatible.</li>" +
+      "<li>Verify the build with Android Studio (Build &gt; Analyze APK), Google's <code>check_elf_alignment.sh</code>, or <code>zipalign -c -P 16 -v 4</code>.</li>" +
+      "</ul></div>";
+    resultsHost.hidden = false;
+    resultsHost.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
   function renderResult(res) {
     lastResult = res;
     if (!resultsHost) return;
@@ -152,10 +176,10 @@
           ") · " +
           res.summary.passed64Count +
           "/" +
-          res.summary.libs64Count +
-          " 64-bit native libraries passed" +
+          plural(res.summary.libs64Count, "64-bit native library", "64-bit native libraries") +
+          " passed" +
           (res.archiveKind === "aab" ? renderBundleConfigMeta(res.bundleConfig) : "") +
-          (res.summary.sfbCount > 0 ? " · " + res.summary.sfbCount + " legacy .sfb asset(s)" : "") +
+          (res.summary.sfbCount > 0 ? " · " + plural(res.summary.sfbCount, "legacy .sfb asset", "legacy .sfb assets") : "") +
           "</p>"
       );
     }
@@ -180,7 +204,6 @@
       parts.push("<pre><code>" + escapeHtml(res.recommendations.snippet) + "</code></pre>");
     }
 
-    // Table of libraries or dependencies
     if (res.mode === "archive" && res.libraries.length > 0) {
       var sorted = res.libraries.slice().sort(function (a, b) {
         var rank = {
@@ -320,25 +343,27 @@
 
   async function handleFile(file) {
     if (!file) return;
+    var runId = ++activeRunId;
     if (statusEl) {
       statusEl.textContent =
         "Inspecting " + file.name + " (" + formatBytes(file.size) + ") locally in your browser…";
     }
     var started = Date.now();
-    // Yield one frame so the status text renders before parsing large archives.
     await new Promise(function (r) {
       setTimeout(r, 0);
     });
+    if (runId !== activeRunId) return;
     try {
       var res = await api.analyzeArchive(file, { fileName: file.name });
+      if (runId !== activeRunId) return;
       var elapsed = Date.now() - started;
       if (statusEl) {
         statusEl.textContent =
           "Finished locally in " +
           elapsed +
           " ms (" +
-          res.summary.libs64Count +
-          " 64-bit native libraries inspected, 0 bytes uploaded).";
+          plural(res.summary.libs64Count, "64-bit native library", "64-bit native libraries") +
+          " inspected, 0 bytes uploaded).";
       }
       renderResult(res);
       track("kb16_archive_checked", {
@@ -351,8 +376,10 @@
         sdks: res.detectedSdks.join(","),
       });
     } catch (err) {
+      if (runId !== activeRunId) return;
       var msg = err instanceof Error ? err.message : String(err);
-      if (statusEl) statusEl.textContent = "Could not inspect file: " + msg;
+      if (statusEl) statusEl.textContent = "Could not inspect " + file.name + ": " + msg;
+      renderError(file.name, msg);
     }
   }
 
@@ -365,9 +392,13 @@
       }
       return;
     }
+    activeRunId++;
     var res = api.analyzeGradleText(text);
     if (statusEl) {
-      statusEl.textContent = "Checked " + res.findings.length + " matching dependency/plugin entry(ies) locally.";
+      statusEl.textContent =
+        "Checked " +
+        plural(res.findings.length, "matching dependency or plugin entry", "matching dependency and plugin entries") +
+        " locally.";
     }
     renderResult(res);
     track("kb16_gradle_checked", {

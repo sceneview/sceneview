@@ -4,24 +4,13 @@
  * Pure JavaScript, zero external dependencies, runs 100% locally in the browser
  * (or in Node 22+ for automated tests). Files are never uploaded anywhere.
  *
- * Inspects:
- *  1. Android .apk / .aab / .aar archives (ZIP32 & ZIP64):
- *     - Reads ELF64 PT_LOAD segment p_align AND PT_GNU_RELRO end-address
- *       compliance for every 64-bit native library (arm64-v8a, x86_64) — both
- *       STORED and DEFLATE-compressed entries.
- *     - For APKs: verifies 16 KB (16384-byte) ZIP payload alignment for
- *       uncompressed (STORED) 64-bit .so entries (matches `zipalign -c -P 16`).
- *     - For AABs: parses `BundleConfig.pb` protobuf directly (matching Google's
- *       bundletool `OptimizationsMerger.java`) to verify whether Play will
- *       generate 16 KB or 4 KB aligned APKs (`PAGE_ALIGNMENT_16K` vs `4K`).
- *     - Fingerprints Sceneform, Filament, ARCore, and SceneView native binaries
- *       plus legacy `.sfb` assets.
- *  2. Gradle build files (build.gradle, build.gradle.kts, libs.versions.toml):
- *     - Detects Google Sceneform (1.15-1.17), Sceneform Maintained (<=1.23 vs 1.24+),
- *       SceneView (0.x-2.2 vs 2.3 vs 4.x), Filament (<1.53), ARCore (<1.44),
- *       AGP (<8.5.1), and `useLegacyPackaging`.
- *     - Honest uncertainty: unresolved variables never trigger false blocks, and
- *       Gradle-only checks never claim full-app 16 KB readiness without an APK/AAB.
+ * Honesty contract:
+ *  - Binary archives (.apk, .aab, .aar) are inspected completely; any truncated,
+ *    corrupted, or encrypted ZIP central directory throws instead of producing
+ *    a false "no native code" pass.
+ *  - Gradle / Version Catalog text NEVER declares an app "16 KB ready": it flags
+ *    known 4 KB versions it can prove statically, marks ranges/variables as
+ *    unresolved, and tells you to verify your built APK or AAB for a full verdict.
  */
 (function (root, factory) {
   const api = factory();
@@ -41,7 +30,9 @@
   const ABI_64 = new Set(["arm64-v8a", "x86_64"]);
   const ABI_32 = new Set(["armeabi-v7a", "armeabi", "x86", "mips"]);
 
-  // Known 3D/AR native libraries fingerprinted inside APKs, AABs, and AARs.
+  // Strict concrete semver ONLY (rejects ranges like [2.2,2.3[, 2.+, latest.release, $var).
+  const STRICT_SEMVER_RE = /^v?(\d+)\.(\d+)(?:\.(\d+))?(?:-[A-Za-z0-9.-]+)?(?:\+[A-Za-z0-9.-]+)?$/;
+
   const KNOWN_NATIVE_LIBS = {
     "libconverter_jni.so": {
       sdk: "google-sceneform",
@@ -95,9 +86,13 @@
     },
   };
 
+  function plural(n, singular, pluralForm) {
+    return `${n} ${n === 1 ? singular : pluralForm}`;
+  }
+
   function parseSemver(version) {
     if (!version || typeof version !== "string") return null;
-    const m = version.trim().match(/^v?(\d+)\.(\d+)(?:\.(\d+))?/);
+    const m = version.trim().match(STRICT_SEMVER_RE);
     if (!m) return null;
     return [parseInt(m[1], 10), parseInt(m[2], 10), m[3] !== undefined ? parseInt(m[3], 10) : 0];
   }
@@ -131,12 +126,57 @@
     return out;
   }
 
+  /**
+   * Strip block comments (`/* ... *\/`) and trailing line comments (`//` and `#`)
+   * outside quoted strings so URLs inside quotes survive while end-of-line comments
+   * like `implementation("...:4.82.0") // was "...:2.2.1"` never trigger false matches.
+   */
+  function stripComments(source) {
+    let out = "";
+    let i = 0;
+    const n = source.length;
+    let quote = null;
+    while (i < n) {
+      const ch = source[i];
+      const next = i + 1 < n ? source[i + 1] : "";
+      if (quote) {
+        out += ch;
+        if (ch === "\\" && i + 1 < n) {
+          out += next;
+          i += 2;
+          continue;
+        }
+        if (ch === quote || ch === "\n") quote = null;
+        i++;
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+        out += ch;
+        i++;
+        continue;
+      }
+      if (ch === "/" && next === "*") {
+        i += 2;
+        while (i < n && !(source[i] === "*" && i + 1 < n && source[i + 1] === "/")) {
+          if (source[i] === "\n") out += "\n";
+          i++;
+        }
+        i += 2;
+        continue;
+      }
+      if ((ch === "/" && next === "/") || ch === "#") {
+        while (i < n && source[i] !== "\n") i++;
+        continue;
+      }
+      out += ch;
+      i++;
+    }
+    return out;
+  }
+
   // ─── ELF64 Program Header + GNU_RELRO Parser ───────────────────────────────
 
-  /**
-   * Parse an ELF64 header, PT_LOAD program headers (p_align), and PT_GNU_RELRO
-   * compliance per https://developer.android.com/guide/practices/page-sizes.
-   */
   function parseElf64Alignment(bytes) {
     if (!bytes || bytes.length < 64) {
       return { ok: false, isElf64: false, error: "File too small to be a 64-bit ELF binary" };
@@ -216,11 +256,6 @@
       return { ok: false, isElf64: true, error: "No PT_LOAD segments found in ELF64 binary" };
     }
 
-    // Check Google's official 3-condition RELRO rule:
-    // 1. No GNU_RELRO segment, OR
-    // 2. (relro.pVaddr + relro.pMemsz) % 0x4000 === 0, OR
-    // 3. No writable data follows GNU_RELRO in the same writable LOAD segment
-    //    (loadEnd <= relroEnd for any containing PF_W PT_LOAD segment).
     let relroAligned16k = true;
     if (relro && relro.end % PAGE_SIZE_16K !== 0) {
       for (const seg of loadSegments) {
@@ -308,13 +343,6 @@
     3: "PAGE_ALIGNMENT_64K",
   };
 
-  /**
-   * Parse `BundleConfig.pb` matching Google's bundletool `OptimizationsMerger.java`
-   * and `ApkOptimizations.java` defaults:
-   * - bundletool >= 0.6.0 defaults `uncompressNativeLibraries` to true
-   * - bundletool >= 1.17.0 defaults `pageAlignment` to `PAGE_ALIGNMENT_16K`
-   * - bundletool < 1.17.0 defaults `pageAlignment` to `PAGE_ALIGNMENT_4K`
-   */
   function parseBundleConfig(bytes) {
     if (!bytes || bytes.length === 0) {
       return { ok: false, error: "Empty BundleConfig.pb" };
@@ -328,17 +356,14 @@
     try {
       decodeSubmessage(bytes, 0, bytes.length, (fieldNum, wireType, val) => {
         if (fieldNum === 1 && wireType === 2) {
-          // BundleConfig.bundletool
           decodeSubmessage(bytes, val.start, val.end, (f, wt, v) => {
             if (f === 2 && wt === 2) {
               bundletoolVersion = decodeUtf8(bytes.subarray(v.start, v.end));
             }
           });
         } else if (fieldNum === 2 && wireType === 2) {
-          // BundleConfig.optimizations
           decodeSubmessage(bytes, val.start, val.end, (f, wt, v) => {
             if (f === 2 && wt === 2) {
-              // Optimizations.uncompress_native_libraries
               hasUncompressNativeLibs = true;
               decodeSubmessage(bytes, v.start, v.end, (uf, uwt, uv) => {
                 if (uf === 1 && uwt === 0) explicitUncompressEnabled = uv !== 0;
@@ -389,7 +414,7 @@
     };
   }
 
-  // ─── Inflate Helper (Web Streams API — works in browsers & Node 22+) ──────
+  // ─── Inflate Helper ────────────────────────────────────────────────────────
 
   async function inflateRawPrefix(compressedBytes, maxOutputBytes) {
     if (typeof DecompressionStream !== "undefined") {
@@ -441,7 +466,7 @@
     throw new Error("DecompressionStream('deflate-raw') is not available in this browser");
   }
 
-  // ─── Sliced ZIP32/ZIP64 Reader ─────────────────────────────────────────────
+  // ─── Strict Sliced ZIP32/ZIP64 Reader ──────────────────────────────────────
 
   function makeSliceReader(source) {
     if (source instanceof Uint8Array) {
@@ -471,7 +496,7 @@
   async function readZipEntries(reader) {
     const fileSize = reader.size;
     if (fileSize < 22) {
-      throw new Error("File is too small to be a valid APK, AAB, or AAR (ZIP archive)");
+      throw new Error("File is too small to be a valid APK, AAB, or AAR archive");
     }
 
     const tailSize = Math.min(fileSize, 65557);
@@ -496,6 +521,7 @@
     let totalEntries = tailView.getUint16(eocdPos + 10, true);
     let cdSize = tailView.getUint32(eocdPos + 12, true);
     let cdOffset = tailView.getUint32(eocdPos + 16, true);
+    let usedZip64 = false;
 
     if (
       (totalEntries === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) &&
@@ -505,24 +531,35 @@
       const zip64EocdOffset = readUint64LE(tailView, eocdPos - 12);
       const z64 = await reader.read(zip64EocdOffset, zip64EocdOffset + 56);
       const z64View = new DataView(z64.buffer, z64.byteOffset, z64.byteLength);
-      if (z64.byteLength >= 56 && z64View.getUint32(0, true) === 0x06064b50) {
-        totalEntries = readUint64LE(z64View, 32);
-        cdSize = readUint64LE(z64View, 40);
-        cdOffset = readUint64LE(z64View, 48);
+      if (z64.byteLength < 56 || z64View.getUint32(0, true) !== 0x06064b50) {
+        throw new Error("Corrupted ZIP64 End of Central Directory record");
       }
+      totalEntries = readUint64LE(z64View, 32);
+      cdSize = readUint64LE(z64View, 40);
+      cdOffset = readUint64LE(z64View, 48);
+      usedZip64 = true;
     }
 
     if (cdOffset + cdSize > fileSize || cdSize > 64 * 1024 * 1024) {
-      throw new Error("Corrupted or unsupported ZIP Central Directory bounds");
+      throw new Error("Corrupted or truncated ZIP Central Directory bounds");
     }
 
     const cd = await reader.read(cdOffset, cdOffset + cdSize);
+    if (cd.byteLength !== cdSize) {
+      throw new Error("Truncated ZIP Central Directory");
+    }
     const cdView = new DataView(cd.buffer, cd.byteOffset, cd.byteLength);
 
     const entries = [];
     let pos = 0;
-    while (pos + 46 <= cd.byteLength) {
-      if (cdView.getUint32(pos, true) !== 0x02014b50) break;
+    while (pos < cd.byteLength) {
+      if (pos + 46 > cd.byteLength) {
+        throw new Error("Truncated ZIP Central Directory entry");
+      }
+      if (cdView.getUint32(pos, true) !== 0x02014b50) {
+        throw new Error("Corrupted ZIP Central Directory entry signature");
+      }
+      const flags = cdView.getUint16(pos + 8, true);
       const compressionMethod = cdView.getUint16(pos + 10, true);
       let compressedSize = cdView.getUint32(pos + 20, true);
       let uncompressedSize = cdView.getUint32(pos + 24, true);
@@ -534,7 +571,9 @@
       const nameStart = pos + 46;
       const extraStart = nameStart + nameLen;
       const nextPos = extraStart + extraLen + commentLen;
-      if (nextPos > cd.byteLength) break;
+      if (nextPos > cd.byteLength) {
+        throw new Error("Truncated ZIP Central Directory entry payload");
+      }
 
       const name = decodeUtf8(cd.subarray(nameStart, extraStart));
 
@@ -569,6 +608,7 @@
 
       entries.push({
         name,
+        flags,
         compressionMethod,
         compressedSize,
         uncompressedSize,
@@ -577,13 +617,25 @@
       pos = nextPos;
     }
 
+    if ((usedZip64 || totalEntries < 0xffff) && entries.length !== totalEntries) {
+      throw new Error(
+        `Incomplete ZIP Central Directory (expected ${totalEntries} entries, read ${entries.length})`
+      );
+    }
+
     return { totalEntries, entries };
   }
 
   async function readEntryPayload(reader, entry, maxBytes) {
+    if ((entry.flags & 1) !== 0) {
+      throw new Error("Encrypted ZIP entry cannot be inspected");
+    }
     const lfh = await reader.read(entry.localHeaderOffset, entry.localHeaderOffset + 30);
     if (lfh.byteLength < 30) throw new Error("Truncated ZIP local file header");
     const lfhView = new DataView(lfh.buffer, lfh.byteOffset, lfh.byteLength);
+    if (lfhView.getUint32(0, true) !== 0x04034b50) {
+      throw new Error("Corrupted ZIP local file header signature");
+    }
     const lfhNameLen = lfhView.getUint16(26, true);
     const lfhExtraLen = lfhView.getUint16(28, true);
     const dataOffset = entry.localHeaderOffset + 30 + lfhNameLen + lfhExtraLen;
@@ -604,9 +656,6 @@
   }
 
   function extractAbiFromPath(entryPath) {
-    // APK: lib/arm64-v8a/libfoo.so
-    // AAB: base/lib/arm64-v8a/libfoo.so or <feature>/lib/arm64-v8a/libfoo.so
-    // AAR: jni/arm64-v8a/libfoo.so
     const m = entryPath.match(/(?:^|\/)(?:lib|jni)\/([^/]+)\/([^/]+\.so)$/i);
     if (!m) return null;
     return { abi: m[1], filename: m[2] };
@@ -641,9 +690,6 @@
 
   // ─── APK / AAB / AAR Analyzer ──────────────────────────────────────────────
 
-  /**
-   * Analyze an Android .apk, .aab, or .aar archive for 16 KB page-size readiness.
-   */
   async function analyzeArchive(source, options) {
     const opts = options || {};
     const fileName = opts.fileName || (source && source.name) || "app.apk";
@@ -659,7 +705,6 @@
     const sfbAssets = [];
     const detectedSdks = new Set();
 
-    // First pass: determine archive type & locate BundleConfig.pb before checking libs
     for (const entry of entries) {
       if (
         entry.name === "AndroidManifest.xml" ||
@@ -690,7 +735,6 @@
           ? "aar"
           : "apk";
 
-    // Parse BundleConfig.pb for AAB archives
     let bundleConfig = null;
     if (archiveKind === "aab") {
       if (bundleConfigEntry) {
@@ -705,7 +749,6 @@
       }
     }
 
-    // Second pass: inspect every native library
     const libraries = [];
     for (const entry of entries) {
       const libInfo = extractAbiFromPath(entry.name);
@@ -890,23 +933,22 @@
       return out;
     }
 
-    // Warning cases (honest uncertainty — NEVER falsely claim PASS or FAIL!)
     if (ctx.verdict === "warning") {
       if (ctx.parseErrors.length > 0) {
-        out.headline = `Could not inspect ${ctx.parseErrors.length} of ${ctx.libs64.length} 64-bit native library(ies) — manual verification required.`;
+        out.headline = `Could not inspect ${ctx.parseErrors.length} of ${plural(ctx.libs64.length, "64-bit native library", "64-bit native libraries")} — manual verification required.`;
         out.bullets.push(
-          "One or more 64-bit .so entries could not be parsed in the browser (truncated, corrupted, or unsupported compression). Do not assume this build is 16 KB ready."
+          `${plural(ctx.parseErrors.length, "64-bit .so entry", "64-bit .so entries")} could not be parsed in the browser (truncated, corrupted, encrypted, or unsupported compression). Do not assume this build is 16 KB ready.`
         );
         out.bullets.push(
           "Verify locally with Android Studio (Build > Analyze APK), Google's check_elf_alignment.sh, or llvm-readelf -Wl on each flagged .so."
         );
       } else if (ctx.aabAlignmentUnknown) {
-        out.headline = `All ${ctx.libs64.length} 64-bit .so libraries pass ELF + RELRO checks, but AAB zip alignment could not be confirmed from BundleConfig.pb.`;
+        out.headline = `All ${plural(ctx.libs64.length, "64-bit .so library passes", "64-bit .so libraries pass")} ELF and RELRO checks, but AAB zip alignment could not be confirmed from BundleConfig.pb.`;
         out.bullets.push(
           "Run `bundletool dump config --bundle=your-app.aab | grep alignment` and confirm it prints `PAGE_ALIGNMENT_16K` (AGP 8.5.1+)."
         );
       } else if (ctx.libs64.length === 0 && ctx.libs32.length > 0) {
-        out.headline = `Only 32-bit native libraries (${ctx.libs32.length}) found — cannot verify 16 KB readiness from this file.`;
+        out.headline = `Only ${plural(ctx.libs32.length, "32-bit native library", "32-bit native libraries")} found — cannot verify 16 KB readiness from this file.`;
         out.bullets.push(
           "Google Play requires 64-bit native libraries (arm64-v8a) for apps with native code. Make sure you dropped a universal APK/AAB or an arm64-v8a split, not a 32-bit-only split APK."
         );
@@ -915,10 +957,12 @@
     }
 
     if (ctx.verdict === "pass") {
+      const libsPhrase = plural(ctx.libs64.length, "64-bit native library", "64-bit native libraries");
+      const verb = ctx.libs64.length === 1 ? "passes" : "pass";
       out.headline =
         ctx.archiveKind === "aar"
-          ? `All ${ctx.libs64.length} 64-bit native libraries in this AAR pass 16 KB ELF + RELRO checks.`
-          : `All ${ctx.libs64.length} 64-bit native libraries pass 16 KB ELF, RELRO, and packaging checks.`;
+          ? `All ${libsPhrase} in this AAR ${verb} 16 KB ELF and RELRO checks.`
+          : `All ${libsPhrase} ${verb} 16 KB ELF, RELRO, and packaging checks.`;
       if (ctx.archiveKind === "aab" && ctx.bundleConfig) {
         if (ctx.bundleConfig.status === "compressed") {
           out.bullets.push(
@@ -937,7 +981,7 @@
         );
       } else if (ctx.compressed64.length > 0) {
         out.bullets.push(
-          `${ctx.compressed64.length} 64-bit .so file(s) are stored compressed (extractNativeLibs=true / useLegacyPackaging=true). Their ELF and RELRO segments are 16 KB aligned.`
+          `${plural(ctx.compressed64.length, "64-bit .so file is", "64-bit .so files are")} stored compressed (extractNativeLibs=true / useLegacyPackaging=true). Their ELF and RELRO segments are 16 KB aligned.`
         );
       }
       out.bullets.push(
@@ -945,13 +989,12 @@
       );
       if (ctx.sfbAssets.length > 0) {
         out.bullets.push(
-          `Found ${ctx.sfbAssets.length} legacy .sfb Sceneform asset(s). Consider migrating to glTF/GLB with SceneView 4.x.`
+          `Found ${plural(ctx.sfbAssets.length, "legacy .sfb Sceneform asset", "legacy .sfb Sceneform assets")}. Consider migrating to glTF/GLB with SceneView 4.x.`
         );
       }
       return out;
     }
 
-    // Failing cases
     const hasGoogleSceneform =
       ctx.detectedSdks.includes("google-sceneform") || ctx.sfbAssets.length > 0;
     const allBinaryFails = ctx.elfFailures.concat(ctx.relroFailures);
@@ -973,7 +1016,7 @@
           "Fix: upgrade Android Gradle Plugin (AGP) to 8.5.1 or newer, rebuild the AAB, and confirm `bundletool dump config --bundle=app.aab | grep alignment` prints `PAGE_ALIGNMENT_16K`."
         );
       } else {
-        out.headline = `ELF binaries are 16 KB aligned, but ${ctx.zipFailures.length} uncompressed .so file(s) fail APK ZIP 16 KB alignment.`;
+        out.headline = `ELF binaries are 16 KB aligned, but ${plural(ctx.zipFailures.length, "uncompressed .so file fails", "uncompressed .so files fail")} APK ZIP 16 KB alignment.`;
         out.bullets.push(
           "This is the classic AGP < 8.5.1 trap: your native libraries are 16 KB aligned, but the APK zip packer placed them at a 4 KB offset (offset % 16384 != 0). Google's `zipalign -c -P 16 4` and Play still reject this."
         );
@@ -987,7 +1030,7 @@
     if (hasGoogleSceneform) {
       out.path = "migrate-sceneview-4x";
       out.showPaidMigration = true;
-      out.headline = `Fails Feb 1, 2027 Play 16 KB check: archived Google Sceneform binaries detected (${allBinaryFails.length} non-compliant .so).`;
+      out.headline = `Fails Feb 1, 2027 Play 16 KB check: archived Google Sceneform binaries detected (${plural(allBinaryFails.length, "non-compliant .so", "non-compliant .so files")}).`;
       out.bullets.push(
         "Important: com.google.ar.sceneform (1.15–1.17, bundling libconverter_jni.so / .sfb assets) is NOT drop-in API-compatible with maintained Sceneform 1.24.0 (RenderableSource, ArSceneView.setupSession, PlaneDiscoveryController, SkeletonNode, and Node.getParent() changed or were removed)."
       );
@@ -1000,16 +1043,16 @@
     } else if (has3dArFail) {
       out.path = "sceneform-or-sceneview-upgrade";
       out.showPaidMigration = true;
-      out.headline = `Fails Feb 1, 2027 Play 16 KB check: ${allBinaryFails.length} non-compliant native library(ies) including Filament / ARCore.`;
+      out.headline = `Fails Feb 1, 2027 Play 16 KB check: ${plural(allBinaryFails.length, "non-compliant native library", "non-compliant native libraries")} including Filament or ARCore.`;
       out.bullets.push(
         "If your app uses com.gorisse.thomas.sceneform:sceneform:1.23.0: upgrading to 1.24.0 is free and API-compatible (requires JDK 17, compileSdk 34+, Kotlin 1.9+, AGP 8.1.1+ minimum and AGP 8.5.1+ for uncompressed 16 KB packaging)."
       );
       out.bullets.push(
-        "If your app uses SceneView 2.2 or older, or an older Sceneform fork (1.18–1.22): paste your build.gradle below to see exact breaking changes, or move to SceneView 4.x (free guide or fixed-price $500 diagnostic + $1,900 Migration PR)."
+        "If your app uses SceneView 2.2 or older, or an older Sceneform fork (1.18–1.22): paste your build.gradle to see exact breaking changes, or move to SceneView 4.x (free guide or fixed-price $500 diagnostic + $1,900 Migration PR)."
       );
     } else if (ctx.elfFailures.length === 0 && ctx.relroFailures.length > 0) {
       out.path = "third-party-sdk";
-      out.headline = `Fails 16 KB RELRO check: ${ctx.relroFailures.length} 64-bit native library(ies) have misaligned GNU_RELRO end addresses.`;
+      out.headline = `Fails 16 KB RELRO check: ${plural(ctx.relroFailures.length, "64-bit native library has a misaligned GNU_RELRO end address", "64-bit native libraries have misaligned GNU_RELRO end addresses")}.`;
       out.bullets.push(
         "The PT_LOAD segments are 16 KB aligned, but writable data shares a 16 KB page with GNU_RELRO (typical of NDK r27 or older without -z max-page-size=16384 / -z common-page-size=16384), which can cause SIGSEGV on 16 KB devices."
       );
@@ -1018,20 +1061,20 @@
       );
     } else {
       out.path = "third-party-sdk";
-      out.headline = `Fails Feb 1, 2027 Play 16 KB check: ${allBinaryFails.length} 64-bit native library(ies) are not 16 KB compliant.`;
+      out.headline = `Fails Feb 1, 2027 Play 16 KB check: ${plural(allBinaryFails.length, "64-bit native library is", "64-bit native libraries are")} not 16 KB compliant.`;
       out.bullets.push(
-        "Identify the Gradle dependency shipping each red .so file above and upgrade it to a version compiled with NDK r28+ (or -Wl,-z,max-page-size=16384), then rebuild with AGP 8.5.1+."
+        "Identify the Gradle dependency shipping each red .so file below and upgrade it to a version compiled with NDK r28+ (or -Wl,-z,max-page-size=16384), then rebuild with AGP 8.5.1+."
       );
     }
 
     if (has3dArFail && hasNon3dFail) {
       out.bullets.push(
-        "Non-3D third-party native libraries also fail in this build — those SDKs must be upgraded separately alongside Sceneform/SceneView."
+        "Non-3D third-party native libraries also fail in this build — those SDKs must be upgraded separately alongside Sceneform or SceneView."
       );
     }
     if (ctx.zipFailures.length > 0) {
       out.bullets.push(
-        `Additionally, ${ctx.zipFailures.length} uncompressed .so entry(ies) are only 4 KB aligned in the APK ZIP — upgrade AGP to 8.5.1+.`
+        `Additionally, ${plural(ctx.zipFailures.length, "uncompressed .so entry is", "uncompressed .so entries are")} only 4 KB aligned in the APK ZIP — upgrade AGP to 8.5.1+.`
       );
     }
     if (ctx.aabAlignmentFailed) {
@@ -1041,7 +1084,7 @@
     }
     if (ctx.parseErrors.length > 0) {
       out.bullets.push(
-        `Note: ${ctx.parseErrors.length} additional 64-bit .so file(s) could not be parsed in the browser — check them with Android Studio APK Analyzer.`
+        `Note: ${plural(ctx.parseErrors.length, "additional 64-bit .so file", "additional 64-bit .so files")} could not be parsed in the browser — check them with Android Studio APK Analyzer.`
       );
     }
 
@@ -1072,22 +1115,28 @@
     const vars = {};
     const patterns = [
       /(?:val|var|def|ext\.)\s*([\w_]+)\s*=\s*["']([^"']+)["']/g,
-      /^\s*([\w_.-]+)\s*=\s*["']?(\d+\.\d+(?:\.\d+)?(?:-[\w.]+)?)["']?\s*$/gm,
+      /^\s*([\w_.-]+)\s*=\s*["']?([^"'\s#]+)["']?\s*$/gm,
     ];
     for (const re of patterns) {
       for (const m of text.matchAll(re)) {
-        vars[m[1]] = m[2];
+        if (STRICT_SEMVER_RE.test(m[2])) vars[m[1]] = m[2];
       }
     }
     return vars;
   }
 
-  function resolveVersionToken(raw, vars) {
+  /**
+   * Resolve a version token ONLY to a strict concrete semver string.
+   * Ranges (`[2.2,2.3[`, `2.+`), `latest.release`, and unknown variables return `null`.
+   */
+  function resolveConcreteVersion(raw, vars) {
     if (!raw) return null;
     const trimmed = raw.trim();
-    if (/^\d+\.\d+/.test(trimmed)) return trimmed;
+    if (STRICT_SEMVER_RE.test(trimmed)) return trimmed;
     const varMatch = trimmed.match(/^\$\{?([\w_.-]+)\}?$/);
-    if (varMatch && vars[varMatch[1]]) return vars[varMatch[1]];
+    if (varMatch && vars[varMatch[1]] && STRICT_SEMVER_RE.test(vars[varMatch[1]])) {
+      return vars[varMatch[1]];
+    }
     return null;
   }
 
@@ -1095,14 +1144,21 @@
     /^(?:com\.google\.ar\.sceneform(?:\.[\w.-]+)?|com\.gorisse\.thomas\.sceneform|io\.github\.sceneview|com\.google\.android\.filament|com\.google\.ar|com\.android\.tools\.build)$/;
 
   /**
-   * Analyze pasted build.gradle, build.gradle.kts, or gradle/libs.versions.toml
-   * for 16 KB page-size readiness (Sceneform, SceneView, Filament, ARCore, AGP).
+   * Analyze pasted build.gradle, build.gradle.kts, or gradle/libs.versions.toml.
+   *
+   * Honesty rule: Gradle text NEVER returns a full-app "ready" verdict.
+   *  - "fail": at least one concrete known-4 KB dependency (or unmitigated AGP < 8.5.1) was found.
+   *  - "verify-apk": no known-old version was spotted in the snippet — still check the built APK/AAB.
+   *  - "none-detected": no recognized 3D/AR or AGP entries found.
    */
   function analyzeGradleText(text) {
     const source = String(text || "");
-    const stripped = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*(?:\/\/|#).*$/gm, "");
+    const stripped = stripComments(source);
     const tomlVersions = extractTomlVersions(stripped);
-    const vars = Object.assign({}, tomlVersions, extractGradleVars(stripped));
+    const vars = Object.assign({}, extractGradleVars(stripped));
+    for (const [k, v] of Object.entries(tomlVersions)) {
+      if (STRICT_SEMVER_RE.test(v)) vars[k] = v;
+    }
 
     const legacyPackaging = /\buseLegacyPackaging\s*(?:=|\s)\s*true\b/i.test(stripped);
     const bundleUncompressedDisabled =
@@ -1116,9 +1172,9 @@
         byModule.set(modKey, [item]);
         return;
       }
-      // If we already have the exact same version, ignore duplicate.
-      if (existing.some((e) => (e.version || "") === (item.version || ""))) return;
-      // A resolved version supersedes an unresolved entry for the same module.
+      if (existing.some((e) => (e.version || e.rawVersion || "") === (item.version || item.rawVersion || ""))) {
+        return;
+      }
       if (item.version) {
         const filtered = existing.filter((e) => Boolean(e.version));
         filtered.push(item);
@@ -1129,14 +1185,10 @@
     };
 
     const opts = { legacyPackaging, bundleUncompressedDisabled };
-
-    // 1. Gradle Version Catalog entries first (so `module = "group:artifact"` is resolved with version.ref):
-    //    a) Table form: alias = { module = "g:a", version.ref = "v" } or { group = "g", name = "a", version = "1.2.3" }
-    //    b) Shorthand string form: alias = "group:artifact:version"
-    //    c) Plugins shorthand: android-app = "com.android.application:8.3.2"
     let agpVersion = null;
+    let agpRaw = null;
+
     for (const line of stripped.split("\n")) {
-      // Table form
       if (/\b(?:module|group)\s*=/.test(line)) {
         let group = null;
         let artifact = null;
@@ -1153,7 +1205,6 @@
           }
         }
         if (group && artifact && TARGET_GROUP_RE.test(group)) {
-          let version = null;
           let rawVer = null;
           const refM = line.match(/\bversion\.ref\s*=\s*["']([^"']+)["']/);
           const valM = line.match(/\bversion\s*=\s*["']([^"']+)["']/);
@@ -1161,53 +1212,52 @@
             /\bversion\s*=\s*\{[^}]*\b(?:strictly|require|prefer)\s*=\s*["']([^"']+)["']/
           );
           if (refM) {
-            rawVer = `ref:${refM[1]}`;
-            version = tomlVersions[refM[1]] || null;
+            rawVer = tomlVersions[refM[1]] || `ref:${refM[1]}`;
           } else if (valM) {
             rawVer = valM[1];
-            version = resolveVersionToken(valM[1], vars);
           } else if (richM) {
             rawVer = richM[1];
-            version = resolveVersionToken(richM[1], vars);
           }
+          const version = resolveConcreteVersion(rawVer, vars);
           recordFinding(classifyDependency(group, artifact, version, rawVer, opts));
         }
         continue;
       }
 
-      // TOML plugins table or shorthand
       const tomlPlugin = line.match(
         /\bid\s*=\s*["']com\.android\.(?:application|library)["'][^\n}]*(?:version\.ref\s*=\s*["']([^"']+)["']|\bversion\s*=\s*["']([^"']+)["'])/
       );
       if (tomlPlugin) {
-        const raw = tomlPlugin[1] ? tomlVersions[tomlPlugin[1]] || null : tomlPlugin[2] || null;
-        if (raw && /^\d+\.\d+/.test(raw)) agpVersion = raw;
+        agpRaw = tomlPlugin[1] ? tomlVersions[tomlPlugin[1]] || `ref:${tomlPlugin[1]}` : tomlPlugin[2] || null;
+        agpVersion = resolveConcreteVersion(agpRaw, vars);
         continue;
       }
       const tomlPluginShort = line.match(
-        /^\s*[\w.-]+\s*=\s*["']com\.android\.(?:application|library):(\d+\.\d+(?:\.\d+)?)["']/
+        /^\s*[\w.-]+\s*=\s*["']com\.android\.(?:application|library):([^"'\s]+)["']/
       );
       if (tomlPluginShort) {
-        agpVersion = tomlPluginShort[1];
+        agpRaw = tomlPluginShort[1];
+        agpVersion = resolveConcreteVersion(agpRaw, vars);
         continue;
       }
 
-      // Direct Maven coordinate in Gradle Groovy/KTS or TOML shorthand `alias = "group:artifact:version"`
       const coordRe =
         /["'](com\.google\.ar\.sceneform(?:\.[\w.-]+)?|com\.gorisse\.thomas\.sceneform|io\.github\.sceneview|com\.google\.android\.filament|com\.google\.ar|com\.android\.tools\.build):([\w.-]+)(?::([^"'\s]+))?["']/g;
       for (const m of line.matchAll(coordRe)) {
         const [, group, artifact, rawVer] = m;
-        const version = resolveVersionToken(rawVer, vars);
+        const version = resolveConcreteVersion(rawVer, vars);
         recordFinding(classifyDependency(group, artifact, version, rawVer || null, opts));
       }
     }
 
-    // 2. Gradle plugins DSL for AGP
-    if (!agpVersion) {
+    if (!agpRaw) {
       const pluginDsl = stripped.match(
-        /id\s*\(?\s*["']com\.android\.(?:application|library)["']\s*\)?\s*(?:version\s*\(?|apply\s+false\s+)?["']?(\d+\.\d+(?:\.\d+)?)["']?/
+        /id\s*\(?\s*["']com\.android\.(?:application|library)["']\s*\)?\s*(?:version\s*\(?|apply\s+false\s+)?["']([^"'\s]+)["']/
       );
-      if (pluginDsl) agpVersion = pluginDsl[1];
+      if (pluginDsl) {
+        agpRaw = pluginDsl[1];
+        agpVersion = resolveConcreteVersion(agpRaw, vars);
+      }
     }
 
     const findings = [];
@@ -1216,10 +1266,10 @@
     }
 
     const agpDep = findings.find((f) => f.group === "com.android.tools.build" && f.artifact === "gradle");
-    if (agpDep && agpDep.version) {
+    if (agpDep) {
       agpVersion = agpDep.version;
-    } else if (agpVersion && !agpDep) {
-      findings.push(classifyDependency("com.android.tools.build", "gradle", agpVersion, agpVersion, opts));
+    } else if (agpRaw) {
+      findings.push(classifyDependency("com.android.tools.build", "gradle", agpVersion, agpRaw, opts));
     }
 
     const compileSdkMatch = stripped.match(/compileSdk(?:Version)?\s*(?:=|\s)\s*(\d+)/);
@@ -1228,16 +1278,14 @@
     const failures = findings.filter((f) => f.status === "fail");
     const warnings = findings.filter((f) => f.status === "warning");
 
-    let verdict = "unknown";
+    let verdict = "none-detected";
     if (findings.length === 0) {
       verdict = "none-detected";
     } else if (failures.length > 0) {
       verdict = "fail";
-    } else if (warnings.length > 0) {
-      verdict = "warning";
     } else {
-      // Never claim full-app 16 KB pass from Gradle text alone: other SDKs may still ship 4 KB .so files.
-      verdict = "deps-ok";
+      // Never declare an app "ready" from Gradle text alone.
+      verdict = "verify-apk";
     }
 
     const recommendations = buildGradleRecommendations({
@@ -1265,15 +1313,16 @@
   function classifyDependency(group, artifact, version, rawVersion, opts) {
     const legacyPackaging = Boolean(opts && opts.legacyPackaging);
     const bundleUncompressedDisabled = Boolean(opts && opts.bundleUncompressedDisabled);
+    const concrete = version && parseSemver(version) ? version : null;
     const base = {
       group,
       artifact,
-      coordinate: version
-        ? `${group}:${artifact}:${version}`
+      coordinate: concrete
+        ? `${group}:${artifact}:${concrete}`
         : rawVersion
           ? `${group}:${artifact}:${rawVersion}`
           : `${group}:${artifact}`,
-      version,
+      version: concrete,
       rawVersion,
       status: "warning",
       category: "other",
@@ -1290,23 +1339,24 @@
     }
 
     if (group === "com.gorisse.thomas.sceneform") {
-      if (!version) {
+      if (!concrete) {
         return Object.assign(base, {
           status: "warning",
           category: "sceneform-maintained-unresolved",
           reason:
-            "Version could not be resolved statically (variable or external catalog). Verify it resolves to 1.24.0 or newer (1.24.0+ is 16 KB aligned; 1.23.0 and older are 4 KB).",
+            "Version is a range, variable, or not resolved statically — drop your built APK/AAB above to verify. Sceneform Maintained 1.24.0+ is 16 KB aligned; 1.23.0 and older are 4 KB.",
         });
       }
-      const cmp = compareSemver(version, "1.24.0");
+      const cmp = compareSemver(concrete, "1.24.0");
       if (cmp !== null && cmp >= 0) {
         return Object.assign(base, {
-          status: "pass",
+          status: "ok-dep",
           category: "sceneform-maintained",
-          reason: "Sceneform Maintained 1.24.0+ ships Filament 1.72.1 and ARCore 1.57.0, both 16 KB aligned.",
+          reason:
+            "Sceneform Maintained 1.24.0+ ships Filament 1.72.1 and ARCore 1.57.0 (16 KB aligned). Still verify your built APK/AAB for AGP packaging and all other SDKs.",
         });
       }
-      const cmp123 = compareSemver(version, "1.23.0");
+      const cmp123 = compareSemver(concrete, "1.23.0");
       return Object.assign(base, {
         status: "fail",
         category: cmp123 !== null && cmp123 >= 0 ? "sceneform-maintained-123" : "sceneform-maintained-old",
@@ -1318,15 +1368,15 @@
     }
 
     if (group === "io.github.sceneview") {
-      if (!version) {
+      if (!concrete) {
         return Object.assign(base, {
           status: "warning",
           category: "sceneview-unresolved",
           reason:
-            "Version could not be resolved statically. Verify it resolves to 2.3.0+ or 4.x (2.2.1 and older are 4 KB aligned).",
+            "Version is a range, variable, or not resolved statically — drop your built APK/AAB above to verify. SceneView 2.3.0+ and 4.x are 16 KB aligned; 2.2.1 and older (including 0.x/1.x) are 4 KB.",
         });
       }
-      const cmp23 = compareSemver(version, "2.3.0");
+      const cmp23 = compareSemver(concrete, "2.3.0");
       if (cmp23 !== null && cmp23 < 0) {
         return Object.assign(base, {
           status: "fail",
@@ -1335,97 +1385,103 @@
             "SceneView 2.2.1 and older bundle 4 KB-aligned Filament/ARCore libraries. Blocked on Play from Feb 1, 2027. Upgrading to 4.x involves Compose API changes (Scene/ARScene -> SceneView/ARSceneView).",
         });
       }
-      const cmp4 = compareSemver(version, "4.0.0");
+      const cmp4 = compareSemver(concrete, "4.0.0");
       if (cmp4 !== null && cmp4 < 0) {
         return Object.assign(base, {
-          status: "pass",
+          status: "ok-dep",
           category: "sceneview-23-or-3",
-          reason: "16 KB aligned, on legacy 2.3/3.x line (current maintained release is SceneView 4.x).",
+          reason:
+            "SceneView 2.3/3.x native libraries are 16 KB aligned (current maintained release is SceneView 4.x). Still verify your built APK/AAB.",
         });
       }
       return Object.assign(base, {
-        status: "pass",
+        status: "ok-dep",
         category: "sceneview-4x",
-        reason: "SceneView 4.x bundles 16 KB-aligned Filament and ARCore libraries.",
+        reason:
+          "SceneView 4.x bundles 16 KB-aligned Filament and ARCore libraries. Still verify your built APK/AAB for AGP packaging and all other SDKs.",
       });
     }
 
     if (group === "com.google.android.filament") {
-      if (!version) {
+      if (!concrete) {
         return Object.assign(base, {
           status: "warning",
           category: "filament-unresolved",
-          reason: "Filament version could not be resolved statically. Filament 1.53.0+ is required for 16 KB alignment.",
+          reason:
+            "Filament version could not be resolved to a concrete version. Drop your built APK/AAB above to verify (Filament 1.53.0+ is 16 KB aligned).",
         });
       }
-      const cmp = compareSemver(version, "1.53.0");
+      const cmp = compareSemver(concrete, "1.53.0");
       return Object.assign(base, {
-        status: cmp !== null && cmp >= 0 ? "pass" : "fail",
+        status: cmp !== null && cmp >= 0 ? "ok-dep" : "fail",
         category: "filament",
         reason:
           cmp !== null && cmp >= 0
-            ? "Filament 1.53.0+ native libraries are 16 KB aligned."
+            ? "Filament 1.53.0+ native libraries are 16 KB aligned. Still verify your built APK/AAB."
             : "Filament < 1.53.0 native libraries are 4 KB aligned. Upgrade to Filament 1.53.0+ (or SceneView 4.x).",
       });
     }
 
     if (group === "com.google.ar" && artifact === "core") {
-      if (!version) {
+      if (!concrete) {
         return Object.assign(base, {
           status: "warning",
           category: "arcore-unresolved",
-          reason: "ARCore version could not be resolved statically. ARCore 1.44.0+ is required for 16 KB alignment.",
+          reason:
+            "ARCore version could not be resolved to a concrete version. Drop your built APK/AAB above to verify (ARCore 1.44.0+ is 16 KB aligned).",
         });
       }
-      const cmp = compareSemver(version, "1.44.0");
+      const cmp = compareSemver(concrete, "1.44.0");
       return Object.assign(base, {
-        status: cmp !== null && cmp >= 0 ? "pass" : "fail",
+        status: cmp !== null && cmp >= 0 ? "ok-dep" : "fail",
         category: "arcore",
         reason:
           cmp !== null && cmp >= 0
-            ? "ARCore 1.44.0+ native libraries are 16 KB aligned."
+            ? "ARCore 1.44.0+ native libraries are 16 KB aligned. Still verify your built APK/AAB."
             : "ARCore < 1.44.0 native libraries are 4 KB aligned. Upgrade to ARCore 1.44.0+.",
       });
     }
 
     if (group === "com.android.tools.build" && artifact === "gradle") {
-      if (!version) {
+      if (!concrete) {
         return Object.assign(base, {
           status: "warning",
           category: "agp-unresolved",
-          reason: "AGP version could not be resolved statically. AGP 8.5.1+ is required for uncompressed 16 KB packaging.",
+          reason:
+            "AGP version could not be resolved to a concrete version. Drop your built APK/AAB above to verify packaging alignment (AGP 8.5.1+ recommended).",
         });
       }
-      const cmp851 = compareSemver(version, "8.5.1");
+      const cmp851 = compareSemver(concrete, "8.5.1");
       if (cmp851 !== null && cmp851 >= 0) {
         return Object.assign(base, {
-          status: "pass",
+          status: "ok-dep",
           category: "agp",
-          reason: "AGP 8.5.1+ automatically 16 KB-aligns uncompressed native libraries in APKs and AABs (PAGE_ALIGNMENT_16K).",
+          reason:
+            "AGP 8.5.1+ automatically 16 KB-aligns uncompressed native libraries in APKs and AABs (PAGE_ALIGNMENT_16K). Still verify your built APK/AAB.",
         });
       }
       if (legacyPackaging) {
-        const cmp81 = compareSemver(version, "8.1.0");
+        const cmp81 = compareSemver(concrete, "8.1.0");
         if (cmp81 !== null && cmp81 < 0 && !bundleUncompressedDisabled) {
           return Object.assign(base, {
             status: "warning",
             category: "agp-legacy-packaging",
             reason:
-              "useLegacyPackaging = true compresses .so files in APKs (avoiding ZIP offset alignment), but on AGP 8.0 or lower you must also set android.bundle.enableUncompressedNativeLibs = false in gradle.properties for App Bundles.",
+              "useLegacyPackaging = true compresses .so files in APKs, but on AGP 8.0 or lower you must also set android.bundle.enableUncompressedNativeLibs = false in gradle.properties for App Bundles. Verify the built release APK/AAB above.",
           });
         }
         return Object.assign(base, {
           status: "warning",
           category: "agp-legacy-packaging",
           reason:
-            "AGP < 8.5.1 with useLegacyPackaging = true compresses .so files so APK ZIP alignment is not needed (larger install size). Verify your built APK/AAB above to confirm ELF alignment and BundleConfig.pb.",
+            "useLegacyPackaging = true appears in this snippet (compressed .so files avoid APK ZIP offset alignment, at the cost of larger install size). Verify it applies to your release application module by dropping the built APK/AAB above.",
         });
       }
       return Object.assign(base, {
         status: "fail",
         category: "agp",
         reason:
-          "AGP < 8.5.1 leaves uncompressed .so files aligned on 4 KB boundaries inside APKs and sets PAGE_ALIGNMENT_4K in AAB BundleConfig.pb, failing Play 16 KB checks unless useLegacyPackaging = true is enabled.",
+          "AGP < 8.5.1 leaves uncompressed .so files aligned on 4 KB boundaries inside APKs and sets PAGE_ALIGNMENT_4K in AAB BundleConfig.pb, failing Play 16 KB checks unless useLegacyPackaging = true is enabled on the app module.",
       });
     }
 
@@ -1442,9 +1498,9 @@
     };
 
     if (ctx.verdict === "none-detected") {
-      out.headline = "No Sceneform, SceneView, Filament, ARCore, or AGP dependencies found in the pasted snippet.";
+      out.headline = "No recognized Sceneform, SceneView, Filament, ARCore, or AGP dependencies found in this snippet.";
       out.bullets.push(
-        "Paste your app/build.gradle(.kts), root build.gradle(.kts), or gradle/libs.versions.toml — or drop your compiled .apk / .aab above to inspect every bundled .so binary directly."
+        "Drop your built release .apk or .aab in Option 1 above to inspect every bundled 64-bit .so binary, RELRO alignment, and APK/AAB packaging directly."
       );
       return out;
     }
@@ -1452,14 +1508,17 @@
     const cats = new Set(ctx.findings.map((f) => f.category));
     const agpFail = ctx.findings.some((f) => f.category === "agp" && f.status === "fail");
 
-    if (ctx.verdict === "deps-ok") {
-      out.headline = "Checked 3D/AR dependencies are 16 KB compatible — still verify your release APK or AAB.";
+    if (ctx.verdict === "verify-apk") {
+      out.headline =
+        ctx.warnings.length > 0
+          ? "Check your built APK or AAB: one or more versions could not be resolved statically."
+          : "No known 4 KB 3D/AR versions found in this snippet — drop your built APK or AAB for a real verdict.";
       out.bullets.push(
-        "Gradle text analysis only checks Sceneform, SceneView, Filament, ARCore, and AGP. Other native SDKs in your app may still bundle 4 KB .so libraries."
+        "Build files alone cannot prove 16 KB compliance: version ranges, variables, multi-module packaging settings, and other native SDKs can only be verified on the compiled release .apk or .aab (Option 1 above)."
       );
       if (!ctx.agpVersion) {
         out.bullets.push(
-          "AGP version was not in this snippet: confirm your project uses AGP 8.5.1+ (or drop your built APK/AAB above to verify both ELF and packaging alignment)."
+          "AGP version was not resolved from this snippet: confirm your build uses AGP 8.5.1+ (or verify the release APK/AAB directly)."
         );
       }
       if (ctx.compileSdk && ctx.compileSdk < 35) {
@@ -1467,14 +1526,6 @@
           `compileSdk is ${ctx.compileSdk}. Google Play's February 1, 2027 enforcement applies to apps targeting Android 15 (API 35) and higher.`
         );
       }
-      return out;
-    }
-
-    if (ctx.verdict === "warning") {
-      out.headline = "Manual check needed: one or more dependency versions could not be resolved or rely on legacy packaging.";
-      out.bullets.push(
-        "Because Gradle variables/catalogs defined in other files cannot be evaluated from a snippet alone, drop your built release .apk or .aab above for an exact binary verdict."
-      );
       return out;
     }
 
@@ -1532,7 +1583,7 @@
       out.path = "upgrade-native-deps";
       out.headline = "One or more detected 3D/AR dependencies ship 4 KB-aligned native binaries.";
       out.bullets.push(
-        "Upgrade Filament to 1.53.0+, ARCore to 1.44.0+, and AGP to 8.5.1+, then drop your built APK/AAB above to verify every 64-bit .so."
+        "Upgrade Filament to 1.53.0+, ARCore to 1.44.0+, and AGP to 8.5.1+, then drop your built APK or AAB in Option 1 above to verify every 64-bit .so."
       );
     }
 

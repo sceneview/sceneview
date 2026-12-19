@@ -350,7 +350,7 @@ test("analyzeArchive does not falsely declare a random non-Android ZIP or 32-bit
   ]);
   const res32 = await analyzeArchive(split32, { fileName: "split-armeabi-v7a.apk" });
   assert.equal(res32.verdict, "warning");
-  assert.match(res32.recommendations.headline, /Only 32-bit native libraries/);
+  assert.match(res32.recommendations.headline, /Only 1 32-bit native library found/);
 });
 
 test("analyzeArchive inspects AAR archives (jni/<abi>/*.so) accurately", async () => {
@@ -396,9 +396,84 @@ test("analyzeGradleText does NOT duplicate SceneView 2.3.0 TOML module as unreso
   const res = analyzeGradleText(toml);
   assert.equal(res.findings.length, 1);
   assert.equal(res.findings[0].version, "2.3.0");
-  assert.equal(res.findings[0].status, "pass");
-  // Gradle-only check returns honest deps-ok, never full-app pass
-  assert.equal(res.verdict, "deps-ok");
+  assert.equal(res.findings[0].status, "ok-dep");
+  // Gradle text NEVER claims full-app pass: always asks to verify APK/AAB
+  assert.equal(res.verdict, "verify-apk");
+});
+
+test("analyzeGradleText treats version ranges like [2.2,2.3[ as unresolved (Codex #1) and strips trailing comments (Codex #3)", () => {
+  const rangeToml = `
+    [versions]
+    sceneview = "[2.2,2.3["
+
+    [libraries]
+    arsceneview = { module = "io.github.sceneview:arsceneview", version.ref = "sceneview" }
+  `;
+  const resRange = analyzeGradleText(rangeToml);
+  assert.equal(resRange.verdict, "verify-apk");
+  assert.equal(resRange.findings.length, 1);
+  assert.equal(resRange.findings[0].version, null);
+  assert.equal(resRange.findings[0].status, "warning");
+  assert.match(resRange.findings[0].reason, /range|variable|not resolved/i);
+
+  // Trailing end-of-line comments (// and #) mentioning an old version must NOT trigger a false failure
+  const commentedGradle = `
+    dependencies {
+      implementation("io.github.sceneview:arsceneview:4.82.0") // migrated from "io.github.sceneview:arsceneview:2.2.1"
+    }
+  `;
+  const resComment = analyzeGradleText(commentedGradle);
+  assert.equal(resComment.verdict, "verify-apk");
+  assert.equal(resComment.findings.length, 1);
+  assert.equal(resComment.findings[0].version, "4.82.0");
+  assert.equal(resComment.findings[0].status, "ok-dep");
+
+  const commentedToml = `
+    [libraries]
+    sceneview = "io.github.sceneview:arsceneview:4.82.0" # replaced "com.google.ar.sceneform:core:1.17.1"
+  `;
+  const resTomlComment = analyzeGradleText(commentedToml);
+  assert.equal(resTomlComment.verdict, "verify-apk");
+  assert.equal(resTomlComment.findings.length, 1);
+  assert.equal(resTomlComment.findings[0].version, "4.82.0");
+});
+
+test("analyzeArchive rejects corrupted or truncated ZIP Central Directory instead of claiming no native code (Codex #7)", async () => {
+  const validApk = makeZip([
+    { name: "AndroidManifest.xml", data: Buffer.from("manifest") },
+    { name: "lib/arm64-v8a/libfilament-jni.so", data: makeElf64([4096]), compress: true },
+  ]);
+  // Corrupt the signature of the 2nd Central Directory entry (so entry #1 AndroidManifest.xml reads, entry #2 is corrupted)
+  const corrupted = new Uint8Array(validApk);
+  let cdSigCount = 0;
+  for (let i = 0; i < corrupted.length - 4; i++) {
+    if (
+      corrupted[i] === 0x50 &&
+      corrupted[i + 1] === 0x4b &&
+      corrupted[i + 2] === 0x01 &&
+      corrupted[i + 3] === 0x02
+    ) {
+      cdSigCount++;
+      if (cdSigCount === 2) {
+        corrupted[i] = 0x00; // corrupt 2nd CD entry signature
+        break;
+      }
+    }
+  }
+  assert.equal(cdSigCount, 2);
+  await assert.rejects(() => analyzeArchive(corrupted, { fileName: "corrupted.apk" }), /Corrupted ZIP Central Directory/);
+});
+
+test("recommendations use clean singular/plural grammar and accurate 'below' table direction", async () => {
+  const apkOneFail = makeZip([
+    { name: "AndroidManifest.xml", data: Buffer.from("manifest") },
+    { name: "lib/arm64-v8a/libcustom.so", data: makeElf64([4096]), alignTo: 16384 },
+  ]);
+  const res = await analyzeArchive(apkOneFail, { fileName: "one-fail.apk" });
+  assert.doesNotMatch(res.recommendations.headline, /\(ies\)|\(s\)/);
+  assert.match(res.recommendations.headline, /1 64-bit native library is not 16 KB compliant/);
+  assert.match(res.recommendations.bullets.join(" "), /red \.so file below/);
+  assert.doesNotMatch(res.recommendations.bullets.join(" "), /red \.so file above/);
 });
 
 test("analyzeGradleText supports TOML shorthand string form and rich version tables (Codex #4)", () => {
@@ -417,7 +492,7 @@ test("analyzeGradleText supports TOML shorthand string form and rich version tab
   assert.equal(res.verdict, "fail");
   assert.equal(res.agpVersion, "8.7.2");
   assert.ok(res.findings.some((f) => f.coordinate === "io.github.sceneview:arsceneview:2.2.1" && f.status === "fail"));
-  assert.ok(res.findings.some((f) => f.coordinate === "com.gorisse.thomas.sceneform:sceneform:1.24.0" && f.status === "pass"));
+  assert.ok(res.findings.some((f) => f.coordinate === "com.gorisse.thomas.sceneform:sceneform:1.24.0" && f.status === "ok-dep"));
 });
 
 test("analyzeGradleText does not mark AGP 8.3.2 as hard blocker when useLegacyPackaging = true (Codex #5)", () => {
@@ -432,7 +507,7 @@ test("analyzeGradleText does not mark AGP 8.3.2 as hard blocker when useLegacyPa
   `;
   const res = analyzeGradleText(gradle);
   assert.equal(res.legacyPackaging, true);
-  assert.equal(res.verdict, "warning");
+  assert.equal(res.verdict, "verify-apk");
   const agp = res.findings.find((f) => f.group === "com.android.tools.build");
   assert.equal(agp.status, "warning");
   assert.match(agp.reason, /useLegacyPackaging = true/);
@@ -445,7 +520,7 @@ test("analyzeGradleText marks unresolved $sceneformVersion as warning, never fai
     }
   `;
   const res = analyzeGradleText(gradle);
-  assert.equal(res.verdict, "warning");
+  assert.equal(res.verdict, "verify-apk");
   assert.equal(res.findings.length, 1);
   assert.equal(res.findings[0].status, "warning");
 });

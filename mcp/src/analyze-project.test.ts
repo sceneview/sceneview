@@ -582,8 +582,12 @@ describe("analyze_project — migration size", () => {
       "dependencies { implementation 'com.gorisse.thomas.sceneform:sceneform:1.24.0' }"
     );
     const scan124 = await analyzeProject({ path: root });
-    expect(scan124.pageSize16kb.status).toBe("compatible");
+    // Static Gradle files never claim full-app compatibility — always needs-check on the built APK/AAB
+    expect(scan124.pageSize16kb.status).toBe("needs-check");
     expect(scan124.pageSize16kb.blockers).toHaveLength(0);
+    const text124 = await report();
+    expect(text124).toContain("16 KB page-size readiness");
+    expect(text124).toContain("https://sceneview.dev/16kb/");
   });
 
   it("parses gradle/libs.versions.toml and flags legacy SceneView + AGP < 8.5.1", async () => {
@@ -622,9 +626,41 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 
     await write("gradle.properties", "sceneformVersion=1.24.0\n");
     const resolved = await analyzeProject({ path: root });
-    expect(resolved.pageSize16kb.status).toBe("compatible");
+    expect(resolved.pageSize16kb.status).toBe("needs-check");
     expect(resolved.pageSize16kb.blockers).toHaveLength(0);
     expect(resolved.pageSize16kb.unresolved).toHaveLength(0);
+  });
+
+  it("flags SceneView 0.x as incompatible (Codex #4) and refuses to let a sample module's useLegacyPackaging silence an app module's AGP < 8.5.1 (Codex #2)", async () => {
+    await write(
+      "app/build.gradle.kts",
+      'dependencies { implementation("io.github.sceneview:arsceneview:0.10.2") }'
+    );
+    const scan0x = await analyzeProject({ path: root });
+    expect(scan0x.pageSize16kb.status).toBe("incompatible");
+    expect(scan0x.pageSize16kb.blockers.some((b) => b.includes("0.10.2"))).toBe(true);
+
+    // Multi-module: sample enables useLegacyPackaging, real app module does NOT!
+    await write(
+      "build.gradle.kts",
+      'plugins { id("com.android.application") version "8.3.2" apply false }'
+    );
+    await write(
+      "app/build.gradle.kts",
+      `plugins { id("com.android.application") }
+dependencies { implementation("io.github.sceneview:sceneview:${LATEST_SCENEVIEW_VERSION}") }`
+    );
+    await write(
+      "sample/build.gradle.kts",
+      `plugins { id("com.android.application") }
+android { packaging { jniLibs { useLegacyPackaging = true } } }`
+    );
+    const multiMod = await analyzeProject({ path: root });
+    expect(multiMod.pageSize16kb.status).toBe("incompatible");
+    expect(multiMod.pageSize16kb.blockers.some((b) => b.includes("8.3.2"))).toBe(true);
+    expect(multiMod.pageSize16kb.blockers.some((b) => b.includes("app/build.gradle.kts"))).toBe(
+      true
+    );
   });
 
   it("detects libs.versions.toml shorthand library form (Codex #4) and respects useLegacyPackaging (Codex #5)", async () => {
