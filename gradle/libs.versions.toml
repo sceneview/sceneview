@@ -23,7 +23,7 @@ lifecycleRuntimeCompose = "2.10.0"
 # Kotlin Libraries
 coroutines = "1.11.0"
 kotlinMath = "1.8.0"
-kotlinMathLibrary = "1.6.0"
+kotlinMathLibrary = "1.8.0"
 
 # 3D / AR
 # Jetpack XR ARCore — preview SDK for hand & face tracking on Android XR
