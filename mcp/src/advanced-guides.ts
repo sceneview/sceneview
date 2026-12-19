@@ -10,9 +10,9 @@ import { SAMPLES } from "./samples.js";
 
 export const ANIMATION_GUIDE = `# SceneView Animation Guide
 
-## 1. Playing glTF Model Animations
+## 1. Play an Animation Stored in the Model
 
-GLB/glTF models can embed skeletal and morph-target animations. SceneView exposes them via \`Animator\` on the model instance.
+\`ModelNode\` plays embedded skeletal and morph-target animations by itself. Do not drive Filament's \`Animator\` from \`onFrame\`: the node already does it, and two writers fight.
 
 \`\`\`kotlin
 @Composable
@@ -20,51 +20,28 @@ fun AnimatedModelScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val modelInstance = rememberModelInstance(modelLoader, "models/character.glb")
+    var isWalking by remember { mutableStateOf(false) }
 
-    SceneView(engine = engine) {
+    SceneView(
+        modifier = Modifier.fillMaxSize(),
+        engine = engine,
+        modelLoader = modelLoader,
+    ) {
         modelInstance?.let { instance ->
             ModelNode(
                 modelInstance = instance,
                 scaleToUnits = 1.0f,
-                // autoAnimate = true plays the first animation automatically
-                autoAnimate = true
+                // Changing the name stops one animation and starts the other.
+                animationName = if (isWalking) "Walk" else "Idle",
+                animationLoop = true,
+                animationSpeed = 1f,
             )
         }
     }
 }
 \`\`\`
 
-### Controlling Animations Manually
-
-\`\`\`kotlin
-@Composable
-fun ManualAnimationScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/robot.glb")
-
-    SceneView(
-        engine = engine,
-        onFrame = { frameTimeNanos ->
-            modelInstance?.let { instance ->
-                val animator = instance.animator
-                if (animator.animationCount > 0) {
-                    // Update animation time
-                    animator.applyAnimation(
-                        animationIndex = 0,
-                        time = (frameTimeNanos / 1_000_000_000.0).toFloat()
-                    )
-                    animator.updateBoneMatrices()
-                }
-            }
-        }
-    ) {
-        modelInstance?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
-        }
-    }
-}
-\`\`\`
+Without \`animationName\`, \`autoAnimate = true\` (the default) plays **all** the animations of the model. Pass \`autoAnimate = false\` for a still model.
 
 ### Listing Available Animations
 
@@ -74,105 +51,44 @@ modelInstance?.let { instance ->
     for (i in 0 until animator.animationCount) {
         val name = animator.getAnimationName(i)
         val duration = animator.getAnimationDuration(i)
-        Log.d("Anim", "Animation $i: '$name' (\${duration}s)")
+        println("Animation $i: '$name' (\${duration}s)")
     }
 }
 \`\`\`
 
-## 2. Spring Animations (KMP Core)
+## 2. Animate a Node with Compose
 
-SceneView's KMP core provides spring-based animations for smooth, physics-driven motion.
-
-\`\`\`kotlin
-import io.github.sceneview.core.animation.Spring
-import io.github.sceneview.core.animation.SpringAnimation
-
-@Composable
-fun SpringAnimatedNode() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/cube.glb")
-
-    // Spring-based position animation
-    var targetY by remember { mutableFloatStateOf(0f) }
-    val springY = remember {
-        SpringAnimation(
-            spring = Spring(
-                stiffness = Spring.StiffnessMedium,
-                dampingRatio = Spring.DampingRatioMediumBouncy
-            ),
-            initialValue = 0f
-        )
-    }
-
-    SceneView(
-        engine = engine,
-        onFrame = { _ ->
-            springY.target = targetY
-            springY.advance(0.016f) // ~60fps dt
-        }
-    ) {
-        modelInstance?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = 0.5f,
-                position = Position(0f, springY.value, 0f)
-            )
-        }
-    }
-
-    // Toggle position on button press
-    Button(onClick = { targetY = if (targetY == 0f) 2f else 0f }) {
-        Text("Bounce")
-    }
-}
-\`\`\`
-
-### Spring Presets
-
-| Preset | Stiffness | Damping | Use Case |
-|--------|-----------|---------|----------|
-| \`StiffnessHigh\` / \`DampingRatioNoBouncy\` | 10000 | 1.0 | Snappy UI, instant feel |
-| \`StiffnessMedium\` / \`DampingRatioLowBouncy\` | 1500 | 0.75 | General purpose |
-| \`StiffnessMediumLow\` / \`DampingRatioMediumBouncy\` | 400 | 0.5 | Playful bounce |
-| \`StiffnessLow\` / \`DampingRatioHighBouncy\` | 200 | 0.2 | Heavy bounce, toy-like |
-
-## 3. Property Animations
-
-Animate any node property (position, rotation, scale) over time with easing.
+Position, rotation and scale are composable parameters: give them an animated state.
 
 \`\`\`kotlin
 @Composable
-fun PropertyAnimationDemo() {
+fun SpinningModelScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/sphere.glb")
-
-    // Compose animation for rotation
-    val infiniteTransition = rememberInfiniteTransition(label = "rotate")
-    val rotationY by infiniteTransition.animateFloat(
+    val modelInstance = rememberModelInstance(modelLoader, "models/shoe.glb")
+    val transition = rememberInfiniteTransition(label = "spin")
+    val angle by transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "rotY"
+        animationSpec = infiniteRepeatable(tween(durationMillis = 3000, easing = LinearEasing)),
+        label = "angle",
     )
 
-    SceneView(engine = engine) {
+    SceneView(engine = engine, modelLoader = modelLoader) {
         modelInstance?.let { instance ->
             ModelNode(
                 modelInstance = instance,
                 scaleToUnits = 0.5f,
-                rotation = Rotation(0f, rotationY, 0f)
+                rotation = Rotation(y = angle),
             )
         }
     }
 }
 \`\`\`
 
-### Animating Scale with Compose
+### A Bouncy Scale
+
+\`scaleToUnits\` is read once, when the node is created: animate the \`scale\` of a parent \`Node\` instead.
 
 \`\`\`kotlin
 var isExpanded by remember { mutableStateOf(false) }
@@ -180,52 +96,35 @@ val scale by animateFloatAsState(
     targetValue = if (isExpanded) 2.0f else 1.0f,
     animationSpec = spring(
         dampingRatio = Spring.DampingRatioMediumBouncy,
-        stiffness = Spring.StiffnessMedium
+        stiffness = Spring.StiffnessMedium,
     ),
-    label = "scale"
+    label = "scale",
 )
 
-ModelNode(
-    modelInstance = instance,
-    scaleToUnits = scale
-)
-\`\`\`
-
-## 4. Smooth Transform (KMP Core)
-
-SmoothTransform interpolates between current and target transforms over time — ideal for following a moving target.
-
-\`\`\`kotlin
-import io.github.sceneview.core.animation.SmoothTransform
-
-@Composable
-fun SmoothFollowDemo() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/drone.glb")
-
-    val smoothPosition = remember { SmoothTransform(smoothTime = 0.3f) }
-    var targetPosition by remember { mutableStateOf(Position(0f, 1f, 0f)) }
-
-    SceneView(
-        engine = engine,
-        onFrame = { _ ->
-            smoothPosition.target = targetPosition
-            smoothPosition.advance(0.016f)
-        }
-    ) {
-        modelInstance?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = 0.3f,
-                position = smoothPosition.current
-            )
-        }
-    }
+Node(scale = Scale(scale)) {
+    ModelNode(modelInstance = instance, scaleToUnits = 0.5f)
 }
 \`\`\`
 
-## 5. AR Animation — Animated Model on Anchor
+\`Spring\` here is \`androidx.compose.animation.core.Spring\`.
+
+## 3. Follow a Moving Target
+
+\`Node.transform(…, smooth = true)\` eases the node to a new pose. Keep a reference to the node, and do not also pass \`position\`: the composable writes it directly.
+
+\`\`\`kotlin
+import io.github.sceneview.node.ModelNode as ModelNodeImpl
+
+var node by remember { mutableStateOf<ModelNodeImpl?>(null) }
+var target by remember { mutableStateOf(Position(y = 1f)) }
+
+ModelNode(modelInstance = instance, scaleToUnits = 0.3f, apply = { node = this })
+LaunchedEffect(node, target) {
+    node?.transform(position = target, smooth = true, smoothSpeed = 5.0f)
+}
+\`\`\`
+
+## 4. AR Animation — Animated Model on an Anchor
 
 \`\`\`kotlin
 import com.google.ar.core.Anchor
@@ -268,7 +167,7 @@ fun ARAnimatedModel() {
                     ModelNode(
                         modelInstance = instance,
                         scaleToUnits = 0.5f,
-                        autoAnimate = true // plays embedded animation
+                        autoAnimate = true // plays the embedded animations
                     )
                 }
             }
@@ -279,11 +178,10 @@ fun ARAnimatedModel() {
 
 ## Key Takeaways
 
-1. **Embedded animations** — use \`autoAnimate = true\` or control \`Animator\` manually in \`onFrame\`.
-2. **Compose animations** — use \`animateFloatAsState\`, \`InfiniteTransition\`, \`Animatable\` — they integrate naturally with SceneView nodes.
-3. **Spring animations** — use KMP core \`SpringAnimation\` for physics-driven motion.
-4. **SmoothTransform** — use for smooth following / interpolation (camera follow, target tracking).
-5. **Threading** — all animation updates in \`onFrame\` run on the main thread (safe for Filament).
+1. **Embedded animations** — \`autoAnimate\`, or \`animationName\` + \`animationLoop\` + \`animationSpeed\` on \`ModelNode\`.
+2. **Compose animations** — \`animateFloatAsState\`, \`rememberInfiniteTransition\`, \`Animatable\` feed node parameters.
+3. **Smooth following** — \`node.transform(position = …, smooth = true, smoothSpeed = …)\`.
+4. **Threading** — \`onFrame\`, gesture callbacks and \`LaunchedEffect\` run on the main thread, which Filament requires.
 `;
 
 // ─── Gesture Guide ───────────────────────────────────────────────────────────
@@ -292,10 +190,7 @@ export const GESTURE_GUIDE = `# SceneView Gesture Guide
 
 ## 1. Built-in Gestures with \`isEditable\`
 
-The simplest way to add gestures. Setting \`isEditable = true\` on a \`ModelNode\` enables:
-- **Pinch to scale** — two-finger pinch scales the model
-- **Drag to rotate** — single-finger drag rotates around Y axis
-- **Tap to select** — tap highlights the model
+\`isEditable = true\` on a \`ModelNode\` enables **pinch to scale** and **two-finger twist to rotate**. **One-finger drag to move** needs \`isPositionEditable = true\` as well (default \`false\`).
 
 \`\`\`kotlin
 @Composable
@@ -304,67 +199,65 @@ fun EditableModelScreen() {
     val modelLoader = rememberModelLoader(engine)
     val modelInstance = rememberModelInstance(modelLoader, "models/chair.glb")
 
-    SceneView(engine = engine) {
+    SceneView(engine = engine, modelLoader = modelLoader) {
         modelInstance?.let { instance ->
             ModelNode(
                 modelInstance = instance,
                 scaleToUnits = 1.0f,
-                // Enable built-in gestures
-                isEditable = true
+                isEditable = true, // master switch
+                apply = {
+                    isPositionEditable = true        // one-finger drag moves the node
+                    editableScaleRange = 0.3f..3.0f  // pinch limits, default 0.1..10
+                },
             )
         }
     }
 }
 \`\`\`
 
-### What \`isEditable\` Provides
-
-| Gesture | Action | Modifier |
+| Gesture | Action | Property (each also needs \`isEditable = true\`) |
 |---------|--------|----------|
-| Single tap | Select / deselect | — |
-| Single-finger drag | Rotate around Y axis | — |
-| Two-finger pinch | Scale up / down | Clamped to min/max |
-| Two-finger drag | Pan / translate | — |
+| One-finger drag | Move | \`isPositionEditable\`, default \`false\` |
+| Two-finger twist | Rotate | \`isRotationEditable\`, default \`true\` |
+| Two-finger pinch | Scale | \`isScaleEditable\`, default \`true\`, clamped to \`editableScaleRange\` |
 
-## 2. Custom Gesture Handling with \`onTouchEvent\`
+A touch on an editable node skips the camera manipulator. There is no built-in tap to select: see section 2.
 
-For full control, use the \`onTouchEvent\` callback on \`SceneView\` or \`ARSceneView\`.
+## 2. Taps and Selection
+
+Every node is touchable by default. Set \`onSingleTapConfirmed\` in \`apply\`, or listen on the whole scene with \`onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })\`, where \`node\` is \`null\` for empty space.
 
 \`\`\`kotlin
 @Composable
-fun CustomGestureScreen() {
+fun MultiModelSelectionScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/robot.glb")
-    var selectedNode by remember { mutableStateOf<ModelNode?>(null) }
+    val chair = rememberModelInstance(modelLoader, "models/chair.glb")
+    val table = rememberModelInstance(modelLoader, "models/table.glb")
+    var selectedModel by remember { mutableStateOf<String?>(null) }
 
-    SceneView(
-        engine = engine,
-        onTouchEvent = { event, hitResult ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    // hitResult contains the node that was tapped (if any)
-                    // Use this to detect taps on specific models
-                    true
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    // Handle drag gestures
-                    true
-                }
-                MotionEvent.ACTION_UP -> {
-                    // Handle tap release
-                    true
-                }
-                else -> false
-            }
-        }
-    ) {
-        modelInstance?.let { instance ->
+    SceneView(engine = engine, modelLoader = modelLoader) {
+        chair?.let { instance ->
             ModelNode(
                 modelInstance = instance,
-                scaleToUnits = 1.0f
+                scaleToUnits = 0.5f,
+                position = Position(x = -1f),
+                // Node.onSingleTapConfirmed is (MotionEvent) -> Boolean
+                apply = { onSingleTapConfirmed = { selectedModel = "chair"; true } },
             )
         }
+        table?.let { instance ->
+            ModelNode(
+                modelInstance = instance,
+                scaleToUnits = 0.5f,
+                position = Position(x = 1f),
+                apply = { onSingleTapConfirmed = { selectedModel = "table"; true } },
+            )
+        }
+    }
+
+    selectedModel?.let { name ->
+        Text("Selected: $name", modifier = Modifier.padding(16.dp))
     }
 }
 \`\`\`
@@ -392,7 +285,9 @@ After two seconds or five failed attempts, the object stays put. If you call
 ${SAMPLES["ar-model-viewer"].code}
 \`\`\`
 
-## 4. Drag-to-Rotate with Custom Sensitivity
+## 4. Raw Touch Events with \`onTouchEvent\`
+
+\`onTouchEvent\` sees every \`MotionEvent\` first. Returning \`true\` hides the event from the nodes, the gesture detector and the camera, so return \`false\` for whatever you do not handle.
 
 \`\`\`kotlin
 @Composable
@@ -406,6 +301,7 @@ fun DragToRotateScreen() {
 
     SceneView(
         engine = engine,
+        modelLoader = modelLoader,
         onTouchEvent = { event, _ ->
             when (event.action) {
                 MotionEvent.ACTION_DOWN -> {
@@ -413,102 +309,28 @@ fun DragToRotateScreen() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
-                    val deltaX = event.x - lastX
-                    rotationY += deltaX * sensitivity
+                    rotationY += (event.x - lastX) * sensitivity
                     lastX = event.x
                     true
                 }
                 else -> false
             }
-        }
+        },
     ) {
         modelInstance?.let { instance ->
             ModelNode(
                 modelInstance = instance,
                 scaleToUnits = 1.0f,
-                rotation = Rotation(0f, rotationY, 0f)
+                rotation = Rotation(y = rotationY),
             )
         }
     }
 }
 \`\`\`
 
-## 5. Pinch-to-Scale with Custom Limits
+## 5. HitResultNode — Surface Cursor
 
-\`\`\`kotlin
-@Composable
-fun PinchToScaleScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/vase.glb")
-    var currentScale by remember { mutableFloatStateOf(1.0f) }
-    val minScale = 0.3f
-    val maxScale = 3.0f
-
-    val scaleDetector = rememberScaleGestureDetector { detector ->
-        currentScale = (currentScale * detector.scaleFactor).coerceIn(minScale, maxScale)
-    }
-
-    SceneView(
-        engine = engine,
-        onTouchEvent = { event, _ ->
-            scaleDetector.onTouchEvent(event)
-            true
-        }
-    ) {
-        modelInstance?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = currentScale
-            )
-        }
-    }
-}
-\`\`\`
-
-## 6. Multi-Model Selection
-
-\`\`\`kotlin
-@Composable
-fun MultiModelSelectionScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val chair = rememberModelInstance(modelLoader, "models/chair.glb")
-    val table = rememberModelInstance(modelLoader, "models/table.glb")
-    var selectedModel by remember { mutableStateOf<String?>(null) }
-
-    SceneView(engine = engine) {
-        chair?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = 0.5f,
-                position = Position(-1f, 0f, 0f),
-                isEditable = true,
-                // Per-node tap: Node.onSingleTapConfirmed is (MotionEvent) -> Boolean
-                apply = { onSingleTapConfirmed = { selectedModel = "chair"; true } }
-            )
-        }
-        table?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = 0.5f,
-                position = Position(1f, 0f, 0f),
-                isEditable = true,
-                apply = { onSingleTapConfirmed = { selectedModel = "table"; true } }
-            )
-        }
-    }
-
-    // Show selection UI
-    selectedModel?.let { name ->
-        Text("Selected: $name", modifier = Modifier.padding(16.dp))
-    }
-}
-\`\`\`
-
-## 7. HitResultNode — Surface Cursor
-
-A model that follows the user's gaze / screen center on AR planes — before they tap to place.
+\`HitResultNode\` follows the surface under one screen point. \`xPx\` and \`yPx\` are required, in pixels: pass the center of the view.
 
 \`\`\`kotlin
 @Composable
@@ -516,16 +338,22 @@ fun SurfaceCursorAR() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val cursorModel = rememberModelInstance(modelLoader, "models/cursor_ring.glb")
+    var viewSize by remember { mutableStateOf(IntSize.Zero) }
 
     ARSceneView(
+        modifier = Modifier.fillMaxSize().onSizeChanged { viewSize = it },
         engine = engine,
         modelLoader = modelLoader,
-        planeRenderer = true
     ) {
-        // HitResultNode automatically follows the center hit on AR planes
-        HitResultNode(engine = engine) {
-            cursorModel?.let { instance ->
-                ModelNode(modelInstance = instance, scaleToUnits = 0.1f)
+        if (viewSize != IntSize.Zero) {
+            HitResultNode(
+                xPx = viewSize.width / 2f,
+                yPx = viewSize.height / 2f,
+                apply = { isTouchable = false }, // the cursor must not catch the tap
+            ) {
+                cursorModel?.let { instance ->
+                    ModelNode(modelInstance = instance, scaleToUnits = 0.1f)
+                }
             }
         }
     }
@@ -534,12 +362,11 @@ fun SurfaceCursorAR() {
 
 ## Key Takeaways
 
-1. **\`isEditable = true\`** — one-liner for pinch/drag/tap on any ModelNode.
-2. **\`onTouchEvent\`** — full MotionEvent access for custom gesture logic.
-3. **Automatic AR placement** — use \`AutoPlacementScene\` with \`AutoPlacementModel\` for surface-constrained gestures.
-4. **Custom rotation/scale** — track touch deltas or use \`ScaleGestureDetector\`.
-5. **HitResultNode** — AR surface cursor that follows the center of the screen.
-6. **Multi-model** — set \`onSingleTapConfirmed\` per ModelNode (in \`apply\`) for selection, or use \`rememberOnGestureListener(onSingleTapConfirmed = { e, node -> })\` on the scene.
+1. **\`isEditable = true\`** — pinch and twist; add \`isPositionEditable = true\` for drag.
+2. **Limits** — \`editableScaleRange\` in \`apply\`, no gesture detector to write.
+3. **Taps** — \`onSingleTapConfirmed\` on the node (in \`apply\`) or \`rememberOnGestureListener(onSingleTapConfirmed = { e, node -> … })\` on the scene. Never a raw \`ACTION_UP\`.
+4. **Automatic AR placement** — \`AutoPlacementScene\` with \`AutoPlacementModel\`.
+5. **\`onTouchEvent\`** — last resort; return \`false\` for events you do not handle.
 `;
 
 // ─── Performance Tips ────────────────────────────────────────────────────────

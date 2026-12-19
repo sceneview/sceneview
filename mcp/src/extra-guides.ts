@@ -12,140 +12,99 @@ import {
 
 // ─── Material Guide ─────────────────────────────────────────────────────────
 
-export const MATERIAL_GUIDE = `# SceneView Material & Shader Guide
+export const MATERIAL_GUIDE = `# SceneView Material Guide
 
-## PBR Material Properties
+SceneView renders with **Filament's PBR materials**. There are two families of \`MaterialInstance\`, and their parameters do **not** have the same names. Setting a parameter that a material does not have throws.
 
-SceneView uses **Filament's PBR material model** — the same physically-based rendering used by Google Maps, Android Auto, and model-viewer. Materials are defined by these core properties:
+| You have | Use these setters |
+|----------|-------------------|
+| A material created by \`materialLoader.createColorInstance(…)\` | \`setColor\`, \`setMetallic\`, \`setRoughness\`, \`setReflectance\` |
+| A material that came with a glTF model | \`setBaseColorFactor\`, \`setMetallicFactor\`, \`setRoughnessFactor\`, \`setEmissiveFactor\` |
 
-| Property | Range | Description |
-|----------|-------|-------------|
-| **baseColor** | RGB [0-1] | Albedo color (diffuse color for non-metals) |
-| **metallic** | 0.0–1.0 | 0 = dielectric (plastic, wood), 1 = metal (gold, chrome) |
-| **roughness** | 0.0–1.0 | 0 = mirror, 1 = matte |
-| **reflectance** | 0.0–1.0 | F0 reflectance for dielectrics (default 0.5 = 4% reflectance) |
-| **emissive** | RGB [0-∞] | Self-illumination color (HDR values > 1 for bloom) |
-| **ambientOcclusion** | 0.0–1.0 | Baked contact shadows |
-| **normal** | RGB normal map | Surface detail without geometry |
-| **clearCoat** | 0.0–1.0 | Lacquer/varnish layer (car paint, ceramic) |
-| **clearCoatRoughness** | 0.0–1.0 | Roughness of the clear coat layer |
+All are extension functions in \`io.github.sceneview.material\`.
 
-## Accessing Materials on ModelNode
+## Color a Shape
 
 \`\`\`kotlin
 @Composable
-fun CustomMaterialScreen() {
+fun GoldSphereScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/chair.glb")
-
-    SceneView(engine = engine) {
-        modelInstance?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = 1.0f
-            ) {
-                // Access material instances on the model
-                instance.materialInstances.forEach { materialInstance ->
-                    // Change base color to red
-                    materialInstance.setBaseColor(1f, 0f, 0f, 1f)
-                    // Make it metallic
-                    materialInstance.setMetallic(0.9f)
-                    // Make it shiny
-                    materialInstance.setRoughness(0.1f)
-                }
-            }
-        }
-    }
-}
-\`\`\`
-
-## Applying Textures
-
-\`\`\`kotlin
-@Composable
-fun TexturedModelScreen() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val modelInstance = rememberModelInstance(modelLoader, "models/object.glb")
+    val gold = remember(materialLoader) {
+        materialLoader.createColorInstance(
+            color = Color(0xFFFFC456),
+            metallic = 1f,
+            roughness = 0.3f,
+        )
+    }
 
-    SceneView(engine = engine) {
-        modelInstance?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = 1.0f
-            )
-        }
+    SceneView(engine = engine, materialLoader = materialLoader) {
+        SphereNode(radius = 0.5f, materialInstance = gold)
     }
 }
 \`\`\`
 
-## Common Material Recipes
+\`materialLoader\` destroys its instances when it leaves the composition. Change one later with \`gold.setColor(…)\`, then call \`requestRender()\` on the node: SceneView draws on demand and cannot see a write made straight into a material.
 
-### Glass / Transparent
+### Recipes for \`createColorInstance\`
+
+| Look | color | metallic | roughness | reflectance |
+|------|-------|----------|-----------|-------------|
+| Chrome | \`Color(0xFFF2F2F2)\` | 1 | 0.05 | 0.5 |
+| Gold | \`Color(0xFFFFC456)\` | 1 | 0.3 | 0.5 |
+| Rubber | \`Color(0xFF333333)\` | 0 | 0.9 | 0.5 |
+| Tinted glass | \`Color(0x4DE6E6FF)\`, an alpha below 1 blends | 0 | 0 | 0.5 |
+
+Keep \`metallic\` at 0 or 1: values in between are for transitions.
+
+## Recolor a Loaded Model
+
 \`\`\`kotlin
-materialInstance.setBaseColor(0.9f, 0.9f, 1f, 0.3f) // transparent
-materialInstance.setMetallic(0f)
-materialInstance.setRoughness(0f) // perfectly smooth
-materialInstance.setReflectance(0.5f)
+SceneView(engine = engine, modelLoader = modelLoader) {
+    rememberModelInstance(modelLoader, "models/chair.glb")?.let { instance ->
+        ModelNode(
+            modelInstance = instance,
+            scaleToUnits = 1.0f,
+            // Inside \`apply\`, not in the trailing lambda: that one declares child nodes.
+            apply = {
+                materialInstances.flatten().forEach { material ->
+                    material.setBaseColorFactor(colorOf(1f, 0f, 0f, 1f))
+                    material.setMetallicFactor(0.9f)
+                    material.setRoughnessFactor(0.1f)
+                }
+            },
+        )
+    }
+}
 \`\`\`
 
-### Chrome / Mirror Metal
-\`\`\`kotlin
-materialInstance.setBaseColor(0.95f, 0.95f, 0.95f, 1f)
-materialInstance.setMetallic(1f)
-materialInstance.setRoughness(0.05f)
-\`\`\`
+The factor multiplies the base color texture: a red factor on a blue texture gives a dark result.
 
-### Gold
-\`\`\`kotlin
-materialInstance.setBaseColor(1f, 0.766f, 0.336f, 1f)
-materialInstance.setMetallic(1f)
-materialInstance.setRoughness(0.3f)
-\`\`\`
+## Environment Lighting
 
-### Rubber / Matte Plastic
-\`\`\`kotlin
-materialInstance.setBaseColor(0.2f, 0.2f, 0.2f, 1f)
-materialInstance.setMetallic(0f)
-materialInstance.setRoughness(0.9f)
-\`\`\`
-
-### Car Paint (Clear Coat)
-\`\`\`kotlin
-materialInstance.setBaseColor(0.8f, 0.0f, 0.0f, 1f) // red car
-materialInstance.setMetallic(0.0f)
-materialInstance.setRoughness(0.4f)
-materialInstance.setClearCoat(1f)
-materialInstance.setClearCoatRoughness(0.1f)
-\`\`\`
-
-## Environment Lighting for Materials
-
-For PBR materials to look correct, you MUST have **IBL (Image-Based Lighting)**. Without it, metallic surfaces appear black and reflections are missing.
-
-SceneView Android loads a default neutral IBL automatically. For custom environments:
+Without **IBL (Image-Based Lighting)**, metallic surfaces appear black. \`SceneView\` loads a neutral one by default. For your own HDR:
 
 \`\`\`kotlin
-val engine = rememberEngine()
 val environmentLoader = rememberEnvironmentLoader(engine)
-
 SceneView(
     engine = engine,
-    environment = environmentLoader.createHDREnvironment("environments/studio_2k.hdr")!!
+    environmentLoader = environmentLoader,
+    environment = rememberEnvironment(environmentLoader) {
+        environmentLoader.createHDREnvironment("environments/studio_2k.hdr")
+            ?: createEnvironment(environmentLoader)
+    },
 ) {
-    // Your nodes here
+    SphereNode(radius = 0.5f)
 }
 \`\`\`
+
+Never call \`createHDREnvironment\` directly as the \`environment\` argument: it would load the file again on every recomposition.
 
 ## Tips
 
-1. **Always check IBL first** — if materials look flat/dark, you're missing environment lighting
-2. **Metallic = 0 or 1** — intermediate values are physically rare (use only for worn metal)
-3. **Roughness matters most** — it controls the "feel" more than any other property
-4. **Normal maps are free detail** — use them instead of adding geometry
-5. **Keep textures power-of-2** — 1024x1024, 2048x2048 for best GPU performance
+1. **Flat or dark?** Check the IBL first.
+2. **Normal maps** add detail without geometry.
+3. **Textures**: power-of-2, 1024x1024 or 2048x2048.
 `;
 
 // ─── Collision & Physics Guide ──────────────────────────────────────────────
@@ -242,86 +201,64 @@ fun ARTapToPlaceScreen() {
 }
 \`\`\`
 
-## Collision Detection (KMP Core)
+## Hit-Test from Your Own Code
 
-SceneView's KMP core module (\`sceneview-core\`) provides cross-platform collision detection:
+\`CollisionSystem.hitTest\` returns the touchable nodes under a point, nearest first. It is the same test the gestures use.
 
-### Ray-Box Intersection
 \`\`\`kotlin
-import io.github.sceneview.collision.Ray
-import io.github.sceneview.collision.Box
-import io.github.sceneview.collision.Intersections
-
-val ray = Ray(
-    origin = Float3(0f, 1f, 5f),
-    direction = Float3(0f, 0f, -1f)
-)
-
-val box = Box(
-    center = Float3(0f, 0f, 0f),
-    halfExtent = Float3(1f, 1f, 1f)
-)
-
-val hit = Intersections.rayBox(ray, box)
-if (hit != null) {
-    println("Hit at distance: \${hit.distance}")
-    println("Hit point: \${hit.point}")
+val view = rememberView(engine)
+val collisionSystem = rememberCollisionSystem(view)
+SceneView(
+    engine = engine,
+    view = view,
+    collisionSystem = collisionSystem,
+    onGestureListener = rememberOnGestureListener(
+        onLongPress = { event, _ ->
+            collisionSystem.hitTest(event).forEach { hit ->
+                println("\${hit.node?.name} at \${hit.distance} m")
+            }
+        }
+    ),
+) {
+    CubeNode(size = Size(1f))
 }
 \`\`\`
 
-### Ray-Sphere Intersection
-\`\`\`kotlin
-import io.github.sceneview.collision.Sphere
+## Physics
 
-val sphere = Sphere(
-    center = Float3(0f, 1f, 0f),
-    radius = 0.5f
-)
-
-val hit = Intersections.raySphere(ray, sphere)
-\`\`\`
-
-## Physics Simulation (KMP Core)
-
-The \`sceneview-core\` module includes basic rigid body physics:
+\`PhysicsNode\` adds gravity and a bouncing floor to an existing node. There is no physics world and no body-to-body collision: for that, use a physics engine and write the poses to your nodes.
 
 \`\`\`kotlin
-import io.github.sceneview.physics.PhysicsWorld
-import io.github.sceneview.physics.RigidBody
-
-val world = PhysicsWorld(gravity = Float3(0f, -9.81f, 0f))
-
-val ball = RigidBody(
-    position = Float3(0f, 5f, 0f),
-    mass = 1f,
-    restitution = 0.8f // bounciness
-)
-world.addBody(ball)
-
-// In your render loop:
-world.step(deltaTime)
-// ball.position is updated by physics
-\`\`\`
-
-## Node Bounding Box
-
-Every node has a bounding box for collision:
-
-\`\`\`kotlin
-ModelNode(modelInstance = instance) {
-    // Access bounding box after model loads
-    val box = boundingBox
-    println("Size: \${box.halfExtent * 2f}")
-    println("Center: \${box.center}")
+SceneView {
+    val ball = remember(engine) { SphereNode(engine, radius = 0.15f) }
+    PhysicsNode(
+        node = ball,
+        restitution = 0.7f,                         // bounciness
+        linearVelocity = Position(0f, 3f, 0f),      // m/s
+        floorY = 0f,
+        radius = 0.15f,                             // without it the node's center hits the floor
+    )
 }
+\`\`\`
+
+Gravity is the \`gravity\` parameter, a vector in m/s². In AR, \`floorProvider = rememberDepthCollider()\` bounces off the real surfaces.
+
+## Bounding Box
+
+\`\`\`kotlin
+ModelNode(
+    modelInstance = instance,
+    apply = {
+        println("Size in meters: $size")
+        println("Center: $center, half extent: $halfExtent")
+    },
+)
 \`\`\`
 
 ## Tips
 
-1. **Taps go through \`onSingleTapConfirmed\`** — nodes are touchable by default; set \`isTouchable = false\` on decorations such as a reticle
-2. **AR hit test with \`frame.hitTest()\`** — returns surfaces sorted by distance
-3. **BoundingBox for broad-phase** — check box overlap before expensive ray tests
-4. **Physics is optional** — import \`sceneview-core\` separately from \`sceneview\`
+1. **Taps go through \`onSingleTapConfirmed\`**. Nodes are touchable by default; set \`isTouchable = false\` on decorations such as a reticle.
+2. **\`frame.hitTest(event)\`** tests real surfaces, **\`collisionSystem.hitTest(event)\`** tests your nodes.
 `;
 
 // ─── Model Optimization Guide ───────────────────────────────────────────────
