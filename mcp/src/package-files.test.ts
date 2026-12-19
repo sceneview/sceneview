@@ -189,4 +189,9 @@ describe("npm tarball includes every runtime module imported by src/index.ts", (
     expect(tarballSet.has("dist/symbols.js")).toBe(true);
     expect(tarballSet.has("dist/generated/symbols.js")).toBe(true);
   });
+
+  it("ships the generated compiled recipes used by get_sample and list_samples", () => {
+    expect(tarballSet.has("dist/samples.js")).toBe(true);
+    expect(tarballSet.has("dist/generated/recipes.js")).toBe(true);
+  });
 });
