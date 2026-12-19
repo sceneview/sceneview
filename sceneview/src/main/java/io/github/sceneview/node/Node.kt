@@ -205,7 +205,18 @@ open class Node protected constructor(
      * its [isTouchable] value to `true`.
      */
     open var isTouchable: Boolean = true
+
+    /** Master switch of the editing gestures. Alone, it turns on the twist and the pinch. */
     open var isEditable: Boolean = false
+
+    /**
+     * Whether a one-finger drag moves the node. Default `false`; also needs [isEditable].
+     *
+     * The drag slides the node over the collision shape of its [parent] and puts the node's origin
+     * under the finger: give the node a parent with a surface, such as a [PlaneNode]. Without one
+     * (at the root of the scene), the node takes the drag and does not move. In AR, leave this
+     * `false` on a model and set [isEditable] on its `AnchorNode`, which follows the planes.
+     */
     open var isPositionEditable: Boolean = false
         get() = isEditable && field
     open var isRotationEditable: Boolean = true

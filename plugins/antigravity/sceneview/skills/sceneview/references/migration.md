@@ -121,7 +121,7 @@ APIs are `@ExperimentalSceneViewApi`.
 4. `Unresolved reference: AnchorNode.image / .face / .plane` — these factory
    functions are iOS-only via SceneViewSwift. On Android use
    `AugmentedImageNode`, `AugmentedFaceNode`, or
-   `AnchorNode(anchor = hit.createAnchor())` from a plane hit-test.
+   `hit.createAnchorOrNull()?.let { … }` from a plane hit-test, then `AnchorNode(anchor = it)`.
 
 The compiler does not catch this one: `Position`, `Rotation`, `Scale`, `Size`
 and `Direction` are all `Float3`. Name the arguments, so that a rotation never

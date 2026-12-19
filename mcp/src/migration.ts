@@ -77,15 +77,17 @@ LightNode(
 
 ## 6. Gestures
 
-\`isEditable = true\` replaces \`TransformableNode\`: pinch scales, two-finger twist rotates. Add \`isPositionEditable = true\` for drag.
+\`isEditable = true\` replaces \`TransformableNode\`: pinch scales, two-finger twist rotates. A drag also needs \`isPositionEditable = true\` and a parent with a surface: it slides the node over the collision shape of its parent. In AR, put \`apply = { isEditable = true }\` on the \`AnchorNode\`: its drag follows the detected planes.
 
 \`\`\`kotlin
-ModelNode(
-    modelInstance = modelInstance,
-    scaleToUnits = 1f,
-    isEditable = true,
-    apply = { isPositionEditable = true },
-)
+PlaneNode(size = Size(x = 4f, z = 4f)) { // the floor
+    ModelNode(
+        modelInstance = modelInstance,
+        scaleToUnits = 1f,
+        isEditable = true,
+        apply = { isPositionEditable = true },
+    )
+}
 \`\`\`
 
 ## 7. Compose UI in the Scene

@@ -398,12 +398,15 @@ SceneView(
 
 1. **\`isEditable\` not set:**
    \`\`\`kotlin
-   ModelNode(
-       modelInstance = modelInstance,
-       isEditable = true, // pinch to scale + two-finger twist to rotate
-       apply = { isPositionEditable = true }, // one-finger drag to move
-   )
+   PlaneNode(size = Size(x = 4f, z = 4f)) { // the drag slides on the surface of the parent
+       ModelNode(
+           modelInstance = modelInstance,
+           isEditable = true, // pinch to scale + two-finger twist to rotate
+           apply = { isPositionEditable = true }, // one-finger drag
+       )
+   }
    \`\`\`
+   A model at the root of \`SceneView { }\` takes the drag and does not move. In AR, set \`apply = { isEditable = true }\` on the \`AnchorNode\` and leave \`isPositionEditable\` off on the model.
 
 2. **\`onTouchEvent\` consuming events:**
    - If \`onTouchEvent\` returns \`true\`, it consumes the event before nodes see it.

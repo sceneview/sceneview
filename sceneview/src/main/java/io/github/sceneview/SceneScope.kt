@@ -166,7 +166,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param rotation  Local rotation in Euler angles (degrees).
      * @param scale     Local scale.
      * @param isVisible Whether the node (and all its children) should be rendered.
-     * @param isEditable Whether the node can be interactively moved/rotated/scaled.
+     * @param isEditable Turns on pinch to scale and two-finger twist to rotate. A one-finger drag
+     *                  also needs [NodeImpl.isPositionEditable], which is `false` by default.
      * @param apply     Additional imperative configuration applied once on creation.
      * @param content   Optional child nodes declared in a [NodeScope].
      */
@@ -271,7 +272,8 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * @param rotation       Local rotation in Euler angles (degrees).
      * @param scale          Local scale.
      * @param isVisible      Whether to render the node.
-     * @param isEditable     Whether the node can be interactively transformed.
+     * @param isEditable     Turns on pinch to scale and two-finger twist to rotate. A one-finger
+     *                       drag also needs [NodeImpl.isPositionEditable], `false` by default.
      * @param apply          Additional imperative configuration applied once on creation.
      * @param content        Optional child nodes declared in a [NodeScope].
      */

@@ -566,9 +566,10 @@ SceneView(
 ### Drag to move a node
 
 `isEditable = true` enables pinch-to-scale and two-finger rotate; `isPositionEditable`
-defaults to `false` on `ModelNode`. To drag a node across a surface, enable
-`isPositionEditable = true` inside `apply` and place it under a collidable parent
-(such as a `PlaneNode`, or an `AnchorNode` in AR — which defaults `isPositionEditable = true`):
+defaults to `false` on `ModelNode`. A drag slides a node over the collision shape of its
+**parent**: enable `isPositionEditable = true` inside `apply` and place the model under a
+`PlaneNode` (at the root of the scene it takes the drag and does not move). In AR, set
+`apply = { isEditable = true }` on the `AnchorNode` instead: its drag follows the detected planes.
 
 ```kotlin
 SceneView(engine = engine, modelLoader = modelLoader) {

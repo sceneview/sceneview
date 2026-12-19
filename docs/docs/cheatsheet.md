@@ -469,7 +469,7 @@ node.position = Position(y = 1f)       // meters
 node.rotation = Rotation(y = 90f)      // degrees
 node.scale = Scale(2f)                 // multiplier
 node.isVisible = true
-node.isEditable = true                 // pinch-scale, drag-move, rotate
+node.isEditable = true                 // pinch to scale, twist to rotate
 node.editingInertia = Inertia.None     // stop dead on release (default: a flick coasts)
 node.isTouchable = true
 node.onSingleTapConfirmed = { event -> true }

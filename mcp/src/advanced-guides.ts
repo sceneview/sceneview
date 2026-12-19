@@ -201,7 +201,7 @@ export const GESTURE_GUIDE = withKotlinImports(`# SceneView Gesture Guide
 
 ## 1. Built-in Gestures with \`isEditable\`
 
-\`isEditable = true\` on a \`ModelNode\` enables **pinch to scale** and **two-finger twist to rotate**. **One-finger drag to move** needs \`isPositionEditable = true\` as well (default \`false\`).
+\`isEditable = true\` on a \`ModelNode\` enables **pinch to scale** and **two-finger twist to rotate**. **One-finger drag to move** needs \`isPositionEditable = true\` as well (default \`false\`), and a parent with a surface: the drag slides the node over the collision shape of its **parent**. At the root of \`SceneView { }\` the node takes the drag and does not move.
 
 \`\`\`kotlin
 @Composable
@@ -210,17 +210,24 @@ fun EditableModelScreen() {
     val modelLoader = rememberModelLoader(engine)
     val modelInstance = rememberModelInstance(modelLoader, "models/chair.glb")
 
-    SceneView(engine = engine, modelLoader = modelLoader) {
-        modelInstance?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = 1.0f,
-                isEditable = true, // master switch
-                apply = {
-                    isPositionEditable = true        // one-finger drag moves the node
-                    editableScaleRange = 0.3f..3.0f  // pinch limits, default 0.1..10
-                },
-            )
+    SceneView(
+        engine = engine,
+        modelLoader = modelLoader,
+        // Looks down on the floor: a drag needs to see the surface it slides on.
+        cameraManipulator = rememberCameraManipulator(orbitHomePosition = Position(0f, 1.5f, 3f)),
+    ) {
+        PlaneNode(size = Size(x = 4f, z = 4f)) { // the floor
+            modelInstance?.let { instance ->
+                ModelNode(
+                    modelInstance = instance,
+                    scaleToUnits = 1.0f,
+                    isEditable = true, // master switch
+                    apply = {
+                        isPositionEditable = true        // one-finger drag, over the floor
+                        editableScaleRange = 0.3f..3.0f  // pinch limits, default 0.1..10
+                    },
+                )
+            }
         }
     }
 }
@@ -228,9 +235,11 @@ fun EditableModelScreen() {
 
 | Gesture | Action | Property (each also needs \`isEditable = true\`) |
 |---------|--------|----------|
-| One-finger drag | Move | \`isPositionEditable\`, default \`false\` |
+| One-finger drag | Move over the parent's surface | \`isPositionEditable\`, default \`false\` |
 | Two-finger twist | Rotate | \`isRotationEditable\`, default \`true\` |
 | Two-finger pinch | Scale | \`isScaleEditable\`, default \`true\`, clamped to \`editableScaleRange\` |
+
+In AR, the anchor takes the drag and follows the detected planes: \`AnchorNode(anchor, apply = { isEditable = true }) { ModelNode(…) }\`, with \`isPositionEditable\` left off on the model.
 
 A touch on an editable node skips the camera manipulator. There is no built-in tap to select: see section 2.
 
@@ -376,7 +385,7 @@ fun SurfaceCursorAR() {
 
 ## Key Takeaways
 
-1. **\`isEditable = true\`** — pinch and twist; add \`isPositionEditable = true\` for drag.
+1. **\`isEditable = true\`** — pinch and twist; for a drag, add \`isPositionEditable = true\` and a parent with a surface.
 2. **Limits** — \`editableScaleRange\` in \`apply\`, no gesture detector to write.
 3. **Taps** — \`onSingleTapConfirmed\` on the node (in \`apply\`) or \`rememberOnGestureListener(onSingleTapConfirmed = { e, node -> … })\` on the scene. Never a raw \`ACTION_UP\`.
 4. **Automatic AR placement** — \`AutoPlacementScene\` with \`AutoPlacementModel\`.

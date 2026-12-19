@@ -981,7 +981,7 @@ ARSceneView(
                     val tr = it.trackable
                     tr is Plane && tr.isPoseInPolygon(it.hitPose)
                 }
-                hit?.createAnchor()?.let { newAnchor ->
+                hit?.createAnchorOrNull()?.let { newAnchor ->
                     anchors = anchors + newAnchor
                 }
             }

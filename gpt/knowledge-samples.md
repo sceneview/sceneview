@@ -222,7 +222,7 @@ ARSceneView(
                         t.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
                         t.isPoseInPolygon(result.hitPose)))
             }
-            val panel = hit?.let { AnswerPanel(nextId++, it.createAnchor()) }
+            val panel = hit?.createAnchorOrNull()?.let { AnswerPanel(nextId++, it) }
             if (panel != null) panels += panel
             // …then run the ask, streaming its deltas into `panel` when non-null,
             // and into the screen-space card when the tap hit nothing trackable.
@@ -255,8 +255,8 @@ plane**: its Y+ is the wall normal and its Z+ lies in the wall surface, so
 reusing the hit pose pins the card edge-on. Either filter the hit to
 `Plane.Type.HORIZONTAL_UPWARD_FACING` (above) and let wall taps fall through to
 the screen-space card, or orient walls explicitly with `wallFacingRotation()`
-from `arsceneview`. Also: `createAnchor()` throws once too many anchors exist,
-so cap the panels and wrap it; a tap that hits nothing trackable must fall back
+from `arsceneview`. Also: `createAnchorOrNull()` returns `null` once too many anchors
+exist, so cap the panels; a tap that hits nothing trackable must fall back
 to the screen-space card; and with the composited capture above, hide the
 anchored cards during the capture (`isVisible = false`) or the model reads
 its own earlier answers back as part of the next question.

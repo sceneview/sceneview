@@ -1192,7 +1192,7 @@ fun GestureInteractionScreen() {
                     ModelNode(
                         modelInstance = instance,
                         scaleToUnits = 1.0f,
-                        isEditable = true, // enables pinch-to-scale and drag-to-move
+                        isEditable = true, // pinch to scale, two-finger twist to turn
                         autoAnimate = true
                     )
                 }

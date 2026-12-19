@@ -63,7 +63,7 @@ describe("ANIMATION_GUIDE", () => {
 
 describe("GESTURE_GUIDE", () => {
   it("names the gesture behind each editing flag", () => {
-    expect(GESTURE_GUIDE).toContain("| One-finger drag | Move | `isPositionEditable`");
+    expect(GESTURE_GUIDE).toContain("| One-finger drag | Move over the parent's surface | `isPositionEditable`");
     expect(GESTURE_GUIDE).toContain("| Two-finger twist | Rotate | `isRotationEditable`");
     expect(GESTURE_GUIDE).toContain("| Two-finger pinch | Scale | `isScaleEditable`");
   });

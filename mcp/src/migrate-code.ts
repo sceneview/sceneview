@@ -107,7 +107,7 @@ const MIGRATION_RULES: MigrationRule[] = [
     pattern: /\bTransformableNode\s*\([^)]*\)\s*\.apply\s*\{[^}]*setParent\([^)]*\)[^}]*\}/g,
     replacement: "/* TransformableNode removed — use `isEditable = true` on ModelNode */",
     explanation:
-      "`TransformableNode` removed. `isEditable = true` on `ModelNode` gives pinch to scale and two-finger twist to rotate; add `apply = { isPositionEditable = true }` for one-finger drag.",
+      "`TransformableNode` removed. `isEditable = true` on `ModelNode` gives pinch to scale and two-finger twist to rotate. For a one-finger drag, set `apply = { isEditable = true }` on its `AnchorNode`; without an anchor, put the model in a `PlaneNode` and add `apply = { isPositionEditable = true }`.",
   },
   {
     id: "replace-transformable-node-simple",

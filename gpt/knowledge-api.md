@@ -3053,8 +3053,8 @@ var centerMeters by remember { mutableStateOf<Float?>(null) }
 ARSceneView(
     depthMode = Config.DepthMode.AUTOMATIC,
     onSessionUpdated = { _, frame ->
-        // Null until ARCore has a map, and on a device without depth. It throws without tracking.
-        // `use` closes the image: ARCore lends only a few.
+        // Null until ARCore has a map, and on a device without depth. Up to 4.82.1 it throws
+        // until the camera tracks: `runCatching` covers it. `use` closes the image.
         runCatching { frame.depthImage() }.getOrNull()?.use { image ->
             val plane = image.planes[0]
             val depth = plane.buffer.order(ByteOrder.nativeOrder())
@@ -3466,7 +3466,8 @@ ARSceneView(
     modifier = Modifier.fillMaxSize(),
     depthMode = Config.DepthMode.RAW_DEPTH_ONLY,
     onSessionUpdated = { _, frame ->
-        // Null until ARCore has a map; they throw without tracking, or on a device without depth.
+        // Null until ARCore has a map. They throw on a device without depth and, up to 4.82.1,
+        // until the camera tracks.
         runCatching { frame.rawDepthImage() }.getOrNull()?.use { depth ->
             runCatching { frame.rawDepthConfidenceImage() }.getOrNull()?.use { confidence ->
                 // depth.planes[0]: 16 bits per pixel, millimeters. confidence.planes[0]: one byte, 0..255.
@@ -4796,8 +4797,8 @@ node.isVisible = true       // also hides all children when false
 
 // Interaction
 node.isTouchable = true
-node.isEditable = true      // pinch-scale, drag-move, two-finger-rotate
-node.isPositionEditable = false   // requires isEditable = true
+node.isEditable = true      // pinch to scale, two-finger twist to rotate
+node.isPositionEditable = false   // true adds the drag, over the surface of the parent node
 node.isRotationEditable = true    // requires isEditable = true
 node.isScaleEditable = true       // requires isEditable = true
 node.editableScaleRange = 0.1f..10.0f
@@ -4840,19 +4841,21 @@ SceneView's gesture-editing API is the direct replacement for Sceneform's
 `ModelNode`) — there is no separate node type to instantiate, you just flip flags:
 
 ```kotlin
-ModelNode(
-    modelInstance = modelInstance,
-    scaleToUnits = 0.5f,
-    isEditable = true,              // master switch — enables drag / pinch / twist
-    apply = {
-        // Per-axis locks — each one ALSO requires isEditable = true to take effect.
-        isPositionEditable = true   // one-finger drag moves the node
-        isRotationEditable = true   // two-finger twist rotates the node
-        isScaleEditable = true      // pinch scales the node
-        editableScaleRange = 0.1f..10.0f   // clamp pinch-to-scale (default 0.1..10)
-        scaleGestureSensitivity = 0.5f     // 0 = no scaling, 1 = raw pinch factor
-    }
-)
+PlaneNode(size = Size(x = 4f, z = 4f)) {    // a floor: the drag slides on the parent's surface
+    ModelNode(
+        modelInstance = modelInstance,
+        scaleToUnits = 0.5f,
+        isEditable = true,              // master switch: pinch and twist
+        apply = {
+            // Each of the three ALSO requires isEditable = true to take effect.
+            isPositionEditable = true   // one-finger drag, off by default
+            isRotationEditable = true   // two-finger twist rotates the node
+            isScaleEditable = true      // pinch scales the node
+            editableScaleRange = 0.1f..10.0f   // clamp pinch-to-scale (default 0.1..10)
+            scaleGestureSensitivity = 0.5f     // 0 = no scaling, 1 = raw pinch factor
+        }
+    )
+}
 ```
 
 Key facts an AI codegen pass must get right:
@@ -4863,6 +4866,12 @@ Key facts an AI codegen pass must get right:
   are gated: their getter returns `isEditable && field`, so setting `isRotationEditable
   = true` while `isEditable = false` still yields `false`. Default sub-flag values:
   position `false`, rotation `true`, scale `true`.
+- **A drag needs a surface: the collision shape of the node's parent** (`PlaneNode`, `CubeNode`…).
+  It puts the node's origin under the finger. At the root of `SceneView { }` a node with
+  `isPositionEditable = true` takes the drag and does not move.
+- In AR the `AnchorNode` takes the drag and follows the detected planes:
+  `AnchorNode(anchor, apply = { isEditable = true }) { ModelNode(…) }`. Leave `isPositionEditable`
+  off on the model inside it, or the drag stops there.
 - When a touch lands on an editable node, the camera orbit/pan/zoom manipulator is
   skipped for the duration of that touch — otherwise the same drag would move the node
   AND orbit the camera.
@@ -4879,9 +4888,8 @@ Key facts an AI codegen pass must get right:
 
 The `camera-gestures` demo in `samples/android-demo` is the canonical end-to-end
 example. Its dock's **Move** item flips `isEditable` on whichever subject currently has
-focus, so the same drag / twist / pinch moves the object instead of the camera — in the
-same scene, next to the camera it competes with for the gesture — and the SDK's on-model
-affordances are drawn over it.
+focus, so the touch edits the object instead of the camera — in the same scene, next to the
+camera it competes with for the gesture — and the SDK's on-model affordances are drawn over it.
 
 ### On-model gesture feedback (opt-in)
 
@@ -4937,9 +4945,9 @@ Key facts an AI codegen pass must get right:
 
 - Pass the **same** Filament `View` to the scene and the overlay; the overlay projects
   world → screen through it. Hoist it with `rememberView` / `rememberARView`.
-- Register the feedback on the node the gestures actually **edit**. When a `ModelNode`
-  is parented under an `AnchorNode` and the anchor owns the drag (`isPositionEditable`
-  defaults to `false` on a plain `Node`), observe both.
+- Register the feedback on the node the gestures actually **edit**. In
+  `AnchorNode(…, apply = { isEditable = true }) { ModelNode(…, isEditable = true) }` the anchor
+  moves while the model turns and grows: call `rememberNodeEditingFeedback` once for each.
 - `yawDegrees` comes from an `atan2` extraction, not `node.rotation.y` — the Euler
   decomposition saturates at ±90° on the Y axis.
 - `scaleLimit` is non-null exactly while `editableScaleRange` is rejecting updates. That
