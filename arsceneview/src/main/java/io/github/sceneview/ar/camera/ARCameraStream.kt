@@ -273,14 +273,15 @@ open class ARCameraStream(
      * until the first frame, and a Filament [Texture] is immutable-size. The texture is
      * (re)built by [updatePersonMask] the first time a semantic image arrives, and again if
      * the resolution ever changes (display rotation, camera-config switch). Starts as a
-     * 1×1 placeholder so the material always has a valid sampler bound — a 1×1 R8 texel of
-     * value 0 reads as "no person", so people occlusion is a clean no-op until the first
-     * real mask lands.
+     * 1×1 placeholder so the material always has a valid sampler bound. Its texel is written
+     * to 0, "no person", so people occlusion hides nothing until the first real mask lands: a
+     * texture that is never written holds whatever the GPU left there, and 255 would hide every
+     * virtual object.
      */
     var personMaskTexture: Texture =
         Texture.Builder().width(1).height(1)
             .sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.R8)
-            .levels(1).build(engine)
+            .levels(1).build(engine).also { it.clearPersonPixel() }
         private set
 
     // Current dimensions of [personMaskTexture]. (0, 0) means "still the 1×1 placeholder,
@@ -888,6 +889,15 @@ open class ARCameraStream(
         setImage(
             engine, 0,
             PixelBufferDescriptor(ByteBuffer.allocateDirect(2), Texture.Format.RG, Texture.Type.UBYTE, 1),
+        )
+    }
+
+    /** Writes "no person" to the 1×1 placeholder: a new texture's content is undefined. */
+    @Suppress("DEPRECATION")
+    private fun Texture.clearPersonPixel() {
+        setImage(
+            engine, 0,
+            PixelBufferDescriptor(ByteBuffer.allocateDirect(1), Texture.Format.R, Texture.Type.UBYTE, 1),
         )
     }
 
