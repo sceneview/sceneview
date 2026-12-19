@@ -302,8 +302,10 @@ test("analyzeArchive catches archived Google Sceneform 4 KB .so + .sfb inside co
   assert.equal(res.verdict, "fail");
   assert.equal(res.summary.elfFailCount, 2);
   assert.equal(res.summary.sfbCount, 1);
-  assert.equal(res.recommendations.path, "migrate-sceneview-4x");
+  assert.equal(res.recommendations.path, "sceneform-1.24-free");
   assert.equal(res.recommendations.showPaidMigration, true);
+  assert.match(res.recommendations.bullets.join(" "), /1\.24\.1/);
+  assert.match(res.recommendations.bullets.join(" "), /sfb2glb\.py/);
 
   const md = formatMarkdownReport(res);
   assert.match(md, /libconverter_jni\.so/);
@@ -368,7 +370,7 @@ test("analyzeArchive inspects AAR archives (jni/<abi>/*.so) accurately", async (
 
 // ─── Gradle / Version Catalog tests (Codex findings #3, #4, #5) ──────────────
 
-test("analyzeGradleText flags Google Sceneform 1.17.1 + AGP 8.3.2 as non-drop-in migration", () => {
+test("analyzeGradleText flags Google Sceneform 1.17.1 + AGP 8.3.2 with free 1.24.1 upgrade path and SceneView 4.x option", () => {
   const gradle = `
     plugins { id("com.android.application") version "8.3.2" }
     android { compileSdk = 35 }
@@ -380,7 +382,9 @@ test("analyzeGradleText flags Google Sceneform 1.17.1 + AGP 8.3.2 as non-drop-in
   const res = analyzeGradleText(gradle);
   assert.equal(res.verdict, "fail");
   assert.equal(res.agpVersion, "8.3.2");
-  assert.equal(res.recommendations.path, "migrate-sceneview-4x");
+  assert.equal(res.recommendations.path, "sceneform-1.24-free");
+  assert.match(res.recommendations.snippet, /1\.24\.1/);
+  assert.match(res.recommendations.bullets.join(" "), /sfb2glb\.py/);
   assert.ok(res.findings.some((f) => f.category === "google-sceneform" && f.status === "fail"));
   assert.ok(res.findings.some((f) => f.category === "agp" && f.status === "fail"));
 });
@@ -525,12 +529,12 @@ test("analyzeGradleText marks unresolved $sceneformVersion as warning, never fai
   assert.equal(res.findings[0].status, "warning");
 });
 
-test("analyzeGradleText recommends free 1.24.0 drop-in for Sceneform Maintained 1.23.0", () => {
+test("analyzeGradleText recommends free 1.24.1 upgrade for Sceneform Maintained 1.23.0", () => {
   const gradle = `dependencies { implementation "com.gorisse.thomas.sceneform:sceneform:1.23.0" }`;
   const res = analyzeGradleText(gradle);
   assert.equal(res.verdict, "fail");
   assert.equal(res.recommendations.path, "sceneform-1.24-free");
-  assert.match(res.recommendations.snippet, /1\.24\.0/);
+  assert.match(res.recommendations.snippet, /1\.24\.1/);
 });
 
 test("analyzeArchive inspects Prefab AAR native libraries (prefab/modules/.../libs/android.<abi>/*.so) and unknown paths", async () => {

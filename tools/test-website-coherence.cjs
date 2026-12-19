@@ -48,6 +48,10 @@ for (const [label, fixture, diagnostic] of [
 test('coherence accepts the app build checked on an adoption card, written from apps.json', () => {
   assert.equal(check({copy:'<small class="app-check">Philips Hue 6.5.0, checked on 17 Nov 2026</small>'}).code, 0);
 });
+test('coherence allows fixed external AGP/Sceneform thresholds while still rejecting SceneView versions', () => {
+  assert.equal(check({copy:'<p>Use Sceneform 1.24.1 and AGP 8.5.1+ (or AGP 8.9.1 for arsceneview) for 1.15–1.17.1.</p>'}).code, 0);
+  assert.equal(check({copy:'<p>Upgrade to SceneView 4.82.0</p>'}).code, 1);
+});
 test('coherence ignores scripts, metadata and HTML comments when checking visible copy', () => {
   assert.equal(check({head:'<meta name="description" content="stunning 1.2.3">',body:'<!-- stunning 1.2.3 --><script>const text="stunning 1.2.3";</script>'}).code, 0);
 });

@@ -57,7 +57,7 @@
 <section class="page-intro">
 <p class="kb16-kicker">Sample deliverable · $500 Migration diagnostic (10 business days)</p>
 <h1>What you receive for $500<br>before committing to a PR</h1>
-<p>This is a realistic, anonymized example of the written report delivered for a retail Android app moving off archived Google Sceneform before Google Play's February 1, 2027 16 KB deadline. Use it to align your engineering team or get budget approval before paying.</p>
+<p>This is a <strong>fictional example app</strong> written to show the structure, technical depth, and honesty of the $500 written diagnostic — including when the free Sceneform 1.24.1 upgrade is the smarter first step. Use it to align your engineering team or get budget approval before paying.</p>
 <div class="actions">
 <a class="btn btn--primary" href="https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798?utm_source=sample_report&amp;utm_medium=site" data-oc-checkout="migration-diagnostic">Buy diagnostic for your app — $500</a>
 <a class="btn btn--secondary" href="/16kb/">Run the free 16 KB checker first</a>
@@ -67,21 +67,21 @@
 
 <article class="section diag-doc" aria-labelledby="sample-doc-title">
 <div class="diag-banner">
-<strong id="sample-doc-title">SceneView migration diagnostic: Example Retail Android App (anonymized)</strong>
-<span>Prepared for Example Corp · Reviewed by the SceneView maintainers · Example deliverable</span>
+<strong id="sample-doc-title">Sample diagnostic report: Fictional Retail Android App</strong>
+<span>Fictional example written to illustrate the $500 deliverable · Not a real client report</span>
 </div>
 
-<h2>1. What we looked at</h2>
+<h2>1. What we look at</h2>
 <ul>
-<li><strong>Source shared:</strong> Private repository snapshot (read-only archive, commit <code>a94f12c</code>).</li>
+<li><strong>Source shared:</strong> Private repository snapshot (read-only GitHub invitation or source archive; example commit <code>a94f12c</code>).</li>
 <li><strong>Build status as received:</strong> Debug APK compiles with AGP 8.3, Kotlin 1.9, <code>compileSdk</code> 35, <code>minSdk</code> 24.</li>
-<li><strong>Method:</strong> Static dependency and source analysis with <code>sceneview-mcp</code>, 16 KB ELF + APK ZIP inspection, manual audit with AI coding agents (Anthropic, OpenAI), and line-by-line review by the SceneView maintainer.</li>
+<li><strong>Method:</strong> Static dependency and source analysis with <code>sceneview-mcp</code>, 16 KB ELF + APK/AAB packaging inspection, audit with AI coding agents (Anthropic, OpenAI), and line-by-line review by the SceneView maintainer.</li>
 </ul>
 
-<h2>2. Where the app stands today</h2>
+<h2>2. Where the sample app stands today</h2>
 <div class="kb16-table-wrap">
 <table class="kb16-table">
-<thead><tr><th>Item</th><th>Found in repository</th></tr></thead>
+<thead><tr><th>Item</th><th>Found in the fictional repository</th></tr></thead>
 <tbody>
 <tr><td>Sceneform / SceneView dependencies</td><td><code>com.google.ar.sceneform.ux:sceneform-ux</code> (1.17) and <code>com.google.ar.sceneform:assets</code> (1.17)</td></tr>
 <tr><td>Files using Sceneform APIs</td><td>11 Kotlin/Java files, 47 import lines under <code>com.google.ar.sceneform.*</code></td></tr>
@@ -93,44 +93,51 @@
 </table>
 </div>
 
-<h2>3. Why Sceneform 1.24 is not a drop-in swap here</h2>
-<p>Although maintained Sceneform 1.24 fixes 16 KB alignment for apps already on Sceneform 1.23, this codebase depends on original Google Sceneform 1.17 APIs that no longer exist in 1.24: <code>RenderableSource.Builder</code>, <code>ArFragment.getPlaneDiscoveryController()</code>, <code>ViewRenderable</code> overlays, and <code>.sfb</code> assets. Because those call sites must be rewritten either way, moving directly to <strong>SceneView 4.x</strong> removes the dead fork and avoids a second rewrite later.</p>
+<h2>3. Two viable routes — and which one to pick</h2>
+<p>A real diagnostic does not push a paid rewrite when a free upgrade solves the urgent deadline. Both routes clear Google Play's February 1, 2027 16 KB requirement for this app:</p>
+<ul>
+<li><strong>Route A — Stay on Views with free Sceneform 1.24.1 (fastest 16 KB compliance):</strong> Replace <code>com.google.ar.sceneform.*</code> with <code>com.gorisse.thomas.sceneform:sceneform</code> 1.24.1 and follow the <a class="text-link" href="https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171">upgrade list</a>. Sceneform 1.24.1 keeps the <code>com.google.ar.sceneform.*</code> package names and restores Google's APIs (<code>RenderableSource</code>, <code>PlaneDiscoveryController</code>, <code>setupSession</code>) alongside <code>ViewRenderable</code>. Convert the 2 bundled <code>.sfb</code> files to <code>.glb</code> using <code>tools/sfb2glb.py</code>, bump AGP to 8.5.1+ (with <code>minSdk</code> 24, JDK 17, <code>compileSdk</code> 34+), and check every other native SDK in the APK. <strong>Take Route A if</strong> you only need to pass the February 1, 2027 deadline on a View-based app with no new 3D/AR roadmap.</li>
+<li><strong>Route B — Move to SceneView 4.x (Jetpack Compose, modern Filament PBR &amp; active AR features):</strong> Replace the maintenance-only View fork with declarative Compose composables (<code>SceneView</code>, <code>ARSceneView</code>, <code>AutoPlacementScene</code>), depth occlusion, grounded shadows, and ongoing Filament/ARCore updates. <code>arsceneview</code> requires <strong>AGP 8.9.1 or newer</strong> (and <code>compileSdk</code> 37 / Kotlin 2.3+ for the latest 4.x releases). <strong>Take Route B if</strong> your app is moving to Jetpack Compose or actively shipping new 3D/AR features — either in-house for free or via a fixed-price Migration PR.</li>
+</ul>
+<p><strong>Honest recommendation for this fictional app:</strong> Ship <strong>Route A (Sceneform 1.24.1, free)</strong> first if you need a low-risk release before February 1, 2027, then schedule <strong>Route B (SceneView 4.x)</strong> when you modernize the product and AR screens into Jetpack Compose.</p>
 
-<h2>4. Breaking changes affecting this app</h2>
+<h2>4. Breaking changes if you choose Route B (SceneView 4.x)</h2>
 <div class="kb16-table-wrap">
 <table class="kb16-table">
-<thead><tr><th>Legacy call site</th><th>Where</th><th>SceneView 4.x replacement</th></tr></thead>
+<thead><tr><th>Legacy call site</th><th>Where</th><th>Route A (Sceneform 1.24.1)</th><th>Route B (SceneView 4.x)</th></tr></thead>
 <tbody>
-<tr><td><code>ArFragment</code> + XML fragment host</td><td><code>ArRoomActivity.kt:42</code></td><td><code>ComposeView</code> hosting <code>ARSceneView { … }</code> or <code>PlacementScene</code></td></tr>
-<tr><td><code>ModelRenderable.builder().setSource(RenderableSource)</code></td><td><code>ModelRepository.kt:88</code></td><td><code>rememberModelInstance(modelLoader, url)</code> (native glTF/GLB, no <code>.sfb</code> converter)</td></tr>
-<tr><td><code>TransformableNode</code> pinch/twist controller</td><td><code>ProductPlacementNode.kt:31</code></td><td><code>ModelNode</code> with SceneView 4.x gesture state + <code>scaleToUnits</code></td></tr>
-<tr><td><code>PlaneDiscoveryController.hide()</code></td><td><code>ArRoomActivity.kt:114</code></td><td><code>planeRenderer = false</code> and custom Compose onboarding overlay</td></tr>
-<tr><td><code>ViewRenderable</code> price tag</td><td><code>DimensionOverlay.kt:19</code></td><td><code>ViewNode</code> or Compose screen-space projection / <code>DimensionMarks</code></td></tr>
-<tr><td><code>Node.getParent()</code> cast to <code>Node</code></td><td><code>SceneGraphHelper.kt:64</code></td><td>Typed parent reference in SceneView node hierarchy</td></tr>
+<tr><td><code>ArFragment</code> + XML fragment host</td><td><code>ArRoomActivity.kt:42</code></td><td>Kept as-is</td><td><code>ComposeView</code> hosting <code>ARSceneView { … }</code> or <code>AutoPlacementScene</code></td></tr>
+<tr><td><code>ModelRenderable.builder().setSource(RenderableSource)</code></td><td><code>ModelRepository.kt:88</code></td><td>Kept (switch <code>.sfb</code> inputs to <code>.glb</code>)</td><td><code>rememberModelInstance(modelLoader, url)</code> (native glTF/GLB)</td></tr>
+<tr><td><code>TransformableNode</code> pinch/twist controller</td><td><code>ProductPlacementNode.kt:31</code></td><td>Kept as-is</td><td><code>ModelNode</code> with SceneView 4.x gesture state + <code>scaleToUnits</code></td></tr>
+<tr><td><code>PlaneDiscoveryController.hide()</code></td><td><code>ArRoomActivity.kt:114</code></td><td>Kept as-is</td><td><code>planeRenderer = false</code> and custom Compose onboarding overlay</td></tr>
+<tr><td><code>ViewRenderable</code> price tag</td><td><code>DimensionOverlay.kt:19</code></td><td>Kept as-is (still in Sceneform 1.24.1)</td><td><code>ViewNode</code> or Compose screen-space projection / <code>DimensionMarks</code></td></tr>
+<tr><td><code>Node.getParent()</code> cast to <code>Node</code></td><td><code>SceneGraphHelper.kt:64</code></td><td>Check <code>NodeParent</code> return type</td><td>Typed parent reference in SceneView node hierarchy</td></tr>
 </tbody>
 </table>
 </div>
 
-<h2>5. Recommended order of work</h2>
+<h2>5. Recommended order of work (Route B — SceneView 4.x)</h2>
 <ol>
-<li><strong>Toolchain &amp; 16 KB foundation:</strong> Upgrade AGP to 8.5+, JDK/Kotlin targets for SceneView 4.x, remove <code>com.google.ar.sceneform.*</code>, add <code>io.github.sceneview:arsceneview</code>.</li>
-<li><strong>Assets:</strong> Export the 2 legacy <code>.sfb</code> placeholders to standard <code>.glb</code> files (remote glTF URLs work directly).</li>
+<li><strong>Toolchain &amp; 16 KB foundation:</strong> Upgrade AGP to 8.9.1 or newer (as required by <code>arsceneview</code> 4.x; latest 4.x builds use current AGP/Kotlin — the live report includes the exact matrix for your repo), remove <code>com.google.ar.sceneform.*</code>, and add <code>io.github.sceneview:arsceneview</code>.</li>
+<li><strong>Assets:</strong> Convert the 2 legacy <code>.sfb</code> placeholders to standard <code>.glb</code> files with <code>tools/sfb2glb.py</code> (remote glTF URLs work directly).</li>
 <li><strong>Product 3D viewer screen:</strong> Replace <code>SceneView</code> XML wrapper with <code>SceneView { ModelNode(…) }</code>.</li>
 <li><strong>Room AR placement screen:</strong> Replace <code>ArFragment</code> + <code>TransformableNode</code> with <code>ARSceneView</code> + anchor/hit-test placement and Compose HUD.</li>
-<li><strong>Verification:</strong> Run 16 KB ELF + APK ZIP alignment check on the release APK, plus before/after ARCore captures on a real device (plane tracking, scale accuracy, background/resume lifecycle).</li>
+<li><strong>Verification:</strong> Run 16 KB ELF + APK/AAB packaging checks on the release build, test on a 16 KB Android 15+ emulator/device, and capture before/after ARCore sessions on a real phone (plane tracking, scale accuracy, background/resume lifecycle).</li>
 </ol>
 
 <h2>6. Risks flagged up front</h2>
 <ul>
 <li><strong>Remote glTF lighting:</strong> Filament PBR lighting in SceneView 4.x is physically calibrated; existing unlit or dark metallic SKUs may need a neutral studio IBL environment so colors match your product page.</li>
-<li><strong>Toolchain jump:</strong> Moving to SceneView 4.x requires updating Gradle/Kotlin versions (full compatibility table included in the live report for your exact AGP/Kotlin setup).</li>
+<li><strong>Toolchain jump:</strong> Route A (Sceneform 1.24.1) only needs AGP 8.5.1+, JDK 17, and <code>compileSdk</code> 34+; Route B (SceneView 4.x) requires AGP 8.9.1 or newer and newer Kotlin/<code>compileSdk</code> targets (exact versions mapped to your repository in the live report).</li>
+<li><strong>Other native SDKs:</strong> Upgrading Sceneform or SceneView fixes Filament and ARCore, not unrelated third-party <code>.so</code> libraries in your APK — the diagnostic flags every failing library in your release binary.</li>
 </ul>
 
 <h2>7. Estimate and next step</h2>
 <p><strong>Scope classification:</strong> Small (3 3D/AR screens — within the 4-screen cap).</p>
 <ul>
-<li><strong>Fixed-price Migration PR:</strong> <strong>$1,900 USD</strong> (payable on Open Collective after this diagnostic), delivered within 15 business days of code access as a compilable pull request, before/after captures on a real ARCore phone, a written verification report, and 30-day regression fixes.</li>
-<li><strong>DIY option:</strong> Everything in this report can also be implemented in-house by your team using our free Apache 2.0 SDK and migration guides.</li>
+<li><strong>Free DIY Route A (Sceneform 1.24.1):</strong> Your team can clear the February 1, 2027 16 KB deadline in-house at $0 using Sceneform 1.24.1 and <code>tools/sfb2glb.py</code>.</li>
+<li><strong>Fixed-price Migration PR to SceneView 4.x (Route B):</strong> <strong>$1,900 USD</strong> (payable on Open Collective after this diagnostic), delivered within 15 business days of code access as a compilable pull request, before/after captures on a real ARCore phone, a written verification report, and 30-day regression fixes.</li>
+<li><strong>DIY Route B:</strong> Everything in this report can also be implemented in-house by your team using our free Apache 2.0 SDK and migration guides.</li>
 </ul>
 </article>
 

@@ -36,48 +36,48 @@
   const KNOWN_NATIVE_LIBS = {
     "libconverter_jni.so": {
       sdk: "google-sceneform",
-      label: "Google Sceneform (archived, assets:1.15-1.17)",
-      note: "Bundled by archived com.google.ar.sceneform:assets. 4 KB aligned and NOT drop-in compatible with Sceneform 1.24.0.",
+      label: "Google Sceneform (archived, assets:1.15-1.17.1)",
+      note: "Bundled by archived com.google.ar.sceneform:assets (4 KB aligned). Free 16 KB upgrade via maintained Sceneform 1.24.1 (convert .sfb to .glb with tools/sfb2glb.py, AGP 8.5.1+, minSdk 24), or move to SceneView 4.x.",
     },
     "libsceneform_runtime_schemas.so": {
       sdk: "google-sceneform",
       label: "Google Sceneform runtime (archived)",
-      note: "Bundled by archived com.google.ar.sceneform:core. Requires migrating to Sceneform 1.24.0 (with API updates) or SceneView 4.x.",
+      note: "Bundled by archived com.google.ar.sceneform:core (4 KB aligned). Free 16 KB upgrade via maintained Sceneform 1.24.1 (keep package names, convert .sfb to .glb, AGP 8.5.1+, minSdk 24), or move to SceneView 4.x.",
     },
     "libfilament-jni.so": {
       sdk: "filament",
       label: "Google Filament (Sceneform / SceneView / Filament)",
-      note: "Filament < 1.53.0 is 4 KB aligned. Sceneform 1.24.0 ships Filament 1.72.1 (16 KB); SceneView 4.x ships current 16 KB Filament.",
+      note: "Filament < 1.53.0 is 4 KB aligned. Maintained Sceneform 1.24.1 ships 16 KB Filament; SceneView 4.x ships current 16 KB Filament.",
     },
     "libgltfio-jni.so": {
       sdk: "filament",
       label: "Google Filament gltfio (Sceneform / SceneView)",
-      note: "Part of Google Filament. Upgrade to Sceneform 1.24.0+, SceneView 4.x, or Filament 1.53.0+.",
+      note: "Part of Google Filament. Upgrade to Sceneform 1.24.1, SceneView 4.x, or Filament 1.53.0+.",
     },
     "libfilamat-jni.so": {
       sdk: "filament",
       label: "Google Filament filamat (Sceneform / SceneView)",
-      note: "Part of Google Filament. Upgrade to Sceneform 1.24.0+, SceneView 4.x, or Filament 1.53.0+.",
+      note: "Part of Google Filament. Upgrade to Sceneform 1.24.1, SceneView 4.x, or Filament 1.53.0+.",
     },
     "libfilament-utils-jni.so": {
       sdk: "filament",
       label: "Google Filament utils (Sceneform / SceneView)",
-      note: "Part of Google Filament. Upgrade to Sceneform 1.24.0+, SceneView 4.x, or Filament 1.53.0+.",
+      note: "Part of Google Filament. Upgrade to Sceneform 1.24.1, SceneView 4.x, or Filament 1.53.0+.",
     },
     "libiblprefilter-jni.so": {
       sdk: "filament",
       label: "Google Filament IBL prefilter",
-      note: "Part of Google Filament. Upgrade to Sceneform 1.24.0+, SceneView 4.x, or Filament 1.53.0+.",
+      note: "Part of Google Filament. Upgrade to Sceneform 1.24.1, SceneView 4.x, or Filament 1.53.0+.",
     },
     "libarcore_sdk_jni.so": {
       sdk: "arcore",
       label: "Google ARCore SDK (JNI)",
-      note: "ARCore < 1.44.0 is 4 KB aligned. Sceneform 1.24.0 bundles ARCore 1.57.0 (16 KB); SceneView 4.x bundles current ARCore.",
+      note: "ARCore < 1.44.0 is 4 KB aligned. Maintained Sceneform 1.24.1 bundles 16 KB ARCore; SceneView 4.x bundles current ARCore.",
     },
     "libarcore_sdk_c.so": {
       sdk: "arcore",
       label: "Google ARCore SDK (C)",
-      note: "ARCore < 1.44.0 is 4 KB aligned. Upgrade ARCore to 1.44.0+, Sceneform 1.24.0+, or SceneView 4.x.",
+      note: "ARCore < 1.44.0 is 4 KB aligned. Upgrade ARCore to 1.44.0+, Sceneform 1.24.1, or SceneView 4.x.",
     },
     "libarsceneview_jni.so": {
       sdk: "sceneview",
@@ -1104,27 +1104,24 @@
     }
 
     if (hasGoogleSceneform) {
-      out.path = "migrate-sceneview-4x";
+      out.path = "sceneform-1.24-free";
       out.showPaidMigration = true;
       out.headline = `Fails Feb 1, 2027 Play 16 KB check: archived Google Sceneform binaries detected (${plural(allBinaryFails.length, "non-compliant .so", "non-compliant .so files")}).`;
       out.bullets.push(
-        "Important: com.google.ar.sceneform (1.15–1.17, bundling libconverter_jni.so / .sfb assets) is NOT drop-in API-compatible with maintained Sceneform 1.24.0 (RenderableSource, ArSceneView.setupSession, PlaneDiscoveryController, SkeletonNode, and Node.getParent() changed or were removed)."
+        "Free 16 KB upgrade: use maintained Sceneform 1.24.1 (com.gorisse.thomas.sceneform:sceneform:1.24.1) and follow the upgrade list (https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171). The packages keep their names; convert .sfb models to .glb with tools/sfb2glb.py, set minSdk 24, use AGP 8.5.1+, and check your other native libraries."
       );
       out.bullets.push(
-        "Free DIY path: follow the Sceneform → SceneView 4.x replacement guide (sceneview.dev/docs/sceneform-replacement/) and convert .sfb assets to glTF/GLB."
-      );
-      out.bullets.push(
-        "Short on time before February 1, 2027? The SceneView maintainers offer a fixed-price $500 Migration diagnostic (written plan in 10 business days) followed by an optional $1,900 Migration PR."
+        "Want Jetpack Compose, modern Filament PBR, and active AR features instead of the maintenance-only View fork? Move to SceneView 4.x (free guide at sceneview.dev/docs/sceneform-replacement/, or fixed-price $500 Migration diagnostic + optional $1,900 Migration PR)."
       );
     } else if (has3dArFail) {
       out.path = "sceneform-or-sceneview-upgrade";
       out.showPaidMigration = true;
       out.headline = `Fails Feb 1, 2027 Play 16 KB check: ${plural(allBinaryFails.length, "non-compliant native library", "non-compliant native libraries")} including Filament or ARCore.`;
       out.bullets.push(
-        "If your app uses com.gorisse.thomas.sceneform:sceneform:1.23.0: upgrading to 1.24.0 is free and API-compatible (requires JDK 17, compileSdk 34+, Kotlin 1.9+, AGP 8.1.1+ minimum and AGP 8.5.1+ for uncompressed 16 KB packaging)."
+        "If your app uses com.gorisse.thomas.sceneform:sceneform (1.23 or earlier): changing the version to 1.24.1 is free (requires JDK 17, compileSdk 34+, Kotlin 1.9+, and AGP 8.5.1+ for uncompressed 16 KB packaging)."
       );
       out.bullets.push(
-        "If your app uses SceneView 2.2 or older, or an older Sceneform fork (1.18–1.22): paste your build.gradle to see exact breaking changes, or move to SceneView 4.x (free guide or fixed-price $500 diagnostic + $1,900 Migration PR)."
+        "If your app uses SceneView 2.2 or older: paste your build.gradle to see exact dependencies, or move to SceneView 4.x (free guide or fixed-price $500 diagnostic + $1,900 Migration PR)."
       );
     } else if (ctx.elfFailures.length === 0 && ctx.relroFailures.length > 0) {
       out.path = "third-party-sdk";
@@ -1432,7 +1429,7 @@
         status: "fail",
         category: "google-sceneform",
         reason:
-          "Archived Google Sceneform ships 4 KB-aligned native binaries (Filament/ARCore/libconverter_jni.so). Blocked on Google Play from Feb 1, 2027. NOT drop-in API-compatible with Sceneform 1.24.0.",
+          "Archived Google Sceneform ships 4 KB-aligned native binaries (Filament/ARCore/libconverter_jni.so). Blocked on Google Play from Feb 1, 2027. Free 16 KB upgrade: use maintained Sceneform 1.24.1 (packages keep their names; convert .sfb to .glb, minSdk 24, AGP 8.5.1+) or move to SceneView 4.x.",
       });
     }
 
@@ -1442,7 +1439,7 @@
           status: "warning",
           category: "sceneform-maintained-unresolved",
           reason:
-            "Version is a range, variable, or not resolved statically — drop your built APK/AAB above to verify. Sceneform Maintained 1.24.0+ is 16 KB aligned; 1.23.0 and older are 4 KB.",
+            "Version is a range, variable, or not resolved statically — drop your built APK/AAB above to verify. Sceneform Maintained 1.24.0+ (1.24.1 recommended) is 16 KB aligned; 1.23.0 and older are 4 KB.",
         });
       }
       const cmp = compareSemver(concrete, "1.24.0");
@@ -1451,7 +1448,7 @@
           status: "ok-dep",
           category: "sceneform-maintained",
           reason:
-            "Sceneform Maintained 1.24.0+ ships Filament 1.72.1 and ARCore 1.57.0 (16 KB aligned). Still verify your built APK/AAB for AGP packaging and all other SDKs.",
+            "Sceneform Maintained 1.24.0+ (1.24.1 latest) ships 16 KB-aligned Filament and ARCore libraries. Still verify your built APK/AAB for AGP packaging and all other SDKs.",
         });
       }
       const cmp123 = compareSemver(concrete, "1.23.0");
@@ -1460,8 +1457,8 @@
         category: cmp123 !== null && cmp123 >= 0 ? "sceneform-maintained-123" : "sceneform-maintained-old",
         reason:
           cmp123 !== null && cmp123 >= 0
-            ? "Sceneform 1.23.x ships 4 KB Filament/ARCore binaries. Free API-compatible upgrade: bump to 1.24.0 (JDK 17, compileSdk 34+, AGP 8.1.1+ minimum / 8.5.1+ for uncompressed packaging)."
-            : "Older Sceneform Maintained (< 1.23.0) ships 4 KB binaries and has API changes to 1.24.0 (LightProbe, Sun, Node.getParent()).",
+            ? "Sceneform 1.23.x ships 4 KB Filament/ARCore binaries. Free 16 KB upgrade: change the version to 1.24.1 (JDK 17, compileSdk 34+, Kotlin 1.9+, AGP 8.5.1+ for uncompressed packaging)."
+            : "Older Sceneform Maintained (< 1.23.0) ships 4 KB binaries. Free 16 KB upgrade to 1.24.1 (note LightProbe, Sun, and Node.getParent() changes; AGP 8.5.1+), or move to SceneView 4.x.",
       });
     }
 
@@ -1637,38 +1634,37 @@
     }
 
     if (cats.has("google-sceneform")) {
-      out.path = "migrate-sceneview-4x";
+      out.path = "sceneform-1.24-free";
       out.showPaidMigration = true;
-      out.headline = "Google Sceneform (1.15–1.17) fails 16 KB — and is NOT a drop-in bump to Sceneform 1.24.0.";
+      out.headline = "Google Sceneform (1.15–1.17.1) fails 16 KB — free upgrade available via Sceneform 1.24.1, or move to SceneView 4.x.";
+      out.snippet = 'implementation("com.gorisse.thomas.sceneform:sceneform:1.24.1")';
       out.bullets.push(
-        "Why: com.google.ar.sceneform:1.15–1.17 APIs like RenderableSource, ArSceneView.setupSession, PlaneDiscoveryController, SkeletonNode, LightProbe, and .sfb assets were removed or changed in maintained Sceneform 1.24.0."
+        "Free 16 KB upgrade: replace com.google.ar.sceneform:* with com.gorisse.thomas.sceneform:sceneform:1.24.1 and follow the upgrade list (https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171). The packages keep their names; convert .sfb models to .glb with tools/sfb2glb.py, set minSdk 24, use AGP 8.5.1+, and check your other native libraries."
       );
       out.bullets.push(
-        "Recommended path: migrate directly to SceneView 4.x (Apache 2.0, Jetpack Compose + Filament + ARCore). Free DIY guide at sceneview.dev/docs/sceneform-replacement/."
-      );
-      out.bullets.push(
-        "Want the maintainers to map or implement the migration before Feb 1, 2027? Fixed-price $500 Migration diagnostic (written plan in 10 business days), then optional $1,900 Migration PR."
+        "Ready for Jetpack Compose, modern Filament PBR, and active AR features? Move to SceneView 4.x (Apache 2.0, free guide at sceneview.dev/docs/sceneform-replacement/, or fixed-price $500 Migration diagnostic + optional $1,900 Migration PR)."
       );
     } else if (cats.has("sceneform-maintained-123")) {
       out.path = "sceneform-1.24-free";
       out.showPaidMigration = true;
-      out.headline = "Sceneform 1.23.x has a free, API-compatible 16 KB upgrade (1.24.0).";
-      out.snippet = 'implementation("com.gorisse.thomas.sceneform:sceneform:1.24.0")';
+      out.headline = "Sceneform 1.23.x has a free 16 KB upgrade: change the version to 1.24.1.";
+      out.snippet = 'implementation("com.gorisse.thomas.sceneform:sceneform:1.24.1")';
       out.bullets.push(
-        "Upgrade checklist: bump to 1.24.0, set compileSdk 34+, build with JDK 17 (Java/Kotlin target 17), Kotlin 1.9+, AGP 8.1.1+ minimum, and AGP 8.5.1+ (or compressed native libs) for 16 KB packaging."
+        "Upgrade checklist: change the version to 1.24.1, set compileSdk 34+, build with JDK 17 (Java/Kotlin target 17), Kotlin 1.9+, and AGP 8.5.1+ (or compressed native libs), then check your other native libraries."
       );
       out.bullets.push(
-        "Sceneform 1.24.0 is maintenance-only (no new features). If you also want to move to Jetpack Compose / SceneView 4.x, our migration guide is free and fixed-price migration packs start at $500."
+        "Sceneform 1.24.1 is maintenance-only (View-based, no new features). If you also want to move to Jetpack Compose / SceneView 4.x, our migration guide is free and fixed-price migration packs start at $500."
       );
     } else if (cats.has("sceneform-maintained-old")) {
-      out.path = "migrate-sceneview-4x";
+      out.path = "sceneform-1.24-free";
       out.showPaidMigration = true;
-      out.headline = "Older Sceneform Maintained (< 1.23.0) fails 16 KB and has breaking API changes to 1.24.0.";
+      out.headline = "Older Sceneform Maintained (< 1.23.0) fails 16 KB — free upgrade to 1.24.1 (minor API updates) or move to SceneView 4.x.";
+      out.snippet = 'implementation("com.gorisse.thomas.sceneform:sceneform:1.24.1")';
       out.bullets.push(
-        "Upgrading from 1.18–1.22 to 1.24.0 affects LightProbe, Sun, ArSceneView lighting, and Node.getParent()."
+        "Upgrading from 1.18–1.22 to 1.24.1 is free (note LightProbe, Sun, ArSceneView lighting, and Node.getParent() changes), requires AGP 8.5.1+, and keeps your View-based architecture."
       );
       out.bullets.push(
-        "You can upgrade to Sceneform 1.24.0 for free or move straight to SceneView 4.x (free guide, or fixed-price $500 diagnostic + $1,900 Migration PR)."
+        "Or move straight to SceneView 4.x for Jetpack Compose and active features (free guide, or fixed-price $500 diagnostic + $1,900 Migration PR)."
       );
     } else if (cats.has("sceneview-legacy")) {
       out.path = "migrate-sceneview-4x";

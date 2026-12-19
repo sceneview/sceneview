@@ -126,8 +126,13 @@ function checkPage(file) {
     // The adoption cards' app checks are written from assets/data/apps.json (tools/test-website.cjs keeps them
     // equal): they name the checked third-party app build, not a SceneView version.
     .replace(/<small class="app-check">[^<]*<\/small>/g, blank)
-    // Fixed Google Play 16 KB AGP threshold (8.5.0 is non-compliant; never a SceneView version).
-    .replace(/\b(?:AGP|Android Gradle Plugin)\b[^.\n]{0,20}\b8\.5\.1\+?/g, blank)
+    // Fixed non-SceneView build/predecessor thresholds (never a SceneView version):
+    // - AGP 8.5.1 (16 KB ZIP/AAB alignment floor; 8.5.0 is non-compliant)
+    // - AGP 8.9.1 (arsceneview 4.x minimum AGP floor)
+    // - Sceneform 1.24.1 (free 16 KB release restoring Google Sceneform 1.15–1.17.1 APIs)
+    .replace(/\b(?:AGP|Android Gradle Plugin)\b[^.\n]{0,25}\b(?:8\.5\.1|8\.9\.1)\+?/g, blank)
+    .replace(/\b(?:Sceneform(?:\s+Maintained)?|com\.gorisse\.thomas\.sceneform(?::sceneform)?|use|to)\b[^.\n]{0,25}\b1\.24\.1\b/gi, blank)
+    .replace(/\b1\.15[–-]1\.17\.1\b/g, blank)
     .replace(/<[^>]*>/g, blank);
   // No other manual versions are exempt: installation snippets use build placeholders too.
   for (const m of visible.matchAll(/\b\d+\.\d+\.\d+\b/g)) report(file, source, m.index, 'handwritten version in visible copy');

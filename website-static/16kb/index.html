@@ -37,8 +37,8 @@
 <link rel="stylesheet" href="/assets/v2.css?v=5.7">
 <script src="/assets/v2.js?v=5.7" defer></script>
 <script src="/assets/site-data.js?v=5.7" defer></script>
-<script src="/assets/16kb-analyzer.js?v=1.4" defer></script>
-<script src="/assets/16kb-ui.js?v=1.4" defer></script>
+<script src="/assets/16kb-analyzer.js?v=1.5" defer></script>
+<script src="/assets/16kb-ui.js?v=1.5" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -101,14 +101,14 @@
 
 <section class="section" aria-labelledby="matrix-title">
 <h2 id="matrix-title">Honest upgrade matrix for Sceneform &amp; SceneView teams</h2>
-<p>Not every app needs a paid migration. Here is what actually breaks before February 1, 2027, verified against the published Maven artifacts:</p>
+<p><strong>Still on Sceneform? Both upgrades are free.</strong> On <code>com.gorisse.thomas.sceneform</code>, change the version to 1.24.1. On Google's <code>com.google.ar.sceneform</code>, use 1.24.1 and follow the <a class="text-link" href="https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171">upgrade list</a> — the packages keep their names, and <code>.sfb</code> models must be converted to <code>.glb</code>. In both cases, use Android Gradle Plugin 8.5.1 or newer, and check your other native libraries.</p>
 <div class="kb16-table-wrap">
 <table class="kb16-table">
 <thead>
 <tr>
 <th>What your app uses today</th>
 <th>16 KB status</th>
-<th>Is Sceneform 1.24 drop-in?</th>
+<th>Free 16 KB upgrade?</th>
 <th>Recommended path</th>
 </tr>
 </thead>
@@ -116,20 +116,20 @@
 <tr>
 <td><code>com.gorisse.thomas.sceneform:sceneform</code> 1.23</td>
 <td><span class="kb16-pill kb16-pill--fail">4 KB (blocked)</span></td>
-<td><strong>Yes (free)</strong> — no public methods removed</td>
-<td>Bump to maintained Sceneform 1.24 (requires JDK 17, <code>compileSdk</code> 34+, Kotlin 1.9+, AGP 8.5.1+). Free.</td>
+<td><strong>Yes (free)</strong> — change version to 1.24.1</td>
+<td>Bump to Sceneform 1.24.1 (JDK 17, <code>compileSdk</code> 34+, Kotlin 1.9+, AGP 8.5.1+), and check your other native libraries.</td>
 </tr>
 <tr>
-<td><code>com.google.ar.sceneform:*</code> 1.15–1.17 (<code>libconverter_jni.so</code>, <code>.sfb</code>)</td>
+<td><code>com.google.ar.sceneform:*</code> 1.15–1.17.1 (<code>libconverter_jni.so</code>, <code>.sfb</code>)</td>
 <td><span class="kb16-pill kb16-pill--fail">4 KB (blocked)</span></td>
-<td><strong>No</strong> — <code>RenderableSource</code>, <code>PlaneDiscoveryController</code>, <code>SkeletonNode</code>, <code>LightProbe</code> &amp; <code>.sfb</code> changed/removed</td>
-<td>Move to SceneView 4.x (free <a class="text-link" href="/docs/sceneform-replacement/">Sceneform guide</a>, or fixed-price <a class="text-link" href="/teams.html">maintainers migration</a>).</td>
+<td><strong>Yes (free)</strong> — Sceneform 1.24.1 restores Google's APIs</td>
+<td>Use Sceneform 1.24.1 and follow the <a class="text-link" href="https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171">upgrade list</a> (packages keep their names; convert <code>.sfb</code> to <code>.glb</code> with <code>tools/sfb2glb.py</code>; requires <code>minSdk</code> 24 and AGP 8.5.1+). Or move to SceneView 4.x for Jetpack Compose and active features.</td>
 </tr>
 <tr>
 <td><code>com.gorisse.thomas.sceneform:sceneform</code> 1.18–1.22</td>
 <td><span class="kb16-pill kb16-pill--fail">4 KB (blocked)</span></td>
-<td><strong>Partial</strong> — <code>LightProbe</code>, <code>Sun</code>, <code>Node.getParent()</code> changed</td>
-<td>Upgrade to Sceneform 1.24 or move straight to SceneView 4.x.</td>
+<td><strong>Yes (free)</strong> — Sceneform 1.24.1 (minor API updates)</td>
+<td>Upgrade to Sceneform 1.24.1 (note <code>LightProbe</code>, <code>Sun</code>, <code>Node.getParent()</code> changes; AGP 8.5.1+), or move straight to SceneView 4.x.</td>
 </tr>
 <tr>
 <td><code>io.github.sceneview:*</code> 0.x, 1.x or 2.0–2.2</td>
@@ -149,8 +149,8 @@
 </section>
 
 <section class="section" aria-labelledby="help-title">
-<h2 id="help-title">Need the maintainers to map or execute the move?</h2>
-<p>The SDK, Sceneform 1.24, the migration guides, and this checker stay free under Apache 2.0. For production teams short on time before February 1, 2027, fixed-scope migration packs are contracted and invoiced online by Open Source Collective:</p>
+<h2 id="help-title">Want the maintainers to map or execute a SceneView 4.x move?</h2>
+<p>SceneView, Sceneform 1.24.1, the migration guides, and this checker stay free under Apache 2.0. When you want to move off View-based Sceneform or SceneView 2.x to Jetpack Compose SceneView 4.x without spending engineering weeks, fixed-scope packs are contracted and invoiced online by Open Source Collective:</p>
 <div class="work-list">
 <article class="card">
 <h3>1. Migration diagnostic — $500</h3>
