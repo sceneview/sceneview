@@ -526,26 +526,34 @@ fun CustomEnvironment() {
 
 ### Post-processing effects (bloom, DoF, SSAO)
 
+SSAO and a light bloom (0.1) are on by default. Change the options after `SceneView`, not when you
+create the view: its `renderQuality` preset writes bloom and SSAO again when the scene starts.
+
 ```kotlin
 @Composable
 fun PostProcessingScene() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
+    val view = rememberView(engine)
+    val invalidator = rememberRenderInvalidator()
     val model = rememberModelInstance(modelLoader, "models/helmet.glb")
+    var bloom by remember { mutableFloatStateOf(0.3f) }
 
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine, modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator(),
-        view = rememberView(engine) {
-            engine.createView().apply {
-                bloomOptions = bloomOptions.apply { enabled = true; strength = 0.3f }
-                depthOfFieldOptions = depthOfFieldOptions.apply { enabled = true; cocScale = 4f }
-                ambientOcclusionOptions = ambientOcclusionOptions.apply { enabled = true }
-            }
+    Column {
+        SceneView(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            engine = engine, modelLoader = modelLoader,
+            view = view, renderInvalidator = invalidator
+        ) {
+            model?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
         }
-    ) {
-        model?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
+        Slider(value = bloom, onValueChange = { bloom = it })
+    }
+
+    LaunchedEffect(view, bloom) {
+        view.bloomOptions = view.bloomOptions.apply { enabled = true; strength = bloom }
+        view.depthOfFieldOptions = view.depthOfFieldOptions.apply { enabled = true; cocScale = 4f }
+        invalidator.requestRender() // a write on a Filament object does not draw by itself
     }
 }
 ```

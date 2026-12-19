@@ -149,22 +149,32 @@ function endOfStatement(blanked: string, from: number): number {
   return i;
 }
 
-/** What comes before each open brace around `offset`, and before the call on its own line. */
+/**
+ * What opens each block around `offset`, like `key(size)` or `model?.let`, and what comes before
+ * the call itself on its line, like `if (ready)`. Without the lambdas they are given.
+ */
 export function headersAround(blanked: string, offset: number): string[] {
-  const before = (end: number) =>
-    blanked.slice(
-      Math.max(...["\n", "{", "}", ";"].map((c) => blanked.lastIndexOf(c, end - 1))) + 1,
-      end
-    );
-  const headers = [before(offset)];
-  for (let i = offset - 1, depth = 0; i >= 0; i--) {
+  const headers: string[] = [];
+  let header = "";
+  let open = true;
+  for (let i = offset - 1, depth = 0, braces = 0; i >= 0; i--) {
     const c = blanked[i];
-    if (c === ")" || c === "}" || c === "]") depth++;
-    else if (CLOSING[c]) {
-      if (depth > 0) depth--;
-      else if (c === "{") headers.push(before(i));
+    if (c === ")" || c === "}" || c === "]") {
+      depth++;
+      if (c === "}") braces++;
+    } else if (CLOSING[c] && depth > 0) {
+      depth--;
+      if (c === "{") braces--;
+    } else if (depth === 0 && (c === "\n" || c === ";" || CLOSING[c])) {
+      // The statement starts here: the brackets it spans several lines with are closed.
+      if (open) headers.push(header);
+      open = c === "{";
+      header = "";
+      continue;
     }
+    if (open && braces === 0) header = c + header;
   }
+  if (open) headers.push(header);
   return headers;
 }
 

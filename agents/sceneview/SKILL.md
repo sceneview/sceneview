@@ -55,13 +55,13 @@ trailing content. No imperative `scene.addChild(node)`.
 
 ## Authoritative API reference
 
-**Always treat `llms.txt` in the repo root as the source of truth.** It carries the
-full `SceneView` / `ARSceneView` signatures, every node type, every helper. URL:
+**Always treat `llms.txt` in the repo root as the source of truth.** It has the
+full signature of `SceneView`, `ARSceneView` and every node composable. If a name is
+not in it, do not write that name from memory. URL:
 <https://github.com/sceneview/sceneview/blob/main/llms.txt>
 
 Repo-side `samples/android-demo/src/main/java/io/github/sceneview/demo/demos/`
-contains a working demo for every node type — when in doubt, read the demo, do
-NOT improvise an API.
+contains working demos — when in doubt, read the demo, do NOT improvise an API.
 
 ## When to use this skill
 

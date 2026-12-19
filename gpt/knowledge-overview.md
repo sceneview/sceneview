@@ -13,7 +13,7 @@
 
 # SceneView
 
-> Declarative 3D and AR for Android (Jetpack Compose, Filament, ARCore), web (Filament.js; WebXR is not in the published npm package yet), and a Compose Multiplatform desktop viewer. This file is the complete API reference for AI assistants.
+> Declarative 3D and AR for Android (Jetpack Compose, Filament, ARCore), web (Filament.js; WebXR is not in the published npm package yet), and a Compose Multiplatform desktop viewer. This file is the API reference for AI assistants.
 
 **Current version — Gradle (Kotlin DSL):**
 ```kotlin
@@ -24,6 +24,11 @@ implementation("io.github.sceneview:arsceneview:4.82.0")  // AR, includes the 3D
 Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
 `Scene`, `ARScene`, `rememberNodes` and `childNodes`.
 Use `rememberModelInstance` instead of calling `modelLoader.createModelInstance` directly.
+
+Every composable of the `SceneView { }` and `ARSceneView { }` blocks has its full signature in this
+file, compared with the source in CI. If a name is not in this file, do not write it from memory:
+ask the `get_api_surface` tool of the [MCP server](https://sceneview.dev/docs/ai-agents/), or search
+the [source](https://github.com/sceneview/sceneview).
 
 **A complete 4.x 3D screen** with `app/src/main/assets/models/model.glb`
 
@@ -1187,17 +1192,15 @@ Contributors to this repository can add `/plugin install sceneview-contrib@scene
 
 Marketplace repo: [github.com/sceneview/claude-marketplace](https://github.com/sceneview/claude-marketplace).
 
-### Complete nodes reference
+### Nodes walkthrough
 
-For an exhaustive, AI-first reference covering every node composable — signatures, copy-paste examples, gotchas, lifecycle behavior, nesting & coordinate spaces, and common mistakes — see **[docs/docs/nodes.md](https://github.com/sceneview/sceneview/blob/main/docs/docs/nodes.md)**. This file is the authoritative walkthrough for:
+For the most-used node composables — copy-paste examples, gotchas, lifecycle behavior, nesting & coordinate spaces, and common mistakes — see **[docs/docs/nodes.md](https://github.com/sceneview/sceneview/blob/main/docs/docs/nodes.md)**. It covers:
 
 - **Standard nodes:** ModelNode (animations, `scaleToUnits`), LightNode (intensity units by type, the `apply` trap), ViewNode (Compose UI on a plane, why `viewNodeWindowManager` is mandatory)
 - **Procedural geometry:** CubeNode / SphereNode / CylinderNode / PlaneNode / LineNode / PathNode / MeshNode — with the recomposition model for reactive geometry updates
 - **Content nodes:** TextNode, ImageNode, VideoNode, BillboardNode, ReflectionProbeNode
-- **AR-only nodes:** AnchorNode (the correct pattern for pinning state without 60 FPS recomposition), PoseNode, HitResultNode, AugmentedImageNode, AugmentedFaceNode, CloudAnchorNode, StreetscapeGeometryNode, TerrainAnchorNode (lat/lng → terrain), RooftopAnchorNode (lat/lng → rooftop)
+- **AR-only nodes:** AnchorNode (the correct pattern for pinning state without 60 FPS recomposition), PoseNode, HitResultNode, AugmentedImageNode, AugmentedFaceNode, CloudAnchorNode, StreetscapeGeometryNode
 - **Composition & state:** nesting and parent→child coordinate spaces, reactive parameters, automatic destruction, imperative `apply = { … }` blocks, and a table of common mistakes with symptoms and fixes
-
-This reference is consumed by `sceneview-mcp` so AI assistants can answer deep questions about any node without hallucinating parameter names.
 
 ### One HTML page with `sceneview.js`
 

@@ -217,19 +217,37 @@ fun AugmentedImageScreen() {
     tags: ["ar", "anchor", "cloud-anchor"],
     dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create an AR screen that can host a cloud anchor (saving its ID) and resolve it later on another device. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.fillMaxSize
+    code: `import android.os.Handler
+import android.os.Looper
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.google.ar.core.Anchor
 import com.google.ar.core.Config
+import com.google.ar.core.Frame
+import com.google.ar.core.Future
+import com.google.ar.core.Plane
 import com.google.ar.core.Session
 import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.ar.node.CloudAnchorNode
 import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberOnGestureListener
 
 // ⚠️ Cloud Anchors require an ARCore Cloud API key in AndroidManifest.xml:
 //   <meta-data android:name="com.google.android.ar.API_KEY"
@@ -239,72 +257,166 @@ import io.github.sceneview.rememberModelLoader
 // Without it, host() / resolve() silently return CloudAnchorState.ERROR_NOT_AUTHORIZED.
 // Setup: enable "ARCore API" on a Google Cloud project, restrict the key to your
 // package + signing SHA-1 (debug + Play App Signing). See arsceneview Module.md.
+// Hosting uploads feature points of the room to Google. Tell the user before:
+// https://developers.google.com/ar/data-privacy
 @Composable
 fun CloudAnchorScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
+    val marker = rememberModelInstance(modelLoader, "models/marker.glb")
+    val mainThread = remember { Handler(Looper.getMainLooper()) }
     var session by remember { mutableStateOf<Session?>(null) }
-    var cloudAnchorNode by remember { mutableStateOf<CloudAnchorNode?>(null) }
+    var latestFrame by remember { mutableStateOf<Frame?>(null) }
+    var anchor by remember { mutableStateOf<Anchor?>(null) }
+    var cloudNode by remember { mutableStateOf<CloudAnchorNode?>(null) }
+    var request by remember { mutableStateOf<Future?>(null) }
+    var code by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("Tap a surface, or enter the code of another device.") }
 
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        sessionConfiguration = { _, config ->
-            config.cloudAnchorMode = Config.CloudAnchorMode.ENABLED
-        },
-        onSessionCreated = { s -> session = s }
-    ) {
-        cloudAnchorNode?.let { node ->
-            CloudAnchorNode(anchor = node.anchor, cloudAnchorId = node.cloudAnchorId)
+    // Google bills each request: cancel the one in progress when the user leaves.
+    DisposableEffect(Unit) { onDispose { request?.cancel() } }
+
+    // ARCore throws while it is not tracking.
+    fun start(status: String, call: () -> Future?) {
+        message = status
+        request = try {
+            call()
+        } catch (e: Exception) {
+            message = "Failed: \${e.message}"
+            null
         }
     }
-    // Host: CloudAnchorNode(engine, anchor).host(session) { id, state -> ... }
-    // Resolve: CloudAnchorNode.resolve(engine, session, cloudAnchorId) { state, node -> ... }
+
+    // It can answer on another thread.
+    fun finish(state: Anchor.CloudAnchorState, onSuccess: () -> Unit) {
+        mainThread.post {
+            request = null
+            if (state == Anchor.CloudAnchorState.SUCCESS) {
+                onSuccess()
+            } else {
+                message = "Failed: \$state"
+            }
+        }
+    }
+
+    Column {
+        ARSceneView(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            engine = engine,
+            modelLoader = modelLoader,
+            cloudAnchorMode = Config.CloudAnchorMode.ENABLED,
+            onSessionCreated = { session = it },
+            onSessionUpdated = { _, frame -> latestFrame = frame },
+            onGestureListener = rememberOnGestureListener(
+                onSingleTapConfirmed = { event, _ ->
+                    if (request == null) {
+                        latestFrame?.hitTest(event)
+                            ?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }
+                            ?.createAnchorOrNull()
+                            ?.let {
+                                anchor = it
+                                message = "Look at the marker from several sides, then host it."
+                            }
+                    }
+                }
+            )
+        ) {
+            anchor?.let {
+                CloudAnchorNode(anchor = it, apply = { cloudNode = this }) {
+                    marker?.let { model -> ModelNode(modelInstance = model, scaleToUnits = 0.3f) }
+                }
+            }
+        }
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(message)
+            OutlinedTextField(value = code, onValueChange = { code = it }, label = { Text("Code") })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = anchor != null && request == null,
+                    onClick = {
+                        start("Hosting…") {
+                            session?.let { arSession ->
+                                cloudNode?.host(arSession, ttlDays = 7) { id, state -> // 1 to 365 days
+                                    finish(state) {
+                                        code = id.orEmpty()
+                                        message = "Hosted. Enter this code on the other device."
+                                    }
+                                }
+                            }
+                        }
+                    }
+                ) { Text("Host") }
+                Button(
+                    enabled = code.isNotBlank() && request == null,
+                    onClick = {
+                        start("Look at the place where the marker was hosted.") {
+                            session?.resolveCloudAnchorAsync(code.trim()) { resolved, state ->
+                                finish(state) {
+                                    anchor = resolved
+                                    message = "Found."
+                                }
+                            }
+                        }
+                    }
+                ) { Text("Resolve") }
+            }
+        }
+    }
 }`,
   },
 
   "ar-point-cloud": {
     id: "ar-point-cloud",
     title: "AR Point Cloud",
-    description: "Visualizes ARCore feature points as 3D spheres with confidence-based filtering.",
+    description:
+      "Draws ARCore's feature points in the scene, with a confidence filter and a live count.",
     tags: ["ar", "point-cloud"],
     dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an AR screen that visualizes ARCore feature points as small 3D spheres, filtered by confidence. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.fillMaxSize
+    prompt: `Create an AR screen that draws ARCore feature points in 3D, with a slider that filters them by confidence and the number of points on screen. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
+    code: `import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.google.ar.core.Config
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberMaterialLoader
 
 @Composable
 fun PointCloudScreen() {
     val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
+    val materialLoader = rememberMaterialLoader(engine)
+    val pointMaterial = remember(materialLoader) { materialLoader.createUnlitColorInstance(Color.Cyan) }
+    var minConfidence by remember { mutableFloatStateOf(0.2f) }
     var pointCount by remember { mutableIntStateOf(0) }
 
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        planeRenderer = false,
-        sessionConfiguration = { _, config ->
-            config.lightEstimationMode = Config.LightEstimationMode.DISABLED
-        },
-        onSessionUpdated = { _, frame ->
-            frame.acquirePointCloud()?.use { cloud ->
-                pointCount = cloud.ids?.limit() ?: 0
-                // Process points: cloud.points buffer has [x, y, z, confidence] per point
-            }
+    Column {
+        ARSceneView(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            engine = engine,
+            materialLoader = materialLoader,
+            planeRenderer = false
+        ) {
+            val pointCloud = rememberPointCloud(
+                confidenceThreshold = minConfidence,
+                materialInstance = pointMaterial,
+                onPointCloudUpdated = { pointCount = it }
+            )
+            PointCloudNode(pointCloud)
         }
-    ) {
-        // Render point cloud model instances at detected positions
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("\$pointCount points")
+            Slider(value = minConfidence, onValueChange = { minConfidence = it }) // 0 to 1
+        }
     }
 }`,
   },
@@ -872,21 +984,33 @@ fun ReflectionProbeScreen() {
     id: "post-processing",
     title: "Post-Processing",
     description:
-      "Real-time post-processing effects: bloom, vignette, tone mapping, FXAA, and SSAO controls.",
+      "Real-time post-processing controls: a bloom slider, and switches for SSAO, vignette and FXAA.",
     tags: ["3d", "post-processing", "environment"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with interactive post-processing controls for bloom, vignette, tone mapping, FXAA, and SSAO. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
-    code: `import androidx.compose.foundation.layout.fillMaxSize
+    prompt: `Create a 3D scene with interactive post-processing controls for bloom, SSAO, vignette and FXAA. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
+    code: `import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.google.android.filament.View
 import io.github.sceneview.SceneView
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberRenderInvalidator
 import io.github.sceneview.rememberView
 
 @Composable
@@ -894,20 +1018,47 @@ fun PostProcessingScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val view = rememberView(engine)
-    var bloomStrength by remember { mutableFloatStateOf(0.1f) }
+    val invalidator = rememberRenderInvalidator()
+    var bloom by remember { mutableFloatStateOf(0.1f) }
+    var ssao by remember { mutableStateOf(true) }
+    var vignette by remember { mutableStateOf(false) }
+    var fxaa by remember { mutableStateOf(true) }
 
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        view = view
-    ) {
-        rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
+    Column {
+        SceneView(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            engine = engine,
+            modelLoader = modelLoader,
+            view = view,
+            renderInvalidator = invalidator
+        ) {
+            rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+                ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
+            }
+        }
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Bloom")
+            Slider(value = bloom, onValueChange = { bloom = it })
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = ssao, onClick = { ssao = !ssao }, label = { Text("SSAO") })
+                FilterChip(selected = vignette, onClick = { vignette = !vignette }, label = { Text("Vignette") })
+                FilterChip(selected = fxaa, onClick = { fxaa = !fxaa }, label = { Text("FXAA") })
+            }
         }
     }
-    // Configure view.bloomOptions, view.vignetteOptions, etc.
-    // See samples/post-processing for full interactive controls
+
+    // After SceneView, not in rememberView: the renderQuality preset writes these options again
+    // when the scene starts.
+    LaunchedEffect(view, bloom, ssao, vignette, fxaa) {
+        view.bloomOptions = view.bloomOptions.apply {
+            enabled = bloom > 0f
+            strength = bloom
+        }
+        view.ambientOcclusionOptions = view.ambientOcclusionOptions.apply { enabled = ssao }
+        view.vignetteOptions = view.vignetteOptions.apply { enabled = vignette }
+        view.antiAliasing = if (fxaa) View.AntiAliasing.FXAA else View.AntiAliasing.NONE
+        invalidator.requestRender() // a write on a Filament object does not draw by itself
+    }
 }`,
   },
 
@@ -1013,7 +1164,7 @@ fun GestureInteractionScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
-    var selectedNode by remember { mutableStateOf<String?>(null) }
+    var enlarged by remember { mutableStateOf(false) }
     var infoText by remember { mutableStateOf("Tap a model to select it") }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -1028,12 +1179,11 @@ fun GestureInteractionScreen() {
             },
             onGestureListener = rememberOnGestureListener(
                 onSingleTapConfirmed = { event, node ->
-                    selectedNode = node?.name
                     infoText = if (node != null) "Selected: \${node.name}" else "Tap a model to select it"
                 },
                 onDoubleTap = { event, node ->
-                    node?.let {
-                        it.scale = if (it.scale.x > 1.5f) Scale(1f) else Scale(2f)
+                    if (node != null) {
+                        enlarged = !enlarged
                         infoText = "Double-tap: toggled scale"
                     }
                 },
@@ -1044,13 +1194,16 @@ fun GestureInteractionScreen() {
                 }
             )
         ) {
-            rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
-                ModelNode(
-                    modelInstance = instance,
-                    scaleToUnits = 1.0f,
-                    isEditable = true, // enables pinch-to-scale and drag-to-move
-                    autoAnimate = true
-                )
+            // scaleToUnits computes the scale of the model: the double tap changes its parent.
+            Node(scale = Scale(if (enlarged) 2f else 1f)) {
+                rememberModelInstance(modelLoader, "models/toy_car.glb")?.let { instance ->
+                    ModelNode(
+                        modelInstance = instance,
+                        scaleToUnits = 1.0f,
+                        isEditable = true, // enables pinch-to-scale and drag-to-move
+                        autoAnimate = true
+                    )
+                }
             }
         }
 

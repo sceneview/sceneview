@@ -831,30 +831,36 @@ const RULES: Rule[] = [
     },
   },
 
-  // ─── Scene missing Modifier.fillMaxSize ─────────────────────────────────
+  // ─── Scene without a size in a scrolling parent ─────────────────────────
   {
+    // Elsewhere a scene fills its parent. A scrolling one offers no size in its direction, so
+    // `fillMaxSize()` does not help either.
     id: "api/scene-zero-size",
-    severity: "info",
-    check(code, lines) {
+    severity: "warning",
+    check(code) {
       const issues: ValidationIssue[] = [];
-      const sceneLines = findLines(lines, /\b(AR)?SceneView\s*\(/);
-      sceneLines.forEach((line) => {
-        const block = lines.slice(line - 1, line + 5).join("\n");
-        if (
-          !block.includes("fillMaxSize") &&
-          !block.includes("size") &&
-          !block.includes("height") &&
-          !block.includes("width")
-        ) {
-          issues.push({
-            severity: "info",
-            rule: "api/scene-zero-size",
-            message:
-              "`SceneView` / `ARSceneView` may have zero size without a `Modifier`. Add `modifier = Modifier.fillMaxSize()` to ensure the 3D view is visible.",
-            line,
-          });
-        }
-      });
+      const blanked = blankCommentsAndStrings(code);
+      for (const call of findCalls(blanked, "(?:AR)?SceneView")) {
+        const around = headersAround(blanked, call.start).join("\n");
+        const direction = /\b(?:LazyColumn|LazyVertical\w+)\b|\.verticalScroll\(/.test(around)
+          ? "height"
+          : /\b(?:LazyRow|LazyHorizontal\w+)\b|\.horizontalScroll\(/.test(around)
+            ? "width"
+            : undefined;
+        if (!direction) continue;
+        const modifier = argumentOf(blanked, call, "modifier") ?? "";
+        const sized = new RegExp(
+          `\\.(?:${direction}\\w*|(?:required)?[sS]ize\\w*|aspectRatio|fillParentMax\\w+)\\(`
+        );
+        // A modifier built elsewhere is not judged.
+        if (sized.test(modifier) || /^\s*[a-z]\w*\s*$/.test(modifier)) continue;
+        issues.push({
+          severity: "warning",
+          rule: "api/scene-zero-size",
+          message: `A scrolling parent gives \`${call.name}\` no ${direction}: it stays invisible, even with \`Modifier.fillMaxSize()\`. Set one, like \`modifier = ${direction === "height" ? "Modifier.fillMaxWidth().height(300.dp)" : "Modifier.fillMaxHeight().width(300.dp)"}\`.`,
+          line: lineOf(code, call.start),
+        });
+      }
       return issues;
     },
   },

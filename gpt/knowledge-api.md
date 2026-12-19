@@ -18,7 +18,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 - [Quickstart (Android)](https://sceneview.dev/docs/quickstart/): add the dependency and render a first model with Jetpack Compose
 - [Quickstart (Apple)](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/quickstart-ios.md): end-of-life SceneViewSwift 4.68.0
 - [Quickstart (Web)](https://sceneview.dev/docs/quickstart-web/): the `sceneview-web` npm package — Alpha
-- [Nodes reference](https://sceneview.dev/docs/nodes/): every node composable, its signature, and the mistakes it invites
+- [Nodes reference](https://sceneview.dev/docs/nodes/): the most-used node composables, each with an example and the mistakes it invites
 - [API cheatsheet](https://sceneview.dev/docs/cheatsheet/): the declarative API on one page
 - [Model formats](https://sceneview.dev/docs/formats/): glTF, GLB, USDZ, and what converts into what
 - [Platforms](https://sceneview.dev/docs/platforms/): what each target supports and how mature it is
@@ -59,7 +59,8 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 ## Reference
 
 - [Full API reference](https://sceneview.dev/llms-full.txt): this file — setup, composables, every node type, threading rules, recipes
-- [API index](https://sceneview.dev/llms.txt): quick links and a compact overview (~15 kB)
+- [API index](https://sceneview.dev/llms.txt): quick links and a compact overview (~17 kB)
+- [Compact signatures](https://raw.githubusercontent.com/sceneview/sceneview/main/api-surface/sceneview-api.kt): the most-used Android signatures in one Kotlin file, generated from the source (~44 kB)
 - [Generated API docs — 3D](https://sceneview.dev/api/sceneview/latest/sceneview/): Dokka output for `sceneview`
 - [Generated API docs — AR](https://sceneview.dev/api/sceneview/latest/arsceneview/): Dokka output for `arsceneview`
 

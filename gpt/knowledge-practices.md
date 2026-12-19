@@ -43,6 +43,13 @@ ARSceneView(view = arView) { /* … */ }
 view.applyRenderQuality(RenderQuality.Cinematic)
 ```
 
+**The preset overwrites options set when the view is created.** `SceneView` applies `renderQuality`
+when the scene starts and each time it changes, so a `bloomOptions.strength` written in
+`rememberView(engine) { … }` is lost. Write your own bloom, SSAO, MSAA, FXAA, dynamic resolution or
+shadow settings in a `LaunchedEffect(view, …)` placed **after** the `SceneView` call, then call
+`requestRender()`: see "Post-processing effects". `isPostProcessingEnabled`, `colorGrading`,
+`depthOfFieldOptions` and `vignetteOptions` are not part of a preset.
+
 The extension `View.applyRenderQuality(RenderQuality)` configures shadowing and the shadow type (PCF / DPCF / PCSS), `ambientOcclusionOptions`, `bloomOptions`, `dynamicResolutionOptions`, `antiAliasing`, and `multiSampleAntiAliasingOptions` in one call — useful when you manage the `View` yourself. `Default` leaves the shadow type and the SSAO quality/upsampling as they are: DPCF and MEDIUM are set once by `createView` / `createARView`, so your own `view.setShadowType(...)` survives the default preset. Only `Cinematic` and `Performance` write them.
 
 ---

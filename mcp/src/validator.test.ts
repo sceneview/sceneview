@@ -820,14 +820,30 @@ describe("api/asset-path-leading-slash", () => {
 describe("api/scene-zero-size", () => {
   const RULE = "api/scene-zero-size";
 
-  it("fires info when SceneView has no Modifier", () => {
-    const code = `SceneView(engine = engine) { }`;
-    expect(hasRule(code, RULE)).toBe(true);
+  it("fires in a scrolling parent, where fillMaxSize gives no height", () => {
+    for (const code of [
+      "LazyColumn { item { SceneView(engine = engine) { } } }",
+      "LazyColumn(state = state) {\n    item {\n        SceneView(engine = engine) { }\n    }\n}",
+      "Column(\n    modifier = Modifier\n        .verticalScroll(rememberScrollState())\n) {\n    SceneView(modifier = Modifier.fillMaxSize()) { }\n}",
+      "LazyRow { item { ARSceneView(modifier = Modifier.fillMaxSize()) { } } }",
+    ]) {
+      expect(hasRule(code, RULE), code).toBe(true);
+    }
   });
 
-  it("does NOT fire when fillMaxSize is used", () => {
-    const code = `SceneView(modifier = Modifier.fillMaxSize(), engine = engine) { }`;
-    expect(hasRule(code, RULE)).toBe(false);
+  it("does NOT fire when the scene fills a bounded parent, or has a height", () => {
+    for (const code of [
+      "SceneView { }",
+      "SceneView(engine = engine) { }",
+      "Column { SceneView(modifier = Modifier.weight(1f).fillMaxWidth()) { } }",
+      "LazyColumn { item { SceneView(modifier = Modifier.fillMaxWidth().height(250.dp)) { } } }",
+      "LazyColumn { items(3) { Text(it.toString()) } }\nSceneView { }",
+      "LazyRow { item { SceneView(modifier = Modifier.width(200.dp)) { } } }",
+      "LazyColumn { item { SceneView(modifier = modifier) { } } }",
+      "Sheet(\n    content = { Column(Modifier.verticalScroll(state)) { Text(title) } }\n) {\n    SceneView(modifier = Modifier.fillMaxSize()) { }\n}",
+    ]) {
+      expect(hasRule(code, RULE), code).toBe(false);
+    }
   });
 });
 
