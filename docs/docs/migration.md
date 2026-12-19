@@ -21,6 +21,12 @@ while targeting the current 4.x dependency.
 SceneView is open source and maintained by its community. If your app ships with it, you can
 support the project on [Open Collective](https://opencollective.com/sceneview).
 
+!!! tip "Fixed-price migration by the maintainers"
+    Short on time? Open Source Collective contracts and invoices fixed-price work online:
+    buy a [$500 Migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798)
+    (written plan within 10 business days), a [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802)
+    after the diagnostic, or view Incident and 2.3 LTS options on [For teams](/teams.html).
+
 ---
 
 ## SceneView 4.80.x → 4.81.0 (Android)
