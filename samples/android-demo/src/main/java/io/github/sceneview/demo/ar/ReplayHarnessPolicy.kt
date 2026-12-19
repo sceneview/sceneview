@@ -37,26 +37,6 @@ internal object ReplayHarnessPolicy {
         return null
     }
 
-    /**
-     * Whether the models kept their place on screen from [before] a screenshot to [after] it.
-     *
-     * The recording moves the camera while the picture is taken. Without this, the model
-     * brightness was read beside the model: 0.83 on a wall, 0.01 on a black chair.
-     */
-    fun modelHeldStill(before: ARReplayObservation, after: ARReplayObservation): Boolean {
-        val a = before.coverage?.rect
-        val b = after.coverage?.rect
-        if (a == null || b == null) return a == null && b == null
-        val width = minOf(a.right, b.right) - maxOf(a.left, b.left)
-        val height = minOf(a.bottom, b.bottom) - maxOf(a.top, b.top)
-        if (width <= 0f || height <= 0f) return false
-        val shared = width * height
-        return shared / (a.area + b.area - shared) >= MIN_MODEL_OVERLAP
-    }
-
-    /** Shared area over total area of the two model rectangles. */
-    const val MIN_MODEL_OVERLAP = 0.6f
-
     fun canRetry(
         verdict: String,
         o: ARReplayObservation,

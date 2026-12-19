@@ -11,6 +11,7 @@ import com.google.ar.core.Session
 import io.github.sceneview.ar.replay.ARReplayProbe
 import io.github.sceneview.ar.replay.ARSessionProbe
 import io.github.sceneview.ar.replay.ARSessionUpdateFailureProbe
+import io.github.sceneview.demo.ar.ReplayModelSight
 import io.github.sceneview.node.Node
 
 /** Installs the debug-only replay observer and optional session fault injection for device QA. */
@@ -38,6 +39,15 @@ internal class ReplayCameraProbe(val replay: ARReplayProbe) : ARSessionProbe {
     private var lastTimestamp = 0L
     private var lastSession: Session? = null
 
+    /** The recording is over: the camera image no longer moves, so two pictures compare. */
+    @Volatile var playbackFinished = false
+        private set
+
+    /** Set to read [modelSight] on the next frame; cleared once it was. */
+    @Volatile var modelSightRequested = false
+    @Volatile var modelSight: ReplayModelSight? = null
+        private set
+
     // Only the overlay test needs continuity. Inspect the live session on its frame
     // thread, never via JNI from the instrumentation or PixelCopy thread.
     @Volatile var checkContinuity = false
@@ -63,6 +73,11 @@ internal class ReplayCameraProbe(val replay: ARReplayProbe) : ARSessionProbe {
         if (timestamp != 0L && timestamp != lastTimestamp) {
             lastTimestamp = timestamp
             freshFrames++
+        }
+        playbackFinished = session.playbackStatus == PlaybackStatus.FINISHED
+        if (modelSightRequested) {
+            modelSight = ReplayModelSight.read(frame, nodes)
+            modelSightRequested = false
         }
         replay.onSessionFrame(session, frame, nodes)
     }

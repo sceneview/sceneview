@@ -55,20 +55,6 @@ class ReplayHarnessPolicyTest {
         assertFalse(retry(missingAnchor.copy(trackedAnchors = 1)))
     }
 
-    @Test fun aModelIsGradedOnlyWhereItStayedDuringTheScreenshot() {
-        fun at(left: Float, top: Float, size: Float = 0.2f) = missingAnchor.copy(
-            coverage = ProjectedCoverage(size * size, ScreenRect(left, top, left + size, top + size)),
-        )
-        assertTrue(ReplayHarnessPolicy.modelHeldStill(at(0.4f, 0.4f), at(0.4f, 0.4f)))
-        assertTrue(ReplayHarnessPolicy.modelHeldStill(at(0.4f, 0.4f), at(0.42f, 0.41f)))
-        // The camera turned: most of the rectangle now shows the wall.
-        assertFalse(ReplayHarnessPolicy.modelHeldStill(at(0.4f, 0.4f), at(0.5f, 0.4f)))
-        assertFalse(ReplayHarnessPolicy.modelHeldStill(at(0.1f, 0.1f), at(0.7f, 0.7f)))
-        assertFalse(ReplayHarnessPolicy.modelHeldStill(at(0.4f, 0.4f), missingAnchor))
-        // A demo without a model has nothing to wait for.
-        assertTrue(ReplayHarnessPolicy.modelHeldStill(missingAnchor, missingAnchor))
-    }
-
     @Test fun measuredBrightnessFailureNeverRetries() {
         assertFalse(retry(missingAnchor.copy(sceneLuminance = 0.01f)))
         assertFalse(retry(missingAnchor.copy(modelLuminance = 0.01f), checks = checks + ARReplayCheck.MODEL_BRIGHTNESS))

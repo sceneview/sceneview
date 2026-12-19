@@ -66,7 +66,7 @@ The probe measures, per frame. The harness then takes a screenshot and grades.
 | `PLANE` | frame of the first tracked plane | ≤ 300 | plane detection broken |
 | `ANCHOR` | anchors in `TRACKING`, including estimated placements | ≥ 1 | placement broken |
 | `MODEL_COVERAGE` | screen share of the visible models' projected bounds | 0.2 % – 85 % | model hidden, culled or off screen; model giant (camera inside it) |
-| `MODEL_BRIGHTNESS` | mean luma of the area the models cover | ≥ 0.05 | black model |
+| `MODEL_DRAWN` | share of the model's bounds that changes when the model is hidden, on the still image the recording ends on, and the luma of those pixels | ≥ 3 %, luma ≥ 0.05 | model tracked but not drawn; black model |
 
 Each demo gets the checks it can pass (`ARReplayHarnessTest.CHECKS`):
 
@@ -91,7 +91,13 @@ The arithmetic (projection, coverage, luminance, verdict) is in `ARReplayMetrics
 reusable by any app that provides its own probe.
 
 Coverage is the projected **bounding box**, an upper bound and not a pixel mask. A model
-inside its box but transparent still counts as covering.
+inside its box but transparent still counts as covering. `MODEL_DRAWN` is the pixel proof.
+
+`MODEL_DRAWN` is reported as `modelDrawn` and not graded when it cannot say anything: the
+model is off screen or under a card when the recording ends, or, in the two occlusion demos,
+ARCore's own depth puts the room in front of the model. The last case is usual on the CI
+emulator: ARCore's depth image there can put a whole room at about 1 m, where a phone
+replaying the same clip measures 1 to 4 m, so occlusion rightly hides a model placed at 2 m.
 
 ### Verdicts
 
@@ -148,7 +154,7 @@ A corpus clip's entry is keyed `<demo>@<clip>`:
       "verdict": "failed", "replayedFrames": 212,
       "metrics": { "firstPlaneFrame": 41, "trackedAnchors": 1, "visibleModels": 0,
                    "coverage": null, "cameraInsideModel": false,
-                   "sceneLuminance": 0.41, "modelLuminance": null },
+                   "sceneLuminance": 0.41 },
       "checks": [
         { "check": "MODEL_COVERAGE", "passed": false,
           "measured": "no visible model", "expected": "0.0020..0.8500 of the screen" }
