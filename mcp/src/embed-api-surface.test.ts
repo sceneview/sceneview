@@ -16,6 +16,10 @@ it("embeds the override, repository snapshot or standalone copy in priority orde
   try {
     mkdirSync(join(root, "mcp/scripts"), { recursive: true });
     copyFileSync(new URL("../scripts/embed-api-surface.js", import.meta.url), script);
+    copyFileSync(
+      new URL("../scripts/write-if-changed.js", import.meta.url),
+      join(root, "mcp/scripts/write-if-changed.js")
+    );
     writeFileSync(join(root, "mcp/package.json"), '{"type":"module"}');
     writeFileSync(join(root, "mcp/sceneview-api.kt"), "local");
     expect(embed()).toContain('API_SURFACE = "local"');

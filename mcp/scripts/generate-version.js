@@ -15,9 +15,10 @@
  * into the generated file.
  */
 
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeIfChanged } from "./write-if-changed.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const mcpRoot = resolve(__dirname, "..");
@@ -153,7 +154,7 @@ const content =
   `export const IOS_NODE_TYPES = ${JSON.stringify(iosNodeTypes)} as const;\n` +
   `export const IOS_NODE_TYPE_COUNT = ${iosNodeTypes.length} as const;\n`;
 
-writeFileSync(outPath, content, "utf8");
+writeIfChanged(outPath, content);
 // Log to stderr so we don't pollute stdout (npm pack --dry-run --json
 // pipes stdout through, and the package-files test parses that JSON).
 console.error(
@@ -192,8 +193,7 @@ const fixturePath = resolve(
 try {
   const current = readFileSync(fixturePath, "utf8");
   const updated = current.replace(/(io\.github\.sceneview:sceneview:)[^"'\s)]+/, `$1${sdkVersion}`);
-  if (updated !== current) {
-    writeFileSync(fixturePath, updated, "utf8");
+  if (writeIfChanged(fixturePath, updated)) {
     console.error(`[generate-version] synced fixture ${fixturePath} -> sceneview:${sdkVersion}`);
   }
 } catch (err) {
