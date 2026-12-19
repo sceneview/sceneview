@@ -744,9 +744,10 @@ fun ARSceneView(
      * `DepthPoint` hits. Filter for `Plane`, or pass [Config.DepthMode.DISABLED] or
      * `planeDepthOcclusion = false` from the start to avoid depth processing and its battery cost.
      *
-     * Do not switch a running session back to `DISABLED`: ARCore can kill the process while its
-     * depth thread works on a frame. Choose the mode when the scene enters the composition, or wrap
-     * the `ARSceneView` in `key(depthMode) { … }` so the change gets a new session.
+     * Back to `DISABLED` while the camera runs, SceneView stops using depth at once, but ARCore
+     * computes it until the session resumes from a pause of at least a second, or closes:
+     * [ARSession.configure] says why. To stop the cost at once, wrap the `ARSceneView` in
+     * `key(depthMode) { … }`, which gives it a new session.
      *
      * A [sessionConfiguration] callback receives the typed mode or `DISABLED` and owns the final
      * choice. To occlude models, explicitly enable depth here or in the callback and enable
@@ -833,8 +834,8 @@ fun ARSceneView(
      * editing it re-runs [Session.configure] on the live session. Most `Config` knobs
      * reconfigure cheaply, but some force a camera-pipeline restart with a visible frame drop
      * and brief tracking loss — notably toggling [Config.DepthMode] or any change that switches
-     * the camera config (see [sessionCameraConfig]). Switching depth off this way can also kill the
-     * process inside ARCore (see [depthMode]). When in doubt, wrap the `ARSceneView` in
+     * the camera config (see [sessionCameraConfig]). Depth turned off this way keeps its
+     * compute cost for a while (see [depthMode]). When in doubt, wrap the `ARSceneView` in
      * `key(...) { … }` keyed on the changing value so Compose rebuilds the session cleanly.
      */
     sessionConfiguration: ((session: Session, Config) -> Unit)? = null,

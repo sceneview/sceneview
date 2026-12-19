@@ -813,13 +813,14 @@ and `planeDepthOcclusion` allow marks, and keep it until the session closes: hid
 later only stops drawing them. Depth costs compute and battery. Pass `planeDepthOcclusion = false`
 from the start to keep it off.
 
-**Never switch depth off on a running session.** Going from `AUTOMATIC` back to `DISABLED`, with
-`depthMode` or inside `sessionConfiguration`, can kill the process inside ARCore (a signal in
-`libarcore_c.so`, thread `ms_depth`). To stop occluding models, turn off
-`cameraStream.isDepthOcclusionEnabled` or `SceneUnderstanding.occlusion` instead. To change the
-mode itself, give it a new session: `key(depthMode) { ARSceneView(depthMode = depthMode) { … } }`.
-From 4.81.0 to 4.82.0, hiding the marks made that switch on its own: update, or pass
-`planeDepthOcclusion = false`.
+**Depth does not stop while the camera runs.** Going from `AUTOMATIC` back to `DISABLED`, with
+`depthMode` or inside `sessionConfiguration`, stops SceneView from using depth at once. ARCore
+computes it until the session resumes from a pause of at least a second, or closes, because stopping
+it live can kill the process (a signal in `libarcore_c.so`, thread `ms_depth`). Until then
+`frame.hitTest` can still return a `DepthPoint`: keep the `Plane` hits. To stop the cost at once,
+give the view a new session: `key(depthMode) { ARSceneView(depthMode = depthMode) { … } }`. Older
+versions can crash on that switch, and 4.81.0 and 4.82.0 made it on their own when the marks were
+hidden: update, or pass `planeDepthOcclusion = false`.
 
 A `sessionConfiguration` callback starts with the typed mode or `DISABLED` and has the final
 say. If the callback only configures unrelated features, pass `depthMode = Config.DepthMode.AUTOMATIC`

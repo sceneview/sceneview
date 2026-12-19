@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import android.os.Build
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Display
 import android.view.WindowManager
 import com.google.ar.core.AugmentedImageDatabase
@@ -107,7 +108,22 @@ class ARSession(
 
     // Owned by the session so swapping camera streams cannot promote plane depth to model depth.
     internal var planeOnlyDepth = false
+        get() = field || isDepthKeptRunning
 
+    /** The app took depth off while ARCore could still be using it: see [configure]. */
+    private var isDepthKeptRunning = false
+    private var pausedAtMillis = 0L
+
+    /**
+     * Applies [config] to the session.
+     *
+     * ARCore can kill the process when depth goes off after the camera ran: it frees the depth
+     * state at once, while its `ms_depth` thread may still be working on the last image, even
+     * paused (a signal in `libarcore_c.so`, #5931). So a [config] that takes depth off on a running
+     * session only stops SceneView from using it. [getConfig] returns
+     * [Config.DepthMode.DISABLED], but ARCore computes depth, and [Frame.hitTest] can return a
+     * `DepthPoint`, until the session resumes from a pause of at least a second, or closes.
+     */
     override fun configure(config: Config) {
         // Every fallback below MUST run before `super.configure(config)` hands the config to
         // ARCore. They exist to keep an unsupported combination from reaching `nativeConfigure`,
@@ -141,9 +157,28 @@ class ARSession(
 
         hasAugmentedImageDatabase = (config.augmentedImageDatabase?.numImages ?: 0) > 0
 
+        val runningDepth = super.getConfig().depthMode
+        val cameraOffMillis = if (isResumed) 0 else SystemClock.uptimeMillis() - pausedAtMillis
+        val keepDepth = keepsDepthRunning(runningDepth, config.depthMode, cameraOffMillis)
+        if (keepDepth) config.depthMode = runningDepth
+
         super.configure(config)
 
+        isDepthKeptRunning = keepDepth
+        if (keepDepth) config.depthMode = Config.DepthMode.DISABLED
         onConfigChanged(this, config)
+    }
+
+    override fun getConfig(): Config = super.getConfig().also { hideKeptDepth(it) }
+
+    override fun getConfig(config: Config) {
+        super.getConfig(config)
+        hideKeptDepth(config)
+    }
+
+    // Any later change starts from this config: it must carry what the app asked for.
+    private fun hideKeptDepth(config: Config) {
+        if (isDepthKeptRunning) config.depthMode = Config.DepthMode.DISABLED
     }
 
     override fun resume() {
@@ -153,6 +188,8 @@ class ARSession(
     /** Only native resume failures are returned; geometry and host callbacks may throw. */
     internal fun resumeReportingFailure(): Exception? {
         check(!isClosed) { "Cannot resume a closed ARCore session (#4026)" }
+        // The pause may have been long enough to take depth off for good.
+        if (isDepthKeptRunning) configure(getConfig())
         try {
             super.resume()
         } catch (exception: Exception) {
@@ -179,6 +216,7 @@ class ARSession(
             if (isClosed) return
             super.pause()
             isResumed = false
+            pausedAtMillis = SystemClock.uptimeMillis()
         }
 
         onPaused(this)
@@ -273,6 +311,21 @@ class ARSession(
         }
     }
 }
+
+/**
+ * How long after a pause ARCore's depth thread can still be working on the last image. The longest
+ * measured is 139 ms, on an emulator; a Pixel 4a takes up to 48 ms (#5931).
+ */
+internal const val DEPTH_DRAIN_MILLIS = 1_000L
+
+/** Whether [ARSession.configure] leaves [running] depth on although the app asks for [requested]. */
+internal fun keepsDepthRunning(
+    running: Config.DepthMode,
+    requested: Config.DepthMode,
+    cameraOffMillis: Long,
+): Boolean = running != Config.DepthMode.DISABLED &&
+    requested == Config.DepthMode.DISABLED &&
+    cameraOffMillis < DEPTH_DRAIN_MILLIS
 
 /**
  * Pure-Kotlin support-gate for [Config.SemanticMode] used by [ARSession.configure] (#1730).
