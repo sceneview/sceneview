@@ -182,6 +182,17 @@ class ARSessionDependenciesTest {
     }
 
     @Test
+    fun `a held update returns no frame and keeps the session open`() {
+        arCore.resume(context, null)
+        val session = arCore.session!!
+        nextFrame = frame(session, 1_000_000_000L)
+
+        assertNull(arCore.updateSessionOrNull { false })
+        assertFalse(session.isClosed)
+        assertSame(nextFrame, arCore.updateSessionOrNull { true })
+    }
+
+    @Test
     fun `an injected fatal update takes the real destroy publish and callback path`() {
         arCore.resume(context, null)
         val session = arCore.session!!

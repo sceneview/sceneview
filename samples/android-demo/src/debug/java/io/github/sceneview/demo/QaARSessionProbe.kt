@@ -1,16 +1,18 @@
-// ARSessionUpdateFailureProbe is @RestrictTo(LIBRARY_GROUP): the SceneView QA seam, shared on
+// ARSessionUpdate* are @RestrictTo(LIBRARY_GROUP): the SceneView QA seam, shared on
 // purpose with this debug-only demo code, which lives in the samples group.
 @file:Suppress("RestrictedApi")
 
 package io.github.sceneview.demo
 
 import android.content.Intent
+import android.os.SystemClock
 import com.google.ar.core.Frame
 import com.google.ar.core.PlaybackStatus
 import com.google.ar.core.Session
 import io.github.sceneview.ar.replay.ARReplayProbe
 import io.github.sceneview.ar.replay.ARSessionProbe
 import io.github.sceneview.ar.replay.ARSessionUpdateFailureProbe
+import io.github.sceneview.ar.replay.ARSessionUpdateHold
 import io.github.sceneview.demo.ar.ReplayModelSight
 import io.github.sceneview.node.Node
 
@@ -30,7 +32,7 @@ internal object QaARSessionProbe {
 }
 
 /** Counts new camera frames delivered to the scene. The screenshot confirms presentation. */
-internal class ReplayCameraProbe(val replay: ARReplayProbe) : ARSessionProbe, ARSessionUpdateFailureProbe {
+internal class ReplayCameraProbe(val replay: ARReplayProbe) : ARSessionProbe {
     override val playbackDataset get() = replay.playbackDataset
 
     @Volatile
@@ -40,23 +42,23 @@ internal class ReplayCameraProbe(val replay: ARReplayProbe) : ARSessionProbe, AR
     private var lastSession: Session? = null
 
     /**
-     * Set to freeze the camera image on the first frame whose [ReplayModelSight] this accepts,
-     * so the pictures with and without the model compare. Set back to `null` to go on.
+     * Set to freeze the camera image once this accepted the [ReplayModelSight] of
+     * [HOLD_AFTER_FRAMES] frames in a row, so the pictures with and without the model compare.
+     * Set back to `null` to go on. Main thread only.
      */
-    @Volatile var holdWhen: ((ReplayModelSight) -> Boolean)? = null
+    var holdWhen: ((ReplayModelSight) -> Boolean)? = null
         set(value) {
-            held = false
+            ARSessionUpdateHold.held = false
+            acceptedFrames = 0
             field = value
         }
-    @Volatile var held = false
-        private set
+    private var acceptedFrames = 0
+    private var acceptedSinceMillis = 0L
+    val held: Boolean get() = ARSessionUpdateHold.held
 
     /** The last sight read while [holdWhen] was set: the held one once [held]. */
     @Volatile var modelSight: ReplayModelSight? = null
         private set
-
-    override fun shouldFailSessionUpdate(): Boolean = false
-    override fun shouldHoldSessionUpdate(): Boolean = held && holdWhen != null
 
     // Only the overlay test needs continuity. Inspect the live session on its frame
     // thread, never via JNI from the instrumentation or PixelCopy thread.
@@ -80,15 +82,31 @@ internal class ReplayCameraProbe(val replay: ARReplayProbe) : ARSessionProbe, AR
             lastTimestamp = 0L
             freshFrames = 0
         }
-        if (timestamp != 0L && timestamp != lastTimestamp) {
+        val fresh = timestamp != 0L && timestamp != lastTimestamp
+        if (fresh) {
             lastTimestamp = timestamp
             freshFrames++
         }
         replay.onSessionFrame(session, frame, nodes)
-        holdWhen?.let { accepts ->
-            modelSight = ReplayModelSight.read(frame, nodes)
-            held = modelSight?.let(accepts) == true
+        if (fresh) holdWhen?.let { accepts -> holdOnceSettled(ReplayModelSight.read(frame, nodes), accepts) }
+    }
+
+    private fun holdOnceSettled(sight: ReplayModelSight?, accepts: (ReplayModelSight) -> Boolean) {
+        modelSight = sight
+        if (sight == null || !accepts(sight)) {
+            acceptedFrames = 0
+            return
         }
+        if (acceptedFrames++ == 0) acceptedSinceMillis = SystemClock.uptimeMillis()
+        ARSessionUpdateHold.held = acceptedFrames >= HOLD_AFTER_FRAMES &&
+            SystemClock.uptimeMillis() - acceptedSinceMillis >= HOLD_AFTER_MILLIS
+    }
+
+    private companion object {
+        /** `DepthOcclusionFilter` keeps an old depth for up to four images. */
+        const val HOLD_AFTER_FRAMES = 5
+        /** The entrance animation of a placed model is over. */
+        const val HOLD_AFTER_MILLIS = 500L
     }
 }
 

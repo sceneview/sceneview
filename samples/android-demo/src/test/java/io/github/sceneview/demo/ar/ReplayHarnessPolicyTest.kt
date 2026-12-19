@@ -64,6 +64,8 @@ class ReplayHarnessPolicyTest {
         )
         val left = seen.copy(coverage = ProjectedCoverage.NONE)
         assertTrue(passes(left, seen))
+        val sliver = seen.copy(coverage = ProjectedCoverage(0.001f, ScreenRect(0f, 0.4f, 0.01f, 0.5f)))
+        assertTrue("half out", passes(sliver, seen))
         assertFalse("never on screen", passes(left, left))
         assertFalse("removed", passes(left.copy(visibleModels = 0), seen))
         val giant = seen.copy(coverage = ProjectedCoverage(1f, ScreenRect.FULL, cameraInside = true))

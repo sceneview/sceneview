@@ -57,6 +57,7 @@ class ReplayModelSightTest {
         assertNull("no depth hides nothing", sight(realMeters = 0f).excuse(occludes = true))
         assertNull("no depth image", sight().excuse(occludes = true))
         assertTrue("person" in sight(realMeters = 2.6f, person = 40).excuse(occludes = true)!!)
+        assertTrue("ARCore's depth" in sight(realMeters = 1.1f, person = 1).excuse(occludes = true)!!)
         assertNull("a few labels on a chair", sight(realMeters = 2.6f, person = 4).excuse(occludes = true))
     }
 

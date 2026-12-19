@@ -41,16 +41,17 @@ internal class ReplayModelSight(
      * Share of [rect] where the occlusion shader must let the front half of the model through:
      * nobody there, and no depth or a real surface behind the model's centre.
      */
-    val clearShare: Float
-        get() {
-            val samples = maxOf(realMeters.size, person.size)
-            if (samples == 0) return 1f
-            val centre = (nearMeters + farMeters) / 2
-            return (0 until samples).count { i ->
-                val real = realMeters.getOrElse(i) { 0f }
-                !person.getOrElse(i) { false } && (real <= 0f || occluderMeters(real) >= centre)
-            }.toFloat() / samples
-        }
+    val clearShare: Float get() = clearShare(person)
+
+    private fun clearShare(person: BooleanArray): Float {
+        val samples = maxOf(realMeters.size, person.size)
+        if (samples == 0) return 1f
+        val centre = (nearMeters + farMeters) / 2
+        return (0 until samples).count { i ->
+            val real = realMeters.getOrElse(i) { 0f }
+            !person.getOrElse(i) { false } && (real <= 0f || occluderMeters(real) >= centre)
+        }.toFloat() / samples
+    }
 
     /**
      * Why a missing model would prove nothing on this frame, or `null` when it must be drawn.
@@ -61,7 +62,7 @@ internal class ReplayModelSight(
         rect == null -> "the model is not in the clear part of the screen"
         !occludes -> null
         clearShare >= MIN_CLEAR_SHARE -> null
-        person.any { it } -> "ARCore sees a person in front of the model"
+        clearShare(person = BooleanArray(0)) >= MIN_CLEAR_SHARE -> "ARCore sees a person in front of the model"
         else ->
             "ARCore's depth puts the room at ${medianRealMeters?.let(::decimals)} m, " +
                 "in front of the model at ${decimals(nearMeters)} m"
@@ -203,16 +204,19 @@ internal data class ReplayModelDrawn(
 
         /**
          * Pixels that differ between the two pictures as a share of [rect], and their mean luma in
-         * [with]. Nothing else moves in a held picture, so the search reaches [BOUNDS_MARGIN]
-         * beyond the bounds: they are normalised to the AR view, which stops above the
-         * navigation bar the screenshot includes.
+         * [with]. The search reaches [BOUNDS_MARGIN] beyond the bounds, which are normalised to
+         * the AR view: it stops above the navigation bar the screenshot includes. It never leaves
+         * the part clear of the bars, where a card that fades out would pass for the model.
          */
         private fun changed(
             rect: ScreenRect, with: IntArray, without: IntArray, width: Int, height: Int,
         ): Pair<Float, Float?> {
             var changed = 0
             var luma = 0f
-            for (y in edge(rect.top - BOUNDS_MARGIN, height) until edge(rect.bottom + BOUNDS_MARGIN, height)) {
+            val room = ReplayModelSight.CLEAR_OF_BARS
+            val top = max(rect.top - BOUNDS_MARGIN, room.top)
+            val bottom = min(rect.bottom + BOUNDS_MARGIN, room.bottom)
+            for (y in edge(top, height) until edge(bottom, height)) {
                 for (x in edge(rect.left - BOUNDS_MARGIN, width) until edge(rect.right + BOUNDS_MARGIN, width)) {
                     val a = with[y * width + x]
                     val b = without[y * width + x]

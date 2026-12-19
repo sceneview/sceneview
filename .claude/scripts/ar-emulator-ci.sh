@@ -132,6 +132,9 @@ for e in d.get("demos", []):
     shown = " ".join(("✅" if c.get("passed") else "❌") + str(c.get("check", "")).lower() for c in checks)
     if e.get("verdict") == "failed" and e.get("reason"):
         shown = f"{shown} {e['reason']}"
+    drawn = e.get("modelDrawn") or {}
+    if drawn and not drawn.get("graded"):
+        shown += f" ⚪model_drawn not graded: {drawn.get('measured')}"
     cov = m.get("coverage")
     rows.append(f"| {e.get('key', e.get('id'))} | {e.get('verdict')} | {shown or e.get('reason', '')} | "
                 f"{e.get('replayedFrames')} | {m.get('firstPlaneFrame')} | {m.get('trackedAnchors')} | "

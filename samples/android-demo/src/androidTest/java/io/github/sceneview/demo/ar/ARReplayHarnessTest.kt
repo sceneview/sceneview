@@ -29,6 +29,7 @@ import io.github.sceneview.demo.demos.internal.RerunSessionSource
 import io.github.sceneview.demo.demos.internal.RerunSessionStore
 import io.github.sceneview.demo.isArDemo
 import io.github.sceneview.demo.mainActivityComponent
+import io.github.sceneview.node.ModelNode
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertTrue
@@ -277,13 +278,15 @@ class ARReplayHarnessTest {
         }
         val checks = checksFor(item.demoId)
         val requiresCamera = item.demoId !in NO_SESSION_ON_ENTRY
-        // The recording moves on: freeze it on the first frame that must show the placed model,
-        // and grade that one. Without such a frame the observation goes on as for other demos.
+        // The recording moves on: freeze it as soon as it must show the placed model, take the
+        // two pictures, and let it go on.
         val provesModel = ARReplayCheck.MODEL_COVERAGE in checks && !hideModels && entryFailure == null
-        if (provesModel) cameraProbe?.holdWhen = { sight ->
-            val placed = cameraProbe.replay.observe()
-            placed.firstPlaneFrame != null && placed.trackedAnchors > 0 &&
-                sight.excuse(item.demoId in OCCLUSION_DEMOS) == null
+        var drawn: ReplayModelDrawn? = null
+        if (provesModel && cameraProbe != null) onMain {
+            cameraProbe.holdWhen = { sight ->
+                cameraProbe.replay.observe().trackedAnchors > 0 &&
+                    sight.excuse(item.demoId in OCCLUSION_DEMOS) == null
+            }
         }
 
         // Poll until the demo shows what it is graded on, or the window closes.
@@ -294,6 +297,7 @@ class ARReplayHarnessTest {
         var nextScreenshotMillis = 0L
         var observationEnd: String
         while (true) {
+            if (drawn == null && cameraProbe?.held == true) drawn = proveModelDrawn(item, cameraProbe)
             val elapsed = SystemClock.uptimeMillis() - start
             val end = if (!requiresCamera && elapsed >= NO_SESSION_WINDOW_MILLIS) {
                 "no-session"
@@ -375,12 +379,10 @@ class ARReplayHarnessTest {
         val overlay = if (item.overlay && verdict == VERDICT_REPLAYED && cameraProbe != null) {
             ReplayOverlayCheck(cameraProbe).run()
         } else null
-        val drawn = if (verdict == VERDICT_REPLAYED && provesModel && cameraProbe != null) {
-            proveModelDrawn(item, cameraProbe)
-        } else {
-            null
+        if (drawn == null && verdict == VERDICT_REPLAYED && provesModel && cameraProbe != null) {
+            drawn = proveModelDrawn(item, cameraProbe)
         }
-        cameraProbe?.holdWhen = null
+        onMain { cameraProbe?.holdWhen = null }
         val final = if (!item.overlay && finalHoldMillis > 0 && shot != null && verdict != VERDICT_SKIPPED) {
             captureFinalImage(item.key, item.captureKey, probe)
         } else {
@@ -456,42 +458,62 @@ class ARReplayHarnessTest {
     }
 
     /**
-     * On the held camera image, compares the screen with the model and without it. Waits for the
-     * image when no frame had to show the model so far. Leaves the demo as it was.
+     * On the held camera image, compares the screen with the model and without it, then lets the
+     * recording go on. Waits for the image when no frame had to show the model so far.
      */
     private fun proveModelDrawn(item: ReplayItem, probe: ReplayCameraProbe): ReplayModelDrawn {
-        val deadline = SystemClock.uptimeMillis() + MODEL_IN_SIGHT_WAIT_MILLIS
-        while (!probe.held) {
-            if (SystemClock.uptimeMillis() >= deadline || !isDemoProcessAlive()) {
-                val sight = probe.modelSight
-                val excuse = sight?.excuse(item.demoId in OCCLUSION_DEMOS) ?: "no tracked model"
-                return ReplayModelDrawn.ungraded(excuse, sight)
+        try {
+            val deadline = SystemClock.uptimeMillis() + MODEL_IN_SIGHT_WAIT_MILLIS
+            while (!probe.held) {
+                if (SystemClock.uptimeMillis() >= deadline || !isDemoProcessAlive()) {
+                    val sight = probe.modelSight ?: return ReplayModelDrawn.ungraded("no tracked model")
+                    val excuse = sight.excuse(item.demoId in OCCLUSION_DEMOS)
+                    return ReplayModelDrawn.ungraded(excuse ?: "the model was in sight too briefly", sight)
+                }
+                SystemClock.sleep(POLL_MILLIS)
             }
-            SystemClock.sleep(POLL_MILLIS)
-        }
-        val sight = probe.modelSight
-        val model = sight?.model ?: return ReplayModelDrawn.ungraded("no tracked model")
-        // The screen of the CI emulator runs up to 12 s behind the AR loop: compiling the model's
-        // shaders stalls Filament's render thread while the loop keeps queueing frames. Draw the
-        // queue dry, let the loop submit the changed scene, then wait for that frame too.
-        fun picture(visible: Boolean): ReplayScreenshot? {
-            onMain { if (!model.isModelDestroyed) model.isVisible = visible }
-            repeat(2) {
-                onMain { if (!model.isModelDestroyed) model.engine.flushAndWait() }
-                SystemClock.sleep(HELD_SETTLE_MILLIS)
-            }
-            return takeScreenshot()
-        }
-        repeat(HELD_PICTURE_ATTEMPTS) {
-            val without = picture(visible = false)
-            val with = picture(visible = true)
+            val sight = probe.modelSight
+            val model = sight?.model ?: return ReplayModelDrawn.ungraded("no tracked model")
+            val heldFrames = probe.freshFrames
+            val without = pictureOnceDrawn(model, visible = false)
+            val with = pictureOnceDrawn(model, visible = true)
             if (with == null || without == null) return ReplayModelDrawn.ungraded("no screenshot", sight)
-            val drawn = ReplayModelDrawn.grade(sight, with.pixels, without.pixels, with.width, with.height)
+            val drawn = if (probe.freshFrames != heldFrames) null else {
+                ReplayModelDrawn.grade(sight, with.pixels, without.pixels, with.width, with.height)
+            }
             saveScreenshot("${item.captureKey}-with-model", with.bitmap)
             saveScreenshot("${item.captureKey}-without-model", without.bitmap)
-            if (drawn != null) return drawn
+            return drawn ?: ReplayModelDrawn.ungraded("the camera image moved between the pictures", sight)
+        } finally {
+            // At once: ARCore loses the placement of a session left without updates for long.
+            onMain { probe.holdWhen = null }
         }
-        return ReplayModelDrawn.ungraded("the camera image moved between the pictures", sight)
+    }
+
+    /**
+     * The screen once [model] is [visible]. Compiling the model's shaders stalls Filament's
+     * render thread for seconds on the CI emulator, and the screen then shows older frames: wait
+     * for the queue, let the AR loop submit the changed scene, and wait for that frame too.
+     */
+    private fun pictureOnceDrawn(model: ModelNode, visible: Boolean): ReplayScreenshot? {
+        onMain { if (!model.isDestroyed && !model.isModelDestroyed) model.isVisible = visible }
+        repeat(2) {
+            if (!awaitRenderer(model)) return null
+            SystemClock.sleep(HELD_SETTLE_MILLIS)
+        }
+        return takeScreenshot()
+    }
+
+    /** In short waits: one long one on the main thread is an ANR (#3799). */
+    private fun awaitRenderer(model: ModelNode): Boolean {
+        val deadline = SystemClock.uptimeMillis() + RENDERER_WAIT_MILLIS
+        while (SystemClock.uptimeMillis() < deadline) {
+            var idle = false
+            onMain { idle = !model.isDestroyed && model.engine.flushAndWait(RENDERER_POLL_NANOS) }
+            if (idle) return true
+            SystemClock.sleep(POLL_MILLIS)
+        }
+        return false
     }
 
     private fun onMain(action: () -> Unit) =
@@ -857,11 +879,12 @@ class ARReplayHarnessTest {
 
         /** The demos that hide their model behind real surfaces (and people). */
         private val OCCLUSION_DEMOS = setOf("ar-depth-occlusion", "ar-people-occlusion")
-        /** Long enough for the rest of the 18 s recording, which ends on its last image. */
-        private const val MODEL_IN_SIGHT_WAIT_MILLIS = 40_000L
-        /** Two ticks of the AR loop at the 1 fps a loaded CI emulator can drop to. */
-        private const val HELD_SETTLE_MILLIS = 2_000L
-        private const val HELD_PICTURE_ATTEMPTS = 3
+        /** With the 7 s of observation, longer than the 18 s recording. */
+        private const val MODEL_IN_SIGHT_WAIT_MILLIS = 20_000L
+        /** A tick of the AR loop on a loaded CI emulator. */
+        private const val HELD_SETTLE_MILLIS = 1_000L
+        private const val RENDERER_WAIT_MILLIS = 20_000L
+        private const val RENDERER_POLL_NANOS = 250_000_000L
 
         /**
          * Grade plane detection independently of automatic placement. AutoPlacementScene

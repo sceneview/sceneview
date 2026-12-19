@@ -93,11 +93,12 @@ reusable by any app that provides its own probe.
 Coverage is the projected **bounding box**, an upper bound and not a pixel mask. A model
 inside its box but transparent still counts as covering. `MODEL_DRAWN` is the pixel proof.
 
-The harness freezes the camera image on the first frame that must show the model, takes one
-picture, hides the model and takes another (`<demo>-attempt1-with-model.png` and
-`-without-model.png`). If no such frame comes, `modelDrawn` says why and is not graded: the
-model stayed off screen or under a card, or, in the two occlusion demos, ARCore's own depth
-put the room in front of the model. ARCore estimates depth from motion, so the CI emulator,
+The harness freezes the camera image once five frames in a row must show the model. It hides
+the model and takes a picture, shows it again and takes another
+(`<demo>-attempt1-without-model.png` and `-with-model.png`), then lets the recording go on. When
+it cannot compare, the summary says `not graded` and why: the model stayed off screen, under a
+card or in sight too briefly; or, in the two occlusion demos, ARCore's own depth or a person is
+in front of it; or the camera image moved. ARCore estimates depth from motion, so the CI emulator,
 which replays a few frames a second, can measure a whole room at about 1 m and hide a model
 placed at 2 m. A phone replaying the same clip shows it.
 
