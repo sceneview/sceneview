@@ -26,9 +26,7 @@ export interface ChartDataPoint {
 
 export interface ArtifactOptions {
   autoRotate?: boolean;
-  ar?: boolean;
   backgroundColor?: string;
-  cameraOrbit?: string;
 }
 
 export interface Hotspot {

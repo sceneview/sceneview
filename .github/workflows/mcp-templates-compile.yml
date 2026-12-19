@@ -6,21 +6,35 @@ on:
     branches: [main]
     paths:
       - 'mcp/packages/**'
-      - 'mcp/scripts/generate-recipes.js'
+      - 'mcp/src/**'
+      - 'mcp/scripts/**'
+      - 'tools/extract-doc-snippets.js'
+      - 'tools/check-doc-signatures.mjs'
+      - 'tools/api-surface/kotlin.mjs'
       - 'tools/snippets-check/**'
       - 'samples/recipes/**'
       - 'sceneview/**'
       - 'arsceneview/**'
+      - 'arsceneview-depth-ml/src/**'
+      - 'sceneview-compose/src/**'
+      - 'sceneview-core/src/**'
       - '.github/workflows/mcp-templates-compile.yml'
   push:
     branches: [main]
     paths:
       - 'mcp/packages/**'
-      - 'mcp/scripts/generate-recipes.js'
+      - 'mcp/src/**'
+      - 'mcp/scripts/**'
+      - 'tools/extract-doc-snippets.js'
+      - 'tools/check-doc-signatures.mjs'
+      - 'tools/api-surface/kotlin.mjs'
       - 'tools/snippets-check/**'
       - 'samples/recipes/**'
       - 'sceneview/**'
       - 'arsceneview/**'
+      - 'arsceneview-depth-ml/src/**'
+      - 'sceneview-compose/src/**'
+      - 'sceneview-core/src/**'
       - '.github/workflows/mcp-templates-compile.yml'
   workflow_dispatch:
 
@@ -44,6 +58,10 @@ jobs:
         with:
           node-version: '22'
 
+      # A library change can make a listing of llms.txt false: renamed parameter, new default.
+      - name: Compare the API listings of llms.txt with the source
+        run: node tools/check-doc-signatures.mjs
+
       - name: Verify MCP generated recipes match samples/recipes
         working-directory: mcp
         run: node scripts/generate-recipes.js --check
@@ -52,12 +70,18 @@ jobs:
         working-directory: mcp
         run: npx tsx packages/shared/emit-kotlin-templates.ts --out "$RUNNER_TEMP/mcp-templates"
 
+      # What the main server answers: samples, guides, troubleshooting, generated scenes.
+      - name: Emit the sceneview-mcp answers
+        working-directory: mcp
+        run: npx tsx packages/shared/emit-tool-answers.ts --out "$RUNNER_TEMP/mcp-answers"
+
       - uses: ./.github/actions/setup-gradle
 
-      - name: Compile templates and Android recipes against the library API
+      - name: Compile templates, server answers and Android recipes against the library API
         run: |
           bash .github/scripts/retry-on-429.sh ./gradlew :snippets-check:compileDebugKotlin \
-            -PmcpTemplatesDir="$RUNNER_TEMP/mcp-templates" --stacktrace
+            -PmcpTemplatesDir="$RUNNER_TEMP/mcp-templates" \
+            -PmcpAnswersDir="$RUNNER_TEMP/mcp-answers" --stacktrace
 
       - name: Upload Kotlin sources and manifest.json
         if: failure()

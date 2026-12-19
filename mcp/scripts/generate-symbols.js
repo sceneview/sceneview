@@ -132,7 +132,7 @@ function propertyNameOf(funName) {
  */
 function parseDump(text, module) {
   const classes = new Map(); // dotted FQCN -> { module, members: Set }
-  const topLevel = new Map(); // function name -> Set(module)
+  const topLevel = new Map(); // function name -> Set(package)
   const facadePackages = new Set(); // packages that declare top-level functions
 
   let current = null; // { fqcn, isKtFacade, members }
@@ -164,10 +164,11 @@ function parseDump(text, module) {
           // a Kotlin user ever names. Its package IS importable, though —
           // record it so wildcard/package imports resolve even when the
           // package holds no plain class.
-          facadePackages.add(current.fqcn.slice(0, current.fqcn.lastIndexOf(".")));
+          const pkg = current.fqcn.slice(0, current.fqcn.lastIndexOf("."));
+          facadePackages.add(pkg);
           for (const member of current.members) {
             if (!topLevel.has(member)) topLevel.set(member, new Set());
-            topLevel.get(member).add(module);
+            topLevel.get(member).add(pkg);
           }
         } else {
           const prev = classes.get(current.fqcn);
@@ -242,9 +243,9 @@ for (const module of MODULES) {
       allClasses.set(fqcn, entry);
     }
   }
-  for (const [name, modules] of topLevel) {
+  for (const [name, packages] of topLevel) {
     if (!allTopLevel.has(name)) allTopLevel.set(name, new Set());
-    for (const m of modules) allTopLevel.get(name).add(m);
+    for (const pkg of packages) allTopLevel.get(name).add(pkg);
   }
 }
 
@@ -344,7 +345,7 @@ const header = [
   "  packages: string[];",
   "  /** Dotted FQCN → owning module + callable member/property names. */",
   "  classes: Record<string, { module: string; members: string[] }>;",
-  "  /** Top-level function name → modules that declare it. */",
+  "  /** Top-level function name → packages that declare it. */",
   "  topLevel: Record<string, string[]>;",
   "}",
   "",

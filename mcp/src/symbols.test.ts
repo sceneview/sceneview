@@ -111,6 +111,9 @@ describe("symbol lookups", () => {
     expect(resolveImport("io.github.sceneview.node")).toBe("package");
     expect(resolveImport("io.github.sceneview.SceneView")).toBe("member");
     expect(resolveImport("io.github.sceneview.node.ShadowNode")).toBeNull();
+    // Right function, wrong package.
+    expect(resolveImport("io.github.sceneview.node.FogNode")).toBe("member");
+    expect(resolveImport("io.github.sceneview.FogNode")).toBeNull();
   });
 
   it("resolves typealias and Companion imports", () => {

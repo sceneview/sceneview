@@ -394,7 +394,7 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
      * ```
      *
      * @param type       The [LightManager.Type] of light (DIRECTIONAL, POINT, SPOT, SUN, etc.).
-     * @param intensity  Luminous intensity in candela (point/spot) or lux (directional/sun).
+     * @param intensity  Lumens (point/spot) or lux (directional/sun).
      * @param direction  Direction vector for directional/spot/sun lights.
      * @param position   World-space position of the light node.
      * @param color      Linear RGB light colour (defaults to white when null).
@@ -909,9 +909,10 @@ open class SceneScope @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP_PREFIX) constru
     /**
      * A flat quad/plane geometry node.
      *
-     * @param size             Width × height of the plane in meters.
+     * @param size             Extent in meters. It orients the quad: `Size(x, z = …)` lies flat,
+     *                         `Size(x, y)` stands upright.
      * @param center           Center of the plane in local space.
-     * @param normal           Facing direction of the plane.
+     * @param normal           Normal used for lighting. It does not turn the quad.
      * @param uvScale          UV texture coordinate scale.
      * @param materialInstance The material instance to apply.
      * @param position         World-space position.

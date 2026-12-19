@@ -146,7 +146,7 @@ Android (Jetpack Compose), web, and Compose Multiplatform desktop are maintained
 | Android Views / XML / Fragments | the same artifacts | a `ComposeView` whose `setContent { }` holds `SceneView { }` — no Compose rewrite |
 | Kotlin / Compose Multiplatform (Android, desktop) | `io.github.sceneview:sceneview-compose:4.82.0` | `SceneViewer(model = ModelSource.Asset(…))` in `commonMain` — viewer, no AR; the retained iOS host requires end-of-life SceneViewSwift 4.68.0 |
 | SwiftUI — iOS, macOS, visionOS (end of life at 4.68.0) | Swift Package `https://github.com/sceneview/sceneview.git`, product `SceneViewSwift` | `SceneView { root in … }`, `ARSceneView(planeDetection:onTapOnPlane:)` |
-| Web | `npm install sceneview-web`, or its jsDelivr `sceneview-web.js` script tag | `sceneview.modelViewer("canvas-id", "model.glb")` |
+| Web | `npm install sceneview-web`, or two script tags, Filament first (section "SceneView Web") | `sceneview.modelViewer("canvas-id", "model.glb")` |
 | Flutter / React Native (end of life at 4.68.0) | `flutter_sceneview` / `@sceneview-sdk/react-native` | see their sections below |
 
 `sceneview-compose` is the Compose Multiplatform viewer façade with its own API; Android `io.github.sceneview.*` code needs `io.github.sceneview:sceneview` for 3D or `io.github.sceneview:arsceneview` for AR.
@@ -223,12 +223,14 @@ kotlin {
 Do not fall back to 2.x. Its API (`Scene`, `ARScene`, class-based nodes) is a different generation, and 2.2.1 and older are not 16 KB aligned.
 
 ### Imports — copy these, do not guess packages
-Every top-level SceneView function lives in `io.github.sceneview` (3D) or `io.github.sceneview.ar` (AR). Node
-composables (`ModelNode`, `AnchorNode`, `CubeNode`, `LightNode`…) are members of the `SceneView { }` /
+Most nodes (`ModelNode`, `AnchorNode`, `CubeNode`, `LightNode`…) are members of the `SceneView { }` /
 `ARSceneView { }` content scope. They need **no import**.
 `io.github.sceneview.node.ModelNode` and `io.github.sceneview.ar.node.AnchorNode` are the
 underlying classes. Do not import them for these composables. There are no top-level
 `io.github.sceneview.ModelNode` or `io.github.sceneview.ar.AnchorNode` functions.
+
+The entry points and the `remember…` helpers of their parameters are in `io.github.sceneview` (3D)
+or `io.github.sceneview.ar` (AR):
 ```kotlin
 import io.github.sceneview.ModelLoadState
 import io.github.sceneview.SceneView
@@ -242,6 +244,52 @@ import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.rememberARCameraNode
 import io.github.sceneview.ar.arcore.createAnchorOrNull   // Trackable / HitResult extensions
 import io.github.sceneview.ar.arcore.getUpdatedPlanes
+import io.github.sceneview.math.Direction
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Rotation
+import io.github.sceneview.math.Scale
+import io.github.sceneview.math.Size
+```
+
+**Every other composable is in its own package, some nodes included.** Each of these needs its import:
+```kotlin
+import io.github.sceneview.animation.Transition.animateFloat3
+import io.github.sceneview.animation.Transition.animatePosition
+import io.github.sceneview.animation.Transition.animateQuaternion
+import io.github.sceneview.animation.Transition.animateRotation
+import io.github.sceneview.animation.Transition.animateScale
+import io.github.sceneview.animation.rememberModelAnimationState
+import io.github.sceneview.audio.AudioListener
+import io.github.sceneview.audio.SpatialAudioNode
+import io.github.sceneview.audio.rememberAudioSource
+import io.github.sceneview.camera.rememberCameraPathPlayer
+import io.github.sceneview.camera.rememberCinematicCameraManipulator
+import io.github.sceneview.capture.rememberSceneRecorder
+import io.github.sceneview.environment.rememberHDREnvironment
+import io.github.sceneview.environment.rememberKTXEnvironment
+import io.github.sceneview.gesture.NodeEditingOverlay
+import io.github.sceneview.gesture.rememberNodeEditingFeedback
+import io.github.sceneview.haptic.rememberHapticFeedback
+import io.github.sceneview.node.DynamicSkyNode
+import io.github.sceneview.node.FogNode
+import io.github.sceneview.node.PhysicsNode   // only to pass `gravity` or `floorProvider`
+import io.github.sceneview.snapshot.rememberModelSnapshot
+import io.github.sceneview.snapshot.rememberModelThumbnail
+import io.github.sceneview.utils.DebugOverlay
+import io.github.sceneview.utils.rememberDebugStats
+import io.github.sceneview.ar.arcore.rememberCameraGeospatialPose
+import io.github.sceneview.ar.arcore.rememberDetectedPlanes
+import io.github.sceneview.ar.arcore.rememberEarthState
+import io.github.sceneview.ar.arcore.rememberRuntimeAugmentedImageDatabase
+import io.github.sceneview.ar.collaborative.rememberCollaborativeSession
+import io.github.sceneview.ar.node.ARFogNode
+import io.github.sceneview.ar.postprocessing.arDepthOfField
+import io.github.sceneview.ar.recording.rememberARPlaybackStatus
+import io.github.sceneview.ar.recording.rememberARRecordInterpreter
+import io.github.sceneview.ar.recording.rememberARRecorder
+import io.github.sceneview.ar.rerun.rememberRerunBridge
+import io.github.sceneview.ar.xr.XrFaceNode
+import io.github.sceneview.ar.xr.XrHandNode
 ```
 
 ### AndroidManifest.xml (AR apps)
@@ -508,11 +556,11 @@ ARSceneView(
     planeDetection: .horizontal,
     showPlaneOverlay: true,
     showCoachingOverlay: true,
-    showPlacementReticle: Bool = false,      // continuous smoothed placement cursor (#894)
-    groundingShadows: Bool = true,           // contact shadows on tap-placed models (#894)
+    showPlacementReticle: true,              // continuous smoothed placement cursor (#894), off by default
+    groundingShadows: true,                  // contact shadows on tap-placed models (#894)
     onTapOnPlane: { position, arView in /* manual tap; SIMD3<Float> world-space */ }
 )
-.content { arView in /* add content */ }
+.onSessionStarted { arView in /* add content */ }
 ```
 
 Signature:
@@ -795,7 +843,7 @@ public enum GeometryMaterial: Sendable {
 ### iOS: LightNode
 
 ```swift
-public struct LightNode: Sendable {
+@MainActor public struct LightNode {
     public static func directional(color: LightNode.Color = .white, intensity: Float = 1000, castsShadow: Bool = true) -> LightNode
     public static func point(color: LightNode.Color = .white, intensity: Float = 1000, attenuationRadius: Float = 10.0) -> LightNode
     public static func spot(color: LightNode.Color = .white, intensity: Float = 1000, innerAngle: Float = .pi/6, outerAngle: Float = .pi/4, attenuationRadius: Float = 10.0) -> LightNode
@@ -853,13 +901,19 @@ let poster = try await ImageNode.load("poster.png").size(width: 1.0, height: 0.7
 
 **VideoNode** — video playback:
 ```swift
-let video = VideoNode.load("intro.mp4").size(width: 1.6, height: 0.9)
-video.play() / .pause() / .stop() / .seek(to: 30.0) / .volume(0.5)
+let video = VideoNode.load("intro.mp4", width: 1.6, height: 0.9)
+video.play()
+video.seek(to: 30.0)
+video.volume(0.5)
+video.pause()
+video.stop()
 ```
 
-**CameraNode** — programmatic camera:
+**Camera** — drive `SceneView`'s own camera with `.cameraPose(_:)`. A `CameraNode` in the scene does not
+replace it:
 ```swift
-CameraNode().position(.init(x: 0, y: 1.5, z: 3)).lookAt(.zero).fieldOfView(60)
+SceneView { GeometryNode.cube(size: 0.3) }
+    .cameraPose(SceneCameraPose(azimuth: 0.5, elevation: 0.3, distance: 3))  // radians, radians, meters
 ```
 
 **ContactShadowNode** — procedural grounding pool (floor, table or wall), tunable intensity:
@@ -872,7 +926,7 @@ ARSceneView(onTapOnPlane: place).placementShadow(.contact(intensity: 0.5))
 
 **iOS parity status (#1036):**
 
-Full canonical reference in `docs/docs/cheatsheet-ios.md`. Three buckets:
+Full reference, frozen at the last release: [cheatsheet-ios.md](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md). Three buckets:
 
 ### Deprecated on iOS (v4.0.10+ — compile-warning, no-op runtime)
 
@@ -883,11 +937,11 @@ These APIs ship as `@available(*, deprecated, message: …)` factories and silen
 | `CameraNode.depthOfField(...)` | `PerspectiveCameraComponent` has no DOF | Custom Metal post-process (out of scope) |
 | `CameraNode.exposure(_:)` | `PerspectiveCameraComponent` has no `exposureCompensation` (verified Xcode 26.x build, #1019) | `ARSceneView(cameraExposure:)` (AR) or `.renderQuality(_:)` IBL tune (3D) |
 | `LightNode.shadowColor(_:)` | `DirectionalLightComponent.Shadow` has no `color` property | `.castsShadow(_:)` + `.shadowMaximumDistance(_:)` |
-| `FogNode.heightBased(...)` / `FogNode.heightFalloff` | `UnlitMaterial` cannot vary opacity by world height; no per-view fog API in RealityKit (#1380) | `FogNode.exponential(density:color:)` |
+| `FogNode.heightBased(...)` / `FogNode.heightFalloff` | `UnlitMaterial` cannot vary opacity by world height; no per-view fog API in RealityKit (#1380) | Nothing: the whole `FogNode` is deprecated on iOS |
 
 ### Android-only — no port planned or pending
 
-These symbols do not exist on iOS (no `@available(*, deprecated)` factory — they have no Swift declaration at all). Code targeting cross-platform must guard with `#if !os(iOS) && !os(macOS) && !os(visionOS)`.
+These symbols do not exist on iOS: they have no Swift declaration at all.
 
 | Symbol | Why iOS can't | iOS path |
 |---|---|---|
@@ -922,15 +976,8 @@ PhysicsNode.applyImpulse(to: cube.entity, impulse: .init(x: 0, y: 10, z: 0))
 
 **DynamicSkyNode** — time-of-day lighting:
 ```swift
-DynamicSkyNode.noon() / .sunrise() / .sunset() / .night()
-DynamicSkyNode(timeOfDay: 14, turbidity: 3, sunIntensity: 1200)
-```
-
-**FogNode** — atmospheric fog:
-```swift
-FogNode.linear(start: 1.0, end: 20.0).color(.cool)
-FogNode.exponential(density: 0.15)
-// FogNode.heightBased(...) is deprecated on iOS (RealityKit parity gap, #1380) — use .exponential instead
+let noon = DynamicSkyNode.noon()   // also .sunrise(), .sunset(), .night()
+let afternoon = DynamicSkyNode(timeOfDay: 14, turbidity: 3, sunIntensity: 1200)
 ```
 
 **ReflectionProbeNode** — local environment reflections:
@@ -1005,16 +1052,17 @@ root.addChild(view.entity)
 
 **SceneSnapshot** — capture scene as image (iOS):
 ```swift
-let image = await SceneSnapshot.capture(from: arView)
-SceneSnapshot.saveToPhotoLibrary(image)
-let data = SceneSnapshot.pngData(image) // or jpegData(image, quality: 0.9)
+if let image = await SceneSnapshot.capture(from: arView) {
+    SceneSnapshot.saveToPhotoLibrary(image)
+    let data = SceneSnapshot.pngData(image) // or jpegData(image, quality: 0.9)
+}
 ```
 
 ### Platform Mapping
 
 | Concept | Android (Compose) | Apple (SwiftUI) |
 |---|---|---|
-| 3D scene | `SceneView { }` | `SceneView { root in }` or `SceneView(@NodeBuilder) { ... }` |
+| 3D scene | `SceneView { }` | `SceneView { root in … }`, or `SceneView { GeometryNode.cube() }` for a fixed list of nodes |
 | AR scene | `ARSceneView { }` | `ARSceneView(planeDetection:onTapOnPlane:)` |
 | Load model | `rememberModelInstance(loader, "m.glb")` | `ModelNode.load("m.usdz")` |
 | Load remote model | `rememberModelInstance(loader, "https://…/m.glb")` | `ModelNode.load(from: URL(string: "https://…/m.usdz")!)` |
@@ -1026,7 +1074,7 @@ let data = SceneSnapshot.pngData(image) // or jpegData(image, quality: 0.9)
 | Sphere | `SphereNode(radius)` | `GeometryNode.sphere(radius:)` |
 | Cylinder | `CylinderNode(radius, height)` | `GeometryNode.cylinder(radius:height:)` |
 | Plane | `PlaneNode(size)` | `GeometryNode.plane(width:depth:)` |
-| Cone | `ConeNode(radius, height)` | `GeometryNode.cone(radius:height:)` |
+| Cone | `ConeNode(radius, height)` | `GeometryNode.cone(height:radius:)` |
 | Torus | `TorusNode(majorRadius, minorRadius)` | `GeometryNode.torus(majorRadius:minorRadius:)` |
 | Capsule | `CapsuleNode(radius, height)` | `GeometryNode.capsule(radius:height:)` |
 | Light | `LightNode(type, apply = { })` | `LightNode.directional(color:intensity:)` |
@@ -1039,7 +1087,7 @@ let data = SceneSnapshot.pngData(image) // or jpegData(image, quality: 0.9)
 | Material (unlit) | `materialLoader.createUnlitColorInstance(Color.Red)` | `CustomMaterial.unlit(color: .red)` |
 | Tap | `onGestureListener(onSingleTapConfirmed = ...)` | `.onEntityTapped { }` / `NodeGesture.onTap(entity)` |
 | Drag | `onGestureListener(onMoveBegin = ...)` | `NodeGesture.onDrag(entity) { translation in }` |
-| Secondary camera | `SecondaryCamera(apply = { })` | `CameraNode()` |
+| Second view | a second `SceneView` | a second `SceneView` |
 | Billboard | `BillboardNode(text)` | `BillboardNode.text(_:fontSize:color:)` |
 | Reflection probe | `ReflectionProbeNode(scene, env)` | `ReflectionProbeNode.box(size:)` |
 | Renderer | Filament | RealityKit |
@@ -1151,9 +1199,9 @@ For an exhaustive, AI-first reference covering every node composable — signatu
 
 This reference is consumed by `sceneview-mcp` so AI assistants can answer deep questions about any node without hallucinating parameter names.
 
-### Claude Artifacts — 3D in claude.ai
+### One HTML page with `sceneview.js`
 
-SceneView works inside Claude Artifacts (HTML type). Use this template:
+For any HTML page you host. A claude.ai artifact cannot run it: its sandbox blocks sceneview.dev.
 
 ```html
 <!DOCTYPE html>
@@ -1171,11 +1219,8 @@ SceneView works inside Claude Artifacts (HTML type). Use this template:
   <script src="https://sceneview.dev/js/filament/filament.js"></script>
   <script src="https://sceneview.dev/js/sceneview.js"></script>
   <script>
-    SceneView.modelViewer('viewer', 'https://sceneview.dev/models/platforms/ToyCar.glb', {
-      autoRotate: true,
-      bloom: true,
-      quality: 'high'
-    });
+    SceneView.modelViewer('viewer', 'https://sceneview.dev/models/platforms/ToyCar.glb', { autoRotate: true })
+      .then((sv) => { sv.setBloom(true); sv.setQuality('high'); });
   </script>
 </body>
 </html>
@@ -1189,29 +1234,29 @@ MosquitoInAmber.glb, SheenChair.glb, Sneaker.glb,
 SunglassesKhronos.glb, ToyCar.glb, VelvetSofa.glb, WaterBottle.glb,
 ferrari_f40.glb
 
-**Rules for artifacts:**
+**Rules for this page:**
 - Always load filament.js BEFORE sceneview.js (via script tags, not import)
 - Use absolute URLs for models (`https://sceneview.dev/models/...`)
 - Canvas must have explicit dimensions (100vw/100vh or fixed px)
 - Works in Chrome, Edge, Firefox (WebGL2 required)
 
-**Advanced artifact example** (custom scene):
+**A custom scene:**
 ```html
 <script>
-  SceneView.create('viewer', { quality: 'high' }).then(function(sv) {
-    sv.loadModel('https://sceneview.dev/models/platforms/Fox.glb');
-    sv.setAutoRotate(true);
-    sv.setBloom({ strength: 0.3, threshold: 0.8 });
+  SceneView.create('viewer', { autoRotate: true }).then(async function(sv) {
+    await sv.loadModel('https://sceneview.dev/models/platforms/Duck.glb');
+    sv.setBloom({ strength: 0.3, threshold: true });
     sv.setBackgroundColor(0.2, 0.2, 0.38);  // the colour as displayed: sRGB 0-1, here #333361
     sv.addLight({ type: 'point', position: [3, 5, 3], intensity: 50000, color: [1, 0.9, 0.8] });
-    sv.createText({ text: '3D Fox', fontSize: 48, color: '#ffffff', position: [0, 2.5, 0], billboard: true });
+    sv.createText({ text: 'Duck', fontSize: 48, color: '#ffffff', position: [0, 1.9, 0], billboard: true });
+    sv.frameModel({ fill: 0.6 });
   });
 </script>
 ```
 
 ### Hand-written `sceneview.js` — transparent canvas, orbit camera, render on demand
 
-`https://sceneview.dev/js/sceneview.js` (the script-tag viewer used above, global `SceneView`) is **not** the `sceneview-web` npm package described in the next section (Kotlin/JS, global `sceneview`). The two expose different method signatures. The one most often mixed up:
+`https://sceneview.dev/js/sceneview.js` (the script-tag viewer used above, global `SceneView`) is **not** the `sceneview-web` npm package described in the next section (global `sceneview`). The two expose different method signatures. The one most often mixed up:
 
 | | Hand-written `sceneview.js` | `sceneview-web` (npm) |
 |---|---|---|
@@ -1271,7 +1316,7 @@ sv.setFog({ color: [0.05, 0.075, 0.13], density: 0.016, distance: 14, heightFall
             maximumOpacity: 0.82, cutOffDistance: 620 });                              // or true / false
 sv.setVignette({ midPoint: 0.62, roundness: 0.5, feather: 0.8 });                      // or true / false
 
-sv.setPixelRatio(1.25);              // cap on devicePixelRatio (0.5-3, default 2): softer picture, faster frame
+sv.setPixelRatio(1.25);              // cap on devicePixelRatio (0.5-3, default 1.5): softer picture, faster frame
 sv.setOrbitLimits({ minHeight: 0.22, maxHeight: 4.5, minRadius: 3.6, maxRadius: 16 }); // the drag stays above the floor
 await sv.whenReady();                // every texture decoded and the creation-time environment applied
 ```
@@ -1279,7 +1324,7 @@ await sv.whenReady();                // every texture decoded and the creation-t
 - `loadModel()` resolves when the geometry is in; textures decode after it. Await `sv.whenReady()` before revealing the canvas or capturing a still. It never rejects.
 - `loadModel()` covers what Filament.js does not: embedded `EXT_texture_webp` images are re-encoded to PNG in the browser, a skin over 256 joints is split per mesh, quantized positions (`KHR_mesh_quantization`, usually with meshopt) are framed on their real size, and a skinned model at rest shows its bind pose, not its raw mesh. Draco and meshopt decode natively, except Draco files from the Smithsonian "MeshSmith" encoder, whose index and vertex counts Filament.js 1.72.1 decodes wrong: decode those offline (glTF-Transform) before shipping (#4566).
 - One viewer shows one model, and the newest `loadModel()` call wins: a call made before the previous one is shown replaces it, and the older promise rejects with an `AbortError` whichever file finishes downloading first. Ignore that error in a model picker; never `Promise.all` several `loadModel()` calls on one viewer.
-- `addLight({ castShadows: true })` works on `directional` and `spot` lights. Spot cones (`innerCone`, `outerCone`) are half-angles in radians. `intensity` is lux for a directional light, candela-scale for `point` / `spot` (the values above are for a night scene at the default exposure).
+- `addLight({ castShadows: true })` works on `directional` and `spot` lights. Spot cones (`innerCone`, `outerCone`) are half-angles in radians. `intensity` is lux for a directional light, lumens for `point` / `spot` (the values above are for a night scene at the default exposure).
 - `clearLights()` removes every light, the image-based one included; `clearLights({ keepEnvironment: true })` keeps the environment's reflections and its diffuse light.
 - `setScreenSpaceReflections` mirrors what is on screen in glossy **opaque or alpha-masked** surfaces; a blended (transparent) material receives none. It costs about one extra pass: on a slow GPU turn it off before lowering anything else.
 - `setFog` stops at `cutOffDistance`, so a sky dome placed farther than that keeps its own colors. `color` is linear RGB.
@@ -1412,7 +1457,7 @@ sv.deviceTier();                                   // { tier, detected, mobile, 
 | iOS | RealityKit | SwiftUI | `samples/ios-demo` | End of life — [package 4.68.0, demo app 4.69.9](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | macOS | RealityKit | SwiftUI | via SceneViewSwift | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | visionOS | RealityKit | SwiftUI | via SceneViewSwift | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
-| Web | Filament.js | Kotlin/JS | `samples/web-demo` | Alpha |
+| Web | Filament.js | JavaScript (npm `sceneview-web`) | `samples/web-demo` | Alpha |
 | Desktop | Filament via `SceneViewer` (filament-kmp) | Compose Desktop | `samples/desktop-demo` | Alpha |
 | Flutter | Filament/RealityKit | PlatformView | `samples/flutter-demo` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | React Native | Filament/RealityKit | Fabric | `samples/react-native-demo` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
@@ -1658,5 +1703,3 @@ if (ARRecorder.isSupported) {
   await recorder.saveToPhotoLibrary(path);
 }
 ```
-
-See "## SceneView Web (Kotlin/JS + Filament.js)" for the full Web Geometry DSL reference.

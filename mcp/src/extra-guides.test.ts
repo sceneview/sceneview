@@ -5,33 +5,25 @@ import {
   MODEL_OPTIMIZATION_GUIDE,
   WEB_RENDERING_GUIDE,
 } from "./extra-guides.js";
+import { FILAMENT_WEB_NPM_VERSION } from "./generated/version.js";
 
 // ─── Material Guide Tests ───────────────────────────────────────────────────
 
 describe("MATERIAL_GUIDE", () => {
-  it("contains PBR material properties table", () => {
-    expect(MATERIAL_GUIDE).toContain("baseColor");
-    expect(MATERIAL_GUIDE).toContain("metallic");
-    expect(MATERIAL_GUIDE).toContain("roughness");
-    expect(MATERIAL_GUIDE).toContain("reflectance");
-    expect(MATERIAL_GUIDE).toContain("clearCoat");
-    expect(MATERIAL_GUIDE).toContain("emissive");
+  it("separates the setters of a color material from those of a glTF material", () => {
+    for (const setter of ["setColor", "setMetallic", "setRoughness", "setReflectance"]) {
+      expect(MATERIAL_GUIDE).toContain(`\`${setter}\``);
+    }
+    expect(MATERIAL_GUIDE).toContain("material.setBaseColorFactor(");
+    expect(MATERIAL_GUIDE).toContain("material.setMetallicFactor(");
+    expect(MATERIAL_GUIDE).toContain("material.setRoughnessFactor(");
+    expect(MATERIAL_GUIDE).not.toContain("setBaseColor(");
   });
 
   it("contains material recipes", () => {
-    expect(MATERIAL_GUIDE).toContain("Glass");
-    expect(MATERIAL_GUIDE).toContain("Chrome");
-    expect(MATERIAL_GUIDE).toContain("Gold");
-    expect(MATERIAL_GUIDE).toContain("Rubber");
-    expect(MATERIAL_GUIDE).toContain("Car Paint");
-  });
-
-  it("contains Kotlin code samples", () => {
-    expect(MATERIAL_GUIDE).toContain("@Composable");
-    expect(MATERIAL_GUIDE).toContain("materialInstance");
-    expect(MATERIAL_GUIDE).toContain("setBaseColor");
-    expect(MATERIAL_GUIDE).toContain("setMetallic");
-    expect(MATERIAL_GUIDE).toContain("setRoughness");
+    for (const look of ["Chrome", "Gold", "Rubber", "glass"]) {
+      expect(MATERIAL_GUIDE).toContain(look);
+    }
   });
 
   it("mentions IBL requirement for materials", () => {
@@ -72,7 +64,7 @@ describe("COLLISION_GUIDE", () => {
   it("fills the AR tap-to-place example with a confirmed tap on empty space", () => {
     const ar = COLLISION_GUIDE.slice(
       COLLISION_GUIDE.indexOf("## AR Hit Testing"),
-      COLLISION_GUIDE.indexOf("## Collision Detection")
+      COLLISION_GUIDE.indexOf("## Hit-Test from Your Own Code")
     );
     expect(ar).toContain("onSessionUpdated = { _, frame -> latestFrame = frame }");
     expect(ar).toContain("onSingleTapConfirmed = { event, node ->");
@@ -85,30 +77,22 @@ describe("COLLISION_GUIDE", () => {
     expect(ar).toContain("import io.github.sceneview.rememberOnGestureListener\n");
   });
 
-  it("contains KMP core collision primitives", () => {
-    expect(COLLISION_GUIDE).toContain("Ray");
-    expect(COLLISION_GUIDE).toContain("Box");
-    expect(COLLISION_GUIDE).toContain("Sphere");
-    expect(COLLISION_GUIDE).toContain("Intersections");
-    expect(COLLISION_GUIDE).toContain("raySphere");
+  it("hit-tests the nodes with the CollisionSystem", () => {
+    expect(COLLISION_GUIDE).toContain("collisionSystem.hitTest(event)");
+    expect(COLLISION_GUIDE).not.toContain("Intersections");
   });
 
-  it("contains physics section", () => {
-    expect(COLLISION_GUIDE).toContain("Physics");
-    expect(COLLISION_GUIDE).toContain("PhysicsWorld");
-    expect(COLLISION_GUIDE).toContain("RigidBody");
+  it("describes the physics that exists", () => {
+    expect(COLLISION_GUIDE).toContain("PhysicsNode(");
+    expect(COLLISION_GUIDE).toContain("There is no physics world");
+    expect(COLLISION_GUIDE).not.toContain("RigidBody");
     expect(COLLISION_GUIDE).toContain("gravity");
     expect(COLLISION_GUIDE).toContain("restitution");
   });
 
-  it("contains bounding box info", () => {
-    expect(COLLISION_GUIDE).toContain("boundingBox");
-    expect(COLLISION_GUIDE).toContain("halfExtent");
-  });
-
   it("includes practical tips", () => {
     expect(COLLISION_GUIDE).toContain("Tips");
-    expect(COLLISION_GUIDE).toContain("isTouchable = true");
+    expect(COLLISION_GUIDE).toContain("isTouchable = false");
   });
 });
 
@@ -151,7 +135,7 @@ describe("MODEL_OPTIMIZATION_GUIDE", () => {
   it("contains LOD section", () => {
     expect(MODEL_OPTIMIZATION_GUIDE).toContain("LOD");
     expect(MODEL_OPTIMIZATION_GUIDE).toContain("Level of Detail");
-    expect(MODEL_OPTIMIZATION_GUIDE).toContain("distanceToCamera");
+    expect(MODEL_OPTIMIZATION_GUIDE).toContain("ignores LOD extensions");
   });
 
   it("contains tools table", () => {
@@ -170,30 +154,32 @@ describe("WEB_RENDERING_GUIDE", () => {
     expect(WEB_RENDERING_GUIDE).toContain("WebGL2");
   });
 
-  it("contains sceneview.js quick start", () => {
-    expect(WEB_RENDERING_GUIDE).toContain("sceneview.js");
-    expect(WEB_RENDERING_GUIDE).toContain("cdn.jsdelivr.net");
-    expect(WEB_RENDERING_GUIDE).toContain("modelViewer");
+  it("loads Filament before the package, at the pinned version", () => {
+    const filament = WEB_RENDERING_GUIDE.indexOf(
+      `cdn.jsdelivr.net/npm/filament@${FILAMENT_WEB_NPM_VERSION}/filament.js`
+    );
+    expect(filament).toBeGreaterThan(0);
+    expect(WEB_RENDERING_GUIDE.indexOf("cdn.jsdelivr.net/npm/sceneview-web@")).toBeGreaterThan(
+      filament
+    );
   });
 
   it("contains IBL environment section", () => {
     expect(WEB_RENDERING_GUIDE).toContain("IBL Environment Lighting");
     expect(WEB_RENDERING_GUIDE).toContain("neutral IBL");
     expect(WEB_RENDERING_GUIDE).toContain("metallic surfaces appear black");
-    expect(WEB_RENDERING_GUIDE).toContain("noEnvironment");
+    expect(WEB_RENDERING_GUIDE).toContain("setEnvironmentWithSkybox");
   });
 
-  it("contains quality settings table", () => {
+  it("names the passes that are on by default", () => {
     expect(WEB_RENDERING_GUIDE).toContain("SSAO");
     expect(WEB_RENDERING_GUIDE).toContain("Bloom");
     expect(WEB_RENDERING_GUIDE).toContain("TAA");
   });
 
-  it("contains camera exposure table", () => {
-    expect(WEB_RENDERING_GUIDE).toContain("Camera Exposure");
-    expect(WEB_RENDERING_GUIDE).toContain("Studio");
-    expect(WEB_RENDERING_GUIDE).toContain("Aperture");
-    expect(WEB_RENDERING_GUIDE).toContain("ISO");
+  it("gives the fixed exposure and the light that fits it", () => {
+    expect(WEB_RENDERING_GUIDE).toContain("f/12, 1/200 s, ISO 200");
+    expect(WEB_RENDERING_GUIDE).toContain("lightIntensity");
   });
 
   it("contains Filament.js vs model-viewer comparison", () => {
@@ -202,14 +188,14 @@ describe("WEB_RENDERING_GUIDE", () => {
     expect(WEB_RENDERING_GUIDE).toContain("Web component");
   });
 
-  it("contains Kotlin/JS example", () => {
-    expect(WEB_RENDERING_GUIDE).toContain("SceneView.create");
-    expect(WEB_RENDERING_GUIDE).toContain("autoRotate");
+  it("shows no Kotlin: the classes are on no registry", () => {
+    expect(WEB_RENDERING_GUIDE).not.toContain("```kotlin");
+    expect(WEB_RENDERING_GUIDE).toContain("on no registry");
   });
 
   it("contains web performance tips", () => {
     expect(WEB_RENDERING_GUIDE).toContain("Performance Tips");
-    expect(WEB_RENDERING_GUIDE).toContain("devicePixelRatio");
-    expect(WEB_RENDERING_GUIDE).toContain("destroy()");
+    expect(WEB_RENDERING_GUIDE).toContain("stopRendering()");
+    expect(WEB_RENDERING_GUIDE).toContain("dispose()");
   });
 });

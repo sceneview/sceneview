@@ -131,5 +131,5 @@ APIs are `@ExperimentalSceneViewApi`.
 but uses SwiftUI's `@NodeBuilder` result-builder and modifier-style
 configuration. **Don't translate a Kotlin snippet character-by-character to
 Swift** — the result-builder + modifiers are syntactically different. See
-[`docs/docs/cheatsheet-ios.md`](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md)
+[`cheatsheet-ios.md` at the last release](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md)
 for the per-API mapping.

@@ -4,7 +4,9 @@
  * Static content for the platform roadmap, best practices, and AR setup tools.
  */
 
+import { ANDROID_TOOLCHAIN } from "./android-toolchain.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
+import { withKotlinImports } from "./kotlin-imports.js";
 import { SAMPLES } from "./samples.js";
 
 // ─── Platform Roadmap ─────────────────────────────────────────────────────────
@@ -39,7 +41,7 @@ KMP shares **logic**, not **rendering**. Each platform uses its native renderer.
 - **3D rendering** via Google Filament: PBR materials, HDR environments, glTF/GLB models, post-processing.
 - **AR** via ARCore: plane detection, hit testing, anchors, cloud anchors, augmented images, depth, light estimation, point cloud.
 - **Compose-native DSL**: all nodes are \`@Composable\` functions inside \`SceneView { }\` or \`ARSceneView { }\`.
-- **48+ node types**: ModelNode, LightNode, AnchorNode, CameraNode, TextNode, PathNode, ViewNode, PlaneNode, SphereNode, CylinderNode, CubeNode, DynamicSkyNode, FogNode, ReflectionProbeNode, PhysicsNode, BillboardNode, LineNode, and more.
+- **Node types**: ModelNode, LightNode, AnchorNode, CameraNode, TextNode, PathNode, ViewNode, PlaneNode, SphereNode, CylinderNode, CubeNode, DynamicSkyNode, FogNode, ReflectionProbeNode, PhysicsNode, BillboardNode, LineNode, and more.
 
 ## Apple — End of life at 4.68.0 (SceneViewSwift)
 
@@ -83,15 +85,15 @@ const PERFORMANCE_PRACTICES = `## Performance Best Practices
 ### Model Optimization
 - **Use GLB over glTF** for production — GLB is a single binary file, faster to load than multi-file glTF.
 - **Compress with Draco or Meshopt** — reduces model size by 70-90%. Filament supports both.
-- **Limit polygon count** — aim for <100K triangles per model on mobile. Use LODs for complex scenes.
+- **Limit polygon count** — aim for <100K triangles per model on mobile.
 - **Texture size** — keep textures at 1024x1024 or smaller. Use KTX2 with Basis Universal compression.
 - **Reduce draw calls** — merge meshes in your 3D editor. Each material = 1 draw call minimum.
 
 ### Runtime Performance
-- **Reuse engines and loaders** — always use \`rememberEngine()\`, \`rememberModelLoader(engine)\`, etc. Creating multiple engines wastes GPU memory.
+- **Use the remember functions** — \`rememberEngine()\`, \`rememberModelLoader(engine)\`, etc. Default \`rememberEngine()\` calls share one engine per process.
 - **Limit simultaneous model loads** — \`rememberModelInstance\` is async, but loading 10+ models simultaneously can spike memory.
-- **Use \`scaleToUnits\`** — avoids runtime bounding-box computation when you know the desired size.
-- **Avoid per-frame allocations** — in \`onFrame\` callbacks, reuse objects instead of creating new Position/Rotation instances.
+- **Draw on demand** — keep the default \`FrameRatePolicy.OnDemand()\`. Drive your own motion from \`onAnimationFrame\`, never from \`onFrame\`, which is only called after a frame was drawn.
+- **One \`ModelInstance\` per \`ModelNode\`** — for copies, \`modelLoader.createInstancedModel(path, count)\`.
 - **Profile with Android GPU Inspector** — Filament renders via OpenGL ES / Vulkan; AGI shows exactly where GPU time goes.
 
 ### Environment & Lighting
@@ -105,7 +107,7 @@ const ARCHITECTURE_PRACTICES = `## Architecture Best Practices
 ### Compose Integration
 - **Treat SceneView/ARSceneView like any Compose layout** — it participates in the Compose lifecycle. Don't fight it with imperative code.
 - **State hoisting** — hoist anchor state, model selection, and UI state to the parent composable. The SceneView should be a pure renderer.
-- **ViewModel for business logic** — keep AR session state (anchors, detected images) in a ViewModel. Pass it down to the SceneView composable.
+- **ViewModel for business logic** — keep your own data there (selected product, position to restore), never a node, a model instance, an engine or an ARCore anchor: they die with the composition.
 - **Side effects** — use \`LaunchedEffect\` and \`DisposableEffect\` for async operations, not raw coroutines in composables.
 
 ### Project Structure
@@ -128,7 +130,7 @@ app/
 
 ### Error Handling
 - **Always null-check \`rememberModelInstance\`** — it returns \`null\` while loading and if the asset fails to load.
-- **Show loading indicators** — wrap the Scene with a loading overlay keyed on the model instance being null.
+- **Show loading indicators** — cover the SceneView with a loading overlay keyed on the model instance being null.
 - **Handle AR session failures** — ARCore may not be installed or the device may not support AR. Check \`ArCoreApk.getInstance().checkAvailability(context)\`.
 `;
 
@@ -141,12 +143,51 @@ const MEMORY_PRACTICES = `## Memory Management Best Practices
 
 ### Reducing Memory Usage
 - **Release unused model instances** — if you swap models, the old instance is released when recomposition removes its \`ModelNode\`.
-- **Limit concurrent scenes** — each \`Scene\` composable creates its own Filament View and Renderer. Avoid multiple visible scenes.
+- **Limit concurrent scenes** — each \`SceneView\` composable creates its own Filament View and Renderer. Avoid multiple visible scenes.
 - **Watch for Bitmap leaks** — if loading textures from Bitmaps, ensure they are recycled after Filament consumes them.
 - **Use \`rememberEnvironment\`** — it caches the HDR environment and releases it on disposal. Don't load environments in \`LaunchedEffect\`.
 `;
 
 const THREADING_PRACTICES = `## Threading Best Practices
+
+### Android / Filament Threading Rules
+
+### The Golden Rule
+**All Filament JNI calls must run on the main thread.** This includes:
+- \`modelLoader.createModelInstance()\`
+- \`materialLoader.createMaterial()\`
+- \`engine.createTexture()\`
+- \`Texture.Builder().build(engine)\`
+- Any \`engine.*\` call
+
+### Safe Patterns
+- **In composables:** Use \`rememberModelInstance(modelLoader, path)\` — it handles threading internally.
+- **In a coroutine:** \`modelLoader.loadModelInstance(path)\` is a suspend function, returns \`null\` on failure, and makes its JNI calls on the main thread.
+- **Manual threading:** Wrap in \`withContext(Dispatchers.Main) { }\`.
+
+### Your Own Bytes
+\`\`\`kotlin
+import android.content.Context
+import com.google.android.filament.gltfio.FilamentInstance
+import io.github.sceneview.loaders.ModelLoader
+import io.github.sceneview.utils.readBuffer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+suspend fun loadOwnBytes(context: Context, modelLoader: ModelLoader, path: String): FilamentInstance {
+    // Reading the file can run on IO.
+    val buffer = withContext(Dispatchers.IO) { context.assets.readBuffer(path) }
+    // Every create* call reaches Filament: on another thread than Main, the app crashes (SIGABRT).
+    return withContext(Dispatchers.Main) { modelLoader.createModelInstance(buffer) }
+}
+\`\`\`
+
+### ARCore Threading
+- \`Session.update()\` must run on the main thread (SceneView handles this via \`onSessionUpdated\`).
+- \`createAnchorOrNull()\` on an ARCore hit from \`frame.hitTest(event)\` is safe on the main thread (gesture callbacks such as \`onSingleTapConfirmed\` run on main).
+- Cloud anchor hosting/resolving is async — SceneView's \`CloudAnchorNode\` handles the callbacks correctly.
+
+---
 
 ### Swift / RealityKit Threading Rules
 
@@ -175,44 +216,6 @@ Task.detached {
     }
 }
 \`\`\`
-
----
-
-### Android / Filament Threading Rules
-
-### The Golden Rule
-**All Filament JNI calls must run on the main thread.** This includes:
-- \`modelLoader.createModelInstance()\`
-- \`materialLoader.createMaterial()\`
-- \`engine.createTexture()\`
-- \`Texture.Builder().build(engine)\`
-- Any \`engine.*\` call
-
-### Safe Patterns
-- **In composables:** Use \`rememberModelInstance(modelLoader, path)\` — it handles threading internally.
-- **In ViewModels:** Use \`modelLoader.loadModelInstanceAsync(path)\` — it posts the JNI call to the main thread.
-- **Manual threading:** Wrap in \`withContext(Dispatchers.Main) { }\`.
-
-### Anti-Patterns
-\`\`\`kotlin
-// WRONG — Filament JNI call on IO thread → crash
-viewModelScope.launch(Dispatchers.IO) {
-    val model = modelLoader.createModelInstance(buffer) // SIGABRT!
-}
-
-// CORRECT — load data on IO, create model on Main
-viewModelScope.launch(Dispatchers.IO) {
-    val buffer = loadFromNetwork(url)
-    withContext(Dispatchers.Main) {
-        val model = modelLoader.createModelInstance(buffer) // Safe
-    }
-}
-\`\`\`
-
-### ARCore Threading
-- \`Session.update()\` must run on the main thread (SceneView handles this via \`onSessionUpdated\`).
-- \`createAnchorOrNull()\` on an ARCore hit from \`frame.hitTest(event)\` is safe on the main thread (gesture callbacks such as \`onSingleTapConfirmed\` run on main).
-- Cloud anchor hosting/resolving is async — SceneView's \`CloudAnchorNode\` handles the callbacks correctly.
 `;
 
 export const BEST_PRACTICES: Record<string, string> = {
@@ -233,7 +236,7 @@ export const BEST_PRACTICES: Record<string, string> = {
 
 // ─── Troubleshooting Guide ────────────────────────────────────────────────────
 
-export const TROUBLESHOOTING_GUIDE = `# SceneView Troubleshooting Guide
+export const TROUBLESHOOTING_GUIDE = withKotlinImports(`# SceneView Troubleshooting Guide
 
 ## Common Crashes
 
@@ -250,12 +253,11 @@ export const TROUBLESHOOTING_GUIDE = `# SceneView Troubleshooting Guide
 1. \`rememberModelInstance\` returns null while loading — are you null-checking it?
 2. Is the model path correct? Assets go in \`src/main/assets/models/\`
 3. Is \`scaleToUnits\` too small or too large? Try \`1.0f\`
-4. Is there a light in the scene? Add a directional light: \`LightNode(type = LightManager.Type.DIRECTIONAL, apply = { intensity(100_000.0f); direction(0f, -1f, 0f) })\`
-5. Is the camera pointing at the model? Default camera is at origin looking -Z
+4. Is the camera pointing at the model? The default one is at (0, 0.4, 2.75) and looks at the origin: try \`centerOrigin = Position(0f, 0f, 0f)\`
+5. Is it black? \`SceneView\` has lights and a neutral environment by default: check that you did not pass \`mainLightNode = null\` or an \`environment\` without an indirect light
 
 ### AR Camera Feed Shows but No Planes Detected
 **Fix:**
-- Ensure camera permission is granted at runtime (not just in manifest)
 - Point the device at a textured surface (plain white walls are hard to track)
 - Check \`planeFindingMode\` is not \`DISABLED\`
 - Wait 2-3 seconds for ARCore to initialize tracking
@@ -266,29 +268,20 @@ export const TROUBLESHOOTING_GUIDE = `# SceneView Troubleshooting Guide
 - Install Google Play Services for AR from Play Store
 - Some emulators don't support ARCore — test on a real device
 
-### Build Fails: "Cannot find Filament material"
-**Fix:**
-- Pre-compiled materials are in \`src/main/assets/materials/\`
-- Don't delete assets when cleaning — they're checked into the repository
-- If \`filamentPluginEnabled=true\` in gradle.properties, you need the Filament desktop tools installed
+### Gradle Sync or Build Fails
 
-### Gradle Sync Fails
-**Fix:**
-- Ensure Java 17 is set: \`compileOptions { sourceCompatibility = JavaVersion.VERSION_17 }\`
-- Use compatible AGP/Gradle versions (AGP 8.7.3 + Gradle 8.11.1)
-- Clear Gradle cache: \`./gradlew clean && rm -rf ~/.gradle/caches\`
+${ANDROID_TOOLCHAIN}
 
 ## Performance Issues
 
 ### Low FPS / Jank
 - Reduce model polygon count (< 100K triangles)
 - Use KTX2 compressed textures (1024x1024 max)
-- Avoid per-frame allocations in \`onFrame\` callbacks
+- Keep the default \`FrameRatePolicy.OnDemand()\`
 - Lighten or disable post-processing if not needed: \`SceneView(renderQuality = RenderQuality.Performance)\`, or \`view.isPostProcessingEnabled = false\` on the Filament \`View\`
 - Profile with Android GPU Inspector
 
 ### High Memory Usage
-- Don't create multiple Engine instances — reuse \`rememberEngine()\`
 - Limit concurrent model loads (max 3-4 simultaneously)
 - Use smaller HDR environments (2K, not 4K)
 - Release unused environments: let them leave composition
@@ -301,8 +294,8 @@ export const TROUBLESHOOTING_GUIDE = `# SceneView Troubleshooting Guide
 - For persistent anchors across sessions, use \`CloudAnchorNode\`
 
 ### AR Objects Too Bright / Overexposed
-- Set \`toneMapper = ToneMapper.Linear\` on the AR scene view
-- Default tone mapping enhances contrast which looks wrong on the camera feed
+- \`ENVIRONMENTAL_HDR\` drives the main light and the environment from the camera: do not add your own directional light on top
+- Leave \`cameraExposure\` at \`null\`
 
 ### Augmented Images Not Detected
 - Image must be >= 300x300 pixels with good contrast and detail
@@ -334,12 +327,12 @@ export const TROUBLESHOOTING_GUIDE = `# SceneView Troubleshooting Guide
 
 ### Swift Concurrency Warnings
 **Fix:**
-- If you get "Non-sendable type" warnings, note that SceneViewSwift node types are marked \`@unchecked Sendable\` — RealityKit entities are main-actor-bound.
+- "Non-sendable type" on a node means it crosses an actor boundary: RealityKit entities are main-actor-bound. Create and change nodes on the main actor.
 - Always load models inside \`.task { }\` (which is \`@MainActor\`) or annotate functions with \`@MainActor\`.
 
 ### SPM Package Resolution Fails
 **Fix:**
-- Ensure Xcode 16.0+ (required for the iOS 18 / visionOS 2 targets and Swift 6).
+- Ensure Xcode 26.0+ (required for the iOS 18 / visionOS 2 targets and Swift 6).
 - Clean derived data: Xcode → Product → Clean Build Folder, then File → Packages → Reset Package Caches.
 - Check the URL is exactly: \`https://github.com/sceneview/sceneview\`
 
@@ -349,94 +342,10 @@ export const TROUBLESHOOTING_GUIDE = `# SceneView Troubleshooting Guide
 - Specify \`physicalWidth\` in meters when creating the reference image.
 - Only one set of detection images per AR session configuration.
 - The image must be physically present and visible to the camera — screenshots don't track well.
-`;
+`);
 
-export const AR_SETUP_GUIDE = `# SceneView AR — Complete Setup Guide (Android + iOS)
-
----
-
-# iOS AR Setup (ARKit + RealityKit)
-
-> **End of life:** SceneViewSwift 4.68.0 (November 2026) is the last release. No new releases; published versions stay installable. Do not start new code on it. See https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md
-
-## 1. SPM Dependency
-
-\`\`\`swift
-.package(url: "https://github.com/sceneview/sceneview", exact: "4.68.0")
-\`\`\`
-
-## 2. Info.plist — Camera Permission
-
-\`\`\`xml
-<key>NSCameraUsageDescription</key>
-<string>This app uses the camera for augmented reality.</string>
-\`\`\`
-
-Without this entry, the app will crash on camera access.
-
-## 3. Minimum Platform
-
-AR requires **iOS 18.0+**. ARKit is not available on macOS or visionOS via \`ARSceneView\` (visionOS uses \`ARKitSession\` directly).
-
-## 4. Basic AR Template
-
-\`\`\`swift
-import SwiftUI
-import SceneViewSwift
-import RealityKit
-
-struct MyARView: View {
-    @State private var model: ModelNode?
-
-    var body: some View {
-        ARSceneView(
-            planeDetection: .horizontal,
-            showCoachingOverlay: true,
-            onTapOnPlane: { position, arView in
-                guard let model else { return }
-                let anchor = AnchorNode.world(position: position)
-                anchor.add(model.entity.clone(recursive: true))
-                arView.scene.addAnchor(anchor.entity)
-            }
-        )
-        .edgesIgnoringSafeArea(.all)
-        .task {
-            model = try? await ModelNode.load("models/object.usdz")
-            model?.scaleToUnits(0.3)
-        }
-    }
-}
-\`\`\`
-
-## 5. AR Configuration Options
-
-| Parameter | Options | Default |
-|-----------|---------|---------|
-| \`planeDetection\` | \`.none\`, \`.horizontal\`, \`.vertical\`, \`.both\` | \`.horizontal\` |
-| \`showPlaneOverlay\` | \`true\` / \`false\` | \`true\` |
-| \`showCoachingOverlay\` | \`true\` / \`false\` | \`true\` |
-| \`imageTrackingDatabase\` | \`Set<ARReferenceImage>?\` | \`nil\` |
-
-## 6. Image Tracking (iOS)
-
-\`\`\`swift
-let images = AugmentedImageNode.createImageDatabase([
-    AugmentedImageNode.ReferenceImage(
-        name: "poster",
-        image: UIImage(named: "poster_ref")!,
-        physicalWidth: 0.3
-    )
-])
-
-ARSceneView(
-    imageTrackingDatabase: images,
-    onImageDetected: { name, anchor, arView in
-        let cube = GeometryNode.cube(size: 0.1, color: .blue)
-        anchor.add(cube.entity)
-        arView.scene.addAnchor(anchor.entity)
-    }
-)
-\`\`\`
+export const AR_SETUP_GUIDE =
+  withKotlinImports(`# SceneView AR — Complete Setup Guide (Android + iOS)
 
 ---
 
@@ -565,10 +474,18 @@ Use \`ARSceneView\` directly for a custom cursor or image tracking. Its marks re
 shadows. Add one \`ShadowReceiverPlane\` per tracked plane for light-driven shadows.
 
 \`\`\`kotlin
+import android.graphics.BitmapFactory
+import com.google.ar.core.AugmentedImageDatabase
+import com.google.ar.core.Config
+import io.github.sceneview.ar.ARSceneView
+import io.github.sceneview.ar.scene.SceneUnderstanding
+
+val context = LocalContext.current
+
 ARSceneView(
     engine = engine,
     modelLoader = modelLoader,
-    sceneUnderstanding = io.github.sceneview.ar.scene.SceneUnderstanding(occlusion = true),
+    sceneUnderstanding = SceneUnderstanding(occlusion = true),
     sessionConfiguration = { session, config ->
 
         // ── Depth ─────────────────────────────────────────────
@@ -601,7 +518,8 @@ ARSceneView(
         // ── Augmented Images ──────────────────────────────────
         // Register reference images for detection
         val imageDb = AugmentedImageDatabase(session)
-        imageDb.addImage("my-image", bitmap, 0.15f) // 15cm physical width
+        val poster = context.assets.open("images/poster.jpg").use(BitmapFactory::decodeStream)
+        imageDb.addImage("poster", poster, 0.15f) // 15cm physical width
         config.augmentedImageDatabase = imageDb
 
         // ── Focus Mode ────────────────────────────────────────
@@ -616,14 +534,26 @@ ARSceneView(
 
 ### Surface Cursor (HitResultNode)
 \`\`\`kotlin
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
+
+var viewSize by remember { mutableStateOf(IntSize.Zero) }
+
 ARSceneView(
+    modifier = Modifier.fillMaxSize().onSizeChanged { viewSize = it },
     engine = engine,
     modelLoader = modelLoader,
-    planeRenderer = true
 ) {
-    HitResultNode(engine = engine) {
-        modelInstance?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 0.3f)
+    // xPx and yPx are required: the screen point the cursor follows, here the center.
+    if (viewSize != IntSize.Zero) {
+        HitResultNode(
+            xPx = viewSize.width / 2f,
+            yPx = viewSize.height / 2f,
+            apply = { isTouchable = false },
+        ) {
+            modelInstance?.let { instance ->
+                ModelNode(modelInstance = instance, scaleToUnits = 0.3f)
+            }
         }
     }
 }
@@ -631,12 +561,19 @@ ARSceneView(
 
 ### Augmented Image Detection
 \`\`\`kotlin
+import android.graphics.BitmapFactory
+import com.google.ar.core.AugmentedImage
+import io.github.sceneview.ar.arcore.addAugmentedImage
+import io.github.sceneview.ar.arcore.getUpdatedAugmentedImages
+
+val context = LocalContext.current
 var images by remember { mutableStateOf<Map<String, AugmentedImage>>(emptyMap()) }
 
 ARSceneView(
     engine = engine,
     sessionConfiguration = { session, config ->
-        config.addAugmentedImage(session, "poster", posterBitmap)
+        val poster = context.assets.open("images/poster.jpg").use(BitmapFactory::decodeStream)
+        config.addAugmentedImage(session, "poster", poster)
     },
     onSessionUpdated = { _, frame ->
         frame.getUpdatedAugmentedImages().forEach { img ->
@@ -646,7 +583,7 @@ ARSceneView(
 ) {
     for ((_, image) in images) {
         AugmentedImageNode(augmentedImage = image) {
-            ModelNode(modelInstance = instance, scaleToUnits = 0.1f)
+            modelInstance?.let { ModelNode(modelInstance = it, scaleToUnits = 0.1f) }
         }
     }
 }
@@ -657,4 +594,89 @@ ARSceneView(
 In a ComponentActivity, SceneView's default permission handler requests camera access
 when the AR scene starts. The library manifest supplies the camera permission declaration.
 The AR scene shows recovery controls if access is denied.
-`;
+
+---
+
+# iOS AR Setup (ARKit + RealityKit)
+
+> **End of life:** SceneViewSwift 4.68.0 (November 2026) is the last release. No new releases; published versions stay installable. Do not start new code on it. See https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md
+
+## 1. SPM Dependency
+
+\`\`\`swift
+.package(url: "https://github.com/sceneview/sceneview", exact: "4.68.0")
+\`\`\`
+
+## 2. Info.plist — Camera Permission
+
+\`\`\`xml
+<key>NSCameraUsageDescription</key>
+<string>This app uses the camera for augmented reality.</string>
+\`\`\`
+
+Without this entry, the app will crash on camera access.
+
+## 3. Minimum Platform
+
+AR requires **iOS 18.0+**. ARKit is not available on macOS or visionOS via \`ARSceneView\` (visionOS uses \`ARKitSession\` directly).
+
+## 4. Basic AR Template
+
+\`\`\`swift
+import SwiftUI
+import SceneViewSwift
+import RealityKit
+
+struct MyARView: View {
+    @State private var model: ModelNode?
+
+    var body: some View {
+        ARSceneView(
+            planeDetection: .horizontal,
+            showCoachingOverlay: true,
+            onTapOnPlane: { position, arView in
+                guard let model else { return }
+                let anchor = AnchorNode.world(position: position)
+                anchor.add(model.entity.clone(recursive: true))
+                arView.scene.addAnchor(anchor.entity)
+            }
+        )
+        .edgesIgnoringSafeArea(.all)
+        .task {
+            model = try? await ModelNode.load("models/object.usdz")
+            model?.scaleToUnits(0.3)
+        }
+    }
+}
+\`\`\`
+
+## 5. AR Configuration Options
+
+| Parameter | Options | Default |
+|-----------|---------|---------|
+| \`planeDetection\` | \`.none\`, \`.horizontal\`, \`.vertical\`, \`.both\` | \`.horizontal\` |
+| \`showPlaneOverlay\` | \`true\` / \`false\` | \`true\` |
+| \`showCoachingOverlay\` | \`true\` / \`false\` | \`true\` |
+| \`imageTrackingDatabase\` | \`Set<ARReferenceImage>?\` | \`nil\` |
+
+## 6. Image Tracking (iOS)
+
+\`\`\`swift
+let images = AugmentedImageNode.createImageDatabase([
+    AugmentedImageNode.ReferenceImage(
+        name: "poster",
+        cgImage: UIImage(named: "poster_ref")!.cgImage!,
+        physicalWidth: 0.3
+    )
+])
+
+ARSceneView(
+    imageTrackingDatabase: images,
+    onImageDetected: { name, anchor, arView in
+        let cube = GeometryNode.cube(size: 0.1, color: .blue)
+        anchor.add(cube.entity)
+        arView.scene.addAnchor(anchor.entity)
+    }
+)
+\`\`\`
+`);

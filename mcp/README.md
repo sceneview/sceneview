@@ -276,7 +276,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 |---|---|---|
 | `validate_code` | Compile-checks generated Kotlin or Swift against the real public API — symbol existence, 30+ rules, did-you-mean suggestions — before it reaches you | *"Check that this SceneView code actually compiles"* |
 | `get_api_surface` | Published Android Kotlin signatures, defaults and imports | *"Show the AutoPlacementModel overloads"* |
-| `get_node_reference` | The exact signature, defaults and example for any of 48+ node types, instead of an invented one | *"What are the parameters of ModelNode?"* |
+| `get_node_reference` | The exact signature, defaults and example for any node or composable, instead of an invented one | *"What are the parameters of ModelNode?"* |
 | `list_samples` | Browse 46 scenarios (including CI-compiled Android recipes) by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
 | `get_sample` | Returns one of them complete and compilable, in Kotlin or Swift | *"Give me the AR plane-placement sample in Kotlin"* |
 | `get_setup` | Gradle and manifest setup for Android 3D or AR | *"Set up SceneView in my Android app"* |
@@ -291,7 +291,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | `get_api_surface` | Read `sceneview://api-surface` or filter the published Kotlin signatures by exact `name` or `package` |
 | `get_setup` | Gradle + manifest setup for Android 3D or AR |
 | `get_ios_setup` | SPM dependency, Info.plist, SwiftUI for iOS / macOS / visionOS (`SceneViewSwift` 4.68.0, end of life) |
-| `get_web_setup` | Kotlin/JS + Filament.js (WASM) for browser-based 3D |
+| `get_web_setup` | The `sceneview-web` npm package (JavaScript, Filament.js WASM) for browser-based 3D |
 | `get_ar_setup` | Permissions, session options, plane detection, image tracking |
 | `get_platform_setup` | Unified setup guide for any platform (Android, iOS, Web, Flutter, RN, Desktop, TV) |
 
@@ -312,7 +312,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 
 | Tool | What it does |
 |---|---|
-| `get_node_reference` | Full API reference for any of 48+ node types — exact signatures, defaults, examples |
+| `get_node_reference` | API reference for any node or composable: import, exact signature, defaults, examples |
 | `list_platforms` | Supported platforms with their status, renderer, and framework |
 | `get_platform_roadmap` | Multi-platform status and timeline |
 
@@ -489,7 +489,7 @@ The assistant calls `validate_code` with the generated snippet and checks it aga
 **With** this MCP server, AI assistants:
 - Always use the current SceneView 4.x API surface
 - Generate correct **Compose-native** 3D/AR code for Android
-- Know about all 48+ node types and their exact parameters
+- Know the nodes and their exact parameters
 - Validate code against 30+ rules before presenting it
 - Provide working, tested sample code for 46 scenarios (including CI-compiled Android recipes from `samples/recipes/`)
 

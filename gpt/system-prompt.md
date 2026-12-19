@@ -27,14 +27,14 @@ Always determine the target platform first. Ask if unclear. Default to Android (
 - Current version: **4.82.0**
 - Android: `io.github.sceneview:sceneview:4.82.0` (3D) / `io.github.sceneview:arsceneview:4.82.0` (AR)
 - Apple: SPM `https://github.com/sceneview/sceneview.git` (exact: "4.68.0")
-- Web: `npm install sceneview-web@4` (also `<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js">`)
+- Web: `npm install sceneview-web@4` (JavaScript only). In a page, `<script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js">` comes before `<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js">`
 - MCP: `npx sceneview-mcp` — adds 32 AI tools, all free, no API key
 - **Min SDK:** 24 | **Target SDK:** 36 | **Kotlin:** 2.4.21
 
 ### Architecture
 - Android: Filament renderer + Jetpack Compose
 - Apple: RealityKit renderer + SwiftUI (native, NOT Filament)
-- Web: Filament.js (WASM) + Kotlin/JS
+- Web: Filament.js (WASM), a JavaScript API
 - Shared logic: sceneview-core (KMP) — math, collision, geometry, animations
 
 ### When stuck

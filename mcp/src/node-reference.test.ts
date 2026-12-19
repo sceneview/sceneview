@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { LLMS_TXT } from "./generated/llms-txt.js";
+import { SYMBOLS } from "./generated/symbols.js";
 import { findNodeSection, listNodeTypes, parseNodeSections } from "./node-reference.js";
+import { dispatchTool } from "./tools/handler.js";
 
 const SECTIONS = parseNodeSections(LLMS_TXT);
 
@@ -103,5 +105,55 @@ describe("listNodeTypes", () => {
 
   it("returns at least 10 entries (enough node types in llms.txt)", () => {
     expect(listNodeTypes(SECTIONS).length).toBeGreaterThanOrEqual(10);
+  });
+});
+
+// ─── get_node_reference ───────────────────────────────────────────────────────
+
+describe("get_node_reference", () => {
+  const ask = async (nodeType: string) =>
+    (await dispatchTool("get_node_reference", { nodeType })).content[0].text;
+
+  /** An internal helper, and the JVM name of a `TubeNode` overload. */
+  const NOT_PUBLIC = new Set(["NodeLifecycle", "TubeNodeWithCaps"]);
+
+  it("answers for every node and remember helper of the public API", async () => {
+    const names = new Set(
+      Object.keys(SYMBOLS.topLevel).filter((name) =>
+        /^remember[A-Z]|[a-z](?:Node|View)$/.test(name)
+      )
+    );
+    for (const scope of ["SceneScope", "ar.ARSceneScope"]) {
+      for (const member of SYMBOLS.classes[`io.github.sceneview.${scope}`].members) {
+        if (/^[A-Z]/.test(member) && !NOT_PUBLIC.has(member)) names.add(member);
+      }
+    }
+    expect(names.size).toBeGreaterThan(80);
+    const lost: string[] = [];
+    for (const name of names) if (!(await ask(name)).startsWith("## ")) lost.push(name);
+    expect(lost).toEqual([]);
+  });
+
+  it("gives the import of a node that is not a scope member, and only then", async () => {
+    expect(await ask("FogNode")).toContain("`import io.github.sceneview.node.FogNode`");
+    expect(await ask("ModelNode")).not.toContain("import io.github.sceneview.node.ModelNode");
+  });
+
+  it("keeps both meanings of PlaneNode", async () => {
+    const text = await ask("PlaneNode");
+    expect(text).toContain("### PlaneNode — flat quad");
+    expect(text).toContain("### PlaneNode — detected plane");
+  });
+
+  it("follows a renamed composable", async () => {
+    expect(await ask("ARScene")).toContain("`ARScene` is now `ARSceneView`.");
+  });
+
+  it("gives the exact signature of a helper without a section", async () => {
+    expect(await ask("rememberModelInstance")).toContain("fun rememberModelInstance(modelLoader:");
+  });
+
+  it("still says that an invented node does not exist", async () => {
+    expect(await ask("HologramNode")).toMatch(/^No reference found/);
   });
 });

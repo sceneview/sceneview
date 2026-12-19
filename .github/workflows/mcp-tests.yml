@@ -33,6 +33,13 @@ on:
       - 'tools/api-surface/**'
       - 'mcp/**'
       - 'samples/recipes/**'
+      # `published-code.test.ts` and `published-js.test.ts` read these: the code we
+      # publish against the validator, and the JavaScript against its declarations.
+      - 'llms.txt'
+      - 'agents/**'
+      - 'sceneview-web/README.md'
+      - 'sceneview-web/sceneview-web.d.ts'
+      - 'website-static/js/sceneview.js'
       - '.github/workflows/mcp-tests.yml'
       # `mcp/src/packaging.test.ts` is the only thing keeping this file in step with
       # `mcp/package.json`; a guard that does not run when its subject changes is not
@@ -45,6 +52,11 @@ on:
       - 'tools/api-surface/**'
       - 'mcp/**'
       - 'samples/recipes/**'
+      - 'llms.txt'
+      - 'agents/**'
+      - 'sceneview-web/README.md'
+      - 'sceneview-web/sceneview-web.d.ts'
+      - 'website-static/js/sceneview.js'
       - '.github/workflows/mcp-tests.yml'
       - 'gemini-extension.json'
       # The reachability job below reads every workflow and every versioned

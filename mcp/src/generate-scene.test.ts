@@ -59,12 +59,16 @@ describe("generateScene", () => {
     expect(code).not.toMatch(/hitTest|onSingleTapConfirmed/);
   });
 
-  it("imports the automatic placement composables in AR scenes only", () => {
+  it("imports what the scene uses, and the AR composables in AR scenes only", () => {
     const ar = generateScene("AR scene with a chair").code;
     expect(ar).toContain("import io.github.sceneview.ar.AutoPlacementScene\n");
     expect(ar).toContain("import io.github.sceneview.ar.AutoPlacementModel\n");
     expect(ar).toContain("import io.github.sceneview.ar.rememberAutoPlacementState\n");
-    expect(generateScene("a red sphere").code.startsWith("@Composable")).toBe(true);
+
+    const scene = generateScene("a red sphere").code;
+    expect(scene).toContain("import io.github.sceneview.SceneView\n");
+    expect(scene).toContain("import io.github.sceneview.rememberEngine\n");
+    expect(scene).not.toContain("io.github.sceneview.ar.");
   });
 
   it("places a group once all its models are loaded", () => {
@@ -194,5 +198,58 @@ describe("version interpolation (#3054)", () => {
       `io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}`
     );
     expect(formatGeneratedScene(arScene)).not.toContain("LATEST_SCENEVIEW_RELEASE");
+  });
+
+  it("gives each model node its own instance", () => {
+    const { code } = generateScene("two chairs");
+    const instances = [...code.matchAll(/val (\w+) = rememberModelInstance/g)].map(
+      ([, name]) => name
+    );
+    expect(instances).toEqual(["chair1Instance", "chair2Instance"]);
+    for (const name of instances) expect(code.split(`${name}?.let`)).toHaveLength(2);
+  });
+
+  it("lays the ground flat: a quad in x and y would stand upright", () => {
+    expect(generateScene("a chair").code).toContain("size = Size(x = 10.0f, z = 10.0f)");
+  });
+
+  it("puts the shapes on the table, side by side", () => {
+    const { code } = generateScene("a cube and a sphere on a table");
+    expect(code).toContain("size = Size(1.2f, 0.05f, 0.7f)");
+    expect(code).toContain("position = Position(-0.3f, 1.025f, 0f)");
+    expect(code).toContain("position = Position(0.3f, 1.025f, 0f)");
+  });
+
+  it("gives each color its own variable", () => {
+    const { code } = generateScene("a bottle on a desk");
+    const names = [...code.matchAll(/val (\w+) = remember\(materialLoader\)/g)].map(
+      ([, name]) => name
+    );
+    expect(names.length).toBeGreaterThan(1);
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("spins the shapes, not the furniture under them", () => {
+    const { code } = generateScene("two spinning cubes on a desk");
+    expect(code.match(/rotation = Rotation\(y = rotationAngle\)/g)).toHaveLength(2);
+    expect(generateScene("a spinning desk").code).not.toContain("rotationAngle");
+  });
+
+  it("counts through an adjective and an -es plural", () => {
+    const count = (description: string, comment: string) =>
+      generateScene(description).code.split(`// ${comment}\n`).length - 1;
+    expect(count("three red cubes", "Box")).toBe(3);
+    expect(count("3 small boxes", "Box")).toBe(3);
+    expect(count("a 2 m cube", "Box")).toBe(1);
+    expect(count("a 3 meter table", "Table top")).toBe(1);
+    expect(count("two chairs and a table", "Table top")).toBe(1);
+    expect(count("two chairs near a table", "Table top")).toBe(1);
+  });
+
+  it("uses the angle it animates", () => {
+    expect(generateScene("a spinning cube").code).toContain(
+      "rotation = Rotation(y = rotationAngle)"
+    );
+    expect(generateScene("a spinning chair").code).not.toContain("rotationAngle");
   });
 });

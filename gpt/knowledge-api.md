@@ -16,8 +16,8 @@
 Every page below is also served as Markdown: replace the trailing `/` with `.md` (`https://sceneview.dev/docs/nodes.md`). Fetch the one page you need instead of this whole file.
 
 - [Quickstart (Android)](https://sceneview.dev/docs/quickstart/): add the dependency and render a first model with Jetpack Compose
-- [Quickstart (Apple)](https://sceneview.dev/docs/quickstart-ios/): retained documentation for end-of-life SceneViewSwift 4.68.0
-- [Quickstart (Web)](https://sceneview.dev/docs/quickstart-web/): Kotlin/JS and Filament.js — Alpha
+- [Quickstart (Apple)](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/quickstart-ios.md): end-of-life SceneViewSwift 4.68.0
+- [Quickstart (Web)](https://sceneview.dev/docs/quickstart-web/): the `sceneview-web` npm package — Alpha
 - [Nodes reference](https://sceneview.dev/docs/nodes/): every node composable, its signature, and the mistakes it invites
 - [API cheatsheet](https://sceneview.dev/docs/cheatsheet/): the declarative API on one page
 - [Model formats](https://sceneview.dev/docs/formats/): glTF, GLB, USDZ, and what converts into what
@@ -28,6 +28,25 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 - [ARCore Geospatial anchors by latitude and longitude](https://sceneview.dev/docs/recipes/arcore-geospatial-compose/): WGS84, Terrain and Rooftop anchors in Compose, setup and billing
 - [AR furniture placement app](https://sceneview.dev/docs/recipes/ar-furniture-placement-compose/): real-size GLB furniture, a Compose catalog, dragging, rotation, contact shadows, and when Unity + AR Foundation or raw ARCore fits better (Google's Scene Viewer closes on open since late October 2026)
 - [AR product viewer: Unity or native?](https://sceneview.dev/docs/recipes/ar-product-viewer-unity-or-native/): SceneView `AutoPlacementScene` in Compose, the Scene Viewer intent (closes on open since late October 2026), and when Unity + AR Foundation or raw ARCore fits better
+- Copyable samples (compiled in CI):
+  <!-- recipes-index:start -->
+  - [Animated Model with Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/animated-model.md): Display an animated 3D GLB model in Jetpack Compose with a button to stop and restart its animations. (demo: `animation-physics`)
+  - [AR Face Filter](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-face.md): Build an Android AR face filter screen in Jetpack Compose using the front camera and ARCore face mesh tracking to render a translucent lit mask on the user's face. (demo: `ar-face`)
+  - [AR Tap-to-Place](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
+  - [Blender → SceneView Asset Pipeline](https://github.com/sceneview/sceneview/blob/main/samples/recipes/blender-to-sceneview.md): Export a 3D model from Blender as a GLB file and display it in an interactive Jetpack Compose viewer.
+  - [AR Camera Exposure](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-exposure.md): Build an Android AR camera screen in Jetpack Compose with a slider to adjust the camera preview exposure at runtime.
+  - [Contact Shadow (procedural, works on walls)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/contact-shadow.md): Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall. (demo: `contact-shadow-preview`)
+  - [Editable Model (Drag, Rotate, Scale)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/editable-model.md): Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback. (demo: `camera-gestures`)
+  - [Environment Lighting (HDR/IBL)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by an HDR environment map for reflections and a shadow-casting directional light. (demo: `lighting`)
+  - [Ground Shadow Catcher (3D scene)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md): Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
+  - [Model Viewer](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md): Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures. (demo: `model-viewer`)
+  - [Multi-Model Scene](https://github.com/sceneview/sceneview/blob/main/samples/recipes/multi-model.md): Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting. (demo: `model-viewer`)
+  - [Physics Simulation](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md): Build a Jetpack Compose 3D scene where tapping drops spheres that fall under gravity and bounce off a floor. (demo: `rolling-balls`)
+  - [Point & Ask — explain what the camera sees (on-device AI)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/point-and-ask.md): Build an offline Android AR screen in Jetpack Compose where tapping captures the camera frame and asks on-device Gemini Nano to describe what the camera sees. (demo: `point-and-ask`)
+  - [Procedural Geometry](https://github.com/sceneview/sceneview/blob/main/samples/recipes/procedural-geometry.md): Render a 3D cube, sphere, cylinder, and floor plane in a Jetpack Compose screen using procedural geometry and colored materials. (demo: `geometry`)
+  - [Product Page (3D Hero + View in Your Space AR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-page.md): Build an e-commerce product page in Jetpack Compose with a 3D GLB hero that orbits as the user scrolls, product details below it, and a View in your space button that switches to AR placement. (demo: `product-page`)
+  - [3D Text Labels](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md): Place floating 3D text labels in a Jetpack Compose 3D scene that always turn to face the camera as the user orbits. (demo: `two-d-in-three-d`)
+  <!-- recipes-index:end -->
 - [“View in your space” does not open AR on Android](https://sceneview.dev/docs/web-ar-android/): Google's Scene Viewer closes on open since late October 2026 (model-viewer issue 5210), including Shopify's built-in AR button; WebXR in Chrome still works; `ar-modes="webxr quick-look"` and in-app placement as fixes
 - [3D in Compose Multiplatform](https://sceneview.dev/docs/compose-multiplatform/): `SceneViewer` in `commonMain`, Filament on Android and desktop (Alpha), what iOS gets, and Kool, KorGE, Korender or Filament compared
 - [Display a 3D model in an Android XR spatial app with Compose](https://sceneview.dev/docs/android-xr/): use Jetpack XR’s experimental `SpatialGltfModel` in a `Subspace` on the headset and SceneView `ModelNode` for the same GLB on a phone. SceneView has no native `Subspace` renderer. Hosting its viewport in a `SpatialPanel` remains unvalidated.
@@ -497,7 +516,7 @@ fun ARSceneView(
     surfaceMirrorer: SurfaceMirrorer? = null,   // In-app video recording of the composited AR scene — see "Capture the scene"
     onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
     onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
-    permissionHandler: ARPermissionHandler? = null,   // omit for auto-detect from ComponentActivity; passing null explicitly SKIPS permission checks
+    permissionHandler: ARPermissionHandler? = null,   // omit it: the real default asks for the camera from the ComponentActivity. Passing null SKIPS permission checks
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,   // inside a NavHost with transitions pass rememberHostLifecycle() — see the note below
     cameraPermissionOverlay: (@Composable BoxScope.(ARCameraPermissionState) -> Unit)? = { ARCameraPermissionOverlay(it) },   // Built-in "Camera access needed" card; null draws nothing.
     arCoreAvailabilityOverlay: (@Composable BoxScope.(ARCoreAvailabilityState) -> Unit)? = { ARCoreAvailabilityOverlay(it) },  // Built-in "ARCore missing / couldn't start AR" card; null draws nothing.
@@ -1031,7 +1050,7 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
 ```kotlin
 @Composable fun LightNode(
     type: LightManager.Type,
-    intensity: Float? = null,              // lux (directional/sun) or candela (point/spot)
+    intensity: Float? = null,              // lux (directional/sun) or lumens (point/spot)
     direction: Direction? = null,          // for directional/spot/sun
     position: Position = Position(x = 0f),
     color: Color? = null,                  // linear RGB light colour (null = white)
@@ -1178,6 +1197,9 @@ import io.github.sceneview.node.PlaneNode   // the 3D quad node, not io.github.s
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+**`size` orients the quad, `normal` does not.** `Size(x = 5f, z = 5f)` lies flat: a floor.
+`Size(x = 5f, y = 3f)` stands upright: a wall, which also needs `normal = Direction(z = 1f)` to be
+lit like one. `Size(1f)` sets the three axes and tilts the quad by 45 degrees.
 
 ### Geometry nodes — material creation
 Geometry nodes accept `materialInstance: MaterialInstance?`. Create materials via `materialLoader`:
@@ -1197,7 +1219,7 @@ SceneView(...) {
     ConeNode(radius = 0.3f, height = 0.8f, materialInstance = yellowMaterial)
     TorusNode(majorRadius = 0.5f, minorRadius = 0.15f, materialInstance = purpleMaterial)
     CapsuleNode(radius = 0.2f, height = 0.6f, materialInstance = orangeMaterial)
-    PlaneNode(size = Size(5f, 5f), materialInstance = greyMaterial)
+    PlaneNode(size = Size(x = 5f, z = 5f), materialInstance = greyMaterial) // a floor
 }
 ```
 
@@ -1350,12 +1372,10 @@ the KMP `SplatParser.fromPly(bytes)` / `.fromSpz(bytes)` / `.parse(bytes)` (auto
 `io.github.sceneview.core.splat`. `.spz` versions 2 and 3 (gzip) and 4 (ZSTD streams, the
 current Niantic format) are all read, in pure Kotlin on every target.
 
-**Web (#2646 P2):** the same rendering ships in `sceneview-web` (Kotlin/JS + Filament.js, WebGL2).
-Plain JS: `viewer.addSplatNode(url)` (`.ply` / `.spz`) → `Promise<NodeHandle>`. Kotlin/JS:
-`SceneView.addSplatNode(url, onLoaded = …)` or `addSplatNode(splatCloud)` for an already-parsed
-cloud. Splats are oriented ellipses with the Android projection (#4046) and display the stored
+**Web (#2646 P2):** the same rendering ships in `sceneview-web`:
+`viewer.addSplatNode(url)` (`.ply` / `.spz`) → `Promise<NodeHandle>`. Splats are oriented ellipses with the Android projection (#4046) and display the stored
 color on the bundle's Filmic view; a cloud holds at most 2^24 splats (above that the promise
-rejects / `onError` fires with the limit in the message). The painter's sort re-runs on camera
+rejects with the limit in the message). The painter's sort re-runs on camera
 motion automatically (the web node feeds it the live camera position). iOS is tracked
 separately under #2646.
 
@@ -1709,6 +1729,8 @@ Renders a triangulated 2D polygon in 3D space. Supports holes, Delaunay refineme
 
 ### PhysicsNode — simple rigid-body physics
 ```kotlin
+import io.github.sceneview.node.PhysicsNode  // needed for floorProvider and gravity only
+
 @Composable fun PhysicsNode(
     node: Node,
     restitution: Float = 0.6f,
@@ -1774,6 +1796,30 @@ SceneView {
     ModelNode(modelInstance = instance!!)
 }
 ```
+
+### FogNode — distance fog on virtual content
+
+```kotlin
+@Composable fun SceneScope.FogNode(
+    view: View,                        // the Filament view given to SceneView(view = …)
+    density: Float = 0.05f,            // [0, 1]
+    height: Float = 1.0f,              // falloff: a higher value thins the fog faster above y = 0
+    color: Color = Color(0xFFCCDDFF),  // androidx.compose.ui.graphics.Color
+    enabled: Boolean = true
+)
+```
+
+Fog is a property of the view, so create the view yourself and pass it twice:
+
+```kotlin
+val view = rememberView(engine)
+SceneView(engine = engine, view = view) {
+    FogNode(view = view, density = 0.1f)
+    CubeNode(size = Size(1f))
+}
+```
+
+It applies between 0.5 m and 40 m from the camera. For the camera image in AR, see `ARFogNode`.
 
 ### SecondaryCamera — secondary camera (formerly CameraNode)
 ```kotlin
@@ -2386,8 +2432,13 @@ ARSceneView(
     point: Boolean = false,             // plane-only by default (#1891)
     depthPoint: Boolean = false,        // plane-only by default (#1891)
     instantPlacementPoint: Boolean = false,
+    trackingStates: Set<TrackingState> = setOf(TrackingState.TRACKING),
+    pointOrientationModes: Set<Point.OrientationMode> = setOf(Point.OrientationMode.ESTIMATED_SURFACE_NORMAL),
+    planePoseInPolygon: Boolean = true,
     minCameraDistance: Float? = 0.3f,   // defensive floor — rejects hits closer than 30 cm
-    // ... other filters with sensible defaults ...
+    minCameraDistanceFromPlane: Pair<Camera, Float>? = null, // legacy, prefer minCameraDistance
+    predicate: ((HitResult) -> Boolean)? = null,
+    refreshIntervalMs: Long = 0L,       // 0 = every frame; 100 = ten hit tests a second
     apply: HitResultNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
@@ -2696,7 +2747,7 @@ The extension calls `Frame.acquireDepthImage16Bits()` and **must not** be invoke
 from a background coroutine. See also: `DepthMeshNode` (depth → renderable mesh)
 and `rememberDepthCollider` (depth → physics collider).
 
-**Cross-platform:** Android-only. The iOS counterpart is `ARView.raycast(from:allowing:.any)` — see [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md) (#1813). Web tracked in #1778.
+**Cross-platform:** Android-only. The iOS counterpart is `ARView.raycast(from: point, allowing: .estimatedPlane, alignment: .any)` — see [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md) (#1813). Web tracked in #1778.
 
 ```kotlin
 data class DepthHitResult(
@@ -3212,7 +3263,7 @@ must run on the AR frame / GL-main thread. The composable handles this for you (
 `node.latestSnapshot` consumers from a background coroutine. See also: `Frame.hitTestDepth`
 (raycast against the same depth image) and `rememberDepthCollider` (depth → physics collider).
 
-**Cross-platform:** Android-only. iOS equivalent is `ARMeshAnchor` via `ARWorldTrackingConfiguration.sceneReconstruction = .mesh` (LiDAR-only). SceneViewSwift: pass `ARSessionConfiguration(sceneReconstruction: .mesh)` to `ARSceneView`, or call `SceneReconstructionNode.enableReconstruction(in:)` on a bare `ARView` (see "iOS: ARSceneView (low-level / manual placement)") — see [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md) (#1813). Web tracked in #1778.
+**Cross-platform:** Android-only. iOS equivalent is `ARMeshAnchor` via `ARWorldTrackingConfiguration.sceneReconstruction = .mesh` (LiDAR-only). SceneViewSwift: pass `ARSessionConfiguration(sceneReconstruction: .mesh)` to `ARSceneView`, or call `SceneReconstructionNode.enableReconstruction(in:)` on a bare `ARView` (see "iOS: ARSceneView (low-level / manual placement)") — see [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md) (#1813). Web tracked in #1778.
 
 ```kotlin
 @Composable fun ARSceneScope.rememberDepthMesh(
@@ -3314,7 +3365,7 @@ Thin physics wrapper over `DepthMeshNode` (#1739) — same edge-discontinuity cu
 triangles across depth jumps. See also: `DepthMeshNode` (the underlying renderable mesh) and
 `Frame.hitTestDepth` (single-ray raycast against the same depth image).
 
-**Cross-platform:** Android-only. iOS equivalent rebuilds `CollisionComponent`s per `ARMeshAnchor` (LiDAR-only, requires Scene Reconstruction). SceneViewSwift: pass `ARSessionConfiguration(sceneReconstruction: .mesh)` to `ARSceneView`, or call `SceneReconstructionNode.enableReconstruction(in:)` on a bare `ARView` (see "iOS: ARSceneView (low-level / manual placement)") — see [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md) (#1813). Web tracked in #1778.
+**Cross-platform:** Android-only. iOS equivalent rebuilds `CollisionComponent`s per `ARMeshAnchor` (LiDAR-only, requires Scene Reconstruction). SceneViewSwift: pass `ARSessionConfiguration(sceneReconstruction: .mesh)` to `ARSceneView`, or call `SceneReconstructionNode.enableReconstruction(in:)` on a bare `ARView` (see "iOS: ARSceneView (low-level / manual placement)") — see [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md) (#1813). Web tracked in #1778.
 
 ```kotlin
 @Composable fun ARSceneScope.rememberDepthCollider(
@@ -3392,9 +3443,7 @@ Inspired by Google's [arcore-depth-lab](https://github.com/googlesamples/arcore-
 `View.DepthOfFieldOptions.enabled` is `false`, which is the state `arDepthOfField` lands in when
 `ARDepthOfFieldOptions.enabled = false`. No measurable frame-budget impact on disabled frames.
 
-**Cross-platform:** Android-only. iOS equivalent is `RealityKit`'s camera DoF via
-`PerspectiveCameraComponent.depthOfFieldOptions` — porting tracked in the iOS parity umbrella.
-Web tracked separately.
+**Cross-platform:** Android-only. RealityKit's camera has no depth of field.
 
 ```kotlin
 data class ARDepthOfFieldOptions(
@@ -3674,6 +3723,7 @@ Sample: `ARImageDemo` (Android demo registry id `ar-image`) — "Capture this vi
 @Composable fun AugmentedFaceNode(
     augmentedFace: AugmentedFace,
     meshMaterialInstance: MaterialInstance? = null,
+    computeTangents: Boolean = true,   // false when meshMaterialInstance is unlit: saves work every frame
     onTrackingStateChanged: ((TrackingState) -> Unit)? = null,
     onUpdated: ((AugmentedFace) -> Unit)? = null,
     apply: AugmentedFaceNode.() -> Unit = {},
@@ -3688,8 +3738,8 @@ image to Google's on-device **MediaPipe Pose Landmarker** and exposes the result
 two renderer-agnostic value types in `io.github.sceneview.ar.body`:
 
 ```kotlin notest type-shape listing — mirrors the shipped io.github.sceneview.ar.body types (RawLandmark is nested in the real BodyPose)
-// 17 ARKit-parity joint names (ARSkeleton.JointName upper tier) — reads the same on
-// Android and SceneViewSwift. ROOT/SPINE/NECK are synthesised midpoints.
+// 17 joints, named after ARKit's ARSkeleton.JointName. SceneViewSwift has no such type.
+// ROOT/SPINE/NECK are synthesised midpoints.
 enum class Joint { ROOT, SPINE, NECK, HEAD,
     LEFT_SHOULDER, LEFT_ELBOW, LEFT_HAND, RIGHT_SHOULDER, RIGHT_ELBOW, RIGHT_HAND,
     LEFT_HIP, LEFT_KNEE, LEFT_FOOT, RIGHT_HIP, RIGHT_KNEE, RIGHT_FOOT }
@@ -3760,7 +3810,7 @@ DisposableEffect(cloudAnchorId) { onDispose { resolveFuture.cancel() } }
 
 **Privacy disclosure (required).** ARCore Cloud Anchors upload feature points from the user's surroundings to Google. Surface a clear in-app disclosure and link to the ARCore data policy (https://developers.google.com/ar/data-privacy) before hosting.
 
-**Cross-platform:** iOS ships the **Future + cancel-on-dispose lifecycle** as `SceneViewSwift.CloudAnchorNode.host(ttlDays:completion:operation:)` / `.resolve(cloudAnchorId:completion:operation:)`, each returning a cancelable `CloudAnchorFuture` — cancel it from SwiftUI `.onDisappear` (the analog of Android's `DisposableEffect { onDispose { future.cancel() } }`), #1859. To keep the core library dependency-free, the actual `GARSession.hostCloudAnchor` round-trip (Google's `arcore-ios-sdk` Swift Package) is supplied by the app through the `operation` closure; `CloudAnchorFuture` owns only the portable, single-fire cancellation gate (never fires after `cancel()`/dealloc). See [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md) (#1813). Web has no Cloud Anchor runtime.
+**Cross-platform:** iOS ships the **Future + cancel-on-dispose lifecycle** as `SceneViewSwift.CloudAnchorNode.host(ttlDays:completion:operation:)` / `.resolve(cloudAnchorId:completion:operation:)`, each returning a cancelable `CloudAnchorFuture` — cancel it from SwiftUI `.onDisappear` (the analog of Android's `DisposableEffect { onDispose { future.cancel() } }`), #1859. To keep the core library dependency-free, the actual `GARSession.hostCloudAnchor` round-trip (Google's `arcore-ios-sdk` Swift Package) is supplied by the app through the `operation` closure; `CloudAnchorFuture` owns only the portable, single-fire cancellation gate (never fires after `cancel()`/dealloc). See [cheatsheet-ios.md "AR Depth & Cloud Anchors"](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md) (#1813). Web has no Cloud Anchor runtime.
 
 ### CloudAnchorRegistry — local persistence helper for hosted Cloud Anchor IDs
 
@@ -4205,7 +4255,7 @@ Demo: the **Streetscape** mode of the `ar-geospatial-anchors` card (`samples/and
 
 ### SceneMeshNode — classified building / terrain mesh (ARKit ARMeshAnchor parity)
 
-A `StreetscapeGeometryNode` subclass that exposes a unified `MeshClassification` enum for every face of the underlying mesh, providing ARKit `ARMeshAnchor` parity on Android. On ARCore the label is coarse (one classification per geometry — `TERRAIN` or `BUILDING`); on ARKit it is per-face (fine-grained indoor labels). The `onClassifiedFace` callback uses the same per-face signature on both platforms so classification-driven rendering code compiles unchanged.
+A `StreetscapeGeometryNode` subclass that exposes a unified `MeshClassification` enum for every face of the underlying mesh, providing ARKit `ARMeshAnchor` parity on Android. On ARCore the label is coarse (one classification per geometry — `TERRAIN` or `BUILDING`); on ARKit it is per-face (fine-grained indoor labels). `onClassifiedFace` is Android-only: SceneViewSwift has no equivalent.
 
 `MeshClassification` values: `FLOOR`, `WALL`, `CEILING`, `TABLE`, `SEAT`, `WINDOW`, `DOOR`, `TERRAIN`, `BUILDING`, `UNLABELED`.
 
@@ -4362,7 +4412,7 @@ The composable calls `update()` in a `SideEffect` when it recomposes. The host m
 
 **Pure mesh math** (`XrFaceMesh`) is JVM-testable and runtime-free: `XrFaceMesh.isValid` (buffer-layout sanity check), `vertexAt`, `centroid`, `extent`, `regionDistance`, `lerp`, `trackedRegionCount`. The `XrFaceRegion` enum, `XrFaceMeshData` and `XrFaceMesh` carry no `androidx.xr.arcore` dependency, so they are safe on a phone-only build. The Face mode of the `ar-xr` demo draws a static reference face mesh. It does not exercise live tracking.
 
-**Cross-platform parity:** hand tracking on visionOS is covered by `HandTrackingProvider` in `SceneViewSwift`, face mesh by `ARFaceTrackingConfiguration`; web covers WebXR `hand-tracking` under issue #1778. Updates to `docs/docs/cheatsheet-ios.md` mirror this section ([#1904](https://github.com/sceneview/sceneview/issues/1904)).
+**Cross-platform parity:** on visionOS, hand tracking is ARKit's own `HandTrackingProvider`, not a SceneViewSwift type; on iOS, the face is `ARSceneView(faceTracking: true)`.
 
 ---
 
@@ -4622,25 +4672,30 @@ class ModelLoader(engine: Engine, context: Context) {
     // refused before any native call: create* and awaitModelInstance throw UnsupportedModelFormat,
     // the null-returning load* and *Async calls log it and return `null`.
 
+    // `...` below is `resourceResolver`, which finds the .bin and the images of a .gltf; the default
+    // looks next to the model. create*: (resourceFileName: String) -> Buffer?. load*: (String) -> String.
+
     // Synchronous — MUST be called on main thread
-    fun createModelInstance(assetFileLocation: String): ModelInstance
-    fun createModelInstance(buffer: Buffer): ModelInstance
-    fun createModelInstance(@RawRes rawResId: Int): ModelInstance
-    fun createModelInstance(file: File): ModelInstance
+    fun createModelInstance(assetFileLocation: String, ...): ModelInstance
+    fun createModelInstance(buffer: Buffer, ...): ModelInstance
+    fun createModelInstance(@RawRes rawResId: Int, ...): ModelInstance
+    fun createModelInstance(file: File, ...): ModelInstance
+    // `count` instances that share one model, one per ModelNode
+    fun createInstancedModel(assetFileLocation: String, count: Int, ...): List<ModelInstance>
 
     // releaseSourceData (default true): frees the raw buffer after Filament parses the model.
     // Set to false only when you need to re-instantiate the same model multiple times.
-    fun createModel(assetFileLocation: String, releaseSourceData: Boolean = true): Model
-    fun createModel(buffer: Buffer, releaseSourceData: Boolean = true): Model
-    fun createModel(@RawRes rawResId: Int, releaseSourceData: Boolean = true): Model
-    fun createModel(file: File, releaseSourceData: Boolean = true): Model
+    fun createModel(assetFileLocation: String, releaseSourceData: Boolean = true, ...): Model
+    fun createModel(buffer: Buffer, releaseSourceData: Boolean = true, ...): Model
+    fun createModel(@RawRes rawResId: Int, releaseSourceData: Boolean = true, ...): Model
+    fun createModel(file: File, releaseSourceData: Boolean = true, ...): Model
 
     // Async — safe from any thread. `null` when the file cannot be read or parsed, or is in no
     // supported format (logged); awaitModelInstance below throws the typed error instead.
-    suspend fun loadModel(fileLocation: String): Model?
-    fun loadModelAsync(fileLocation: String, onResult: (Model?) -> Unit): Job      // never throws: onResult(null)
-    suspend fun loadModelInstance(fileLocation: String): ModelInstance?
-    fun loadModelInstanceAsync(fileLocation: String, onResult: (ModelInstance?) -> Unit): Job
+    suspend fun loadModel(fileLocation: String, ...): Model?
+    fun loadModelAsync(fileLocation: String, ..., onResult: (Model?) -> Unit): Job      // never throws: onResult(null)
+    suspend fun loadModelInstance(fileLocation: String, ...): ModelInstance?
+    fun loadModelInstanceAsync(fileLocation: String, ..., onResult: (ModelInstance?) -> Unit): Job
 
     // Returns once every texture is final (or after 10 s without texture progress, logged); throws on failure (never null)
     suspend fun awaitModelInstance(
@@ -4843,6 +4898,7 @@ class EnvironmentLoader(engine: Engine, context: Context) {
         // v4.3.0 (#1124): override the v4.1.0-balanced 10k IBL default (#1075)
         // without copying the buffer-loading boilerplate.
         indirectLightApply: IndirectLight.Builder.() -> Unit = {},
+        textureOptions: HDRLoader.Options = HDRLoader.Options(),
         createSkybox: Boolean = true
     ): Environment?
 
@@ -4939,6 +4995,8 @@ engine lifecycle.
 | `rememberOnGestureListener(...)` | `OnGestureListener` | Gesture callbacks for tap/drag/pinch |
 | `rememberViewNodeManager()` | `ViewNode.WindowManager` | Required for ViewNode composables |
 | `rememberSceneRecorder()` | `SceneRecorder` | Photo (PixelCopy, JPEG/PNG) and MP4 video (1080p30, optional mic, time limit, watermark) of the rendered scene — pass `recorder.surfaceMirrorer` to the scene (see "Capture the scene") |
+| `rememberDebugStats()` | `DebugStats` | `@ExperimentalSceneViewApi`. Frame rate counter: call `stats.onFrame(it)` from the scene's `onFrame` and show `DebugOverlay(stats)` next to the scene, in the same `Box` |
+| `rememberInfiniteTransition().animatePosition(initialValue, targetValue, animationSpec)` | `State<Position>` | Compose animation of a vector, `import io.github.sceneview.animation.Transition.animatePosition`; also `animateRotation`, `animateScale`, `animateQuaternion`, `animateFloat3`, and all five on `updateTransition(…)` |
 | `rememberSurfaceMirrorer()` | `SurfaceMirrorer` | Lower level: mirror frames to your own encoder surface, no MediaProjection (see "Capture the scene") |
 | `rememberView(engine)` | `View` | Filament view (one per viewport), PBR Neutral tone mapper; disposal frees the view and the `ColorGrading` it built, never one you set (#5232) |
 | `rememberARView(engine)` | `View` | AR-tuned view (Filmic with luminance scaling, paired with the camera materials' inverse, #1434, #5435); disposal frees it like `rememberView` |
@@ -6079,9 +6137,10 @@ the host factory — it draws a visible "not available yet" notice until registe
 **iOS requires one registration call.** A KMP module cannot depend on a Swift Package, so
 the app supplies the renderer:
 
-**Do NOT hand-roll the `UIView`.** `SceneViewSwift` ships it: `SVSceneViewerHostView`
-(`SceneViewerHostView` in Swift), configured through the primitives on
-`SVSceneViewerConfiguration`. The factory is a field-by-field copy plus two callbacks.
+**Do NOT hand-roll the `UIView`.** `SceneViewSwift` ships it: `SVSceneViewerHostView`,
+configured through the primitives on `SVSceneViewerConfiguration`. The factory is a
+field-by-field copy plus two callbacks. The `SV` prefix is the name seen from Kotlin; Swift
+code writes `SceneViewerHostView`, `SceneViewerConfiguration` and `SceneViewerModel`.
 
 ```kotlin notest iosMain-only — platform.UIKit.UIView has no Android counterpart
 // iosMain, before the first SceneViewer composes
@@ -6218,9 +6277,8 @@ Gotchas:
   one file, so a `.gltf` referencing an external `.bin` or texture loads incomplete — and
   does so with no error raised at all, since an incomplete parse is not a failed one.
 - `ModelSource.Url` accepts absolute http/https only. That check is in `commonMain`, so
-  it holds on every platform. The connect/read timeouts and the 64 MB cap are **Android
-  only** — they live in the Android downloader; on iOS the URL is handed to the
-  app-supplied bridge, which owns its own fetching policy.
+  it holds on every platform. On iOS the app-supplied bridge does the download; the host view
+  of SceneViewSwift applies a 60 s timeout and the same 64 MB cap.
 - Pixel output differs per platform: lighting maps approximately between Filament and
   RealityKit, and materials do not carry across engines. For a reproducible look, ship an
   HDR environment and use it everywhere.
@@ -6254,264 +6312,53 @@ Full rationale: `docs/docs/compose-multiplatform.md`.
 
 ---
 
-## SceneView Web (Kotlin/JS + Filament.js)
+## SceneView Web (JavaScript + Filament.js)
 
 Package: `sceneview-web` v4.82.0 — npm `sceneview-web`
 Renderer: **Filament.js (WebGL2/WASM)** — same Filament engine as SceneView Android, compiled to WebAssembly.
 Requires: Chrome 79+, Edge 79+, Firefox 78+ (WebGL2). Safari 15+ (WebGL2).
 
-npm install:
-```
-npm install sceneview-web filament
-```
+**Write JavaScript or TypeScript.** The package exposes the functions below and nothing else. The Kotlin/JS
+classes behind it (builder DSL, WebXR, spatial audio) are repository sources on no registry: an app cannot
+depend on them, so do not write Kotlin for the web. The package has no AR and no VR.
 
-Script-tag usage (no bundler):
+A page without a bundler. Filament comes first, at the version the package was built against:
 ```html
-<script src="https://sceneview.dev/js/filament/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js"></script>
+<canvas id="viewer" style="display:block;width:100%;height:100vh"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.0/sceneview-web.js"></script>
+<script>
+  sceneview
+    .modelViewer("viewer", "https://sceneview.dev/models/platforms/Duck.glb")
+    .catch((error) => console.error(error));
+</script>
 ```
 
-After loading, the library registers itself on `window.sceneview`.
-
----
-
-### ⚠️ Web API model — builder DSL, plus a minimal exported `NodeHandle`
-
-**The Web target is still primarily a fire-and-forget builder DSL, but since slice 3
-of #2024 it ALSO exports a minimal `NodeHandle` node surface to plain JS.** This is a
-documented (and narrowing) divergence from SceneView Android
-(`io.github.sceneview.node.Node`) and SceneView Apple (`SceneViewSwift` entities),
-being closed incrementally (issue #2024, v5 milestone):
-
-- Since slice 2 the module's Kotlin `ModelNode`/`GeometryNode` wrap renderable content,
-  and since slice 2b `LightNode`/`CameraNode` wrap lights and camera-driving (the
-  `light { }` DSL delegates to a retained `LightNode`). Those Kotlin node classes and the
-  `addModelNode`/`addGeometryNode`/`addLightNode`/`addCameraNode` **Kotlin** factories are
-  **still Kotlin-only — NOT exported to plain JS.**
-- **Slice 3 / P4 exports the first plain-JS node surface: `NodeHandle`.** Plain-JS
-  callers create a node via `sv.addNode()` / `sv.addCubeNode(size)` /
-  `sv.addSphereNode(radius)` / `sv.addLightNode(type)` / `sv.addModelNode(url)`, keep the
-  returned handle, and **address it after `create()`** — `setPosition` / `setRotation`
-  (Euler degrees) / `setScale` / `setScaleUniform` / `setVisible` / `addChild` /
-  `removeChild` / `getWorldPosition` / `centerOrigin` / `destroy`. This is the thing the
-  builder DSL could never do: mutate content imperatively after the scene is built. It is
-  a **minimal first slice** — no gestures, no collision, no transform object; those are
-  additive later.
-- **`centerOrigin(originX, originY, originZ)` — Android/iOS parity (#2763).** Aligns the
-  AABB point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) with
-  the node origin, using the exact `-(center + origin * halfExtent) * scale` formula
-  Android's `ModelNode.centerOrigin(Position)` uses (both compile the same
-  `sceneview-core` KMP function, so the two platforms cannot numerically diverge — pinned
-  by the `centerOriginGoldenVectors` table). `(0, -1, 0)` bottom-aligns; `(0, 1, 0)` hangs
-  the model from the origin. A no-op on a non-model handle, or before the model has
-  finished loading. Composes additively with the current position — call it once, right
-  after `sv.addModelNode(url)` resolves.
-
-The builder DSL below stays fully supported and is the simplest path for a static scene;
-`NodeHandle` is the additive imperative surface for scenes that mutate at runtime.
-
-| Concept | Android / iOS | Web (`sceneview-web`) |
-|---|---|---|
-| Add a model | `ModelNode(...)` added to a `Node` tree | builder `model("url.glb") { ... }` / `sceneView.loadModel(url)`, **or** plain-JS `sv.addModelNode(url)` → `Promise<NodeHandle>` |
-| Add a primitive | `CubeNode` / `SphereNode` / … | builder `geometry { cube(); … }`, **or** plain-JS `sv.addCubeNode(size)` / `sv.addSphereNode(radius)` → `NodeHandle` |
-| Add a light | `LightNode(...)` | builder `light { directional(); … }`, **or** plain-JS `sv.addLightNode("directional"\|"point"\|"spot")` → `NodeHandle` |
-| Add a splat cloud | `SplatNode(splatCloud)` (#2646 P1) | plain-JS `sv.addSplatNode(url)` → `Promise<NodeHandle>` (`.ply` INRIA / `.spz` Niantic), **or** Kotlin/JS `SceneView.addSplatNode(url, onLoaded = …)` / `addSplatNode(splatCloud)` (#2646 P2) |
-| Add an empty pivot / group | `Node()` | plain-JS `sv.addNode()` → `NodeHandle` (parent others under it with `addChild`) |
-| Remove a node | `node.parent = null` / `node.destroy()` | plain-JS `sv.removeNode(handle)` or `handle.destroy()` (detaches + frees the Filament entity) |
-| Configure the camera | `CameraNode(...)` | `camera { eye(...); target(...) }` (a `CameraConfig`) — **not** exported as a `NodeHandle` yet |
-| Parent / child hierarchy | `node.parent = other` / `node.childNodes` | `handle.addChild(child)` / `handle.removeChild(child)` (exported since slice 3); builder-DSL content stays flat |
-| Per-content transform | `node.position` / `node.rotation` / `node.scale` (mutable, reactive) | builder `*Config` sets it once (not re-mutable); a `NodeHandle` IS re-mutable via `setPosition` / `setRotation` / `setScale` |
-| Transform inheritance | composed parent→child via Filament `TransformManager` | composed for `NodeHandle` parent/child (Filament `TransformManager`, same as Android); builder-DSL flat content is a world-space leaf |
-| Center a model on its bounding box | `ModelNode(centerOrigin = Position(...))` / iOS `centerOrigin(normalized:)` | `handle.centerOrigin(originX, originY, originZ)` (#2763, model-node handles only) — same formula as Android/iOS |
-
-**Correct Web code** — the builder DSL (simplest for a static scene):
-
-```kotlin
-// ✅ Web — builder DSL (Kotlin/JS)
-SceneView.create(canvas, configure = {
-    camera { eye(0.0, 1.5, 5.0); target(0.0, 0.0, 0.0) }
-    light  { directional(); intensity(100_000.0) }
-    model("models/toy_car.glb")
-    geometry { cube(); size(1.0); position(2.0, 0.0, 0.0); color(1.0, 0.0, 0.0, 1.0) }
-}) { sceneView -> sceneView.startRendering() }
-```
-
-**Correct Web code** — the exported `NodeHandle` surface (plain JS, mutate after build):
-
+With Vite or webpack (`npm install sceneview-web`, which brings `filament` with it):
 ```js
-// ✅ Web — plain-JS NodeHandle (window.sceneview.*, since slice 3 / P4)
-sceneview.createViewer("canvas").then(function (sv) {
-  var cube = sv.addCubeNode(1.0);            // → NodeHandle, content already in scene
-  cube.setPosition(2, 0, 0);
-  cube.setScaleUniform(1.5);
-  cube.setVisible(false);                    // actually removes it from the scene
+import { modelViewer } from "sceneview-web";
 
-  sv.addModelNode("models/helmet.glb").then(function (model) {
-    model.setRotation(0, 45, 0);             // Euler degrees
-    model.centerOrigin(0, -1, 0);            // bottom-align — same formula as Android/iOS (#2763)
-    model.addChild(cube);                    // re-parent — cube now follows the model
-  });
-
-  // sv.removeNode(cube) or cube.destroy() detaches + frees the Filament entity
-});
-
-// ❌ Still NOT exported to plain JS: the Kotlin ModelNode/LightNode/CameraNode classes
-//    and the addGeometryNode/addCameraNode Kotlin factories. From JS use the NodeHandle
-//    factories above.
+const viewer = await modelViewer("viewer", "https://sceneview.dev/models/platforms/Duck.glb");
 ```
 
-The 4 `*Config` classes (`ModelConfig`, `GeometryConfig`, `LightConfig`, `CameraConfig`)
-remain builder *inputs*, not scene-graph nodes. Full Web↔Android/iOS node parity
-(`CameraNode` handle, collision, gestures, smooth transforms) continues under #2024:
-slice 1 (Kotlin transform nodes), slice 2a/2b (content + light/camera nodes, Kotlin-only)
-and now slice 3 / P4 (`NodeHandle` export + root-node centering) have shipped
-incrementally after 4.20.0.
+The script registers the same functions on `window.sceneview`. TypeScript declarations ship with the package.
+
+| Concept | Android | Web (`sceneview-web`) |
+|---|---|---|
+| Add a model | `ModelNode(...)` | `viewer.loadModel(url)`, centered and framed, or `viewer.addModelNode(url)` → `Promise<NodeHandle>` |
+| Add a primitive | `CubeNode`, `SphereNode`, … | `viewer.addCubeNode(size)`, `viewer.addSphereNode(radius)` — no other shape, no color |
+| Add a light | `LightNode(...)` | `viewer.addLightNode("directional" \| "point" \| "spot")` — no setter for its color or intensity |
+| Add a splat cloud | `SplatNode(splatCloud)` | `viewer.addSplatNode(url)` → `Promise<NodeHandle>` (`.ply` INRIA, `.spz` Niantic) |
+| Group | `Node()` | `viewer.addNode()`, then `handle.addChild(other)` |
+| Place | `position`, `rotation`, `scale` parameters | `handle.setPosition`, `setRotation` (degrees), `setScale`, `setScaleUniform` |
+| Camera | `CameraNode(...)` | an orbit: `setCameraOrbit`, `setCameraTarget`, `setZoomLimits`, `fitToModels` |
+| Animation | `animationName`, `autoAnimate` | the model's first animation plays; there is no control |
+
+Colors, materials and animations come from the GLB: nothing sets them afterwards.
 
 ---
 
-### SceneView (Kotlin/JS class — 3D scene)
-
-```kotlin
-// Primary entry point — Kotlin DSL
-SceneView.create(
-    canvas: HTMLCanvasElement,
-    assets: Array<String> = emptyArray(),  // URLs to preload (KTX)
-    configure: SceneViewBuilder.() -> Unit = {},
-    onError: ((Throwable) -> Unit)? = null,  // init failed — wire to your reject path (init is async; a throw can't propagate)
-    onReady: (SceneView) -> Unit
-)
-
-// Constants
-SceneView.DEFAULT_IBL_URL   // neutral studio IBL (KTX)
-SceneView.DEFAULT_SKYBOX_URL
-```
-
-Instance methods:
-```kotlin
-sceneView.loadModel(url: String, onLoaded: ((FilamentAsset) -> Unit)? = null)
-sceneView.loadEnvironment(iblUrl: String, skyboxUrl: String? = null)
-sceneView.loadDefaultEnvironment()           // neutral IBL, no skybox
-sceneView.addLight(config: LightConfig)
-sceneView.addGeometry(config: GeometryConfig)
-sceneView.enableCameraControls(
-    distance: Double = 5.0,
-    targetX: Double = 0.0, targetY: Double = 0.0, targetZ: Double = 0.0,
-    autoRotate: Boolean = false
-): OrbitCameraController
-sceneView.fitToModels(margin: Double = 1.0)  // auto-fit camera to bounding box; margin = iOS-style multiplier, 0.2…10
-sceneView.resize(width: Int, height: Int)
-sceneView.startRendering()
-sceneView.requestRender()                    // repaint on the next tick of the running render loop
-sceneView.stopRendering()
-sceneView.destroy()                          // release all GPU resources
-
-// Properties
-sceneView.canvas: HTMLCanvasElement
-sceneView.engine: Engine                     // Filament Engine
-sceneView.renderer: Renderer
-sceneView.scene: Scene
-sceneView.view: View
-sceneView.camera: Camera
-sceneView.cameraController: OrbitCameraController?
-
-// WebP textures: `loadModel` re-encodes embedded `EXT_texture_webp` images to PNG in the browser
-// (createImageBitmap → canvas → toBlob) before `createAsset`, because Filament.js registers no
-// `image/webp` texture provider (#3085) — same fix as Android's ModelLoader (#2305). A model with
-// no WebP is passed through untouched. Not covered: WebP kept in separate `.webp` files beside a
-// `.gltf` (reported with a console error). Partial-alpha texels round-trip with rounding error,
-// because a canvas 2D context stores premultiplied colour.
-sceneView.autoResize: Boolean = true
-```
-
-After changing a raw Filament handle, request a repaint so a settled scene shows the change.
-
-```kotlin
-sceneView.camera.setExposure(8.0, 1.0 / 125.0, 100.0)
-sceneView.requestRender()
-```
-
----
-
-### SceneViewBuilder (DSL — configure block inside SceneView.create)
-
-```kotlin
-SceneView.create(canvas, configure = {
-    camera {
-        eye(0.0, 1.5, 5.0)        // camera position
-        target(0.0, 0.0, 0.0)     // look-at point
-        up(0.0, 1.0, 0.0)
-        fov(45.0)                  // degrees
-        near(0.1); far(1000.0)
-        // Photometric exposure ONLY — aperture (f-stop), shutter (s), ISO.
-        // Default f/12, 1/200s, ISO 200 (mirrors Android). Filament's camera is
-        // physically based: there is no model-viewer-style relative exposure.
-        exposure(aperture = 12.0, shutterSpeed = 1.0 / 200.0, sensitivity = 200.0)
-    }
-    light {
-        directional()              // or: point() / spot()
-        intensity(10_000.0)        // lux, read under the photometric exposure
-        color(1.0f, 1.0f, 1.0f)
-        direction(0.6f, -1.0f, -0.8f)
-        // for point/spot: position(x, y, z)
-    }
-    model("models/toy_car.glb") {
-        scale(1.0f)                // raw uniform local scale (like Android
-                                   //  ModelNode(scale = Scale(value))); default 1f
-        autoAnimate(true)          // play glTF animation 0 (default true);
-                                   //  false renders the model static
-        onLoaded { asset -> /* FilamentAsset */ }
-    }
-    geometry {
-        cube()                     // or: sphere() / cylinder() / plane()
-        size(1.0, 1.0, 1.0)       // cube: w/h/d; sphere/cylinder: use radius()/height()
-        color(1.0, 0.0, 0.0, 1.0) // RGBA 0-1
-        unlit()                    // optional — flat color, ignores all lighting
-                                   //  (KHR_materials_unlit). For HUD overlays, gizmos,
-                                   //  axes — anywhere PBR shading would fight the use case.
-        position(0.0, 0.5, -2.0)
-        rotation(0.0, 45.0, 0.0)  // Euler degrees
-        scale(1.0)
-    }
-    environment("https://…/ibl.ktx", skyboxUrl = "https://…/sky.ktx") // custom IBL
-    noEnvironment()                // skip IBL loading entirely
-    cameraControls(true)           // orbit controls (default: true)
-    autoRotate(true)               // auto-spin camera
-    autoCenterContent(true)        // center loaded content on the camera target
-                                   //  (default: true) — port of iOS autoCenterContent.
-                                   //  Pass false for intentional off-center scenes.
-}) { sceneView -> /* onReady */ }
-```
-
-Explicit `fov`, `near`, and `far` values win over automatic projection values. Unspecified or invalid values stay automatic independently; fitted content updates only the unspecified clip planes, and a custom FOV also adjusts the fit distance.
-
----
-
-### OrbitCameraController
-
-Attached automatically when `cameraControls(true)` (the default).
-Mouse: left-drag = orbit, right-drag = pan, scroll = zoom. Touch: drag = orbit, pinch = zoom.
-
-```kotlin
-controller.theta            // horizontal angle (radians)
-controller.phi              // vertical angle (radians)
-controller.distance         // distance from target
-controller.minDistance      // default 0.5
-controller.maxDistance      // default 50.0
-controller.autoRotate       // Boolean
-controller.autoRotateSpeed  // radians per SECOND (default 30°/s) — frame-rate independent
-controller.enableDamping    // inertia (default true)
-controller.dampingFactor    // default 0.95
-controller.rotateSensitivity // default 0.005
-controller.zoomSensitivity   // default 0.1
-controller.panSensitivity    // default 0.003
-controller.target(x, y, z) // set look-at point
-controller.update(deltaSeconds): Boolean // call each frame with the seconds since the previous one (automatic inside SceneView render loop); returns true if the camera moved this frame — the on-demand render gate repaints only when update() reports moved (#2332)
-controller.dispose()
-```
-
----
-
-### JavaScript API (window.sceneview — from script-tag usage)
+### JavaScript API
 
 Both model helpers resolve after the initial model and its resources load. If the model fails to
 load, they reject with the same error as `viewer.loadModel(url)`. The caller owns `error.viewer` and can call
@@ -6551,7 +6398,7 @@ sceneview.createViewer(canvasId)
   .catch(err => { /* init failed — show a fallback / message */ })
 ```
 
-SceneViewer instance methods (all return the viewer for chaining unless noted):
+SceneViewer instance methods. They return nothing unless noted: do not chain them. The factories start the render loop.
 ```js
 sv.loadModel(url)           // → Promise<url>
 sv.setEnvironment(iblUrl)
@@ -6562,7 +6409,8 @@ sv.setAutoRotate(enabled)   // Boolean
 sv.setAutoRotateSpeed(radiansPerSecond)  // e.g. 30 * Math.PI / 180 for 30°/s
 sv.setZoomLimits(min, max)
 sv.setBackgroundColor(r, g, b, a)  // 0-1 range, exact on screen (not tone-mapped); a optional (1), a < 1 = page shows through
-sv.setAutoCenterContent(enabled)   // Boolean — center loaded content (default true)
+sv.setAutoCenterContent(enabled)   // Boolean — center and frame what loadModel() loads (default true). It runs on the frames after
+                                   // the load and resets the distance and the zoom limits: to set your own, pass false first
 sv.fitToModels()                   // frame every loaded model
 sv.fitToModels(0.9)                // optional margin — multiplier on the fit distance (1 = default, <1 tighter, >1 more air; clamped 0.2…10)
                                    // centred, margin kept through auto-centring, any size from 2 cm to a building (#3880)
@@ -6590,7 +6438,7 @@ optional (default `1`); `a < 1` makes the canvas see-through so the page behind 
 (`sv.setBackgroundColor(0, 0, 0, 0)` = transparent canvas). Default `#333443`. A skybox
 covers the background.
 
-Tone mapping: the Kotlin/JS bundle (`sceneview-web.js`) and the hand-written website viewer
+Tone mapping: the package (`sceneview-web.js`) and the hand-written website viewer
 (`website-static/js/sceneview.js`) grade with Filmic. Android's `SceneFactories.createView`
 grades with PBR Neutral, which keeps base colors as authored; Filament's JavaScript bindings
 expose no PBR Neutral tone mapper, so the web keeps Filmic and shows light, pastel base colors
@@ -6618,11 +6466,7 @@ canvas.addEventListener('click', (e) => {
 
 Model nodes become pickable once loaded (their AABB is only readable then);
 geometry and splat nodes are pickable immediately. Empty pivots, lights and
-cameras have no bounds and are never hit. Kotlin/JS additionally exposes
-`SceneView.hitTest(x, y): List<HitResult>` (node + distance + world point),
-a world-`Ray` overload for XR controller poses, and `Node.collisionShape`
-(the Android mirror) to override a node's local picking bounds or set
-`null` to make it un-pickable; `Node.isHittable = false` skips a node.
+cameras have no bounds and are never hit.
 
 NodeHandle methods (opaque handle to a retained node; address it after create()):
 ```js
@@ -6638,273 +6482,9 @@ handle.getWorldPosition()          // → [x, y, z] composed through the parent 
 handle.destroy()                   // remove + free entity (idempotent)
 ```
 
-Kotlin/JS retained nodes additionally support smooth transform animation
-(#2024 P5b — the Android `Node.smoothTransform` core semantics and the same
-`5f` default speed; web has no `isSmoothTransformEnabled` gate and no
-`onSmoothEnd` callback. Not yet on the JS `NodeHandle` surface):
-
-```kotlin
-// Animate a node toward a target LOCAL transform — speed-scaled slerp/lerp
-// stepped on the scene's frame loop (zero per-tick matrix decompositions).
-node.smoothTransformSpeed = 10f    // higher = faster convergence (default 5f)
-node.smoothTransform = Transform(position = Position(0f, 1f, -2f))
-// On convergence the node snaps to the target and smoothTransform resets to
-// null. Setting null cancels in place (the node keeps its current transform).
-// Only animates while the node is attached to a SceneView — the scene's
-// frame dispatch drives it, and it keeps the on-demand render gate awake.
-```
-
----
-
-> **WebXR is not in the published `sceneview-web` npm package yet.** The four WebXR sections below
-> (ARSceneView, VRSceneView, WebXRSession, and depth, hands, images and anchors) describe classes that
-> are in the source only.
-
-### WebXR — ARSceneView (browser AR)
-
-Requires the WebXR Device API (`immersive-ar`): Chrome on Android with ARCore, Meta Quest Browser.
-Must be called from a user gesture (button click).
-
-```kotlin
-// Check AR support first
-ARSceneView.checkSupport { supported ->
-    if (supported) {
-        // Must be in a click handler
-        ARSceneView.create(
-            canvas = canvas,
-            features = WebXRSession.Features(
-                required = arrayOf(XRFeature.HIT_TEST),
-                optional = arrayOf(XRFeature.DOM_OVERLAY, XRFeature.LIGHT_ESTIMATION)
-            ),
-            onError = { msg -> console.error(msg) },
-            onReady = { arView ->
-                arView.onHitTest = { pose: XRPose ->
-                    // Surface detected — place content at pose
-                    arView.loadModel("models/chair.glb")
-                }
-                arView.onSelect = { source: XRInputSource ->
-                    // User tapped
-                }
-                arView.onSessionEnd = { /* AR session ended */ }
-                arView.start()
-            }
-        )
-    }
-}
-
-arView.stop()               // ends the XR session
-arView.sceneView            // underlying SceneView for direct Filament access
-```
-
-XRFeature constants: `XRFeature.HIT_TEST`, `XRFeature.DOM_OVERLAY`, `XRFeature.LIGHT_ESTIMATION`, `XRFeature.HAND_TRACKING`, `XRFeature.DEPTH_SENSING`, `XRFeature.IMAGE_TRACKING`, `XRFeature.ANCHORS`, `XRFeature.PLANE_DETECTION`, `XRFeature.MESH_DETECTION`, `XRFeature.LAYERS`
-
----
-
-### WebXR — VRSceneView (browser VR)
-
-Requires WebXR immersive-vr. Supported: Meta Quest Browser, Chrome with a headset.
-
-```kotlin
-VRSceneView.checkSupport { supported ->
-    if (supported) {
-        VRSceneView.create(
-            canvas = canvas,
-            features = WebXRSession.Features(optional = arrayOf(XRFeature.HAND_TRACKING)),
-            referenceSpaceType = XRReferenceSpaceType.LOCAL_FLOOR,
-            onError = { msg -> },
-            onReady = { vrView ->
-                vrView.sceneView.loadModel("models/room.glb")
-                vrView.onFrame = { frame: XRFrame, pose: XRViewerPose? -> /* per-frame */ }
-                vrView.onInputSelect = { source: XRInputSource, pose: XRPose? -> /* trigger */ }
-                vrView.onInputSqueeze = { source, pose -> /* grip */ }
-                vrView.onSessionEnd = { }
-                vrView.start()
-            }
-        )
-    }
-}
-```
-
----
-
-### WebXRSession (low-level — AR + VR unified)
-
-```kotlin
-WebXRSession.checkSupport(mode = XRSessionMode.IMMERSIVE_AR) { supported -> }
-
-WebXRSession.create(
-    canvas = canvas,
-    mode = XRSessionMode.IMMERSIVE_AR,  // or IMMERSIVE_VR
-    features = WebXRSession.Features(
-        required = arrayOf(XRFeature.HIT_TEST),
-        optional = arrayOf(XRFeature.DOM_OVERLAY, XRFeature.LIGHT_ESTIMATION, XRFeature.HAND_TRACKING)
-    ),
-    referenceSpaceType = XRReferenceSpaceType.LOCAL_FLOOR,
-    onError = { msg -> },
-    onReady = { session ->
-        session.onFrame = { frame, pose -> }
-        session.onHitTest = { pose -> }      // AR only
-        session.onInputSelect = { source, pose -> }
-        session.onInputSqueeze = { source, pose -> }
-        session.onInputSourcesChange = { added, removed -> }
-        session.onSessionEnd = { }
-        session.loadModel(url)
-        session.setEntityTransform(entity, xrTransform)
-        session.start()
-        session.stop()
-        session.isAR  // Boolean
-        session.isVR  // Boolean
-    }
-)
-```
-
-XRSessionMode: `XRSessionMode.IMMERSIVE_AR`, `XRSessionMode.IMMERSIVE_VR`
-XRReferenceSpaceType: `LOCAL_FLOOR`, `LOCAL`, `VIEWER`, `BOUNDED_FLOOR`, `UNBOUNDED`
-
----
-
-### WebXR — Depth-sensing, Hand-tracking, Image-tracking, Anchors
-
-Parity layer for WebXR feature strings — mirrors the Android `arsceneview` composables. Add to `WebXRSession.Features.required` or `optional`.
-
-XRFeature constants now include `XRFeature.DEPTH_SENSING`, `XRFeature.HAND_TRACKING`, `XRFeature.IMAGE_TRACKING`, `XRFeature.ANCHORS`, `XRFeature.PLANE_DETECTION`, `XRFeature.MESH_DETECTION` (the last two are still raw — no composable yet).
-
-#### Depth sensing (real-world occlusion)
-
-Quest 3 + ARCore Android Chrome only. Request `XRFeature.DEPTH_SENSING` and read per-frame depth via the [`getDepthInformation`](https://www.w3.org/TR/webxr-depth-sensing-1/) extension on `XRFrame`.
-
-```kotlin
-WebXRSession.create(
-    canvas = canvas,
-    mode = XRSessionMode.IMMERSIVE_AR,
-    features = WebXRSession.Features(
-        required = arrayOf(XRFeature.HIT_TEST),
-        optional = arrayOf(XRFeature.DEPTH_SENSING)
-    ),
-    onReady = { session ->
-        session.onFrame = { frame, viewerPose ->
-            val view = viewerPose?.views?.firstOrNull() ?: return@onFrame
-            val raw = frame.getDepthInformation(view)        // XRCPUDepthInformation?
-            val depth = XRDepthInfo.from(raw) ?: return@onFrame
-            if (depth.isCpuReadable) {
-                val centerMeters = depth.atNormalized(0.5, 0.5)   // Double; +Inf if invalid
-                // Discard fragments behind centerMeters when rendering
-            }
-        }
-        session.start()
-    }
-)
-```
-
-`XRDepthInfo`: `raw` (raw `XRDepthInformation`), `width`, `height`, `rawValueToMeters`, `isCpuReadable`, `atNormalized(x: Double, y: Double): Double`. Inputs are clamped to `[0, 1]`. `atNormalized` returns `Double.POSITIVE_INFINITY` for GPU-only buffers or invalid samples.
-
-`XRDepthUsage`: `CPU_OPTIMIZED`, `GPU_OPTIMIZED`. `XRDepthFormat`: `LUMINANCE_ALPHA`, `FLOAT32`.
-
-For GPU-side occlusion (shader sampling) ship the bundled `DepthOcclusionShader.VERTEX_SHADER` / `DepthOcclusionShader.FRAGMENT_SHADER` (GLSL ES 300, ~80 instr.) — set uniforms `uDepthTexture`, `uRawValueToMeters`, `uNormDepthBufferFromNormView`, `uColor`, `uFragmentDepthMeters`. Mirrors Android `ARCameraStream` depth occlusion.
-
-#### Hand tracking (`XRHandNode`)
-
-Quest 3 / Quest Pro / any WebXR runtime exposing `hand-tracking`. 25 spec-defined joints; short aliases live on `XRHandNode.Joint` (`INDEX_TIP`, `THUMB_TIP`, `WRIST`, `MIDDLE_INTERMEDIATE`, …). `XRHandNode.Joint.ALL` is the full ordered list.
-
-```kotlin
-val leftHand = XRHandNode(XRHandNode.Handedness.LEFT)
-    .joint(XRHandNode.Joint.INDEX_TIP) { pose -> /* pose.transform.position is the fingertip */ }
-    .joint(XRHandNode.Joint.THUMB_TIP) { pose -> }
-    .joint(XRHandNode.Joint.WRIST)     { pose -> }
-
-leftHand.onHandFound = { hand -> }   // first frame the hand becomes tracked
-leftHand.onHandLost  = { }           // the frame the hand disappears
-
-session.onFrame = { frame, _ -> leftHand.update(frame, session.referenceSpace) }
-```
-
-API: `joint(joint, block)` (chainable), `removeJoint(joint)`, `clear()`, `jointCount`, `isObserving(joint)`. The `update(frame, referenceSpace)` call walks `frame.session.inputSources`, finds the source with matching `handedness` and non-null `hand`, and invokes each registered joint callback with the per-frame `XRPose`. Joints with no resolvable pose (lost tracking) are silently skipped.
-
-#### Image tracking (`XRImageTrackingNode`)
-
-WebXR `image-tracking` ([marker-tracking explainer](https://github.com/immersive-web/marker-tracking)) — Android Chrome flag / origin trial. Mirrors Android `AugmentedImageNode`. Register the images at session creation via the `trackedImages` init dict; index into them with `XRImageTrackingNode`.
-
-```kotlin
-// 1. Build trackedImages[] (ImageBitmap + widthInMeters) via dynamic JS;
-//    WebXR spec passes an external Web API type (ImageBitmap).
-val sessionOptions = js("{}")
-sessionOptions.requiredFeatures = arrayOf(XRFeature.IMAGE_TRACKING)
-sessionOptions.trackedImages = arrayOf(js("{ image: bitmap, widthInMeters: 0.2 }"))
-
-// 2. Wrap the per-image result:
-val poster = XRImageTrackingNode(index = 0) { pose, result ->
-    // pose.transform.matrix = 4x4 column-major model matrix
-    // result.measuredWidthInMeters / result.trackingState ("tracked" | "emulated")
-}
-poster.onFound = { result -> }
-poster.onLost  = { }
-
-session.onFrame = { frame, _ -> poster.update(frame, session.referenceSpace) }
-```
-
-Tracking state constants: `XRImageTrackingState.TRACKED`, `XRImageTrackingState.EMULATED`, `XRImageTrackingState.UNTRACKED`. Helper: `frame.getImageTrackingResults(): Array<XRImageTrackingResult>` (extension on `XRFrame`).
-
-#### Anchors (`XRAnchorNode`)
-
-Chrome on Android (ARCore) + Quest 3. Mirrors Android `arsceneview` `AnchorNode`. Create the underlying `XRAnchor` via `frame.createAnchor(transform, referenceSpace)` or via the hit-test helper `result.createAnchor()` and wrap it:
-
-```kotlin
-val anchorPromise = session.xrSession.asDynamic().createAnchor(transform, session.referenceSpace)
-anchorPromise.then { anchor: XRAnchor ->
-    val node = XRAnchorNode(anchor) { pose ->
-        // Optional per-frame pose callback (pose.transform.matrix, column-major)
-    }
-    // Scene-graph bridge (#2024 P5a): bind a ROOT-level Node so its
-    // worldTransform follows the anchor pose each update() — children
-    // parented under it compose for free. stopDriving() releases it.
-    node.drive(sceneView.addModelNode("models/chair.glb"))
-    node.onAttached = { firstPose -> }
-    node.onLost     = { }
-    anchors += node
-}
-
-session.onFrame = { frame, _ ->
-    val it = anchors.iterator()
-    while (it.hasNext()) {
-        val node = it.next()
-        if (!node.update(frame, session.referenceSpace)) it.remove()
-    }
-}
-
-// Cleanup
-session.onSessionEnd = { anchors.forEach { it.detach() }; anchors.clear() }
-```
-
-`update(frame, referenceSpace)` returns `false` when the anchor is no longer in `frame.trackedAnchors` — drop the node from your list. `detach()` calls `XRAnchor.delete()` and is idempotent.
-
-`drive(node)` requires a parentless (root) `Node` — anchor poses are world-space, so a parented node would double-compose (the call throws; a node re-parented *after* `drive` is skipped with a one-time console warning). A destroyed node is auto-released. `drivenNode` exposes the currently bound node.
-
-XRFrame additions: `trackedAnchors` (anchor set), extension `frame.getDepthInformation(view)`, extension `frame.getImageTrackingResults()`.
-
----
-
-### Threading rules (Web)
-
-- All Filament API calls happen on the **JS main thread** (there is no concept of background threads in browser JS).
-- `SceneView.create` and `loadModel` are async (Promise-based) — await them before calling instance methods.
-- `loadModel` internally calls `asset.loadResources()` which fetches external textures asynchronously; the `onLoaded` callback fires when textures are ready.
-- Never call `destroy()` inside an animation frame callback — defer to next microtask.
-
----
-
-### Web Geometry DSL (Kotlin/JS)
-
-```kotlin
-SceneView.create(canvas, configure = {
-    geometry { cube(); size(1.0, 1.0, 1.0); color(1.0, 0.0, 0.0, 1.0); position(0.0, 0.5, -2.0) }
-    geometry { sphere(); radius(0.5); color(0.0, 0.5, 1.0, 1.0) }
-    geometry { cylinder(); radius(0.3); height(1.5); color(0.0, 1.0, 0.5, 1.0) }
-    geometry { plane(); size(5.0, 5.0, 0.0); color(0.3, 0.3, 0.3, 1.0); position(0.0, 0.0, 0.0) }
-}) { sceneView -> sceneView.startRendering() }
-```
-
-Geometry types: `cube` (w/h/d via `size(x,y,z)`), `sphere` (`radius(r)`), `cylinder` (`radius(r)` + `height(h)`), `plane` (`size(w,h,0)`)
-All geometry shares the PBR material pipeline — supports `color` (base color factor), `position`, `rotation` (Euler degrees), `scale`.
+`handle.centerOrigin(x, y, z)` aligns a point of a loaded model's bounding box with the node origin, like Android's
+`ModelNode.centerOrigin`: `0` is the center and `±1` a face on each axis, so `(0, -1, 0)` stands the model on the
+origin. It adds to the current position: call it once, after `addModelNode` resolves.
 
 ---
 
@@ -6921,9 +6501,8 @@ SPM dependency (Package.swift or Xcode):
 
 Import: `import SceneViewSwift`
 
-Architecture: RealityKit is the rendering backend on all Apple platforms. Logic shared
-with Android uses the `sceneview-core` KMP XCFramework (collision, math, geometry,
-animations). There is NO Filament dependency on Apple.
+Architecture: RealityKit is the rendering backend on all Apple platforms. The package is
+Swift only: no Filament, no Kotlin Multiplatform framework to add.
 
 ---
 
@@ -6991,7 +6570,8 @@ scene raycast on iOS/macOS.
 nothing set it, so `.onEntityTapped` and every `NodeGesture` handler silently never
 fired. `SceneView` now applies it to the whole content subtree, `ModelNode.load` applies
 it under `enableCollision`, and `NodeGesture` registration applies it to the entity. If
-you build entities outside those paths, call `.makeInputTargetable()` yourself.
+you build entities outside those paths, do it yourself:
+`entity.generateCollisionShapes(recursive: true)` then `entity.components.set(InputTargetComponent())`.
 
 **Swapping the model in a scene (`contentID`, v4.26.0+).** The content closure
 runs once, when the scene is created. To show a different model, change
@@ -7132,10 +6712,11 @@ SceneView { /* ... */ }
 
 ```swift
 let cube = GeometryNode.cube(size: 0.3, color: .blue)
+let startScale = cube.scale
 cube.entity
     .onTap { print("Cube tapped!") }
     .onDrag { translation in cube.position += translation }
-    .onScale { magnification in cube.scale *= magnification }
+    .onScale { magnification in cube.scale = startScale * magnification }   // counted from the start of the pinch
     .onRotate { angle in cube.rotation = simd_quatf(angle: angle, axis: [0, 1, 0]) }
     .onLongPress { print("Cube held 0.5s") }
 ```
@@ -7281,7 +6862,7 @@ Image tracking:
 let images = AugmentedImageNode.createImageDatabase([
     AugmentedImageNode.ReferenceImage(
         name: "poster",
-        image: UIImage(named: "poster_reference")!,
+        cgImage: UIImage(named: "poster_reference")!.cgImage!,
         physicalWidth: 0.3  // 30 cm
     )
 ])
@@ -7512,7 +7093,7 @@ Gotchas worth knowing:
 #### LightNode — light source
 
 ```swift
-public struct LightNode: Sendable {
+@MainActor public struct LightNode {
     public static func directional(
         color: LightNode.Color = .white,
         intensity: Float = 1000,      // lux
@@ -7665,7 +7246,7 @@ public struct AugmentedImageNode: Sendable {
     public func removeAll()
 
     public struct ReferenceImage: Sendable {
-        public init(name: String, image: UIImage, physicalWidth: CGFloat)
+        public init(name: String, image: UIImage, physicalWidth: CGFloat) throws   // no CGImage behind it
         public init(name: String, cgImage: CGImage, physicalWidth: CGFloat)
     }
 
@@ -7684,11 +7265,10 @@ public struct TextNode: Sendable {
         text: String,
         fontSize: Float = 0.05,         // meters (world space)
         color: SimpleMaterial.Color = .white,
-        font: String = "Helvetica",
-        alignment: CTTextAlignment = .center,
-        depth: Float = 0.005,
-        isMetallic: Bool = false
+        depth: Float = 0.01,
+        alignment: CTTextAlignment = .center
     )
+    public init(text: String, font: MeshResource.Font, color: SimpleMaterial.Color = .white, depth: Float = 0.01)
 
     public func position(_ position: SIMD3<Float>) -> TextNode
     public func scale(_ uniform: Float) -> TextNode
@@ -7702,8 +7282,8 @@ public struct VideoNode: @unchecked Sendable {
     public let entity: Entity
     public let player: AVPlayer
 
-    public static func load(_ path: String) -> VideoNode        // bundle resource
-    public static func load(url: URL) -> VideoNode              // file or http URL
+    public static func load(_ name: String, width: Float = 1.6, height: Float = 0.9, loop: Bool = false) -> VideoNode        // bundle resource
+    public static func load(contentsOf url: URL, width: Float = 1.6, height: Float = 0.9, loop: Bool = false) -> VideoNode   // file or http URL
 
     public func position(_ position: SIMD3<Float>) -> VideoNode
     public func size(width: Float, height: Float) -> VideoNode
@@ -7725,16 +7305,21 @@ public struct SceneEnvironment: Sendable {
     public static func custom(name: String, hdrFile: String, intensity: Float = 1.0, showSkybox: Bool = true) -> SceneEnvironment
 
     // Built-in presets
-    public static let studio: SceneEnvironment    // neutral studio (default)
-    public static let outdoor: SceneEnvironment   // warm daylight
-    public static let sunset: SceneEnvironment    // golden hour
-    public static let night: SceneEnvironment     // dark, moody
-    public static let warm: SceneEnvironment      // slightly orange tone
-    public static let autumn: SceneEnvironment    // soft natural outdoor
+    public static let studio: SceneEnvironment    // studio.hdr — neutral studio
+    public static let outdoor: SceneEnvironment   // outdoor_cloudy.hdr — warm daylight
+    public static let sunset: SceneEnvironment    // sunset.hdr — golden hour
+    public static let night: SceneEnvironment     // rooftop_night.hdr — dark, moody
+    public static let warm: SceneEnvironment      // studio_warm.hdr — slightly orange tone
+    public static let autumn: SceneEnvironment    // autumn_field.hdr — soft natural outdoor
+    public static let nightSky: SceneEnvironment  // night_sky.hdr — Milky Way
 
     public static let allPresets: [SceneEnvironment]
 }
 ```
+
+**The package contains no HDR file.** A preset only names one: add the file above to your app
+target, under that exact name, or the preset loads nothing. A `SceneView` without
+`.environment(_:)` has no environment at all.
 
 `SceneEnvironment.intensity` is a **linear multiplier** — `1.0` leaves the HDR's
 own radiance untouched, `0.5` halves it. RealityKit's underlying
@@ -7750,7 +7335,7 @@ without reloading the HDR or blanking the skybox (#4010).
 > (`SceneFactories.kt`). `1.0` there is one lux — effectively black. The two
 > platforms are tuned to match on the key-light-to-IBL *ratio*, not on absolute
 > values, and iOS's exponent-0 baseline sits around 1000 lux equivalent. Web has
-> no intensity knob at all: `environment(iblUrl, skyboxUrl)` takes none.
+> no intensity knob at all: `setEnvironment(iblUrl)` takes none.
 > The sibling `ReflectionProbeNode.intensity` is a **separate** property, but it
 > now speaks the same linear multiplier and converts the same way (#2956) — so
 > "never pre-apply a `log2`" holds across the whole Apple IBL surface. A probe's
@@ -7791,6 +7376,9 @@ public protocol EntityProvider {
 // Conformers: GeometryNode, ModelNode, LightNode, MeshNode, TextNode,
 // ImageNode, BillboardNode, CameraNode, LineNode, PathNode, PhysicsNode,
 // DynamicSkyNode, FogNode, ReflectionProbeNode, VideoNode, ShapeNode, ViewNode
+// Not conformers: TubeNode, ContactShadowNode, SpatialAudioNode, AnchorNode, AugmentedImageNode.
+// The builder takes a fixed list: no `if`, no `for`. For those, use `SceneView { root in … }`
+// and `root.addChild(node.entity)`.
 ```
 
 ---

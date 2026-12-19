@@ -362,6 +362,7 @@ The Python sidecar maps `camera_trail` to `rr.LineStrips3D` and `scalar` to `rr.
 ### iOS — `RerunBridge` + new `ARSceneView.onFrame`
 
 ```swift
+import SwiftUI
 import SceneViewSwift
 import ARKit
 
@@ -645,9 +646,10 @@ See [`ARRecordInterpreter.kt`](https://github.com/sceneview/sceneview/blob/main/
 
 ### iOS — `ARRecorder` (record-only via ReplayKit, v4.3.0+)
 
-iOS gets the record half via `ReplayKit.RPScreenRecorder`. There is no replay half because ARKit has no deterministic playback API (see `cheatsheet-ios.md` parity table, #1036). The MP4 plays back in the Photos app or any QuickTime player; it cannot be fed back into `ARSession`.
+iOS gets the record half via `ReplayKit.RPScreenRecorder`. There is no replay half because ARKit has no deterministic playback API (see the parity table of [cheatsheet-ios.md](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md), #1036). The MP4 plays back in the Photos app or any QuickTime player; it cannot be fed back into `ARSession`.
 
 ```swift
+import SwiftUI
 import SceneViewSwift
 
 struct MyARScreen: View {
@@ -662,8 +664,8 @@ struct MyARScreen: View {
                     Task {
                         if recorder.isRecording {
                             let url = try await recorder.stopRecording()
-                            // url is an MP4 in NSTemporaryDirectory();
-                            // pass to ShareLink / PHPhotoLibrary to keep.
+                            // url is a .mov under <caches>/ARRecorder/, which the OS may
+                            // reclaim: pass it to ShareLink / PHPhotoLibrary to keep it.
                         } else {
                             try await recorder.startRecording()
                         }
@@ -683,7 +685,7 @@ struct MyARScreen: View {
 - **No deterministic replay.** ARKit's `ARSession` cannot consume the recorded MP4 as input. If you need replay-driven testing on iOS, use the Rerun integration (`RerunBridge` — section above) to log frames + scrub-and-replay in the Rerun viewer.
 - **Simulator support is limited.** `RPScreenRecorder.shared().isAvailable` returns false on Xcode simulator < 17.4 for the non-microphone code paths. Test on a real iPhone or iPad.
 - **App-foreground constraint.** Recording is bound to the recording app. Backgrounding the app or letting the OS show a recording-blocking system view (e.g. a system alert) will end the recording.
-- **No permission needed at start time** — the user gets a one-time consent sheet on `startRecording()` the first time the app uses the API; subsequent calls go straight through. If the user dismisses the sheet, the call throws `ARRecorderError.permissionDenied` (mapped from `RPRecordingErrorCode.userDeclined`, code -5803).
+- **No permission needed at start time** — the user gets a one-time consent sheet on `startRecording()` the first time the app uses the API; subsequent calls go straight through. If the user dismisses the sheet, the call throws `ARRecorderError.disabled`, not `.permissionDenied` (ReplayKit's `userDeclined` is -5801, which 4.68.0 maps to `.disabled`): handle both the same way.
 - **Auto-stop at ~15 min** — Apple's docs note that long recordings may auto-stop around the 15-minute mark on some iOS versions to bound memory pressure. There is no API to extend this cap; restart the recording if needed.
 
 - **No `recordingRotation` parameter** — Android takes a `recordingRotation: Int` so the MP4 plays back upright when recorded in landscape. `RPScreenRecorder` always captures at the current screen orientation, so no per-call rotation knob is needed — the resulting clip already orients correctly for the way the user held the device.
@@ -784,6 +786,7 @@ line on the first call. The API never throws.
 ### iOS (SwiftUI)
 
 ```swift
+import SwiftUI
 import SceneViewSwift
 
 struct PlaceAnchorButton: View {
@@ -950,21 +953,9 @@ content.add(node.entity)        // attach to the scene, or to a moving entity
 - `node.play()` / `pause()` / `stop()` control playback; `play()` after `pause()` resumes from the paused position. `setFalloff(_:)` and `updateGain(forDistance:)` push curve changes.
 - Apply `.audioListener(.camera)` on the view for parity with Android's `AudioListener`.
 
-### Web (Kotlin/JS or plain JavaScript)
+### Web
 
-```kotlin
-val source = loadAudioSource("audio/bell.wav")            // suspend; or loadAudioSourcePromise(...)
-val node = SpatialAudioNode(
-    source = source,
-    position = Vec3(0f, 0f, -2f),
-    falloff = AudioFalloff.Inverse(refDistance = 1f, maxDistance = 20f),
-    loop = true,
-)
-setSpatialAudioListenerPose(cameraPos, cameraForward, cameraUp)  // call as the camera moves
-```
-
-- Backed by the Web Audio API: each node owns an `AudioBufferSourceNode → PannerNode → GainNode → destination` chain. The `PannerNode` runs in `"HRTF"` mode for binaural panning.
-- `node.play()` / `pause()` / `stop()` / `seekTo(positionMs)` control playback. `setSpatialAudioListenerPose(position, forward, up)` is the same `(position, forward, up)` basis as Android.
+Not in the published `sceneview-web` package: use the browser's Web Audio API.
 
 ### Platform back-ends
 

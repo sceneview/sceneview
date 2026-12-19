@@ -44,7 +44,7 @@ describe("tools library — getToolDefinition", () => {
   it("finds a known tool by name", () => {
     const def = getToolDefinition("get_sample");
     expect(def).toBeDefined();
-    expect(def?.description).toMatch(/compilable Kotlin sample/i);
+    expect(def?.description).toMatch(/complete sample/i);
   });
 
   it("returns undefined for unknown names", () => {

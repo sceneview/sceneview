@@ -251,12 +251,12 @@ Use `surface = PlacementSurface.WALL` for walls. The
 
    ```kotlin
    LightNode(
-       type = LightManager.Type.POINT,
-       intensity = 30_000f,
-       direction = Direction(-x, -y, -z),
-       position = Position(x, y, z),
+       type = LightManager.Type.SPOT,
+       intensity = 30_000f,   // lumens; lux for DIRECTIONAL and SUN
+       direction = Direction(y = -1f),
+       position = Position(y = 2f),
        color = colorOf(r = 1.0f, g = 0.95f, b = 0.8f),
-       apply = { falloff(6f) },   // only Filament-builder extras go here
+       apply = { falloff(6f); spotLightCone(0.3f, 0.6f) },   // only Filament-builder extras go here
    )
    ```
 

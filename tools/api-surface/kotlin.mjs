@@ -83,7 +83,9 @@ const modifiers = new Set(
 );
 const hidden = /^(private|protected|internal|@Deprecated|@RestrictTo)$/;
 
-export function declarations(source, file) {
+// `every` also keeps the plain functions the surface leaves out: tools/check-doc-signatures.mjs
+// compares the listings in the docs with them.
+export function declarations(source, file, { every = false } = {}) {
   const { tokens, pairs } = lex(source);
   const t = tokens.map((x) => x.text);
   const next = (i) => (pairs.get(i) ?? i) + 1;
@@ -200,6 +202,7 @@ export function declarations(source, file) {
         }
         const owner = parent ?? pkg + "." + facade;
         if (
+          every ||
           ctor ||
           attrs.includes("@Composable") ||
           name.startsWith("remember") ||
@@ -222,6 +225,8 @@ export function declarations(source, file) {
             name,
             jvm: attrs.find((x) => x.startsWith("jvm="))?.slice(4),
             inferred: t[next(open)] === "=",
+            body: t[i] === "{" || t[i] === "=",
+            args,
             owner,
             member: !!parent,
             signature,

@@ -87,7 +87,7 @@ but with platform-idiomatic shapes (SwiftUI `@SceneBuilder`, JavaScript
 declarative API). **Don't copy-paste between platforms.** The platform docs
 are:
 
-- iOS: [`docs/docs/cheatsheet-ios.md`](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md)
+- iOS: [`cheatsheet-ios.md` at the last release](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md)
 - Web: [`sceneview-web README`](https://www.npmjs.com/package/sceneview-web)
 - Flutter / RN: bridge packages; both render via the native SceneView underneath.
 

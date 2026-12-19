@@ -369,7 +369,7 @@ LightNode(
     position = Position(0f, 3f, 0f),
     direction = Direction(0f, -1f, 0f),
     apply = {
-        intensity(50_000f)         // candela for point/spot
+        intensity(50_000f)         // lumens for point/spot
         color(1f, 0.95f, 0.9f)
         falloff(10f)
         spotLightCone(0.1f, 0.5f)
@@ -381,7 +381,7 @@ LightNode(
 ### Gotchas
 
 - **`apply` is a named parameter, NOT a trailing lambda.** `LightNode { … }` will not compile — the trailing lambda is `content` (child nodes), not `apply`.
-- **Intensity units differ by type:** `DIRECTIONAL` / `SUN` are lux, `POINT` / `SPOT` are candela. A 100 000 candela spot will blow out your scene; a 100 000 lux sun is correct daylight.
+- **Intensity units differ by type:** `DIRECTIONAL` / `SUN` are lux, `POINT` / `SPOT` are lumens (`LightManager.Builder.intensityCandela` takes candela). A 100 000 lux sun is correct daylight.
 - **`direction` only matters for directional-style lights.** Ignored by `POINT`.
 - **No visible light = black PBR models.** Either add a `LightNode`, an indirect `Environment`, or switch your material to `createUnlitColorInstance(...)`.
 
@@ -669,14 +669,18 @@ A flat quad. Useful as a ground plane, a billboard surface, or a drop shadow.
 PlaneNode(
     size: Size = Size(x = 1f, y = 1f),
     center: Position = Position(0f),
-    normal: Direction = Direction(y = 1f), // face direction
+    normal: Direction = Direction(y = 1f), // for the lighting: it does not turn the quad
     uvScale: UvScale = UvScale(1.0f),
     materialInstance: MaterialInstance? = null,
     // …transform params…
 )
 ```
 
-`normal = Direction(0f, 1f, 0f)` → horizontal (ground). `Direction(0f, 0f, 1f)` → vertical (wall).
+`size` orients the quad:
+
+- `Size(x = 5f, z = 5f)` lies flat: a floor. The default `normal` is right.
+- `Size(x = 5f, y = 3f)` stands upright: a wall. Add `normal = Direction(z = 1f)`, otherwise it is lit like a floor.
+- `Size(1f)` sets the three axes and gives a quad tilted by 45 degrees.
 
 ---
 
@@ -942,7 +946,6 @@ Follows a fixed ARCore `Anchor`. Once placed, the node stays pinned to that real
 
 ```kotlin
 var anchors by remember { mutableStateOf(listOf<Anchor>()) }
-val drone = rememberModelInstance(modelLoader, "models/drone.glb")
 // Latest ARCore Frame: a plain holder, not state, so it does not recompose every frame.
 val latestFrame = remember { arrayOfNulls<Frame>(1) }
 
@@ -968,7 +971,10 @@ ARSceneView(
 ) {
     anchors.forEach { anchor ->
         AnchorNode(anchor = anchor) {
-            drone?.let { ModelNode(modelInstance = it, scaleToUnits = 0.3f) }
+            // One ModelInstance per node: two nodes on the same one draw a ghost.
+            rememberModelInstance(modelLoader, "models/drone.glb")?.let {
+                ModelNode(modelInstance = it, scaleToUnits = 0.3f)
+            }
         }
     }
 }
@@ -1067,7 +1073,10 @@ ARSceneView(
             augmentedImage = image,
             applyImageScale = true          // scale to match the real image's physical size
         ) {
-            drone?.let { ModelNode(modelInstance = it, scaleToUnits = 0.3f) }
+            // One ModelInstance per node: two nodes on the same one draw a ghost.
+            rememberModelInstance(modelLoader, "models/drone.glb")?.let {
+                ModelNode(modelInstance = it, scaleToUnits = 0.3f)
+            }
         }
     }
 }

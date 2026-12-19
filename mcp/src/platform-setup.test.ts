@@ -67,7 +67,7 @@ describe("getPlatformSetup", () => {
     expect(result).not.toContain('implementation("io.github.sceneview:sceneview:');
     for (const name of ["AutoPlacementScene", "AutoPlacementModel", "rememberAutoPlacementState"]) {
       expect(result).toContain(`import io.github.sceneview.ar.${name}`);
-      expect(SYMBOLS.topLevel[name]).toContain("arsceneview");
+      expect(SYMBOLS.topLevel[name]).toEqual(["io.github.sceneview.ar"]);
     }
     for (const [type, members] of Object.entries({
       AutoPlacementState: ["recenter", "estimatedFallbackMillis", "showsContactShadow"],

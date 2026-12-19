@@ -57,14 +57,15 @@ describe("getDebugGuide", () => {
 
   it("returns guide for build-error", () => {
     const result = getDebugGuide("build-error");
-    expect(result).toContain("Java 17");
+    expect(result).toContain("compileSdk = 37");
+    expect(result).not.toContain("Java 17");
     expect(result).toContain("mavenCentral");
   });
 
   it("returns guide for black-screen", () => {
     const result = getDebugGuide("black-screen");
     expect(result).toContain("Camera permission");
-    expect(result).toContain("No light source");
+    expect(result).toContain("lit by the default lights");
   });
 
   it("returns guide for lighting", () => {
@@ -103,7 +104,7 @@ describe("getDebugGuide", () => {
     const result = getDebugGuide("material");
     expect(result).toContain("Material");
     expect(result).toContain("texture");
-    expect(result).toContain("destroy order");
+    expect(result).toContain("Destroy order");
   });
 
   it("returns guide for animation", () => {

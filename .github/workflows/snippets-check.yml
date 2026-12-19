@@ -26,6 +26,7 @@ on:
       - 'llms*.txt'
       - 'README.md'
       - 'docs/docs/quickstart.md'
+      - 'docs/docs/llms-full.txt'
       - 'docs/docs/recipes/**'
       - 'docs/docs/compose-multiplatform.md'
       - 'docs/docs/android-xr.md'
@@ -34,6 +35,7 @@ on:
       - 'agents/cursor/sceneview.mdc'
       - 'agents/AGENTS-snippet.md'
       - 'tools/extract-doc-snippets.js'
+      - 'tools/check-doc-signatures.mjs'
       - 'tools/snippets-check/**'
       - '.github/workflows/snippets-check.yml'
       - '.github/actions/setup-gradle/**'
@@ -44,6 +46,7 @@ on:
       - 'llms*.txt'
       - 'README.md'
       - 'docs/docs/quickstart.md'
+      - 'docs/docs/llms-full.txt'
       - 'docs/docs/recipes/**'
       - 'docs/docs/compose-multiplatform.md'
       - 'docs/docs/android-xr.md'
@@ -52,6 +55,7 @@ on:
       - 'agents/cursor/sceneview.mdc'
       - 'agents/AGENTS-snippet.md'
       - 'tools/extract-doc-snippets.js'
+      - 'tools/check-doc-signatures.mjs'
       - 'tools/snippets-check/**'
       - '.github/workflows/snippets-check.yml'
       - '.github/actions/setup-gradle/**'
@@ -74,6 +78,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+
+      # The compiler cannot check a listing without a body. No Gradle, under a second.
+      - name: Compare the API listings of llms.txt with the source
+        run: node tools/check-doc-signatures.mjs
 
       - uses: ./.github/actions/setup-gradle
 
