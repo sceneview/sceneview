@@ -9,10 +9,13 @@ on:
       - 'mcp/src/**'
       - 'mcp/scripts/**'
       - 'tools/extract-doc-snippets.js'
+      - 'tools/check-doc-signatures.mjs'
+      - 'tools/api-surface/kotlin.mjs'
       - 'tools/snippets-check/**'
       - 'samples/recipes/**'
       - 'sceneview/**'
       - 'arsceneview/**'
+      - 'sceneview-core/src/**'
       - '.github/workflows/mcp-templates-compile.yml'
   push:
     branches: [main]
@@ -21,10 +24,13 @@ on:
       - 'mcp/src/**'
       - 'mcp/scripts/**'
       - 'tools/extract-doc-snippets.js'
+      - 'tools/check-doc-signatures.mjs'
+      - 'tools/api-surface/kotlin.mjs'
       - 'tools/snippets-check/**'
       - 'samples/recipes/**'
       - 'sceneview/**'
       - 'arsceneview/**'
+      - 'sceneview-core/src/**'
       - '.github/workflows/mcp-templates-compile.yml'
   workflow_dispatch:
 
@@ -47,6 +53,10 @@ jobs:
       - uses: ./.github/actions/setup-mcp
         with:
           node-version: '22'
+
+      # A library change can make a listing of llms.txt false: renamed parameter, new default.
+      - name: Compare the API listings of llms.txt with the source
+        run: node tools/check-doc-signatures.mjs
 
       - name: Verify MCP generated recipes match samples/recipes
         working-directory: mcp
