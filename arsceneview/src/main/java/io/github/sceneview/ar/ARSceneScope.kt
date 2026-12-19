@@ -892,7 +892,10 @@ class ARSceneScope internal constructor(
      * @param onTrackingStateChanged Callback when tracking state changes.
      * @param onUpdated             Callback invoked each frame while the face is updated.
      * @param apply                 Additional imperative configuration.
-     * @param content               Optional child nodes declared in a [NodeScope].
+     * @param content               Optional child nodes declared in a [NodeScope]. They stay at the
+     *                              scene's origin: only the mesh, `centerNode` and `regionNodes`
+     *                              follow the face. For glasses or a hat, place a `Node` at
+     *                              [AugmentedFace.getCenterPose].
      */
     @Composable
     fun AugmentedFaceNode(

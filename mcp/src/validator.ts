@@ -11,6 +11,7 @@ import {
   LIGHT_BUILDER_CALL,
   lineOf,
   splitArguments,
+  withoutInnerLambdas,
 } from "./kotlin-scan.js";
 import { readOnceParameters } from "./read-once.js";
 import { composableOverloads, DEPRECATED_SCENES, type Parameter } from "./signatures.js";
@@ -166,15 +167,30 @@ const ARGUMENT_SOURCE: Record<string, string> = {
   windowManager: "Pass `rememberViewNodeManager()`, kept in a `val` outside the scene.",
 };
 
+/** The nodes that ARCore poses. They have no collision shape of their own. */
+const ARCORE_NODE =
+  /^(?:\w*Anchor|Pose|HitResult|DepthHitResult|Augmented(?:Image|Face)|Trackable)Node$/;
+
 /** Vector types of `io.github.sceneview.math` that a scene writes as calls: `Position(y = 1f)`. */
 const VECTORS = new Set(["Direction", "Position", "Rotation", "Scale", "Size"]);
 
+/** The composables that run `apply` once. `SpatialAudioNode` runs it at every recomposition. */
+const APPLY_ONCE =
+  /^(?:(?!SpatialAudio)\w*Node|SecondaryCamera|ContactShadow|ShadowReceiverPlane|PlacementReticle)$/;
+
+/** The parameters that move or light the node in place. */
+const LIVE = new Set(
+  "position rotation scale isVisible isEditable intensity direction color".split(" ")
+);
+
 /** What to write instead, for the parameters that a screen most often drives. */
 const READ_ONCE_FIXES: Record<string, string> = {
+  apply:
+    "Pass the value as a parameter when there is one, such as `intensity` and `color` of `LightNode`. Otherwise keep the node, `apply = { node = this }`, and set it from a `LaunchedEffect`.",
   scaleToUnits:
     "Scale a parent: `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`.",
   autoAnimate:
-    'For one clip, pass `autoAnimate = false, animationName = if (playing) "Walk" else null`. For all of them, see "Animated model with play/pause" in `sceneview://api`.',
+    'For one clip, pass `autoAnimate = false, animationName = if (playing) "Walk" else null`. For all of them, see "Animated model with play and stop" in `sceneview://api`.',
   animationSpeed:
     "It applies when `animationName` changes. To change it at once, keep the node with `apply = { modelNode = this }` and call its `setAnimationSpeed(index, speed)`.",
   sessionConfiguration:
@@ -505,25 +521,39 @@ const RULES: Rule[] = [
       const localNames = locallyDeclaredNames(code);
       // What a `key` reads, or what loads something else, `rememberModelInstance(modelLoader,
       // paths[index])`, creates the node again.
-      const keys = findCalls(blanked, "remember\\w*|key").map(({ open, close }) =>
-        blanked.slice(open, close)
-      );
+      const keysIn = (names: string) =>
+        findCalls(blanked, names).map(({ open, close }) => blanked.slice(open, close));
+      const keys = keysIn("remember\\w*|key");
+      const nodeKeys = keysIn("remember\\w+|key");
       for (const call of findCalls(blanked, "[A-Za-z]\\w*")) {
-        const readOnce = localNames.has(call.name) ? undefined : readOnceParameters(call.name);
-        if (!readOnce) continue;
+        if (localNames.has(call.name)) continue;
+        const readOnce = new Set(readOnceParameters(call.name));
+        if (APPLY_ONCE.test(call.name)) readOnce.add("apply");
+        if (!readOnce.size) continue;
         const args = splitArguments(blanked, call.open, call.close).map(({ start, end }) => {
           const text = blanked.slice(start, end);
           const name = /^\s*(\w+)\s*=(?!=)/.exec(text);
-          return { name: name?.[1] ?? "", value: text.slice(name?.[0].length ?? 0) };
+          const value = text.slice(name?.[0].length ?? 0);
+          // A callback set in `apply` reads the state each time it runs.
+          return {
+            name: name?.[1] ?? "",
+            value: name?.[1] === "apply" ? withoutInnerLambdas(value) : value,
+          };
         });
-        // So does a state that another argument follows.
-        const rebuilds = [
-          ...keys,
-          ...headersAround(blanked, call.start),
-          ...args.filter(({ name }) => !readOnce.has(name)).map(({ value }) => value),
-        ];
+        const headers = headersAround(blanked, call.start);
+        const valuesOf = (kept: (name: string) => boolean) =>
+          args.filter(({ name }) => kept(name)).map(({ value }) => value);
         for (const { name, value } of args) {
           if (!readOnce.has(name)) continue;
+          // So does a state that another argument follows. A new position does not run `apply` again.
+          const rebuilds =
+            name === "apply"
+              ? [
+                  ...nodeKeys,
+                  ...headers,
+                  ...valuesOf((other) => !readOnce.has(other) && !LIVE.has(other)),
+                ]
+              : [...keys, ...headers, ...valuesOf((other) => !readOnce.has(other))];
           for (const state of states) {
             if (!state.readBy(value) || rebuilds.some(state.drives)) continue;
             // `onHosted = { id, _ -> cloudAnchorId = id }`: the call sets it, nobody drives it.
@@ -842,6 +872,122 @@ const RULES: Rule[] = [
         });
       }
       return issues;
+    },
+  },
+
+  // ─── BillboardNode that never turns ──────────────────────────────────────
+  {
+    id: "api/billboard-missing-camera",
+    severity: "warning",
+    check(code) {
+      return composableCalls(code).flatMap((call): ValidationIssue[] =>
+        call.name !== "BillboardNode" || call.names.includes("cameraPositionProvider")
+          ? []
+          : [
+              {
+                severity: "warning",
+                rule: "api/billboard-missing-camera",
+                message:
+                  "This `BillboardNode` never turns: it faces the camera only with `cameraPositionProvider = { cameraNode.worldPosition }`, where `val cameraNode = rememberCameraNode(engine)` is also passed to `SceneView(cameraNode = cameraNode)`. For a fixed image, use `ImageNode`.",
+                line: call.line,
+              },
+            ]
+      );
+    },
+  },
+
+  // ─── A drag without a surface to slide on ────────────────────────────────
+  {
+    // It compiles, the node takes the touch from the camera, and it does not move.
+    id: "api/drag-without-surface",
+    severity: "warning",
+    check(code) {
+      const issues: ValidationIssue[] = [];
+      const blanked = blankCommentsAndStrings(code);
+      if (!/\bisPositionEditable\s*=\s*true\b/.test(blanked)) return issues;
+      const NODE = "\\w*Node|(?:AR)?Scene(?:View)?";
+      const calls = findCalls(blanked, NODE);
+      // The blocks that declare nodes, `SceneView { … }` without parentheses included.
+      const blocks = [
+        ...calls.flatMap(({ name, lambda }) => (lambda ? [{ name, ...lambda }] : [])),
+        ...[...blanked.matchAll(new RegExp(`(?<![\\w.])(${NODE})\\s*\\{`, "g"))].map((match) => {
+          const open = match.index + match[0].length - 1;
+          return { name: match[1], open, close: closingBracket(blanked, open) };
+        }),
+      ].sort((one, other) => other.open - one.open);
+      for (const call of calls) {
+        // An anchor follows the planes that ARCore finds, not its parent.
+        if (ARCORE_NODE.test(call.name)) continue;
+        const apply = argumentOf(blanked, call, "apply");
+        if (!apply || !/\bisPositionEditable\s*=\s*true\b/.test(apply)) continue;
+        const parent = blocks.find(({ open, close }) => open < call.start && call.start < close);
+        const onAnchor = parent && ARCORE_NODE.test(parent.name);
+        if (!parent || !(onAnchor || parent.name === "Node" || /Scene/.test(parent.name))) {
+          continue;
+        }
+        issues.push({
+          severity: "warning",
+          rule: "api/drag-without-surface",
+          message: `This \`${call.name}\` takes the drag and does not move: \`isPositionEditable = true\` slides a node over the collision shape of its parent, and \`${parent.name}\` has none. ${
+            onAnchor
+              ? `Remove it here and set \`apply = { isEditable = true }\` on the \`${parent.name}\`: its drag follows the detected planes.`
+              : "Declare it inside a floor: `PlaneNode(size = Size(x = 4f, z = 4f)) { … }`."
+          }`,
+          line: lineOf(code, call.start),
+        });
+      }
+      return issues;
+    },
+  },
+
+  // ─── A lamp too far from what it lights ──────────────────────────────────
+  {
+    // Filament's default reach is 1 m: it compiles and lights nothing.
+    id: "api/light-out-of-reach",
+    severity: "warning",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      return findCalls(blanked, "LightNode").flatMap((call): ValidationIssue[] => {
+        const args = blanked.slice(call.open, call.close);
+        const position = argumentOf(blanked, call, "position");
+        const far = position?.match(/\d+(?:\.\d+)?/g)?.some((meters) => Number(meters) > 1);
+        if (!far || !/\b(?:POINT|(?:FOCUSED_)?SPOT)\b/.test(args) || /\bfalloff\b/.test(args))
+          return [];
+        return [
+          {
+            severity: "warning",
+            rule: "api/light-out-of-reach",
+            message:
+              "A `POINT` or `SPOT` light reaches 1 meter unless told otherwise. Add `falloff(meters)` to its `apply = { … }`, larger than the distance to what it lights.",
+            line: lineOf(code, call.start),
+          },
+        ];
+      });
+    },
+  },
+
+  // ─── A transparent scene on the surface that hides what is behind it ────
+  {
+    // A SurfaceView cuts a hole in the window: what Compose draws there is not shown.
+    id: "api/transparent-scene-surface",
+    severity: "warning",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      return findCalls(blanked, "Scene(?:View)?").flatMap((call): ValidationIssue[] => {
+        if (argumentOf(blanked, call, "isOpaque")?.trim() !== "false") return [];
+        const surface = argumentOf(blanked, call, "surfaceType")?.trim();
+        const positional = /\bTextureSurface\b/.test(blanked.slice(call.open, call.close));
+        if (positional || (surface && surface !== "SurfaceType.Surface")) return [];
+        return [
+          {
+            severity: "warning",
+            rule: "api/transparent-scene-surface",
+            message:
+              "`isOpaque = false` alone shows black: the default `SurfaceType.Surface` hides what Compose draws behind the scene. Add `surfaceType = SurfaceType.TextureSurface` (`import io.github.sceneview.SurfaceType`).",
+            line: lineOf(code, call.start),
+          },
+        ];
+      });
     },
   },
 

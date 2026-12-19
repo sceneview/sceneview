@@ -270,8 +270,8 @@ fun SceneScope.BasicNodes(logo: Bitmap, cameraNode: CameraNode) {
     TextNode(text = "Hello", textColor = android.graphics.Color.WHITE, widthMeters = 0.6f)
     BillboardNode(bitmap = logo, widthMeters = 0.5f, cameraPositionProvider = { cameraNode.worldPosition })
 
-    LineNode(start = Position(0f), end = Position(1f, 1f, 0f), materialInstance = red)
-    PathNode(points = listOf(Position(0f), Position(1f, 1f, 0f), Position(2f, 0f, 0f)), materialInstance = red)
+    // A line with a width. LineNode and PathNode draw 1-pixel hairlines, almost invisible on a phone.
+    TubeNode(points = listOf(Position(0f), Position(1f, 1f, 0f), Position(2f, 0f, 0f)), radius = 0.01f, materialInstance = red)
 }
 ```
 
@@ -289,12 +289,13 @@ import io.github.sceneview.node.DynamicSkyNode // these two need their import
 import io.github.sceneview.node.FogNode
 
 val view = rememberView(engine)
-SceneView(engine = engine, view = view) {
+// Only the strongest DIRECTIONAL or SUN light counts: the sun replaces the default ones
+SceneView(engine = engine, view = view, mainLightNode = null, fillLightNode = null) {
     LightNode(
         type = LightManager.Type.POINT,
         intensity = 100_000f, // lumens; lux for DIRECTIONAL and SUN
         position = Position(y = 2f),
-        apply = { falloff(10f) } // a named parameter, not a trailing lambda
+        apply = { falloff(10f) } // reach in meters, 1 by default. Not a trailing lambda
     )
     DynamicSkyNode(timeOfDay = 12f, turbidity = 2f, sunIntensity = 110_000f)
     FogNode(view = view, density = 0.05f)

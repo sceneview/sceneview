@@ -149,10 +149,10 @@ export const HANDWRITTEN_SAMPLES: Record<SampleId, Sample> = {
     id: "ar-augmented-image",
     title: "AR Augmented Image",
     description:
-      "Detects reference images in the camera feed and overlays 3D models or video above them.",
+      "Detects a printed reference image in the camera feed and stands a 3D model on it.",
     tags: ["ar", "model", "image-tracking"],
     dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create an AR screen that detects a printed reference image and places a 3D model above it. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
+    prompt: `Create an AR screen that detects a printed reference image and stands a 3D model on it. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
     code: `import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -287,7 +287,7 @@ fun CloudAnchorScreen() {
     // ARCore answers on the main thread.
     fun finish(state: Anchor.CloudAnchorState, onSuccess: () -> Unit) {
         request = null
-        if (state == Anchor.CloudAnchorState.SUCCESS) onSuccess() else message = "Failed: \$state"
+        if (state == Anchor.CloudAnchorState.SUCCESS) onSuccess() else message = "Failed: $state"
     }
 
     Column {
@@ -406,7 +406,7 @@ fun PointCloudScreen() {
             PointCloudNode(pointCloud)
         }
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("\$pointCount points")
+            Text("$pointCount points")
             Slider(value = minConfidence, onValueChange = { minConfidence = it }) // 0 to 1
         }
     }
@@ -697,14 +697,13 @@ fun AutopilotScreen() {
 
   "dynamic-sky": {
     id: "dynamic-sky",
-    title: "Dynamic Sky & Lighting",
+    title: "Time of Day",
     description:
-      "Time-of-day sun cycle with animated LightNode direction, intensity, and color to simulate sunrise through sunset.",
+      "A slider moves the sun from dawn to dusk with DynamicSkyNode: direction, color, intensity and shadows follow.",
     tags: ["3d", "sky", "environment", "animation", "lighting"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene with a time-of-day sun that moves from sunrise through noon to sunset, with animated light color and intensity. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
+    prompt: `Create a 3D scene with a time-of-day sun that moves from sunrise through noon to sunset, driven by a slider. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
     code: `import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Slider
@@ -714,43 +713,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.google.android.filament.LightManager
 import io.github.sceneview.SceneView
-import io.github.sceneview.createEnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
+import io.github.sceneview.node.DynamicSkyNode
 import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberEnvironment
-import io.github.sceneview.rememberEnvironmentLoader
 import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.sin
 
 @Composable
-fun DynamicSkyScreen() {
+fun TimeOfDayScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
-    var timeOfDay by remember { mutableFloatStateOf(12f) }
-
-    // Compute sun angle and color from time of day
-    val sunAngle = remember(timeOfDay) {
-        val normalized = (timeOfDay - 6f) / 12f  // 6am=0, 18pm=1
-        normalized.coerceIn(0f, 1f) * Math.PI.toFloat()
+    val ground = remember(materialLoader) {
+        materialLoader.createColorInstance(Color(0.3f, 0.5f, 0.2f), roughness = 0.9f)
     }
-    val sunIntensity = remember(timeOfDay) {
-        val noon = 1f - abs(timeOfDay - 12f) / 6f
-        (noon.coerceIn(0.1f, 1f) * 110_000f)
-    }
+    var hour by remember { mutableFloatStateOf(9f) }
 
     Column {
         SceneView(
@@ -759,67 +743,45 @@ fun DynamicSkyScreen() {
             modelLoader = modelLoader,
             cameraManipulator = rememberCameraManipulator(
                 orbitHomePosition = Position(x = 0f, y = 2f, z = 6f),
-                targetPosition = Position(0f, 0f, 0f)
+                targetPosition = Position(0f, 0.5f, 0f)
             ),
-            environment = rememberEnvironment(environmentLoader) {
-                environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                    ?: createEnvironment(environmentLoader)
-            }
+            // The strongest directional light wins: without this, a default one returns at dusk.
+            mainLightNode = null,
+            fillLightNode = null
         ) {
-            // Animated sun light — position and color change with time
-            LightNode(
-                type = LightManager.Type.SUN,
-                apply = {
-                    // Warm at sunrise/sunset, neutral at noon
-                    val warmth = abs(timeOfDay - 12f) / 6f
-                    color(1.0f, 1.0f - warmth * 0.3f, 1.0f - warmth * 0.5f)
-                    intensity(sunIntensity)
-                    castShadows(true)
-                },
-                position = Position(
-                    x = cos(sunAngle) * 5f,
-                    y = sin(sunAngle) * 5f,
-                    z = 0f
-                )
-            )
+            // Moves and tints the sun. It does not draw a sky: pass an HDR \`environment\` for one.
+            DynamicSkyNode(timeOfDay = hour)
 
-            // Ground
-            val floorMat = remember(materialLoader) {
-                materialLoader.createColorInstance(Color(0.3f, 0.5f, 0.2f), roughness = 0.9f)
-            }
-            PlaneNode(size = Size(x = 20f, z = 20f), materialInstance = floorMat)
+            PlaneNode(size = Size(x = 20f, z = 20f), materialInstance = ground)
 
-            // Scene model
             rememberModelInstance(modelLoader, "models/scene.glb")?.let { instance ->
-                ModelNode(modelInstance = instance, scaleToUnits = 2f)
+                ModelNode(
+                    modelInstance = instance,
+                    scaleToUnits = 2f,
+                    centerOrigin = Position(y = -1f) // stands on the ground
+                )
             }
         }
 
-        // Time of day slider
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Time: \${String.format("%02d:%02d", timeOfDay.toInt(), ((timeOfDay % 1) * 60).toInt())}")
-            Slider(
-                value = timeOfDay,
-                onValueChange = { timeOfDay = it },
-                valueRange = 5f..19f,
-                modifier = Modifier.weight(1f).padding(start = 8.dp)
-            )
-        }
+        Text("Hour: \${hour.toInt()}", modifier = Modifier.padding(horizontal = 16.dp))
+        Slider(
+            value = hour,
+            onValueChange = { hour = it },
+            valueRange = 6f..18f,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        )
     }
 }`,
   },
 
   "line-path": {
     id: "line-path",
-    title: "Line & Path",
+    title: "Lines and Curves",
     description:
-      "Animated 3D line art with sine waves and Lissajous curves using PathNode and LineNode, with parameter sliders.",
+      "A sine wave and a Lissajous curve drawn with TubeNode, the polyline with a width, and sliders that reshape them.",
     tags: ["3d", "lines", "geometry", "animation"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
-    prompt: `Create a 3D scene that draws animated parametric curves (sine wave, Lissajous) using PathNode with amplitude and frequency sliders. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
+    prompt: `Create a 3D scene that draws parametric curves (sine wave, Lissajous) using TubeNode with amplitude and frequency sliders. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
     code: `import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -854,12 +816,12 @@ fun LinePathScreen() {
             Position(x = t * 0.5f - 3f, y = sin(t * frequency) * amplitude, z = 0f)
         }
     }
-    val lissajousPoints = remember(amplitude, frequency) {
-        (0..300).map { i ->
+    val lissajousPoints = remember(amplitude) {
+        (0 until 300).map { i ->
             val t = i / 300f * Math.PI.toFloat() * 2
             Position(
                 x = sin(t * 3f) * amplitude,
-                y = sin(t * frequency) * amplitude,
+                y = sin(t * 2f) * amplitude,
                 z = cos(t * 2f) * 0.5f
             )
         }
@@ -878,8 +840,9 @@ fun LinePathScreen() {
             val cyanMat = remember(materialLoader) {
                 materialLoader.createColorInstance(Color.Cyan)
             }
-            PathNode(
+            TubeNode(
                 points = sinePoints,
+                radius = 0.02f, // meters. LineNode and PathNode draw 1-pixel hairlines.
                 materialInstance = cyanMat
             )
 
@@ -887,8 +850,9 @@ fun LinePathScreen() {
             val magentaMat = remember(materialLoader) {
                 materialLoader.createColorInstance(Color.Magenta)
             }
-            PathNode(
+            TubeNode(
                 points = lissajousPoints,
+                radius = 0.02f,
                 closed = true,
                 materialInstance = magentaMat
             )
@@ -897,8 +861,8 @@ fun LinePathScreen() {
             val grayMat = remember(materialLoader) {
                 materialLoader.createColorInstance(Color.Gray)
             }
-            LineNode(start = Position(-3f, 0f, 0f), end = Position(3f, 0f, 0f), materialInstance = grayMat)
-            LineNode(start = Position(0f, -2f, 0f), end = Position(0f, 2f, 0f), materialInstance = grayMat)
+            TubeNode(points = listOf(Position(x = -3f), Position(x = 3f)), radius = 0.005f, materialInstance = grayMat)
+            TubeNode(points = listOf(Position(y = -2f), Position(y = 2f)), radius = 0.005f, materialInstance = grayMat)
         }
 
         // Parameter sliders
@@ -1919,7 +1883,7 @@ fun ImageNodeScreen() {
     id: "billboard-sprite",
     title: "Billboard Sprite",
     description:
-      "Always-facing-camera sprites using BillboardNode — useful for markers, icons, and info overlays in 3D space.",
+      "Images that always turn to the camera, with BillboardNode — for markers, icons, and info overlays in 3D space.",
     tags: ["3d", "billboard", "image"],
     dependency: "io.github.sceneview:sceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create a 3D scene with billboard sprites that always face the camera, useful for markers and info overlays. Use SceneView \`io.github.sceneview:sceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
@@ -1929,11 +1893,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import io.github.sceneview.SceneView
 import io.github.sceneview.createEnvironment
 import io.github.sceneview.math.Position
 import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberCameraNode
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
@@ -1948,7 +1912,8 @@ fun BillboardSpriteScreen() {
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
-    val context = LocalContext.current
+    // The markers read its position: the scene must use the same camera.
+    val cameraNode = rememberCameraNode(engine)
 
     // Create marker bitmaps
     val markerBitmap = remember {
@@ -1968,6 +1933,7 @@ fun BillboardSpriteScreen() {
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         modelLoader = modelLoader,
+        cameraNode = cameraNode,
         cameraManipulator = rememberCameraManipulator(
             orbitHomePosition = Position(x = 0f, y = 2f, z = 5f),
             targetPosition = Position(0f, 0.5f, 0f)
@@ -1983,19 +1949,21 @@ fun BillboardSpriteScreen() {
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
         }
 
-        // Billboard markers that always face the camera
+        // Without a cameraPositionProvider, a BillboardNode never turns.
         BillboardNode(
             bitmap = markerBitmap,
             widthMeters = 0.3f,
             heightMeters = 0.3f,
-            position = Position(x = 0.5f, y = 1.2f, z = 0f)
+            position = Position(x = 0.5f, y = 1.2f, z = 0f),
+            cameraPositionProvider = { cameraNode.worldPosition }
         )
 
         BillboardNode(
             bitmap = markerBitmap,
             widthMeters = 0.3f,
             heightMeters = 0.3f,
-            position = Position(x = -0.5f, y = 0.8f, z = 0.3f)
+            position = Position(x = -0.5f, y = 0.8f, z = 0.3f),
+            cameraPositionProvider = { cameraNode.worldPosition }
         )
     }
 }`,
@@ -2218,10 +2186,10 @@ fun SpringAnimationScreen() {
 
   "ar-surface-cursor": {
     id: "ar-surface-cursor",
-    title: "AR Surface Cursor",
+    title: "AR Tap-to-Place, several objects",
     description:
-      "AR scene with a center-screen reticle using HitResultNode that follows the detected surface.",
-    tags: ["ar", "cursor", "plane-detection", "placement"],
+      "One more object per tap, where a center-screen reticle (HitResultNode) meets the surface. A drag moves the object it starts on.",
+    tags: ["ar", "cursor", "anchor", "plane-detection", "placement", "gestures"],
     dependency: "io.github.sceneview:arsceneview:" + LATEST_SCENEVIEW_RELEASE + "",
     prompt: `Create an AR screen with a surface cursor (reticle) in the center of the screen that follows detected surfaces, using HitResultNode. Tap to place a model at the cursor position. Use SceneView \`io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}\`.`,
     code: `import androidx.compose.foundation.layout.fillMaxSize
@@ -2297,7 +2265,8 @@ fun ARSurfaceCursorScreen() {
         // Placed models: one ModelInstance per node, two nodes on the same one draw a ghost.
         for (anchor in placedAnchors) {
             key(anchor) {
-                AnchorNode(anchor = anchor) {
+                // The anchor takes the drag and follows the planes; the model twists and pinches.
+                AnchorNode(anchor = anchor, apply = { isEditable = true }) {
                     rememberModelInstance(modelLoader, "models/chair.glb")?.let { instance ->
                         ModelNode(
                             modelInstance = instance,

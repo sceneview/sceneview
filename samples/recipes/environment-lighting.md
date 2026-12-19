@@ -43,7 +43,7 @@ fun ModelWithEnvironment() {
             ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
         }
 
-        // Optional: add a directional light for sharper shadows
+        // Optional: sunlight. It takes the place of the default key light, which is weaker
         LightNode(
             type = LightManager.Type.DIRECTIONAL,
             intensity = 100_000f,

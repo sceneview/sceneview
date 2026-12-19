@@ -378,7 +378,7 @@ parallel-to-the-screen one, the card sits beside the rocket — or `null`. With 
 keeps the `rotation` it was given when its part was picked, and turns away as you orbit or spin
 the rocket.
 
-### Animated model with play/pause
+### Animated model with play and stop
 
 `autoAnimate` is read once: keep the node, then start and stop its animations. Stopping leaves the
 model in its current pose; `playAnimation` starts the clip from its beginning.
@@ -408,7 +408,7 @@ fun AnimatedModel() {
             model?.let { ModelNode(modelInstance = it, autoAnimate = false, apply = { modelNode = this }) }
         }
         Button(onClick = { isPlaying = !isPlaying }) {
-            Text(if (isPlaying) "Pause" else "Play")
+            Text(if (isPlaying) "Stop" else "Play")
         }
     }
 }
@@ -653,7 +653,8 @@ fun ARImageTracking(coverBitmap: Bitmap) {
         engine = engine, modelLoader = modelLoader,
         sessionConfiguration = { session, config ->
             config.augmentedImageDatabase = AugmentedImageDatabase(session).also { db ->
-                db.addImage("cover", coverBitmap)
+                // The printed width in meters. Without it, ARCore takes longer and estimates the size.
+                db.addImage("cover", coverBitmap, 0.2f)
             }
         },
         onSessionUpdated = { session, _ ->
@@ -693,9 +694,7 @@ fun ARFaceTracking() {
         // stays on the default BACK camera until sessionCameraConfig selects a FRONT config.
         // Without ::frontCameraConfig, AugmentedFaceMode.MESH3D yields no faces and no mesh.
         sessionCameraConfig = ::frontCameraConfig,
-        sessionConfiguration = { _, config ->
-            config.augmentedFaceMode = Config.AugmentedFaceMode.MESH3D
-        },
+        augmentedFaceMode = Config.AugmentedFaceMode.MESH3D,
         onSessionUpdated = { session, _ ->
             trackedFaces = session.getAllTrackables(AugmentedFace::class.java)
                 .filter { it.trackingState == TrackingState.TRACKING }
@@ -703,6 +702,44 @@ fun ARFaceTracking() {
     ) {
         trackedFaces.forEach { face ->
             AugmentedFaceNode(augmentedFace = face, meshMaterialInstance = faceMaterial)
+        }
+    }
+}
+```
+
+Glasses or a hat: a `Node` at the pose of the face. Its origin is behind the nose, between the cheek
+bones; +Y goes to the top of the head and +Z out of the nose, in meters.
+
+```kotlin
+import com.google.ar.core.Pose
+import io.github.sceneview.ar.arcore.position
+import io.github.sceneview.ar.arcore.rotation
+
+@Composable
+fun ARGlasses() {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    val glasses = rememberModelInstance(modelLoader, "models/glasses.glb")
+    var face by remember { mutableStateOf<Pose?>(null) }
+
+    ARSceneView(
+        engine = engine,
+        modelLoader = modelLoader,
+        sessionFeatures = setOf(Session.Feature.FRONT_CAMERA),
+        sessionCameraConfig = ::frontCameraConfig,
+        augmentedFaceMode = Config.AugmentedFaceMode.MESH3D,
+        onSessionUpdated = { session, _ ->
+            face = session.getAllTrackables(AugmentedFace::class.java)
+                .firstOrNull { it.trackingState == TrackingState.TRACKING }
+                ?.centerPose // or getRegionPose(AugmentedFace.RegionType.NOSE_TIP)
+        }
+    ) {
+        face?.let { pose ->
+            Node(position = pose.position, rotation = pose.rotation) {
+                glasses?.let {
+                    ModelNode(modelInstance = it, scaleToUnits = 0.15f, position = Position(z = 0.05f))
+                }
+            }
         }
     }
 }

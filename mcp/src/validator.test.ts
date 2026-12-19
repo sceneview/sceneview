@@ -349,6 +349,28 @@ ARSceneView(sessionConfiguration = { _, config ->
     expect(hasRule(toggle, RULE)).toBe(true);
   });
 
+  it("flags a state in `apply`, which runs once", () => {
+    const light = (args: string) => `LightNode(type = LightManager.Type.SUN, ${args})`;
+    for (const [state, node] of [
+      [size, light("apply = { intensity(size) }")],
+      // Moving the light does not run `apply` again.
+      [size, light("position = Position(y = size), apply = { intensity(size) }")],
+      [size, "CubeNode(apply = { isEditable = size > 1f })"],
+    ]) {
+      const found = validateCode(screen(state, node)).filter((i) => i.rule === RULE);
+      expect(found.map((i) => i.message).join(), node).toContain("reads `apply` once");
+    }
+    for (const [state, node] of [
+      [size, light("intensity = size, apply = { castShadows(true) }")],
+      [size, `key(size) { ${light("apply = { intensity(size) }")} }`],
+      // The callback reads the state each time it runs.
+      [size, "CubeNode(apply = { onSingleTapConfirmed = { size > 1f } })"],
+      ["var node by remember { mutableStateOf<Node?>(null) }", "CubeNode(apply = { node = this })"],
+    ]) {
+      expect(hasRule(screen(state, node), RULE), node).toBe(false);
+    }
+  });
+
   it("says what to write instead", () => {
     const issue = validateCode(screen(size, model("scaleToUnits = size"))).find(
       (i) => i.rule === RULE
@@ -395,6 +417,84 @@ describe("api/ignored-scale", () => {
     expect(hasRule(node("scaleToUnits = null, scale = Scale(2f)"), RULE)).toBe(false);
     expect(hasRule(node("scaleToUnits = 1f"), RULE)).toBe(false);
     expect(hasRule(node("scale = Scale(2f)"), RULE)).toBe(false);
+  });
+});
+
+describe("api/drag-without-surface", () => {
+  const RULE = "api/drag-without-surface";
+  const model = `ModelNode(modelInstance = model, isEditable = true, apply = { isPositionEditable = true })`;
+
+  it("flags a drag that its parent gives no surface to", () => {
+    for (const code of [
+      `SceneView { ${model} }`,
+      `SceneView { model?.let { model -> Node { ${model} } } }`,
+      `ARSceneView { AnchorNode(anchor = anchor, apply = { isEditable = true }) { ${model} } }`,
+    ]) {
+      expect(hasRule(code, RULE)).toBe(true);
+    }
+  });
+
+  it("accepts a floor, an anchor that drags itself and a fragment without its parent", () => {
+    for (const code of [
+      `SceneView { PlaneNode(size = Size(x = 4f, z = 4f)) { model?.let { model -> ${model} } } }`,
+      `ARSceneView { AnchorNode(anchor = anchor, apply = { isEditable = true; isPositionEditable = true }) { } }`,
+      `SceneView { ModelNode(modelInstance = model, isEditable = true, apply = { isPositionEditable = false }) }`,
+      model,
+    ]) {
+      expect(hasRule(code, RULE)).toBe(false);
+    }
+  });
+});
+
+describe("api/light-out-of-reach", () => {
+  const RULE = "api/light-out-of-reach";
+  const lamp = (args: string) =>
+    `SceneView { LightNode(type = LightManager.Type.POINT, intensity = 50_000f, ${args}) }`;
+
+  it("flags a lamp that keeps the default reach of 1 m", () => {
+    for (const code of [
+      lamp("position = Position(0f, 2f, 0f)"),
+      lamp("position = Position(x = -1.5f), apply = { castShadows(true) }"),
+      "SceneView { LightNode(LightManager.Type.SPOT, position = Position(y = 3f)) }",
+    ]) {
+      expect(hasRule(code, RULE), code).toBe(true);
+    }
+  });
+
+  it("accepts a reach, a near lamp, a position it cannot read and the sun", () => {
+    for (const code of [
+      lamp("position = Position(0f, 2f, 0f), apply = { falloff(5f) }"),
+      lamp("position = Position(0f, 0.8f, 0f)"),
+      lamp("position = lampPosition"),
+      "SceneView { LightNode(type = LightManager.Type.SUN, position = Position(y = 5f)) }",
+    ]) {
+      expect(hasRule(code, RULE), code).toBe(false);
+    }
+  });
+});
+
+describe("api/transparent-scene-surface", () => {
+  it("flags a transparent scene on the surface that hides what is behind it", () => {
+    const RULE = "api/transparent-scene-surface";
+    const texture = "surfaceType = SurfaceType.TextureSurface";
+    expect(hasRule("SceneView(modifier = modifier, isOpaque = false) { }", RULE)).toBe(true);
+    expect(hasRule("SceneView(surfaceType = SurfaceType.Surface, isOpaque = false)", RULE)).toBe(
+      true
+    );
+    expect(hasRule(`SceneView(${texture}, isOpaque = false) { }`, RULE)).toBe(false);
+    expect(hasRule("SceneView(surfaceType = surface, isOpaque = false) { }", RULE)).toBe(false);
+    expect(hasRule("SceneView(isOpaque = opaque) { }", RULE)).toBe(false);
+  });
+});
+
+describe("api/billboard-missing-camera", () => {
+  it("flags a BillboardNode that never turns, not a label or a node class", () => {
+    const RULE = "api/billboard-missing-camera";
+    const camera = "cameraPositionProvider = { cameraNode.worldPosition }";
+    expect(hasRule("SceneView { BillboardNode(bitmap = icon) }", RULE)).toBe(true);
+    expect(hasRule(`SceneView { BillboardNode(bitmap = icon, ${camera}) }`, RULE)).toBe(false);
+    expect(hasRule('SceneView { TextNode(text = "Sun") }', RULE)).toBe(false);
+    expect(hasRule("val marker = BillboardNode(materialLoader, icon)", RULE)).toBe(false);
   });
 });
 

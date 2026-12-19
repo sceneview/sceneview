@@ -97,6 +97,8 @@ const internal = new Set();
 const types = { shown: new Set(), hidden: new Set() };
 /** What an app imports: `Easing`, `animate`, or `.cameraImage` for an extension → packages. */
 const importable = new Map();
+/** Those that are not deprecated. */
+const current = new Set();
 /** The properties of our classes: `node.position` needs no import. */
 const properties = new Set();
 const EXTENSION_PROPERTY = /^(?:public |inline )*va[lr] (?:<[^>]+> )?[A-Z][\w.<>?]*\.(\w+)/gm;
@@ -112,6 +114,7 @@ for (const file of SOURCE_DIRS.flatMap((dir) => kotlinFiles(join(root, dir)))) {
     if (item.member !== true && shown) {
       const extension = item.kind === "fun" && item.arity > item.args?.length;
       push(importable, (extension ? "." : "") + item.name, item.pkg);
+      if (!item.hidden) current.add(item.name);
     }
     if (!item.args) continue;
     if (shown) push(functions, item.name, item);
@@ -411,6 +414,15 @@ if (process.argv.length === 2) {
       if (!there) problems.push(`llms.txt "Imports" puts \`${name}\` in \`${pkg}\`: it is not there`);
     }
   }
+  // The table of the skill says the same, shorter.
+  const skill = "agents/sceneview/SKILL.md";
+  const row = /^\| `(io\.github\.sceneview[\w.]*)` \| (.+) \|$/gm;
+  for (const [, pkg, names] of readFileSync(join(root, skill), "utf8").matchAll(row)) {
+    for (const [, name] of names.matchAll(/`(\w+)`/g)) {
+      const there = [name, `.${name}`].some((key) => importable.get(key)?.includes(pkg));
+      if (!there) problems.push(`${skill} puts \`${name}\` in \`${pkg}\`: it is not there`);
+    }
+  }
   const members = new Set();
   const inScene = new Set();
   for (const [name, overloads] of functions) {
@@ -419,9 +431,11 @@ if (process.argv.length === 2) {
     if (overloads.some(({ member }) => member)) members.add(`.${name}`).add(name);
   }
   const missing = new Map(); // package → names
+  const words = new Set();
   for (const { lines, quoted } of kotlinBlocks(text)) {
     if (quoted) continue;
     const code = lines.join("\n").replace(/"(?:\\.|[^"\\\n])*"|\/\*[\s\S]*?\*\/|\/\/.*/g, " ");
+    for (const word of code.match(/\b[A-Za-z]\w+/g) ?? []) words.add(word);
     const own = new Set();
     let listing = false;
     try {
@@ -454,6 +468,16 @@ if (process.argv.length === 2) {
       const known = (pkg) => stated.has(`${pkg}.${bare}`) || code.includes(`import ${pkg}.*`);
       if (!packages.some(known)) push(missing, packages[0], bare);
     }
+  }
+  // `io.github.sceneview` or `.ar`? The section itself answers for every name the blocks show: an
+  // agent that reads one example does not see the import line of another.
+  const start = text.indexOf("\n### Imports");
+  const section = text.slice(start, text.indexOf("\n### ", start + 1));
+  for (const [key, packages] of importable) {
+    const name = key.replace(/^\./, "");
+    const roots = packages.filter((pkg) => ROOT_PACKAGE.test(pkg));
+    if (!roots.length || !words.has(name) || !current.has(name)) continue;
+    if (!new RegExp(`\\b${name}\\b`).test(section)) push(missing, roots[0], name);
   }
   for (const [pkg, names] of missing) {
     const list = [...new Set(names)].sort().map((name) => `\`${name}\``);

@@ -1038,9 +1038,7 @@ fun FaceFilterScreen() {
         materialLoader = materialLoader,
         sessionFeatures = setOf(Session.Feature.FRONT_CAMERA),
         sessionCameraConfig = ::frontCameraConfig,
-        sessionConfiguration = { _, config ->
-            config.augmentedFaceMode = Config.AugmentedFaceMode.MESH3D
-        },
+        augmentedFaceMode = Config.AugmentedFaceMode.MESH3D,
         onSessionUpdated = { session, _ ->
             trackedFaces = session.getAllTrackables(AugmentedFace::class.java)
                 .filter { it.trackingState == TrackingState.TRACKING }
@@ -1063,6 +1061,8 @@ fun FaceFilterScreen() {
 ### 3D viewer in a scrollable list
 
 Wrap the `SceneView` in a fixed-height container inside a `LazyColumn` (use `surfaceType = SurfaceType.TextureSurface` so it scrolls inline inside `Card`s).
+
+Every live scene has its own surface, its own model and its own rendering. For more than a few products, show images from [`rememberModelThumbnail`](cheatsheet.md#thumbnails-off-screen-no-view) and open one live viewer on tap.
 
 ```kotlin
 import androidx.compose.foundation.lazy.LazyColumn

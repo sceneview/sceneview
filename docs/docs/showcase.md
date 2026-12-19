@@ -84,7 +84,7 @@ SceneView ships with an MCP server (`sceneview-mcp`) and a machine-readable
 | **Atmosphere** | `FogNode` — distance/height fog driven by Compose state |
 | **Media** | `ImageNode`, `VideoNode` (with chromakey), `ViewNode` (any Composable in 3D) |
 | **Text** | `TextNode`, `BillboardNode` — camera-facing labels and UI callouts |
-| **Drawing** | `LineNode`, `PathNode` — 3D polylines, measurements, animated paths |
+| **Drawing** | `TubeNode` — routes, measurements, finger drawing, animated paths |
 | **Physics** | `PhysicsNode` — rigid body simulation, collision, gravity |
 | **AR** | `AnchorNode`, `HitResultNode`, `AugmentedImageNode`, `AugmentedFaceNode`, `CloudAnchorNode`, `StreetscapeGeometryNode` |
 | **Structure** | `Node` (grouping/pivots), `SecondaryCamera`, `MeshNode` |

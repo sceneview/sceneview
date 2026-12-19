@@ -23,7 +23,7 @@ samples/
 │   ├── text-labels.md           # Floating 3D text labels
 │   ├── physics.md               # Gravity, bounce, collision
 │   ├── environment-lighting.md  # HDR lighting and skybox (IBL)
-│   ├── ar-tap-to-place.md       # Place objects on real surfaces
+│   ├── ar-tap-to-place.md       # Place an object on a real surface
 │   ├── camera-exposure.md       # Fix washed-out / dark AR camera preview
 │   └── blender-to-sceneview.md  # Author a model in Blender → ship it
 │
@@ -107,7 +107,7 @@ Android + iOS code):
 | Text Labels | `recipes/text-labels.md` | Floating text labels in 3D |
 | Physics | `recipes/physics.md` | Gravity, bounce, collision |
 | Environment Lighting | `recipes/environment-lighting.md` | HDR lighting and skybox (IBL) |
-| AR Tap-to-Place | `recipes/ar-tap-to-place.md` | Place objects on real surfaces |
+| AR Placement | `recipes/ar-tap-to-place.md` | Place an object on a real surface |
 | AR Camera Exposure | `recipes/camera-exposure.md` | Fix a washed-out / dark AR camera preview |
 | Blender → SceneView | `recipes/blender-to-sceneview.md` | Author a model in Blender and ship it |
 
@@ -125,9 +125,10 @@ Android + iOS code):
 ## Priority order
 
 1. **Android** — Complete, production-ready (current)
-2. **iOS / macOS / visionOS** — SceneViewSwift, RealityKit backend (alpha)
-3. **Web** — sceneview-web on npm (Filament.js WASM), 3D + WebXR (AR + VR)
-4. **Flutter / React Native** — PlatformView / Fabric bridges to Android + iOS native renderers
+2. **Web** — sceneview-web on npm (Filament.js WASM), 3D only (alpha)
+3. **Desktop** — sceneview-compose, the Compose Multiplatform viewer (alpha)
+
+iOS, Flutter and React Native reached end of life at 4.68.0: see [DEPRECATION.md](../DEPRECATION.md).
 5. **Desktop** — `SceneViewer` via filament-kmp (JDK 21+)
 
 ## What makes this achievable

@@ -61,7 +61,7 @@ const DEBUG_GUIDES: Record<DebugCategory, { title: string; guide: string }> = {
    - Or move the camera: \`cameraNode = rememberCameraNode(engine) { position = Position(0f, 1f, 3f); lookAt(Position(0f, 0f, 0f)) }\`
 
 5. **Is it there, but black?**
-   - \`SceneView\` already has a key light, a fill light and a neutral environment: adding a \`LightNode\` is optional.
+   - \`SceneView\` already has a key light and a neutral environment: adding a \`LightNode\` is optional.
    - A black model means one was replaced: \`mainLightNode = null\`, or an \`environment\` without an indirect light.
 
 6. **Is the SceneView composable actually visible?**
@@ -326,7 +326,7 @@ SceneView brings Filament. Remove your own \`com.google.android.filament\` depen
 
 ### 3D Black Screen
 
-1. **No skybox** — with the default environment the background is black and the model is lit. \`isOpaque = false\` shows what is behind the view.
+1. **No skybox** — with the default environment the background is black and the model is lit. To see what Compose draws behind the view, pass both \`surfaceType = SurfaceType.TextureSurface\` and \`isOpaque = false\`.
 
 2. **Camera inside the model** — set \`scaleToUnits = 1f\` and \`centerOrigin = Position(0f, 0f, 0f)\` on ModelNode.
 
@@ -353,7 +353,7 @@ SceneView(
     title: "Lighting Issues",
     guide: `## Debugging: Lighting Issues
 
-\`SceneView\` starts with a 10,000 lux key light that casts shadows, a fill light and a neutral environment.
+\`SceneView\` starts with a 10,000 lux key light that casts shadows and a neutral environment. Filament lights a scene with its strongest \`DIRECTIONAL\` or \`SUN\` light only: add \`POINT\` or \`SPOT\` lights for the rest.
 
 ### Model Too Dark / Black
 
@@ -364,7 +364,7 @@ SceneView(
 
 ### Model Too Bright / Overexposed
 
-- A \`LightNode\` adds to the default key and fill lights. Replace \`mainLightNode\` instead.
+- A directional \`LightNode\` stronger than the default key light takes its place: 100,000 lux is ten times brighter. Set \`mainLightNode\` instead.
 - In AR, \`ENVIRONMENTAL_HDR\` drives the main light and the environment from the camera: do not add your own directional light on top.
 
 ### Flat / No Shadows

@@ -219,10 +219,11 @@ fun ModelViewerDemo() {
 
 Use `AutoPlacementScene` and `AutoPlacementModel` to place a model in AR.
 The model keeps its authored size and accepts gestures anywhere on screen. After 600 ms
-of tracked search without a usable plane, `SURFACE` tries an estimated floor. A world
+of tracked search without a usable plane, the default `PlacementSurface.SURFACE` tries an estimated floor. A world
 anchor holds the model as you pan. It can ease onto a plane or a refined world anchor.
 After five seconds of eligible tracking time without a match, it keeps its estimated
-height. Use `result.planeOrNull` even when `state.isSettled` is true. Set
+height. Read `placement.planeOrNull`, from the `placement` the content receives, even when
+`state.isSettled` is true. Set
 `state.estimatedFallbackMillis = null` to wait for a detected surface.
 
 Drags stay inside detected polygons within 3 m by default. For a known floor, set
@@ -235,6 +236,27 @@ Call `ARHapticFeedback(state)` to enable `ARHapticEvent.InvalidMove` feedback on
 
 Use `surface = PlacementSurface.WALL` for walls. The
 [placement recipe](references/recipes.md#place-a-model-in-ar) shows the complete screen.
+
+## Packages — do not guess them
+
+| Import from | What |
+| --- | --- |
+| nothing | the nodes inside `SceneView { }` and `ARSceneView { }`: `ModelNode`, `AnchorNode`, `CubeNode`, `LightNode`… The classes of the same name are types: importing them does not give the composable |
+| `io.github.sceneview` | `SceneView`, the helpers of its parameters (`rememberEngine`, `rememberModelLoader`, `rememberModelInstance`, `rememberCameraNode`, `rememberCameraManipulator`, `rememberOnGestureListener`, `rememberViewNodeManager`, `rememberMainLightNode`…), `SurfaceType`, `FrameRatePolicy`, `RenderQuality`, `createEnvironment` |
+| `io.github.sceneview.ar` | `ARSceneView`, `AutoPlacementScene`, `AutoPlacementModel`, `rememberAutoPlacementState`, `PlacementSize`, `PlacementSurface`, `ARHapticFeedback`, `PlaneDiscoveryGuide`, `frontCameraConfig` |
+| `io.github.sceneview.math` | `Position`, `Rotation`, `Scale`, `Size`, `Direction`, `colorOf` |
+| `io.github.sceneview.node` | `DynamicSkyNode` and `FogNode`, the two composables to import; the class behind each node, to name a type |
+| `io.github.sceneview.gesture` | `Inertia`, `NodeEditingOverlay`, `rememberNodeEditingFeedback` |
+| `io.github.sceneview.environment` | `rememberHDREnvironment`, `rememberKTXEnvironment` |
+| `io.github.sceneview.capture` | `rememberSceneRecorder`, `PhotoFormat`, `VideoSettings`, `CaptureOverlay` |
+| `io.github.sceneview.snapshot` | `rememberModelThumbnail`, `rememberModelSnapshot` |
+| `io.github.sceneview.haptic` | `rememberHapticFeedback` |
+| `io.github.sceneview.ar.arcore` | extensions of the ARCore types: `createAnchorOrNull`, `getUpdatedPlanes`, `addAugmentedImage`, `getUpdatedAugmentedImages`, `cameraImage`, `depthImage` |
+| `io.github.sceneview.ar.recording` | `rememberARRecorder`, `ARRecorder` |
+| `com.google.ar.core` | `Anchor`, `Config`, `Frame`, `Plane`, `Session`, `TrackingState` |
+| `com.google.android.filament` | `LightManager`, `MaterialInstance`, `View` |
+
+Every other name: the "Imports" section of `llms.txt`.
 
 ## Critical rules (verified — do not break)
 

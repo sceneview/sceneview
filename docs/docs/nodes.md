@@ -5,7 +5,7 @@ description: "The most-used node composables of SceneView and ARSceneView on And
 
 # SceneView nodes — reference
 
-A scannable, AI-first reference for the most-used node types exposed by `SceneView` and `ARSceneView` on Android. Composables without a section here (for example `TubeNode`, `PhysicsNode`, `FogNode` or the AR `ReticleNode`) are documented in [`llms-full.txt`](https://sceneview.dev/llms-full.txt), and the `sceneview` module in the [API reference](https://sceneview.dev/api/sceneview/latest/sceneview/). Each section answers four questions:
+A scannable, AI-first reference for the most-used node types exposed by `SceneView` and `ARSceneView` on Android. Composables without a section here (for example `PhysicsNode`, `FogNode` or the AR `ReticleNode`) are documented in [`llms-full.txt`](https://sceneview.dev/llms-full.txt), and the `sceneview` module in the [API reference](https://sceneview.dev/api/sceneview/latest/sceneview/). Each section answers four questions:
 
 1. **What is it?** — one line
 2. **Signature** — the composable parameters (source of truth: `SceneScope.kt` / `ARSceneScope.kt`)
@@ -48,8 +48,9 @@ Artifact versions: `io.github.sceneview:sceneview:{{ sceneview_version }}` and `
 - [TorusNode](#torusnode) — torus
 - [CapsuleNode](#capsulenode) — capsule
 - [PlaneNode](#planenode) — quad / plane
-- [LineNode](#linenode) — line segment
-- [PathNode](#pathnode) — polyline
+- [TubeNode](#tubenode) — line, route or stroke with a width
+- [LineNode](#linenode) — one-pixel segment, for debugging
+- [PathNode](#pathnode) — one-pixel polyline, for debugging
 - [MeshNode](#meshnode) — custom triangle mesh
 
 **Content nodes**
@@ -116,7 +117,7 @@ SceneView(
 
 - All heavy resources (`Engine`, `ModelLoader`, `MaterialLoader`) are **expensive** and must be `remember`'d across recompositions. Always use the `rememberXxx` helpers.
 - `cameraNode` defaults to `rememberCameraNode(engine)`, positioned at `Position(0f, 0.4f, 2.75f)` looking at the origin. Pass your own `rememberCameraNode(engine) { position = … }` only when you want a different start viewpoint.
-- `mainLightNode` defaults to a shadow-casting directional light; `SceneView` also adds a default `fillLightNode` and a neutral IBL `environment`. PBR materials only render black if all lights (`mainLightNode = null`, `fillLightNode = null`) and indirect lighting (`environment`) are removed.
+- `mainLightNode` defaults to a shadow-casting directional light, and `environment` to a neutral IBL. The default `fillLightNode` is directional too: it counts only when `mainLightNode = null` ([one directional light at a time](#lightnode)). PBR materials only render black if all lights (`mainLightNode = null`, `fillLightNode = null`) and indirect lighting (`environment`) are removed.
 - Pass `viewNodeWindowManager` only if you use [`ViewNode`](#viewnode).
 
 ---
@@ -338,7 +339,7 @@ instance?.let {
 
 ## LightNode
 
-Directional, point, spot, or sun lights. PBR materials need a light or an IBL environment; `SceneView` adds a main light, a fill light and a neutral environment by default.
+Directional, point, spot, or sun lights. PBR materials need a light or an IBL environment; `SceneView` adds a main light and a neutral environment by default.
 
 ### Signature
 
@@ -357,7 +358,7 @@ fun LightNode(
 
 ### Examples
 
-**Simple directional fill light:**
+**Sunlight, in place of the default main light:**
 
 ```kotlin
 LightNode(
@@ -389,6 +390,8 @@ LightNode(
 - **`apply` is a named parameter, NOT a trailing lambda.** `LightNode { … }` will not compile — the trailing lambda is `content` (child nodes), not `apply`.
 - **Intensity units differ by type:** `DIRECTIONAL` / `SUN` are lux, `POINT` / `SPOT` are lumens (`LightManager.Builder.intensityCandela` takes candela). A 100 000 lux sun is correct daylight.
 - **`direction` only matters for directional-style lights.** Ignored by `POINT`.
+- **A `POINT` or `SPOT` light reaches 1 m** unless `apply` sets `falloff(meters)`: from farther away it lights nothing.
+- **One directional light at a time.** Filament lights a scene with its strongest `DIRECTIONAL` or `SUN` light and ignores the others. The default `mainLightNode` is one, at 10,000 lux: a stronger `LightNode` takes its place, a weaker one does nothing. Add `POINT` or `SPOT` lights for a fill or a rim.
 - **No visible light = black PBR models.** Either add a `LightNode`, an indirect `Environment`, or switch your material to `createUnlitColorInstance(...)`.
 
 ---
@@ -694,9 +697,31 @@ Read once by `PlaneNode`: `uvScale`.
 
 ---
 
+## TubeNode
+
+A line, a route or a drawing with a real width: a tube of `radius` meters swept along `points` (at least 2).
+
+```kotlin
+TubeNode(
+    points = listOf(
+        Position(0f, 0f, 0f),
+        Position(1f, 0f, 0f),
+        Position(1f, 1f, 0f),
+    ),
+    radius = 0.01f,
+    materialInstance = remember(materialLoader) {
+        materialLoader.createColorInstance(Color.Red)
+    }
+)
+```
+
+`closed = true` joins the last point to the first. For a stroke that grows, pass `capacity`.
+
+---
+
 ## LineNode
 
-A single line segment between two 3D points.
+A single segment between two 3D points, one device pixel wide: almost invisible on a phone. Use it for debugging, and [TubeNode](#tubenode) for a line the user must see.
 
 ```kotlin
 LineNode(
@@ -714,7 +739,7 @@ Use an unlit material — lines have no real surface normals, so PBR shading ren
 
 ## PathNode
 
-A polyline defined by a list of points (at least 2). Open by default (`closed = false`); pass `closed = true` to connect the last point back to the first.
+A polyline through a list of points (at least 2), one device pixel wide like `LineNode`: for debugging. Open by default (`closed = false`); pass `closed = true` to connect the last point back to the first.
 
 ```kotlin
 PathNode(
@@ -1093,7 +1118,8 @@ var detected by remember { mutableStateOf<List<AugmentedImage>>(emptyList()) }
 ARSceneView(
     sessionConfiguration = { session, config ->
         config.augmentedImageDatabase = AugmentedImageDatabase(session).apply {
-            addImage("cover", bitmap) // an android.graphics.Bitmap
+            // An android.graphics.Bitmap, and the printed width in meters when you know it.
+            addImage("cover", bitmap, 0.2f)
         }
     },
     onSessionUpdated = { session, _ ->
@@ -1103,10 +1129,7 @@ ARSceneView(
     }
 ) {
     detected.forEach { image ->
-        AugmentedImageNode(
-            augmentedImage = image,
-            applyImageScale = true          // scale to match the real image's physical size
-        ) {
+        AugmentedImageNode(augmentedImage = image) {
             // One ModelInstance per node: two nodes on the same one draw a ghost.
             rememberModelInstance(modelLoader, "models/drone.glb")?.let {
                 ModelNode(modelInstance = it, scaleToUnits = 0.3f)
@@ -1115,6 +1138,8 @@ ARSceneView(
     }
 }
 ```
+
+The node sits at the center of the image: +X to its right, +Z to its bottom, +Y out of it. To lay a video or a picture on it, pass `applyImageScale = true`, which stretches the content to the size of the image, and `VideoNode(videoPath = "videos/cover.mp4", size = Size(1f, 1f), rotation = Rotation(x = -90f))`. Leave `applyImageScale` off for a model: it would be squashed.
 
 ---
 
@@ -1132,9 +1157,7 @@ ARSceneView(
     // Both are needed: without the camera config the session stays on the back camera.
     sessionFeatures = setOf(Session.Feature.FRONT_CAMERA),
     sessionCameraConfig = ::frontCameraConfig,
-    sessionConfiguration = { _, config ->
-        config.augmentedFaceMode = Config.AugmentedFaceMode.MESH3D
-    },
+    augmentedFaceMode = Config.AugmentedFaceMode.MESH3D,
     onSessionUpdated = { session, _ ->
         faces = session.getAllTrackables(AugmentedFace::class.java)
             .filter { it.trackingState == TrackingState.TRACKING }
@@ -1149,6 +1172,8 @@ ARSceneView(
     }
 }
 ```
+
+Its `content` stays at the scene's origin. For glasses or a hat, keep `face.centerPose` from `onSessionUpdated` in a state and place a `Node` there: `Node(position = pose.position, rotation = pose.rotation) { … }`, with `import io.github.sceneview.ar.arcore.position` and `.rotation`. The origin is behind the nose, +Y goes up and +Z out of the nose, in meters.
 
 ---
 
@@ -1243,10 +1268,8 @@ val cityMaterial = remember(materialLoader) {
 }
 
 ARSceneView(
-    sessionConfiguration = { _, config ->
-        config.geospatialMode = Config.GeospatialMode.ENABLED
-        config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.ENABLED
-    },
+    geospatialMode = Config.GeospatialMode.ENABLED,
+    streetscapeGeometryMode = Config.StreetscapeGeometryMode.ENABLED,
     onSessionUpdated = { session, _ ->
         geometries = session.getAllTrackables(StreetscapeGeometry::class.java)
             .filter { it.trackingState == TrackingState.TRACKING }
@@ -1287,7 +1310,7 @@ ModelNode(
     LightNode(
         type = LightManager.Type.POINT,
         position = Position(0f, 2f, 0f),
-        apply = { intensity(30_000f); color(1f, 0.8f, 0.5f) }
+        apply = { intensity(30_000f); color(1f, 0.8f, 0.5f); falloff(5f) }
     )
     // This label follows the ship too, and turns toward the camera.
     TextNode(
@@ -1328,7 +1351,8 @@ var glowing by remember { mutableStateOf(false) }
 LightNode(
     type = LightManager.Type.POINT,
     intensity = if (glowing) 80_000f else 20_000f,
-    position = Position(0f, 2f, 0f)
+    position = Position(0f, 2f, 0f),
+    apply = { falloff(5f) }
 )
 
 Button(onClick = { glowing = !glowing }) { Text("Toggle glow") }

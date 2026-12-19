@@ -181,7 +181,7 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
   <!-- recipes-index:start -->
   - [Animated Model with Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/animated-model.md): Display an animated 3D GLB model in Jetpack Compose with a button to stop and restart its animations. (demo: `animation-physics`)
   - [AR Face Filter](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-face.md): Build an Android AR face filter screen in Jetpack Compose using the front camera and ARCore face mesh tracking to render a translucent lit mask on the user's face. (demo: `ar-face`)
-  - [AR Tap-to-Place](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
+  - [AR Placement (automatic)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
   - [Blender → SceneView Asset Pipeline](https://github.com/sceneview/sceneview/blob/main/samples/recipes/blender-to-sceneview.md): Export a 3D model from Blender as a GLB file and display it in an interactive Jetpack Compose viewer.
   - [AR Camera Exposure](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-exposure.md): Build an Android AR camera screen in Jetpack Compose with a slider to adjust the camera preview exposure at runtime.
   - [Contact Shadow (procedural, works on walls)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/contact-shadow.md): Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall. (demo: `contact-shadow-preview`)
@@ -369,9 +369,9 @@ import io.github.sceneview.ar.xr.XrHandNode
 ```
 
 **Classes, functions and extensions, by package.** An extension needs its import like any function,
-such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImage()`. The examples
-below take every other name of ours from `io.github.sceneview` or `io.github.sceneview.ar`, or show
-its import.
+such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImage()`.
+- `io.github.sceneview` (3D, with the imports above): `rememberARView`, `rememberCameraNode`, `rememberCollisionSystem`, `rememberEnvironment`, `rememberEnvironmentLoader`, `rememberFillLightNode`, `rememberMainLightNode`, `rememberMaterialLoader`, `rememberMediaPlayer`, `rememberRenderer`, `rememberRenderInvalidator`, `rememberScene`, `rememberSplatCloud`, `rememberView`, `rememberViewNodeManager`, `Aabb`, `CameraFit`, `CinematicCameraProfile`, `CinematicHero`, `DimensionMarks`, `DimensionMarksDefaults`, `DimensionTagClearance`, `ExperimentalSceneViewApi`, `FitMode`, `FrameRatePolicy`, `MediaPlayerState`, `NodeScope`, `RenderInvalidator`, `RenderQuality`, `SceneAutoFitState`, `SceneRenderer`, `SceneScope`, `SurfaceType`, `ViewportPadding`, `applyRenderQuality`, `createDefaultCameraManipulator`, `createEnvironment`, `fitCameraToBounds`, `fitDistanceForBounds`, `fitDistanceForContent`, `fitToBounds`, `frameToBounds`, `frameToContent`, `safeDestroyGeometry`, `toAabb`, `verticalFovDegreesForFocalLength`
+- `io.github.sceneview.ar` (AR, with the imports above): `rememberARCameraStream`, `rememberAREnvironment`, `rememberArGuidanceState`, `rememberAutoPlacementState`, `rememberHostLifecycle`, `ActivityARPermissionHandler`, `ARCameraPermissionOverlay`, `ARCameraPermissionState`, `ARConfigDowngrade`, `ARCoreAvailability`, `ARCoreAvailabilityOverlay`, `ARCoreAvailabilityState`, `ARHapticFeedback`, `ARMotionSensorHealth`, `ARPermissionHandler`, `ARSceneScope`, `ARSessionFailure`, `AutoPlacementModel`, `AutoPlacementNode`, `AutoPlacementResult`, `AutoPlacementScene`, `AutoPlacementState`, `CloudAnchorEntry`, `CloudAnchorRegistry`, `FloorWallSeam`, `PlacementBoundsFit`, `PlacementController`, `PlacementReticleStyle`, `PlacementSize`, `PlacementSurface`, `PlaneDiscoveryGuide`, `SharedPreferencesCloudAnchorRegistry`, `WallPlacementPhase`, `createARCameraStream`, `frontCameraConfig`, `highestResolutionCameraConfig`, `placementBoundsFit`, `probeARMotionSensors`
 - `io.github.sceneview.math`: `Transform`, `Position2`, `colorOf`, `toQuaternion`, `toRotation`, `lookAt`, `lerp`, `slerp`, `catmullRomSpline`
 - `io.github.sceneview.model`: `Model`, `ModelInstance`, `AnimationEnvelope`, `animationEnvelope`, `restPoseBoundingBox`
 - `io.github.sceneview.loaders`: `ModelLoader`, `MaterialLoader`, `EnvironmentLoader`, `ModelLoadProgress`, `UnsupportedGltfExtensionException`
@@ -388,6 +388,7 @@ its import.
 - `io.github.sceneview.ar.recording`: `ARRecorder`
 - `io.github.sceneview.ar.collaborative`: `CollaborativeSession`, `LoopbackCollaborativeTransport`, `NearbyCollaborativeTransport`
 - `io.github.sceneview.ar.rerun`: `RerunBridge`
+- `io.github.sceneview.compose` (artifact `sceneview-compose`): `rememberCameraState`, `CameraState`, `EnvironmentSource`, `Lighting`, `ModelHit`, `ModelSource`, `SceneViewer`, `SceneViewerError`
 
 **Not ours, and easy to take from the wrong package:**
 - `dev.romainguy.kotlin.math`: `Float2`, `Float3`, `Float4`, `Quaternion`, `Ray`, `RotationsOrder`, `normalize`. `io.github.sceneview.collision` also has a `Quaternion` and a `Ray`: other types, which the examples below never mean.
@@ -679,7 +680,7 @@ fun SceneView(
     scene: Scene = rememberScene(engine),
     environment: Environment = rememberEnvironment(environmentLoader, isOpaque = isOpaque),
     mainLightNode: LightNode? = rememberMainLightNode(engine),
-    fillLightNode: LightNode? = rememberFillLightNode(engine),  // dual-light default — soft opposite fill
+    fillLightNode: LightNode? = rememberFillLightNode(engine),  // directional: no effect beside mainLightNode, see LightNode
     cameraNode: CameraNode = rememberCameraNode(engine),
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
     cameraManipulator: CameraGestureDetector.CameraManipulator? = remember { createDefaultCameraManipulator(eyePosition = cameraNode.worldPosition) },  // starts at cameraNode's position, read once, never rebuilt
@@ -696,7 +697,7 @@ fun SceneView(
 )
 ```
 
-**Default look (premium product shot):** soft DPCF shadows from a high key light (`DEFAULT_MAIN_LIGHT_DIRECTION`, above and slightly right-front, so the shadow pools under the model) + a fill from upper-left-back, SSAO at MEDIUM quality with bilateral upsampling, bloom 0.10, FXAA — `RenderQuality.Default`; override with `renderQuality = RenderQuality.Performance` / `Cinematic`, your own `mainLightNode`, or `view.*` options. **Defaults changed in v4.0.10+:** shadows ON (mainLight + fillLight), SSAO + bloom enabled, neutral exposure (~1.0), dual-light setup out-of-the-box. Tone mapper: Khronos PBR Neutral (#4595 — identity up to 0.76, so base colors display as authored; `rememberARView` keeps Filmic). Old look: `view.colorGrading = ColorGrading.Builder().toneMapper(ToneMapper.Filmic()).build(engine)`. No more "flat-lit chrome look" — drop a model in and it renders cinematic by default.
+**Default look (premium product shot):** soft DPCF shadows from a high key light (`DEFAULT_MAIN_LIGHT_DIRECTION`, above and slightly right-front, so the shadow pools under the model), a neutral environment, SSAO at MEDIUM quality with bilateral upsampling, bloom 0.10, FXAA — `RenderQuality.Default`; override with `renderQuality = RenderQuality.Performance` / `Cinematic`, your own `mainLightNode`, or `view.*` options. **Defaults changed in v4.0.10+:** shadows ON for the main light, SSAO + bloom enabled, neutral exposure (~1.0). Tone mapper: Khronos PBR Neutral (#4595 — identity up to 0.76, so base colors display as authored; `rememberARView` keeps Filmic). Old look: `view.colorGrading = ColorGrading.Builder().toneMapper(ToneMapper.Filmic()).build(engine)`. No more "flat-lit chrome look" — drop a model in and it renders cinematic by default.
 
 **`frameRatePolicy` (default `FrameRatePolicy.OnDemand()`, v4.38.0+ / #3108) — breaking change:** it replaces the `isRendering: Boolean` parameter, which is **removed, with no deprecated overload**. Before v4.38.0 a `SceneView` drew every vsync for as long as it was composed, whether or not anything had changed; a static 3D screen therefore kept the GPU redrawing an identical frame 60 or 120 times a second, which reads to the user as battery drain and thermal throttling on devices whose Choreographer keeps ticking a visually static UI.
 
@@ -834,7 +835,7 @@ fun ARSceneView(
     scene: Scene = rememberScene(engine),
     environment: Environment = rememberAREnvironment(engine),
     mainLightNode: LightNode? = rememberMainLightNode(engine),
-    fillLightNode: LightNode? = rememberFillLightNode(engine),  // v4.3.0+ — dual-light AR baseline; pass null for single-light
+    fillLightNode: LightNode? = rememberFillLightNode(engine),  // directional: no effect beside mainLightNode, see LightNode
     cameraNode: ARCameraNode = rememberARCameraNode(engine),
     cameraExposure: Float? = null,  // Filament absolute exposure scale (1.0 ≈ ISO 100). NOT EV stops; negative = black framebuffer (#1179). Prefer null.
     emissiveFollowsLightEstimate: Boolean = true,  // ENVIRONMENTAL_HDR: glTF emissive glow follows the room (x0.2..1 of the authored KHR_materials_emissive_strength, #4950). false if you set emissiveStrength yourself.
@@ -990,8 +991,8 @@ contextual failure copy for you, and auto-dismisses on the first tracked plane.
 Timeline (defaults, all tunable via `PlaneDiscoveryGuideDurations`): 0–3 s silent → animated
 hand hint + "Move your phone to find a surface" pill → "Need help?" button at 8 s (built-in tip
 card, or your `onHelp`) → 750 ms fade-out latched on the first tracked plane (never re-onboards
-within the session). While tracking is lost with an actionable reason it shows the contextual
-copy from the table above instead.
+within the session). While tracking is lost with an actionable reason it shows the hint of
+"Tracking-failure messages" instead.
 
 `PlaneDiscoveryGuide` is a `BoxScope` composable — declare it as a SIBLING of `ARSceneView`
 inside a `Box`, feeding it plain booleans (no ARCore objects → previewable without a session):
@@ -1309,7 +1310,7 @@ wired to one compiles and does nothing. `apply` runs once too (`SpatialAudioNode
 every recomposition). To change such a value later:
 - rebuild the node: `key(value) { ModelNode(…) }`;
 - or keep the node (`apply = { modelNode = this }`) and change it there, as in "Animated model with
-  play/pause";
+  play and stop";
 - to resize a model, scale a parent: `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`.
 
 ### Node — empty pivot/group
@@ -1391,7 +1392,9 @@ ModelNode class properties (available via `apply` block):
   (parents included, rotation ignored); a 1 m glTF loaded without `scaleToUnits` reports 1 m
 - `worldBoundingBox: Box` — world-space AABB of the authored bounds after `worldTransform`;
   its lowest Y is the floor contact, its X/Z extent the footprint
-- `animationCount: Int`
+- `animationCount: Int`; `animator.getAnimationName(index)` and `animator.getAnimationDuration(index)` (seconds)
+  describe each clip
+- `materialInstances: List<List<MaterialInstance>>` — one list per submesh; `name` is the material's name in the file
 - `isShadowCaster: Boolean`
 - `isShadowReceiver: Boolean`
 - `materialVariantNames: List<String>`
@@ -1408,6 +1411,37 @@ ModelNode class properties (available via `apply` block):
 - `isModelDestroyed: Boolean` — `true` once the model was destroyed (`ModelLoader.destroyModel`,
   `clear`, or a `rememberModelInstance` that left the composition first). Also on the model and the
   instance: `Model.isDestroyed`, `ModelInstance.isDestroyed`.
+
+Recolor one part, pause or scrub a clip, from the class instance (`apply = { modelNode = this }`):
+
+```kotlin
+import io.github.sceneview.material.setBaseColorFactor
+import io.github.sceneview.math.colorOf
+import io.github.sceneview.node.ModelNode
+
+fun paint(node: ModelNode, materialName: String) {
+    node.materialInstances.flatten().filter { it.name == materialName }
+        .forEach { it.setBaseColorFactor(colorOf(0.8f, 0.1f, 0.1f)) } // linear RGB
+    node.requestRender() // a material change does not ask for a frame by itself
+}
+
+// Holds the clip at `seconds`. setAnimationSpeed(clip, 0f) freezes the pose too, but the clip's time
+// is the time since playAnimation × speed: it jumps when the speed changes.
+fun pauseAt(node: ModelNode, clip: Int, seconds: Float) {
+    node.playingAnimations.clear()
+    node.animator.applyAnimation(clip, seconds)
+    node.animator.updateBoneMatrices()
+    node.requestRender()
+}
+
+fun resumeFrom(node: ModelNode, clip: Int, seconds: Float) {
+    val start = System.nanoTime() - (seconds * 1_000_000_000L).toLong()
+    node.playingAnimations[clip] = ModelNode.PlayingAnimation(startTime = start)
+}
+```
+
+To show the clip's name and progress: `val animation = rememberModelAnimationState(modelNode)`
+(`@ExperimentalSceneViewApi`), then `animation.currentAnimationName`, `animation.progress` (0..1) and `animation.isPlaying`.
 
 **After the model is destroyed:** gltfio frees the asset, its instance and its animator without
 clearing their handles, so the node guards each of its members that reaches them.
@@ -1441,13 +1475,15 @@ Check `isModelDestroyed` first when the model's lifetime is not yours.
     direction: Direction? = null,          // for directional/spot/sun
     position: Position = Position(x = 0f),
     color: Color? = null,                  // linear RGB light colour (null = white)
-    apply: LightManager.Builder.() -> Unit = {},   // advanced: falloff, spotLightCone, sunAngularRadius, etc.
+    apply: LightManager.Builder.() -> Unit = {},   // falloff (POINT and SPOT reach 1 m without it), castShadows, spotLightCone, …
     nodeApply: LightNode.() -> Unit = {},
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
 
 `LightManager.Type` values: `DIRECTIONAL`, `POINT`, `SPOT`, `FOCUSED_SPOT`, `SUN`.
+
+**One directional light at a time (Android):** Filament lights a scene with its strongest `DIRECTIONAL` or `SUN` light and ignores the others. `SceneView` already has one, `mainLightNode`, 10,000 lux: a stronger `LightNode` takes its place, a weaker one does nothing, and neither does the default `fillLightNode`. Change `mainLightNode` for the key light, and add `POINT` or `SPOT` lights for the rest.
 
 ```kotlin
 SceneView {
@@ -1657,7 +1693,7 @@ import io.github.sceneview.geometries.Plane // the geometry defaults, not com.go
 ```
 Read once by `ImageNode`: `size`, `center`, `normal`.
 
-### TextNode — 3D text label (faces camera)
+### TextNode — 3D text label
 ```kotlin
 @Composable fun TextNode(
     text: String,
@@ -1682,7 +1718,7 @@ The label turns toward the camera **only** when `cameraPositionProvider` is give
 (`cameraPositionProvider = { cameraNode.worldPosition }`); without one it keeps the orientation
 of its parent. There is no `rotation` parameter. See "Facing the camera" below.
 
-### BillboardNode — always-facing-camera sprite
+### BillboardNode — image that can face the camera
 ```kotlin
 @Composable fun BillboardNode(
     bitmap: Bitmap,
@@ -2870,9 +2906,9 @@ floorY)`, `wallAnchorPose(wallHit, wallNormal, floorY, mountHeight)`. This first
 phase via callbacks so an app draws its own guide; an in-scene 3D seam line and a gizmo/D-pad
 fine-adjust UI are tracked follow-ups on #2740.
 
-**⚠️ Important nesting rule:** AR composables (`AnchorNode`, `CloudAnchorNode`, `AugmentedImageNode`, etc.) can only be declared at the `ARSceneView { }` root level — they are NOT available inside `Node { content }` or other node's `content` blocks. To nest models under an anchor, use `AnchorNode(anchor) { ModelNode(...) }` — the `content` block of `AnchorNode` provides a regular `NodeScope`.
+### ARCore API key — Cloud Anchors, Geospatial, Streetscape
 
-**⚠️ ARCore Cloud API key — required for `CloudAnchorNode`, `StreetscapeGeometryNode`, and any `Config.GeospatialMode.ENABLED` session.** When generating code that uses these features, include:
+Required for `CloudAnchorNode`, `StreetscapeGeometryNode` and any `Config.GeospatialMode.ENABLED` session. When generating code that uses these features, include:
 
 1. The manifest meta-data:
 ```xml
@@ -2888,6 +2924,8 @@ fine-adjust UI are tracked follow-ups on #2740.
 Plain plane-finding / hit-testing / face mesh / image detection does NOT require the API key — only Cloud Anchors / Geospatial / Streetscape do. Setup guide with Cloud Console steps: `samples/android-demo/ARCORE_CLOUD_SETUP.md`.
 
 ### AnchorNode — pin to real world
+**⚠️ Important nesting rule:** AR composables (`AnchorNode`, `CloudAnchorNode`, `AugmentedImageNode`, etc.) can only be declared at the `ARSceneView { }` root level — they are NOT available inside `Node { content }` or other node's `content` blocks. To nest models under an anchor, use `AnchorNode(anchor) { ModelNode(...) }` — the `content` block of `AnchorNode` provides a regular `NodeScope`.
+
 ```kotlin
 @Composable fun AnchorNode(
     anchor: Anchor,
@@ -3182,11 +3220,11 @@ get `GroundingShadowComponent(castsShadow: true)` automatically (RealityKit rend
 shadow itself — no catcher geometry; opt out with `ARSceneView(groundingShadows: false)`;
 async-anchored content sets the component itself). **Web** — not available.
 
-**Non-AR 3D scenes** want the same contact shadow under a model but have no ARCore `Plane` to
-bind to. Catch it with a plain `PlaneNode` at the model's feet using the shadow-only material,
-and apply the SAME flat-quad hardening `ShadowReceiverPlaneNode` uses — a flat (zero-Y) shadow
-receiver otherwise crashes the FL2+ cascaded-shadow build on-device (the FL1 emulator never hits
-it, #2620/#2699):
+**Non-AR 3D scenes** want the same shadow under a model but have no ARCore `Plane` to bind to.
+Catch it with a `PlaneNode` at the model's feet and the shadow-only material, with the settings of
+`ShadowReceiverPlaneNode`: an invisible catcher must cast no shadow and never be culled, and its
+box, flat by default, must reach the top of the model so that the shadow map covers it. A visible
+floor needs none of this: a plain `PlaneNode` receives shadows.
 
 ```kotlin
 // Draws the shadow and nothing else. The file is in the assets of arsceneview.
@@ -3204,8 +3242,8 @@ PlaneNode(
     apply = {
         isShadowCaster = false
         isShadowReceiver = true
-        setCulling(false)                                // zero-thickness quad → skip culling
-        axisAlignedBoundingBox = com.google.android.filament.Box(   // non-degenerate: floor → model top
+        setCulling(false)
+        axisAlignedBoundingBox = com.google.android.filament.Box(   // from the floor to the model's top
             0f, halfHeight, 0f, planeSize / 2f, halfHeight, planeSize / 2f,
         )
     },
@@ -4253,6 +4291,12 @@ dug into the lawn.
 ```
 Read once by `AugmentedImageNode`: `visibleTrackingMethods`.
 
+The node sits at the image's center, with ARCore's axes: +X to the image's right, +Z to its bottom,
++Y out of it. A model stands on the image. To lay a video or a picture on it, pass
+`applyImageScale = true`, which stretches the content to the size of the image, and
+`VideoNode(videoPath = "videos/cover.mp4", size = Size(1f, 1f), rotation = Rotation(x = -90f))`.
+With a model, leave `applyImageScale` off: it would be squashed. Complete screen: "AR image tracking".
+
 ### RuntimeAugmentedImageDatabase — register reference images on-device at runtime
 ```kotlin
 // Grows an AugmentedImageDatabase at runtime — no pre-bundled `arcoreimg` database needed.
@@ -4324,6 +4368,10 @@ Sample: `ARImageDemo` (Android demo registry id `ar-image`) — "Capture this vi
 )
 ```
 Read once by `AugmentedFaceNode`: `meshMaterialInstance`.
+
+**`content` does not follow the face**: the node stays at the scene's origin, only its mesh, its
+`centerNode` and its `regionNodes` move. For glasses or a hat, place a `Node` at the pose of the face.
+Both screens, with the front camera settings they take: "AR face tracking".
 
 ### Body tracking — BodyPose + Joint (image-space, MediaPipe Pose) (#1763)
 ARCore has **no native body-tracking API** (unlike ARKit's `ARBodyTrackingConfiguration`
@@ -4706,7 +4754,7 @@ ARSceneView(
 }
 ```
 
-Requires `Config.GeospatialMode.ENABLED`, the ARCore Cloud API key + `ACCESS_FINE_LOCATION` permission documented in the API key warning above. `rememberCameraGeospatialPose` returns `null` until ARCore acquires a GPS lock (the EarthState transitions to `ENABLED` *and* `Earth.trackingState` reaches `TRACKING`); `rememberEarthState` surfaces every error code so the UI can show the right "missing Cloud key" / "out of quota" / "APK too old" message rather than a generic spinner.
+Requires `Config.GeospatialMode.ENABLED`, the ARCore Cloud API key + `ACCESS_FINE_LOCATION` permission documented in "ARCore API key". `rememberCameraGeospatialPose` returns `null` until ARCore acquires a GPS lock (the EarthState transitions to `ENABLED` *and* `Earth.trackingState` reaches `TRACKING`); `rememberEarthState` surfaces every error code so the UI can show the right "missing Cloud key" / "out of quota" / "APK too old" message rather than a generic spinner.
 
 ### TerrainAnchorNode — Geospatial anchor pinned to ground at lat/lng
 
@@ -4745,7 +4793,7 @@ DisposableEffect(Unit) {
 ARSceneView(
     engine = engine,
     modelLoader = modelLoader,
-    sessionConfiguration = { _, config -> config.geospatialMode = Config.GeospatialMode.ENABLED },
+    geospatialMode = Config.GeospatialMode.ENABLED,
     onSessionUpdated = { session, _ ->
         val earth = session.earth
         if (request == null && earth != null && earth.trackingState == TrackingState.TRACKING) {
@@ -4784,7 +4832,7 @@ To resolve again (new coordinates, a "Clear" button): cancel `request`, then set
 
 Requires:
 - `Config.GeospatialMode.ENABLED`
-- ARCore Cloud API key (see API key warning above)
+- ARCore Cloud API key (see "ARCore API key")
 - `ACCESS_FINE_LOCATION` permission
 - Internet connection (resolve calls Google Cloud)
 - Outdoor environment with VPS / Street View coverage
@@ -4823,7 +4871,7 @@ DisposableEffect(Unit) {
 
 ARSceneView(
     engine = engine,
-    sessionConfiguration = { _, config -> config.geospatialMode = Config.GeospatialMode.ENABLED },
+    geospatialMode = Config.GeospatialMode.ENABLED,
     onSessionUpdated = { session, _ ->
         val earth = session.earth
         if (request == null && earth != null && earth.trackingState == TrackingState.TRACKING) {
@@ -4858,7 +4906,7 @@ Same requirements as `TerrainAnchorNode`. Demo: `samples/android-demo/.../ARGeos
 
 ### StreetscapeGeometryNode — building / terrain mesh (filtered)
 
-Renders an ARCore Geospatial **Streetscape Geometry** mesh — full polygonal buildings and terrain meshes that the device's tracker reconstructs around the user. Requires `Config.GeospatialMode.ENABLED` + `Config.StreetscapeGeometryMode.ENABLED` and the same Cloud API key + location permission as `TerrainAnchorNode` (see the API key warning above).
+Renders an ARCore Geospatial **Streetscape Geometry** mesh — full polygonal buildings and terrain meshes that the device's tracker reconstructs around the user. Requires `Config.GeospatialMode.ENABLED` + `Config.StreetscapeGeometryMode.ENABLED` and the same Cloud API key + location permission as `TerrainAnchorNode` (see "ARCore API key").
 
 ```kotlin
 @Composable fun StreetscapeGeometryNode(
@@ -4973,7 +5021,7 @@ ARSceneView(
 Once the three modes are on **and** the Earth state has reached `TrackingState.TRACKING` with VPS coverage, every `Frame.acquireDepthImage16Bits()` call returns a depth image where pixels beyond ~8 m carry valid values out to ~65 m. **No API change** is required from app code — `ARCameraStream` depth occlusion, `Frame.hitTestDepth` (#1712), `DepthMeshNode` and `rememberDepthCollider` all benefit transparently from the extended range. Outside VPS-covered areas (no Streetscape geometry available), depth falls back to motion-stereo and the ~8 m cap re-applies.
 
 Requirements:
-- ARCore Cloud API key + `ACCESS_FINE_LOCATION` permission (same as the rest of the Geospatial API — see the API key warning above).
+- ARCore Cloud API key + `ACCESS_FINE_LOCATION` permission (same as the rest of the Geospatial API — see "ARCore API key").
 - Device with a back-facing camera config that supports `DepthMode` (most ARCore-supported devices since 2020).
 - A VPS-covered location (city centers of supported regions: https://developers.google.com/ar/develop/geospatial).
 
@@ -5702,7 +5750,7 @@ engine lifecycle.
 | `rememberKTXEnvironment(environmentLoader, iblAssetFile, skyboxAssetFile)` | `Environment?` | `@ExperimentalSceneViewApi` — async pre-filtered KTX1 IBL/skybox load; retains the current environment until both replacement resources are ready |
 | `rememberCameraNode(engine) { ... }` | `CameraNode` | Custom camera with apply block |
 | `rememberMainLightNode(engine) { ... }` | `LightNode` | Primary directional light (key) with apply block — shadows ON by default; apply block is reactive (re-runs on recomposition, so Compose-state-driven intensity/direction/color update live) |
-| `rememberFillLightNode(engine) { ... }` | `LightNode` | Soft fill light opposite the main light — lifts shadows so models don't look flat; apply block is reactive (same as `rememberMainLightNode`) |
+| `rememberFillLightNode(engine) { ... }` | `LightNode` | Directional light opposite the main light, 3,000 lux; no effect while a stronger directional light is in the scene (see LightNode); apply block is reactive (same as `rememberMainLightNode`) |
 | `rememberCameraManipulator(orbitRadius, targetPosition?, inertia?, key?)` | `CameraManipulator?` | Orbit/pan/zoom camera controller, distance-first (recommended): the camera starts `orbitRadius` meters from the target along the default 3/4 viewing angle — `orbitRadius = 2.78f` is the stock framing. Keyed on `orbitRadius`, `targetPosition` and `key`: a new value rebuilds the manipulator and `SceneView` glides the camera there (~0.6 s) instead of cutting — derive the radius once, don't animate it. Change `key` to reset the view (rebuild at the starting framing, camera glides back). Optional `inertia` (default `Inertia.Default`; `Inertia.None` = no coast). See "Camera" |
 | `rememberCameraManipulator(orbitHomePosition?, targetPosition?, inertia?, key?)` | `CameraManipulator?` | Same, with an explicit eye position. `orbitHomePosition` is the camera's **absolute** eye position, never an offset from `targetPosition`; under the default `autoCenterContent = true` the subject is framed from `\|orbitHomePosition\|` — see "Camera". Keyed on `orbitHomePosition`, `targetPosition` (by value) and `key`, like the `orbitRadius` overload; never pass a live value such as `cameraNode.worldPosition`. `creator` is not a key — change `key` to apply a new one. Name kept as-is (not `eyePosition`) to stay binary-compatible on major version 4 |
 | `rememberOnGestureListener(...)` | `OnGestureListener` | Gesture callbacks for tap/drag/pinch |
@@ -5719,7 +5767,7 @@ engine lifecycle.
 | `rememberNode(engine) { ... }` | `Node` | Generic node with apply block |
 | `rememberMediaPlayer(fileLocation, isLooping = true, autoPlay = true)` | `MediaPlayerState` | `@ExperimentalSceneViewApi`. Auto-lifecycle video player, prepared off the main thread: `Preparing`, then `Ready(player)` or `Failed(cause)` |
 | `rememberModelSnapshot(engine, maxCacheBytes?, modelLoader?)` | `ModelSnapshot` | `@ExperimentalSceneViewApi`. Off-screen thumbnail renderer: one queue, one cache, destroyed on disposal. Share one per screen; pass the scene's `modelLoader` when there is one (see "Render a model thumbnail to a Bitmap") |
-| `rememberModelThumbnail(snapshot, fileLocation, size, options?)` | `ModelThumbnailState` | `@ExperimentalSceneViewApi`. A GLB's thumbnail on a transparent background: `Loading`, then `Ready(bitmap)` or `Failed(reason)`; `bitmapOrNull()` for the image alone |
+| `rememberModelThumbnail(snapshot, fileLocation, size, options?)` | `ModelThumbnailState` | `@ExperimentalSceneViewApi`. A GLB's thumbnail on a transparent background: `Loading`, then `Ready(bitmap: ImageBitmap)` or `Failed(reason: String)`; `bitmapOrNull()` for the image alone |
 
 **AR-specific helpers** (from `arsceneview` module):
 
@@ -5779,12 +5827,15 @@ SceneView(cameraNode = rememberCameraNode(engine) {
 // Main light shortcut (apply block is LightNode.() -> Unit)
 SceneView(mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f })
 
-// Dual-light default — fill light is added automatically; override or disable:
-SceneView(
-    mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f },
-    fillLightNode = rememberFillLightNode(engine) { intensity = 30_000f }, // softer fill
-    // fillLightNode = null,  // disable fill light entirely
-)
+// Lift the shadow side with a point light: a second directional light has no effect
+SceneView(mainLightNode = rememberMainLightNode(engine) { intensity = 30_000f }) {
+    LightNode(
+        type = LightManager.Type.POINT,
+        intensity = 200_000f,
+        position = Position(-2f, 1f, 1f),
+        apply = { falloff(6f) } // without it, the light reaches 1 m
+    )
+}
 ```
 
 ### Camera gestures
@@ -6488,12 +6539,21 @@ val rotation = quaternion.toRotation(order = RotationsOrder.ZYX)
 
 ---
 
-## Surface Types
+## Surface Types and background
+
+**The background is black by default**: the default environment lights the scene and draws no image.
+To put a color, a gradient or the app's theme behind the model, let Compose draw it. That takes both
+settings: the default surface hides what is behind it, and an opaque scene is black.
 
 ```kotlin
-SceneView(surfaceType = SurfaceType.Surface)          // SurfaceView, best perf (default)
-SceneView(surfaceType = SurfaceType.TextureSurface, isOpaque = false)  // TextureView, alpha
+SceneView(
+    modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+    surfaceType = SurfaceType.TextureSurface, // a TextureView. SurfaceType.Surface, the default, is faster
+    isOpaque = false,
+)
 ```
+
+An HDR environment draws its own image behind the model. `createSkybox = false` keeps its light only.
 
 ---
 
@@ -6518,6 +6578,7 @@ SceneView(surfaceType = SurfaceType.TextureSurface, isOpaque = false)  // Textur
 - **Triangle budget**: <100K per model, <200K total scene (mid-tier devices).
 - **Textures**: use KTX2 with Basis Universal, max 2048x2048 on mobile. **WebP glTF textures (`EXT_texture_webp`) work on Android**: Filament's Android prebuilt has no `image/webp` decoder, so `ModelLoader` re-encodes WebP textures to PNG (via Android's own decoder) before handing them to Filament, embedded or in separate `.webp` files beside a `.gltf` — one decode + PNG encode per texture at load time, and no cost at all for a model without WebP. **The web build does the same** — `sceneview-web`'s `loadModel` re-encodes embedded WebP to PNG in the browser before `createAsset` (#3085), with the caveat that partial-alpha texels round-trip with rounding error (canvas 2D stores premultiplied color). Still unsupported on the web, and logged as an actionable `SceneView` error: WebP stored as separate `.webp` files beside a `.gltf`. Prefer PNG/JPEG/KTX2 when you control the asset (#2305, #3085).
 - **Draw calls**: aim for <100 per frame. Merge static geometry in Blender before export.
+- **Lists and grids of models**: show images from `rememberModelThumbnail` and open one live `SceneView` on tap. Every live scene has its own surface, its own model and its own rendering.
 - **Lights**: 1 directional + IBL covers most cases. Max 2-3 additional point/spot lights.
 - **Post-processing**: SSAO costs the most, bloom less; measure on your target devices with Android GPU Inspector. Disable SSAO on low-end devices.
 - **Compose**: use `remember` for Position/Rotation/Scale — no allocations in composition body.
@@ -7905,7 +7966,7 @@ parallel-to-the-screen one, the card sits beside the rocket — or `null`. With 
 keeps the `rotation` it was given when its part was picked, and turns away as you orbit or spin
 the rocket.
 
-### Animated model with play/pause
+### Animated model with play and stop
 
 `autoAnimate` is read once: keep the node, then start and stop its animations. Stopping leaves the
 model in its current pose; `playAnimation` starts the clip from its beginning.
@@ -7935,7 +7996,7 @@ fun AnimatedModel() {
             model?.let { ModelNode(modelInstance = it, autoAnimate = false, apply = { modelNode = this }) }
         }
         Button(onClick = { isPlaying = !isPlaying }) {
-            Text(if (isPlaying) "Pause" else "Play")
+            Text(if (isPlaying) "Stop" else "Play")
         }
     }
 }
@@ -8180,7 +8241,8 @@ fun ARImageTracking(coverBitmap: Bitmap) {
         engine = engine, modelLoader = modelLoader,
         sessionConfiguration = { session, config ->
             config.augmentedImageDatabase = AugmentedImageDatabase(session).also { db ->
-                db.addImage("cover", coverBitmap)
+                // The printed width in meters. Without it, ARCore takes longer and estimates the size.
+                db.addImage("cover", coverBitmap, 0.2f)
             }
         },
         onSessionUpdated = { session, _ ->
@@ -8220,9 +8282,7 @@ fun ARFaceTracking() {
         // stays on the default BACK camera until sessionCameraConfig selects a FRONT config.
         // Without ::frontCameraConfig, AugmentedFaceMode.MESH3D yields no faces and no mesh.
         sessionCameraConfig = ::frontCameraConfig,
-        sessionConfiguration = { _, config ->
-            config.augmentedFaceMode = Config.AugmentedFaceMode.MESH3D
-        },
+        augmentedFaceMode = Config.AugmentedFaceMode.MESH3D,
         onSessionUpdated = { session, _ ->
             trackedFaces = session.getAllTrackables(AugmentedFace::class.java)
                 .filter { it.trackingState == TrackingState.TRACKING }
@@ -8230,6 +8290,44 @@ fun ARFaceTracking() {
     ) {
         trackedFaces.forEach { face ->
             AugmentedFaceNode(augmentedFace = face, meshMaterialInstance = faceMaterial)
+        }
+    }
+}
+```
+
+Glasses or a hat: a `Node` at the pose of the face. Its origin is behind the nose, between the cheek
+bones; +Y goes to the top of the head and +Z out of the nose, in meters.
+
+```kotlin
+import com.google.ar.core.Pose
+import io.github.sceneview.ar.arcore.position
+import io.github.sceneview.ar.arcore.rotation
+
+@Composable
+fun ARGlasses() {
+    val engine = rememberEngine()
+    val modelLoader = rememberModelLoader(engine)
+    val glasses = rememberModelInstance(modelLoader, "models/glasses.glb")
+    var face by remember { mutableStateOf<Pose?>(null) }
+
+    ARSceneView(
+        engine = engine,
+        modelLoader = modelLoader,
+        sessionFeatures = setOf(Session.Feature.FRONT_CAMERA),
+        sessionCameraConfig = ::frontCameraConfig,
+        augmentedFaceMode = Config.AugmentedFaceMode.MESH3D,
+        onSessionUpdated = { session, _ ->
+            face = session.getAllTrackables(AugmentedFace::class.java)
+                .firstOrNull { it.trackingState == TrackingState.TRACKING }
+                ?.centerPose // or getRegionPose(AugmentedFace.RegionType.NOSE_TIP)
+        }
+    ) {
+        face?.let { pose ->
+            Node(position = pose.position, rotation = pose.rotation) {
+                glasses?.let {
+                    ModelNode(modelInstance = it, scaleToUnits = 0.15f, position = Position(z = 0.05f))
+                }
+            }
         }
     }
 }

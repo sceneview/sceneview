@@ -122,6 +122,19 @@ export function argumentOf(blanked: string, call: KotlinCall, name: string): str
   return undefined;
 }
 
+/** The lambda `{ … }` without what the lambdas inside it hold. */
+export function withoutInnerLambdas(lambda: string): string {
+  let depth = 0;
+  return [...lambda]
+    .filter((c) => {
+      if (c === "}") depth--;
+      const keep = depth < 2;
+      if (c === "{") depth++;
+      return keep;
+    })
+    .join("");
+}
+
 export interface ComposeState {
   name: string;
   /** Whether `text` reads it. */
