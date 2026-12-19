@@ -309,7 +309,11 @@ class ARReplayHarnessTest {
                         )
                         // The probe runs before GPU submission. The composited background also
                         // has to show texture, so an advancing session under the cover cannot pass.
-                        if (ReplayBackgroundTexture.passes(backgroundStdDev)) {
+                        // The models must also still be where the probe saw them, or the
+                        // brightness below would be read off the wall next to them.
+                        val modelHeld = timedOut || probe == null ||
+                            ReplayHarnessPolicy.modelHeldStill(observation, probe.observe())
+                        if (modelHeld && ReplayBackgroundTexture.passes(backgroundStdDev)) {
                             observationEnd = end
                             shot = candidate
                             break
