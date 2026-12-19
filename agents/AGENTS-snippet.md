@@ -22,6 +22,7 @@ implementation("io.github.sceneview:arsceneview:4.82.1")  // AR (includes 3D)
 - Supported mesh formats (`.glb`, `.gltf`, `.3mf`, `.stl`, `.obj`, `.ply`) all use `rememberModelInstance`; omit `scaleToUnits` (or pass `null`) for real-world size.
 - `LightNode` takes `intensity`, `direction`, `position`, `color` at top level and named `apply = { ... }` for Filament builder extras.
 - `ARSceneView` has no `rememberARSession()` — configure via `planeFindingMode`, `depthMode`, or `sessionConfiguration = { session, config -> ... }`. Never pass `view = rememberView(engine)` to `ARSceneView`.
+- Some parameters are read once, so state wired to them does nothing: `scaleToUnits`, `autoAnimate` and `animationSpeed` of `ModelNode`, `sessionConfiguration` of `ARSceneView`. Resize with a parent `Node(scale = Scale(factor))`; rebuild the rest with `key(value) { ... }`.
 
 ### Minimal Compose 3D viewer
 

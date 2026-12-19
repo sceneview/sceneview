@@ -105,7 +105,7 @@ Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call
 | `ModelRenderable.builder().setSource(…).build()` | `rememberModelInstance(modelLoader, "models/x.glb")` — `null` while loading |
 | `.sfb` / `.sfa` assets | standard glTF: `.glb` or `.gltf` |
 | `AnchorNode(anchor).setParent(scene)` | `AnchorNode(anchor = anchor) { … }` inside the scene block |
-| `TransformableNode` | `ModelNode(…, isEditable = true)` enables pinch and two-finger twist. For drag, add `apply = { isPositionEditable = true }`. |
+| `TransformableNode` | `ModelNode(…, isEditable = true)` enables pinch and two-finger twist. For the drag, set `apply = { isEditable = true }` on its `AnchorNode`: it follows the detected planes. |
 | `setOnTapArPlaneListener` | `AutoPlacementScene` places the model automatically. For custom taps, use `ARSceneView(onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, _ -> … }))` with `frame.hitTest(event)`. |
 | `node.setParent(null)` / `destroy()` | remove the node from composition (an `if`, a list) |
 | `onResume` / `onPause` / `onDestroy` forwarding | nothing to write — the Compose lifecycle handles it |

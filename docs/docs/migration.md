@@ -688,13 +688,13 @@ return type is purely additive. The only break is for callers that wrote
 ```kotlin
 // pre-v4.11.0
 DisposableEffect(anchorNode) {
-    anchorNode.host(session, ttlDays = 7) { id, state -> /* ... */ }
+    anchorNode.host(session, ttlDays = 1) { id, state -> /* ... */ }
     onDispose { /* nothing to cancel — the future was internal */ }
 }
 
 // v4.11.0 — capture the future, cancel on dispose to stop the pending request
 DisposableEffect(anchorNode) {
-    val future = anchorNode.host(session, ttlDays = 7) { id, state -> /* ... */ }
+    val future = anchorNode.host(session, ttlDays = 1) { id, state -> /* ... */ }
     onDispose { future.cancel() }
 }
 ```

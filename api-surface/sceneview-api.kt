@@ -114,6 +114,7 @@ class NodeScope : SceneScope {
 @Composable fun rememberModelInstance(modelLoader:ModelLoader,fileLocation:String,resourceResolver:(resourceFileName:String)->String={ ModelLoader.getFolderPath(fileLocation,it) }):ModelInstance?
 @Composable fun rememberModelInstance(modelLoader:ModelLoader,fileLocation:String,unit:ModelUnit?,resourceResolver:(String)->String={ ModelLoader.getFolderPath(fileLocation,it) }):ModelInstance?
 @Composable fun rememberEngine(eglContextCreator:()->EGLContext=defaultEglContextCreator,engineCreator:(eglContext:EGLContext)->Engine=defaultEngineCreator):Engine
+@Composable inline fun <reified T :Node> rememberNode(crossinline creator:()->T):T
 @Composable fun rememberNode(engine:Engine,creator:Node.()->Unit={}):Node
 @Composable fun rememberScene(engine:Engine,creator:()->Scene={ createScene(engine) }):Scene
 @Composable fun rememberView(engine:Engine,creator:()->View={ createView(engine) }):View

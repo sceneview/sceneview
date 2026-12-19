@@ -89,5 +89,4 @@ struct TextLabels: View {
 | Facing the camera | `cameraPositionProvider = { cameraNode.worldPosition }` | wrap the label in a `BillboardNode` |
 | Background | `backgroundColor = 0xCC000000.toInt()` | N/A (transparent by default) |
 | Size (meters) | `widthMeters`, `heightMeters` | Derived from font size |
-| Always faces camera | Automatic (built-in billboard behavior) | `BillboardComponent` |
 | Text rendering | Canvas → texture quad | `MeshResource.generateText` |

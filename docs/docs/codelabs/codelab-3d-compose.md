@@ -273,7 +273,32 @@ No special APIs needed. The 3D scene is just a composable inside a `Box`.
 
 ## Step 11 — Complete code
 
+The whole screen as one file, imports included:
+
 ```kotlin
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.SceneView
+import io.github.sceneview.createEnvironment
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberMainLightNode
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberOnGestureListener
+
 @Composable
 fun ModelViewerScreen() {
     val engine = rememberEngine()
@@ -322,7 +347,7 @@ fun ModelViewerScreen() {
 }
 ```
 
-That's the whole screen in under 50 lines: a 3D model viewer with orbit camera, HDR lighting and gestures.
+The composable is under 50 lines: a 3D model viewer with orbit camera, HDR lighting and gestures.
 
 ---
 

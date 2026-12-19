@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 import { formatValidationReport, validateCode } from "./validator.js";
@@ -83,7 +84,7 @@ b = { group = "io.github.sceneview", name = "sceneview-compose", version = "3.6.
 sceneviewSamplesPlugin = "1.2.0"
 
 [libraries]
-sceneview = { module = "io.github.sceneview:sceneview", version = "4.72.0" }
+sceneview = { module = "io.github.sceneview:sceneview", version = "${LATEST_SCENEVIEW_RELEASE}" }
 `;
     expect(hasRule(code, RULE)).toBe(false);
   });
@@ -94,12 +95,14 @@ sceneview = { module = "io.github.sceneview:sceneview", version = "4.72.0" }
     expect(issue.message).toContain("io.github.sceneview:sceneview:4.18.0");
   });
 
-  it("does NOT fire for SceneView 4.x dependencies", () => {
-    const code = `
-implementation("io.github.sceneview:sceneview:4.72.0")
-implementation("io.github.sceneview:sceneview:4.0.0")
-`;
-    expect(hasRule(code, RULE)).toBe(false);
+  it("only informs about an older 4.x, and says nothing of the latest", () => {
+    const at = (version: string) =>
+      validateCode(`implementation("io.github.sceneview:sceneview:${version}")`).map(
+        ({ severity, message }) => `${severity} ${message}`
+      );
+    expect(at("4.0.0")).toEqual([expect.stringMatching(/^info .*4\.0\.0.* is older than/)]);
+    expect(at(LATEST_SCENEVIEW_RELEASE)).toEqual([]);
+    expect(at("5.0.0")).toEqual([]);
   });
 
   it("does NOT fire for interpolated or dynamic versions", () => {
@@ -226,6 +229,21 @@ describe("threading/filament-off-main-thread", () => {
     expect(hasRule(code, RULE)).toBe(false);
   });
 
+  it("does NOT fire on a call outside the background block", () => {
+    const code = `
+      LaunchedEffect(Unit) {
+        val bytes = withContext(Dispatchers.IO) { download() }
+        instance = modelLoader.createModelInstance(bytes)
+      }
+    `;
+    expect(hasRule(code, RULE)).toBe(false);
+  });
+
+  it("does NOT fire on the suspend loaders, which switch threads themselves", () => {
+    const code = `scope.launch(Dispatchers.IO) { modelLoader.loadModelInstance("models/a.glb") }`;
+    expect(hasRule(code, RULE)).toBe(false);
+  });
+
   it("does NOT fire when Dispatchers.Main is used", () => {
     const code = `
       withContext(Dispatchers.Main) {
@@ -267,6 +285,260 @@ describe("ar/node-not-anchor", () => {
 
 // ─── composable/model-instance-null-check ────────────────────────────────────
 
+describe("api/shared-model-instance", () => {
+  const RULE = "api/shared-model-instance";
+  const scene = (loop: string) => `
+val chair = rememberModelInstance(modelLoader, "models/chair.glb")
+ARSceneView {
+    ${loop}
+}`;
+
+  it("flags an instance that a loop gives to several nodes", () => {
+    const node = "chair?.let { ModelNode(modelInstance = it) }";
+    expect(hasRule(scene(`anchors.forEach { AnchorNode(anchor = it) { ${node} } }`), RULE)).toBe(
+      true
+    );
+    expect(hasRule(scene(`for (a in anchors) { AnchorNode(anchor = a) { ${node} } }`), RULE)).toBe(
+      true
+    );
+    expect(hasRule(scene(`repeat(3) { ModelNode(modelInstance = chair!!) }`), RULE)).toBe(true);
+  });
+
+  it("accepts an instance per node, and a single node", () => {
+    const own = `rememberModelInstance(modelLoader, "a.glb")?.let { ModelNode(modelInstance = it) }`;
+    expect(hasRule(scene(`anchors.forEach { AnchorNode(anchor = it) { ${own} } }`), RULE)).toBe(
+      false
+    );
+    expect(hasRule(scene("chair?.let { ModelNode(modelInstance = it) }"), RULE)).toBe(false);
+    const one =
+      "anchors.forEach { if (it == last) chair?.let { c -> ModelNode(modelInstance = c) } }";
+    expect(hasRule(scene(one), RULE)).toBe(false);
+  });
+});
+
+describe("api/parameter-read-once", () => {
+  const RULE = "api/parameter-read-once";
+  const screen = (state: string, node: string) => `
+@Composable
+fun Viewer() {
+    val model = rememberModelInstance(modelLoader, "models/a.glb")
+    ${state}
+    SceneView(modelLoader = modelLoader) {
+        ${node}
+    }
+}`;
+  const size = "var size by remember { mutableFloatStateOf(1f) }";
+  const model = (args: string) => `model?.let { ModelNode(modelInstance = it, ${args}) }`;
+
+  it("flags a state that drives nothing", () => {
+    for (const state of [
+      size,
+      'val size by animateFloatAsState(\n        if (big) 2f else 1f,\n        label = "size"\n    )',
+      "val size by viewModel.size\n        .collectAsStateWithLifecycle()",
+      "var big by remember { mutableStateOf(false) }\n    val size = if (big) 2f else 1f",
+    ]) {
+      expect(hasRule(screen(state, model("scaleToUnits = size")), RULE), state).toBe(true);
+    }
+    const holder = "val playing = remember { mutableStateOf(true) }";
+    expect(hasRule(screen(holder, model("autoAnimate = playing.value")), RULE)).toBe(true);
+    const toggle = `
+var fixed by remember { mutableStateOf(false) }
+ARSceneView(sessionConfiguration = { _, config ->
+    config.focusMode = if (fixed) Config.FocusMode.FIXED else Config.FocusMode.AUTO
+})`;
+    expect(hasRule(toggle, RULE)).toBe(true);
+  });
+
+  it("flags a state in `apply`, which runs once", () => {
+    const light = (args: string) => `LightNode(type = LightManager.Type.SUN, ${args})`;
+    for (const [state, node] of [
+      [size, light("apply = { intensity(size) }")],
+      // Moving the light does not run `apply` again.
+      [size, light("position = Position(y = size), apply = { intensity(size) }")],
+      [size, "CubeNode(apply = { isEditable = size > 1f })"],
+      [size, "val cameraNode = rememberCameraNode(engine) { position = Position(z = size) }"],
+    ]) {
+      const found = validateCode(screen(state, node)).filter((i) => i.rule === RULE);
+      expect(found.map((i) => i.message).join(), node).toContain("reads `apply` once");
+    }
+    for (const [state, node] of [
+      [size, light("intensity = size, apply = { castShadows(true) }")],
+      [size, `key(size) { ${light("apply = { intensity(size) }")} }`],
+      // The callback reads the state each time it runs.
+      [size, "CubeNode(apply = { onSingleTapConfirmed = { size > 1f } })"],
+      ["var node by remember { mutableStateOf<Node?>(null) }", "CubeNode(apply = { node = this })"],
+    ]) {
+      expect(hasRule(screen(state, node), RULE), node).toBe(false);
+    }
+  });
+
+  it("says what to write instead", () => {
+    const issue = validateCode(screen(size, model("scaleToUnits = size"))).find(
+      (i) => i.rule === RULE
+    );
+    expect(issue?.message).toContain("changing `size` later has no effect");
+    expect(issue?.message).toContain("Node(scale = Scale(factor))");
+  });
+
+  it("accepts a value that does not change, and a node that is created again", () => {
+    for (const [state, node] of [
+      [size, `key(size) { ${model("scaleToUnits = size")} }`],
+      [size, `Node(scale = Scale(size)) { ${model("scaleToUnits = 1f")} }`],
+      ["val size by lazy { 1f }", model("scaleToUnits = size")],
+      [
+        "var size by remember { mutableStateOf<Float?>(null) }",
+        `if (size != null) ${model("scaleToUnits = size")}`,
+      ],
+      // The same state picks the clip, and a new clip reads the speed again.
+      [
+        'var clip by remember { mutableStateOf("Walk") }',
+        model('animationName = clip, animationSpeed = if (clip == "Run") 2f else 1f'),
+      ],
+      // Another model is another node.
+      [
+        "var index by remember { mutableIntStateOf(0) }",
+        "rememberModelInstance(modelLoader, paths[index])?.let { ModelNode(modelInstance = it, scaleToUnits = sizes[index]) }",
+      ],
+      // The call sets the state: it is a result.
+      [
+        "var id by remember { mutableStateOf<String?>(null) }",
+        "CloudAnchorNode(anchor = anchor, cloudAnchorId = id, onHosted = { hosted, _ -> id = hosted })",
+      ],
+    ]) {
+      expect(hasRule(screen(state, node), RULE), node).toBe(false);
+    }
+  });
+});
+
+describe("api/ignored-scale", () => {
+  it("flags scale beside scaleToUnits, and accepts either alone", () => {
+    const node = (args: string) => `SceneView { ModelNode(modelInstance = model, ${args}) }`;
+    const RULE = "api/ignored-scale";
+    expect(hasRule(node("scaleToUnits = 1f, scale = Scale(2f)"), RULE)).toBe(true);
+    expect(hasRule(node("scaleToUnits = null, scale = Scale(2f)"), RULE)).toBe(false);
+    expect(hasRule(node("scaleToUnits = 1f"), RULE)).toBe(false);
+    expect(hasRule(node("scale = Scale(2f)"), RULE)).toBe(false);
+  });
+});
+
+describe("api/drag-without-surface", () => {
+  const RULE = "api/drag-without-surface";
+  const model = `ModelNode(modelInstance = model, isEditable = true, apply = { isPositionEditable = true })`;
+
+  it("flags a drag that its parent gives no surface to", () => {
+    for (const code of [
+      `SceneView { ${model} }`,
+      `SceneView { model?.let { model -> Node { ${model} } } }`,
+      `ARSceneView { AnchorNode(anchor = anchor, apply = { isEditable = true }) { ${model} } }`,
+    ]) {
+      expect(hasRule(code, RULE)).toBe(true);
+    }
+  });
+
+  it("accepts a floor, an anchor that drags itself and a fragment without its parent", () => {
+    for (const code of [
+      `SceneView { PlaneNode(size = Size(x = 4f, z = 4f)) { model?.let { model -> ${model} } } }`,
+      `ARSceneView { AnchorNode(anchor = anchor, apply = { isEditable = true; isPositionEditable = true }) { } }`,
+      `SceneView { ModelNode(modelInstance = model, isEditable = true, apply = { isPositionEditable = false }) }`,
+      model,
+    ]) {
+      expect(hasRule(code, RULE)).toBe(false);
+    }
+  });
+});
+
+describe("api/light-color-type", () => {
+  const RULE = "api/light-color-type";
+  const COMPOSE = "import androidx.compose.ui.graphics.Color\n";
+  const light = (color: string) =>
+    `SceneView { LightNode(type = LightManager.Type.SUN, color = ${color}) }`;
+
+  it("flags Compose's Color", () => {
+    expect(hasRule(COMPOSE + light("Color.Yellow"), RULE)).toBe(true);
+    expect(hasRule(COMPOSE + light("Color(0xFFFFE0B0)"), RULE)).toBe(true);
+  });
+
+  it("accepts colorOf, SceneView's Color and another node", () => {
+    expect(hasRule(COMPOSE + light("colorOf(Color.Yellow)"), RULE)).toBe(false);
+    const own = "import io.github.sceneview.math.Color\n";
+    expect(hasRule(own + light("Color(1f, 0.9f, 0.8f, 1f)"), RULE)).toBe(false);
+    expect(hasRule(`${COMPOSE}SceneView { FogNode(view = view, color = Color.White) }`, RULE)).toBe(
+      false
+    );
+  });
+});
+
+describe("ar/anchor-detached-on-dispose", () => {
+  const RULE = "ar/anchor-detached-on-dispose";
+
+  it("flags an anchor detached when the screen leaves", () => {
+    for (const body of ["anchor?.detach()", "panels.forEach { it.anchor.detach() }"]) {
+      expect(hasRule(`DisposableEffect(Unit) { onDispose { ${body} } }`, RULE), body).toBe(true);
+    }
+  });
+
+  it("accepts an anchor dropped while the session runs, and another cleanup", () => {
+    for (const code of [
+      "Button(onClick = { anchor?.detach(); anchor = null }) { Text(text) }",
+      "DisposableEffect(Unit) { onDispose { recorder.detach() } }",
+    ]) {
+      expect(hasRule(code, RULE), code).toBe(false);
+    }
+  });
+});
+
+describe("api/light-out-of-reach", () => {
+  const RULE = "api/light-out-of-reach";
+  const lamp = (args: string) =>
+    `SceneView { LightNode(type = LightManager.Type.POINT, intensity = 50_000f, ${args}) }`;
+
+  it("flags a lamp that keeps the default reach of 1 m", () => {
+    for (const code of [
+      lamp("position = Position(0f, 2f, 0f)"),
+      lamp("position = Position(x = -1.5f), apply = { castShadows(true) }"),
+      "SceneView { LightNode(LightManager.Type.SPOT, position = Position(y = 3f)) }",
+    ]) {
+      expect(hasRule(code, RULE), code).toBe(true);
+    }
+  });
+
+  it("accepts a reach, a near lamp, a position it cannot read and the sun", () => {
+    for (const code of [
+      lamp("position = Position(0f, 2f, 0f), apply = { falloff(5f) }"),
+      lamp("position = Position(0f, 0.8f, 0f)"),
+      lamp("position = lampPosition"),
+      "SceneView { LightNode(type = LightManager.Type.SUN, position = Position(y = 5f)) }",
+    ]) {
+      expect(hasRule(code, RULE), code).toBe(false);
+    }
+  });
+});
+
+describe("api/transparent-scene-surface", () => {
+  it("flags a transparent scene on the surface that hides what is behind it", () => {
+    const RULE = "api/transparent-scene-surface";
+    const texture = "surfaceType = SurfaceType.TextureSurface";
+    expect(hasRule("SceneView(modifier = modifier, isOpaque = false) { }", RULE)).toBe(true);
+    expect(hasRule("SceneView(surfaceType = SurfaceType.Surface, isOpaque = false)", RULE)).toBe(
+      true
+    );
+    expect(hasRule(`SceneView(${texture}, isOpaque = false) { }`, RULE)).toBe(false);
+    expect(hasRule("SceneView(surfaceType = surface, isOpaque = false) { }", RULE)).toBe(false);
+    expect(hasRule("SceneView(isOpaque = opaque) { }", RULE)).toBe(false);
+  });
+});
+
+describe("api/billboard-missing-camera", () => {
+  it("flags a BillboardNode that never turns, not a label or a node class", () => {
+    const RULE = "api/billboard-missing-camera";
+    const camera = "cameraPositionProvider = { cameraNode.worldPosition }";
+    expect(hasRule("SceneView { BillboardNode(bitmap = icon) }", RULE)).toBe(true);
+    expect(hasRule(`SceneView { BillboardNode(bitmap = icon, ${camera}) }`, RULE)).toBe(false);
+    expect(hasRule('SceneView { TextNode(text = "Sun") }', RULE)).toBe(false);
+    expect(hasRule("val marker = BillboardNode(materialLoader, icon)", RULE)).toBe(false);
+  });
+});
+
 describe("composable/model-instance-null-check", () => {
   const RULE = "composable/model-instance-null-check";
 
@@ -286,6 +558,14 @@ describe("composable/model-instance-null-check", () => {
     expect(hasRule(code, RULE)).toBe(false);
   });
 
+  it("does NOT fire after a null check that smart-casts", () => {
+    const code = `
+      val instance = rememberModelInstance(modelLoader, "models/chair.glb")
+      if (instance != null) ModelNode(modelInstance = instance)
+    `;
+    expect(hasRule(code, RULE)).toBe(false);
+  });
+
   it("does NOT fire when guarded with !!", () => {
     const code = `
       val instance = rememberModelInstance(modelLoader, "models/chair.glb")
@@ -294,9 +574,55 @@ describe("composable/model-instance-null-check", () => {
     expect(hasRule(code, RULE)).toBe(false);
   });
 
+  it("does NOT fire when the call itself returns early on null", () => {
+    for (const early of ["?: return", "?: return@SceneView", '?: error("missing")', "!!"]) {
+      const code = `
+        val instance = rememberModelInstance(modelLoader, "models/chair.glb") ${early}
+        ModelNode(modelInstance = instance, scaleToUnits = 1f)
+      `;
+      expect(hasRule(code, RULE)).toBe(false);
+    }
+  });
+
   it("does NOT fire when rememberModelInstance is not assigned to a var", () => {
     const code = `ModelNode(modelInstance = someOtherInstance, scaleToUnits = 1f)`;
     expect(hasRule(code, RULE)).toBe(false);
+  });
+});
+
+// ─── api/label-of-parameter ──────────────────────────────────────────────────
+
+describe("api/label-of-parameter", () => {
+  const RULE = "api/label-of-parameter";
+  const session = (body: string) =>
+    `ARSceneView(\n  engine = rememberEngine(),\n  onSessionUpdated = ${body}\n)`;
+
+  it("names the function whose label to use", () => {
+    const code = session(
+      "{ _, frame ->\n    val image = frame.cameraImage() ?: return@onSessionUpdated\n  }"
+    );
+    const issue = validateCode(code).find((i) => i.rule === RULE);
+    expect(issue?.message).toContain("`return@ARSceneView`");
+    expect(issue?.line).toBe(4);
+  });
+
+  it("does NOT fire on the label of the function", () => {
+    expect(
+      hasRule(session("{ _, frame -> if (frame.timestamp == 0L) return@ARSceneView }"), RULE)
+    ).toBe(false);
+  });
+
+  it("does NOT fire on a label that the code declares", () => {
+    const code = session(
+      "onSessionUpdated@{ _, frame -> if (frame.timestamp == 0L) return@onSessionUpdated }"
+    );
+    expect(hasRule(code, RULE)).toBe(false);
+  });
+
+  it("does NOT fire inside a function of that name", () => {
+    expect(
+      hasRule("DisposableEffect(anchor) { onDispose { if (!ready) return@onDispose } }", RULE)
+    ).toBe(false);
   });
 });
 
@@ -306,8 +632,20 @@ describe("api/light-node-trailing-lambda", () => {
   const RULE = "api/light-node-trailing-lambda";
 
   it("fires on trailing lambda syntax", () => {
-    const code = `LightNode(engine = engine, type = LightManager.Type.SUN) { intensity(100_000f) }`;
+    const code = `SceneView { LightNode(type = LightManager.Type.SUN) { intensity(100_000f) } }`;
     expect(hasRule(code, RULE)).toBe(true);
+  });
+
+  it("does NOT fire on the node class, whose trailing lambda is the light builder", () => {
+    const code = `val light = rememberNode {
+      LightNode(engine, LightManager.Type.SUN) { intensity(100_000f) }
+    }`;
+    expect(hasRule(code, RULE)).toBe(false);
+  });
+
+  it("does NOT fire on a block that declares child nodes", () => {
+    const code = `LightNode(type = LightManager.Type.POINT) { SphereNode(radius = 0.1f) }`;
+    expect(hasRule(code, RULE)).toBe(false);
   });
 
   it("does NOT fire when apply = { } is used correctly", () => {
@@ -378,6 +716,18 @@ describe("lifecycle/texture-destroy-order", () => {
     expect(hasRule(code, RULE)).toBe(false);
   });
 
+  it("does NOT take the import for a call, nor one function for another", () => {
+    const code = `
+      import io.github.sceneview.safeDestroyTexture
+      fun release() {
+        materialLoader.destroyMaterialInstance(instance)
+        engine.safeDestroyTexture(texture)
+      }
+      fun swap() { materialLoader.destroyMaterialInstance(old) }
+    `;
+    expect(hasRule(code, RULE)).toBe(false);
+  });
+
   it("does NOT fire when only one of the two is present", () => {
     expect(hasRule(`engine.safeDestroyTexture(texture)`, RULE)).toBe(false);
     expect(hasRule(`materialLoader.destroyMaterialInstance(instance)`, RULE)).toBe(false);
@@ -421,6 +771,29 @@ describe("ar/anchor-node-missing-anchor", () => {
 describe("migration/old-api", () => {
   const RULE = "migration/old-api";
 
+  it("names the 2.x composables and their list of nodes, as warnings: they still compile", () => {
+    const code = `ARScene(engine = engine, childNodes = childNodes)`;
+    const [issue] = validateCode(code);
+    expect(issue).toMatchObject({ rule: RULE, severity: "warning" });
+    expect(issue.message).toContain("`ARScene` is the 2.x name of `ARSceneView`");
+    expect(issue.message).toContain("Declare each node in the block");
+    expect(hasRule(`Scene(modifier = Modifier.fillMaxSize()) { }`, RULE)).toBe(true);
+  });
+
+  it("says that the new names take no list of nodes, and that there is no View", () => {
+    const [issue] = validateCode(`SceneView(childNodes = rememberNodes { add(node) })`);
+    expect(issue).toMatchObject({ rule: "symbols/unknown-parameter", severity: "error" });
+    expect(issue.message).toContain("Declare each node in the block");
+    expect(hasRule(`val view = ARSceneView(context)`, RULE)).toBe(true);
+    expect(hasRule(`val view = SceneView(requireContext())`, RULE)).toBe(true);
+  });
+
+  it("does NOT fire on a type of the app, nor on a comment", () => {
+    expect(hasRule(`Scene(id = 3)`, RULE)).toBe(false);
+    expect(hasRule(`enum class Scene { HOME, SHOP }`, RULE)).toBe(false);
+    expect(hasRule(`// was: ARScene { }\nARSceneView { }`, RULE)).toBe(false);
+  });
+
   it("does NOT fire on SceneView composable (correct 3.0 name)", () => {
     expect(hasRule(`SceneView(modifier = Modifier.fillMaxSize())`, RULE)).toBe(false);
   });
@@ -457,8 +830,13 @@ describe("migration/old-api", () => {
     expect(hasRule(`ViewRenderable.builder()`, RULE)).toBe(true);
   });
 
-  it("fires on loadModelAsync", () => {
-    expect(hasRule(`modelLoader.loadModelAsync("models/x.glb")`, RULE)).toBe(true);
+  it("does NOT fire on loadModel and loadModelAsync, which still exist", () => {
+    expect(hasRule(`modelLoader.loadModelAsync("models/x.glb") { }`, RULE)).toBe(false);
+    expect(hasRule(`modelLoader.loadModel("models/x.glb")`, RULE)).toBe(false);
+  });
+
+  it("does NOT fire on a function that returns Filament's Scene", () => {
+    expect(hasRule(`fun create(): Scene { return engine.createScene() }`, RULE)).toBe(false);
   });
 
   it("does NOT fire on modern 3.0 APIs", () => {
@@ -522,9 +900,14 @@ describe("api/fog-node-missing-view", () => {
 describe("api/reflection-probe-missing-camera", () => {
   const RULE = "api/reflection-probe-missing-camera";
 
-  it("fires when ReflectionProbeNode has no cameraPosition", () => {
-    const code = `ReflectionProbeNode(filamentScene = scene, environment = env)`;
+  it("fires when a zone has no cameraPosition", () => {
+    const code = `ReflectionProbeNode(filamentScene = scene, environment = env, radius = 3f)`;
     expect(hasRule(code, RULE)).toBe(true);
+  });
+
+  it("does NOT fire on a probe without a radius, active wherever the camera is", () => {
+    const code = `ReflectionProbeNode(filamentScene = scene, environment = env)`;
+    expect(hasRule(code, RULE)).toBe(false);
   });
 
   it("does NOT fire when cameraPosition is provided", () => {
@@ -573,43 +956,48 @@ describe("api/dynamic-sky-outside-scene", () => {
   });
 });
 
-// ─── performance/multiple-engines ─────────────────────────────────────────────
+// ─── symbols/unknown-parameter ──────────────────────────────────────────────
 
-describe("performance/multiple-engines", () => {
-  const RULE = "performance/multiple-engines";
+describe("symbols/unknown-parameter", () => {
+  const RULE = "symbols/unknown-parameter";
 
-  it("fires when multiple rememberEngine() calls exist", () => {
-    const code = `
-      val engine1 = rememberEngine()
-      val engine2 = rememberEngine()
-    `;
-    expect(hasRule(code, RULE)).toBe(true);
+  it("fires on a named argument the composable does not have", () => {
+    const issue = validateCode(`SceneView { ModelNode(modelInstance = model, onTap = { }) }`).find(
+      (i) => i.rule === RULE
+    );
+    expect(issue?.message).toContain("`ModelNode` has no parameter `onTap`");
+    expect(issue?.message).toContain("scaleToUnits");
   });
 
-  it("does NOT fire for a single rememberEngine()", () => {
-    const code = `val engine = rememberEngine()`;
-    expect(hasRule(code, RULE)).toBe(false);
+  it("fires on an engine passed to a node composable", () => {
+    expect(hasRule(`ARSceneView { HitResultNode(engine = engine) { } }`, RULE)).toBe(true);
+    expect(hasRule(`SceneView { SphereNode(engine, radius = 1f) }`, RULE)).toBe(true);
   });
-});
 
-// ─── threading/model-in-launched-effect ─────────────────────────────────────
-
-describe("threading/model-in-launched-effect", () => {
-  const RULE = "threading/model-in-launched-effect";
-
-  it("fires when modelLoader is used inside LaunchedEffect", () => {
+  it("does NOT fire on the node class created in remember", () => {
     const code = `
-      LaunchedEffect(Unit) {
-        val model = modelLoader.createModelInstance("models/chair.glb")
+      SceneView {
+        val ball = remember(engine) { SphereNode(engine = engine, radius = 0.1f) }
+        PhysicsNode(node = ball, radius = 0.1f)
       }
     `;
-    expect(hasRule(code, RULE)).toBe(true);
+    expect(hasRule(code, RULE)).toBe(false);
   });
 
-  it("does NOT fire when rememberModelInstance is used", () => {
+  it("does NOT fire on nested arguments, comparisons, comments or strings", () => {
     const code = `
-      val instance = rememberModelInstance(modelLoader, "models/chair.glb")
+      SceneView(
+        engine = engine, // onTap = later
+        environment = rememberEnvironment(environmentLoader) { createEnvironment(environmentLoader) },
+      ) {
+        TextNode(text = "a, b = c", fontSize = if (zoom == 2) 48f else 24f)
+      }
     `;
+    expect(hasRule(code, RULE)).toBe(false);
+  });
+
+  it("does NOT judge a composable the snippet declares itself", () => {
+    const code = `@Composable fun TextNode(label: String) { }\nTextNode(label = "x")`;
     expect(hasRule(code, RULE)).toBe(false);
   });
 });
@@ -635,14 +1023,30 @@ describe("api/asset-path-leading-slash", () => {
 describe("api/scene-zero-size", () => {
   const RULE = "api/scene-zero-size";
 
-  it("fires info when SceneView has no Modifier", () => {
-    const code = `SceneView(engine = engine) { }`;
-    expect(hasRule(code, RULE)).toBe(true);
+  it("fires in a scrolling parent, where fillMaxSize gives no height", () => {
+    for (const code of [
+      "LazyColumn { item { SceneView(engine = engine) { } } }",
+      "LazyColumn(state = state) {\n    item {\n        SceneView(engine = engine) { }\n    }\n}",
+      "Column(\n    modifier = Modifier\n        .verticalScroll(rememberScrollState())\n) {\n    SceneView(modifier = Modifier.fillMaxSize()) { }\n}",
+      "LazyRow { item { ARSceneView(modifier = Modifier.fillMaxSize()) { } } }",
+    ]) {
+      expect(hasRule(code, RULE), code).toBe(true);
+    }
   });
 
-  it("does NOT fire when fillMaxSize is used", () => {
-    const code = `SceneView(modifier = Modifier.fillMaxSize(), engine = engine) { }`;
-    expect(hasRule(code, RULE)).toBe(false);
+  it("does NOT fire when the scene fills a bounded parent, or has a height", () => {
+    for (const code of [
+      "SceneView { }",
+      "SceneView(engine = engine) { }",
+      "Column { SceneView(modifier = Modifier.weight(1f).fillMaxWidth()) { } }",
+      "LazyColumn { item { SceneView(modifier = Modifier.fillMaxWidth().height(250.dp)) { } } }",
+      "LazyColumn { items(3) { Text(it.toString()) } }\nSceneView { }",
+      "LazyRow { item { SceneView(modifier = Modifier.width(200.dp)) { } } }",
+      "LazyColumn { item { SceneView(modifier = modifier) { } } }",
+      "Sheet(\n    content = { Column(Modifier.verticalScroll(state)) { Text(title) } }\n) {\n    SceneView(modifier = Modifier.fillMaxSize()) { }\n}",
+    ]) {
+      expect(hasRule(code, RULE), code).toBe(false);
+    }
   });
 });
 
@@ -651,10 +1055,14 @@ describe("api/scene-zero-size", () => {
 describe("api/remember-model-missing-loader", () => {
   const RULE = "api/remember-model-missing-loader";
 
-  it("fires when rememberModelInstance used without modelLoader", () => {
+  it("fires when the path comes first", () => {
+    expect(hasRule(`val m = rememberModelInstance("models/chair.glb")`, RULE)).toBe(true);
+    expect(hasRule(`val m = rememberModelInstance(fileLocation = path)`, RULE)).toBe(true);
+  });
+
+  it("does NOT care how the loader is called", () => {
     const code = `val m = rememberModelInstance(loader, "models/chair.glb")`;
-    // 'loader' not 'modelLoader' — but the rule checks for the string "modelLoader"
-    expect(hasRule(code, RULE)).toBe(true);
+    expect(hasRule(code, RULE)).toBe(false);
   });
 
   it("does NOT fire when modelLoader is present", () => {
@@ -671,6 +1079,16 @@ describe("api/remember-model-missing-loader", () => {
 describe("formatValidationReport", () => {
   it("returns success message when no issues", () => {
     expect(formatValidationReport([])).toContain("No issues found");
+  });
+
+  it("says that a clean report is not a compilation, and what was not checked", () => {
+    expect(formatValidationReport([], "SceneView { }")).toContain("not a compiler");
+    expect(formatValidationReport([], `SceneView.modelViewer("c", "a.glb")`)).toContain(
+      "JavaScript and `sceneview-web` names are not checked"
+    );
+    expect(formatValidationReport([], "import SceneViewSwift")).toContain(
+      "SceneViewSwift names and signatures are not checked"
+    );
   });
 
   it("includes severity counts in the header", () => {
@@ -895,12 +1313,114 @@ describe("symbols/unknown-type", () => {
   });
 });
 
+describe("symbols/missing-argument", () => {
+  const RULE = "symbols/missing-argument";
+  const messages = (code: string) =>
+    validateCode(code)
+      .filter(({ rule }) => rule === RULE)
+      .map(({ message }) => message);
+
+  it("names the argument and where it comes from", () => {
+    const [message] = messages("SceneView { ViewNode { Text(label) } }");
+    expect(message).toContain("`ViewNode` needs `windowManager: ViewNode.WindowManager`");
+    expect(message).toContain("rememberViewNodeManager()");
+    expect(messages("val modelLoader = rememberModelLoader()")).toHaveLength(1);
+    expect(messages("SceneView { ModelNode(scaleToUnits = 1f) }")[0]).toContain("`modelInstance:");
+  });
+
+  it("accepts positional, named and trailing arguments, strings included", () => {
+    expect(
+      messages(`
+        val loader = rememberModelLoader(engine)
+        SceneView {
+          ImageNode("images/poster.png")
+          LightNode(LightManager.Type.POINT) { CubeNode() }
+          ViewNode(windowManager = manager) { Text("Hi") }
+        }
+      `)
+    ).toEqual([]);
+  });
+
+  it("accepts any overload, and the node class", () => {
+    const code = `
+      val camera = rememberNode { CameraNode(engine) }
+      val root = rememberNode(engine)
+      val poster = remember { ImageNode(materialLoader = loader, bitmap = image) }
+    `;
+    expect(validateCode(code)).toEqual([]);
+  });
+
+  it("ignores an argument that the author left out on purpose", () => {
+    expect(messages("SceneView { ModelNode(/* ... */) }")).toEqual([]);
+    expect(messages("SceneView { ModelNode(…) }")).toEqual([]);
+  });
+});
+
+describe("symbols/missing-import", () => {
+  const RULE = "symbols/missing-import";
+  const file = (imports: string) => `
+import androidx.compose.runtime.Composable
+import io.github.sceneview.SceneView
+${imports}
+@Composable
+fun SkyScreen() {
+    val engine = rememberEngine()
+    SceneView(engine = engine) {
+        DynamicSkyNode(timeOfDay = 8f)
+        CubeNode(position = Position(y = 1f))
+    }
+}`;
+
+  it("lists the SceneView imports that a whole file misses", () => {
+    const [issue] = validateCode(file("")).filter(({ rule }) => rule === RULE);
+    expect(issue.message).toContain("`import io.github.sceneview.rememberEngine`");
+    expect(issue.message).toContain("`import io.github.sceneview.node.DynamicSkyNode`");
+    expect(issue.message).toContain("`import io.github.sceneview.math.Position`");
+    expect(issue.message).not.toContain("CubeNode");
+  });
+
+  it("accepts explicit and wildcard imports", () => {
+    const imports = [
+      "import io.github.sceneview.*",
+      "import io.github.sceneview.math.Position",
+      "import io.github.sceneview.node.*",
+    ];
+    expect(hasRule(file(imports.join("\n")), RULE)).toBe(false);
+  });
+
+  it("ignores an excerpt, the user's own functions and the names of other libraries", () => {
+    expect(hasRule("SceneView(engine = rememberEngine()) { }", RULE)).toBe(false);
+    const own = `
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.geometry.Size
+@Composable
+fun DebugOverlay() { draw(Size(1f, 1f)) }
+@Composable
+fun Screen() { DebugOverlay() }`;
+    expect(hasRule(own, RULE)).toBe(false);
+  });
+});
+
 describe("symbols/unknown-import", () => {
   const RULE = "symbols/unknown-import";
 
   it("rejects an import of a nonexistent SceneView class", () => {
     const code = `import io.github.sceneview.node.ShadowNode`;
     expect(hasRule(code, RULE)).toBe(true);
+  });
+
+  it("gives the right package of a function imported from the wrong one", () => {
+    const [issue] = validateCode("import io.github.sceneview.DynamicSkyNode").filter(
+      ({ rule }) => rule === RULE
+    );
+    expect(issue.message).toContain("`import io.github.sceneview.node.DynamicSkyNode`");
+  });
+
+  it("says that a scope node needs no import", () => {
+    const [issue] = validateCode("import io.github.sceneview.CubeNode").filter(
+      ({ rule }) => rule === RULE
+    );
+    expect(issue.message).toContain("needs no import");
   });
 
   it("accepts class, composable-member and wildcard imports", () => {
@@ -1147,5 +1667,63 @@ fun Viewer() {
       (i) => i.rule === "symbols/unknown-remember-helper"
     );
     expect(helperIssues).toEqual([]);
+  });
+});
+
+// ─── Code that is right ──────────────────────────────────────────────────────
+
+describe("code that is right gives no report", () => {
+  it("on words that Swift and JavaScript also use", () => {
+    const code = `
+      import androidx.lifecycle.ViewModel
+      // Reconstruct the list of parts, then document.parts shows it.
+      class PartsViewModel(val document: Document) : ViewModel() {
+        val count = document.parts.size
+      }
+    `;
+    expect(validateCode(code)).toEqual([]);
+    expect(formatValidationReport([], code)).toContain("compileDebugKotlin");
+  });
+
+  it("on what the app owns", () => {
+    const code = `
+      import com.example.shop.PriceTagNode
+      import com.example.shop.glowMaterial
+      import com.google.maps.android.compose.rememberCameraPositionState
+      fun ModelLoader.loadHero() = createModelInstance("models/hero.glb")
+      @Composable
+      fun Shop(modelLoader: ModelLoader, materialLoader: MaterialLoader) {
+        val map = rememberCameraPositionState()
+        val hero = remember { modelLoader.loadHero() }
+        val glow = remember { materialLoader.glowMaterial() }
+        val ballNode = remember(engine) { SphereNode(engine, radius = 0.1f) }
+        DisposableEffect(Unit) { onDispose { ballNode.destroy(); recognizer.destroy() } }
+        SceneView { PriceTagNode(hero, glow, ballNode) }
+      }
+    `;
+    const reports = validateCode(code).filter(
+      ({ rule }) => rule !== "composable/prefer-remember-model-instance"
+    );
+    expect(reports).toEqual([]);
+  });
+
+  it("on the answers of AI agents that :sceneview and :arsceneview compile as tests", () => {
+    const files = ["sceneview", "arsceneview"].flatMap((module) => {
+      const folder = new URL(
+        `../../${module}/src/test/java/io/github/sceneview/agentcompat/`,
+        import.meta.url
+      );
+      return readdirSync(folder, { recursive: true })
+        .map(String)
+        .filter((file) => file.endsWith(".kt"))
+        .map((file) => ({ file, code: readFileSync(new URL(file, folder), "utf8") }));
+    });
+    const errors = files.flatMap(({ file, code }) =>
+      validateCode(code)
+        .filter(({ severity }) => severity === "error")
+        .map(({ rule, line, message }) => `${file}:${line} ${rule}: ${message}`)
+    );
+    expect(errors).toEqual([]);
+    expect(files.length).toBeGreaterThan(70);
   });
 });

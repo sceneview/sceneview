@@ -12,7 +12,7 @@ The sample names below (except `android-starter` and `android-demo`) are `scenev
 |---|---|---|
 | Start from the smallest runnable app | [`android-starter`](android-starter/) | One `SceneView { }` screen, one model |
 | Show a 3D model with orbit camera | `model-viewer` | `SceneView { ModelNode(modelInstance) }` |
-| Place a model in AR on a surface | `ar-model-viewer` | `ARSceneView { AnchorNode { ModelNode() } }` |
+| Place a model in AR on a surface | `ar-model-viewer` | `AutoPlacementScene(assetReady = …) { AutoPlacementModel(…) }` |
 | Control camera orbit/pan/zoom | `camera-manipulator` | `rememberCameraManipulator()` |
 | Draw lines and curves | `line-path` | `LineNode(start, end)`, `PathNode(points)` |
 | Add text labels in 3D | `text-labels` | `TextNode(text = "Label")` |
@@ -76,11 +76,11 @@ fun ModelViewer() {
 }
 ```
 
-### Minimal AR tap-to-place
+### Minimal AR: place on the first floor found
 
 ```kotlin
 @Composable
-fun ARTapToPlace() {
+fun ARFirstFloor() {
     var anchor by remember { mutableStateOf<Anchor?>(null) }
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -148,19 +148,34 @@ fun ComposeIn3D() {
 ### Animated model with controls
 
 ```kotlin
+import io.github.sceneview.node.ModelNode as ModelNodeImpl
+
 @Composable
 fun AnimatedModel() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/character.glb")
+    var modelNode by remember { mutableStateOf<ModelNodeImpl?>(null) }
     var isPlaying by remember { mutableStateOf(true) }
+
+    // autoAnimate is read once, when the node is created: start and stop on the node itself.
+    LaunchedEffect(modelNode, isPlaying) {
+        val node = modelNode?.takeIf { !it.isModelDestroyed } ?: return@LaunchedEffect
+        if (isPlaying) {
+            for (index in 0 until node.animationCount) node.playAnimation(index)
+        } else {
+            node.playingAnimations.clear()
+        }
+    }
 
     Column {
         SceneView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             engine = engine, modelLoader = modelLoader
         ) {
-            model?.let { ModelNode(modelInstance = it, autoAnimate = isPlaying) }
+            model?.let {
+                ModelNode(modelInstance = it, autoAnimate = false, apply = { modelNode = this })
+            }
         }
         Button(onClick = { isPlaying = !isPlaying }) {
             Text(if (isPlaying) "Pause" else "Play")

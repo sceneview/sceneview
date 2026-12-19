@@ -101,7 +101,8 @@ import io.github.sceneview.node.setEnvironmentLight
  * destroyed when they leave, with no manual lifecycle management required.
  *
  * 3D content is reactive: pass Compose state into node parameters and the scene updates on the
- * next frame exactly like any other composable.
+ * next frame exactly like any other composable. A few parameters are read once, when the node is
+ * created, such as `scaleToUnits` of `ModelNode`: the "Read once by" lines of `llms.txt` name them.
  *
  * ### Minimal usage
  * ```kotlin
@@ -204,7 +205,8 @@ import io.github.sceneview.node.setEnvironmentLight
  * @param cameraManipulator     Orbit/pan/zoom camera controller. Use [rememberCameraManipulator].
  *                              A camera pose written from [onFrame] is overwritten while a
  *                              manipulator is installed — see [onFrame].
- * @param viewNodeWindowManager Off-screen window manager required for [SceneScope.ViewNode].
+ * @param viewNodeWindowManager The window manager given to each [SceneScope.ViewNode], from
+ *                              [rememberViewNodeManager]. Its window then follows [lifecycle].
  * @param surfaceMirrorer       Mirrors every rendered frame to additional [android.view.Surface]s
  *                              — attach a `MediaRecorder` input surface for clean in-app video
  *                              recording (no MediaProjection). Use [rememberSurfaceMirrorer].

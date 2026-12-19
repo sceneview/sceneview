@@ -554,7 +554,8 @@ internal fun planeDepthConfigurationKey(
  *                                 `KHR_materials_emissive_strength`, down to a fifth in a dark room.
  *                                 Pass `false` when the app sets `emissiveStrength` itself.
  * @param collisionSystem          Hit-testing and collision system. Use [rememberCollisionSystem].
- * @param viewNodeWindowManager    Off-screen window manager required for [SceneScope.ViewNode].
+ * @param viewNodeWindowManager    Not used. Give the manager to each [SceneScope.ViewNode]: the one from
+ *                                 [io.github.sceneview.rememberViewNodeManager] attaches its window itself.
  * @param onSessionCreated         Called once when the ARCore [Session] is ready.
  * @param onSessionResumed         Called each time the session is resumed.
  * @param onSessionPaused          Called each time the session is paused.
@@ -708,13 +709,11 @@ fun ARSceneView(
      * Pass `null` to keep ARCore's stock default config, [::frontCameraConfig] for an Augmented
      * Faces session, or supply a custom selector (e.g. `cameraConfigFilter { … }`).
      *
-     * **⚠️ Swapping the camera config mid-session is disruptive.** This selector is reactive —
-     * changing it (e.g. BACK→FRONT for Augmented Faces) is applied to the live [Session], but
-     * ARCore restarts the camera pipeline: a frame drop / black flash, total tracking loss
-     * (anchors invalidated, planes + world frame re-acquired, plane discontinuities), and a
-     * depth-buffer format change (front-camera configs expose no ARCore Depth, so occlusion
-     * silently downgrades). For a clean swap, wrap the `ARSceneView` in `key(facing) { … }` and
-     * show a spinner over the flash — see the "Camera config swap" example in `llms.txt`.
+     * **Read once, when the session is created:** a later value is ignored. To swap the config
+     * (e.g. BACK→FRONT for Augmented Faces), wrap the `ARSceneView` in `key(facing) { … }`, which
+     * creates a new session: a black flash, the anchors lost, and planes and world frame acquired
+     * again. Front-camera configs expose no ARCore Depth, so occlusion silently downgrades. Show a
+     * spinner over the flash — see the "Camera config swap" example in `llms.txt`.
      */
     sessionCameraConfig: ((Session) -> CameraConfig)? = ::highestResolutionCameraConfig,
     /**
@@ -831,13 +830,12 @@ fun ARSceneView(
      * common cases (AI codegen, demo boilerplate) and this callback as the escape hatch for
      * any [Config] property without a dedicated param.
      *
-     * **⚠️ Mid-session config changes are accepted but not free.** This callback is reactive —
-     * editing it re-runs [Session.configure] on the live session. Most `Config` knobs
-     * reconfigure cheaply, but some force a camera-pipeline restart with a visible frame drop
-     * and brief tracking loss — notably turning [Config.DepthMode] on or any change that switches
-     * the camera config (see [sessionCameraConfig]). A depth mode that already runs does not
-     * change at once (see [depthMode]). When in doubt, wrap the `ARSceneView` in
-     * `key(...) { … }` keyed on the changing value so Compose rebuilds the session cleanly.
+     * **Runs once, when the session is created:** a state read inside it has no effect later. The
+     * typed params above do follow state, on the live session; most reconfigure cheaply, but
+     * turning depth on can drop frames and tracking for a moment, and a depth mode that already
+     * runs does not change at once (see [depthMode]). For any other [Config] property, or when in
+     * doubt, wrap the `ARSceneView` in `key(...) { … }` keyed on the changing value so Compose
+     * rebuilds the session cleanly.
      */
     sessionConfiguration: ((session: Session, Config) -> Unit)? = null,
     /**

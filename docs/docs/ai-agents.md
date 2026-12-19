@@ -117,8 +117,8 @@ For tool access (API lookup, samples, `validate_code`), connect `npx -y scenevie
 
 If your assistant lacks MCP support, give it one of these links with your prompt.
 
-- [API index](https://sceneview.dev/llms.txt) (about 15 kB) for a quick overview and links to individual topics
-- [Complete API reference](https://sceneview.dev/llms-full.txt) (about 680 kB) for all signatures and recipes in one file
+- [API index](https://sceneview.dev/llms.txt) (about 17 kB) for a quick overview and links to individual topics
+- [Complete API reference](https://sceneview.dev/llms-full.txt) (about 680 kB) for the signatures and the recipes in one file
 
 For example: “Build an Android Compose screen using the current SceneView API that
 loads my GLB, shows loading and failure states, and supports orbit and zoom.”

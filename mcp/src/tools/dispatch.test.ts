@@ -44,7 +44,7 @@ describe("tools library — getToolDefinition", () => {
   it("finds a known tool by name", () => {
     const def = getToolDefinition("get_sample");
     expect(def).toBeDefined();
-    expect(def?.description).toMatch(/compilable Kotlin sample/i);
+    expect(def?.description).toMatch(/complete sample/i);
   });
 
   it("returns undefined for unknown names", () => {
@@ -205,9 +205,18 @@ describe("get_api_surface", () => {
   });
 
   it("reports invalid or absent matches without falling back to the full file", async () => {
-    for (const name of ["rememberNodes", "Scene", ".*", 0, false]) {
+    for (const name of ["loadModelGlbAsync", "ModelRenderable", ".*", 0, false]) {
       expect((await dispatchTool("get_api_surface", { name })).isError).toBe(true);
     }
+  });
+
+  it("sends a 2.x name to its 4.x form", async () => {
+    const scene = (await dispatchTool("get_api_surface", { name: "Scene" })).content[0].text;
+    expect(scene).toMatch(/^\/\/ Scene is now SceneView:\n/);
+    expect(scene).toContain("fun SceneView(");
+    const nodes = (await dispatchTool("get_api_surface", { name: "rememberNodes" })).content[0]
+      .text;
+    expect(nodes).toContain("declare each node as a composable");
   });
 
   it.each(["3d", "ar"])("points %s setup to the snapshot", async (type) => {

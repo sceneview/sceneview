@@ -143,12 +143,9 @@ val viewNodeManager = rememberViewNodeManager()
 var latestFrame by remember { mutableStateOf<Frame?>(null) }
 var isTracking by remember { mutableStateOf(false) }
 var nextId by remember { mutableIntStateOf(0) }
-// ARCore anchors cost per frame while attached — always detach on dispose.
-DisposableEffect(Unit) { onDispose { panels.forEach { it.anchor.detach() } } }
 
 ARSceneView(
-    planeRenderer = true,                    // show planes: where a tap will pin
-    viewNodeWindowManager = viewNodeManager, // required by ViewNode
+    planeRenderer = true, // show planes: where a tap will pin
     onSessionUpdated = { _, frame ->
         latestFrame = frame
         // Feed the gate below — without this, isTracking stays false and
@@ -171,8 +168,8 @@ ARSceneView(
                         t.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
                         t.isPoseInPolygon(result.hitPose)))
             }
-            // createAnchor() throws once too many anchors exist — degrade, don't crash.
-            val anchor = hit?.let { runCatching { it.createAnchor() }.getOrNull() }
+            // null once too many anchors exist (ARCore's own createAnchor() throws).
+            val anchor = hit?.createAnchorOrNull()
             val panel = anchor?.let { AnswerPanel(nextId++, it).also { p -> panels += p } }
             // Stream the answer into `panel` when non-null, into the screen-space
             // card when the tap hit nothing trackable.
@@ -228,7 +225,7 @@ feature). Tracked on [#2648](https://github.com/sceneview/sceneview/issues/2648)
 | YUV → Bitmap | `Image.toArgbBitmap(rotationDegrees)` — off main thread, close the Image |
 | Multimodal ask | `generateContent(generateContentRequest(ImagePart, TextPart) {})` |
 | Streamed answers | `generateContentStream(request)` — a `Flow` of text deltas to concatenate |
-| World-anchored answers | `frame.hitTest(e)` → `hit.createAnchor()` → `AnchorNode { ViewNode { … } }` — detach anchors on dispose |
+| World-anchored answers | `frame.hitTest(e)` → `hit.createAnchorOrNull()` → `AnchorNode(anchor) { ViewNode(viewNodeManager) { … } }`, which detaches its anchor when it leaves |
 | Rotation | 90° at portrait `ROTATION_0` (map from display rotation for other orientations) |
 | Emulator QA | AICore is never available on emulators — inject a canned engine under QA mode (see `PointAndAskDemo.kt` / `AskEngine.kt`) |
 

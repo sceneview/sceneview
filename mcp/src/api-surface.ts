@@ -56,7 +56,9 @@ export function getApiSurface(args?: Record<string, unknown>): ToolResult {
       content: [
         {
           type: "text",
-          text: "No match in the compact surface. See sceneview://api for the full guide.",
+          text: pkg
+            ? `No match in the compact surface. Its packages: ${[...new Set(sections.map((s) => s.slice(8, s.indexOf("\n"))))].join(", ")}.`
+            : "No match in the compact surface.",
         },
       ],
     };

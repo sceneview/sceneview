@@ -21,7 +21,6 @@ import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.frontCameraConfig
 import io.github.sceneview.math.Direction
 import io.github.sceneview.rememberEngine
-import io.github.sceneview.rememberFillLightNode
 import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberMaterialLoader
 
@@ -44,14 +43,10 @@ fun ARFaceFilter() {
         sessionCameraConfig = ::frontCameraConfig,
         augmentedFaceMode = Config.AugmentedFaceMode.MESH3D,
         planeFindingMode = Config.PlaneFindingMode.DISABLED,
-        // Front-camera sessions disable light estimation; aim a key + fill rig toward the face (-Z).
+        // Front-camera sessions disable light estimation; aim the key light at the face (-Z).
         mainLightNode = rememberMainLightNode(engine) {
             lightDirection = Direction(0f, -0.35f, -1f)
             intensity = 9_000f
-        },
-        fillLightNode = rememberFillLightNode(engine) {
-            lightDirection = Direction(-0.6f, 0.25f, -1f)
-            intensity = 3_500f
         },
         onSessionUpdated = { session, _ ->
             faces = session.getAllTrackables(AugmentedFace::class.java)
@@ -73,7 +68,7 @@ fun ARFaceFilter() {
 
 - Augmented Faces requires **both** `sessionFeatures = setOf(Session.Feature.FRONT_CAMERA)` **and** `sessionCameraConfig = ::frontCameraConfig`; without `frontCameraConfig`, `ARSceneView` defaults to the back camera and tracks zero faces
 - Enable face tracking with `augmentedFaceMode = Config.AugmentedFaceMode.MESH3D` and disable planes (`planeFindingMode = Config.PlaneFindingMode.DISABLED`, `planeRenderer = false`)
-- ARCore disables light estimation on front-camera sessions, so configure a fixed portrait key + fill rig aimed along `-Z` instead of relying on the default overhead light
+- ARCore disables light estimation on front-camera sessions, so aim `mainLightNode` along `-Z` instead of relying on the default overhead light
 - Keep `computeTangents = true` for lit PBR materials (`createColorInstance`); set `computeTangents = false` when using an unlit material (`createUnlitColorInstance`) to skip per-frame tangent computation
 - Do not pass a negative `cameraExposure` — leave `cameraExposure = null` (the default) for a balanced front-camera preview
 - Reference demo: [`ARFaceDemo.kt`](../android-demo/src/main/java/io/github/sceneview/demo/demos/ARFaceDemo.kt) (demo id `ar-face`)

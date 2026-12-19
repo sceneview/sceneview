@@ -1,6 +1,6 @@
-# Recipe: AR Tap-to-Place
+# Recipe: AR Placement (automatic)
 
-**Intent:** "Place a 3D model on a real surface when the user taps"
+**Intent:** "Place a 3D model on a real surface at its real size, without a tap"
 
 **Prompt:** "Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it."
 
@@ -21,7 +21,7 @@ import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
 @Composable
-fun ARTapToPlace() {
+fun ARPlacement() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/chair.glb")
@@ -76,7 +76,7 @@ struct ARTapToPlace: View {
 
 | Concept | Android | iOS |
 |---|---|---|
-| Placement container | `AutoPlacementScene` (`PlacementScene` to drop several models by tap) | `ARSceneView { }` |
+| Placement container | `AutoPlacementScene`. For one object per tap, `ARSceneView`: see [tap to place](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/) | `ARSceneView { }` |
 | Real-world sizing | `AutoPlacementModel(..., size = PlacementSize.RealWorld)` | Authored `.usdz` meters |
 | Coaching & gestures | Built into `AutoPlacementScene` / `AutoPlacementModel` | `onTapOnPlane` callback |
 | Custom manual AR | `ARSceneView { }` + `AnchorNode(anchor = a) { }` | `AnchorNode.world(position:)` |

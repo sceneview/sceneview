@@ -1,7 +1,7 @@
 // :snippets-check — compile-only guard for the AI-first doc snippets (#2759).
 //
 // Its generated source set comes from the ```kotlin blocks of `llms.txt`,
-// `README.md`, the Android quickstart, docs and sample recipes, Compose Multiplatform and Android XR guides,
+// `README.md`, the guides and recipes of the site, the sample recipes,
 // `agents/sceneview/SKILL.md`, `agents/sceneview/references/*.md`, `agents/cursor/sceneview.mdc`, and
 // `agents/AGENTS-snippet.md`.
 // A second, hand-written source set keeps representative cold LLM answers compiling
@@ -17,6 +17,8 @@
 // Doc snippets are generated automatically. Pass -PmcpTemplatesDir=<dir> to
 // also compile the Kotlin files emitted by mcp/packages/shared/emit-kotlin-templates.ts
 // (#4441). Relative paths start at the repository root.
+// -PmcpAnswersDir=<dir> does the same for the answers of the sceneview-mcp tools,
+// written by mcp/packages/shared/emit-tool-answers.ts.
 plugins {
     alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.android)
@@ -24,6 +26,7 @@ plugins {
 }
 
 def mcpTemplatesDir = providers.gradleProperty("mcpTemplatesDir").orNull
+def mcpAnswersDir = providers.gradleProperty("mcpAnswersDir").orNull
 
 android {
     namespace = 'io.github.sceneview.docsnippets'
@@ -69,15 +72,16 @@ tasks.register('generateDocSnippets', Exec) {
     description = 'Extract Kotlin blocks from llms.txt, README, Android guides and agent references into compilable sources'
     group = 'verification'
     workingDir = rootDir
-    commandLine 'node', 'tools/extract-doc-snippets.js', '--out', "$buildDir/generated/snippets"
+    commandLine(['node', 'tools/extract-doc-snippets.js', '--out', "$buildDir/generated/snippets"]
+            + (mcpAnswersDir ? ['--answers', rootProject.file(mcpAnswersDir).path] : []))
+    if (mcpAnswersDir) inputs.dir(rootProject.file(mcpAnswersDir))
     inputs.files(
         "$rootDir/llms.txt",
         "$rootDir/README.md",
-        "$rootDir/docs/docs/quickstart.md",
-        rootProject.fileTree('docs/docs/recipes') { include '**/*.md' },
+        "$rootDir/docs/docs/llms-full.txt",
+        rootProject.fileTree('docs/docs') { include '**/*.md' },
         rootProject.fileTree('samples/recipes') { include '*.md' },
-        "$rootDir/docs/docs/compose-multiplatform.md",
-        "$rootDir/docs/docs/android-xr.md",
+        "$rootDir/samples/README.md",
         "$rootDir/agents/sceneview/SKILL.md",
         "$rootDir/agents/sceneview/references/cheatsheet.md",
         "$rootDir/agents/sceneview/references/migration.md",
@@ -107,6 +111,9 @@ dependencies {
 
     // samples/recipes/point-and-ask.md uses the demo's on-device Gemini Nano client.
     compileOnly libs.mlkit.genai.prompt
+
+    // llms.txt shows how to hand ARCore's camera image to ML Kit's object detector.
+    compileOnly libs.mlkit.object.detection
 
     // The Compose Multiplatform façade documents `SceneViewer` from commonMain,
     // and its Android variant is exactly what a documented reader compiles

@@ -14,22 +14,28 @@ doubt **read the demo, do not improvise**.
 ## `SceneView` parameters (most common)
 
 ```kotlin
+val engine = rememberEngine()
+val modelLoader = rememberModelLoader(engine)
+val materialLoader = rememberMaterialLoader(engine)
+val environmentLoader = rememberEnvironmentLoader(engine)
+
 SceneView(
     modifier = Modifier.fillMaxSize(),
-    engine = rememberEngine(),
-    modelLoader = rememberModelLoader(engine),
-    materialLoader = rememberMaterialLoader(engine),
-    environmentLoader = rememberEnvironmentLoader(engine),
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    environmentLoader = environmentLoader,
     cameraNode = rememberCameraNode(engine),
     cameraManipulator = rememberCameraManipulator(),   // null to disable orbit
-    environment = rememberEnvironment(environmentLoader) { /* HDR */ },
-    mainLightNode = rememberMainLightNode(engine),     // null to disable
-    fillLightNode = rememberFillLightNode(engine),     // null to disable
+    environment = rememberEnvironment(environmentLoader),   // the built-in studio light; or rememberHDREnvironment(…)
+    mainLightNode = rememberMainLightNode(engine),     // 10,000 lux, directional; null to disable
     isOpaque = true,
     frameRatePolicy = FrameRatePolicy.OnDemand(),       // default: draw on change, then park. Continuous(); maxFps caps either
     renderQuality = RenderQuality.Default,              // Cinematic / Default / Performance
-    onGestureListener = rememberOnGestureListener(/* … */),
-    onFrame = { frameTimeNanos -> /* … */ },
+    onGestureListener = rememberOnGestureListener(
+        onSingleTapConfirmed = { event, node -> /* node is null on the background */ }
+    ),
+    onFrame = { frameTimeNanos -> /* after each drawn frame; it does not keep the scene drawing */ },
     surfaceMirrorer = rememberSurfaceMirrorer(),        // optional: photo / MP4 of the rendered scene in-app — pass rememberSceneRecorder().surfaceMirrorer. Also on ARSceneView
 ) { /* SceneScope content */ }
 ```
@@ -38,20 +44,26 @@ Full signature is in `llms.txt § Core Composables`.
 
 ## `ARSceneView` extras
 
+It takes the loaders, lights, `environment`, `view`, gestures and `surfaceMirrorer` of `SceneView`, and
+`cameraNode = rememberARCameraNode(engine)`, the phone's camera, to read its position. It has **no** `cameraManipulator`, `onFrame`, `onAnimationFrame`, `frameRatePolicy`, `autoCenterContent`
+or `autoFitContent`: the phone is the camera. It asks for the camera permission itself, checks that
+ARCore is installed, and shows its own card after a refusal. It adds:
+
 ```kotlin
 ARSceneView(
-    /* same as SceneView, plus: */
     planeRenderer = true,
     cameraExposure = null,                              // null = default (recommended). ABSOLUTE exposure scale (1.0 ≈ ISO 100), NOT EV stops — negative clamps to a black frame (#1179)
-    sessionFeatures = setOf(/* Session.Feature.* */),
-    sessionCameraConfig = ::frontCameraConfig,          // (Session) -> CameraConfig; default = ::highestResolutionCameraConfig
-    sessionConfiguration = { session, config ->
-        config.planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
+    planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
+    depthMode = Config.DepthMode.AUTOMATIC,             // with the next line, real objects hide the models
+    sceneUnderstanding = SceneUnderstanding(occlusion = true),   // io.github.sceneview.ar.scene
+    sessionCameraConfig = ::highestResolutionCameraConfig,   // the default, back camera. Faces: ::frontCameraConfig
+    sessionFeatures = setOf(),                          // Faces: setOf(Session.Feature.FRONT_CAMERA)
+    sessionConfiguration = { session, config ->         // runs once, when the session is created
         config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
     },
-    playbackDataset = File("arcore-session.mp4"),        // ARRecorder replay
-    onSessionUpdated = { session, frame -> /* hit-test, etc. */ },
-    onTrackingFailureChanged = { reason -> /* … */ },
+    playbackDataset = null,                             // an MP4 from ARRecorder, to replay it instead of the camera
+    onSessionUpdated = { session, frame -> /* hit tests, trackables */ },
+    onTrackingFailureChanged = { reason -> /* null = tracking */ },
 )
 ```
 
@@ -62,9 +74,9 @@ There is **no `rememberARSession`** helper — configure via the
 
 **Place a model in AR.** Use `AutoPlacementScene` with `rememberAutoPlacementState()` and
 `AutoPlacementModel`. The model places itself at authored size and takes gestures across the screen.
-There is no reticle. After 600 ms of tracked search without a usable horizontal plane,
+This scene draws no reticle. After 600 ms of tracked search without a usable horizontal plane,
 the scene tries an estimated floor. Even a settled estimate may have no plane.
-Read `result.planeOrNull`. For a known floor, set `state.allowsOffPolygonFloorDrag = true`
+Read `placement.planeOrNull`, from the `placement` its content receives. For a known floor, set `state.allowsOffPolygonFloorDrag = true`
 to drag beyond the edge and `state.showsContactShadow = true` for a soft shadow there.
 Set `state.estimatedFallbackMillis = null` to wait for a detected plane, or call
 `state.recenter()` to queue a move in front of the camera. Use
@@ -72,20 +84,58 @@ Set `state.estimatedFallbackMillis = null` to wait for a detected plane, or call
 See the [placement recipe](recipes.md#place-a-model-in-ar).
 
 **Manual placement.** `PlacementScene` and `WallPlacementScene` are deprecated with a
-warning. Existing flows that need multiple objects placed by tap can keep using them.
+warning. For one object per tap, keep a list of anchors in an `ARSceneView`, and ignore the taps
+whose `node` is not null: they hit a model ([complete screen](https://sceneview.dev/docs/recipes/tap-to-place-ar-compose/)).
 The manual `PlacementScene` reticle hides within 15 cm of a visible anchor after placement.
 See [From PlacementScene to AutoPlacementScene](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene).
 
 **Custom AR.** Use these building blocks for a manual cursor, shadows and onboarding.
 
 ```kotlin
-Box {
-    ARSceneView(...) {
-        PlacementReticle(xPx = viewWidth/2f, yPx = viewHeight/2f,
-            onHitResultChanged = { reticleHit = it })      // smoothed cursor (slerp 0.75)
-        detectedPlanes.forEach { key(it) { ShadowReceiverPlane(plane = it) } }  // grounded shadows
+import io.github.sceneview.ar.arcore.createAnchorOrNull
+import io.github.sceneview.ar.arcore.rememberDetectedPlanes
+
+var arSession by remember { mutableStateOf<Session?>(null) }
+var cameraReady by remember { mutableStateOf(false) }
+var isTracking by remember { mutableStateOf(false) }
+var failure by remember { mutableStateOf<TrackingFailureReason?>(null) }
+var reticleHit by remember { mutableStateOf<HitResult?>(null) }
+var anchor by remember { mutableStateOf<Anchor?>(null) }
+val planes by rememberDetectedPlanes(arSession)
+
+BoxWithConstraints(Modifier.fillMaxSize()) {
+    val centerX = constraints.maxWidth / 2f // in pixels, like xPx and yPx
+    val centerY = constraints.maxHeight / 2f
+
+    ARSceneView(
+        modifier = Modifier.fillMaxSize(),
+        onSessionCreated = { arSession = it },
+        onSessionUpdated = { _, frame ->
+            cameraReady = true
+            isTracking = frame.camera.trackingState == TrackingState.TRACKING
+        },
+        onTrackingFailureChanged = { failure = it },
+        onGestureListener = rememberOnGestureListener(
+            onSingleTapConfirmed = { _, _ ->
+                if (anchor == null) anchor = reticleHit?.createAnchorOrNull()
+            }
+        ),
+    ) {
+        // A smoothed cursor, then a soft shadow on each plane.
+        if (anchor == null) {
+            PlacementReticle(xPx = centerX, yPx = centerY, onHitResultChanged = { reticleHit = it })
+        }
+        planes.forEach { plane -> key(plane) { ShadowReceiverPlane(plane = plane) } }
+        anchor?.let { AnchorNode(anchor = it) { CubeNode(size = Size(0.1f)) } }
     }
-    PlaneDiscoveryGuide(cameraReady, isTracking, anyPlaneTracked, failure)  // onboarding overlay
+
+    // The onboarding overlay: "move your phone", then help after 8 s.
+    PlaneDiscoveryGuide(
+        cameraReady = cameraReady,
+        isTracking = isTracking,
+        anyPlaneTracked = planes.isNotEmpty(),
+        trackingFailureReason = failure,
+    )
 }
 ```
 
@@ -107,15 +157,14 @@ iOS: coaching overlay = `ARSceneView(showCoachingOverlay: true)` (native); retic
 
 | Helper | Returns | Notes |
 | --- | --- | --- |
-| `rememberEngine()` | `Engine` | One per SceneView |
+| `rememberEngine()` | `Engine` | Default calls share one engine. Pass it to the loaders and to the scene |
 | `rememberModelLoader(engine)` | `ModelLoader` | Async GLB/GLTF **and `.3mf`** loader — 3MF is detected by ZIP magic and converted in memory, so there is no separate call (#3482) |
 | `rememberMaterialLoader(engine)` | `MaterialLoader` | `.filamat` loader |
 | `rememberEnvironmentLoader(engine)` | `EnvironmentLoader` | IBL loader |
 | `rememberCameraNode(engine) { … }` | `CameraNode` | Configure in trailing lambda |
 | `rememberModelInstance(modelLoader, "asset.glb")` | `ModelInstance?` | **Nullable while loading**. Takes `.glb`, `.gltf` or `.3mf` — asset path, URL, or a `file://` / `content://` URI shared in from another app |
 | `rememberMainLightNode(engine) { … }` | `LightNode` | Default key light (use `null` to disable) |
-| `rememberFillLightNode(engine) { … }` | `LightNode` | Default fill (use `null` to disable) |
-| `rememberCameraManipulator(orbitRadius = 2.5f)` | `CameraGestureDetector.CameraManipulator?` | Orbit/pan controller, camera `orbitRadius` m from the target; `null` to lock. `orbitHomePosition = Position(…)` for an explicit eye (no built-in "home" gesture: `key = resets` rebuilds it there, see llms.txt) |
+| `rememberCameraManipulator(orbitRadius = 2.5f)` | `CameraGestureDetector.CameraManipulator` | Orbit/pan controller, camera `orbitRadius` m from the target. `SceneView(cameraManipulator = null)` locks the camera. `orbitHomePosition = Position(…)` for an explicit eye (no built-in "home" gesture: `key = resets` rebuilds it there, see llms.txt) |
 | `rememberOnGestureListener(onSingleTapConfirmed = …)` | `GestureDetector.OnGestureListener` | Wire AR taps |
 | `rememberARRecorder()` | `ARRecorder` | Record/replay AR sessions — ARCore **dataset** for deterministic replay (no args) |
 | `rememberSceneRecorder()` | `SceneRecorder` | **Photo** (`savePhoto()`, full-res JPEG/PNG) and **MP4** (`startRecording(settings = VideoSettings(…))` / `stopRecording()`, 1080p30, optional mic, time limit, `overlay` watermark) of the rendered scene, in-app (no MediaProjection). Pass `recorder.surfaceMirrorer` to `SceneView`/`ARSceneView` |
@@ -125,16 +174,18 @@ iOS: coaching overlay = `ARSceneView(showCoachingOverlay: true)` (native); retic
 
 | Node | Where verified | Notes |
 | --- | --- | --- |
-| `ModelNode(modelInstance, scaleToUnits, centerOrigin, isEditable)` | `ModelViewerDemo.kt` | Render a GLB. `isEditable = true` enables drag/scale/rotate |
-| `LightNode(type, intensity, direction, position, color, apply = { … })` | `LightingDemo.kt` | `type` is `LightManager.Type.POINT / SPOT / DIRECTIONAL / FOCUSED_SPOT / SUN` |
-| `CubeNode / SphereNode / CylinderNode / PlaneNode / CapsuleNode / TorusNode / ConeNode` | `GeometryDemo.kt`, `LightingDemo.kt` (Sphere) | Each takes `materialInstance` and shape-specific dimensions (e.g. `SphereNode(radius, ...)`) |
+| `ModelNode(modelInstance, scaleToUnits, centerOrigin, isEditable)` | `ModelViewerDemo.kt` | Render a GLB. `isEditable = true` enables pinch to scale and twist to rotate. A drag also needs `apply = { isPositionEditable = true }` and a parent with a surface (`PlaneNode`): it slides on it. In AR, put `apply = { isEditable = true }` on the `AnchorNode` instead |
+| `LightNode(type, intensity, direction, position, color, apply = { … })` | `LightingDemo.kt` | `type` is `LightManager.Type.POINT / SPOT / DIRECTIONAL / FOCUSED_SPOT / SUN`. `intensity`: lux for DIRECTIONAL and SUN, lumens for the others, which reach 1 m unless `apply = { falloff(meters) }`. Only the strongest DIRECTIONAL or SUN light counts, and `mainLightNode` is one (10,000 lux) |
+| `DynamicSkyNode(timeOfDay, turbidity, sunIntensity)` | `LightingDemo.kt` | A sun that follows the hour (0–24). Pass `mainLightNode = null, fillLightNode = null` to the scene. It draws no sky. `import io.github.sceneview.node.DynamicSkyNode` |
+| `FogNode(view, density, height, color)` | `LightingDemo.kt` | `view` is the scene's own: `val view = rememberView(engine)`, also passed as `SceneView(view = view)`. `import io.github.sceneview.node.FogNode` |
+| `CubeNode / SphereNode / CylinderNode / PlaneNode / CapsuleNode / TorusNode / ConeNode` | `GeometryDemo.kt`, `LightingDemo.kt` (Sphere) | Each takes `materialInstance` (gray when left out) and shape-specific dimensions (e.g. `SphereNode(radius, ...)`) |
 | `BillboardNode` | `PointAndAskDemo.kt` | Always faces the camera — but ONLY when handed a `cameraPositionProvider`. Without one it never turns. Full look-at (yaw + pitch, no roll); the provider follows recomposition |
 | `ImageNode` | `ARImageDemo.kt`, `TwoDInThreeDDemo.kt` | 2D image quad. `size = null` normalises the bitmap's longest edge to 1 unit |
 | `TextNode` | `ARMeasureDemo.kt` | 3D text. Uses `widthMeters` / `heightMeters`, NOT `scaleToUnits`. Billboards only with a `cameraPositionProvider`, same as `BillboardNode` |
-| `ViewNode` | `TwoDInThreeDDemo.kt`, `PickingAndCollisionDemo.kt` | Embeds a Compose UI inside 3D. Requires `viewNodeWindowManager` on the `SceneView`, an explicit content size, and the theme re-applied inside (it inherits no `CompositionLocal`). Interactive since #2845: `Button.onClick` fires. A `Surface`/`Card` consumes the touch even when nothing inside is clickable, and a consumed touch never reaches `onSingleTapUp` — opt out per node with `isTouchForwardingEnabled = false`. Always-on-top = `materialInstance.setDepthCulling(false)` **and** `setPriority(PRIORITY_LAST)`. Faces the camera with `cameraPositionProvider = { cameraNode.worldPosition }`, same parameter and meaning as `BillboardNode` / `TextNode`; `rotation` is ignored while it is set |
-| `TubeNode(points, radius, closed, caps)` | `LinesPathsDemo.kt` | A polyline with a **real width** — the one to reach for. Sweeps a cross-section of `radius` metres along `points` |
+| `ViewNode` | `TwoDInThreeDDemo.kt`, `PickingAndCollisionDemo.kt` | Embeds a Compose UI inside 3D: `ViewNode(windowManager) { … }`, with `val windowManager = rememberViewNodeManager()`, also passed as `SceneView(viewNodeWindowManager = windowManager)`. Give the content an explicit size, and re-apply the theme inside (it inherits no `CompositionLocal`). Interactive since #2845: `Button.onClick` fires. A `Surface`/`Card` consumes the touch even when nothing inside is clickable, and a consumed touch never reaches `onSingleTapUp` — opt out per node with `isTouchForwardingEnabled = false`. Always-on-top = `materialInstance.setDepthCulling(false)` **and** `setPriority(PRIORITY_LAST)`. Faces the camera with `cameraPositionProvider = { cameraNode.worldPosition }`, same parameter and meaning as `BillboardNode` / `TextNode`; `rotation` is ignored while it is set |
+| `TubeNode(points, radius, closed, capStyle)` | `LinesPathsDemo.kt` | A polyline with a **real width** — the one to reach for. Sweeps a cross-section of `radius` metres along `points` |
 | `LineNode / PathNode` | — | `PrimitiveType.LINES`: a 1-device-pixel hairline with no width control, invisible at phone density (#3397). Debug gizmos only — use `TubeNode` for anything a user sees |
-| `PhysicsNode(node, mass, restitution, …)` | `RollingBallsDemo.kt` | Wraps an existing node; experimental (the Rolling Balls demo) |
+| `PhysicsNode(node, restitution, linearVelocity, floorY, radius)` | `RollingBallsDemo.kt` | Gravity and a bouncing floor for an existing node. Bodies do not collide with each other. Set `radius`, or half of a ball sinks into the floor |
 | `ReflectionProbeNode` | `LightingDemo.kt` | Local IBL probe (the Reflections section of the Lighting demo) |
 
 For collision, use the **`rememberCollisionSystem(view)`** helper (it's already
@@ -145,13 +196,13 @@ plumbed by default in `SceneView`'s param list above) — not a node type. See
 
 | Node | Where verified | Notes |
 | --- | --- | --- |
-| `AnchorNode(anchor: Anchor) { … }` | `ARPlacementDemo.kt` | Wraps a `com.google.ar.core.Anchor` |
-| `AugmentedImageNode(augmentedImage = …) { … }` | `ARImageDemo.kt` | Tracked image marker — takes the detected `AugmentedImage` trackable |
-| `AugmentedFaceNode(augmentedFace = …) { … }` | `ARFaceDemo.kt` | Face mesh overlay — takes the detected `AugmentedFace` trackable |
+| `AnchorNode(anchor: Anchor) { … }` | `ARPlacementDemo.kt` | Wraps a `com.google.ar.core.Anchor` and detaches it when the node leaves: to remove an object, drop its anchor from your state. Never `detach()` in `onDispose`, the session is already closed. To hide it, keep the node and pass `isVisible = false` to its content |
+| `AugmentedImageNode(augmentedImage = …) { … }` | `ARImageDemo.kt` | Tracked image marker — takes the detected `AugmentedImage` trackable. +Y points out of the image: a video or a picture laid on it takes `rotation = Rotation(x = -90f)` |
+| `AugmentedFaceNode(augmentedFace, meshMaterialInstance)` | `ARFaceDemo.kt` | Face mesh overlay — takes the detected `AugmentedFace` trackable. Its `content` stays at the scene's origin: for glasses or a hat, place a `Node` at the pose of the face, `face.centerPose` |
 | `HitResultNode(xPx, yPx) { … }` | `llms.txt § HitResultNode` | Continuous screen-coordinate surface cursor; for one-shot taps prefer `frame.hitTest(event)` + `AnchorNode` |
 
 There are NO `AnchorNode.image() / .face() / .plane() / .body()` factory
-functions on Android in v4.2. Those are iOS-only via SceneViewSwift.
+functions on Android. Those are iOS-only via SceneViewSwift.
 
 ## Threading rule
 
@@ -166,4 +217,4 @@ iOS / macOS / visionOS export `SceneView { }` and `ARSceneView { }` from
 the `SceneViewSwift` package with SwiftUI semantics (`@NodeBuilder`,
 modifier-style configuration). The API names overlap but the SwiftUI
 shape differs — never copy a Kotlin snippet verbatim to Swift. See
-[`docs/docs/cheatsheet-ios.md`](https://github.com/sceneview/sceneview/blob/main/docs/docs/cheatsheet-ios.md).
+[`cheatsheet-ios.md` at the last release](https://github.com/sceneview/sceneview/blob/v4.68.0/docs/docs/cheatsheet-ios.md).

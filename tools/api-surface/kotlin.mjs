@@ -77,13 +77,16 @@ function lex(source) {
 }
 
 const modifiers = new Set(
-  "public private protected internal inline suspend operator override open final abstract sealed data enum actual expect value inner annotation external infix tailrec".split(
+  "public private protected internal inline suspend operator override open final abstract sealed data enum actual expect value inner annotation external infix tailrec const lateinit".split(
     " "
   )
 );
 const hidden = /^(private|protected|internal|@Deprecated|@RestrictTo)$/;
 
-export function declarations(source, file) {
+// `every` also keeps the plain functions the surface leaves out: tools/check-doc-signatures.mjs
+// compares the listings in the docs with them. `deep` adds the `val` and `var` declarations, nested
+// classes and companions: mcp/scripts/generate-symbols.js serves them.
+export function declarations(source, file, { every = false, deep = false } = {}) {
   const { tokens, pairs } = lex(source);
   const t = tokens.map((x) => x.text);
   const next = (i) => (pairs.get(i) ?? i) + 1;
@@ -178,6 +181,25 @@ export function declarations(source, file) {
       const attrs = flags;
       flags = [];
       const common = { pkg, imports, file, kind, attrs, hidden: attrs.find((x) => hidden.test(x)) };
+      if (deep && (kind === "val" || kind === "var")) {
+        // `val <T> Receiver<T>.name: Type`, up to its value, delegate or accessor.
+        const stop = (j) => j >= end || newline(j) || /^(?:=|by|get|set|\{|;)$/.test(t[j]);
+        let last = angles(i + 1);
+        while (!stop(last + 1) && t[last + 1] !== ":") last = angles(last + 1);
+        i = last + 1;
+        if (t[i] === ":") do i = angles(next(i)); while (!stop(i) || t[i - 1] === "->");
+        // Without a type, a short value tells it.
+        let shown = i;
+        if (t[last + 1] === "=") while (shown < end && !newline(shown)) shown = next(shown);
+        const value = format(i, shown);
+        const signature = format(first, i) + (value.length > 40 ? "" : value);
+        const owner = parent ?? pkg + "." + facade;
+        result.push({ ...common, name: t[last], owner, member: !!parent, signature });
+        continue;
+      }
+      if (kind === "set" && common.hidden && /^var /.test(result.at(-1)?.signature ?? "")) {
+        result.at(-1).signature = result.at(-1).signature.replace(/^var/, "val"); // `private set`
+      }
       if (kind === "fun" || (kind === "constructor" && parent)) {
         const ctor = kind === "constructor";
         let open = angles(i + 1);
@@ -200,6 +222,7 @@ export function declarations(source, file) {
         }
         const owner = parent ?? pkg + "." + facade;
         if (
+          every ||
           ctor ||
           attrs.includes("@Composable") ||
           name.startsWith("remember") ||
@@ -222,6 +245,9 @@ export function declarations(source, file) {
             name,
             jvm: attrs.find((x) => x.startsWith("jvm="))?.slice(4),
             inferred: t[next(open)] === "=",
+            body: t[i] === "{" || t[i] === "=",
+            code: t[i] === "{" ? source.slice(tokens[i].start, tokens[pairs.get(i)].end) : "",
+            args,
             owner,
             member: !!parent,
             signature,
@@ -230,8 +256,16 @@ export function declarations(source, file) {
         }
         continue;
       }
+      if (deep && kind === "object" && t[i - 1] === "companion") {
+        const body = t.indexOf("{", i);
+        const before = result.length;
+        visit(body + 1, pairs.get(body), parent);
+        for (const item of result.slice(before)) item.companion = true;
+        i = next(body);
+        continue;
+      }
       if (
-        (parent && !sealed) ||
+        (parent && !sealed && !deep) ||
         !["class", "interface", "typealias", "object"].includes(kind) ||
         t[i - 1] === "::" ||
         !/^\w/.test(t[i + 1])
@@ -260,10 +294,12 @@ export function declarations(source, file) {
       if (t[i] === "constructor") i++;
       else i = beforeCtor;
       let arity,
+        fields,
         properties = [];
       if (t[i] === "(") {
         const args = params(i);
         if (!ctorFlags.some((x) => hidden.test(x)) && !attrs.includes("enum")) {
+          fields = args;
           arity = args.length;
           signature += "(" + args.join(",") + ")";
         }
@@ -294,7 +330,7 @@ export function declarations(source, file) {
           }
           signature += " { " + entries.join(", ") + " }";
         }
-        if (!common.hidden && !parent) visit(i + 1, pairs.get(i), owner, attrs.includes("sealed"));
+        if (!common.hidden && (!parent || deep)) visit(i + 1, pairs.get(i), owner, attrs.includes("sealed"));
         i = next(i);
       }
       result.push({
@@ -305,6 +341,7 @@ export function declarations(source, file) {
         member: !!parent,
         signature,
         arity,
+        fields,
         properties,
       });
     }

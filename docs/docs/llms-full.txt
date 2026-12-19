@@ -211,8 +211,8 @@ Set `state.showsContactShadow = true` for a soft shadow beyond the edge.
 silently. After two seconds or five failed attempts, the model stays in place.
 Call `ARHapticFeedback(state)` to enable `ARHapticEvent.InvalidMove` feedback on failure.
 
-With no session callback, the surface guide requests supported depth for marks throughout
-the session while `state.showsPlaneGuide` is true. Gestures and fading leave the mode unchanged.
+With no session callback, the surface guide requests supported depth for its marks and keeps it
+until the session closes. Set `state.showsPlaneGuide = false` from the start to avoid it.
 Model occlusion requires explicit depth and camera stream occlusion. Automatic placement
 has no reticle. The manual `PlacementScene` reticle hides near visible anchors after placement.
 Use `surface = PlacementSurface.WALL` for walls. Use `ARSceneView { }` for custom AR scenes.
@@ -242,72 +242,106 @@ if (instance != null) {
 }
 ```
 
-### Geometry Nodes
+Some parameters are read once, when the node is created: for `ModelNode`, `scaleToUnits`,
+`centerOrigin`, `autoAnimate`, `animationLoop` and `animationSpeed`. A slider or a toggle wired to one
+compiles and does nothing. To resize a model from state, scale a parent; to change another one, wrap
+the node in `key(value) { … }`:
 ```kotlin
-CubeNode(size = Size(1f), materialInstance = redMaterial, position = Position(z = -2f))
-SphereNode(radius = 0.5f, materialInstance = blueMaterial)
-CylinderNode(radius = 0.3f, height = 1.0f, materialInstance = greenMaterial)
-PlaneNode(size = Size(5f, 5f), materialInstance = greyMaterial)
-MeshNode(primitiveType = primitiveType, vertexBuffer = vertexBuffer, indexBuffer = indexBuffer,
-    materialInstance = material)
+@Composable
+fun SceneScope.ResizableModel(instance: ModelInstance, size: Float) {
+    Node(scale = Scale(size)) { ModelNode(modelInstance = instance, scaleToUnits = 1f) }
+}
 ```
 
-### Media Nodes
+### Shapes, images, text and lines
+The parameters of this function are what you supply. Call the nodes directly in `SceneView { }`.
 ```kotlin
-ImageNode(imageFileLocation = "images/logo.png", size = Size(1f, 1f))
-VideoNode(videoPath = "videos/promo.mp4", position = Position(z = -2f)) // prepared off the main thread
-ViewNode(windowManager = windowManager) { Card { Text("Hello 3D!") } }
+@Composable
+fun SceneScope.BasicNodes(logo: Bitmap, cameraNode: CameraNode) {
+    val red = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
+
+    CubeNode(size = Size(1f), materialInstance = red, position = Position(z = -2f))
+    SphereNode(radius = 0.5f, materialInstance = red)
+    CylinderNode(radius = 0.3f, height = 1f, materialInstance = red)
+    PlaneNode(size = Size(x = 5f, z = 5f), materialInstance = red) // a floor; Size(x, y) stands upright
+
+    ImageNode(imageFileLocation = "images/logo.png", size = Size(1f, 1f))
+    VideoNode(videoPath = "videos/promo.mp4", position = Position(z = -2f))
+    TextNode(text = "Hello", textColor = android.graphics.Color.WHITE, widthMeters = 0.6f)
+    BillboardNode(bitmap = logo, widthMeters = 0.5f, cameraPositionProvider = { cameraNode.worldPosition })
+
+    // A line with a width. LineNode and PathNode draw 1-pixel hairlines, almost invisible on a phone.
+    TubeNode(points = listOf(Position(0f), Position(1f, 1f, 0f), Position(2f, 0f, 0f)), radius = 0.01f, materialInstance = red)
+}
 ```
 
-### LightNode
+### Compose UI in the scene
 ```kotlin
-LightNode(
-    type = LightManager.Type.SUN,
-    apply = { color(1f, 1f, 1f); intensity(100_000f); castShadows(true) }
-)
+val windowManager = rememberViewNodeManager()
+SceneView(viewNodeWindowManager = windowManager) {
+    ViewNode(windowManager = windowManager) { Card { Text("Hello 3D!") } }
+}
 ```
 
-### Environment Nodes
+### Light, sky and fog
 ```kotlin
-DynamicSkyNode(timeOfDay = 12f, turbidity = 2f, sunIntensity = 110_000f)
-FogNode(view = view, density = 0.05f, height = 1f, color = Color(0xFFCCDDFF))
-ReflectionProbeNode(filamentScene = scene, environment = env, position = Position(2f, 0f, 0f), radius = 3f)
-```
+import io.github.sceneview.node.DynamicSkyNode // these two need their import
+import io.github.sceneview.node.FogNode
 
-### Drawing Nodes
-```kotlin
-LineNode(start = Position(0f), end = Position(1f, 1f, 0f), materialInstance = mat)
-PathNode(points = listOf(Position(0f), Position(1f, 1f, 0f), Position(2f, 0f, 0f)))
-BillboardNode(bitmap = logoBitmap, widthMeters = 0.5f, cameraPositionProvider = { cam.worldPosition })
-TextNode(text = "Hello", fontSize = 48f, textColor = Color.WHITE, widthMeters = 0.6f)
+val view = rememberView(engine)
+// Only the strongest DIRECTIONAL or SUN light counts: the sun replaces the default ones
+SceneView(engine = engine, view = view, mainLightNode = null, fillLightNode = null) {
+    LightNode(
+        type = LightManager.Type.POINT,
+        intensity = 100_000f, // lumens; lux for DIRECTIONAL and SUN
+        position = Position(y = 2f),
+        apply = { falloff(10f) } // reach in meters, 1 by default. Not a trailing lambda
+    )
+    DynamicSkyNode(timeOfDay = 12f, turbidity = 2f, sunIntensity = 110_000f)
+    FogNode(view = view, density = 0.05f)
+}
 ```
 
 ### Physics
 ```kotlin
-// (the `mass` overload is @Deprecated — gravity is mass-independent, mass is a no-op)
-PhysicsNode(node = modelNode, restitution = 0.6f, floorY = 0f, radius = 0.1f)
+SceneView {
+    val ball = remember(engine) { SphereNode(engine, radius = 0.15f) }
+    PhysicsNode(node = ball, restitution = 0.7f, floorY = 0f, radius = 0.15f)
+}
 ```
 
-### AR Nodes
+### AR nodes
+These go inside `ARSceneView { }`. The parameters show the ARCore types (`com.google.ar.core`).
 ```kotlin
-// Place on a confirmed tap on empty space (rememberOnGestureListener(onSingleTapConfirmed = { e, node -> if (node == null) … })),
-// never on ACTION_UP in onTouchEvent: anchor = latestFrame?.hitTest(e)?.firstOrNull { (it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true }?.createAnchorOrNull()
-AnchorNode(anchor = anchor) { ModelNode(...) }
-HitResultNode(xPx = screenCenterX, yPx = screenCenterY) { SphereNode(radius = 0.02f) }
-ReticleNode(xPx = screenCenterX, yPx = screenCenterY, onHitResultChanged = { hit -> }) { /* marker */ }
-PlaneDiscoveryGuide(cameraReady, isTracking, anyPlaneTracked, trackingFailureReason) — ARCore-Elements onboarding overlay: hand hint at 3 s, help at 8 s, 750 ms fade-out on first plane, contextual lost copy (#2241)
-PlacementReticle(xPx, yPx, snapToPlane=true, depthPoint=false, orientationSmoothing=0.75f, predicate=null, onHitResultChanged) — slerp-smoothed placement cursor, built-in cyan disc; snapToPlane=false = free placement (#2241)
-ShadowReceiverPlane(plane, shadowIntensity=0.6f) — one light-driven receiver per tracked plane, independent of planeRenderer. Marks receive no shadows. AutoPlacementScene and PlacementScene already provide receivers with groundShadows=true.
-DepthHitResultNode(xPx = screenCenterX, yPx = screenCenterY) { /* rides any real surface */ }
-AugmentedImageNode(augmentedImage = image) { ModelNode(...) }
-AugmentedFaceNode(augmentedFace = face, meshMaterialInstance = faceMaterial)
-CloudAnchorNode(anchor = localAnchor, onHosted = { cloudId, state -> })
-PoseNode(pose = pose) { ModelNode(...) }
-StreetscapeGeometryNode(streetscapeGeometry = geo, meshMaterialInstance = buildingMat)
-// Geospatial anchors are imperative async resolves (not composables):
-TerrainAnchorNode.resolve(engine, session, latitude, longitude, altitudeAboveTerrain) { state, node -> }
-RooftopAnchorNode.resolve(engine, session, latitude, longitude, altitudeAboveRooftop) { state, node -> }
+@Composable
+fun ARSceneScope.ArNodes(
+    anchor: Anchor, plane: Plane, image: AugmentedImage, face: AugmentedFace,
+    building: StreetscapeGeometry, pose: Pose, material: MaterialInstance,
+    x: Float, y: Float // screen pixels
+) {
+    AnchorNode(anchor = anchor) { SphereNode(radius = 0.02f) }
+    PoseNode(pose = pose) { SphereNode(radius = 0.02f) }
+    HitResultNode(xPx = x, yPx = y) { SphereNode(radius = 0.02f) }      // follows the surface under (x, y)
+    DepthHitResultNode(xPx = x, yPx = y) { SphereNode(radius = 0.02f) } // same on any surface, needs depth
+    PlacementReticle(xPx = x, yPx = y, onHitResultChanged = { hit -> }) // ready-made cursor
+    ReticleNode(xPx = x, yPx = y, onHitResultChanged = { hit -> }) { SphereNode(radius = 0.02f) }
+    ShadowReceiverPlane(plane = plane) // AutoPlacementScene already adds it
+    AugmentedImageNode(augmentedImage = image) { SphereNode(radius = 0.02f) }
+    AugmentedFaceNode(augmentedFace = face, meshMaterialInstance = material)
+    CloudAnchorNode(anchor = anchor, onHosted = { cloudAnchorId, state -> })
+    StreetscapeGeometryNode(streetscapeGeometry = building, meshMaterialInstance = material)
+}
 ```
+
+- Create an anchor on a confirmed tap: `rememberOnGestureListener(onSingleTapConfirmed = { event, node -> … })`.
+  `ACTION_UP` in `onTouchEvent` also ends every drag.
+- `PlaneDiscoveryGuide` is a 2D overlay: place it in a `Box`, after `ARSceneView`.
+- Terrain and rooftop anchors come from a billed request, not a composable. See `TerrainAnchorNode`
+  in the full reference.
+
+The [full API reference](https://sceneview.dev/llms-full.txt) has the signature of every composable of
+a scene, the parameters each one reads once, and the import of each composable that is not in
+`io.github.sceneview` or `io.github.sceneview.ar`.
 
 ---
 
@@ -333,7 +367,7 @@ https://sceneview.dev/docs/ai-agents/ for the exact file each client reads.
 }
 ```
 
-Available MCP tools: `get_sample`, `list_samples`, `get_setup`, `validate_code`, `get_migration_guide`, `get_node_reference`, `get_platform_roadmap`, `get_best_practices`, `get_ar_setup`
+Start with `get_sample`, `get_node_reference` (import, signature and defaults of any composable), `validate_code` and `get_migration_guide`.
 
 ---
 
@@ -350,8 +384,10 @@ Available MCP tools: `get_sample`, `list_samples`, `get_setup`, `validate_code`,
 ## Materials
 ```kotlin
 val materialLoader = rememberMaterialLoader(engine)
-val red = materialLoader.createColorInstance(Color.Red, metallic = 0f, roughness = 0.5f)
-val chrome = materialLoader.createColorInstance(Color.White, metallic = 1f, roughness = 0.1f)
+val red = remember(materialLoader) { materialLoader.createColorInstance(Color.Red, roughness = 0.5f) }
+val chrome = remember(materialLoader) {
+    materialLoader.createColorInstance(Color.White, metallic = 1f, roughness = 0.1f)
+}
 ```
 
 ---
@@ -359,19 +395,6 @@ val chrome = materialLoader.createColorInstance(Color.White, metallic = 1f, roug
 ## Comparison
 
 [Sourced December 2026 comparison](https://sceneview.dev/docs/comparison/#by-the-numbers-as-of-december-2026) covering repository activity, sample sizes, runtime memory, and AAR downloads.
-
-| Feature | SceneView | Unity | Unreal | Filament | Rajawali |
-|---------|-----------|-------|--------|----------|----------|
-| Compose-native | Yes | No | No | No | No |
-| AR support | Built-in | Plugin | Plugin | None | None |
-| Learning curve | Low | High | Very High | Very High | Medium |
-| AI tooling (MCP) | Yes | No | No | No | No |
-| Open source | Apache 2.0 | Proprietary | Proprietary | Apache 2.0 | Apache 2.0 |
-| Node types | 26+ | N/A | N/A | Manual | ~10 |
-| Physics | Built-in | Built-in | Built-in | None | None |
-| glTF support | Native | Plugin | Plugin | Manual | Limited |
-| Active maintenance | Yes (2026) | Yes | Yes | Yes | Dormant |
-| Cross-platform | Android, web, desktop (iOS end of life) | Yes | Yes | Yes | No |
 
 ---
 

@@ -79,21 +79,24 @@ SceneView { root in
 }
 ```
 
-## Web (sceneview.js)
+## Web (`sceneview-web`)
 
 ```html
-<canvas id="canvas" style="width:100%;height:100vh"></canvas>
-<script src="https://sceneview.dev/js/filament/filament.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.18.0/sceneview-web.js"></script>
+<canvas id="viewer" style="width:100%;height:100vh;display:block"></canvas>
+<script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4.82.1/sceneview-web.js"></script>
 <script>
-  // Load several models into one viewer sequentially
-  sceneview.createViewer("canvas").then(function (sv) {
-    sv.loadModel("models/table.glb")
-      .then(function () { return sv.loadModel("models/chair.glb"); })
-      .then(function () { sv.fitToModels(); });
-  });
+  sceneview.createViewer("viewer").then(async (viewer) => {
+    const table = await viewer.addModelNode("models/table.glb");
+    const chair = await viewer.addModelNode("models/chair.glb");
+    table.setPosition(0.5, 0, 0);
+    chair.setPosition(-0.5, 0, 0);
+    viewer.fitToModels();
+  }).catch(console.error);
 </script>
 ```
+
+`viewer.loadModel(url)` suits a single model: it takes no position, and centers what it loads.
 
 ## Key Points
 

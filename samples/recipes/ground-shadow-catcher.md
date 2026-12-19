@@ -10,24 +10,24 @@ A ground shadow makes a model read as *grounded* instead of floating in a void. 
 scene you catch it with an **invisible flat quad** at the model's feet, rendered with a
 shadow-only material — the quad writes just the shadow, never a visible surface.
 
-> ⚠️ **The flat-quad trap (#2620 / #2699).** A flat (zero-Y) shadow *receiver* is a known
-> foot-gun on real Filament Level-2+ devices: the geometry-derived bounding box has a **zero
-> Y half-extent**, and that degenerate volume crashes the cascaded-shadow-map build on-device
-> the first frame a caster overlaps it. The FL1 SwiftShader emulator never exercises that
-> path, so it passes emulator QA and only bites a real user. Harden every flat catcher with
-> the four calls below — the same recipe `arsceneview`'s `ShadowReceiverPlaneNode` uses for
-> the AR case.
+> **An invisible catcher needs four settings**, the ones `arsceneview`'s
+> `ShadowReceiverPlaneNode` uses for the AR case: it casts no shadow, it receives them, it is
+> never culled, and its bounding box reaches the top of the model. A visible floor needs none of
+> them: a plain `PlaneNode` receives shadows.
 
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import com.google.android.filament.Box as FilamentBox
 import com.google.android.filament.LightManager
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
 import io.github.sceneview.math.Direction
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Size
@@ -50,9 +50,12 @@ fun GroundShadowViewer() {
     }
 
     SceneView(
-        modifier = Modifier.fillMaxSize(),
+        // Compose draws the background, and the shadow darkens it. That takes both settings below:
+        // the default surface hides what is behind it, and an opaque scene is black.
+        modifier = Modifier.fillMaxSize().background(Color.White),
+        surfaceType = SurfaceType.TextureSurface,
+        isOpaque = false,
         engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
-        isOpaque = false, // composite shadow over the background behind SceneView
     ) {
         model?.let { instance ->
             val he = instance.model.restPoseBoundingBox.halfExtent
@@ -84,9 +87,9 @@ fun GroundShadowViewer() {
 
 ## iOS (Swift + SwiftUI)
 
-RealityKit renders the contact shadow itself — no catcher geometry, and no flat-quad trap.
+RealityKit renders the contact shadow itself: there is no catcher geometry.
 Attach a `GroundingShadowComponent` to the model (SceneViewSwift does this automatically for
-placed models); there is nothing to harden.
+placed models).
 
 ```swift
 struct GroundShadowViewer: View {
@@ -111,12 +114,10 @@ struct GroundShadowViewer: View {
 | Concept | Android (Filament) | iOS (RealityKit) |
 |---|---|---|
 | Shadow surface | Invisible `PlaneNode` + shadow-only material | Automatic `GroundingShadowComponent` |
-| Casting light | `LightNode(DIRECTIONAL) { castShadows(true) }` | Scene environment light |
-| Flat-quad hardening | `isShadowCaster=false` · `isShadowReceiver=true` · `setCulling(false)` · non-degenerate AABB | N/A (no catcher geometry) |
-| Visible-through backdrop | `isOpaque = false` | Native compositing |
+| Casting light | `LightNode(type = LightManager.Type.DIRECTIONAL, apply = { castShadows(true) })` | Scene environment light |
+| Catcher settings | `isShadowCaster=false` · `isShadowReceiver=true` · `setCulling(false)` · a box up to the model's top | N/A (no catcher geometry) |
+| Visible-through backdrop | `surfaceType = SurfaceType.TextureSurface` and `isOpaque = false` | Native compositing |
 
-> **Why the AABB matters.** Filament culls and focuses the shadow cascade from renderable
-> bounds. A flat quad's auto-derived box is degenerate in Y; overriding it with a box that
-> spans floor → model top keeps the cascade build valid on-device (#2620) *and* keeps the
-> caster inside the receiver's shadow-focus region. `arsceneview`'s `ShadowReceiverPlaneNode`
-> bakes this same recipe in for the AR case — this recipe is its non-AR equivalent (#2699).
+> **Why the box matters.** Filament fits the shadow map to the bounds of what receives and casts
+> shadows. The box of a flat quad has no height; a box from the floor to the model's top keeps the
+> model inside that fit.

@@ -47,7 +47,7 @@ receiver when present and stopping at the compiler-injected Composer. It checks
 classes and constructors too. JVM dumps cannot verify Kotlin parameter names,
 nullability or default expressions. The scanner fixture covers those source
 forms. Type aliases and the inline reified `rememberNode<T>` overload have no
-JVM entries. The aliases are included for imports and the overload is omitted.
+JVM entries: both are included unchecked.
 
 For each new composable or `remember*` overload, include the call in
 `generate.mjs` or explain its omission in [exclusions.txt](exclusions.txt).
