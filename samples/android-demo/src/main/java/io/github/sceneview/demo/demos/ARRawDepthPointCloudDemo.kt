@@ -1,6 +1,10 @@
 package io.github.sceneview.demo.demos
 
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.res.pluralStringResource
+import io.github.sceneview.demo.demos.internal.ArDebugFormat
+import androidx.compose.ui.platform.LocalLocale
 import android.content.Context
 import android.graphics.Paint
 import android.os.Build
@@ -91,6 +95,7 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
+    val locale = LocalLocale.current.platformLocale
     val context = LocalContext.current
     // Resolved once: the Display *object* is stable for the lifetime of this context, while
     // `rotation` on it is live — so the per-frame read below stays cheap. Mirrors
@@ -185,7 +190,9 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = stringResource(R.string.ui_raw_depth_samples_are_colored_by_distance_red_0_3_m_blue_5_m_drag),
+                        text = stringResource(
+                            R.string.raw_depth_distance_hint, formatMeasureLength(0.3f, locale), formatMeasureLength(5f, locale),
+                        ),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -230,7 +237,9 @@ fun ARRawDepthPointCloudDemo(onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             )
             Text(
-                text = stringResource(R.string.ui_confidence_1_s_255_2_s_points , confidenceThreshold, visiblePointCount),
+                text = stringResource(R.string.raw_depth_confidence, confidenceThreshold,
+                    pluralStringResource(R.plurals.demo_ar_point_cloud_count, visiblePointCount,
+                        ArDebugFormat.count(visiblePointCount, locale))),
                 style = MaterialTheme.typography.labelMedium
             )
             // Developer-only debug toggle — visible when QA mode is on. Lets QA

@@ -234,7 +234,7 @@ class DemoRegistryIntegrityTest {
                 "product-page", "model-viewer", "animation-physics", "camera-path", "camera-gestures", "picking-collision", "splat-preview",
             ),
             DemoCategory.CREATE to listOf(
-                "materials", "lighting", "contact-shadow-preview", "custom-geometry", "geometry",
+                "lighting", "contact-shadow-preview", "custom-geometry", "geometry",
                 "lines-paths", "spatial-audio", "two-d-in-three-d",
             ),
             DemoCategory.PLAY to listOf("matter", "cosmos", "meshy-voyage", "rolling-balls", "finger-drawing"),

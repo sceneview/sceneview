@@ -141,7 +141,7 @@ function checkPage(file) {
   const appPage = relative(root, file).split(sep).join('/') === 'shopify/index.html';
   if (appPage && (nav || !/<nav aria-label="App navigation">/.test(html)))
     report(file, source, 0, 'the app page uses its own App navigation, not the SDK one');
-  if (!iframe && !appPage && JSON.stringify([...nav?.matchAll(/href="([^"]+)"/g) || []].map(m => m[1])) !== JSON.stringify(['/', '/demos/', '/docs/', '/production.html', '/sponsors.html']))
+  if (!iframe && !appPage && JSON.stringify([...nav?.matchAll(/href="([^"]+)"/g) || []].map(m => m[1])) !== JSON.stringify(['/', '/demos/', '/docs/', '/production.html', '/teams.html']))
     report(file, source, 0, 'main navigation must contain the five shared links');
   // Mask markup, preserving offsets for exact file:line diagnostics. Include
   // inline declarations as well as CSS in script-generated UI templates.

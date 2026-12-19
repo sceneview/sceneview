@@ -117,7 +117,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
     // Lit PBR instances, not the flat unlit fills this demo used to draw: unlit primitives on a
     // black background read as paper cut-outs with no volume at all, which is the "rendu assez
     // moyen" of #3329. Metallic-ish + smooth so the studio IBL gives every shape a highlight and
-    // a shaded side, matching the Geometry and Materials demos.
+    // a shaded side, matching the Geometry demo.
     val defaultMaterials = listOf(
         rememberMaterialInstance(materialLoader, SceneViewColors.Ramp4[0], 0.15f, 0.35f),
         rememberMaterialInstance(materialLoader, SceneViewColors.Ramp4[1], 0.15f, 0.35f),
@@ -186,7 +186,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
     // "Scene ready" semantics it drives) was never reached. `renderInvalidator` is the SDK's
     // documented escape hatch for exactly this: a change the library cannot observe on its own
     // (here, "the warmup is not done yet") — request one more frame every tick until
-    // `firstFrame` has latched, the same pattern `MaterialsDemo` and `ModelViewerDemo` use.
+    // `firstFrame` has latched, the same pattern `ModelViewerDemo` uses.
     // [ViewNodeWarmupGate] holds that decision as plain, JVM-testable state.
     val renderInvalidator = rememberRenderInvalidator()
     val warmupGate = remember(firstFrame, renderInvalidator) {
@@ -511,7 +511,7 @@ private const val VIEW_NODE_WARMUP_FRAMES = 18
  * bug — with nothing left to invalidate the scene, the gate settled and parked after its usual
  * handful of frames, nowhere near [warmupFrames], and [forward] was never called at all. Explicitly
  * requesting a frame every tick is what keeps the warmup progressing regardless of what else is (or
- * is not) animating, the same escape hatch `MaterialsDemo` and `ModelViewerDemo` use for a
+ * is not) animating, the same escape hatch `ModelViewerDemo` uses for a
  * Filament-side change the SDK cannot observe on its own.
  */
 @VisibleForTesting

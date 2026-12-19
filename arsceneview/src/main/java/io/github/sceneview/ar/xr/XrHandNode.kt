@@ -192,9 +192,8 @@ fun readHandJoints(hand: Hand): Map<XrHandJoint, Position> = runCatching {
     // `HandState.handJoints: Map<HandJointType, Pose>` — read reflectively so a
     // rename of the property or the joint enum on the pre-stable SDK degrades to an
     // empty map (hand hidden) instead of a hard crash.
-    @Suppress("UNCHECKED_CAST")
     val handJoints = state.javaClass.getMethod("getHandJoints").invoke(state)
-        as? Map<Any, Any> ?: return emptyMap()
+        as? Map<*, *> ?: return emptyMap()
 
     val result = HashMap<XrHandJoint, Position>(handJoints.size)
     val byName = XrHandJoint.entries.associateBy { it.name }
@@ -202,24 +201,11 @@ fun readHandJoints(hand: Hand): Map<XrHandJoint, Position> = runCatching {
         // HandJointType is an enum — `.name` gives e.g. "INDEX_TIP".
         val name = (jointType as? Enum<*>)?.name ?: continue
         val sceneJoint = byName[name] ?: continue
-        val position = pose.toPosition() ?: continue
+        val position = pose?.readPosePosition() ?: continue
         result[sceneJoint] = position
     }
     result
 }.getOrDefault(emptyMap())
-
-/**
- * Converts an upstream `androidx.xr.runtime.math.Pose` to a SceneView
- * [Position] by reading its `translation` ( `Vector3` ) reflectively. Returns
- * `null` if the pose shape is not what this preview integration expects.
- */
-private fun Any.toPosition(): Position? = runCatching {
-    val translation = javaClass.getMethod("getTranslation").invoke(this)
-    val x = translation.javaClass.getMethod("getX").invoke(translation) as Float
-    val y = translation.javaClass.getMethod("getY").invoke(translation) as Float
-    val z = translation.javaClass.getMethod("getZ").invoke(translation) as Float
-    Position(x = x, y = y, z = z)
-}.getOrNull()
 
 /**
  * Declarative [XrHandNode] for use inside a `SceneView { }` / `ARSceneView { }`

@@ -2,27 +2,50 @@
 
 **Intent:** "Show a 3D model that the user can orbit around"
 
+**Prompt:** "Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures."
+
+**Demo:** `model-viewer`
+
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ModelLoadState
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelLoadState
+import io.github.sceneview.rememberModelLoader
+
 @Composable
 fun ModelViewer() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val model = rememberModelInstance(modelLoader, "models/helmet.glb")
+    var retry by remember { mutableIntStateOf(0) }
+    val state = key(retry) { rememberModelLoadState(modelLoader, "models/helmet.glb") }
 
-    SceneView(
-        modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator()
-    ) {
-        model?.let {
-            ModelNode(
-                modelInstance = it,
-                scaleToUnits = 1f,
-                autoAnimate = true
-            )
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        // SceneView provides orbit, pinch-zoom, and two-finger pan by default.
+        SceneView(modifier = Modifier.fillMaxSize(), engine = engine, modelLoader = modelLoader) {
+            if (state is ModelLoadState.Ready) {
+                ModelNode(modelInstance = state.instance, scaleToUnits = 1f, autoAnimate = true)
+            }
+        }
+        when (state) {
+            is ModelLoadState.Loading -> CircularProgressIndicator()
+            is ModelLoadState.Failed -> Button(onClick = { retry++ }) { Text("Retry") }
+            is ModelLoadState.Ready -> Unit
         }
     }
 }
@@ -110,9 +133,9 @@ so `modelInstance` changing is an ordinary state change.
 | Concept | Android | iOS |
 |---|---|---|
 | Scene container | `SceneView { }` | `SceneView { }` |
-| Model loading | `rememberModelInstance(loader, path)` | `ModelNode.load(path)` |
-| Camera orbit | `rememberCameraManipulator()` | `.cameraControls(.orbit)` |
-| Environment | `rememberEnvironment(loader, path)` | `.environment(.studio)` |
+| Model loading | `rememberModelLoadState(loader, path)` or `rememberModelInstance(loader, path)` | `ModelNode.load(path)` |
+| Camera orbit | Built-in default on `SceneView` (or `rememberCameraManipulator()`) | `.cameraControls(.orbit)` |
+| Environment | `rememberEnvironment(environmentLoader) { ... }` | `.environment(.studio)` |
 | Scale to fit | `scaleToUnits = 1f` | `.scaleToUnits(1.0)` |
 | Auto-animate | `autoAnimate = true` | `.playAllAnimations()` |
 | Swap the model | state change (content is re-read) | `.contentID(_:)` — never `.id(_:)` |

@@ -57,6 +57,17 @@ class TapToPlaceStateTest {
     }
 
     @Test
+    fun `the dock follows placement and release by the SDK without a demo reset`() {
+        val state = TapToPlaceState()
+        assertTrue(state.offerAsset(state.controller.selectModel(), sofa))
+        state.controller.onFrame(FrameInput(0L, true, surfaceAvailable = true))
+        assertEquals(1, state.placedCount)
+
+        state.controller.resetPlacement(nowMillis = 100L)
+        assertEquals(0, state.placedCount)
+    }
+
+    @Test
     fun `leaving the camera and coming back places again with the same holder`() {
         val state = TapToPlaceState()
         assertTrue(state.offerAsset(state.controller.selectModel(), sofa))

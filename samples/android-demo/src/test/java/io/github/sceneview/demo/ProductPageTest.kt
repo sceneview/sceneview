@@ -49,6 +49,7 @@ class ProductPageTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rUS")
     fun `colour and dimensions controls retain their selection and AR invokes the handoff`() {
         var arOpens = 0
         var arVariant: String? = null
@@ -62,7 +63,7 @@ class ProductPageTest {
                         selected = it
                         appliedVariant = it
                     },
-                        dimensions, { dimensions = it }, "30 cm", ready = true, loadFailed = false,
+                        dimensions, { dimensions = it }, "1 ft", ready = true, loadFailed = false,
                         onViewInAr = {
                             arOpens++
                             arVariant = it
@@ -70,6 +71,7 @@ class ProductPageTest {
                 }
             }
         }
+        compose.onNodeWithText("Estimated size, scaled to a 1 ft length.").assertExists()
         compose.onNodeWithText("Beach").assertIsSelected()
         compose.onNodeWithText("Street").performClick().assertIsSelected()
         compose.onNodeWithText("Beach").assertIsNotSelected()

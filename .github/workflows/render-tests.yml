@@ -6,17 +6,15 @@ on:
   # `pull_request` — runs the `android-library-render` job when the PR
   # touches something `:sceneview:connectedDebugAndroidTest` can see, and the
   # `web-render` job when it touches a web path (the `paths:` list below,
-  # split per job by the `changes` job). Both PR jobs report test failures.
+  # split per job by the `changes` job). The Simulator runs on PRs that edit
+  # the iOS UI tests or this workflow (#5510). All three report test failures.
   # Before #3216 the library job had no pre-merge run at all, so a
   # PR that added or broke an androidTest merged on a green that never
   # executed it, and the red surfaced on `main` attributed to whichever push
-  # came next. The iOS job stays off PRs: it is advisory by design
-  # (`continue-on-error`), spins up a macOS Simulator, and its screenshots
-  # were rarely consulted by reviewers. It carries `if:
-  # github.event_name != 'pull_request'`. The demo screenshot, AR playback
+  # came next. The demo screenshot, AR playback
   # and demo render-golden emulator jobs were removed: 0 catches in 30 days,
   # red on 13 of 24 nightlies. Fork PRs get no secrets, which is
-  # fine — neither PR job needs any.
+  # fine — none of these jobs needs any.
   #
   # `push` to main — the emulator/Simulator jobs (the web suite runs in
   # device-qa.yml on push, see `web-render`), strictly path-gated (#1311,
@@ -31,6 +29,7 @@ on:
       - 'sceneview/**'
       - 'sceneview-core/**'
       - 'arsceneview/src/**'
+      - 'samples/ios-demo/SceneViewDemoUITests/**'
       - '.github/workflows/render-tests.yml'
       - '.github/actions/setup-gradle/**'
       # Same reasoning as the push list below: a dependency bump or a
@@ -125,6 +124,9 @@ jobs:
   # broken filter can cost minutes but never skip a suite silently.
   changes:
     name: Detect changed paths
+    permissions:
+      contents: read
+      pull-requests: read
     if: >-
       ${{ github.event_name == 'pull_request' || github.event_name == 'push'
       || github.event_name == 'workflow_dispatch' || inputs.base-sha != '' }}
@@ -133,6 +135,7 @@ jobs:
     outputs:
       android: ${{ steps.filter.outputs.android }}
       ios: ${{ steps.filter.outputs.ios }}
+      ios_ui: ${{ steps.filter.outputs.ios_ui }}
       web: ${{ steps.filter.outputs.web }}
     steps:
       # Same pattern as ci.yml's `changes` job: a PR reads its file list from
@@ -168,6 +171,9 @@ jobs:
               - 'SceneViewSwift/**'
               - 'samples/ios-demo/**'
               - 'assets/manifest.json'
+            ios_ui:
+              - *shared
+              - 'samples/ios-demo/SceneViewDemoUITests/**'
             web:
               - *shared
               - 'samples/web-demo/**'
@@ -180,6 +186,7 @@ jobs:
           VERDICTS: |
             android=${{ steps.filter.outputs.android }}
             ios=${{ steps.filter.outputs.ios }}
+            ios_ui=${{ steps.filter.outputs.ios_ui }}
             web=${{ steps.filter.outputs.web }}
         run: |
           set -euo pipefail
@@ -286,17 +293,14 @@ jobs:
   # `-scheme SceneViewDemo`, which emits ZERO screenshots — so the job's name
   # was a lie and it produced no PNG artifact.
   #
-  # It uses its OWN dedicated scheme (`SceneViewDemoUITests`), NOT `SceneViewDemo`
-  # — so the per-PR iOS unit-test check in ios.yml (`-scheme SceneViewDemo test`)
-  # stays fast and simulator-free; the heavy UI/screenshot pass lives only here
-  # (main-push + nightly, non-blocking).
+  # The dedicated scheme keeps the screenshot pass separate from ios-unit-tests.yml.
   ios-render:
     name: iOS screenshot tests (Simulator)
-    # Advisory leg — push/nightly/dispatch only, never on a PR (#3216).
     needs: changes
     if: >-
-      ${{ github.event_name != 'pull_request' && !cancelled()
-      && (needs.changes.result != 'success' || needs.changes.outputs.ios == 'true') }}
+      ${{ !cancelled() && (needs.changes.result != 'success'
+      || needs.changes.outputs.ios_ui == 'true'
+      || (github.event_name != 'pull_request' && needs.changes.outputs.ios == 'true')) }}
     runs-on: macos-latest
     timeout-minutes: 40
 
@@ -315,10 +319,6 @@ jobs:
       # is the part that matters — the failure it prevents is a cold-start race,
       # not a missing device. This leg pinned an even older `iPhone 16`, so it
       # had more room to rot than ios.yml did.
-      #
-      # Deliberately NOT `|| true`, even though the screenshot legs below are
-      # non-blocking: "no iOS simulator ever appeared" must be visible, not
-      # absorbed into a leg that reports zero screenshots and shrugs.
       - name: Resolve an iOS Simulator destination
         run: |
           set -euo pipefail
@@ -326,11 +326,7 @@ jobs:
           # ⛔ The assignment is load-bearing — do NOT fold it back into
           # `echo "IOS_DEST=$(ios_simulator_destination)" >> "$GITHUB_ENV"`.
           # Under `set -e` a command substitution failing inside another
-          # command's ARGUMENTS does not abort: echo's status (0) governs. That
-          # form wrote an empty IOS_DEST and exited 0, and here that is a true
-          # false green — every xcodebuild below is `|| true`, so an empty
-          # destination fails silently and this leg reports zero screenshots and
-          # goes green. #1515 / #2878 again, in the step written to prevent it.
+          # command's ARGUMENTS does not abort: echo's status (0) governs.
           IOS_DEST="$(ios_simulator_destination)"
           printf 'IOS_DEST=%s\n' "$IOS_DEST" >> "$GITHUB_ENV"
 
@@ -341,29 +337,22 @@ jobs:
             -project SceneViewDemo.xcodeproj \
             -scheme SceneViewDemoUITests \
             -destination "$IOS_DEST" \
-            CODE_SIGNING_ALLOWED=NO || true
+            CODE_SIGNING_ALLOWED=NO
 
       - name: Run UI screenshot tests
         working-directory: samples/ios-demo
         run: |
-          # UI tests build the host app + the UI test runner and launch on the
-          # simulator. CODE_SIGNING_ALLOWED=NO: a simulator build needs no
-          # signing. `|| true` keeps this leg non-blocking (render-tests is a
-          # post-merge signal, not a required check) — the screenshots are still
-          # captured into the xcresult even if an assertion trips, and the
-          # extract step below surfaces the real count.
+          # Quarantine only the Explore scroll probe (#5510, SIGTERM in run
+          # 49769813485). It remains in the Xcode scheme for direct reproduction.
           xcodebuild test \
             -project SceneViewDemo.xcodeproj \
             -scheme SceneViewDemoUITests \
             -destination "$IOS_DEST" \
+            -skip-testing:SceneViewDemoUITests/SceneViewDemoUITests/testExploreScrolledContentStaysUnderTheTopBar \
             -resultBundlePath TestResults.xcresult \
-            CODE_SIGNING_ALLOWED=NO \
-            2>&1 | tail -300 || true
+            CODE_SIGNING_ALLOWED=NO
 
-      # The `tail -300` above drops the first failures of a full run, so the
-      # log said "1 failure" without naming it (#5510). Read the names and
-      # messages from the result bundle instead. Still non-blocking: each one
-      # becomes a warning annotation and a line of the job summary.
+      # Keep diagnostics and screenshots even when xcodebuild fails (#5510).
       - name: List failing UI tests
         if: always()
         run: python3 .github/scripts/xcresult_failures.py samples/ios-demo/TestResults.xcresult "iOS UI tests"
@@ -404,14 +393,19 @@ jobs:
           path: samples/ios-demo/ios-render-screenshots/
           if-no-files-found: ignore
 
+      - name: Zip xcresult bundle
+        if: always()
+        working-directory: samples/ios-demo
+        run: zip -qry TestResults.xcresult.zip TestResults.xcresult
+
       - name: Upload xcresult bundle
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: ios-xcresult
           retention-days: 7
-          path: samples/ios-demo/TestResults.xcresult
-          if-no-files-found: ignore
+          path: samples/ios-demo/TestResults.xcresult.zip
+          if-no-files-found: error
 
   # ── Web render tests ──────────────────────────────────────────────────────
   web-render:
@@ -445,7 +439,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Test Playwright workflow verdict
+      - name: Test render workflow verdicts
         run: |
           python3 -c 'import yaml' || python3 -m pip install -r .github/workflows/requirements/ci.txt
           python3 -m unittest discover -s .github/scripts -p 'test_render_tests.py' -v

@@ -26,6 +26,7 @@ import {
   formatAndroidDocsSearch,
   searchAndroidDocs,
 } from "../android-docs.js";
+import { getApiSurface, SURFACE_HINT } from "../api-surface.js";
 import {
   type ArtifactType,
   formatArtifactResponse,
@@ -57,7 +58,12 @@ import {
 import { formatMigrationResult, migrateCode } from "../migrate-code.js";
 import { MIGRATION_GUIDE } from "../migration.js";
 import { findNodeSection, listNodeTypes, parseNodeSections } from "../node-reference.js";
-import { getPlatformSetup, type Platform, type SetupType } from "../platform-setup.js";
+import {
+  APPLE_GLTF_ROW,
+  getPlatformSetup,
+  type Platform,
+  type SetupType,
+} from "../platform-setup.js";
 import { buildPreviewUrl, formatPreviewResponse, validatePreviewInput } from "../preview.js";
 import { getSample, SAMPLE_IDS, SAMPLES } from "../samples.js";
 import { formatSearchResults, searchModels } from "../search-models.js";
@@ -134,6 +140,7 @@ export async function dispatchTool(
         };
       }
       const isIos = sample.language === "swift";
+      const gradleDeps = [sample.dependency, ...(sample.extraDependencies ?? [])];
       const depBlock = isIos
         ? [
             `**SPM dependency:**`,
@@ -144,31 +151,49 @@ export async function dispatchTool(
         : [
             `**Gradle dependency:**`,
             `\`\`\`kotlin`,
-            `implementation("${sample.dependency}")`,
+            ...gradleDeps.map((dep) => `implementation("${dep}")`),
             `\`\`\``,
           ];
+      if (sample.requirements?.length) {
+        depBlock.push(``, `**Also needs:**`, ...sample.requirements.map((r) => `- ${r}`));
+      }
       const codeLang = isIos ? "swift" : "kotlin";
       const codeLabel = isIos ? "**Swift (SwiftUI):**" : "**Kotlin (Jetpack Compose):**";
+      const metaLines: string[] = [];
+      if (sample.compiledInCi) {
+        metaLines.push(`**Status:** Compiled in CI against SceneView (\`:snippets-check\`).`);
+      }
+      if (sample.demoId) {
+        metaLines.push(`**Demo:** \`${sample.demoId}\``);
+      }
+      if (sample.sourceUrl) {
+        const recipeFile = `samples/recipes/${sample.recipeId ?? sample.id}.md`;
+        metaLines.push(`**Source:** [${recipeFile}](${sample.sourceUrl})`);
+      }
+      metaLines.push(`**Tags:** ${sample.tags.join(", ")}`);
+
+      const sections = [
+        `## ${sample.title}`,
+        ``,
+        ...metaLines,
+        ``,
+        ...depBlock,
+        ``,
+        codeLabel,
+        `\`\`\`${codeLang}`,
+        sample.code,
+        `\`\`\``,
+      ];
+
+      if (sample.prompt) {
+        sections.push(``, `**Prompt that generates this:**`, `> ${sample.prompt}`);
+      }
 
       return {
         content: withDisclaimer([
           {
             type: "text",
-            text: [
-              `## ${sample.title}`,
-              ``,
-              `**Tags:** ${sample.tags.join(", ")}`,
-              ``,
-              ...depBlock,
-              ``,
-              codeLabel,
-              `\`\`\`${codeLang}`,
-              sample.code,
-              `\`\`\``,
-              ``,
-              `**Prompt that generates this:**`,
-              `> ${sample.prompt}`,
-            ].join("\n"),
+            text: sections.join("\n"),
           },
         ]),
       };
@@ -178,15 +203,16 @@ export async function dispatchTool(
     case "list_samples": {
       const filterTag = args?.tag as string | undefined;
       const entries = Object.values(SAMPLES).filter(
-        (s) => !filterTag || s.tags.includes(filterTag as any)
+        (s) => !filterTag || s.tags.includes(filterTag as never)
       );
 
       if (entries.length === 0) {
+        const availableTags = [...new Set(Object.values(SAMPLES).flatMap((s) => s.tags))].sort();
         return {
           content: [
             {
               type: "text",
-              text: `No samples found with tag "${filterTag}". Available tags: 3d, ar, model, geometry, animation, camera, environment, anchor, plane-detection, image-tracking, cloud-anchor, point-cloud, placement, gestures, physics, sky, fog, lines, text, reflection, post-processing, ios, swift, video, lighting`,
+              text: `No samples found with tag "${filterTag}". Available tags: ${availableTags.join(", ")}`,
             },
           ],
         };
@@ -199,12 +225,23 @@ export async function dispatchTool(
       const rows = entries
         .map((s) => {
           const depLabel = s.language === "swift" ? "*SPM:*" : "*Dependency:*";
-          return `### \`${s.id}\`\n**${s.title}**${s.language === "swift" ? " (Swift/iOS)" : ""}\n${s.description}\n*Tags:* ${s.tags.join(", ")}\n${depLabel} \`${s.dependency}\`\n\nCall \`get_sample("${s.id}")\` for the full code.`;
+          const badge =
+            s.language === "swift" ? " (Swift/iOS)" : s.compiledInCi ? " (compiled in CI)" : "";
+          const lines = [`### \`${s.id}\``, `**${s.title}**${badge}`, s.description];
+          if (s.demoId) lines.push(`*Demo:* \`${s.demoId}\``);
+          if (s.sourceUrl) lines.push(`*Source:* ${s.sourceUrl}`);
+          lines.push(`*Tags:* ${s.tags.join(", ")}`);
+          lines.push(`${depLabel} \`${s.dependency}\``);
+          lines.push(``, `Call \`get_sample("${s.id}")\` for the full code.`);
+          return lines.join("\n");
         })
         .join("\n\n---\n\n");
 
       return { content: withDisclaimer([{ type: "text", text: header + rows }]) };
     }
+
+    case "get_api_surface":
+      return getApiSurface(args);
 
     // ── get_setup ─────────────────────────────────────────────────────────────
     case "get_setup": {
@@ -216,6 +253,7 @@ export async function dispatchTool(
               type: "text",
               text: [
                 `## SceneView — 3D setup`,
+                SURFACE_HINT,
                 ``,
                 `### build.gradle.kts`,
                 `\`\`\`kotlin`,
@@ -237,6 +275,7 @@ export async function dispatchTool(
               type: "text",
               text: [
                 `## SceneView — AR setup`,
+                SURFACE_HINT,
                 ``,
                 `### build.gradle.kts`,
                 `\`\`\`kotlin`,
@@ -255,6 +294,8 @@ export async function dispatchTool(
                 `    <meta-data android:name="com.google.ar.core" android:value="required" tools:replace="android:value" />`,
                 `</application>`,
                 `\`\`\``,
+                ``,
+                `For automatic model placement, see \`get_sample("ar-model-viewer")\`.`,
               ].join("\n"),
             },
           ]),
@@ -428,7 +469,7 @@ export async function dispatchTool(
                 `|--------|---------|`,
                 `| USDZ   | Native — recommended for iOS |`,
                 `| .reality | Native — RealityKit format |`,
-                `| glTF/GLB | Planned via GLTFKit2 |`,
+                APPLE_GLTF_ROW,
                 ``,
                 `No manifest or permission changes needed for 3D-only scenes.`,
               ].join("\n"),
@@ -802,7 +843,12 @@ export async function dispatchTool(
           status: "End of life at 4.68.0",
           version: "4.68.0",
           dependency: "SceneViewSwift (SPM)",
-          features: ["3D", "AR (ARKit)", `${IOS_NODE_TYPE_COUNT} node types`, "USDZ models"],
+          features: [
+            "3D",
+            "AR (ARKit)",
+            `${IOS_NODE_TYPE_COUNT} node types`,
+            "USDZ and glTF/GLB models",
+          ],
         },
         {
           platform: "macOS",
@@ -811,7 +857,7 @@ export async function dispatchTool(
           status: "End of life at 4.68.0",
           version: "4.68.0",
           dependency: "SceneViewSwift (SPM)",
-          features: ["3D", "Orbit camera", "USDZ models"],
+          features: ["3D", "Orbit camera", "USDZ and glTF/GLB models"],
         },
         {
           platform: "visionOS",
@@ -820,7 +866,12 @@ export async function dispatchTool(
           status: "End of life at 4.68.0",
           version: "4.68.0",
           dependency: "SceneViewSwift (SPM)",
-          features: ["3D", "Immersive spaces", "Hand tracking (planned)"],
+          features: [
+            "3D",
+            "Immersive spaces",
+            "Hand tracking (planned)",
+            "USDZ and glTF/GLB models",
+          ],
         },
         {
           platform: "Web",
@@ -986,7 +1037,10 @@ export async function dispatchTool(
       try {
         const analysis = await analyzeProject({ path: analyzePath });
         const report = formatAnalysisReport(analysis);
-        return { content: withDisclaimer([{ type: "text", text: report }]) };
+        return {
+          content: withDisclaimer([{ type: "text", text: report }]),
+          structuredContent: { migrationSize: analysis.migration.size },
+        };
       } catch (err) {
         return {
           content: [

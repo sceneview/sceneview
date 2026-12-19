@@ -4,7 +4,6 @@ import com.google.android.filament.Box
 import io.github.sceneview.math.Position
 import io.github.sceneview.math.Transform
 import io.github.sceneview.math.times
-import io.github.sceneview.math.toPosition
 import io.github.sceneview.node.Node
 import io.github.sceneview.node.RenderableNode
 import kotlin.math.abs
@@ -125,63 +124,42 @@ fun Iterable<Aabb>.union(): Aabb = fold(Aabb()) { acc, box -> acc.union(box) }
  * @param node       Subtree root to measure.
  * @param relativeTo Node whose local space the resulting bounds are expressed in.
  */
-fun computeContentBounds(node: Node, relativeTo: Node): Aabb {
-    val relativeToWorldInverse = relativeTo.worldToLocal
-    val acc = ArrayList<Aabb>()
+fun computeContentBounds(node: Node, relativeTo: Node): Aabb =
+    computeContentBounds(listOf(node), relativeTo.worldToLocal)
+
+/** Measure directly in world space unless auto-centering requests a local coordinate system. */
+internal fun computeContentBounds(roots: List<Node>, worldToLocal: Transform? = null): Aabb {
+    val acc = BoundsAccumulator()
     fun visit(n: Node) {
         if (!n.isVisible) return
-        renderableAabbsRelativeTo(n, relativeToWorldInverse, acc)
-        n.childNodes.forEach { visit(it) }
-    }
-    visit(node)
-    return acc.union()
-}
-
-/**
- * Appends the world-space AABB of the renderable owned by [node] — re-expressed in the local
- * space implied by [relativeToWorldInverse] — into [out]. `ModelNode`s expose their meshes as
- * child `RenderableNode`s, so the recursive `childNodes` walk in [computeContentBounds] already
- * covers them — this only reads the renderable component a node carries itself.
- */
-private fun renderableAabbsRelativeTo(
-    node: Node,
-    relativeToWorldInverse: Transform,
-    out: MutableList<Aabb>
-) {
-    if (node !is RenderableNode) return
-    val filamentBox: Box = runCatching { node.axisAlignedBoundingBox }.getOrNull() ?: return
-    val localCenter = filamentBox.center.toPosition()
-    val localHalf = filamentBox.halfExtent.toPosition()
-    if (Aabb(localCenter, localHalf).isEmpty) return
-    // Transform the 8 corners of the renderable-local AABB into `relativeTo`-local space, then
-    // re-fit an axis-aligned box around them. Going corner-by-corner (rather than just the
-    // centre) keeps the box correct under rotation.
-    val nodeToRelativeTo = relativeToWorldInverse * node.worldTransform
-    var min = Position(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
-    var max = Position(Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY)
-    for (sx in intArrayOf(-1, 1)) {
-        for (sy in intArrayOf(-1, 1)) {
-            for (sz in intArrayOf(-1, 1)) {
-                val corner = Position(
-                    localCenter.x + sx * localHalf.x,
-                    localCenter.y + sy * localHalf.y,
-                    localCenter.z + sz * localHalf.z
-                )
-                val world = nodeToRelativeTo * corner
-                min = Position(
-                    minOf(min.x, world.x),
-                    minOf(min.y, world.y),
-                    minOf(min.z, world.z)
-                )
-                max = Position(
-                    maxOf(max.x, world.x),
-                    maxOf(max.y, world.y),
-                    maxOf(max.z, world.z)
-                )
+        if (n is RenderableNode) {
+            val box = runCatching { n.axisAlignedBoundingBox }.getOrNull()?.toAabb()
+            if (box != null && !box.isEmpty) {
+                val world = n.worldTransform
+                acc.add(box, worldToLocal?.times(world) ?: world)
             }
         }
+        n.childNodes.forEach { visit(it) }
     }
-    out += Aabb.fromMinMax(min, max)
+    roots.forEach { visit(it) }
+    return acc.bounds
+}
+
+/** Transform each renderable's corners before taking extrema, boxing the scene only once. */
+internal class BoundsAccumulator {
+    private var min = Position(Float.POSITIVE_INFINITY)
+    private var max = Position(Float.NEGATIVE_INFINITY)
+
+    val bounds: Aabb get() = if (min.x > max.x) Aabb() else Aabb.fromMinMax(min, max)
+
+    fun add(box: Aabb, transform: Transform) {
+        for (corner in box.framingProbes(FitMode.Corners)) {
+            val point = transform * corner
+            if (!point.x.isFinite() || !point.y.isFinite() || !point.z.isFinite()) continue
+            min = Position(minOf(min.x, point.x), minOf(min.y, point.y), minOf(min.z, point.z))
+            max = Position(maxOf(max.x, point.x), maxOf(max.y, point.y), maxOf(max.z, point.z))
+        }
+    }
 }
 
 /**

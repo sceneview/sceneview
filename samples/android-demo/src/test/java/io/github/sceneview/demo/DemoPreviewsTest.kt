@@ -157,13 +157,48 @@ class DemoPreviewsTest {
     }
 
     @Test
+    fun `a theme change keeps the visible rail picture until its replacement is decoded`() {
+        val light = requireNotNull(DemoPreviews.resourceFor("cosmos", dark = false))
+        val dark = requireNotNull(DemoPreviews.resourceFor("cosmos", dark = true))
+        val initial = runBlocking { DemoPreviews.bitmap(resources, light) }
+        val gate = CountDownLatch(1)
+        decodeGate = gate
+        var useDark by mutableStateOf(false)
+        val observed = CopyOnWriteArrayList<Painter>()
+        composeRule.setContent {
+            CompositionLocalProvider(LocalContext provides previewContext) {
+                SceneViewDemoTheme(darkTheme = useDark) {
+                    val painter = requireNotNull(previewPainterFor("cosmos", useDark))
+                    SideEffect { observed += painter }
+                }
+            }
+        }
+        val expected = pixels(BitmapPainter(initial))
+        assertEquals(expected, pixels(observed.first()))
+        // The card itself must keep the picture even if the LRU has evicted it.
+        DemoPreviews.trimMemory()
+        composeRule.runOnIdle { useDark = true }
+        composeRule.waitForIdle()
+        assertNull(DemoPreviews.cachedBitmap(dark))
+        assertEquals(expected, pixels(observed.last()))
+
+        val beforeDecode = observed.size
+        gate.countDown()
+        composeRule.waitUntil(timeoutMillis = TIMEOUT_MS) {
+            DemoPreviews.cachedBitmap(dark) != null && observed.size > beforeDecode
+        }
+        val replacement = requireNotNull(DemoPreviews.cachedBitmap(dark))
+        assertEquals(pixels(BitmapPainter(replacement)), pixels(observed.last()))
+    }
+
+    @Test
     fun `a shared model poster is reused across themes`() {
-        val res = requireNotNull(DemoPreviews.resourceFor("custom-geometry"))
+        val res = requireNotNull(DemoPreviews.resourceFor("ar-plane-node"))
         runBlocking { DemoPreviews.bitmap(resources, res) }
         val decodes = decodeThreads.size
         var dark by mutableStateOf(false)
         val observed = CopyOnWriteArrayList<Pair<Boolean, Painter?>>()
-        val demo = ALL_DEMOS.first { it.id == "custom-geometry" }
+        val demo = ALL_DEMOS.first { it.id == "ar-plane-node" }
         composeRule.setContent {
             CompositionLocalProvider(LocalContext provides previewContext) {
                 val painter = demo.previewPainter(dark = dark)
@@ -180,8 +215,8 @@ class DemoPreviewsTest {
 
     @Test
     fun `a demo without a capture leaves the card background visible`() {
-        val demo = ALL_DEMOS.first { it.id == "point-and-ask" }
-        assertTrue("pick a demo that is still Missing", DemoPreviews.previews[demo.id] is DemoPreviews.Preview.Missing)
+        val demo = ALL_DEMOS.first { it.id == "point-and-ask" }.copy(id = "synthetic-missing-demo")
+        assertNull("synthetic fixture has no registered preview", DemoPreviews.previews[demo.id])
         val observed = CopyOnWriteArrayList<Painter?>()
         composeRule.setContent {
             val painter = demo.previewPainter(dark = false)
@@ -196,8 +231,13 @@ class DemoPreviewsTest {
     fun `theme variants keep the same subject and choose the matching resource`() {
         assertEquals(R.drawable.preview_ar_splat_room_light, DemoPreviews.resourceFor("ar-splat-room", false))
         assertEquals(R.drawable.preview_ar_splat_room_dark, DemoPreviews.resourceFor("ar-splat-room", true))
-        assertNull(DemoPreviews.resourceFor("point-and-ask", false))
-        assertNull(DemoPreviews.resourceFor("point-and-ask", true))
+        assertEquals(R.drawable.preview_point_and_ask_light, DemoPreviews.resourceFor("point-and-ask", false))
+        assertEquals(R.drawable.preview_point_and_ask_dark, DemoPreviews.resourceFor("point-and-ask", true))
+        assertEquals(R.drawable.preview_custom_geometry_light, DemoPreviews.resourceFor("custom-geometry", false))
+        assertEquals(R.drawable.preview_custom_geometry_dark, DemoPreviews.resourceFor("custom-geometry", true))
+        assertFalse(DemoPreviews.isCutout("custom-geometry"))
+        assertNull(DemoPreviews.resourceFor("synthetic-missing-demo", false))
+        assertNull(DemoPreviews.resourceFor("synthetic-missing-demo", true))
     }
 
     @Test
@@ -208,7 +248,6 @@ class DemoPreviewsTest {
             "camera-gestures" to (R.drawable.preview_camera_gestures_light to R.drawable.preview_camera_gestures_dark),
             "camera-path" to (R.drawable.preview_camera_path_light to R.drawable.preview_camera_path_dark),
             "model-thumbnails" to (R.drawable.preview_model_thumbnails_light to R.drawable.preview_model_thumbnails_dark),
-            "materials" to (R.drawable.preview_materials_light to R.drawable.preview_materials_dark),
             "animation-physics" to (R.drawable.preview_animation_physics_light to R.drawable.preview_animation_physics_dark),
             "contact-shadow-preview" to (R.drawable.preview_contact_shadow_preview_light to R.drawable.preview_contact_shadow_preview_dark),
             "ar-placement" to (R.drawable.preview_ar_placement_light to R.drawable.preview_ar_placement_dark),
@@ -232,12 +271,12 @@ class DemoPreviewsTest {
 
     @Test
     fun `a cutout leaves its margin transparent on any card background`() {
-        val res = requireNotNull(DemoPreviews.resourceFor("custom-geometry"))
+        val res = R.drawable.demo_image_custom_geometry
         runBlocking { DemoPreviews.bitmap(resources, res) }
         val observed = CopyOnWriteArrayList<Painter?>()
         composeRule.setContent {
             CompositionLocalProvider(LocalContext provides previewContext) {
-                val painter = ALL_DEMOS.first { it.id == "custom-geometry" }.previewPainter()
+                val painter = previewPainterForResource(res, cutout = true)
                 SideEffect { observed += painter }
             }
         }

@@ -1,0 +1,50 @@
+name: Production bug reports
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+concurrency:
+  group: production-issue-${{ github.event.issue.number }}
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Label and acknowledge a production blocker
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          # Only accept a single form section whose entire answer is Yes.
+          production=$(jq -r '
+            "\n" + (.issue.body // "") | gsub("\r\n"; "\n") | split("\n### ")
+            | map(split("\n") | select(.[0] == "Does this block an app that is in production?")
+                  | .[1:] | map(select(length > 0)))
+            | . == [["Yes"]]
+          ' "$GITHUB_EVENT_PATH")
+          if [[ "$production" != true ]]; then exit 0; fi
+
+          repo="repos/$GITHUB_REPOSITORY"
+          issue="$repo/issues/$(jq -r '.issue.number' "$GITHUB_EVENT_PATH")"
+          # Another issue can create the label between our lookup and POST.
+          gh api "$repo/labels/production" --silent 2>/dev/null ||
+            gh api "$repo/labels" -f name=production -f color=B60205 --silent ||
+            gh api "$repo/labels/production" --silent
+          gh api "$issue/labels" -f 'labels[]=production' --silent
+
+          # A rerun must not send a second notification.
+          posted=$(gh api "$issue/comments" --paginate | jq -s '
+            any(.[][]; .user.login == "github-actions[bot]" and
+                       (.body | contains("<!-- sceneview-production-issue -->")))
+          ')
+          if [[ "$posted" == false ]]; then
+            gh api "$issue/comments" --silent -f body='Thanks for the report. We will triage it like any other issue. Help here stays free.
+
+          If your team needs a guaranteed timeline, you can discuss paid work with the [SceneView maintainers](https://sceneview.dev/teams.html?utm_source=github&utm_medium=issue).
+          <!-- sceneview-production-issue -->'
+          fi

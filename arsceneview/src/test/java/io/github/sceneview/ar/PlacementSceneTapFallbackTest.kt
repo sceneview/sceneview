@@ -1,5 +1,6 @@
 package io.github.sceneview.ar
 
+import com.google.ar.core.Pose
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,6 +18,16 @@ import org.junit.Test
  *   tracking, so it can no longer render flat and un-rotated at the world origin (#3569).
  */
 class PlacementSceneTapFallbackTest {
+
+    @Test
+    fun `aiming away from an anchor restores the reticle including on another level`() {
+        val anchor = Pose.makeTranslation(1f, 0f, -2f)
+        assertTrue(reticleNearPlacement(anchor, anchor))
+        assertTrue(reticleNearPlacement(Pose.makeTranslation(1.1f, 0f, -1.9f), anchor))
+        assertFalse(reticleNearPlacement(Pose.makeTranslation(1.2f, 0f, -2f), anchor))
+        assertFalse(reticleNearPlacement(Pose.makeTranslation(1f, 0.3f, -2f), anchor))
+    }
+
 
     @Test
     fun `a plane hit always wins, even with instant placement on`() {

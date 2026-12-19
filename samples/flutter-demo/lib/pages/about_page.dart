@@ -120,11 +120,8 @@ class AboutPage extends StatelessWidget {
               children: [
                 _FeatureRow('SceneView (3D)', _FeatureSupport.both, theme),
                 _FeatureRow('ARSceneView (AR)', _FeatureSupport.both, theme),
-                // Deliberately split by format rather than claiming "both":
-                // Filament reads GLB/glTF, RealityKit reads neither. Saying
-                // "Model loading (GLB/glTF) — both" was the claim this app's
-                // own iOS viewer disproved by rendering nothing for a release.
-                _FeatureRow('Model loading — GLB/glTF', _FeatureSupport.androidOnly, theme),
+                _FeatureRow('GLB/glTF in 3D', _FeatureSupport.both, theme),
+                _FeatureRow('GLB/glTF in AR', _FeatureSupport.androidOnly, theme),
                 _FeatureRow('Model loading — USDZ', _FeatureSupport.iosOnly, theme),
                 _FeatureRow('Camera gestures (pan, pinch)', _FeatureSupport.both, theme),
                 _FeatureRow('Model position, rotation', _FeatureSupport.androidOnly, theme),
@@ -285,10 +282,7 @@ enum _FeatureSupport {
   /// Implemented on Android; the iOS port is not yet bridged (#909).
   androidOnly,
 
-  /// Implemented on iOS only. Not a gap in the bridge — a difference between
-  /// the renderers themselves. Filament reads glTF/GLB and RealityKit reads
-  /// USD, so a model format is supported on exactly one side by construction,
-  /// and no amount of bridging changes that.
+  /// Implemented on iOS only.
   iosOnly,
 
   /// Not yet bridged on either platform.

@@ -407,7 +407,9 @@ internal fun isWallPlacementHit(
 ) != null
 
 /**
- * One-call **wall placement** AR scene — the vertical-surface sibling of [PlacementScene].
+ * Legacy wall placement scene for products that place several objects by tap.
+ * Use `AutoPlacementScene(surface = PlacementSurface.WALL)` for automatic placement. See the
+ * [migration guide](https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene).
  *
  * Enables horizontal+vertical plane finding and, where supported, the depth API (a plain wall
  * yields depth hits but no plane, #4070), tracks the floor height and the current wall, exposes
@@ -454,6 +456,11 @@ internal fun isWallPlacementHit(
  * @param content              optional extra [ARSceneScope] content; receives the shared
  *                             [PlacementController] (clear placements / read the anchor list).
  */
+@Deprecated(
+    message = "Use AutoPlacementScene with surface = PlacementSurface.WALL for automatic placement. " +
+        "See https://sceneview.dev/docs/migration/#from-placementscene-to-autoplacementscene.",
+    level = DeprecationLevel.WARNING,
+)
 @Composable
 fun WallPlacementScene(
     modifier: Modifier = Modifier,
