@@ -23,7 +23,7 @@ Chaque écran suit le thème clair ou sombre du téléphone. L’app est en angl
 
 POUR LES DÉVELOPPEURS
 
-Un modèle 3D à l’écran : un composable ; un placement AR : un appel. Trouvez un écran proche de votre idée ; copiez son code de GitHub dans votre projet. SDK, exemples et app sont open source : SceneView a plus de 1 300 étoiles GitHub ; plus de 500 dépôts publics le déclarent comme dépendance.
+Un modèle 3D à l’écran : un composable ; un placement AR : un appel. Trouvez un écran proche de votre idée ; copiez son code de GitHub dans votre projet. SDK, exemples et app sont open source : SceneView a plus de 1 400 étoiles sur GitHub.
 
 github.com/sceneview/sceneview
 

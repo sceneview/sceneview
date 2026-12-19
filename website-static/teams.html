@@ -5,7 +5,7 @@
 <script src="/assets/analytics.js"></script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<title>SceneView for teams</title>
+<title>For teams — SceneView</title>
 <meta name="description" content="Paid incident support, 2.3 LTS and Sceneform migration diagnostics, contracted and invoiced by Open Source Collective. The SDK stays free under Apache 2.0.">
 <link rel="canonical" href="https://sceneview.dev/teams.html">
 <meta property="og:title" content="SceneView for teams — SceneView">
@@ -16,8 +16,8 @@
 <link rel="icon" href="/favicon.svg">
 <meta name="author" content="SceneView">
 <meta name="robots" content="index, follow">
-<link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Reference for AI">
-<link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Compact API Overview">
+<link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Index">
+<link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Full API Reference">
 <meta name="ai-ready" content="true">
 <meta name="mcp-server" content="npx -y sceneview-mcp">
 <meta name="llms-txt" content="https://sceneview.dev/llms.txt">
@@ -47,22 +47,24 @@
 <a href="/demos/">Demos</a>
 <a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
-<a href="/sponsors.html">Sponsors</a></nav>
+<a href="/teams.html" aria-current="page">For teams</a></nav>
 <a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 <main id="main">
 <section class="page-intro">
 <h1>Support for your<br>SceneView integration</h1>
-<p>The entire SDK stays free under Apache 2.0. Paid support and Sceneform migrations are contracted and invoiced by Open Source Collective, SceneView's fiscal host. Payment comes before any work.</p>
-<div class="actions"><a class="btn btn--primary" href="mailto:hello@sceneview.dev?subject=SceneView%20support">Write to hello@sceneview.dev</a></div>
+<p>The entire SDK stays free under Apache 2.0. Paid migrations and support are contracted and invoiced by Open Source Collective, SceneView's fiscal host. Payment comes before any work.</p>
+<div class="actions"><a class="btn btn--primary" href="https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798" data-oc-checkout="migration-diagnostic">Buy Migration diagnostic — $500</a><a class="btn btn--secondary" href="mailto:hello@sceneview.dev?subject=SceneView%20support">Write to hello@sceneview.dev</a></div>
 </section>
 <section class="section" id="commercial-support" aria-labelledby="support-title">
-<h2 id="support-title">Support and Sceneform migrations</h2>
-<p>The scope determines the price: Incident and 2.3 LTS cover the work below; a Sceneform migration is quoted after its diagnostic, and work beyond the LTS allowance gets a separate quote.</p>
+<h2 id="support-title">Fixed-scope packs &amp; support</h2>
+<p>Buy a fixed-price migration diagnostic or Migration PR directly on Open Collective, or describe an Incident or 2.3 LTS integration below. Optional open-source sponsorship without a support contract stays on <a class="text-link" href="/sponsors.html">Sponsors</a>.</p>
+<p class="note"><strong>Google Play 16 KB page-size deadline (February 1, 2027):</strong> from that date, Google Play blocks updates for apps targeting Android 15+ whose native libraries are still aligned on 4 KB pages (<a class="text-link" href="https://developer.android.com/guide/practices/page-sizes">Android guide</a>), which includes Google Sceneform, Sceneform 1.23 and SceneView 2.2. Updating to maintained <strong>Sceneform 1.24</strong> (16 KB compliant) or migrating to SceneView 4.x yourself is completely free; the packs below are for teams that want the maintainers to map or implement the migration.</p>
 <div class="work-list">
-<article class="card"><h3>Incident — $600</h3><p>One reproducible problem. Within 3 business days: a minimal reproduction, the cause, and a workaround or a costed fix.</p></article>
-<article class="card"><h3>2.3 LTS — $1,800 for 90 days</h3><p>One identified integration. Answers within 2 business days and up to 1 day of work a month; more work is quoted. The $600 of an Incident already bought is deducted.</p></article>
-<article class="card"><h3>Sceneform → SceneView migration</h3><p>Start with a $500 diagnostic: review the app, its Sceneform dependencies, the migration path and an estimate for the migration. The migration itself is quoted after the diagnostic.</p></article>
+<article class="card"><h3>Migration diagnostic — $500</h3><p>A written 16 KB readiness and 2.x or Sceneform to 4.x migration plan for one app within 10 business days: dependencies, API replacements and risk areas.</p><a class="btn btn--primary" href="https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798" data-oc-checkout="migration-diagnostic">Pay $500 on Open Collective</a></article>
+<article class="card"><h3>Migration PR — $1,900</h3><p>After the diagnostic, a pull request updating your app to SceneView 4.x, written and verified with the maintainers.</p><a class="btn btn--primary" href="https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802" data-oc-checkout="migration-pr">Pay $1,900 on Open Collective</a></article>
+<article class="card"><h3>Incident — $600</h3><p>One reproducible problem. Within 3 business days: a minimal reproduction, the cause, and a workaround or a costed fix.</p><a class="btn btn--secondary" href="#contact">Describe your incident</a></article>
+<article class="card"><h3>2.3 LTS — $1,800 for 90 days</h3><p>One identified integration. Answers within 2 business days and up to 1 day of work a month; more work is quoted. The $600 of an Incident already bought is deducted.</p><a class="btn btn--secondary" href="#contact">Request 2.3 LTS</a></article>
 </div></section>
 <section class="section sponsor-work">
 <div><h2>Agree on the scope before work starts</h2><p>Open Source Collective signs the agreement and issues the invoice. Its <a href="https://opencollective.com/sceneview">public ledger</a> records the collective's transactions.</p></div>
@@ -89,9 +91,10 @@
 <option>Not sure</option></select></span>
 <label for="teams-need">What you need</label>
 <span class="select-control"><select id="teams-need" name="need" class="field">
-<option>Upgrade or support</option>
-<option>Sceneform migration diagnostic</option>
-<option>2.3 LTS</option>
+<option>Migration diagnostic ($500)</option>
+<option>Migration PR ($1,900)</option>
+<option>Incident ($600)</option>
+<option>2.3 LTS ($1,800 / 90 days)</option>
 <option>Something else</option></select></span>
 <label for="teams-details">Details and timing</label>
 <textarea id="teams-details" name="details" rows="6" placeholder="What should work, on which devices, and by when?"></textarea>

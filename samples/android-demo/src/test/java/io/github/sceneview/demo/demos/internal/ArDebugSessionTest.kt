@@ -73,7 +73,7 @@ class ArDebugSessionTest {
         // Nothing has drawn it yet: the timeline has no length to scrub.
         assertEquals(0f, session.stats.duration, 0f)
         session.scrubTo(4f)
-        session.count(session.trace.frameAt(session.time))
+        session.count(session.trace.frameAt(session.time), locale = Locale.UK)
 
         assertEquals(10f, session.stats.duration, 1e-3f)
         assertEquals(4f, session.stats.time, 1e-3f)
@@ -83,7 +83,7 @@ class ArDebugSessionTest {
         assertEquals(null, session.stats.room)
 
         session.scrubTo(9f)
-        session.count(session.trace.frameAt(session.time), points = 1234, floorY = 0f)
+        session.count(session.trace.frameAt(session.time), points = 1234, floorY = 0f, locale = Locale.US)
         assertEquals(9f, session.stats.time, 1e-3f)
         assertEquals(1234, session.stats.mapPoints)
     }

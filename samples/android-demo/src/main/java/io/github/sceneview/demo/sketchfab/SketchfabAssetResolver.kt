@@ -201,11 +201,6 @@ class SketchfabAssetResolver private constructor(
             throw Unknown(slug.uid)
         }
 
-        if (SketchfabConfig.apiKey == null) {
-            // No key in App Store / cold-cache builds → straight to fallback.
-            return@withContext fallbackBundle(slug)
-        }
-
         // Try the network path with exponential backoff on transient errors.
         var lastFailure: Throwable? = null
         repeat(MAX_RETRIES) { attempt ->
@@ -235,7 +230,7 @@ class SketchfabAssetResolver private constructor(
                 val backoff = INITIAL_RETRY_DELAY_MS * 2.0.pow(attempt).toLong()
                 delay(min(backoff, 4_000L))
             } catch (other: Throwable) {
-                // Non-retryable (missing key, model not found, unknown error)
+                // Non-retryable (model not found, unknown error)
                 // → fall back immediately rather than burn retries.
                 lastFailure = other
                 return@withContext fallbackBundle(slug)

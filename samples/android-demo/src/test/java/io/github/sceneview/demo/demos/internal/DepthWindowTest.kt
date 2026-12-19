@@ -1,4 +1,6 @@
 package io.github.sceneview.demo.demos.internal
+import io.github.sceneview.demo.demos.internal.englishScanCopy
+
 
 import io.github.sceneview.demo.demos.internal.DepthFreshness.Verdict
 import org.junit.Assert.assertEquals
@@ -156,12 +158,12 @@ class DepthWindowTest {
     @Test
     fun `a scan with points that loses its depth says it was lost, not that none came yet`() {
         assertEquals(
-            ScanCopy.COACH_NO_DEPTH,
-            ScanCopy.coaching(ScanPhase.Scanning, trackingLost = false, photoLimitReached = false, depthStarved = true),
+            englishScanCopy.COACH_NO_DEPTH,
+            englishScanCopy.coaching(ScanPhase.Scanning, trackingLost = false, photoLimitReached = false, depthStarved = true),
         )
         assertEquals(
-            ScanCopy.COACH_DEPTH_LOST,
-            ScanCopy.coaching(
+            englishScanCopy.COACH_DEPTH_LOST,
+            englishScanCopy.coaching(
                 ScanPhase.Scanning, trackingLost = false, photoLimitReached = false,
                 depthStarved = true, hasPoints = true,
             ),

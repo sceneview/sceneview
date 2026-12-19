@@ -5,7 +5,7 @@ description: "The most-used node composables of SceneView and ARSceneView on And
 
 # SceneView nodes — reference
 
-A scannable, AI-first reference for the most-used node types exposed by `SceneView` and `ARSceneView` on Android. Composables without a section here (for example `TubeNode`, `PhysicsNode`, `FogNode` or the AR `ReticleNode`) are documented in [`llms.txt`](https://sceneview.dev/llms.txt), and the `sceneview` module in the [API reference](https://sceneview.dev/api/sceneview/latest/sceneview/). Each section answers four questions:
+A scannable, AI-first reference for the most-used node types exposed by `SceneView` and `ARSceneView` on Android. Composables without a section here (for example `TubeNode`, `PhysicsNode`, `FogNode` or the AR `ReticleNode`) are documented in [`llms-full.txt`](https://sceneview.dev/llms-full.txt), and the `sceneview` module in the [API reference](https://sceneview.dev/api/sceneview/latest/sceneview/). Each section answers four questions:
 
 1. **What is it?** — one line
 2. **Signature** — the composable parameters (source of truth: `SceneScope.kt` / `ARSceneScope.kt`)
@@ -18,7 +18,7 @@ Artifact versions: `io.github.sceneview:sceneview:{{ sceneview_version }}` and `
 
 ---
 
-## Table of contents
+## Index
 
 **Scene composables**
 
@@ -884,7 +884,7 @@ The same on `BillboardNode`, `TextNode` and [ViewNode](#viewnode), which all tak
 - **Yaw only**, for an upright sign: report the camera leveled with the node,
   `{ cameraNode.worldPosition.copy(y = signHeight) }`.
 - **Parallel to the screen**, for a card off the view axis that must stay a rectangle (facing the
-  eye shows it as a parallelogram, [#4396](https://github.com/sceneview/sceneview/issues/4396)):
+  eye shows it as a parallelogram, [#4396](https://github.com/sceneview/sceneview/pull/4396)):
   report a point offset from the node the way the camera is offset from what it looks at,
   `{ node.worldPosition + (cameraNode.worldPosition - target) }`, with `target` the camera's
   orbit or look-at target. Facing the eye suits a label near the view center that should turn

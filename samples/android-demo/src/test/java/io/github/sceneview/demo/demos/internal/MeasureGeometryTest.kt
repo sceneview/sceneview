@@ -325,7 +325,7 @@ class MeasureGeometryTest {
         assertEquals(14f, numbers.length, 1e-4f)
         assertEquals(12f, numbers.outlineArea!!, 1e-4f)
         assertEquals(35f, numbers.wallArea!!, 1e-4f)
-        val text = measureShareText(listOf(numbers), MeasureUnitSystem.Metric, Locale.US)
+        val text = measureShareText(listOf(numbers), MeasureUnitSystem.Metric, Locale.US, strings = EnglishDemoStrings)
         assertTrue(text.contains("Floor area: 12.0 m²"))
         assertTrue(text.contains("Ceiling height: 2.50 m"))
         assertTrue(text.contains("Wall 4: 3.00 m"))

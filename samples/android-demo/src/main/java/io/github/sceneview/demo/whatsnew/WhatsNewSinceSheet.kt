@@ -182,8 +182,8 @@ fun WhatsNewSinceSheet(
                     onClick = onMarkSeen,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    color = androidx.compose.ui.graphics.Color(0xFF245CFF),
-                    contentColor = androidx.compose.ui.graphics.Color.White,
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                 ) {
                     Text(
                         text = stringResource(R.string.whats_new_since_mark_seen),
@@ -265,9 +265,9 @@ private fun EntryRow(
 @Composable
 private fun categoryAccentColor(category: WhatsNewCategory) = when (category) {
     WhatsNewCategory.Added -> MaterialTheme.colorScheme.primary
-    WhatsNewCategory.Fixed -> androidx.compose.ui.graphics.Color(0xFF638AFF)
-    WhatsNewCategory.Changed -> androidx.compose.ui.graphics.Color(0xFF638AFF)
-    WhatsNewCategory.Performance -> androidx.compose.ui.graphics.Color(0xFF638AFF)
+    WhatsNewCategory.Fixed -> MaterialTheme.colorScheme.secondary
+    WhatsNewCategory.Changed -> MaterialTheme.colorScheme.secondary
+    WhatsNewCategory.Performance -> MaterialTheme.colorScheme.secondary
     WhatsNewCategory.Removed -> MaterialTheme.colorScheme.error
 }
 

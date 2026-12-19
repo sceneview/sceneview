@@ -29,6 +29,14 @@ class CloudAnchorFlowTest {
     private val tracking = CloudAnchorFlowState(tracking = true)
 
     @Test
+    fun `hosting requires both a settled placement and a measured plane`() {
+        assertFalse(canHostPlacement(isSettled = false, hasMeasuredPlane = false))
+        assertFalse(canHostPlacement(isSettled = false, hasMeasuredPlane = true))
+        assertFalse(canHostPlacement(isSettled = true, hasMeasuredPlane = false))
+        assertTrue(canHostPlacement(isSettled = true, hasMeasuredPlane = true))
+    }
+
+    @Test
     fun `automatic local placement never starts a Cloud operation`() {
         val placed = tracking.copy(anchorPlaced = true, roomQuality = RoomQuality.Good)
         assertEquals(CloudAnchorTask.Idle, placed.host)
@@ -78,7 +86,7 @@ class CloudAnchorFlowTest {
         assertEquals(emptyList<CloudAnchorButton>(), state.actionBar())
         val card = state.card()
         assertTrue(card is CloudAnchorCard.Blocked)
-        assertEquals("ARCore key rejected", (card as CloudAnchorCard.Blocked).copy.title)
+        assertEquals("Cloud anchors unavailable", (card as CloudAnchorCard.Blocked).copy.title)
     }
 
     @Test

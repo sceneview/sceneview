@@ -6,6 +6,7 @@
 
 package io.github.sceneview.demo
 
+
 import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.BackHandler
@@ -143,6 +144,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -172,6 +174,10 @@ import io.github.sceneview.demo.recording.shareCapture
 import io.github.sceneview.demo.telemetry.LocalSampleId
 import io.github.sceneview.demo.telemetry.logSampleInteraction
 import io.github.sceneview.demo.theme.LocalStageChrome
+import io.github.sceneview.demo.ui.home.HomeViewerDock
+import io.github.sceneview.demo.ui.home.LocalHomeChromeState
+import io.github.sceneview.demo.ui.home.homeFramingHeight
+import io.github.sceneview.demo.ui.home.rememberHomeSettingsMotion
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.StageChrome
 import io.github.sceneview.demo.theme.motionFade
@@ -338,9 +344,8 @@ val LocalDemoChromeTopInset = androidx.compose.runtime.compositionLocalOf { 0.dp
  * The chrome is the dock band and, when there is one, everything the scaffold stacks above
  * it: the mode pill of a consolidated card, the Record pill, the demo's own `bottomOverlay`.
  * The scaffold draws all of it **after** the scene slot, so whatever the scene parks lower
- * than this is drawn behind it — the "No surface found" card sat under the
- * Place / Free pose / One call pill, its buttons out of reach, for as long as this value
- * only knew about the dock (#4509, #4503). See [demoChromeBottomInset].
+ * than this is drawn behind it. Counting only the dock left the "No surface found" card's
+ * buttons behind the mode pill (#4509, #4503). See [demoChromeBottomInset].
  *
  * The value is measured, not a token: the dock's height is `Layout.dockHeight` today,
  * but a chip that wraps at 200 % text makes the band taller, and a constant would not
@@ -571,7 +576,7 @@ internal val MIN_RESERVED_SCENE_HEIGHT = 160.dp
 @Composable
 private fun ProvideDemoSceneCover(
     sheetState: SheetState,
-    windowHeightPx: Int,
+    sceneHeightPx: Int,
     chromeTop: Dp,
     chromeBottom: Dp,
     slotTop: Dp,
@@ -588,16 +593,16 @@ private fun ProvideDemoSceneCover(
     val chromeShare = 1f - focusProgress.value
     val easedTop = chromeTop * chromeShare
     val easedBottom = chromeBottom * chromeShare
-    val sheetCoverPx by remember(sheetState, windowHeightPx) {
+    val sheetCoverPx by remember(sheetState, sceneHeightPx) {
         androidx.compose.runtime.derivedStateOf {
-            // The offset is the sheet's top edge in the scaffold, which fills the window. It has
-            // no value until the sheet has been laid out once.
+            // The scene and sheet share a top edge, even when Home keeps the scene shorter.
+            // The offset has no value until the sheet has been laid out once.
             val top = try {
                 sheetState.requireOffset()
             } catch (_: IllegalStateException) {
                 Float.NaN
             }
-            if (top.isNaN() || windowHeightPx <= 0) 0f else (windowHeightPx - top).coerceAtLeast(0f)
+            if (top.isNaN() || sceneHeightPx <= 0) 0f else (sceneHeightPx - top).coerceAtLeast(0f)
         }
     }
     val sheetCoverDp = with(density) { sheetCoverPx.toDp() }
@@ -868,6 +873,14 @@ fun DemoScaffold(
         initialValue = SheetValue.Hidden,
         skipHiddenState = false,
     )
+    var rootHeightPx by remember { mutableIntStateOf(0) }
+    val homeSettingsMotion = if (onSamples != null && settingsExpanded) {
+        rememberHomeSettingsMotion(settingsSheetState, rootHeightPx) { settingsExpanded = false }
+    } else null
+    val settingsHideChrome = settingsExpanded && homeSettingsMotion?.dismissalDecided != true
+    val homeChrome = LocalHomeChromeState.current
+    val dockHiddenBySheet = dockHidden && homeChrome?.viewerSheet?.dismissalDecided != true
+    val hideBottomChrome = settingsHideChrome || dockHiddenBySheet
     val settingsScaffoldState = rememberBottomSheetScaffoldState(
         bottomSheetState = settingsSheetState,
     )
@@ -877,18 +890,33 @@ fun DemoScaffold(
         settingsSheetState.currentValue != SheetValue.Hidden ||
         settingsSheetState.targetValue != SheetValue.Hidden
     var settingsContentPx by remember { mutableIntStateOf(0) }
-    var rootHeightPx by remember { mutableIntStateOf(0) }
     val rootDensity = LocalDensity.current
     // Peek = a third of the window, or the whole sheet when its controls are shorter
     // than that — a detent taller than the sheet would leave an empty glass band.
-    val settingsPeekPx = if (settingsContentPx == 0 || rootHeightPx == 0) {
-        0f
-    } else {
-        minOf(rootHeightPx * SceneViewTokens.Glass.sheetPeekFraction, settingsContentPx.toFloat())
-    }
+    fun peekHeightPx(height: Int) =
+        minOf(height * SceneViewTokens.Glass.sheetPeekFraction, settingsContentPx.toFloat())
+    val settingsPeekPx = peekHeightPx(rootHeightPx)
     val settingsPeek = with(rootDensity) { settingsPeekPx.toDp() }
-    // What the sheet covers once it settles, for [LocalDemoSheetCover].
-    val settingsSheetCover = if (settingsSheetState.targetValue == SheetValue.Hidden) 0.dp else settingsPeek
+    // Aim at the final peek while the rail fades under a full-width Home sheet.
+    val homeWindowHeight = homeChrome?.windowHeightPx ?: 0
+    val holdSceneHeight = homeChrome?.holdSceneHeight == true
+    val settingsSheetCover = when {
+        settingsSheetState.targetValue == SheetValue.Hidden -> 0.dp
+        holdSceneHeight -> with(rootDensity) { peekHeightPx(homeWindowHeight).toDp() }
+        else -> settingsPeek
+    }
+
+    // Keep the native surface, poster and dock together. The sheet outside this box
+    // always gets the full available height and shares the scene's top edge.
+    fun sceneHeight(available: Int) = homeFramingHeight(
+        available, homeWindowHeight, homeChrome?.railAndTabsPx ?: 0, holdSceneHeight,
+    )
+    val sceneBounds = if (homeChrome == null) Modifier else Modifier.layout { measurable, constraints ->
+        val height = sceneHeight(constraints.maxHeight)
+        val content = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+        layout(constraints.maxWidth, constraints.maxHeight) { content.place(0, 0) }
+    }
+
     // Fully dragged up, the sheet stops `Space.x2l` under the status bar: the identity
     // row's back button stays reachable and the sheet never reads as a new screen.
     val settingsMaxHeight = if (rootHeightPx == 0) {
@@ -1034,9 +1062,12 @@ fun DemoScaffold(
                                 haptic.selection()
                                 settingsExpanded = false
                             },
-                            modifier = Modifier
+                            modifier = (homeSettingsMotion?.modifier ?: Modifier)
                                 .heightIn(max = settingsMaxHeight)
-                                .onSizeChanged { settingsContentPx = it.height },
+                                .onSizeChanged {
+                                    settingsContentPx = it.height
+                                    homeSettingsMotion?.size = it
+                                },
                         )
                     }
                 },
@@ -1166,18 +1197,10 @@ fun DemoScaffold(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        // An inset scene leaves bands above and below the viewport. Unpainted,
-                        // they showed the window background — light grey in
-                        // both themes — and the demo read as a letterboxed screenshot (#3983).
-                        // Painted with the stage colour, the chrome sits on one continuous stage.
-                        .then(
-                            if (bottomOverlayReservesScene) {
-                                Modifier.background(stage.ground)
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .onSizeChanged { rootHeightPx = it.height },
+                        // Inset scenes otherwise expose the window background (#3983).
+                        .then(if (bottomOverlayReservesScene) Modifier.background(stage.ground) else Modifier)
+                        .onSizeChanged { rootHeightPx = it.height }
+                        .then(sceneBounds),
                 ) {
                     // The viewport names its own state (#3444): "Scene loading" while the cover
                     // is up, "Scene ready" once a frame has actually reached the surface.
@@ -1244,7 +1267,7 @@ fun DemoScaffold(
                             ) {
                                 ProvideDemoSceneCover(
                                     sheetState = settingsSheetState,
-                                    windowHeightPx = rootHeightPx,
+                                    sceneHeightPx = sceneHeight(rootHeightPx),
                                     chromeTop = restChromeTop,
                                     chromeBottom = restChromeBottom,
                                     slotTop = slotTop,
@@ -1365,7 +1388,7 @@ fun DemoScaffold(
                                 dockGap = dockClearance - dockBandClearance,
                                 // Same rule as the dock (#3827): a floating pill seen through a glass
                                 // sheet reads as a live button inside it (#3985).
-                                faded = settingsExpanded || dockHidden,
+                                faded = hideBottomChrome,
                                 shown = overlaysShown,
                                 onBandHeightChanged = { bottomOverlayBandPx = it },
                                 status = if (motionSensorSilent) null else peekHeader,
@@ -1395,7 +1418,7 @@ fun DemoScaffold(
                             DemoBottomOverlay(
                                 reservedBottom = dockClearance,
                                 dockGap = dockClearance - dockBandClearance,
-                                faded = settingsExpanded || dockHidden,
+                                faded = hideBottomChrome,
                                 shown = true,
                                 onBandHeightChanged = { bottomOverlayBandPx = it },
                                 status = null,
@@ -1410,7 +1433,7 @@ fun DemoScaffold(
                     DemoChrome(
                         modifier = Modifier.cleanHomeFrameOverlay(cleanHomeFrame),
                         visible = chromeVisible,
-                        dockVisible = !settingsExpanded && !dockHidden,
+                        dockVisible = !hideBottomChrome,
                         title = title,
                         assetSource = assetSource,
                         onBack = onBack,
@@ -1499,7 +1522,7 @@ fun DemoScaffold(
                 sceneBottomCardTopPx = sceneBottomCards.values.minOfOrNull { it.topPx },
                 // The chrome a tap on the scene hides takes the band with it (the replay's
                 // timeline): hidden, it is no more there to rest above than under a full sheet.
-                bottomStackHidden = dockHidden || !overlaysShown,
+                bottomStackHidden = dockHiddenBySheet || !overlaysShown,
                 sheetRequested = settingsExpanded,
             )
         }
@@ -1775,7 +1798,7 @@ private fun BoxScope.DemoChrome(
                     exit = fadeOut(SceneViewTokens.Motion.fade()),
                     modifier = Modifier.matchParentSize(),
                 ) {
-                    Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize()) {
                         DemoDock(
                             items = items,
                             accent = dockAccent,
@@ -1829,7 +1852,9 @@ private fun BoxScope.DemoIdentityRow(
         if (onSamples != null) {
             GlassActionPill(
                 icon = Icons.Outlined.GridView,
-                label = stringResource(R.string.home_samples),
+                label = rememberListedDemos().size.let { count ->
+                    pluralStringResource(R.plurals.home_all_demos, count, count)
+                },
                 onClick = onSamples,
                 modifier = Modifier.testTag("home-scene-samples"),
             )
@@ -1857,6 +1882,7 @@ private fun BoxScope.DemoIdentityRow(
                         }
                     )
                 }
+                val assetSourceDescription = stringResource(R.string.ui_asset_source_1_s, sourceLabel.orEmpty())
                 GlassPill(
                     modifier = Modifier
                         .weight(1f, fill = false)
@@ -1864,7 +1890,7 @@ private fun BoxScope.DemoIdentityRow(
                             if (sourceLabel != null) {
                                 Modifier
                                     .testTag(DemoScaffoldTestTags.ASSET_SOURCE_CHIP)
-                                    .semantics { contentDescription = "Asset source: $sourceLabel" }
+                                    .semantics { contentDescription = assetSourceDescription }
                             } else Modifier
                         ),
                 ) {
@@ -1923,7 +1949,7 @@ private fun BoxScope.DemoIdentityRow(
                             .testTag(DemoScaffoldTestTags.QA_PILL),
                     ) {
                         Text(
-                            text = " QA ×",
+                            text = stringResource(R.string.ui_qa),
                             style = MaterialTheme.typography.labelSmall,
                             color = LocalStageChrome.current.onGlass,
                             maxLines = 1,
@@ -2099,6 +2125,10 @@ private fun BoxScope.DemoDock(
             }
             .padding(bottom = SceneViewTokens.Space.md),
     ) {
+        if (accent?.inlineLabel == true) {
+            HomeViewerDock(items, accent)
+            return@Box
+        }
         // The dock had no edge at all: a 14 % white fill straight onto the camera frame,
         // which is 1.47:1 over a dark scene and vanishes entirely over a bright one. It is
         // the app's most-used control surface, so it gets the same `over-media-edge` as
@@ -2371,9 +2401,10 @@ internal fun BoxScope.FirstFrameCover(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(SceneViewTokens.Space.md),
             ) {
-                // M3 Expressive morphing-shape indicator at its spec size (48 dp).
+                // M3 Expressive morphing-shape indicator at its spec size (48 dp), contrasting
+                // against LocalStageChrome.current.ground in both Light and Dark themes.
                 androidx.compose.material3.LoadingIndicator(
-                    color = MaterialTheme.colorScheme.primary,
+                    color = LocalStageChrome.current.onGlass,
                 )
                 if (loadingLabel != null) {
                     io.github.sceneview.demo.ui.NarrationText(

@@ -84,6 +84,7 @@ nav:
     - Android XR: android-xr.md
     - Integrations: integrations.md
     - AR Recording & Playback: ar-recording.md
+    - Text to 3D to AR with Meshy: meshy-text-to-3d-ar.md
     - Performance: performance.md
     - Testing: testing.md
   - Features:
@@ -102,7 +103,8 @@ nav:
   - API:
     - API (3D — sceneview): https://sceneview.dev/api/sceneview/latest/sceneview/
     - API (AR — arsceneview): https://sceneview.dev/api/sceneview/latest/arsceneview/
-    - llms.txt (AI-first reference): https://sceneview.dev/llms.txt
+    - llms.txt (API index): https://sceneview.dev/llms.txt
+    - llms-full.txt (full reference): https://sceneview.dev/llms-full.txt
   - Samples:
     - Samples: samples.md
     - Try the Demo: try.md
@@ -159,6 +161,11 @@ hooks:
 
 exclude_docs: |
   internal/
+
+# Version pages are reached from the Changelog index. The hook assigns their
+# sidebar parent without adding a row for every release.
+not_in_nav: |
+  changelog/*.md
 
 plugins:
   - search

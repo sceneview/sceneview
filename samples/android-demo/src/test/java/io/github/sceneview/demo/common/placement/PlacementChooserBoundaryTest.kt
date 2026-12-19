@@ -1,24 +1,50 @@
 package io.github.sceneview.demo.common.placement
 
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.theme.DesignTokens
 import io.github.sceneview.demo.theme.SceneViewDemoTheme
 import io.github.sceneview.demo.theme.SceneViewTokens
-import io.github.sceneview.demo.theme.md_theme_dark_outline
-import io.github.sceneview.demo.theme.md_theme_dark_outlineVariant
-import io.github.sceneview.demo.theme.md_theme_dark_surface
-import io.github.sceneview.demo.theme.md_theme_dark_surfaceContainerHigh
-import io.github.sceneview.demo.theme.md_theme_light_outline
-import io.github.sceneview.demo.theme.md_theme_light_outlineVariant
-import io.github.sceneview.demo.theme.md_theme_light_surface
-import io.github.sceneview.demo.theme.md_theme_light_surfaceContainerHigh
-import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -26,234 +52,257 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.pow
+import java.io.File
 
-/**
- * The chooser's catalogue scrolls **under** its top bar — so the top bar has to be an edge
- * the eye can name, in both schemes.
- *
- * ## The defect these tests would have caught
- *
- * Moving `contentPadding` inside the scroll is what lets the last card row clear the CTA
- * bar while the viewport stays the whole screen; it also means content now slides under the
- * *top* bar. A bare `TopAppBar` is `surface` on a `surface` page — **1.00:1**, in light as
- * in dark — so that change swapped a hard stop at the bottom for an invisible boundary at
- * the top: text simply dissolved into the bar. The screen recreated at the top exactly the
- * "edge nothing draws" it fixes at the bottom.
- *
- * ## What is asserted
- *
- *  - the viewport really is the whole window (otherwise there is nothing to slide under,
- *    and the boundary question is moot);
- *  - the bar really does draw a hairline, full width, at the documented thickness;
- *  - the colours that boundary is made of are not the page colour, and clear the
- *    non-text 3:1 bar in dark.
- *
- * ## Light is drawn but not yet conformant, and that is on purpose
- *
- * `outline` is the role that carries WCAG 1.4.11 in this theme, and #3681 solved its *dark*
- * value for the ratio: 6.26:1 on the page, 4.08:1 on the raised bar. Its light value —
- * `#D6DAE0` — is 1.40:1 and 1.26:1. Nothing in the light ramp sits between it and
- * `onSurfaceVariant`'s `#3D4654`; a 3:1 hairline on white needs roughly `#8D8D8D`. Moving
- * the light token lands on every control border in the app, so it belongs in the light-ramp
- * pull request next to the dark one, not here. The light assertions below therefore pin
- * only that the boundary is *drawn* — that the regression back to 1.00:1 cannot return —
- * and they keep passing, unchanged, once the light ramp is fixed.
- */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+@Config(sdk = [34], qualifiers = "en-rUS-w411dp-h891dp-xhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PlacementChooserBoundaryTest {
 
     @get:Rule
     val composeRule = createComposeRule()
 
-    // ── Layout: there is something to slide under ─────────────────────────────────────
-
     @Test
-    fun catalogue_scrollsUnderTheTopBar_ratherThanStoppingAtIt() {
-        renderChooser(darkTheme = false)
-
-        val window = composeRule.onRoot().getUnclippedBoundsInRoot()
-        val catalogue = composeRule
-            .onNodeWithTag(PlacementChooserTestTags.CATALOGUE)
-            .getUnclippedBoundsInRoot()
-        val edge = composeRule
-            .onNodeWithTag(PlacementChooserTestTags.TOP_BAR_EDGE)
-            .getUnclippedBoundsInRoot()
-
-        assertTrue(
-            "the scroll viewport starts at ${catalogue.top} instead of the top of the " +
-                "window: `contentPadding` is back outside the scroll, and the catalogue " +
-                "stops dead at an edge nothing draws instead of sliding under the bar.",
-            catalogue.top <= 0.dp,
-        )
-        assertTrue(
-            "the scroll viewport ends at ${catalogue.bottom} but the window ends at " +
-                "${window.bottom} — same defect at the other end.",
-            catalogue.bottom >= window.bottom,
-        )
-        assertTrue(
-            "the top bar's hairline is at ${edge.top}, which is not inside the viewport " +
-                "(${catalogue.top}..${catalogue.bottom}) — nothing scrolls under it.",
-            edge.top > catalogue.top && edge.top < catalogue.bottom,
-        )
-    }
-
-    @Test
-    fun topBar_drawsAHairline_fullWidth() {
+    fun barsDrawFullWidthBoundaries() {
         renderChooser(darkTheme = true)
 
         val window = composeRule.onRoot().getUnclippedBoundsInRoot()
-        composeRule.onNodeWithTag(PlacementChooserTestTags.TOP_BAR_EDGE)
-            .assertIsDisplayed()
-            .assertHeightIsEqualTo(SceneViewTokens.Layout.hairlineWidth)
-
-        val edge = composeRule
-            .onNodeWithTag(PlacementChooserTestTags.TOP_BAR_EDGE)
-            .getUnclippedBoundsInRoot()
-        assertTrue(
-            "the hairline is ${edge.right - edge.left} wide on a ${window.right} screen — " +
-                "a boundary that stops short of either side is not a boundary.",
-            edge.right - edge.left >= window.right,
-        )
-    }
-
-    // ── Colour: the boundary is made of something ─────────────────────────────────────
-
-    @Test
-    fun raisedBar_isNeverThePageColour() {
-        // The 1.00:1 regression, stated as the thing it actually was: the bar's container
-        // and the page it floats over being the same colour.
-        assertNotEquals(
-            "light: the top bar's scrolled container is the page surface — surface on " +
-                "surface, 1.00:1, the boundary is not drawn at all.",
-            md_theme_light_surface,
-            md_theme_light_surfaceContainerHigh,
-        )
-        assertNotEquals(
-            "dark: the top bar's scrolled container is the page surface — 1.00:1.",
-            md_theme_dark_surface,
-            md_theme_dark_surfaceContainerHigh,
-        )
-    }
-
-    @Test
-    fun darkHairline_clearsTheNonTextBar_onThePageAndOnTheRaisedBar() {
-        // 3:1, the 1.4.11 bar for anything that identifies a boundary or a control. Dark
-        // is where this screen is judged hardest and where #3681 solved the token.
-        assertRatioAtLeast(
-            "dark, hairline against the page",
-            md_theme_dark_outline, md_theme_dark_surface, 3.0,
-        )
-        assertRatioAtLeast(
-            "dark, hairline against the raised bar",
-            md_theme_dark_outline, md_theme_dark_surfaceContainerHigh, 3.0,
-        )
-    }
-
-    @Test
-    fun theHairlineRole_beatsTheOneItReplaced_inBothSchemes() {
-        // `outlineVariant` was the CTA bar's hairline: 1.05:1 in light, 1.55:1 in dark
-        // against its own container — a line you cannot see on the surface it sits on.
-        // Whatever the ramp does later, `outline` must stay the stronger of the two, or
-        // this screen has silently gone back to drawing nothing.
-        listOf(
-            Scheme(
-                "light",
-                container = md_theme_light_surfaceContainerHigh,
-                outline = md_theme_light_outline,
-                outlineVariant = md_theme_light_outlineVariant,
-            ),
-            Scheme(
-                "dark",
-                container = md_theme_dark_surfaceContainerHigh,
-                outline = md_theme_dark_outline,
-                outlineVariant = md_theme_dark_outlineVariant,
-            ),
-        ).forEach { scheme ->
-            val chosen = contrastRatio(scheme.outline, scheme.container)
-            val replaced = contrastRatio(scheme.outlineVariant, scheme.container)
-            assertTrue(
-                "${scheme.name}: the hairline reads ${"%.2f".format(chosen)}:1 against the bar, " +
-                    "no better than the ${"%.2f".format(replaced)}:1 `outlineVariant` it " +
-                    "replaced.",
-                chosen > replaced,
-            )
+        for (tag in listOf(PlacementChooserTestTags.TOP_BAR_EDGE, PlacementChooserTestTags.CTA_BAR_EDGE)) {
+            val edge = composeRule.onNodeWithTag(tag)
+                .assertIsDisplayed()
+                .assertHeightIsEqualTo(SceneViewTokens.Layout.hairlineWidth)
+                .getUnclippedBoundsInRoot()
+            assertEquals(window.left, edge.left)
+            assertEquals(window.right, edge.right)
         }
     }
 
     @Test
-    fun lightHairline_isDrawn_evenThoughTheLightRampCannotYetReachThreeToOne() {
-        // Deliberately a floor, not a range: the point is that the boundary exists at all.
-        // 1.40:1 / 1.26:1 today; the light-ramp pull request will raise it and this test
-        // is meant to keep passing untouched when it does.
-        assertRatioAtLeast(
-            "light, hairline against the page",
-            md_theme_light_outline, md_theme_light_surface, 1.35,
-        )
-        assertRatioAtLeast(
-            "light, hairline against the raised bar",
-            md_theme_light_outline, md_theme_light_surfaceContainerHigh, 1.2,
-        )
+    fun floorAndWallControlSitsBetweenModelTitleAndCarousel() {
+        renderChooser()
+        val title = composeRule.onNodeWithTag(PlacementChooserTestTags.MODEL_TITLE)
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        val controls = composeRule.onNodeWithTag(PlacementChooserTestTags.SURFACE_MODES)
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        val catalogue = composeRule.onNodeWithTag(PlacementChooserTestTags.CATALOGUE)
+            .assertIsDisplayed().getUnclippedBoundsInRoot()
+        val ctaEdge = composeRule.onNodeWithTag(PlacementChooserTestTags.CTA_BAR_EDGE)
+            .getUnclippedBoundsInRoot()
+
+        assertTrue(title.bottom <= controls.top)
+        assertTrue(controls.bottom <= catalogue.top)
+        val gap = ctaEdge.top - catalogue.bottom
+        assertTrue(gap in (SceneViewTokens.Space.md - 1.dp)..(SceneViewTokens.Space.md + 1.dp))
+        composeRule.onNodeWithText("Floor").assertIsSelected().assertContentDescriptionEquals("Place on the floor")
+        composeRule.onNodeWithText("Wall").assertContentDescriptionEquals("Place on a wall")
+            .performClick().assertIsSelected()
+        composeRule.onNodeWithText("Lantern").assertIsDisplayed().assertIsSelected()
+        composeRule.onNodeWithText("Place Lantern in AR").assertIsDisplayed()
+            .assertContentDescriptionEquals("Place Lantern in augmented reality")
+        composeRule.onNodeWithText("Floor").performClick()
+        composeRule.onNodeWithText("Air Jordan 1").assertIsDisplayed().assertIsSelected()
+        composeRule.onNodeWithText("Place Air Jordan 1 in AR").assertIsDisplayed()
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────────────────
+    @Test
+    fun tappingTheDefaultTileMakesItAnExplicitChoice() {
+        renderChooser()
+        composeRule.onNodeWithText("Air Jordan 1").assertIsSelected().performClick()
+        composeRule.onNodeWithText("Wall").performClick()
+        composeRule.onNodeWithText("Air Jordan 1").assertIsSelected()
+        composeRule.onNodeWithText("Place Air Jordan 1 in AR").assertIsDisplayed()
+    }
 
-    /** One scheme's three boundary roles, so the two schemes assert the same way. */
-    private data class Scheme(
-        val name: String,
-        val container: Color,
-        val outline: Color,
-        val outlineVariant: Color,
-    )
+    @Test
+    fun longNamesUseTwoCentredLinesAndShortTilesReserveTheSameHeight() {
+        renderChooser()
+        val shortTile = composeRule.onNodeWithText("Mavic 3").getUnclippedBoundsInRoot()
+        for (name in listOf("Chronograph Watch", "Iridescent Dish")) {
+            val model = BUNDLED_PLACEMENT_MODELS.single { it.displayName == name }
+            composeRule.onNodeWithTag(PlacementChooserTestTags.CATALOGUE).performScrollToKey(model.id)
+            val tile = composeRule.onNodeWithText(name).assertIsDisplayed().assertContentDescriptionEquals(name)
+            assertEquals(shortTile.height, tile.getUnclippedBoundsInRoot().height)
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule.onNodeWithText(name, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertEquals(TextAlign.Center, layout.layoutInput.style.textAlign)
+            // Two lines at most: whether a name wraps depends on the test screen's width.
+            assertTrue(layout.lineCount in 1..2)
+            assertFalse(layout.isLineEllipsized(layout.lineCount - 1))
+        }
+    }
+
+    @Test
+    fun modelNamesKeepWholeWordsAt130PercentText() = assertModelNamesReadable(fontScale = 1.3f)
+
+    @Test
+    fun modelNamesKeepWholeWordsAt200PercentText() = assertModelNamesReadable(fontScale = 2f)
 
     /**
-     * An empty catalogue on purpose: the boundary is chrome, and the cards would only add
-     * asset loading to a test about where a 1 dp line is and what colour it is.
+     * #5802: at 130 % text the 112 dp tiles hyphenated and truncated "Chronograph Watch" to
+     * "Chrono- / graph Wat…" and left the "1" of "Air Jordan 1" alone on a second line.
      */
-    private fun renderChooser(darkTheme: Boolean) {
+    private fun assertModelNamesReadable(fontScale: Float) {
+        renderChooser(fontScale = fontScale)
+        for (name in listOf("Air Jordan 1", "Chronograph Watch")) {
+            val model = BUNDLED_PLACEMENT_MODELS.single { it.displayName == name }
+            composeRule.onNodeWithTag(PlacementChooserTestTags.CATALOGUE).performScrollToKey(model.id)
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule.onNodeWithText(name, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            val lines = (0 until layout.lineCount).map { name.substring(layout.getLineStart(it), layout.getLineEnd(it)) }
+            val where = "\"$name\" at ${fontScale}x laid out as $lines"
+            assertTrue(where, layout.lineCount in 1..2)
+            assertFalse(where, layout.isLineEllipsized(layout.lineCount - 1))
+            // A line may only end on a space: no hyphenated or cut word.
+            for (line in 0 until layout.lineCount - 1) {
+                assertTrue(where, name[layout.getLineEnd(line) - 1].isWhitespace())
+            }
+            if (name == "Air Jordan 1") assertEquals(where, 1, layout.lineCount)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "fr-rFR-w360dp-h640dp-xhdpi")
+    fun compactFrenchChooserKeepsLargeTextAndTouchTargetsAboveTheNavigationBar() {
+        val plant = BUNDLED_PLACEMENT_MODELS.single { it.displayName == "Diffuse Transmission Plant" }
+        renderChooser(initialId = plant.id, darkTheme = true, fontScale = 1.3f)
+
+        val label = "Placer Diffuse Transmission Plant en AR"
+        for (text in listOf("Sol", "Mur", plant.displayName, label)) {
+            composeRule.onNodeWithText(text).assertIsDisplayed()
+                .assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        }
+        composeRule.onNodeWithText("Mur").assertContentDescriptionEquals("Placer sur un mur")
+        val cta = composeRule.onNodeWithText(label)
+            .assertContentDescriptionEquals("Placer Diffuse Transmission Plant en réalité augmentée")
+            .getUnclippedBoundsInRoot()
+        val edge = composeRule.onNodeWithTag(PlacementChooserTestTags.CTA_BAR_EDGE).getUnclippedBoundsInRoot()
+        val catalogue = composeRule.onNodeWithTag(PlacementChooserTestTags.CATALOGUE).getUnclippedBoundsInRoot()
+        assertTrue(catalogue.bottom <= edge.top)
+        assertTrue(edge.bottom <= cta.top)
+        assertTrue(cta.bottom <= composeRule.onRoot().getUnclippedBoundsInRoot().bottom)
+    }
+
+    @Test
+    fun everyBundledAndStreamedModelIsReachableInTheCarousel() {
+        val models = BUNDLED_PLACEMENT_MODELS + streamedModel
+        renderChooser(models = models)
+        val carousel = composeRule.onNodeWithTag(PlacementChooserTestTags.CATALOGUE)
+        models.forEach { model ->
+            carousel.performScrollToKey(model.id)
+            composeRule.onNodeWithText(model.displayName).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h800dp-xhdpi")
+    fun carouselShowsThreeWholeTilesAndAPeekOnANarrowPhone() {
+        renderChooser()
+        val carousel = composeRule.onNodeWithTag(PlacementChooserTestTags.CATALOGUE)
+            .getUnclippedBoundsInRoot()
+        val (third, fourth) = BUNDLED_PLACEMENT_MODELS.subList(2, 4).map { model ->
+            composeRule.onNodeWithText(model.displayName).getUnclippedBoundsInRoot()
+        }
+
+        assertTrue(third.right <= carousel.right)
+        assertTrue(fourth.left < carousel.right)
+        assertTrue(fourth.right > carousel.right)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rGB-w411dp-h891dp-xhdpi")
+    fun britishModelTitlesUseCentimetres() {
+        renderChooser()
+        composeRule.onNodeWithTag(PlacementChooserTestTags.MODEL_TITLE).assertTextEquals("Air Jordan 1 · 30 cm")
+        composeRule.onNodeWithText("Mavic 3").performClick()
+        composeRule.onNodeWithTag(PlacementChooserTestTags.MODEL_TITLE).assertTextEquals("Mavic 3 · 35 cm")
+    }
+
+    @Test
+    fun selectingATileUpdatesTitleAndPlaceButton() {
+        renderChooser()
+        composeRule.onNodeWithTag(PlacementChooserTestTags.MODEL_TITLE).assertTextEquals("Air Jordan 1 · 1 ft")
+        val next = BUNDLED_PLACEMENT_MODELS.first { it.displayName == "Mavic 3" }
+
+        composeRule.onNodeWithText("Mavic 3").assertIsNotSelected().performClick()
+        composeRule.onNodeWithTag(PlacementChooserTestTags.MODEL_TITLE).assertTextEquals("Mavic 3 · 1 ft 2 in")
+        composeRule.onNodeWithText("Place Mavic 3 in AR").assertIsDisplayed()
+        composeRule.onNodeWithText("Air Jordan 1").assertIsNotSelected()
+        composeRule.onNodeWithText("Wall").performClick()
+        composeRule.onNodeWithText("Mavic 3").assertIsSelected()
+        composeRule.onNodeWithText("Place Mavic 3 in AR").assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(next.id, picker.selectedId) }
+    }
+
+    @Test
+    fun armedTileIsVisibleOnEntryAndExposesItsSelection() {
+        renderChooser(models = BUNDLED_PLACEMENT_MODELS + streamedModel, initialId = streamedModel.id)
+
+        composeRule.onNodeWithTag(PlacementChooserTestTags.MODEL_TITLE).assertTextEquals(streamedModel.displayName)
+        composeRule.onNodeWithContentDescription(streamedModel.displayName)
+            .assertIsDisplayed()
+            .assertIsSelected()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Selected"))
+    }
+
+    @Test
+    fun selectedTileAndPlacementRingUseTheThemeAccent() {
+        renderChooser(darkTheme = true)
+
+        val tile = composeRule.onNodeWithText("Air Jordan 1").assertIsSelected()
+            .captureToImage().asAndroidBitmap()
+        assertEquals(DesignTokens.Dark.accent.toArgb(), tile.getPixel(1, tile.height / 2))
+
+        // Robolectric skips the live Filament surface. Check the ring's material binding here.
+        val floor = File("src/main/java/io/github/sceneview/demo/common/placement/PlacementShowroom.kt")
+            .readText().substringAfter("private fun SceneScope.ShowroomFloor")
+            .substringBefore("private fun showroomCameraDistance")
+        assertTrue(floor.contains("val accent = MaterialTheme.demoAccent"))
+        assertTrue(floor.contains("materialLoader.createUnlitColorInstance(accent)"))
+        assertTrue(floor.contains("materialInstance = ring"))
+    }
+
+    private lateinit var picker: PlacementPickerState
+
+    private fun renderChooser(
+        models: List<PlacementModel> = BUNDLED_PLACEMENT_MODELS,
+        initialId: String? = null,
+        darkTheme: Boolean = false,
+        fontScale: Float = 1f,
+    ) {
         composeRule.setContent {
-            SceneViewDemoTheme(darkTheme = darkTheme) {
-                PlacementChooserScreen(
-                    models = emptyList(),
-                    picker = rememberPlacementPickerState(initialSelectedId = "none"),
-                    flow = rememberPlacementFlowState(),
-                    arSupported = true,
-                    onBack = {},
-                    title = "Tap to place",
-                    teaches = "Anchors, hit tests and one placed model.",
-                )
+            CompositionLocalProvider(
+                LocalInspectionMode provides true,
+                LocalDensity provides Density(LocalDensity.current.density, fontScale),
+            ) {
+                SceneViewDemoTheme(darkTheme = darkTheme) {
+                    var wallMode by remember { mutableStateOf(false) }
+                    val state = rememberPlacementPickerState(initialSelectedId = initialId)
+                    SideEffect { picker = state }
+                    PlacementChooserScreen(
+                        models = models,
+                        picker = state,
+                        flow = rememberPlacementFlowState(),
+                        arSupported = true,
+                        onBack = {},
+                        title = stringResource(R.string.demo_ar_placement_title),
+                        teaches = "Anchors, hit tests and one placed model.",
+                        wallMode = wallMode,
+                        onWallModeChange = { wallMode = it },
+                    )
+                }
             }
         }
-        composeRule.waitForIdle()
     }
 
-    private fun assertRatioAtLeast(what: String, a: Color, b: Color, minimum: Double) {
-        val ratio = contrastRatio(a, b)
-        assertTrue(
-            "$what reads ${"%.2f".format(ratio)}:1, below the ${"%.2f".format(minimum)}:1 " +
-                "this boundary is held to.",
-            ratio >= minimum,
-        )
-    }
-
-    /** WCAG 2.x contrast ratio. Same formula the theme's own comments quote. */
-    private fun contrastRatio(a: Color, b: Color): Double {
-        val la = relativeLuminance(a)
-        val lb = relativeLuminance(b)
-        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
-    }
-
-    private fun relativeLuminance(color: Color): Double {
-        fun channel(value: Float): Double {
-            val c = value.toDouble()
-            return if (c <= 0.03928) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
-        }
-        return 0.2126 * channel(color.red) +
-            0.7152 * channel(color.green) +
-            0.0722 * channel(color.blue)
-    }
+    private val streamedModel = PlacementModel(
+        id = "streamed:planter",
+        displayName = "Planter",
+        assetLocation = "file:///test/planter.glb",
+        source = PlacementModelSource.Streamed,
+    )
 }

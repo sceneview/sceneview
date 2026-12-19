@@ -20,6 +20,7 @@ import com.google.ar.core.Frame
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import dev.romainguy.kotlin.math.Float3
+import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.semanticImage
 import io.github.sceneview.ar.depth.DepthOcclusionFilter
 import io.github.sceneview.ar.depth.GroundContacts
@@ -27,17 +28,17 @@ import io.github.sceneview.ar.node.ARFogConfig
 import io.github.sceneview.components.RenderableComponent
 import io.github.sceneview.components.RenderableInstance
 import io.github.sceneview.loaders.MaterialLoader
-import io.github.sceneview.managers.safeDestroy
 import io.github.sceneview.material.materialOrNull
 import io.github.sceneview.material.setExternalTexture
 import io.github.sceneview.material.setParameter
 import io.github.sceneview.material.setTexture
 import io.github.sceneview.math.Transform
-import io.github.sceneview.renderableGeneration
 import io.github.sceneview.safeDestroyIndexBuffer
-import io.github.sceneview.safeRecycleEntity
+import io.github.sceneview.safeDestroyRenderable
 import io.github.sceneview.safeDestroyTexture
 import io.github.sceneview.safeDestroyVertexBuffer
+import io.github.sceneview.safeRecycleEntity
+import io.github.sceneview.texture.TextureSamplerExternal
 import io.github.sceneview.utils.OpenGL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -113,37 +114,10 @@ open class ARCameraStream(
      */
     internal var attachedScene: Scene? = null
 
-    /**
-     * Cached [RenderableManager] instance handle for [entity] (#2328 / #2402 MED-1).
-     *
-     * `0` means "not yet looked up". The camera-stream renderable is built once on this entity (the
-     * `RenderableManager.Builder(1)…build(engine, entity)` init block below) and its handle is
-     * stable for the stream's lifetime, so we pay the `getInstance` JNI thunk once instead of on
-     * every
-     * `materialInstance` read / `setPriority` / per-frame [cameraTexture] swap that the
-     * [RenderableComponent] getters funnel through. This is the same lazy-once cache
-     * [io.github.sceneview.node.RenderableNode] applies — [ARCameraStream] is the other production
-     * [RenderableComponent] implementer, and without this override it paid the uncached interface
-     * default. A `0` result (renderable not built yet) is never frozen — it re-looks-up next read.
-     *
-     * Threading: read only from the render/main thread (a Filament JNI requirement), so the single
-     * un-synchronised field is race-free.
-     */
-    private var _renderableInstance: RenderableInstance = 0
-    private var _renderableInstanceGeneration = -1
+    // A native teardown or a direct Filament call can move the quad even without a SceneView
+    // generation change (#5805). Resolve by entity before every component read or write.
     override val renderableInstance: RenderableInstance
-        get() {
-            // RenderableManager compacts its packed array on removal, so destroying any other
-            // renderable (an AR anchor node's model going away, a glTF asset teardown) can
-            // reindex this handle. The generation compare catches it in O(1) — same fix as
-            // RenderableNode (#3123).
-            val currentGeneration = engine.renderableGeneration()
-            if (_renderableInstance == 0 || _renderableInstanceGeneration != currentGeneration) {
-                _renderableInstance = renderableManager.getInstance(entity)
-                _renderableInstanceGeneration = currentGeneration
-            }
-            return _renderableInstance
-        }
+        get() = renderableManager.getInstance(entity)
 
     /**
      * Passing multiple textures allows for a multithreaded rendering pipeline
@@ -161,15 +135,18 @@ open class ARCameraStream(
     }
 
     /**
-     * We apply the multithreaded actual rendering (Frame) texture
+     * The current ARCore frame texture. As ARCore rotates textures, the stream updates the
+     * material bound to primitive 0 through [setMaterialInstanceAt] or [materialInstance].
+     * A material bound directly via [RenderableManager.setMaterialInstanceAt] bypasses the
+     * stream's cached binding and will not receive subsequent camera textures.
      */
     var cameraTexture: Texture = checkNotNull(cameraTextures[cameraTextureIds[0]]) {
             "Camera texture not found for ID ${cameraTextureIds[0]}"
         }
         set(value) {
             if (field != value) {
+                cameraMaterial.setParameter(kCameraTextureParameter, value, cameraSampler)
                 field = value
-                materialInstance.setExternalTexture(kCameraTextureParameter, value)
             }
         }
 
@@ -198,7 +175,7 @@ open class ARCameraStream(
     var depthTexture: Texture =
         Texture.Builder().width(1).height(1)
             .sampler(Texture.Sampler.SAMPLER_2D).format(Texture.InternalFormat.RG8)
-            .levels(1).build(engine)
+            .levels(1).build(engine).also { it.clearDepthPixel() }
         private set
 
     // Current dimensions of [depthTexture]. (0, 0) means "still the 1×1 placeholder, never
@@ -230,7 +207,7 @@ open class ARCameraStream(
     internal fun ensureDepthTexture(width: Int, height: Int) {
         if (depthWidth == width && depthHeight == height) return
 
-        engine.safeDestroyTexture(depthTexture)
+        val previous = depthTexture
         depthTexture = Texture.Builder().width(width).height(height)
             .sampler(Texture.Sampler.SAMPLER_2D)
             .format(Texture.InternalFormat.RG8)
@@ -241,6 +218,7 @@ open class ARCameraStream(
             .setTexture(kDepthTextureParameter, depthTexture, depthSampler)
         personOcclusionMaterial.defaultInstance
             .setTexture(kDepthTextureParameter, depthTexture, depthSampler)
+        engine.safeDestroyTexture(previous)
     }
 
     /**
@@ -252,6 +230,11 @@ open class ARCameraStream(
             setExternalTexture(kCameraTextureParameter, cameraTexture)
         }
     }
+
+    // The material itself survives a component move. Reuse it and its sampler for the rotating
+    // textures instead of allocating a Filament wrapper and a sampler on every frame.
+    private var cameraMaterial = standardMaterial.defaultInstance
+    private val cameraSampler = TextureSamplerExternal()
 
     /**
      * ### Depth occlusion material
@@ -396,12 +379,15 @@ open class ARCameraStream(
     }
 
     /**
-     * Every binding path ([setMaterialInstances], the [materialInstance] and [materialInstances]
-     * setters) ends here, so this is where the EIS flag learns which instance to drive (#5091).
+     * Use this method or the stream's [materialInstance], [materialInstances] or
+     * [setMaterialInstances] to keep [cameraTexture] and EIS updates on the bound instance.
      */
     override fun setMaterialInstanceAt(primitiveIndex: Int, materialInstance: MaterialInstance) {
         super.setMaterialInstanceAt(primitiveIndex, materialInstance)
-        if (primitiveIndex == 0) stabilizationFlag.bind(materialInstance)
+        if (primitiveIndex == 0) {
+            cameraMaterial = materialInstance
+            stabilizationFlag.bind(materialInstance)
+        }
     }
 
     /**
@@ -410,9 +396,9 @@ open class ARCameraStream(
      * This will process the incoming DepthImage to occlude virtual objects behind real world
      * objects.
      *
-     * If the [Session] is not configured properly the standard camera material is used.
-     * Valid [Session] configuration for the DepthMode are [Config.DepthMode.AUTOMATIC] and
-     * [Config.DepthMode.RAW_DEPTH_ONLY]
+     * In ARSceneView, request [Config.DepthMode.AUTOMATIC] or [Config.DepthMode.RAW_DEPTH_ONLY]
+     * explicitly via `depthMode` or `sessionConfiguration`. Depth requested implicitly for plane
+     * marks leaves this flag intact and supplies no depth pixels to the camera material.
      *
      * Disable this value to apply the standard camera material to the CameraStream.
      *
@@ -693,9 +679,9 @@ open class ARCameraStream(
                 RenderableManager.PrimitiveType.TRIANGLES,
                 vertexBuffer,
                 indexBuffer)
-            .material(0, standardMaterial.defaultInstance)
+            .material(0, cameraMaterial)
             .build(engine, entity)
-        stabilizationFlag.bind(standardMaterial.defaultInstance)
+        stabilizationFlag.bind(cameraMaterial)
 
         // Hidden until the first ARCore frame (#3373). The external OES textures created above
         // have no image attached until ARCore writes into them, so sampling them is
@@ -719,9 +705,8 @@ open class ARCameraStream(
         private set
 
     /**
-     * `Frame.timestamp` of the camera image last bound to the quad; `0` before the first one.
-     * `ARSceneView` compares it across a stop/start to tell a fresh image from the stale one the
-     * texture still holds.
+     * `Frame.timestamp` of the last camera image prepared for drawing; `0` before the first one.
+     * `ARSceneView` uses it to wait for a fresh image after a pause or surface loss.
      */
     internal var boundFrameTimestamp: Long = 0L
         private set
@@ -741,7 +726,6 @@ open class ARCameraStream(
             textureName = frame.cameraTextureName,
             textures = cameraTextures,
         ) ?: return
-        boundFrameTimestamp = timestamp
 
         // EIS transforms are valid only while EIS is configured. OFF retains main's 2D path.
         coordinateUploads.acquire()?.let { upload ->
@@ -774,18 +758,22 @@ open class ARCameraStream(
         // Both the real camera texture and the real UVs are now bound, so the quad is safe to
         // draw. Reveal it once (#3373).
         if (!hasCameraFrame) {
-            hasCameraFrame = true
             setLayerVisible(true)
+            hasCameraFrame = true
         }
+        // A coordinate update failure can leave a newly bound texture with the previous UVs.
+        // Keep the old timestamp in that case. The post-resume hold has a timeout.
+        boundFrameTimestamp = timestamp
 
-        // The depth texture feeds both the depth-occlusion material AND the people-occlusion
-        // material (the latter keeps the depth path so static geometry still occludes). Upload
-        // depth whenever either path is active.
-        if (isDepthOcclusionEnabled || isPersonOcclusionEnabled) {
+        // Both materials sample depth. Keep the public flags and the person mask intact when
+        // only the plane renderer asked for depth. Clear any previous explicit frame as well.
+        val planeOnly = (session as? ARSession)?.planeOnlyDepth == true
+        if (usesModelDepth(isDepthOcclusionEnabled, isPersonOcclusionEnabled, planeOnly)) {
             updateDepth(session, frame)
+        } else if (planeOnly) {
+            clearModelDepth()
         } else if (depthFilter.width != 0) {
-            // Occlusion off: the next time it is turned on, start from the live depth rather
-            // than from whatever the room looked like when it was turned off.
+            // Keep the allocation across ordinary app toggles, but restart temporal filtering.
             depthFilter.reset()
         }
 
@@ -857,7 +845,10 @@ open class ARCameraStream(
             when (session.config.depthMode) {
                 Config.DepthMode.AUTOMATIC -> frame.acquireDepthImage16Bits()
                 Config.DepthMode.RAW_DEPTH_ONLY -> frame.acquireRawDepthImage16Bits()
-                else -> null
+                else -> {
+                    clearModelDepth()
+                    return
+                }
             }
         }.getOrNull() ?: return
         val changed = depthImage.use { image ->
@@ -880,6 +871,22 @@ open class ARCameraStream(
             PixelBufferDescriptor(upload, Texture.Format.RG, Texture.Type.UBYTE, 1, 0, 0, 0, null) {
                 depthUploadBuffers.offer(upload)
             }
+        )
+    }
+
+    private fun clearModelDepth() {
+        if (depthFilter.width != 0) depthFilter.reset()
+        if (depthWidth <= 1) return
+        ensureDepthTexture(1, 1)
+        depthTexture.clearDepthPixel()
+    }
+
+    // Filament 1.77.3 still requires the nested descriptor for Texture.setImage.
+    @Suppress("DEPRECATION")
+    private fun Texture.clearDepthPixel() {
+        setImage(
+            engine, 0,
+            PixelBufferDescriptor(ByteBuffer.allocateDirect(2), Texture.Format.RG, Texture.Type.UBYTE, 1),
         )
     }
 
@@ -983,7 +990,7 @@ open class ARCameraStream(
         // removed the entity on a camera-stream swap.
         attachedScene?.let { runCatching { it.remove(entity) } }
         attachedScene = null
-        renderableManager.safeDestroy(entity)
+        engine.safeDestroyRenderable(entity)
         engine.safeDestroyVertexBuffer(vertexBuffer)
         engine.safeDestroyIndexBuffer(indexBuffer)
         materialLoader.destroyMaterial(standardMaterial)
@@ -1110,3 +1117,6 @@ private fun disableGroundContact(material: com.google.android.filament.Material)
     material.defaultInstance.setParameter(kGroundContactParameter, 0f, 0f, 0f, 0f)
     material.defaultInstance.setParameter(kGroundNormalParameter, 0f, 0f, 0f, 0f)
 }
+
+internal fun usesModelDepth(depth: Boolean, people: Boolean, planeOnly: Boolean): Boolean =
+    (depth || people) && !planeOnly

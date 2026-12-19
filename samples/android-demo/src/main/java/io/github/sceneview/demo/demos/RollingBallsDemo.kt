@@ -856,7 +856,7 @@ fun RollingBallsDemo(onBack: () -> Unit) {
  * procedural shader (`tray_wood`) in four instances, one per grain direction: a field cut along
  * X, frame pieces along X and along Z, and the rounded edges, whose cylinders are modelled along Y.
  * The balls and the floor use the demo's own `studio_pbr` / `studio_glass`: SceneView's stock
- * glTF-based material renders procedural spheres black (see `MaterialsDemo`).
+ * glTF-based material renders procedural spheres black.
  */
 private class BoardMaterials(
     val field: MaterialInstance,

@@ -103,6 +103,8 @@ jobs:
     name: Replay (API ${{ matrix.api }}, ${{ matrix.gpu }}, ${{ matrix.plan.shard }})
     needs: build
     runs-on: ubuntu-latest
+    env:
+      AR_OVERLAY_PAUSE: ${{ matrix.gpu == 'guest' && contains(format(',{0},', matrix.plan.demos), ',ar-image,') && '1' || '0' }}
     # Six demos at 420 s each (ar-emulator-ci.sh) plus emulator boot and capture.
     timeout-minutes: 65
     strategy:
@@ -112,10 +114,12 @@ jobs:
         # ARCore cannot open, the same topology as the arm64 images (#2754).
         # API 33 replays too, but ar-depth-occlusion found no plane there in
         # two runs; API 30 passed every run.
-        # swiftshader_indirect: stable harness verdicts, no visible pixels.
-        # guest: the camera feed and the models render (visual proof), slower.
+        # A nightly call through ci.yml also has event_name 'schedule'. Honor
+        # its explicit guest selection: SwiftShader can advance AR Face frames
+        # without drawing the camera image (#5328). Only the standalone weekly
+        # schedule defaults to exercising both drivers.
         api: [30]
-        gpu: ${{ fromJSON(github.event_name == 'schedule' && '["swiftshader_indirect","guest"]' || inputs.gpus || '["guest"]') }}
+        gpu: ${{ fromJSON(inputs.gpus || github.event_name == 'schedule' && '["swiftshader_indirect","guest"]' || '["guest"]') }}
         plan: ${{ fromJSON(needs.build.outputs.shards) }}
     steps:
       - uses: actions/checkout@v7
@@ -129,6 +133,27 @@ jobs:
           path: apks-raw
       - name: Flatten APKs
         run: mkdir -p apks && find apks-raw -name '*.apk' -exec cp {} apks/ \; && ls -l apks
+      # ARCore plays through pauses. The 18 s bundled clip cannot cover guest warm-up
+      # and ten overlays (1 s paused + up to 6 s for camera recovery after each resume).
+      # Watch for playbackStatus=FINISHED if the longer recording runs out.
+      - name: Cache the AR-Auto-Test overlay recording
+        if: env.AR_OVERLAY_PAUSE == '1'
+        uses: actions/cache@v6
+        with:
+          path: overlay-fixture
+          key: ar-overlay-c06a8a8c1af94fff
+      - name: Verify the overlay recording (AR-Auto-Test, MIT)
+        if: env.AR_OVERLAY_PAUSE == '1'
+        run: |
+          set -euo pipefail
+          repo=AR-Auto-Test/Playback-Testing-Framework/7f000d57825084c2e7070c3b06da9170b0713744
+          mkdir -p overlay-fixture
+          cd overlay-fixture
+          if [ ! -f overlay.mp4 ]; then
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/$repo/LICENSE" -o LICENSE
+            curl -fsSL --retry 3 "https://media.githubusercontent.com/media/$repo/real_world_scenes/indoor/big/sau_medium_big_indoor.mp4" -o overlay.mp4
+          fi
+          echo 'c06a8a8c1af94fff3b99a5019cfd1f52ebe9dbe362885a054a1299d8d7219d83  overlay.mp4' | sha256sum -c -
       # Pillow for contact-sheet.png: the runner's system Python refuses pip installs (PEP 668),
       # so the board was missing on the first runs.
       - uses: actions/setup-python@v7

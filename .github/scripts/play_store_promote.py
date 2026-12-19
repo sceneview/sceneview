@@ -59,8 +59,12 @@ def main():
             print(f"[promote] versionCode {CODE} left {SOURCE}; promoting its bundle from the library")
             hit = {"name": NAME, "versionCodes": [str(CODE)], "releaseNotes": []}
             if os.path.isfile("whatsnew/whatsnew-en-US"):
-                with open("whatsnew/whatsnew-en-US", encoding="utf-8") as fh:
-                    hit["releaseNotes"] = [{"language": "en-US", "text": fh.read()}]
+                # en-US first, then any translation play_store_notes.py wrote.
+                for name in ["whatsnew-en-US"] + sorted(
+                        n for n in (os.listdir("whatsnew") if os.path.isdir("whatsnew") else [])
+                        if n.startswith("whatsnew-") and n != "whatsnew-en-US"):
+                    with open(os.path.join("whatsnew", name), encoding="utf-8") as fh:
+                        hit["releaseNotes"].append({"language": name[len("whatsnew-"):], "text": fh.read()})
 
         if not hit:
             # Internal upload failed (transient Play Edits error).

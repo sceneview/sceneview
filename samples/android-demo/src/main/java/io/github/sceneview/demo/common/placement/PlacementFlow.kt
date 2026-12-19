@@ -3,13 +3,50 @@ package io.github.sceneview.demo.common.placement
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+
+/** The incoming model and appearance, captured once for the lifetime of the AR demo. */
+internal data class PlacementHandoff(
+    val location: String,
+    val displayName: String?,
+    val materialVariant: String? = null,
+    val openedDisplayName: String? = null,
+    val openedSizeMeters: Float? = null,
+    val usesStandIn: Boolean = false,
+    val fitSizeMeters: Float? = null,
+) {
+    companion object {
+        val Saver: Saver<PlacementHandoff?, Any> = listSaver(
+            save = { handoff ->
+                if (handoff == null) emptyList() else listOf(
+                    handoff.location,
+                    handoff.displayName,
+                    handoff.materialVariant,
+                    handoff.openedDisplayName,
+                    handoff.openedSizeMeters,
+                    handoff.usesStandIn,
+                    handoff.fitSizeMeters,
+                )
+            },
+            // No handoff saves an empty list: restore it as "no handoff", never index into it.
+            restore = {
+                if (it.isEmpty()) null else PlacementHandoff(
+                    location = it[0] as String,
+                    displayName = it[1] as String?,
+                    materialVariant = it[2] as String?,
+                    openedDisplayName = it[3] as String?,
+                    openedSizeMeters = it[4] as Float?,
+                    usesStandIn = it.getOrNull(5) == true,
+                    fitSizeMeters = it.getOrNull(6) as Float?,
+                )
+            },
+        )
+    }
+}
 
 /**
  * The decision layer of the **one** AR placement flow
@@ -32,8 +69,8 @@ import androidx.compose.runtime.setValue
  *
  * So the demo flow is two phases, and the phase is the state:
  *
- *  - [PlacementFlowPhase.CHOOSING] — a **themed, still** screen (no camera, no ARCore, no
- *    Filament): pick the model, read what the demo teaches. This
+ *  - [PlacementFlowPhase.CHOOSING] — preview a model in the live 3D showroom and choose
+ *    a surface before opening the camera or starting ARCore. This
  *    is also the only half of the flow that renders on the emulator, where ARCore has no
  *    camera HAL ([#2754](https://github.com/sceneview/sceneview/issues/2754)) — which is
  *    why the picker is a screen and not a sheet: a sheet over a black viewport is not a
@@ -156,68 +193,3 @@ fun rememberPlacementFlowState(
     val phase = rememberSaveable { mutableStateOf(initialPhase) }
     return remember { PlacementFlowState(phase) }
 }
-
-/**
- * What the Floor and Wall modes of the `ar-placement` card keep while the user is in another
- * of its modes — Quick place, or the other surface (#4531).
- *
- * `DemoModeHost` disposes a mode's demo when another one is selected, so before this the
- * Place demo came back as if opened for the first time: on the chooser, with the catalogue's
- * first row armed. Tapping "Place" in the mode selector read as "back to the model picker",
- * not as the mode switch the selector looks like. The card's host now holds this outside the
- * modes, and the Place demo reopens on its camera with the model and the surface it had.
- *
- * The chooser stays the first screen of a fresh visit ([PlacementFlowPhase.CHOOSING]) and is
- * still one tap away from the camera: Back, or the dock's Models action for the picker sheet.
- */
-@Stable
-class PlaceModeMemory(
-    modelId: String? = null,
-    wallMode: Boolean = false,
-    visitedOtherMode: Boolean = false,
-    surfacePhase: PlacementFlowPhase? = null,
-) {
-    /** The picker row the Place demo had armed, `null` until it has been shown once. */
-    var modelId: String? by mutableStateOf(modelId)
-
-    /** The surface the Place demo was on: the floor, or the wall (`?tab=wall`). */
-    var wallMode: Boolean by mutableStateOf(wallMode)
-
-    /** Whether the user has been in another mode of the card since it opened. */
-    var visitedOtherMode: Boolean by mutableStateOf(visitedOtherMode)
-
-    /**
-     * The phase Floor or Wall was last on, `null` until one has been shown. A switch between
-     * the two surfaces keeps it — the chooser's Floor | Wall toggle is the card's mode pill, so
-     * flipping it must not throw the user into the camera.
-     */
-    var surfacePhase: PlacementFlowPhase? by mutableStateOf(surfacePhase)
-
-    /** The phase the Place demo opens on: the camera when the user is switching back to it. */
-    fun openingPhase(): PlacementFlowPhase = surfacePhase ?: placeModeOpeningPhase(visitedOtherMode)
-
-    companion object {
-        val Saver: Saver<PlaceModeMemory, Any> = listSaver(
-            save = { listOf(it.modelId, it.wallMode, it.visitedOtherMode, it.surfacePhase?.name) },
-            restore = {
-                PlaceModeMemory(
-                    modelId = it[0] as String?,
-                    wallMode = it[1] as Boolean,
-                    visitedOtherMode = it[2] as Boolean,
-                    surfacePhase = (it.getOrNull(3) as String?)?.let(PlacementFlowPhase::valueOf),
-                )
-            },
-        )
-    }
-}
-
-/**
- * Pure rule behind [PlaceModeMemory.openingPhase]: a first visit opens on the chooser, a
- * switch back from Free pose or One call opens on the camera with the model already armed.
- */
-fun placeModeOpeningPhase(visitedOtherMode: Boolean): PlacementFlowPhase =
-    if (visitedOtherMode) PlacementFlowPhase.PLACING else PlacementFlowPhase.CHOOSING
-
-/** The row the Place demo arms: a handoff first, then what it had before a mode switch. */
-fun placeModeArmedId(handoffId: String?, rememberedId: String?, defaultId: String): String =
-    handoffId ?: rememberedId ?: defaultId

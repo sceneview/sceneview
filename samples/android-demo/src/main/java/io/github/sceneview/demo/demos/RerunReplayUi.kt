@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -121,7 +122,7 @@ internal fun RerunLayersSection(session: ArDebugSession, modifier: Modifier = Mo
             LayerRow(layer, value, session)
         }
         // The room its walls outline, measured as a floor plan: named so, not read as the floor covered (#4734).
-        stats.room?.let { room -> SheetFigureRow("Room from walls", room) }
+        stats.room?.let { room -> SheetFigureRow(stringResource(R.string.ui_room_from_walls), room) }
     }
 }
 
@@ -156,6 +157,8 @@ internal fun SheetFigureRow(label: String, value: String, modifier: Modifier = M
  */
 @Composable
 private fun LayerRow(layer: RerunLayer, value: String?, session: ArDebugSession) {
+    val label = stringResource(layer.label)
+    val hint = stringResource(layer.hint)
     val on = session.isVisible(layer.group)
     Row(
         modifier = Modifier
@@ -163,7 +166,7 @@ private fun LayerRow(layer: RerunLayer, value: String?, session: ArDebugSession)
             .toggleable(value = on, role = Role.Switch) { session.toggle(layer.group) }
             .heightIn(min = SceneViewTokens.Layout.touchTarget)
             .padding(vertical = Space.xs)
-            .semantics { contentDescription = listOfNotNull(layer.label, value, layer.hint).joinToString(", ") }
+            .semantics { contentDescription = listOfNotNull(label, value, hint).joinToString(", ") }
             .testTag(RERUN_LAYER_ROW_TAG + layer.group.name),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Space.md),
@@ -171,12 +174,12 @@ private fun LayerRow(layer: RerunLayer, value: String?, session: ArDebugSession)
         LayerSwatch(layer.group, on)
         Column(Modifier.weight(1f)) {
             Text(
-                text = layer.label,
+                text = label,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = layer.hint,
+                text = hint,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -300,7 +303,7 @@ internal fun RerunCameraView(
         shown?.let {
             Image(
                 it,
-                contentDescription = "The camera frame recorded at this moment",
+                contentDescription = stringResource(R.string.ui_the_camera_frame_recorded_at_this_moment),
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize(),
             )
@@ -424,7 +427,7 @@ internal fun RerunTimelineBar(
             ) {
                 Icon(
                     if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (playing) "Pause" else "Play",
+                    contentDescription = if (playing) stringResource(R.string.scan_capture_pause) else stringResource(R.string.demo_two_d_in_three_d_play),
                     tint = chrome.onCard,
                 )
             }
@@ -444,6 +447,7 @@ private fun Filmstrip(
     height: Dp,
     modifier: Modifier = Modifier,
 ) {
+    val timelineDescription = stringResource(R.string.ui_session_timeline)
     val shape = RoundedCornerShape(SceneViewTokens.Radius.xs)
     val chrome = LocalStageChrome.current
     // What is still to come on the strip: washed towards the card, so the frames stay legible.
@@ -454,7 +458,7 @@ private fun Filmstrip(
             .clip(shape)
             .background(chrome.track, shape)
             .semantics {
-                contentDescription = "Session timeline"
+                contentDescription = timelineDescription
                 stateDescription = ArDebugFormat.clock(session.time)
                 setProgress { fraction ->
                     session.scrubTo(fraction.coerceIn(0f, 1f) * duration)
@@ -515,7 +519,7 @@ private fun Filmstrip(
 }
 
 /** What the stage's cover says while the bundled session decodes and the 3D view warms up. */
-internal const val RERUN_REPLAY_LOADING = "Loading the recorded session…"
+internal val RERUN_REPLAY_LOADING: String @Composable get() = stringResource(R.string.ui_loading_the_recorded_session)
 
 // The timeline follows the stage in, one beat late.
 internal const val REVEAL_STAGGER_MS = 100
@@ -553,7 +557,7 @@ private val PlayheadWidth: Dp = Space.xs - Space.xs / 4
 private const val FILMSTRIP_DIM_ALPHA = 0.55f
 private val BACKDROP_BLUR: Dp = Space.lg + Space.sm
 private const val BACKDROP_ALPHA = 0.55f
-private const val LAYERS_TITLE = "Layers"
+private val LAYERS_TITLE: String @Composable get() = stringResource(R.string.ui_layers)
 
 /** The layers section of the replay's settings sheet. */
 internal const val RERUN_LAYERS_TAG = "rerun_replay_layers"

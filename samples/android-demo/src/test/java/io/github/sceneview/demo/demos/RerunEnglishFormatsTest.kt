@@ -1,4 +1,7 @@
 package io.github.sceneview.demo.demos
+import io.github.sceneview.demo.demos.internal.EnglishDemoStrings
+import io.github.sceneview.demo.demos.internal.FrenchDemoStrings
+
 
 import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import io.github.sceneview.demo.demos.internal.RerunSessionSource
@@ -16,12 +19,7 @@ import org.robolectric.annotation.Config
 import java.util.Locale
 import java.util.TimeZone
 
-/**
- * The Rerun screens are in English: a French Pixel 9 showed "Room · 30 sept., 13:56" and
- * "4,7 Mo" in them. Dates, words and units stay English whatever the phone's language; the
- * numbers take the phone's decimal separator, as every figure of the app does: "4,7 MB" on a
- * French phone, "4.7 MB" on an English one.
- */
+/** The app's language can differ from the device default, including in live readouts. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class RerunEnglishFormatsTest {
@@ -44,7 +42,7 @@ class RerunEnglishFormatsTest {
 
     @Test
     fun `a scan recorded on a French phone is titled in English`() {
-        assertEquals("Room · Sep 30, 1:56 PM", recordingTitle(SEP_30_13_56_UTC).plainSpaces())
+        assertEquals("Room · Sep 30, 1:56 PM", recordingTitle(EnglishDemoStrings, SEP_30_13_56_UTC).plainSpaces())
     }
 
     @Test
@@ -60,7 +58,7 @@ class RerunEnglishFormatsTest {
             planes = 1,
             photos = 1,
         )
-        assertEquals("Sep 30, 1:56 PM · ${RerunSessionSource.Recorded.label}", sessionOrigin(session).plainSpaces())
+        assertEquals("Sep 30, 1:56 PM · ${EnglishDemoStrings.get(RerunSessionSource.Recorded.label)}", sessionOrigin(session, locale = Locale.US, strings = EnglishDemoStrings).plainSpaces())
     }
 
     @Test
@@ -73,30 +71,32 @@ class RerunEnglishFormatsTest {
     fun `the debug figures take the French separators`() {
         assertEquals("3,2 m", ArDebugFormat.distance(3.2f))
         assertEquals("1 204 m", ArDebugFormat.distance(1204f).plainSpaces())
-        assertEquals("25 300", ArDebugFormat.count(25_300).plainSpaces())
-        assertEquals("4,8k", ArDebugFormat.compactCount(4_812))
+        assertEquals("25 300", ArDebugFormat.count(25_300, Locale.FRANCE).plainSpaces())
+        assertEquals("4,8k", ArDebugFormat.compactCount(4_812, Locale.FRANCE))
         assertEquals("1 204 m²", ArDebugFormat.area(1204f).plainSpaces())
         assertEquals("0:18", ArDebugFormat.clock(18.4f))
     }
 
     /** The replay's live row and the streaming status count with the same separators. */
     @Test
-    fun `the live row and the streaming status take the French separators`() {
-        val live = liveCaptureStats(frames = 1204, metersMoved = 2.3f, surfaces = 1, placements = 3)
-        assertEquals(listOf("1 204", "2,3 m"), live.take(2).map { it.value.plainSpaces() })
-        val status = rerunStatusUx(isConnected = true, eventsSent = 1204, eventsPerSecond = 10f)
-        assertEquals("1 204 events sent · 10 per second", status.detail.plainSpaces())
+    fun `the app locale overrides the French JVM default for live and streaming counts`() {
+        val live = liveCaptureStats(EnglishDemoStrings, frames = 1204, metersMoved = 2.3f, surfaces = 1, placements = 3)
+        assertEquals(listOf("1,204", "7 ft 7 in"), live.take(2).map { it.value.plainSpaces() })
+        val french = liveCaptureStats(FrenchDemoStrings, frames = 1204, metersMoved = 2.3f, surfaces = 1, placements = 3)
+        assertEquals(listOf("1 204", "2,3 m"), french.take(2).map { it.value.plainSpaces() })
+        val status = rerunStatusUx(EnglishDemoStrings, isConnected = true, eventsSent = 1204, eventsPerSecond = 10f)
+        assertEquals("1,204 events sent · 10 per second", status.detail.plainSpaces())
     }
 
     @Test
     fun `German writes the comma, British and US English the point`() {
         Locale.setDefault(Locale.GERMANY)
         assertEquals("4,7 MB" to "1.204 m", formatFileSize(4_700_000) to ArDebugFormat.distance(1204f))
-        assertEquals("3,2 m" to "4,8k", ArDebugFormat.distance(3.2f) to ArDebugFormat.compactCount(4_812))
+        assertEquals("3,2 m" to "4,8k", ArDebugFormat.distance(3.2f) to ArDebugFormat.compactCount(4_812, Locale.GERMANY))
         Locale.setDefault(Locale.UK)
         assertEquals("4.7 MB" to "1,204 m", formatFileSize(4_700_000) to ArDebugFormat.distance(1204f))
         Locale.setDefault(Locale.US)
-        assertEquals("3.2 m" to "4.8k", ArDebugFormat.distance(3.2f) to ArDebugFormat.compactCount(4_812))
+        assertEquals("3.2 m" to "4.8k", ArDebugFormat.distance(3.2f) to ArDebugFormat.compactCount(4_812, Locale.US))
     }
 
     @Test
@@ -166,7 +166,7 @@ class RerunEnglishFormatsTest {
     @Test
     fun `the plan writes a scan's date once, in the format of every other screen`() {
         val seconds = SEP_30_13_56_UTC / 1000
-        val titled = planHeading(recordingTitle(SEP_30_13_56_UTC), seconds)
+        val titled = planHeading(recordingTitle(EnglishDemoStrings, SEP_30_13_56_UTC), seconds)
         assertEquals("Room · Sep 30, 2026, 1:56 PM", titled.title.plainSpaces())
         assertEquals(null, titled.date)
         val renamed = planHeading("Garden", seconds)
@@ -179,7 +179,7 @@ class RerunEnglishFormatsTest {
     fun `a card whose title says when does not say it again`() {
         val session = RerunStoredSession(
             id = "A",
-            title = recordingTitle(SEP_30_13_56_UTC),
+            title = recordingTitle(EnglishDemoStrings, SEP_30_13_56_UTC),
             createdAt = SEP_30_13_56_UTC / 1000,
             source = RerunSessionSource.Recorded,
             duration = 1f,
@@ -188,6 +188,6 @@ class RerunEnglishFormatsTest {
             planes = 1,
             photos = 1,
         )
-        assertEquals(RerunSessionSource.Recorded.label, sessionOrigin(session))
+        assertEquals(EnglishDemoStrings.get(RerunSessionSource.Recorded.label), sessionOrigin(session, locale = Locale.US, strings = EnglishDemoStrings))
     }
 }

@@ -1,5 +1,12 @@
 package io.github.sceneview.demo.demos
 
+import java.util.Locale
+import io.github.sceneview.demo.demos.internal.geospatialAltitude
+import io.github.sceneview.demo.demos.internal.geospatialDistance
+import io.github.sceneview.demo.demos.internal.geospatialReading
+import io.github.sceneview.demo.common.demoStrings
+
+
 import io.github.sceneview.demo.demos.internal.DemoSubjects
 import android.Manifest
 import android.app.Activity
@@ -121,7 +128,6 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
-import java.util.Locale
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlin.coroutines.cancellation.CancellationException
@@ -389,6 +395,7 @@ private fun GeospatialSection(
     mode: GeospatialAnchorMode,
     onModeChange: (GeospatialAnchorMode) -> Unit,
 ) {
+    val sessionStrings = demoStrings()
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
@@ -451,7 +458,7 @@ private fun GeospatialSection(
         !isNetworkAvailable -> CloudServiceStatus.NoNetwork
         else -> earthState.toCloudServiceStatus("Geospatial") ?: CloudServiceStatus.Available
     }
-    val earthError = earthErrorMessage(earthState?.name)
+    val earthError = earthErrorMessage(earthState?.name, demoStrings())
     val frame = GeospatialFrame(
         mode = mode,
         blocked = sessionError != null || cloudStatus.isUnavailable ||
@@ -546,27 +553,29 @@ private fun GeospatialSection(
             GeospatialExplainer(mode)
             Text(
                 text = fix?.let {
-                    String.format(
-                        Locale.US,
-                        "Camera: %.6f, %.6f · altitude %.1f m · ±%.1f m · ±%.0f°",
-                        it.latitude, it.longitude, it.altitude, it.horizontalAccuracyM, it.yawAccuracyDeg,
+                    val locale = sessionStrings.locale
+                    stringResource(
+                        R.string.geo_camera_fix,
+                        String.format(Locale.ROOT, "%.6f, %.6f", it.latitude, it.longitude),
+                        geospatialAltitude(it.altitude, locale),
+                        geospatialDistance(it.horizontalAccuracyM, locale), it.yawAccuracyDeg,
                     )
-                } ?: "Camera: no location yet",
+                } ?: stringResource(R.string.geo_camera_waiting),
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(top = SceneViewTokens.Space.sm),
             )
             if (drops.isNotEmpty()) {
                 Text(
-                    text = "Anchors",
+                    text = stringResource(R.string.demo_mode_anchors),
                     style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(top = SceneViewTokens.Space.md),
                 )
                 drops.forEach { drop ->
                     val where = drop.latitude?.let { lat ->
-                        String.format(Locale.US, "%.5f, %.5f", lat, drop.longitude ?: 0.0)
-                    } ?: "no location"
+                        String.format(Locale.ROOT, "%.5f, %.5f", lat, drop.longitude ?: 0.0)
+                    } ?: stringResource(R.string.geo_no_location)
                     Text(
-                        text = "#${drop.id + 1} · $where · ${drop.feedback().message()}",
+                        text = stringResource(R.string.ui_1_s_2_s_3_s , drop.id + 1, where, drop.feedback().message(demoStrings())),
                         style = MaterialTheme.typography.bodySmall,
                         color = if (drop.outcome.isFailure()) {
                             MaterialTheme.colorScheme.error
@@ -601,20 +610,20 @@ private fun GeospatialSection(
                 // Geospatial needs no plane detection; it only costs tracking budget.
                 config.planeFindingMode = Config.PlaneFindingMode.DISABLED
                 if (!supported) {
-                    geospatialUnavailable = "This phone doesn't support Geospatial anchors."
+                    geospatialUnavailable = sessionStrings.get(R.string.geospatial_unavailable)
                     return@ARSceneView
                 }
                 runCatching { config.geospatialMode = Config.GeospatialMode.ENABLED }
                     .onFailure { error ->
                         Log.w(TAG, "Geospatial config failed", error)
-                        geospatialUnavailable = "Geospatial couldn't start on this phone."
+                        geospatialUnavailable = sessionStrings.get(R.string.geospatial_failed)
                         config.geospatialMode = Config.GeospatialMode.DISABLED
                     }
             },
             onSessionCreated = { session -> arSession = session },
             onSessionFailed = { exception ->
                 Log.e(TAG, "AR session failed", exception)
-                sessionError = friendlyArSessionError(exception)
+                sessionError = friendlyArSessionError(exception, sessionStrings)
             },
             onSessionFailure = { failure ->
                 if (sessionState.onFailure(failure)) {
@@ -643,7 +652,7 @@ private fun GeospatialSection(
                         GeospatialFix(
                             latitude = geo.latitude.roundTo(1e-6),
                             longitude = geo.longitude.roundTo(1e-6),
-                            altitude = geo.altitude.roundTo(0.1),
+                            altitude = geospatialReading(geo.altitude, sessionStrings.locale),
                             horizontalAccuracyM = geo.horizontalAccuracy.roundTo(0.1),
                             yawAccuracyDeg = geo.orientationYawAccuracy.roundTo(1.0),
                         )
@@ -657,8 +666,7 @@ private fun GeospatialSection(
                     yawAccuracyDeg = fix?.yawAccuracyDeg,
                     nowMillis = SystemClock.uptimeMillis(),
                 )
-                // Where the latest anchor really is, so the card can say "4 m away" or
-                // "9 m below you at street level" instead of leaving the user searching.
+                // Retain tenths of a metre or whole feet before the card describes the anchor.
                 val last = drops.lastOrNull()
                 val anchor = last?.resolvedAnchor
                 if (last != null && anchor != null && anchor.trackingState == TrackingState.TRACKING) {
@@ -666,8 +674,8 @@ private fun GeospatialSection(
                     val c = camera.pose
                     val dx = (a.tx() - c.tx()).toDouble()
                     val dz = (a.tz() - c.tz()).toDouble()
-                    last.horizontalDistanceM = sqrt(dx * dx + dz * dz).roundTo(1.0)
-                    last.heightDeltaM = (a.ty() - c.ty()).toDouble().roundTo(1.0)
+                    last.horizontalDistanceM = geospatialReading(sqrt(dx * dx + dz * dz), sessionStrings.locale)
+                    last.heightDeltaM = geospatialReading((a.ty() - c.ty()).toDouble(), sessionStrings.locale)
                 }
             },
         ) {
@@ -753,22 +761,22 @@ internal fun GeospatialScreen(
         dock = listOf(
             DockItem(
                 icon = Icons.Rounded.Terrain,
-                label = "Terrain anchors",
-                caption = "Terrain",
+                label = stringResource(R.string.ui_terrain_anchors),
+                caption = stringResource(R.string.demo_ar_scene_mesh_legend_terrain),
                 onClick = { onModeChange(GeospatialAnchorMode.Terrain) },
                 selected = frame.mode == GeospatialAnchorMode.Terrain,
             ),
             DockItem(
                 icon = Icons.Rounded.Apartment,
-                label = "Rooftop anchors",
-                caption = "Rooftop",
+                label = stringResource(R.string.ui_rooftop_anchors),
+                caption = stringResource(R.string.ui_rooftop),
                 onClick = { onModeChange(GeospatialAnchorMode.Rooftop) },
                 selected = frame.mode == GeospatialAnchorMode.Rooftop,
             ),
             DockItem(
                 icon = Icons.Rounded.DeleteSweep,
-                label = "Clear all anchors",
-                caption = "Clear",
+                label = stringResource(R.string.ui_clear_all_anchors),
+                caption = stringResource(R.string.home_clear),
                 onClick = onClear,
                 enabled = dropCount > 0,
             ),
@@ -783,8 +791,8 @@ internal fun GeospatialScreen(
                     tone = DemoStatusTone.Progress,
                 )
                 GeospatialOverlay.Status -> GeospatialStatusPanel(
-                    card = frame.statusCard(),
-                    action = frame.primaryAction(),
+                    card = frame.statusCard(demoStrings()),
+                    action = frame.primaryAction(demoStrings()),
                     onDrop = onDrop,
                 )
             }
@@ -799,13 +807,9 @@ private fun GeospatialExplainer(mode: GeospatialAnchorMode) {
     Text(
         text = when (mode) {
             GeospatialAnchorMode.Terrain ->
-                "Terrain anchors sit on Google's outdoor ground model, placed by latitude and " +
-                    "longitude — no plane detection. Stand outside, drop one, walk away: it " +
-                    "stays at that spot."
+                stringResource(R.string.geospatial_terrain_explainer)
             GeospatialAnchorMode.Rooftop ->
-                "Rooftop anchors sit on the building at that latitude and longitude, or on the " +
-                    "ground where Google has no building. Point across the street at a " +
-                    "building, then drop."
+                stringResource(R.string.geospatial_rooftop_explainer)
         },
         style = MaterialTheme.typography.bodyMedium,
     )

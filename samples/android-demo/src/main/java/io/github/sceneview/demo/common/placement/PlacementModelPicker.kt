@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -128,6 +129,12 @@ data class PlacementModel(
      * never the picture of its bundled fallback, which is a different model (#3987).
      */
     val thumbnailUrl: String? = null,
+    /** glTF variant from the 3D handoff, retained when the row is re-armed. */
+    val materialVariant: String? = null,
+    /** Only the substitute row carries the notice, including after Reset or a mode switch. */
+    val usesStandIn: Boolean = false,
+    /** A framing fallback has no physical meaning, even if a catalogue estimate happens to equal it. */
+    val sizeIsFallback: Boolean = !sizeIsMeasured && realWorldSizeMeters == DEFAULT_REAL_WORLD_SIZE_METERS,
 ) {
     companion object {
         /**
@@ -139,11 +146,11 @@ data class PlacementModel(
     }
 }
 
-/** Offline subjects with estimated physical dimensions; Vespa opens the picker. */
+/** Offline subjects with estimated physical dimensions, in Floor catalogue order. */
 val BUNDLED_PLACEMENT_MODELS: List<PlacementModel> = DemoSubjects.arPicker.map { subject ->
     PlacementModel(
         id = subject.id, displayName = subject.displayName, assetLocation = subject.assetPath,
-        realWorldSizeMeters = subject.realSizeMetres, sizeIsMeasured = false,
+        realWorldSizeMeters = subject.realSizeMetres, sizeIsFallback = false,
     )
 }
 
@@ -205,6 +212,23 @@ fun resolveRequestedExtraPlacementRow(
     )
 }
 
+/** Resolve once, keeping the incoming appearance and file metadata local to the requested row. */
+internal fun PlacementHandoff.placementRow(
+    catalogue: List<PlacementModel> = BUNDLED_PLACEMENT_MODELS,
+): PlacementModel? {
+    val row = resolveRequestedExtraPlacementRow(
+        location, catalogue, displayName, openedDisplayName, openedSizeMeters,
+    ) ?: catalogue.firstOrNull {
+        it.assetLocation == location || it.assetLocation.substringAfterLast('/').substringBeforeLast('.') == location
+    } ?: return null
+    return row.copy(
+        materialVariant = materialVariant,
+        usesStandIn = usesStandIn,
+        realWorldSizeMeters = fitSizeMeters ?: row.realWorldSizeMeters,
+        sizeIsFallback = row.sizeIsFallback && fitSizeMeters == null,
+    )
+}
+
 /**
  * Row id for a file the user opened ("Open with SceneView", #3482). Its bytes are neither
  * bundled nor streamed, so the origin chip must stay silent on it rather than claim either.
@@ -228,14 +252,10 @@ const val REQUESTED_MODEL_PLACEMENT_ROW_ID: String = "requested-model"
  */
 @Stable
 class PlacementPickerState internal constructor(
-    private val selectedIdState: MutableState<String>,
+    selectedIdState: MutableState<String?>,
 ) {
-    /** Id of the armed row — what the NEXT tap places. Read at tap time, never captured. */
-    var selectedId: String
-        get() = selectedIdState.value
-        set(value) {
-            selectedIdState.value = value
-        }
+    /** A handoff or a deliberate pick, including a tap on the current surface's default. */
+    var selectedId: String? by selectedIdState
 
     /** Whether the picker sheet is open. */
     var isSheetOpen: Boolean by mutableStateOf(false)
@@ -255,18 +275,25 @@ class PlacementPickerState internal constructor(
  * or a process death does not silently re-arm the first model behind the user's back.
  */
 @Composable
-fun rememberPlacementPickerState(initialSelectedId: String): PlacementPickerState {
+fun rememberPlacementPickerState(initialSelectedId: String? = null): PlacementPickerState {
     val selectedId = rememberSaveable { mutableStateOf(initialSelectedId) }
     return remember { PlacementPickerState(selectedId) }
 }
 
-/**
- * The armed row, or the first row when the saved selection is not in this catalogue (an id
- * can outlive a catalogue edit across a process death). Never throws, and never returns a
- * row the user cannot see in the sheet.
- */
-fun List<PlacementModel>.armed(picker: PlacementPickerState): PlacementModel? =
-    firstOrNull { it.id == picker.selectedId } ?: firstOrNull()
+fun List<PlacementModel>.armed(picker: PlacementPickerState, wallMode: Boolean = false): PlacementModel? =
+    placementForSurface(picker.selectedId, wallMode)
+
+/** Resolve against this surface's catalogue without saving a default over the user's choice. */
+internal fun List<PlacementModel>.placementForSurface(selectedId: String?, wallMode: Boolean): PlacementModel? {
+    firstOrNull { it.id == selectedId }?.let { return it }
+    if (wallMode) {
+        // A streamed row may borrow the lantern's path until its own file arrives.
+        firstOrNull {
+            it.source == PlacementModelSource.Bundled && it.assetLocation == DemoSubjects.arWallPlacement.assetPath
+        }?.let { return it }
+    }
+    return firstOrNull()
+}
 
 /**
  * The name the picker and the status pill agree on — "Streaming X…" while X is downloading.
@@ -300,6 +327,7 @@ fun PlacementModelPickerSheet(
 ) {
     if (!picker.isSheetOpen) return
 
+    val armedId = models.armed(picker)?.id
     val snapshot = rememberPlacementSnapshot(models)
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
@@ -336,7 +364,7 @@ fun PlacementModelPickerSheet(
                     PlacementModelCard(
                         model = model,
                         snapshot = snapshot,
-                        selected = model.id == picker.selectedId,
+                        selected = model.id == armedId,
                         onClick = {
                             picker.selectedId = model.id
                             scope.launch {
@@ -368,6 +396,13 @@ internal fun placementThumbnailResFor(model: PlacementModel): Int? =
     model.assetLocation
         .takeIf { model.source == PlacementModelSource.Bundled && !it.startsWith("file://") }
         ?.let { ModelThumbnails.resourceFor(it.substringAfterLast('/').substringBeforeLast('.')) }
+
+/** Display-only compensation for extra whitespace in a bundled picker thumbnail. */
+internal fun placementThumbnailScaleFor(assetSlug: String): Float =
+    when (assetSlug) {
+        "dji_mavic_3_v2" -> 1.6f
+        else -> 1f
+    }
 
 /** Only this row's bundled asset may be rendered; a streamed fallback pictures another model. */
 internal fun placementThumbnailAssetFor(model: PlacementModel): String? =
@@ -421,6 +456,7 @@ internal fun PlacementModelCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(PICKER_CARD_MEDIA_HEIGHT)
+                    .clip(RoundedCornerShape(SceneViewTokens.Radius.sm))
                     .background(
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
                         shape = RoundedCornerShape(SceneViewTokens.Radius.sm),
@@ -456,14 +492,30 @@ internal fun PlacementModelCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(PICKER_CARD_MEDIA_HEIGHT)
-                            .clip(RoundedCornerShape(SceneViewTokens.Radius.sm)),
+                            .graphicsLayer {
+                                val scale = placementThumbnailScaleFor(
+                                    model.assetLocation.substringAfterLast('/').substringBeforeLast('.'),
+                                )
+                                scaleX = scale
+                                scaleY = scale
+                            },
                     )
                 } else if (rendered is ModelThumbnailState.Ready) {
+                    // The Mavic has no bundled picture: its live snapshot needs the same scale.
                     Image(
                         bitmap = rendered.bitmap,
                         contentDescription = null,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().height(PICKER_CARD_MEDIA_HEIGHT),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(PICKER_CARD_MEDIA_HEIGHT)
+                            .graphicsLayer {
+                                val scale = placementThumbnailScaleFor(
+                                    model.assetLocation.substringAfterLast('/').substringBeforeLast('.'),
+                                )
+                                scaleX = scale
+                                scaleY = scale
+                            },
                     )
                 } else {
                     PlacementGlyph()

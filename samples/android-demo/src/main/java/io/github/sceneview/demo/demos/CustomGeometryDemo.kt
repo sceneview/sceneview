@@ -1,5 +1,8 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.common.demoStrings
+import io.github.sceneview.demo.common.DemoStrings
+import io.github.sceneview.demo.demos.internal.ArDebugFormat
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -54,7 +57,6 @@ import io.github.sceneview.sample.LifecycleAwareLaunchedEffect
 import io.github.sceneview.sample.rememberMaterialInstance
 import io.github.sceneview.sample.rememberUnlitMaterialInstance
 import io.github.sceneview.sample.ui.LabeledSlider
-import java.util.Locale
 
 /**
  * **Custom Geometry** — a mesh whose every vertex is computed in Kotlin at runtime.
@@ -92,7 +94,7 @@ import java.util.Locale
  *
  * Rebuilt from scratch for [#3423](https://github.com/sceneview/sceneview/issues/3423). The
  * demo it replaces composed built-in `SphereNode`s and `CylinderNode`s into a molecule and
- * extruded 2D polygons through `ShapeNode` — two built-in node types, no custom vertex
+ * drew flat 2D polygons through `ShapeNode` — two built-in node types, no custom vertex
  * anywhere, which is the one thing its name promised. The retired `custom-mesh` and `shape`
  * deep links still resolve here through
  * [io.github.sceneview.demo.DeepLinkRouter.DEMO_ID_ALIASES].
@@ -102,7 +104,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
     // Inspection mode (Android Studio @Preview pane, Robolectric tests): bypass the
     // Filament-backed body BEFORE any rememberEngine() call — LayoutLib ships no .so files.
     if (LocalInspectionMode.current) {
-        DemoPreviewPlaceholder(title = "Custom Geometry", onBack = onBack)
+        DemoPreviewPlaceholder(title = stringResource(R.string.demo_custom_geometry_title), onBack = onBack)
         return
     }
 
@@ -186,7 +188,7 @@ fun CustomGeometryDemo(onBack: () -> Unit) {
         contentIssue = firstFrame.contentIssue,
         // The live proof that the mesh is generated, not loaded: the counts move with the
         // Segments slider, under the user's thumb.
-        peekHeader = meshCountsLabel(parameters.segments),
+        peekHeader = meshCountsLabel(parameters.segments, demoStrings()),
         onResetSettings = {
             segmentsSlider = TorusKnot.DEFAULT_SEGMENTS.toFloat()
             twistSlider = TorusKnot.DEFAULT_TWIST_TURNS
@@ -356,26 +358,26 @@ internal fun CustomGeometryControls(
     Spacer(modifier = Modifier.height(SceneViewTokens.Space.md))
 
     LabeledSlider(
-        label = "Segments",
+        label = stringResource(R.string.ui_segments),
         value = segments,
         onValueChange = onSegmentsChange,
         valueRange = TorusKnot.MIN_SEGMENTS.toFloat()..TorusKnot.MAX_SEGMENTS.toFloat(),
         steps = TorusKnot.segmentSliderSteps,
-        valueText = "$segmentCount rings",
+        valueText = stringResource(R.string.ui_1_s_rings , segmentCount),
     )
 
     LabeledSlider(
-        label = "Twist",
+        label = stringResource(R.string.ui_twist),
         value = twistTurns,
         onValueChange = onTwistChange,
         valueRange = 0f..TorusKnot.MAX_TWIST_TURNS,
         // Stepped, and not by taste: the ribbon only joins up at half-turn multiples.
         steps = TorusKnot.twistSliderSteps,
-        valueText = "%.1f turns".format(Locale.US, twistTurns),
+        valueText = stringResource(R.string.demo_custom_geometry_turns, twistTurns),
     )
 
     LabeledSlider(
-        label = "Ripple",
+        label = stringResource(R.string.ui_ripple),
         value = ripple,
         onValueChange = onRippleChange,
         valueRange = 0f..TorusKnot.MAX_RIPPLE,
@@ -384,15 +386,17 @@ internal fun CustomGeometryControls(
 }
 
 /** Live mesh size, shown as the scaffold's status pill. */
-private fun meshCountsLabel(segments: Int): String = String.format(
-    Locale.US,
-    "%,d vertices · %,d triangles",
-    TorusKnot.vertexCount(segments),
-    TorusKnot.triangleCount(segments),
-)
+internal fun meshCountsLabel(segments: Int, strings: DemoStrings): String {
+    val locale = strings.locale
+    return strings.get(
+        R.string.demo_custom_geometry_counts,
+        ArDebugFormat.count(TorusKnot.vertexCount(segments), locale),
+        ArDebugFormat.count(TorusKnot.triangleCount(segments), locale),
+    )
+}
 
 /** Content description of the dock's wireframe toggle — also its UI-test handle. */
-internal const val WIREFRAME_LABEL = "Wireframe"
+internal val WIREFRAME_LABEL: String @Composable get() = stringResource(R.string.ui_wireframe)
 
 /** Fixed tilt about X, in degrees, so the knot never reads as a flat rosette. */
 private const val KNOT_TILT_DEGREES = 24f

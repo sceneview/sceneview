@@ -17,9 +17,9 @@ name: CI
 #   - changes-verdict  reds the run when `changes` did not conclude, so
 #                    `skipped` legs cannot read as green (#3148); required check
 #   - changelog-lint changelog.d/ fragment format   (gated on `changelog`)
-#   - build          libraries + sample APKs        (gated on `android`)
+#   - build          libraries + sample APKs        (`push-build` on main pushes, otherwise `android`)
 #   - lint           Android lint                   (gated on `android`)
-#   - unit-test      JVM unit tests (PR-blocking gate) (gated on `android`)
+#   - unit-test      JVM unit tests (Android, What's new assets, main releases)
 #   - web-desktop    Kotlin/JS + Compose Desktop     (gated on `web`)
 #   - flutter-demo   plugin analyze+test, demo APK  (gated on `flutter`)
 #   - compile-kmp    iOS Kotlin/Native targets       (gated on `kmp`)
@@ -30,18 +30,9 @@ name: CI
 
 on:
   push:
+    # Even a docs-only release must reach unit-test to check the head message.
+    # Keep the cache writer's path exclusions in push-build below.
     branches: [main]
-    # NOTE: intentionally a NARROW ignore list — only paths that no job here
-    # exercises. The per-job `changes` filter (not a workflow-level ignore)
-    # decides whether each job runs for everything else.
-    paths-ignore:
-      - 'website-static/**'
-      - 'docs/**'
-      - 'marketing/**'
-      - 'branding/**'
-      - '*.md'
-      - 'llms*.txt'
-      - 'LICENSE'
   pull_request:
     branches: [main]
     # No paths-ignore on PRs: the jobs below are the required checks on `main`,
@@ -117,10 +108,8 @@ jobs:
   # ── Path-filter gate ─────────────────────────────────────────────────────
   # Single path-detection job for the whole PR. Computes which areas of the
   # repo a PR touched so the build jobs below can each skip when nothing in
-  # their scope changed. The workflow-level `paths-ignore` above already
-  # drops pure docs/website PRs; this finer per-job gate stops, for example,
-  # a Flutter-only change from rebuilding the Android libraries or a web-only
-  # change from rebuilding the Flutter demo. See #1295 / #1370.
+  # their scope changed. For example, a Flutter-only PR can skip rebuilding
+  # the Android libraries. See #1295 / #1370.
   #
   # A job that gets `if:`-skipped reports the "skipped" conclusion, which
   # GitHub treats as success for branch-protection required checks — the
@@ -139,6 +128,8 @@ jobs:
     timeout-minutes: 10
     outputs:
       android: ${{ steps.filter.outputs.android }}
+      push-build: ${{ steps.filter.outputs.push-build }}
+      demo-changelog: ${{ steps.filter.outputs.demo-changelog }}
       library: ${{ steps.filter.outputs.library }}
       web: ${{ steps.filter.outputs.web }}
       flutter: ${{ steps.filter.outputs.flutter }}
@@ -228,6 +219,7 @@ jobs:
           # pushes cannot collapse into one diff. The all-zero `before` sha
           # used when GitHub cannot name a parent falls back to `main`.
           base: ${{ inputs.base-sha || (github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before) || 'main' }}
+          predicate-quantifier: some-with-excludes
           filters: |
             shared: &shared
               - '.github/workflows/ci.yml'
@@ -244,6 +236,18 @@ jobs:
             # broke every Play deploy from `main` at `buildReleasePreBundle`.
             build-system:
               - *shared
+            # Keep warming the Gradle cache on main for any non-doc change,
+            # including mixed pushes where only one file needs the build.
+            push-build:
+              - '**'
+              - '!website-static/**'
+              - '!docs/**'
+              - '!marketing/**'
+              - '!branding/**'
+              - '!*.md'
+              - '!llms*.txt'
+              - '!LICENSE'
+              - '!changelog.d/**'
             library:
               - *shared
               - 'sceneview/**'
@@ -323,6 +327,7 @@ jobs:
               - 'website-static/js/sceneview.js'
               - 'tools/test-web-tone-mapping.cjs'
               - 'tools/test-web-model-resource-load.cjs'
+              - 'tools/test-web-primitive-lifecycle.cjs'
               - 'tools/measure-web-studio.cjs'
             flutter:
               - *shared
@@ -355,6 +360,11 @@ jobs:
             # filter exists to be.
             changelog:
               - 'changelog.d/**'
+            # BundleChangelogAsset in samples/android-demo/build.gradle combines
+            # both inputs into the What's new asset read by WhatsNewAssetIntegrityTest.
+            demo-changelog:
+              - 'CHANGELOG.md'
+              - 'changelog.d/**'
             # The programs that submit to Apple and their offline tests. Not
             # under `shared` either: nothing in the Gradle build reaches them.
             # This workflow file is listed so a change to the job re-runs it.
@@ -374,6 +384,16 @@ jobs:
               - 'pro/gpt-store/gpt-instructions.md'
               - 'agents/OPENAI-PLUGIN.md'
               - 'context7.json'
+              - 'agents/sceneview/**'
+              - 'agents/sceneview-web/**'
+              - '.claude-plugin/plugin.json'
+              - 'plugins/antigravity/**'
+              - 'tools/sync-antigravity-plugin.sh'
+              - 'tools/generate-recipes-index.mjs'
+              - 'tools/test-recipes-index.mjs'
+              - 'samples/recipes/**'
+              - 'llms.txt'
+              - 'branding/exports/logo/logo-256.png'
             # The Pages-build check and the Maven 429 rerun, with their
             # offline suite (stubbed curl/date/sleep, no network, no secrets).
             ci-retry-scripts:
@@ -381,6 +401,7 @@ jobs:
               - '.github/actions/setup-gradle/**'
               - 'settings.gradle'
               - '.github/scripts/test_gradle_dependency_policy.py'
+              - '.github/scripts/test_ci_workflow.py'
               - '.github/scripts/pages-build-ensure.sh'
               - '.github/scripts/retry-on-429.sh'
               - '.github/scripts/test-pages-build-ensure.sh'
@@ -404,6 +425,8 @@ jobs:
               - 'tools/test-scene-gate.cjs'
               - 'tools/test-site-consistency.cjs'
               - 'tools/test-docs-changelog.py'
+              - 'tools/prune_dokka.py'
+              - 'tools/test_prune_dokka.py'
               - 'tools/prepare-site.py'
               - 'DEPRECATION.md'
               - 'CHANGELOG.md'
@@ -428,6 +451,8 @@ jobs:
         env:
           VERDICTS: |
             android=${{ steps.filter.outputs.android }}
+            push-build=${{ steps.filter.outputs.push-build }}
+            demo-changelog=${{ steps.filter.outputs.demo-changelog }}
             library=${{ steps.filter.outputs.library }}
             web=${{ steps.filter.outputs.web }}
             flutter=${{ steps.filter.outputs.flutter }}
@@ -648,12 +673,16 @@ jobs:
           sparse-checkout: |
             .github/scripts
             .github/actions/setup-gradle
+            .github/workflows
 
       - name: Run the offline retry-script tests
         run: bash .github/scripts/test-pages-build-ensure.sh
 
       - name: Check repository routing and CI network settings without Gradle
         run: python3 .github/scripts/test_gradle_dependency_policy.py
+
+      - name: Check CI path filters and unit test triggers
+        run: python3 .github/scripts/test_ci_workflow.py
 
   # ── Agent-rule Maven versions ──────────────────────────────────────────
   agent-rules-versions:
@@ -665,11 +694,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
       - name: Check agent-rule Maven pins and self-test version sync
         run: bash .claude/scripts/test-sync-versions-agent-rules.sh
 
       - name: Check retired package pins and exact SwiftPM rules
         run: bash .claude/scripts/test-sync-versions-eol.sh
+
+      # Keep the generated copyable-samples index in llms.txt and the skill
+      # reference in sync with samples/recipes/*.md.
+      - name: Check copyable-recipes index matches samples/recipes
+        run: |
+          node --test tools/test-recipes-index.mjs
+          node tools/generate-recipes-index.mjs --check
+
+      # The Antigravity plugin copies the skills (it loads files from its own
+      # folder only). A skill edited without re-running the sync fails here.
+      - name: Check the Antigravity plugin matches its sources
+        run: bash tools/sync-antigravity-plugin.sh --check
 
   # Offline tests for the notes users see on Google Play, with no Gradle setup.
   play-store-scripts:
@@ -730,6 +775,9 @@ jobs:
           node --test tools/test-website-coherence.cjs tools/test-scene-gate.cjs tools/test-docs-coherence.cjs tools/test-home-journey.cjs tools/test-site-consistency.cjs
           python3 tools/test-docs-changelog.py
 
+      - name: Test Dokka archive retention
+        run: python3 -m unittest discover -s tools -p 'test_prune_dokka.py' -v
+
   # ── Demo-catalogue parity (#3650) — ADVISORY, never a gate ───────────────
   # `parity-manifest.yml` is the Android↔iOS demo ledger. From #2801 until
   # this job existed, its header named a blocking check in `ci.yml` ->
@@ -776,8 +824,8 @@ jobs:
   # Gap #6 (#1311): the former single "Build & lint" job ran assembleDebug +
   # 2 demo APKs + JaCoCo unit tests + lint sequentially (~8.5 min long pole).
   # It is now split into three jobs that run in parallel on separate runners
-  # and share the same Gradle build cache (the `setup-gradle` composite action
-  # is `cache-read-only` on non-push, so the cache is consistent across them).
+  # and share the same Gradle build cache. Only build opts into writing on
+  # main pushes, after warming the dependency graphs used by the other jobs.
   # Trades a few extra runner-minutes for ~3 min wall-clock. All three are
   # required checks on `main` by job name.
   #
@@ -798,9 +846,14 @@ jobs:
   build:
     name: Build libraries & samples
     needs: changes
-    if: inputs.force-all || needs.changes.outputs.android == 'true'
+    if: >-
+      inputs.force-all ||
+      (github.event_name == 'push' && needs.changes.outputs.push-build == 'true') ||
+      (github.event_name != 'push' && needs.changes.outputs.android == 'true')
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    outputs:
+      cache-key: ${{ steps.cache-key.outputs.key }}
 
     steps:
       - uses: actions/checkout@v7
@@ -809,18 +862,58 @@ jobs:
         with:
           scopes: android tv
 
+      # Record before setup/Flutter generate files matched by the basic key.
+      # Patterns: gradle/actions v6 sources/src/cache-service-basic.ts.
+      - name: Record writer cache key
+        id: cache-key
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          BUILD_FILES_HASH: ${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', 'buildSrc/**/Versions.kt', 'buildSrc/**/Dependencies.kt', 'gradle/*.versions.toml', '**/versions.properties') }}
+        run: |
+          arch="$(node -p 'process.arch')"
+          printf 'key=setup-java-%s-%s-gradle-%s\n' "$RUNNER_OS" "$arch" "$BUILD_FILES_HASH" >> "$GITHUB_OUTPUT"
+
       - uses: ./.github/actions/setup-gradle
+        with:
+          cache-write: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
+      - name: Warm all root-build dependency configurations
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          bash .github/scripts/retry-on-429.sh ./gradlew --max-workers=2 \
+            --no-configuration-cache --init-script .github/actions/setup-gradle/warm-gradle-cache.gradle \
+            warmCiGradleCache --stacktrace
+
+      # Flutter is a separate Gradle build; root allprojects cannot reach it.
+      # Warming runs only for the cache writer (main pushes); PRs restore.
+      - uses: subosito/flutter-action@v2
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          flutter-version: "3.41.6"
+          channel: stable
+          cache: true
+
+      - name: Prepare the standalone Flutter dependency graph
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: samples/flutter-demo
+        run: |
+          flutter pub get
+          printf 'flutter.sdk=%s\nsdk.dir=%s\n' "$FLUTTER_ROOT" "$ANDROID_HOME" > android/local.properties
+
+      - name: Warm standalone Flutter dependency configurations
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          bash .github/scripts/retry-on-429.sh ./gradlew -p samples/flutter-demo/android --max-workers=2 \
+            --no-configuration-cache --init-script "$GITHUB_WORKSPACE/.github/actions/setup-gradle/warm-gradle-cache.gradle" \
+            warmCiGradleCache --stacktrace
 
       - name: Build libraries + samples
         env:
           # Optional. Unset on forks → demo gracefully disables Geospatial/Streetscape.
           ARCORE_API_KEY: ${{ secrets.ARCORE_API_KEY }}
-        # Root `assembleDebug` also compiles :snippets-check (the doc-snippet
-        # guard, settings.gradle:31) — this is the ONLY per-PR compile of the
-        # snippets on a library-API change. The docs-input direction is guarded
-        # separately by snippets-check.yml (llms.txt is `paths-ignore`d here).
-        # If this step is ever narrowed to explicit tasks, add
-        # `:snippets-check:compileDebugKotlin` so that coverage is kept.
+        # Root `assembleDebug` also compiles :snippets-check. Dedicated checks
+        # cover library and sample recipe changes in mcp-templates-compile.yml
+        # and docs-only changes in snippets-check.yml.
         # `retry-on-429.sh`: reruns only on a Maven 429 or a plugin that could
         # not be resolved before any task ran (#5584).
         run: |
@@ -862,6 +955,32 @@ jobs:
         env:
           SV_ALLOW_MISSING_SECRETS: "1"
         run: ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g :samples:android-demo:bundleRelease --stacktrace
+
+  # This must be a downstream job: setup-gradle saves in its post-action,
+  # after ordinary steps (including failure() steps) have finished.
+  purge-failed-gradle-cache:
+    name: Purge failed Gradle cache writer
+    needs: build
+    if: >-
+      always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.build.result != 'success' && needs.build.outputs.cache-key != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete the failed writer's exact main cache entry
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CACHE_KEY: ${{ needs.build.outputs.cache-key }}
+        run: |
+          set -euo pipefail
+          cache_ids="$(gh cache list --key "$CACHE_KEY" --ref refs/heads/main --limit 100 \
+            --json id,key --jq '.[] | select(.key == env.CACHE_KEY) | .id')"
+          while IFS= read -r cache_id; do
+            if [ -n "$cache_id" ]; then gh cache delete "$cache_id"; fi
+          done <<< "$cache_ids"
 
   lint:
     name: Lint
@@ -944,7 +1063,11 @@ jobs:
   unit-test:
     name: Unit tests
     needs: changes
-    if: inputs.force-all || needs.changes.outputs.android == 'true'
+    if: >-
+      inputs.force-all || needs.changes.outputs.android == 'true' ||
+      needs.changes.outputs.demo-changelog == 'true' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+       startsWith(github.event.head_commit.message, 'release: '))
     runs-on: ubuntu-latest
     # 30 min: the plain `testDebugUnitTest` suite (no JaCoCo instrumentation
     # / report pass) completes well under 20 min even on a slow runner. The
@@ -1109,6 +1232,9 @@ jobs:
 
       - name: Model resource loading lifecycle regressions
         run: node --test tools/test-web-model-resource-load.cjs
+
+      - name: Website primitive asset lifecycle regressions
+        run: node --test tools/test-web-primitive-lifecycle.cjs
 
       - name: Build web targets
         run: |
@@ -1481,6 +1607,24 @@ jobs:
 
       - uses: ./.github/actions/setup-gradle
 
+      # The self-hosted Mac keeps its own ~/.konan across runs (#3469).
+      # The KMP plugin pins Kotlin/Native. Unrelated dependency bumps should
+      # reuse the same toolchain.
+      - name: Read Kotlin version
+        id: kotlin
+        if: runner.environment != 'self-hosted'
+        run: |
+          version=$(awk -F'"' '/^kotlin[[:space:]]*=/ { print $2; exit }' gradle/libs.versions.toml)
+          echo "version=${version:?Missing Kotlin version in gradle/libs.versions.toml}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Kotlin/Native toolchain
+        id: konan-cache
+        if: runner.environment != 'self-hosted'
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.kotlin.outputs.version }}
+
       # -Xmx8g, overriding the -Xmx3g in gradle.properties. NOT a precaution:
       # `linkDebugTestIosSimulatorArm64` OOM-killed the Gradle daemon twice at
       # 4g while this test was being written ("Gradle build daemon disappeared
@@ -1496,6 +1640,13 @@ jobs:
         run: |
           ./gradlew -Dorg.gradle.jvmargs="-Xmx8g -XX:+UseParallelGC -XX:MaxMetaspaceSize=768m" \
             :sceneview-compose:iosSimulatorArm64Test --stacktrace
+
+      - name: Save Kotlin/Native toolchain
+        if: ${{ github.ref == 'refs/heads/main' && runner.environment != 'self-hosted' && steps.konan-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.konan
+          key: ${{ steps.konan-cache.outputs.cache-primary-key }}
 
       - name: Upload native test results
         if: always()

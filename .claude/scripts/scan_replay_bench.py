@@ -89,9 +89,17 @@ def parse_hud(text):
     # grouping for counts, plus either decimal separator for floor area.
     # scan_coverage_label says "Scan map: 14 m² of floor covered..."; older HUDs
     # put "14 m² floor" directly in the status line; the live HUD says "Room · 0:25 · 12 m² scanned".
-    area = re.search(r"(\d+(?:[.,]\d+)?)\s*m(?:²|2)\s+(?:(?:of\s+)?floor\b|scanned\b)", text, re.I)
+    figure = r"(\d+(?:[.,]\d+)?)\s*(m|ft)[²2]"
+    area = re.search(
+        figure + r"\s+(?:(?:of\s+)?floor|scanned|covered|(?:du\s+)?sol|couvert)\b", text, re.I,
+    ) or re.search(r"Sol couvert\s*:\s*" + figure, text, re.I)
+    floor_m2 = None
+    if area:
+        floor_m2 = float(area[1].replace(",", "."))
+        if area[2].lower() == "ft":
+            floor_m2 *= 0.3048 ** 2
     points = re.search(r"(\d(?:[\d,.'’\s\u00a0\u202f]*\d)?)\s+points?\b", text, re.I)
-    return {"floor_m2": float(area[1].replace(",", ".")) if area else None,
+    return {"floor_m2": floor_m2,
             "points": int(re.sub(r"\D", "", points[1])) if points else None}
 
 

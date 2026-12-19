@@ -41,6 +41,7 @@ interface ArFunnel {
 A Firebase Analytics implementation is one line of body — any sink works (Amplitude,
 PostHog, your own backend, or `Log.d` in debug builds):
 
+<!-- notest Firebase Analytics is an app dependency outside the SDK snippet classpath -->
 ```kotlin
 class FirebaseArFunnel(private val analytics: FirebaseAnalytics) : ArFunnel {
     override fun log(event: String, params: Map<String, String>) =

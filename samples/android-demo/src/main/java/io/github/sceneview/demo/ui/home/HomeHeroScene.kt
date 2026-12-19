@@ -75,11 +75,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-/** The watch is a temporary stand-in for the future SceneView 3D logo. */
+/** The Model Viewer hero subject, shared with the Home stage. */
 internal val HOME_HERO_MODEL: String = DemoSubjects.modelViewer.assetPath
 
 /**
- * A bounds-fitted watch in the themed showroom. The engine survives visits, the stage survives
+ * A bounds-fitted hero subject in the themed showroom. The engine survives visits, the stage survives
  * scrolling, and its own lifecycle parks rendering while the band is off screen (#3949, #5202).
  * Loads are cancelled when Home leaves the resumed destination. GPU tiers retain the existing
  * crash protection and frame-budget fallback. Reduced motion holds the opening angle.
@@ -102,7 +102,7 @@ internal fun HomeHeroScene(
     // device that can run the stage — no device this project tests on renders with that library.
     val pinnedStill = DemoSettings.qaDemoState == HERO_STILL_QA_STATE && qaStateOverridesAllowed()
     val shown = if (pinnedStill) HeroSurface.Still else surface
-    // The still remains empty until the watch can be recaptured on the bench.
+    // The still remains empty until the hero model can be recaptured on the bench.
     // Keep the existing reveal and fallback entry points for that future capture.
     var stageDrawn by remember { mutableStateOf(false) }
     val coverAlpha by animateFloatAsState(
@@ -180,14 +180,14 @@ private val heroSurface: HeroSurface by lazy {
 
 private const val HERO_TAG = "HomeHero"
 
-/** How long the still covering the stage takes to fade once the stage has drawn the watch. */
+/** How long the still covering the stage takes to fade once the stage has drawn the model. */
 private const val HERO_REVEAL_MILLIS = 450
 private const val NO_GL = "none"
 
 /** The `qa_state` id that pins the home stage to [HomeHeroStill] ([DemoSettings.qaDemoState]). */
 internal const val HERO_STILL_QA_STATE = "hero_still"
 
-/** Awaiting a fresh watch capture; the retired circuit still is deliberately not drawn. */
+/** Awaiting a fresh hero capture; the retired circuit still is deliberately not drawn. */
 @Composable
 internal fun HomeHeroStill(modifier: Modifier = Modifier) {
     Box(modifier = modifier)
@@ -287,8 +287,8 @@ private fun HomeHeroStage(
     val modelInstance = if (loadsAllowed || modelLanded) {
         rememberModelInstance(modelLoader, HOME_HERO_MODEL)?.also { modelLanded = true }
     } else null
-    // Normalise the longest loaded dimension to one stage unit. The authored 5 cm watch and
-    // an eventual metre-sized logo therefore share the same bounds-derived camera and ground.
+    // Normalise the longest loaded dimension to one stage unit so any hero subject shares
+    // the same bounds-derived camera and ground.
     val bounds = remember(modelInstance) { modelInstance?.model?.restPoseBoundingBox?.toAabb() }
     val grounding = remember(bounds) {
         contactShadowGrounding(
