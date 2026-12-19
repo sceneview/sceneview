@@ -59,7 +59,7 @@ jobs:
           node-version: '22'
 
       # A library change can make a listing of llms.txt false: renamed parameter, new default.
-      - name: Compare the API listings of llms.txt with the source
+      - name: Compare the API listings of the docs with the source
         run: node tools/check-doc-signatures.mjs
 
       - name: Verify MCP generated recipes match samples/recipes

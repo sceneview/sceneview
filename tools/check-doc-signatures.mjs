@@ -36,7 +36,7 @@ const SOURCE_DIRS = [
   "sceneview-compose/src/commonMain/kotlin",
   "sceneview-compose/src/androidMain/kotlin",
 ];
-const DOCS = ["llms.txt"]; // The other docs hold no listing.
+const DOCS = ["llms.txt", "docs/docs/nodes.md"]; // The other docs hold no listing.
 /** Parameters that only keep old calls compiling: the docs leave them out. */
 const IGNORED = new Set(["ARSceneView.planeRendererVersion"]);
 const OTHER_PLATFORM = /Swift|SceneView Web|\bWeb\b|Kotlin\/JS|Flutter|React Native/;

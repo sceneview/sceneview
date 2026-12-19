@@ -42,8 +42,9 @@ describe("published Kotlin passes validate_code", () => {
     expect(errorsIn(LLMS_TXT)).toEqual([]);
   });
 
-  it("in the overview served at sceneview.dev/llms.txt", () => {
-    const overview = new URL("../../../docs/docs/llms-full.txt", import.meta.url);
-    expect(errorsIn(readFileSync(overview, "utf8"))).toEqual([]);
+  // `llms-full.txt` in the repository is the overview served at sceneview.dev/llms.txt.
+  it.each(["llms-full.txt", "nodes.md", "recipes.md"])("in docs/docs/%s", (page) => {
+    const file = new URL(`../../../docs/docs/${page}`, import.meta.url);
+    expect(errorsIn(readFileSync(file, "utf8"))).toEqual([]);
   });
 });

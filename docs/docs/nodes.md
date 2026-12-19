@@ -127,6 +127,10 @@ SceneView(
 Same idea as `SceneView`, but backed by ARCore. Adds camera feed, trackables, session lifecycle, and the AR-only node composables. (`ARScene { }` is the pre-4.0 name and still works as a `@Deprecated` alias.)
 
 ```kotlin
+import androidx.compose.ui.platform.LocalView
+
+val view = LocalView.current
+
 ARSceneView(
     modifier = Modifier.fillMaxSize(),
     viewNodeWindowManager = rememberViewNodeManager(),
@@ -143,7 +147,7 @@ ARSceneView(
         // fires every frame with the latest Frame
     }
 ) {
-    HitResultNode(xPx = centerX, yPx = centerY) {
+    HitResultNode(xPx = view.width / 2f, yPx = view.height / 2f) {
         CubeNode(size = Float3(0.1f))
     }
 }
@@ -218,9 +222,10 @@ push declarative params to that runtime node, and `NodeLifecycle` to attach/disp
 to the runtime node **only when its declared value actually changes**:
 
 ```kotlin
-val node = remember(engine, /* stable id */) {
+// Inside the library: `NodeLifecycle` is not for apps. Apps declare the node composables.
+val node = remember(engine, ...) {
     // Constructor — runs ONCE per unique id. Heavy work goes here.
-    NodeImpl(engine = engine, /* initial params */).apply { /* apply block */ }
+    NodeImpl(engine = engine, ...).apply(apply)
 }
 // Keyed on the scalar components: the body re-runs ONLY when a declared component changes.
 DisposableEffect(node, position.x, position.y, position.z) {
@@ -250,7 +255,7 @@ work, and text/bitmap props are cheap idempotent setters:
 SideEffect {
     // Runs every recomposition, but only acts on change: geometry/material diffing.
     if (listOf(size, center) != prevGeometry.value) {
-        node.updateGeometry(center = center, size = size)
+        node.updateGeometry(center = center, size = size, ...)
         prevGeometry.value = listOf(size, center)
     }
     if (materialInstance != null && materialInstance != prevMaterial.value) {
@@ -279,7 +284,7 @@ glTF/GLB models with optional animation playback.
 ### Signature
 
 ```kotlin
-ModelNode(
+fun ModelNode(
     modelInstance: ModelInstance,
     autoAnimate: Boolean = true,
     animationName: String? = null,
@@ -337,7 +342,7 @@ Directional, point, spot, or sun lights. PBR materials need a light or an IBL en
 ### Signature
 
 ```kotlin
-LightNode(
+fun LightNode(
     type: LightManager.Type,
     intensity: Float? = null,
     direction: Direction? = null,
@@ -436,7 +441,7 @@ Renders a Jetpack Compose UI onto a flat plane in 3D space. Great for in-world l
 ### Signature
 
 ```kotlin
-ViewNode(
+fun ViewNode(
     windowManager: ViewNode.WindowManager,
     unlit: Boolean = false,
     invertFrontFaceWinding: Boolean = false,
@@ -536,7 +541,7 @@ A box with independent width × height × depth.
 ### Signature
 
 ```kotlin
-CubeNode(
+fun CubeNode(
     size: Size = Cube.DEFAULT_SIZE,
     center: Position = Cube.DEFAULT_CENTER,
     materialInstance: MaterialInstance? = null,
@@ -576,7 +581,7 @@ Changing `height` triggers `updateGeometry()` — the mesh is rebuilt in-place, 
 ## SphereNode
 
 ```kotlin
-SphereNode(
+fun SphereNode(
     radius: Float = Sphere.DEFAULT_RADIUS,
     center: Position = Sphere.DEFAULT_CENTER,
     stacks: Int = Sphere.DEFAULT_STACKS,   // horizontal subdivisions
@@ -593,7 +598,7 @@ Low-poly: `stacks = 8, slices = 8`. Smooth: `stacks = 32, slices = 32`. Changes 
 ## CylinderNode
 
 ```kotlin
-CylinderNode(
+fun CylinderNode(
     radius: Float = Cylinder.DEFAULT_RADIUS, // 1.0f
     height: Float = Cylinder.DEFAULT_HEIGHT, // 2.0f
     center: Position = Cylinder.DEFAULT_CENTER,
@@ -610,7 +615,7 @@ CylinderNode(
 A cone pointing upward along the Y-axis with a circular base cap.
 
 ```kotlin
-ConeNode(
+fun ConeNode(
     radius: Float = 1.0f,                 // base radius
     height: Float = 2.0f,
     center: Position = Position(0f),
@@ -629,7 +634,7 @@ Useful for arrows, indicators, or procedural trees.
 A donut (torus) shape defined by a major radius (ring center) and minor radius (tube thickness).
 
 ```kotlin
-TorusNode(
+fun TorusNode(
     majorRadius: Float = 1.0f,             // center-to-tube distance
     minorRadius: Float = 0.3f,             // tube thickness
     center: Position = Position(0f),
@@ -648,7 +653,7 @@ A cylinder with hemispherical caps — the canonical physics collision shape.
 Total height = `height + 2 * radius`.
 
 ```kotlin
-CapsuleNode(
+fun CapsuleNode(
     radius: Float = 0.5f,                 // hemisphere + tube radius
     height: Float = 2.0f,                 // cylinder section only
     center: Position = Position(0f),
@@ -666,7 +671,7 @@ CapsuleNode(
 A flat quad. Useful as a ground plane, a billboard surface, or a drop shadow.
 
 ```kotlin
-PlaneNode(
+fun PlaneNode(
     size: Size = Size(x = 1f, y = 1f),
     center: Position = Position(0f),
     normal: Direction = Direction(y = 1f), // for the lighting: it does not turn the quad
@@ -727,8 +732,14 @@ Arbitrary mesh from Filament vertex / index buffers. Use this when none of the p
 ```kotlin
 val geometry = remember(engine) {
     Geometry.Builder(RenderableManager.PrimitiveType.TRIANGLES)
-        .vertices(myVertices)                 // List<Geometry.Vertex>
-        .indices(myIndices)                   // List<Int>, 3 per triangle
+        .vertices(
+            listOf(
+                Geometry.Vertex(position = Position(x = -0.5f), normal = Direction(z = 1f)),
+                Geometry.Vertex(position = Position(x = 0.5f), normal = Direction(z = 1f)),
+                Geometry.Vertex(position = Position(y = 1f), normal = Direction(z = 1f)),
+            )
+        )
+        .indices(listOf(0, 1, 2))             // 3 per triangle, counterclockwise from the front
         .build(engine)
 }
 // MeshNode does NOT own buffers it was handed: free them yourself. Declare this BEFORE the
@@ -740,7 +751,7 @@ MeshNode(
     vertexBuffer = geometry.vertexBuffer,
     indexBuffer = geometry.indexBuffer,
     boundingBox = geometry.boundingBox,       // without it: no culling, no shadows
-    materialInstance = myMaterial
+    materialInstance = remember(materialLoader) { materialLoader.createColorInstance(Color.Red) }
 )
 ```
 
@@ -762,7 +773,7 @@ rounded background — and shown on a flat quad that can turn toward the camera.
 ### Signature
 
 ```kotlin
-TextNode(
+fun TextNode(
     text: String,
     fontSize: Float = 48f,                 // pixels in the label bitmap, not meters
     textColor: Int = android.graphics.Color.WHITE,
@@ -813,7 +824,7 @@ A textured quad. Three overloads exist — `bitmap: Bitmap`, `imageFileLocation:
 
 ```kotlin
 ImageNode(
-    bitmap = myBitmap,
+    imageFileLocation = "images/poster.png",
     size = Size(x = 1f, y = 0.5f),
     position = Position(0f, 1f, -2f)
 )
@@ -826,6 +837,9 @@ ImageNode(
 Plays a video onto a 3D quad. Supports optional chroma keying (green-screen removal).
 
 ```kotlin
+var isPlaying by remember { mutableStateOf(true) }
+var videoError by remember { mutableStateOf<Exception?>(null) }
+
 VideoNode(
     videoPath = "videos/promo.mp4", // under assets/, or an https://, file:// or content:// location
     autoPlay = isPlaying,           // reactive: true plays, false pauses
@@ -843,8 +857,8 @@ if it fails, it emits nothing. To show a placeholder and a fallback, hold the pl
 ```kotlin
 when (val video = rememberMediaPlayer("videos/promo.mp4")) {
     is MediaPlayerState.Ready -> VideoNode(player = video.player, position = Position(0f, 1f, -2f))
-    is MediaPlayerState.Failed -> ImageNode(bitmap = unavailableStill, position = Position(0f, 1f, -2f))
-    MediaPlayerState.Preparing -> ImageNode(bitmap = loadingStill, position = Position(0f, 1f, -2f))
+    is MediaPlayerState.Failed -> ImageNode("images/unavailable.png", position = Position(0f, 1f, -2f))
+    MediaPlayerState.Preparing -> ImageNode("images/loading.png", position = Position(0f, 1f, -2f))
 }
 ```
 
@@ -869,7 +883,7 @@ val cameraNode = rememberCameraNode(engine)
 
 SceneView(engine = engine, cameraNode = cameraNode) {
     BillboardNode(
-        bitmap = markerBitmap,
+        bitmap = bitmap, // an android.graphics.Bitmap
         widthMeters = 0.4f,
         heightMeters = 0.4f,
         position = Position(0f, 2f, 0f),
@@ -1008,7 +1022,7 @@ Like `AnchorNode` but follows a raw `Pose` instead of an ARCore-persisted anchor
 ```kotlin
 PoseNode(
     pose = hitResult.hitPose,
-    onPoseChanged = { newPose -> /* … */ }
+    onPoseChanged = { newPose -> /* the pose changed */ }
 ) {
     CubeNode(size = Float3(0.05f))
 }
@@ -1039,7 +1053,7 @@ HitResultNode(
 ```kotlin
 HitResultNode(
     hitTest = { frame ->
-        frame.hitTest(centerX, centerY).firstOrNull {
+        frame.hitTest(viewWidth / 2f, viewHeight / 2f).firstOrNull {
             (it.trackable as? Plane)?.type == Plane.Type.HORIZONTAL_UPWARD_FACING
         }
     }
@@ -1058,7 +1072,7 @@ var detected by remember { mutableStateOf<List<AugmentedImage>>(emptyList()) }
 ARSceneView(
     sessionConfiguration = { session, config ->
         config.augmentedImageDatabase = AugmentedImageDatabase(session).apply {
-            addImage("cover", coverBitmap)
+            addImage("cover", bitmap) // an android.graphics.Bitmap
         }
     },
     onSessionUpdated = { session, _ ->
@@ -1091,11 +1105,28 @@ ARSceneView(
 Front-camera face tracking for face-mesh effects such as masks and make-up. Renders the ARCore `AugmentedFace` mesh (vertices, normals, texture coordinates), updated every frame.
 
 ```kotlin
-AugmentedFaceNode(
-    augmentedFace = face,
-    meshMaterialInstance = faceMaterial,  // optional; e.g. a textured overlay material
-    computeTangents = true                // set false for an unlit material
-)
+var faces by remember { mutableStateOf<List<AugmentedFace>>(emptyList()) }
+
+ARSceneView(
+    // Both are needed: without the camera config the session stays on the back camera.
+    sessionFeatures = setOf(Session.Feature.FRONT_CAMERA),
+    sessionCameraConfig = ::frontCameraConfig,
+    sessionConfiguration = { _, config ->
+        config.augmentedFaceMode = Config.AugmentedFaceMode.MESH3D
+    },
+    onSessionUpdated = { session, _ ->
+        faces = session.getAllTrackables(AugmentedFace::class.java)
+            .filter { it.trackingState == TrackingState.TRACKING }
+    }
+) {
+    faces.forEach { face ->
+        AugmentedFaceNode(
+            augmentedFace = face,
+            meshMaterialInstance = materialInstance, // optional; e.g. a textured overlay material
+            computeTangents = true                   // set false for an unlit material
+        )
+    }
+}
 ```
 
 ---
@@ -1110,6 +1141,8 @@ import com.google.ar.core.Session
 
 var arSession by remember { mutableStateOf<Session?>(null) }
 val latestFrame = remember { arrayOfNulls<Frame>(1) }
+var localAnchor by remember { mutableStateOf<Anchor?>(null) } // set it from a tap
+var savedCloudId by remember { mutableStateOf<String?>(null) } // send it to the other devices
 var hostStatus by remember { mutableStateOf<String?>(null) }
 val cloudNode = remember {
     java.util.concurrent.atomic.AtomicReference<
@@ -1121,18 +1154,20 @@ val cloudNode = remember {
 //   onSessionUpdated = { session, frame -> arSession = session; latestFrame[0] = frame }
 
 // Inside ARSceneView { } (ARSceneScope):
-CloudAnchorNode(
-    anchor = localAnchor,
-    onHosted = { cloudAnchorId, state ->
-        hostStatus = if (cloudAnchorId != null && !state.isError) {
-            saveCloudId(cloudAnchorId)
-            "Anchor hosted"
-        } else {
-            "Hosting failed: $state"
-        }
-    },
-    apply = { cloudNode.set(this) }
-)
+localAnchor?.let { anchor ->
+    CloudAnchorNode(
+        anchor = anchor,
+        onHosted = { cloudAnchorId, state ->
+            hostStatus = if (cloudAnchorId != null && !state.isError) {
+                savedCloudId = cloudAnchorId
+                "Anchor hosted"
+            } else {
+                "Hosting failed: $state"
+            }
+        },
+        apply = { cloudNode.set(this) }
+    )
+}
 
 // Regular Compose UI, outside ARSceneView (e.g. a Box overlay on top of it):
 Button(onClick = {
@@ -1143,7 +1178,7 @@ Button(onClick = {
     ) {
         hostStatus = "Move around to capture more of the scene"
     } else {
-        hostStatus = "Hosting…"
+        hostStatus = "Hosting"
         cloudNode.get()?.host(session, ttlDays = 7)
     }
 }) { Text("Host anchor") }
@@ -1157,6 +1192,7 @@ the node's previous request, and the node cancels any in-flight request when it 
 Or on the resolving side — resolve the ID to an `Anchor` first, then declare the node:
 
 ```kotlin
+val savedCloudId = "ua-1234" // the ID that the hosting device sent
 var resolved by remember { mutableStateOf<Anchor?>(null) }
 DisposableEffect(arSession, savedCloudId) {
     val future = arSession?.resolveCloudAnchorAsync(savedCloudId) { anchor, state ->
@@ -1179,16 +1215,28 @@ resolved?.let { anchor ->
 Geospatial building and terrain meshes from ARCore's Streetscape Geometry API. Each detected building or terrain patch becomes a node with its real-world shape.
 
 ```kotlin
-// Inside ARSceneView with Geospatial mode enabled
-streetscapeGeometries.forEach { geom ->
-    StreetscapeGeometryNode(
-        streetscapeGeometry = geom,
-        meshMaterialInstance = buildingMaterial
-    )
+var geometries by remember { mutableStateOf<List<StreetscapeGeometry>>(emptyList()) }
+
+ARSceneView(
+    sessionConfiguration = { _, config ->
+        config.geospatialMode = Config.GeospatialMode.ENABLED
+        config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.ENABLED
+    },
+    onSessionUpdated = { session, _ ->
+        geometries = session.getAllTrackables(StreetscapeGeometry::class.java)
+            .filter { it.trackingState == TrackingState.TRACKING }
+    }
+) {
+    geometries.forEach { geometry ->
+        StreetscapeGeometryNode(
+            streetscapeGeometry = geometry,
+            meshMaterialInstance = materialInstance
+        )
+    }
 }
 ```
 
-Requires `config.geospatialMode = Config.GeospatialMode.ENABLED`, `config.streetscapeGeometryMode = Config.StreetscapeGeometryMode.ENABLED`, and VPS coverage.
+Requires VPS coverage, the location permission, and an ARCore Cloud API key.
 
 ---
 
@@ -1204,7 +1252,7 @@ worldTransform(child) = worldTransform(parent) * localTransform(child)
 
 ```kotlin
 ModelNode(
-    modelInstance = ship,
+    modelInstance = modelInstance,
     scaleToUnits = 1f,
     position = Position(0f, 0f, -2f)
 ) {
@@ -1239,8 +1287,8 @@ val worldPos = node.worldPosition
 val worldRot = node.worldRotation
 val worldTr  = node.worldTransform
 
-// Setting a child to a specific world position, ignoring the parent transform:
-child.worldPosition = Position(5f, 0f, 0f)
+// Moves the node to a specific world position, whatever the transform of its parent:
+node.worldPosition = Position(5f, 0f, 0f)
 ```
 
 ---
@@ -1276,6 +1324,8 @@ Drive these parameters directly from state; no `key` or node recreation is neede
 Nodes are destroyed automatically when they leave the composition tree. You never need to call `node.destroy()` yourself.
 
 ```kotlin
+var showCube by remember { mutableStateOf(true) }
+
 if (showCube) {
     CubeNode(size = Size(1f))  // when showCube → false, the cube is destroyed
 }
@@ -1298,7 +1348,7 @@ Every node composable has an `apply` parameter — a lambda with the impl class 
 
 ```kotlin
 ModelNode(
-    modelInstance = ship,
+    modelInstance = modelInstance,
     animationName = "Idle",        // declarative: plays and loops one named animation
     apply = {
         // Direct access to io.github.sceneview.node.ModelNode members

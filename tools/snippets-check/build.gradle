@@ -78,7 +78,10 @@ tasks.register('generateDocSnippets', Exec) {
     inputs.files(
         "$rootDir/llms.txt",
         "$rootDir/README.md",
+        "$rootDir/docs/docs/llms-full.txt",
         "$rootDir/docs/docs/quickstart.md",
+        "$rootDir/docs/docs/nodes.md",
+        "$rootDir/docs/docs/recipes.md",
         rootProject.fileTree('docs/docs/recipes') { include '**/*.md' },
         rootProject.fileTree('samples/recipes') { include '*.md' },
         "$rootDir/docs/docs/compose-multiplatform.md",
