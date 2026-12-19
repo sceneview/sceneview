@@ -559,7 +559,7 @@ describe("analyze_project — migration size", () => {
     expect(scan.migration).toMatchObject({ sfb: 1, importLines: 1, deprecatedApiFiles: 0 });
   });
 
-  it("detects Sceneform Maintained 1.23.0 vs 1.24.0 and always reports 16 KB readiness on Android", async () => {
+  it("detects Sceneform Maintained 1.23.0, Google Sceneform 1.17.1, and 1.24.1 and always reports 16 KB readiness on Android", async () => {
     await write(
       "app/build.gradle",
       "dependencies { implementation 'com.gorisse.thomas.sceneform:sceneform:1.23.0' }"
@@ -570,12 +570,22 @@ describe("analyze_project — migration size", () => {
     expect(scan123.pageSize16kb.recommendedPath).toBe("sceneform-1.24-free");
     const text123 = await report();
     expect(text123).toContain("16 KB page-size readiness");
-    expect(text123).toContain("com.gorisse.thomas.sceneform:sceneform:1.24.0");
+    expect(text123).toContain("com.gorisse.thomas.sceneform:sceneform:1.24.1");
     expect(text123).toContain("https://sceneview.dev/16kb/");
 
     await write(
       "app/build.gradle",
-      "dependencies { implementation 'com.gorisse.thomas.sceneform:sceneform:1.24.0' }"
+      "dependencies { implementation 'com.google.ar.sceneform.ux:sceneform-ux:1.17.1' }"
+    );
+    const scanGoogle = await analyzeProject({ path: root });
+    expect(scanGoogle.pageSize16kb.status).toBe("incompatible");
+    expect(scanGoogle.pageSize16kb.recommendedPath).toBe("sceneform-1.24-free");
+    expect(scanGoogle.pageSize16kb.blockers[0]).toContain("1.24.1");
+    expect(scanGoogle.pageSize16kb.blockers[0]).toContain("sfb2glb.py");
+
+    await write(
+      "app/build.gradle",
+      "dependencies { implementation 'com.gorisse.thomas.sceneform:sceneform:1.24.1' }"
     );
     const scan124 = await analyzeProject({ path: root });
     expect(scan124.pageSize16kb.status).toBe("needs-check");

@@ -724,26 +724,26 @@ function evaluatePageSize16kb(
     if (dep.startsWith("com.google.ar.sceneform")) {
       hasGoogleSceneform = true;
       blockers.push(
-        `\`${dep}\` bundles 4 KB-aligned native binaries (blocked from Feb 1, 2027) and is NOT drop-in compatible with Sceneform 1.24.0.`
+        `\`${dep}\` bundles 4 KB-aligned native binaries (blocked from Feb 1, 2027). Free 16 KB upgrade: use \`com.gorisse.thomas.sceneform:sceneform:1.24.1\` and follow the upgrade list (https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171; packages keep their names, convert \`.sfb\` models to \`.glb\` with \`tools/sfb2glb.py\`, set \`minSdk\` 24, and use AGP 8.5.1+), or move to SceneView 4.x.`
       );
     } else if (dep.startsWith("com.gorisse.thomas.sceneform:")) {
       const ver = dep.split(":")[2];
       const cmp124 = ver ? compareSemverTriple(ver, "1.24.0") : null;
       if (cmp124 === null) {
         unresolved.push(
-          `\`${dep}\` does not have a literal concrete version — check your built APK/AAB (Sceneform 1.24.0+ is 16 KB aligned; 1.23.0 and older are 4 KB).`
+          `\`${dep}\` does not have a literal concrete version — check your built APK/AAB (Sceneform 1.24.0+ / 1.24.1 is 16 KB aligned; 1.23.0 and older are 4 KB).`
         );
       } else if (cmp124 < 0) {
         const cmp123 = compareSemverTriple(ver, "1.23.0");
         if (cmp123 !== null && cmp123 >= 0) {
           hasSceneform123 = true;
           blockers.push(
-            `\`${dep}\` bundles 4 KB-aligned Filament/ARCore binaries; free drop-in 16 KB upgrade is \`com.gorisse.thomas.sceneform:sceneform:1.24.0\`.`
+            `\`${dep}\` bundles 4 KB-aligned Filament/ARCore binaries; free 16 KB upgrade: change the version to \`com.gorisse.thomas.sceneform:sceneform:1.24.1\` (with AGP 8.5.1+, JDK 17, \`compileSdk\` 34+).`
           );
         } else {
           hasSceneformOlder = true;
           blockers.push(
-            `\`${dep}\` bundles 4 KB-aligned binaries and has API changes to Sceneform 1.24.0.`
+            `\`${dep}\` bundles 4 KB-aligned binaries; free 16 KB upgrade to \`com.gorisse.thomas.sceneform:sceneform:1.24.1\` (note \`LightProbe\`, \`Sun\`, and \`Node.getParent()\` changes; AGP 8.5.1+), or move to SceneView 4.x.`
           );
         }
       }
@@ -794,9 +794,9 @@ function evaluatePageSize16kb(
   }
 
   let recommendedPath: PageSize16kbReport["recommendedPath"] = "none";
-  if (hasGoogleSceneform || hasLegacySceneView || hasSceneformOlder) {
+  if (hasLegacySceneView) {
     recommendedPath = "migrate-sceneview-4x";
-  } else if (hasSceneform123) {
+  } else if (hasGoogleSceneform || hasSceneform123 || hasSceneformOlder) {
     recommendedPath = "sceneform-1.24-free";
   } else if (hasAgpBlocker) {
     recommendedPath = "upgrade-agp";
