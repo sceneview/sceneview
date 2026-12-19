@@ -215,7 +215,7 @@ open class GestureDetector(context: Context, var listener: OnGestureListener?) {
 
             override fun onDoubleTap(e: MotionEvent) = super.onDoubleTap(e).also {
                 clearPendingSingleTap()
-                onDoubleTapCamera?.invoke(e)
+                onDoubleTapCamera?.invoke(lastTouchEvent ?: e)
                 touchedNode?.onDoubleTap(e)
                 listener?.onDoubleTap(e, touchedNode)
             }
