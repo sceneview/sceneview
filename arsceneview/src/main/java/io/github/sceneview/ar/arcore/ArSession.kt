@@ -161,7 +161,9 @@ class ARSession(
         val running = Config(this)
         super.getConfig(running)
         val cameraOffMillis = if (isResumed) 0 else SystemClock.uptimeMillis() - pausedAtMillis
-        val keepDepth = keepsDepthRunning(running.depthMode, config.depthMode, cameraOffMillis)
+        // A camera without depth can have been chosen meanwhile: ARCore would refuse the kept mode.
+        val keepDepth = keepsDepthRunning(running.depthMode, config.depthMode, cameraOffMillis) &&
+            isDepthModeSupported(running.depthMode)
         if (keepDepth) config.depthMode = running.depthMode
 
         super.configure(config)

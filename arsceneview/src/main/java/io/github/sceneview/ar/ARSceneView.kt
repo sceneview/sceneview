@@ -375,10 +375,10 @@ internal data class PlaneDepthRequest(
      *
      * SceneView never switches depth off on its own there (#5931). ARCore can kill the process when
      * depth goes off while its depth thread works on a frame: a signal in `libarcore_c.so`, thread
-     * `ms_depth`, within 139 ms of `configure`, 10 times in 70 on a Pixel 4a. Most AR apps hide the
+     * `ms_depth`, 10 times in 70 on a Pixel 4a, within 48 ms of `configure`. Most AR apps hide the
      * plane marks after a placement, so the marks only stop being drawn and sampled: the depth
      * they asked for stays on until the session closes, and still belongs to the marks alone.
-     * A typed mode or a callback keeps the last word.
+     * A typed mode or a callback keeps the last word; [ARSession.configure] makes it safe.
      */
     inline fun onRunningSession(
         current: Config.DepthMode,
@@ -3119,7 +3119,7 @@ fun ARSceneView(
  */
 internal val LocalPlaneShadowReceiver = staticCompositionLocalOf { PlaneVisualDefaults.SHADOW_RECEIVER }
 
-/** Temporary visibility of placement marks. The host's planeRenderer flag controls implicit depth. */
+/** Temporary visibility of placement marks. The host's planeRenderer flag requests implicit depth, once. */
 internal val LocalPlacementGuideVisible = compositionLocalOf { true }
 
 /**

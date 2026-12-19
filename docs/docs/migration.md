@@ -84,7 +84,7 @@ battery. Changing the mode can briefly interrupt tracking.
   crash ARCore ([#5931](https://github.com/sceneview/sceneview/issues/5931)): update, or pass
   `planeDepthOcclusion = false`.
 - In `PlacementScene` and horizontal `AutoPlacementScene`, the implicit request lasts
-  for the session while `planeRenderer` or `state.showsPlaneGuide`, respectively, is true.
+  for the session once `planeRenderer` or `state.showsPlaneGuide`, respectively, has been true.
   The marks fade after placement and return during adjustment. Sampling stops once they
   fade, but gestures leave ARCore's depth mode unchanged. Set the corresponding flag to
   `false` from the start to skip the guide and its request. Wall placement explicitly requests depth
