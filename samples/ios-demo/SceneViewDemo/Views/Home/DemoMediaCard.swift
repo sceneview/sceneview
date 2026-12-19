@@ -187,15 +187,11 @@ private struct MediaCard: View {
         previewName: String, width: CGFloat, mediaHeight: CGFloat, bandTop: CGFloat, bandHeight: CGFloat
     ) -> some View {
         #if canImport(UIKit)
-        if let band = GlassBandCache.band(
+        GridGlassBand(spec: .init(
             previewName: previewName, width: width, mediaHeight: mediaHeight,
             bandTop: bandTop, bandHeight: bandHeight, fadeEnd: mediaHeight - bandTop,
             sigma: SceneViewTokens.Home.cardGlassBlurSigma, scale: displayScale
-        ) {
-            Image(uiImage: band)
-                .resizable()
-                .frame(width: width, height: bandHeight)
-        }
+        ))
         #else
         VStack(spacing: 0) {
             media(width: width, height: mediaHeight)
@@ -304,6 +300,27 @@ private struct MediaCard: View {
 }
 
 #if canImport(UIKit)
+/// One card's frosted band. Until its bitmap is drawn the card shows the sharp
+/// picture under the glass tint, which carries the caption's contrast alone.
+private struct GridGlassBand: View {
+    let spec: GlassBandCache.Spec
+    @State private var drawn: UIImage?
+
+    var body: some View {
+        ZStack {
+            if let band = GlassBandCache.cached(spec) ?? drawn {
+                Image(uiImage: band).resizable()
+            }
+        }
+        .frame(width: spec.width, height: spec.bandHeight)
+        .animation(.easeOut(duration: 0.2), value: drawn == nil)
+        .task(id: spec) {
+            let band = await GlassBandCache.band(spec)
+            if !Task.isCancelled { drawn = band }
+        }
+    }
+}
+
 /// The grid card's frosted band as a bitmap, rendered once per picture and size.
 ///
 /// A grid card's picture never moves inside its card, so its blurred copy is
@@ -311,28 +328,53 @@ private struct MediaCard: View {
 /// card on every scroll frame. Here the band — the picture continued as its
 /// mirror image, cropped to the caption band, blurred by `card-glass-blur` and
 /// faded in over `card-glass-melt` — is drawn once and kept.
-@MainActor
+///
+/// Never on the main thread: `createCGImage` waits for the GPU. Drawn from the
+/// card's body, one band after the other, it froze the AR View tab for one to
+/// four minutes on the CI simulator (#5328).
 enum GlassBandCache {
-    private static let cache = NSCache<NSString, UIImage>()
-    private static let context = CIContext(options: [.cacheIntermediates: false])
+    struct Spec: Hashable, Sendable {
+        let previewName: String
+        let width: CGFloat
+        /// Height of the sharp picture; the mirror starts there.
+        let mediaHeight: CGFloat
+        /// Top of the band in card space.
+        let bandTop: CGFloat
+        let bandHeight: CGFloat
+        /// Where, in band space, the fade reaches full opacity.
+        let fadeEnd: CGFloat
+        let sigma: CGFloat
+        let scale: CGFloat
 
-    /// - Parameters:
-    ///   - mediaHeight: height of the sharp picture; the mirror starts there.
-    ///   - bandTop: top of the band in card space.
-    ///   - fadeEnd: where, in band space, the fade reaches full opacity.
-    static func band(
-        previewName: String,
-        width: CGFloat,
-        mediaHeight: CGFloat,
-        bandTop: CGFloat,
-        bandHeight: CGFloat,
-        fadeEnd: CGFloat,
-        sigma: CGFloat,
-        scale: CGFloat
-    ) -> UIImage? {
-        let key = "\(previewName)|\(width)|\(mediaHeight)|\(bandTop)|\(bandHeight)|\(scale)" as NSString
-        if let hit = cache.object(forKey: key) { return hit }
-        guard let source = UIImage(named: previewName), width > 0, bandHeight > 0 else { return nil }
+        fileprivate var key: NSString {
+            "\(previewName)|\(width)|\(mediaHeight)|\(bandTop)|\(bandHeight)|\(scale)" as NSString
+        }
+    }
+
+    @MainActor private static let cache = NSCache<NSString, UIImage>()
+    private static let context = CIContext(options: [.cacheIntermediates: false])
+    /// One band at a time, and off Swift's shared threads: each one blocks on the GPU.
+    private static let queue = DispatchQueue(label: "io.github.sceneview.demo.glass-band", qos: .userInitiated)
+
+    @MainActor
+    static func cached(_ spec: Spec) -> UIImage? {
+        cache.object(forKey: spec.key)
+    }
+
+    @MainActor
+    static func band(_ spec: Spec) async -> UIImage? {
+        if let hit = cached(spec) { return hit }
+        let band = await withCheckedContinuation { continuation in
+            queue.async { continuation.resume(returning: draw(spec)) }
+        }
+        if let band { cache.setObject(band, forKey: spec.key) }
+        return band
+    }
+
+    private static func draw(_ spec: Spec) -> UIImage? {
+        let (width, mediaHeight, bandTop, bandHeight) = (spec.width, spec.mediaHeight, spec.bandTop, spec.bandHeight)
+        let (fadeEnd, sigma, scale) = (spec.fadeEnd, spec.sigma, spec.scale)
+        guard let source = UIImage(named: spec.previewName), width > 0, bandHeight > 0 else { return nil }
 
         let size = CGSize(width: width, height: bandHeight)
         let opaque = UIGraphicsImageRendererFormat()
@@ -379,7 +421,6 @@ enum GlassBandCache {
                 options: [.drawsAfterEndLocation]
             )
         }
-        cache.setObject(faded, forKey: key)
         return faded
     }
 
