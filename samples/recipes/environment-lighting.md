@@ -2,9 +2,26 @@
 
 **Intent:** "Set up realistic lighting with an HDR environment"
 
+**Prompt:** "Render a 3D GLB model in Jetpack Compose lit by an HDR environment map for reflections and a shadow-casting directional light."
+
+**Demo:** `lighting`
+
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.google.android.filament.LightManager
+import io.github.sceneview.SceneView
+import io.github.sceneview.createEnvironment
+import io.github.sceneview.math.Direction
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
 @Composable
 fun ModelWithEnvironment() {
     val engine = rememberEngine()
@@ -21,10 +38,9 @@ fun ModelWithEnvironment() {
             environmentLoader.createHDREnvironment("environments/studio_2k.hdr")
                 ?: createEnvironment(environmentLoader)
         },
-        cameraManipulator = rememberCameraManipulator()
     ) {
-        model?.let {
-            ModelNode(modelInstance = it, scaleToUnits = 1.0f)
+        model?.let { instance ->
+            ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
         }
 
         // Optional: add a directional light for sharper shadows
@@ -32,7 +48,7 @@ fun ModelWithEnvironment() {
             type = LightManager.Type.DIRECTIONAL,
             intensity = 100_000f,
             direction = Direction(0f, -1f, -1f),
-            apply = { castShadows(true) }   // Filament-builder extras go in apply
+            apply = { castShadows(true) }, // Filament-builder extras go in apply
         )
     }
 }

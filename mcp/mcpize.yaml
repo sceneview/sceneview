@@ -15,7 +15,7 @@ version: 1
 name: sceneview-mcp
 description: >-
   3D & AR MCP for Android (Compose + Filament + ARCore) and the Web
-  (Filament.js + WebXR). 32 free
+  (Filament.js + WebXR). 33 free
   tools: samples, guides, validator, migration, the 3D
   viewer widget, and 3D preview / artifact / scene generation.
 

@@ -9,42 +9,72 @@ describe("generateScene", () => {
     expect(result.code).toContain("rememberEngine()");
     expect(result.code).toContain("CubeNode("); // table
     expect(result.code).toContain("models/chair.glb"); // chairs are ModelNode
+    expect(result.code).not.toContain("scaleToUnits");
     expect(result.elements.length).toBeGreaterThanOrEqual(3); // table + 2 chairs + light + ground
     expect(result.isAR).toBe(false);
   });
 
   it("generates AR scene when description mentions AR", () => {
     const result = generateScene("AR scene with a chair placed in real world");
-    expect(result.code).toContain("ARSceneView(");
-    expect(result.code).toContain("AnchorNode");
-    expect(result.code).toContain("onSingleTapConfirmed");
+    expect(result.code).toContain("AutoPlacementScene(");
+    expect(result.code).toContain("state = placementState");
+    expect(result.code).toContain("AutoPlacementModel(placement, placementState, instance)");
+    expect(result.code).not.toContain("LightManager");
     expect(result.isAR).toBe(true);
     expect(result.dependencies[0]).toContain("arsceneview");
+    expect(result.notes.join("\n")).toContain('get_sample("ar-model-viewer")');
   });
 
-  it("hit-tests the latest ARCore frame on a confirmed tap on empty space", () => {
-    const code = generateScene("AR scene with an editable chair").code;
-    expect(code).toContain("onSessionUpdated = { _, frame -> latestFrame = frame }");
-    expect(code).toContain("onGestureListener = rememberOnGestureListener(");
-    expect(code).toContain("onSingleTapConfirmed = { event, node ->");
-    expect(code).toContain("if (node == null)");
-    expect(code).toContain("(it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true");
-    expect(code).toContain("createAnchorOrNull()");
-    expect(code).toContain("?.let { anchor = it }");
-    expect(code).not.toContain("onTouchEvent");
-    expect(code).not.toContain("ACTION_UP");
-    expect(code).not.toContain("anchorCreated");
-    expect(code).not.toContain("hitResult.createAnchor()");
+  it.each(["a chair", "AR with a chair", "AR with two chairs"])(
+    "explains authored size when no fit is requested for %s",
+    (description) => {
+      const { code } = generateScene(description);
+      expect(code).toContain("// Use the model's authored size in meters.");
+      expect(code).not.toContain("scaleToUnits");
+    }
+  );
+
+  it("fits AR models to an explicitly requested size", () => {
+    const single = generateScene("AR scene with a chair, fit it into 0.3 m").code;
+    expect(single).not.toContain("authored size");
+    expect(single).toContain(
+      "AutoPlacementModel(placement, placementState, instance, scaleToUnits = 0.3f)"
+    );
+    const group = generateScene("AR scene with two chairs, scaleToUnits = 0.3f").code;
+    expect(group).not.toContain("authored size");
+    expect(group.match(/scaleToUnits = 0\.3f/g)).toHaveLength(2);
   });
 
-  it("imports the ARCore Plane and the SceneView tap helpers in AR scenes only", () => {
+  it("imports LightManager when AR code emits a custom light", () => {
+    const code = generateScene("dark AR scene with a chair").code;
+    expect(code).toContain("import com.google.android.filament.LightManager\n");
+    expect(code).toContain("type = LightManager.Type.POINT");
+  });
+
+  it("waits for the model to load before asking to place it", () => {
+    const code = generateScene("AR scene with a chair").code;
+    expect(code).toContain('rememberModelInstance(modelLoader, "models/chair.glb")');
+    expect(code).toContain("assetReady = chairInstance != null");
+    expect(code).toContain("chairInstance?.let { instance ->");
+    expect(code).not.toMatch(/hitTest|onSingleTapConfirmed/);
+  });
+
+  it("imports the automatic placement composables in AR scenes only", () => {
     const ar = generateScene("AR scene with a chair").code;
-    expect(ar.startsWith("import com.google.ar.core.Anchor\n")).toBe(true);
-    expect(ar).toContain("import com.google.ar.core.Plane\n");
-    expect(ar).toContain("import com.google.ar.core.Frame\n");
-    expect(ar).toContain("import io.github.sceneview.ar.arcore.createAnchorOrNull\n");
-    expect(ar).toContain("import io.github.sceneview.rememberOnGestureListener\n");
+    expect(ar).toContain("import io.github.sceneview.ar.AutoPlacementScene\n");
+    expect(ar).toContain("import io.github.sceneview.ar.AutoPlacementModel\n");
+    expect(ar).toContain("import io.github.sceneview.ar.rememberAutoPlacementState\n");
     expect(generateScene("a red sphere").code.startsWith("@Composable")).toBe(true);
+  });
+
+  it("places a group once all its models are loaded", () => {
+    const code = generateScene("AR scene with a chair, a tree and a sphere").code;
+    expect(code).toContain("chairInstance != null");
+    expect(code).toContain("treeInstance != null");
+    expect(code).toContain("AutoPlacementNode(placement, placementState) {");
+    expect(code).toContain("SphereNode(");
+    expect(code).toContain("ModelNode(");
+    expect(code).not.toContain("scaleToUnits");
   });
 
   it("includes light in every scene", () => {
@@ -64,9 +94,29 @@ describe("generateScene", () => {
     expect(result.code).toContain("PlaneNode(");
   });
 
+  it("keeps explicitly requested floors in 3D scenes", () => {
+    const { elements } = generateScene("a 3D scene with two floors");
+    expect(elements.filter((element) => element.nodeType === "PlaneNode")).toHaveLength(2);
+  });
+
   it("does not add ground plane for AR scenes", () => {
     const result = generateScene("AR with a chair");
     expect(result.code).not.toContain("PlaneNode(");
+  });
+
+  it.each(["floor", "ground", "plane"])("uses the real %s for AR placement", (surface) => {
+    const result = generateScene(`AR with a chair on the ${surface}`);
+    expect(result.code).toContain("AutoPlacementModel(placement, placementState, instance)");
+    expect(result.code).not.toContain("PlaneNode(");
+    expect(result.elements.map((element) => element.nodeType)).toEqual(["ModelNode"]);
+  });
+
+  it("keeps explicit objects when placing a group on an AR plane", () => {
+    const { code } = generateScene("AR with an airplane and a cube on the ground");
+    expect(code).toContain("AutoPlacementNode(placement, placementState)");
+    expect(code).toContain("models/airplane.glb");
+    expect(code).toContain("CubeNode(");
+    expect(code).not.toContain("PlaneNode(");
   });
 
   it("handles environment for 3D scenes", () => {
@@ -118,7 +168,7 @@ describe("formatGeneratedScene", () => {
   it("shows AR mode for AR scenes", () => {
     const result = generateScene("AR with a robot");
     const formatted = formatGeneratedScene(result);
-    expect(formatted).toContain("AR (ARSceneView)");
+    expect(formatted).toContain("AR (AutoPlacementScene)");
   });
 
   it("shows 3D mode for regular scenes", () => {

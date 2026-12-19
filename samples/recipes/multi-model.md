@@ -2,9 +2,25 @@
 
 **Intent:** "Display multiple 3D models in a single scene with different positions"
 
+**Prompt:** "Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting."
+
+**Demo:** `model-viewer`
+
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.createEnvironment
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
 @Composable
 fun MultiModelScene() {
     val engine = rememberEngine()
@@ -23,28 +39,15 @@ fun MultiModelScene() {
             environmentLoader.createHDREnvironment("environments/studio_2k.hdr")
                 ?: createEnvironment(environmentLoader)
         },
-        cameraManipulator = rememberCameraManipulator()
     ) {
         chair?.let {
-            ModelNode(
-                modelInstance = it,
-                scaleToUnits = 0.8f,
-                position = Position(x = -0.5f)
-            )
+            ModelNode(modelInstance = it, scaleToUnits = 0.8f, position = Position(x = -0.5f))
         }
         table?.let {
-            ModelNode(
-                modelInstance = it,
-                scaleToUnits = 1.0f,
-                position = Position(x = 0f, y = 0f, z = 0f)
-            )
+            ModelNode(modelInstance = it, scaleToUnits = 1.0f, position = Position(x = 0f))
         }
         lamp?.let {
-            ModelNode(
-                modelInstance = it,
-                scaleToUnits = 0.6f,
-                position = Position(x = 0.5f, y = 0.5f)
-            )
+            ModelNode(modelInstance = it, scaleToUnits = 0.6f, position = Position(x = 0.5f, y = 0.5f))
         }
     }
 }

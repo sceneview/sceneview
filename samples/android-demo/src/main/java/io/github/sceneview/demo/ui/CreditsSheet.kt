@@ -85,7 +85,7 @@ fun CreditsSheet(onDismiss: () -> Unit) {
         // Render in a stable, human-meaningful order rather than hash order.
         val orderedCategories = listOf(
             "solar", "gallery", "animation", "park",
-            "ar_placement", "physics", "materials",
+            "ar_placement", "physics",
         )
         val knownCategoryOrder = orderedCategories
             .filter { it in byCategory.keys }
@@ -254,6 +254,5 @@ private fun categoryLabel(category: String): String = stringResource(when (categ
     "animation", "physics" -> R.string.category_play
     "park" -> R.string.category_view_3d
     "ar_placement" -> R.string.category_place_ar
-    "materials" -> R.string.category_create
     else -> R.string.credits_sheet_title
 })

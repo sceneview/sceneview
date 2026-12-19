@@ -184,6 +184,21 @@ class ModelLoaderAsyncFailureTest {
         assertFalse(loader.hasGltfLoaders)
     }
 
+    @Test
+    fun `awaitModelInstance rejects required material dispersion before Filament`() {
+        assertRequiredMaterialExtensionIsRejected("KHR_materials_dispersion", """{"dispersion":0.5}""")
+    }
+
+    @Test
+    fun `awaitModelInstance rejects required material specular before Filament`() {
+        assertRequiredMaterialExtensionIsRejected("KHR_materials_specular", """{"specularFactor":0.5}""")
+    }
+
+    @Test
+    fun `awaitModelInstance rejects required material volume before Filament`() {
+        assertRequiredMaterialExtensionIsRejected("KHR_materials_volume", """{"thicknessFactor":1}""")
+    }
+
     // `loadModelThen` catches every `RuntimeException` around the conversion, and a cancellation
     // is one: it must be rethrown, not logged and turned into `null` like an unreadable file.
     @Test
@@ -254,6 +269,34 @@ class ModelLoaderAsyncFailureTest {
     }
 
     private fun warnings(): List<String> = ShadowLog.getLogsForTag("ModelLoader").map { it.msg }
+
+    private fun assertRequiredMaterialExtensionIsRejected(extension: String, parameters: String) {
+        val gltf = """
+            {
+                "asset": {"version": "2.0"},
+                "extensionsUsed": ["KHR_materials_transmission", "$extension"],
+                "extensionsRequired": ["KHR_materials_transmission", "$extension"],
+                "materials": [{
+                    "extensions": {
+                        "KHR_materials_transmission": {"transmissionFactor": 1},
+                        "$extension": $parameters
+                    }
+                }]
+            }
+        """.trimIndent()
+        val uri = fileUri(".gltf", gltf.encodeToByteArray())
+
+        val failure = awaitSuspend { loader.awaitModelInstance(uri) }.exceptionOrNull()
+
+        assertTrue(
+            "Expected UnsupportedGltfExtensionException, got $failure",
+            failure is UnsupportedGltfExtensionException,
+        )
+        assertEquals(listOf(extension), (failure as UnsupportedGltfExtensionException).extensions)
+        assertTrue(failure.message.orEmpty().contains(extension))
+        assertFalse(loader.hasGltfLoaders)
+        assertFalse(extension in ModelLoader.SUPPORTED_GLTF_EXTENSIONS)
+    }
 
     private fun fileUri(suffix: String, bytes: ByteArray): String {
         val file = File.createTempFile("model", suffix).apply {

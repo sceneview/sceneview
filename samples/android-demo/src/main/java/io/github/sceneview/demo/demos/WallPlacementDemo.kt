@@ -207,6 +207,7 @@ private fun WallPlacementExperience(
             assetReady = assetReady,
             modifier = Modifier.fillMaxSize(),
             state = state,
+            lifecycle = rememberHostLifecycle(),
             surface = PlacementSurface.WALL,
             engine = engine,
             modelLoader = modelLoader,

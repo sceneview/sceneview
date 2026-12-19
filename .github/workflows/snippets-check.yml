@@ -2,32 +2,16 @@ name: Snippets
 
 # Doc-snippet compile guard — standalone gate for the AI-first docs (#2759).
 #
-# WHY A SEPARATE WORKFLOW (not a job in ci.yml):
-# `llms*.txt` is workflow-level `paths-ignore`d in ci.yml (lines 45/55), so a
-# PR that only touches llms.txt never triggers ci.yml at all — its `build` job
-# (which compiles :snippets-check transitively via the root `assembleDebug`,
-# settings.gradle:31) is skipped, and a broken ```kotlin block sails through
-# green. That is exactly how #2871's own fix went un-verified by CI: main was
-# red on a snippet, the fix touched only llms.txt, and the guarding job was
-# skipped on the fix commit — it was only re-validated by the NEXT commit that
-# happened to touch a `samples/**` path. Un-ignoring llms.txt in ci.yml would
-# instead drop `changes` + `Repo hygiene` + `Quality gate (full)` (its three
-# non-gated jobs) + an 8-min Android build onto every frequent docs PR. A
-# positive `paths:` filter here costs ZERO everywhere else — the same pattern
-# ci.yml's own header (lines 102-104) points to for ios.yml / build-apks.yml.
+# ci.yml skips the Android build on docs-only PRs and ignores docs-only
+# pushes to main. Check snippet edits here so fixes like #2871 get verified.
+# mcp-templates-compile.yml already compiles :snippets-check for library
+# and samples/recipes changes. Keep those paths out of this workflow.
 #
-# COVERAGE SPLIT (deliberate, no double compile):
-#   - snippet inputs (the `paths:` below)                       -> THIS workflow
-#   - a library API change (sceneview/**, arsceneview/**, shared gradle)
-#     -> ci.yml's `build` job, which already compiles :snippets-check via the
-#        root assembleDebug. So the "API drifted, snippets no longer compile"
-#        direction stays covered there and is NOT duplicated here.
-#
-# INPUTS: kept in lock-step with tools/snippets-check/build.gradle's
-# `generateDocSnippets` task (llms.txt + README.md + docs/docs/quickstart.md +
-# agents/sceneview/references/*.md + tools/extract-doc-snippets.js).
-# `agents/sceneview/references/**` is the broad form so a newly-added reference
-# file is covered without editing here.
+# Keep both path filters in lock-step with generateDocSnippets in
+# tools/snippets-check/build.gradle and SOURCES in tools/extract-doc-snippets.js.
+# They cover llms.txt, README.md, quickstart, recipes, Compose Multiplatform,
+# Android XR, the agent skill and references, Cursor rule and AGENTS snippet.
+# The recipes glob also covers new Markdown files discovered by the extractor.
 #
 # NOT A REQUIRED CHECK ON `main`: this workflow is positively path-filtered,
 # and a required check that does not trigger registers no check run at all —
@@ -42,7 +26,13 @@ on:
       - 'llms*.txt'
       - 'README.md'
       - 'docs/docs/quickstart.md'
+      - 'docs/docs/recipes/**'
+      - 'docs/docs/compose-multiplatform.md'
+      - 'docs/docs/android-xr.md'
+      - 'agents/sceneview/SKILL.md'
       - 'agents/sceneview/references/**'
+      - 'agents/cursor/sceneview.mdc'
+      - 'agents/AGENTS-snippet.md'
       - 'tools/extract-doc-snippets.js'
       - 'tools/snippets-check/**'
       - '.github/workflows/snippets-check.yml'
@@ -54,7 +44,13 @@ on:
       - 'llms*.txt'
       - 'README.md'
       - 'docs/docs/quickstart.md'
+      - 'docs/docs/recipes/**'
+      - 'docs/docs/compose-multiplatform.md'
+      - 'docs/docs/android-xr.md'
+      - 'agents/sceneview/SKILL.md'
       - 'agents/sceneview/references/**'
+      - 'agents/cursor/sceneview.mdc'
+      - 'agents/AGENTS-snippet.md'
       - 'tools/extract-doc-snippets.js'
       - 'tools/snippets-check/**'
       - '.github/workflows/snippets-check.yml'

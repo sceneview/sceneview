@@ -36,6 +36,12 @@ fun PlaneDetectionScreen(
     - `planeRenderer = false`: hides the built-in surface marks while plane detection and hit testing continue.
     - `Config.PlaneFindingMode.DISABLED`: stops finding planes.
 
+With no `depthMode` or `sessionConfiguration`, showing marks requests automatic depth
+on supported devices. Set `planeDepthOcclusion = false` to keep depth off while toggling
+the marks. Implicit depth can add `DepthPoint` hits but never occludes models.
+For cast shadows, add one `ShadowReceiverPlane` per tracked plane independently of
+the marks. See [plane marks, depth and shadows](../migration.md#plane-marks-depth-and-shadows-5605).
+
 ## Read plane updates and draw a custom marker per plane
 
 !!! note "Updated planes per frame"

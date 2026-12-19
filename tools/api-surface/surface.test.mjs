@@ -1,0 +1,201 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { declarations } from "./kotlin.mjs";
+import { key, parseDumps } from "./dump.mjs";
+import { exclusions, generate, kotlinReturn, output } from "./generate.mjs";
+import { latestTag } from "./source.mjs";
+
+test("scanner retains Kotlin call syntax and skips bodies and hidden declarations", () => {
+  const fixture = `
+@file:JvmName("EntryKt")
+package sample
+import a.Box as Crate
+/* nested /* } */ fun rememberFake() */
+@Deprecated("Old", ReplaceWith("replace()"))
+@Composable fun Old() {}
+@androidx.annotation.RestrictTo(Scope.LIBRARY)
+fun rememberRestricted() = 0
+internal fun rememberHidden() {}
+private class Hidden { @Composable fun Gone() {} }
+@Composable
+inline fun <reified T : Any> SceneScope.Render(
+  @Tag("),") data: Map<String, List<T>> = mapOf<String, List<T>>(),
+  title: String = "value: \${if (ok) "})" else "x"}",
+  raw: String = """// )/*""",
+  block: @Composable Crate<T>.() -> Unit = { show("a, b") },
+): Result<T> = load { @Composable fun Local() {} }
+class SceneScope @RestrictTo(Scope.LIBRARY) constructor(val engine: Engine) {
+  @Composable fun Show(text: String = "ok") { println(text) }
+}
+data class State<T>(val value: T, val n: Int = 1)
+enum class Mode { First, Second }
+`;
+  const visible = declarations(fixture, "Sample.kt").filter((x) => !x.hidden);
+  assert.deepEqual(
+    visible.map((x) => x.signature),
+    [
+      '@Composable inline fun <reified T :Any> SceneScope.Render(@Tag("),") data:Map<String,List<T>> =mapOf<String,List<T>>(),title:String="value: ${if (ok) "})" else "x"}",raw:String="""// )/*""",block:@Composable Crate<T>.()->Unit={ show("a, b") }):Result<T>',
+      '@Composable fun Show(text:String="ok")',
+      "class SceneScope",
+      "data class State<T>(val value:T,val n:Int=1)",
+      "enum class Mode { First, Second }",
+    ]
+  );
+  assert.equal(key(visible[0]), "sample.EntryKt.Render/5");
+  assert.equal(key(visible[1]), "sample.SceneScope.Show/1");
+  assert.deepEqual(visible[0].imports, ["a.Box as Crate"]);
+});
+
+test("scanner preserves annotated entries, sealed variants, visibility and inheritance", () => {
+  const items = declarations(
+    `
+package sample
+enum class Mode {
+  @Tag("a", "b") First, @pkg.Tag @Other(true) Second, Third;
+}
+private fun interface Hidden { fun run() }
+fun interface Listener { fun run() }
+sealed interface State {
+  object Idle : State
+  data object Ready : State
+  class Failed(val cause: Throwable) : State
+  private object Internal : State
+}
+class ModelNode(id: Int) : base.Node<String>(id), Runnable
+`,
+    "States.kt"
+  );
+  assert.deepEqual(items.filter((x) => !x.hidden).map((x) => x.signature), [
+    "enum class Mode { First, Second, Third }",
+    "fun interface Listener",
+    "object Idle : State",
+    "data object Ready : State",
+    "class Failed(val cause:Throwable) : State",
+    "sealed interface State",
+    "class ModelNode(id:Int) : base.Node<String>",
+  ]);
+});
+
+test("inferred JVM returns include primitives and arrays without aborting on unknown types", () => {
+  assert.deepEqual([..."BCDFIJSZV"].map(kotlinReturn), [
+    "Byte", "Char", "Double", "Float", "Int", "Long", "Short", "Boolean", "Unit",
+  ]);
+  assert.equal(kotlinReturn("[[I"), "Array<IntArray>");
+  assert.equal(kotlinReturn("Lpkg/Outer$Inner;"), "Outer.Inner");
+  assert.equal(kotlinReturn("?"), undefined);
+});
+
+test("dump reader counts array slots, extension receivers and mangled names", () => {
+  const { methods } = parseDumps([
+    `public final class sample/EntryKt {
+    public static final fun Render-abc (Lsample/Scope;[[I[Ljava/lang/String;JLandroidx/compose/runtime/Composer;II)V
+    public static final fun rememberState (F)V
+}`,
+  ]);
+  assert.deepEqual(methods.map(key), ["sample.EntryKt.Render/4", "sample.EntryKt.rememberState/1"]);
+});
+
+const snapshot = process.env.API_SURFACE_REF || latestTag();
+
+test("committed snapshot includes the Android quick start and common loader calls", () => {
+  const text = readFileSync(output, "utf8");
+  for (const signature of [
+    "fun rememberAutoPlacementState():AutoPlacementState",
+    "class AutoPlacementState",
+    "class AutoPlacementResult",
+    "enum class PlacementSurface { SURFACE, WALL }",
+    "data object RealWorld : PlacementSize",
+    "data class FitInto(val meters:Float) : PlacementSize",
+    "fun rememberHDREnvironment(",
+    "fun rememberKTXEnvironment(",
+    "fun HitResult.createAnchorOrNull():Anchor?",
+    "fun Trackable.createAnchorOrNull(pose:Pose):Anchor?",
+  ]) {
+    assert.ok(text.includes(signature), signature);
+  }
+  // Both original overloads remain available alongside the newer sceneContent overload.
+  const placement = text.match(/fun AutoPlacementScene\(.*/g) ?? [];
+  const original = placement.filter((line) => !line.includes("sceneContent:"));
+  assert.equal(original.length, 2);
+  assert.equal(original.filter((line) => line.includes("onCameraPermissionStateChanged:")).length, 1);
+  assert.equal(text.match(/fun ARSceneScope\.AutoPlacementModel\(/g)?.length, 2);
+  assert.equal(text.match(/fun createColorInstance\(/g)?.length, 3);
+  assert.equal(text.match(/fun createHDREnvironment\(/g)?.length, 4);
+  assert.equal(text.match(/fun createKTX1Environment\(/g)?.length, 4);
+  assert.match(text, /class ModelNode\(.*\) : Node/);
+  assert.doesNotMatch(text, /^import io\.github\.sceneview\.(ar\.)?node\.\w*Node( as .*Impl)?$/m);
+});
+
+// The snapshot stays pinned to the release on ordinary PRs. Verify SDK
+// additions immediately, even when the new signatures aren't published yet.
+for (const ref of new Set([snapshot, "HEAD"])) {
+  test(`${ref} signatures match the three JVM dumps`, (t) => checkCoverage(t, ref));
+}
+
+function checkCoverage(t, ref) {
+  const { text, items, source } = generate(ref);
+  if (ref === snapshot)
+    assert.ok(readFileSync(output, "utf8") === text, "Run node tools/api-surface/generate.mjs");
+  const bytes = Buffer.byteLength(text);
+  if (bytes > 40 * 1024) t.diagnostic(`WARNING: ${ref} exceeds the 40 KiB target (${bytes} bytes)`);
+  assert.ok(bytes <= 44 * 1024, `${ref} exceeds the 44 KiB limit (${bytes} bytes)`);
+  const { methods, classes } = parseDumps(source.dumps);
+  const remaining = methods.filter((m) => m.name !== "<init>");
+  const constructors = methods.filter((m) => m.name === "<init>" && !m.synthetic);
+  const total = remaining.length;
+  let functions = 0,
+    types = 0,
+    ctors = 0,
+    hidden = 0;
+  // Consume each descriptor once, even when two overloads share an arity.
+  for (const x of items) {
+    assert.ok(!x.hidden, x.signature);
+    assert.ok(text.includes(x.signature), "Not printed: " + x.signature);
+    if (x.kind === "typealias") continue; // erased by Kotlin
+    if (x.kind === "fun") {
+      const i = remaining.findIndex((m) => key(m) === key(x) && !m.synthetic);
+      assert.notEqual(i, -1, key(x));
+      remaining.splice(i, 1);
+      functions++;
+      continue;
+    }
+    assert.ok(classes.has(x.owner), x.owner);
+    if (x.kind !== "constructor") types++;
+    if (x.arity !== undefined) {
+      const i = constructors.findIndex((m) => m.owner === x.owner && m.arity === x.arity);
+      assert.notEqual(i, -1, x.owner + " constructor/" + x.arity);
+      constructors.splice(i, 1);
+      ctors++;
+    }
+  }
+  for (const x of source.items.filter((x) => x.kind === "fun" && x.hidden)) {
+    const i = remaining.findIndex((m) => key(m) === key(x));
+    if (i < 0) continue;
+    assert.ok(["@Deprecated", "@RestrictTo"].includes(x.hidden), key(x));
+    remaining.splice(i, 1);
+    hidden++;
+  }
+  // The list tracks the SDK branch. A new exclusion may have no entry in
+  // the previous release, and a removed one may still exist there.
+  if (ref === "HEAD") {
+    assert.match(text, /fun AutoPlacementScene\(.*sceneContent:/);
+    assert.doesNotMatch(text, /fun (?:Wall)?PlacementScene\(/);
+    assert.deepEqual(remaining.map(key).sort(), [...exclusions].sort(), "Review new or removed calls");
+  }
+  assert.equal(text.match(/\bfun /g).length, functions);
+  for (const part of text.split("\n\n").slice(1)) {
+    const imports = part
+      .split("\n")
+      .filter((line) => line.startsWith("import "))
+      .map((line) => line.split(/[. ]/).pop());
+    assert.equal(
+      new Set(imports).size,
+      imports.length,
+      "Ambiguous imports in " + part.split("\n")[0]
+    );
+  }
+  t.diagnostic(
+    `${ref}: ${functions} emitted + ${hidden} deprecated/restricted + ${remaining.length} omitted = ${total} calls. ${types} types, ${ctors} constructors. ${bytes} bytes.`
+  );
+}

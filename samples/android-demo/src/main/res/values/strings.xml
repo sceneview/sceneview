@@ -76,7 +76,7 @@
          (e.g. Poly Haven) — never show a misleading "0 polys". -->
     <string name="sketchfab_could_not_open">Couldn\'t open this model</string>
     <string name="sketchfab_download_failed">Download failed</string>
-    <string name="sketchfab_heavy_model_warning">Heavy model (%dk polys) — may take a moment</string>
+    <string name="sketchfab_heavy_model_warning">Heavy model (%1$s polygons) — may take a moment</string>
     <!-- The gallery viewer's one action towards the 3D AR Model Viewer app (#4622): open this
          model there when the app is installed, its Play listing when it is not. -->
     <string name="gallery_open_in_model_viewer_app">Open in 3D AR Model Viewer</string>
@@ -112,6 +112,7 @@
     <string name="ar_dock_models_caption">Models</string>
     <string name="ar_dock_reset_label">Reset placement</string>
     <string name="ar_dock_reset_caption">Reset</string>
+    <string name="ar_dock_recenter_label">Recenter the model in front of you</string>
     <string name="ar_status_scanning">Scanning for surfaces…</string>
     <!-- Placement coaching copy lives in strings_demo_ar_placement.xml (`ar_place_*`). -->
     <string name="ar_permission_required_title">Camera permission is required to run AR</string>
@@ -179,7 +180,7 @@
     <!-- Catalog section headers — one per DemoCategory key, drawn as a full-span
          header on Home and as the category label in search results. -->
     <string name="category_view_3d">Models &amp; cameras</string>
-    <string name="category_create">Materials &amp; scenes</string>
+    <string name="category_create">Scenes</string>
     <string name="category_play">Play &amp; feel</string>
     <string name="category_place_ar">Place in AR</string>
     <string name="category_understand">Scan &amp; understand</string>
@@ -260,6 +261,8 @@
     <string name="push_default_title">New in SceneView Demo</string>
     <string name="push_default_body">A new sample just landed. Tap to try it.</string>
     <string name="about_source_title">Source on GitHub</string>
+    <string name="about_companies_title">For companies</string>
+    <string name="about_companies_subtitle">Support and Sceneform migrations</string>
     <string name="about_release_notes">Release notes</string>
     <string name="about_license_title">License: Apache-2.0</string>
     <string name="about_credits_attribution">Credits &amp; model attribution</string>
@@ -403,14 +406,10 @@
     <string name="ar_showroom_selected">Selected</string>
     <string name="ar_showroom_unselected">Not selected</string>
     <string name="ar_placement_stand_in">Showing a substitute model</string>
-    <string name="ar_showroom_size_centimeters">%1$d cm</string>
-    <string name="ar_showroom_size_meters">%1$.2f m</string>
-    <string name="ar_placement_wall_model">TV</string>
-    <string name="ar_placement_wall_help">Place a TV automatically on a wall. Preview scale — not a real TV\'s size.</string>
     <string name="demo_ar_session_failed">AR could not start. Return to the catalog and reopen this demo to try again.</string>
     <string name="demo_spatial_answer">Spatial answer</string>
     <string name="demo_spatial_answer_subtitle">From dimensions to a 3D answer, then real-scale AR</string>
-    <string name="spatial_sentence">Show an 80 × 40 cm desk, 75 cm high, here</string>
+    <string name="spatial_sentence">Show a %1$s × %2$s desk, %3$s high, here</string>
     <string name="spatial_prompt">Describe a dimensioned object</string>
     <string name="spatial_show">Show</string>
     <string name="spatial_show_json">Show developer payload</string>
@@ -424,10 +423,10 @@
     <string name="spatial_back_to_card">Back to 3D answer</string>
     <string name="spatial_place_floor">Move your phone to find the floor, then tap to place.</string>
     <string name="spatial_place_table">Move your phone to find a tabletop, then tap to place.</string>
-    <string name="spatial_ar_note">Real scale · 1 metre here is 1 metre in your room. Compare visually; placement depends on surface tracking.</string>
+    <string name="spatial_ar_note">Real scale · Compare visually. Placement depends on surface tracking.</string>
     <string name="spatial_asset_loading">Loading bundled model. If it cannot load, return to the answer.</string>
-    <string name="spatial_error_sentence">Use explicit dimensions, for example: Show an 80 × 40 cm desk, 75 cm high, here. Supported objects: desk, box, table, shelf. Use cm, m or mm.</string>
-    <string name="spatial_error_size">Each dimension must be greater than 1 cm and at most 10 m.</string>
+    <string name="spatial_error_sentence">Give the dimensions, for example “%1$s”. Supported objects are desk, box, table and shelf.</string>
+    <string name="spatial_error_size">Each dimension must be greater than %1$s and at most %2$s.</string>
     <string name="spatial_error_asset">Unknown asset. Only bundled, allow-listed models are accepted.</string>
     <string name="spatial_error_label">Use a label of at most 60 characters.</string>
     <string name="spatial_error_version">Unsupported payload version. Expected version 1.</string>
@@ -436,12 +435,19 @@
     <string name="demo_model_car_concept">Car Concept</string>
     <string name="demo_model_phoenix">Phoenix</string>
     <string name="demo_model_plant">Diffuse Transmission Plant</string>
-    <string name="demo_materials_mode_variants">Variants</string>
     <string name="demo_model_desc_car_concept">Graphite clearcoat and pearl paint</string>
     <string name="demo_model_desc_sunglasses">Iridescent lenses and metal frame</string>
     <string name="demo_model_desc_shoe">Three material variants on one shoe</string>
     <string name="demo_model_desc_plant">Translucent leaves in motion</string>
     <string name="demo_model_desc_bundled">Surfaces and details in 3D</string>
+    <string name="demo_model_desc_gothic_statue">Carved stone, veil and heavy chains</string>
     <string name="demo_model_desc_watch">Metal, glass and moving second hand</string>
     <string name="demo_model_desc_phoenix">Skeletal flight animation</string>
+    <plurals name="gallery_polygons">
+        <item quantity="one">%1$s polygon</item>
+        <item quantity="other">%1$s polygons</item>
+    </plurals>
+    <string name="spatial_desk">Desk</string>
+    <string name="gallery_download_progress">%1$.1f / %2$.1f MB</string>
+    <string name="gallery_download_received">%1$.1f MB · %2$s</string>
 </resources>

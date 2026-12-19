@@ -2,9 +2,24 @@
 
 **Intent:** "Let the user drag, rotate, and scale a 3D model with gestures"
 
+**Prompt:** "Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback."
+
+**Demo:** `camera-gestures`
+
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.createEnvironment
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberEnvironment
+import io.github.sceneview.rememberEnvironmentLoader
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
 @Composable
 fun EditableModelViewer() {
     val engine = rememberEngine()
@@ -20,14 +35,13 @@ fun EditableModelViewer() {
             environmentLoader.createHDREnvironment("environments/studio_2k.hdr")
                 ?: createEnvironment(environmentLoader)
         },
-        cameraManipulator = rememberCameraManipulator()
     ) {
-        model?.let {
+        model?.let { instance ->
             ModelNode(
-                modelInstance = it,
+                modelInstance = instance,
                 scaleToUnits = 1.0f,
-                // Enable gesture editing — drag, rotate, scale
-                isEditable = true
+                // Enable gesture editing — drag, two-finger twist, and pinch scale
+                isEditable = true,
             )
         }
     }
@@ -77,22 +91,55 @@ rotation ring with a signed angle readout shown only while twisting, a scale per
 `editableScaleRange` limits, and a contact shadow while dragging:
 
 ```kotlin
-val view = rememberView(engine)               // pass the SAME view to SceneView below
-var modelNode by remember { mutableStateOf<ModelNode?>(null) }
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.gesture.NodeEditingOverlay
+import io.github.sceneview.gesture.rememberNodeEditingFeedback
+import io.github.sceneview.node.ModelNode as ModelNodeImpl
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+import io.github.sceneview.rememberView
 
-Box {
-    SceneView(engine = engine, view = view, /* … */) {
-        model?.let {
-            ModelNode(modelInstance = it, isEditable = true, apply = { modelNode = this })
-        }
-    }
-    modelNode?.let { node ->
-        NodeEditingOverlay(
-            state = rememberNodeEditingFeedback(node),
+@Composable
+fun EditableModelWithOverlay() {
+    val engine = rememberEngine()
+    val view = rememberView(engine) // pass the SAME view to SceneView and NodeEditingOverlay
+    val modelLoader = rememberModelLoader(engine)
+    val model = rememberModelInstance(modelLoader, "models/chair.glb")
+    var modelNode by remember { mutableStateOf<ModelNodeImpl?>(null) }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        SceneView(
+            modifier = Modifier.fillMaxSize(),
+            engine = engine,
             view = view,
-            modifier = Modifier.matchParentSize(),
-            selected = true,                  // white ring, no badge, while no gesture is active
-        )
+            modelLoader = modelLoader,
+        ) {
+            model?.let { instance ->
+                ModelNode(
+                    modelInstance = instance,
+                    scaleToUnits = 1.0f,
+                    isEditable = true,
+                    apply = { modelNode = this },
+                )
+            }
+        }
+        modelNode?.let { node ->
+            NodeEditingOverlay(
+                state = rememberNodeEditingFeedback(node),
+                view = view,
+                modifier = Modifier.matchParentSize(),
+                selected = true, // white ring, no badge, while no gesture is active
+            )
+        }
     }
 }
 ```

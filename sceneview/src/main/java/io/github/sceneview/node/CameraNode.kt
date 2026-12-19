@@ -53,6 +53,8 @@ open class CameraNode(engine: Engine, entity: Entity) : Node(engine, entity), Ca
     }
 
     private var _focalLength = 28.0
+
+    /** Reads Filament's focal length in metres. Assign a lens in millimetres, as in [setLensProjection]. */
     override var focalLength: Double
         get() = super.focalLength
         set(value) {

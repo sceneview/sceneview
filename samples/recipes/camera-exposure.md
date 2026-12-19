@@ -2,8 +2,12 @@
 
 **Intent:** "Fix a washed-out or too-dark AR camera preview"
 
+**Prompt:** "Build an Android AR camera screen in Jetpack Compose with a slider to adjust the camera preview exposure at runtime."
+
+**Demo:** `none`
+
 On some devices the AR camera preview looks overexposed (white / blown-out) or underexposed
-compared to the device's native camera app. `ARSceneView(cameraExposure:)` overrides the
+compared to the device's native camera app. `ARSceneView(cameraExposure = ...)` overrides the
 renderer-side exposure of the whole AR frame.
 
 > ⚠️ **Semantics (Android, #1179):** `cameraExposure` is Filament's **absolute exposure
@@ -15,31 +19,35 @@ renderer-side exposure of the whole AR frame.
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
-@Composable
-fun ARWithExposureFix() {
-    ARSceneView(
-        modifier = Modifier.fillMaxSize(),
-        // Brighten a too-dark preview: > 1.0 = brighter, < 1.0 = darker, null = default
-        cameraExposure = 2.0f
-    ) {
-        // your AR nodes here
-    }
-}
-```
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import io.github.sceneview.ar.ARSceneView
 
-### Adjustable exposure at runtime
-
-```kotlin
 @Composable
 fun ARWithAdjustableExposure() {
-    // Absolute scale — keep the slider strictly positive (never negative).
-    var exposure by remember { mutableStateOf(1f) }
+    // Absolute exposure scale: > 1.0 = brighter, < 1.0 = darker, null = default.
+    // Keep strictly positive — negative values clamp to black.
+    var exposure by remember { mutableFloatStateOf(1f) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         ARSceneView(
             modifier = Modifier.weight(1f),
-            cameraExposure = exposure
-        ) { }
+            cameraExposure = exposure,
+        ) {
+            // Declare your AR nodes here
+        }
 
         Slider(
             value = exposure,
@@ -47,15 +55,20 @@ fun ARWithAdjustableExposure() {
             valueRange = 0.05f..8f,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(horizontal = 16.dp),
         )
         Text(
             text = "Exposure scale: ${"%.2f".format(exposure)}x",
-            modifier = Modifier.align(Alignment.CenterHorizontally)
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(bottom = 16.dp),
         )
     }
 }
 ```
+
+For a fixed override without a slider, pass a constant such as `cameraExposure = 2.0f`
+(brighten) or `cameraExposure = 0.5f` (darken) directly to `ARSceneView`.
 
 ## Key concepts
 

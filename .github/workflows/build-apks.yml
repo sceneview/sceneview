@@ -180,8 +180,22 @@ jobs:
           if-no-files-found: warn
           retention-days: 90
 
-      - name: Attach to GitHub Release
+      # A tag deleted while this job ran (a release cancelled before Maven
+      # Central, 4.81.1) must stay deleted: action-gh-release would otherwise
+      # create the release AND recreate the tag on main's HEAD.
+      - name: Check the release tag still exists
+        id: tag
         if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          if git ls-remote --exit-code --tags origin "$GITHUB_REF" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::$GITHUB_REF was deleted; not attaching APKs (no release is created)"
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') && steps.tag.outputs.exists == 'true'
         uses: softprops/action-gh-release@v3
         with:
           files: dist/*.apk

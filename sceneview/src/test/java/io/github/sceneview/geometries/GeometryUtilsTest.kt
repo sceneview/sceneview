@@ -5,6 +5,7 @@ import dev.romainguy.kotlin.math.Float3
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -151,41 +152,37 @@ class GeometryUtilsTest {
         assertEquals(indices.sumOf { it.size }, totalCount)
     }
 
-    // ── mergedForPrimitiveCount (#3855) ───────────────────────────────────────────
+    // ── mergedForSinglePrimitive (#3855) ──────────────────────────────────────────
     //
-    // GeometryNode.setGeometry uses this to decide what offsets to push to Filament on a
-    // resize. A node built via a shape's `materialInstance: MaterialInstance?` constructor
+    // GeometryNode.setGeometry uses this for merged offsets on resize.
+    // A node built via a shape's `materialInstance: MaterialInstance?` constructor
     // merges every raw primitive into a single Filament primitive slot (one MaterialInstance
     // covers the whole shape); every other node keeps a natural 1-to-1 mapping.
 
     @Test
-    fun `mergedForPrimitiveCount leaves natural offsets alone when built 1-to-1 with the geometry`() {
-        // A 24-sided cylinder built with 24 Filament primitives (one MaterialInstance per
-        // primitive) — no merging in play, so a resize must keep tracking the geometry as-is.
-        val naturalOffsets = (0 until 24).map { it * 12 until (it + 1) * 12 }
+    fun `merging an empty list of offsets preserves it`() {
+        val naturalOffsets = emptyList<IntRange>()
 
-        val result = naturalOffsets.mergedForPrimitiveCount(builtPrimitiveCount = naturalOffsets.size)
-
-        assertEquals(naturalOffsets, result)
+        assertSame(naturalOffsets, naturalOffsets.mergedForSinglePrimitive())
     }
 
     @Test
-    fun `mergedForPrimitiveCount leaves a geometry with a single natural primitive alone`() {
+    fun `merging a single natural primitive preserves its offsets`() {
         val naturalOffsets = listOf(0 until 6)
 
-        val result = naturalOffsets.mergedForPrimitiveCount(builtPrimitiveCount = 1)
+        val result = naturalOffsets.mergedForSinglePrimitive()
 
-        assertEquals(naturalOffsets, result)
+        assertSame(naturalOffsets, result)
     }
 
     @Test
-    fun `mergedForPrimitiveCount collapses every raw primitive into the single built primitive`() {
+    fun `merging collapses every raw primitive into the single built primitive`() {
         // A 24-sided cylinder: 24 raw primitives of 12 indices each (2 side tris + 2 cap tris),
         // but the node was built with a single Filament primitive — the
         // `CylinderNode(materialInstance = …)` convenience constructor's merged layout.
         val naturalOffsets = (0 until 24).map { it * 12 until (it + 1) * 12 }
 
-        val result = naturalOffsets.mergedForPrimitiveCount(builtPrimitiveCount = 1)
+        val result = naturalOffsets.mergedForSinglePrimitive()
 
         assertEquals(
             "a renderable built with 1 Filament primitive must get exactly 1 offset back",
@@ -206,7 +203,7 @@ class GeometryUtilsTest {
         val builtPrimitiveCount = 1
         val naturalOffsetsAfterResize = (0 until 16).map { it * 12 until (it + 1) * 12 } // sideCount changed 24 -> 16
 
-        val offsetsToApply = naturalOffsetsAfterResize.mergedForPrimitiveCount(builtPrimitiveCount)
+        val offsetsToApply = naturalOffsetsAfterResize.mergedForSinglePrimitive()
 
         assertEquals(
             "every Filament primitive that setGeometryAt is called for must have a bound " +

@@ -75,7 +75,7 @@ if ! git push origin "v$V"; then
   exit 1
 fi
 
-echo "Tagged v$V — dispatching release.yml, play-store.yml and build-apks.yml on the tag ref."
+echo "Tagged v$V — dispatching release.yml, play-store.yml and build-apks.yml on the tag ref, docs.yml on main."
 # The tag was pushed with GITHUB_TOKEN, so the `on: push: tags:` trigger of
 # release.yml, play-store.yml, app-store.yml and build-apks.yml will NOT fire
 # (same suppression as above). All four accept workflow_dispatch; running them
@@ -93,3 +93,8 @@ gh workflow run release.yml --ref "v$V"
 gh workflow run play-store.yml --ref "v$V" -f track=auto
 # app-store.yml was retired with the Apple, Flutter and React Native packages (DEPRECATION.md).
 gh workflow run build-apks.yml --ref "v$V"
+# docs.yml redeploys sceneview.dev from main. Its push trigger never sees the
+# release bump either: the release PR is merged with GITHUB_TOKEN. Without this,
+# sceneview.dev, llms.txt and the quickstart kept announcing the previous version
+# after 4.81.0 until someone dispatched docs.yml by hand.
+gh workflow run docs.yml --ref main
