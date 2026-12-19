@@ -61,12 +61,7 @@ export interface SearchModelsSuccess {
 }
 
 export type SearchErrorCode =
-  | "missing_key"
-  | "unauthorized"
-  | "rate_limited"
-  | "network"
-  | "bad_response"
-  | "invalid_input";
+  "missing_key" | "unauthorized" | "rate_limited" | "network" | "bad_response" | "invalid_input";
 
 export interface SearchModelsError {
   ok: false;
