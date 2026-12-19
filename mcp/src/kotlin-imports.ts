@@ -6,10 +6,11 @@
  */
 const PACKAGES: Record<string, string> = {
   "android.graphics": "Bitmap BitmapFactory Paint",
+  "android.view": "MotionEvent",
   "androidx.compose.animation.core": "animateFloatAsState spring",
   "androidx.compose.foundation.gestures": "detectTransformGestures",
   "androidx.compose.foundation.layout":
-    "Arrangement Box Column Row Spacer fillMaxSize fillMaxWidth",
+    "Arrangement Box Column Row Spacer fillMaxSize fillMaxWidth padding",
   "androidx.compose.material3": "Button Card Slider Text",
   "androidx.compose.runtime":
     "Composable DisposableEffect LaunchedEffect SideEffect mutableFloatStateOf mutableIntStateOf mutableStateOf remember withFrameNanos",
@@ -17,6 +18,7 @@ const PACKAGES: Record<string, string> = {
   "androidx.compose.ui.graphics": "Color",
   "androidx.compose.ui.input.pointer": "pointerInput",
   "androidx.compose.ui.platform": "LocalContext",
+  "androidx.compose.ui.unit": "dp",
   "com.google.android.filament": "LightManager",
   "com.google.ar.core": "Anchor Config Frame Plane",
   "io.github.sceneview":
@@ -35,7 +37,14 @@ const IMPORTS = new Map(
 );
 
 /** Extensions are called after a dot. Any other name after a dot is a member: `Math.PI`. */
-const EXTENSIONS = new Set(["createAnchorOrNull", "fillMaxSize", "fillMaxWidth", "pointerInput"]);
+const EXTENSIONS = new Set([
+  "createAnchorOrNull",
+  "dp",
+  "fillMaxSize",
+  "fillMaxWidth",
+  "padding",
+  "pointerInput",
+]);
 
 /** The import lines `code` needs, sorted, followed by an empty line. */
 export function kotlinImports(code: string): string[] {

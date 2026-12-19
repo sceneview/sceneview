@@ -504,8 +504,10 @@ SceneView(
 
 2. **Destroy order** — materials must be destroyed BEFORE textures.
    \`\`\`kotlin
-   materialLoader.destroyMaterialInstance(instance)
-   engine.safeDestroyTexture(texture)
+   fun release(engine: Engine, materialLoader: MaterialLoader, material: MaterialInstance, texture: Texture) {
+       materialLoader.destroyMaterialInstance(material)
+       engine.safeDestroyTexture(texture)
+   }
    \`\`\`
 
 ### Transparent Materials
