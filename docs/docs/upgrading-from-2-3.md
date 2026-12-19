@@ -20,8 +20,8 @@ Use the 4.x Compose API for new code. Do not use 2.x or 3.x APIs such as
 `Scene`, `ARScene`, `rememberNodes` and `childNodes`.
 
 !!! tip "Fixed-price migration by the maintainers"
-    Want the maintainers to map or execute your upgrade from 2.x or 3.x? Buy a fixed-price
-    [$500 Migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798)
+    Want the maintainers to map or execute your upgrade from 2.x or 3.x? Check your APK or Gradle file locally with the free [16 KB readiness checker](/16kb/), or buy a fixed-price
+    [$500 Migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798) ([sample report](/migration-diagnostic-sample.html))
     then a [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802) (after the diagnostic)
     on Open Collective — details and support contracts on [For teams](/teams.html).
 

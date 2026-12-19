@@ -21,10 +21,10 @@ while targeting the current 4.x dependency.
 SceneView is open source and maintained by its community. If your app ships with it, you can
 support the project on [Open Collective](https://opencollective.com/sceneview).
 
-!!! tip "Fixed-price migration by the maintainers"
-    Short on time? Open Source Collective contracts and invoices fixed-price work online:
+!!! tip "Google Play 16 KB deadline & fixed-price migrations"
+    Still on Sceneform before Google Play's February 1, 2027 16 KB deadline? **Both upgrades are free:** on `com.gorisse.thomas.sceneform`, change the version to **1.24.1**; on Google's `com.google.ar.sceneform`, use **1.24.1** and follow the [upgrade list](https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171) (packages keep their names, `.sfb` models convert to `.glb`, and AGP 8.5.1+ is required). Check your APK or Gradle file locally with the free [16 KB readiness checker](/16kb/). When you want the maintainers to move your app to SceneView 4.x, Open Source Collective contracts and invoices fixed-price work online:
     buy a [$500 Migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798)
-    (written plan within 10 business days), a [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802)
+    (written plan within 10 business days — [sample report](/migration-diagnostic-sample.html)), a [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802)
     after the diagnostic, or view Incident and 2.3 LTS options on [For teams](/teams.html).
 
 ---

@@ -1755,5 +1755,75 @@
     "version": "2.2.1",
     "reason": "Historical SceneView compatibility version.",
     "context": "versions through 2.2.1 lack 16 KB page alignment."
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 171,
+    "version": "1.24.1",
+    "reason": "External Sceneform Maintained 16 KB release restoring Google Sceneform 1.15-1.17.1 APIs.",
+    "context": "[Sceneform Maintained](https://github.com/sceneview/sceneform-android) **1.24.1** offers a"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 173,
+    "version": "1.17.1",
+    "reason": "Archived Google Sceneform final release version.",
+    "context": "`com.google.ar.sceneform` 1.15\u20131.17.1 (see the"
+  },
+  {
+    "file": "docs/docs/comparison.md",
+    "line": 175,
+    "version": "8.5.1",
+    "reason": "Android Gradle Plugin minimum version for 16 KB uncompressed .so alignment.",
+    "context": "packages keep their names, `.sfb` models convert to `.glb`, and AGP 8.5.1+ and `minSdk` 24"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 25,
+    "version": "1.24.1",
+    "reason": "External Sceneform Maintained 16 KB release for com.gorisse.thomas.sceneform.",
+    "context": "Still on Sceneform before Google Play's February 1, 2027 16 KB deadline? **Both upgrades are free:** on `com.gorisse.thomas.sceneform`, change the version to **1.24.1**; on Google's `com.google.ar.sceneform`, use **1.24.1** and follow the [upgrade list](https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171) (packages keep their names, `.sfb` models convert to `.glb`, and AGP 8.5.1+ is required). Check your APK or Gradle file locally with the free [16 KB readiness checker](/16kb/). When you want the maintainers to move your app to SceneView 4.x, Open Source Collective contracts and invoices fixed-price work online:"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 25,
+    "version": "1.24.1",
+    "reason": "External Sceneform Maintained 16 KB release restoring Google Sceneform APIs.",
+    "context": "Still on Sceneform before Google Play's February 1, 2027 16 KB deadline? **Both upgrades are free:** on `com.gorisse.thomas.sceneform`, change the version to **1.24.1**; on Google's `com.google.ar.sceneform`, use **1.24.1** and follow the [upgrade list](https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171) (packages keep their names, `.sfb` models convert to `.glb`, and AGP 8.5.1+ is required). Check your APK or Gradle file locally with the free [16 KB readiness checker](/16kb/). When you want the maintainers to move your app to SceneView 4.x, Open Source Collective contracts and invoices fixed-price work online:"
+  },
+  {
+    "file": "docs/docs/migration.md",
+    "line": 25,
+    "version": "8.5.1",
+    "reason": "Android Gradle Plugin minimum version for 16 KB uncompressed .so alignment.",
+    "context": "Still on Sceneform before Google Play's February 1, 2027 16 KB deadline? **Both upgrades are free:** on `com.gorisse.thomas.sceneform`, change the version to **1.24.1**; on Google's `com.google.ar.sceneform`, use **1.24.1** and follow the [upgrade list](https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171) (packages keep their names, `.sfb` models convert to `.glb`, and AGP 8.5.1+ is required). Check your APK or Gradle file locally with the free [16 KB readiness checker](/16kb/). When you want the maintainers to move your app to SceneView 4.x, Open Source Collective contracts and invoices fixed-price work online:"
+  },
+  {
+    "file": "docs/docs/sceneform-replacement.md",
+    "line": 22,
+    "version": "1.24.1",
+    "reason": "External Sceneform Maintained 16 KB release for com.gorisse.thomas.sceneform.",
+    "context": "**Still on Sceneform? Both upgrades are free.** On `com.gorisse.thomas.sceneform`, change the version to **1.24.1**."
+  },
+  {
+    "file": "docs/docs/sceneform-replacement.md",
+    "line": 23,
+    "version": "1.17.1",
+    "reason": "Archived Google Sceneform final release version.",
+    "context": "On Google's `com.google.ar.sceneform` (1.15\u20131.17.1), use **1.24.1** and follow the [upgrade list](https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171):"
+  },
+  {
+    "file": "docs/docs/sceneform-replacement.md",
+    "line": 23,
+    "version": "1.24.1",
+    "reason": "External Sceneform Maintained 16 KB release restoring Google Sceneform APIs.",
+    "context": "On Google's `com.google.ar.sceneform` (1.15\u20131.17.1), use **1.24.1** and follow the [upgrade list](https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171):"
+  },
+  {
+    "file": "docs/docs/sceneform-replacement.md",
+    "line": 25,
+    "version": "8.5.1",
+    "reason": "Android Gradle Plugin minimum version for 16 KB uncompressed .so alignment.",
+    "context": "In both cases, use Android Gradle Plugin 8.5.1 or newer, and check your other native libraries locally with the free [Android 16 KB readiness checker](/16kb/) (zero upload)."
   }
 ]

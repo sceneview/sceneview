@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://opencollective.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com; base-uri 'self'; object-src 'none'">
+<script src="/assets/analytics.js"></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Android 16 KB Page-Size &amp; Sceneform Readiness Checker — SceneView</title>
+<meta name="description" content="Free zero-upload browser checker for Google Play's February 1, 2027 16 KB page-size deadline. Inspect APK, AAB, AAR native .so alignment, ZIP offset alignment, Sceneform, Filament, ARCore and SceneView dependencies locally.">
+<link rel="canonical" href="https://sceneview.dev/16kb/">
+<meta property="og:title" content="Android 16 KB Page-Size &amp; Sceneform Readiness Checker — SceneView">
+<meta property="og:description" content="Drop an APK, AAB or AAR — or paste build.gradle — to check 16 KB ELF alignment, APK ZIP offset alignment and Sceneform/SceneView upgrade paths locally in your browser. Zero upload.">
+<meta property="og:image" content="https://sceneview.dev/og-image.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.svg">
+<meta name="author" content="SceneView">
+<meta name="robots" content="index, follow">
+<link rel="llms" href="/llms.txt" type="text/plain" title="SceneView API Index">
+<link rel="llms-full" href="/llms-full.txt" type="text/plain" title="SceneView Full API Reference">
+<meta name="ai-ready" content="true">
+<meta name="mcp-server" content="npx -y sceneview-mcp">
+<meta name="llms-txt" content="https://sceneview.dev/llms.txt">
+<meta property="og:site_name" content="SceneView">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://sceneview.dev/16kb/">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SceneView Android 16 KB page-size readiness checker">
+<meta name="twitter:title" content="Android 16 KB Page-Size &amp; Sceneform Readiness Checker — SceneView">
+<meta name="twitter:description" content="Zero-upload browser checker for Google Play's February 1, 2027 16 KB page-size deadline: ELF PT_LOAD alignment, APK ZIP offset alignment, Sceneform, Filament and SceneView.">
+<meta name="twitter:image" content="https://sceneview.dev/og-image.png">
+<meta name="twitter:image:alt" content="SceneView Android 16 KB page-size readiness checker">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script src="/assets/theme.js"></script>
+<link rel="stylesheet" href="/assets/v2.css?v=5.7">
+<script src="/assets/v2.js?v=5.7" defer></script>
+<script src="/assets/site-data.js?v=5.7" defer></script>
+<script src="/assets/16kb-analyzer.js?v=1.5" defer></script>
+<script src="/assets/16kb-ui.js?v=1.5" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="masthead">
+<div class="nav-shell">
+<a class="brand" href="/" aria-label="SceneView home"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView</span></a>
+<button class="theme-button nav-toggle" type="button" aria-label="Open main navigation" aria-expanded="false">Menu</button>
+<nav aria-label="Main navigation">
+<a href="/">Home</a>
+<a href="/demos/">Demos</a>
+<a href="/docs/">Docs</a>
+<a href="/production.html">Production</a>
+<a href="/teams.html">For teams</a></nav>
+<a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
+<button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
+
+<main id="main">
+<section class="page-intro">
+<p class="kb16-kicker">Google Play requirement · checked in your browser, nothing uploaded</p>
+<h1>Android 16 KB page-size &amp;<br>Sceneform readiness checker</h1>
+<p>All apps targeting Android 15 (API level 35) and higher must support 16 KB memory page sizes on 64-bit devices, says the <a class="text-link" href="https://developer.android.com/guide/practices/page-sizes">Android documentation</a>. <strong>Starting February 1, 2027, app updates that don't support 16 KB memory page sizes cannot be released on Google Play.</strong> Drop an <code>.apk</code>, <code>.aab</code> or <code>.aar</code> — or paste your Gradle dependencies — to inspect ELF <code>PT_LOAD</code> alignment, <code>GNU_RELRO</code> alignment, APK ZIP offsets and AAB <code>BundleConfig.pb</code> locally in your browser.</p>
+</section>
+
+<section class="section" aria-labelledby="checker-title">
+<h2 id="checker-title">Check locally in your browser</h2>
+<p class="note">Your binary and Gradle files never leave your computer. Only ZIP headers, <code>BundleConfig.pb</code>, and the first bytes of each 64-bit <code>.so</code> are read in memory. Nothing extracted from your file or pasted text (file names, SDKs, libraries, verdicts, or counts) is ever sent over the network — analytics only counts that a check or report export happened. Note: static binary checks cannot detect C/C++ code that hardcodes 4096 at runtime — always verify on a 16 KB Android 15+ emulator or device.</p>
+
+<div class="kb16-workspace">
+<div class="card kb16-panel">
+<h3>Option 1 — Drop an APK, AAB or AAR</h3>
+<p>Inspects every <code>arm64-v8a</code> and <code>x86_64</code> ELF64 <code>PT_LOAD</code> &amp; <code>GNU_RELRO</code> segment, verifies 16 KB APK ZIP alignment for uncompressed libraries (matching <code>zipalign -c -P 16</code>), reads AAB <code>BundleConfig.pb</code> (<code>PAGE_ALIGNMENT_16K</code> vs <code>4K</code>), and fingerprints Sceneform, Filament, ARCore and <code>.sfb</code> assets.</p>
+<div class="kb16-drop" id="kb16-drop">
+<p><strong>Drop <code>.apk</code>, <code>.aab</code> or <code>.aar</code> here</strong></p>
+<p class="note">Works on 200+ MB release builds without uploading a single byte.</p>
+<label class="btn btn--primary" for="kb16-file">Choose archive</label>
+<input class="file-input" id="kb16-file" type="file" accept=".apk,.aab,.aar,.zip">
+</div>
+</div>
+
+<div class="card kb16-panel">
+<h3>Option 2 — Paste Gradle or Version Catalog</h3>
+<p>No build handy? Paste <code>build.gradle</code>, <code>build.gradle.kts</code> or <code>libs.versions.toml</code> to flag known 4 KB Sceneform, SceneView, Filament, ARCore or AGP versions. Build text alone never proves 16 KB readiness — drop your release APK or AAB in Option 1 for a real verdict.</p>
+<div class="kb16-presets">
+<span class="note">Try an example:</span>
+<button type="button" class="kb16-preset" data-kb16-preset="google-sceneform">Google Sceneform 1.17 + AGP 8.3</button>
+<button type="button" class="kb16-preset" data-kb16-preset="sceneform-123">Sceneform Maintained 1.23</button>
+<button type="button" class="kb16-preset" data-kb16-preset="sceneview-22">SceneView 2.2 (TOML)</button>
+</div>
+<label class="skip" for="kb16-gradle-text">Paste build.gradle or libs.versions.toml</label>
+<textarea id="kb16-gradle-text" class="kb16-textarea" rows="8" placeholder="Paste dependencies or plugins from build.gradle(.kts) or gradle/libs.versions.toml…"></textarea>
+<div class="actions">
+<button type="button" class="btn btn--primary" id="kb16-gradle-run">Check dependencies</button>
+</div>
+</div>
+</div>
+
+<p class="note kb16-status" id="kb16-status" role="status" aria-live="polite"></p>
+<div id="kb16-results" hidden></div>
+</section>
+
+<section class="section" aria-labelledby="matrix-title">
+<h2 id="matrix-title">Upgrade paths for Sceneform and SceneView apps</h2>
+<p><strong>Still on Sceneform? Both upgrades are free.</strong> On <code>com.gorisse.thomas.sceneform</code>, change the version to 1.24.1. On Google's <code>com.google.ar.sceneform</code>, use 1.24.1 and follow the <a class="text-link" href="https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171">upgrade list</a> — the packages keep their names, and <code>.sfb</code> models must be converted to <code>.glb</code>. In both cases, use Android Gradle Plugin 8.5.1 or newer, and check your other native libraries.</p>
+<div class="kb16-table-wrap">
+<table class="kb16-table">
+<thead>
+<tr>
+<th>What your app uses today</th>
+<th>16 KB status</th>
+<th>Free 16 KB upgrade?</th>
+<th>Recommended path</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>com.gorisse.thomas.sceneform:sceneform</code> 1.23</td>
+<td><span class="kb16-pill kb16-pill--fail">4 KB (blocked)</span></td>
+<td><strong>Yes (free)</strong> — change version to 1.24.1</td>
+<td>Bump to Sceneform 1.24.1 (JDK 17, <code>compileSdk</code> 34+, Kotlin 1.9+, AGP 8.5.1+), and check your other native libraries.</td>
+</tr>
+<tr>
+<td><code>com.google.ar.sceneform:*</code> 1.15–1.17.1 (<code>libconverter_jni.so</code>, <code>.sfb</code>)</td>
+<td><span class="kb16-pill kb16-pill--fail">4 KB (blocked)</span></td>
+<td><strong>Yes (free)</strong> — Sceneform 1.24.1 restores Google's APIs</td>
+<td>Use Sceneform 1.24.1 and follow the <a class="text-link" href="https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171">upgrade list</a> (packages keep their names; convert <code>.sfb</code> to <code>.glb</code> with <code>tools/sfb2glb.py</code>; requires <code>minSdk</code> 24 and AGP 8.5.1+). Or move to SceneView 4.x for Jetpack Compose and active features.</td>
+</tr>
+<tr>
+<td><code>com.gorisse.thomas.sceneform:sceneform</code> 1.18–1.22</td>
+<td><span class="kb16-pill kb16-pill--fail">4 KB (blocked)</span></td>
+<td><strong>Yes (free)</strong> — Sceneform 1.24.1 (minor API updates)</td>
+<td>Upgrade to Sceneform 1.24.1 (note <code>LightProbe</code>, <code>Sun</code>, <code>Node.getParent()</code> changes; AGP 8.5.1+), or move straight to SceneView 4.x.</td>
+</tr>
+<tr>
+<td><code>io.github.sceneview:*</code> 0.x, 1.x or 2.0–2.2</td>
+<td><span class="kb16-pill kb16-pill--fail">4 KB (blocked)</span></td>
+<td>N/A — Compose API changed in 4.x</td>
+<td>Upgrade to SceneView 4.x (free <a class="text-link" href="/docs/upgrading-from-2-3/">2.x guide</a>, <a class="text-link" href="/teams.html">$500 diagnostic</a>, or 2.3 LTS).</td>
+</tr>
+<tr>
+<td>AGP &lt; 8.5.1 with uncompressed <code>.so</code> in APK or AAB</td>
+<td><span class="kb16-pill kb16-pill--fail">4 KB ZIP / AAB config</span></td>
+<td>Fails even with 16 KB libraries unless <code>useLegacyPackaging</code> is enabled</td>
+<td>Upgrade Android Gradle Plugin to 8.5.1+ (or enable compressed native libs temporarily) and re-verify your release APK/AAB above.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="section" aria-labelledby="help-title">
+<h2 id="help-title">Want the maintainers to map or execute a SceneView 4.x move?</h2>
+<p>SceneView, Sceneform 1.24.1, the migration guides, and this checker stay free under Apache 2.0. When you want to move off View-based Sceneform or SceneView 2.x to Jetpack Compose SceneView 4.x without spending engineering weeks, you can buy a fixed-scope pack online. Open Source Collective, SceneView's fiscal host, receives the payment and sends the invoice or receipt:</p>
+<div class="work-list">
+<article class="card">
+<h3>1. Migration diagnostic — $500</h3>
+<p>Within 10 business days: every breaking change in your codebase mapped file-by-file, 16 KB &amp; AGP checklist, risk register, and fixed quote for the PR.</p>
+<div class="actions">
+<a class="btn btn--primary" href="https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798?utm_source=16kb_checker&amp;utm_medium=site" data-oc-checkout="migration-diagnostic">Buy diagnostic — $500</a>
+<a class="btn btn--secondary" href="/migration-diagnostic-sample.html">Read a sample report</a>
+</div>
+</article>
+<article class="card">
+<h3>2. Migration PR — $1,900</h3>
+<p>After the diagnostic (up to 4 3D/AR screens): a compilable pull request on your toolchain within 15 business days, before/after captures on a real ARCore phone, and 30-day regression fixes.</p>
+<div class="actions">
+<a class="btn btn--secondary" href="/teams.html">See full scope &amp; FAQ</a>
+</div>
+</article>
+</div>
+</section>
+</main>
+
+<footer class="site-footer">
+<div class="footer-top">
+<a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
+<div class="footer-links">
+<div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/16kb/">16 KB checker</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
+<div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/web-demo/">Web demo</a></div>
+<div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
+<div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
+</div></div>
+<div class="footer-bottom"><span>Open source · Apache 2.0</span>
+<div>
+<a href="/privacy.html">Privacy</a>
+<a href="/credits.html">Credits</a></div><span>Built with SceneView + Filament</span></div></footer></body></html>

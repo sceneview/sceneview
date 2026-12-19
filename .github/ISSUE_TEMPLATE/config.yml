@@ -6,6 +6,9 @@ contact_links:
   - name: Discord
     url: https://discord.gg/UbNDDBTNqb
     about: Real-time help and community chat on Discord
+  - name: Check Android 16 KB & Sceneform readiness (free, local)
+    url: https://sceneview.dev/16kb/?utm_source=github&utm_medium=issue-chooser
+    about: Inspect your APK/AAB or build.gradle locally before Google Play's Feb 1, 2027 16 KB deadline
   - name: Paid support for a production app
     url: https://sceneview.dev/teams.html?utm_source=github&utm_medium=issue-chooser
-    about: Migration diagnostic, Incident or 2.3 LTS by the maintainers. Help on issues stays free.
+    about: Fixed-price Migration diagnostic ($500), Migration PR ($1,900), Incident or 2.3 LTS. Help on issues stays free.
