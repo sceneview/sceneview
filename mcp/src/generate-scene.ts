@@ -1,4 +1,5 @@
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
+import { kotlinImports } from "./kotlin-imports.js";
 /**
  * generate-scene.ts
  *
@@ -666,32 +667,6 @@ export function generateScene(description: string): GeneratedScene {
 
   // Generate Kotlin code
   const lines: string[] = [];
-  if (isAR) {
-    lines.push("import androidx.compose.foundation.layout.fillMaxSize");
-    lines.push("import androidx.compose.runtime.Composable");
-    if (hasGeometry) lines.push("import androidx.compose.runtime.remember");
-    lines.push("import androidx.compose.ui.Modifier");
-    if (hasGeometry) lines.push("import androidx.compose.ui.graphics.Color");
-    if (elements.some((e) => e.type === "light")) {
-      lines.push("import com.google.android.filament.LightManager");
-    }
-    lines.push(
-      autoPlaceModel
-        ? "import io.github.sceneview.ar.AutoPlacementModel"
-        : "import io.github.sceneview.ar.AutoPlacementNode"
-    );
-    lines.push("import io.github.sceneview.ar.AutoPlacementScene");
-    lines.push("import io.github.sceneview.ar.rememberAutoPlacementState");
-    if (!autoPlaceModel) lines.push("import io.github.sceneview.math.Position");
-    if (hasGeometry) lines.push("import io.github.sceneview.math.Size");
-    lines.push("import io.github.sceneview.rememberEngine");
-    if (hasGeometry) lines.push("import io.github.sceneview.rememberMaterialLoader");
-    if (hasModel) {
-      lines.push("import io.github.sceneview.rememberModelInstance");
-      lines.push("import io.github.sceneview.rememberModelLoader");
-    }
-    lines.push("");
-  }
   lines.push("@Composable");
   lines.push(`fun GeneratedScene() {`);
   lines.push("    val engine = rememberEngine()");
@@ -904,7 +879,7 @@ export function generateScene(description: string): GeneratedScene {
   }
 
   return {
-    code: lines.join("\n"),
+    code: [...kotlinImports(lines.join("\n")), ...lines].join("\n"),
     description,
     elements,
     isAR,

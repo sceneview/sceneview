@@ -11,6 +11,7 @@ import {
   LATEST_FLUTTER_PUB_RELEASE,
   LATEST_SCENEVIEW_RELEASE,
 } from "./generated/version.js";
+import { withKotlinImports } from "./kotlin-imports.js";
 import { SAMPLES } from "./samples.js";
 import { WEB_SETUP } from "./web-setup.js";
 
@@ -875,7 +876,9 @@ export function getPlatformSetup(platform: Platform, type: SetupType): string {
   }
 
   const guide = type === "ar" ? setup.guideAr! : setup.guide3d;
-  return `# ${setup.name}\n\n**Status:** ${setup.status} | **Renderer:** ${setup.renderer}\n\n${guide}`;
+  return withKotlinImports(
+    `# ${setup.name}\n\n**Status:** ${setup.status} | **Renderer:** ${setup.renderer}\n\n${guide}`
+  );
 }
 
 export function listPlatforms(): string {

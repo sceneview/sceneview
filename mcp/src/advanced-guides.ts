@@ -4,11 +4,12 @@
  * Animation, gesture, and performance guides for SceneView developers.
  */
 
+import { withKotlinImports } from "./kotlin-imports.js";
 import { SAMPLES } from "./samples.js";
 
 // ─── Animation Guide ─────────────────────────────────────────────────────────
 
-export const ANIMATION_GUIDE = `# SceneView Animation Guide
+export const ANIMATION_GUIDE = withKotlinImports(`# SceneView Animation Guide
 
 ## 1. Play an Animation Stored in the Model
 
@@ -192,11 +193,11 @@ fun ARAnimatedModel() {
 3. **Smooth following** — \`node.transform(position = …, smooth = true, smoothSpeed = …)\`.
 4. **Your own motion** — drive it from \`SceneView(onAnimationFrame = …)\`, set back to \`null\` when it ends. \`onFrame\` only observes: SceneView draws on demand, and a motion driven from there freezes.
 5. **Threading** — \`onAnimationFrame\`, gesture callbacks and \`LaunchedEffect\` run on the main thread, which Filament requires.
-`;
+`);
 
 // ─── Gesture Guide ───────────────────────────────────────────────────────────
 
-export const GESTURE_GUIDE = `# SceneView Gesture Guide
+export const GESTURE_GUIDE = withKotlinImports(`# SceneView Gesture Guide
 
 ## 1. Built-in Gestures with \`isEditable\`
 
@@ -380,11 +381,11 @@ fun SurfaceCursorAR() {
 3. **Taps** — \`onSingleTapConfirmed\` on the node (in \`apply\`) or \`rememberOnGestureListener(onSingleTapConfirmed = { e, node -> … })\` on the scene. Never a raw \`ACTION_UP\`.
 4. **Automatic AR placement** — \`AutoPlacementScene\` with \`AutoPlacementModel\`.
 5. **\`onTouchEvent\`** — last resort; return \`false\` for events you do not handle.
-`;
+`);
 
 // ─── Performance Tips ────────────────────────────────────────────────────────
 
-export const PERFORMANCE_TIPS = `# SceneView Performance Optimization Guide
+export const PERFORMANCE_TIPS = withKotlinImports(`# SceneView Performance Optimization Guide
 
 ## 1. Model Optimization
 
@@ -592,4 +593,4 @@ For detailed GPU profiling:
 5. **Copies** — one \`ModelInstance\` per \`ModelNode\`, from \`createInstancedModel(path, count)\`.
 6. **Profile** — use Perfetto or AGI to find real bottlenecks, don't guess.
 7. **Post-processing** — disable what you don't need (\`renderQuality = RenderQuality.Performance\`, or \`view.isPostProcessingEnabled = false\`).
-`;
+`);

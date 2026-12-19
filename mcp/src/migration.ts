@@ -1,6 +1,7 @@
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
+import { withKotlinImports } from "./kotlin-imports.js";
 
-export const MIGRATION_GUIDE = `# Migrating to SceneView 4.x
+export const MIGRATION_GUIDE = withKotlinImports(`# Migrating to SceneView 4.x
 
 From 2.x or 3.x to ${LATEST_SCENEVIEW_RELEASE}. Version-by-version details: https://sceneview.dev/docs/migration/
 
@@ -136,4 +137,4 @@ ARSceneView(
 - [ ] \`LightNode(type = …, apply = { … })\`, without \`engine\`
 - [ ] No manual \`destroy()\`
 - [ ] No Filament call on \`Dispatchers.IO\`
-`;
+`);

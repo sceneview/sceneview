@@ -500,7 +500,11 @@ function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = f
   // fragment's first lines, before any code).
   const hoisted = [];
   const body = [];
-  let completeFile = sampleRecipe || ownImports;
+  // A block that imports `Composable` is pasted as a file too: its imports have to be complete.
+  let completeFile =
+    sampleRecipe ||
+    ownImports ||
+    /^import androidx\.compose\.runtime\.Composable$/m.test(block.code);
   let inHeader = true;
   for (const l of codeLines) {
     if (inHeader && /^package\s+/.test(l.trim())) {
@@ -602,7 +606,7 @@ function main() {
           path: name,
           dir: answersDir,
           // A sample is pasted as a file: it has to bring its imports.
-          ownImports: name.startsWith("get_sample_"),
+          ownImports: /^(get_sample|generate_scene)_/.test(name),
         }))
     : [];
   if (answersDir && answers.length === 0) throw new Error(`${answersDir}: no MCP answer to compile`);

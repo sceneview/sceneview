@@ -6,6 +6,7 @@
 
 import { ANDROID_TOOLCHAIN } from "./android-toolchain.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
+import { withKotlinImports } from "./kotlin-imports.js";
 import { SAMPLES } from "./samples.js";
 
 // ─── Platform Roadmap ─────────────────────────────────────────────────────────
@@ -235,7 +236,7 @@ export const BEST_PRACTICES: Record<string, string> = {
 
 // ─── Troubleshooting Guide ────────────────────────────────────────────────────
 
-export const TROUBLESHOOTING_GUIDE = `# SceneView Troubleshooting Guide
+export const TROUBLESHOOTING_GUIDE = withKotlinImports(`# SceneView Troubleshooting Guide
 
 ## Common Crashes
 
@@ -341,9 +342,10 @@ ${ANDROID_TOOLCHAIN}
 - Specify \`physicalWidth\` in meters when creating the reference image.
 - Only one set of detection images per AR session configuration.
 - The image must be physically present and visible to the camera — screenshots don't track well.
-`;
+`);
 
-export const AR_SETUP_GUIDE = `# SceneView AR — Complete Setup Guide (Android + iOS)
+export const AR_SETUP_GUIDE =
+  withKotlinImports(`# SceneView AR — Complete Setup Guide (Android + iOS)
 
 ---
 
@@ -677,4 +679,4 @@ ARSceneView(
 In a ComponentActivity, SceneView's default permission handler requests camera access
 when the AR scene starts. The library manifest supplies the camera permission declaration.
 The AR scene shows recovery controls if access is denied.
-`;
+`);

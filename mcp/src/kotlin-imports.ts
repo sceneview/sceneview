@@ -1,0 +1,60 @@
+/**
+ * Import lines for the Kotlin we serve. Without them an agent guesses the package of each name.
+ *
+ * CI compiles the result as a whole file (`tools/extract-doc-snippets.js`), so a name that is
+ * missing here fails the build instead of reaching anyone.
+ */
+const PACKAGES: Record<string, string> = {
+  "android.graphics": "Bitmap BitmapFactory Paint",
+  "androidx.compose.animation.core": "animateFloatAsState spring",
+  "androidx.compose.foundation.gestures": "detectTransformGestures",
+  "androidx.compose.foundation.layout":
+    "Arrangement Box Column Row Spacer fillMaxSize fillMaxWidth",
+  "androidx.compose.material3": "Button Card Slider Text",
+  "androidx.compose.runtime":
+    "Composable DisposableEffect LaunchedEffect SideEffect mutableFloatStateOf mutableIntStateOf mutableStateOf remember withFrameNanos",
+  "androidx.compose.ui": "Alignment Modifier",
+  "androidx.compose.ui.graphics": "Color",
+  "androidx.compose.ui.input.pointer": "pointerInput",
+  "androidx.compose.ui.platform": "LocalContext",
+  "com.google.android.filament": "LightManager",
+  "com.google.ar.core": "Anchor Config Frame Plane",
+  "io.github.sceneview":
+    "SceneView createEnvironment rememberCameraManipulator rememberCameraNode rememberCollisionSystem rememberEngine rememberEnvironment rememberEnvironmentLoader rememberMainLightNode rememberMaterialLoader rememberModelInstance rememberModelLoader rememberOnGestureListener rememberView rememberViewNodeManager",
+  "io.github.sceneview.ar":
+    "ARSceneView AutoPlacementModel AutoPlacementNode AutoPlacementScene rememberAutoPlacementState",
+  "io.github.sceneview.ar.arcore": "createAnchorOrNull",
+  "io.github.sceneview.math": "Direction Position Rotation Scale Size",
+  "kotlin.math": "PI abs cos sin",
+};
+
+const IMPORTS = new Map(
+  Object.entries(PACKAGES).flatMap(([pkg, names]) =>
+    names.split(" ").map((name) => [name, `${pkg}.${name}`] as const)
+  )
+);
+
+/** Extensions are called after a dot. Any other name after a dot is a member: `Math.PI`. */
+const EXTENSIONS = new Set(["createAnchorOrNull", "fillMaxSize", "fillMaxWidth", "pointerInput"]);
+
+/** The import lines `code` needs, sorted, followed by an empty line. */
+export function kotlinImports(code: string): string[] {
+  const text = code.replace(/\/\/.*$/gm, "").replace(/"(?:[^"\\]|\\.)*"/g, '""');
+  const found = new Set<string>();
+  for (const [, dot, name] of text.matchAll(/(\.)?([A-Za-z_]\w*)/g)) {
+    const fqn = IMPORTS.get(name);
+    if (fqn && Boolean(dot) === EXTENSIONS.has(name)) found.add(fqn);
+  }
+  if (/\bby\s+(remember|animate)/.test(text)) found.add("androidx.compose.runtime.getValue");
+  if (/\bvar\s+\w+\s+by\s/.test(text)) found.add("androidx.compose.runtime.setValue");
+  return [...[...found].sort().map((fqn) => `import ${fqn}`), ""];
+}
+
+/** Adds the imports to every ```kotlin block that declares a composable and has none. */
+export function withKotlinImports(markdown: string): string {
+  return markdown.replace(/(^```kotlin\n)([\s\S]*?)(?=^```)/gm, (block, fence, code) =>
+    /^@Composable\s+fun /m.test(code) && !/^import /m.test(code)
+      ? `${fence}${kotlinImports(code).join("\n")}\n${code}`
+      : block
+  );
+}

@@ -59,12 +59,16 @@ describe("generateScene", () => {
     expect(code).not.toMatch(/hitTest|onSingleTapConfirmed/);
   });
 
-  it("imports the automatic placement composables in AR scenes only", () => {
+  it("imports what the scene uses, and the AR composables in AR scenes only", () => {
     const ar = generateScene("AR scene with a chair").code;
     expect(ar).toContain("import io.github.sceneview.ar.AutoPlacementScene\n");
     expect(ar).toContain("import io.github.sceneview.ar.AutoPlacementModel\n");
     expect(ar).toContain("import io.github.sceneview.ar.rememberAutoPlacementState\n");
-    expect(generateScene("a red sphere").code.startsWith("@Composable")).toBe(true);
+
+    const scene = generateScene("a red sphere").code;
+    expect(scene).toContain("import io.github.sceneview.SceneView\n");
+    expect(scene).toContain("import io.github.sceneview.rememberEngine\n");
+    expect(scene).not.toContain("io.github.sceneview.ar.");
   });
 
   it("places a group once all its models are loaded", () => {

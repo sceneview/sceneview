@@ -5,11 +5,12 @@
  */
 
 import { FILAMENT_WEB_NPM_VERSION } from "./generated/version.js";
+import { withKotlinImports } from "./kotlin-imports.js";
 import { WEB_MODEL_VIEWER_PAGE } from "./web-setup.js";
 
 // ─── Material Guide ─────────────────────────────────────────────────────────
 
-export const MATERIAL_GUIDE = `# SceneView Material Guide
+export const MATERIAL_GUIDE = withKotlinImports(`# SceneView Material Guide
 
 SceneView renders with **Filament's PBR materials**. There are two families of \`MaterialInstance\`, and their parameters do **not** have the same names. Setting a parameter that a material does not have throws.
 
@@ -102,11 +103,11 @@ Never call \`createHDREnvironment\` directly as the \`environment\` argument: it
 1. **Flat or dark?** Check the IBL first.
 2. **Normal maps** add detail without geometry.
 3. **Textures**: power-of-2, 1024x1024 or 2048x2048.
-`;
+`);
 
 // ─── Collision & Physics Guide ──────────────────────────────────────────────
 
-export const COLLISION_GUIDE = `# SceneView Collision & Physics Guide
+export const COLLISION_GUIDE = withKotlinImports(`# SceneView Collision & Physics Guide
 
 ## Hit Testing (Tap on 3D Objects)
 
@@ -256,7 +257,7 @@ ModelNode(
 
 1. **Taps go through \`onSingleTapConfirmed\`**. Nodes are touchable by default; set \`isTouchable = false\` on decorations such as a reticle.
 2. **\`frame.hitTest(event)\`** tests real surfaces, **\`collisionSystem.hitTest(event)\`** tests your nodes.
-`;
+`);
 
 // ─── Model Optimization Guide ───────────────────────────────────────────────
 
