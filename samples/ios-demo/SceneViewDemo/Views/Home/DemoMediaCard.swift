@@ -190,7 +190,8 @@ private struct MediaCard: View {
         GridGlassBand(spec: .init(
             previewName: previewName, width: width, mediaHeight: mediaHeight,
             bandTop: bandTop, bandHeight: bandHeight, fadeEnd: mediaHeight - bandTop,
-            sigma: SceneViewTokens.Home.cardGlassBlurSigma, scale: displayScale
+            sigma: SceneViewTokens.Home.cardGlassBlurSigma, scale: displayScale,
+            dark: colorScheme == .dark
         ))
         #else
         VStack(spacing: 0) {
@@ -302,21 +303,30 @@ private struct MediaCard: View {
 #if canImport(UIKit)
 /// One card's frosted band. Until its bitmap is drawn the card shows the sharp
 /// picture under the glass tint, which carries the caption's contrast alone.
+/// When only the card's size changes, the band it had stays, stretched, until
+/// the new one is drawn.
 private struct GridGlassBand: View {
     let spec: GlassBandCache.Spec
-    @State private var drawn: UIImage?
+    @State private var drawn: (spec: GlassBandCache.Spec, band: UIImage)?
+
+    private var band: UIImage? {
+        if let hit = GlassBandCache.cached(spec) { return hit }
+        guard let drawn, drawn.spec.previewName == spec.previewName, drawn.spec.dark == spec.dark else { return nil }
+        return drawn.band
+    }
 
     var body: some View {
+        let band = band
         ZStack {
-            if let band = GlassBandCache.cached(spec) ?? drawn {
+            if let band {
                 Image(uiImage: band).resizable()
             }
         }
         .frame(width: spec.width, height: spec.bandHeight)
-        .animation(.easeOut(duration: 0.2), value: drawn == nil)
+        .animation(.easeOut(duration: 0.2), value: band == nil)
         .task(id: spec) {
             let band = await GlassBandCache.band(spec)
-            if !Task.isCancelled { drawn = band }
+            if !Task.isCancelled { drawn = band.map { (spec, $0) } }
         }
     }
 }
@@ -345,9 +355,11 @@ enum GlassBandCache {
         let fadeEnd: CGFloat
         let sigma: CGFloat
         let scale: CGFloat
+        /// Which variant of the picture: most previews have one per theme.
+        let dark: Bool
 
         fileprivate var key: NSString {
-            "\(previewName)|\(width)|\(mediaHeight)|\(bandTop)|\(bandHeight)|\(scale)" as NSString
+            "\(previewName)|\(width)|\(mediaHeight)|\(bandTop)|\(bandHeight)|\(scale)|\(dark)" as NSString
         }
     }
 
@@ -374,7 +386,10 @@ enum GlassBandCache {
     private static func draw(_ spec: Spec) -> UIImage? {
         let (width, mediaHeight, bandTop, bandHeight) = (spec.width, spec.mediaHeight, spec.bandTop, spec.bandHeight)
         let (fadeEnd, sigma, scale) = (spec.fadeEnd, spec.sigma, spec.scale)
-        guard let source = UIImage(named: spec.previewName), width > 0, bandHeight > 0 else { return nil }
+        // This queue has no theme of its own: name the variant.
+        let theme = UITraitCollection(userInterfaceStyle: spec.dark ? .dark : .light)
+        guard let source = UIImage(named: spec.previewName, in: nil, compatibleWith: theme),
+              width > 0, bandHeight > 0 else { return nil }
 
         let size = CGSize(width: width, height: bandHeight)
         let opaque = UIGraphicsImageRendererFormat()
