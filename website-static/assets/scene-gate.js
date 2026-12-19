@@ -138,7 +138,7 @@
         : Object.assign({transparent: true}, options);
       const viewer = await SceneView.create(canvas, createOptions);
       active = {viewer, canvas, slot, node, url, options};
-      viewer.setPixelRatio(1.5);
+      viewer.setPixelRatio(2);
       // A .gltf names its buffers and textures relative to itself. Packed into one GLB first (assets/model-input.js,
       // where the page loads it), a model hosted elsewhere does not look for them on this page. loadModel() has read
       // the whole file when it resolves, so the packed copy goes then.
