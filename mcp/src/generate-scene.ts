@@ -427,6 +427,9 @@ const AR_KEYWORDS = ["ar", "augmented", "real world", "camera", "place in room",
 const DARK_KEYWORDS = ["night", "dark", "dim", "mood", "candlelight"];
 const ANIMATED_KEYWORDS = ["animated", "spinning", "rotating", "orbiting", "moving", "bouncing"];
 
+/** One word between the number and the object, "three red cubes", but not the unit of "a 2 m cube". */
+const ADJECTIVE = "(?:(?!(?:[cm]?m|met(?:er|re)s?|x|of|and)\\b)\\w+\\s+)?";
+
 function parseDescription(description: string): {
   objects: { mapping: ObjectMapping; count: number; position?: [number, number, number] }[];
   isAR: boolean;
@@ -452,12 +455,15 @@ function parseDescription(description: string): {
     for (const keyword of mapping.keywords) {
       // In AR these words describe the placement surface. "plane" also aliases "airplane".
       if (isAR && (mapping.geometryType === "plane" || keyword === "plane")) continue;
-      // Match "two chairs", "3 tables", "a chair", "chairs"
+      // Match "two chairs", "3 tables", "three red cubes", "a chair", "boxes"
       const countPatterns = [
-        new RegExp(`(\\d+)\\s+${keyword}s?`, "i"),
-        new RegExp(`(one|two|three|four|five|six|seven|eight|nine|ten)\\s+${keyword}s?`, "i"),
+        new RegExp(`(\\d+)\\s+${ADJECTIVE}${keyword}(?:e?s)?\\b`, "i"),
+        new RegExp(
+          `\\b(one|two|three|four|five|six|seven|eight|nine|ten)\\s+${ADJECTIVE}${keyword}(?:e?s)?\\b`,
+          "i"
+        ),
         new RegExp(`(a|an)\\s+${keyword}\\b`, "i"),
-        new RegExp(`\\b${keyword}s\\b`, "i"), // plural without number = 2
+        new RegExp(`\\b${keyword}e?s\\b`, "i"), // plural without number = 2
         new RegExp(`\\b${keyword}\\b`, "i"), // singular without article = 1
       ];
 
@@ -685,7 +691,10 @@ export function generateScene(description: string): GeneratedScene {
   for (const e of geometryElements) {
     const color = e.properties.color || "Color.Gray";
     if (!uniqueColors.has(color)) {
-      uniqueColors.set(color, colorToVarName(color));
+      // Two custom colors need two names.
+      const name = colorToVarName(color);
+      const taken = [...uniqueColors.values()].filter((each) => each.startsWith(name)).length;
+      uniqueColors.set(color, taken ? `${name}${taken + 1}` : name);
     }
   }
 
@@ -716,7 +725,9 @@ export function generateScene(description: string): GeneratedScene {
 
   // Animation state if needed
   const spins =
-    parsed.isAnimated && !isAR && geometryElements.some((e) => e.nodeType !== "PlaneNode");
+    parsed.isAnimated &&
+    !isAR &&
+    geometryElements.some((e) => e.nodeType !== "PlaneNode" && !e.properties.sizes);
   if (spins) {
     lines.push("    var rotationAngle by remember { mutableFloatStateOf(0f) }");
     lines.push("    LaunchedEffect(Unit) {");
@@ -814,7 +825,8 @@ export function generateScene(description: string): GeneratedScene {
         if (elem.properties.position !== "Position(0f, 0f, 0f)") {
           transform.push(`position = ${elem.properties.position}`);
         }
-        if (spins && nodeType !== "PlaneNode")
+        // `sizes` marks furniture: the cubes on a desk spin, the desk does not.
+        if (spins && nodeType !== "PlaneNode" && !elem.properties.sizes)
           transform.push("rotation = Rotation(y = rotationAngle)");
         const sized = (...shape: string[]) =>
           lines.push(
