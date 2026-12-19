@@ -831,7 +831,7 @@ jobs:
   #
   # Memory budget for these three 16 GB Linux jobs (Kotlin 2.4.21): compilation
   # uses a separate Kotlin daemon, inheriting Gradle's 3g heap unless overridden
-  # (https://kotlinlang.org/docs/gradle-compilation-and-caches.html). Gradle 9.9.3
+  # (https://kotlinlang.org/docs/gradle-compilation-and-caches.html). Gradle 9.9.4
   # defaults to one worker per CPU (four here); configuration cache also allows
   # tasks from the same project to overlap, including debug/release. Unit-test
   # jobs 147945777420 / 147921911521 exhausted that shared heap compiling the
