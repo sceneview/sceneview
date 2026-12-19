@@ -304,8 +304,8 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | `validate_code` | Checks generated code against 30+ rules before presenting it to the user. For Kotlin, the names and arguments come from the real public API, with did-you-mean suggestions |
 | `migrate_code` | Automatically migrates SceneView 2.x / 3.x code with detailed changelog |
 | `get_migration_guide` | Every breaking change with before/after code |
-| `generate_scene` | Turns a scene description into a compilable `SceneView { }` or `ARSceneView { }` Kotlin composable |
-| `render_3d_preview` | Returns a sceneview.dev/preview link that shows a model URL or a code snippet in the browser |
+| `generate_scene` | Turns a scene description into a compilable `SceneView { }` or `AutoPlacementScene { }` Kotlin composable |
+| `render_3d_preview` | Returns a sceneview.dev/view link that shows a model URL in the browser, with AR on a phone |
 | `create_3d_artifact` | Returns a self-contained HTML page with an interactive 3D viewer, 3D chart or product 360 |
 
 #### API reference

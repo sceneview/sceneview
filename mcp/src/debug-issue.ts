@@ -377,16 +377,16 @@ SceneView(
 
 \`\`\`kotlin
 val environmentLoader = rememberEnvironmentLoader(engine)
+val studioLight = rememberEnvironment(environmentLoader) // built in, no file
+// null while it loads, or if the file is missing (logcat tag: EnvironmentPresets)
+val hdr = rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr")
 SceneView(
     engine = engine,
     environmentLoader = environmentLoader,
-    environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-            ?: createEnvironment(environmentLoader)
-    },
+    environment = hdr ?: studioLight,
 )
 \`\`\`
-- Check HDR file exists in \`src/main/assets/environments/\`.
+- The path is relative to \`src/main/assets/\`. \`createHDREnvironment\` throws \`FileNotFoundException\` when the file is not there, which closes the app: the \`?:\` after it only covers a file that cannot be decoded.
 - Use 2K HDR files (not 4K — wastes memory on mobile).`,
   },
 

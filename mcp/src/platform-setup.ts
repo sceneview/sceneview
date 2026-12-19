@@ -58,31 +58,20 @@ ${ANDROID_TOOLCHAIN}
 fun My3DScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val environmentLoader = rememberEnvironmentLoader(engine)
 
+    // Orbit camera, key light and environment are built in.
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
-        modelLoader = modelLoader,
-        environment = rememberEnvironment(environmentLoader) {
-            environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-                ?: createEnvironment(environmentLoader)
-        }
+        modelLoader = modelLoader
     ) {
+        // null while the file loads, or if it is missing
         rememberModelInstance(modelLoader, "models/chair.glb")?.let { instance ->
             ModelNode(
                 modelInstance = instance,
                 scaleToUnits = 1.0f
             )
         }
-
-        LightNode(
-            type = LightManager.Type.DIRECTIONAL,
-            apply = {
-                intensity(100_000f)
-                castShadows(true)
-            }
-        )
     }
 }
 \`\`\`

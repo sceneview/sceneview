@@ -152,7 +152,7 @@ const MIGRATION_RULES: MigrationRule[] = [
     pattern: /environmentLoader\.loadEnvironment\s*\(\s*("[^"]+")\s*\)/g,
     replacement: "environmentLoader.createHDREnvironment($1)",
     explanation:
-      "`loadEnvironment` is now `createHDREnvironment`, which returns `null` on failure. In a composable: `rememberEnvironment(environmentLoader) { environmentLoader.createHDREnvironment(path) ?: createEnvironment(environmentLoader) }`.",
+      "`loadEnvironment` is now `createHDREnvironment`: `null` when it cannot decode the file, an exception when the file is missing. In a composable: `rememberHDREnvironment(environmentLoader, path) ?: rememberEnvironment(environmentLoader)`.",
   },
 
   // ── Imports ────────────────────────────────────────────────────────────

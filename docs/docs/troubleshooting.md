@@ -134,14 +134,13 @@ the camera.
 
 - **Environment and lighting:** `SceneView` provides a default neutral IBL environment and
   main/fill directional lights out of the box. If you explicitly override them with `null` lights
-  and an empty environment (or an HDR asset fails to load without a fallback), PBR materials render
-  black. Provide a fallback when loading a custom HDR:
+  and an empty environment, PBR materials render black. Give a custom HDR a fallback:
 
 ```kotlin
-environment = rememberEnvironment(environmentLoader) {
-    environmentLoader.createHDREnvironment("environments/sky_2k.hdr")
-        ?: createEnvironment(environmentLoader)
-}
+val studioLight = rememberEnvironment(environmentLoader) // built in, no file
+// null while it loads, or if the file is missing
+val sky = rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr")
+SceneView(environmentLoader = environmentLoader, environment = sky ?: studioLight)
 ```
 
 - **Engine:** `SceneView` calls `rememberEngine()` by default; if you pass your own `Engine`,
@@ -150,6 +149,14 @@ environment = rememberEnvironment(environmentLoader) {
   Compose layers, confirm you are using the correct `SurfaceType`. The default (`SurfaceType.Surface`)
   works for most cases; switch to `SurfaceType.TextureSurface` only when overlay compositing is
   required.
+
+### Crash when a scene opens: `FileNotFoundException`
+
+`createHDREnvironment`, `createKTX1Environment` and `ImageNode(imageFileLocation = …)` read
+`src/main/assets/` and throw when the file is not there. The `?: createEnvironment(environmentLoader)`
+often written after `createHDREnvironment` only covers a file that cannot be decoded. Add the file,
+or use `rememberHDREnvironment`, which logs the problem and returns `null`. A missing model does not
+crash: `rememberModelInstance` logs it and returns `null`.
 
 ### Crash on background thread
 
@@ -311,12 +318,12 @@ unless passed via `apply = { ... }` (or set directly via named parameters like `
 ```kotlin
 // WRONG — does not compile (trailing lambda is NodeScope, not LightManager.Builder)
 LightNode(type = LightManager.Type.SUN) {
-    intensity(100_000f)
+    intensity(30_000f)
 }
 
-// RIGHT — use the named parameter (or pass intensity = 100_000f directly)
+// RIGHT — use the named parameter (or pass intensity = 30_000f directly)
 LightNode(type = LightManager.Type.SUN, apply = {
-    intensity(100_000f)
+    intensity(30_000f)
 })
 ```
 

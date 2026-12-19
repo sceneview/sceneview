@@ -96,10 +96,21 @@ describe("generateScene", () => {
     expect(code).not.toContain("scaleToUnits");
   });
 
-  it("includes light in every scene", () => {
-    const result = generateScene("a sphere");
-    expect(result.code).toContain("LightNode(");
-    expect(result.code).toContain("intensity");
+  it("lights a 3D scene without asking for a file", () => {
+    // An `.hdr` that is not in the assets throws when the scene opens: the app closes.
+    for (const scene of ["a sphere", "outdoor scene with a tree", "a dark room with a table"]) {
+      expect(generateScene(scene).code).not.toContain("createHDREnvironment");
+    }
+    expect(generateScene("a sphere").code).not.toContain("LightNode");
+  });
+
+  it("gives a scene one sun at most", () => {
+    const sunny = generateScene("outdoor scene with a tree").code;
+    expect(sunny).toContain("mainLightNode = rememberMainLightNode(engine) {");
+    expect(sunny).not.toContain("LightManager.Type.SUN");
+
+    const dark = generateScene("a dark room with a table").code;
+    expect(dark).toContain("mainLightNode = null");
   });
 
   it("generates geometry nodes for basic shapes", () => {
@@ -138,12 +149,6 @@ describe("generateScene", () => {
     expect(code).not.toContain("PlaneNode(");
   });
 
-  it("handles environment for 3D scenes", () => {
-    const result = generateScene("outdoor scene with a tree");
-    expect(result.code).toContain("rememberEnvironmentLoader");
-    expect(result.code).toContain("createHDREnvironment");
-  });
-
   it("handles multiple instances of same object", () => {
     const result = generateScene("three spheres");
     const sphereElements = result.elements.filter((e) => e.nodeType === "SphereNode");
@@ -157,9 +162,9 @@ describe("generateScene", () => {
 
   it("handles empty/minimal descriptions", () => {
     const result = generateScene("a scene");
-    // Should at least have a light and ground
-    expect(result.elements.length).toBeGreaterThanOrEqual(1);
+    expect(result.elements.map((element) => element.comment)).toEqual(["Ground plane"]);
     expect(result.code).toContain("SceneView(");
+    expect(result.notes.join()).toContain("matches no known object");
   });
 
   it("uses dim lighting for dark scenes", () => {

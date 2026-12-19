@@ -112,13 +112,9 @@ describe("GESTURE_GUIDE", () => {
 // ─── Performance Tips Tests ──────────────────────────────────────────────────
 
 describe("PERFORMANCE_TIPS", () => {
-  it("loads the small HDR through the real EnvironmentLoader API", () => {
-    expect(PERFORMANCE_TIPS).toContain("rememberEnvironment(environmentLoader) {");
+  it("loads the small HDR off the main thread", () => {
     expect(PERFORMANCE_TIPS).toContain(
-      'environmentLoader.createHDREnvironment("environments/sky_2k.hdr")'
-    );
-    expect(PERFORMANCE_TIPS).not.toContain(
-      'rememberEnvironment(engine, "environments/sky_2k.hdr")'
+      'rememberHDREnvironment(environmentLoader, "environments/sky_2k.hdr")'
     );
   });
 

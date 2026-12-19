@@ -165,7 +165,7 @@ class SceneViewModel : ViewModel() {
     var isAnimating by mutableStateOf(true)
         private set
 
-    var lightIntensity by mutableFloatStateOf(100_000f)
+    var lightIntensity by mutableFloatStateOf(30_000f)
         private set
 
     fun selectModel(name: String) { selectedModel = name }

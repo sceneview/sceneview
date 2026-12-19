@@ -59,7 +59,7 @@ A child is declared in the trailing lambda of its parent: that replaces \`node.s
 |--------|-----|
 | \`modelLoader.loadModelAsync(path)\` in a composable | \`rememberModelInstance(modelLoader, path)\` |
 | Outside Compose | \`modelLoader.loadModelInstance(path)\` (suspend, nullable), or \`loadModelInstanceAsync(path) { instance -> }\` |
-| \`environmentLoader.loadEnvironment(path)\` | \`rememberEnvironment(environmentLoader) { environmentLoader.createHDREnvironment(path) ?: createEnvironment(environmentLoader) }\` |
+| \`environmentLoader.loadEnvironment(path)\` | \`rememberHDREnvironment(environmentLoader, path) ?: rememberEnvironment(environmentLoader)\` |
 | \`materialLoader.loadMaterial(path)\` from assets | \`materialLoader.createMaterial(path)\` |
 
 ## 5. Lights
