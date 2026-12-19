@@ -38,7 +38,9 @@ class ArSessionConfigureOrderingTest {
     @Test
     fun `ARCore receives the kept depth and the app reads back its own request`() {
         val steps = listOf(
-            "if(keepDepth)config.depthMode=runningDepth",
+            // ARCore's getConfig() goes through our override, which reads DISABLED for a kept depth.
+            "super.getConfig(running)",
+            "if(keepDepth)config.depthMode=running.depthMode",
             "super.configure(config)",
             "isDepthKeptRunning=keepDepth",
             "if(keepDepth)config.depthMode=Config.DepthMode.DISABLED",

@@ -157,10 +157,12 @@ class ARSession(
 
         hasAugmentedImageDatabase = (config.augmentedImageDatabase?.numImages ?: 0) > 0
 
-        val runningDepth = super.getConfig().depthMode
+        // Not `super.getConfig()`: ARCore's own calls the override below, which hides a kept depth.
+        val running = Config(this)
+        super.getConfig(running)
         val cameraOffMillis = if (isResumed) 0 else SystemClock.uptimeMillis() - pausedAtMillis
-        val keepDepth = keepsDepthRunning(runningDepth, config.depthMode, cameraOffMillis)
-        if (keepDepth) config.depthMode = runningDepth
+        val keepDepth = keepsDepthRunning(running.depthMode, config.depthMode, cameraOffMillis)
+        if (keepDepth) config.depthMode = running.depthMode
 
         super.configure(config)
 

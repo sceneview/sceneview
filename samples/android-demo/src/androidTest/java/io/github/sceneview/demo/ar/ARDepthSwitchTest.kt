@@ -108,6 +108,9 @@ class ARDepthSwitchTest {
             check = { on, session ->
                 val expected = if (on) Config.DepthMode.AUTOMATIC else Config.DepthMode.DISABLED
                 assertEquals("depthMode", expected, session.config.depthMode)
+                // An unrelated change starts from that config, and must not reach ARCore's depth.
+                session.configure { it.planeFindingMode = it.planeFindingMode }
+                assertEquals("depthMode after another change", expected, session.config.depthMode)
             },
         )
     }
