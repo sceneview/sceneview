@@ -104,14 +104,23 @@
   function statusBadge(status) {
     if (status === "pass") return '<span class="kb16-pill kb16-pill--pass">PASS</span>';
     if (status === "ok-dep") return '<span class="kb16-pill kb16-pill--pass">16 KB VERSION</span>';
-    if (status === "fail" || status === "fail-elf") {
+    if (status === "fail") {
+      return '<span class="kb16-pill kb16-pill--fail">KNOWN 4 KB</span>';
+    }
+    if (status === "fail-elf-zip") {
+      return '<span class="kb16-pill kb16-pill--fail">FAIL (ELF + ZIP)</span>';
+    }
+    if (status === "fail-relro-zip") {
+      return '<span class="kb16-pill kb16-pill--fail">FAIL (RELRO + ZIP)</span>';
+    }
+    if (status === "fail-elf") {
       return '<span class="kb16-pill kb16-pill--fail">FAIL (4 KB ELF)</span>';
     }
     if (status === "fail-relro") {
       return '<span class="kb16-pill kb16-pill--fail">FAIL (RELRO)</span>';
     }
     if (status === "fail-zip-align") {
-      return '<span class="kb16-pill kb16-pill--fail">FAIL (ZIP align)</span>';
+      return '<span class="kb16-pill kb16-pill--fail">FAIL (ZIP ALIGN)</span>';
     }
     if (status === "exempt-32bit") {
       return '<span class="kb16-pill kb16-pill--muted">32-bit (exempt)</span>';
@@ -208,14 +217,16 @@
     if (res.mode === "archive" && res.libraries.length > 0) {
       var sorted = res.libraries.slice().sort(function (a, b) {
         var rank = {
-          "fail-elf": 0,
-          "fail-relro": 1,
-          "fail-zip-align": 2,
-          "parse-error": 3,
-          pass: 4,
-          "exempt-32bit": 5,
+          "fail-elf-zip": 0,
+          "fail-relro-zip": 1,
+          "fail-elf": 2,
+          "fail-relro": 3,
+          "fail-zip-align": 4,
+          "parse-error": 5,
+          pass: 6,
+          "exempt-32bit": 7,
         };
-        return (rank[a.status] ?? 6) - (rank[b.status] ?? 6) || a.filename.localeCompare(b.filename);
+        return (rank[a.status] ?? 8) - (rank[b.status] ?? 8) || a.filename.localeCompare(b.filename);
       });
       parts.push('<div class="kb16-table-wrap"><table class="kb16-table kb16-table--libs"><thead><tr>');
       parts.push("<th>Library</th><th>ABI</th><th>ELF PT_LOAD</th><th>RELRO</th><th>Packaging</th><th>Attribution</th><th>Status</th>");

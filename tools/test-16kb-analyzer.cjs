@@ -532,3 +532,138 @@ test("analyzeGradleText recommends free 1.24.0 drop-in for Sceneform Maintained 
   assert.equal(res.recommendations.path, "sceneform-1.24-free");
   assert.match(res.recommendations.snippet, /1\.24\.0/);
 });
+
+test("analyzeArchive inspects Prefab AAR native libraries (prefab/modules/.../libs/android.<abi>/*.so) and unknown paths", async () => {
+  const prefabFail = makeZip([
+    { name: "AndroidManifest.xml", data: Buffer.from("manifest") },
+    {
+      name: "prefab/modules/swappy/libs/android.arm64-v8a/libswappy.so",
+      data: makeElf64([4096]),
+      compress: true,
+    },
+    {
+      name: "prefab/modules/swappy/libs/android.armeabi-v7a/libswappy.so",
+      data: makeElf64([], { bits: 32 }),
+      compress: true,
+    },
+    {
+      name: "assets/custom/libhidden.so",
+      data: makeElf64([16384]),
+      compress: true,
+    },
+  ]);
+  const res = await analyzeArchive(prefabFail, { fileName: "games-frame-pacing.aar" });
+  assert.equal(res.archiveKind, "aar");
+  assert.equal(res.verdict, "fail");
+  assert.equal(res.summary.libs64Count, 2);
+  assert.equal(res.summary.elfFailCount, 1);
+  assert.equal(res.libraries.length, 3);
+  assert.ok(res.libraries.some((l) => l.filename === "libswappy.so" && l.abi === "arm64-v8a" && l.elfFailed));
+  assert.ok(res.libraries.some((l) => l.filename === "libhidden.so" && l.abi === "arm64-v8a" && l.status === "pass"));
+});
+
+test("analyzeArchive reports BOTH ELF and APK ZIP failures when a library fails both", async () => {
+  const apkBoth = makeZip([
+    { name: "AndroidManifest.xml", data: Buffer.from("manifest") },
+    {
+      name: "lib/arm64-v8a/libfilament-jni.so",
+      data: makeElf64([4096]),
+      forceMisaligned16k: true,
+    },
+  ]);
+  const res = await analyzeArchive(apkBoth, { fileName: "both-fail.apk" });
+  assert.equal(res.verdict, "fail");
+  assert.equal(res.summary.elfFailCount, 1);
+  assert.equal(res.summary.zipAlignFailCount, 1);
+  assert.equal(res.libraries[0].status, "fail-elf-zip");
+  assert.match(res.recommendations.bullets.join(" "), /4 KB aligned in the APK ZIP/);
+});
+
+test("analyzeGradleText treats pure-Kotlin AGP 8.4.2 (no native deps) as verify-apk warning, and handles any TOML key order", () => {
+  const pureKotlin = `plugins { id("com.android.application") version "8.4.2" }`;
+  const resPure = analyzeGradleText(pureKotlin);
+  assert.equal(resPure.verdict, "verify-apk");
+  assert.equal(resPure.findings.length, 1);
+  assert.equal(resPure.findings[0].status, "warning");
+  assert.match(resPure.findings[0].reason, /Pure Java\/Kotlin/i);
+
+  const reversedToml = `
+    [versions]
+    agp = "8.4.2"
+    [libraries]
+    sv = "io.github.sceneview:sceneview:4.82.0"
+    [plugins]
+    android = { version.ref = "agp", id = "com.android.application" }
+  `;
+  const resToml = analyzeGradleText(reversedToml);
+  assert.equal(resToml.agpVersion, "8.4.2");
+  // Here a native dependency (SceneView) IS present alongside AGP 8.4.2 without useLegacyPackaging -> concrete fail
+  assert.equal(resToml.verdict, "fail");
+  assert.ok(resToml.findings.some((f) => f.group === "com.android.tools.build" && f.status === "fail"));
+});
+
+test("cross-validates APK ZIP alignment against Google zipalign -c -P 16 when Android build-tools are installed", async () => {
+  const fs = require("node:fs");
+  const os = require("node:os");
+  const path = require("node:path");
+  const { spawnSync } = require("node:child_process");
+
+  const sdkRoots = [
+    process.env.ANDROID_HOME,
+    process.env.ANDROID_SDK_ROOT,
+    path.join(os.homedir(), "Library", "Android", "sdk"),
+  ].filter(Boolean);
+  let zipalignBin = null;
+  for (const root of sdkRoots) {
+    const btDir = path.join(root, "build-tools");
+    if (!fs.existsSync(btDir)) continue;
+    const versions = fs.readdirSync(btDir).sort().reverse();
+    for (const v of versions) {
+      const candidate = path.join(btDir, v, "zipalign");
+      if (fs.existsSync(candidate)) {
+        zipalignBin = candidate;
+        break;
+      }
+    }
+    if (zipalignBin) break;
+  }
+  if (!zipalignBin) return; // Skip cleanly on runners without Android SDK build-tools
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sv-16kb-zipalign-"));
+  try {
+    const rawApk = makeZip([
+      { name: "AndroidManifest.xml", data: Buffer.from("manifest"), alignTo: 4 },
+      { name: "lib/arm64-v8a/libfilament-jni.so", data: makeElf64([16384]), forceMisaligned16k: true },
+    ]);
+    const rawPath = path.join(tmpDir, "raw.apk");
+    const badPath = path.join(tmpDir, "bad.apk");
+    const goodPath = path.join(tmpDir, "good.apk");
+    fs.writeFileSync(rawPath, rawApk);
+
+    // Produce real 4-byte-only (AGP < 8.5.1) and 16 KB-aligned (AGP 8.5.1+) APKs using Google's zipalign itself!
+    assert.equal(spawnSync(zipalignBin, ["-f", "4", rawPath, badPath]).status, 0);
+    assert.equal(spawnSync(zipalignBin, ["-P", "16", "-f", "4", rawPath, goodPath]).status, 0);
+
+    const zaBad = spawnSync(zipalignBin, ["-c", "-P", "16", "-v", "4", badPath], { encoding: "utf8" });
+    const zaGood = spawnSync(zipalignBin, ["-c", "-P", "16", "-v", "4", goodPath], { encoding: "utf8" });
+    const resBad = await analyzeArchive(new Uint8Array(fs.readFileSync(badPath)), { fileName: "bad.apk" });
+    const resGood = await analyzeArchive(new Uint8Array(fs.readFileSync(goodPath)), { fileName: "good.apk" });
+
+    assert.notEqual(zaBad.status, 0, "zipalign should reject 4 KB offset APK");
+    assert.equal(resBad.verdict, "fail");
+    assert.equal(resBad.summary.zipAlignFailCount, 1);
+
+    assert.equal(zaGood.status, 0, `zipalign should accept 16 KB aligned APK: ${zaGood.stdout}\n${zaGood.stderr}`);
+    assert.equal(resGood.verdict, "pass");
+    assert.equal(resGood.summary.zipAlignFailCount, 0);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("ui statusBadge never labels Gradle text failures as binary ELF failures", () => {
+  const fs = require("node:fs");
+  const uiSrc = fs.readFileSync("website-static/assets/16kb-ui.js", "utf8");
+  assert.match(uiSrc, /if \(status === "fail"\)\s*\{\s*return '<span class="kb16-pill kb16-pill--fail">KNOWN 4 KB<\/span>'/);
+  assert.match(uiSrc, /if \(status === "fail-elf-zip"\)/);
+});

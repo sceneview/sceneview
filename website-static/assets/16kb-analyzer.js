@@ -204,6 +204,7 @@
     }
 
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const eMachine = view.getUint16(18, true);
     const ePhoff = readUint64LE(view, 32);
     const ePhentsize = view.getUint16(54, true);
     const ePhnum = view.getUint16(56, true);
@@ -274,6 +275,7 @@
       ok: true,
       isElf64: true,
       bits: 64,
+      eMachine,
       minLoadAlign,
       aligned16k: allAligned,
       relroAligned16k,
@@ -655,10 +657,37 @@
     return { data, dataOffset, compressed };
   }
 
+  function normalizeAbiToken(rawAbi) {
+    const clean = String(rawAbi || "").trim();
+    if (/^arm64-v8a\b/i.test(clean)) return "arm64-v8a";
+    if (/^x86_64\b/i.test(clean)) return "x86_64";
+    if (/^armeabi-v7a\b/i.test(clean)) return "armeabi-v7a";
+    if (/^armeabi\b/i.test(clean)) return "armeabi";
+    if (/^x86\b/i.test(clean)) return "x86";
+    if (/^riscv64\b/i.test(clean)) return "riscv64";
+    return clean;
+  }
+
+  function inferAbiFromElfMachine(eMachine) {
+    if (eMachine === 183) return "arm64-v8a";
+    if (eMachine === 62) return "x86_64";
+    if (eMachine === 243) return "riscv64";
+    return "64-bit";
+  }
+
   function extractAbiFromPath(entryPath) {
-    const m = entryPath.match(/(?:^|\/)(?:lib|jni)\/([^/]+)\/([^/]+\.so)$/i);
-    if (!m) return null;
-    return { abi: m[1], filename: m[2] };
+    // 1. APK / AAB / AAR JNI: lib/<abi>/<name>.so or jni/<abi>/<name>.so
+    const std = entryPath.match(/(?:^|\/)(?:lib|jni)\/([^/]+)\/([^/]+\.so)$/i);
+    if (std) return { abi: normalizeAbiToken(std[1]), filename: std[2], kind: "standard" };
+    // 2. AAR Prefab: prefab/modules/<module>/libs/android.<abi>/<name>.so
+    const prefab = entryPath.match(
+      /(?:^|\/)prefab\/modules\/[^/]+\/libs\/android\.([^/]+)\/([^/]+\.so)$/i
+    );
+    if (prefab) return { abi: normalizeAbiToken(prefab[1]), filename: prefab[2], kind: "prefab" };
+    // 3. Any other .so anywhere in the archive (custom prefab dir, assets, etc.) — inspect ELF header to classify
+    const anySo = entryPath.match(/(?:^|\/)([^/]+\.so)$/i);
+    if (anySo) return { abi: null, filename: anySo[1], kind: "other" };
+    return null;
   }
 
   function fingerprintLibrary(filename) {
@@ -719,7 +748,10 @@
       } else if (entry.name.startsWith("base/lib/") || entry.name.startsWith("base/manifest/")) {
         isBundleByStructure = true;
       }
-      if (entry.name.startsWith("jni/") && entry.name.endsWith(".so")) {
+      if (
+        (entry.name.startsWith("jni/") || entry.name.startsWith("prefab/")) &&
+        entry.name.endsWith(".so")
+      ) {
         isAarByStructure = true;
       }
       if (/\.sfb$/i.test(entry.name)) {
@@ -754,19 +786,19 @@
       const libInfo = extractAbiFromPath(entry.name);
       if (!libInfo) continue;
 
-      const { abi, filename } = libInfo;
-      const is64 = ABI_64.has(abi);
-      const is32 = ABI_32.has(abi);
+      let { abi } = libInfo;
+      const { filename, kind } = libInfo;
       const fp = fingerprintLibrary(filename);
       if (fp) detectedSdks.add(fp.sdk);
 
-      if (!is64) {
+      // Known 32-bit ABI directory: exempt without inflating payload
+      if (abi && !ABI_64.has(abi) && ABI_32.has(abi)) {
         libraries.push({
           path: entry.name,
           abi,
           filename,
           is64Bit: false,
-          is32Bit: is32,
+          is32Bit: true,
           compressed: entry.compressionMethod !== 0,
           uncompressedSize: entry.uncompressedSize,
           status: "exempt-32bit",
@@ -776,6 +808,9 @@
           zipOffset: null,
           zipAligned16k: null,
           zipCheckApplies: false,
+          elfFailed: false,
+          relroFailed: false,
+          zipFailed: false,
           fingerprint: fp,
         });
         continue;
@@ -799,17 +834,55 @@
         parseError = err instanceof Error ? err.message : String(err);
       }
 
-      const zipCheckApplies = archiveKind === "apk" && !compressed;
-      const zipAligned16k = zipCheckApplies && dataOffset !== null ? dataOffset % PAGE_SIZE_16K === 0 : null;
+      // If path did not name an ABI (e.g. custom prefab dir or assets/*.so), classify from ELF header
+      if (!abi) {
+        if (elfResult && elfResult.ok && !elfResult.isElf64) {
+          libraries.push({
+            path: entry.name,
+            abi: elfResult.bits === 32 ? "32-bit" : "unknown",
+            filename,
+            is64Bit: false,
+            is32Bit: elfResult.bits === 32,
+            compressed,
+            uncompressedSize: entry.uncompressedSize,
+            status: "exempt-32bit",
+            elfAligned16k: null,
+            relroAligned16k: null,
+            minLoadAlign: null,
+            zipOffset: dataOffset,
+            zipAligned16k: null,
+            zipCheckApplies: false,
+            elfFailed: false,
+            relroFailed: false,
+            zipFailed: false,
+            fingerprint: fp,
+          });
+          continue;
+        }
+        abi = elfResult && elfResult.ok ? inferAbiFromElfMachine(elfResult.eMachine) : "unknown";
+      }
+
+      const zipCheckApplies = archiveKind === "apk" && !compressed && kind === "standard";
+      const zipAligned16k =
+        zipCheckApplies && dataOffset !== null ? dataOffset % PAGE_SIZE_16K === 0 : null;
+
+      const parsedOk = !parseError && elfResult && elfResult.ok && elfResult.isElf64;
+      const elfFailed = Boolean(parsedOk && !elfResult.aligned16k);
+      const relroFailed = Boolean(parsedOk && !elfResult.relroAligned16k);
+      const zipFailed = Boolean(zipCheckApplies && !zipAligned16k);
 
       let status = "pass";
-      if (parseError || !elfResult || !elfResult.ok) {
+      if (!parsedOk) {
         status = "parse-error";
-      } else if (!elfResult.aligned16k) {
+      } else if (elfFailed && zipFailed) {
+        status = "fail-elf-zip";
+      } else if (relroFailed && zipFailed) {
+        status = "fail-relro-zip";
+      } else if (elfFailed) {
         status = "fail-elf";
-      } else if (!elfResult.relroAligned16k) {
+      } else if (relroFailed) {
         status = "fail-relro";
-      } else if (zipCheckApplies && !zipAligned16k) {
+      } else if (zipFailed) {
         status = "fail-zip-align";
       }
 
@@ -822,14 +895,17 @@
         compressed,
         uncompressedSize: entry.uncompressedSize,
         status,
-        elfAligned16k: elfResult && elfResult.ok ? elfResult.aligned16k : null,
-        relroAligned16k: elfResult && elfResult.ok ? elfResult.relroAligned16k : null,
-        relroEnd: elfResult && elfResult.ok ? elfResult.relroEnd : null,
-        minLoadAlign: elfResult && elfResult.ok ? elfResult.minLoadAlign : null,
-        loadSegments: elfResult && elfResult.ok ? elfResult.loadSegments : [],
+        elfAligned16k: parsedOk ? elfResult.aligned16k : null,
+        relroAligned16k: parsedOk ? elfResult.relroAligned16k : null,
+        relroEnd: parsedOk ? elfResult.relroEnd : null,
+        minLoadAlign: parsedOk ? elfResult.minLoadAlign : null,
+        loadSegments: parsedOk ? elfResult.loadSegments : [],
         zipOffset: dataOffset,
         zipAligned16k,
         zipCheckApplies,
+        elfFailed,
+        relroFailed,
+        zipFailed,
         error: parseError || (elfResult && !elfResult.ok ? elfResult.error : null),
         fingerprint: fp,
       });
@@ -837,9 +913,9 @@
 
     const libs64 = libraries.filter((l) => l.is64Bit);
     const libs32 = libraries.filter((l) => l.is32Bit);
-    const elfFailures = libs64.filter((l) => l.status === "fail-elf");
-    const relroFailures = libs64.filter((l) => l.status === "fail-relro");
-    const zipFailures = libs64.filter((l) => l.status === "fail-zip-align");
+    const elfFailures = libs64.filter((l) => l.elfFailed);
+    const relroFailures = libs64.filter((l) => l.relroFailed);
+    const zipFailures = libs64.filter((l) => l.zipFailed);
     const parseErrors = libs64.filter((l) => l.status === "parse-error");
     const compressed64 = libs64.filter((l) => l.compressed);
 
@@ -1224,11 +1300,20 @@
         continue;
       }
 
-      const tomlPlugin = line.match(
-        /\bid\s*=\s*["']com\.android\.(?:application|library)["'][^\n}]*(?:version\.ref\s*=\s*["']([^"']+)["']|\bversion\s*=\s*["']([^"']+)["'])/
-      );
-      if (tomlPlugin) {
-        agpRaw = tomlPlugin[1] ? tomlVersions[tomlPlugin[1]] || `ref:${tomlPlugin[1]}` : tomlPlugin[2] || null;
+    // Order-independent TOML plugin inline table: { id = "...", version.ref = "..." } OR { version.ref = "...", id = "..." }
+      if (/\bid\s*=\s*["']com\.android\.(?:application|library)["']/.test(line)) {
+        const refM = line.match(/\bversion\.ref\s*=\s*["']([^"']+)["']/);
+        const valM = line.match(/\bversion\s*=\s*["']([^"']+)["']/);
+        const richM = line.match(
+          /\bversion\s*=\s*\{[^}]*\b(?:strictly|require|prefer)\s*=\s*["']([^"']+)["']/
+        );
+        if (refM) {
+          agpRaw = tomlVersions[refM[1]] || `ref:${refM[1]}`;
+        } else if (valM) {
+          agpRaw = valM[1];
+        } else if (richM) {
+          agpRaw = richM[1];
+        }
         agpVersion = resolveConcreteVersion(agpRaw, vars);
         continue;
       }
@@ -1265,11 +1350,24 @@
       for (const item of list) findings.push(item);
     }
 
-    const agpDep = findings.find((f) => f.group === "com.android.tools.build" && f.artifact === "gradle");
-    if (agpDep) {
-      agpVersion = agpDep.version;
+    const hasNativeDep = findings.some((f) => f.group !== "com.android.tools.build");
+    const agpOpts = Object.assign({}, opts, { hasNativeDep });
+
+    const agpDepIdx = findings.findIndex(
+      (f) => f.group === "com.android.tools.build" && f.artifact === "gradle"
+    );
+    if (agpDepIdx >= 0) {
+      const existingAgp = findings[agpDepIdx];
+      agpVersion = existingAgp.version;
+      findings[agpDepIdx] = classifyDependency(
+        "com.android.tools.build",
+        "gradle",
+        existingAgp.version,
+        existingAgp.rawVersion,
+        agpOpts
+      );
     } else if (agpRaw) {
-      findings.push(classifyDependency("com.android.tools.build", "gradle", agpVersion, agpRaw, opts));
+      findings.push(classifyDependency("com.android.tools.build", "gradle", agpVersion, agpRaw, agpOpts));
     }
 
     const compileSdkMatch = stripped.match(/compileSdk(?:Version)?\s*(?:=|\s)\s*(\d+)/);
@@ -1477,6 +1575,15 @@
             "useLegacyPackaging = true appears in this snippet (compressed .so files avoid APK ZIP offset alignment, at the cost of larger install size). Verify it applies to your release application module by dropping the built APK/AAB above.",
         });
       }
+      // Without a known native dependency in the snippet, we cannot know if this is a pure Kotlin/Java app.
+      if (!(opts && opts.hasNativeDep)) {
+        return Object.assign(base, {
+          status: "warning",
+          category: "agp-needs-binary",
+          reason:
+            "AGP < 8.5.1 leaves uncompressed .so files aligned on 4 KB boundaries (and sets PAGE_ALIGNMENT_4K in AABs). Pure Java/Kotlin apps without native libraries are unaffected — drop your built APK or AAB above to check whether your app bundles native code.",
+        });
+      }
       return Object.assign(base, {
         status: "fail",
         category: "agp",
@@ -1627,7 +1734,11 @@
       lines.push("");
 
       const failing = result.libraries.filter(
-        (l) => l.status === "fail-elf" || l.status === "fail-relro" || l.status === "fail-zip-align" || l.status === "parse-error"
+        (l) =>
+          l.elfFailed ||
+          l.relroFailed ||
+          l.zipFailed ||
+          l.status === "parse-error"
       );
       const rows = failing.length > 0 ? failing : result.libraries.filter((l) => l.is64Bit).slice(0, 20);
       if (rows.length > 0) {

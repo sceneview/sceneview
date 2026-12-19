@@ -37,8 +37,8 @@
 <link rel="stylesheet" href="/assets/v2.css?v=5.7">
 <script src="/assets/v2.js?v=5.7" defer></script>
 <script src="/assets/site-data.js?v=5.7" defer></script>
-<script src="/assets/16kb-analyzer.js?v=1.3" defer></script>
-<script src="/assets/16kb-ui.js?v=1.3" defer></script>
+<script src="/assets/16kb-analyzer.js?v=1.4" defer></script>
+<script src="/assets/16kb-ui.js?v=1.4" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -117,7 +117,7 @@
 <td><code>com.gorisse.thomas.sceneform:sceneform</code> 1.23</td>
 <td><span class="kb16-pill kb16-pill--fail">4 KB (blocked)</span></td>
 <td><strong>Yes (free)</strong> — no public methods removed</td>
-<td>Bump to maintained Sceneform 1.24 (requires JDK 17, <code>compileSdk</code> 34+, Kotlin 1.9+, AGP 8.5+). Free.</td>
+<td>Bump to maintained Sceneform 1.24 (requires JDK 17, <code>compileSdk</code> 34+, Kotlin 1.9+, AGP 8.5.1+). Free.</td>
 </tr>
 <tr>
 <td><code>com.google.ar.sceneform:*</code> 1.15–1.17 (<code>libconverter_jni.so</code>, <code>.sfb</code>)</td>
@@ -138,10 +138,10 @@
 <td>Upgrade to SceneView 4.x (free <a class="text-link" href="/docs/upgrading-from-2-3/">2.x guide</a>, <a class="text-link" href="/teams.html">$500 diagnostic</a>, or 2.3 LTS).</td>
 </tr>
 <tr>
-<td>AGP &lt; 8.5 with uncompressed <code>.so</code> in APK or AAB</td>
+<td>AGP &lt; 8.5.1 with uncompressed <code>.so</code> in APK or AAB</td>
 <td><span class="kb16-pill kb16-pill--fail">4 KB ZIP / AAB config</span></td>
 <td>Fails even with 16 KB libraries unless <code>useLegacyPackaging</code> is enabled</td>
-<td>Upgrade Android Gradle Plugin to 8.5+ (or enable compressed native libs temporarily) and re-verify your release APK/AAB above.</td>
+<td>Upgrade Android Gradle Plugin to 8.5.1+ (or enable compressed native libs temporarily) and re-verify your release APK/AAB above.</td>
 </tr>
 </tbody>
 </table>
