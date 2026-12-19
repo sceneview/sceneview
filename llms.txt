@@ -821,7 +821,7 @@ explicitly to opt in, e.g. `ARSceneView(renderQuality = RenderQuality.Performanc
 battery-sensitive overlays. The luminance-scaled Filmic AR tone mapper that round-trips the camera background
 (#1434) survives every preset. You can still tune imperatively via
 `view.applyRenderQuality(...)` on the `rememberARView(engine)` instance (see "Render Quality").
-If you set a custom Filmic `ColorGrading` on an AR view, add `.luminanceScaling(true)` to its builder or camera colours will drift.
+If you set a custom Filmic `ColorGrading` on an AR view, add `.luminanceScaling(true)` to its builder or camera colors will drift.
 
 Minimal usage:
 ```kotlin
