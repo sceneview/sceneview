@@ -517,7 +517,7 @@ describe("CI-compiled recipes integration", () => {
     expect(askText).toContain(
       `implementation("io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}")`
     );
-    expect(askText).toContain('implementation("com.google.mlkit:genai-prompt:1.0.0-beta5")');
+    expect(askText).toContain('implementation("com.google.mlkit:genai-prompt:1.0.0")');
     expect(askText).toContain("**Demo:** `point-and-ask`");
 
     // Recipe without a demo omits the Demo line
