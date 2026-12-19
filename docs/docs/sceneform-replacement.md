@@ -25,7 +25,7 @@ Volkswagen, Audi, Porsche and CUPRA apps, Philips Hue, Medal and IKEA.
 !!! tip "Fixed-price migration by the maintainers"
     Moving an existing production app off Sceneform? Buy a fixed-price
     [$500 Migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798)
-    (written plan within 10 business days) or [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802)
+    (written plan within 10 business days) then a [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802) (after the diagnostic)
     via Open Source Collective, or see [For teams](/teams.html).
 
 ## Dependency
