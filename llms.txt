@@ -1058,9 +1058,18 @@ Marks are spaced 0.10 m apart on orthonormal axes along each surface, including 
 `ARSceneView` and its deprecated `ARScene` alias use available `AUTOMATIC` or `RAW_DEPTH_ONLY`
 depth to hide plane marks behind nearer objects. Marks draw normally until depth is available.
 When both `depthMode` and `sessionConfiguration` are omitted, supported devices request
-`AUTOMATIC` only while `planeRenderer`, `sceneUnderstanding.planeVisualization` (if supplied)
-and `planeDepthOcclusion` allow marks. Turning off any of these releases the implicit request.
-Depth costs compute and battery. Changing the mode can briefly interrupt tracking.
+`AUTOMATIC` once `planeRenderer`, `sceneUnderstanding.planeVisualization` (if supplied)
+and `planeDepthOcclusion` allow marks, and keep it until the session closes: hiding the marks
+later only stops drawing them. Depth costs compute and battery. Pass `planeDepthOcclusion = false`
+from the start to keep it off.
+
+**Never switch depth off on a running session.** Going from `AUTOMATIC` back to `DISABLED`, with
+`depthMode` or inside `sessionConfiguration`, can kill the process inside ARCore (a signal in
+`libarcore_c.so`, thread `ms_depth`). To stop occluding models, turn off
+`cameraStream.isDepthOcclusionEnabled` or `SceneUnderstanding.occlusion` instead. To change the
+mode itself, give it a new session: `key(depthMode) { ARSceneView(depthMode = depthMode) { … } }`.
+From 4.81.0 to 4.82.0, hiding the marks made that switch on its own: update, or pass
+`planeDepthOcclusion = false`.
 
 A `sessionConfiguration` callback starts with the typed mode or `DISABLED` and has the final
 say. If the callback only configures unrelated features, pass `depthMode = Config.DepthMode.AUTOMATIC`
@@ -1102,15 +1111,14 @@ There is no second renderer and no version switch. Since 4.57.0 `planeRendererVe
 
 **After placement — fade the surfaces, keep the object editable.** The placement scenes fade
 planes out over about 0.4 s immediately after placement and restore them while dragging.
-For a custom `ARSceneView`, set `planeDepthOcclusion = false` to avoid changing implicit
-depth during gestures, or explicitly configure a fixed depth mode. Drive the flag as below. `planeRenderer = false` fades the surfaces out; plane *detection* keeps running, so an editable `AnchorNode` still drags, twists, pinches and re-anchors exactly as before:
+For a custom `ARSceneView`, drive the flag as below. `planeRenderer = false` fades the surfaces out; plane *detection* keeps running, so an editable `AnchorNode` still drags, twists, pinches and re-anchors exactly as before:
 
 ```kotlin
 var anchor by remember { mutableStateOf<Anchor?>(null) }
 var moving by remember { mutableStateOf(false) }
 
 ARSceneView(
-    planeDepthOcclusion = false, // Keep depth off while toggling the marks.
+    planeDepthOcclusion = false, // No depth for the marks: saves compute and battery.
     modifier = Modifier.fillMaxSize(),
     planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
     // Surfaces while scanning, and again for the length of a drag.
@@ -2197,8 +2205,8 @@ requires `cameraStream.isDepthOcclusionEnabled = true`. Without a callback, keep
 `state.showsPlaneGuide = true` requests supported depth for the marks throughout placement.
 When the last marks fade, sampling stops. ARCore depth stays enabled between gestures
 without occluding the model.
-Set `state.showsPlaneGuide = false` to skip this request. Wall placement requests depth
-for wall hits by default.
+Set `state.showsPlaneGuide = false` from the start to skip this request: turning it off later only
+hides the marks. Wall placement requests depth for wall hits by default.
 
 **Coaching overlay (on by default).** `AutoPlacementScene(coaching = true)` draws
 `ARCoachingOverlay` — the Android twin of Apple's `ARCoachingOverlayView`: a card just above

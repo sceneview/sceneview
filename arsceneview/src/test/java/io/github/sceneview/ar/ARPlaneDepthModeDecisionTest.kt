@@ -9,6 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class ARPlaneDepthModeDecisionTest {
     @Test
@@ -33,11 +34,76 @@ class ARPlaneDepthModeDecisionTest {
             assertFalse(gate.shouldApply(guide.depthKey()))
         }
 
-        // An actual host opt-out still releases implicit depth.
+        // An actual host opt-out is a new request. A running session keeps its depth (see below).
         val disabled = placementPlaneGuide(false, true, placedCount = 1, isDragging = true)
         assertFalse(disabled.visible)
         assertTrue(gate.shouldApply(disabled.depthKey()))
         assertEquals(Config.DepthMode.DISABLED, disabled.depthKey().resolve { true })
+    }
+
+    @Test
+    fun `hiding the marks after a placement never switches a running session's depth off`() {
+        // ARSceneView(planeRenderer = anchor == null), as docs/docs/performance.md shows it.
+        fun request(placed: Boolean) = planeDepthConfigurationKey(
+            depthMode = null,
+            planeDepthOcclusion = true,
+            planesVisible = resolvePlaneVisibility(planeRenderer = !placed, sceneUnderstanding = null),
+        )
+
+        var depth = request(placed = false).resolve { true }
+        assertEquals(Config.DepthMode.AUTOMATIC, depth)
+        for (placed in listOf(true, false, true)) {
+            val change = request(placed).onRunningSession(depth) { true }
+            assertFalse("ARCore can crash in ms_depth on this configure()", change.reconfigure)
+            assertEquals(Config.DepthMode.AUTOMATIC, change.mode)
+            // Still the marks' depth: it must not start to occlude models or catch drags.
+            assertTrue(change.planeOnly)
+            assertFalse(usesModelDepth(true, false, change.planeOnly))
+            depth = change.mode
+        }
+    }
+
+    @Test
+    fun `no implicit request ever switches a running session's depth off`() {
+        for (current in Config.DepthMode.values()) {
+            for (occlusion in listOf(false, true)) {
+                for (visible in listOf(false, true)) {
+                    val change = planeDepthConfigurationKey(null, occlusion, visible).onRunningSession(current) { true }
+                    if (current != Config.DepthMode.DISABLED) {
+                        assertTrue("$current $occlusion $visible", change.mode != Config.DepthMode.DISABLED)
+                    }
+                }
+            }
+        }
+        // Marks that were never shown leave depth off.
+        val hidden = planeDepthConfigurationKey(null, true, planesVisible = false)
+        assertEquals(
+            LiveDepthChange(Config.DepthMode.DISABLED, reconfigure = false, planeOnly = false),
+            hidden.onRunningSession(Config.DepthMode.DISABLED) { error("Hidden marks never probe depth") },
+        )
+    }
+
+    @Test
+    fun `a typed mode or a callback still decides on a running session`() {
+        val typed = planeDepthConfigurationKey(Config.DepthMode.DISABLED, true)
+        assertEquals(
+            LiveDepthChange(Config.DepthMode.DISABLED, reconfigure = true, planeOnly = false),
+            typed.onRunningSession(Config.DepthMode.AUTOMATIC) { true },
+        )
+        val callback = planeDepthConfigurationKey(null, true, hasSessionConfiguration = true)
+        assertEquals(
+            LiveDepthChange(Config.DepthMode.DISABLED, reconfigure = true, planeOnly = false),
+            callback.onRunningSession(Config.DepthMode.AUTOMATIC) { true },
+        )
+    }
+
+    @Test
+    fun `ARSceneView asks the running-session rule before it touches ARCore's depth`() {
+        val source = File("src/main/java/io/github/sceneview/ar/ARSceneView.kt").readText()
+        val effect = source.substringAfter("LaunchedEffect(depthRequest) {").substringBefore("val instantPlacementModeGate")
+        assertTrue(effect.contains("val change = depthRequest.onRunningSession(session.config.depthMode)"))
+        assertTrue(effect.substringBefore("session.configure").trimEnd().endsWith("if (change.reconfigure) {"))
+        assertTrue(effect.contains("session.planeOnlyDepth = change.planeOnly"))
     }
 
     @Test

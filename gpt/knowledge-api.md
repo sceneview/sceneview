@@ -28,6 +28,25 @@ Every page below is also served as Markdown: replace the trailing `/` with `.md`
 - [ARCore Geospatial anchors by latitude and longitude](https://sceneview.dev/docs/recipes/arcore-geospatial-compose/): WGS84, Terrain and Rooftop anchors in Compose, setup and billing
 - [AR furniture placement app](https://sceneview.dev/docs/recipes/ar-furniture-placement-compose/): real-size GLB furniture, a Compose catalog, dragging, rotation, contact shadows, and when Unity + AR Foundation or raw ARCore fits better (Google's Scene Viewer closes on open since late October 2026)
 - [AR product viewer: Unity or native?](https://sceneview.dev/docs/recipes/ar-product-viewer-unity-or-native/): SceneView `AutoPlacementScene` in Compose, the Scene Viewer intent (closes on open since late October 2026), and when Unity + AR Foundation or raw ARCore fits better
+- Copyable samples (compiled in CI):
+  <!-- recipes-index:start -->
+  - [Animated Model with Controls](https://github.com/sceneview/sceneview/blob/main/samples/recipes/animated-model.md): Display an animated 3D GLB model in Jetpack Compose with a button to stop and restart its animations. (demo: `animation-physics`)
+  - [AR Face Filter](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-face.md): Build an Android AR face filter screen in Jetpack Compose using the front camera and ARCore face mesh tracking to render a translucent lit mask on the user's face. (demo: `ar-face`)
+  - [AR Tap-to-Place](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ar-tap-to-place.md): Build an Android AR screen in Jetpack Compose that detects a real surface and places a 3D GLB model at real size so the user can move and rotate it. (demo: `ar-placement`)
+  - [Blender → SceneView Asset Pipeline](https://github.com/sceneview/sceneview/blob/main/samples/recipes/blender-to-sceneview.md): Export a 3D model from Blender as a GLB file and display it in an interactive Jetpack Compose viewer.
+  - [AR Camera Exposure](https://github.com/sceneview/sceneview/blob/main/samples/recipes/camera-exposure.md): Build an Android AR camera screen in Jetpack Compose with a slider to adjust the camera preview exposure at runtime.
+  - [Contact Shadow (procedural, works on walls)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/contact-shadow.md): Display a wall-mounted 3D TV model in Jetpack Compose with a soft procedural contact shadow behind it on the wall. (demo: `contact-shadow-preview`)
+  - [Editable Model (Drag, Rotate, Scale)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/editable-model.md): Show a 3D model in Jetpack Compose that the user can drag, rotate with two fingers, and pinch to scale, with visual editing feedback. (demo: `camera-gestures`)
+  - [Environment Lighting (HDR/IBL)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/environment-lighting.md): Render a 3D GLB model in Jetpack Compose lit by an HDR environment map for reflections and a shadow-casting directional light. (demo: `lighting`)
+  - [Ground Shadow Catcher (3D scene)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/ground-shadow-catcher.md): Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor.
+  - [Model Viewer](https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md): Build a Jetpack Compose screen that loads and displays a 3D GLB model the user can orbit, zoom, and pan with touch gestures. (demo: `model-viewer`)
+  - [Multi-Model Scene](https://github.com/sceneview/sceneview/blob/main/samples/recipes/multi-model.md): Create a Jetpack Compose 3D scene that loads three GLB models and arranges them at different positions and scales under studio lighting. (demo: `model-viewer`)
+  - [Physics Simulation](https://github.com/sceneview/sceneview/blob/main/samples/recipes/physics.md): Build a Jetpack Compose 3D scene where tapping drops spheres that fall under gravity and bounce off a floor. (demo: `rolling-balls`)
+  - [Point & Ask — explain what the camera sees (on-device AI)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/point-and-ask.md): Build an offline Android AR screen in Jetpack Compose where tapping captures the camera frame and asks on-device Gemini Nano to describe what the camera sees. (demo: `point-and-ask`)
+  - [Procedural Geometry](https://github.com/sceneview/sceneview/blob/main/samples/recipes/procedural-geometry.md): Render a 3D cube, sphere, cylinder, and floor plane in a Jetpack Compose screen using procedural geometry and colored materials. (demo: `geometry`)
+  - [Product Page (3D Hero + View in Your Space AR)](https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-page.md): Build an e-commerce product page in Jetpack Compose with a 3D GLB hero that orbits as the user scrolls, product details below it, and a View in your space button that switches to AR placement. (demo: `product-page`)
+  - [3D Text Labels](https://github.com/sceneview/sceneview/blob/main/samples/recipes/text-labels.md): Place floating 3D text labels in a Jetpack Compose 3D scene that always turn to face the camera as the user orbits. (demo: `two-d-in-three-d`)
+  <!-- recipes-index:end -->
 - [“View in your space” does not open AR on Android](https://sceneview.dev/docs/web-ar-android/): Google's Scene Viewer closes on open since late October 2026 (model-viewer issue 5210), including Shopify's built-in AR button; WebXR in Chrome still works; `ar-modes="webxr quick-look"` and in-app placement as fixes
 - [3D in Compose Multiplatform](https://sceneview.dev/docs/compose-multiplatform/): `SceneViewer` in `commonMain`, Filament on Android and desktop (Alpha), what iOS gets, and Kool, KorGE, Korender or Filament compared
 - [Display a 3D model in an Android XR spatial app with Compose](https://sceneview.dev/docs/android-xr/): use Jetpack XR’s experimental `SpatialGltfModel` in a `Subspace` on the headset and SceneView `ModelNode` for the same GLB on a phone. SceneView has no native `Subspace` renderer. Hosting its viewport in a `SpatialPanel` remains unvalidated.
@@ -789,9 +808,18 @@ Marks are spaced 0.10 m apart on orthonormal axes along each surface, including 
 `ARSceneView` and its deprecated `ARScene` alias use available `AUTOMATIC` or `RAW_DEPTH_ONLY`
 depth to hide plane marks behind nearer objects. Marks draw normally until depth is available.
 When both `depthMode` and `sessionConfiguration` are omitted, supported devices request
-`AUTOMATIC` only while `planeRenderer`, `sceneUnderstanding.planeVisualization` (if supplied)
-and `planeDepthOcclusion` allow marks. Turning off any of these releases the implicit request.
-Depth costs compute and battery. Changing the mode can briefly interrupt tracking.
+`AUTOMATIC` once `planeRenderer`, `sceneUnderstanding.planeVisualization` (if supplied)
+and `planeDepthOcclusion` allow marks, and keep it until the session closes: hiding the marks
+later only stops drawing them. Depth costs compute and battery. Pass `planeDepthOcclusion = false`
+from the start to keep it off.
+
+**Never switch depth off on a running session.** Going from `AUTOMATIC` back to `DISABLED`, with
+`depthMode` or inside `sessionConfiguration`, can kill the process inside ARCore (a signal in
+`libarcore_c.so`, thread `ms_depth`). To stop occluding models, turn off
+`cameraStream.isDepthOcclusionEnabled` or `SceneUnderstanding.occlusion` instead. To change the
+mode itself, give it a new session: `key(depthMode) { ARSceneView(depthMode = depthMode) { … } }`.
+From 4.81.0 to 4.82.0, hiding the marks made that switch on its own: update, or pass
+`planeDepthOcclusion = false`.
 
 A `sessionConfiguration` callback starts with the typed mode or `DISABLED` and has the final
 say. If the callback only configures unrelated features, pass `depthMode = Config.DepthMode.AUTOMATIC`
@@ -833,15 +861,14 @@ There is no second renderer and no version switch. Since 4.57.0 `planeRendererVe
 
 **After placement — fade the surfaces, keep the object editable.** The placement scenes fade
 planes out over about 0.4 s immediately after placement and restore them while dragging.
-For a custom `ARSceneView`, set `planeDepthOcclusion = false` to avoid changing implicit
-depth during gestures, or explicitly configure a fixed depth mode. Drive the flag as below. `planeRenderer = false` fades the surfaces out; plane *detection* keeps running, so an editable `AnchorNode` still drags, twists, pinches and re-anchors exactly as before:
+For a custom `ARSceneView`, drive the flag as below. `planeRenderer = false` fades the surfaces out; plane *detection* keeps running, so an editable `AnchorNode` still drags, twists, pinches and re-anchors exactly as before:
 
 ```kotlin
 var anchor by remember { mutableStateOf<Anchor?>(null) }
 var moving by remember { mutableStateOf(false) }
 
 ARSceneView(
-    planeDepthOcclusion = false, // Keep depth off while toggling the marks.
+    planeDepthOcclusion = false, // No depth for the marks: saves compute and battery.
     modifier = Modifier.fillMaxSize(),
     planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
     // Surfaces while scanning, and again for the length of a drag.
@@ -1928,8 +1955,8 @@ requires `cameraStream.isDepthOcclusionEnabled = true`. Without a callback, keep
 `state.showsPlaneGuide = true` requests supported depth for the marks throughout placement.
 When the last marks fade, sampling stops. ARCore depth stays enabled between gestures
 without occluding the model.
-Set `state.showsPlaneGuide = false` to skip this request. Wall placement requests depth
-for wall hits by default.
+Set `state.showsPlaneGuide = false` from the start to skip this request: turning it off later only
+hides the marks. Wall placement requests depth for wall hits by default.
 
 **Coaching overlay (on by default).** `AutoPlacementScene(coaching = true)` draws
 `ARCoachingOverlay` — the Android twin of Apple's `ARCoachingOverlayView`: a card just above
