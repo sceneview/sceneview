@@ -2512,7 +2512,7 @@
       }
 
       if (o.applyPixelRatio !== false && Number.isFinite(budget.pixelRatio)) {
-        this.setPixelRatio(Math.min(this._maxPixelRatio || 1.5, budget.pixelRatio));
+        this.setPixelRatio(Math.min(this._maxPixelRatio || 2, budget.pixelRatio));
       }
       if (d.camera) this.setCameraOrbit(d.camera);
 
@@ -4138,7 +4138,7 @@
     /** Size the drawing buffer from the CSS size and the pixel-ratio cap. @private */
     _resizeCanvas() {
       var canvas = this._canvas;
-      var dpr = Math.min(devicePixelRatio, this._maxPixelRatio || 1.5);
+      var dpr = Math.min(devicePixelRatio, this._maxPixelRatio || 2);
       // The studio's quality tier caps the buffer too (see _studioApplyTier).
       var budget = this._pixelBudget;
       if (this._studio && this._studioBudget) budget = budget ? Math.min(budget, this._studioBudget) : this._studioBudget;
@@ -6612,7 +6612,7 @@
     }
     _activeCanvases.add(canvas);
 
-    var dpr = Math.min(devicePixelRatio, 1.5);
+    var dpr = Math.min(devicePixelRatio, 2);
     // Ensure canvas has actual layout dimensions (not default 300x150)
     var cssW = canvas.clientWidth || canvas.offsetWidth || 500;
     var cssH = canvas.clientHeight || canvas.offsetHeight || 500;
