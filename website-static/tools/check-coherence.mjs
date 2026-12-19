@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Public HTML and every local stylesheet it loads, including recursive @imports.
 // Short refresh redirects and generated docs/api trees are the only exclusions.
-import {readFileSync, readdirSync} from 'node:fs';
+import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {dirname, resolve, relative, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -173,6 +173,22 @@ function walk(dir) {
   }
 }
 walk(root);
+// A custom property nobody defines voids its whole declaration: the box just loses its padding, and nothing says so.
+const defined = new Set(), used = [];
+function collectTokens(dir) {
+  for (const entry of readdirSync(dir, {withFileTypes: true})) {
+    if (['docs', 'api', 'node_modules', '.git', 'tools'].includes(entry.name) && entry.isDirectory()) continue;
+    const file = resolve(dir, entry.name);
+    if (entry.isDirectory()) { collectTokens(file); continue; }
+    if (!/\.(?:css|html|js)$/.test(entry.name)) continue;
+    const source = readFileSync(file, 'utf8');
+    for (const m of source.matchAll(/(--[a-z][\w-]*)\s*:|setProperty\(\s*['"`](--[\w-]+)/gi)) defined.add(m[1] ?? m[2]);
+    for (const m of source.matchAll(/var\(\s*(--[\w-]+)\s*\)/g)) used.push([m[1], file, source, m.index]);
+  }
+}
+if (existsSync(resolve(root, 'assets/design-tokens.css'))) collectTokens(root);
+for (const [name, file, source, offset] of used)
+  if (!defined.has(name)) report(file, source, offset, `${name} is not defined, so this declaration does nothing`);
 for (const name of ['sitemap.xml', 'robots.txt', 'llms.txt']) {
   try { checkDomain(resolve(root, name), readFileSync(resolve(root, name), 'utf8')); }
   catch (error) { if (name !== 'llms.txt' || error.code !== 'ENOENT') throw error; }

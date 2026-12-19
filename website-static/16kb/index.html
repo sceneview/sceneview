@@ -57,9 +57,9 @@
 
 <main id="main">
 <section class="page-intro">
-<p class="kb16-kicker">Google Play requirement (<a class="text-link" href="https://developer.android.com/guide/practices/page-sizes">Android 16 KB guide</a>) · 100% client-side, zero upload</p>
+<p class="kb16-kicker">Google Play requirement · checked in your browser, nothing uploaded</p>
 <h1>Android 16 KB page-size &amp;<br>Sceneform readiness checker</h1>
-<p>All apps targeting Android 15 (API level 35) and higher must support 16 KB memory page sizes on 64-bit devices on Google Play (<a class="text-link" href="https://developer.android.com/guide/practices/page-sizes">Google Android documentation</a>). <strong>Starting February 1, 2027, app updates that don't support 16 KB memory page sizes cannot be released on Google Play.</strong> Drop an <code>.apk</code>, <code>.aab</code> or <code>.aar</code> — or paste your Gradle dependencies — to inspect ELF <code>PT_LOAD</code> alignment, <code>GNU_RELRO</code> alignment, APK ZIP offsets and AAB <code>BundleConfig.pb</code> locally in your browser.</p>
+<p>All apps targeting Android 15 (API level 35) and higher must support 16 KB memory page sizes on 64-bit devices, says the <a class="text-link" href="https://developer.android.com/guide/practices/page-sizes">Android documentation</a>. <strong>Starting February 1, 2027, app updates that don't support 16 KB memory page sizes cannot be released on Google Play.</strong> Drop an <code>.apk</code>, <code>.aab</code> or <code>.aar</code> — or paste your Gradle dependencies — to inspect ELF <code>PT_LOAD</code> alignment, <code>GNU_RELRO</code> alignment, APK ZIP offsets and AAB <code>BundleConfig.pb</code> locally in your browser.</p>
 </section>
 
 <section class="section" aria-labelledby="checker-title">
@@ -100,7 +100,7 @@
 </section>
 
 <section class="section" aria-labelledby="matrix-title">
-<h2 id="matrix-title">Honest upgrade matrix for Sceneform &amp; SceneView teams</h2>
+<h2 id="matrix-title">Upgrade paths for Sceneform and SceneView apps</h2>
 <p><strong>Still on Sceneform? Both upgrades are free.</strong> On <code>com.gorisse.thomas.sceneform</code>, change the version to 1.24.1. On Google's <code>com.google.ar.sceneform</code>, use 1.24.1 and follow the <a class="text-link" href="https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171">upgrade list</a> — the packages keep their names, and <code>.sfb</code> models must be converted to <code>.glb</code>. In both cases, use Android Gradle Plugin 8.5.1 or newer, and check your other native libraries.</p>
 <div class="kb16-table-wrap">
 <table class="kb16-table">
@@ -150,7 +150,7 @@
 
 <section class="section" aria-labelledby="help-title">
 <h2 id="help-title">Want the maintainers to map or execute a SceneView 4.x move?</h2>
-<p>SceneView, Sceneform 1.24.1, the migration guides, and this checker stay free under Apache 2.0. When you want to move off View-based Sceneform or SceneView 2.x to Jetpack Compose SceneView 4.x without spending engineering weeks, fixed-scope packs are contracted and invoiced online by Open Source Collective:</p>
+<p>SceneView, Sceneform 1.24.1, the migration guides, and this checker stay free under Apache 2.0. When you want to move off View-based Sceneform or SceneView 2.x to Jetpack Compose SceneView 4.x without spending engineering weeks, you can buy a fixed-scope pack online. Open Source Collective, SceneView's fiscal host, receives the payment and sends the invoice or receipt:</p>
 <div class="work-list">
 <article class="card">
 <h3>1. Migration diagnostic — $500</h3>

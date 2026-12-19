@@ -6,7 +6,7 @@ const {tmpdir} = require('node:os');
 const {join, resolve} = require('node:path');
 const {spawnSync} = require('node:child_process');
 const nav = ['/', '/demos/', '/docs/', '/production.html', '/teams.html'].map(href => `<a href="${href}">Link</a>`).join('');
-function check({css = '', pageCss = '', copy = '', head = '', body = '', transform = html => html} = {}) {
+function check({css = '', pageCss = '', tokens = '', copy = '', head = '', body = '', transform = html => html} = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'sceneview-coherence-'));
   const site = join(dir, 'website-static');
   mkdirSync(site);
@@ -18,6 +18,7 @@ function check({css = '', pageCss = '', copy = '', head = '', body = '', transfo
     copyFileSync(resolve('website-static/tools/check-coherence.mjs'), join(site, 'tools/check-coherence.mjs'));
     writeFileSync(join(site, 'assets/v2.css'), css);
     if (pageCss) writeFileSync(join(site, 'assets/page.css'), pageCss);
+    if (tokens) writeFileSync(join(site, 'assets/design-tokens.css'), tokens);
     writeFileSync(join(site, 'index.html'), transform(`<html><head><link rel="canonical" href="https://sceneview.dev/"><meta property="og:url" content="https://sceneview.dev/"><link rel="stylesheet" href="/assets/v2.css">${head}</head><body><header><nav aria-label="Main navigation">${nav}</nav></header><main>${copy}${body}</main><footer>SceneView</footer></body></html>`));
     const result = spawnSync(process.execPath, [join(site, 'tools/check-coherence.mjs')], {encoding:'utf8'});
     return {code:result.status, output:result.stdout + result.stderr};
@@ -44,6 +45,14 @@ for (const [label, fixture, diagnostic] of [
   const result = check(fixture);
   assert.equal(result.code, 1, result.output);
   assert.ok(result.output.includes(diagnostic), result.output);
+});
+test('coherence rejects a design token nobody defines, unless it has a fallback', () => {
+  const tokens = ':root{--space-16:16px}';
+  const missing = check({tokens, css:'.card p{padding:var(--space-16) var(--space-20)}'});
+  assert.equal(missing.code, 1, missing.output);
+  assert.ok(missing.output.includes('--space-20 is not defined'), missing.output);
+  assert.equal(check({tokens, css:'.card p{padding:var(--space-16)}'}).code, 0);
+  assert.equal(check({tokens, css:'.card p{padding:var(--space-20, 20px)}'}).code, 0);
 });
 test('coherence accepts the app build checked on an adoption card, written from apps.json', () => {
   assert.equal(check({copy:'<small class="app-check">Philips Hue 6.5.0, checked on 17 Nov 2026</small>'}).code, 0);
