@@ -1,0 +1,109 @@
+name: Publish Sceneform to Maven Central
+
+# Publishes one commit of sceneview/sceneform-android, the View-based Sceneform
+# kept in maintenance, as com.gorisse.thomas.sceneform. Manual only.
+#
+# It lives here because the working Maven Central credentials do: the ones in
+# the sceneform-android repository date from 2023 and its own workflow fails at
+# the signing step (1.24.0, 2026-11-26).
+#
+# - `version` must be the VERSION_NAME that `commit` declares: two inputs that
+#   have to agree, because a version on Maven Central can never be replaced.
+# - `dry_run` (the default) builds and signs everything, uploads nothing, and
+#   never sees the Maven Central credentials. It accepts any branch of that
+#   repository, to check a release before its merge. Publishing takes master only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Full commit SHA in sceneform-android (on master to publish)"
+        required: true
+        type: string
+      version:
+        description: "Version that this commit declares (for example 1.24.1)"
+        required: true
+        type: string
+      dry_run:
+        description: "Build and sign only, upload nothing"
+        required: false
+        default: true
+        type: boolean
+
+concurrency:
+  group: publish-sceneform
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Build, sign and publish
+    if: github.repository == 'sceneview/sceneview'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      COMMIT: ${{ inputs.commit }}
+      VERSION: ${{ inputs.version }}
+      ALLOWED: ${{ inputs.dry_run && 'origin/*' || 'origin/master' }}
+      ARTIFACTS: "core ux sceneform"
+      REPO_URL: https://repo1.maven.org/maven2/com/gorisse/thomas/sceneform
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          repository: sceneview/sceneform-android
+          ref: master
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the commit and the version
+        run: |
+          set -euo pipefail
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::commit must be a full SHA"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::version must look like 1.24.1"; exit 1; }
+          [ -n "$(git branch --remotes --list "$ALLOWED" --contains "$COMMIT")" ] \
+            || { echo "::error::$COMMIT is not on $ALLOWED in sceneform-android"; exit 1; }
+          git checkout --quiet --detach "$COMMIT"
+          declared=$(sed -n 's/^VERSION_NAME=//p' gradle.properties)
+          [ "$declared" = "$VERSION" ] \
+            || { echo "::error::the commit declares '$declared', not '$VERSION'"; exit 1; }
+          # Only a 404 means "not published": anything else stops here (#4416).
+          for artifact in $ARTIFACTS; do
+            status=$(curl -sSI --retry 3 --max-time 30 -o /dev/null -w "%{http_code}" \
+              "$REPO_URL/$artifact/$VERSION/$artifact-$VERSION.pom") || status="curl-exit-$?"
+            [ "$status" = 404 ] \
+              || { echo "::error::$artifact $VERSION: Maven Central answered $status, expected 404"; exit 1; }
+          done
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Build and sign
+        run: |
+          set -euo pipefail
+          ./gradlew publishToMavenLocal --no-daemon --no-parallel --no-configuration-cache
+          cd ~/.m2/repository/com/gorisse/thomas/sceneform
+          for artifact in $ARTIFACTS; do
+            for file in "$artifact-$VERSION.aar" "$artifact-$VERSION.pom" "$artifact-$VERSION.module"; do
+              [ -s "$artifact/$VERSION/$file" ] && [ -s "$artifact/$VERSION/$file.asc" ] \
+                || { echo "::error::$artifact: $file or its signature is missing"; exit 1; }
+            done
+          done
+          { echo "### Sceneform $VERSION, commit $COMMIT"; echo '```'; find . -type f -name "*$VERSION*" | sort; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+
+      - name: Publish
+        if: ${{ !inputs.dry_run }}
+        run: ./gradlew publishAndReleaseToMavenCentral --no-daemon --no-parallel --no-configuration-cache
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.SONATYPE_NEXUS_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.SONATYPE_NEXUS_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.SIGNING_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
