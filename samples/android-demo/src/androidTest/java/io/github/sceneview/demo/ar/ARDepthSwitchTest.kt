@@ -28,6 +28,7 @@ import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.configure
 import io.github.sceneview.demo.demoPackage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -39,9 +40,9 @@ import java.io.File
 /**
  * Switches depth again and again on a session that replays the bundled recording.
  *
- * ARCore can kill the process when depth goes off while its `ms_depth` thread works on a frame. It
- * takes one unlucky moment, so one placement per run (the replay bench's Pool demo) hits it about
- * once in twenty runs. Here every replay switches up to forty times.
+ * ARCore can kill the process when its depth mode changes while its `ms_depth` thread works on a
+ * frame. It takes one unlucky moment, so one placement per run (the replay bench's Pool demo) hits
+ * it about once in twenty runs. Here every replay switches up to forty times.
  *
  * A native crash takes the instrumentation down with it ("Process crashed"): there is nothing to
  * catch, and the test that was running is the culprit.
@@ -73,6 +74,7 @@ class ARDepthSwitchTest {
     @Test
     fun hidingThePlaneMarks_leavesDepthOn() {
         val visible = mutableStateOf(true)
+        var marked: ARSession? = null
         replay(
             content = { clip, onSession ->
                 ARSceneView(
@@ -87,7 +89,11 @@ class ARDepthSwitchTest {
                 session
             },
             check = { on, session ->
-                assertEquals("planeRenderer = $on", Config.DepthMode.AUTOMATIC, session.config.depthMode)
+                if (on) marked = session
+                // A session created with the marks hidden has not asked for depth yet.
+                if (marked === session) {
+                    assertEquals("planeRenderer = $on", Config.DepthMode.AUTOMATIC, session.config.depthMode)
+                }
             },
         )
     }
@@ -113,8 +119,14 @@ class ARDepthSwitchTest {
             check = { on, session ->
                 val expected = if (on) Config.DepthMode.AUTOMATIC else Config.DepthMode.DISABLED
                 assertEquals("depthMode", expected, session.config.depthMode)
-                // An unrelated change starts from that config, and must not reach ARCore's depth.
-                session.configure { it.planeFindingMode = it.planeFindingMode }
+                // Another change starts from that config, and must not reach ARCore's depth.
+                session.configure {
+                    it.planeFindingMode = if (on) {
+                        Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
+                    } else {
+                        Config.PlaneFindingMode.HORIZONTAL
+                    }
+                }
                 assertEquals("depthMode after another change", expected, session.config.depthMode)
                 when (session.computesDepth()) {
                     true -> computing = session
@@ -126,7 +138,7 @@ class ARDepthSwitchTest {
         )
     }
 
-    /** From one depth mode to the other: ARCore is asked to change it on the running session. */
+    /** From one depth mode to the other: raw depth comes with both, whichever ARCore runs. */
     @Test
     fun rawDepthMode_switchesOnTheRunningSession() {
         val mode = mutableStateOf(Config.DepthMode.AUTOMATIC)
@@ -146,6 +158,7 @@ class ARDepthSwitchTest {
             check = { on, session ->
                 val expected = if (on) Config.DepthMode.AUTOMATIC else Config.DepthMode.RAW_DEPTH_ONLY
                 assertEquals("depthMode", expected, session.config.depthMode)
+                assertNotEquals("ARCore's raw depth, on = $on", false, session.computesDepth(raw = true))
             },
         )
     }
@@ -183,8 +196,8 @@ class ARDepthSwitchTest {
     }
 
     /** What ARCore itself does, whatever `session.config` reads. Null while it cannot tell. */
-    private fun ARSession.computesDepth(): Boolean? = try {
-        frame?.acquireDepthImage16Bits()?.use { true }
+    private fun ARSession.computesDepth(raw: Boolean = false): Boolean? = try {
+        frame?.run { if (raw) acquireRawDepthImage16Bits() else acquireDepthImage16Bits() }?.use { true }
     } catch (_: NotYetAvailableException) {
         true
     } catch (_: NotTrackingException) {

@@ -744,9 +744,10 @@ fun ARSceneView(
      * `DepthPoint` hits. Filter for `Plane`, or pass [Config.DepthMode.DISABLED] or
      * `planeDepthOcclusion = false` from the start to avoid depth processing and its battery cost.
      *
-     * Back to `DISABLED` while the camera runs, SceneView stops using depth at once, but ARCore
-     * computes it until the session resumes from a pause of at least a second, or closes:
-     * [ARSession.configure] says why. To stop the cost at once, wrap the `ARSceneView` in
+     * Once depth runs, ARCore keeps its mode until the session resumes from a pause of at least a
+     * second, or closes ([ARSession.configure] says why). Meanwhile, back to `DISABLED`, SceneView
+     * stops using depth but ARCore computes it; from `RAW_DEPTH_ONLY` to `AUTOMATIC`, SceneView
+     * uses raw depth. To switch for good at once, wrap the `ARSceneView` in
      * `key(depthMode) { … }`, which gives it a new session.
      *
      * A [sessionConfiguration] callback receives the typed mode or `DISABLED` and owns the final
@@ -833,9 +834,9 @@ fun ARSceneView(
      * **⚠️ Mid-session config changes are accepted but not free.** This callback is reactive —
      * editing it re-runs [Session.configure] on the live session. Most `Config` knobs
      * reconfigure cheaply, but some force a camera-pipeline restart with a visible frame drop
-     * and brief tracking loss — notably toggling [Config.DepthMode] or any change that switches
-     * the camera config (see [sessionCameraConfig]). Depth turned off this way keeps its
-     * compute cost for a while (see [depthMode]). When in doubt, wrap the `ARSceneView` in
+     * and brief tracking loss — notably turning [Config.DepthMode] on or any change that switches
+     * the camera config (see [sessionCameraConfig]). A depth mode that already runs does not
+     * change at once (see [depthMode]). When in doubt, wrap the `ARSceneView` in
      * `key(...) { … }` keyed on the changing value so Compose rebuilds the session cleanly.
      */
     sessionConfiguration: ((session: Session, Config) -> Unit)? = null,

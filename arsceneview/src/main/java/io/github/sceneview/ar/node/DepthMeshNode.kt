@@ -205,7 +205,7 @@ open class DepthMeshNode(
         val camera = frame.camera
         if (camera.trackingState != TrackingState.TRACKING) return
         // Off for the app, although ARCore can still be computing it.
-        if ((session as? ARSession)?.isDepthKeptRunning == true) return
+        if ((session as? ARSession)?.isDepthTurnedOff == true) return
 
         val now = nowMs()
         if (now - lastRebuildTimestampMs < refreshIntervalMs) return

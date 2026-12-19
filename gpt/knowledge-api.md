@@ -813,15 +813,20 @@ and `planeDepthOcclusion` allow marks, and keep it until the session closes: hid
 later only stops drawing them. Depth costs compute and battery. Pass `planeDepthOcclusion = false`
 from the start to keep it off.
 
-**Depth does not stop while the camera runs.** Going from `AUTOMATIC` back to `DISABLED`, with
-`depthMode` or inside `sessionConfiguration`, stops SceneView and its nodes (`DepthMeshNode`,
-`DepthHitResultNode`) from using depth at once. ARCore computes it until the session resumes from a
-pause of at least a second, or closes, because stopping it live can kill the process (a signal in
-`libarcore_c.so`, thread `ms_depth`). Until then your own `frame.hitTest` can still return a
-`DepthPoint`: keep the `Plane` hits. To stop the cost at once, give the view a new session:
-`key(depthMode) { ARSceneView(depthMode = depthMode) { … } }`. Older versions can crash on that
-switch, and 4.81.0 and 4.82.0 made it on their own when the marks were hidden: update, or pass
-`planeDepthOcclusion = false`.
+**ARCore's depth mode does not change while the camera runs.** Changing it live can kill the process
+(a signal in `libarcore_c.so`, thread `ms_depth`). So once depth runs, SceneView leaves ARCore in its
+mode until the session resumes from a pause of at least a second, or closes. Meanwhile
+`session.config.depthMode` reads what you asked for, with `depthMode` or in `sessionConfiguration`:
+- `DISABLED`: SceneView and its nodes (`DepthMeshNode`, `DepthHitResultNode`) stop using depth at
+  once. ARCore still computes it, and your own `frame.hitTest` can still return a `DepthPoint`: keep
+  the `Plane` hits.
+- `AUTOMATIC` after `RAW_DEPTH_ONLY`: SceneView uses raw depth, and your own
+  `frame.acquireDepthImage16Bits()` throws `IllegalStateException`.
+
+To switch for good at once, give the view a new session:
+`key(depthMode) { ARSceneView(depthMode = depthMode) { … } }`. Older versions can crash on any of
+these switches, and 4.81.0 and 4.82.0 made one on their own when the marks were hidden: update, or
+pass `planeDepthOcclusion = false`.
 
 A `sessionConfiguration` callback starts with the typed mode or `DISABLED` and has the final
 say. If the callback only configures unrelated features, pass `depthMode = Config.DepthMode.AUTOMATIC`
