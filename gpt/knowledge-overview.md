@@ -299,8 +299,9 @@ import io.github.sceneview.ar.xr.XrHandNode
 ```
 
 **Classes, functions and extensions, by package.** An extension needs its import like any function,
-such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImage()`. A name of ours
-that is in none of these lists is in `io.github.sceneview` or `io.github.sceneview.ar`.
+such as `import io.github.sceneview.ar.arcore.cameraImage` for `frame.cameraImage()`. The examples
+below take every other name of ours from `io.github.sceneview` or `io.github.sceneview.ar`, or show
+its import.
 - `io.github.sceneview.math`: `Transform`, `Position2`, `colorOf`, `toQuaternion`, `toRotation`, `lookAt`, `lerp`, `slerp`, `catmullRomSpline`
 - `io.github.sceneview.model`: `Model`, `ModelInstance`, `AnimationEnvelope`, `animationEnvelope`, `restPoseBoundingBox`
 - `io.github.sceneview.loaders`: `ModelLoader`, `MaterialLoader`, `EnvironmentLoader`, `ModelLoadProgress`, `UnsupportedGltfExtensionException`

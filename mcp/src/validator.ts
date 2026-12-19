@@ -441,6 +441,38 @@ const RULES: Rule[] = [
     },
   },
 
+  // ─── `return@onSessionUpdated` ───────────────────────────────────────────
+  {
+    id: "api/label-of-parameter",
+    severity: "error",
+    check(code) {
+      const issues: ValidationIssue[] = [];
+      const blanked = blankCommentsAndStrings(code);
+      for (const match of blanked.matchAll(/\breturn@(\w+)/g)) {
+        const name = match[1];
+        const argument = blanked.search(new RegExp(`\\b${name}\\s*=\\s*\\{`));
+        // `name { }`, `name() { }` and `name@ { }` do give that label.
+        if (argument < 0 || new RegExp(`\\b${name}(?:@|\\s*[({])`).test(blanked)) continue;
+        // The call that takes the lambda: its bracket is the first one left open before it.
+        let open = argument - 1;
+        for (let depth = 0; open >= 0; open--) {
+          if (")]}".includes(blanked[open])) depth++;
+          else if ("([{".includes(blanked[open]) && depth-- === 0) break;
+        }
+        const callee = blanked[open] === "(" && /(\w+)\s*$/.exec(blanked.slice(0, open))?.[1];
+        issues.push({
+          severity: "error",
+          rule: "api/label-of-parameter",
+          message: `\`return@${name}\` does not compile: a lambda given to a parameter takes the label of the function that receives it. ${
+            callee ? `Write \`return@${callee}\`` : "Use the name of that function"
+          }, or name the lambda yourself: \`${name} = ${name}@{ … }\`.`,
+          line: lineOf(code, match.index),
+        });
+      }
+      return issues;
+    },
+  },
+
   // ─── Engine created manually in composable ────────────────────────────────
   {
     id: "lifecycle/manual-engine-create",

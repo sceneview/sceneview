@@ -436,6 +436,42 @@ describe("composable/model-instance-null-check", () => {
   });
 });
 
+// ─── api/label-of-parameter ──────────────────────────────────────────────────
+
+describe("api/label-of-parameter", () => {
+  const RULE = "api/label-of-parameter";
+  const session = (body: string) =>
+    `ARSceneView(\n  engine = rememberEngine(),\n  onSessionUpdated = ${body}\n)`;
+
+  it("names the function whose label to use", () => {
+    const code = session(
+      "{ _, frame ->\n    val image = frame.cameraImage() ?: return@onSessionUpdated\n  }"
+    );
+    const issue = validateCode(code).find((i) => i.rule === RULE);
+    expect(issue?.message).toContain("`return@ARSceneView`");
+    expect(issue?.line).toBe(4);
+  });
+
+  it("does NOT fire on the label of the function", () => {
+    expect(
+      hasRule(session("{ _, frame -> if (frame.timestamp == 0L) return@ARSceneView }"), RULE)
+    ).toBe(false);
+  });
+
+  it("does NOT fire on a label that the code declares", () => {
+    const code = session(
+      "onSessionUpdated@{ _, frame -> if (frame.timestamp == 0L) return@onSessionUpdated }"
+    );
+    expect(hasRule(code, RULE)).toBe(false);
+  });
+
+  it("does NOT fire inside a function of that name", () => {
+    expect(
+      hasRule("DisposableEffect(anchor) { onDispose { if (!ready) return@onDispose } }", RULE)
+    ).toBe(false);
+  });
+});
+
 // ─── api/light-node-trailing-lambda ──────────────────────────────────────────
 
 describe("api/light-node-trailing-lambda", () => {
