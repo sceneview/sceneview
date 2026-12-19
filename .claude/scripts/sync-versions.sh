@@ -181,14 +181,10 @@ for module in sceneview arsceneview sceneview-core sceneview-compose; do
     fi
 done
 
-# Only rows marked "current release" follow VERSION_NAME. Historical rows stay pinned.
-FLOOR_WORKFLOW="$REPO_ROOT/.github/workflows/consumer-floor.yml"
+# consumer-floor.yml reads the current release from gradle.properties at run time
+# (`sv: current`), so no workflow file carries VERSION_NAME: release-fast pushes the
+# bump with GITHUB_TOKEN, which may not change a workflow. Historical rows stay pinned.
 FLOOR_PROPS="$REPO_ROOT/tools/consumer-floor/gradle.properties"
-if [ -f "$FLOOR_WORKFLOW" ]; then
-    while read -r row version; do
-        add_check "consumer-floor.yml:$row (sv)" "$version"
-    done < <(awk '$1 == "sv:" && /# current release$/ {print NR, $2}' "$FLOOR_WORKFLOW")
-fi
 if [ -f "$FLOOR_PROPS" ]; then
     add_check "tools/consumer-floor/gradle.properties (sv)" "$(sed -n 's/^sv=//p' "$FLOOR_PROPS")"
 fi
@@ -658,6 +654,11 @@ CURSOR_PLUGIN_JSON="$REPO_ROOT/.cursor-plugin/plugin.json"
 if [ -f "$CURSOR_PLUGIN_JSON" ]; then
     V=$(python3 -c "import json; print(json.load(open('$CURSOR_PLUGIN_JSON'))['version'])" 2>/dev/null || echo "MISSING")
     add_check ".cursor-plugin/plugin.json" "$V"
+fi
+AGY_PLUGIN_JSON="$REPO_ROOT/plugins/antigravity/sceneview/.antigravity-plugin/plugin.json"
+if [ -f "$AGY_PLUGIN_JSON" ]; then
+    V=$(python3 -c "import json; print(json.load(open('$AGY_PLUGIN_JSON'))['version'])" 2>/dev/null || echo "MISSING")
+    add_check "plugins/antigravity/sceneview/.antigravity-plugin/plugin.json" "$V"
 fi
 
 # ─── 8. iOS demo ────────────────────────────────────────────────────────
@@ -1318,9 +1319,6 @@ if [ "$FIX_MODE" = "--fix" ] && [ "$ERRORS" -gt 0 ]; then
         fi
     done
 
-    if [ -f "$FLOOR_WORKFLOW" ]; then
-        _sed_inplace "/# current release$/s/sv: [^ ]*/sv: $SOURCE_VERSION/" "$FLOOR_WORKFLOW"
-    fi
     if [ -f "$FLOOR_PROPS" ]; then
         _sed_inplace "s/^sv=.*/sv=$SOURCE_VERSION/" "$FLOOR_PROPS"
     fi
@@ -1347,8 +1345,8 @@ with open('$PKG_JSON', 'w') as f:
         fi
     done
 
-    # Fix the Claude Code, Codex/ChatGPT and Cursor plugin manifests (track VERSION_NAME).
-    for PLUGIN_JSON_REL in .claude-plugin/plugin.json .codex-plugin/plugin.json .cursor-plugin/plugin.json; do
+    # Fix the Claude Code, Codex/ChatGPT, Cursor and Antigravity plugin manifests (track VERSION_NAME).
+    for PLUGIN_JSON_REL in .claude-plugin/plugin.json .codex-plugin/plugin.json .cursor-plugin/plugin.json plugins/antigravity/sceneview/.antigravity-plugin/plugin.json; do
         PLUGIN_JSON="$REPO_ROOT/$PLUGIN_JSON_REL"
         if [ -f "$PLUGIN_JSON" ]; then
             CURRENT=$(python3 -c "import json; print(json.load(open('$PLUGIN_JSON'))['version'])" 2>/dev/null)
@@ -2109,6 +2107,16 @@ fi
 # generator". Never hand-edit these: they are gated as generated output.
 # `node` is routinely off a non-interactive PATH, so nvm is sourced when present
 # rather than assumed; a missing node leaves the drift check to speak for itself.
+# The Antigravity plugin copies agents/sceneview*/ — the skills this script just
+# bumped. Regenerate it, or every release PR fails ci.yml's "Check the
+# Antigravity plugin matches its sources" (#5883; 4.82.0 release).
+if [ "$FIX_MODE" = "--fix" ] && [ -f "$REPO_ROOT/tools/sync-antigravity-plugin.sh" ]; then
+    if bash "$REPO_ROOT/tools/sync-antigravity-plugin.sh" >/dev/null 2>&1; then
+        echo -e "  Fixed: plugins/antigravity/sceneview — regenerated from agents/ (#5883)"
+        echo ""
+    fi
+fi
+
 if [ "$FIX_MODE" = "--fix" ] && [ -f "$REPO_ROOT/tools/generate-gpt-knowledge.js" ]; then
     if ! command -v node >/dev/null 2>&1 && [ -s "$HOME/.nvm/nvm.sh" ]; then
         # shellcheck disable=SC1091

@@ -17,8 +17,12 @@
     <string name="demo_cosmos_autoplay">Autoplay</string>
     <string name="demo_cosmos_autoplay_play">Autoplay the four scenes</string>
     <string name="demo_cosmos_autoplay_pause">Turn off autoplay</string>
+    <string name="demo_cosmos_autoplay_unavailable">Autoplay unavailable while animations are off</string>
     <string name="demo_cosmos_spacetime_legend">Gravity: every mass bends spacetime</string>
     <string name="demo_cosmos_speed_label">Time warp: %1$s</string>
+    <string name="demo_cosmos_speed_unavailable">Time warp unavailable while animations are off</string>
+    <string name="demo_cosmos_dock_motion_off">Autoplay and speed are unavailable while animations are off.</string>
+    <string name="demo_cosmos_motion_off_note">Unavailable while animations are off</string>
     <string name="demo_cosmos_recenter">Recenter</string>
     <string name="demo_cosmos_recenter_label">Recenter camera on subject</string>
 </resources>

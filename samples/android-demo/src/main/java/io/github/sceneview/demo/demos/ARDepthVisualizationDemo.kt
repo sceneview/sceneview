@@ -1,6 +1,8 @@
 package io.github.sceneview.demo.demos
 
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
@@ -121,6 +123,7 @@ import io.github.sceneview.rememberModelLoader
  */
 @Composable
 fun ARDepthVisualizationDemo(onBack: () -> Unit) {
+    val locale = LocalLocale.current.platformLocale
     val context = LocalContext.current
     // Resolved once: the Display *object* is stable for the lifetime of this context, while
     // `rotation` on it is live — so the per-frame read below stays cheap and never has to
@@ -237,7 +240,9 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = stringResource(R.string.ui_warm_colors_red_yellow_near_0_3_m_cool_colors_cyan_blue_far_5_m_t),
+                        text = stringResource(
+                            R.string.depth_color_legend, formatMeasureLength(0.3f, locale), formatMeasureLength(5f, locale),
+                        ),
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -335,8 +340,8 @@ fun ARDepthVisualizationDemo(onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text(stringResource(R.string.ui_near_0_3_m), style = MaterialTheme.typography.labelMedium)
-                            Text(stringResource(R.string.ui_far_5_m), style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.depth_distance_near, formatMeasureLength(0.3f, locale)), style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.depth_distance_far, formatMeasureLength(5f, locale)), style = MaterialTheme.typography.labelMedium)
                         }
                         Box(
                             modifier = Modifier
@@ -520,6 +525,7 @@ private const val ML_DEPTH_CARD_TAG = "ml_depth_card"
  */
 @Composable
 private fun DemoBottomOverlayScope.MlDepthCard(state: MlDepthState, downloadProgress: Float) {
+    val locale = LocalLocale.current.platformLocale
     CardShell(Modifier, ML_DEPTH_CARD_TAG) {
         Text(
             text = stringResource(R.string.demo_ar_depth_ml_title),
@@ -562,7 +568,9 @@ private fun DemoBottomOverlayScope.MlDepthCard(state: MlDepthState, downloadProg
             )
         }
         Text(
-            text = stringResource(R.string.demo_ar_depth_ml_credit),
+            text = stringResource(
+                R.string.demo_ar_depth_ml_credit, formatMeasureLength(0.3f, locale), formatMeasureLength(5f, locale),
+            ),
             style = SceneViewTokens.Type.caption,
             color = SceneViewTokens.ArOverlay.onScrimMuted,
         )

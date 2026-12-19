@@ -20,9 +20,13 @@ data class SpatialAnswerSpec(
         v != 1 -> SpatialError.UnsupportedVersion
         label.length > 60 -> SpatialError.InvalidLabel
         subject is SpatialObject.Box && (subject.sizeM.size != 3 ||
-            subject.sizeM.any { !it.isFinite() || it <= 0.01f || it > 10f }) -> SpatialError.InvalidSize
+            subject.sizeM.any { !it.isFinite() || it <= 0.01f || it > MAX_SIZE_M }) -> SpatialError.InvalidSize
         subject is SpatialObject.Asset && subject.assetId !in SpatialAssets.paths -> SpatialError.UnknownAsset
         else -> null
+    }
+
+    companion object {
+        const val MAX_SIZE_M = 10f
     }
 }
 

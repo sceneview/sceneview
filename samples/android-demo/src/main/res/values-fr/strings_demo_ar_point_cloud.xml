@@ -3,12 +3,12 @@
     <string name="demo_ar_point_cloud_title">Points caractéristiques</string>
     <string name="demo_ar_point_cloud_subtitle">Voir les points suivis par votre caméra</string>
     <plurals name="demo_ar_point_cloud_count">
-        <item quantity="one">%1$d point</item>
-        <item quantity="other">%1$d points</item>
+        <item quantity="one">%1$s point</item>
+        <item quantity="other">%1$s points</item>
     </plurals>
     <plurals name="demo_ar_point_cloud_count_sparse">
-        <item quantity="one">%1$d point · avancez lentement pour construire le nuage</item>
-        <item quantity="other">%1$d points · avancez lentement pour construire le nuage</item>
+        <item quantity="one">%1$s point · avancez lentement pour construire le nuage</item>
+        <item quantity="other">%1$s points · avancez lentement pour construire le nuage</item>
     </plurals>
     <string name="demo_ar_point_cloud_move_hint">Avancez lentement pour construire le nuage</string>
     <string name="demo_ar_point_cloud_move_hint_short">Scan en cours — continuez à avancer</string>

@@ -2,6 +2,8 @@
 
 package io.github.sceneview.demo.common.placement
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -9,9 +11,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -56,6 +58,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -75,7 +78,6 @@ import io.github.sceneview.demo.demos.internal.productPageVariantLabel
 import io.github.sceneview.demo.theme.DesignTokens
 import io.github.sceneview.demo.theme.SceneViewTokens
 import io.github.sceneview.demo.theme.demoAccent
-import kotlin.math.roundToInt
 
 /**
  * The pre-camera showroom for the placement flow. The chooser and the in-AR picker
@@ -140,10 +142,8 @@ fun PlacementChooserScreen(
             // Let the preview shrink before the carousel scrolls behind the pinned CTA.
             val minStageHeight = 80.dp
             val verticalPadding = if (maxHeight <= 640.dp) SceneViewTokens.Space.sm else SceneViewTokens.Space.md
-            // Leave room for three gaps and a quarter of the next tile at the trailing edge.
-            val gutter = 10.dp
-            val tileWidth = ((maxWidth - SceneViewTokens.Space.md - gutter * 3) / 3.25f)
-                .coerceAtLeast(SceneViewTokens.Layout.touchTarget)
+            // Wider tiles at large font scales, so the model names stay readable (#5802).
+            val tileSize = placementTileSize(maxWidth, LocalDensity.current.fontScale)
 
             Layout(
                 modifier = Modifier
@@ -196,7 +196,7 @@ fun PlacementChooserScreen(
                                     )
                                 }
                         }
-                        PlacementCarousel(models, armedModel?.id, wallMode, tileWidth, gutter) {
+                        PlacementCarousel(models, armedModel?.id, wallMode, tileSize) {
                             picker.selectedId = it
                         }
                     }
@@ -235,11 +235,7 @@ fun PlacementChooserScreen(
 @Composable
 internal fun placementTitle(model: PlacementModel): String {
     val meters = model.realWorldSizeMeters
-    val size = if (meters >= 1f) {
-        stringResource(R.string.ar_showroom_size_meters, meters)
-    } else {
-        stringResource(R.string.ar_showroom_size_centimeters, (meters * 100).roundToInt())
-    }
+    val size = formatMeasureLength(meters, LocalLocale.current.platformLocale)
     return model.placementTitleLine(size, placementModelLabel(model))
 }
 
@@ -267,8 +263,7 @@ private fun PlacementCarousel(
     models: List<PlacementModel>,
     selectedId: String?,
     wallMode: Boolean,
-    tileWidth: Dp,
-    gutter: Dp,
+    tileSize: PlacementTileSize,
     onSelected: (String) -> Unit,
 ) {
     val selectedIndex = models.indexOfFirst { it.id == selectedId }
@@ -290,10 +285,10 @@ private fun PlacementCarousel(
             .testTag(PlacementChooserTestTags.CATALOGUE)
             .selectableGroup(),
         contentPadding = PaddingValues(horizontal = SceneViewTokens.Space.md),
-        horizontalArrangement = Arrangement.spacedBy(gutter),
+        horizontalArrangement = Arrangement.spacedBy(PlacementTileGutter),
     ) {
         items(models, key = { it.id }) { model ->
-            ShowroomModelTile(model, model.id == selectedId, tileWidth) { onSelected(model.id) }
+            ShowroomModelTile(model, model.id == selectedId, tileSize) { onSelected(model.id) }
         }
     }
 }
@@ -302,7 +297,7 @@ private fun PlacementCarousel(
 private fun ShowroomModelTile(
     model: PlacementModel,
     selected: Boolean,
-    width: Dp,
+    size: PlacementTileSize,
     onClick: () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -314,7 +309,7 @@ private fun ShowroomModelTile(
     )
     Column(
         modifier = Modifier
-            .width(width)
+            .width(size.width)
             .clip(shape)
             .background(colors.surfaceContainer)
             .border(
@@ -328,7 +323,7 @@ private fun ShowroomModelTile(
                 stateDescription = selection
             },
     ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f)) {
+        Box(Modifier.fillMaxWidth().height(size.thumbnailHeight)) {
             ShowroomThumbnail(model, Modifier.fillMaxSize().padding(6.dp))
             if (selected) {
                 Box(
@@ -350,8 +345,9 @@ private fun ShowroomModelTile(
         }
         Text(
             text = model.displayName,
-            // At large font scales a long word ("Chronograph") is wider than the tile:
-            // hyphenate it instead of letting the line breaker cut it anywhere.
+            // placementTileSize widens the tile with the font scale, so the bundled names never
+            // need a mid-word break. Hyphenation stays as the fallback for a streamed name with
+            // one word wider than the widest tile, rather than a cut at an arbitrary letter.
             style = MaterialTheme.typography.labelLarge.copy(
                 hyphens = Hyphens.Auto,
                 lineBreak = LineBreak.Paragraph,
@@ -366,6 +362,43 @@ private fun ShowroomModelTile(
                 .padding(bottom = SceneViewTokens.Space.md),
         )
     }
+}
+
+/** Space between two tiles of the chooser carousel. */
+private val PlacementTileGutter = 10.dp
+
+/**
+ * The tile width the bundled model names are written for: the 100 % text tile of a 411 dp
+ * phone, where "Chronograph Watch" and "Air Jordan 1" fit in two lines (#5802).
+ */
+private val PlacementReferenceTileWidth = 112.dp
+
+/** One chooser tile: its width, and the height of the thumbnail above its label. */
+internal data class PlacementTileSize(val width: Dp, val thumbnailHeight: Dp)
+
+/**
+ * Sizes the chooser tiles for the window width and the system font scale (#5802).
+ *
+ * At 100 % text the row shows three whole tiles and a quarter of the next one. The label is
+ * in `sp`, so at a larger font scale it needs a text column wider by the same factor. The
+ * row then drops to two whole tiles, then to one, until the column is wide enough, and
+ * still keeps the quarter-tile peek that tells the user the row scrolls. A font scale at or
+ * below 1 keeps the three-tile layout.
+ *
+ * Only the label column grows: the thumbnail keeps its 100 % height, so large text does not
+ * push the catalogue and the Place button off a short screen.
+ */
+internal fun placementTileSize(availableWidth: Dp, fontScale: Float): PlacementTileSize {
+    fun widthFor(wholeTiles: Int): Dp =
+        (availableWidth - SceneViewTokens.Space.md - PlacementTileGutter * wholeTiles) / (wholeTiles + 0.25f)
+
+    val base = widthFor(3).coerceAtLeast(SceneViewTokens.Layout.touchTarget)
+    if (fontScale <= 1f) return PlacementTileSize(width = base, thumbnailHeight = base)
+    val labelInset = SceneViewTokens.Space.xs * 2
+    val referenceLabel = minOf(base, PlacementReferenceTileWidth) - labelInset
+    val needed = referenceLabel * fontScale + labelInset
+    val width = (3 downTo 1).map { widthFor(it) }.firstOrNull { it >= needed } ?: widthFor(1)
+    return PlacementTileSize(width = maxOf(width, base), thumbnailHeight = base)
 }
 
 @Composable

@@ -40,9 +40,31 @@ internal object CosmosChrome {
      */
     fun pickChangesScene(target: CosmosScene, current: CosmosScene): Boolean = target != current
 
+    /**
+     * Whether Cosmos can advance time or run the voyage. Both Android's reduced-motion setting
+     * and QA mode freeze the scene on a static frame, so time controls follow the same gate.
+     */
+    fun motionAvailable(motionEnabled: Boolean, qaMode: Boolean = false): Boolean =
+        motionEnabled && !qaMode
+
     /** Keep Pause available during the idle delay before autoplay resumes. */
     fun showAutoplayPause(autoplayEnabled: Boolean, animating: Boolean, motionEnabled: Boolean): Boolean =
         autoplayEnabled && animating && motionEnabled
+
+    /** Accessible description for the dock's Autoplay item. */
+    @StringRes
+    fun autoplayLabel(autoplayEnabled: Boolean, animating: Boolean, motionAvailable: Boolean): Int = when {
+        !motionAvailable -> R.string.demo_cosmos_autoplay_unavailable
+        showAutoplayPause(autoplayEnabled, animating, motionAvailable) -> R.string.demo_cosmos_autoplay_pause
+        else -> R.string.demo_cosmos_autoplay_play
+    }
+
+    /**
+     * Whether the Animate switch in Settings reads as checked: it never shows as active while
+     * motion is unavailable and the scene is frozen.
+     */
+    fun animateChecked(animating: Boolean, motionAvailable: Boolean): Boolean =
+        animating && motionAvailable
 
     @StringRes
     fun label(stop: CosmosStop): Int = when (stop.scene) {
@@ -76,6 +98,14 @@ internal object CosmosChrome {
             CosmosScene.Flow -> R.string.ui_currents_swirling_into_whirlpools
         }
     }
+
+    /** Only the voyage fades through black. A manual pick can show the new scene immediately. */
+    @StringRes
+    fun pillText(
+        @StringRes caption: Int?,
+        @StringRes lastCaption: Int?,
+        voyagePlaying: Boolean,
+    ): Int? = caption ?: lastCaption.takeIf { voyagePlaying }
 
     /**
      * The scene switch's test tag for [stop]: `cosmos_scene_galaxy` … `cosmos_scene_flow`, and

@@ -193,7 +193,9 @@ class ScanScopeCopy(private val strings: DemoStrings) {
     }
 
     fun detail(scope: ScanScope): String = when (scope) {
-        ScanScope.Object -> strings.get(R.string.ui_one_item_from_30_cm_to_1_5_m_away)
+        ScanScope.Object -> strings.get(
+            R.string.scan_object_distance, formatMeasureLength(0.3f, strings.locale), formatMeasureLength(1.5f, strings.locale),
+        )
         ScanScope.Space -> strings.get(R.string.ui_its_inside_to_see_what_fits_in_it)
         ScanScope.Room -> strings.get(R.string.ui_floor_walls_and_the_details_inside)
         ScanScope.Home -> strings.get(R.string.ui_add_rooms_one_at_a_time)
@@ -202,7 +204,7 @@ class ScanScopeCopy(private val strings: DemoStrings) {
 
     /** How the scan goes, and what it gives: what a tradesperson needs to know before starting. */
     fun how(scope: ScanScope): String = when (scope) {
-        ScanScope.Object -> strings.get(R.string.ui_walk_around_it_at_arm_s_length_anything_further_than_1_5_m_is_lef)
+        ScanScope.Object -> strings.get(R.string.scan_object_range_hint, formatMeasureLength(1.5f, strings.locale))
         ScanScope.Space -> strings.get(R.string.ui_stand_in_front_of_its_opening_and_film_the_inside_you_get_its_ins)
         ScanScope.Room -> strings.get(R.string.ui_walk_along_the_walls_you_get_a_3d_model_and_a_floor_plan_with_mea)
         ScanScope.Home -> strings.get(R.string.ui_finish_a_room_then_start_the_next_you_get_a_plan_of_each_room_and)
@@ -243,10 +245,16 @@ class ScanScopeCopy(private val strings: DemoStrings) {
 
     /** The coaching line when the last seconds added nothing. */
     fun nothingNew(scope: ScanScope): String = when (scope) {
-        ScanScope.Object -> strings.get(R.string.ui_point_at_the_object_30_cm_to_1_5_m_away)
-        ScanScope.Space -> strings.get(R.string.ui_point_inside_it_30_cm_to_1_5_m_away)
+        ScanScope.Object -> strings.get(
+            R.string.scan_object_distance_hint, formatMeasureLength(0.3f, strings.locale), formatMeasureLength(1.5f, strings.locale),
+        )
+        ScanScope.Space -> strings.get(
+            R.string.scan_space_distance_hint, formatMeasureLength(0.3f, strings.locale), formatMeasureLength(1.5f, strings.locale),
+        )
         ScanScope.Room, ScanScope.Home -> scanCopy.COACH_NOTHING_NEW
-        ScanScope.Area -> strings.get(R.string.ui_point_at_the_ground_or_what_stands_on_it_1_to_3_m_away)
+        ScanScope.Area -> strings.get(
+            R.string.scan_area_distance_hint, formatMeasureLength(1f, strings.locale), formatMeasureLength(3f, strings.locale),
+        )
     }
 
     /**

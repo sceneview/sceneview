@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
@@ -86,6 +87,7 @@ import io.github.sceneview.utils.SurfaceMirrorer
 import io.github.sceneview.RenderQuality
 import io.github.sceneview.SurfaceType
 import io.github.sceneview.applyRenderQuality
+import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.configure
 import io.github.sceneview.ar.arcore.isTracking
 import io.github.sceneview.ar.arcore.readUnlessClosed
@@ -109,7 +111,9 @@ import io.github.sceneview.ar.replay.LocalARSessionProbe
 import io.github.sceneview.ar.replay.beforeARSessionUpdate
 import io.github.sceneview.ar.scene.PlaneRenderer
 import io.github.sceneview.ar.scene.PlaneRendererBase
+import io.github.sceneview.ar.scene.PlaneVisualDefaults
 import io.github.sceneview.ar.scene.SceneUnderstanding
+import io.github.sceneview.ar.scene.applyModelDepthOcclusion
 import io.github.sceneview.ar.scene.resolvePlaneVisibility
 import io.github.sceneview.collision.CollisionSystem
 import io.github.sceneview.collision.HitResult
@@ -166,6 +170,12 @@ import java.util.concurrent.atomic.AtomicReference
  * without instantiating a full Composable host.
  */
 internal val PLAYBACK_DATASET_URI_ALLOWED_SCHEMES: Set<String> = setOf("content", "file")
+
+/**
+ * The node a gesture begun on empty space edits ([GestureDetector.emptySpaceEditTarget]);
+ * `AutoPlacementScene` provides the placed object. `null` everywhere else.
+ */
+internal val LocalEmptySpaceEditTarget = staticCompositionLocalOf<(() -> Node?)?> { null }
 
 /**
  * Returns true if [uri] is acceptable as a `playbackDatasetUri` (#1845).
@@ -325,6 +335,54 @@ internal class ChangeGate<T>(initial: T) {
 }
 
 /**
+ * Resolves SceneView's plane-only depth default without changing an explicit app request.
+ *
+ * Device support only controls the implicit [Config.DepthMode.AUTOMATIC] default. Explicit modes
+ * are returned unchanged and remain subject to the central support downgrade in
+ * [io.github.sceneview.ar.arcore.configure].
+ */
+internal fun resolvePlaneDepthMode(
+    requestedDepthMode: Config.DepthMode?,
+    automaticDepthSupported: Boolean,
+    planeDepthOcclusion: Boolean,
+): Config.DepthMode = requestedDepthMode ?: if (
+    planeDepthOcclusion && automaticDepthSupported
+) {
+    Config.DepthMode.AUTOMATIC
+} else {
+    Config.DepthMode.DISABLED
+}
+
+/**
+ * ARCore exposes the resulting mode, but cannot distinguish a callback writing the default
+ * from one leaving it untouched. Give callbacks the pre-plane-depth baseline (DISABLED).
+ * This preserves both explicit opt-outs and callback-only model occlusion, and avoids
+ * replaying arbitrary app setup on every drag.
+ */
+internal data class PlaneDepthRequest(
+    val mode: Config.DepthMode?,
+    val planeOnly: Boolean,
+    val callbackOwnsDepth: Boolean,
+) {
+    inline fun resolve(supportsAutomatic: () -> Boolean) = resolvePlaneDepthMode(
+        requestedDepthMode = mode,
+        automaticDepthSupported = planeOnly && supportsAutomatic(),
+        planeDepthOcclusion = planeOnly,
+    )
+}
+
+internal fun planeDepthConfigurationKey(
+    depthMode: Config.DepthMode?,
+    planeDepthOcclusion: Boolean,
+    planesVisible: Boolean = true,
+    hasSessionConfiguration: Boolean = false,
+) = PlaneDepthRequest(
+    mode = depthMode,
+    planeOnly = depthMode == null && !hasSessionConfiguration && planesVisible && planeDepthOcclusion,
+    callbackOwnsDepth = depthMode == null && hasSessionConfiguration,
+)
+
+/**
  * An ARCore session declared as Compose UI.
  *
  * `ARSceneView` is a `@Composable` that embeds a Filament + ARCore viewport. Its trailing [content]
@@ -390,15 +448,17 @@ internal class ChangeGate<T>(initial: T) {
  *                                 recordings capture at full camera resolution instead of ARCore's
  *                                 low-res 640×480 CPU-stream default (#1065). Pass `null` to keep
  *                                 ARCore's stock default config.
- * @param flashMode                ARCore v1.45+ Flash Mode — drives the device torch during the AR
- *                                 session for low-light tracking ([Config.FlashMode.OFF] /
- *                                 [Config.FlashMode.TORCH]). Default `OFF`. Support-gated —
- *                                 unsupported devices / front-camera configs silently downgrade
- *                                 to `OFF` (#1732).
+ * @param flashMode                SceneView passes [Config.FlashMode.OFF] (default) or
+ *                                 [Config.FlashMode.TORCH] directly to ARCore. Before offering
+ *                                 the torch, check `CameraCharacteristics.FLASH_INFO_AVAILABLE`
+ *                                 for the active camera (`session.cameraConfig.cameraId`).
  * @param planeFindingMode         Typed [Config.PlaneFindingMode] (#1766). Default
  *                                 `HORIZONTAL_AND_VERTICAL`.
- * @param depthMode                Typed [Config.DepthMode] (#1766). Default `DISABLED`.
- *                                 Support-gated.
+ * @param depthMode                With no mode or [sessionConfiguration], visible plane marks
+ *                                 request supported `AUTOMATIC` depth when [planeDepthOcclusion]
+ *                                 is true. This adds compute and battery cost and can add
+ *                                 `DepthPoint` hits to [Frame.hitTest]. Model occlusion needs
+ *                                 an explicit depth mode plus the camera occlusion flag.
  * @param instantPlacementMode     Typed [Config.InstantPlacementMode] (#1766). Default `DISABLED`.
  * @param geospatialMode           Typed [Config.GeospatialMode] (#1766). Default `DISABLED`.
  *                                 Requires ARCore Cloud API key + `ACCESS_FINE_LOCATION`.
@@ -514,6 +574,8 @@ internal class ChangeGate<T>(initial: T) {
  * @param arCoreAvailabilityOverlay Optional overlay shown when ARCore is missing or unsupported; pass `null` to suppress.
  * @param onARCoreAvailability     Callback invoked when ARCore availability state changes.
  * @param onCameraPermissionStateChanged Callback invoked when camera permission state changes.
+ * @param planeDepthOcclusion      Whether plane marks use available depth to hide behind real objects.
+ *                                 Defaults to true. Model occlusion is configured separately.
  * @param content                  Declare AR scene content using the [ARSceneScope] composable DSL.
  */
 // `planeRendererVersion` is deprecated and ignored; it only keeps old calls compiling.
@@ -626,20 +688,15 @@ fun ARSceneView(
      */
     sessionCameraConfig: ((Session) -> CameraConfig)? = ::highestResolutionCameraConfig,
     /**
-     * Drives the device torch during the AR session — ARCore v1.45+ Flash Mode API (#1732).
+     * Requests a flash mode for the AR session (ARCore v1.45+, #1732).
      *
      * - [Config.FlashMode.OFF] (default): no torch.
-     * - [Config.FlashMode.TORCH]: ARCore keeps the back-camera LED on while the session is
-     *   running. Helps tracking in low-light scenes; battery cost is significant — toggle off
-     *   once the user re-enters daylight.
+     * - [Config.FlashMode.TORCH]: requests continuous illumination for low-light scenes.
      *
-     * **Support-gated.** Flash Mode requires (a) ARCore 1.45+ runtime on-device, and (b) a
-     * back-camera config — front-camera sessions never expose a torch. If the device or the
-     * current camera config does not support the requested mode, SceneView silently downgrades
-     * the session to `OFF` (matching the auto-fallback used for unsupported `depthMode`). Apps
-     * that want to surface the support state to the user can call
-     * [com.google.ar.core.Session.isSupported] with a config carrying the desired
-     * [Config.FlashMode] directly.
+     * SceneView passes the requested mode to ARCore without checking flash availability.
+     * On devices without flash hardware, ARCore's `setFlashMode` has no effect. Before
+     * offering the torch, check `CameraCharacteristics.FLASH_INFO_AVAILABLE` for
+     * `session.cameraConfig.cameraId`.
      */
     flashMode: Config.FlashMode = Config.FlashMode.OFF,
     /**
@@ -650,16 +707,21 @@ fun ARSceneView(
      */
     planeFindingMode: Config.PlaneFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
     /**
-     * ARCore [Config.DepthMode] — enables motion-stereo depth so [Frame.acquireDepthImage16Bits],
-     * `Frame.hitTestDepth`, [io.github.sceneview.ar.node.DepthMeshNode] and ARCameraStream
-     * occlusion all see real-world depth. Defaults to [Config.DepthMode.DISABLED] (ARCore's
-     * stock default — the depth pipeline is opt-in for power reasons). Support-gated — if
-     * the device does not support the requested mode, [ARSession.configure] silently downgrades
-     * to `DISABLED`. Pair with [Config.GeospatialMode.ENABLED] +
+     * With no typed mode or [sessionConfiguration], SceneView requests [Config.DepthMode.AUTOMATIC]
+     * only while [planeRenderer], the grouped plane visibility flag and [planeDepthOcclusion]
+     * allow marks. This implicit depth feeds the plane material alone. ARCore depth is session-wide,
+     * so [Frame.hitTest] can include `DepthPoint` hits. Filter for `Plane` or pass
+     * [Config.DepthMode.DISABLED] to avoid depth processing and its battery cost.
+     *
+     * A [sessionConfiguration] callback receives the typed mode or `DISABLED` and owns the final
+     * choice. To occlude models, explicitly enable depth here or in the callback and enable
+     * [ARCameraStream.isDepthOcclusionEnabled] directly or via [SceneUnderstanding.occlusion].
+     * Support-gated — if the device does not support the requested mode, [ARSession.configure]
+     * silently downgrades to `DISABLED`. Pair with [Config.GeospatialMode.ENABLED] +
      * [Config.StreetscapeGeometryMode.ENABLED] to unlock ARCore 1.54's Geospatial Depth (~65 m,
      * see #1731). Applied BEFORE [sessionConfiguration] (#1766).
      */
-    depthMode: Config.DepthMode = Config.DepthMode.DISABLED,
+    depthMode: Config.DepthMode? = null,
     /**
      * ARCore [Config.InstantPlacementMode] — places anchors before a plane has been found by
      * estimating the surface from screen-space cues. Defaults to
@@ -1028,6 +1090,13 @@ fun ARSceneView(
      */
     onCameraPermissionStateChanged: ((state: ARCameraPermissionState?) -> Unit)? = null,
     /**
+     * Hide marks behind real objects when depth is available. Defaults to true.
+     * With no [depthMode] or [sessionConfiguration], this follows effective plane visibility.
+     * Turning it off leaves explicit depth and model occlusion alone. Marks draw normally
+     * without a depth image.
+     */
+    planeDepthOcclusion: Boolean = true,
+    /**
      * DSL block for declaring AR nodes via [ARSceneScope].
      */
     content: (@Composable ARSceneScope.() -> Unit)? = null
@@ -1077,11 +1146,15 @@ fun ARSceneView(
     val sessionConfigurationRef = remember { AtomicReference(sessionConfiguration) }
     val sessionCameraConfigRef = remember { AtomicReference(sessionCameraConfig) }
     val flashModeRef = remember { AtomicReference(flashMode) }
+    val planesVisible = resolvePlaneVisibility(planeRenderer, sceneUnderstanding)
+    val depthRequest = planeDepthConfigurationKey(
+        depthMode, planeDepthOcclusion, planesVisible, sessionConfiguration != null,
+    )
+    val depthRequestRef = remember { AtomicReference(depthRequest) }
 
     // Typed Config.*Mode params (#1766) — applied BEFORE sessionConfiguration so the callback
     // still wins. Held in AtomicReferences for the same reactive update pattern as flashMode.
     val planeFindingModeRef = remember { AtomicReference(planeFindingMode) }
-    val depthModeRef = remember { AtomicReference(depthMode) }
     val instantPlacementModeRef = remember { AtomicReference(instantPlacementMode) }
     val geospatialModeRef = remember { AtomicReference(geospatialMode) }
     val streetscapeGeometryModeRef = remember { AtomicReference(streetscapeGeometryMode) }
@@ -1105,8 +1178,8 @@ fun ARSceneView(
         sessionConfigurationRef.set(sessionConfiguration)
         sessionCameraConfigRef.set(sessionCameraConfig)
         flashModeRef.set(flashMode)
+        depthRequestRef.set(depthRequest)
         planeFindingModeRef.set(planeFindingMode)
-        depthModeRef.set(depthMode)
         instantPlacementModeRef.set(instantPlacementMode)
         geospatialModeRef.set(geospatialMode)
         streetscapeGeometryModeRef.set(streetscapeGeometryMode)
@@ -1238,7 +1311,9 @@ fun ARSceneView(
             onSessionCreated = { session ->
                 cameraPermissionState = null
                 // Availability is cleared by a successful resume, through ARCore's callback.
-                cameraStream?.let { session.setCameraTextureNames(it.cameraTextureIds) }
+                // Permission may arrive after recomposition replaced the original stream.
+                val stream = cameraStreamRef.get()
+                stream?.let { session.setCameraTextureNames(it.cameraTextureIds) }
                 // Bind the playback source first — ARCore mandates the dataset is set before
                 // resume(), and configure() happens here, then resume() runs immediately
                 // after this callback returns. File path takes precedence over Uri (the
@@ -1288,7 +1363,8 @@ fun ARSceneView(
                 // callback runs, so a callback-driven override is captured (#2122 / #2096 gap 1).
                 // Initialise from the typed param; the configure lambda overwrites this after the
                 // callback executes.
-                var effectiveRequestedDepthMode: Config.DepthMode? = depthModeRef.get()
+                val request = depthRequestRef.get()
+                var effectiveRequestedDepthMode: Config.DepthMode? = request.mode
                 session.configure { config ->
                     // Apply the typed `*Mode` params (#1766) BEFORE the user callback so the
                     // callback still wins. Each param defaults to ARCore's recommended value
@@ -1305,15 +1381,13 @@ fun ARSceneView(
                     // still force DISABLED inside `ARSession.configure()` regardless. Set BEFORE
                     // invoking the user callback so callers can opt back into another mode.
                     config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-                    // Apply the caller-requested Flash Mode (#1732). Support is verified inside
-                    // ArSession.configure (silently downgraded to OFF if unsupported). Set BEFORE
-                    // the user callback so callers can opt back into a different mode.
+                    // Set the requested flash mode first so sessionConfiguration can override it.
                     config.flashMode = flashModeRef.get() ?: Config.FlashMode.OFF
                     config.planeFindingMode = planeFindingModeRef.get()
                         ?: Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
-                    // depthMode support-gating is already centralised inside ArSession.configure
-                    // (auto-downgrades unsupported requests to DISABLED).
-                    config.depthMode = effectiveRequestedDepthMode ?: Config.DepthMode.DISABLED
+                    config.depthMode = request.resolve {
+                        session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
+                    }
                     config.instantPlacementMode = instantPlacementModeRef.get()
                         ?: Config.InstantPlacementMode.DISABLED
                     config.geospatialMode = geospatialModeRef.get() ?: Config.GeospatialMode.DISABLED
@@ -1333,6 +1407,7 @@ fun ARSceneView(
                         it != Config.DepthMode.DISABLED
                     }
                 }
+                (session as? ARSession)?.planeOnlyDepth = request.planeOnly
                 // Surface any silent support-gated downgrade (#2096). The session has just been
                 // configured: diff the requested camera config / depth mode against what ARCore
                 // actually applied and notify the consumer once per downgrade. Runs on the same
@@ -1360,7 +1435,7 @@ fun ARSceneView(
                 // `prev == cameraStream` early-out. Leaving `attachedScene` null on that path
                 // would make `destroy()`'s removeEntity a no-op and recycle an entity id the
                 // scene still holds, which is the very hazard this tracking exists to close.
-                cameraStream?.let {
+                stream?.let {
                     scene.addEntity(it.entity)
                     it.attachedScene = scene
                 }
@@ -1464,10 +1539,7 @@ fun ARSceneView(
 
     // ── Flash mode reactivity (#1732) ─────────────────────────────────────────────────────────────
     //
-    // Allow apps to toggle the torch by recomposing with a new `flashMode` value. The session is
-    // reconfigured only when the actual value changes, so flipping unrelated state does not pay
-    // for an ARCore `configure()` call. Support gating + front-camera downgrade is centralised
-    // inside `ArSession.configure()`.
+    // Reconfigure only when the new flashMode differs from the session's current mode.
     //
     // `flashModeGate` (and its siblings below) additionally guards against this `LaunchedEffect`'s
     // own initial-composition run: `LaunchedEffect(key)` always executes once on mount, using
@@ -1501,13 +1573,21 @@ fun ARSceneView(
             session.configure { config -> config.planeFindingMode = planeFindingMode }
         }
     }
-    val depthModeGate = remember { ChangeGate(depthMode) }
-    LaunchedEffect(depthMode) {
-        if (!depthModeGate.shouldApply(depthMode)) return@LaunchedEffect
+    val depthModeGate = remember { ChangeGate(depthRequest) }
+    LaunchedEffect(depthRequest) {
+        if (!depthModeGate.shouldApply(depthRequest)) return@LaunchedEffect
         val session = arCore.session ?: return@LaunchedEffect
-        if (session.config.depthMode != depthMode) {
-            session.configure { config -> config.depthMode = depthMode }
+        val resolvedDepthMode = depthRequest.resolve {
+            session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
         }
+        if (depthRequest.callbackOwnsDepth || session.config.depthMode != resolvedDepthMode) {
+            session.configure { config ->
+                config.depthMode = resolvedDepthMode
+                if (depthRequest.callbackOwnsDepth) sessionConfigurationRef.get()?.invoke(session, config)
+            }
+        }
+        // Switching implicit ↔ explicit AUTOMATIC changes who can use the same depth image.
+        session.planeOnlyDepth = depthRequest.planeOnly
     }
     val instantPlacementModeGate = remember { ChangeGate(instantPlacementMode) }
     LaunchedEffect(instantPlacementMode) {
@@ -1718,10 +1798,13 @@ fun ARSceneView(
     // `sceneUnderstanding.planeVisualization` agree. Two separate writes used to let the
     // grouped one silently turn planes back on over `planeRenderer = false`, and refreshed
     // every plane renderable twice per recomposition when they disagreed.
+    // A placement gesture changes which marks are drawn, without changing the session depth key.
+    val guideVisible = LocalPlacementGuideVisible.current
     val planeShadows = LocalPlaneShadowReceiver.current
     SideEffect {
-        arPlaneRenderer.isEnabled = resolvePlaneVisibility(planeRenderer, sceneUnderstanding)
+        arPlaneRenderer.isEnabled = planesVisible && guideVisible
         arPlaneRenderer.isShadowReceiver = planeShadows
+        arPlaneRenderer.isDepthOcclusionEnabled = planeDepthOcclusion
     }
 
     // ── Grouped scene-understanding flags (#1767) ────────────────────────────────────────────────
@@ -1734,9 +1817,11 @@ fun ARSceneView(
     // [SceneUnderstanding.physics]). When the underlying ARCore Scene Semantics
     // / Mesh path lands (#1760, #1761), this is the canonical place to wire it.
     SideEffect {
+        applyModelDepthOcclusion(sceneUnderstanding) { enabled ->
+            cameraStream?.isDepthOcclusionEnabled = enabled
+        }
         sceneUnderstanding?.let { su ->
             lightEstimator.isEnabled = su.lighting
-            cameraStream?.isDepthOcclusionEnabled = su.occlusion
             // su.physics: no-op today; wired when #1760/#1761 land.
         }
     }
@@ -1760,6 +1845,9 @@ fun ARSceneView(
     // mid-coast must not carry the object with the camera.
     val moveCoastSpace = remember(view) { ARMoveCoastSpace(view) }
     SideEffect { gestureDetector.moveCoastSpace = moveCoastSpace }
+    // AutoPlacementScene: a drag, twist or pinch begun on empty space edits the placed object.
+    val emptySpaceEditTarget = LocalEmptySpaceEditTarget.current
+    SideEffect { gestureDetector.emptySpaceEditTarget = emptySpaceEditTarget }
 
     val touchDispatcher: (MotionEvent) -> Unit = { event ->
         val hitResult = collisionSystem.hitTest(event).firstOrNull { it.node.isTouchable }
@@ -2255,12 +2343,14 @@ private fun onARFrame(
             // `baseline * estimate` (NOT `previous-frame * estimate`, which causes
             // exponential decay to black within ~15 frames — see #1062).
             //
-            // `compareAndSet(null, …)` is used so a future move to multi-frame
-            // dispatch can't double-snapshot — only one writer wins on the
-            // null→value transition. Today `onARFrame` is single-threaded
-            // (rendering thread), so this is belt + braces.
-            baselineMainLightColorRef.compareAndSet(null, light.color)
-            baselineMainLightIntensityRef.compareAndSet(null, light.intensity)
+            // Frame dispatch and Filament access run on the main thread. A null check
+            // snapshots once without identity-based CAS on a boxed Float (#5321).
+            if (baselineMainLightColorRef.get() == null) {
+                baselineMainLightColorRef.set(light.color)
+            }
+            if (baselineMainLightIntensityRef.get() == null) {
+                baselineMainLightIntensityRef.set(light.intensity)
+            }
             val baselineColor = baselineMainLightColorRef.get() ?: light.color
             val baselineIntensity = baselineMainLightIntensityRef.get() ?: light.intensity
             estimation.mainLightColor?.let { light.color = baselineColor * it }
@@ -2761,9 +2851,12 @@ private fun ARScenePreview(modifier: Modifier) {
 
 /**
  * @deprecated Use [ARSceneView] instead. This function is a direct alias provided for backward
- * compatibility with code written against earlier SceneView versions.
+ * compatibility with code written against earlier SceneView versions. It shares ARSceneView's
+ * adaptive plane-depth default. With no [sessionConfiguration], supported devices request
+ * `AUTOMATIC` while [planeRenderer] and [planeDepthOcclusion] are enabled. A callback starts
+ * with `DISABLED` and can opt into depth explicitly.
  */
-@Deprecated("Use ARSceneView instead", ReplaceWith("ARSceneView(modifier, surfaceType, engine, modelLoader, materialLoader, environmentLoader, sessionFeatures, playbackDataset, sessionCameraConfig, flashMode, sessionConfiguration, planeRenderer, cameraStream, view, isOpaque, renderer, scene, environment, mainLightNode, fillLightNode, cameraNode, cameraExposure, collisionSystem, viewNodeWindowManager, onSessionCreated, onSessionResumed, onSessionPaused, onSessionFailed, onPlaybackFailed, onSessionUpdated, onTrackingFailureChanged, onGestureListener, onTouchEvent, permissionHandler, lifecycle, content)"))
+@Deprecated("Use ARSceneView instead", ReplaceWith("ARSceneView(modifier = modifier, surfaceType = surfaceType, engine = engine, modelLoader = modelLoader, materialLoader = materialLoader, environmentLoader = environmentLoader, sessionFeatures = sessionFeatures, playbackDataset = playbackDataset, sessionCameraConfig = sessionCameraConfig, flashMode = flashMode, sessionConfiguration = sessionConfiguration, planeRenderer = planeRenderer, cameraStream = cameraStream, view = view, isOpaque = isOpaque, renderer = renderer, scene = scene, environment = environment, mainLightNode = mainLightNode, fillLightNode = fillLightNode, cameraNode = cameraNode, cameraExposure = cameraExposure, collisionSystem = collisionSystem, viewNodeWindowManager = viewNodeWindowManager, onSessionCreated = onSessionCreated, onSessionResumed = onSessionResumed, onSessionPaused = onSessionPaused, onSessionFailed = onSessionFailed, onPlaybackFailed = onPlaybackFailed, onSessionUpdated = onSessionUpdated, onTrackingFailureChanged = onTrackingFailureChanged, onGestureListener = onGestureListener, onTouchEvent = onTouchEvent, permissionHandler = permissionHandler, lifecycle = lifecycle, planeDepthOcclusion = planeDepthOcclusion, content = content)"))
 @Suppress("DEPRECATION")
 @Composable
 fun ARScene(
@@ -2803,6 +2896,7 @@ fun ARScene(
     onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
     permissionHandler: ARPermissionHandler? = rememberActivityARPermissionHandler(),
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    planeDepthOcclusion: Boolean = true,
     content: (@Composable ARSceneScope.() -> Unit)? = null
 ) = ARSceneView(
     modifier = modifier,
@@ -2841,6 +2935,7 @@ fun ARScene(
     onTouchEvent = onTouchEvent,
     permissionHandler = permissionHandler,
     lifecycle = lifecycle,
+    planeDepthOcclusion = planeDepthOcclusion,
     content = content
 )
 
@@ -2869,7 +2964,7 @@ fun ARSceneView(
     sessionCameraConfig: ((Session) -> CameraConfig)? = ::highestResolutionCameraConfig,
     flashMode: Config.FlashMode = Config.FlashMode.OFF,
     planeFindingMode: Config.PlaneFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
-    depthMode: Config.DepthMode = Config.DepthMode.DISABLED,
+    depthMode: Config.DepthMode? = null,
     instantPlacementMode: Config.InstantPlacementMode = Config.InstantPlacementMode.DISABLED,
     geospatialMode: Config.GeospatialMode = Config.GeospatialMode.DISABLED,
     streetscapeGeometryMode: Config.StreetscapeGeometryMode = Config.StreetscapeGeometryMode.DISABLED,
@@ -2980,8 +3075,226 @@ fun ARSceneView(
 )
 
 /**
- * Whether the plane renderer catches the scene's cast shadows on the ARCore polygons. A scene
- * that shows its planes only as a guide ([AutoPlacementScene]) turns it off: a shadow clipped
- * by a polygon's hard edge reads as a dark patch, not as the object's shadow (#5209).
+ * Whether the plane renderer catches the scene's cast shadows on the ARCore polygons.
+ * Disabled by default: a shadow clipped by a polygon's hard edge reads as a dark patch,
+ * not as the object's shadow (#5209, #5327). Apps can declare explicit shadow receivers instead.
  */
-internal val LocalPlaneShadowReceiver = staticCompositionLocalOf { true }
+internal val LocalPlaneShadowReceiver = staticCompositionLocalOf { PlaneVisualDefaults.SHADOW_RECEIVER }
+
+/** Temporary visibility of placement marks. The host's planeRenderer flag controls implicit depth. */
+internal val LocalPlacementGuideVisible = compositionLocalOf { true }
+
+/**
+ * Keeps positional [content] calls and the 4.80 JVM descriptor. Without an explicit
+ * planeDepthOcclusion argument, Kotlin prefers this overload because it uses one fewer default.
+ */
+@Suppress("LongParameterList", "DEPRECATION")
+@Composable
+fun ARSceneView(
+    modifier: Modifier = Modifier,
+    surfaceType: SurfaceType = SurfaceType.Surface,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
+    sessionFeatures: Set<Session.Feature> = setOf(),
+    playbackDataset: File? = null,
+    playbackDatasetUri: android.net.Uri? = null,
+    sessionCameraConfig: ((Session) -> CameraConfig)? = ::highestResolutionCameraConfig,
+    flashMode: Config.FlashMode = Config.FlashMode.OFF,
+    planeFindingMode: Config.PlaneFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL,
+    depthMode: Config.DepthMode? = null,
+    instantPlacementMode: Config.InstantPlacementMode = Config.InstantPlacementMode.DISABLED,
+    geospatialMode: Config.GeospatialMode = Config.GeospatialMode.DISABLED,
+    streetscapeGeometryMode: Config.StreetscapeGeometryMode = Config.StreetscapeGeometryMode.DISABLED,
+    cloudAnchorMode: Config.CloudAnchorMode = Config.CloudAnchorMode.DISABLED,
+    augmentedFaceMode: Config.AugmentedFaceMode = Config.AugmentedFaceMode.DISABLED,
+    imageStabilizationMode: Config.ImageStabilizationMode = Config.ImageStabilizationMode.OFF,
+    semanticMode: Config.SemanticMode = Config.SemanticMode.DISABLED,
+    updateMode: Config.UpdateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE,
+    focusMode: Config.FocusMode = Config.FocusMode.AUTO,
+    sessionConfiguration: ((session: Session, Config) -> Unit)? = null,
+    planeRenderer: Boolean = true,
+    planeRendererVersion: PlaneRendererBase.Version = PlaneRendererBase.Version.V2,
+    sceneUnderstanding: SceneUnderstanding? = null,
+    cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),
+    view: View = rememberARView(engine),
+    renderQuality: RenderQuality? = null,
+    isOpaque: Boolean = true,
+    renderer: Renderer = rememberRenderer(engine),
+    scene: Scene = rememberScene(engine),
+    environment: Environment = rememberAREnvironment(engine),
+    mainLightNode: LightNode? = rememberMainLightNode(engine),
+    fillLightNode: LightNode? = rememberFillLightNode(engine),
+    cameraNode: ARCameraNode = rememberARCameraNode(engine),
+    cameraExposure: Float? = null,
+    emissiveFollowsLightEstimate: Boolean = true,
+    collisionSystem: CollisionSystem = rememberCollisionSystem(view),
+    viewNodeWindowManager: WindowManager? = null,
+    onSessionCreated: ((session: Session) -> Unit)? = null,
+    onSessionResumed: ((session: Session) -> Unit)? = null,
+    onSessionPaused: ((session: Session) -> Unit)? = null,
+    onSessionFailed: ((exception: Exception) -> Unit)? = null,
+    onSessionFailure: ((failure: ARSessionFailure) -> Unit)? = null,
+    onPlaybackFailed: ((exception: Exception) -> Unit)? = null,
+    onConfigDowngraded: ((downgrade: ARConfigDowngrade) -> Unit)? = null,
+    onSessionUpdated: ((session: Session, frame: Frame) -> Unit)? = null,
+    onTrackingFailureChanged: ((trackingFailureReason: TrackingFailureReason?) -> Unit)? = null,
+    surfaceMirrorer: SurfaceMirrorer? = null,
+    onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
+    onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
+    permissionHandler: ARPermissionHandler? = rememberActivityARPermissionHandler(),
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    cameraPermissionOverlay: (@Composable BoxScope.(ARCameraPermissionState) -> Unit)? = {
+        ARCameraPermissionOverlay(it)
+    },
+    arCoreAvailabilityOverlay: (@Composable BoxScope.(ARCoreAvailabilityState) -> Unit)? = {
+        ARCoreAvailabilityOverlay(it)
+    },
+    onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,
+    onCameraPermissionStateChanged: ((state: ARCameraPermissionState?) -> Unit)? = null,
+    content: (@Composable ARSceneScope.() -> Unit)? = null
+) = ARSceneView(
+    modifier = modifier,
+    surfaceType = surfaceType,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    environmentLoader = environmentLoader,
+    sessionFeatures = sessionFeatures,
+    playbackDataset = playbackDataset,
+    playbackDatasetUri = playbackDatasetUri,
+    sessionCameraConfig = sessionCameraConfig,
+    flashMode = flashMode,
+    planeFindingMode = planeFindingMode,
+    depthMode = depthMode,
+    instantPlacementMode = instantPlacementMode,
+    geospatialMode = geospatialMode,
+    streetscapeGeometryMode = streetscapeGeometryMode,
+    cloudAnchorMode = cloudAnchorMode,
+    augmentedFaceMode = augmentedFaceMode,
+    imageStabilizationMode = imageStabilizationMode,
+    semanticMode = semanticMode,
+    updateMode = updateMode,
+    focusMode = focusMode,
+    sessionConfiguration = sessionConfiguration,
+    planeRenderer = planeRenderer,
+    planeRendererVersion = planeRendererVersion,
+    sceneUnderstanding = sceneUnderstanding,
+    cameraStream = cameraStream,
+    view = view,
+    renderQuality = renderQuality,
+    isOpaque = isOpaque,
+    renderer = renderer,
+    scene = scene,
+    environment = environment,
+    mainLightNode = mainLightNode,
+    fillLightNode = fillLightNode,
+    cameraNode = cameraNode,
+    cameraExposure = cameraExposure,
+    emissiveFollowsLightEstimate = emissiveFollowsLightEstimate,
+    collisionSystem = collisionSystem,
+    viewNodeWindowManager = viewNodeWindowManager,
+    onSessionCreated = onSessionCreated,
+    onSessionResumed = onSessionResumed,
+    onSessionPaused = onSessionPaused,
+    onSessionFailed = onSessionFailed,
+    onSessionFailure = onSessionFailure,
+    onPlaybackFailed = onPlaybackFailed,
+    onConfigDowngraded = onConfigDowngraded,
+    onSessionUpdated = onSessionUpdated,
+    onTrackingFailureChanged = onTrackingFailureChanged,
+    surfaceMirrorer = surfaceMirrorer,
+    onGestureListener = onGestureListener,
+    onTouchEvent = onTouchEvent,
+    permissionHandler = permissionHandler,
+    lifecycle = lifecycle,
+    cameraPermissionOverlay = cameraPermissionOverlay,
+    arCoreAvailabilityOverlay = arCoreAvailabilityOverlay,
+    onARCoreAvailability = onARCoreAvailability,
+    onCameraPermissionStateChanged = onCameraPermissionStateChanged,
+    content = content,
+    planeDepthOcclusion = true,
+)
+
+/** Keeps the 4.80 alias callable with positional [content], including null. */
+@Deprecated("Use ARSceneView instead", ReplaceWith("ARSceneView(modifier = modifier, surfaceType = surfaceType, engine = engine, modelLoader = modelLoader, materialLoader = materialLoader, environmentLoader = environmentLoader, sessionFeatures = sessionFeatures, playbackDataset = playbackDataset, sessionCameraConfig = sessionCameraConfig, flashMode = flashMode, sessionConfiguration = sessionConfiguration, planeRenderer = planeRenderer, cameraStream = cameraStream, view = view, isOpaque = isOpaque, renderer = renderer, scene = scene, environment = environment, mainLightNode = mainLightNode, fillLightNode = fillLightNode, cameraNode = cameraNode, cameraExposure = cameraExposure, collisionSystem = collisionSystem, viewNodeWindowManager = viewNodeWindowManager, onSessionCreated = onSessionCreated, onSessionResumed = onSessionResumed, onSessionPaused = onSessionPaused, onSessionFailed = onSessionFailed, onPlaybackFailed = onPlaybackFailed, onSessionUpdated = onSessionUpdated, onTrackingFailureChanged = onTrackingFailureChanged, onGestureListener = onGestureListener, onTouchEvent = onTouchEvent, permissionHandler = permissionHandler, lifecycle = lifecycle, content = content)"))
+@Suppress("DEPRECATION")
+@Composable
+fun ARScene(
+    modifier: Modifier = Modifier,
+    surfaceType: SurfaceType = SurfaceType.Surface,
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    environmentLoader: EnvironmentLoader = rememberEnvironmentLoader(engine),
+    sessionFeatures: Set<Session.Feature> = setOf(),
+    playbackDataset: File? = null,
+    sessionCameraConfig: ((Session) -> CameraConfig)? = ::highestResolutionCameraConfig,
+    flashMode: Config.FlashMode = Config.FlashMode.OFF,
+    sessionConfiguration: ((session: Session, Config) -> Unit)? = null,
+    planeRenderer: Boolean = true,
+    planeRendererVersion: PlaneRendererBase.Version = PlaneRendererBase.Version.V2,
+    cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),
+    view: View = rememberARView(engine),
+    isOpaque: Boolean = true,
+    renderer: Renderer = rememberRenderer(engine),
+    scene: Scene = rememberScene(engine),
+    environment: Environment = rememberAREnvironment(engine),
+    mainLightNode: LightNode? = rememberMainLightNode(engine),
+    fillLightNode: LightNode? = rememberFillLightNode(engine),
+    cameraNode: ARCameraNode = rememberARCameraNode(engine),
+    cameraExposure: Float? = null,
+    collisionSystem: CollisionSystem = rememberCollisionSystem(view),
+    viewNodeWindowManager: ViewNode.WindowManager? = null,
+    onSessionCreated: ((session: Session) -> Unit)? = null,
+    onSessionResumed: ((session: Session) -> Unit)? = null,
+    onSessionPaused: ((session: Session) -> Unit)? = null,
+    onSessionFailed: ((exception: Exception) -> Unit)? = null,
+    onPlaybackFailed: ((exception: Exception) -> Unit)? = null,
+    onSessionUpdated: ((session: Session, frame: Frame) -> Unit)? = null,
+    onTrackingFailureChanged: ((trackingFailureReason: TrackingFailureReason?) -> Unit)? = null,
+    onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
+    onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
+    permissionHandler: ARPermissionHandler? = rememberActivityARPermissionHandler(),
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    content: (@Composable ARSceneScope.() -> Unit)? = null
+) = ARSceneView(
+    modifier = modifier,
+    surfaceType = surfaceType,
+    engine = engine,
+    modelLoader = modelLoader,
+    materialLoader = materialLoader,
+    environmentLoader = environmentLoader,
+    sessionFeatures = sessionFeatures,
+    playbackDataset = playbackDataset,
+    sessionCameraConfig = sessionCameraConfig,
+    flashMode = flashMode,
+    sessionConfiguration = sessionConfiguration,
+    planeRenderer = planeRenderer,
+    planeRendererVersion = planeRendererVersion,
+    cameraStream = cameraStream,
+    view = view,
+    isOpaque = isOpaque,
+    renderer = renderer,
+    scene = scene,
+    environment = environment,
+    mainLightNode = mainLightNode,
+    fillLightNode = fillLightNode,
+    cameraNode = cameraNode,
+    cameraExposure = cameraExposure,
+    collisionSystem = collisionSystem,
+    viewNodeWindowManager = viewNodeWindowManager,
+    onSessionCreated = onSessionCreated,
+    onSessionResumed = onSessionResumed,
+    onSessionPaused = onSessionPaused,
+    onSessionFailed = onSessionFailed,
+    onPlaybackFailed = onPlaybackFailed,
+    onSessionUpdated = onSessionUpdated,
+    onTrackingFailureChanged = onTrackingFailureChanged,
+    onGestureListener = onGestureListener,
+    onTouchEvent = onTouchEvent,
+    permissionHandler = permissionHandler,
+    lifecycle = lifecycle,
+    content = content
+)

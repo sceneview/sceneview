@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled._3dRotation
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -73,6 +74,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
@@ -149,8 +151,8 @@ import io.github.sceneview.demo.ui.home.HomeScreen
 import io.github.sceneview.demo.ui.home.HomeScene
 import io.github.sceneview.demo.ui.home.SamplesFilter
 import io.github.sceneview.demo.ui.home.HomeChromeState
+import io.github.sceneview.demo.ui.home.HomeChromeTheme
 import io.github.sceneview.demo.ui.home.HomeDemoRail
-import io.github.sceneview.demo.ui.home.homeBottomChromeVisible
 import io.github.sceneview.demo.ui.home.homeDemoCatalogue
 import io.github.sceneview.demo.demos.HomeModelViewerState
 import androidx.compose.runtime.collectAsState
@@ -380,6 +382,9 @@ internal fun RootScreen(
         }
     }
 
+    val bottomChromeVisible = homeChrome.bottomChromeVisible(homeVisible)
+    val liveScene = sceneActive && lifecycleState == Lifecycle.State.RESUMED && !inspectionMode
+    HomeChromeTheme(homeSceneState.studioTheme, liveHome = homeVisible && liveScene) {
     Scaffold(
         contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
         snackbarHost = {
@@ -395,13 +400,13 @@ internal fun RootScreen(
             // Fade both home discovery surfaces together, then release their layout space.
             // The rail is outside SceneView's bounds, so horizontal drags cannot orbit it.
             AnimatedVisibility(
-                visible = homeBottomChromeVisible(
-                    homeVisible, homeChrome.viewerSheetOpen, homeChrome.settingsSheetOpen,
-                ),
+                visible = bottomChromeVisible,
                 enter = fadeIn(if (motionEnabled) tween(150) else snap()),
                 exit = fadeOut(if (motionEnabled) tween(150) else snap()),
             ) {
-                Column {
+                Column(Modifier.onSizeChanged { size ->
+                    if (homeVisible) homeChrome.railAndTabsPx = size.height
+                }) {
                     if (homeVisible) {
                         HomeDemoRail(
                             catalogue = homeCatalogue,
@@ -452,6 +457,9 @@ internal fun RootScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .onSizeChanged {
+                    homeChrome.onWindowSizeChanged(it, railVisible = homeVisible && bottomChromeVisible)
+                }
                 // Scaffold updates the rail height during measure, even on the first seek.
                 .padding(padding - PaddingValues(top = statusBand))
                 .clipToBounds(),
@@ -460,7 +468,7 @@ internal fun RootScreen(
             // its lifecycle at CREATED, pausing rendering without disposing the viewer.
             HomeScene(
                 state = homeSceneState,
-                active = sceneActive && lifecycleState == Lifecycle.State.RESUMED && !inspectionMode,
+                active = liveScene,
                 visible = homeVisible,
                 onSamples = openSamples,
                 chromeState = homeChrome,
@@ -557,6 +565,7 @@ internal fun RootScreen(
             }
         }
     }
+    }
 }
 
 /**
@@ -616,11 +625,7 @@ private fun curatedSamplesForExplore(): List<DemoEntry> {
         "geometry",
         "lighting",
         "ar-placement",
-        // #2239 Batch 5 — `multi-model` consolidated into `model-viewer` (already
-        // first in this list). Repointed to the live `materials` umbrella so the
-        // carousel keeps its 6-card diversity rather than silently shrinking when
-        // a retired id is dropped by `mapNotNull` (the Batch 3 footgun).
-        "materials",
+        "product-page",
         // #2239 Batch 3 — `animation` consolidated into `animation-physics`.
         "animation-physics",
     )
@@ -740,7 +745,7 @@ internal fun AboutTabContent(
             AboutActionRow(
                 icon = Icons.Outlined.MenuBook,
                 title = stringResource(R.string.about_card_docs_title),
-                onClick = { openLink("https://sceneview.dev") },
+                onClick = { openLink("https://sceneview.dev/docs/") },
             )
             AboutRowDivider()
             AboutActionRow(
@@ -753,6 +758,15 @@ internal fun AboutTabContent(
                 icon = Icons.Outlined.Code,
                 title = stringResource(R.string.about_source_title),
                 onClick = { openLink("https://github.com/sceneview/sceneview") },
+            )
+            AboutRowDivider()
+            AboutActionRow(
+                icon = Icons.Outlined.Business,
+                title = stringResource(R.string.about_companies_title),
+                subtitle = stringResource(R.string.about_companies_subtitle),
+                onClick = {
+                    openLink("https://sceneview.dev/teams.html?utm_source=android-demo&utm_medium=app&utm_campaign=about")
+                },
             )
         }
         AboutGroup(title = stringResource(R.string.about_group_app)) {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SYMBOLS } from "./generated/symbols.js";
 import {
   IOS_NODE_TYPE_COUNT,
   IOS_NODE_TYPES,
@@ -12,6 +13,7 @@ import {
   type Platform,
   type SetupType,
 } from "./platform-setup.js";
+import { SAMPLES } from "./samples.js";
 
 describe("PLATFORM_IDS", () => {
   it("contains all 7 platforms", () => {
@@ -47,29 +49,46 @@ describe("getPlatformSetup", () => {
     expect(result).toContain("SceneView(");
   });
 
-  it("returns Android AR setup with manifest and permissions", () => {
+  it("keeps the merged manifest AR Optional unless the app requires AR", () => {
     const result = getPlatformSetup("android", "ar");
-    expect(result).toContain("arsceneview");
-    expect(result).toContain("CAMERA");
-    expect(result).toContain("com.google.ar.core");
-    expect(result).toContain("ARScene");
+    expect(result).toContain("already declares `android.permission.CAMERA`");
+    expect(result).toContain("`com.google.ar.core` to `optional`");
+    expect(result).toContain('android:name="android.hardware.camera" android:required="false"');
+    expect(result).toContain('android:name="android.hardware.camera.ar" android:required="false"');
+    expect(result).toContain('android:value="required" tools:replace="android:value"');
+    expect(result).toContain("ComponentActivity");
   });
 
-  it("places on a confirmed tap on an in-polygon ARCore plane, not on ACTION_UP", () => {
+  it("uses placement APIs exported by the advertised Android AR dependency", () => {
     const result = getPlatformSetup("android", "ar");
-    expect(result).toContain("onSessionUpdated = { _, frame -> latestFrame = frame }");
-    expect(result).toContain("onGestureListener = rememberOnGestureListener(");
-    expect(result).toContain("onSingleTapConfirmed = { event, node ->");
-    expect(result).toContain("if (node == null)");
-    expect(result).toContain("(it.trackable as? Plane)?.isPoseInPolygon(it.hitPose) == true");
-    expect(result).toContain("createAnchorOrNull()");
-    expect(result).not.toContain("anchorCreated");
-    expect(result).not.toContain("MotionEvent.ACTION_UP)");
-    expect(result).not.toContain("onTouchEvent = {");
-    expect(result).not.toContain("hitResult.createAnchor()");
-    expect(result).toContain("import com.google.ar.core.Plane\n");
-    expect(result).toContain("import io.github.sceneview.ar.arcore.createAnchorOrNull\n");
-    expect(result).toContain("import io.github.sceneview.rememberOnGestureListener\n");
+    expect(result).toContain(
+      `implementation("io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}")`
+    );
+    expect(result).not.toContain('implementation("io.github.sceneview:sceneview:');
+    for (const name of ["AutoPlacementScene", "AutoPlacementModel", "rememberAutoPlacementState"]) {
+      expect(result).toContain(`import io.github.sceneview.ar.${name}`);
+      expect(SYMBOLS.topLevel[name]).toContain("arsceneview");
+    }
+    for (const [type, members] of Object.entries({
+      AutoPlacementState: ["recenter", "estimatedFallbackMillis", "showsContactShadow"],
+      AutoPlacementResult: ["planeOrNull"],
+    })) {
+      const api = SYMBOLS.classes[`io.github.sceneview.ar.${type}`];
+      expect(api.module).toBe("arsceneview");
+      for (const member of members) {
+        expect(result).toContain(`.${member}`);
+        expect(api.members).toContain(member);
+      }
+    }
+  });
+
+  it("shares the automatic AR model placement sample", () => {
+    const result = getPlatformSetup("android", "ar");
+    expect(result).toContain(SAMPLES["ar-model-viewer"].code);
+    expect(result).not.toContain("onSingleTapConfirmed");
+    expect(result).toContain("planeDepthOcclusion = false");
+    expect(result).toContain("depthMode = Config.DepthMode.AUTOMATIC");
+    expect(result).toContain("SceneUnderstanding(occlusion = true)");
   });
 
   it("returns iOS 3D setup with SPM dependency", () => {

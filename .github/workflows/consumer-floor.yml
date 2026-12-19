@@ -6,7 +6,7 @@ name: Consumer toolchain floor
 # here, and the `expect: fail` row pins down the wall we have not removed yet: when it starts
 # passing, the matrix and this file move together.
 #
-# The `branch` job publishes this checkout's Android libraries and core JVM publications and builds
+# The `branch` job publishes this checkout's Android, core JVM and Compose desktop publications and builds
 # the same app at the floor the README announces for the current release, so a dependency
 # bump that raises the floor (a new compileSdk, AGP or Kotlin requirement) fails on its PR.
 
@@ -17,6 +17,7 @@ on:
       - 'sceneview/**'
       - 'arsceneview/**'
       - 'sceneview-core/**'
+      - 'sceneview-compose/**'
       - 'gradle/libs.versions.toml'
       - 'build.gradle'
       - 'buildSrc/**'
@@ -35,8 +36,11 @@ concurrency:
 
 jobs:
   published:
-    # A release PR rewrites the "current release" rows to a version that is not on
-    # Maven Central yet. Check those rows with workflow_dispatch after publication.
+    # Rows with `sv: current` build VERSION_NAME from this checkout's gradle.properties.
+    # On a release PR that version is not on Maven Central yet, so those rows are
+    # checked with workflow_dispatch after publication. The version is read at run
+    # time, not written here: release-fast pushes with GITHUB_TOKEN, which may not
+    # change a workflow file, and the 4.80.0 bump was refused for that reason.
     if: ${{ !startsWith(github.head_ref, 'release/') }}
     name: ${{ matrix.sv }} · ${{ matrix.name }}
     runs-on: ubuntu-latest
@@ -46,12 +50,23 @@ jobs:
       matrix:
         include:
           - name: "AGP 9.4.1 · compileSdk 37 · Kotlin 2.3.20 · JVM 21"
-            sv: 4.79.0  # current release
+            sv: current  # VERSION_NAME in gradle.properties, read at run time
             agp: 9.4.1
             gradle: 9.9.2
             kotlin: 2.3.20
             sdk: 37
             jvm: 21
+            bom: 2026.09.00
+            activity: 1.13.0
+            expect: pass
+          # The JVM 11 claim in README.md and quickstart.md, on the published artifacts (#5826).
+          - name: "AGP 9.4.1 · compileSdk 37 · Kotlin 2.3.20 · JVM 11"
+            sv: current  # VERSION_NAME in gradle.properties, read at run time
+            agp: 9.4.1
+            gradle: 9.9.2
+            kotlin: 2.3.20
+            sdk: 37
+            jvm: 11
             bom: 2026.09.00
             activity: 1.13.0
             expect: pass
@@ -78,7 +93,7 @@ jobs:
           # An Android Studio new-project template from June 2026. The current release fails here
           # (Filament 1.76+ requires compileSdk 37). Flip to `pass` with the release that lowers the floor.
           - name: "June 2026 template: AGP 9.2.0 · compileSdk 36 · Kotlin 2.3.20 · JVM 11"
-            sv: 4.79.0  # current release
+            sv: current  # VERSION_NAME in gradle.properties, read at run time
             agp: 9.2.0
             gradle: 9.9.2
             kotlin: 2.3.20
@@ -108,13 +123,19 @@ jobs:
         working-directory: tools/consumer-floor
         env:
           EXPECT: ${{ matrix.expect }}
+          SV: ${{ matrix.sv }}
         run: |
+          if [ "$SV" = current ]; then
+            SV=$(sed -n 's/^VERSION_NAME=//p' ../../gradle.properties)
+            [ -n "$SV" ] || { echo "::error::No VERSION_NAME in gradle.properties."; exit 1; }
+          fi
+          echo "SceneView $SV"
           extra=()
           case "${{ matrix.agp }}" in 9.*) extra=(-Pandroid.builtInKotlin=false -Pandroid.newDsl=false);; esac
           set +e
           # Reruns only on a Maven 429 or an unresolved plugin before any task ran (#5584).
           bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --stacktrace "${extra[@]}" \
-            -Psv=${{ matrix.sv }} -Pagp=${{ matrix.agp }} -Pkotlin=${{ matrix.kotlin }} \
+            -Psv="$SV" -Pagp=${{ matrix.agp }} -Pkotlin=${{ matrix.kotlin }} \
             -Psdk=${{ matrix.sdk }} -Pjvm=${{ matrix.jvm }} -Pbom=${{ matrix.bom }} \
             -Pactivity=${{ matrix.activity }} 2>&1 | tee build.log
           status=${PIPESTATUS[0]}
@@ -124,7 +145,9 @@ jobs:
             echo "::error::This row was expected to fail and now builds: the floor moved. Update the matrix in README.md and llms.txt, then set expect: pass here."
             exit 1
           fi
-          grep -m3 -E "requires libraries and applications that depend on it to compile against version|requires Android Gradle plugin|incompatible version of Kotlin|source must not be null|Cannot inline bytecode" build.log \
+          # AGP wraps its messages across lines: match on a whitespace-collapsed copy, and require
+          # the exact compileSdk 37 wall rather than the prefix AGP shares with other SDK diagnostics.
+          tr -s '[:space:]' ' ' < build.log | grep -m3 -oE "Dependency '[^']+' requires libraries and applications that depend on it to compile against version 37 or later|requires Android Gradle plugin|incompatible version of Kotlin|source must not be null|Cannot inline bytecode" \
             || { echo "::error::Failed, but not on a toolchain requirement — look at build.log."; exit 1; }
           echo "Fails on the known toolchain wall, as expected."
 
@@ -136,13 +159,22 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-gradle
 
+      - name: Check that the root build explains the JDK requirement on Java 17
+        run: |
+          if JAVA_HOME="${JAVA_HOME_17_X64:?}" ./gradlew --no-daemon help >jdk17.log 2>&1; then
+            echo "::error::The root build unexpectedly accepted JDK 17."
+            exit 1
+          fi
+          grep -F "Building SceneView from source requires JDK 21 or newer. Gradle is running on Java 17." jdk17.log \
+            || { cat jdk17.log; exit 1; }
+
       # The root build signs every publication, mavenLocal included. A throwaway key made in
       # this step, used once and never stored, lets that signing run without any repository
       # secret. It stays in this step's shell on purpose: written to GITHUB_ENV, it would be
       # printed in the env block of every later step, in public logs.
       # Publish only core's root metadata and JVM (named "android") publications on Linux.
       # The aggregate :sceneview-core:publishToMavenLocal also includes Apple publications.
-      - name: Publish this branch's Android libraries and core JVM to mavenLocal
+      - name: Publish this branch's Android libraries, core JVM and Compose desktop to mavenLocal
         run: |
           export GNUPGHOME="$RUNNER_TEMP/gnupg"; mkdir -p "$GNUPGHOME" && chmod 700 "$GNUPGHOME"
           gpg --batch --passphrase '' --quick-gen-key "CI throwaway <ci@invalid>" rsa2048 sign 1d
@@ -152,10 +184,12 @@ jobs:
           echo "BASE_VERSION=$base" >> "$GITHUB_ENV"
           bash .github/scripts/retry-on-429.sh ./gradlew :sceneview-core:publishKotlinMultiplatformPublicationToMavenLocal \
             :sceneview-core:publishAndroidPublicationToMavenLocal \
+            :sceneview-compose:publishKotlinMultiplatformPublicationToMavenLocal \
+            :sceneview-compose:publishDesktopPublicationToMavenLocal \
             :sceneview:publishToMavenLocal :arsceneview:publishToMavenLocal \
             -PVERSION_NAME="$base-branch" -PsigningInMemoryKeyPassword= --no-configuration-cache --stacktrace
 
-      - name: Check direct dependency versions in the published POMs
+      - name: Check versions, scopes and dependencies in the published POMs
         run: python3 tools/consumer-floor/check-poms.py "$BASE_VERSION-branch"
 
       - uses: gradle/actions/setup-gradle@v6
@@ -166,8 +200,14 @@ jobs:
       - name: Build the consumer app on this branch (JVM 21)
         working-directory: tools/consumer-floor
         run: |
-          bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug --stacktrace -Pandroid.builtInKotlin=false -Pandroid.newDsl=false \
+          export RETRY_429_LOG="$RUNNER_TEMP/consumer.log"
+          bash ../../.github/scripts/retry-on-429.sh gradle :app:assembleDebug :app:checkDependencyMetadata \
+            --warning-mode all --stacktrace -Pandroid.builtInKotlin=false -Pandroid.newDsl=false \
             -Psv="$BASE_VERSION-branch" -Pcore="$BASE_VERSION-branch"
+          if grep -Ei 'metadata errors.*kittinunf.result:result|result-3\.1\.0\.module|more than (a single|one) variant.*filament-jni-desktop' "$RETRY_429_LOG"; then
+            echo "::error::Dependency metadata regression (#5815)"
+            exit 1
+          fi
 
       - name: Build with AGP 9.4.1, compileSdk 37, Kotlin 2.3.20 and JVM 11
         working-directory: tools/consumer-floor

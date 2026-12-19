@@ -18,6 +18,34 @@ class CosmosCaptionTest {
     private var nanos = 0L
 
     @Test
+    fun `picking Star during autoplay drops the collision text before the first Star frame`() {
+        val voyage = VoyageState(autoplayEnabled = true)
+        val collision = CosmosChrome.caption(burst, burst, null, CosmosFocus.System)
+        assertEquals(R.string.ui_a_particle_collision_traced, collision)
+        voyage.pick(CosmosFlight(CosmosRig()))
+        val frames = star.frames()
+        fun pill() = CosmosChrome.pillText(star.caption(frames), collision, voyage.playing)
+
+        assertNull(pill())
+        frames.frame(star)
+        assertNull(pill())
+        frames.frame(star)
+        assertEquals(R.string.demo_cosmos_tap_planet, pill())
+    }
+
+    @Test
+    fun `the voyage keeps the outgoing caption during the fade from Burst to Flow`() {
+        val collision = R.string.ui_a_particle_collision_traced
+        val shot = CosmosVoyage.openingCaption(flow.scene)
+        val frames = flow.frames()
+        fun pill() = CosmosChrome.pillText(flow.caption(frames, shot), collision, voyagePlaying = true)
+
+        assertEquals(collision, pill())
+        repeat(2) { frames.frame(flow) }
+        assertEquals(shot, pill())
+    }
+
+    @Test
     fun `Burst to Star waits for two presentations of the ringed world at half reveal`() {
         val frames = star.frames()
         frames.frame(burst)

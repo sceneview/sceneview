@@ -676,7 +676,7 @@ class ModelLoader(
                 // Every vertex of a skinned mesh is moved by its joints: off the main thread.
                 val (restPose, animationData) = withContext(Dispatchers.Default) {
                     val loaded = resources.toMap()
-                    gltf.restPoseBounds(loaded::get) to gltf.animationData(loaded::get)
+                    gltf.framingData(loaded::get)
                 }
                 // Read now, detached: the Main block below then holds neither `gltf` nor `source`,
                 // which both keep the whole GLB (its BIN chunk included) reachable (#5271).
@@ -1725,8 +1725,9 @@ class ModelLoader(
         // The authored glow AR scales from (#4950): Filament cannot read a parameter back.
         EmissiveScale.record(model, gltf.emissiveStrengths())
         // Read before `releaseSourceData`, while the external buffers are at hand.
-        RestPoseBounds.record(model, gltf.restPoseBounds(resolved::get))
-        AnimationEnvelopes.record(model, gltf.animationData(resolved::get))
+        val (restPose, animationData) = gltf.framingData(resolved::get)
+        RestPoseBounds.record(model, restPose)
+        AnimationEnvelopes.record(model, animationData)
     }
 
     companion object {

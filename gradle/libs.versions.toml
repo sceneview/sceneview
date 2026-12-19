@@ -106,7 +106,6 @@ filamentKmp = "0.11.0"
 arCore = "1.57.0"
 
 # Networking
-fuel = "2.3.1"
 okhttp = "5.5.0"
 kotlinxSerialization = "1.13.0"
 
@@ -154,7 +153,7 @@ mediapipeTasksVision = "0.10.26"
 # OpenCL/OpenGL accelerator that 2.1.5 bundled). 2.2.x gave `litert` and `litert-api` the same
 # namespace, which failed AGP 9's app manifest merge; `:samples:android-demo:processDebugMainManifest`
 # is the proof for any bump. `litert-gpu` must stay declared or `Backend.Gpu` loses its accelerator.
-litert = "2.4.1"
+litert = "2.4.2"
 # ONNX Runtime (MIT) — JVM tests only: the desktop artifact runs YOLOX-Tiny's ONNX export, which the
 # demo's LiteRT model was converted from, in the tests that judge the detector on photos and on real
 # scans. Not in any app: the Android artifact started a telemetry provider at every launch.
@@ -162,7 +161,7 @@ onnxruntime = "1.32.0"
 
 # Publishing & Docs
 mavenPublish = "0.37.0"
-dokka = "2.3.0"
+dokka = "2.3.1"
 
 # Public-API surface tracking (#2723)
 # Kotlin binary-compatibility-validator — dumps the public ABI of the
@@ -235,7 +234,6 @@ filament-android = { group = "com.google.android.filament", name = "filament-and
 filament-gltfio = { group = "com.google.android.filament", name = "gltfio-android", version.ref = "filament" }
 filament-utils = { group = "com.google.android.filament", name = "filament-utils-android", version.ref = "filament" }
 filament-kmp-compose = { group = "io.github.erkko68.filament", name = "filament-compose", version.ref = "filamentKmp" }
-filament-kmp-gltfio = { group = "io.github.erkko68.filament", name = "gltfio", version.ref = "filamentKmp" }
 
 # AR
 arcore = { group = "com.google.ar", name = "core", version.ref = "arCore" }
@@ -246,10 +244,6 @@ arcore = { group = "com.google.ar", name = "core", version.ref = "arCore" }
 androidx-xr-arcore = { group = "androidx.xr.arcore", name = "arcore", version.ref = "jetpackXrArCore" }
 androidx-xr-scenecore = { group = "androidx.xr.scenecore", name = "scenecore", version.ref = "jetpackXrSceneCore" }
 androidx-xr-compose = { group = "androidx.xr.compose", name = "compose", version.ref = "jetpackXrCompose" }
-
-# Fuel (HTTP client)
-fuel = { group = "com.github.kittinunf.fuel", name = "fuel", version.ref = "fuel" }
-fuel-coroutines = { group = "com.github.kittinunf.fuel", name = "fuel-coroutines", version.ref = "fuel" }
 
 # OkHttp (HTTP client used by Sketchfab service in android-demo)
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }

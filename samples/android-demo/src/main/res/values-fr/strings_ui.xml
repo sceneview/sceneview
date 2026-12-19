@@ -16,8 +16,8 @@
     <string name="ui_depth">Profondeur</string>
     <string name="ui_blend_1_s">Mélange : %1$s %%</string>
     <string name="ui_warming_up_depth_move_the_camera_slowly_across_a_textured_scene">Préparation de la profondeur — déplacez lentement la caméra vers une scène texturée</string>
-    <string name="ui_near_0_3_m">Près (~0,3 m)</string>
-    <string name="ui_far_5_m">Loin (~5 m)</string>
+    <string name="depth_distance_near">Près (~%1$s)</string>
+    <string name="depth_distance_far">Loin (~%1$s)</string>
     <string name="ui_semantic_overlay">Superposition sémantique</string>
     <string name="ui_semantic">Sémantique</string>
     <string name="ui_trained_on_outdoor_scenes_labels_are_unreliable_indoors">Reconnaissance conçue pour l’extérieur — résultats peu fiables à l’intérieur</string>
@@ -32,10 +32,9 @@
     <string name="ui_standing_now">Enregistrement affiché</string>
     <string name="ui_all_samples">Tous les points</string>
     <string name="ui_high_confidence_only">Confiance élevée uniquement</string>
-    <string name="ui_confidence_1_s_255_2_s_points">Confiance ≥ %1$s / 255 · Points %2$s</string>
+    <string name="raw_depth_confidence">Confiance ≥ %1$s / 255 · %2$s</string>
     <string name="ui_computing_raw_depth_move_slowly_across_a_textured_scene">Calcul de la profondeur brute : déplacez-vous lentement sur une scène texturée</string>
     <string name="ui_1_s_2">"  · %1$s"</string>
-    <string name="ui_position_controls">Contrôles de position</string>
     <string name="ui_the_camera_frame_recorded_at_this_moment">Image de la caméra enregistrée à cet instant</string>
     <string name="ui_1_s_3">%1$s.</string>
     <string name="ui_1_s_events_recorded">%1$s événements enregistrés.</string>
@@ -51,12 +50,12 @@
     <string name="ui_1_s_2_s_shapes_lit">%1$s / %2$s formes éclairées</string>
     <string name="ui_tapped_1_s_times">%1$s appuis</string>
     <string name="ui_tap_me">Appuyez ici</string>
-    <string name="ui_hold_the_phone_50_60_cm_from_the_object_and_move_slightly_sideway">Tenez le téléphone à 50-60 cm de l\'objet et déplacez-le légèrement sur le côté. Gardez l\'objet immobile.</string>
+    <string name="object_measure_distance_hint">Tenez le téléphone à une distance de %1$s à %2$s de l\'objet et déplacez-le légèrement sur le côté. Gardez l\'objet immobile.</string>
     <string name="ui_aim_at_two_ends_of_each_dimension_on_the_object_change_your_viewp">Visez les deux extrémités de chaque dimension de l\'objet. Changez votre point de vue pour la hauteur ; évitez la table et les câbles.</string>
     <string name="ui_depth_is_not_available_yet_you_can_enter_dimensions_manually">La profondeur n\'est pas encore disponible. Vous pouvez saisir les dimensions manuellement.</string>
     <string name="ui_repeat">Répéter</string>
-    <string name="ui_edit_mm">Modifier mm</string>
-    <string name="ui_1_s_in_millimeters">%1$s en millimètres</string>
+    <string name="object_edit">Modifier</string>
+    <string name="object_inches">Pouces</string>
     <string name="ui_millimeters">Millimètres</string>
     <string name="ui_looks_like_meters">Ce modèle semble être en mètres</string>
     <string name="ui_open_at_real_size_1_s">Ouvrir en taille réelle (%1$s)</string>
@@ -67,9 +66,6 @@
     <string name="ui_ripple">Ondulation</string>
     <string name="ui_points">points</string>
     <string name="ui_stroke">Épaisseur du trait</string>
-    <string name="ui_x">X</string>
-    <string name="ui_y">Y</string>
-    <string name="ui_z">Z</string>
     <string name="ui_terrain_anchors">Ancrages de terrain</string>
     <string name="ui_rooftop_anchors">Ancrages de toiture</string>
     <string name="ui_clear_all_anchors">Effacer toutes les ancres</string>
@@ -88,7 +84,7 @@
     <string name="ui_model_1_s">Modèle %1$s</string>
     <string name="ui_single_model">Modèle unique</string>
     <string name="ui_multi_model">Multimodèle</string>
-    <string name="ui_showroom">Pièce d\'exposition</string>
+    <string name="ui_showroom">Salle d\'expo</string>
     <string name="ui_chinese_garden">Jardin chinois</string>
     <string name="ui_outdoor_cloudy">Extérieur nuageux</string>
     <string name="ui_night_sky">Ciel nocturne</string>
@@ -99,14 +95,13 @@
     <string name="cloud_connect_internet">Connectez-vous à Internet pour utiliser les fonctionnalités Cloud.</string>
     <string name="cloud_find_location">Recherche de votre emplacement extérieur : pointez la caméra vers des bâtiments ou des points de repère à proximité.</string>
     <string name="ui_1_s_2_s">%1$s / %2$s</string>
-    <string name="ui_warm_colors_red_yellow_near_0_3_m_cool_colors_cyan_blue_far_5_m_t">Couleurs chaudes (rouge/jaune) = proche (~0,3 m). Couleurs froides (cyan/bleu) = lointain (~5 m). Pixels transparents = aucune donnée de profondeur.</string>
+    <string name="depth_color_legend">Couleurs chaudes (rouge/jaune) = proche (~%1$s). Couleurs froides (cyan/bleu) = lointain (~%2$s). Pixels transparents = aucune donnée de profondeur.</string>
     <string name="ui_your_device_doesn_t_support_the_arcore_depth_api_try_a_pixel_4_de">Votre appareil ne prend pas en charge l\'API ARCore Depth. Essayez un téléphone Pixel 4+/compatible avec la profondeur.</string>
     <string name="ui_each_pixel_of_the_camera_feed_is_color_coded_by_arcore_s_12_class">Chaque pixel du flux de la caméra est codé par couleur selon le modèle de scène extérieure à 12 classes de ARCore. Faites glisser pour mélanger.</string>
     <string name="ui_your_device_doesn_t_have_the_arcore_scene_semantics_model_see_arc">Votre appareil ne dispose pas du modèle de sémantique de scène ARCore — consultez la documentation ARCore pour la liste des appareils pris en charge.</string>
     <string name="ui_fill_the_screen_with_a_poster_a_book_cover_or_a_photo_and_tap_sna">Cadrez une affiche, une couverture de livre ou une photo en plein écran, puis appuyez sur Prendre cette photo. Des papillons s’envolent, maintenant et chaque fois que vous regardez à nouveau cette image. Pas de photo sous la main ? Affichez ce code sur un autre écran.</string>
-    <string name="ui_raw_depth_samples_are_colored_by_distance_red_0_3_m_blue_5_m_drag">Les points de profondeur sont colorés selon leur distance (rouge : 0,3 m, bleu : 5 m). Déplacez le curseur vers la droite pour retirer les points peu fiables. Le bruit diminue d’abord aux bords des objets.</string>
+    <string name="raw_depth_distance_hint">Les points de profondeur sont colorés selon leur distance (rouge : %1$s, bleu : %2$s). Déplacez le curseur vers la droite pour retirer les points peu fiables. Le bruit diminue d’abord aux bords des objets.</string>
     <string name="ui_your_device_doesn_t_support_arcore_raw_depth_try_a_pixel_4_depth">Votre appareil ne prend pas en charge la profondeur brute ARCore. Essayez un téléphone Pixel 4+/compatible avec la profondeur.</string>
-    <string name="ui_x_2f_y_2f_z_2f">X %1$.2f Y %2$.2f Z %3$.2f</string>
     <string name="ui_to_view_drop_the_rrd_file_onto_sceneview_dev_rerun_n_nto_share_ho">Pour afficher : déposez le fichier .rrd sur sceneview.dev/rerun/.\n\nPour partager : hébergez le fichier sur une adresse HTTPS publique se terminant par .rrd, avec des requêtes d\'origine croisée (CORS) autorisées. Envoyez ensuite https://sceneview.dev/rerun/?url=&lt;encoded-public-url&gt; en utilisant cette adresse.</string>
     <string name="ui_tap_a_shape_to_light_it_up_the_tap_is_a_ray_cast_through_the_libr">Appuyez sur une forme pour l’éclairer : le système de collision détecte votre appui dans la scène. Appuyez sur l’une des faces de la carte flottante pour interagir avec son interface Compose.</string>
     <string name="ui_couldn_t_load_model">Impossible de charger le modèle</string>
@@ -143,7 +138,7 @@
     <string name="ui_asset_source_1_s">Source du modèle : %1$s</string>
     <string name="ui_open_the_3d_view">Ouvrir la vue 3D</string>
     <string name="ui_session_timeline">Chronologie de la session</string>
-    <string name="ui_1_s_2_s_mm">%1$s : %2$s mm</string>
+    <string name="object_dimension_value">%1$s : %2$s</string>
     <string name="ui_manual">" · manuel"</string>
     <string name="ui_live_compose_in_3d">Compose en direct dans la scène 3D</string>
     <string name="ui_and_its_back">…et au dos</string>
@@ -201,7 +196,7 @@
     <string name="ui_point_your_phone_at_the_buildings_and_street_around_you">Pointez votre téléphone vers les bâtiments et la rue autour de vous.</string>
     <string name="ui_go_outside_and_slowly_pan_across_nearby_buildings">Sortez et parcourez lentement les bâtiments voisins.</string>
     <string name="ui_geospatial_works_outdoors_step_outside_and_look_at_building_front">Geospatial travaille à l’extérieur. Sortez et regardez les façades des bâtiments.</string>
-    <string name="ui_1_s_m_position_2_s_heading">±%1$s position m · ±%2$s° cap</string>
+    <string name="geo_accuracy">Position ±%1$s · cap ±%2$s°</string>
     <string name="ui_drop_anchor">Jeter l\'ancre</string>
     <string name="ui_drop_on_rooftop">Déposer sur le toit</string>
     <string name="ui_waiting_for_your_location">En attente de votre position</string>
@@ -261,7 +256,7 @@
     <string name="ui_move_slowly_sideways">Déplacez-vous lentement sur le côté</string>
     <string name="ui_nothing_is_captured_while_paused">Rien n\'est capturé pendant la pause.</string>
     <string name="ui_move_slower">Déplacez-vous plus lentement</string>
-    <string name="ui_point_at_the_floor_or_a_wall_1_to_3_m_away">Pointer vers le sol ou un mur, à 1 à 3 m</string>
+    <string name="scan_room_distance_hint">Pointer vers le sol ou un mur, à une distance de %1$s à %2$s</string>
     <string name="ui_move_closer_this_surface_has_little_texture">Rapprochez-vous – cette surface a peu de texture</string>
     <string name="ui_adjusting_detail_for_a_larger_space">Ajustement des détails pour un espace plus grand</string>
     <string name="ui_this_scan_is_full_save_it_to_keep_what_you_have">Ce scan a atteint sa limite. Enregistrez-le pour conserver vos captures.</string>
@@ -317,12 +312,12 @@
     <string name="ui_a_room">Une pièce</string>
     <string name="ui_a_whole_home">Un logement entier</string>
     <string name="ui_an_outdoor_area">Un espace extérieur</string>
-    <string name="ui_one_item_from_30_cm_to_1_5_m_away">Un objet, de 30 cm à 1,5 m.</string>
+    <string name="scan_object_distance">Un objet, de %1$s à %2$s.</string>
     <string name="ui_its_inside_to_see_what_fits_in_it">L’intérieur, pour voir ce qui peut y tenir.</string>
     <string name="ui_floor_walls_and_the_details_inside">Sol, murs et détails intérieurs.</string>
     <string name="ui_add_rooms_one_at_a_time">Ajoutez des pièces une par une.</string>
     <string name="ui_a_garden_a_yard_or_a_terrace">Un jardin, une cour ou une terrasse.</string>
-    <string name="ui_walk_around_it_at_arm_s_length_anything_further_than_1_5_m_is_lef">Faites le tour à bout de bras. Tout ce qui dépasse 1,5 m est exclu.</string>
+    <string name="scan_object_range_hint">Faites le tour à bout de bras. Tout ce qui dépasse %1$s est exclu.</string>
     <string name="ui_stand_in_front_of_its_opening_and_film_the_inside_you_get_its_ins">Placez-vous devant l’ouverture et filmez l’intérieur. Vous obtenez ses dimensions et celles de la plus grande boîte qui peut y tenir. Fonctionne aussi pour une niche, un espace libre ou un coffre de voiture.</string>
     <string name="ui_walk_along_the_walls_you_get_a_3d_model_and_a_floor_plan_with_mea">Longez les murs. Vous obtenez un modèle 3D et un plan coté de la pièce.</string>
     <string name="ui_finish_a_room_then_start_the_next_you_get_a_plan_of_each_room_and">Terminez une pièce, puis commencez la suivante. Vous obtenez un plan de chaque pièce et le total.</string>
@@ -339,9 +334,9 @@
     <string name="ui_film_the_inside_slowly_the_back_the_sides_the_bottom_and_the_top">Filmez lentement l’intérieur : le fond, les côtés, le bas et le haut</string>
     <string name="ui_walk_slowly_along_the_walls_with_some_floor_in_view">Longez lentement les murs en gardant une partie du sol en vue</string>
     <string name="ui_walk_slowly_with_the_ground_in_view">Marchez lentement en gardant le sol en vue</string>
-    <string name="ui_point_at_the_object_30_cm_to_1_5_m_away">Pointer l\'objet, à une distance de 30 cm à 1,5 m</string>
-    <string name="ui_point_inside_it_30_cm_to_1_5_m_away">Visez l’intérieur, à une distance de 30 cm à 1,5 m</string>
-    <string name="ui_point_at_the_ground_or_what_stands_on_it_1_to_3_m_away">Pointer le sol ou ce qui se trouve dessus, à 1 à 3 m</string>
+    <string name="scan_object_distance_hint">Pointer l\'objet, à une distance de %1$s à %2$s</string>
+    <string name="scan_space_distance_hint">Visez l’intérieur, à une distance de %1$s à %2$s</string>
+    <string name="scan_area_distance_hint">Pointer le sol ou ce qui se trouve dessus, à une distance de %1$s à %2$s</string>
     <string name="ui_save_and_finish">Enregistrer et terminer</string>
     <string name="ui_start">Démarrer</string>
     <string name="ui_your_home">Votre logement</string>
@@ -377,7 +372,7 @@
     <string name="ui_1_point">1 point</string>
     <string name="ui_d_points">%,d points</string>
     <string name="ui_1_s_the_room_at_its_own_size">%1$s · la pièce en taille réelle</string>
-    <string name="ui_1_s_2_s_3_s_cm">%1$s · %2$s × %3$s cm</string>
+    <string name="dollhouse_footprint">%1$s · %2$s × %3$s</string>
     <string name="ui_checking_for_parts_you_missed">Recherche des zones manquantes…</string>
     <string name="ui_nothing_left_to_fix">Aucune zone à corriger</string>
     <string name="ui_walls_and_floor_are_covered_tap_1_s_or_keep_scanning_to_add_more">Les murs et le sol sont couverts. Appuyez sur %1$s ou continuez à scanner pour compléter.</string>
@@ -389,7 +384,7 @@
     <string name="ui_build_anyway">Construire quand même</string>
     <string name="ui_1_part_to_fix_before_you_leave">1 zone à corriger avant de quitter</string>
     <string name="ui_1_s_parts_to_fix_before_you_leave">%1$s zones à corriger avant de quitter</string>
-    <string name="ui_1_s_2_s_3_s_2">%1$s · %2$s %3$s</string>
+    <string name="scan_review_part_size">%1$s · %2$s</string>
     <string name="ui_part_1_s_of_2_s_3_s">Zone %1$s sur %2$s · %3$s</string>
     <string name="ui_occlusion_on">Occlusion activée</string>
     <string name="ui_occlusion_off">Occlusion désactivée</string>
@@ -531,4 +526,7 @@
     <string name="object_dimension_manual">%1$s saisie manuellement. Continuez, corrigez ou recommencez.</string>
     <string name="object_dimension_measured">%1$s mesurée. Continuez, corrigez ou recommencez.</string>
     <string name="object_measure_uncertainty">Bêta · mesures approximatives, précision non étalonnée</string>
+    <string name="geo_camera_fix">Caméra : %1$s · altitude %2$s · ±%3$s · ±%4$.0f°</string>
+    <string name="geo_camera_waiting">Caméra : position en attente</string>
+    <string name="geo_no_location">position inconnue</string>
 </resources>

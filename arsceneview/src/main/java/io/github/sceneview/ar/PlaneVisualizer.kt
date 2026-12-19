@@ -8,13 +8,18 @@ import com.google.android.filament.RenderableManager
 import com.google.android.filament.Scene
 import com.google.android.filament.VertexBuffer
 import com.google.ar.core.Plane
-import com.google.ar.core.TrackingState
+import com.google.ar.core.Pose
 import dev.romainguy.kotlin.math.Float3
+import io.github.sceneview.SceneRenderInvalidators
 import io.github.sceneview.ar.scene.PlaneRenderer
+import io.github.sceneview.ar.scene.PlanePattern
+import io.github.sceneview.ar.scene.isPlaneRenderable
 import io.github.sceneview.ar.scene.planeMaterialPresetFor
 import io.github.sceneview.collision.Matrix
 import io.github.sceneview.collision.TransformProvider
 import io.github.sceneview.destroyRenderable
+import io.github.sceneview.destroyTransformable
+import io.github.sceneview.isValid
 import io.github.sceneview.math.normalToTangent
 import io.github.sceneview.safeDestroyIndexBuffer
 import io.github.sceneview.safeDestroyVertexBuffer
@@ -42,15 +47,15 @@ import kotlin.math.sqrt
  *    an even tone where they would shimmer.
  * 3. **Reveal as the plane grows.** A bright front sweeps out from the plane's centre the
  *    first time it appears, and again over the new area each time ARCore extends it.
- * 4. **Focus.** The plane under the centre of the screen is brighter and carries a pool of
- *    light, a thin 12 cm ring and slow ripples where the camera points.
+ * 4. **Focus.** The marks under the centre of the screen become brighter, leaving their gaps
+ *    clear. Mark dimensions stay fixed in metres.
  * 5. **Tidy exit.** Hiding or disabling a plane fades it out instead of cutting it.
  *
- * The mesh is rebuilt on every [updatePlane] (at [PlaneRenderer.maxUpdatesPerSecond]) into
- * preallocated buffers; the animations advance in [tick], called every frame, which only
- * writes the uniforms that changed. Neither path allocates.
+ * [updatePlane] snapshots the polygon (at [PlaneRenderer.maxUpdatesPerSecond]). The latest
+ * snapshot is rebuilt into preallocated buffers once the previous upload is released.
+ * [tick] advances the animations and writes only the uniforms that changed.
  *
- * Threading: every Filament JNI call must run on the render thread. [PlaneRenderer.update] is
+ * Threading: every Filament JNI call must run on the main thread. [PlaneRenderer.update] is
  * called on that thread — do not poke this class from a background coroutine.
  */
 class PlaneVisualizer(
@@ -98,9 +103,6 @@ class PlaneVisualizer(
 
     private val entity = EntityManager.get().create()
 
-    // Looked up once: the entity and its transform component live as long as the visualizer.
-    private var transformInstance: Int = 0
-
     private val vertexBuffer: VertexBuffer = VertexBuffer.Builder()
         .vertexCount(MAX_VERTS)
         .bufferCount(BUFFER_COUNT)
@@ -127,15 +129,29 @@ class PlaneVisualizer(
         .bufferType(IndexBuffer.Builder.IndexType.UINT)
         .build(engine)
 
-    // Reused direct buffers and their typed views, created once. The mesh is rewritten at
-    // most `maxUpdatesPerSecond` times a second, long after Filament
-    // consumed the previous upload.
+    // The gate allows a rewrite only after Filament has released both buffers.
     private val positionData: ByteBuffer =
         ByteBuffer.allocateDirect(MAX_VERTS * POSITION_STRIDE).order(ByteOrder.nativeOrder())
     private val positionFloats: FloatBuffer = positionData.asFloatBuffer()
     private val indexData: ByteBuffer =
         ByteBuffer.allocateDirect(MAX_INDICES * INT_BYTES).order(ByteOrder.nativeOrder())
     private val indexInts = indexData.asIntBuffer()
+
+    private data class PlaneMesh(
+        val boundary: FloatArray,
+        val pose: Pose,
+        val type: Plane.Type,
+        val revealRadius: Float,
+    )
+
+    private var isDestroyed = false
+    private val meshUploads = ArMeshUploads<PlaneMesh>(
+        label = "PlaneVisualizer",
+        maxStreams = 2,
+        targetAlive = { !isDestroyed && engine.isValid },
+        onDeferredUpload = { SceneRenderInvalidators.requestRender(scene) },
+        upload = ::rebuildMesh,
+    )
 
     private var currentIndexCount = 0
     private var builtPrimitiveCount = 0
@@ -231,28 +247,27 @@ class PlaneVisualizer(
 
     /**
      * Re-reads the plane's pose, polygon and type from ARCore and re-uploads the mesh.
+     * Call on the main thread.
      */
     fun updatePlane() {
-        isTracking = plane.trackingState == TrackingState.TRACKING
+        if (isDestroyed) return
+        isTracking = isPlaneRenderable(plane.trackingState, plane.subsumedBy != null)
         if (!isTracking) {
-            refreshRenderable()
+            meshUploads.discardPending()
+            removePlaneFromScene()
             return
         }
-        plane.centerPose.toMatrix(planeMatrix.data, 0)
-        if (!rebuildMesh()) {
+        val boundary = plane.polygon
+        boundary.rewind()
+        if (boundary.limit() / 2 !in 3..MAX_BOUNDARY_VERTS) {
+            meshUploads.discardPending()
             currentIndexCount = 0
             removePlaneFromScene()
             return
         }
-        planeSubmeshMaterial?.let { instance ->
-            lastAppliedPlaneType = applyTypePresetIfChanged(
-                instance = instance,
-                type = plane.type,
-                lastAppliedType = lastAppliedPlaneType,
-            )
-        }
-        animation.targetRadius = computeScanRadius(plane.polygon) + REVEAL_MARGIN_M
-        refreshRenderable()
+        val radius = computeScanRadius(boundary) + REVEAL_MARGIN_M
+        val polygon = FloatArray(boundary.limit()).also { boundary.get(it) }
+        meshUploads.submit(PlaneMesh(polygon, plane.centerPose, plane.type, radius))
     }
 
     /**
@@ -277,6 +292,11 @@ class PlaneVisualizer(
 
     private fun isShowingPlane() = isEnabled && isVisible && isTracking
 
+    /** Matches the mark primitive's lifetime, including its final fade-out frames. */
+    internal val hasVisibleMarks: Boolean
+        get() = currentIndexCount > 0 && planeSubmeshMaterial != null && isTracking &&
+            animation.hasVisibleMarks(isShowingPlane())
+
     private fun pushUniforms() {
         val instance = planeSubmeshMaterial ?: return
         if (animation.opacity != pushedOpacity) {
@@ -300,34 +320,18 @@ class PlaneVisualizer(
 
     /**
      * The feathered fan, written straight into the reused upload buffers: the polygon as an
-     * outer ring at `y = 0`, then the same ring pulled [FEATHER_LENGTH] inwards at `y = 1`.
+     * outer ring at `y = 0`, then the same ring pulled towards its centroid at `y = 1`.
      * The shader reads that `y` as the edge ramp and flattens it.
      */
-    private fun rebuildMesh(): Boolean {
-        val boundary = plane.polygon
-        boundary.rewind()
+    private fun rebuildMesh(mesh: PlaneMesh, upload: ArMeshUpload) {
+        val boundary = FloatBuffer.wrap(mesh.boundary)
         val boundaryVertexCount = boundary.limit() / 2
-        if (boundaryVertexCount < 3 || boundaryVertexCount > MAX_BOUNDARY_VERTS) return false
 
-        positionFloats.clear()
-        for (i in 0 until boundaryVertexCount) {
-            positionFloats.put(boundary.get(i * 2)).put(0f).put(boundary.get(i * 2 + 1))
-        }
-        for (i in 0 until boundaryVertexCount) {
-            val x = boundary.get(i * 2)
-            val z = boundary.get(i * 2 + 1)
-            val magnitude = sqrt(x * x + z * z)
-            val scale = if (magnitude != 0f) {
-                1f - min(FEATHER_LENGTH / magnitude, FEATHER_SCALE)
-            } else {
-                1f - FEATHER_SCALE
-            }
-            positionFloats.put(x * scale).put(1f).put(z * scale)
-        }
+        writeFeatheredPlaneVertices(boundary, positionFloats, FEATHER_LENGTH, FEATHER_SCALE)
         val vertexCount = boundaryVertexCount * 2
         positionData.rewind()
-        vertexBuffer.setBufferAt(
-            engine, BUFFER_INDEX_POSITION, positionData, 0, vertexCount * POSITION_STRIDE
+        upload.vertices(
+            engine, vertexBuffer, BUFFER_INDEX_POSITION, positionData, vertexCount * POSITION_STRIDE
         )
 
         indexInts.clear()
@@ -340,10 +344,23 @@ class PlaneVisualizer(
             indexInts.put(i).put(next).put(firstInner + i)
             indexInts.put(firstInner + i).put(next).put(firstInner + next)
         }
-        currentIndexCount = indexInts.position()
+        val indexCount = indexInts.position()
         indexData.rewind()
-        indexBuffer.setBuffer(engine, indexData, 0, currentIndexCount * INT_BYTES)
-        return true
+        upload.indices(engine, indexBuffer, indexData, indexCount * INT_BYTES)
+        currentIndexCount = indexCount
+        mesh.pose.toMatrix(planeMatrix.data, 0)
+        planeSubmeshMaterial?.let { instance ->
+            val basis = PlanePattern.basis(Float3(planeMatrix.data[4], planeMatrix.data[5], planeMatrix.data[6]))
+            instance.setParameter("patternU", basis.u.x, basis.u.y, basis.u.z)
+            instance.setParameter("patternV", basis.v.x, basis.v.y, basis.v.z)
+            lastAppliedPlaneType = applyTypePresetIfChanged(
+                instance = instance,
+                type = mesh.type,
+                lastAppliedType = lastAppliedPlaneType,
+            )
+        }
+        animation.targetRadius = mesh.revealRadius
+        refreshRenderable()
     }
 
     private fun refreshRenderable() {
@@ -357,7 +374,7 @@ class PlaneVisualizer(
     private fun updateRenderable() {
         val primitives = selectPlanePrimitives(
             // Keep drawing while fading out; drop the submesh once invisible.
-            isVisible = isShowingPlane() || animation.opacity > 0f,
+            isVisible = hasVisibleMarks,
             planeMaterial = planeSubmeshMaterial,
             isShadowReceiver = isEnabled && isTracking && isShadowReceiver,
             shadowMaterial = shadowSubmeshMaterial,
@@ -407,10 +424,8 @@ class PlaneVisualizer(
         }
 
         val transformManager = engine.transformManager
-        if (transformInstance == 0) {
-            transformInstance = transformManager.getInstance(entity)
-        }
-        transformManager.setTransform(transformInstance, planeMatrix.data)
+        // Removing a subsumed plane can move another plane's transform to a new slot.
+        transformManager.setTransform(transformManager.getInstance(entity), planeMatrix.data)
         addPlaneToScene()
     }
 
@@ -420,8 +435,14 @@ class PlaneVisualizer(
      * caller: [PlaneRenderer] destroys the two it created right after this call.
      */
     fun destroy() {
+        if (isDestroyed) return
+        isDestroyed = true
+        meshUploads.discardPending()
         removePlaneFromScene()
-        if (builtPrimitiveCount > 0) engine.destroyRenderable(entity)
+        if (builtPrimitiveCount > 0) {
+            engine.destroyRenderable(entity)
+            engine.destroyTransformable(entity)
+        }
         engine.safeDestroyVertexBuffer(vertexBuffer)
         engine.safeDestroyIndexBuffer(indexBuffer)
         EntityManager.get().destroy(entity)
@@ -439,6 +460,36 @@ class PlaneVisualizer(
             scene.remove(entity)
             isPlaneAddedToScene = false
         }
+    }
+}
+
+/** Both rings stay inside ARCore's convex polygon, even when it does not enclose local zero. */
+internal fun writeFeatheredPlaneVertices(
+    boundary: FloatBuffer,
+    out: FloatBuffer,
+    featherLength: Float,
+    featherScale: Float,
+) {
+    val count = boundary.limit() / 2
+    var centerX = 0f
+    var centerZ = 0f
+    out.clear()
+    for (i in 0 until count) {
+        val x = boundary.get(i * 2)
+        val z = boundary.get(i * 2 + 1)
+        centerX += x
+        centerZ += z
+        out.put(x).put(0f).put(z)
+    }
+    if (count == 0) return
+    centerX /= count
+    centerZ /= count
+    for (i in 0 until count) {
+        val x = boundary.get(i * 2) - centerX
+        val z = boundary.get(i * 2 + 1) - centerZ
+        val magnitude = sqrt(x * x + z * z)
+        val scale = 1f - if (magnitude > 0f) min(featherLength / magnitude, featherScale) else featherScale
+        out.put(centerX + x * scale).put(1f).put(centerZ + z * scale)
     }
 }
 
@@ -466,6 +517,9 @@ internal class PlaneRevealAnimation {
     /** Whole-plane opacity, `0..1`. */
     var opacity = 0f
         private set
+
+    /** A just-enabled mark needs drawing even before its first nonzero animation tick. */
+    fun hasVisibleMarks(show: Boolean): Boolean = show || opacity > 0f
 
     /** Focus emphasis, `0..1`. */
     var focus = 0f

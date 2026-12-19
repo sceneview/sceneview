@@ -565,6 +565,8 @@ fun Engine.safeDestroySkybox(skybox: Skybox) = runCatching {
     bumpTransformGeneration()
 }
 
+// Tolerant by design: in the AR teardown path the Engine can be destroyed before the
+// MaterialLoader disposes, and destroying through a dead wrapper then throws.
 fun Engine.safeDestroyMaterial(material: Material) = runCatching { destroyMaterial(material) }
 fun Engine.safeDestroyMaterialInstance(materialInstance: MaterialInstance) = runCatching {
     // A caller can pass a fallback read back from another node with destroyMaterialsOnDispose.

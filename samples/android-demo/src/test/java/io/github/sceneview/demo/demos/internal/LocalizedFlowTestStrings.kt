@@ -7,7 +7,7 @@ import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 
 /** Resolve canonical English resources for the existing headless presentation-model tests. */
-internal class XmlDemoStrings(private val directory: String, private val locale: Locale) : DemoStrings {
+internal class XmlDemoStrings(private val directory: String, override val locale: Locale) : DemoStrings {
     private val names by lazy { R.string::class.java.fields.associate { it.getInt(null) to it.name } }
     private val values by lazy {
         val factory = DocumentBuilderFactory.newInstance()
@@ -32,6 +32,7 @@ internal class XmlDemoStrings(private val directory: String, private val locale:
 }
 
 internal val EnglishDemoStrings: DemoStrings = XmlDemoStrings("src/main/res/values", Locale.US)
+internal val BritishDemoStrings: DemoStrings = XmlDemoStrings("src/main/res/values", Locale.UK)
 internal val FrenchDemoStrings: DemoStrings = XmlDemoStrings("src/main/res/values-fr", Locale.FRANCE)
 
 internal fun CloudAnchorFailure.message() = message(EnglishDemoStrings)

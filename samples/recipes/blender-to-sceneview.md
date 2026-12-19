@@ -2,6 +2,10 @@
 
 **Intent:** "Author a custom 3D model in Blender and ship it in a SceneView app on iOS and Android"
 
+**Prompt:** "Export a 3D model from Blender as a GLB file and display it in an interactive Jetpack Compose viewer."
+
+**Demo:** `none`
+
 > This recipe is adapted from [@radcli14](https://github.com/radcli14)'s comprehensive
 > Blender → RealityKit tutorial ([`radcli14/blender-to-realitykit`](https://github.com/radcli14/blender-to-realitykit),
 > MIT, 17⭐). **Read the original first** for the full Blender-side detail — modelling,
@@ -50,7 +54,7 @@ format so textures are embedded in a single file.
 
 This single `car.glb` is the source of truth for every platform.
 
-## Step 2a — Android: drop the `.glb` in and load it
+## Android (Step 2a) — drop the `.glb` in and load it
 
 `.glb` is native on Android. There is **no Reality Converter step** — copy the file
 straight into your app's `assets/` directory, e.g.:
@@ -66,20 +70,33 @@ src/main/assets/models/car.glb
 Load it in a composable with `rememberModelInstance`:
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
+
 @Composable
 fun CarViewer() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
+    // Put your Blender glTF Binary export at src/main/assets/models/car.glb
     val model = rememberModelInstance(modelLoader, "models/car.glb")
 
+    // SceneView provides orbit, zoom, pan, and studio lighting by default.
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         modelLoader = modelLoader,
-        cameraManipulator = rememberCameraManipulator()
     ) {
-        model?.let {
-            ModelNode(modelInstance = it, scaleToUnits = 1.0f)
+        model?.let { instance ->
+            ModelNode(
+                modelInstance = instance,
+                scaleToUnits = 1.0f,
+                autoAnimate = true,
+            )
         }
     }
 }

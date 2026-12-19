@@ -110,12 +110,26 @@ class HomeSceneNavigationTest {
             rule.onAllNodesWithText("Sponsors").fetchSemanticsNodes().isNotEmpty()
         }
         rule.onNodeWithText("Sponsors").performScrollTo().performClick()
-        rule.onNodeWithText("Gold").assertIsDisplayed()
+        // The feed is read from the cache file off the main thread and the screen
+        // enters with a NavHost transition: neither is Compose idling, so wait for
+        // the content instead of asserting on the first idle frame (failed twice
+        // on CI, on "Gold" and on the "Sponsors" entry after Back).
+        waitForDisplayed("Gold")
         rule.onNodeWithText("Become a sponsor").assertDoesNotExist()
         rule.onNodeWithText("North").assertIsDisplayed().performClick()
         assertEquals(website, shadowOf(context).nextStartedActivity.dataString)
         rule.runOnIdle { back.onBackPressed() }
-        rule.onNodeWithText("Sponsors").performScrollTo().assertIsDisplayed()
+        waitForDisplayed("Sponsors", scroll = true)
+    }
+
+    private fun waitForDisplayed(text: String, scroll: Boolean = false) {
+        rule.waitUntil(5_000) {
+            runCatching {
+                val node = rule.onNodeWithText(text)
+                if (scroll) node.performScrollTo()
+                node.assertIsDisplayed()
+            }.isSuccess
+        }
     }
 
     @Test fun `an empty refresh returns to About and hides the Sponsors entry`() {
@@ -194,13 +208,18 @@ class HomeSceneNavigationTest {
 
     @Test fun `Settings hides rail and navigation until its sheet closes`() {
         setUp()
+        // The inspection host uses the poster in the same slot as the live viewer.
+        fun sceneSize() = rule.onNodeWithTag("home-scene-poster").fetchSemanticsNode().size
+        val restingSize = sceneSize()
         rule.onNodeWithTag(DemoScaffoldTestTags.ACTIONS_MENU).performClick()
         rule.onNodeWithContentDescription("Demo settings").performClick()
         rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
         rule.onNodeWithTag("root-tabs").assertDoesNotExist()
+        assertEquals(restingSize, sceneSize())
         rule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_CLOSE).performClick()
         rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
         rule.onNodeWithTag("root-tabs").assertIsDisplayed()
+        assertEquals(restingSize, sceneSize())
     }
 
     @Test fun `a Featured shortcut returns to Samples then to the scene`() {

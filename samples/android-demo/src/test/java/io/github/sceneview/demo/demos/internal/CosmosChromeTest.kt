@@ -84,6 +84,50 @@ class CosmosChromeTest {
     }
 
     @Test
+    fun `time controls follow reduced motion and QA mode with localized explanations`() {
+        assertTrue(CosmosChrome.motionAvailable(motionEnabled = true, qaMode = false))
+        assertFalse(CosmosChrome.motionAvailable(motionEnabled = false, qaMode = false))
+        assertFalse(CosmosChrome.motionAvailable(motionEnabled = true, qaMode = true))
+        assertFalse(CosmosChrome.motionAvailable(motionEnabled = false, qaMode = true))
+
+        assertTrue(CosmosChrome.animateChecked(animating = true, motionAvailable = true))
+        assertFalse(CosmosChrome.animateChecked(animating = false, motionAvailable = true))
+        assertFalse(CosmosChrome.animateChecked(animating = true, motionAvailable = false))
+        assertFalse(CosmosChrome.animateChecked(animating = false, motionAvailable = false))
+
+        assertEquals(
+            R.string.demo_cosmos_autoplay_pause,
+            CosmosChrome.autoplayLabel(autoplayEnabled = true, animating = true, motionAvailable = true),
+        )
+        assertEquals(
+            R.string.demo_cosmos_autoplay_play,
+            CosmosChrome.autoplayLabel(autoplayEnabled = false, animating = true, motionAvailable = true),
+        )
+        assertEquals(
+            R.string.demo_cosmos_autoplay_play,
+            CosmosChrome.autoplayLabel(autoplayEnabled = true, animating = false, motionAvailable = true),
+        )
+        assertEquals(
+            R.string.demo_cosmos_autoplay_unavailable,
+            CosmosChrome.autoplayLabel(autoplayEnabled = true, animating = true, motionAvailable = false),
+        )
+        assertEquals(
+            R.string.demo_cosmos_autoplay_unavailable,
+            CosmosChrome.autoplayLabel(autoplayEnabled = false, animating = false, motionAvailable = false),
+        )
+
+        for (id in listOf(
+            R.string.demo_cosmos_autoplay_unavailable,
+            R.string.demo_cosmos_speed_unavailable,
+            R.string.demo_cosmos_dock_motion_off,
+            R.string.demo_cosmos_motion_off_note,
+        )) {
+            assertTrue(EnglishDemoStrings.get(id).isNotBlank())
+            assertTrue(FrenchDemoStrings.get(id).isNotBlank())
+        }
+    }
+
+    @Test
     fun `the scene switch offers the four scenes once each, Spacetime after Star`() {
         assertEquals(
             listOf(

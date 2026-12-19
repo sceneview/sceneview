@@ -32,6 +32,7 @@ on:
       - 'api-surface/**'
       - 'tools/api-surface/**'
       - 'mcp/**'
+      - 'samples/recipes/**'
       - '.github/workflows/mcp-tests.yml'
       # `mcp/src/packaging.test.ts` is the only thing keeping this file in step with
       # `mcp/package.json`; a guard that does not run when its subject changes is not
@@ -43,6 +44,7 @@ on:
       - 'api-surface/**'
       - 'tools/api-surface/**'
       - 'mcp/**'
+      - 'samples/recipes/**'
       - '.github/workflows/mcp-tests.yml'
       - 'gemini-extension.json'
       # The reachability job below reads every workflow and every versioned
@@ -103,6 +105,10 @@ jobs:
       - name: Install dependencies
         working-directory: mcp
         run: npm ci
+
+      - name: Verify generated recipes module matches samples/recipes
+        working-directory: mcp
+        run: node scripts/generate-recipes.js --check
 
       - name: Test
         working-directory: mcp

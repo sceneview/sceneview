@@ -433,7 +433,7 @@ class ScanCopy(private val strings: DemoStrings) {
         points: Int,
         photos: Int,
         seconds: Float,
-        locale: Locale = Locale.getDefault(),
+        locale: Locale = strings.locale,
     ): String {
         val parts = mutableListOf(
             scanPathLength(pathMetres, locale),
@@ -469,7 +469,9 @@ class ScanCopy(private val strings: DemoStrings) {
 
     // ScanCoach's lines (#4631): short, and said only while their cause holds.
     val COACH_SLOWER: String get() = strings.get(R.string.ui_move_slower)
-    val COACH_NOTHING_NEW: String get() = strings.get(R.string.ui_point_at_the_floor_or_a_wall_1_to_3_m_away)
+    val COACH_NOTHING_NEW: String get() = strings.get(
+        R.string.scan_room_distance_hint, formatMeasureLength(1f, strings.locale), formatMeasureLength(3f, strings.locale),
+    )
 
     /**
      * Nothing passes the usual confidence on the surface in view, or only relaxed samples do
@@ -568,7 +570,7 @@ class ScanCopy(private val strings: DemoStrings) {
      * line shows each stride ([ScanGuide.STEP_M]); a screen reader hears it through the coaching
      * line's live region at [GuideSpeech]'s pace — a new side at once, a new distance every 3 s at most.
      */
-    fun guideHint(hint: ScanGuideHint, locale: Locale = Locale.getDefault()): String {
+    fun guideHint(hint: ScanGuideHint, locale: Locale = strings.locale): String {
         val away = hint.metres?.let { scanPathLength(it, locale) }
         if (!hint.fix) {
             return when {
@@ -621,7 +623,10 @@ class ScanCopy(private val strings: DemoStrings) {
     /** The capture's one count, from zero and never against a cap: `124,300 points captured`. */
     fun pointsCaptured(points: Int): String {
         val n = points.coerceAtLeast(0)
-        return strings.get(R.string.ui_1_s_2_s_captured , ArDebugFormat.count(n), label(n, strings.get(R.string.ui_point), strings.get(R.string.ui_points_2)))
+        return strings.get(
+            R.string.ui_1_s_2_s_captured, ArDebugFormat.count(n, strings.locale),
+            label(n, strings.get(R.string.ui_point), strings.get(R.string.ui_points_2)),
+        )
     }
 
     /**
@@ -633,8 +638,16 @@ class ScanCopy(private val strings: DemoStrings) {
 
     /** What the review says about the capture so far: `124,300 points · 42 photos · 0:42`. */
     fun reviewFigures(points: Int, photos: Int, clock: String): String {
-        val parts = mutableListOf(strings.get(R.string.ui_1_s_2_s_2 , ArDebugFormat.count(points.coerceAtLeast(0)), label(points, strings.get(R.string.ui_point), strings.get(R.string.ui_points_2))))
-        if (photos > 0) parts += strings.get(R.string.ui_1_s_2_s_2 , ArDebugFormat.count(photos), label(photos, strings.get(R.string.ui_photo), strings.get(R.string.ui_photos)))
+        val parts = mutableListOf(
+            strings.get(
+                R.string.ui_1_s_2_s_2, ArDebugFormat.count(points.coerceAtLeast(0), strings.locale),
+                label(points, strings.get(R.string.ui_point), strings.get(R.string.ui_points_2)),
+            ),
+        )
+        if (photos > 0) parts += strings.get(
+            R.string.ui_1_s_2_s_2, ArDebugFormat.count(photos, strings.locale),
+            label(photos, strings.get(R.string.ui_photo), strings.get(R.string.ui_photos)),
+        )
         parts += clock
         return parts.joinToString(" · ")
     }
@@ -686,7 +699,7 @@ class ScanCopy(private val strings: DemoStrings) {
      * of them in the display size fit a phone's width side by side.
      */
     fun figure(value: Int): String =
-        if (value < COMPACT_FROM) ArDebugFormat.count(value.coerceAtLeast(0)) else ArDebugFormat.compactCount(value)
+        if (value < COMPACT_FROM) ArDebugFormat.count(value.coerceAtLeast(0), strings.locale) else ArDebugFormat.compactCount(value, strings.locale)
 
     private val COMPACT_FROM = 10_000
 }

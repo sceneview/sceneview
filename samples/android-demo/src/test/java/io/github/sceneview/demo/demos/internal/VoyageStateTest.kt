@@ -24,7 +24,7 @@ class VoyageStateTest {
         }
     }
 
-    private fun playing() = VoyageState(playing = true).apply {
+    private fun playing() = VoyageState(autoplayEnabled = true).apply {
         onFrame(nanos, counted = false)
         step()
     }

@@ -96,6 +96,8 @@ import io.github.sceneview.demo.ui.ConnectedChoiceRow
 import io.github.sceneview.demo.ui.demoToggleButtonColors
 import kotlinx.coroutines.delay
 
+private const val MIN_LIVE_QUERY_LENGTH = 2
+
 /**
  * Curated 3D-model discovery feed — the demo app's Spatial Gallery home: a
  * static featured stage, expandable catalog search, media-first trending rail,
@@ -289,13 +291,10 @@ private fun ExploreTabContent(
     // query into `recentSearches` — live keystroke fragments would spam the
     // history with "m", "ma", "mar", … and overwhelm the dropdown.
     //
-    // The 2-character minimum filters out single-letter noise; an empty
-    // field is handled by `onSearchQueryChange` which immediately resets
-    // both `activeSearchQuery` and `searchResults`. Trimming the comparison
-    // avoids re-running on trailing-space whitespace changes.
+    // Short edits already cancelled the active search in onSearchQueryChange.
     LaunchedEffect(searchQuery) {
         val trimmed = searchQuery.trim()
-        if (trimmed.length < 2) return@LaunchedEffect
+        if (trimmed.length < MIN_LIVE_QUERY_LENGTH) return@LaunchedEffect
         kotlinx.coroutines.delay(350)
         if (trimmed != activeSearchQuery) {
             activeSearchQuery = trimmed
@@ -363,9 +362,8 @@ private fun ExploreTabContent(
             searchQuery = searchQuery,
             onSearchQueryChange = { newValue ->
                 searchQuery = newValue
-                // Clearing the field cancels the active search and restores
-                // the default carousels (#1239).
-                if (newValue.isBlank()) {
+                // Below the live-search minimum no new request will replace the old results.
+                if (newValue.trim().length < MIN_LIVE_QUERY_LENGTH) {
                     activeSearchQuery = ""
                     searchResults = null
                     searchFailed = false

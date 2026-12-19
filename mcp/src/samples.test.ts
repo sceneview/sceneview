@@ -1,43 +1,74 @@
 import { describe, expect, it } from "vitest";
+import { GENERATED_RECIPES, type GeneratedRecipe } from "./generated/recipes.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
-import { getSample, SAMPLE_IDS, SAMPLES } from "./samples.js";
+import {
+  buildSamples,
+  getSample,
+  HANDWRITTEN_SAMPLES,
+  RECIPE_ID_ALIASES,
+  SAMPLE_IDS,
+  SAMPLES,
+  type SampleTag,
+} from "./samples.js";
+import { dispatchTool } from "./tools/index.js";
 
 const ANDROID_IDS = SAMPLE_IDS.filter(
   (id) => !SAMPLES[id].language || SAMPLES[id].language === "kotlin"
 );
 const IOS_IDS = SAMPLE_IDS.filter((id) => SAMPLES[id].language === "swift");
+const RECIPE_SAMPLE_IDS = SAMPLE_IDS.filter((id) => SAMPLES[id].compiledInCi);
 
 describe("SAMPLE_IDS", () => {
-  it("contains all 28 Android sample directories", () => {
-    expect(ANDROID_IDS).toContain("model-viewer");
-    expect(ANDROID_IDS).toContain("ar-model-viewer");
-    expect(ANDROID_IDS).toContain("ar-augmented-image");
-    expect(ANDROID_IDS).toContain("ar-cloud-anchor");
-    expect(ANDROID_IDS).toContain("ar-point-cloud");
-    expect(ANDROID_IDS).toContain("ar-face-mesh");
-    expect(ANDROID_IDS).toContain("gltf-camera");
-    expect(ANDROID_IDS).toContain("camera-manipulator");
-    expect(ANDROID_IDS).toContain("camera-animation");
-    expect(ANDROID_IDS).toContain("autopilot-demo");
-    expect(ANDROID_IDS).toContain("physics-demo");
-    expect(ANDROID_IDS).toContain("dynamic-sky");
-    expect(ANDROID_IDS).toContain("line-path");
-    expect(ANDROID_IDS).toContain("text-labels");
-    expect(ANDROID_IDS).toContain("reflection-probe");
-    expect(ANDROID_IDS).toContain("post-processing");
-    expect(ANDROID_IDS).toContain("video-texture");
-    expect(ANDROID_IDS).toContain("multi-model-scene");
-    expect(ANDROID_IDS).toContain("gesture-interaction");
-    expect(ANDROID_IDS).toContain("environment-lighting");
-    expect(ANDROID_IDS).toContain("procedural-geometry");
-    expect(ANDROID_IDS).toContain("compose-ui-3d");
-    expect(ANDROID_IDS).toContain("node-hierarchy");
-    expect(ANDROID_IDS).toContain("image-node");
-    expect(ANDROID_IDS).toContain("billboard-sprite");
-    expect(ANDROID_IDS).toContain("animation-state");
-    expect(ANDROID_IDS).toContain("spring-animation");
-    expect(ANDROID_IDS).toContain("ar-surface-cursor");
-    expect(ANDROID_IDS).toHaveLength(28);
+  it("preserves all 28 original Android sample IDs and adds the 8 new recipe samples", () => {
+    const originalAndroidIds = [
+      "model-viewer",
+      "ar-model-viewer",
+      "ar-augmented-image",
+      "ar-cloud-anchor",
+      "ar-point-cloud",
+      "ar-face-mesh",
+      "gltf-camera",
+      "camera-manipulator",
+      "camera-animation",
+      "autopilot-demo",
+      "physics-demo",
+      "dynamic-sky",
+      "line-path",
+      "text-labels",
+      "reflection-probe",
+      "post-processing",
+      "video-texture",
+      "multi-model-scene",
+      "gesture-interaction",
+      "environment-lighting",
+      "procedural-geometry",
+      "compose-ui-3d",
+      "node-hierarchy",
+      "image-node",
+      "billboard-sprite",
+      "animation-state",
+      "spring-animation",
+      "ar-surface-cursor",
+    ];
+    for (const id of originalAndroidIds) {
+      expect(ANDROID_IDS).toContain(id);
+    }
+
+    const addedRecipeIds = [
+      "animated-model",
+      "blender-to-sceneview",
+      "camera-exposure",
+      "contact-shadow",
+      "editable-model",
+      "ground-shadow-catcher",
+      "point-and-ask",
+      "product-page",
+    ];
+    for (const id of addedRecipeIds) {
+      expect(ANDROID_IDS).toContain(id);
+    }
+
+    expect(ANDROID_IDS).toHaveLength(36);
   });
 
   it("contains all 8 iOS samples", () => {
@@ -52,12 +83,13 @@ describe("SAMPLE_IDS", () => {
     expect(IOS_IDS).toHaveLength(8);
   });
 
-  it("has 38 total samples (28 Android + 8 iOS + 2 Web)", () => {
-    expect(SAMPLE_IDS).toHaveLength(38);
+  it("has 46 total samples (36 Android [16 CI recipes + 20 hand-written] + 8 iOS + 2 Web)", () => {
+    expect(RECIPE_SAMPLE_IDS).toHaveLength(GENERATED_RECIPES.length);
+    expect(SAMPLE_IDS).toHaveLength(46);
   });
 
   it("SAMPLE_IDS matches keys of SAMPLES", () => {
-    expect(SAMPLE_IDS.sort()).toEqual(Object.keys(SAMPLES).sort());
+    expect([...SAMPLE_IDS].sort()).toEqual(Object.keys(SAMPLES).sort());
   });
 });
 
@@ -131,9 +163,9 @@ describe("AR samples", () => {
     }
   });
 
-  it("all Android AR samples contain ARScene in code", () => {
+  it("all Android AR samples use an Android AR composable", () => {
     for (const id of androidArIds) {
-      expect(SAMPLES[id].code).toContain("ARScene");
+      expect(SAMPLES[id].code).toMatch(/\b(?:ARSceneView|AutoPlacementScene)\s*\(/);
     }
   });
 
@@ -143,8 +175,8 @@ describe("AR samples", () => {
     }
   });
 
-  it("has 6 Android AR samples", () => {
-    expect(androidArIds).toHaveLength(6);
+  it("has 9 Android AR samples", () => {
+    expect(androidArIds).toHaveLength(9);
   });
 
   it("has 2 iOS AR samples", () => {
@@ -153,8 +185,9 @@ describe("AR samples", () => {
 
   // Tap-to-place on a raw ACTION_UP in onTouchEvent moved the model at the end of every drag
   // or pinch and, returning true, hid the UP from the gesture detector (#4755 follow-up).
-  for (const id of ["ar-model-viewer", "ar-surface-cursor"] as const) {
-    it(`${id}: places on a confirmed tap on empty space, not on ACTION_UP`, () => {
+  describe("ar-surface-cursor manual interaction", () => {
+    const id = "ar-surface-cursor";
+    it("places on a confirmed tap on empty space, not on ACTION_UP", () => {
       const code = SAMPLES[id].code;
       expect(code).toContain("onGestureListener = rememberOnGestureListener(");
       expect(code).toContain("onSingleTapConfirmed = {");
@@ -170,7 +203,7 @@ describe("AR samples", () => {
       expect(code).not.toContain(".detach()");
     });
 
-    it(`${id}: imports the ARCore Plane and the SceneView tap helpers`, () => {
+    it("imports the ARCore Plane and the SceneView tap helpers", () => {
       const code = SAMPLES[id].code;
       expect(code).toContain("import com.google.ar.core.Plane\n");
       expect(code).toContain("import com.google.ar.core.Frame\n");
@@ -179,7 +212,7 @@ describe("AR samples", () => {
       expect(code).toContain("import io.github.sceneview.rememberOnGestureListener\n");
       expect(code).not.toContain("import io.github.sceneview.collision.Plane");
     });
-  }
+  });
 
   it("ar-surface-cursor keeps every placed model and places at the cursor", () => {
     const code = SAMPLES["ar-surface-cursor"].code;
@@ -189,8 +222,16 @@ describe("AR samples", () => {
     expect(code).toContain("isTouchable = false");
   });
 
-  it("ar-model-viewer replaces its single anchor", () => {
-    expect(SAMPLES["ar-model-viewer"].code).toContain("?.let { anchor = it }");
+  it("ar-model-viewer places the loaded model automatically at its authored size (from ar-tap-to-place recipe)", () => {
+    const sample = SAMPLES["ar-model-viewer"];
+    expect(sample.compiledInCi).toBe(true);
+    expect(sample.recipeId).toBe("ar-tap-to-place");
+    expect(sample.demoId).toBe("ar-placement");
+    expect(sample.code).toContain("AutoPlacementScene(");
+    expect(sample.code).toContain("assetReady = model != null");
+    expect(sample.code).toContain("AutoPlacementModel(");
+    expect(sample.code).toContain("PlacementSize.RealWorld");
+    expect(sample.code).not.toMatch(/scaleToUnits|hitTest|onSingleTapConfirmed/);
   });
 });
 
@@ -218,8 +259,8 @@ describe("3D samples", () => {
     }
   });
 
-  it("has 22 Android pure-3D samples", () => {
-    expect(android3dIds).toHaveLength(22);
+  it("has 27 Android pure-3D samples", () => {
+    expect(android3dIds).toHaveLength(27);
   });
 
   it("has 6 iOS 3D samples", () => {
@@ -232,7 +273,20 @@ describe("getSample", () => {
     const s = getSample("model-viewer");
     expect(s).toBeDefined();
     expect(s!.id).toBe("model-viewer");
-    expect(s!.title).toBe("3D Model Viewer");
+    expect(s!.title).toBe("Model Viewer");
+    expect(s!.compiledInCi).toBe(true);
+  });
+
+  it("resolves renamed recipe slugs via RECIPE_ID_ALIASES", () => {
+    expect(RECIPE_ID_ALIASES).toEqual({
+      "ar-face": "ar-face-mesh",
+      "ar-tap-to-place": "ar-model-viewer",
+      "multi-model": "multi-model-scene",
+      physics: "physics-demo",
+    });
+    for (const [alias, canonicalId] of Object.entries(RECIPE_ID_ALIASES)) {
+      expect(getSample(alias)).toBe(SAMPLES[canonicalId]);
+    }
   });
 
   it("returns an iOS sample by ID", () => {
@@ -259,7 +313,7 @@ describe("tag filtering (simulating list_samples tool)", () => {
 
   it("tag 'ar' returns only AR samples", () => {
     const results = filterByTag("ar");
-    expect(results.length).toBe(8); // 6 Android + 2 iOS
+    expect(results.length).toBe(11); // 9 Android + 2 iOS
     results.forEach((s) => {
       expect(s.tags).toContain("ar");
     });
@@ -267,10 +321,21 @@ describe("tag filtering (simulating list_samples tool)", () => {
 
   it("tag '3d' returns only 3D samples", () => {
     const results = filterByTag("3d");
-    expect(results.length).toBe(30); // 22 Android + 6 iOS + 2 Web
+    expect(results.length).toBe(35); // 27 Android + 6 iOS + 2 Web
     results.forEach((s) => {
       expect(s.tags).toContain("3d");
     });
+  });
+
+  it("tag 'recipe' returns all CI-compiled recipes", () => {
+    const results = filterByTag("recipe");
+    expect(results).toHaveLength(GENERATED_RECIPES.length);
+    for (const sample of results) {
+      expect(sample.compiledInCi).toBe(true);
+      expect(sample.sourceUrl).toMatch(
+        /^https:\/\/github\.com\/sceneview\/sceneview\/blob\/main\/samples\/recipes\/.+\.md$/
+      );
+    }
   });
 
   it("tag 'physics' returns physics samples", () => {
@@ -392,5 +457,152 @@ describe("version interpolation (#3054)", () => {
     for (const id of withCoordinate) {
       expect(SAMPLES[id].prompt).toContain(`:${LATEST_SCENEVIEW_RELEASE}`);
     }
+  });
+});
+
+describe("CI-compiled recipes integration", () => {
+  it("serves every recipe in samples/recipes/*.md with its exact compiled Kotlin", () => {
+    expect(GENERATED_RECIPES.length).toBeGreaterThanOrEqual(16);
+    for (const recipe of GENERATED_RECIPES) {
+      const sample = getSample(recipe.id);
+      expect(sample, `Missing sample for recipe "${recipe.id}"`).toBeDefined();
+      expect(sample!.compiledInCi).toBe(true);
+      expect(sample!.recipeId).toBe(recipe.id);
+      expect(sample!.title).toBe(recipe.title);
+      expect(sample!.code).toBe(recipe.code);
+      expect(sample!.sourceUrl).toBe(recipe.sourceUrl);
+      expect(sample!.demoId).toBe(recipe.demo ?? undefined);
+      if (recipe.prompt) {
+        expect(sample!.prompt).toBe(recipe.prompt);
+      }
+    }
+  });
+
+  it("replaces the 8 overlapping hand-written samples with compiled recipe code", () => {
+    const replaced: Record<string, string> = {
+      "model-viewer": "model-viewer",
+      "ar-model-viewer": "ar-tap-to-place",
+      "ar-face-mesh": "ar-face",
+      "physics-demo": "physics",
+      "text-labels": "text-labels",
+      "multi-model-scene": "multi-model",
+      "environment-lighting": "environment-lighting",
+      "procedural-geometry": "procedural-geometry",
+    };
+
+    for (const [sampleId, recipeId] of Object.entries(replaced)) {
+      const sample = SAMPLES[sampleId];
+      expect(sample.compiledInCi).toBe(true);
+      expect(sample.recipeId).toBe(recipeId);
+      expect(sampleId in HANDWRITTEN_SAMPLES).toBe(false);
+    }
+  });
+
+  it("get_sample states CI compilation, demo id, GitHub link, and extra Gradle deps", async () => {
+    const modelRes = await dispatchTool("get_sample", { scenario: "model-viewer" });
+    expect(modelRes.isError).toBeFalsy();
+    const modelText = modelRes.content[0].text;
+    expect(modelText).toContain("## Model Viewer");
+    expect(modelText).toContain("Compiled in CI against SceneView");
+    expect(modelText).toContain("**Demo:** `model-viewer`");
+    expect(modelText).toContain(
+      "https://github.com/sceneview/sceneview/blob/main/samples/recipes/model-viewer.md"
+    );
+    expect(modelText).toContain("rememberModelLoadState");
+
+    // Recipe with extra Gradle dependency
+    const askRes = await dispatchTool("get_sample", { scenario: "point-and-ask" });
+    expect(askRes.isError).toBeFalsy();
+    const askText = askRes.content[0].text;
+    expect(askText).toContain(
+      `implementation("io.github.sceneview:arsceneview:${LATEST_SCENEVIEW_RELEASE}")`
+    );
+    expect(askText).toContain('implementation("com.google.mlkit:genai-prompt:1.0.0-beta5")');
+    expect(askText).toContain("**Demo:** `point-and-ask`");
+
+    // Recipe without a demo omits the Demo line
+    const expRes = await dispatchTool("get_sample", { scenario: "camera-exposure" });
+    expect(expRes.isError).toBeFalsy();
+    expect(expRes.content[0].text).toContain("Compiled in CI against SceneView");
+    expect(expRes.content[0].text).not.toContain("**Demo:**");
+
+    // Recipe alias resolves cleanly
+    const aliasRes = await dispatchTool("get_sample", { scenario: "multi-model" });
+    expect(aliasRes.isError).toBeFalsy();
+    expect(aliasRes.content[0].text).toContain("## Multi-Model Scene");
+    expect(aliasRes.content[0].text).toContain("Compiled in CI against SceneView");
+  });
+
+  it("list_samples badges CI-compiled recipes and supports the 'recipe' tag", async () => {
+    const res = await dispatchTool("list_samples", { tag: "recipe" });
+    expect(res.isError).toBeFalsy();
+    const text = res.content[0].text;
+    expect(text).toContain(`tagged \`recipe\` (${GENERATED_RECIPES.length})`);
+    expect(text).toContain("(compiled in CI)");
+    expect(text).toContain("*Demo:* `model-viewer`");
+    expect(text).toContain(
+      "https://github.com/sceneview/sceneview/blob/main/samples/recipes/product-page.md"
+    );
+  });
+});
+
+describe("buildSamples edge cases", () => {
+  const mkRecipe = (overrides: Partial<GeneratedRecipe> = {}): GeneratedRecipe => ({
+    id: "custom-recipe",
+    title: "Custom Recipe",
+    intent: "Do a custom 3D thing",
+    prompt: "Build a custom 3D scene.",
+    demo: "custom-demo",
+    sourceUrl: "https://github.com/sceneview/sceneview/blob/main/samples/recipes/custom-recipe.md",
+    code: "@Composable\nfun Custom() { SceneView {} }",
+    isAr: false,
+    extraDependencies: [],
+    ...overrides,
+  });
+
+  it("accepts a recipe without a demo or prompt", () => {
+    const { samples } = buildSamples(
+      {},
+      [mkRecipe({ id: "bare", demo: null, prompt: null, intent: null })],
+      {}
+    );
+    expect(samples.bare.demoId).toBeUndefined();
+    expect(samples.bare.prompt).toBe("");
+    expect(samples.bare.description).toBe("Custom Recipe");
+    expect(samples.bare.tags).toEqual(["3d", "recipe"]);
+  });
+
+  it("throws on recipe id collisions (duplicate recipe, handwritten collision, target collision, alias collision)", () => {
+    const r = mkRecipe({ id: "dup" });
+    expect(() => buildSamples({}, [r, { ...r, id: "DUP" }], {})).toThrow(/Duplicate recipe id/);
+
+    expect(() =>
+      buildSamples(
+        {
+          "video-texture": HANDWRITTEN_SAMPLES["video-texture"],
+        },
+        [mkRecipe({ id: "video-texture" })],
+        {}
+      )
+    ).toThrow(/collides with a hand-written sample/);
+
+    expect(() =>
+      buildSamples({}, [mkRecipe({ id: "first" }), mkRecipe({ id: "second" })], {
+        first: { sampleId: "same-target", tags: ["3d", "recipe"] as SampleTag[] },
+        second: { sampleId: "same-target", tags: ["3d", "recipe"] as SampleTag[] },
+      })
+    ).toThrow(/Sample id collision/);
+
+    expect(() =>
+      buildSamples(
+        {
+          "video-texture": HANDWRITTEN_SAMPLES["video-texture"],
+        },
+        [mkRecipe({ id: "video-texture" })],
+        {
+          "video-texture": { sampleId: "other-id", tags: ["3d", "recipe"] as SampleTag[] },
+        }
+      )
+    ).toThrow(/Recipe alias collision/);
   });
 });
