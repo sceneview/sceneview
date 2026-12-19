@@ -1151,9 +1151,9 @@ For an exhaustive, AI-first reference covering every node composable — signatu
 
 This reference is consumed by `sceneview-mcp` so AI assistants can answer deep questions about any node without hallucinating parameter names.
 
-### Claude Artifacts — 3D in claude.ai
+### One HTML page with `sceneview.js`
 
-SceneView works inside Claude Artifacts (HTML type). Use this template:
+For any HTML page you host. A claude.ai artifact cannot run it: its sandbox blocks sceneview.dev.
 
 ```html
 <!DOCTYPE html>
@@ -1171,11 +1171,8 @@ SceneView works inside Claude Artifacts (HTML type). Use this template:
   <script src="https://sceneview.dev/js/filament/filament.js"></script>
   <script src="https://sceneview.dev/js/sceneview.js"></script>
   <script>
-    SceneView.modelViewer('viewer', 'https://sceneview.dev/models/platforms/ToyCar.glb', {
-      autoRotate: true,
-      bloom: true,
-      quality: 'high'
-    });
+    SceneView.modelViewer('viewer', 'https://sceneview.dev/models/platforms/ToyCar.glb', { autoRotate: true })
+      .then((sv) => { sv.setBloom(true); sv.setQuality('high'); });
   </script>
 </body>
 </html>
@@ -1189,29 +1186,29 @@ MosquitoInAmber.glb, SheenChair.glb, Sneaker.glb,
 SunglassesKhronos.glb, ToyCar.glb, VelvetSofa.glb, WaterBottle.glb,
 ferrari_f40.glb
 
-**Rules for artifacts:**
+**Rules for this page:**
 - Always load filament.js BEFORE sceneview.js (via script tags, not import)
 - Use absolute URLs for models (`https://sceneview.dev/models/...`)
 - Canvas must have explicit dimensions (100vw/100vh or fixed px)
 - Works in Chrome, Edge, Firefox (WebGL2 required)
 
-**Advanced artifact example** (custom scene):
+**A custom scene:**
 ```html
 <script>
-  SceneView.create('viewer', { quality: 'high' }).then(function(sv) {
-    sv.loadModel('https://sceneview.dev/models/platforms/Fox.glb');
-    sv.setAutoRotate(true);
-    sv.setBloom({ strength: 0.3, threshold: 0.8 });
+  SceneView.create('viewer', { autoRotate: true }).then(async function(sv) {
+    await sv.loadModel('https://sceneview.dev/models/platforms/Duck.glb');
+    sv.setBloom({ strength: 0.3, threshold: true });
     sv.setBackgroundColor(0.2, 0.2, 0.38);  // the colour as displayed: sRGB 0-1, here #333361
     sv.addLight({ type: 'point', position: [3, 5, 3], intensity: 50000, color: [1, 0.9, 0.8] });
-    sv.createText({ text: '3D Fox', fontSize: 48, color: '#ffffff', position: [0, 2.5, 0], billboard: true });
+    sv.createText({ text: 'Duck', fontSize: 48, color: '#ffffff', position: [0, 1.9, 0], billboard: true });
+    sv.frameModel({ fill: 0.6 });
   });
 </script>
 ```
 
 ### Hand-written `sceneview.js` — transparent canvas, orbit camera, render on demand
 
-`https://sceneview.dev/js/sceneview.js` (the script-tag viewer used above, global `SceneView`) is **not** the `sceneview-web` npm package described in the next section (Kotlin/JS, global `sceneview`). The two expose different method signatures. The one most often mixed up:
+`https://sceneview.dev/js/sceneview.js` (the script-tag viewer used above, global `SceneView`) is **not** the `sceneview-web` npm package described in the next section (global `sceneview`). The two expose different method signatures. The one most often mixed up:
 
 | | Hand-written `sceneview.js` | `sceneview-web` (npm) |
 |---|---|---|
@@ -1412,7 +1409,7 @@ sv.deviceTier();                                   // { tier, detected, mobile, 
 | iOS | RealityKit | SwiftUI | `samples/ios-demo` | End of life — [package 4.68.0, demo app 4.69.9](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | macOS | RealityKit | SwiftUI | via SceneViewSwift | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | visionOS | RealityKit | SwiftUI | via SceneViewSwift | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
-| Web | Filament.js | Kotlin/JS | `samples/web-demo` | Alpha |
+| Web | Filament.js | JavaScript (npm `sceneview-web`) | `samples/web-demo` | Alpha |
 | Desktop | Filament via `SceneViewer` (filament-kmp) | Compose Desktop | `samples/desktop-demo` | Alpha |
 | Flutter | Filament/RealityKit | PlatformView | `samples/flutter-demo` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
 | React Native | Filament/RealityKit | Fabric | `samples/react-native-demo` | End of life — [4.68.0 is the last release](https://github.com/sceneview/sceneview/blob/main/DEPRECATION.md) |
@@ -1658,5 +1655,3 @@ if (ARRecorder.isSupported) {
   await recorder.saveToPhotoLibrary(path);
 }
 ```
-
-See "## SceneView Web (Kotlin/JS + Filament.js)" for the full Web Geometry DSL reference.

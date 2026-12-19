@@ -950,21 +950,9 @@ content.add(node.entity)        // attach to the scene, or to a moving entity
 - `node.play()` / `pause()` / `stop()` control playback; `play()` after `pause()` resumes from the paused position. `setFalloff(_:)` and `updateGain(forDistance:)` push curve changes.
 - Apply `.audioListener(.camera)` on the view for parity with Android's `AudioListener`.
 
-### Web (Kotlin/JS or plain JavaScript)
+### Web
 
-```kotlin
-val source = loadAudioSource("audio/bell.wav")            // suspend; or loadAudioSourcePromise(...)
-val node = SpatialAudioNode(
-    source = source,
-    position = Vec3(0f, 0f, -2f),
-    falloff = AudioFalloff.Inverse(refDistance = 1f, maxDistance = 20f),
-    loop = true,
-)
-setSpatialAudioListenerPose(cameraPos, cameraForward, cameraUp)  // call as the camera moves
-```
-
-- Backed by the Web Audio API: each node owns an `AudioBufferSourceNode → PannerNode → GainNode → destination` chain. The `PannerNode` runs in `"HRTF"` mode for binaural panning.
-- `node.play()` / `pause()` / `stop()` / `seekTo(positionMs)` control playback. `setSpatialAudioListenerPose(position, forward, up)` is the same `(position, forward, up)` basis as Android.
+Not in the published `sceneview-web` package: use the browser's Web Audio API.
 
 ### Platform back-ends
 

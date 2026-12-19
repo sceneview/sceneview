@@ -23,7 +23,7 @@ interface Block {
   api: "package" | "sceneview.js";
 }
 
-const FENCE = /^## |^[ \t]*```(js|javascript|ts|typescript|html)\b[^\n]*\n([\s\S]*?)^[ \t]*```/gm;
+const FENCE = /^## |^[ \t]*```(js|jsx|javascript|ts|tsx|typescript|html)\b[^\n]*\n([\s\S]*?)^[ \t]*```/gm;
 
 function jsBlocks(where: string, markdown: string): Block[] {
   const blocks: Block[] = [];
@@ -76,8 +76,9 @@ describe("published JavaScript", () => {
       const viewers = ["sv", "viewer"]
         .filter((name) => !new RegExp(`\\b(?:const|let|var)\\s+${name}\\b`).test(code))
         .map((name) => `declare const ${name}: import("sceneview-web").SceneViewer;`);
-      writeFileSync(join(dir, `${i}.ts`), `export {}; ${viewers.join(" ")}\n${code}`);
-      return `${i}.ts`;
+      const file = `${i}.${code.includes("</") ? "tsx" : "ts"}`;
+      writeFileSync(join(dir, file), `export {}; ${viewers.join(" ")}\n${code}`);
+      return file;
     });
     writeFileSync(
       join(dir, "tsconfig.json"),
@@ -109,7 +110,7 @@ describe("published JavaScript", () => {
       .filter((line) => /error TS(2305|2339|2345|2551|2554|2724)/.test(line))
       .filter((line) => !/type '(HTML\w+|Element|Event\w*|Window[^']*)'/.test(line))
       .map((line) => {
-        const [, file, row, message] = /(\d+)\.ts\((\d+),\d+\): (.*)$/.exec(line) ?? [];
+        const [, file, row, message] = /(\d+)\.tsx?\((\d+),\d+\): (.*)$/.exec(line) ?? [];
         const block = blocks[Number(file)];
         return `${block.where} ${message}\n  ${block.code.split("\n")[Number(row) - 2]?.trim()}`;
       });
