@@ -35,7 +35,7 @@
   <meta property="og:image" content="https://sceneview.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="AI + 3D — an AI assistant generating SceneView 3D content">
+  <meta property="og:image:alt" content="Night Circuit: a concept car on a wet start grid under floodlights, rendered by SceneView Web">
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image">
@@ -49,7 +49,7 @@
        gradle/libs.versions.toml `filamentWebsite` + js/filament/RUNTIME.json (#2783) -->
   <script type="text/plain" data-scene-src="js/filament/filament.js"></script>
   <!-- SceneView Web library -->
-  <script type="text/plain" data-scene-src="js/sceneview.js?v=4.79.0"></script>
+  <script type="text/plain" data-scene-src="js/sceneview.js?v=4.82.0"></script>
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="icon" type="image/x-icon" href="/favicon.ico">
@@ -73,7 +73,7 @@
 <a href="/demos/">Demos</a>
 <a href="/docs/">Docs</a>
 <a href="/production.html">Production</a>
-<a href="/sponsors.html">Sponsors</a></nav>
+<a href="/teams.html">For teams</a></nav>
 <a class="header-github" data-github href="https://github.com/sceneview/sceneview" aria-label="SceneView on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .8a11.2 11.2 0 0 0-3.54 21.83c.56.1.77-.24.77-.54v-2.08c-3.12.68-3.78-1.33-3.78-1.33-.51-1.3-1.25-1.65-1.25-1.65-1.02-.7.08-.69.08-.69 1.13.08 1.73 1.16 1.73 1.16 1 1.72 2.63 1.22 3.27.93.1-.73.39-1.22.71-1.5-2.49-.28-5.11-1.25-5.11-5.54 0-1.23.44-2.23 1.16-3.02-.12-.28-.5-1.43.11-2.98 0 0 .95-.3 3.08 1.15a10.7 10.7 0 0 1 5.6 0c2.13-1.45 3.08-1.15 3.08-1.15.61 1.55.23 2.7.11 2.98.72.79 1.16 1.79 1.16 3.02 0 4.3-2.63 5.25-5.13 5.53.4.35.76 1.03.76 2.08v3.09c0 .3.21.65.77.54A11.2 11.2 0 0 0 12 .8Z"/></svg><span data-github-stars>{{GITHUB_STARS}}</span></a>
 <button class="theme-button" id="theme-toggle" type="button" aria-label="Switch color theme"><span aria-hidden="true">◐</span></button></div></header>
 
@@ -119,7 +119,7 @@
 
               <div class="ai3d-msg">
                 <div class="ai3d-msg__bubble ai3d-msg__bubble--assistant">
-                  Yes. Open the preview in 3D, then drag to orbit and pinch or scroll to zoom.
+                  Yes. Open the preview in 3D, then drag to orbit and pinch or Ctrl + scroll to zoom.
                 </div>
               </div>
 
@@ -129,7 +129,7 @@
             <!-- Preview Side -->
             <div class="ai3d-preview media">
               <div class="ai3d-preview__label">Preview</div>
-              <div id="viewer-1" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/assets/demos-v4/thumb-web-demo.webp" alt="Mars Perseverance Rover rendered from the model" loading="lazy">
+              <div id="viewer-1" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/assets/posters/perseverance-ai3d.webp" alt="Mars Perseverance Rover rendered from the model" loading="lazy">
                 <div class="ai3d-preview__badge badge">Rendered by SceneView</div></div>
             </div>
           </div>
@@ -144,6 +144,7 @@
 
           <h2 class="ai3d-examples__title">Try it yourself</h2>
           <p class="ai3d-examples__subtitle lead">Each example shows a prompt and what an assistant generates. Tap <strong>View in 3D</strong> on a card to open its scene, then drag to orbit.</p>
+          <p class="ai3d-examples__subtitle">Gradle (SceneView {{SCENEVIEW_VERSION}}): <code>implementation("io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}")</code> for 3D, or <code>implementation("io.github.sceneview:arsceneview:{{SCENEVIEW_VERSION}}")</code> for AR.</p>
         </div>
 
         <div class="ai3d-examples__grid">
@@ -151,7 +152,7 @@
           <!-- Example 1: Product Viewer -->
           <div class="example-card card">
             <div class="example-card__viewer media">
-              <div id="viewer-2" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/models/platforms/thumbnails/WaterBottle.webp" alt="WaterBottle rendered from the model" loading="lazy"></div>
+              <div id="viewer-2" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/assets/posters/waterbottle-ai3d.webp" alt="WaterBottle rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
@@ -163,7 +164,20 @@
                 View code
               </button>
               <div class="example-card__code">
-                <pre class="code"><code><span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
+                <pre class="code"><code><span class="cm">// Gradle: io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}</span>
+<span class="kw">import</span> androidx.compose.foundation.layout.fillMaxSize
+<span class="kw">import</span> androidx.compose.ui.Modifier
+<span class="kw">import</span> io.github.sceneview.SceneView
+<span class="kw">import</span> io.github.sceneview.createEnvironment
+<span class="kw">import</span> io.github.sceneview.math.Position
+<span class="kw">import</span> io.github.sceneview.rememberCameraNode
+<span class="kw">import</span> io.github.sceneview.rememberEngine
+<span class="kw">import</span> io.github.sceneview.rememberEnvironment
+<span class="kw">import</span> io.github.sceneview.rememberEnvironmentLoader
+<span class="kw">import</span> io.github.sceneview.rememberModelInstance
+<span class="kw">import</span> io.github.sceneview.rememberModelLoader
+
+<span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
 <span class="kw">val</span> modelLoader = <span class="fn">rememberModelLoader</span>(engine)
 <span class="kw">val</span> environmentLoader = <span class="fn">rememberEnvironmentLoader</span>(engine)
 
@@ -191,7 +205,7 @@
           <!-- Example 2: Sneakers / E-Commerce -->
           <div class="example-card card">
             <div class="example-card__viewer media">
-              <div id="viewer-3" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/models/platforms/thumbnails/MaterialsVariantsShoe.webp" alt="MaterialsVariantsShoe rendered from the model" loading="lazy"></div>
+              <div id="viewer-3" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/assets/posters/shoe-ai3d.webp" alt="MaterialsVariantsShoe rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
@@ -203,7 +217,17 @@
                 View code
               </button>
               <div class="example-card__code">
-                <pre class="code"><code><span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
+                <pre class="code"><code><span class="cm">// Gradle: io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}</span>
+<span class="kw">import</span> androidx.compose.foundation.layout.fillMaxSize
+<span class="kw">import</span> androidx.compose.ui.Modifier
+<span class="kw">import</span> io.github.sceneview.SceneView
+<span class="kw">import</span> io.github.sceneview.math.Position
+<span class="kw">import</span> io.github.sceneview.rememberCameraNode
+<span class="kw">import</span> io.github.sceneview.rememberEngine
+<span class="kw">import</span> io.github.sceneview.rememberModelInstance
+<span class="kw">import</span> io.github.sceneview.rememberModelLoader
+
+<span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
 <span class="kw">val</span> modelLoader = <span class="fn">rememberModelLoader</span>(engine)
 
 <span class="kw">SceneView</span>(
@@ -230,7 +254,7 @@
           <!-- Example 3: Animated Character -->
           <div class="example-card card">
             <div class="example-card__viewer media">
-              <div id="viewer-4" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/assets/posters/phoenix-web.webp" alt="Phoenix rendered from the model" loading="lazy"></div>
+              <div id="viewer-4" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/assets/posters/phoenix-ai3d.webp" alt="Phoenix rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
@@ -242,7 +266,17 @@
                 View code
               </button>
               <div class="example-card__code">
-                <pre class="code"><code><span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
+                <pre class="code"><code><span class="cm">// Gradle: io.github.sceneview:sceneview:{{SCENEVIEW_VERSION}}</span>
+<span class="kw">import</span> androidx.compose.foundation.layout.fillMaxSize
+<span class="kw">import</span> androidx.compose.ui.Modifier
+<span class="kw">import</span> io.github.sceneview.SceneView
+<span class="kw">import</span> io.github.sceneview.math.Position
+<span class="kw">import</span> io.github.sceneview.rememberCameraNode
+<span class="kw">import</span> io.github.sceneview.rememberEngine
+<span class="kw">import</span> io.github.sceneview.rememberModelInstance
+<span class="kw">import</span> io.github.sceneview.rememberModelLoader
+
+<span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
 <span class="kw">val</span> modelLoader = <span class="fn">rememberModelLoader</span>(engine)
 
 <span class="kw">SceneView</span>(
@@ -268,19 +302,27 @@
           <!-- Example 4: AR Product Placement -->
           <div class="example-card card">
             <div class="example-card__viewer media">
-              <div id="viewer-5" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/models/platforms/thumbnails/canon_eos_rp_v2.webp" alt="Canon EOS RP camera rendered from the model" loading="lazy"></div>
+              <div id="viewer-5" class="scene-slot media" data-scene-slot data-scene-manual><img class="scene-poster" src="/assets/posters/canon-ai3d.webp" alt="Canon EOS RP camera rendered from the model" loading="lazy"></div>
             </div>
             <div class="example-card__body">
               <div class="example-card__prompt">
                 <span class="example-card__prompt-text">"Place this camera on my desk using AR"</span>
               </div>
-              <p class="example-card__desc">The assistant generates a PlacementScene: an ARSceneView with plane detection, a reticle and tap-to-place. Run it on an ARCore device to try it live.</p>
+              <p class="example-card__desc">This tap-to-place example uses the legacy <code>PlacementScene</code>. See the <a href="/docs/migration/#from-placementscene-to-autoplacementscene">placement migration guide</a> for automatic placement with <code>AutoPlacementScene</code>.</p>
               <button class="example-card__code-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
 
                 View code
               </button>
               <div class="example-card__code">
-                <pre class="code"><code><span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
+                <pre class="code"><code><span class="cm">// Gradle: io.github.sceneview:arsceneview:{{SCENEVIEW_VERSION}}</span>
+<span class="kw">import</span> androidx.compose.foundation.layout.fillMaxSize
+<span class="kw">import</span> androidx.compose.ui.Modifier
+<span class="kw">import</span> io.github.sceneview.ar.PlacementScene
+<span class="kw">import</span> io.github.sceneview.rememberEngine
+<span class="kw">import</span> io.github.sceneview.rememberModelInstance
+<span class="kw">import</span> io.github.sceneview.rememberModelLoader
+
+<span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
 <span class="kw">val</span> modelLoader = <span class="fn">rememberModelLoader</span>(engine)
 
 <span class="kw">PlacementScene</span>(
@@ -380,7 +422,7 @@
 <a class="brand" href="/"><svg class="mark" viewBox="27 22 54 61" aria-hidden="true"><polygon points="54,24.5 77,37.8 54,51.1 31,37.8" fill="currentColor"/><polygon points="29.7,40.3 52.7,53.6 52.7,80.2 29.7,66.9" fill="currentColor" opacity=".62"/><polygon points="78.3,40.3 78.3,66.9 55.3,80.2 55.3,53.6" fill="currentColor" opacity=".3"/></svg><span>SceneView<small>Make room for another dimension.</small></span></a>
 <div class="footer-links">
 <div><p>Build</p><a href="/docs/">Docs</a><a href="/docs/samples/">Samples</a><a href="/api/sceneview/latest/sceneview/">API reference</a><a href="/api/sceneview/latest/arsceneview/">AR API reference</a><a href="/docs/migration/">Migration guide</a><a href="/llms.txt">llms.txt</a><a href="/docs/quickstart/">Android quickstart</a><a href="/docs/quickstart-web/">Web quickstart</a><a href="/docs/compose-multiplatform/">Desktop quickstart</a><a href="/web.html">SceneView Web</a><a href="/ai-3d.html">AI assistants</a></div>
-<div><p>Demos</p><a href="/demos/">Overview</a><a href="/playground.html">Playground</a><a href="/web-demo/">Web demo</a><a href="/view.html">Open a model</a><a href="/geometry-demo.html">Geometry</a><a href="/showcase.html">Showcase</a></div>
+<div><p>Demos</p><a href="/demos/">Overview</a><a href="/showcase.html">Showcase</a><a href="/view.html">Open a model</a><a href="/web-demo/">Web demo</a></div>
 <div><p>Community</p><a href="/docs/contributing/">Contributing</a><a href="https://discord.gg/UbNDDBTNqb">Discord</a><a href="/docs/changelog/">Changelog</a><a href="/sponsors.html">Sponsors</a><a href="/production.html">Production</a></div>
 <div><p>Companies</p><a href="/companies.html">For companies</a><a href="/teams.html">Paid support</a></div>
 </div></div>

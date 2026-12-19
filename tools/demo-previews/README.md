@@ -32,6 +32,15 @@ does not load (#3438).
 | `contact_shadow_scene.webp` | The two Contact Shadow cubes and the TV | Emulator capture (Pixel_7a, light, `--ez qa_mode true`), window y 420–1640. |
 | `secondary_camera_pip.webp` | The Secondary Camera stage with its picture-in-picture | Emulator capture (Pixel_7a, dark, `--ez qa_mode true`), window y 345–1700. |
 | `billboard_labels.webp`, `occlusion_sphere.webp`, `video_screen.webp` | The iOS Billboard, Occlusion Material and Video Texture scenes | The previous iOS cards at q90 — the simulator captures of #3786 listed below. |
+| `gothic_statue.webp` | Gothic Statue (Benny Weimer, Poly Haven, CC0) — the upcoming Model Viewer hero (#5758) | Official Poly Haven CC0 primary render (`cdn.polyhaven.com/asset_img/primary/gothic_statue.png`), WebP q88. |
+| `cosmos_galaxy.webp` | Cosmos procedural space scene | Previous `preview_cosmos_dark.webp` real capture, WebP q88 (#5759). |
+| `ar_rerun_dollhouse.webp` | 3D Scan (`ar-rerun`) floating scanned room dollhouse and cobalt orbit path | Previous `preview_ar_rerun_dark.webp` card, WebP q88 (#5759). |
+| `phoenix_animation.webp` | The animated Phoenix (`phoenix_bird.glb`) `animation-physics` opens on | Previous Pixel 4a `preview_animation_physics_light.webp` capture, WebP q88 (#5759). |
+| `camera_path_drone.webp` | The folding quadcopter (`dji_mavic_3_v2.glb`) `camera-path` loads | Previous Pixel 4a `preview_camera_path_dark.webp` capture, WebP q88 (#5759). |
+| `matter_foam.webp` | The deformable memory-foam block `matter` renders | Previous `preview_matter_dark.webp` card, WebP q88 (#5759). |
+| `ar_face_mesh.webp` | Generic synthetic non-identifiable face with ARCore face mesh overlay (`ar-face`) | Previous `preview_ar_face_dark.webp` card from PR #5753 (`4b0a1ecd`, generated synthetically on 2026-12-12 by Codex image tool — no real person photographed), WebP q88 (#5759). |
+| `contact_shadow_lanterns.webp` | Two `khronos_lantern.glb` wooden lamppost lanterns and `polyhaven_wall_clock.glb` (`contact-shadow-preview`) | Previous Pixel 4a `preview_contact_shadow_preview_light.webp` capture, WebP q88 (#5759). |
+| `model_thumbnails_grid.webp` | The four bundled models (`ModelThumbnailsDemo`) | Previous Pixel 4a `preview_model_thumbnails_light.webp` capture, WebP q88 (#5759). |
 
 The last two are rendered from the demos' own generator code rather than captured, so the
 card shows the exact curve the app computes rather than an invented knot or loop.
@@ -185,6 +194,24 @@ raw, kept or rejected, with its exact prompt, ref and reason is archived outside
 Regenerating one of these from `prompts.json` gives a new sample, not these pixels: check the
 new pair on the home rows in both themes before committing it.
 
+### Second-wave studio cards and Model Viewer hero (2026-12-17, #5759 & #5758)
+
+Ten light/dark pairs (`cosmos`, `ar-rerun`, `animation-physics`, `camera-path`, `matter`,
+`ar-face`, `contact-shadow-preview`, `custom-geometry`, `model-thumbnails`, and `model-viewer`
+for the upcoming Gothic Statue switch in #5758) were generated image-to-image from the real
+references in `refs/` (using Gemini image generation because `GEMINI_API_KEY` was not configured
+for `gen.py`), visually inspected next to each reference, centre-cropped to 5:4 (`800×640`) and
+encoded as WebP q82 (`cwebp -q 82 -m 6`). `point-and-ask` wires its ready `800×640` card from the
+first wave. `product-page` is **not** image-generated: both light and dark `800×640` cards are
+composited directly from real 2026-12-17 Pixel 4a captures of the Product Page screen (`1080×2340`,
+debug APK of `main` at `ee1643a355`, Device QA run `50090757703`, status bar and outer chrome
+cropped to `y = 550–2020`, keeping the real 3D sneaker and Material 3 colour variant chips),
+rendered at 4× supersampling with an ~8° clockwise editorial tilt, subtle studio perspective,
+hairline specular rim and soft multi-layer drop shadow over light (`#D8DCE1`→`#F2F4F6`) and dark
+(`#111317`→`#30343D`) studio backdrops, then encoded with `cwebp -q 85 -m 6 -sharp_yuv`. Every raw
+and working file is archived outside the repo under `demos-privees/_5759-images/` (and
+`demos-privees/_5759-images/product-page/`).
+
 ### Dark AR cards re-cropped out of a baked frame (#4351)
 
 Two dark cards carried a frame inside the picture, which the art direction forbids and which
@@ -207,6 +234,7 @@ b1dc1dc59:samples/android-demo/src/main/res/drawable-nodpi/<name>.webp`, decoded
 The iOS demo reads the same art from `samples/ios-demo/SceneViewDemo/Assets.xcassets/
 preview_<scene_id>.imageset/` — one universal JPEG per appearance (`preview_<id>.jpg` for
 light, `preview_<id>_dark.jpg` for dark; no 1x/2x/3x scales), 800×640 like the Android cards.
+When both appearances are the same pixels (`cosmos`, `splat_preview`, `materials`, `lighting`), the imageset holds the light JPEG only.
 `DemoItem.previewImageName` (in `Views/Home/DemoMediaCard.swift`) is the only lookup: `preview_` + the scene's `@sceneId` with
 hyphens turned into underscores, so an imageset whose name matches no `@sceneId` is never
 drawn. `--format jpg` writes the same crop of the same raw as a JPEG (q85) instead of a WebP,
@@ -369,16 +397,17 @@ draw no alpha.
 
 ### Scene cards
 
-The sheet's "Scenes" row holds one card, the Park, in two files: the sheet shows the one this
-build will load (`SketchfabConfig.apiKey`), so the card is what the scene opens on (#4039).
+The sheet's "Scenes" row offers Park in every build through the public Sketchfab proxy,
+using `model_picker_park_streamed.webp`. No client token is needed. The files below record
+the historical captures; the bundled image remains a fallback reference.
 
 - `model_picker_park.webp`: the bundled fallback models only (Quaternius Ranger, sheen chair,
-  lantern, shiba), what a **keyless** build loads. Emulator capture (Pixel_7a, 1280×2856) of
+  lantern, shiba), what an offline or failed stream loads. Emulator capture (Pixel_7a, 1280×2856) of
   `--es demo multi-model --ez qa_mode true` (orbit and animations frozen) after `pm clear` with
-  Wi-Fi and data off, so a keyed build falls back too. Full-width 5:4 window x 0–1280,
+  Wi-Fi and data off, forcing the bundled fallback. Full-width 5:4 window x 0–1280,
   y 955–1979 (the Ranger's hood to the shiba), resized to 600×480 and encoded as WebP q85
   (#4586).
-- `model_picker_park_streamed.webp`: a **keyed** debug build, so the four streamed `park`
+- `model_picker_park_streamed.webp`: the historical online debug capture of the four streamed `park`
   registry models. Same capture online, window x 0–1080, y 880–1744, same resize and encoding.
   The image shows CC-BY 4.0 models, credited where the app credits them, under "Park
   (Multi-model)" in the Credits sheet: "Oak Trees" by bumstrum, "Simple Park Bench" by Planetrix23,

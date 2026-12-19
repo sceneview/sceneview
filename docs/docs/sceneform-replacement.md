@@ -1,6 +1,6 @@
 ---
 title: Sceneform replacement — move from Sceneform to SceneView
-description: "Google archived Sceneform in 2020. SceneView is its maintained, Compose-native successor on ARCore and Filament: the Gradle dependency, a minimal tap-to-place AR screen, and the Sceneform to SceneView class mapping."
+description: "Google archived Sceneform in 2020. Learn how to switch to SceneView with the Gradle dependency, an automatic AR placement screen, and a Sceneform to SceneView class mapping."
 ---
 
 # Sceneform replacement: SceneView
@@ -12,9 +12,21 @@ for the model), with Google
 [Filament](https://github.com/google/filament) as the renderer and Jetpack Compose as the API.
 Models are standard glTF (`.glb` / `.gltf`) instead of `.sfb`.
 
-SceneView is open source (Apache 2.0) and ships in apps on Google Play such as the
+SceneView is open source (Apache 2.0) and [ships in apps on Google Play](/production.html) such as the
 Volkswagen, Audi, Porsche and CUPRA apps, Philips Hue, Medal and IKEA.
 [Sceneform Maintained](https://github.com/sceneview/sceneform-android) is SceneView's predecessor.
+
+!!! warning "Google Play 16 KB deadline — February 1, 2027"
+    From **February 1, 2027**, Google Play blocks updates of apps targeting Android 15+ that do not
+    support 16 KB memory pages ([Android guide](https://developer.android.com/guide/practices/page-sizes)).
+    Google's archived Sceneform releases and Sceneform 1.23 use 4 KB native libraries. Updating to
+    maintained **Sceneform 1.24** (16 KB compliant) or migrating to SceneView 4.x on your own is free.
+
+!!! tip "Fixed-price migration by the maintainers"
+    Moving an existing production app off Sceneform? Buy a fixed-price
+    [$500 Migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798)
+    (written plan within 10 business days) then a [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802) (after the diagnostic)
+    via Open Source Collective, or see [For teams](/teams.html).
 
 ## Dependency
 
@@ -26,40 +38,57 @@ dependencies {
 }
 ```
 
-The app module needs `compileSdk = 37`, `minSdk` 24 or higher, Kotlin 2.3 or newer and JVM target 21 (on AGP 8 / compileSdk 36, use 4.18.0).
+Use `compileSdk = 37`, `minSdk` 24 or higher and Kotlin 2.3+. Target JVM 21 for Filament's inline math.
+From 4.80.0, JVM 11 also works without those calls.
 The [quickstart requirements](quickstart.md#requirements) give the full Gradle block.
 
-## Minimal AR screen: tap a plane to place a model
+## Minimal AR model placement screen
 
-This replaces an `ArFragment` with a `setOnTapArPlaneListener` that builds a `ModelRenderable`
-and attaches a `TransformableNode`.
+This replaces an `ArFragment` that uses `setOnTapArPlaneListener`, `ModelRenderable` and
+`TransformableNode`.
 
 ```kotlin
-import io.github.sceneview.ar.PlacementScene
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.ar.AutoPlacementModel
+import io.github.sceneview.ar.AutoPlacementScene
+import io.github.sceneview.ar.rememberAutoPlacementState
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
-fun ArScreen() {
+fun ARPlacementScreen() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    PlacementScene(
+    val instance = rememberModelInstance(modelLoader, "models/chair.glb")
+    val state = rememberAutoPlacementState()
+
+    AutoPlacementScene(
+        assetReady = instance != null,
         modifier = Modifier.fillMaxSize(),
+        state = state,
         engine = engine,
         modelLoader = modelLoader,
-        // Named parameter: the trailing lambda is `content`, not the anchor.
-        onPlaced = { anchor ->               // called once per tap-created Anchor
-            AnchorNode(anchor = anchor) {
-                val instance = rememberModelInstance(modelLoader, "models/chair.glb")
-                instance?.let { ModelNode(modelInstance = it, scaleToUnits = 0.5f) }
-            }
-        },
-    )
+    ) { placement ->
+        instance?.let { AutoPlacementModel(placement, state, it) }
+    }
 }
 ```
 
-`models/chair.glb` lives in `src/main/assets/`. `PlacementScene` brings the plane renderer, a
-center reticle, tap-to-place and an instant-placement fallback. For placement without a tap, use
-`AutoPlacementScene`; for full control, `ARSceneView { }` — both are in
-[`llms.txt`](https://sceneview.dev/llms.txt).
+Put `models/chair.glb` in `src/main/assets/`. `AutoPlacementScene` places the chair
+automatically at its authored size. Gestures work anywhere on screen.
+On detected planes, drags stay inside the plane polygons by default. If your app knows
+the object is on the floor, set `state.allowsOffPolygonFloorDrag = true` to let it slide
+past the edges at the same height, up to 5 m from the camera. Set
+`state.showsContactShadow = true` for a soft shadow beyond the edge.
+
+After 600 ms of tracked search without a usable surface, the scene tries ARCore Instant
+Placement on an estimated floor. The model can ease onto a plane or a refined world anchor.
+After five seconds of eligible tracking time without a match, it keeps its estimated height.
+Set `state.estimatedFallbackMillis = null` to wait for a detected surface. Call
+`state.recenter()` to queue a move in front of the camera on a tracked or estimated floor.
 
 `arsceneview` already declares the `CAMERA` permission and ARCore as optional; the
 [AR manifest](quickstart.md#ar-manifest) section shows what an AR Required app adds.
@@ -68,13 +97,13 @@ center reticle, tap-to-place and an instant-placement fallback. For placement wi
 
 | Sceneform | SceneView |
 |---|---|
-| `ArFragment` / `ArSceneView` | `ARSceneView { }` composable, or `PlacementScene` for tap-to-place |
+| `ArFragment` / `ArSceneView` | `AutoPlacementScene` for model placement, or `ARSceneView { }` for custom AR |
 | `SceneView` (non-AR) | `SceneView { }` composable |
 | `ModelRenderable.builder().setSource(…).build()` | `rememberModelInstance(modelLoader, "models/x.glb")` — `null` while loading |
 | `.sfb` / `.sfa` assets | standard glTF: `.glb` or `.gltf` |
 | `AnchorNode(anchor).setParent(scene)` | `AnchorNode(anchor = anchor) { … }` inside the scene block |
-| `TransformableNode` | `ModelNode(…, isEditable = true)` — pinch and two-finger twist; for drag, add `apply = { isPositionEditable = true }` |
-| `setOnTapArPlaneListener` | `PlacementScene(onPlaced = …)`, or `ARSceneView(onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, _ -> … }))` with `frame.hitTest(event)` |
+| `TransformableNode` | `ModelNode(…, isEditable = true)` enables pinch and two-finger twist. For drag, add `apply = { isPositionEditable = true }`. |
+| `setOnTapArPlaneListener` | `AutoPlacementScene` places the model automatically. For custom taps, use `ARSceneView(onGestureListener = rememberOnGestureListener(onSingleTapConfirmed = { event, _ -> … }))` with `frame.hitTest(event)`. |
 | `node.setParent(null)` / `destroy()` | remove the node from composition (an `if`, a list) |
 | `onResume` / `onPause` / `onDestroy` forwarding | nothing to write — the Compose lifecycle handles it |
 

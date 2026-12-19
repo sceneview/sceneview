@@ -349,6 +349,15 @@
       "author": "Rob Tuytel (scan and painting), Rico Cilliers (modelling)"
     },
     {
+      "path": "samples/android-demo/src/main/assets/models/polyhaven_gothic_statue.glb",
+      "scope": "android",
+      "sha256": "bdd7b4b9dd8fb23665d6929a610dc13731185ef1991227ee51b08bce6fffd415",
+      "size": 5225876,
+      "source": "https://polyhaven.com/a/gothic_statue",
+      "license": "CC0-1.0",
+      "author": "Benny Weimer"
+    },
+    {
       "path": "samples/android-demo/src/main/assets/models/polyhaven_wall_clock.glb",
       "scope": "android",
       "sha256": "cc6c68c988956c88342ef971361a7acd664ad5a848fcaee5b2f03efa4b37c3f4",
@@ -589,7 +598,7 @@
       "size": 5431874,
       "source": "https://sketchfab.com/3d-models/game-boy-classic-0ae80019e6f046168923286d7e628f6f",
       "license": "CC-BY-4.0",
-      "author": "JonhyOliver"
+      "author": "Georg Klein (kleingeo)"
     },
     {
       "path": "samples/ios-demo/SceneViewDemo/Models/khronos_fox.usdz",
@@ -940,7 +949,7 @@
       "size": 2866976,
       "source": "https://sketchfab.com/3d-models/game-boy-classic-0ae80019e6f046168923286d7e628f6f",
       "license": "CC-BY-4.0",
-      "author": "JonhyOliver"
+      "author": "Georg Klein (kleingeo)"
     },
     {
       "path": "website-static/models/platforms/IridescenceLamp.glb",
@@ -983,9 +992,9 @@
       "scope": "web",
       "sha256": "1c0b49000650e8a8c00d69bc8d64e46d33527871a47d74e4f2278887325cc35f",
       "size": 24229904,
-      "source": "https://sketchfab.com/3d-models/mosquito-in-amber-53a61d58c09b4d2ab30e269aa3e22078",
+      "source": "https://sketchfab.com/3d-models/real-time-refraction-demo-mosquito-in-amber-37233d6ed84844fea1ebe88069ea58d1",
       "license": "CC-BY-4.0",
-      "author": "Loïc Norgeot"
+      "author": "Loïc Norgeot (model) and Geoffrey Marchal (mosquito scan) for Sketchfab"
     },
     {
       "path": "website-static/models/platforms/NightCircuit.glb",

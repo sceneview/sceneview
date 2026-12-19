@@ -1,6 +1,7 @@
 package io.github.sceneview.demo.common.placement
 
 import android.os.SystemClock
+import io.github.sceneview.demo.common.demoStrings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -54,11 +55,16 @@ internal fun ARFeatureComparison(feature: PlacementFeature, onBack: () -> Unit) 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Unit, onRestart: () -> Unit) {
+    val depthOcclusionCopy = DepthOcclusionCopy(demoStrings())
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val stream = rememberARCameraStream(materialLoader)
     val state = rememberAutoPlacementState()
+    // Occlusion can hide the entire subject behind real geometry on an estimated floor.
+    if (feature == PlacementFeature.DEPTH || feature == PlacementFeature.PEOPLE) {
+        SideEffect { state.estimatedFallbackMillis = null }
+    }
     val control = remember { FeatureComparisonControl(feature != PlacementFeature.STABILIZATION) }
     val haptic = rememberHapticFeedback()
     val playback = rememberArPlaybackDataset()
@@ -119,6 +125,7 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
     // Depth/semantics acquisition remains configured. These setters safely swap the
     // existing Filament material, including while a depth upload is in flight.
     SideEffect {
+        state.showsContactShadow = true
         val rendering = control.supported == true && control.enabled
         stream?.isDepthOcclusionEnabled = rendering && feature == PlacementFeature.DEPTH
         stream?.isPersonOcclusionEnabled = rendering && feature == PlacementFeature.PEOPLE
@@ -182,8 +189,8 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
         topOverlay = {
             if (supported && feature == PlacementFeature.DEPTH) {
                 DemoStatusCard(
-                    text = DepthOcclusionCopy.stateTitle(control.enabled) + ". " +
-                        DepthOcclusionCopy.stateConsequence(control.enabled),
+                    text = depthOcclusionCopy.stateTitle(control.enabled) + ". " +
+                        depthOcclusionCopy.stateConsequence(control.enabled),
                     tone = DemoStatusTone.Guidance,
                     icon = if (control.enabled) Icons.Filled.Visibility else Icons.Filled.VisibilityOff,
                 )
@@ -253,10 +260,13 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
                 }
             }
         } else {
-            FeaturePlacementScene(
+            AutoPlacementScene(
                 assetReady = model != null && supported,
+                // This screen draws the coaching below, with its own cue rules.
+                coaching = false,
                 state = state, engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
                 modifier = Modifier.fillMaxSize(), cameraStream = stream, playbackDataset = playback,
+                lifecycle = rememberHostLifecycle(),
                 sessionConfiguration = { active, config ->
                     config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
                     if (feature.isSupported(active)) {
@@ -303,13 +313,13 @@ private fun FeatureComparisonSession(feature: PlacementFeature, onBack: () -> Un
                 // armchair's soft contact shadow grounds it; the occlusion's ground contact keeps
                 // that one whole.
                 groundShadows = false,
-            ) { placement ->
-                placement?.let { result -> model?.let { instance ->
+            ) { result ->
+                model?.let { instance ->
                     AutoPlacementModel(result, state, instance,
                         scaleToUnits = DemoMath.PLACEMENT_SUBJECT_SIZE_METRES,
                         assetRotation = DemoMath.placementRotationFor(DemoMath.PLACEMENT_SUBJECT_ASSET),
                         onInvalidMove = { invalidMove = it })
-                } }
+                }
             }
             // Silent while a card explains that AR could not start (#3986).
             ARCoachingOverlay(

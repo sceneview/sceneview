@@ -181,7 +181,7 @@ class RerunPlanUnitsTest {
     @Test
     @Config(qualifiers = "fr-rFR")
     fun `in French the PDF and the shared text write the decimal comma`() {
-        assertMetricReport(words(), ",")
+        assertMetricReport(words(), ",", "dimensions en mètres")
     }
 
     @Test
@@ -194,14 +194,14 @@ class RerunPlanUnitsTest {
      * The traced room's figures in metres with [mark] as the decimal separator: the PDF's rows, the
      * plan's wall labels, its scale bar and the shared text.
      */
-    private fun assertMetricReport(words: PlanWords, mark: String) {
+    private fun assertMetricReport(words: PlanWords, mark: String, scaleSuffix: String = "dimensions in metres") {
         fun decimal(figure: String) = figure.replace(".", mark)
         assertEquals(decimal("4.00 × 3.00 m"), SurveyReport.rows(traced, words.survey)[1].value)
         assertEquals(
             listOf("3.00", "1.40", "2.00", "4.00", "3.00").map(::decimal),
             SurveyReport.planTexts(traced, words.survey).walls,
         )
-        assertTrue(words.pdfScale, words.pdfScale.endsWith("dimensions in metres"))
+        assertTrue(words.pdfScale, words.pdfScale.endsWith(scaleSuffix))
         val (label, metres) = pdfScaleBar(words)
         assertEquals(label, label.removeSuffix(" m").replace(mark, ".").toFloat(), metres, 0.001f)
         val text = SurveyReport.text(traced, words.survey, "Traced room", null)

@@ -23,7 +23,7 @@ Tiap layar mengikuti tema terang atau gelap ponselmu. Aplikasi ini berbahasa Ing
 
 UNTUK DEVELOPER
 
-Model 3D di layar cukup satu composable, penempatan AR satu panggilan. Cari layar yang mirip dengan yang ingin dibuat, temukan kodenya di GitHub, lalu salin ke proyekmu. SDK, contoh, dan aplikasi ini bersumber terbuka: SceneView punya lebih dari 1.300 bintang di GitHub dan lebih dari 500 repositori publik menyatakannya sebagai dependensi.
+Model 3D di layar cukup satu composable, penempatan AR satu panggilan. Cari layar yang mirip dengan yang ingin dibuat, temukan kodenya di GitHub, lalu salin ke proyekmu. SDK, contoh, dan aplikasi ini bersumber terbuka: SceneView punya lebih dari 1.400 bintang di GitHub.
 
 github.com/sceneview/sceneview
 

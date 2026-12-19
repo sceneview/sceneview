@@ -6,3 +6,6 @@ contact_links:
   - name: Discord
     url: https://discord.gg/UbNDDBTNqb
     about: Real-time help and community chat on Discord
+  - name: Paid support for a production app
+    url: https://sceneview.dev/teams.html?utm_source=github&utm_medium=issue-chooser
+    about: Migration diagnostic, Incident or 2.3 LTS by the maintainers. Help on issues stays free.

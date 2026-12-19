@@ -1,19 +1,25 @@
-/**
- * Guards the one surface distinction left after the paid tier was removed:
- * a handful of tools run locally only, everything else is served everywhere,
- * and nothing anywhere points at a price.
- */
-
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getLocalOnlyToolNames, isLocalOnlyTool } from "./surfaces.js";
 import { TOOL_DEFINITIONS } from "./tools/index.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 describe("isLocalOnlyTool", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("allows Sketchfab search only with a non-blank server binding", () => {
+    vi.stubEnv("SKETCHFAB_API_KEY", "   ");
+    expect(isLocalOnlyTool("search_models")).toBe(true);
+    expect(getLocalOnlyToolNames()).toContain("search_models");
+
+    vi.stubEnv("SKETCHFAB_API_KEY", "test-token");
+    expect(isLocalOnlyTool("search_models")).toBe(false);
+    expect(getLocalOnlyToolNames()).not.toContain("search_models");
+  });
+
   it("is true for the three generation tools", () => {
     expect(isLocalOnlyTool("render_3d_preview")).toBe(true);
     expect(isLocalOnlyTool("create_3d_artifact")).toBe(true);

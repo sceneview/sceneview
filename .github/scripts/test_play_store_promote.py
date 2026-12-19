@@ -77,6 +77,19 @@ class PlayStorePromoteTest(unittest.TestCase):
         }]})
         self.assertEqual(self.session.post.call_count, 2)
 
+    def test_library_promotion_carries_every_written_locale(self):
+        os.environ["VERSION_NAME"] = "4.79.0.10"
+        self.session.get.side_effect = [response({"releases": [{"versionCodes": [999]}]}),
+                                        response({"bundles": [{"versionCode": 123}, {"versionCode": 999}]})]
+        with patch("os.path.isfile", return_value=True), \
+             patch("os.path.isdir", return_value=True), \
+             patch("os.listdir", return_value=["whatsnew-fr-FR", "whatsnew-en-US"]), \
+             patch("builtins.open", mock_open(read_data="Notes.")):
+            main()
+        notes = self.session.put.call_args.kwargs["json"]["releases"][0]["releaseNotes"]
+        self.assertEqual(notes, [{"language": "en-US", "text": "Notes."},
+                                 {"language": "fr-FR", "text": "Notes."}])
+
     def test_failed_commit_rolls_back_and_propagates_error(self):
         self.session.post.side_effect = [response({"id": "edit1"}), response(status=403)]
         with self.assertRaisesRegex(RuntimeError, "HTTP failure"):

@@ -196,6 +196,7 @@ For products authored in meters, preserve their dimensions: omit `scaleToUnits`
 and set `centerOrigin = Position(0f, -1f, 0f)` on `ModelNode` to ground the bottom
 of the model at the anchor. Verify the source model's units before placing it.
 The 30 cm model above is an inspection example rather than a real-size product.
+To place several products at their catalog dimensions, rotate them on the floor and remove them individually, see [AR furniture placement in Compose](../recipes/ar-furniture-placement-compose.md).
 
 ---
 
@@ -229,7 +230,9 @@ ARSceneView(
 )
 ```
 
-`sceneUnderstanding = SceneUnderstanding(occlusion = true)` turns on depth occlusion in the camera stream, but it does not enable ARCore's depth mode: keep the `config.depthMode` line above. With `ENVIRONMENTAL_HDR`, `ARSceneView` automatically updates the scene's `IndirectLight` every frame using ARCore's light estimation. The model lights match the room.
+Keep the explicit `config.depthMode` above. A session callback starts with depth disabled unless you pass a typed `depthMode`. The camera stream also needs `isDepthOcclusionEnabled = true`, which you can set with `sceneUnderstanding = SceneUnderstanding(occlusion = true)`. With no callback or typed mode, visible plane marks can request depth on supported devices. That implicit depth hides marks behind real objects and can add `DepthPoint` hits to `frame.hitTest()`. It leaves the model visible.
+
+With `ENVIRONMENTAL_HDR`, `ARSceneView` updates the scene's `IndirectLight` every frame using ARCore's light estimation. The model lights match the room.
 
 ---
 
@@ -318,6 +321,7 @@ import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.createAnchorOrNull
 import io.github.sceneview.ar.arcore.getUpdatedPlanes
 import io.github.sceneview.ar.rememberARCameraNode
+import io.github.sceneview.ar.scene.SceneUnderstanding
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
@@ -339,6 +343,7 @@ fun ARViewerScreen() {
             modelLoader = modelLoader,
             cameraNode = rememberARCameraNode(engine),
             planeRenderer = true,
+            sceneUnderstanding = SceneUnderstanding(occlusion = true),
             sessionConfiguration = { session, config ->
                 config.depthMode =
                     if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC))

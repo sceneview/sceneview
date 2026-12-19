@@ -581,11 +581,14 @@ internal fun rememberViewerDoubleTap(
     val eased = rememberUpdatedState(framingAlreadyEased)
     val ready = rememberUpdatedState(contentReady)
     val startingView = rememberUpdatedState(presentsStartingView)
+    // The controller can fly from the previous model even when the new source is at rest.
+    val motionEnabled = rememberUpdatedState(viewerOpeningMoveEnabled())
     val camera = remember {
         ViewerDoubleTapCamera({ liveSource.value }, { eye.value() }, { target.value() },
             { center.value ?: target.value() }, { distance.value }, { changed.value(it) }, { e, t -> constrain.value(e, t) },
             onInteraction = { interaction.value() },
             onGesture = { gesture.value() },
+            animationsEnabled = { motionEnabled.value && ValueAnimator.areAnimatorsEnabled() },
             minZoomFactor = minZoomFactor, maxZoomFactor = maxZoomFactor,
             framingAlreadyEased = { eased.value }, contentReady = { ready.value }, presentsStartingView = { startingView.value }, onAuthoredEntrance = { entrance.value(it) },
             onDecision = { close, before, after, pivot ->

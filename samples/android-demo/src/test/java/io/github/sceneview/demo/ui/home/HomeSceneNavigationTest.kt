@@ -9,10 +9,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -23,6 +27,13 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import io.github.sceneview.demo.demos.HomeModelViewerState
+import io.github.sceneview.demo.DemoScaffoldTestTags
+import io.github.sceneview.demo.R
+import io.github.sceneview.demo.listedDemos
+import io.github.sceneview.demo.ALL_DEMOS
+import io.github.sceneview.demo.telemetry.OpenSource
+import io.github.sceneview.demo.telemetry.Telemetry
+import io.github.sceneview.demo.telemetry.TelemetryArCoreShadow
 import io.github.sceneview.demo.sponsors.SponsorsFeed
 import io.github.sceneview.demo.sponsors.SponsorsScreen
 import io.github.sceneview.demo.sponsors.parseSponsorsFeed
@@ -99,12 +110,26 @@ class HomeSceneNavigationTest {
             rule.onAllNodesWithText("Sponsors").fetchSemanticsNodes().isNotEmpty()
         }
         rule.onNodeWithText("Sponsors").performScrollTo().performClick()
-        rule.onNodeWithText("Gold").assertIsDisplayed()
+        // The feed is read from the cache file off the main thread and the screen
+        // enters with a NavHost transition: neither is Compose idling, so wait for
+        // the content instead of asserting on the first idle frame (failed twice
+        // on CI, on "Gold" and on the "Sponsors" entry after Back).
+        waitForDisplayed("Gold")
         rule.onNodeWithText("Become a sponsor").assertDoesNotExist()
         rule.onNodeWithText("North").assertIsDisplayed().performClick()
         assertEquals(website, shadowOf(context).nextStartedActivity.dataString)
         rule.runOnIdle { back.onBackPressed() }
-        rule.onNodeWithText("Sponsors").performScrollTo().assertIsDisplayed()
+        waitForDisplayed("Sponsors", scroll = true)
+    }
+
+    private fun waitForDisplayed(text: String, scroll: Boolean = false) {
+        rule.waitUntil(5_000) {
+            runCatching {
+                val node = rule.onNodeWithText(text)
+                if (scroll) node.performScrollTo()
+                node.assertIsDisplayed()
+            }.isSuccess
+        }
     }
 
     @Test fun `an empty refresh returns to About and hides the Sponsors entry`() {
@@ -131,22 +156,77 @@ class HomeSceneNavigationTest {
         rule.onNodeWithText("Sponsors").assertDoesNotExist()
     }
 
-    @Test fun `Samples opens the catalogue and system Back returns to the scene with tabs`() {
+    @Test fun `All demos opens the catalogue and system Back returns to the scene with tabs`() {
         setUp()
+        val count = listedDemos(ALL_DEMOS, xrDevice = false).size
+        val resources = ApplicationProvider.getApplicationContext<Application>().resources
+        rule.onNodeWithText(resources.getQuantityString(R.plurals.home_all_demos, count, count)).assertIsDisplayed()
+        rule.onNodeWithText(resources.getQuantityString(R.plurals.home_rail_explore, count, count)).assertIsDisplayed()
         rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
         rule.onNodeWithTag("root-tabs").assertIsDisplayed()
         rule.onNodeWithTag("home-scene-samples").performClick()
+        rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
         rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed()
         rule.runOnIdle { back.onBackPressed() }
         rule.onNodeWithTag(HomeTestTags.GRID).assertDoesNotExist()
         rule.onNodeWithTag("home-model-viewer").assertIsDisplayed()
         rule.onNodeWithTag("root-tabs").assertIsDisplayed()
+        rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
+    }
+
+    @Test fun `rail opens a demo directly and Back restores the home rail`() {
+        val previous = Telemetry.nextOpenSource
+        try {
+            setUp()
+            rule.onNodeWithTag("home-rail-cosmos").performClick()
+            rule.onNodeWithText("Opened cosmos").assertIsDisplayed()
+            assertEquals(OpenSource.HomeRail, Telemetry.nextOpenSource)
+            rule.onNodeWithText("Back to Samples").performClick()
+            rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
+        } finally {
+            Telemetry.nextOpenSource = previous
+        }
+    }
+
+    // Exercise AR discovery through the Samples filter, without binding Play Services.
+    @Test
+    @Config(shadows = [TelemetryArCoreShadow::class])
+    fun `Browse catalog opens Samples and AR is a filter in the same catalogue`() {
+        setUp()
+        rule.onNodeWithTag("home-rail-browse").performClick()
+        rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed()
+        rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
+        rule.runOnIdle { back.onBackPressed() }
+        rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
+        rule.onNodeWithTag("root-tab-Samples").performClick()
+        rule.onNodeWithTag(HomeTestTags.FILTERS).performScrollToNode(hasTestTag(HomeTestTags.filter(SamplesFilter.Ar)))
+        rule.onNodeWithTag(HomeTestTags.filter(SamplesFilter.Ar)).performClick()
+        rule.onNodeWithTag(HomeTestTags.filter(SamplesFilter.Ar)).assertIsSelected()
+        rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
+        rule.onNodeWithTag("root-tabs").assertIsDisplayed()
+    }
+
+    @Test fun `Settings hides rail and navigation until its sheet closes`() {
+        setUp()
+        // The inspection host uses the poster in the same slot as the live viewer.
+        fun sceneSize() = rule.onNodeWithTag("home-scene-poster").fetchSemanticsNode().size
+        val restingSize = sceneSize()
+        rule.onNodeWithTag(DemoScaffoldTestTags.ACTIONS_MENU).performClick()
+        rule.onNodeWithContentDescription("Demo settings").performClick()
+        rule.onNodeWithTag("home-demo-rail").assertDoesNotExist()
+        rule.onNodeWithTag("root-tabs").assertDoesNotExist()
+        assertEquals(restingSize, sceneSize())
+        rule.onNodeWithTag(DemoScaffoldTestTags.SETTINGS_CLOSE).performClick()
+        rule.onNodeWithTag("home-demo-rail").assertIsDisplayed()
+        rule.onNodeWithTag("root-tabs").assertIsDisplayed()
+        assertEquals(restingSize, sceneSize())
     }
 
     @Test fun `a Featured shortcut returns to Samples then to the scene`() {
         setUp()
         rule.onNodeWithTag("home-scene-samples").performClick()
-        rule.onNodeWithTag(HomeTestTags.featured("cosmos")).performClick()
+        rule.onNodeWithTag(HomeTestTags.GRID).performScrollToNode(hasTestTag(HomeTestTags.row("cosmos")))
+        rule.onNodeWithTag(HomeTestTags.row("cosmos")).performClick()
         rule.onNodeWithText("Opened cosmos").assertIsDisplayed()
         rule.onNodeWithText("Back to Samples").performClick()
         rule.onNodeWithTag(HomeTestTags.FEATURED_SECTION).assertIsDisplayed()

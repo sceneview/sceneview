@@ -49,7 +49,7 @@ class DemoSubjectsTest(unittest.TestCase):
                     self.assertNotRegex(text, r"\bthe car\b")
 
     def test_car_is_only_read_by_viewer_selector(self):
-        allowed = {"demos/ModelViewerDemo.kt"}
+        allowed = {"demos/ModelViewerDemo.kt", "ui/viewer/ModelThumbnails.kt"}
         readers = {
             str(p.relative_to(SOURCES)) for p in SOURCES.rglob("*.kt")
             if "khronos_car_concept" in p.read_text()
@@ -62,7 +62,7 @@ class DemoSubjectsTest(unittest.TestCase):
 
     def test_every_registered_environment_is_already_bundled(self):
         paths = set(re.findall(r'"(environments/[^"\n]+)"', REGISTRY.read_text()))
-        self.assertEqual(8, len(paths))
+        self.assertEqual(7, len(paths))
         manifest_paths = {
             row["path"].removeprefix("samples/android-demo/src/main/assets/")
             for row in MANIFEST["files"] if row["scope"] == "android"
@@ -77,18 +77,15 @@ class DemoSubjectsTest(unittest.TestCase):
             ("CameraAndGesturesDemo.kt", "cameraGestures"),
             ("SecondaryCameraDemo.kt", "secondaryCamera"),
             ("ContactShadowPreviewDemo.kt", "contactShadows"),
-            ("MaterialsDemo.kt", "materialOcclusion"),
         ]:
             with self.subTest(screen=filename):
                 source = (SOURCES / "demos" / filename).read_text()
                 self.assertIn(f"DemoSubjects.{subject}.environmentPath(", source)
-        variants = (SOURCES / "demos/MaterialsDemo.kt").read_text()
-        self.assertIn("DemoSubjects.materialVariants[selected].environmentPath(showroomIsDark())", variants)
         lighting = (SOURCES / "demos/internal/LightingStage.kt").read_text()
         self.assertIn("DemoSubjects.lighting.environmentPath()", lighting)
         self.assertIn("DemoSubjects.lighting.environment?.alternate", lighting)
 
-    def test_home_uses_the_watch_and_its_bounds_in_the_showroom(self):
+    def test_home_uses_the_model_viewer_hero_and_its_bounds_in_the_showroom(self):
         source = (SOURCES / "ui/home/HomeHeroScene.kt").read_text()
         for expression in [
             "HOME_HERO_MODEL: String = DemoSubjects.modelViewer.assetPath",
@@ -102,7 +99,7 @@ class DemoSubjectsTest(unittest.TestCase):
         for obsolete in ["NightSet", "NightLamps", "nightCameraPose", "scaleToUnits = 4.5f"]:
             self.assertNotIn(obsolete, source)
 
-    def test_default_poster_follows_the_selected_watch(self):
+    def test_default_poster_follows_the_selected_model(self):
         source = (SOURCES / "demos/HomeModelViewerState.kt").read_text()
         self.assertIn("selectedModel: BundledViewerModel = BUNDLED_VIEWER_MODELS.first()", source)
         self.assertIn("selectedModel, streamedFileUrl, environment", source)
@@ -110,13 +107,12 @@ class DemoSubjectsTest(unittest.TestCase):
 
     def test_screen_casting_and_physical_dimensions(self):
         expected = {
-            "modelViewer": ("khronos_chronograph_watch", .05),
+            "modelViewer": ("polyhaven_gothic_statue", 1.7),
             "lighting": ("khronos_chronograph_watch", .05),
             "cameraPath": ("dji_mavic_3_v2", .35),
             "cameraGestures": ("canon_at1", .15),
             "contactShadows": ("khronos_lantern", .5),
             "secondaryCamera": ("moto_helmet_v2", .35),
-            "materialOcclusion": ("shiba", .7),
             "pointAndAsk": ("canon_at1", .15),
             "arPlacement": ("air_jordan_1", .3),
             "arSurfaces": ("khronos_diffuse_transmission_plant", .6),
@@ -147,7 +143,7 @@ class DemoSubjectsTest(unittest.TestCase):
                 self.assertIn(f"`{path}`", credits)
 
     def test_variants_subjects_have_real_variant_mappings(self):
-        self.assertIn("val materialVariants = listOf(shoe, chronograph)", REGISTRY.read_text())
+        self.assertIn("val productPage = shoe.copy(environment = showroom)", REGISTRY.read_text())
         for stem, count in [("khronos_materials_variants_shoe", 3), ("khronos_chronograph_watch", 4)]:
             with self.subTest(model=stem):
                 header = glb_header(stem + ".glb")
@@ -157,9 +153,10 @@ class DemoSubjectsTest(unittest.TestCase):
                           for mapping in primitive.get("extensions", {}).get("KHR_materials_variants", {}).get("mappings", [])
                           for variant in mapping["variants"]}
                 self.assertEqual(set(range(count)), mapped)
-        source = (SOURCES / "demos/MaterialsDemo.kt").read_text()
+        source = (SOURCES / "demos/ProductPageDemo.kt").read_text()
         self.assertNotIn("Torched Graphite", source)
-        self.assertIn("DemoSubjects.materialVariants", source)
+        self.assertIn("DemoSubjects.productPage", source)
+        self.assertIn("materialVariantNames", source)
 
     def test_surprise_has_the_requested_twelve_subjects(self):
         source = REGISTRY.read_text()
@@ -191,6 +188,20 @@ class DemoSubjectsTest(unittest.TestCase):
             self.assertIn(f"DemoSubjects.{screen}.realSizeMetres", source)
         self.assertIn("DemoSubjects.rerun.realSizeMetres",
                       (SOURCES / "demos/internal/RerunGlbWriter.kt").read_text())
+
+    def test_model_viewer_opens_gothic_statue_three_quarter_and_keeps_watch_selectable(self):
+        registry = REGISTRY.read_text()
+        self.assertIn(
+            'val modelViewer = DemoSubject("models/polyhaven_gothic_statue.glb", "Gothic Statue", '
+            '1.7f, environment = showroom, presentationYawDegrees = -15f)',
+            registry,
+        )
+        viewer = (SOURCES / "demos/ModelViewerDemo.kt").read_text()
+        picker = viewer[viewer.index("internal val BUNDLED_VIEWER_MODELS"):viewer.index("internal val CATALOGUE_MODELS_WITHOUT_CAR")]
+        self.assertIn("frontYaw = DemoSubjects.modelViewer.presentationYawDegrees", picker)
+        self.assertIn('"models/khronos_chronograph_watch.glb"', picker)
+        self.assertIn("R.string.demo_model_desc_gothic_statue", picker)
+        self.assertIn("R.string.demo_model_desc_watch", picker)
 
 
 if __name__ == "__main__":

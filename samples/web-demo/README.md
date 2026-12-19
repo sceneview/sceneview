@@ -70,8 +70,7 @@ and fragments, for example `?studio=false#double-pendulum`.
 
 Repeat the copy after editing the viewer.
 `site/js/sceneview.js` is an ignored local artifact; its only source is
-`website-static/js/sceneview.js`. The `docs.yml` copy step stages that same
-source under `/web-demo/js/sceneview.js` when deploying.
+`website-static/js/sceneview.js`.
 
 ## Architecture
 
@@ -86,10 +85,15 @@ source under `/web-demo/js/sceneview.js` when deploying.
   `setQuality()`, `setBloom()`, `setBackgroundColor()`, `addLight()`,
   `removeNode()`, `playAnimation()`, `stopAnimation()`, `createText()`,
   `setEnvironmentSH()`, etc.).
-- Engine: `filament.js`, `filament.wasm`, and `sceneview.js` are self-hosted
-  under `site/js/` (the viewer is staged from `website-static/js/sceneview.js`)
-  and referenced by relative path, so the demo never depends
-  on a third-party CDN for its engine (issue #1586).
+- Engine: the page loads `/js/filament/filament.js` (which fetches
+  `/js/filament/filament.wasm` next to it) and `/js/sceneview.js` from the site
+  root: the URLs the home page and the Web page use, so the browser cache carries
+  the 2 MB engine from one page to the next. The Playground and the other viewers
+  share the engine URL but still load the viewer as `/js/sceneview.js?v=4.79.0`. The demo
+  never depends on a third-party CDN for its engine (issue #1586). Locally and
+  in the Playwright server, `site/` is the root: `site/js/filament/` holds a
+  byte-identical copy of `website-static/js/filament/`, and `site/js/sceneview.js`
+  is staged from `website-static/js/sceneview.js`.
 - Catalog APIs: Sketchfab `GET /v3/search?type=models&downloadable=true&q={query}`
   (key-gated) · Icosa Gallery `GET api.icosa.gallery/v1/assets` (keyless;
   legacy Poly-era `web.archive.org` mirrors are deprioritized — they 404
@@ -104,23 +108,23 @@ source under `/web-demo/js/sceneview.js` when deploying.
   server, so the demo never depends on a third-party CDN for its assets.
   jsDelivr's gh-proxy returns HTTP 403 for large GLB blobs under `assets/`,
   which is why the catalog is self-hosted (issue #1573).
-- IBL environment: `site/environments/neutral_ibl.ktx`, self-hosted so
-  the page explicitly passes `iblUrl: 'environments/neutral_ibl.ktx'` —
-  works on both domain-root and subpath deploys (issues #1586, #1631).
+- IBL environment: the viewer's default, `/environments/neutral_ibl.ktx`
+  (the photo studio brings its own `/environments/studio_showroom_*_ibl.ktx`).
+  Both deploys, sceneview.dev and sceneview.github.io, serve the site at the
+  domain root. `site/environments/neutral_ibl.ktx` is the same file for local runs.
 
 ## Shared viewer (#4316)
 
 The hand-written viewer has one source: `website-static/js/sceneview.js`, the
 file sceneview.dev itself loads. The demo no longer carries its own copy (it had
-drifted to a 3.6 build); `site/js/sceneview.js` is staged from that source by
-`docs.yml` for the deployed `/web-demo/` route, by the Playwright `webServer`
-command for tests, and by the `cp` above for local runs.
+drifted to a 3.6 build). Deployed, the page loads it from `/js/sceneview.js`;
+`site/js/sceneview.js` is staged from that source by the Playwright `webServer`
+command for tests and by the `cp` above for local runs.
 
 What the page relies on:
 
-- `SceneView.create('scene-canvas', { iblUrl: 'environments/neutral_ibl.ktx' })`
-  — the viewer's default IBL URL is absolute (`/environments/…`, right for the
-  website root), so the demo passes its own relative one.
+- `SceneView.create('scene-canvas', { studio })` with the viewer's default IBL,
+  `/environments/neutral_ibl.ktx`, shared with the rest of the site.
 - `addLight()` and `createText()` hand back Filament.js `Entity` objects, not
   numbers. The page keeps them and passes them to `removeNode()`.
 - The far plane follows the zoom-out limit of the framed model, so a model

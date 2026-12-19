@@ -1,5 +1,7 @@
 package io.github.sceneview.demo.demos
 
+import io.github.sceneview.demo.demos.internal.formatMeasureLength
+import androidx.compose.ui.platform.LocalLocale
 import android.view.MotionEvent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -77,7 +79,6 @@ import io.github.sceneview.rememberMaterialLoader
 import io.github.sceneview.rememberModelLoader
 import io.github.sceneview.rememberOnGestureListener
 import io.github.sceneview.sample.ui.LabeledSlider
-import java.util.Locale
 
 /**
  * Portrait focus (`ar-depth-of-field`, #4649) — a phone camera's portrait mode in AR: the
@@ -178,7 +179,7 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
                 value = blurStrength,
                 onValueChange = { blurStrength = it },
                 valueRange = 0f..MAX_BLUR,
-                valueText = "%.1f×".format(Locale.US, blurStrength),
+                valueText = "%.1f×".format(LocalLocale.current.platformLocale, blurStrength),
                 enabled = portrait && depthSupported != false,
             )
             LabeledSlider(
@@ -186,7 +187,7 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
                 value = appliedFocus,
                 onValueChange = { target = PortraitFocusTarget.Point(it) },
                 valueRange = PortraitFocus.MIN_FOCUS_METRES..PortraitFocus.MAX_FOCUS_METRES,
-                valueText = stringResource(R.string.portrait_distance_metres, appliedFocus),
+                valueText = formatMeasureLength(appliedFocus, LocalLocale.current.platformLocale),
                 enabled = portrait && depthSupported != false,
             )
             OutlinedButton(
@@ -305,7 +306,7 @@ fun ARDepthOfFieldDemo(onBack: () -> Unit) {
 /** The status over the camera: what is sharp right now. */
 @Composable
 private fun PortraitStatusCard(status: PortraitFocusStatus, focus: Float) {
-    val distance = stringResource(R.string.portrait_distance_metres, focus)
+    val distance = formatMeasureLength(focus, LocalLocale.current.platformLocale)
     val (text, tone, icon) = when (status) {
         PortraitFocusStatus.Original ->
             Triple(

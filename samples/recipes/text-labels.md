@@ -2,9 +2,22 @@
 
 **Intent:** "Add floating text labels in a 3D scene"
 
+**Prompt:** "Place floating 3D text labels in a Jetpack Compose 3D scene that always turn to face the camera as the user orbits."
+
+**Demo:** `two-d-in-three-d`
+
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
+import android.graphics.Typeface
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.rememberCameraNode
+import io.github.sceneview.rememberEngine
+
 @Composable
 fun TextLabels() {
     val engine = rememberEngine()
@@ -14,7 +27,6 @@ fun TextLabels() {
         modifier = Modifier.fillMaxSize(),
         engine = engine,
         cameraNode = cameraNode,
-        cameraManipulator = rememberCameraManipulator()
     ) {
         // Text label — faces the camera because it is given a cameraPositionProvider
         TextNode(
@@ -25,7 +37,7 @@ fun TextLabels() {
             widthMeters = 0.6f,
             heightMeters = 0.2f,
             position = Position(y = 1f),
-            cameraPositionProvider = { cameraNode.worldPosition }
+            cameraPositionProvider = { cameraNode.worldPosition },
         )
         // Second label at a different position, in another typeface
         TextNode(
@@ -34,7 +46,7 @@ fun TextLabels() {
             textColor = android.graphics.Color.CYAN,
             typeface = Typeface.create("serif", Typeface.ITALIC),
             position = Position(y = 2f),
-            cameraPositionProvider = { cameraNode.worldPosition }
+            cameraPositionProvider = { cameraNode.worldPosition },
         )
     }
 }

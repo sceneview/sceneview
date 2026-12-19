@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos.internal
 
+import java.util.Locale
 import io.github.sceneview.math.Position
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
@@ -101,24 +102,32 @@ class MeasureObjectTest {
     @Test fun `status describes each dimensions provenance honestly`() {
         ObjectDimension.entries.forEach { axis ->
             assertEquals("${axis.name} entered manually. Continue, correct or repeat.",
-                objectMeasureStatus(axis, ObjectMeasureValue(182.0, ObjectMeasureProvenance.Manual)))
+                objectMeasureStatus(EnglishDemoStrings, axis, ObjectMeasureValue(182.0, ObjectMeasureProvenance.Manual)))
             assertEquals("${axis.name} captured. Continue, correct or repeat.",
-                objectMeasureStatus(axis, ObjectMeasureValue(182.0, ObjectMeasureProvenance.Measured)))
+                objectMeasureStatus(EnglishDemoStrings, axis, ObjectMeasureValue(182.0, ObjectMeasureProvenance.Measured)))
         }
     }
 
     @Test fun `capture chips include units only for present values`() {
         ObjectDimension.entries.forEach { axis ->
-            assertEquals("${axis.symbol}: —", objectMeasureChip(axis, null))
-            assertEquals("${axis.symbol}: 182 mm", objectMeasureChip(axis, ObjectMeasureValue(182.0, ObjectMeasureProvenance.Manual)))
-            assertEquals("${axis.symbol}: 53.5 mm", objectMeasureChip(axis, ObjectMeasureValue(53.5, ObjectMeasureProvenance.Measured)))
+            assertEquals("${axis.symbol}: —", objectMeasureChip(axis, null, MeasureUnitSystem.Metric, Locale.UK))
+            assertEquals("${axis.symbol}: 182 mm", objectMeasureChip(axis, ObjectMeasureValue(182.0, ObjectMeasureProvenance.Manual), MeasureUnitSystem.Metric, Locale.UK))
+            assertEquals("${axis.symbol}: 53.5 mm", objectMeasureChip(axis, ObjectMeasureValue(53.5, ObjectMeasureProvenance.Measured), MeasureUnitSystem.Metric, Locale.UK))
         }
     }
 
+    @Test fun `the manual editor stores millimetres even when the tape reads inches`() {
+        assertEquals(63.5, objectInputMillimeters("2.5", MeasureUnitSystem.Imperial)!!, 0.0001)
+        assertEquals(2.5, objectInputMillimeters("2,5", MeasureUnitSystem.Metric)!!, 0.0001)
+        val width = ObjectMeasureValue(63.5, ObjectMeasureProvenance.Manual)
+        assertEquals("W: 2.5 in", objectMeasureChip(ObjectDimension.Width, width, MeasureUnitSystem.Imperial, Locale.US))
+        assertEquals("W: 63,5 mm", objectMeasureChip(ObjectDimension.Width, width, MeasureUnitSystem.Metric, Locale.FRANCE))
+    }
+
     @Test fun `editor shows errors only after invalid edits`() {
-        assertFalse(objectMeasureInputError("", false))
-        listOf("", "0", "-2", "abc").forEach { assertTrue(objectMeasureInputError(it, true)) }
-        assertFalse(objectMeasureInputError("0.1", true))
+        assertFalse(objectMeasureInputError(null, false))
+        listOf("", "0", "-2", "abc").forEach { assertTrue(objectMeasureInputError(objectInputMillimeters(it, MeasureUnitSystem.Metric), true)) }
+        assertFalse(objectMeasureInputError(0.1, true))
     }
 
     @Test fun `share includes dimensions approximation and mixed provenance`() {
@@ -128,10 +137,10 @@ class MeasureObjectTest {
             ObjectDimension.Height to ObjectMeasureValue(35.0, ObjectMeasureProvenance.Manual),
         )
         assertEquals("Object 182 × 120 × 35 mm (L × W × H) — approximate; L entered manually; W measured; H entered manually.",
-            objectMeasureShareText(values))
+            objectMeasureShareText(values, strings = EnglishDemoStrings))
         assertEquals("Object 182 × — × — mm (L × W × H) — approximate; L entered manually.",
-            objectMeasureShareText(values.filterKeys { it == ObjectDimension.Length }))
-        assertEquals("Object — × — × — mm (L × W × H) — approximate.", objectMeasureShareText(emptyMap()))
+            objectMeasureShareText(values.filterKeys { it == ObjectDimension.Length }, strings = EnglishDemoStrings))
+        assertEquals("Object — × — × — mm (L × W × H) — approximate.", objectMeasureShareText(emptyMap(), strings = EnglishDemoStrings))
     }
 
     @Test fun `JSON preserves numbers provenance unknowns and uncalibrated uncertainty`() {

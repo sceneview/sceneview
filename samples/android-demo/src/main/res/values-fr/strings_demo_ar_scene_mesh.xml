@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_scene_mesh_colour_switch">Couleur des bâtiments et du terrain</string>
+    <string name="demo_ar_scene_mesh_colour_on_explainer">SceneMeshNode colore chaque surface selon sa MeshClassification – une teinte pour le terrain, une autre pour les bâtiments. La même énumération étiquette un maillage de reconstruction de scène ARKit, de sorte que le code basé sur la classification s\'exécute inchangé sur les deux plates-formes.</string>
+    <string name="demo_ar_scene_mesh_colour_off_explainer">StreetscapeGeometryNode est le nœud brut sur lequel le coloré s\'appuie : les mêmes surfaces Geospatial, un seul matériau pour toutes, pas de classification.</string>
+    <string name="demo_ar_scene_mesh_streetscape_rendering">Rendu de la ou des structures %1$d</string>
+    <string name="demo_ar_scene_mesh_streetscape_looking">À la recherche de la géométrie du paysage de rue…</string>
+    <string name="demo_ar_scene_mesh_streetscape_no_geometry_hint">Aucune géométrie de paysage de rue trouvée. Cette démo nécessite un emplacement extérieur avec une couverture Google Street View : pointez vers les bâtiments à proximité. Il ne trouvera rien à l’intérieur.</string>
+    <string name="demo_ar_scene_mesh_scanning">Scan de l’environnement…</string>
+    <string name="demo_ar_scene_mesh_location_off">La localisation est désactivée. Activez-la dans les paramètres rapides pour trouver les bâtiments autour de vous.</string>
+    <string name="demo_ar_scene_mesh_localizing">Recherche de votre position…</string>
+    <string name="demo_ar_scene_mesh_not_localized">Toujours pas de localisation correcte. Sortez, là où le téléphone peut voir le ciel et les façades des bâtiments.</string>
+    <string name="demo_ar_scene_mesh_no_coverage">Aucune couverture Google Street View à cet endroit, il n\'y a donc pas de géométrie de bâtiment ici. Essayez une autre rue.</string>
+    <string name="demo_ar_scene_mesh_covered_nothing_in_view">Street View couvre cet endroit, mais rien n\'a encore été chargé. Depuis l’extérieur, parcourez lentement les bâtiments d’en face – cela ne fonctionne pas à l’intérieur.</string>
+    <string name="demo_ar_scene_mesh_geospatial_unavailable">%1$s — essayez à l\'extérieur, à proximité des bâtiments cartographiés. Cette fonctionnalité nécessite également une configuration cloud.</string>
+    <string name="demo_ar_scene_mesh_requesting_permissions">Demander des autorisations…</string>
+    <string name="demo_ar_scene_mesh_streetscape_denied">La localisation précise est nécessaire pour détecter les bâtiments. Autorisez-la dans les paramètres.</string>
+    <string name="demo_ar_scene_mesh_streetscape_approximate">L\'emplacement approximatif ne suffit pas : la géométrie du paysage de rue a besoin de votre emplacement précis</string>
+    <string name="demo_ar_scene_mesh_retry">Réessayer</string>
+    <string name="demo_ar_scene_mesh_legend_title">Classification</string>
+    <string name="demo_ar_scene_mesh_legend_terrain">Terrain</string>
+    <string name="demo_ar_scene_mesh_legend_building">Bâtiment</string>
+</resources>

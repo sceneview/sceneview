@@ -202,6 +202,7 @@ describe("POST /mcp — Streamable HTTP, stateless", () => {
       "sceneview://known-issues",
       "examples://demo-with-settings",
       "examples://sketchfab-streaming",
+      "sceneview://api-surface",
       "ui://widget/3d-viewer.html",
       "ui://widget/show-in-space.html",
     ]);

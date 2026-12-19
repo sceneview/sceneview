@@ -13,8 +13,8 @@ prompt only has to place it, which is why it stays short.
 ```text
 Add a cinematic, scroll-driven 3D hero to the top of my app's home screen with SceneView.
 
-1. In the app module: add implementation("io.github.sceneview:sceneview:4.79.0"), set
-   compileSdk = 37 (SceneView requires it; keep minSdk and targetSdk), and add
+1. In the app module: add implementation("io.github.sceneview:sceneview:4.82.0"), set
+   compileSdk = 37 for Filament (keep minSdk and targetSdk), and add
    <uses-permission android:name="android.permission.INTERNET" /> to AndroidManifest.xml.
 2. Find the home screen's scrolling list (LazyColumn, LazyVerticalGrid, or Column with
    verticalScroll). Wrap it in a Box with the list's modifier (keep any Scaffold padding on

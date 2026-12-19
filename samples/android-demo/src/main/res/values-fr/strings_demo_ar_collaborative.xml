@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="demo_ar_collaborative_title">Pièce de co-conception</string>
+    <string name="demo_ar_collaborative_alice">Concepteur</string>
+    <string name="demo_ar_collaborative_bob">Cliente</string>
+    <string name="demo_ar_collaborative_sofa">Canapé</string>
+    <string name="demo_ar_collaborative_armchair">Fauteuil</string>
+    <string name="demo_ar_collaborative_lamp">Lampe</string>
+    <string name="demo_ar_collaborative_stool">%1$s</string>
+    <string name="demo_ar_collaborative_hint">Appuyez sur un sol pour meubler la pièce partagée en direct</string>
+    <string name="demo_ar_collaborative_synced">%1$d objets synchronisés · Appuyez sur le sol pour placer</string>
+    <string name="demo_ar_collaborative_reset">Réinitialiser la disposition</string>
+    <string name="demo_ar_collaborative_local">Deux points de vue indépendants – Concepteur et Client – partagent un emplacement %1$s via deux sessions connectées sur ce téléphone.</string>
+    <string name="demo_ar_collaborative_devices">Sur des appareils distincts, une ancre spatiale partagée aligne les deux pièces au même millimètre tout en passant à la synchronisation %1$s sur le réseau.</string>
+</resources>

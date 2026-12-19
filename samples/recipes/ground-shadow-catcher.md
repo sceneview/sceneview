@@ -1,7 +1,10 @@
 # Recipe: Ground Shadow Catcher (3D scene)
 
-**Intent:** "Show a soft contact shadow under a model in a non-AR `SceneView`, without a
-visible floor"
+**Intent:** "Show a soft contact shadow under a model in a non-AR `SceneView`, without a visible floor"
+
+**Prompt:** "Display a 3D GLB model in Jetpack Compose on a transparent background with a soft real cast shadow underneath it and no visible floor."
+
+**Demo:** `none`
 
 A ground shadow makes a model read as *grounded* instead of floating in a void. In a 3D
 scene you catch it with an **invisible flat quad** at the model's feet, rendered with a
@@ -18,9 +21,22 @@ shadow-only material — the quad writes just the shadow, never a visible surfac
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import com.google.android.filament.Box as FilamentBox
 import com.google.android.filament.LightManager
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Direction
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+import io.github.sceneview.model.model
 import io.github.sceneview.model.restPoseBoundingBox
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMaterialLoader
+import io.github.sceneview.rememberModelInstance
+import io.github.sceneview.rememberModelLoader
 
 @Composable
 fun GroundShadowViewer() {
@@ -28,64 +44,39 @@ fun GroundShadowViewer() {
     val modelLoader = rememberModelLoader(engine)
     val materialLoader = rememberMaterialLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/helmet.glb")
-
-    // Shadow-only material: writes to the shadow buffer, no colour output, so the
-    // quad itself is invisible. `plane_renderer_shadow.filamat` ships in arsceneview.
     val shadowMaterial = remember(materialLoader) {
-        materialLoader.createMaterial("materials/plane_renderer_shadow.filamat")
-            .createInstance()
-    }
-    DisposableEffect(shadowMaterial) {
-        onDispose { materialLoader.destroyMaterialInstance(shadowMaterial) }
+        // Shadow-only material from arsceneview: writes shadow without visible color.
+        materialLoader.createInstance(materialLoader.createMaterial("materials/plane_renderer_shadow.filamat"))
     }
 
-    // Translucent render target so the shadow composites over whatever is behind
-    // the SceneView (a shadow-only material only DARKENS the background).
     SceneView(
         modifier = Modifier.fillMaxSize(),
-        engine = engine,
-        modelLoader = modelLoader,
-        materialLoader = materialLoader,
-        isOpaque = false,
-        cameraManipulator = rememberCameraManipulator(),
+        engine = engine, modelLoader = modelLoader, materialLoader = materialLoader,
+        isOpaque = false, // composite shadow over the background behind SceneView
     ) {
         model?.let { instance ->
-            val he = instance.model.restPoseBoundingBox.halfExtent   // [x, y, z] half-extents
-            val groundY = -he[1]                             // model's bottom
+            val he = instance.model.restPoseBoundingBox.halfExtent
             val planeSize = (maxOf(he[0], he[2]) * 6f).coerceAtLeast(1f)
+            val halfHeight = he[1].coerceAtLeast(0.5f)
 
-            // A directional light with castShadows(true) is what actually produces
-            // the shadow — no shadow-casting light, no shadow.
             LightNode(
                 type = LightManager.Type.DIRECTIONAL,
                 intensity = 80_000f,
-                direction = Direction(x = -0.5f, y = -1f, z = -0.4f),
+                direction = Direction(-0.5f, -1f, -0.4f),
                 apply = { castShadows(true) },
             )
-
-            // The invisible catcher. MUST be an XZ (horizontal) quad — Size(x, 0f, z),
-            // not XY — or the shadow material's forced `pos.y` collapses it to a line.
             PlaneNode(
-                size = Size(x = planeSize, y = 0f, z = planeSize),
+                size = Size(planeSize, 0f, planeSize), // XZ horizontal quad
                 materialInstance = shadowMaterial,
-                position = Position(x = 0f, y = groundY, z = 0f),
+                position = Position(0f, -he[1], 0f),
                 apply = {
-                    // ── FL2+ flat-receiver hardening (do not skip any of the four) ──
-                    isShadowCaster = false      // a flat catcher never casts
-                    isShadowReceiver = true     // it only receives
-                    setCulling(false)           // a zero-thickness quad must skip
-                                                // frustum culling (degenerate volume)
-                    // Non-degenerate AABB (node-local): span floor → model top so the
-                    // box has a real Y extent AND encloses the caster above it.
-                    val halfHeight = he[1].coerceAtLeast(0.5f)
-                    axisAlignedBoundingBox = FilamentBox(
-                        0f, halfHeight, 0f,               // center
-                        planeSize / 2f, halfHeight, planeSize / 2f,  // half-extents
-                    )
+                    isShadowCaster = false
+                    isShadowReceiver = true
+                    setCulling(false)
+                    axisAlignedBoundingBox = FilamentBox(0f, halfHeight, 0f, planeSize / 2f, halfHeight, planeSize / 2f)
                 },
             )
-
-            ModelNode(modelInstance = instance)   // casts the shadow (castShadows on by default)
+            ModelNode(modelInstance = instance)
         }
     }
 }

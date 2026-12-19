@@ -1,5 +1,6 @@
 package io.github.sceneview.demo.demos
 
+
 import android.view.MotionEvent
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Arrangement
@@ -116,7 +117,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
     // Lit PBR instances, not the flat unlit fills this demo used to draw: unlit primitives on a
     // black background read as paper cut-outs with no volume at all, which is the "rendu assez
     // moyen" of #3329. Metallic-ish + smooth so the studio IBL gives every shape a highlight and
-    // a shaded side, matching the Geometry and Materials demos.
+    // a shaded side, matching the Geometry demo.
     val defaultMaterials = listOf(
         rememberMaterialInstance(materialLoader, SceneViewColors.Ramp4[0], 0.15f, 0.35f),
         rememberMaterialInstance(materialLoader, SceneViewColors.Ramp4[1], 0.15f, 0.35f),
@@ -185,7 +186,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
     // "Scene ready" semantics it drives) was never reached. `renderInvalidator` is the SDK's
     // documented escape hatch for exactly this: a change the library cannot observe on its own
     // (here, "the warmup is not done yet") — request one more frame every tick until
-    // `firstFrame` has latched, the same pattern `MaterialsDemo` and `ModelViewerDemo` use.
+    // `firstFrame` has latched, the same pattern `ModelViewerDemo` uses.
     // [ViewNodeWarmupGate] holds that decision as plain, JVM-testable state.
     val renderInvalidator = rememberRenderInvalidator()
     val warmupGate = remember(firstFrame, renderInvalidator) {
@@ -210,9 +211,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
         // One settings panel — the two sub-mode tabs are gone (#3329).
         controls = {
             Text(
-                "Tap a shape to light it up: the tap is a ray cast through the library's " +
-                    "CollisionSystem. Tap the floating card — either face — and the touch is " +
-                    "forwarded into the real Compose tree rendered on it.",
+                stringResource(R.string.ui_tap_a_shape_to_light_it_up_the_tap_is_a_ray_cast_through_the_libr),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -226,7 +225,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Compose card", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.ui_compose_card), style = MaterialTheme.typography.labelLarge)
                 Spacer(modifier = Modifier.width(12.dp))
                 Switch(checked = isCardVisible, onCheckedChange = null)
             }
@@ -235,7 +234,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
         // out against the Settings FAB instead of blindly beside it (#2779).
         bottomOverlay = {
             SceneActionBar(
-                SceneAction("Reset Colors", onClick = { highlightedIndices = emptySet() }),
+                SceneAction(stringResource(R.string.ui_reset_colors), onClick = { highlightedIndices = emptySet() }),
             )
         }
     ) {
@@ -334,7 +333,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                         isVisible = isCardVisible
                     ) {
                         PickedCard(
-                            title = "Live Compose in 3D",
+                            title = stringResource(R.string.ui_live_compose_in_3d),
                             highlighted = highlightedIndices.size,
                             total = shapes.size,
                             tapCount = tapCount,
@@ -351,7 +350,7 @@ fun PickingAndCollisionDemo(onBack: () -> Unit) {
                         isVisible = isCardVisible
                     ) {
                         PickedCard(
-                            title = "…and its back",
+                            title = stringResource(R.string.ui_and_its_back),
                             highlighted = highlightedIndices.size,
                             total = shapes.size,
                             tapCount = tapCount,
@@ -481,13 +480,13 @@ internal fun PickedCardContent(
             // The card reports the ray hit-test state, so the two halves of the demo visibly
             // share one picking pass instead of living in two tabs.
             Text(
-                text = "$highlighted / $total shapes lit",
+                text = stringResource(R.string.ui_1_s_2_s_shapes_lit , highlighted, total),
                 style = MaterialTheme.typography.bodyMedium
             )
-            Text(text = "Tapped $tapCount times", style = MaterialTheme.typography.bodyMedium)
+            Text(text = stringResource(R.string.ui_tapped_1_s_times , tapCount), style = MaterialTheme.typography.bodyMedium)
             Spacer(modifier = Modifier.height(8.dp))
             Button(onClick = onTap) {
-                Text("Tap me")
+                Text(stringResource(R.string.ui_tap_me))
             }
         }
     }
@@ -512,7 +511,7 @@ private const val VIEW_NODE_WARMUP_FRAMES = 18
  * bug — with nothing left to invalidate the scene, the gate settled and parked after its usual
  * handful of frames, nowhere near [warmupFrames], and [forward] was never called at all. Explicitly
  * requesting a frame every tick is what keeps the warmup progressing regardless of what else is (or
- * is not) animating, the same escape hatch `MaterialsDemo` and `ModelViewerDemo` use for a
+ * is not) animating, the same escape hatch `ModelViewerDemo` uses for a
  * Filament-side change the SDK cannot observe on its own.
  */
 @VisibleForTesting

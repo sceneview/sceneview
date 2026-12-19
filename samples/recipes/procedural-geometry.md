@@ -2,23 +2,48 @@
 
 **Intent:** "Create 3D shapes without any model files"
 
+**Prompt:** "Render a 3D cube, sphere, cylinder, and floor plane in a Jetpack Compose screen using procedural geometry and colored materials."
+
+**Demo:** `geometry`
+
 ## Android (Kotlin + Jetpack Compose)
 
 ```kotlin
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import io.github.sceneview.SceneView
+import io.github.sceneview.math.Position
+import io.github.sceneview.math.Size
+import io.github.sceneview.rememberEngine
+import io.github.sceneview.rememberMaterialLoader
+
 @Composable
 fun ProceduralScene() {
     val engine = rememberEngine()
     val materialLoader = rememberMaterialLoader(engine)
-    val material = remember(materialLoader) {
-        materialLoader.createColorInstance(Color.Gray, metallic = 0f, roughness = 0.4f)
+    val shapeMaterial = remember(materialLoader) {
+        materialLoader.createColorInstance(Color(0xFF607D8B), metallic = 0.2f, roughness = 0.4f)
+    }
+    val floorMaterial = remember(materialLoader) {
+        materialLoader.createColorInstance(Color(0xFFCFD8DC), metallic = 0f, roughness = 0.8f)
     }
 
-    SceneView(modifier = Modifier.fillMaxSize(), engine = engine) {
-        CubeNode(size = Size(0.5f), materialInstance = material)
-        SphereNode(radius = 0.3f, materialInstance = material,
-            position = Position(x = 1f))
-        CylinderNode(radius = 0.2f, height = 0.8f, materialInstance = material,
-            position = Position(x = -1f))
+    SceneView(
+        modifier = Modifier.fillMaxSize(),
+        engine = engine,
+        materialLoader = materialLoader,
+    ) {
+        PlaneNode(
+            size = Size(x = 4f, y = 0f, z = 4f),
+            materialInstance = floorMaterial,
+            position = Position(y = -0.5f),
+        )
+        CubeNode(size = Size(0.5f), materialInstance = shapeMaterial)
+        SphereNode(radius = 0.3f, materialInstance = shapeMaterial, position = Position(x = 1f))
+        CylinderNode(radius = 0.2f, height = 0.8f, materialInstance = shapeMaterial, position = Position(x = -1f))
     }
 }
 ```
