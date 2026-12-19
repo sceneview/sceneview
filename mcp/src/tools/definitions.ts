@@ -1016,7 +1016,7 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
         modelUrl: {
           type: "string",
           description:
-            "Public HTTPS URL to a .glb, .gltf or .3mf 3D model file (`model/gltf-binary`, `model/gltf+json`, `model/3mf`). Must be CORS-enabled. Works with assets from sceneview.dev, model-viewer-textured CDN, Sketchfab download URLs, or any CORS-friendly host. A 3MF — what a 3D-print flow or a slicer produces — is converted to glTF inside the widget, in real-world units.",
+            "Public HTTPS URL to a .glb, .gltf or .3mf 3D model file (`model/gltf-binary`, `model/gltf+json`, `model/3mf`). Must be CORS-enabled. Works with assets from sceneview.dev, model-viewer-textured CDN, Sketchfab download URLs, and the 3D media of a Shopify product (`cdn.shopify.com/3d/models/…`, found as the `model` media in the product page's public `.js` JSON). A 3MF — what a 3D-print flow or a slicer produces — is converted to glTF inside the widget, in real-world units.",
         },
         title: {
           type: "string",
