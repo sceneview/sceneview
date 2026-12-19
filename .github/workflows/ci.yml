@@ -268,6 +268,8 @@ jobs:
               # Recovery coaching call-site regression test in `unit-test`.
               - 'tools/test_ar_coaching_wiring.py'
               - 'samples/android-tv-demo/**'
+              # Compiled by the root `assembleDebug` of the `build` job.
+              - 'samples/android-starter/**'
               - 'samples/common/**'
               # The demos' binary assets (tools/fetch-assets.sh).
               - 'assets/manifest.json'
