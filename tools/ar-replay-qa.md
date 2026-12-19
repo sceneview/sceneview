@@ -42,7 +42,7 @@ demo. The harness confirms the package is in the foreground and performs any ent
 before observing. It exits early after 7 seconds when its spatial checks pass, otherwise
 allows the existing 300-frame plane deadline plus 30 frames to commit/render placement.
 For a demo that places a model, the last coverage measured while the model was on screen
-counts: the recording decides where the camera looks next. As soon as five frames in a row must
+counts: the recording decides where the camera looks next. As soon as several frames in a row must
 show the model, the camera image freezes for the two `MODEL_DRAWN` pictures, then goes on. See
 [AR_TESTING.md](../samples/android-demo/AR_TESTING.md).
 A 360-second wall limit bounds stalled/very slow playback. `observationEnd` and

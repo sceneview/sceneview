@@ -43,7 +43,7 @@ internal class ReplayCameraProbe(val replay: ARReplayProbe) : ARSessionProbe {
 
     /**
      * Set to freeze the camera image once this accepted the [ReplayModelSight] of
-     * [HOLD_AFTER_FRAMES] frames in a row, so the pictures with and without the model compare.
+     * [holdAfterFrames] frames in a row, so the pictures with and without the model compare.
      * Set back to `null` to go on. Main thread only.
      */
     var holdWhen: ((ReplayModelSight) -> Boolean)? = null
@@ -52,6 +52,7 @@ internal class ReplayCameraProbe(val replay: ARReplayProbe) : ARSessionProbe {
             acceptedFrames = 0
             field = value
         }
+    var holdAfterFrames = 1
     private var acceptedFrames = 0
     private var acceptedSinceMillis = 0L
     val held: Boolean get() = ARSessionUpdateHold.held
@@ -98,13 +99,11 @@ internal class ReplayCameraProbe(val replay: ARReplayProbe) : ARSessionProbe {
             return
         }
         if (acceptedFrames++ == 0) acceptedSinceMillis = SystemClock.uptimeMillis()
-        ARSessionUpdateHold.held = acceptedFrames >= HOLD_AFTER_FRAMES &&
+        ARSessionUpdateHold.held = acceptedFrames >= holdAfterFrames &&
             SystemClock.uptimeMillis() - acceptedSinceMillis >= HOLD_AFTER_MILLIS
     }
 
     private companion object {
-        /** `DepthOcclusionFilter` keeps an old depth for up to four images. */
-        const val HOLD_AFTER_FRAMES = 5
         /** The entrance animation of a placed model is over. */
         const val HOLD_AFTER_MILLIS = 500L
     }

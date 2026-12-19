@@ -283,6 +283,7 @@ class ARReplayHarnessTest {
         val provesModel = ARReplayCheck.MODEL_COVERAGE in checks && !hideModels && entryFailure == null
         var drawn: ReplayModelDrawn? = null
         if (provesModel && cameraProbe != null) onMain {
+            cameraProbe.holdAfterFrames = if (item.demoId in OCCLUSION_DEMOS) SETTLED_DEPTH_FRAMES else 2
             cameraProbe.holdWhen = { sight ->
                 cameraProbe.replay.observe().trackedAnchors > 0 &&
                     sight.excuse(item.demoId in OCCLUSION_DEMOS) == null
@@ -879,6 +880,8 @@ class ARReplayHarnessTest {
 
         /** The demos that hide their model behind real surfaces (and people). */
         private val OCCLUSION_DEMOS = setOf("ar-depth-occlusion", "ar-people-occlusion")
+        /** `DepthOcclusionFilter` keeps an old depth for up to four images. */
+        private const val SETTLED_DEPTH_FRAMES = 5
         /** With the 7 s of observation, longer than the 18 s recording. */
         private const val MODEL_IN_SIGHT_WAIT_MILLIS = 20_000L
         /** A tick of the AR loop on a loaded CI emulator. */
