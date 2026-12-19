@@ -1151,7 +1151,8 @@ main>.page-intro{max-width:min(var(--grid),calc(100% - var(--gutter) * 2));}
 :root[data-theme="light"] .sdk-home .hero-clarity-strip strong{color:var(--text);}
 :root[data-theme="light"] .sdk-home .hero-clarity-strip span{color:var(--text-dim);}
 :root[data-theme="light"] .sdk-home .hero-clarity-strip a,:root[data-theme="light"] .sdk-home .hero-clarity-strip code{color:var(--primary-ink);}
-:root[data-theme="light"] .sdk-home .hero-stage-shell{box-shadow:0 20px 52px rgba(16,29,53,.14);}
+/* The stage stays dark in both themes (code and a night scene), so it keeps the dark tokens the light hero gives up. */
+:root[data-theme="light"] .sdk-home .hero-stage-shell{--surface:#0B0F1A;--surface-raised:#121829;--text:#F1F5FC;--text-dim:#B1BDD2;--text-faint:#93A4C0;--outline:#2B3B58;--hairline:#1E293B;--primary:#3B82F6;--primary-ink:#93C5FD;color:var(--text);box-shadow:0 20px 52px rgba(16,29,53,.14);}
 .sdk-home .hero-v5 .hero-cube-stage{inset:-6% -4%;opacity:1;transform:perspective(1200px) translate3d(0,calc(var(--scroll-p,0) * 140px),0) scale(calc(1.04 + var(--scroll-p,0) * .32)) rotateX(calc(var(--ry,0deg) + var(--scroll-p,0) * 16deg)) rotateY(calc(var(--rx,0deg) + var(--scroll-p,0) * -6deg));transition:transform .08s linear;}
 .sdk-home .hero-v5 .hero-cube-art{width:100%;height:100%;max-width:none;opacity:.92;mask-image:none;-webkit-mask-image:none;animation:none;filter:saturate(1.26) contrast(1.08);}
 .hero-clarity-strip{position:relative;z-index:1;width:min(100%,1240px);margin:20px auto 0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}

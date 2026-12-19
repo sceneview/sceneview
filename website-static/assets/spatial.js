@@ -292,7 +292,7 @@ window.addEventListener("pagehide", () => viewer.dispose(), { once: true });`;
     canvas.addEventListener('touchstart', markUserInteracted, { passive: true });
     canvas.addEventListener('wheel', markUserInteracted, { passive: true });
     motion?.addEventListener('click', () => { userHasInteracted = false; });
-    viewer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    viewer.setPixelRatio(2);
     await load(sharedURL || pendingURL || defaultURL);
     stage.dataset.relightLoaded = 'neutral';
     presets.forEach(button => {

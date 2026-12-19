@@ -85,7 +85,7 @@
       if (disposed) return;
       viewer = await SceneView.create(canvas, {transparent: true, autoRotate: false, fov: 32, renderMode: 'onDemand', iblUrl: '/environments/neutral_ibl.ktx'});
       if (disposed) {viewer.dispose(); return;}
-      viewer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); fit();
+      viewer.setPixelRatio(2); fit();
       resize = new ResizeObserver(fit); resize.observe(canvas);
       await load();
       window.__homeDemo = {viewer, get model() {return model;}};

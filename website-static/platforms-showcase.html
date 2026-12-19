@@ -66,7 +66,7 @@
     <section class="page-intro">
       <div class="hero-eyebrow"><span class="hero-eyebrow-dot" aria-hidden="true"></span><span>Supported Targets · Android, TV, Web &amp; Desktop</span></div>
       <h1>Maintained and retired platforms</h1>
-      <p>Android is Stable. Android TV, web and Compose Multiplatform desktop are Alpha. One Filament rendering model runs across every active target.</p>
+      <p>Android is Stable. Android TV, web and Compose Multiplatform desktop are Alpha. Filament renders on all of them.</p>
       <p>Apple (SwiftUI), Flutter and React Native packages reached <a href="/docs/end-of-life/">end of life at {{SCENEVIEW_EOL_VERSION}}</a>.</p>
       <div class="actions"><a class="btn btn--primary" href="/docs/platforms/">Platform documentation</a><a class="btn btn--secondary" href="/showcase.html">Demo apps</a></div>
     </section>
@@ -74,7 +74,7 @@
     <section class="platforms-section" aria-labelledby="maintained-title">
       <div class="platforms-section__header">
         <h2 id="maintained-title">Maintained targets</h2>
-        <p class="platforms-section__subtitle">Actively developed and tested against current Filament, Jetpack Compose and Android releases.</p>
+        <p class="platforms-section__subtitle">The targets that receive new releases.</p>
       </div>
       <div class="platforms-grid">
         <article class="card">
@@ -85,7 +85,7 @@
             </div>
             <span class="badge">Stable</span>
           </div>
-          <p class="platform-card__description">Primary production target for interactive 3D viewers, ARCore placement, depth occlusion and on-device 3D room scans.</p>
+          <p class="platform-card__description">3D scenes and AR in Compose: ARCore placement, depth occlusion, image and face tracking.</p>
           <a class="text-link" href="/docs/quickstart/">Android quickstart</a>
         </article>
         <article class="card">
@@ -96,7 +96,7 @@
             </div>
             <span class="badge">Alpha</span>
           </div>
-          <p class="platform-card__description">Browser glTF/GLB and 3MF viewer sharing SceneView’s lighting, tone mapping and camera framing without a game engine.</p>
+          <p class="platform-card__description">glTF, GLB and 3MF models in the browser, from two script tags. It runs an older Filament than Android, so a scene can look slightly different.</p>
           <a class="text-link" href="/web.html">SceneView Web</a>
         </article>
         <article class="card">
@@ -107,19 +107,19 @@
             </div>
             <span class="badge">Alpha</span>
           </div>
-          <p class="platform-card__description">Shared Compose Desktop 3D canvas for macOS, Linux and Windows tools with the same Kotlin model and lighting APIs.</p>
+          <p class="platform-card__description">One SceneViewer composable for macOS, Linux and Windows: a model, an orbit camera, a light and an environment. JDK 21 or newer, no AR.</p>
           <a class="text-link" href="/docs/compose-multiplatform/">Desktop quickstart</a>
         </article>
         <article class="card">
           <div class="platform-card__header">
             <div class="platform-card__info">
               <h3 class="platform-card__name">Android TV</h3>
-              <p class="platform-card__renderer">io.github.sceneview:sceneview-tv</p>
+              <p class="platform-card__renderer">io.github.sceneview:sceneview</p>
             </div>
             <span class="badge">Alpha</span>
           </div>
-          <p class="platform-card__description">Leanback and D-pad navigable 3D showrooms for big screens using the same Filament renderer without ARCore requirements.</p>
-          <a class="text-link" href="/docs/platforms/">Platform details</a>
+          <p class="platform-card__description">The same SceneView composable as on a phone. Your app maps the D-pad to the camera; there is no AR.</p>
+          <a class="text-link" href="/docs/quickstart-tv/">TV quickstart</a>
         </article>
       </div>
     </section>
@@ -127,7 +127,7 @@
     <section class="platforms-section" aria-labelledby="retired-title">
       <div class="platforms-section__header">
         <h2 id="retired-title">Retired platforms (end of life at {{SCENEVIEW_EOL_VERSION}})</h2>
-        <p class="platforms-section__subtitle">Existing releases remain installable from package registries, with no new features or bug fixes.</p>
+        <p class="platforms-section__subtitle">Published versions stay available. There are no new features and no fixes.</p>
       </div>
       <div class="platforms-grid">
         <article class="card">
@@ -138,29 +138,29 @@
             </div>
             <span class="badge">End of life</span>
           </div>
-          <p class="platform-card__description">Final release pinned at {{SCENEVIEW_EOL_VERSION}}. Read the migration guidance before upgrading.</p>
+          <p class="platform-card__description">The last release is {{SCENEVIEW_EOL_VERSION}}. For a new Apple app, use RealityKit and ARKit.</p>
           <a class="text-link" href="/docs/end-of-life/">End of life notice</a>
         </article>
         <article class="card">
           <div class="platform-card__header">
             <div class="platform-card__info">
               <h3 class="platform-card__name">Flutter</h3>
-              <p class="platform-card__renderer">sceneview_flutter</p>
+              <p class="platform-card__renderer">flutter_sceneview</p>
             </div>
             <span class="badge">End of life</span>
           </div>
-          <p class="platform-card__description">Final pub.dev package remains fetchable at {{SCENEVIEW_EOL_VERSION}} for existing apps.</p>
+          <p class="platform-card__description">Version {{SCENEVIEW_EOL_VERSION}} stays on pub.dev for existing apps.</p>
           <a class="text-link" href="/docs/end-of-life/">End of life notice</a>
         </article>
         <article class="card">
           <div class="platform-card__header">
             <div class="platform-card__info">
               <h3 class="platform-card__name">React Native</h3>
-              <p class="platform-card__renderer">react-native-sceneview</p>
+              <p class="platform-card__renderer">@sceneview-sdk/react-native</p>
             </div>
             <span class="badge">End of life</span>
           </div>
-          <p class="platform-card__description">Final npm release remains available at {{SCENEVIEW_EOL_VERSION}}; browser apps should use SceneView Web.</p>
+          <p class="platform-card__description">Version {{SCENEVIEW_EOL_VERSION}} stays on npm for existing apps.</p>
           <a class="text-link" href="/docs/end-of-life/">End of life notice</a>
         </article>
       </div>
