@@ -54,7 +54,7 @@ format so textures are embedded in a single file.
 
 This single `car.glb` is the source of truth for every platform.
 
-## Step 2a — Android: drop the `.glb` in and load it
+## Android (Step 2a) — drop the `.glb` in and load it
 
 `.glb` is native on Android. There is **no Reality Converter step** — copy the file
 straight into your app's `assets/` directory, e.g.:

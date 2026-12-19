@@ -277,7 +277,7 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 | `validate_code` | Compile-checks generated Kotlin or Swift against the real public API — symbol existence, 30+ rules, did-you-mean suggestions — before it reaches you | *"Check that this SceneView code actually compiles"* |
 | `get_api_surface` | Published Android Kotlin signatures, defaults and imports | *"Show the AutoPlacementModel overloads"* |
 | `get_node_reference` | The exact signature, defaults and example for any of 48+ node types, instead of an invented one | *"What are the parameters of ModelNode?"* |
-| `list_samples` | Browse 38 scenarios by tag (`ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
+| `list_samples` | Browse 46 scenarios (including CI-compiled Android recipes) by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, …) | *"What SceneView samples involve AR planes?"* |
 | `get_sample` | Returns one of them complete and compilable, in Kotlin or Swift | *"Give me the AR plane-placement sample in Kotlin"* |
 | `get_setup` | Gradle and manifest setup for Android 3D or AR | *"Set up SceneView in my Android app"* |
 | `get_ar_setup` | Permissions, session options, plane detection, image tracking | *"Add ARCore plane detection to this screen"* |
@@ -299,8 +299,8 @@ Seven tools carry most of what assistants actually do with SceneView. If you rea
 
 | Tool | What it does |
 |---|---|
-| `get_sample` | Returns a complete, compilable code sample for any of 38 scenarios (Kotlin or Swift) |
-| `list_samples` | Browse all samples, filter by tag (`ar`, `3d`, `ios`, `animation`, `geometry`, ...) |
+| `get_sample` | Returns a complete, compilable code sample for any of 46 scenarios (CI-compiled Android recipes + Kotlin/Swift/Web samples) |
+| `list_samples` | Browse all samples, filter by tag (`recipe`, `ar`, `3d`, `ios`, `animation`, `geometry`, ...) |
 | `validate_code` | Checks generated code against 30+ rules — including symbol existence against the real public API, with did-you-mean suggestions — before presenting it to the user |
 | `migrate_code` | Automatically migrates SceneView 2.x / 3.x code with detailed changelog |
 | `get_migration_guide` | Every breaking change with before/after code |
@@ -491,7 +491,7 @@ The assistant calls `validate_code` with the generated snippet and checks it aga
 - Generate correct **Compose-native** 3D/AR code for Android
 - Know about all 48+ node types and their exact parameters
 - Validate code against 30+ rules before presenting it
-- Provide working, tested sample code for 38 scenarios
+- Provide working, tested sample code for 46 scenarios (including CI-compiled Android recipes from `samples/recipes/`)
 
 ---
 
@@ -500,7 +500,7 @@ The assistant calls `validate_code` with the generated snippet and checks it aga
 The MCP server's unit tests run in CI on every change ([mcp-tests.yml](https://github.com/sceneview/sceneview/actions/workflows/mcp-tests.yml)) and cover:
 
 - Every tool response (correct output, error handling, edge cases)
-- All 38 code samples (compilable structure, correct imports, no deprecated APIs)
+- All 46 code samples (CI-compiled recipes from `samples/recipes/*.md` + Kotlin/Swift/Web samples, correct imports, no deprecated APIs)
 - Code validator rules (true positives and false-positive resistance)
 - Node reference parsing (all node types extracted correctly from `llms.txt`)
 - Resource responses (API reference, GitHub issues integration, the 3D viewer widget)
@@ -583,7 +583,7 @@ mcp/
     widgets.ts           # MCP Apps widget: ui://widget/3d-viewer.html (SceneView.js + Filament.js)
     tools/handler.ts     # Tool dispatcher
     surfaces.ts          # Which tools the anonymous remote surface serves
-    samples.ts           # 38 compilable code samples (Kotlin + Swift)
+    samples.ts           # 46 code samples (CI-compiled recipes from samples/recipes/ + Kotlin/Swift/Web)
     validator.ts         # Code validator (30+ rules)
     node-reference.ts    # Node type parser
     guides.ts            # Best practices, AR setup, roadmap, troubleshooting

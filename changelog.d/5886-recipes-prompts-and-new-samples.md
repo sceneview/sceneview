@@ -1,2 +1,0 @@
-<!-- category: Documentation -->
-- **Recipes: prompts, demo links, 4.x API audit, and two new recipes.** Every recipe in `samples/recipes/` now carries a plain-language `**Prompt:**` and a `**Demo:**` id alongside a copy-pasteable 30–60 line SceneView 4.x Compose sample with imports; fixes stale 4.x snippets (animation toggle, AR auto-placement, physics `SphereNode`/`PhysicsNode` wiring, missing `model` import in ground shadow catcher) and adds `product-page.md` (`CinematicHero` + `AutoPlacementScene`) and `ar-face.md` (`AugmentedFaceNode` + `frontCameraConfig`).

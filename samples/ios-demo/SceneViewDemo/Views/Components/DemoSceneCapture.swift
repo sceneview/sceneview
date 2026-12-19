@@ -39,7 +39,7 @@ final class DemoSceneCapture: ObservableObject {
     /// The video the Play action opened.
     @Published var playing: URL?
 
-    private var toastTimer: Task<Void, Never>?
+    private var errorTimer: Task<Void, Never>?
 
     init() {
         recorder.overlay = Self.watermark("Made with SceneView")
@@ -81,17 +81,18 @@ final class DemoSceneCapture: ObservableObject {
     }
 
     func dismissToast() {
-        toastTimer?.cancel()
+        errorTimer?.cancel()
         toast = nil
     }
 
     private func show(_ toast: Toast) {
         self.toast = toast
-        toastTimer?.cancel()
-        // Snackbar durations: long with an action, short without.
-        let seconds: UInt64 = toast.action == nil ? 4 : 10
-        toastTimer = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: seconds * 1_000_000_000)
+        errorTimer?.cancel()
+        // Share and Play are the only way back to the capture. Give users time
+        // to reach them with VoiceOver and dismiss the result themselves.
+        guard toast.action == nil else { return }
+        errorTimer = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
             guard !Task.isCancelled, let self, self.toast?.id == toast.id else { return }
             self.toast = nil
         }
@@ -255,6 +256,19 @@ private struct DemoCaptureToastContent: View {
                     case nil:
                         EmptyView()
                     }
+                    if toast.action != nil {
+                        Button(action: capture.dismissToast) {
+                            Image(systemName: "xmark")
+                                .font(SceneViewTokens.TypeScale.chromeLabel)
+                                .foregroundStyle(SceneViewTokens.Glass.onGlass)
+                                .frame(width: SceneViewTokens.Layout.touchTarget,
+                                       height: SceneViewTokens.Layout.touchTarget)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Dismiss capture result")
+                        .accessibilityIdentifier("demo-capture-dismiss")
+                    }
                 }
                 .padding(.leading, SceneViewTokens.Space.md)
                 .padding(.trailing, SceneViewTokens.Space.xs)
@@ -282,7 +296,8 @@ private struct DemoCaptureToastContent: View {
             // bright scene seen through the glass.
             .foregroundStyle(SceneViewTokens.Glass.onGlass)
             .padding(.horizontal, SceneViewTokens.Space.sm)
-            .frame(minHeight: SceneViewTokens.Layout.touchTarget)
+            .frame(minWidth: SceneViewTokens.Layout.touchTarget,
+                   minHeight: SceneViewTokens.Layout.touchTarget)
             .contentShape(Rectangle())
     }
 }

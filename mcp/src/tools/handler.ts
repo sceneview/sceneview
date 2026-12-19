@@ -140,6 +140,7 @@ export async function dispatchTool(
         };
       }
       const isIos = sample.language === "swift";
+      const gradleDeps = [sample.dependency, ...(sample.extraDependencies ?? [])];
       const depBlock = isIos
         ? [
             `**SPM dependency:**`,
@@ -150,31 +151,49 @@ export async function dispatchTool(
         : [
             `**Gradle dependency:**`,
             `\`\`\`kotlin`,
-            `implementation("${sample.dependency}")`,
+            ...gradleDeps.map((dep) => `implementation("${dep}")`),
             `\`\`\``,
           ];
+      if (sample.requirements?.length) {
+        depBlock.push(``, `**Also needs:**`, ...sample.requirements.map((r) => `- ${r}`));
+      }
       const codeLang = isIos ? "swift" : "kotlin";
       const codeLabel = isIos ? "**Swift (SwiftUI):**" : "**Kotlin (Jetpack Compose):**";
+      const metaLines: string[] = [];
+      if (sample.compiledInCi) {
+        metaLines.push(`**Status:** Compiled in CI against SceneView (\`:snippets-check\`).`);
+      }
+      if (sample.demoId) {
+        metaLines.push(`**Demo:** \`${sample.demoId}\``);
+      }
+      if (sample.sourceUrl) {
+        const recipeFile = `samples/recipes/${sample.recipeId ?? sample.id}.md`;
+        metaLines.push(`**Source:** [${recipeFile}](${sample.sourceUrl})`);
+      }
+      metaLines.push(`**Tags:** ${sample.tags.join(", ")}`);
+
+      const sections = [
+        `## ${sample.title}`,
+        ``,
+        ...metaLines,
+        ``,
+        ...depBlock,
+        ``,
+        codeLabel,
+        `\`\`\`${codeLang}`,
+        sample.code,
+        `\`\`\``,
+      ];
+
+      if (sample.prompt) {
+        sections.push(``, `**Prompt that generates this:**`, `> ${sample.prompt}`);
+      }
 
       return {
         content: withDisclaimer([
           {
             type: "text",
-            text: [
-              `## ${sample.title}`,
-              ``,
-              `**Tags:** ${sample.tags.join(", ")}`,
-              ``,
-              ...depBlock,
-              ``,
-              codeLabel,
-              `\`\`\`${codeLang}`,
-              sample.code,
-              `\`\`\``,
-              ``,
-              `**Prompt that generates this:**`,
-              `> ${sample.prompt}`,
-            ].join("\n"),
+            text: sections.join("\n"),
           },
         ]),
       };
@@ -184,15 +203,16 @@ export async function dispatchTool(
     case "list_samples": {
       const filterTag = args?.tag as string | undefined;
       const entries = Object.values(SAMPLES).filter(
-        (s) => !filterTag || s.tags.includes(filterTag as any)
+        (s) => !filterTag || s.tags.includes(filterTag as never)
       );
 
       if (entries.length === 0) {
+        const availableTags = [...new Set(Object.values(SAMPLES).flatMap((s) => s.tags))].sort();
         return {
           content: [
             {
               type: "text",
-              text: `No samples found with tag "${filterTag}". Available tags: 3d, ar, model, geometry, animation, camera, environment, anchor, plane-detection, image-tracking, cloud-anchor, point-cloud, placement, gestures, physics, sky, fog, lines, text, reflection, post-processing, ios, swift, video, lighting`,
+              text: `No samples found with tag "${filterTag}". Available tags: ${availableTags.join(", ")}`,
             },
           ],
         };
@@ -205,7 +225,15 @@ export async function dispatchTool(
       const rows = entries
         .map((s) => {
           const depLabel = s.language === "swift" ? "*SPM:*" : "*Dependency:*";
-          return `### \`${s.id}\`\n**${s.title}**${s.language === "swift" ? " (Swift/iOS)" : ""}\n${s.description}\n*Tags:* ${s.tags.join(", ")}\n${depLabel} \`${s.dependency}\`\n\nCall \`get_sample("${s.id}")\` for the full code.`;
+          const badge =
+            s.language === "swift" ? " (Swift/iOS)" : s.compiledInCi ? " (compiled in CI)" : "";
+          const lines = [`### \`${s.id}\``, `**${s.title}**${badge}`, s.description];
+          if (s.demoId) lines.push(`*Demo:* \`${s.demoId}\``);
+          if (s.sourceUrl) lines.push(`*Source:* ${s.sourceUrl}`);
+          lines.push(`*Tags:* ${s.tags.join(", ")}`);
+          lines.push(`${depLabel} \`${s.dependency}\``);
+          lines.push(``, `Call \`get_sample("${s.id}")\` for the full code.`);
+          return lines.join("\n");
         })
         .join("\n\n---\n\n");
 

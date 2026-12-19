@@ -2,7 +2,43 @@
 
 ## Unreleased
 
-## v4.81.1 — not published (tagged 2026-12-18, cancelled before Maven Central; everything below ships in 4.82.0)
+## v4.82.0 — 2026-12-18
+
+### Added
+
+- **Antigravity plugin.** The SceneView skills (Android and web) and the `sceneview-mcp` server install in Antigravity in one command: `agy plugin install https://github.com/sceneview/sceneview/tree/main/plugins/antigravity/sceneview`.
+- Demo app: Open About → For companies to find paid support and help migrating from Sceneform.
+- **Estimate a SceneView 4.x migration locally.** The MCP tool `analyze_project` now counts legacy Gradle dependencies, affected source files, Sceneform imports and assets to convert. Medium and large estimates include a link to the maintainers’ fixed-price diagnostic over stdio.
+
+### Changed
+
+- Android auto-fit now frames fully skinned, animated content with silhouette probes over sampled clip poses instead of only its rest-pose box. Sampling includes rigid renderables, composes retained or concurrent clip channels, preserves the last pose when playback is paused, and follows automatic centering until it settles; static, geometric, incompletely sampled, and mixed content keeps corner fitting. Purely static content retains its historical swept-box framing, and assets containing rigid parts keep corners. Animation envelopes remain cached per asset and clip with bounded sampling and rest-pose fallback; cyclic hierarchies fall back safely. ([#5032](https://github.com/sceneview/sceneview/issues/5032))
+- **Android HTTP loading ([#5815](https://github.com/sceneview/sceneview/issues/5815)).** SceneView now uses `HttpURLConnection` and no longer depends on Fuel. This removes the missing Result 3.1.0 metadata warning for consumers.
+  Migration: Remove `FileLoader.fuelManager` configuration or set `FileLoader.httpFetcher` to a `FileLoader.HttpFetcher` that uses your HTTP client.
+- The local MCP migration and debug tools now mention the maintainers’ paid help for production teams. If you mark a bug as blocking a production app, GitHub shares the link in a single comment.
+- The README and the GitHub issue chooser now link the maintainers' paid support for production apps (migration diagnostic, Incident, 2.3 LTS). The SDK and help on issues stay free.
+- **The hosted MCP server now lists only tools you can use without a key.** Model generation supports parametric parts over HTTP. Run `npx -y sceneview-mcp` locally to use your own key for Sketchfab search or 3D generation with TRELLIS.2, Tripo or Meshy.
+- **The hosted MCP server (mcp.sceneview.dev) no longer offers `generate_3d_model`.** Plugin and connector directories do not list servers that return AI-generated media. 3D generation, including the parametric mode, stays in the local server (`npx -y sceneview-mcp`). The hosted endpoint now lists 28 tools.
+
+### Fixed
+
+- AR depth meshes, point clouds, planes, face meshes, and Streetscape meshes now keep only the latest update waiting for Filament, preventing buffer uploads from accumulating when rendering stalls. Face poses continue to update while a mesh upload waits. ([#4428](https://github.com/sceneview/sceneview/issues/4428))
+- Android camera framing now uses the lens's actual field of view and world-space bounds. Auto-fit keeps scaled and auto-centered models in view and refits when the surface resizes. Sampled animation bounds also follow rotating tips such as wing feathers. ([#5311](https://github.com/sceneview/sceneview/pull/5311))
+- **Android auto-fit releases cached nodes when framing stops ([#5319](https://github.com/sceneview/sceneview/issues/5319)).** Settled scenes skip hidden groups of models when checking animation playback.
+- **Demo app: Model Viewer keeps your file and chosen units when you return from Park.** Rotating your device keeps Park open. With animations turned off, models open without a camera fly-in.
+- **Demo app: Opening a scan no longer interrupts a recording.** If a file finishes importing while you’re scanning, you can find it later under Your scans.
+- **Demo app: Cosmos disables Autoplay, time warp and Animate when animations are off.** Autoplay no longer exits Gravity without starting, time warp and Animate no longer appear active while the scene is frozen, and each disabled control explains why; manual scene switching and Recenter remain available.
+- **Demo app: Home opens on the Gothic Statue from the first frame.** The poster shown while the 3D scene loads no longer shows the old watch.
+
+### Security
+
+- **Dev-only `vite` raised to 8.4.4 in the MCP side packages and the telemetry worker.** This closes the critical Dependabot alerts. Nothing published changes: the SDK, `sceneview-mcp` and `sceneview-web` do not depend on these packages.
+
+### Docs
+
+- **Recipes: prompts, demo links, 4.x API audit, and two new recipes.** Every recipe in `samples/recipes/` now carries a plain-language `**Prompt:**` and a `**Demo:**` id alongside a copy-pasteable 30–60 line SceneView 4.x Compose sample with imports; fixes stale 4.x snippets (animation toggle, AR auto-placement, physics `SphereNode`/`PhysicsNode` wiring, missing `model` import in ground shadow catcher) and adds `product-page.md` (`CinematicHero` + `AutoPlacementScene`) and `ar-face.md` (`AugmentedFaceNode` + `frontCameraConfig`).
+
+## v4.81.1 — 2026-12-18 — Not published: everything below ships in 4.82.0
 
 ### Changed
 

@@ -6,17 +6,21 @@ on:
     branches: [main]
     paths:
       - 'mcp/packages/**'
+      - 'mcp/scripts/generate-recipes.js'
       - 'tools/snippets-check/**'
-      - 'sceneview/src/main/**'
-      - 'arsceneview/src/main/**'
+      - 'samples/recipes/**'
+      - 'sceneview/**'
+      - 'arsceneview/**'
       - '.github/workflows/mcp-templates-compile.yml'
   push:
     branches: [main]
     paths:
       - 'mcp/packages/**'
+      - 'mcp/scripts/generate-recipes.js'
       - 'tools/snippets-check/**'
-      - 'sceneview/src/main/**'
-      - 'arsceneview/src/main/**'
+      - 'samples/recipes/**'
+      - 'sceneview/**'
+      - 'arsceneview/**'
       - '.github/workflows/mcp-templates-compile.yml'
   workflow_dispatch:
 
@@ -40,13 +44,17 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Verify MCP generated recipes match samples/recipes
+        working-directory: mcp
+        run: node scripts/generate-recipes.js --check
+
       - name: Emit Kotlin templates and manifest
         working-directory: mcp
         run: npx tsx packages/shared/emit-kotlin-templates.ts --out "$RUNNER_TEMP/mcp-templates"
 
       - uses: ./.github/actions/setup-gradle
 
-      - name: Compile templates against the library API
+      - name: Compile templates and Android recipes against the library API
         run: |
           bash .github/scripts/retry-on-429.sh ./gradlew :snippets-check:compileDebugKotlin \
             -PmcpTemplatesDir="$RUNNER_TEMP/mcp-templates" --stacktrace

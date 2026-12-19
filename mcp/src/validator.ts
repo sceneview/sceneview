@@ -268,9 +268,12 @@ const RULES: Rule[] = [
     severity: "error",
     check(code, lines) {
       const issues: ValidationIssue[] = [];
-      // Matches: LightNode(...) { — trailing lambda, not apply = { inside parens
-      if (/LightNode\s*\([^)]*\)\s*\{/.test(code)) {
-        findLines(lines, /LightNode\s*\([^)]*\)\s*\{/).forEach((line) => {
+      // Matches: LightNode(...) { — trailing lambda, not apply = { inside parens.
+      // Not rememberMainLightNode(engine) { … } or rememberFillLightNode: their
+      // trailing lambda is the real configuration block.
+      const trailing = /(?<![A-Za-z])LightNode\s*\([^)]*\)\s*\{/;
+      if (trailing.test(code)) {
+        findLines(lines, trailing).forEach((line) => {
           issues.push({
             severity: "error",
             rule: "api/light-node-trailing-lambda",

@@ -4,8 +4,8 @@ name: Snippets
 #
 # ci.yml skips the Android build on docs-only PRs and ignores docs-only
 # pushes to main. Check snippet edits here so fixes like #2871 get verified.
-# Library API changes already compile :snippets-check via the root
-# assembleDebug in ci.yml. Keep library paths out of this workflow.
+# mcp-templates-compile.yml already compiles :snippets-check for library
+# and samples/recipes changes. Keep those paths out of this workflow.
 #
 # Keep both path filters in lock-step with generateDocSnippets in
 # tools/snippets-check/build.gradle and SOURCES in tools/extract-doc-snippets.js.
