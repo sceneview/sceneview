@@ -103,7 +103,7 @@ filamentWebsite = "1.72.1"
 # Used only by sceneview-compose desktopMain, which loads no SceneView .filamat: a bump
 # that changes MATERIAL_VERSION needs no blob here, only a desktop-demo run.
 filamentKmp = "0.11.0"
-arCore = "1.57.0"
+arCore = "1.58.0"
 
 # Networking
 okhttp = "5.5.0"
