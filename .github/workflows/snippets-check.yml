@@ -9,10 +9,9 @@ name: Snippets
 #
 # Keep both path filters in lock-step with generateDocSnippets in
 # tools/snippets-check/build.gradle and SOURCES in tools/extract-doc-snippets.js.
-# They cover llms.txt, its overview page, README.md, quickstart, the node
-# reference, recipes, the samples index, Compose Multiplatform, Android XR, the
-# agent skill and references, Cursor rule and AGENTS snippet.
-# The recipes glob also covers new Markdown files discovered by the extractor.
+# They cover llms.txt, its overview page, README.md, the pages of the site, the
+# samples index, the agent skill and references, Cursor rule and AGENTS snippet.
+# The site glob also covers new Markdown files discovered by the extractor.
 #
 # NOT A REQUIRED CHECK ON `main`: this workflow is positively path-filtered,
 # and a required check that does not trigger registers no check run at all —
@@ -26,14 +25,8 @@ on:
     paths:
       - 'llms*.txt'
       - 'README.md'
-      - 'docs/docs/quickstart.md'
       - 'docs/docs/llms-full.txt'
-      - 'docs/docs/nodes.md'
-      - 'docs/docs/cheatsheet.md'
-      - 'docs/docs/recipes.md'
-      - 'docs/docs/recipes/**'
-      - 'docs/docs/compose-multiplatform.md'
-      - 'docs/docs/android-xr.md'
+      - 'docs/docs/**/*.md'
       - 'samples/README.md'
       - 'agents/sceneview/SKILL.md'
       - 'agents/sceneview/references/**'
@@ -50,14 +43,8 @@ on:
     paths:
       - 'llms*.txt'
       - 'README.md'
-      - 'docs/docs/quickstart.md'
       - 'docs/docs/llms-full.txt'
-      - 'docs/docs/nodes.md'
-      - 'docs/docs/cheatsheet.md'
-      - 'docs/docs/recipes.md'
-      - 'docs/docs/recipes/**'
-      - 'docs/docs/compose-multiplatform.md'
-      - 'docs/docs/android-xr.md'
+      - 'docs/docs/**/*.md'
       - 'samples/README.md'
       - 'agents/sceneview/SKILL.md'
       - 'agents/sceneview/references/**'

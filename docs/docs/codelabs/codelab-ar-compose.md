@@ -223,9 +223,6 @@ ARSceneView(
 
         // Light estimation — matches virtual lighting to the real room (default)
         config.lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
-
-        // Instant placement — model appears immediately, then locks to plane
-        config.instantPlacementMode = Config.InstantPlacementMode.LOCAL_Y_UP
     }
 )
 ```

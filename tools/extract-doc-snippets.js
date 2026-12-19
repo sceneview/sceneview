@@ -19,6 +19,8 @@
  * ------------
  * For samples/recipes, compile the first Kotlin block under ## Android as a
  * standalone file with its own imports. Later blocks illustrate variations.
+ * On the pages of docs/docs that SOURCES does not name, compile the blocks that are
+ * a complete file: a `package` line, or an import of `Composable`.
  * For other sources, classify every Kotlin block:
  *
  *   - `compile`  — emitted as its own .kt file. All blocks on a docs recipe page
@@ -41,7 +43,7 @@
  *                  left alone (bodyless members are their legal form).
  *                  Leading `import` lines are hoisted above the wrapper and
  *                  evict a same-simple-name explicit preamble import.
- *                  Complete files with a package use only their own imports.
+ *                  Complete files use only their own imports.
  *   - `notest`   — explicitly opted out in the doc with ```kotlin notest
  *                  (for intentionally non-standalone fragments). Every
  *                  `notest` MUST carry a reason: ```kotlin notest <reason>.
@@ -83,7 +85,7 @@ const repoRoot = resolve(toolsDir, "..");
 
 // ─── Sources ────────────────────────────────────────────────────────────────
 // slug → repo-relative path. The slug becomes part of the generated package.
-function recipeSources(dir, prefix, options) {
+function markdownPages(dir, prefix, options) {
   return readdirSync(join(repoRoot, dir), { recursive: !options.sampleRecipe })
     .filter((name) => name.endsWith(".md"))
     .sort()
@@ -103,8 +105,8 @@ const SOURCES = [
   { slug: "nodes", path: "docs/docs/nodes.md" },
   { slug: "reference", path: "docs/docs/cheatsheet.md" },
   { slug: "cookbook", path: "docs/docs/recipes.md" },
-  ...recipeSources("docs/docs/recipes", "recipe_", { sharedPackage: true }),
-  ...recipeSources("samples/recipes", "sample_", { sampleRecipe: true }),
+  ...markdownPages("docs/docs/recipes", "recipe_", { sharedPackage: true }),
+  ...markdownPages("samples/recipes", "sample_", { sampleRecipe: true }),
   { slug: "samples", path: "samples/README.md" },
   { slug: "cmp", path: "docs/docs/compose-multiplatform.md" },
   { slug: "androidxr", path: "docs/docs/android-xr.md" },
@@ -115,10 +117,18 @@ const SOURCES = [
   { slug: "cursorrule", path: "agents/cursor/sceneview.mdc" },
   { slug: "agentssnippet", path: "agents/AGENTS-snippet.md" },
 ];
+// Every other page of the site: its fragments are excerpts of a longer example, but a
+// complete file is pasted as it is.
+for (const page of markdownPages("docs/docs", "page_", { completeFilesOnly: true })) {
+  if (!SOURCES.some(({ path }) => path === page.path)) SOURCES.push(page);
+}
+
+// A block that brings its imports, so they have to be complete.
+const COMPLETE_FILE_RE = /^(?:package\s|import androidx\.compose\.runtime\.Composable$)/m;
 
 // ─── Preamble imports ───────────────────────────────────────────────────────
 // Documentation fragments omit imports, so the harness supplies the SDK
-// surface wholesale. Complete files with a package use only their own imports.
+// surface wholesale. Complete files use only their own imports.
 // Wildcards keep this list short; a snippet's own explicit imports are hoisted
 // AFTER these and win any ambiguity.
 const PREAMBLE_IMPORTS = [
@@ -485,17 +495,12 @@ function emit(block, { slug, sharedPackage, sampleRecipe = false, ownImports = f
   // fragment's first lines, before any code).
   const hoisted = [];
   const body = [];
-  // A block that imports `Composable` is pasted as a file too: its imports have to be complete.
-  let completeFile =
-    sampleRecipe ||
-    ownImports ||
-    /^import androidx\.compose\.runtime\.Composable$/m.test(block.code);
+  const completeFile = sampleRecipe || ownImports || COMPLETE_FILE_RE.test(block.code);
   let inHeader = true;
   for (const l of codeLines) {
     if (inHeader && /^package\s+/.test(l.trim())) {
       // Complete-file examples keep their package in the doc; generated
       // sources use the package above to avoid collisions across documents.
-      completeFile = true;
       continue;
     } else if (inHeader && /^import\s+/.test(l.trim())) {
       hoisted.push(l.trim());
@@ -606,6 +611,7 @@ function main() {
       }
       blocks = [sample];
     }
+    if (src.completeFilesOnly) blocks = blocks.filter(({ code }) => COMPLETE_FILE_RE.test(code));
     const perSource = { total: blocks.length, compile: 0, notest: 0, ellipsis: 0, nonkotlin: 0, otherplatform: 0, blocks: [] };
 
     blocks.forEach((block, i) => {
