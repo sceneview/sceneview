@@ -102,6 +102,7 @@
 <section class="section" aria-labelledby="matrix-title">
 <h2 id="matrix-title">Upgrade paths for Sceneform and SceneView apps</h2>
 <p><strong>Still on Sceneform? Both upgrades are free.</strong> On <code>com.gorisse.thomas.sceneform</code>, change the version to 1.24.1. On Google's <code>com.google.ar.sceneform</code>, use 1.24.1 and follow the <a class="text-link" href="https://github.com/sceneview/sceneform-android#upgrade-from-googles-sceneform-comgooglearsceneform-115-to-1171">upgrade list</a> — the packages keep their names, and <code>.sfb</code> models must be converted to <code>.glb</code>. In both cases, use Android Gradle Plugin 8.5.1 or newer, and check your other native libraries.</p>
+<p><strong>On SceneView 2.0.1–2.2.1? Free too:</strong> change the version to 2.3.4 and keep the 2.x API.</p>
 <div class="kb16-table-wrap">
 <table class="kb16-table">
 <thead>
@@ -132,10 +133,16 @@
 <td>Upgrade to Sceneform 1.24.1 (note <code>LightProbe</code>, <code>Sun</code>, <code>Node.getParent()</code> changes; AGP 8.5.1+), or move straight to SceneView 4.x.</td>
 </tr>
 <tr>
-<td><code>io.github.sceneview:*</code> 0.x, 1.x or 2.0–2.2</td>
+<td><code>io.github.sceneview:*</code> 2.0.1–2.2.1</td>
 <td><span class="kb16-pill kb16-pill--fail">4 KB (blocked)</span></td>
-<td>N/A — Compose API changed in 4.x</td>
-<td>Upgrade to SceneView 4.x (free <a class="text-link" href="/docs/upgrading-from-2-3/">2.x guide</a>, <a class="text-link" href="/teams.html">$500 diagnostic</a>, or 2.3 LTS).</td>
+<td><strong>Yes (free)</strong> — change version to 2.3.4</td>
+<td>Bump to SceneView 2.3.4, which keeps the 2.x API (JVM target 21, Kotlin 2.1+; for AR, <code>compileSdk</code> 36 and AGP 8.9.1+), with the <a class="text-link" href="/docs/upgrading-from-2-3/#from-20-21-or-22">short list of changes</a>. Or move to SceneView 4.x for new features.</td>
+</tr>
+<tr>
+<td><code>io.github.sceneview:*</code> 2.0.0, 1.x or 0.x</td>
+<td><span class="kb16-pill kb16-pill--fail">4 KB (blocked)</span></td>
+<td>No — the API changed in 2.0.1</td>
+<td>Move to SceneView 4.x with the free <a class="text-link" href="/docs/quickstart/">quickstart</a> or a <a class="text-link" href="/teams.html">$500 diagnostic</a>.</td>
 </tr>
 <tr>
 <td>AGP &lt; 8.5.1 with uncompressed <code>.so</code> in APK or AAB</td>
