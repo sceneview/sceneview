@@ -15,6 +15,8 @@ on:
       - 'samples/recipes/**'
       - 'sceneview/**'
       - 'arsceneview/**'
+      - 'arsceneview-depth-ml/src/**'
+      - 'sceneview-compose/src/**'
       - 'sceneview-core/src/**'
       - '.github/workflows/mcp-templates-compile.yml'
   push:
@@ -30,6 +32,8 @@ on:
       - 'samples/recipes/**'
       - 'sceneview/**'
       - 'arsceneview/**'
+      - 'arsceneview-depth-ml/src/**'
+      - 'sceneview-compose/src/**'
       - 'sceneview-core/src/**'
       - '.github/workflows/mcp-templates-compile.yml'
   workflow_dispatch:

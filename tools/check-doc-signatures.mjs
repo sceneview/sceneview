@@ -25,6 +25,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const SOURCE_DIRS = [
   "sceneview/src/main/java",
   "arsceneview/src/main/java",
+  "arsceneview-depth-ml/src/main/java",
   "arsceneview/src/release/java",
   "sceneview-core/src/commonMain/kotlin",
   "sceneview-core/src/androidMain/kotlin",

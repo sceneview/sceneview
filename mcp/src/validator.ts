@@ -1259,7 +1259,7 @@ export function validateCode(code: string): ValidationIssue[] {
 
 /** What a clean report does and does not prove: a pattern check is easily read as a compiler. */
 const CHECKED_SCOPE: Record<ReturnType<typeof detectLanguage>, string> = {
-  kotlin: `This is a pattern check, not a compiler: SceneView ${LATEST_SCENEVIEW_RELEASE} names, imports and the named arguments of its composables are checked, other arguments and types are not.`,
+  kotlin: `This is a pattern check, not a compiler: SceneView ${LATEST_SCENEVIEW_RELEASE} names, imports and the named arguments of its composables are checked, other arguments and types are not. The proof is a build of your project: \`./gradlew :app:compileDebugKotlin\`, with the name of your module.`,
   swift:
     "This is a pattern check, not a compiler: SceneViewSwift names and signatures are not checked.",
   "kotlin-js":

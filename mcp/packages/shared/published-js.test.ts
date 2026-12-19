@@ -20,6 +20,7 @@ const declarations = join(repo, "sceneview-web/sceneview-web.d.ts");
 interface Block {
   where: string;
   code: string;
+  extension: "ts" | "tsx";
   api: "package" | "sceneview.js";
 }
 
@@ -43,7 +44,8 @@ function jsBlocks(where: string, markdown: string): Block[] {
       if (/\bSceneView\.\w/.test(code)) api = "sceneview.js";
       else if (/\bsceneview\.\w|["']sceneview-web["']/.test(code)) api = "package";
       if (/\b(sv|viewer|sceneview|SceneView)\.\w|["']sceneview-web["']/.test(code)) {
-        blocks.push({ where: `${where}:${line}`, code, api });
+        const extension = language.endsWith("sx") ? "tsx" : "ts";
+        blocks.push({ where: `${where}:${line}`, code, extension, api });
       }
     }
   }
@@ -71,12 +73,12 @@ describe("published JavaScript", () => {
   it("type-checks against the sceneview-web declarations", async () => {
     const blocks = (await publishedBlocks()).filter(({ api }) => api === "package");
     expect(blocks.length).toBeGreaterThan(10);
-    const files = blocks.map(({ code }, i) => {
+    const files = blocks.map(({ code, extension }, i) => {
       // A fragment may go on with the viewer of the block before it.
       const viewers = ["sv", "viewer"]
         .filter((name) => !new RegExp(`\\b(?:const|let|var)\\s+${name}\\b`).test(code))
         .map((name) => `declare const ${name}: import("sceneview-web").SceneViewer;`);
-      const file = `${i}.${code.includes("</") ? "tsx" : "ts"}`;
+      const file = `${i}.${extension}`;
       writeFileSync(join(dir, file), `export {}; ${viewers.join(" ")}\n${code}`);
       return file;
     });
@@ -104,16 +106,21 @@ describe("published JavaScript", () => {
     } catch (error) {
       output = (error as { stdout: string }).stdout;
     }
-    const errors = output
-      .split("\n")
+    const errors = output.split("\n").flatMap((line) => {
+      const [, file, row, code, message] =
+        /(\d+)\.tsx?\((\d+),\d+\): error TS(\d+): (.*)$/.exec(line) ?? [];
+      const block = blocks[Number(file)];
+      if (!block) return [];
+      const source = block.code.split("\n")[Number(row) - 2]?.trim() ?? "";
       // Wrong name, wrong number or type of arguments. DOM typing is not our subject.
-      .filter((line) => /error TS(2305|2339|2345|2551|2554|2724)/.test(line))
-      .filter((line) => !/type '(HTML\w+|Element|Event\w*|Window[^']*)'/.test(line))
-      .map((line) => {
-        const [, file, row, message] = /(\d+)\.tsx?\((\d+),\d+\): (.*)$/.exec(line) ?? [];
-        const block = blocks[Number(file)];
-        return `${block.where} ${message}\n  ${block.code.split("\n")[Number(row) - 2]?.trim()}`;
-      });
+      // 1xxx is a syntax error: the compiler then skips every other check, in every file.
+      const wrong = /^(1\d{3}|2305|2339|2345|2551|2554|2724)$/.test(code);
+      // An undeclared name is an error when it is called: a listing names its arguments freely.
+      const name = /^(?:2304|2552)$/.test(code) && /'(\w+)'/.exec(message)?.[1];
+      const called = name && new RegExp(`\\b${name}\\(`).test(source);
+      const dom = /type '(HTML\w+|Element|Event\w*|Window[^']*)'/.test(message);
+      return (wrong && !dom) || called ? [`${block.where} ${message}\n  ${source}`] : [];
+    });
     expect(errors).toEqual([]);
   });
 
