@@ -499,8 +499,16 @@ class MainActivity : ComponentActivity() {
                 openedDelivery.consume(ticket)
                 return@launch
             }
-            val opened = withContext(Dispatchers.IO) {
+            val staged = withContext(Dispatchers.IO) {
                 OpenedModelIntent.stage(this@MainActivity, uri, mimeType)
+            }
+            // A newer intent overtook this copy: the file opened last is the one to show.
+            if (!openedDelivery.isCurrent(ticket)) {
+                withContext(Dispatchers.IO) { staged?.file()?.delete() }
+                return@launch
+            }
+            val opened = withContext(Dispatchers.IO) {
+                staged?.let { OpenedModelIntent.publish(this@MainActivity, it) }
             }
             if (opened == null) {
                 // Silence would read as "the app is broken": the user tapped a file and landed on
@@ -702,12 +710,15 @@ internal class OpenedFileDelivery(consumed: Boolean = false) {
         consumed = false
     }
 
+    /** Whether the staging started under [ticket] is still the one to show: no newer intent came. */
+    fun isCurrent(ticket: Int): Boolean = ticket == this.ticket
+
     /**
      * The staging started under [ticket] handed its file over (or found none to hand). A staging
      * a newer intent has overtaken changes nothing: that intent's file is still on its way.
      */
     fun consume(ticket: Int) {
-        if (ticket == this.ticket) consumed = true
+        if (isCurrent(ticket)) consumed = true
     }
 
     fun save(outState: Bundle) {

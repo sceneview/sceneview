@@ -8,6 +8,7 @@ import io.github.sceneview.core.threemf.ThreeMfUnit
 import io.github.sceneview.demo.demos.ModelUnitSaver
 import io.github.sceneview.demo.demos.OpenedModelSaver
 import io.github.sceneview.demo.demos.ViewerStreamSaver
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -18,6 +19,8 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -254,7 +257,7 @@ class OpenedModelIntentTest {
             endsolid part
             """.trimIndent()
         )
-        val opened = OpenedModelIntent.stage(context, Uri.fromFile(shared), "model/stl")!!
+        val opened = openFile(shared)
 
         val reopened = OpenedModelIntent.reopenAt(context, opened.displayName, ThreeMfUnit.METER)!!
 
@@ -265,6 +268,50 @@ class OpenedModelIntentTest {
         assertEquals(2f, reopened.arMeasuredSizeMeters(reopened.location, 2f))
         assertNull(opened.arMeasuredSizeMeters(reopened.location, 2f))
         OpenedModelIntent.sweep(context, keep = null)
+    }
+
+    @Test
+    fun `a slow copy overtaken by a second file leaves that file alone`() {
+        val context = RuntimeEnvironment.getApplication()
+        val first = temporary("first.stl").apply { writeBytes(binaryStl(facets = 3)) }
+        val second = temporary("second.stl").apply { writeBytes(binaryStl(facets = 5)) }
+
+        val opened = openFile(second)
+        // The copy of the file opened before it ends now.
+        val overtaken = OpenedModelIntent.stage(context, Uri.fromFile(first), "model/stl")!!
+        overtaken.file()!!.delete()
+
+        assertEquals("second.stl", opened.displayName)
+        assertArrayEquals(second.readBytes(), opened.file()!!.readBytes())
+        OpenedModelIntent.sweep(context, keep = null)
+    }
+
+    @Test
+    fun `opening a file does not delete the copy of the next one, still being written`() {
+        val context = RuntimeEnvironment.getApplication()
+        val bytes = binaryStl(facets = 3)
+        val uri = Uri.parse("content://slow.provider/part.stl")
+        // The previous file opens, and clears the cache, at every read of this one.
+        val slow = object : ByteArrayInputStream(bytes) {
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                OpenedModelIntent.sweep(context, keep = null)
+                return super.read(buffer, offset, length)
+            }
+        }
+        shadowOf(context.contentResolver).registerInputStream(uri, slow)
+
+        val staged = OpenedModelIntent.stage(context, uri, "model/stl")
+
+        assertArrayEquals(bytes, staged?.file()?.readBytes())
+        OpenedModelIntent.sweep(context, keep = null)
+        assertFalse(staged!!.file()!!.exists())
+    }
+
+    /** [file] as "Open with SceneView" opens it: copied, then made the opened file. */
+    private fun openFile(file: File): OpenedModel {
+        val context = RuntimeEnvironment.getApplication()
+        val staged = OpenedModelIntent.stage(context, Uri.fromFile(file), "model/stl")!!
+        return OpenedModelIntent.publish(context, staged)!!
     }
 
     @Test
@@ -374,6 +421,8 @@ class OpenedModelIntentTest {
         val first = delivery.ticket
         delivery.rearm()
 
+        assertFalse(delivery.isCurrent(first))
+        assertTrue(delivery.isCurrent(delivery.ticket))
         delivery.consume(first)
         assertFalse(delivery.consumed)
     }
