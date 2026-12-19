@@ -1,5 +1,5 @@
-import { readFileSync, writeFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
+import { writeIfChanged } from "../../scripts/write-if-changed.js";
 
 const packageNames = process.argv.length > 2
   ? process.argv.slice(2)
@@ -16,9 +16,8 @@ if (!version) {
 }
 
 for (const packageName of packageNames) {
-  const output = new URL(`../${packageName}/src/sceneview-version.ts`, import.meta.url);
-  writeFileSync(
-    fileURLToPath(output),
+  writeIfChanged(
+    new URL(`../${packageName}/src/sceneview-version.ts`, import.meta.url),
     `// Generated from the repository VERSION_NAME by mcp/packages/shared/generate-sceneview-version.mjs.\n` +
       `export const SCENEVIEW_VERSION = ${JSON.stringify(version)};\n`,
   );

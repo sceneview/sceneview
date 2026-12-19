@@ -29,9 +29,10 @@
  * published tarball ships only the compiled `dist/generated/symbols.js`.
  */
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { writeIfChanged } from "./write-if-changed.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const mcpRoot = resolve(__dirname, "..");
@@ -429,7 +430,7 @@ const header = [
 
 const body = `export const SYMBOLS: SymbolsIndex = ${JSON.stringify(index, null, 2)};\n`;
 
-writeFileSync(outFile, `${header}\n${body}`);
+writeIfChanged(outFile, `${header}\n${body}`);
 
 // stderr only — a stdout banner interleaves with `npm pack --json` (#1113).
 console.error(
