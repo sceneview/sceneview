@@ -397,6 +397,8 @@ LightNode(
 Secondary cameras inside the scene (e.g. a picture-in-picture CCTV view, a mirror, a portal). The main camera is configured at `SceneView` level via `rememberCameraNode`. The composable takes only `apply` and `content`: set the transform and the projection inside `apply`. `CameraNode(apply, content)` still compiles but is deprecated in favor of `SecondaryCamera` — it never becomes the active rendering camera.
 
 ```kotlin
+import com.google.android.filament.Camera
+
 SecondaryCamera(
     apply = {
         position = Position(0f, 2f, 0f)
@@ -719,7 +721,9 @@ PathNode(
         Position(1f, 1f, 0f),
         Position(0f, 1f, 0f),
     ),
-    materialInstance = /* unlit line material */
+    materialInstance = remember(materialLoader) {
+        materialLoader.createUnlitColorInstance(Color.Red)
+    }
 )
 ```
 
@@ -792,6 +796,8 @@ fun TextNode(
 ### Example
 
 ```kotlin
+import android.graphics.Typeface
+
 val cameraNode = rememberCameraNode(engine)
 
 SceneView(engine = engine, cameraNode = cameraNode) {
@@ -1010,7 +1016,7 @@ var anchors by remember { mutableStateOf(listOf<Anchor>()) }
 
 // ❌ Bad — triggers recomposition on every frame
 var frame by remember { mutableStateOf<Frame?>(null) }
-onSessionUpdated = { _, f -> frame = f }
+ARSceneView(onSessionUpdated = { _, updatedFrame -> frame = updatedFrame })
 ```
 
 ---
