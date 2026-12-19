@@ -1,0 +1,2 @@
+<!-- category: Added -->
+- **Zero-upload Android 16 KB & Sceneform readiness checker (`sceneview.dev/16kb/`) and sample migration diagnostic report.** Inspects APK, AAB and AAR 64-bit ELF `PT_LOAD` alignment, uncompressed APK ZIP 16 KB offsets (catching AGP < 8.5.1), legacy `.sfb` assets, and Gradle/TOML dependencies locally in the browser, paired with an anonymized sample of the $500 migration diagnostic report and a procurement FAQ on `teams.html`.

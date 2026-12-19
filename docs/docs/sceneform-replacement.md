@@ -19,13 +19,14 @@ Volkswagen, Audi, Porsche and CUPRA apps, Philips Hue, Medal and IKEA.
 !!! warning "Google Play 16 KB deadline — February 1, 2027"
     From **February 1, 2027**, Google Play blocks updates of apps targeting Android 15+ that do not
     support 16 KB memory pages ([Android guide](https://developer.android.com/guide/practices/page-sizes)).
-    Google's archived Sceneform releases and Sceneform 1.23 use 4 KB native libraries. Updating to
-    maintained **Sceneform 1.24** (16 KB compliant) or migrating to SceneView 4.x on your own is free.
+    Google's archived Sceneform releases (`com.google.ar.sceneform:*` 1.15–1.17) and Sceneform 1.23 use 4 KB native libraries.
+    Maintained **Sceneform 1.24** is a free drop-in 16 KB upgrade for **1.23**, whereas original Google Sceneform **1.15–1.17** is **not** API-compatible with 1.24 (`RenderableSource`, `PlaneDiscoveryController`, `SkeletonNode` and `.sfb` assets changed or were removed).
+    Test your APK, AAB or `build.gradle` locally with the free [Android 16 KB readiness checker](/16kb/) (zero upload).
 
 !!! tip "Fixed-price migration by the maintainers"
     Moving an existing production app off Sceneform? Buy a fixed-price
     [$500 Migration diagnostic](https://opencollective.com/sceneview/contribute/migration-audit-2-x-to-4-x-108798)
-    (written plan within 10 business days) then a [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802) (after the diagnostic)
+    (written plan within 10 business days — [read a sample report](/migration-diagnostic-sample.html)) then a [$1,900 Migration PR](https://opencollective.com/sceneview/contribute/migration-pr-after-the-diagnostic-108802) (after the diagnostic)
     via Open Source Collective, or see [For teams](/teams.html).
 
 ## Dependency
