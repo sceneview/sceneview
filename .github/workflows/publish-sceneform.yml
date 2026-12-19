@@ -76,7 +76,7 @@ jobs:
               || { echo "::error::$artifact $VERSION: Maven Central answered $status, expected 404"; exit 1; }
           done
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 17
