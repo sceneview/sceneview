@@ -83,6 +83,10 @@ battery. Changing the mode can briefly interrupt tracking.
   From 4.81.0 to 4.82.0 it also switched depth off on the running session, which could
   crash ARCore ([#5931](https://github.com/sceneview/sceneview/issues/5931)): update, or pass
   `planeDepthOcclusion = false`.
+- Changing `depthMode` yourself on a running session could crash ARCore the same way. Once
+  depth runs, SceneView now leaves ARCore in its mode until the session resumes from a pause of
+  at least a second, or closes. To switch for good at once, wrap the view in
+  `key(depthMode) { ARSceneView(depthMode = depthMode) { … } }`.
 - In `PlacementScene` and horizontal `AutoPlacementScene`, the implicit request lasts
   for the session once `planeRenderer` or `state.showsPlaneGuide`, respectively, has been true.
   The marks fade after placement and return during adjustment. Sampling stops once they
