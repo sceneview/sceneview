@@ -418,38 +418,6 @@ const RULES: Rule[] = [
     },
   },
 
-  // ─── Depth switched off while the ARCore session runs ────────────────────
-  {
-    // It can crash the process on a thread of ARCore, where no `try` catches it.
-    id: "ar/depth-off-on-running-session",
-    severity: "warning",
-    check(code) {
-      const issues: ValidationIssue[] = [];
-      const blanked = blankCommentsAndStrings(code);
-      const keys = findCalls(blanked, "key").map(({ open, close }) => blanked.slice(open, close));
-      for (const call of findCalls(blanked, "ARScene(?:View)?")) {
-        const mode = argumentOf(blanked, call, "depthMode") ?? "";
-        const rebuilds = [...keys, ...headersAround(blanked, call.start)];
-        for (const state of composeStates(blanked)) {
-          if (!state.readBy(mode) || rebuilds.some(state.drives)) continue;
-          // The mode is written in the argument, or where the state takes its value.
-          const set = new RegExp(
-            `(?<![\\w.])${state.name}(?:\\.\\w+)?\\s*=(?!=)[^\\n]*\\bDISABLED\\b`
-          );
-          if (!/\bDISABLED\b/.test(mode) && !set.test(blanked)) continue;
-          issues.push({
-            severity: "warning",
-            rule: "ar/depth-off-on-running-session",
-            message: `Switching \`depthMode\` to \`DISABLED\` while the session runs can kill the process inside ARCore (\`libarcore_c.so\`). Leave depth on and toggle \`sceneUnderstanding = SceneUnderstanding(occlusion = …)\`, or start a new session: \`key(${state.name}) { ${call.name}(…) }\`.`,
-            line: lineOf(code, call.start),
-          });
-          break; // Once per scene.
-        }
-      }
-      return issues;
-    },
-  },
-
   // ─── LightNode trailing lambda instead of named `apply =` ────────────────
   {
     id: "api/light-node-trailing-lambda",

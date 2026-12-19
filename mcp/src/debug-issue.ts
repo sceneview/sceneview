@@ -191,11 +191,12 @@ Use \`onSessionFailure = { failure -> … }\` on \`ARSceneView\` (a typed \`ARSe
 ### Native Crash in AR, Outside Filament
 
 The backtrace names \`libarcore_c.so\`, often on the thread \`ms_depth\`: depth was switched off while
-the ARCore session ran.
-- SceneView 4.81.0 to 4.82.0 did it when the plane marks were hidden, for example with
-  \`planeRenderer = anchor == null\`. Update to 4.82.1 or later, or pass \`planeDepthOcclusion = false\`.
-- In your code, never change \`depthMode\` to \`DISABLED\` from state. Toggle
-  \`SceneUnderstanding.occlusion\`, or wrap the scene in \`key(depthMode) { … }\`.
+the ARCore session ran. Update to SceneView 4.82.1 or later: it keeps ARCore's depth running until
+it is safe to stop. Before that version:
+- Hiding the plane marks switches depth off in 4.81.0 and 4.82.0, for example with
+  \`planeRenderer = anchor == null\`. Pass \`planeDepthOcclusion = false\` from the start.
+- Never change \`depthMode\` to \`DISABLED\` from state: wrap the scene in \`key(depthMode) { … }\`.
+  Pausing the session around \`configure()\` does not prevent the crash.
 
 ### NullPointerException
 

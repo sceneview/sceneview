@@ -395,40 +395,6 @@ describe("api/ignored-scale", () => {
   });
 });
 
-describe("ar/depth-off-on-running-session", () => {
-  const RULE = "ar/depth-off-on-running-session";
-  const AUTO = "Config.DepthMode.AUTOMATIC";
-  const OFF = "Config.DepthMode.DISABLED";
-
-  it("flags a state that switches depth off", () => {
-    for (const code of [
-      `var on by remember { mutableStateOf(true) }
-ARSceneView(depthMode = if (on) ${AUTO} else ${OFF}) { }`,
-      `var on by remember { mutableStateOf(true) }
-val mode = if (on) ${AUTO} else ${OFF}
-ARSceneView(depthMode = mode) { }`,
-      `var mode by remember { mutableStateOf(${AUTO}) }
-Button(onClick = { mode = ${OFF} }) { }
-ARSceneView(depthMode = mode) { }`,
-    ]) {
-      expect(hasRule(code, RULE), code).toBe(true);
-    }
-  });
-
-  it("accepts a fixed mode, a new session, and a state that never disables it", () => {
-    for (const code of [
-      `ARSceneView(depthMode = ${OFF}) { }`,
-      `ARSceneView(depthMode = if (session.isDepthModeSupported(${AUTO})) ${AUTO} else ${OFF}) { }`,
-      `var on by remember { mutableStateOf(true) }
-key(on) { ARSceneView(depthMode = if (on) ${AUTO} else ${OFF}) { } }`,
-      `var raw by remember { mutableStateOf(true) }
-ARSceneView(depthMode = if (raw) Config.DepthMode.RAW_DEPTH_ONLY else ${AUTO}) { }`,
-    ]) {
-      expect(hasRule(code, RULE), code).toBe(false);
-    }
-  });
-});
-
 describe("composable/model-instance-null-check", () => {
   const RULE = "composable/model-instance-null-check";
 

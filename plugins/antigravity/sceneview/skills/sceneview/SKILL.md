@@ -303,9 +303,6 @@ Use `surface = PlacementSurface.WALL` for walls. The
    pause a clip, pass `autoAnimate = false, animationName = if (playing) "Walk" else null`. For
    the others, rebuild: `key(value) { … }`. Each listing of `llms.txt` names its own ("Read once by").
 
-10. **Never switch `depthMode` back to `DISABLED` while an AR session runs.** ARCore can kill the
-    process. Toggle `SceneUnderstanding.occlusion`, or start a new session with `key(depthMode) { … }`.
-
 ## Performance / hot paths
 
 **A `SceneView` renders on demand by default (4.38.0+).** `isRendering` is gone;
