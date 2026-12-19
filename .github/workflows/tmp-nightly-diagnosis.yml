@@ -1,5 +1,5 @@
-# TEMPORARY, branch-only: profiles the app's main thread while the tab UI test
-# runs, and times the web tab test. Removed before this branch becomes a PR.
+# TEMPORARY, branch-only: runs the web tab test of main and of this branch on
+# the same machine, on eight machines. Removed before this branch becomes a PR.
 name: TMP nightly diagnosis
 
 on:
@@ -11,67 +11,14 @@ permissions:
   contents: read
 
 jobs:
-  ios-tabs:
-    name: iOS tab test under sample(1)
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/fetch-assets
-        with:
-          scopes: ios
-      - run: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
-      - name: Resolve an iOS Simulator destination
-        run: |
-          set -euo pipefail
-          . .claude/scripts/lib/ios-simulator.sh
-          IOS_DEST="$(ios_simulator_destination)"
-          printf 'IOS_DEST=%s\n' "$IOS_DEST" >> "$GITHUB_ENV"
-          sysctl hw.ncpu hw.memsize machdep.cpu.brand_string
-      - name: Build for testing
-        working-directory: samples/ios-demo
-        run: |
-          xcodebuild build-for-testing -quiet \
-            -project SceneViewDemo.xcodeproj -scheme SceneViewDemoUITests \
-            -destination "$IOS_DEST" -derivedDataPath DD CODE_SIGNING_ALLOWED=NO
-      - name: Tab test, three times, with the main thread sampled
-        working-directory: samples/ios-demo
-        run: |
-          mkdir -p profile
-          (
-            while true; do
-              now=$(date -u +%H%M%S)
-              pid=$(pgrep -f 'SceneViewDemo.app/SceneViewDemo' | head -1 || true)
-              if [ -n "$pid" ]; then
-                sample "$pid" 1 20 -mayDie -file "profile/$now-$pid.txt" >/dev/null 2>&1 || true
-              fi
-              { echo "== $now"; top -l 2 -s 1 -n 12 -o cpu -stats pid,command,cpu,mem,time | tail -13; } >> profile/top.txt 2>&1
-              sleep 3
-            done
-          ) &
-          SAMPLER=$!
-          set +e
-          xcodebuild test-without-building \
-            -project SceneViewDemo.xcodeproj -scheme SceneViewDemoUITests \
-            -destination "$IOS_DEST" -derivedDataPath DD \
-            -only-testing:SceneViewDemoUITests/SceneViewDemoUITests/testLaunchAndTabScreenshots \
-            -test-iterations 3 \
-            -resultBundlePath TestResults.xcresult CODE_SIGNING_ALLOWED=NO
-          rc=$?
-          kill "$SAMPLER" 2>/dev/null
-          xcrun xcresulttool export attachments --path TestResults.xcresult --output-path profile/shots || true
-          exit $rc
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: ios-tab-profile
-          retention-days: 7
-          path: samples/ios-demo/profile/
-
   web-tabs:
-    name: Web tab test timings
+    name: Web tab test, main vs branch (${{ matrix.machine }})
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/fetch-assets
@@ -82,14 +29,17 @@ jobs:
           node-version: 20
       - working-directory: samples/web-demo
         run: |
+          git fetch -q --depth 1 origin main
+          git show FETCH_HEAD:samples/web-demo/tests/render.spec.ts > tests/main-render.spec.ts
           npm ci --no-audit --no-fund
           npx playwright install chromium --with-deps
-          DEBUG=pw:api npx playwright test tests/render.spec.ts -g "every tab activates" \
-            --repeat-each 6 --reporter=list > tabs.log 2>&1 || true
+          grep -m1 "model name" /proc/cpuinfo
+          DEBUG=pw:api npx playwright test tests/main-render.spec.ts tests/render.spec.ts \
+            -g "every tab activates" --repeat-each 2 --reporter=list > tabs.log 2>&1 || true
           grep -E "✓|✘|passed|failed" tabs.log
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: web-tab-timings
+          name: web-tab-timings-${{ matrix.machine }}
           retention-days: 7
           path: samples/web-demo/tabs.log
