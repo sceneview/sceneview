@@ -558,6 +558,57 @@ describe("analyze_project — migration size", () => {
     expect(scan.truncated).toBe(true);
     expect(scan.migration).toMatchObject({ sfb: 1, importLines: 1, deprecatedApiFiles: 0 });
   });
+
+  it("detects Sceneform Maintained 1.23.0 vs 1.24.0 and reports 16 KB readiness accurately", async () => {
+    await write(
+      "app/build.gradle",
+      "dependencies { implementation 'com.gorisse.thomas.sceneform:sceneform:1.23.0' }"
+    );
+    const scan123 = await analyzeProject({ path: root });
+    expect(scan123.projectType).toBe("android");
+    expect(scan123.migration.sceneformDependencies).toContain(
+      "com.gorisse.thomas.sceneform:sceneform:1.23.0"
+    );
+    expect(scan123.pageSize16kb.status).toBe("incompatible");
+    expect(scan123.pageSize16kb.recommendedPath).toBe("sceneform-1.24-free");
+
+    const text123 = await report();
+    expect(text123).toContain("16 KB page-size readiness");
+    expect(text123).toContain("com.gorisse.thomas.sceneform:sceneform:1.24.0");
+    expect(text123).toContain("https://sceneview.dev/16kb/");
+
+    await write(
+      "app/build.gradle",
+      "dependencies { implementation 'com.gorisse.thomas.sceneform:sceneform:1.24.0' }"
+    );
+    const scan124 = await analyzeProject({ path: root });
+    expect(scan124.pageSize16kb.status).toBe("compatible");
+    expect(scan124.pageSize16kb.blockers).toHaveLength(0);
+  });
+
+  it("parses gradle/libs.versions.toml and flags legacy SceneView + AGP < 8.5.1", async () => {
+    await write(
+      "gradle/libs.versions.toml",
+      `[versions]
+agp = "8.3.2"
+sceneview = "2.2.1"
+
+[libraries]
+arsceneview = { group = "io.github.sceneview", name = "arsceneview", version.ref = "sceneview" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+`
+    );
+    const scan = await analyzeProject({ path: root });
+    expect(scan.projectType).toBe("android");
+    expect(scan.sceneViewVersion).toBe("2.2.1");
+    expect(scan.pageSize16kb.status).toBe("incompatible");
+    expect(scan.pageSize16kb.agpVersion).toBe("8.3.2");
+    expect(scan.pageSize16kb.recommendedPath).toBe("migrate-sceneview-4x");
+    expect(scan.pageSize16kb.blockers.some((b) => b.includes("8.5.1"))).toBe(true);
+    expect(scan.pageSize16kb.blockers.some((b) => b.includes("2.2.1"))).toBe(true);
+  });
 });
 
 describe("analyze_project — local stdio server", () => {

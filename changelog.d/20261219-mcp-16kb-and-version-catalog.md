@@ -1,0 +1,2 @@
+<!-- category: Added -->
+- **MCP `analyze_project` detects Sceneform Maintained, Gradle Version Catalogs (`*.versions.toml`), and Android 16 KB page-size readiness.** Flags 4 KB blockers ahead of Google Play's February 1, 2027 deadline (`com.google.ar.sceneform:*`, `com.gorisse.thomas.sceneform:sceneform` < 1.24.0, SceneView < 2.3.0, and AGP < 8.5.1), distinguishing the free Sceneform 1.24.0 drop-in path (from 1.23) from non-compatible Google Sceneform 1.15–1.17 migrations.

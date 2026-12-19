@@ -96,8 +96,17 @@ interface MigrationEstimate {
   sfb: number;
 }
 
+export interface PageSize16kbReport {
+  status: "compatible" | "incompatible" | "needs-check" | "not-applicable";
+  agpVersion: string | null;
+  blockers: string[];
+  recommendedPath: "none" | "sceneform-1.24-free" | "migrate-sceneview-4x" | "upgrade-agp";
+}
+
 export interface AnalysisResult {
   migration: MigrationEstimate;
+  /** Android 16 KB page-size readiness (Google Play deadline: Feb 1, 2027). */
+  pageSize16kb: PageSize16kbReport;
   /** Detected project type, or `"unknown"` if nothing matched. */
   projectType: ProjectType;
   /** The extracted SceneView dependency version, or `null` if none found. */
@@ -266,6 +275,7 @@ function languageOf(filePath: string): DetectedLanguage | null {
 }
 
 const GRADLE_FILES = new Set(["build.gradle", "build.gradle.kts"]);
+const isVersionCatalog = (name: string) => name.endsWith(".versions.toml");
 const ROOT_MANIFESTS = new Set(["pubspec.yaml", "package.json", "Package.swift"]);
 
 /** Count assets by name during the bounded walk. Never read their contents. */
@@ -287,7 +297,7 @@ async function collectProjectFiles(
 
   // Visit manifests before source trees that could exhaust the scan budget.
   const isManifest = (name: string) =>
-    GRADLE_FILES.has(name) || (depth === 0 && ROOT_MANIFESTS.has(name));
+    GRADLE_FILES.has(name) || isVersionCatalog(name) || (depth === 0 && ROOT_MANIFESTS.has(name));
   entries.sort(
     (a, b) =>
       Number(isManifest(b.name)) - Number(isManifest(a.name)) || a.name.localeCompare(b.name)
@@ -341,9 +351,53 @@ async function readFileSafe(file: string, remaining: number): Promise<Buffer | n
 interface GradleDetection {
   sceneViewFile?: string;
   version?: string;
+  agpVersion?: string;
 }
 
-/** Inspect literal Maven coordinates without evaluating Gradle or resolving variables. */
+function compareSemverTriple(a: string, b: string): number | null {
+  const parse = (v: string): [number, number, number] | null => {
+    const m = v.trim().match(/^v?(\d+)\.(\d+)(?:\.(\d+))?/);
+    if (!m) return null;
+    return [parseInt(m[1], 10), parseInt(m[2], 10), m[3] !== undefined ? parseInt(m[3], 10) : 0];
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+  if (!pa || !pb) return null;
+  for (let i = 0; i < 3; i++) {
+    if (pa[i] !== pb[i]) return pa[i] - pb[i];
+  }
+  return 0;
+}
+
+function recordMavenCoordinate(
+  file: string,
+  module: string,
+  version: string | undefined,
+  gradle: GradleDetection,
+  migration: MigrationEstimate
+): void {
+  const coordinate = version ? `${module}:${version}` : module;
+  if (
+    module.startsWith("com.google.ar.sceneform") ||
+    module.startsWith("com.gorisse.thomas.sceneform")
+  ) {
+    if (!migration.sceneformDependencies.includes(coordinate)) {
+      migration.sceneformDependencies.push(coordinate);
+    }
+  } else if (module === "com.android.tools.build:gradle") {
+    if (version && /^\d+\.\d+/.test(version)) gradle.agpVersion ??= version;
+  } else if (module.startsWith("io.github.sceneview:")) {
+    gradle.sceneViewFile ??= file;
+    if (version && /^\d+\.\d+\.\d+/.test(version)) gradle.version ??= version;
+    if (version && /^[123]\./.test(version)) {
+      if (!migration.legacySceneViewDependencies.includes(coordinate)) {
+        migration.legacySceneViewDependencies.push(coordinate);
+      }
+    }
+  }
+}
+
+/** Inspect literal Maven coordinates and AGP plugins without evaluating Gradle. */
 function scanGradle(
   file: string,
   contents: string,
@@ -351,20 +405,163 @@ function scanGradle(
   migration: MigrationEstimate
 ): void {
   const coordinates =
-    /["'](com\.google\.ar\.sceneform(?:\.[\w.-]+)?:[\w.-]+|io\.github\.sceneview:[\w.-]+)(?::([^"'\s]+))?["']/g;
+    /["']((?:com\.google\.ar\.sceneform(?:\.[\w.-]+)?|com\.gorisse\.thomas\.sceneform|io\.github\.sceneview|com\.android\.tools\.build):[\w.-]+)(?::([^"'\s]+))?["']/g;
   const code = contents.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "");
   for (const [, module, version] of code.matchAll(coordinates)) {
-    const coordinate = version ? `${module}:${version}` : module;
-    if (module.startsWith("com.google.ar.sceneform")) {
-      migration.sceneformDependencies.push(coordinate);
+    recordMavenCoordinate(file, module, version, gradle, migration);
+  }
+  if (!gradle.agpVersion) {
+    const agpPlugin = code.match(
+      /id\s*\(?\s*["']com\.android\.(?:application|library)["']\s*\)?\s*(?:version\s*\(?|apply\s+false\s+)?["']?(\d+\.\d+(?:\.\d+)?)["']?/
+    );
+    if (agpPlugin) gradle.agpVersion = agpPlugin[1];
+  }
+}
+
+/** Inspect Gradle Version Catalogs (`*.versions.toml`) for Sceneform, SceneView, and AGP. */
+function scanVersionCatalog(
+  file: string,
+  contents: string,
+  gradle: GradleDetection,
+  migration: MigrationEstimate
+): void {
+  const stripped = contents.replace(/^\s*#.*$/gm, "");
+  const versions = new Map<string, string>();
+  const versionsSection = stripped.match(/\[versions\]([\s\S]*?)(?:\n\[|$)/);
+  if (versionsSection) {
+    for (const line of versionsSection[1].split("\n")) {
+      const m = line.match(/^\s*([\w.-]+)\s*=\s*["']([^"']+)["']/);
+      if (m) versions.set(m[1], m[2]);
+    }
+  }
+
+  for (const line of stripped.split("\n")) {
+    let module: string | null = null;
+    const modM = line.match(/\bmodule\s*=\s*["']([^:"']+:[^"']+)["']/);
+    if (modM) {
+      module = modM[1];
     } else {
-      gradle.sceneViewFile ??= file;
-      if (version && /^\d+\.\d+\.\d+/.test(version)) gradle.version ??= version;
-      if (version && /^[123]\./.test(version)) {
-        migration.legacySceneViewDependencies.push(coordinate);
+      const groupM = line.match(/\bgroup\s*=\s*["']([^"']+)["']/);
+      const nameM = line.match(/\bname\s*=\s*["']([^"']+)["']/);
+      if (groupM && nameM) module = `${groupM[1]}:${nameM[1]}`;
+    }
+
+    if (module) {
+      const refM = line.match(/\bversion\.ref\s*=\s*["']([^"']+)["']/);
+      const valM = line.match(/\bversion\s*=\s*["']([^"']+)["']/);
+      const version = refM ? versions.get(refM[1]) : valM?.[1];
+      recordMavenCoordinate(file, module, version, gradle, migration);
+      continue;
+    }
+
+    if (!gradle.agpVersion) {
+      const pluginM = line.match(
+        /\bid\s*=\s*["']com\.android\.(?:application|library)["'][^\n}]*(?:version\.ref\s*=\s*["']([^"']+)["']|\bversion\s*=\s*["']([^"']+)["'])/
+      );
+      if (pluginM) {
+        const ver = pluginM[1] ? versions.get(pluginM[1]) : pluginM[2];
+        if (ver && /^\d+\.\d+/.test(ver)) gradle.agpVersion = ver;
       }
     }
   }
+}
+
+function evaluatePageSize16kb(
+  projectType: ProjectType,
+  gradle: GradleDetection,
+  migration: MigrationEstimate
+): PageSize16kbReport {
+  if (projectType !== "android") {
+    return {
+      status: "not-applicable",
+      agpVersion: null,
+      blockers: [],
+      recommendedPath: "none",
+    };
+  }
+
+  const blockers: string[] = [];
+  let hasGoogleSceneform = false;
+  let hasSceneform123 = false;
+  let hasSceneformOlder = false;
+  let hasLegacySceneView = false;
+  let hasCompliantDep = false;
+
+  for (const dep of migration.sceneformDependencies) {
+    if (dep.startsWith("com.google.ar.sceneform")) {
+      hasGoogleSceneform = true;
+      blockers.push(
+        `\`${dep}\` bundles 4 KB-aligned native binaries (blocked from Feb 1, 2027) and is NOT drop-in compatible with Sceneform 1.24.0.`
+      );
+    } else if (dep.startsWith("com.gorisse.thomas.sceneform:")) {
+      const ver = dep.split(":")[2];
+      const cmp124 = ver ? compareSemverTriple(ver, "1.24.0") : null;
+      if (cmp124 !== null && cmp124 >= 0) {
+        hasCompliantDep = true;
+      } else {
+        const cmp123 = ver ? compareSemverTriple(ver, "1.23.0") : null;
+        if (cmp123 !== null && cmp123 >= 0) {
+          hasSceneform123 = true;
+          blockers.push(
+            `\`${dep}\` bundles 4 KB-aligned Filament/ARCore binaries; free drop-in 16 KB upgrade is \`com.gorisse.thomas.sceneform:sceneform:1.24.0\`.`
+          );
+        } else {
+          hasSceneformOlder = true;
+          blockers.push(
+            `\`${dep}\` bundles 4 KB-aligned binaries and has API changes to Sceneform 1.24.0.`
+          );
+        }
+      }
+    }
+  }
+
+  for (const dep of migration.legacySceneViewDependencies) {
+    const ver = dep.split(":")[2];
+    const cmp23 = ver ? compareSemverTriple(ver, "2.3.0") : null;
+    if (cmp23 !== null && cmp23 < 0) {
+      hasLegacySceneView = true;
+      blockers.push(
+        `\`${dep}\` bundles 4 KB-aligned Filament/ARCore binaries (SceneView 2.3.0+ and 4.x are 16 KB aligned).`
+      );
+    } else if (cmp23 !== null) {
+      hasCompliantDep = true;
+    }
+  }
+
+  if (gradle.version) {
+    const cmp23 = compareSemverTriple(gradle.version, "2.3.0");
+    if (cmp23 !== null && cmp23 >= 0) hasCompliantDep = true;
+  }
+
+  let hasAgpBlocker = false;
+  if (gradle.agpVersion) {
+    const cmpAgp = compareSemverTriple(gradle.agpVersion, "8.5.1");
+    if (cmpAgp !== null && cmpAgp < 0) {
+      hasAgpBlocker = true;
+      blockers.push(
+        `AGP \`${gradle.agpVersion}\` is below \`8.5.1\`: uncompressed \`.so\` files stay 4 KB zip-aligned inside APKs even after upgrading native libraries.`
+      );
+    }
+  }
+
+  let recommendedPath: PageSize16kbReport["recommendedPath"] = "none";
+  if (hasGoogleSceneform || hasLegacySceneView || hasSceneformOlder) {
+    recommendedPath = "migrate-sceneview-4x";
+  } else if (hasSceneform123) {
+    recommendedPath = "sceneform-1.24-free";
+  } else if (hasAgpBlocker) {
+    recommendedPath = "upgrade-agp";
+  }
+
+  const status: PageSize16kbReport["status"] =
+    blockers.length > 0 ? "incompatible" : hasCompliantDep ? "compatible" : "needs-check";
+
+  return {
+    status,
+    agpVersion: gradle.agpVersion ?? null,
+    blockers,
+    recommendedPath,
+  };
 }
 
 /** Extract `X.Y.Z` from a `Package.swift` `SceneViewSwift` dependency. */
@@ -519,6 +716,12 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
       sfa: 0,
       sfb: 0,
     },
+    pageSize16kb: {
+      status: "not-applicable",
+      agpVersion: null,
+      blockers: [],
+      recommendedPath: "none",
+    },
     projectType: "unknown",
     sceneViewVersion: null,
     latestVersion: LATEST_SCENEVIEW_VERSION,
@@ -568,6 +771,7 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
     const contents = bytes.toString("utf8");
     const name = path.basename(file);
     if (GRADLE_FILES.has(name)) scanGradle(file, contents, gradle, migration);
+    if (isVersionCatalog(name)) scanVersionCatalog(file, contents, gradle, migration);
     if (ROOT_MANIFESTS.has(name)) manifests.set(name, { path: file, contents });
     const lang = languageOf(file);
     if (lang) scanFileForAntiPatterns(file, lang, contents, result);
@@ -577,6 +781,7 @@ export async function analyzeProject(input: AnalyzeProjectInput = {}): Promise<A
   migration.size = estimateMigration(migration);
   const detection = detectProject(manifests, gradle, migration);
   result.projectType = detection.projectType;
+  result.pageSize16kb = evaluatePageSize16kb(detection.projectType, gradle, migration);
   result.sceneViewVersion = detection.sceneViewVersion;
   const retired = ["ios", "flutter", "react-native"].includes(detection.projectType);
   result.latestVersion = retired ? LAST_RETIRED_PLATFORM_VERSION : LATEST_SCENEVIEW_VERSION;
@@ -750,6 +955,18 @@ export function formatAnalysisReport(result: AnalysisResult): string {
   lines.push(`- Deprecated SceneView 2.x APIs: ${count(m.deprecatedApiFiles, "source file")}`);
   lines.push(`- Sceneform assets to convert to glTF/GLB: ${m.sfa} .sfa, ${m.sfb} .sfb`);
   lines.push("");
+
+  if (result.pageSize16kb.status === "incompatible") {
+    lines.push("### 16 KB page-size readiness (Google Play Feb 1, 2027)");
+    lines.push(
+      `Google Play blocks updates targeting Android 15+ without 16 KB alignment starting February 1, 2027. Recommended path: \`${result.pageSize16kb.recommendedPath}\`.`
+    );
+    for (const blocker of result.pageSize16kb.blockers) {
+      lines.push(`- ${blocker}`);
+    }
+    lines.push("- Verify your built APK/AAB locally (zero upload) at https://sceneview.dev/16kb/.");
+    lines.push("");
+  }
 
   if (result.warnings.length === 0) {
     lines.push(`### Warnings`);
