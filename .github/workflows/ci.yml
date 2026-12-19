@@ -1137,8 +1137,9 @@ jobs:
         #
         # `retry-on-429.sh`: Maven Central rate-limits hosted runners (HTTP
         # 429 on a Robolectric jar cost 2 of 4 PR runs on 2026-12-03). It
-        # reruns this command, at most 3 runs, only when the output shows a
-        # 429; a test failure is returned on the first run.
+        # reruns this command, at most 3 runs, only on a 429 or when every
+        # failed test is Robolectric's own jar download; a real test failure
+        # is returned on the first run.
         run: |
           bash .github/scripts/retry-on-429.sh ./gradlew --max-workers=2 -Pkotlin.daemon.jvmargs=-Xmx4g \
             :sceneview:testDebugUnitTest \
@@ -1368,7 +1369,7 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: ~/.m2/repository/org/robolectric
-          key: robolectric-flutter-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: robolectric-flutter-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'flutter/sceneview_flutter/android/build.gradle*', 'flutter/sceneview_flutter/android/src/test/**') }}
 
       - uses: subosito/flutter-action@v2
         with:
@@ -1447,7 +1448,7 @@ jobs:
       #   * results land under the demo's shared build dir (asserted below),
       #     not under `flutter/sceneview_flutter/android/build`.
       - name: Unit-test the Flutter plugin's Android Kotlin
-        # Rerun only on a Maven Central HTTP 429 (see the Unit tests step);
+        # Rerun only on a failed download (see the Unit tests step);
         # RETRY_429_LOG keeps the last run's output for the assertion below.
         env:
           RETRY_429_LOG: ${{ runner.temp }}/flutter-android-test.log
@@ -1500,7 +1501,7 @@ jobs:
         uses: actions/cache/save@v6
         with:
           path: ~/.m2/repository/org/robolectric
-          key: robolectric-flutter-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: robolectric-flutter-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'flutter/sceneview_flutter/android/build.gradle*', 'flutter/sceneview_flutter/android/src/test/**') }}
 
   # ── KMP core (iOS-only native targets) ──────────────────────────────────
   # `web-desktop` already compiles the JS KMP targets and `build` consumes
@@ -1522,8 +1523,10 @@ jobs:
       - uses: ./.github/actions/setup-gradle
 
       - name: Compile KMP core (iOS Kotlin/Native targets)
+        # `retry-on-429.sh`: this job downloads the Kotlin/Native toolchain from
+        # Maven Central on every run (caching it would cost the 10 GB quota).
         run: |
-          ./gradlew \
+          bash .github/scripts/retry-on-429.sh ./gradlew \
             :sceneview-core:compileKotlinIosArm64 \
             :sceneview-core:compileKotlinIosSimulatorArm64 \
             :sceneview-core:compileKotlinIosX64 \
