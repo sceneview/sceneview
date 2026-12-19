@@ -65,7 +65,7 @@ Maven **group is `com.google.ar`**, artifact `core`. The problem was repository
 order on the older PR head, plus non-exclusive includes in #5480: an include on
 Google never excluded the same group from Central.
 
-## CI network settings (Gradle 9.9.3)
+## CI network settings (Gradle 9.9.4)
 
 ### December 11 cache poisoning and plugin-marker failures
 
@@ -178,7 +178,15 @@ shared self-hosted Mac.
 
 ### Retries and evidence
 
-The wrapper version is unchanged. The shared `setup-gradle` action appends JVM
+The Gradle distribution itself is downloaded by the wrapper, before any of the
+settings below apply. With the wrapper's defaults (10 s timeout, no retry) one
+slow response fails the job: main's build of 2026-12-18 stopped on
+`gradle-9.9.3-bin.zip failed: timeout (10000ms)` after "Attempt 1/1".
+`gradle-wrapper.properties` therefore sets `networkTimeout=30000`, `retries=3`
+and `retryBackOffMs=2000` (the delay doubles: 2 + 4 + 8 s), on every machine.
+[Gradle documents these keys](https://docs.gradle.org/current/userguide/gradle_wrapper.html).
+
+For dependencies, the shared `setup-gradle` action appends JVM
 system properties to `GRADLE_OPTS` through `GITHUB_ENV`, preserving existing
 options. All its callers, including the reusable CI called by `nightly-ci.yml`,
 inherit them. No user-home or project `gradle.properties` is written, so a
@@ -192,9 +200,9 @@ self-hosted runner's interactive builds keep their defaults.
 | `org.gradle.internal.http.socketTimeout` | 30,000 ms | 60,000 ms |
 
 Verified against the pinned version's sources:
-[ErrorHandlingModuleComponentRepository](https://github.com/gradle/gradle/blob/v9.9.3/platforms/software/dependency-management/src/main/java/org/gradle/api/internal/artifacts/ivyservice/ivyresolve/ErrorHandlingModuleComponentRepository.java),
-[JavaSystemPropertiesHttpTimeoutSettings](https://github.com/gradle/gradle/blob/v9.9.3/platforms/software/resources-http/src/main/java/org/gradle/internal/resource/transport/http/JavaSystemPropertiesHttpTimeoutSettings.java),
-and [NetworkingIssueVerifier](https://github.com/gradle/gradle/blob/v9.9.3/platforms/software/dependency-management/src/main/java/org/gradle/api/internal/artifacts/repositories/transport/NetworkingIssueVerifier.java).
+[ErrorHandlingModuleComponentRepository](https://github.com/gradle/gradle/blob/v9.9.4/platforms/software/dependency-management/src/main/java/org/gradle/api/internal/artifacts/ivyservice/ivyresolve/ErrorHandlingModuleComponentRepository.java),
+[JavaSystemPropertiesHttpTimeoutSettings](https://github.com/gradle/gradle/blob/v9.9.4/platforms/software/resources-http/src/main/java/org/gradle/internal/resource/transport/http/JavaSystemPropertiesHttpTimeoutSettings.java),
+and [NetworkingIssueVerifier](https://github.com/gradle/gradle/blob/v9.9.4/platforms/software/dependency-management/src/main/java/org/gradle/api/internal/artifacts/repositories/transport/NetworkingIssueVerifier.java).
 `max.retries` is not the retry setting read by this Gradle version. Backoff doubles
 between attempts (2 + 4 + 8 + 16 = 30 seconds total sleep). Retryable failures
 include timeouts, HTTP 408/429 and 5xx; missing artifacts and authentication failures

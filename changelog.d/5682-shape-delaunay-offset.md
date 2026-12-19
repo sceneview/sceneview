@@ -1,0 +1,2 @@
+<!-- category: Fixed -->
+- **`ShapeNode`'s `delaunayPoints` are drawn, on their own vertices and facing the front ([#5682](https://github.com/sceneview/sceneview/pull/5682)).** Next to a polygon, their triangles reused the polygon's points; and they always faced away from +Z, so the default single-sided material culled them from the front. `generateShape` in `sceneview-core` had the second problem too.

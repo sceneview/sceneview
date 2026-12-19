@@ -242,7 +242,10 @@ test('pages opened on the GitHub Pages address go to the same page on sceneview.
       ['https://sceneview.dev/docs/nodes/?q=1&sv_from=https%3A%2F%2Fwww.google.com%2F#lights'], name);
     assert.deepEqual(open('sceneview.github.io', {referrer:'https://chatgpt.com/', search:''}),
       ['https://sceneview.dev/docs/nodes/?sv_from=https%3A%2F%2Fchatgpt.com%2F#lights'], name);
-    assert.deepEqual(open('sceneview.github.io', {referrer:'https://sceneview.github.io/docs/'}), ['https://sceneview.dev/docs/nodes/?q=1#lights'], name);
+    // Sent back here by the 301 sceneview.dev served until 3 December, still in the browser's cache:
+    // the address has to differ from the one it keeps, or the two would loop.
+    assert.deepEqual(open('sceneview.github.io', {referrer:'https://sceneview.github.io/'}), ['https://sceneview.dev/docs/nodes/?q=1&sv_from=#lights'], name);
+    assert.deepEqual(open('sceneview.github.io', {referrer:'https://sceneview.github.io/', search:''}), ['https://sceneview.dev/docs/nodes/?sv_from=#lights'], name);
     // An Android app that opened the link (Gmail, Discord…) is named as such; other schemes are not carried.
     assert.deepEqual(open('sceneview.github.io', {referrer:'android-app://com.google.android.gm/', search:''}),
       ['https://sceneview.dev/docs/nodes/?sv_from=android-app%3A%2F%2Fcom.google.android.gm%2F#lights'], name);
@@ -833,7 +836,7 @@ test('website GA4 counts each page view without storing anything and respects br
   assert.deepEqual(carriedFrom('https://sceneview.dev/view.html?a=b%20c&sv_from=https%3A%2F%2Fwww.google.com%2F&debug#x', 'https://sceneview.github.io/').replaced,
     ['/view.html?a=b%20c&debug#x']);
   // Anything but a bare origin is dropped, and the old address sent nobody: a direct visit.
-  for (const value of ['https%3A%2F%2Fevil.example%2Fpage%3Fx%3D1', 'https%3A%2F%2Fx%5Cspam%2F', 'javascript%3Aalert(1)%2F', 'https%3A%2F%2Fuser%40evil.example%2F', '%E0%A4%A']) {
+  for (const value of ['', 'https%3A%2F%2Fevil.example%2Fpage%3Fx%3D1', 'https%3A%2F%2Fx%5Cspam%2F', 'javascript%3Aalert(1)%2F', 'https%3A%2F%2Fuser%40evil.example%2F', '%E0%A4%A']) {
     assert.deepEqual(carriedFrom('https://sceneview.dev/?sv_from=' + value, 'https://sceneview.github.io/'),
       {replaced:['/'], referrer:'', location:'https://sceneview.dev/'}, value);
   }

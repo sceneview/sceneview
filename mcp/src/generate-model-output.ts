@@ -205,7 +205,15 @@ export async function downloadGlb(
   if (declared > MAX_DOWNLOAD_BYTES) {
     return { ok: false, message: `The generated GLB is larger than ${MAX_DOWNLOAD_BYTES} bytes.` };
   }
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(await response.arrayBuffer());
+  } catch (err) {
+    // The timeout also covers the body. The model already exists at `url` (and may have cost
+    // credits): report the cut instead of throwing, so the caller still hands out that URL.
+    const cause = err instanceof Error ? err.message : String(err);
+    return { ok: false, message: `The download of the generated GLB was interrupted (${cause}).` };
+  }
   if (bytes.length > MAX_DOWNLOAD_BYTES) {
     return { ok: false, message: `The generated GLB is larger than ${MAX_DOWNLOAD_BYTES} bytes.` };
   }
