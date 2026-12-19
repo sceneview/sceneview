@@ -20,11 +20,15 @@ import com.google.ar.core.Config
 import com.google.ar.core.PlaybackStatus
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
+import com.google.ar.core.exceptions.DeadlineExceededException
+import com.google.ar.core.exceptions.NotTrackingException
+import com.google.ar.core.exceptions.NotYetAvailableException
 import io.github.sceneview.ar.ARSceneView
 import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.configure
 import io.github.sceneview.demo.demoPackage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -92,6 +96,7 @@ class ARDepthSwitchTest {
     @Test
     fun typedDepthMode_switchesOnTheRunningSession() {
         val mode = mutableStateOf(Config.DepthMode.AUTOMATIC)
+        var computing: ARSession? = null
         replay(
             content = { clip, onSession ->
                 ARSceneView(
@@ -111,6 +116,12 @@ class ARDepthSwitchTest {
                 // An unrelated change starts from that config, and must not reach ARCore's depth.
                 session.configure { it.planeFindingMode = it.planeFindingMode }
                 assertEquals("depthMode after another change", expected, session.config.depthMode)
+                when (session.computesDepth()) {
+                    true -> computing = session
+                    // A session created with depth off has none to keep.
+                    false -> assertNotSame("ARCore lost its depth, on = $on", computing, session)
+                    null -> Unit
+                }
             },
         )
     }
@@ -142,6 +153,7 @@ class ARDepthSwitchTest {
     /** With the camera off long enough, depth really goes off in ARCore, and back on. */
     @Test
     fun longPause_takesDepthOff() {
+        val seen = mutableSetOf<Boolean>()
         replay(
             content = { clip, onSession ->
                 ARSceneView(
@@ -160,14 +172,33 @@ class ARDepthSwitchTest {
                 session.resume()
                 session
             },
-            check = { _, _ -> },
+            check = { on, session ->
+                session.computesDepth()?.let {
+                    assertEquals("ARCore's own depth", on, it)
+                    seen += it
+                }
+            },
         )
+        assertEquals("ARCore's depth was never seen both on and off", setOf(true, false), seen)
+    }
+
+    /** What ARCore itself does, whatever `session.config` reads. Null while it cannot tell. */
+    private fun ARSession.computesDepth(): Boolean? = try {
+        frame?.acquireDepthImage16Bits()?.use { true }
+    } catch (_: NotYetAvailableException) {
+        true
+    } catch (_: NotTrackingException) {
+        null
+    } catch (_: DeadlineExceededException) { // An IllegalStateException too: it must come first.
+        null
+    } catch (_: IllegalStateException) {
+        false
     }
 
     private fun replay(
         content: @Composable (clip: File, onSession: (Session) -> Unit) -> Unit,
-        switch: (on: Boolean, session: Session) -> Session,
-        check: (on: Boolean, session: Session) -> Unit,
+        switch: (on: Boolean, session: ARSession) -> Session,
+        check: (on: Boolean, session: ARSession) -> Unit,
     ) {
         val clip = deployClip()
         val session = mutableStateOf<Session?>(null)
@@ -211,7 +242,7 @@ class ARDepthSwitchTest {
     }
 
     /** Depth only runs once ARCore tracks, a couple of seconds into the recording. */
-    private fun awaitTracking(session: State<Session?>): Session {
+    private fun awaitTracking(session: State<Session?>): ARSession {
         val deadline = SystemClock.uptimeMillis() + SESSION_TIMEOUT_MILLIS
         while (SystemClock.uptimeMillis() < deadline) {
             val live = session.value as? ARSession

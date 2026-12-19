@@ -51,6 +51,17 @@ class ArSessionConfigureOrderingTest {
     }
 
     @Test
+    fun `no node reads a depth the app turned off`() {
+        val readers = File("src/main/java/io/github/sceneview/ar/node").walk()
+            .filter { it.extension == "kt" }
+            .associate { it.name to it.readText().replace(Regex("""/\*[\s\S]*?\*/|//[^\n]*"""), "") }
+            .filterValues { Regex("""\b(acquire\w*Depth\w*|hitTestDepth)\(""") in it }
+        assertTrue("no depth reader found: $readers", "DepthMeshNode.kt" in readers)
+        val unguarded = readers.filterValues { "isDepthKeptRunning" !in it }.keys
+        assertTrue("$unguarded read depth without checking isDepthKeptRunning", unguarded.isEmpty())
+    }
+
+    @Test
     fun `configuration fallbacks run before ARCore configure`() {
         val nativeConfigure = body.indexOf("super.configure(config)")
         assertTrue("ARSession.configure must delegate to ARCore", nativeConfigure >= 0)

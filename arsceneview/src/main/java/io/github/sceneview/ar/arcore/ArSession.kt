@@ -111,7 +111,8 @@ class ARSession(
         get() = field || isDepthKeptRunning
 
     /** The app took depth off while ARCore could still be using it: see [configure]. */
-    private var isDepthKeptRunning = false
+    internal var isDepthKeptRunning = false
+        private set
     private var pausedAtMillis = 0L
 
     /**
@@ -120,9 +121,10 @@ class ARSession(
      * ARCore can kill the process when depth goes off after the camera ran: it frees the depth
      * state at once, while its `ms_depth` thread may still be working on the last image, even
      * paused (a signal in `libarcore_c.so`, #5931). So a [config] that takes depth off on a running
-     * session only stops SceneView from using it. [getConfig] returns
-     * [Config.DepthMode.DISABLED], but ARCore computes depth, and [Frame.hitTest] can return a
-     * `DepthPoint`, until the session resumes from a pause of at least a second, or closes.
+     * session only stops SceneView and its nodes from using it, and [getConfig] returns
+     * [Config.DepthMode.DISABLED]. ARCore computes depth until the session resumes from a pause of
+     * at least a second, or closes: until then the [Frame] can still give the app a depth image, or
+     * a `DepthPoint` in [Frame.hitTest].
      */
     override fun configure(config: Config) {
         // Every fallback below MUST run before `super.configure(config)` hands the config to

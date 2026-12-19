@@ -16,6 +16,7 @@ import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import io.github.sceneview.ar.ArMeshUpload
 import io.github.sceneview.ar.ArMeshUploads
+import io.github.sceneview.ar.arcore.ARSession
 import io.github.sceneview.ar.arcore.DEFAULT_DEPTH_EDGE_THRESHOLD_METERS
 import io.github.sceneview.ar.arcore.DEFAULT_DEPTH_MESH_STRIDE
 import io.github.sceneview.ar.arcore.DepthMeshGeometry
@@ -192,8 +193,8 @@ open class DepthMeshNode(
      * Called by the AR scene each frame for every [DepthMeshNode] child — same protocol as
      * [PoseNode.update].
      *
-     * No-ops when the camera is not tracking, when depth is not supported / not yet computed, or
-     * when the refresh interval has not yet elapsed.
+     * No-ops when the camera is not tracking, when depth is off, not supported or not yet
+     * computed, or when the refresh interval has not yet elapsed.
      *
      * Threading: must be called on the render / AR-frame thread (#1811). Calling it from a
      * background coroutine is **unsupported** — Filament JNI calls require the main / render
@@ -203,6 +204,8 @@ open class DepthMeshNode(
     open fun update(session: Session, frame: Frame) {
         val camera = frame.camera
         if (camera.trackingState != TrackingState.TRACKING) return
+        // Off for the app, although ARCore can still be computing it.
+        if ((session as? ARSession)?.isDepthKeptRunning == true) return
 
         val now = nowMs()
         if (now - lastRebuildTimestampMs < refreshIntervalMs) return
