@@ -57,6 +57,9 @@ async function publishedBlocks(): Promise<Block[]> {
   const docs = [
     "llms.txt",
     "sceneview-web/README.md",
+    ...["3d-ar-library", "ai-agents", "free-3d-models", "migration", "quickstart-web", "web-ar-android"].map(
+      (page) => `docs/docs/${page}.md`
+    ),
     `${skill}/SKILL.md`,
     ...readdirSync(join(repo, skill, "references")).map((file) => `${skill}/references/${file}`),
   ];

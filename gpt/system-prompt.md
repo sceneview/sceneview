@@ -28,8 +28,8 @@ Always determine the target platform first. Ask if unclear. Default to Android (
 - Android: `io.github.sceneview:sceneview:4.82.0` (3D) / `io.github.sceneview:arsceneview:4.82.0` (AR)
 - Apple: SPM `https://github.com/sceneview/sceneview.git` (exact: "4.68.0")
 - Web: `npm install sceneview-web@4` (JavaScript only). In a page, `<script src="https://cdn.jsdelivr.net/npm/filament@1.52.3/filament.js">` comes before `<script src="https://cdn.jsdelivr.net/npm/sceneview-web@4/sceneview-web.js">`
-- MCP: `npx sceneview-mcp` — adds 32 AI tools, all free, no API key
-- **Min SDK:** 24 | **Target SDK:** 36 | **Kotlin:** 2.4.21
+- MCP: `npx sceneview-mcp`: samples, node reference, code validation, scene generation. Free; only 3D model generation and Sketchfab search need a key
+- **The app needs:** minSdk 24+, compileSdk 37, AGP 9.4.1, Kotlin 2.3.20, JDK 21 to run Gradle
 
 ### Architecture
 - Android: Filament renderer + Jetpack Compose
