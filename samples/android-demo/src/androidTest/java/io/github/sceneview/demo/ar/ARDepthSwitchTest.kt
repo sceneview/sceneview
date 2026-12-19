@@ -42,9 +42,10 @@ import java.io.File
  * A native crash takes the instrumentation down with it ("Process crashed"): there is nothing to
  * catch, and the test that was running is the culprit.
  *
- * Arguments: `-e depth_replays <n>` (default 3), `-e depth_switches <n>` per replay (default 40)
- * and `-e depth_pause_ms <ms>` between two switches (default 200). Run it on a phone with the
- * Depth API, or on the x86_64 replay bench.
+ * Arguments: `-e depth_replays <n>` (default 3), `-e depth_switches <n>` per replay (default 40),
+ * `-e depth_pause_ms <ms>` between two switches (default 1000: depth has to be running again) and
+ * `-e depth_camera_off_ms <ms>` with the camera off before the change (default 1100). Run it on a
+ * phone with the Depth API, or on the x86_64 replay bench.
  */
 @RunWith(AndroidJUnit4::class)
 class ARDepthSwitchTest {
@@ -53,7 +54,8 @@ class ARDepthSwitchTest {
     private val context: Context = instrumentation.targetContext
     private val replays = argument("depth_replays", 3)
     private val switches = argument("depth_switches", 40)
-    private val pauseMillis = argument("depth_pause_ms", 200).toLong()
+    private val pauseMillis = argument("depth_pause_ms", 1_000).toLong()
+    private val cameraOffMillis = argument("depth_camera_off_ms", 1_100).toLong()
 
     @Before
     fun setUp() {
@@ -86,7 +88,7 @@ class ARDepthSwitchTest {
         )
     }
 
-    /** The app's own `depthMode`, switched on the running session. */
+    /** The app's own `depthMode`: the session reads as the app set it, ARCore keeps its depth. */
     @Test
     fun typedDepthMode_switchesOnTheRunningSession() {
         val mode = mutableStateOf(Config.DepthMode.AUTOMATIC)
@@ -110,9 +112,33 @@ class ARDepthSwitchTest {
         )
     }
 
-    /** The same switch written by hand, paused around `configure()`: the comparison point. */
+    /** From one depth mode to the other: ARCore is asked to change it on the running session. */
     @Test
-    fun pausedConfigure_switchesDepth() {
+    fun rawDepthMode_switchesOnTheRunningSession() {
+        val mode = mutableStateOf(Config.DepthMode.AUTOMATIC)
+        replay(
+            content = { clip, onSession ->
+                ARSceneView(
+                    modifier = Modifier.fillMaxSize(),
+                    playbackDataset = clip,
+                    depthMode = mode.value,
+                    onSessionCreated = onSession,
+                )
+            },
+            switch = { on, session ->
+                mode.value = if (on) Config.DepthMode.AUTOMATIC else Config.DepthMode.RAW_DEPTH_ONLY
+                session
+            },
+            check = { on, session ->
+                val expected = if (on) Config.DepthMode.AUTOMATIC else Config.DepthMode.RAW_DEPTH_ONLY
+                assertEquals("depthMode", expected, session.config.depthMode)
+            },
+        )
+    }
+
+    /** With the camera off long enough, depth really goes off in ARCore, and back on. */
+    @Test
+    fun longPause_takesDepthOff() {
         replay(
             content = { clip, onSession ->
                 ARSceneView(
@@ -123,13 +149,12 @@ class ARDepthSwitchTest {
                 )
             },
             switch = { on, session ->
-                val start = SystemClock.uptimeMillis()
-                session.pause()
                 session.configure {
                     it.depthMode = if (on) Config.DepthMode.AUTOMATIC else Config.DepthMode.DISABLED
                 }
+                session.pause()
+                SystemClock.sleep(cameraOffMillis)
                 session.resume()
-                Log.i(TAG, "paused switch took ${SystemClock.uptimeMillis() - start} ms")
                 session
             },
             check = { _, _ -> },

@@ -1294,6 +1294,8 @@ public final class io/github/sceneview/ar/arcore/ARSession : com/google/ar/core/
 	public synthetic fun <init> (Landroid/content/Context;Ljava/util/Set;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun close ()V
 	public fun configure (Lcom/google/ar/core/Config;)V
+	public fun getConfig ()Lcom/google/ar/core/Config;
+	public fun getConfig (Lcom/google/ar/core/Config;)V
 	public final fun getDisplayHeight ()I
 	public final fun getDisplayRotation ()I
 	public final fun getDisplayWidth ()I
