@@ -268,10 +268,10 @@ or load the [complete API reference](https://sceneview.dev/llms-full.txt) (about
   open a 3D file from any app or link (GLB, glTF, STL, OBJ, PLY, 3MF) or turn a photo into a 3D model and see it in your room at real size.
 - **[Will It Fit](https://thomasgorisse.github.io/willitfit/)** ([Google Play](https://play.google.com/store/apps/details?id=com.gorisse.thomas.willitfit&referrer=utm_source%3Dsceneview%26utm_medium%3Dreadme%26utm_campaign%3Dbuilt_with) · [App Store](https://apps.apple.com/app/id6843017159)) —
   check real-3D clearance and furniture fit in AR before you buy.
+- **[SceneView for Shopify](https://sceneview.dev/shopify/)** —
+  by the SceneView maintainers: turns a store's product photos into 3D models and shows them in 3D and AR on its product pages.
 
 ---
-
-<!-- Shopify 3D: add to Built with SceneView when its Shopify App Store listing is published. -->
 
 ## Documentation and contributing
 

@@ -572,6 +572,7 @@ camera {
 
 **When to use model-viewer:** Single model viewing with minimal code.
 **When to use SceneView Web:** Complex scenes, procedural content, multi-model, custom materials, or Android visual parity.
+**Shopify product pages:** a merchant who wants 3D and AR on product pages without writing code can install [SceneView for Shopify](https://sceneview.dev/shopify/), an app by the SceneView maintainers: it turns product photos into 3D models and shows them on the store (it uses model-viewer on the storefront).
 
 ## Performance Tips for Web
 
