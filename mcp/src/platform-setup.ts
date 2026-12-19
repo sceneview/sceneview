@@ -5,6 +5,7 @@
  * Consolidates Android, iOS, Web, Flutter, React Native, Desktop, and TV.
  */
 
+import { ANDROID_TOOLCHAIN } from "./android-toolchain.js";
 import {
   IOS_NODE_TYPE_COUNT,
   LATEST_FLUTTER_PUB_RELEASE,
@@ -44,19 +45,9 @@ dependencies {
 }
 \`\`\`
 
-### 2. Minimum SDK
+### 2. Toolchain
 
-\`\`\`kotlin
-android {
-    defaultConfig {
-        minSdk = 24
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-}
-\`\`\`
+${ANDROID_TOOLCHAIN}
 
 ### 3. Basic 3D Scene
 

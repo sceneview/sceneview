@@ -113,14 +113,13 @@ Node(scale = Scale(scale)) {
 \`Node.transform(…, smooth = true)\` eases the node to a new pose. Keep a reference to the node, and do not also pass \`position\`: the composable writes it directly.
 
 \`\`\`kotlin
-import io.github.sceneview.node.ModelNode as ModelNodeImpl
-
-var node by remember { mutableStateOf<ModelNodeImpl?>(null) }
+// A plain holder, not Compose state: \`apply\` runs during composition.
+val nodeRef = remember { arrayOfNulls<io.github.sceneview.node.Node>(1) }
 var target by remember { mutableStateOf(Position(y = 1f)) }
 
-ModelNode(modelInstance = instance, scaleToUnits = 0.3f, apply = { node = this })
-LaunchedEffect(node, target) {
-    node?.transform(position = target, smooth = true, smoothSpeed = 5.0f)
+ModelNode(modelInstance = instance, scaleToUnits = 0.3f, apply = { nodeRef[0] = this })
+LaunchedEffect(instance, target) {
+    nodeRef[0]?.transform(position = target, smooth = true, smoothSpeed = 5.0f)
 }
 \`\`\`
 
@@ -181,7 +180,8 @@ fun ARAnimatedModel() {
 1. **Embedded animations** — \`autoAnimate\`, or \`animationName\` + \`animationLoop\` + \`animationSpeed\` on \`ModelNode\`.
 2. **Compose animations** — \`animateFloatAsState\`, \`rememberInfiniteTransition\`, \`Animatable\` feed node parameters.
 3. **Smooth following** — \`node.transform(position = …, smooth = true, smoothSpeed = …)\`.
-4. **Threading** — \`onFrame\`, gesture callbacks and \`LaunchedEffect\` run on the main thread, which Filament requires.
+4. **Your own motion** — drive it from \`SceneView(onAnimationFrame = …)\`, set back to \`null\` when it ends. \`onFrame\` only observes: SceneView draws on demand, and a motion driven from there freezes.
+5. **Threading** — \`onAnimationFrame\`, gesture callbacks and \`LaunchedEffect\` run on the main thread, which Filament requires.
 `;
 
 // ─── Gesture Guide ───────────────────────────────────────────────────────────
@@ -385,27 +385,26 @@ export const PERFORMANCE_TIPS = `# SceneView Performance Optimization Guide
 
 ### LOD (Level of Detail)
 
-Use multiple LODs in your glTF models to reduce triangle count at distance. Filament respects glTF LOD extensions.
+There is no automatic LOD: the glTF loader ignores LOD extensions. Export two files and switch on the camera distance.
 
 \`\`\`kotlin
-@Composable
-fun LODModelDemo() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
-    // Use a GLB exported with LOD levels from Blender/3ds Max
-    // Filament picks the appropriate LOD automatically based on screen coverage
-    val modelInstance = rememberModelInstance(modelLoader, "models/building_lod.glb")
+val high = rememberModelInstance(modelLoader, "models/building_high.glb")
+val low = rememberModelInstance(modelLoader, "models/building_low.glb")
+val cameraNode = rememberCameraNode(engine)
+var isFar by remember { mutableStateOf(false) }
 
-    SceneView(engine = engine) {
-        modelInstance?.let { instance ->
-            ModelNode(
-                modelInstance = instance,
-                scaleToUnits = 5.0f
-            )
-        }
-    }
+SceneView(
+    engine = engine,
+    modelLoader = modelLoader,
+    cameraNode = cameraNode,
+    onFrame = { isFar = length(cameraNode.worldPosition) > 8f },
+) {
+    high?.let { ModelNode(modelInstance = it, scaleToUnits = 5f, isVisible = !isFar) }
+    low?.let { ModelNode(modelInstance = it, scaleToUnits = 5f, isVisible = isFar) }
 }
 \`\`\`
+
+\`length\` is \`dev.romainguy.kotlin.math.length\`.
 
 ### Texture Compression
 
@@ -435,7 +434,7 @@ npx @gltf-transform/cli optimize input.glb output.glb \\
 npx @gltf-transform/cli optimize model.glb compressed.glb \\
     --compress draco
 
-# Meshopt compression (lossless, good balance, supported by Filament)
+# Meshopt compression (quantized, fast to decode, supported by Filament)
 npx @gltf-transform/cli optimize model.glb compressed.glb \\
     --compress meshopt
 
@@ -444,62 +443,17 @@ npx @gltf-transform/cli optimize model.glb compressed.glb \\
 
 ## 2. Runtime Performance
 
-### Engine and Loader Reuse
+### Engine and Loaders
 
-\`\`\`kotlin
-// CORRECT — single engine for entire app
-@Composable
-fun MyApp() {
-    val engine = rememberEngine()
-    val modelLoader = rememberModelLoader(engine)
+Default \`rememberEngine()\` calls share one engine per process: each screen can call it. Create the loaders once per screen and pass them down, never inside a list item.
 
-    // Pass engine and modelLoader to all scenes
-    NavHost(...) {
-        composable("scene1") { SceneScreen1(engine, modelLoader) }
-        composable("scene2") { SceneScreen2(engine, modelLoader) }
-    }
-}
+### Draw on Demand
 
-// WRONG — each screen creates its own engine (wastes GPU memory)
-@Composable
-fun BadScene() {
-    val engine = rememberEngine() // creates new engine each time!
-    SceneView(engine = engine) { /* ... */ }
-}
-\`\`\`
-
-### Avoid Per-Frame Allocations
-
-\`\`\`kotlin
-// WRONG — creates new Position every frame
-SceneView(
-    engine = engine,
-    onFrame = { _ ->
-        node.position = Position(x, y, z) // allocation every frame!
-    }
-)
-
-// CORRECT — reuse mutable position
-val position = remember { MutablePosition() }
-SceneView(
-    engine = engine,
-    onFrame = { _ ->
-        position.set(x, y, z)
-        node.position = position
-    }
-)
-\`\`\`
+\`SceneView\` stops drawing when nothing moves. Keep it that way: no \`FrameRatePolicy.Continuous()\` without a reason, and give \`onAnimationFrame\` a \`null\` when your motion ends.
 
 ### Limit Concurrent Model Loads
 
 \`\`\`kotlin
-// WRONG — loads 20 models at once, spikes memory
-items.forEach { item ->
-    val model = rememberModelInstance(modelLoader, item.path)
-    // All 20 start loading simultaneously
-}
-
-// CORRECT — stagger or paginate model loading
 val visibleItems = items.take(4) // only load visible models
 visibleItems.forEach { item ->
     val model = rememberModelInstance(modelLoader, item.path)
@@ -509,60 +463,39 @@ visibleItems.forEach { item ->
 
 ## 3. Frustum Culling
 
-Filament performs frustum culling automatically — objects outside the camera view are not rendered. You can improve this by:
+Filament skips what is outside the camera view, per renderable, from the bounding boxes stored in the file. Break a large scene into several meshes instead of one giant mesh.
 
-\`\`\`kotlin
-// Set accurate bounding boxes on nodes for better culling
-ModelNode(
-    modelInstance = instance,
-    scaleToUnits = 1.0f
-    // Filament automatically computes bounding boxes from mesh data
-    // For custom geometry, set boundingBox explicitly
-)
-\`\`\`
+## 4. Several Copies of One Model
 
-**Tips for effective frustum culling:**
-- Break large scenes into multiple ModelNodes instead of one giant mesh
-- Each ModelNode has its own bounding box and can be culled independently
-- Use \`scaleToUnits\` — it helps Filament compute tighter bounding boxes
-
-## 4. Instancing
-
-When rendering multiple copies of the same model (e.g., trees, buildings), use instancing to share mesh data.
+One \`ModelInstance\` belongs to **one** \`ModelNode\`. For copies that share the mesh data, load the instances together:
 
 \`\`\`kotlin
 @Composable
-fun InstancedTreesScene() {
+fun ForestScene() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
-    val treeInstance = rememberModelInstance(modelLoader, "models/tree.glb")
+    val trees = remember(modelLoader) {
+        modelLoader.createInstancedModel("models/tree.glb", count = 10)
+    }
 
-    SceneView(engine = engine) {
-        // Each ModelNode with the same modelInstance shares GPU mesh data
-        // Filament handles instancing internally when using the same asset
-        treeInstance?.let { instance ->
-            for (i in 0 until 10) {
-                val x = (i % 5) * 2.0f - 4.0f
-                val z = (i / 5) * 2.0f - 1.0f
-                ModelNode(
-                    modelInstance = instance,
-                    scaleToUnits = 1.5f,
-                    position = Position(x, 0f, z)
-                )
-            }
+    SceneView(engine = engine, modelLoader = modelLoader) {
+        trees.forEachIndexed { i, instance ->
+            ModelNode(
+                modelInstance = instance,
+                scaleToUnits = 1.5f,
+                position = Position((i % 5) * 2.0f - 4.0f, 0f, (i / 5) * 2.0f - 1.0f),
+            )
         }
     }
 }
 \`\`\`
-
-> **Note:** When placing the same \`modelInstance\` in multiple \`ModelNode\`s, the mesh and material data is shared on the GPU. For independent transforms, Filament handles per-instance transforms efficiently.
 
 ## 5. Lighting Optimization
 
 \`\`\`kotlin
 // Limit shadow-casting lights — each adds a depth render pass
 LightNode(
-    type = LightNode.Type.DIRECTIONAL,
+    type = LightManager.Type.DIRECTIONAL,
     apply = {
         intensity(100_000f)
         direction(0f, -1f, -1f)
@@ -610,16 +543,13 @@ SceneView(engine = engine, view = view) {
 | SSAO | High | Disable on mobile |
 | Screen-space reflections | High | Disable on mobile |
 
-## 7. Profiling with Systrace
+## 7. Profiling
+
+Record a system trace in the Android Studio Profiler, or with Perfetto:
 
 \`\`\`bash
-# Capture a Systrace for Filament rendering
-python systrace.py -t 5 -o trace.html gfx view
-
-# Or use Android Studio Profiler:
-# 1. Run app with profiling enabled
-# 2. Open CPU profiler → Record trace
-# 3. Look for Filament sections: "Filament::Renderer", "Filament::View"
+adb shell perfetto -o /data/misc/perfetto-traces/trace.perfetto-trace -t 5s gfx view sched freq
+adb pull /data/misc/perfetto-traces/trace.perfetto-trace   # open it in https://ui.perfetto.dev
 \`\`\`
 
 ### Key Metrics to Watch
@@ -628,7 +558,7 @@ python systrace.py -t 5 -o trace.html gfx view
 |--------|--------|----------------|
 | Frame time | < 16.6ms (60fps) | Reduce polygons, textures |
 | Draw calls | < 50 | Merge meshes, use instancing |
-| GPU memory | < 256MB | Compress textures, reduce LOD |
+| GPU memory | < 256MB | Compress textures |
 | Model load time | < 2s | Use Draco/Meshopt, smaller models |
 
 ## 8. Android GPU Inspector (AGI)
@@ -643,10 +573,10 @@ For detailed GPU profiling:
 ## Key Takeaways
 
 1. **Compress models** — Draco/Meshopt + KTX2 textures. Target 60-90% size reduction.
-2. **Reuse engines** — one \`rememberEngine()\` per app, pass it down.
+2. **Draw on demand** — keep the default \`frameRatePolicy\`.
 3. **Limit loads** — max 3-4 concurrent \`rememberModelInstance\` calls.
 4. **Frustum culling** — break scenes into multiple nodes for automatic culling.
-5. **Instancing** — reuse the same \`modelInstance\` for repeated objects.
-6. **Profile** — use Systrace or AGI to find real bottlenecks, don't guess.
+5. **Copies** — one \`ModelInstance\` per \`ModelNode\`, from \`createInstancedModel(path, count)\`.
+6. **Profile** — use Perfetto or AGI to find real bottlenecks, don't guess.
 7. **Post-processing** — disable what you don't need (\`renderQuality = RenderQuality.Performance\`, or \`view.isPostProcessingEnabled = false\`).
 `;

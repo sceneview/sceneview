@@ -28,20 +28,45 @@ describe("migrateCode", () => {
 
   it("removes manual engine.destroy()", () => {
     const result = migrateCode(`engine.destroy()`);
-    expect(result.migratedCode).toContain("// engine.destroy() removed");
+    expect(result.migratedCode).toContain("/* engine.destroy() removed");
   });
 
-  it("fixes LightNode trailing lambda to apply = {", () => {
+  it("keeps the code balanced when it removes a call from a one-line block", () => {
+    const result = migrateCode(`DisposableEffect(Unit) { onDispose { engine.destroy() } }`);
+    expect(result.migratedCode).toMatch(/\*\/ \} \}$/);
+  });
+
+  it("renames Scene and ARScene, but not Filament's Scene type", () => {
     const result = migrateCode(
-      `LightNode(engine = engine, type = LightManager.Type.DIRECTIONAL) {`
+      "Scene(modifier = m) { }\nARScene { }\nfun filamentScene(): Scene { return scene }"
     );
-    expect(result.migratedCode).toContain("apply = {");
+    expect(result.migratedCode).toBe(
+      "SceneView(modifier = m) { }\nARSceneView { }\nfun filamentScene(): Scene { return scene }"
+    );
   });
 
-  it("replaces Sceneform imports", () => {
+  it("uses the suspend loader in a coroutine", () => {
+    const result = migrateCode(`scope.launch { val m = modelLoader.loadModel("models/a.glb") }`);
+    expect(result.migratedCode).toContain(`modelLoader.loadModelInstance("models/a.glb")`);
+  });
+
+  it("moves LightNode settings from the trailing lambda to apply", () => {
+    const result = migrateCode(
+      `LightNode(type = LightManager.Type.SUN, direction = Direction(y = -1f)) {\n    intensity(1f)\n}`
+    );
+    expect(result.migratedCode).toBe(
+      `LightNode(type = LightManager.Type.SUN, direction = Direction(y = -1f), apply = {\n    intensity(1f)\n})`
+    );
+  });
+
+  it("leaves a LightNode block that declares child nodes", () => {
+    const code = `LightNode(type = LightManager.Type.POINT) { SphereNode(radius = 0.1f) }`;
+    expect(migrateCode(code).migratedCode).toBe(code);
+  });
+
+  it("removes Sceneform imports instead of inventing a SceneView one", () => {
     const result = migrateCode(`import com.google.ar.sceneform.Node`);
-    expect(result.migratedCode).toContain("import io.github.sceneview.Node");
-    expect(result.migratedCode).not.toContain("sceneform");
+    expect(result.migratedCode).toBe("/* removed import: com.google.ar.sceneform.Node */");
   });
 
   it("replaces loadEnvironment with createHDREnvironment", () => {
@@ -90,7 +115,7 @@ describe("migrateCode", () => {
   });
 
   it("replaces onTapArPlane with comment", () => {
-    const result = migrateCode(`fragment.onTapArPlane {`);
+    const result = migrateCode(`fragment.onTapArPlane { hit, _, _ -> place(hit) }`);
     expect(result.migratedCode).toContain("onSingleTapConfirmed");
     expect(result.migratedCode).toContain("node == null");
     expect(result.migratedCode).toContain("createAnchorOrNull()");
@@ -136,7 +161,6 @@ modelLoader.loadModelAsync("models/chair.glb")
 `;
     const result = migrateCode(code);
     expect(result.changes.length).toBeGreaterThanOrEqual(4);
-    expect(result.migratedCode).toContain("io.github.sceneview");
     expect(result.migratedCode).toContain("rememberEngine");
     expect(result.migratedCode).toContain("ARSceneView(");
     expect(result.migratedCode).toContain("rememberModelInstance");
@@ -147,7 +171,7 @@ describe("formatMigrationResult", () => {
   it("reports no changes for clean code", () => {
     const result = migrateCode(`SceneView(engine = engine) { }`);
     const formatted = formatMigrationResult(result);
-    expect(formatted).toContain("No 2.x patterns detected");
+    expect(formatted).toContain("No 2.x or 3.x patterns detected");
   });
 
   it("includes migrated code block", () => {

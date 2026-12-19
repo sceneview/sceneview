@@ -350,17 +350,7 @@ Always use power-of-2 textures (256, 512, 1024, 2048). Non-power-of-2 wastes GPU
 
 ## LOD (Level of Detail)
 
-For complex scenes, use multiple detail levels:
-
-\`\`\`kotlin
-ModelNode(
-    modelInstance = when {
-        distanceToCamera < 5f -> highDetailInstance
-        distanceToCamera < 20f -> medDetailInstance
-        else -> lowDetailInstance
-    }
-)
-\`\`\`
+The glTF loader ignores LOD extensions. Export two or three files, load each with \`rememberModelInstance\`, and show one of them depending on the camera distance: \`get_performance_tips\` has the code.
 
 ## Quick Wins
 
@@ -368,7 +358,7 @@ ModelNode(
 2. **Merge materials** — fewer materials = fewer draw calls = better performance
 3. **Atlas textures** — combine multiple small textures into one atlas
 4. **Bake lighting** — for static scenes, bake shadows into the AO map
-5. **Use instancing** — for repeated objects (trees, buildings), use instanced rendering
+5. **Use instancing** — for repeated objects (trees, buildings), load them with \`modelLoader.createInstancedModel(path, count)\`, one \`ModelInstance\` per \`ModelNode\`
 
 ## Tools
 

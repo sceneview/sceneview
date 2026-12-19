@@ -226,6 +226,21 @@ describe("threading/filament-off-main-thread", () => {
     expect(hasRule(code, RULE)).toBe(false);
   });
 
+  it("does NOT fire on a call outside the background block", () => {
+    const code = `
+      LaunchedEffect(Unit) {
+        val bytes = withContext(Dispatchers.IO) { download() }
+        instance = modelLoader.createModelInstance(bytes)
+      }
+    `;
+    expect(hasRule(code, RULE)).toBe(false);
+  });
+
+  it("does NOT fire on the suspend loaders, which switch threads themselves", () => {
+    const code = `scope.launch(Dispatchers.IO) { modelLoader.loadModelInstance("models/a.glb") }`;
+    expect(hasRule(code, RULE)).toBe(false);
+  });
+
   it("does NOT fire when Dispatchers.Main is used", () => {
     const code = `
       withContext(Dispatchers.Main) {
@@ -286,6 +301,14 @@ describe("composable/model-instance-null-check", () => {
     expect(hasRule(code, RULE)).toBe(false);
   });
 
+  it("does NOT fire after a null check that smart-casts", () => {
+    const code = `
+      val instance = rememberModelInstance(modelLoader, "models/chair.glb")
+      if (instance != null) ModelNode(modelInstance = instance)
+    `;
+    expect(hasRule(code, RULE)).toBe(false);
+  });
+
   it("does NOT fire when guarded with !!", () => {
     const code = `
       val instance = rememberModelInstance(modelLoader, "models/chair.glb")
@@ -308,6 +331,11 @@ describe("api/light-node-trailing-lambda", () => {
   it("fires on trailing lambda syntax", () => {
     const code = `LightNode(engine = engine, type = LightManager.Type.SUN) { intensity(100_000f) }`;
     expect(hasRule(code, RULE)).toBe(true);
+  });
+
+  it("does NOT fire on a block that declares child nodes", () => {
+    const code = `LightNode(type = LightManager.Type.POINT) { SphereNode(radius = 0.1f) }`;
+    expect(hasRule(code, RULE)).toBe(false);
   });
 
   it("does NOT fire when apply = { } is used correctly", () => {
@@ -457,8 +485,13 @@ describe("migration/old-api", () => {
     expect(hasRule(`ViewRenderable.builder()`, RULE)).toBe(true);
   });
 
-  it("fires on loadModelAsync", () => {
-    expect(hasRule(`modelLoader.loadModelAsync("models/x.glb")`, RULE)).toBe(true);
+  it("does NOT fire on loadModel and loadModelAsync, which still exist", () => {
+    expect(hasRule(`modelLoader.loadModelAsync("models/x.glb") { }`, RULE)).toBe(false);
+    expect(hasRule(`modelLoader.loadModel("models/x.glb")`, RULE)).toBe(false);
+  });
+
+  it("does NOT fire on a function that returns Filament's Scene", () => {
+    expect(hasRule(`fun create(): Scene { return engine.createScene() }`, RULE)).toBe(false);
   });
 
   it("does NOT fire on modern 3.0 APIs", () => {
@@ -573,43 +606,48 @@ describe("api/dynamic-sky-outside-scene", () => {
   });
 });
 
-// ─── performance/multiple-engines ─────────────────────────────────────────────
+// ─── symbols/unknown-parameter ──────────────────────────────────────────────
 
-describe("performance/multiple-engines", () => {
-  const RULE = "performance/multiple-engines";
+describe("symbols/unknown-parameter", () => {
+  const RULE = "symbols/unknown-parameter";
 
-  it("fires when multiple rememberEngine() calls exist", () => {
-    const code = `
-      val engine1 = rememberEngine()
-      val engine2 = rememberEngine()
-    `;
-    expect(hasRule(code, RULE)).toBe(true);
+  it("fires on a named argument the composable does not have", () => {
+    const issue = validateCode(`SceneView { ModelNode(modelInstance = model, onTap = { }) }`).find(
+      (i) => i.rule === RULE
+    );
+    expect(issue?.message).toContain("`ModelNode` has no parameter `onTap`");
+    expect(issue?.message).toContain("scaleToUnits");
   });
 
-  it("does NOT fire for a single rememberEngine()", () => {
-    const code = `val engine = rememberEngine()`;
-    expect(hasRule(code, RULE)).toBe(false);
+  it("fires on an engine passed to a node composable", () => {
+    expect(hasRule(`ARSceneView { HitResultNode(engine = engine) { } }`, RULE)).toBe(true);
+    expect(hasRule(`SceneView { SphereNode(engine, radius = 1f) }`, RULE)).toBe(true);
   });
-});
 
-// ─── threading/model-in-launched-effect ─────────────────────────────────────
-
-describe("threading/model-in-launched-effect", () => {
-  const RULE = "threading/model-in-launched-effect";
-
-  it("fires when modelLoader is used inside LaunchedEffect", () => {
+  it("does NOT fire on the node class created in remember", () => {
     const code = `
-      LaunchedEffect(Unit) {
-        val model = modelLoader.createModelInstance("models/chair.glb")
+      SceneView {
+        val ball = remember(engine) { SphereNode(engine = engine, radius = 0.1f) }
+        PhysicsNode(node = ball, radius = 0.1f)
       }
     `;
-    expect(hasRule(code, RULE)).toBe(true);
+    expect(hasRule(code, RULE)).toBe(false);
   });
 
-  it("does NOT fire when rememberModelInstance is used", () => {
+  it("does NOT fire on nested arguments, comparisons, comments or strings", () => {
     const code = `
-      val instance = rememberModelInstance(modelLoader, "models/chair.glb")
+      SceneView(
+        engine = engine, // onTap = later
+        environment = rememberEnvironment(environmentLoader) { createEnvironment(environmentLoader) },
+      ) {
+        TextNode(text = "a, b = c", fontSize = if (zoom == 2) 48f else 24f)
+      }
     `;
+    expect(hasRule(code, RULE)).toBe(false);
+  });
+
+  it("does NOT judge a composable the snippet declares itself", () => {
+    const code = `@Composable fun TextNode(label: String) { }\nTextNode(label = "x")`;
     expect(hasRule(code, RULE)).toBe(false);
   });
 });
@@ -671,6 +709,16 @@ describe("api/remember-model-missing-loader", () => {
 describe("formatValidationReport", () => {
   it("returns success message when no issues", () => {
     expect(formatValidationReport([])).toContain("No issues found");
+  });
+
+  it("says that a clean report is not a compilation, and what was not checked", () => {
+    expect(formatValidationReport([], "SceneView { }")).toContain("not a compiler");
+    expect(formatValidationReport([], `SceneView.modelViewer("c", "a.glb")`)).toContain(
+      "JavaScript and `sceneview-web` names are not checked"
+    );
+    expect(formatValidationReport([], "import SceneViewSwift")).toContain(
+      "SceneViewSwift names and signatures are not checked"
+    );
   });
 
   it("includes severity counts in the header", () => {

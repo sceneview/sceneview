@@ -4,6 +4,7 @@
  * Static content for the platform roadmap, best practices, and AR setup tools.
  */
 
+import { ANDROID_TOOLCHAIN } from "./android-toolchain.js";
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 import { SAMPLES } from "./samples.js";
 
@@ -83,15 +84,15 @@ const PERFORMANCE_PRACTICES = `## Performance Best Practices
 ### Model Optimization
 - **Use GLB over glTF** for production — GLB is a single binary file, faster to load than multi-file glTF.
 - **Compress with Draco or Meshopt** — reduces model size by 70-90%. Filament supports both.
-- **Limit polygon count** — aim for <100K triangles per model on mobile. Use LODs for complex scenes.
+- **Limit polygon count** — aim for <100K triangles per model on mobile.
 - **Texture size** — keep textures at 1024x1024 or smaller. Use KTX2 with Basis Universal compression.
 - **Reduce draw calls** — merge meshes in your 3D editor. Each material = 1 draw call minimum.
 
 ### Runtime Performance
-- **Reuse engines and loaders** — always use \`rememberEngine()\`, \`rememberModelLoader(engine)\`, etc. Creating multiple engines wastes GPU memory.
+- **Use the remember functions** — \`rememberEngine()\`, \`rememberModelLoader(engine)\`, etc. Default \`rememberEngine()\` calls share one engine per process.
 - **Limit simultaneous model loads** — \`rememberModelInstance\` is async, but loading 10+ models simultaneously can spike memory.
-- **Use \`scaleToUnits\`** — avoids runtime bounding-box computation when you know the desired size.
-- **Avoid per-frame allocations** — in \`onFrame\` callbacks, reuse objects instead of creating new Position/Rotation instances.
+- **Draw on demand** — keep the default \`FrameRatePolicy.OnDemand()\`. Drive your own motion from \`onAnimationFrame\`, never from \`onFrame\`, which is only called after a frame was drawn.
+- **One \`ModelInstance\` per \`ModelNode\`** — for copies, \`modelLoader.createInstancedModel(path, count)\`.
 - **Profile with Android GPU Inspector** — Filament renders via OpenGL ES / Vulkan; AGI shows exactly where GPU time goes.
 
 ### Environment & Lighting
@@ -105,7 +106,7 @@ const ARCHITECTURE_PRACTICES = `## Architecture Best Practices
 ### Compose Integration
 - **Treat SceneView/ARSceneView like any Compose layout** — it participates in the Compose lifecycle. Don't fight it with imperative code.
 - **State hoisting** — hoist anchor state, model selection, and UI state to the parent composable. The SceneView should be a pure renderer.
-- **ViewModel for business logic** — keep AR session state (anchors, detected images) in a ViewModel. Pass it down to the SceneView composable.
+- **ViewModel for business logic** — keep your own data there (selected product, position to restore), never a node, a model instance, an engine or an ARCore anchor: they die with the composition.
 - **Side effects** — use \`LaunchedEffect\` and \`DisposableEffect\` for async operations, not raw coroutines in composables.
 
 ### Project Structure
@@ -128,7 +129,7 @@ app/
 
 ### Error Handling
 - **Always null-check \`rememberModelInstance\`** — it returns \`null\` while loading and if the asset fails to load.
-- **Show loading indicators** — wrap the Scene with a loading overlay keyed on the model instance being null.
+- **Show loading indicators** — cover the SceneView with a loading overlay keyed on the model instance being null.
 - **Handle AR session failures** — ARCore may not be installed or the device may not support AR. Check \`ArCoreApk.getInstance().checkAvailability(context)\`.
 `;
 
@@ -141,7 +142,7 @@ const MEMORY_PRACTICES = `## Memory Management Best Practices
 
 ### Reducing Memory Usage
 - **Release unused model instances** — if you swap models, the old instance is released when recomposition removes its \`ModelNode\`.
-- **Limit concurrent scenes** — each \`Scene\` composable creates its own Filament View and Renderer. Avoid multiple visible scenes.
+- **Limit concurrent scenes** — each \`SceneView\` composable creates its own Filament View and Renderer. Avoid multiple visible scenes.
 - **Watch for Bitmap leaks** — if loading textures from Bitmaps, ensure they are recycled after Filament consumes them.
 - **Use \`rememberEnvironment\`** — it caches the HDR environment and releases it on disposal. Don't load environments in \`LaunchedEffect\`.
 `;
@@ -190,7 +191,7 @@ Task.detached {
 
 ### Safe Patterns
 - **In composables:** Use \`rememberModelInstance(modelLoader, path)\` — it handles threading internally.
-- **In ViewModels:** Use \`modelLoader.loadModelInstanceAsync(path)\` — it posts the JNI call to the main thread.
+- **In a coroutine:** \`modelLoader.loadModelInstance(path)\` is a suspend function, returns \`null\` on failure, and makes its JNI calls on the main thread.
 - **Manual threading:** Wrap in \`withContext(Dispatchers.Main) { }\`.
 
 ### Anti-Patterns
@@ -250,12 +251,11 @@ export const TROUBLESHOOTING_GUIDE = `# SceneView Troubleshooting Guide
 1. \`rememberModelInstance\` returns null while loading — are you null-checking it?
 2. Is the model path correct? Assets go in \`src/main/assets/models/\`
 3. Is \`scaleToUnits\` too small or too large? Try \`1.0f\`
-4. Is there a light in the scene? Add a directional light: \`LightNode(type = LightManager.Type.DIRECTIONAL, apply = { intensity(100_000.0f); direction(0f, -1f, 0f) })\`
-5. Is the camera pointing at the model? Default camera is at origin looking -Z
+4. Is the camera pointing at the model? The default one is at (0, 0.4, 2.75) and looks at the origin: try \`centerOrigin = Position(0f, 0f, 0f)\`
+5. Is it black? \`SceneView\` has lights and a neutral environment by default: check that you did not pass \`mainLightNode = null\` or an \`environment\` without an indirect light
 
 ### AR Camera Feed Shows but No Planes Detected
 **Fix:**
-- Ensure camera permission is granted at runtime (not just in manifest)
 - Point the device at a textured surface (plain white walls are hard to track)
 - Check \`planeFindingMode\` is not \`DISABLED\`
 - Wait 2-3 seconds for ARCore to initialize tracking
@@ -266,29 +266,20 @@ export const TROUBLESHOOTING_GUIDE = `# SceneView Troubleshooting Guide
 - Install Google Play Services for AR from Play Store
 - Some emulators don't support ARCore — test on a real device
 
-### Build Fails: "Cannot find Filament material"
-**Fix:**
-- Pre-compiled materials are in \`src/main/assets/materials/\`
-- Don't delete assets when cleaning — they're checked into the repository
-- If \`filamentPluginEnabled=true\` in gradle.properties, you need the Filament desktop tools installed
+### Gradle Sync or Build Fails
 
-### Gradle Sync Fails
-**Fix:**
-- Ensure Java 17 is set: \`compileOptions { sourceCompatibility = JavaVersion.VERSION_17 }\`
-- Use compatible AGP/Gradle versions (AGP 8.7.3 + Gradle 8.11.1)
-- Clear Gradle cache: \`./gradlew clean && rm -rf ~/.gradle/caches\`
+${ANDROID_TOOLCHAIN}
 
 ## Performance Issues
 
 ### Low FPS / Jank
 - Reduce model polygon count (< 100K triangles)
 - Use KTX2 compressed textures (1024x1024 max)
-- Avoid per-frame allocations in \`onFrame\` callbacks
+- Keep the default \`FrameRatePolicy.OnDemand()\`
 - Lighten or disable post-processing if not needed: \`SceneView(renderQuality = RenderQuality.Performance)\`, or \`view.isPostProcessingEnabled = false\` on the Filament \`View\`
 - Profile with Android GPU Inspector
 
 ### High Memory Usage
-- Don't create multiple Engine instances — reuse \`rememberEngine()\`
 - Limit concurrent model loads (max 3-4 simultaneously)
 - Use smaller HDR environments (2K, not 4K)
 - Release unused environments: let them leave composition
@@ -301,8 +292,8 @@ export const TROUBLESHOOTING_GUIDE = `# SceneView Troubleshooting Guide
 - For persistent anchors across sessions, use \`CloudAnchorNode\`
 
 ### AR Objects Too Bright / Overexposed
-- Set \`toneMapper = ToneMapper.Linear\` on the AR scene view
-- Default tone mapping enhances contrast which looks wrong on the camera feed
+- \`ENVIRONMENTAL_HDR\` drives the main light and the environment from the camera: do not add your own directional light on top
+- Leave \`cameraExposure\` at \`null\`
 
 ### Augmented Images Not Detected
 - Image must be >= 300x300 pixels with good contrast and detail
@@ -339,7 +330,7 @@ export const TROUBLESHOOTING_GUIDE = `# SceneView Troubleshooting Guide
 
 ### SPM Package Resolution Fails
 **Fix:**
-- Ensure Xcode 16.0+ (required for the iOS 18 / visionOS 2 targets and Swift 6).
+- Ensure Xcode 26.0+ (required for the iOS 18 / visionOS 2 targets and Swift 6).
 - Clean derived data: Xcode → Product → Clean Build Folder, then File → Packages → Reset Package Caches.
 - Check the URL is exactly: \`https://github.com/sceneview/sceneview\`
 
@@ -616,14 +607,23 @@ ARSceneView(
 
 ### Surface Cursor (HitResultNode)
 \`\`\`kotlin
+var viewSize by remember { mutableStateOf(IntSize.Zero) }
+
 ARSceneView(
+    modifier = Modifier.fillMaxSize().onSizeChanged { viewSize = it },
     engine = engine,
     modelLoader = modelLoader,
-    planeRenderer = true
 ) {
-    HitResultNode(engine = engine) {
-        modelInstance?.let { instance ->
-            ModelNode(modelInstance = instance, scaleToUnits = 0.3f)
+    // xPx and yPx are required: the screen point the cursor follows, here the center.
+    if (viewSize != IntSize.Zero) {
+        HitResultNode(
+            xPx = viewSize.width / 2f,
+            yPx = viewSize.height / 2f,
+            apply = { isTouchable = false },
+        ) {
+            modelInstance?.let { instance ->
+                ModelNode(modelInstance = instance, scaleToUnits = 0.3f)
+            }
         }
     }
 }

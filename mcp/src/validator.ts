@@ -1,5 +1,14 @@
 import { LATEST_SCENEVIEW_RELEASE } from "./generated/version.js";
 import {
+  blankCommentsAndStrings,
+  closingBracket,
+  findCalls,
+  LIGHT_BUILDER_CALL,
+  lineOf,
+  splitArguments,
+} from "./kotlin-scan.js";
+import { composableParameters } from "./signatures.js";
+import {
   didYouMean,
   isKnownTopLevelFunction,
   isKnownTypeName,
@@ -191,23 +200,28 @@ const RULES: Rule[] = [
     severity: "error",
     check(code, lines) {
       const issues: ValidationIssue[] = [];
-      if (!/Dispatchers\.(IO|Default)/.test(code)) return issues;
-      const filamentCallPatterns: [RegExp, string][] = [
-        [/modelLoader\.createModel/, "modelLoader.createModel*"],
-        [/modelLoader\.loadModel/, "modelLoader.loadModel*"],
-        [/materialLoader\./, "materialLoader.*"],
-        [/Texture\.Builder/, "Texture.Builder"],
-        [/engine\.createTexture/, "engine.createTexture"],
-      ];
-      for (const [pat, name] of filamentCallPatterns) {
-        if (pat.test(code)) {
-          findLines(lines, pat).forEach((line) => {
-            issues.push({
-              severity: "error",
-              rule: "threading/filament-off-main-thread",
-              message: `\`${name}\` detected alongside a background dispatcher. Filament JNI calls must run on the **main thread**. Use \`rememberModelInstance\` in composables, or wrap imperative code in \`withContext(Dispatchers.Main)\`.`,
-              line,
-            });
+      const blanked = blankCommentsAndStrings(code);
+      // `loadModelInstance` and the other suspend loaders switch to the main thread themselves.
+      const calls =
+        /\b(?:modelLoader|materialLoader|environmentLoader)\.create\w*|\bTexture\.Builder\b|\bengine\.create\w+/g;
+      for (const block of blanked.matchAll(/\bDispatchers\.(?:IO|Default)\b[^{}]*\{/g)) {
+        const open = (block.index ?? 0) + block[0].length - 1;
+        const close = closingBracket(blanked, open);
+        let body = blanked.slice(open, close < 0 ? undefined : close);
+        // A nested withContext(Dispatchers.Main) is back on the main thread.
+        for (const main of body.matchAll(/\bDispatchers\.Main(?:\.immediate)?\b[^{}]*\{/g)) {
+          const mainOpen = (main.index ?? 0) + main[0].length - 1;
+          const mainClose = closingBracket(body, mainOpen);
+          if (mainClose < 0) continue;
+          const inner = body.slice(mainOpen, mainClose).replace(/[^\n]/g, " ");
+          body = body.slice(0, mainOpen) + inner + body.slice(mainClose);
+        }
+        for (const call of body.matchAll(calls)) {
+          issues.push({
+            severity: "error",
+            rule: "threading/filament-off-main-thread",
+            message: `\`${call[0]}\` runs on a background dispatcher here. Filament JNI calls must run on the **main thread**. Use \`rememberModelInstance\` in composables, the suspend function \`modelLoader.loadModelInstance(path)\` in a coroutine, or wrap the call in \`withContext(Dispatchers.Main)\`.`,
+            line: lineOf(code, open + (call.index ?? 0)),
           });
         }
       }
@@ -246,10 +260,15 @@ const RULES: Rule[] = [
       const assignMatch = code.match(/val\s+(\w+)\s*=\s*rememberModelInstance\(/);
       if (!assignMatch) return issues;
       const varName = assignMatch[1];
+      // A smart cast or a shadowing lambda parameter makes the same name non-null.
+      const guarded = new RegExp(
+        `\\b${varName}\\s*!=\\s*null|\\b${varName}\\s*==\\s*null|\\b${varName}\\s*\\?:|\\b${varName}\\s*\\?\\.(?:let|also|run|apply)\\b`
+      );
+      if (guarded.test(code)) return issues;
       // Flag ModelNode uses where the variable is passed without null-guard (no ?. !! or ?: )
-      const unsafeUse = new RegExp(`ModelNode\\s*\\([^)]*modelInstance\\s*=\\s*${varName}(?![?!])`);
-      if (unsafeUse.test(code)) {
-        findLines(lines, new RegExp(`modelInstance\\s*=\\s*${varName}(?![?!])`)).forEach((line) => {
+      const unsafe = `modelInstance\\s*=\\s*${varName}\\b(?!\\s*[?!])`;
+      if (new RegExp(`ModelNode\\s*\\([^)]*${unsafe}`).test(code)) {
+        findLines(lines, new RegExp(unsafe)).forEach((line) => {
           issues.push({
             severity: "error",
             rule: "composable/model-instance-null-check",
@@ -268,19 +287,17 @@ const RULES: Rule[] = [
     severity: "error",
     check(code, lines) {
       const issues: ValidationIssue[] = [];
-      // Matches: LightNode(...) { — trailing lambda, not apply = { inside parens.
-      // Not rememberMainLightNode(engine) { … } or rememberFillLightNode: their
-      // trailing lambda is the real configuration block.
-      const trailing = /(?<![A-Za-z])LightNode\s*\([^)]*\)\s*\{/;
-      if (trailing.test(code)) {
-        findLines(lines, trailing).forEach((line) => {
-          issues.push({
-            severity: "error",
-            rule: "api/light-node-trailing-lambda",
-            message:
-              "`LightNode`'s configuration block is a **named parameter** `apply`, not a trailing lambda. Write `LightNode(engine = engine, type = ..., apply = { intensity(100_000f) })`. Without `apply =` the block is silently ignored and your light has default (zero) settings.",
-            line,
-          });
+      const blanked = blankCommentsAndStrings(code);
+      // A trailing lambda that only declares child nodes is correct.
+      for (const call of findCalls(blanked, "LightNode")) {
+        if (!call.lambda) continue;
+        if (!LIGHT_BUILDER_CALL.test(blanked.slice(call.lambda.open, call.lambda.close))) continue;
+        issues.push({
+          severity: "error",
+          rule: "api/light-node-trailing-lambda",
+          message:
+            "The trailing lambda of `LightNode` declares child nodes: light settings do not resolve there. Use the parameters, `LightNode(type = LightManager.Type.DIRECTIONAL, intensity = 10_000f, direction = Direction(y = -1f))`, or the named one, `apply = { castShadows(true) }`. Inside `SceneView { }` there is no `engine` parameter.",
+          line: lineOf(code, call.start),
         });
       }
       return issues;
@@ -413,42 +430,34 @@ const RULES: Rule[] = [
     },
   },
 
-  // ─── 2.x → 3.0 renamed/removed APIs ─────────────────────────────────────
+  // ─── Renamed/removed APIs ─────────────────────────────────────
   {
     id: "migration/old-api",
     severity: "error",
     check(code, lines) {
       const issues: ValidationIssue[] = [];
       const renames: Array<[RegExp, string]> = [
-        // The headline 4.0 rename — `Scene { }` / `ARScene { }` became
-        // `SceneView { }` / `ARSceneView { }`. Pre-#939 this was missing
-        // from the validator so legacy snippets passed as "no issues".
-        // The regex requires a word boundary + the opening `{` of the
-        // trailing-lambda call, so we don't false-positive on Filament's
-        // own `Scene` class (which is referenced with `()` or `.`, never
-        // followed by `{`).
-        [/\bScene\s*\{/, "`Scene { }` → renamed to `SceneView { }` in 4.0"],
-        [/\bARScene\s*\{/, "`ARScene { }` → renamed to `ARSceneView { }` in 4.0"],
-        [/\bArSceneView\s*\(/, "`ArSceneView(…)` → renamed to `ARSceneView(…)` in 3.0"],
+        // Not `fun create(): Scene {`, which returns Filament's own `Scene`.
+        [
+          /(?<![\w.]|:\s{0,4})Scene\s*\{/,
+          "`Scene { }` is now `SceneView { }`. The old name only compiles with a deprecation warning",
+        ],
+        [
+          /(?<![\w.]|:\s{0,4})ARScene\s*\{/,
+          "`ARScene { }` is now `ARSceneView { }`. The old name only compiles with a deprecation warning",
+        ],
+        [/\bArSceneView\s*\(/, "`ArSceneView(…)` is now the `ARSceneView(…)` composable"],
         [
           /\bPlacementNode\b/,
-          "`PlacementNode` removed → use `AnchorNode` + `HitResultNode` in 3.0",
+          "`PlacementNode` removed → use `AutoPlacementScene` with `AutoPlacementModel`, or `AnchorNode`",
         ],
         [
           /\bTransformableNode\b/,
-          "`TransformableNode` removed → set `isEditable = true` on `ModelNode` in 3.0",
+          "`TransformableNode` removed → set `isEditable = true` on `ModelNode`",
         ],
         [
           /\bViewRenderable\b/,
-          "`ViewRenderable` removed → use `ViewNode` with a `@Composable` content lambda in 3.0",
-        ],
-        [
-          /\bmodelLoader\.loadModelAsync\b/,
-          "`loadModelAsync` removed → use `rememberModelInstance` in composables (3.0)",
-        ],
-        [
-          /\bmodelLoader\.loadModel\b(?!Instance)/,
-          "`loadModel` → use `rememberModelInstance` or `loadModelInstanceAsync` (3.0)",
+          "`ViewRenderable` removed → use `ViewNode` with a `@Composable` content lambda",
         ],
       ];
       for (const [pat, msg] of renames) {
@@ -468,20 +477,22 @@ const RULES: Rule[] = [
     severity: "error",
     check(code, lines) {
       const issues: ValidationIssue[] = [];
-      if (!code.includes("FogNode")) return issues;
-      const fogLines = findLines(lines, /FogNode\s*\(/);
-      fogLines.forEach((line) => {
-        const block = lines.slice(line - 1, line + 5).join("\n");
-        if (!block.includes("view")) {
-          issues.push({
-            severity: "error",
-            rule: "api/fog-node-missing-view",
-            message:
-              "`FogNode` requires a `view` parameter — the same Filament View passed to `SceneView(view = view)`. Create one with `val view = rememberView(engine)` and pass it to both `SceneView` and `FogNode`.",
-            line,
-          });
-        }
-      });
+      const blanked = blankCommentsAndStrings(code);
+      for (const call of findCalls(blanked, "FogNode")) {
+        const args = splitArguments(blanked, call.open, call.close).map(({ start, end }) =>
+          blanked.slice(start, end).trim()
+        );
+        // Named, or positional: `view` is the first parameter.
+        if (/^view\b/.test(args[0] ?? "") || args.some((arg) => /^view\s*=/.test(arg))) continue;
+        if (args[0] && !/^\w+\s*=(?!=)/.test(args[0])) continue;
+        issues.push({
+          severity: "error",
+          rule: "api/fog-node-missing-view",
+          message:
+            "`FogNode` requires a `view` parameter — the same Filament View passed to `SceneView(view = view)`. Create one with `val view = rememberView(engine)` and pass it to both `SceneView` and `FogNode`.",
+          line: lineOf(code, call.start),
+        });
+      }
       return issues;
     },
   },
@@ -599,50 +610,6 @@ const RULES: Rule[] = [
     },
   },
 
-  // ─── Multiple Engine instances ───────────────────────────────────────────
-  {
-    id: "performance/multiple-engines",
-    severity: "warning",
-    check(code, lines) {
-      const issues: ValidationIssue[] = [];
-      const engineCreations = findLines(lines, /rememberEngine\(\)|Engine\.create\(/);
-      if (engineCreations.length > 1) {
-        engineCreations.slice(1).forEach((line) => {
-          issues.push({
-            severity: "warning",
-            rule: "performance/multiple-engines",
-            message:
-              "Multiple Engine instances detected. Each Engine allocates significant GPU memory. Use a single `rememberEngine()` at the top level and pass it to all Scene composables.",
-            line,
-          });
-        });
-      }
-      return issues;
-    },
-  },
-
-  // ─── Model loaded in LaunchedEffect with wrong dispatcher ──────────────
-  {
-    id: "threading/model-in-launched-effect",
-    severity: "error",
-    check(code, lines) {
-      const issues: ValidationIssue[] = [];
-      // Detect modelLoader calls inside LaunchedEffect — should use rememberModelInstance instead
-      if (/LaunchedEffect/.test(code) && /modelLoader\.(createModel|loadModel)/.test(code)) {
-        findLines(lines, /modelLoader\.(createModel|loadModel)/).forEach((line) => {
-          issues.push({
-            severity: "error",
-            rule: "threading/model-in-launched-effect",
-            message:
-              "Model loading inside `LaunchedEffect` is risky — if the coroutine runs on a background dispatcher, Filament will crash. Use `rememberModelInstance(modelLoader, path)` instead, which handles threading and lifecycle automatically.",
-            line,
-          });
-        });
-      }
-      return issues;
-    },
-  },
-
   // ─── rememberModelInstance without modelLoader ────────────────────────────
   {
     id: "api/remember-model-missing-loader",
@@ -745,6 +712,8 @@ const RULES: Rule[] = [
         const m = importRe.exec(content);
         if (!m) return;
         const path = m[1];
+        // `sceneview-compose`, the multiplatform artifact, is not in the Android index.
+        if (path.startsWith("io.github.sceneview.compose")) return;
         const isWildcard = m[2] !== undefined;
         const resolved = resolveImport(path);
         const ok = isWildcard ? resolved === "package" : resolved !== null;
@@ -904,6 +873,66 @@ const RULES: Rule[] = [
             line,
           });
         });
+      }
+      return issues;
+    },
+  },
+
+  {
+    // `ModelNode(onTap = …)`: a named argument that no overload of a SceneView composable has.
+    // The parameters come from the generated API surface, and a composable it does not hold is
+    // not checked.
+    id: "symbols/unknown-parameter",
+    severity: "error",
+    check(code) {
+      const issues: ValidationIssue[] = [];
+      const blanked = blankCommentsAndStrings(code);
+      const localNames = locallyDeclaredNames(code);
+      const inside = (blocks: Array<{ open: number; close: number }>, offset: number) =>
+        blocks.some((block) => offset > block.open && offset < block.close);
+      const lambdasOf = (name: string) =>
+        findCalls(blanked, name).flatMap((call) => (call.lambda ? [call.lambda] : []));
+      const sceneBlocks = [
+        ...lambdasOf("(?:AR)?SceneView|AutoPlacementScene"),
+        ...[...blanked.matchAll(/\b(?:AR)?SceneView\s*\{/g)].map((match) => {
+          const open = (match.index ?? 0) + match[0].length - 1;
+          return { open, close: closingBracket(blanked, open) };
+        }),
+      ];
+      const rememberBlocks = lambdasOf("remember\\w*");
+
+      for (const call of findCalls(blanked, "[A-Za-z]\\w*")) {
+        const parameters = composableParameters(call.name);
+        if (!parameters || localNames.has(call.name)) continue;
+        const inScene = inside(sceneBlocks, call.start) && !inside(rememberBlocks, call.start);
+        // `Node` is too common a name to judge outside a scene.
+        if (call.name === "Node" && !inScene) continue;
+        const args = splitArguments(blanked, call.open, call.close).map(({ start, end }) =>
+          blanked.slice(start, end).trim()
+        );
+        const isNode = call.name.endsWith("Node");
+        const passesEngine = args.some((arg) => /^(?:engine\s*=(?!=)|engine$)/.test(arg));
+        // `remember(engine) { SphereNode(engine, …) }` is the node class, not the composable.
+        if (isNode && passesEngine && !inScene) continue;
+        const line = lineOf(code, call.start);
+        if (isNode && passesEngine && !parameters.has("engine")) {
+          issues.push({
+            severity: "error",
+            rule: "symbols/unknown-parameter",
+            message: `The \`${call.name}\` composable takes no \`engine\`: \`SceneView { }\` provides it. Parameters: ${[...parameters].join(", ")}.`,
+            line,
+          });
+        }
+        for (const arg of args) {
+          const name = /^(\w+)\s*=(?!=)/.exec(arg)?.[1];
+          if (!name || parameters.has(name) || (isNode && name === "engine")) continue;
+          issues.push({
+            severity: "error",
+            rule: "symbols/unknown-parameter",
+            message: `\`${call.name}\` has no parameter \`${name}\`.${didYouMean(name, parameters)} Parameters: ${[...parameters].join(", ")}.`,
+            line,
+          });
+        }
       }
       return issues;
     },
@@ -1111,7 +1140,10 @@ function detectLanguage(code: string): "kotlin" | "swift" | "kotlin-js" {
     code.includes("io.github.sceneview.web") ||
     code.includes("kotlinx.browser") ||
     code.includes("HTMLCanvasElement") ||
-    code.includes("SceneView.create(")
+    code.includes("SceneView.create(") ||
+    /["']sceneview-web["']|<script\b|\bdocument\.\w+|\bSceneView\.\w+Viewer\(|\bconst\s+\w+\s*=/.test(
+      code
+    )
   ) {
     return "kotlin-js";
   }
@@ -1122,7 +1154,7 @@ function detectLanguage(code: string): "kotlin" | "swift" | "kotlin-js" {
     code.includes("import SceneViewSwift") ||
     (code.includes("struct ") && code.includes(": View")) ||
     code.includes("@State private var") ||
-    /SceneView\s*\{.*\bin\b/.test(code)
+    /SceneView\s*\{\s*\w+\s+in\b/.test(code)
   ) {
     return "swift";
   }
@@ -1187,7 +1219,7 @@ const WEB_RULES: Rule[] = [
             severity: "error",
             rule: "web/ar-not-supported",
             message:
-              "AR is not supported on the web platform. SceneView Web only supports 3D scenes (no camera/sensor access in browsers). Use `SceneView.create()` for 3D-only web rendering.",
+              "The published `sceneview-web` package has no AR. Its WebXR classes exist only in the repository sources. Use `SceneView.create()` for 3D rendering.",
             line,
           });
         });
@@ -1225,9 +1257,18 @@ export function validateCode(code: string): ValidationIssue[] {
   return RULES.flatMap((rule) => rule.check(code, lines));
 }
 
-export function formatValidationReport(issues: ValidationIssue[]): string {
+/** What a clean report does and does not prove: a pattern check is easily read as a compiler. */
+const CHECKED_SCOPE: Record<ReturnType<typeof detectLanguage>, string> = {
+  kotlin: `This is a pattern check, not a compiler: SceneView ${LATEST_SCENEVIEW_RELEASE} names, imports and the named arguments of its composables are checked, other arguments and types are not.`,
+  swift:
+    "This is a pattern check, not a compiler: SceneViewSwift names and signatures are not checked.",
+  "kotlin-js":
+    "This is a pattern check, not a compiler: JavaScript and `sceneview-web` names are not checked.",
+};
+
+export function formatValidationReport(issues: ValidationIssue[], code = ""): string {
   if (issues.length === 0) {
-    return "✅ No issues found. The snippet follows SceneView best practices.";
+    return `✅ No issues found. ${CHECKED_SCOPE[detectLanguage(code)]}`;
   }
 
   const errors = issues.filter((i) => i.severity === "error");

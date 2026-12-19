@@ -317,7 +317,7 @@ export async function dispatchTool(
         };
       }
       const issues = validateCode(code);
-      const report = formatValidationReport(issues);
+      const report = formatValidationReport(issues, code);
       return { content: withDisclaimer([{ type: "text", text: report }]) };
     }
 
