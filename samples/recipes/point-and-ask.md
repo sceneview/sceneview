@@ -14,7 +14,7 @@ Prompt API via AICore) — no cloud, frames never leave the device.
 ```gradle
 // minSdk 26+ (demo app uses 28). No model asset in the APK — Gemini Nano lives
 // in the system AICore app (Pixel 8+, recent flagships).
-implementation("com.google.mlkit:genai-prompt:1.0.0-beta5")
+implementation("com.google.mlkit:genai-prompt:1.0.0")
 ```
 
 ```kotlin

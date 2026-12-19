@@ -82,7 +82,7 @@ describe("generate-recipes", () => {
       "",
       "```gradle",
       'implementation("io.github.sceneview:arsceneview:4.82.0")',
-      'implementation("com.google.mlkit:genai-prompt:1.0.0-beta5")',
+      'implementation("com.google.mlkit:genai-prompt:1.0.0")',
       "```",
       "",
       "```kotlin",
@@ -131,7 +131,7 @@ describe("generate-recipes", () => {
           "}",
         ].join("\n"),
         isAr: true,
-        extraDependencies: ["com.google.mlkit:genai-prompt:1.0.0-beta5"],
+        extraDependencies: ["com.google.mlkit:genai-prompt:1.0.0"],
         requirements: [],
       },
     ]);
