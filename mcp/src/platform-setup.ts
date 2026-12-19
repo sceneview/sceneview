@@ -583,7 +583,6 @@ export default function My3DScreen() {
     <SceneView
       style={{ flex: 1 }}
       modelNodes={[{ src: 'models/chair.glb', position: [0, 0, -1], scale: 1.0 }]}
-      environment="environments/sky_2k.hdr"
       cameraControlMode="orbit"
       // Fires on Android and iOS — the iOS half is measured (#3086). Only the
       // Flutter bridge's 3D onTap is still dead on iOS (#3045).

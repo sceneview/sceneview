@@ -509,8 +509,9 @@ fun InteractiveModel() {
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import io.github.sceneview.ExperimentalSceneViewApi
 import io.github.sceneview.SceneView
-import io.github.sceneview.createEnvironment
+import io.github.sceneview.environment.rememberHDREnvironment
 import io.github.sceneview.rememberEngine
 import io.github.sceneview.rememberEnvironment
 import io.github.sceneview.rememberEnvironmentLoader
@@ -518,23 +519,23 @@ import io.github.sceneview.rememberMainLightNode
 import io.github.sceneview.rememberModelInstance
 import io.github.sceneview.rememberModelLoader
 
+@OptIn(ExperimentalSceneViewApi::class)
 @Composable
 fun CustomEnvironment() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val environmentLoader = rememberEnvironmentLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/helmet.glb")
-    val environment = rememberEnvironment(environmentLoader) {
-        environmentLoader.createHDREnvironment("environments/sunset.hdr")
-            ?: createEnvironment(environmentLoader)
-    }
+    val studioLight = rememberEnvironment(environmentLoader) // built in, no file
+    // null while it loads, or if the file is missing
+    val sunset = rememberHDREnvironment(environmentLoader, "environments/sunset.hdr")
 
     SceneView(
         modifier = Modifier.fillMaxSize(),
         engine = engine, modelLoader = modelLoader,
         environmentLoader = environmentLoader,
-        environment = environment,
-        mainLightNode = rememberMainLightNode(engine) { intensity = 100_000f }
+        environment = sunset ?: studioLight,
+        mainLightNode = rememberMainLightNode(engine) { intensity = 20_000f }
     ) {
         model?.let { ModelNode(modelInstance = it, scaleToUnits = 1f) }
     }

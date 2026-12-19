@@ -1883,6 +1883,27 @@
     "context": "versions through 2.2.1 lack 16 KB page alignment."
   },
   {
+    "file": "docs/docs/quickstart.md",
+    "line": 76,
+    "version": "2.0.1",
+    "reason": "Historical SceneView compatibility version.",
+    "context": "An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.4](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code."
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 76,
+    "version": "2.2.1",
+    "reason": "Historical SceneView compatibility version.",
+    "context": "An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.4](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code."
+  },
+  {
+    "file": "docs/docs/quickstart.md",
+    "line": 76,
+    "version": "2.3.4",
+    "reason": "Historical SceneView compatibility version.",
+    "context": "An existing app on 2.0.1 to 2.2.1 can [change the version to 2.3.4](upgrading-from-2-3.md#from-20-21-or-22) and keep its 2.x code."
+  },
+  {
     "file": "docs/docs/comparison.md",
     "line": 171,
     "version": "1.24.1",

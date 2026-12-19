@@ -641,7 +641,7 @@ export function generateScene(description: string): GeneratedScene {
       nodeType: "LightNode",
       properties: {
         type: "LightManager.Type.SUN",
-        intensity: parsed.isOutdoor ? "110_000f" : "100_000f",
+        intensity: "30_000f",
         castShadows: "true",
       },
       comment: parsed.isOutdoor ? "Sunlight" : "Main directional light",

@@ -514,9 +514,10 @@ LaunchedEffect(modelLoader) {
 // With a callback
 modelLoader.loadModelInstanceAsync("models/file.glb") { instance -> }
 
-// Environment, on the main thread. A missing file throws FileNotFoundException
-environmentLoader.createHDREnvironment("environments/sky.hdr")
-environmentLoader.createKTX1Environment(iblAssetFile = "environments/studio_ibl.ktx")
+// Environment: null while it loads, or if the file is missing. Then use the built-in one
+val hdr = rememberHDREnvironment(environmentLoader, "environments/sky.hdr")
+val ktx = rememberKTXEnvironment(environmentLoader, iblAssetFile = "environments/studio_ibl.ktx")
+val environment = hdr ?: rememberEnvironment(environmentLoader)
 
 // Material
 materialLoader.createColorInstance(Color.Red)

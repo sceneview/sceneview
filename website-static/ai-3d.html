@@ -158,7 +158,7 @@
               <div class="example-card__prompt">
                 <span class="example-card__prompt-text">"Show me a 3D product viewer for a water bottle"</span>
               </div>
-              <p class="example-card__desc">The assistant generates a product viewer with PBR materials, HDR lighting and soft shadows. The model loads with camera orbit controls for a complete 360-degree view.</p>
+              <p class="example-card__desc">The assistant generates a product viewer with PBR materials, image-based lighting and soft shadows. The model loads with camera orbit controls for a complete 360-degree view.</p>
               <button class="example-card__code-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
 
                 View code
@@ -168,28 +168,19 @@
 <span class="kw">import</span> androidx.compose.foundation.layout.fillMaxSize
 <span class="kw">import</span> androidx.compose.ui.Modifier
 <span class="kw">import</span> io.github.sceneview.SceneView
-<span class="kw">import</span> io.github.sceneview.createEnvironment
 <span class="kw">import</span> io.github.sceneview.math.Position
 <span class="kw">import</span> io.github.sceneview.rememberCameraNode
 <span class="kw">import</span> io.github.sceneview.rememberEngine
-<span class="kw">import</span> io.github.sceneview.rememberEnvironment
-<span class="kw">import</span> io.github.sceneview.rememberEnvironmentLoader
 <span class="kw">import</span> io.github.sceneview.rememberModelInstance
 <span class="kw">import</span> io.github.sceneview.rememberModelLoader
 
 <span class="kw">val</span> engine = <span class="fn">rememberEngine</span>()
 <span class="kw">val</span> modelLoader = <span class="fn">rememberModelLoader</span>(engine)
-<span class="kw">val</span> environmentLoader = <span class="fn">rememberEnvironmentLoader</span>(engine)
 
 <span class="kw">SceneView</span>(
     modifier = Modifier.<span class="fn">fillMaxSize</span>(),
     engine = engine,
     modelLoader = modelLoader,
-    environmentLoader = environmentLoader,
-    environment = <span class="fn">rememberEnvironment</span>(environmentLoader) {
-        environmentLoader.<span class="fn">createHDREnvironment</span>(<span class="str">"envs/neutral.hdr"</span>)
-            ?: <span class="fn">createEnvironment</span>(environmentLoader)
-    },
     cameraNode = <span class="fn">rememberCameraNode</span>(engine) {
         position = <span class="fn">Position</span>(<span class="num">0f</span>, <span class="num">0.5f</span>, <span class="num">2f</span>)
     }

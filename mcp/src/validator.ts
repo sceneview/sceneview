@@ -236,10 +236,25 @@ function outdatedSceneViewVersionIssue(
       line,
     };
   }
+  // 2.3.4 is the free 16 KB upgrade of an existing 2.x app: right there, wrong for new code.
+  if (version === "2.3.4" && artifact !== "sceneview-compose") {
+    return {
+      severity: "info",
+      rule: "setup/outdated-sceneview-version",
+      message: `\`${coordinate}:2.3.4\` has 16 KB pages and the 2.x API: right for an existing 2.x app, without new features. New code goes on \`${coordinate}:${LATEST_SCENEVIEW_RELEASE}\` (\`get_migration_guide\`).`,
+      line,
+    };
+  }
+  // It still has the API of 2.0.1. 2.0.0 was closer to 1.x.
+  const keepsItsCode =
+    artifact !== "sceneview-compose" && major === 2 && minor < 3 && (minor > 0 || patch > 0);
+  const shortPath = keepsItsCode
+    ? ` An existing app that only needs 16 KB pages can change the version to \`${coordinate}:2.3.4\` instead, for free, and keep its 2.x code: https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22.`
+    : "";
   return {
     severity: "error",
     rule: "setup/outdated-sceneview-version",
-    message: `\`${coordinate}:${version}\` is a pre-4.x release whose API no longer exists. Use \`${coordinate}:${LATEST_SCENEVIEW_RELEASE}\`, which also ships 16 KB page-size aligned native libraries (required by Google Play from February 1, 2027); if the app cannot move to compileSdk 37 / AGP 9 yet, use \`${coordinate}:4.18.0\`, the newest release that builds on AGP 8 / compileSdk 36. See the migration guide (\`get_migration_guide\`).`,
+    message: `\`${coordinate}:${version}\` is a pre-4.x release whose API no longer exists. Use \`${coordinate}:${LATEST_SCENEVIEW_RELEASE}\`, which also ships 16 KB page-size aligned native libraries (required by Google Play from February 1, 2027); if the app cannot move to compileSdk 37 / AGP 9 yet, use \`${coordinate}:4.18.0\`, the newest release that builds on AGP 8 / compileSdk 36. See the migration guide (\`get_migration_guide\`).${shortPath}`,
     line,
   };
 }
@@ -965,6 +980,29 @@ const RULES: Rule[] = [
               },
             ]
       );
+    },
+  },
+
+  // ─── An HDR file that the project may not have ───────────────────────────
+  {
+    // `?: createEnvironment(…)` reads like a fallback, but a missing asset throws before it.
+    id: "api/hdr-file-must-exist",
+    severity: "warning",
+    check(code) {
+      const blanked = blankCommentsAndStrings(code);
+      const calls = blanked.matchAll(
+        /\bcreateHDREnvironment\s*\(\s*(?:assetFileLocation\s*=\s*)?"/g
+      );
+      return [...calls].map(({ index, 0: call }): ValidationIssue => {
+        const quote = index + call.length - 1;
+        const path = code.slice(quote, blanked.indexOf('"', quote + 1) + 1);
+        return {
+          severity: "warning",
+          rule: "api/hdr-file-must-exist",
+          message: `\`createHDREnvironment(${path})\` throws when that file is not in \`src/main/assets/\`, before any \`?:\`, and the app closes. \`SceneView\` has a built-in environment: leave \`environment\` out. With your own file, write \`rememberHDREnvironment(environmentLoader, ${path}) ?: rememberEnvironment(environmentLoader)\`, with \`import io.github.sceneview.environment.rememberHDREnvironment\`.`,
+          line: lineOf(code, index),
+        };
+      });
     },
   },
 

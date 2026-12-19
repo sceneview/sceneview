@@ -520,7 +520,7 @@ fun ForestScene() {
 LightNode(
     type = LightManager.Type.DIRECTIONAL,
     apply = {
-        intensity(100_000f)
+        intensity(30_000f)
         direction(0f, -1f, -1f)
         castShadows(true) // adds one depth pass
     }

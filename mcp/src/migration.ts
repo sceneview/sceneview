@@ -5,6 +5,8 @@ export const MIGRATION_GUIDE = withKotlinImports(`# Migrating to SceneView 4.x
 
 From 2.x or 3.x to ${LATEST_SCENEVIEW_RELEASE}. Version-by-version details: https://sceneview.dev/docs/migration/
 
+An existing app on 2.0.1 to 2.2.1 that only needs 16 KB pages for Google Play does not have to migrate: changing the version to 2.3.4 is free and keeps the 2.x API. See https://sceneview.dev/docs/upgrading-from-2-3/#from-20-21-or-22.
+
 ## 1. Gradle
 
 \`\`\`kotlin
@@ -69,7 +71,7 @@ A child is declared in the trailing lambda of its parent: that replaces \`node.s
 \`\`\`kotlin
 LightNode(
     type = LightManager.Type.DIRECTIONAL,
-    intensity = 100_000f,
+    intensity = 30_000f,
     direction = Direction(y = -1f),
     apply = { castShadows(true) },
 )
