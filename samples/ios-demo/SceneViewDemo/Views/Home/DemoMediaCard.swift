@@ -340,8 +340,8 @@ private struct GridGlassBand: View {
 /// faded in over `card-glass-melt` — is drawn once and kept.
 ///
 /// Never on the main thread: `createCGImage` waits for the GPU. Drawn from the
-/// card's body, one band after the other, it froze the AR View tab for one to
-/// four minutes on the CI simulator (#5328).
+/// card's body, one band after the other, it froze the AR View tab for 77 s to
+/// 3 min 40 on the CI simulator (#5328).
 enum GlassBandCache {
     struct Spec: Hashable, Sendable {
         let previewName: String
