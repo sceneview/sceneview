@@ -76,11 +76,11 @@ fun ModelViewer() {
 }
 ```
 
-### Minimal AR tap-to-place
+### Minimal AR: place on the first floor found
 
 ```kotlin
 @Composable
-fun ARTapToPlace() {
+fun ARFirstFloor() {
     var anchor by remember { mutableStateOf<Anchor?>(null) }
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
@@ -148,19 +148,34 @@ fun ComposeIn3D() {
 ### Animated model with controls
 
 ```kotlin
+import io.github.sceneview.node.ModelNode as ModelNodeImpl
+
 @Composable
 fun AnimatedModel() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/character.glb")
+    var modelNode by remember { mutableStateOf<ModelNodeImpl?>(null) }
     var isPlaying by remember { mutableStateOf(true) }
+
+    // autoAnimate is read once, when the node is created: start and stop on the node itself.
+    LaunchedEffect(modelNode, isPlaying) {
+        val node = modelNode?.takeIf { !it.isModelDestroyed } ?: return@LaunchedEffect
+        if (isPlaying) {
+            for (index in 0 until node.animationCount) node.playAnimation(index)
+        } else {
+            node.playingAnimations.clear()
+        }
+    }
 
     Column {
         SceneView(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             engine = engine, modelLoader = modelLoader
         ) {
-            model?.let { ModelNode(modelInstance = it, autoAnimate = isPlaying) }
+            model?.let {
+                ModelNode(modelInstance = it, autoAnimate = false, apply = { modelNode = this })
+            }
         }
         Button(onClick = { isPlaying = !isPlaying }) {
             Text(if (isPlaying) "Pause" else "Play")

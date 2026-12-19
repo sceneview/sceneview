@@ -226,6 +226,7 @@ export function declarations(source, file, { every = false } = {}) {
             jvm: attrs.find((x) => x.startsWith("jvm="))?.slice(4),
             inferred: t[next(open)] === "=",
             body: t[i] === "{" || t[i] === "=",
+            code: t[i] === "{" ? source.slice(tokens[i].start, tokens[pairs.get(i)].end) : "",
             args,
             owner,
             member: !!parent,

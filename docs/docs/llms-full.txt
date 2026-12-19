@@ -211,8 +211,8 @@ Set `state.showsContactShadow = true` for a soft shadow beyond the edge.
 silently. After two seconds or five failed attempts, the model stays in place.
 Call `ARHapticFeedback(state)` to enable `ARHapticEvent.InvalidMove` feedback on failure.
 
-With no session callback, the surface guide requests supported depth for marks throughout
-the session while `state.showsPlaneGuide` is true. Gestures and fading leave the mode unchanged.
+With no session callback, the surface guide requests supported depth for its marks and keeps it
+until the session closes. Set `state.showsPlaneGuide = false` from the start to avoid it.
 Model occlusion requires explicit depth and camera stream occlusion. Automatic placement
 has no reticle. The manual `PlacementScene` reticle hides near visible anchors after placement.
 Use `surface = PlacementSurface.WALL` for walls. Use `ARSceneView { }` for custom AR scenes.
@@ -239,6 +239,17 @@ if (instance != null) {
         isEditable = true,
         autoAnimate = true
     )
+}
+```
+
+Some parameters are read once, when the node is created: for `ModelNode`, `scaleToUnits`,
+`centerOrigin`, `autoAnimate`, `animationLoop` and `animationSpeed`. A slider or a toggle wired to one
+compiles and does nothing. To resize a model from state, scale a parent; to change another one, wrap
+the node in `key(value) { … }`:
+```kotlin
+@Composable
+fun SceneScope.ResizableModel(instance: ModelInstance, size: Float) {
+    Node(scale = Scale(size)) { ModelNode(modelInstance = instance, scaleToUnits = 1f) }
 }
 ```
 
@@ -327,8 +338,9 @@ fun ARSceneScope.ArNodes(
 - Terrain and rooftop anchors come from a billed request, not a composable. See `TerrainAnchorNode`
   in the full reference.
 
-The [full API reference](https://sceneview.dev/llms-full.txt) has every signature, and the import of
-each composable that is not in `io.github.sceneview` or `io.github.sceneview.ar`.
+The [full API reference](https://sceneview.dev/llms-full.txt) has the signature of every composable of
+a scene, the parameters each one reads once, and the import of each composable that is not in
+`io.github.sceneview` or `io.github.sceneview.ar`.
 
 ---
 

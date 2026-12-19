@@ -247,8 +247,8 @@ directly on the runtime node **survives** the recomposition. The geometry and me
 position use the same keyed effects. The keys are the
 individual scalar components, not the `Float3` wrapper.
 
-**Non-transform parameters** still flow through an unkeyed `SideEffect`, which is correct for
-them — geometry and material changes are **diffed** against the previous value before doing any
+**Most non-transform parameters** flow through an unkeyed `SideEffect` (a few are
+[read once](#reactive-params)), which is correct for them — geometry and material changes are **diffed** against the previous value before doing any
 work, and text/bitmap props are cheap idempotent setters:
 
 ```kotlin
@@ -301,6 +301,8 @@ fun ModelNode(
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+
+Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `animationSpeed`, `scaleToUnits`, `centerOrigin`.
 
 ### Example
 
@@ -458,10 +460,10 @@ fun ViewNode(
 )
 ```
 
-`position`, `rotation`, `scale`, `isVisible`, `cameraPositionProvider` and `viewContent` follow
-recomposition. `unlit` and `invertFrontFaceWinding` are read once, when the node is created, and
-`apply` runs once at the same moment. At `scale = Scale(1f)` the quad measures 1 m per 250 px of
-content, so a card usually wants a `scale` well under 1.
+Read once by `ViewNode`: `unlit`, `invertFrontFaceWinding`.
+
+The other parameters follow recomposition. At `scale = Scale(1f)` the quad measures 1 m per 250 px
+of content, so a card usually wants a `scale` well under 1.
 
 ### Facing the camera
 
@@ -683,6 +685,8 @@ fun PlaneNode(
 )
 ```
 
+Read once by `PlaneNode`: `uvScale`.
+
 `size` orients the quad:
 
 - `Size(x = 5f, z = 5f)` lies flat: a floor. The default `normal` is right.
@@ -793,6 +797,8 @@ fun TextNode(
 )
 ```
 
+Read once by `TextNode`: `widthMeters`, `heightMeters`.
+
 ### Example
 
 ```kotlin
@@ -814,9 +820,6 @@ SceneView(engine = engine, cameraNode = cameraNode) {
 
 - **It faces the camera only when given a `cameraPositionProvider`.** Without one the label
   keeps its parent's orientation. There is no `rotation` parameter.
-- **`text`, `fontSize`, `textColor`, `backgroundColor`, `typeface`, `position`, `scale` and
-  `cameraPositionProvider` follow recomposition.** `widthMeters` and `heightMeters` are read
-  once, when the node is created.
 - **The size of the label is `widthMeters` × `heightMeters`**, not `fontSize`: the bitmap is
   512 × 128 px and is stretched over the quad, so keep the 4:1 ratio or the glyphs deform.
 
@@ -1323,6 +1326,19 @@ or adding `ShapeNode(color)` rebuilds buffers when their counts or attribute lay
 The library rebinds every node sharing the geometry and updates primitive ranges and bounds.
 Drive these parameters directly from state; no `key` or node recreation is needed.
 
+**A few parameters are read once, when the node is created.** A later value is ignored without an
+error, so a slider wired to one does nothing. The signatures name them: "Read once by `ModelNode`:
+…" here for the main nodes, and in [`llms.txt`](https://sceneview.dev/llms-full.txt) for all of
+them. To change one later, create the node again with `key`, or scale a parent to resize a model:
+
+```kotlin
+var size by remember { mutableFloatStateOf(1f) }
+
+Node(scale = Scale(size)) {
+    ModelNode(modelInstance = modelInstance, scaleToUnits = 1f) // scaleToUnits = size would not follow
+}
+```
+
 ---
 
 ## Auto-destroy
@@ -1392,6 +1408,7 @@ LightNode(
 | Calling `modelLoader.createModel*` from `Dispatchers.IO` | Native crash | Use `rememberModelInstance(...)` or `withContext(Dispatchers.Main)` |
 | Storing `Frame` in `mutableStateOf` for AR | 60 FPS recomposition | Store only derived facts (`anchors`, `detectedImages`) and diff before assign |
 | `ModelNode(scaleToUnits = 1f, scale = Scale(2f))` | `scale` is silently ignored | Pick one — they are mutually exclusive |
+| `ModelNode(scaleToUnits = sliderValue)` | The slider does nothing | `scaleToUnits` is [read once](#reactive-params): put the node in a `Node(scale = Scale(sliderValue)) { … }` |
 | Using `MeshNode` for loaded glTF content | No animations, no PBR textures | Use `ModelNode` with `rememberModelInstance` |
 | Not handling `rememberModelInstance` returning `null` | Conditional branches crash at launch | Use `?.let { }` or `if (instance != null)` guards |
 | Showing a loading state on `null` and switching locations | No loading gap — the previous instance is returned until the new one loads  | Wrap the call in `key(location) { rememberModelInstance(...) }` so `null` is observed during the switch |

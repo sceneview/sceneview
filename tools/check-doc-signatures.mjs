@@ -16,14 +16,19 @@
  * Types and defaults are compared as text, after removing qualifiers and resolving constants.
  * Blocks under a Swift or Web heading, and ```kotlin notest blocks, are not read.
  *
- * It also wants the import line of every public composable that is not in one of the two packages
- * where llms.txt says to look: an agent guesses the package it does not read. `:snippets-check`
- * cannot see this, because it imports every package itself.
+ * Under a listing, it wants one line that names the parameters the composable reads only when it
+ * creates its node. A slider wired to one of them compiles, runs, and does nothing.
+ *
+ * In llms.txt it also wants a listing for every composable of the scene DSL, and the import line of
+ * every public composable that is not in one of the two packages where the file says to look: an
+ * agent invents the parameters and the package it does not read. `:snippets-check` cannot see this,
+ * because it imports every package itself.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { declarations } from "./api-surface/kotlin.mjs";
+import { readOnce } from "./api-surface/read-once.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const SOURCE_DIRS = [
@@ -39,6 +44,14 @@ const SOURCE_DIRS = [
 const DOCS = ["llms.txt", "docs/docs/nodes.md"]; // The other docs hold no listing.
 /** Parameters that only keep old calls compiling: the docs leave them out. */
 const IGNORED = new Set(["ARSceneView.planeRendererVersion"]);
+/** Read when the ARCore session is created, through references that `readOnce` cannot follow. */
+const SESSION_SETUP = new Set([
+  "sessionFeatures",
+  "playbackDataset",
+  "playbackDatasetUri",
+  "sessionCameraConfig",
+  "sessionConfiguration",
+]);
 const OTHER_PLATFORM = /Swift|SceneView Web|\bWeb\b|Kotlin\/JS|Flutter|React Native/;
 
 const kotlinFiles = (dir) =>
@@ -164,11 +177,26 @@ function differences(listing, source, partial) {
   return result;
 }
 
+/** The parameters of a listing that its composable reads once. Lambdas are left out: `apply`… */
+function readOnceBy(listing, source) {
+  if (!source.attrs.includes("@Composable")) return [];
+  const values = source.args
+    .map(parameter)
+    .filter((p) => p && !p.type.includes("->"))
+    .map((p) => p.name);
+  const once = new Set([...readOnce(values, source.code), ...SESSION_SETUP]);
+  return listing.args.map((arg) => parameter(arg)?.name).filter((name) => once.has(name));
+}
+
+const readOnceLine = (name, names) =>
+  `Read once by \`${name}\`: ${names.map((each) => `\`${each}\``).join(", ")}.`;
+
 // ── Docs ─────────────────────────────────────────────────────────────────────
 
 function* kotlinBlocks(text) {
   let h2 = "";
   let h3 = "";
+  let section = 0;
   let block;
   for (const [i, line] of text.split("\n").entries()) {
     const fence = /^\s*```(\w*)(.*)$/.exec(line);
@@ -183,19 +211,26 @@ function* kotlinBlocks(text) {
         !fence[2].includes("notest") &&
         !OTHER_PLATFORM.test(h2) &&
         !OTHER_PLATFORM.test(h3);
-      block = { read, start: i + 2, lines: [] };
-    } else if (/^##? /.test(line)) [h2, h3] = [line, ""];
-    else if (/^###+ /.test(line)) h3 = line;
+      block = { read, start: i + 2, lines: [], section };
+    } else if (/^#+ /.test(line)) {
+      if (/^##? /.test(line)) [h2, h3] = [line, ""];
+      else h3 = line;
+      section = i;
+    }
   }
 }
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
 const problems = [];
+const listed = new Set(); // The names with a listing in llms.txt.
 let checked = 0;
 let parameters = 0;
 
 for (const file of process.argv.length > 2 ? process.argv.slice(2) : DOCS) {
-  for (const { start, lines } of kotlinBlocks(readFileSync(join(root, file), "utf8"))) {
+  const text = readFileSync(join(root, file), "utf8");
+  /** `section name` → the line its listings need. Overloads of one section share it. */
+  const once = new Map();
+  for (const { start, lines, section } of kotlinBlocks(text)) {
     const code = lines.join("\n");
     let listings;
     try {
@@ -219,14 +254,55 @@ for (const file of process.argv.length > 2 ? process.argv.slice(2) : DOCS) {
       }
       checked++;
       parameters += listing.args.length;
+      if (file === "llms.txt") listed.add(listing.name);
       const end = code.indexOf("\n)", at);
       const partial =
         listing.args.some((arg) => /^(?:…|\.\.\.)/.test(arg)) ||
         /^\s*(?:\/\/|\/\*)\s*(?:…|\.\.\.)/m.test(code.slice(at, end < 0 ? undefined : end));
-      const best = candidates
-        .map((candidate) => differences(listing, candidate, partial))
-        .sort((a, b) => sum(a) - sum(b))[0];
-      problems.push(...best.map(({ text }) => `${where} \`${listing.name}\`: ${text}`));
+      const [best] = candidates
+        .map((source) => ({ source, found: differences(listing, source, partial) }))
+        .sort((a, b) => sum(a.found) - sum(b.found));
+      problems.push(...best.found.map(({ text }) => `${where} \`${listing.name}\`: ${text}`));
+      const names = readOnceBy(listing, best.source);
+      if (!names.length) continue;
+      const id = `${section} ${listing.name}`;
+      once.set(id, { where, names: new Set([...(once.get(id)?.names ?? []), ...names]) });
+    }
+  }
+
+  // ── Parameters read once ───────────────────────────────────────────────────
+  let section = 0;
+  let fenced = false;
+  for (const [i, line] of text.split("\n").entries()) {
+    if (/^\s*```/.test(line)) fenced = !fenced;
+    if (!fenced && /^#+ /.test(line)) section = i;
+    const [, name, list] = /^Read once by `(\w+)`: (.*)\.$/.exec(line) ?? [];
+    if (!name) continue;
+    const id = `${section} ${name}`;
+    const expected = once.get(id) && readOnceLine(name, [...once.get(id).names]);
+    once.delete(id);
+    if (line === expected) continue;
+    const found = expected ? `should be: ${expected}` : `names ${list}, which follow recomposition`;
+    problems.push(`${file}:${i + 1} "Read once by \`${name}\`" ${found}`);
+  }
+  for (const [id, { where, names }] of once) {
+    const name = id.split(" ")[1];
+    problems.push(`${where} \`${name}\`: add under the listing: ${readOnceLine(name, [...names])}`);
+  }
+}
+
+// ── Omissions ────────────────────────────────────────────────────────────────
+
+/** Declared in a scene, like `ModelNode`, or a scene itself, like `AutoPlacementScene`. */
+const inSceneDsl = ({ owner, signature, args }) =>
+  /\.(?:AR)?SceneScope$/.test(owner) ||
+  /\bfun (?:<[^>]+> ?)?(?:AR)?SceneScope\./.test(signature) ||
+  args.some((arg) => /:\s*\(?@Composable (?:AR)?SceneScope\.\(/.test(arg));
+if (process.argv.length === 2) {
+  for (const [name, overloads] of functions) {
+    const usable = overloads.filter(({ attrs, hidden }) => attrs.includes("@Composable") && !hidden);
+    if (!listed.has(name) && usable.some(inSceneDsl)) {
+      problems.push(`llms.txt has no listing of \`${name}\`: ${usable[0].signature}`);
     }
   }
 }

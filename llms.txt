@@ -652,7 +652,7 @@ fun SceneView(
     surfaceMirrorer: SurfaceMirrorer? = null,   // In-app video recording (no MediaProjection) — see "Capture the scene"
     onGestureListener: GestureDetector.OnGestureListener? = rememberOnGestureListener(),
     onTouchEvent: ((e: MotionEvent, hitResult: HitResult?) -> Boolean)? = null,
-    activity: ComponentActivity? = LocalContext.current as? ComponentActivity,
+    activity: ComponentActivity? = LocalContext.current as? ComponentActivity,  // Not read: leave it out.
     lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
     onFrame: ((frameTimeNanos: Long) -> Unit)? = null, // observes presented frames; does not keep the loop awake
     onAnimationFrame: ((frameTimeNanos: Long) -> Unit)? = null, // drives animation; keeps OnDemand awake until null
@@ -785,7 +785,7 @@ fun ARSceneView(
     semanticMode: Config.SemanticMode = Config.SemanticMode.DISABLED,
     updateMode: Config.UpdateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE,
     focusMode: Config.FocusMode = Config.FocusMode.AUTO,
-    sessionConfiguration: ((session: Session, Config) -> Unit)? = null,  // Escape hatch — runs AFTER all typed params above.
+    sessionConfiguration: ((session: Session, Config) -> Unit)? = null,  // Escape hatch — runs AFTER all typed params above, when the session is created. Does not follow state.
     planeRenderer: Boolean = true,  // The one plane renderer (#4307): dots on floors, dashes on walls, rings on ceilings. false FADES the surfaces out; detection, hit tests and gestures keep working. Planes draw only if this AND sceneUnderstanding.planeVisualization are true when sceneUnderstanding is non-null; null = planeRenderer decides alone (#5134).
     sceneUnderstanding: SceneUnderstanding? = null,  // v4.10.0+ — grouped occlusion/lighting/physics/planeVisualization (#1767, RealityKit parity). null = use the individual flags. Never turns planes back on over planeRenderer = false.
     cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),
@@ -801,7 +801,7 @@ fun ARSceneView(
     cameraExposure: Float? = null,  // Filament absolute exposure scale (1.0 ≈ ISO 100). NOT EV stops; negative = black framebuffer (#1179). Prefer null.
     emissiveFollowsLightEstimate: Boolean = true,  // ENVIRONMENTAL_HDR: glTF emissive glow follows the room (x0.2..1 of the authored KHR_materials_emissive_strength, #4950). false if you set emissiveStrength yourself.
     collisionSystem: CollisionSystem = rememberCollisionSystem(view),
-    viewNodeWindowManager: ViewNode.WindowManager? = null,
+    viewNodeWindowManager: ViewNode.WindowManager? = null,  // Not read: in AR, rememberViewNodeManager() alone is enough.
     onSessionCreated: ((session: Session) -> Unit)? = null,
     onSessionResumed: ((session: Session) -> Unit)? = null,
     onSessionPaused: ((session: Session) -> Unit)? = null,
@@ -820,10 +820,14 @@ fun ARSceneView(
     arCoreAvailabilityOverlay: (@Composable BoxScope.(ARCoreAvailabilityState) -> Unit)? = { ARCoreAvailabilityOverlay(it) },  // Built-in "ARCore missing / couldn't start AR" card; null draws nothing.
     onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,   // Non-null = ARCore cannot serve the session; null = it can again.
     onCameraPermissionStateChanged: ((state: ARCameraPermissionState?) -> Unit)? = null,  // Non-null = session held back until the camera is granted (same instance the overlay gets: recovery, permanentlyDenied, request(), openSettings()); null = granted, AR starting. Hide your own loading chrome while non-null, or it covers the card (#4452). Not called once the scene leaves composition.
-    planeDepthOcclusion: Boolean = true,  // Hide marks behind real objects. false also disables implicit depth.
+    planeDepthOcclusion: Boolean = true,  // Hide marks behind real objects. false from the start also keeps the implicit depth off.
     content: (@Composable ARSceneScope.() -> Unit)? = null
 )
 ```
+Read once by `ARSceneView`: `sessionFeatures`, `playbackDataset`, `playbackDatasetUri`, `sessionCameraConfig`, `sessionConfiguration`.
+They set up the ARCore session: to change one, rebuild the session with
+`key(value) { ARSceneView(…) }`. A toggle read inside `sessionConfiguration` does nothing once the
+session runs: use the typed `Config.*Mode` parameter, which follows state.
 
 **Note — the display stays on while `ARSceneView` is composed (#4392).** An AR session is used
 without touching the screen, so the composable sets `keepScreenOn` on its host view and hands
@@ -1050,7 +1054,10 @@ content or your own placement, contact shadow or ring, call `ARSceneScope.Ground
 `ARSceneView` content block. It draws nothing: it registers the contact disc used by the bundled depth and
 people occlusion materials to keep surface depth noise from cutting the shadow, ring and feet.
 
-Signature: `@Composable fun ARSceneScope.GroundContact(center: () -> Position?, radius: Float, normal: Direction = Direction(y = 1f))`.
+```kotlin
+@Composable fun GroundContact(center: () -> Position?, radius: Float, normal: Direction = Direction(y = 1f))
+```
+
 This is a scope member and needs no import. The center provider runs on the main thread each
 rendered frame, after nodes move; return `null` while nothing is placed or the node is invalid.
 Leaving the composition removes the contact. Recomposition updates the provider, radius and normal.
@@ -1151,8 +1158,8 @@ platforms do not use ARCore's plane renderer.
 model occlusion off. On supported devices, `PlacementScene` with `planeRenderer = true` and no
 `sessionConfiguration` keeps ARCore depth active for the whole session, so even after the
 marks fade, depth processing consumes battery and raw `frame.hitTest(x, y)` can return
-`DepthPoint` hits. To skip this request, set `planeRenderer = false` or keep the marks and leave
-`config.depthMode` disabled in `sessionConfiguration`. Wall placement explicitly requests
+`DepthPoint` hits. To skip this request, set `planeRenderer = false` from the start, or keep the
+marks and leave `config.depthMode` disabled in `sessionConfiguration`. Wall placement explicitly requests
 depth for wall hit tests even with the guide hidden.
 
 There is no second renderer and no version switch. Since 4.57.0 `planeRendererVersion` is **deprecated and ignored** (both values draw with `PlaneRenderer`): omit it. `PlaneRendererV2` and `PlaneVisualizerV2` are deprecated aliases of `PlaneRenderer` and `PlaneVisualizer`, and `PlaneRendererBase` is deprecated: write the new names. The textured grid is gone: `PlaneRenderer.planeTexture` is a deprecated 1 × 1 placeholder that nothing samples, `MATERIAL_TEXTURE` and `MATERIAL_COLOR` are no longer material parameters (tint with `MATERIAL_GRID_TINT`), and `maxHitTestPerSecond` is now `maxUpdatesPerSecond`.
@@ -1195,6 +1202,17 @@ Showcase demo: `sceneview://demo/ar-surfaces` (the retired `ar-plane-renderer-v2
 Inspired by ARCore Depth Lab's *AR Fog* sample. Opt-in, off by default; collapses to a no-op when `enabled = false` (no shader cost).
 
 ```kotlin
+@Composable fun ARSceneScope.ARFogNode(
+    cameraStream: ARCameraStream,
+    density: Float = 0.05f,
+    start: Float = 0f,
+    end: Float = 30f,
+    color: Color = Color(0xFFCCDDFF),
+    enabled: Boolean = true,
+)
+```
+
+```kotlin
 ARSceneView(
     cameraStream = rememberARCameraStream(materialLoader, creator = {
         createARCameraStream(materialLoader).apply { isDepthOcclusionEnabled = true }
@@ -1233,6 +1251,14 @@ All content inside `SceneView { }` or `ARSceneView { }` is a `SceneScope`. Avail
 - `modelLoader: ModelLoader`
 - `materialLoader: MaterialLoader`
 - `environmentLoader: EnvironmentLoader`
+
+**Parameters follow recomposition, except the ones a "Read once by" line names.** Those are used
+when the node is created. A later value is ignored without an error or a log: a slider or a toggle
+wired to one compiles and does nothing. `apply` runs once too. To change such a value later:
+- rebuild the node: `key(value) { ModelNode(…) }`;
+- or keep the node (`apply = { modelNode = this }`) and change it there, as in "Animated model with
+  play/pause";
+- to resize a model, scale a parent: `Node(scale = Scale(factor)) { ModelNode(modelInstance = it, scaleToUnits = 1f) }`.
 
 ### Node — empty pivot/group
 ```kotlin
@@ -1275,12 +1301,13 @@ SceneView(...) {
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+Read once by `ModelNode`: `autoAnimate`, `animationLoop`, `animationSpeed`, `scaleToUnits`, `centerOrigin`.
 
 Key behaviors:
-- `scaleToUnits`: uniformly scales to fit within a cube of this size (meters). `null` = original size.
-- `centerOrigin`: aligns the model's bounding box with the node origin — the AABB point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `Position(0,0,0)` = center model. `Position(0,-1,0)` = center horizontal, bottom-aligned (model sits on the origin). `null` = keep the authored pivot. Composes **additively** with `position` — the alignment offset (`-(center + origin * halfExtent) * scale`) is added to `position`, so a non-zero `centerOrigin` takes effect even when `position` is left at its default, and the two can be combined (bottom-align *and* place at a point). Applied once on creation (not reactive, like `scaleToUnits`).
-- `autoAnimate = true` + `animationName = null`: plays ALL animations.
-- `animationName = "Walk"`: plays only that named animation (stops previous). Reactive to Compose state.
+- `scaleToUnits`: uniformly scales to fit within a cube of this size (meters). `null` = original size. **`scale` is ignored while `scaleToUnits` is set.**
+- `centerOrigin`: aligns the model's bounding box with the node origin — the AABB point selected by the normalized origin (`-1..1` per axis, `0` = AABB center) lands on the node origin, whatever the asset's authored pivot. `Position(0,0,0)` = center model. `Position(0,-1,0)` = center horizontal, bottom-aligned (model sits on the origin). `null` = keep the authored pivot. Composes **additively** with `position` — the alignment offset (`-(center + origin * halfExtent) * scale`) is added to `position`, so a non-zero `centerOrigin` takes effect even when `position` is left at its default, and the two can be combined (bottom-align *and* place at a point).
+- `autoAnimate = true` + `animationName = null`: plays ALL animations, looped, at normal speed: `animationLoop` and `animationSpeed` apply to `animationName` only.
+- `animationName = "Walk"`: plays only that named animation (stops previous). Follows Compose state: a new name starts with the `animationLoop` and `animationSpeed` of that moment.
 - **One `ModelInstance` per `ModelNode`.** Two nodes on one instance move the same entities and draw a ghost; SceneView logs a warning when it sees it. For several copies, call `rememberModelInstance` once per node, or `modelLoader.createInstancedModel(assetFileLocation, count)` and give each node its own element of the list.
 
 Reactive animation example:
@@ -1503,6 +1530,7 @@ import io.github.sceneview.node.PlaneNode   // the 3D quad node, not io.github.s
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+Read once by `PlaneNode`: `uvScale`.
 **`size` orients the quad, `normal` does not.** `Size(x = 5f, z = 5f)` lies flat: a floor.
 `Size(x = 5f, y = 3f)` stands upright: a wall, which also needs `normal = Direction(z = 1f)` to be
 lit like one. `Size(1f)` sets the three axes and tilts the quad by 45 degrees.
@@ -1572,6 +1600,7 @@ import io.github.sceneview.geometries.Plane // the geometry defaults, not com.go
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+Read once by `ImageNode`: `size`, `center`, `normal`.
 
 ### TextNode — 3D text label (faces camera)
 ```kotlin
@@ -1590,10 +1619,8 @@ import io.github.sceneview.geometries.Plane // the geometry defaults, not com.go
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
-Reactive: `text`, `fontSize`, `textColor`, `backgroundColor`, `typeface`, `position`, `scale` and
-`cameraPositionProvider` update on recomposition. `widthMeters` and `heightMeters` are read
-**once**, when the node is created — a later value is ignored. The label is drawn into a
-512 × 128 px bitmap; for another resolution build the node class yourself
+Read once by `TextNode`: `widthMeters`, `heightMeters`.
+The label is drawn into a 512 × 128 px bitmap; for another resolution build the node class yourself
 (`io.github.sceneview.node.TextNode(…, bitmapWidth, bitmapHeight)`).
 `typeface` takes any `android.graphics.Typeface`, e.g. `Typeface.create("serif", Typeface.ITALIC)`.
 The label turns toward the camera **only** when `cameraPositionProvider` is given
@@ -1613,8 +1640,9 @@ of its parent. There is no `rotation` parameter. See "Facing the camera" below.
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
-Reactive: `position`, `scale` and `cameraPositionProvider` update on recomposition; a new `bitmap`
-rebuilds the node. Without a `cameraPositionProvider` it is a plain image quad that keeps its parent's orientation.
+Read once by `BillboardNode`: `widthMeters`, `heightMeters`.
+A new `bitmap` rebuilds the node. Without a `cameraPositionProvider` it is a plain image quad that
+keeps its parent's orientation.
 Sizing preserves the bitmap aspect ratio when only one dimension is supplied: `widthMeters` alone
 derives the height, and `heightMeters` alone derives the width. Supplying both uses both exact
 dimensions; supplying neither keeps the `ImageNode` default (the width/height vector normalized to unit length).
@@ -1729,6 +1757,7 @@ sealed interface MediaPlayerState {
     class Failed(val cause: Exception) : MediaPlayerState   // FileNotFoundException, MediaPlayerException(what, extra), …
 }
 ```
+Read once by `VideoNode`: `chromaKeyColor`, `size`.
 
 The video is prepared off the main thread (`prepareAsync`), never during composition. The node
 appears once the video is prepared; until then, and if it fails, `VideoNode(videoPath)` emits
@@ -1784,11 +1813,9 @@ both parse the file on the main thread, during composition. A streamed URL needs
     viewContent: @Composable () -> Unit    // the Compose UI to render
 )
 ```
-Reactive: `position`, `rotation`, `scale`, `isVisible`, `cameraPositionProvider` and `viewContent`
-update on recomposition. `unlit` and `invertFrontFaceWinding` are read **once**, when the node is
-created, and `apply` runs once at the same moment. `rotation` is ignored while
-`cameraPositionProvider` is set and applies again when it goes back to `null` — same semantics as
-`BillboardNode` and `TextNode`, see "Facing the camera" above.
+Read once by `ViewNode`: `unlit`, `invertFrontFaceWinding`.
+`rotation` is ignored while `cameraPositionProvider` is set and applies again when it goes back to
+`null` — same semantics as `BillboardNode` and `TextNode`, see "Facing the camera" above.
 
 Usage:
 ```kotlin
@@ -1970,6 +1997,7 @@ a path with fewer than 2 points, throws `IllegalArgumentException`.
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+Read once by `MeshNode`: `primitiveType`, `boundingBox`.
 Build the buffers with `Geometry.Builder`, which takes plain `Geometry.Vertex(position, normal, uvCoordinate, color)` records — generate them however you like:
 ```kotlin
 SceneView(...) {
@@ -2047,6 +2075,7 @@ import io.github.sceneview.node.PhysicsNode  // needed for floorProvider and gra
     gravity: Position = Position(0f, PhysicsBody.GRAVITY, 0f)  // acceleration vector, m/s²
 )
 ```
+Read once by `PhysicsNode`: `restitution`, `linearVelocity`, `floorY`, `radius`.
 Attaches gravity + floor bounce to an existing node. Does NOT add the node to the scene — the node
 must already exist. Uses Euler integration at 9.8 m/s² with configurable restitution and floor.
 Note: a `mass` overload exists but is `@Deprecated` — gravity is mass-independent, so `mass` is
@@ -2263,11 +2292,43 @@ fun CloudPlacementScreen(resolvedAnchor: Anchor?, onFrame: (Frame) -> Unit) {
 }
 ```
 
-The main overload forwards `cameraStream`, `surfaceType`, `isOpaque`,
-`sessionConfiguration`, `onSessionCreated`, `onSessionResumed`, `onSessionPaused`,
-`onSessionUpdated`, `onSessionFailure`, and `lifecycle` to `ARSceneView`. Its `sceneContent`
-slot is composed whether or not automatic placement succeeds; use it for independent anchors
-or markers. For a Compose background behind the AR viewport, use
+```kotlin
+@Composable fun AutoPlacementScene(
+    assetReady: Boolean,                     // false while the model loads: nothing is placed yet
+    modifier: Modifier = Modifier,
+    state: AutoPlacementState = rememberAutoPlacementState(),
+    surface: PlacementSurface = PlacementSurface.SURFACE,   // or WALL
+    engine: Engine = rememberEngine(),
+    modelLoader: ModelLoader = rememberModelLoader(engine),
+    materialLoader: MaterialLoader = rememberMaterialLoader(engine),
+    groundShadows: Boolean = true,
+    coaching: Boolean = true,
+    coachingContentPadding: PaddingValues = PaddingValues(0.dp),
+    playbackDataset: File? = null,
+    onARCoreAvailability: ((availability: ARCoreAvailability?) -> Unit)? = null,
+    onTrackingFailureChanged: ((TrackingFailureReason?) -> Unit)? = null,
+    onSessionFailed: ((Exception) -> Unit)? = null,
+    onPlaced: ((AutoPlacementResult) -> Unit)? = null,
+    onCameraPermissionStateChanged: ((ARCameraPermissionState?) -> Unit)? = null,
+    // From here to `lifecycle`: forwarded to ARSceneView.
+    cameraStream: ARCameraStream? = rememberARCameraStream(materialLoader),
+    surfaceType: SurfaceType = SurfaceType.Surface,
+    isOpaque: Boolean = true,
+    sessionConfiguration: ((session: Session, Config) -> Unit)? = null,
+    onSessionCreated: ((session: Session) -> Unit)? = null,
+    onSessionResumed: ((session: Session) -> Unit)? = null,
+    onSessionPaused: ((session: Session) -> Unit)? = null,
+    onSessionUpdated: ((session: Session, frame: Frame) -> Unit)? = null,
+    onSessionFailure: ((failure: ARSessionFailure) -> Unit)? = null,
+    lifecycle: Lifecycle = LocalLifecycleOwner.current.lifecycle,
+    sceneContent: (@Composable ARSceneScope.() -> Unit)? = null,   // nodes that do not wait for the placement
+    content: @Composable ARSceneScope.(AutoPlacementResult) -> Unit,   // the placed object
+)
+```
+Read once by `AutoPlacementScene`: `playbackDataset`, `sessionConfiguration`.
+
+There is no `planeRenderer`, `cameraNode`, `environment` or `onGestureListener` here: `state` drives
+the marks and the gestures. For a Compose background behind the AR viewport, use
 `surfaceType = SurfaceType.TextureSurface` with `isOpaque = false`.
 
 Surface placement uses `Config.InstantPlacementMode.LOCAL_Y_UP`. An `InstantPlacementPoint`
@@ -2370,6 +2431,29 @@ tracked): content placed on a table that must stand on the floor drops by
 `floorHeight - pose.ty()`.
 
 `AutoPlacementModel` keeps the model in contact with the surface as it rotates and scales.
+
+```kotlin
+@Composable fun ARSceneScope.AutoPlacementModel(
+    placement: AutoPlacementResult,
+    state: AutoPlacementState,
+    modelInstance: ModelInstance,
+    scaleToUnits: Float? = null,
+    assetRotation: Rotation = Rotation(0f),
+    onInvalidMove: (Boolean) -> Unit = {},
+    onScaleChanged: (percent: Int, atBaseSize: Boolean, enteredBaseSize: Boolean) -> Unit = { _, _, _ -> },
+)
+
+@Composable fun ARSceneScope.AutoPlacementModel(
+    placement: AutoPlacementResult,
+    state: AutoPlacementState,
+    modelInstance: ModelInstance,
+    size: PlacementSize,                     // PlacementSize.RealWorld or PlacementSize.FitInto(meters)
+    assetRotation: Rotation = Rotation(0f),
+    onInvalidMove: (Boolean) -> Unit = {},
+    onScaleChanged: (percent: Int, atBaseSize: Boolean, enteredBaseSize: Boolean) -> Unit = { _, _, _ -> },
+)
+```
+
 By default, `scaleToUnits` is `null` and the model keeps its authored dimensions in meters
 (**Actual size**). If the longest side exceeds 10 m, as when a file uses centimeters by
 mistake, the default fits it into 1 m. Pass `size = PlacementSize.RealWorld` to keep even
@@ -2464,12 +2548,40 @@ Pass its box, `AutoPlacementNode(result, state, size = Size(w, h, d)) { opacity 
 (meters, bottom at y=0, centered on X and Z), to get the same adjustment ring and optional
 contact shadow as `AutoPlacementModel` (#5209). Enable the latter with `state.showsContactShadow = true`.
 
+```kotlin
+@Composable fun ARSceneScope.AutoPlacementNode(   // a second overload has no `size`
+    placement: AutoPlacementResult,
+    state: AutoPlacementState,
+    size: Size,
+    onInvalidMove: (Boolean) -> Unit = {},
+    onScaleChanged: (Int, Boolean, Boolean) -> Unit = { _, _, _ -> },
+    content: @Composable NodeScope.(opacity: Float) -> Unit,
+)
+```
+
 **Dimension marks.** `SceneScope.DimensionMarks(size, format = { m -> "${(m * 100).roundToInt()} cm" })`
 (`io.github.sceneview`, 3D and AR) draws width (front), depth (right) and height (corner) lines,
 floor lines on a dark edging, with tags on an 88 % dark background. Pass `facing = { cameraPosition }`
 so tags turn to the camera, and `clearance = DimensionTagClearance(screenY, bottomLimit, topLimit)`
 so a tag hides under your own chrome. In AR show them while `state.guide.dimensions`; set
 `state.alwaysShowsDimensions = true` when the size is the answer (a furniture fit).
+
+```kotlin
+@Composable fun SceneScope.DimensionMarks(
+    size: Size,
+    format: (Float) -> String,               // meters to text
+    labels: Size = size,                     // the measures to print, when they differ from `size`
+    lineColor: Color = Color.White,
+    labelText: Color = Color.White,
+    labelBackground: Color = DimensionMarksDefaults.LabelBackground,
+    selectable: Boolean = false,
+    labelScale: Float = 1f,
+    facing: (() -> Position)? = null,
+    heightOffset: Float = 0f,
+    heightTagSide: Direction? = null,
+    clearance: DimensionTagClearance? = null,
+)
+```
 
 Selected-object accessibility alternatives share the gesture constraints:
 `placement.moveBy(x, y)` moves in meters right/up on a wall, `rotateBy(degrees)` twists
@@ -2555,6 +2667,7 @@ Signature:
     content: (@Composable ARSceneScope.(controller: PlacementController) -> Unit)? = null,
 )
 ```
+Read once by `PlacementScene`: `playbackDataset`, `sessionConfiguration`.
 
 The optional `content` block receives a `PlacementController` — call `controller.clear()` to
 detach every placed anchor (e.g. a "Clear All" button), or read `controller.count` /
@@ -2656,6 +2769,7 @@ Signature:
     content: (@Composable ARSceneScope.(controller: PlacementController) -> Unit)? = null,
 )
 ```
+Read once by `WallPlacementScene`: `playbackDataset`, `sessionConfiguration`.
 
 It enables `HORIZONTAL_AND_VERTICAL` plane finding and accepts vertical-plane hits up to
 1 m beyond the polygon and depth hits on upright surfaces where supported. It shares
@@ -2749,6 +2863,7 @@ ARSceneView(
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+Read once by `HitResultNode`: `planeTypes`, `point`, `depthPoint`, `instantPlacementPoint`, `trackingStates`, `pointOrientationModes`, `planePoseInPolygon`, `minCameraDistance`, `minCameraDistanceFromPlane`.
 
 **Defaults are plane-only ([#1891](https://github.com/sceneview/sceneview/issues/1891)).**
 Depth / feature-point hits before motion-stereo convergence return positions extremely
@@ -2824,6 +2939,7 @@ tap-to-place); use `HitResultNode` directly otherwise. New in v4.x (#1882).
     content: (@Composable NodeScope.() -> Unit)? = null        // visual marker (e.g. a thin disc)
 )
 ```
+Read once by `ReticleNode`: `planeTypes`, `point`, `depthPoint`, `instantPlacementPoint`, `trackingStates`, `pointOrientationModes`, `planePoseInPolygon`, `minCameraDistance`, `minCameraDistanceFromPlane`.
 
 A reticle is on screen for the whole placement flow, which makes it the node most likely to
 want a hit-test ceiling. `refreshIntervalMs` is forwarded straight to
@@ -2867,6 +2983,21 @@ the hit's surface normal, default `0.75` — kills the disc jitter as ARCore ref
 requires session depth, which defaults to `AUTOMATIC` on supported devices with plane depth enabled). Ships a built-in thin cyan disc when `content` is null.
 
 ```kotlin
+@Composable fun PlacementReticle(
+    xPx: Float,
+    yPx: Float,
+    snapToPlane: Boolean = true,
+    depthPoint: Boolean = false,
+    orientationSmoothing: Float = PlacementReticleNode.DEFAULT_ORIENTATION_SMOOTHING, // 0.75f
+    predicate: ((HitResult) -> Boolean)? = null,
+    onHitResultChanged: ((HitResult?) -> Unit)? = null,
+    refreshIntervalMs: Long = 0L,
+    apply: PlacementReticleNode.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+```
+
+```kotlin
 var reticleHit by remember { mutableStateOf<HitResult?>(null) }
 ARSceneView(
     onGestureListener = rememberOnGestureListener(
@@ -2903,6 +3034,19 @@ shadows cast onto it — placed models read as grounded on the real floor instea
 Filament `shadowMultiplier` material (the AR shadow-catcher feature; port of Depth Lab's
 `ShadowReceiverMeshShader`). Follows the plane's center pose and refined extents; receives
 shadows, never casts; `shadowIntensity` in `0..1` (default 0.6 = Depth Lab) tunable live.
+
+```kotlin
+@Composable fun ShadowReceiverPlane(
+    plane: Plane,
+    shadowIntensity: Float = ShadowReceiverPlaneNode.DEFAULT_SHADOW_INTENSITY, // 0.6f
+    visibleTrackingStates: Set<TrackingState> = setOf(TrackingState.TRACKING),
+    onTrackingStateChanged: ((TrackingState) -> Unit)? = null,
+    onUpdated: ((Plane) -> Unit)? = null,
+    apply: ShadowReceiverPlaneNode.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+```
+Read once by `ShadowReceiverPlane`: `visibleTrackingStates`.
 
 ```kotlin
 ARSceneView(
@@ -2979,6 +3123,21 @@ texture ships.
 
 It lives in `sceneview` (not `arsceneview`) — nothing about it is AR-specific, and a plain 3D
 scene grounds a model exactly the same way.
+
+```kotlin
+@Composable fun ContactShadow(               // not ContactShadowNode, which is the class
+    size: Size = ContactShadowNode.DEFAULT_SIZE,  // Size(x = 1f, y = 0f, z = 1f)
+    context: ContactShadowContext = ContactShadowContext.Floor,
+    normal: Direction = Direction(y = 1f),
+    intensity: Float = context.intensity,
+    footprint: ContactShadowFootprint? = null,
+    position: Position = Position(x = 0f),
+    rotation: Rotation = Rotation(x = 0f),
+    scale: Scale = Scale(1f),
+    apply: ContactShadowNode.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+```
 
 ```kotlin
 ContactShadow(
@@ -3456,19 +3615,13 @@ keeps the ML model fed with fresh frames while leaving CPU headroom for inferenc
 
 ### Camera config swap mid-session (back ↔ front)
 
-`sessionCameraConfig` is **reactive** — changing it (e.g. flipping from a BACK config to
-`::frontCameraConfig` to enter Augmented Faces) is applied to the live `Session`. ARCore
-accepts this, but it forces a camera-pipeline restart with real, visible side effects:
+`sessionCameraConfig` and `sessionFeatures` are read when the session is created: passing
+`::frontCameraConfig` to a running `ARSceneView` changes nothing. Wrap the whole `ARSceneView` in
+`key(...)`, so Compose closes the session and starts a new one, and show a spinner meanwhile:
 
-- A frame drop / black flash while the new camera opens.
-- Total loss of tracking — all `Anchor`s become invalid, planes and the world coordinate
-  frame are re-acquired from scratch, and newly found planes will not line up with the
-  pre-swap world.
-- Depth-buffer format changes — front-camera configs do not expose ARCore Depth, so any
-  `depthMode` / occlusion path silently downgrades when the session moves to FRONT.
-
-**Recommended pattern — wrap the whole `ARSceneView` in `key(...)` and show a spinner**
-so Compose rebuilds the session cleanly instead of mutating it live:
+- The camera reopens: expect a black flash.
+- Tracking starts again: every `Anchor` is lost, and the new planes do not line up with the old world.
+- Front-camera configs do not expose ARCore Depth: `depthMode` and occlusion are downgraded.
 
 ```kotlin
 @Composable
@@ -3486,9 +3639,10 @@ fun CameraSwapDemo() {
                 } else {
                     emptySet()
                 },
-                // BACK uses the default highestResolutionCameraConfig; FRONT needs
-                // ::frontCameraConfig or the session stays on the back camera.
-                sessionCameraConfig = if (useFrontCamera) ::frontCameraConfig else null,
+                // FRONT needs ::frontCameraConfig or the session stays on the back camera.
+                // The second one is the default; null would give ARCore's low-resolution config.
+                sessionCameraConfig =
+                    if (useFrontCamera) ::frontCameraConfig else ::highestResolutionCameraConfig,
                 sessionConfiguration = { _, config ->
                     config.augmentedFaceMode = if (useFrontCamera) {
                         Config.AugmentedFaceMode.MESH3D
@@ -3596,6 +3750,7 @@ data class DepthMeshSnapshot(
     val timestampMs: Long,
 )
 ```
+Read once by `rememberDepthMesh`: `materialInstance`.
 
 ```kotlin
 ARSceneView(
@@ -3652,6 +3807,7 @@ non-goal. Color is fully configurable via `materialInstance` (use
     content: (@Composable NodeScope.() -> Unit)? = null,
 )
 ```
+Read once by `rememberPointCloud`: `materialInstance`.
 
 ```kotlin
 val materialLoader = rememberMaterialLoader(engine)
@@ -3979,6 +4135,7 @@ dug into the lawn.
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+Read once by `AugmentedImageNode`: `visibleTrackingMethods`.
 
 ### RuntimeAugmentedImageDatabase — register reference images on-device at runtime
 ```kotlin
@@ -4036,6 +4193,7 @@ Sample: `ARImageDemo` (Android demo registry id `ar-image`) — "Capture this vi
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+Read once by `AugmentedFaceNode`: `meshMaterialInstance`.
 
 ### Body tracking — BodyPose + Joint (image-space, MediaPipe Pose) (#1763)
 ARCore has **no native body-tracking API** (unlike ARKit's `ARBodyTrackingConfiguration`
@@ -4111,6 +4269,7 @@ val resolveFuture: ResolveCloudAnchorFuture = CloudAnchorNode.resolve(
 ) { state, node -> /* ... */ }
 DisposableEffect(cloudAnchorId) { onDispose { resolveFuture.cancel() } }
 ```
+Read once by `CloudAnchorNode`: `cloudAnchorId`.
 
 **Persistence — `ttlDays`.** `CloudAnchorNode.host(session, ttlDays = 1)` accepts any value in `CloudAnchorNode.TTL_DAYS_RANGE` (= `1..365`, inclusive). Values outside this range throw `IllegalArgumentException`. Pick a short ttl for ephemeral collaborative sessions, a longer one (e.g. 7..30) for "leave behind" multi-day experiences.
 
@@ -4270,6 +4429,7 @@ session.start()
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+Read once by `TrackableNode`: `visibleTrackingStates`.
 
 ### PlaneNode — detected plane + lifecycle (AR Foundation `ARPlaneManager` parity, #1774)
 
@@ -4295,6 +4455,7 @@ import io.github.sceneview.ar.node.PlaneNode  // the AR trackable node, not io.g
     onRemoved: ((List<Plane>) -> Unit)? = null
 ): State<List<Plane>>
 ```
+Read once by `PlaneNode`: `visibleTrackingStates`.
 
 `rememberDetectedPlanes` re-reads `session.getAllTrackables(Plane::class.java)` each Compose frame (`withFrameNanos`, main thread), filters to `TrackingState.TRACKING`, and fires the three callbacks on every change. A plane subsumed into a larger coplanar one (`Plane.subsumedBy`) naturally surfaces through `onRemoved`.
 
@@ -4393,6 +4554,14 @@ Requires `Config.GeospatialMode.ENABLED`, the ARCore Cloud API key + `ACCESS_FIN
 
 ### TerrainAnchorNode — Geospatial anchor pinned to ground at lat/lng
 
+```kotlin
+@Composable fun TerrainAnchorNode(
+    node: TerrainAnchorNode,                 // from TerrainAnchorNode.resolve(…), never built here
+    apply: TerrainAnchorNode.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+```
+
 **Async resolve, then a composable.** Pin a node to Google's outdoor terrain at any GPS coordinate. No plane detection required — works wherever VPS / Street View has coverage. `TerrainAnchorNode.resolve(engine, session, …)` calls Google Cloud and **every call is a billed request**: start it once (never once per frame from `onSessionUpdated`), keep the returned future in remembered state, cancel it on dispose, and destroy a node that resolves after the screen was left.
 
 ```kotlin
@@ -4466,6 +4635,14 @@ Requires:
 
 ### RooftopAnchorNode — Geospatial anchor pinned to a building rooftop
 
+```kotlin
+@Composable fun RooftopAnchorNode(
+    node: RooftopAnchorNode,                 // from RooftopAnchorNode.resolve(…), never built here
+    apply: RooftopAnchorNode.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+```
+
 Same pattern as `TerrainAnchorNode` above — resolve once, remembered future, cancel on dispose, main-thread hop, destroy a late node — but the altitude is interpreted relative to the rooftop of the building at the given lat/lng (or the terrain if no building is detected). Only the call and the types differ:
 
 ```kotlin
@@ -4535,6 +4712,7 @@ Renders an ARCore Geospatial **Streetscape Geometry** mesh — full polygonal bu
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+Read once by `StreetscapeGeometryNode`: `meshMaterialInstance`.
 
 Pass `types = setOf(StreetscapeGeometry.Type.BUILDING)` to drop the (often noisy) ground terrain in dense urban scenes. Pass `minQuality = StreetscapeGeometry.Quality.BUILDING_LOD_2` to render only the higher-LOD buildings and save a frame-rate cliff on low-end devices. The filter is a no-op early-return on the composable side, so unmatched geometries never allocate Filament buffers.
 
@@ -4578,6 +4756,7 @@ A `StreetscapeGeometryNode` subclass that exposes a unified `MeshClassification`
     content: (@Composable NodeScope.() -> Unit)? = null
 )
 ```
+Read once by `SceneMeshNode`: `meshMaterialInstance`.
 
 Use `SceneMeshNode` instead of `StreetscapeGeometryNode` when you need per-face classification for color coding, physics layer masks, or audio-zone filters. Use `onClassifiedFace` to build a per-face map at construction time (called once, not every frame):
 
@@ -4655,6 +4834,23 @@ This checks whether the process can load `androidx.xr.runtime.Session`. A phone 
 
 `XrHandNode` reads joint positions from an `androidx.xr.arcore.Hand` and updates one child node per `XrHandJoint`. The composable's content attaches to the hand root. For a particular joint, use `jointNode(joint)` on the imperative node or map the position as in the bridge recipe.
 
+```kotlin
+import androidx.xr.arcore.Hand
+import io.github.sceneview.ar.xr.XrHandNode
+import io.github.sceneview.ar.xr.XrHandedness
+import io.github.sceneview.ar.xr.XrPreviewApi
+
+@XrPreviewApi
+@Composable fun SceneScope.XrHandNode(
+    hand: Hand,
+    handedness: XrHandedness,
+    onUpdated: ((trackedJointCount: Int) -> Unit)? = null,
+    apply: XrHandNode.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+```
+Read once by `XrHandNode`: `handedness`.
+
 **Preview API.** Every `XrHandNode` symbol carries `@XrPreviewApi` (a `@RequiresOptIn` marker) because `androidx.xr.arcore` is pre-stable — opt in with `@OptIn(XrPreviewApi::class)`.
 
 Declarative form (a `@Composable SceneScope` extension — usable inside `SceneView { }` / `ARSceneView { }`):
@@ -4689,6 +4885,22 @@ The Hands mode of the `ar-xr` demo draws a static reference hand skeleton. It do
 ### XrFaceNode — face tracking
 
 `XrFaceNode` reads region positions from an `androidx.xr.arcore.Face`. It exposes one child node per named anchor region (`XrFaceRegion`: `CENTER`, `NOSE_TIP`, `FOREHEAD_LEFT`, `FOREHEAD_RIGHT`) whose transform follows the live pose: anchor glasses to `NOSE_TIP`, a hat above the forehead. Use `regionNode(region)` on the imperative node to access a specific child. Mesh data is optional: `XrFaceMeshData` carries the decoded dense mesh as flat arrays: `vertices` (`FloatArray`, XYZ), `normals` (`FloatArray?`, `null` when the frame has none) and `indices` (`IntArray`, triangles). The app creates its own renderable geometry on the main thread.
+
+```kotlin
+import androidx.xr.arcore.Face
+import io.github.sceneview.ar.xr.XrFaceNode
+import io.github.sceneview.ar.xr.XrPreviewApi
+
+@XrPreviewApi
+@Composable fun SceneScope.XrFaceNode(
+    face: Face,
+    meshMaterialInstance: MaterialInstance? = null,
+    onUpdated: ((XrFaceNode) -> Unit)? = null,
+    apply: XrFaceNode.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+```
+Read once by `XrFaceNode`: `meshMaterialInstance`.
 
 **Preview API.** Every `XrFaceNode` symbol carries `@XrPreviewApi` (a `@RequiresOptIn` marker) because `androidx.xr.arcore` is pre-stable — opt in with `@OptIn(XrPreviewApi::class)`.
 
@@ -6990,6 +7202,23 @@ table is pinned in `HapticRecipesTest` and `SceneViewHapticTest`.
 ### Android (Jetpack Compose)
 
 ```kotlin
+@Composable fun SceneScope.SpatialAudioNode(
+    source: AudioSource,
+    position: Position = Position(x = 0f),
+    falloff: AudioFalloff = AudioFalloff.Inverse(refDistance = 1f, maxDistance = 100f),
+    loop: Boolean = false,
+    autoPlay: Boolean = true,
+    volume: Float = 1f,
+    pitch: Float = 1f,
+    apply: AudioController.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+
+@Composable fun SceneScope.AudioListener(source: AudioListenerSource = AudioListenerSource.Camera)
+```
+Read once by `SpatialAudioNode`: `autoPlay`.
+
+```kotlin
 SceneView(
     cameraNode = cameraNode,
     onFrame = {
@@ -7086,7 +7315,23 @@ Box(Modifier.fillMaxSize()) {
 }
 ```
 
-Parameters: `backdrop: Brush? = null`, `profile: CinematicCameraProfile = Default`, `contentRadius = 0.75f` (frames any model with `scaleToUnits = 1f`; content is auto-centered), `parallax = 0.4f`. No gestures on the 3D (the list keeps every touch); it stops drawing off screen and does not turn by itself with system animations off. Copy-paste prompt for an AI assistant: `docs/prompts/cinematic-hero.md`.
+```kotlin
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.graphics.Brush
+
+@Composable fun CinematicHero(
+    listState: LazyListState,                // or gridState: LazyGridState, or scrollState: ScrollState
+    height: Dp,
+    modifier: Modifier = Modifier,
+    backdrop: Brush? = null,
+    profile: CinematicCameraProfile = CinematicCameraProfile.Default,
+    contentRadius: Float = 0.75f,            // frames any model with scaleToUnits = 1f
+    parallax: Float = 0.4f,
+    content: @Composable SceneScope.() -> Unit,
+)
+```
+
+The content is auto-centered. No gestures on the 3D (the list keeps every touch); it stops drawing off screen and does not turn by itself with system animations off. Copy-paste prompt for an AI assistant: `docs/prompts/cinematic-hero.md`.
 
 ### Capture the scene — photo and MP4 (in-app, no MediaProjection)
 
@@ -7392,17 +7637,32 @@ the rocket.
 
 ### Animated model with play/pause
 
+`autoAnimate` is read once: keep the node, then start and stop its animations. Stopping leaves the
+model in its current pose; `playAnimation` starts the clip from its beginning.
+
 ```kotlin
+import io.github.sceneview.node.ModelNode as ModelNodeImpl
+
 @Composable
 fun AnimatedModel() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/character.glb")
+    var modelNode by remember { mutableStateOf<ModelNodeImpl?>(null) }
     var isPlaying by remember { mutableStateOf(true) }
+
+    LaunchedEffect(modelNode, isPlaying) {
+        val node = modelNode?.takeIf { !it.isModelDestroyed } ?: return@LaunchedEffect
+        if (isPlaying) {
+            for (index in 0 until node.animationCount) node.playAnimation(index)
+        } else {
+            node.playingAnimations.clear()
+        }
+    }
 
     Column {
         SceneView(modifier = Modifier.weight(1f).fillMaxWidth(), engine = engine, modelLoader = modelLoader) {
-            model?.let { ModelNode(modelInstance = it, autoAnimate = isPlaying) }
+            model?.let { ModelNode(modelInstance = it, autoAnimate = false, apply = { modelNode = this }) }
         }
         Button(onClick = { isPlaying = !isPlaying }) {
             Text(if (isPlaying) "Pause" else "Play")

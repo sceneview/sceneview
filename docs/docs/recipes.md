@@ -1134,7 +1134,10 @@ fun SplitScreen() {
             modelLoader = modelLoader
         ) {
             rememberModelInstance(modelLoader, "models/toy_car.glb")?.let {
-                ModelNode(modelInstance = it, scaleToUnits = scale)
+                // scaleToUnits is read once: the slider scales the parent.
+                Node(scale = Scale(scale)) {
+                    ModelNode(modelInstance = it, scaleToUnits = 1f)
+                }
             }
         }
 

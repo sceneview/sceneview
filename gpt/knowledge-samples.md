@@ -39,7 +39,23 @@ Box(Modifier.fillMaxSize()) {
 }
 ```
 
-Parameters: `backdrop: Brush? = null`, `profile: CinematicCameraProfile = Default`, `contentRadius = 0.75f` (frames any model with `scaleToUnits = 1f`; content is auto-centered), `parallax = 0.4f`. No gestures on the 3D (the list keeps every touch); it stops drawing off screen and does not turn by itself with system animations off. Copy-paste prompt for an AI assistant: `docs/prompts/cinematic-hero.md`.
+```kotlin
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.ui.graphics.Brush
+
+@Composable fun CinematicHero(
+    listState: LazyListState,                // or gridState: LazyGridState, or scrollState: ScrollState
+    height: Dp,
+    modifier: Modifier = Modifier,
+    backdrop: Brush? = null,
+    profile: CinematicCameraProfile = CinematicCameraProfile.Default,
+    contentRadius: Float = 0.75f,            // frames any model with scaleToUnits = 1f
+    parallax: Float = 0.4f,
+    content: @Composable SceneScope.() -> Unit,
+)
+```
+
+The content is auto-centered. No gestures on the 3D (the list keeps every touch); it stops drawing off screen and does not turn by itself with system animations off. Copy-paste prompt for an AI assistant: `docs/prompts/cinematic-hero.md`.
 
 ### Capture the scene — photo and MP4 (in-app, no MediaProjection)
 
@@ -345,17 +361,32 @@ the rocket.
 
 ### Animated model with play/pause
 
+`autoAnimate` is read once: keep the node, then start and stop its animations. Stopping leaves the
+model in its current pose; `playAnimation` starts the clip from its beginning.
+
 ```kotlin
+import io.github.sceneview.node.ModelNode as ModelNodeImpl
+
 @Composable
 fun AnimatedModel() {
     val engine = rememberEngine()
     val modelLoader = rememberModelLoader(engine)
     val model = rememberModelInstance(modelLoader, "models/character.glb")
+    var modelNode by remember { mutableStateOf<ModelNodeImpl?>(null) }
     var isPlaying by remember { mutableStateOf(true) }
+
+    LaunchedEffect(modelNode, isPlaying) {
+        val node = modelNode?.takeIf { !it.isModelDestroyed } ?: return@LaunchedEffect
+        if (isPlaying) {
+            for (index in 0 until node.animationCount) node.playAnimation(index)
+        } else {
+            node.playingAnimations.clear()
+        }
+    }
 
     Column {
         SceneView(modifier = Modifier.weight(1f).fillMaxWidth(), engine = engine, modelLoader = modelLoader) {
-            model?.let { ModelNode(modelInstance = it, autoAnimate = isPlaying) }
+            model?.let { ModelNode(modelInstance = it, autoAnimate = false, apply = { modelNode = this }) }
         }
         Button(onClick = { isPlaying = !isPlaying }) {
             Text(if (isPlaying) "Pause" else "Play")

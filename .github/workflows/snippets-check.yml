@@ -10,8 +10,8 @@ name: Snippets
 # Keep both path filters in lock-step with generateDocSnippets in
 # tools/snippets-check/build.gradle and SOURCES in tools/extract-doc-snippets.js.
 # They cover llms.txt, its overview page, README.md, quickstart, the node
-# reference, recipes, Compose Multiplatform, Android XR, the agent skill and
-# references, Cursor rule and AGENTS snippet.
+# reference, recipes, the samples index, Compose Multiplatform, Android XR, the
+# agent skill and references, Cursor rule and AGENTS snippet.
 # The recipes glob also covers new Markdown files discovered by the extractor.
 #
 # NOT A REQUIRED CHECK ON `main`: this workflow is positively path-filtered,
@@ -33,6 +33,7 @@ on:
       - 'docs/docs/recipes/**'
       - 'docs/docs/compose-multiplatform.md'
       - 'docs/docs/android-xr.md'
+      - 'samples/README.md'
       - 'agents/sceneview/SKILL.md'
       - 'agents/sceneview/references/**'
       - 'agents/cursor/sceneview.mdc'
@@ -55,6 +56,7 @@ on:
       - 'docs/docs/recipes/**'
       - 'docs/docs/compose-multiplatform.md'
       - 'docs/docs/android-xr.md'
+      - 'samples/README.md'
       - 'agents/sceneview/SKILL.md'
       - 'agents/sceneview/references/**'
       - 'agents/cursor/sceneview.mdc'

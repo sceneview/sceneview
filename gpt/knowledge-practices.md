@@ -903,6 +903,23 @@ table is pinned in `HapticRecipesTest` and `SceneViewHapticTest`.
 ### Android (Jetpack Compose)
 
 ```kotlin
+@Composable fun SceneScope.SpatialAudioNode(
+    source: AudioSource,
+    position: Position = Position(x = 0f),
+    falloff: AudioFalloff = AudioFalloff.Inverse(refDistance = 1f, maxDistance = 100f),
+    loop: Boolean = false,
+    autoPlay: Boolean = true,
+    volume: Float = 1f,
+    pitch: Float = 1f,
+    apply: AudioController.() -> Unit = {},
+    content: (@Composable NodeScope.() -> Unit)? = null
+)
+
+@Composable fun SceneScope.AudioListener(source: AudioListenerSource = AudioListenerSource.Camera)
+```
+Read once by `SpatialAudioNode`: `autoPlay`.
+
+```kotlin
 SceneView(
     cameraNode = cameraNode,
     onFrame = {

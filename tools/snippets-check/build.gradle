@@ -84,6 +84,7 @@ tasks.register('generateDocSnippets', Exec) {
         "$rootDir/docs/docs/recipes.md",
         rootProject.fileTree('docs/docs/recipes') { include '**/*.md' },
         rootProject.fileTree('samples/recipes') { include '*.md' },
+        "$rootDir/samples/README.md",
         "$rootDir/docs/docs/compose-multiplatform.md",
         "$rootDir/docs/docs/android-xr.md",
         "$rootDir/agents/sceneview/SKILL.md",

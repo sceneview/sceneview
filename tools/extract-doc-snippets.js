@@ -102,6 +102,7 @@ const SOURCES = [
   { slug: "cookbook", path: "docs/docs/recipes.md" },
   ...recipeSources("docs/docs/recipes", "recipe_", { sharedPackage: true }),
   ...recipeSources("samples/recipes", "sample_", { sampleRecipe: true }),
+  { slug: "samples", path: "samples/README.md" },
   { slug: "cmp", path: "docs/docs/compose-multiplatform.md" },
   { slug: "androidxr", path: "docs/docs/android-xr.md" },
   { slug: "skill", path: "agents/sceneview/SKILL.md" },

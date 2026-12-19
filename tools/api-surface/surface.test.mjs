@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { declarations } from "./kotlin.mjs";
 import { key, parseDumps } from "./dump.mjs";
 import { exclusions, generate, kotlinReturn, output } from "./generate.mjs";
+import { readOnce } from "./read-once.mjs";
 import { latestTag } from "./source.mjs";
 
 test("scanner retains Kotlin call syntax and skips bodies and hidden declarations", () => {
@@ -199,3 +200,18 @@ function checkCoverage(t, ref) {
     `${ref}: ${functions} emitted + ${hidden} deprecated/restricted + ${remaining.length} omitted = ${total} calls. ${types} types, ${ctors} constructors. ${bytes} bytes.`
   );
 }
+
+test("readOnce names the parameters that a later recomposition ignores", () => {
+  const body = `{
+  // Only a comment reads unused.
+  val node = remember(engine, model) { Impl(engine, model, size, name = "$size").apply(apply) }
+  val ready = remember { Holder(live) }
+  SideEffect { ready.set(live) }
+  DisposableEffect(node, position.x) { node.position = position; onDispose {} }
+  if (clip != null) DisposableEffect(node, clip) { node.play(clip, speed); onDispose {} }
+  LaunchedEffect(Unit) { node.start(delay) }
+  node.size = other
+}`;
+  const names = ["engine", "model", "size", "live", "position", "clip", "speed", "delay", "unused"];
+  assert.deepEqual(readOnce(names, body), ["size", "speed", "delay"]);
+});
